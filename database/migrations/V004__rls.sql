@@ -289,6 +289,23 @@ CREATE SECURITY POLICY sec.[rls_sal]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[UnitSwap] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_ctr' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_ctr];
+GO
+CREATE SECURITY POLICY sec.[rls_ctr]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractTemplate],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractTemplate] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractTemplate] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[Contract],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[Contract] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[Contract] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractVersion],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractVersion] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractVersion] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractCheck],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractCheck] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractCheck] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_pay' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_pay];
 GO
 CREATE SECURITY POLICY sec.[rls_pay]

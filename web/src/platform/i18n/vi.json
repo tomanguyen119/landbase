@@ -54,7 +54,11 @@
     "salesGroup": "Bán hàng",
     "holds": "Giữ chỗ",
     "transactions": "Giao dịch",
-    "receipts": "Phiếu thu"
+    "receipts": "Phiếu thu",
+    "contractGroup": "Hợp đồng",
+    "contracts": "Hợp đồng mua bán",
+    "contractTemplates": "Mẫu hợp đồng",
+    "signingAuthorities": "Thẩm quyền ký"
   },
   "project": {
     "list": "Dự án",
@@ -826,7 +830,9 @@
       "QUEUED": "Đang xếp hàng",
       "APPROVED": "Đã duyệt",
       "COMPLETED": "Hoàn tất",
-      "SWAPPED_OUT": "Đã đổi sang căn khác"
+      "SWAPPED_OUT": "Đã đổi sang căn khác",
+      "CONTRACT_DRAFTING": "Đang soạn hợp đồng",
+      "CONTRACT_SIGNED": "Đã ký hợp đồng"
     },
     "statusLabel": "Trạng thái",
     "all": "Tất cả",
@@ -1015,6 +1021,185 @@
       "errAmount": "Số tiền phải là số nguyên VND lớn hơn 0.",
       "errBankRef": "Chuyển khoản phải có mã giao dịch ngân hàng.",
       "errDate": "Ngày nhận tiền không được sau hôm nay."
+    }
+  },
+  "ctr": {
+    "statusLabel": "Trạng thái",
+    "all": "Tất cả",
+    "total": "{{value}} bản ghi",
+    "chooseLegalEntity": "Chọn một pháp nhân làm việc trước khi tạo.",
+    "status": {
+      "DRAFT": "Đang soạn",
+      "LEGAL_REVIEW": "Rà soát pháp lý",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "APPROVED": "Đã duyệt – chờ ký",
+      "SIGNED": "Đã ký, có hiệu lực",
+      "CANCELLED": "Đã hủy",
+      "REJECTED": "Bị từ chối",
+      "RETIRED": "Ngừng dùng",
+      "ACTIVE": "Đang hiệu lực",
+      "REVOKED": "Đã thu hồi",
+      "TERMINATED": "Đã chấm dứt",
+      "LIQUIDATED": "Đã thanh lý",
+      "PASS": "Đạt",
+      "WARN": "Cảnh báo",
+      "FAIL": "Không đạt"
+    },
+    "kind": {
+      "SALE_APARTMENT": "HĐMB căn hộ",
+      "SALE_HOUSE": "HĐMB nhà ở",
+      "LAND_USE_TRANSFER": "HĐ chuyển nhượng QSDĐ",
+      "DEPOSIT_AGREEMENT": "Thỏa thuận đặt cọc",
+      "APPENDIX": "Phụ lục",
+      "LIQUIDATION": "Thanh lý"
+    },
+    "scope": {
+      "SALE_CONTRACT": "Hợp đồng mua bán",
+      "DEPOSIT_AGREEMENT": "Thỏa thuận đặt cọc",
+      "PURCHASE_CONTRACT": "Hợp đồng mua vào",
+      "HANDOVER_MINUTES": "Biên bản bàn giao",
+      "ALL": "Mọi loại"
+    },
+    "trigger": {
+      "ON_SIGNING": "Khi ký",
+      "DAYS_AFTER_SIGNING": "Sau ký",
+      "FIXED_DATE": "Ngày cố định",
+      "MILESTONE": "Theo mốc tiến độ",
+      "ON_HANDOVER": "Khi bàn giao",
+      "ON_CERTIFICATE": "Khi nhận sổ"
+    },
+    "contract": {
+      "list": "Hợp đồng mua bán",
+      "title": "Hợp đồng",
+      "create": "Soạn hợp đồng",
+      "createSave": "Tạo bản soạn",
+      "no": "Số HĐ",
+      "transaction": "Giao dịch",
+      "empty": "Chưa có hợp đồng nào trong phạm vi của bạn.",
+      "emptyForDeal": "Chưa có hợp đồng. Soạn hợp đồng khi khách đã nộp đủ tiền cọc.",
+      "pageHint": "Hợp đồng soạn từ giao dịch đã nộp đủ cọc; giá trị lấy từ báo giá khách đã chấp nhận, không nhập tay.",
+      "signer": "Người ký (bên bán)",
+      "chooseSigner": "Chọn người có thẩm quyền ký",
+      "signerId": "Mã người ký (ID người dùng)",
+      "expectedSignDate": "Ngày dự kiến ký",
+      "signedDate": "Ngày ký",
+      "effectiveDate": "Ngày hiệu lực",
+      "file": "Tệp hợp đồng (soạn từ mẫu)",
+      "fileTitle": "Hợp đồng giao dịch #{{tx}}",
+      "draftHint": "Tệp hợp đồng được soạn từ mẫu đã duyệt. Hệ thống lưu ảnh chụp dữ liệu (bên mua, giá, lịch thanh toán) và mã băm SHA-256 cho từng phiên bản.",
+      "values": "Giá trị hợp đồng",
+      "valueExVat": "Giá bán chưa VAT",
+      "landValue": "Giá trị QSDĐ được trừ",
+      "vat": "Thuế GTGT",
+      "valueIncVat": "Giá trị HĐ (gồm VAT)",
+      "maintenanceFee": "Kinh phí bảo trì",
+      "valuesHint": "Chép từ báo giá đã chấp nhận; không thay đổi được.",
+      "trail": "Dấu vết xử lý",
+      "pendingHint": "Hợp đồng đang chờ duyệt trong Hộp duyệt (người soạn, người rà soát pháp lý và người bán không duyệt).",
+      "signedCopy": "Bản hợp đồng đã ký (scan)"
+    },
+    "trail": {
+      "created": "Soạn",
+      "legal": "Rà soát pháp lý",
+      "note": "Nhận xét pháp lý",
+      "approved": "Duyệt",
+      "recorded": "Ghi nhận bản ký",
+      "verified": "Xác nhận bản ký",
+      "cancelled": "Lý do hủy"
+    },
+    "action": {
+      "runChecks": "Chạy kiểm tra",
+      "submitReview": "Kiểm tra & chuyển rà soát",
+      "newVersion": "Lập phiên bản mới",
+      "legalReview": "Rà soát pháp lý",
+      "recordSigned": "Ghi nhận đã ký",
+      "verifySigned": "Xác nhận bản ký",
+      "cancel": "Hủy hợp đồng",
+      "verifyAsk": "Xác nhận bản ký khớp phiên bản đã duyệt? Hợp đồng sẽ có hiệu lực, giao dịch chuyển sang đã ký và lịch thanh toán theo hợp đồng thay lịch cọc."
+    },
+    "check": {
+      "title": "Kiểm tra hợp đồng",
+      "none": "Chưa chạy kiểm tra.",
+      "summary": "Lần {{run}} trên phiên bản v{{version}}, tính tại ngày {{date}}: {{pass}} đạt, {{warn}} cảnh báo, {{fail}} không đạt.",
+      "code": {
+        "PARTY_MATCH": "Bên mua",
+        "PROPERTY_AVAILABLE": "Căn & giao dịch",
+        "PRICE_MATCH_QUOTATION": "Giá khớp báo giá",
+        "POLICY_VALID": "Chính sách bán hàng",
+        "SCHEDULE_MATCH": "Lịch thanh toán",
+        "PAYMENT_CAPS": "Trần thu tiền",
+        "SALES_GATE_CONTRACT": "Cổng ký hợp đồng",
+        "SIGNING_AUTHORITY": "Thẩm quyền ký",
+        "FOREIGN_ELIGIBILITY": "Người nước ngoài",
+        "TEMPLATE_CURRENT": "Mẫu hợp đồng"
+      }
+    },
+    "version": {
+      "list": "Phiên bản",
+      "file": "Tệp",
+      "schedule": "Lịch thanh toán theo phiên bản v{{version}}",
+      "installment": "Đợt",
+      "dueDate": "Hạn",
+      "amountDue": "Phải thu",
+      "covered": "đã trừ hết bằng cọc",
+      "depositNote": "Đã trừ tiền cọc đã nộp {{amount}} vào các đợt gốc theo thứ tự.",
+      "changeNote": "Nội dung thay đổi"
+    },
+    "review": {
+      "decision": "Kết luận",
+      "APPROVE": "Đạt – chuyển duyệt",
+      "REQUEST_CHANGES": "Yêu cầu sửa (trả về soạn)",
+      "note": "Nhận xét pháp lý",
+      "hint": "Có cảnh báo thì phải ghi nhận xét. Hệ thống chạy lại 10 kiểm tra trước khi chuyển duyệt.",
+      "send": "Gửi kết quả rà soát"
+    },
+    "record": {
+      "hint": "Người ghi nhận bản ký không được tự xác nhận; người xác nhận đối chiếu bản scan với phiên bản đã duyệt."
+    },
+    "cancel": {
+      "reason": "Lý do hủy (tối thiểu 5 ký tự)",
+      "hint": "Hủy trước khi ký; giao dịch trở về trạng thái đã nộp cọc. Đang chờ duyệt thì yêu cầu duyệt được rút lại."
+    },
+    "template": {
+      "list": "Mẫu hợp đồng",
+      "title": "Mẫu hợp đồng",
+      "create": "Thêm mẫu / phiên bản",
+      "save": "Lưu nháp",
+      "choose": "Chọn mẫu đã duyệt",
+      "code": "Mã mẫu",
+      "name": "Tên mẫu",
+      "kind": "Loại hợp đồng",
+      "effective": "Hiệu lực",
+      "effectiveFrom": "Hiệu lực từ",
+      "effectiveTo": "Hiệu lực đến",
+      "file": "Tệp mẫu (pháp chế soạn)",
+      "empty": "Chưa có mẫu hợp đồng.",
+      "pageHint": "Mẫu do pháp chế soạn, người khác duyệt trong Hộp duyệt. Cùng mã = phiên bản mới.",
+      "hint": "Mẫu chỉ dùng được sau khi được duyệt; sửa nội dung = lập phiên bản mới.",
+      "submit": "Trình duyệt",
+      "discard": "Bỏ",
+      "retire": "Ngừng dùng",
+      "reason": "Lý do (tối thiểu 5 ký tự)"
+    },
+    "authority": {
+      "list": "Thẩm quyền ký",
+      "create": "Thêm thẩm quyền ký",
+      "save": "Lưu – chờ duyệt",
+      "user": "Người được ủy quyền",
+      "userId": "ID người được ủy quyền",
+      "scope": "Phạm vi",
+      "maxAmount": "Hạn mức (VND, trống = không giới hạn)",
+      "unlimited": "Không giới hạn",
+      "docNo": "Số giấy ủy quyền / quyết định",
+      "valid": "Hiệu lực",
+      "file": "Bản scan giấy ủy quyền",
+      "docTitle": "Giấy ủy quyền ký",
+      "empty": "Chưa có thẩm quyền ký.",
+      "approve": "Duyệt",
+      "revoke": "Thu hồi",
+      "revokeReason": "Lý do thu hồi (tối thiểu 5 ký tự)",
+      "pageHint": "Người lập và người duyệt phải khác nhau; không ai tự ủy quyền cho mình. Kiểm tra hợp đồng dùng danh sách này.",
+      "hint": "Thẩm quyền chỉ có hiệu lực sau khi người khác duyệt."
     }
   }
 }

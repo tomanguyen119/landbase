@@ -1,4 +1,4 @@
-import { BadgePercent, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { BadgePercent, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -47,6 +47,15 @@ export const navigation: NavGroup[] = [
       { to: '/app/holds', label: 'nav.holds', icon: Timer, perms: ['sal.transaction.view'], keywords: 'giu cho booking' },
       { to: '/app/transactions', label: 'nav.transactions', icon: Handshake, perms: ['sal.transaction.view'], keywords: 'giao dich bao gia dat coc' },
       { to: '/app/receipts', label: 'nav.receipts', icon: Wallet, perms: ['pay.receipt.view'], keywords: 'phieu thu tien coc xac nhan' },
+    ],
+  },
+  {
+    label: 'nav.contractGroup',
+    items: [
+      { to: '/app/contracts', label: 'nav.contracts', icon: FileSignature, perms: ['ctr.contract.view'], keywords: 'hop dong mua ban hdmb ky' },
+      { to: '/app/contract-templates', label: 'nav.contractTemplates', icon: FileText, perms: ['ctr.template.view'], keywords: 'mau hop dong' },
+      { to: '/app/signing-authorities', label: 'nav.signingAuthorities', icon: PenTool, perms: ['core.signingauthority.view'],
+        keywords: 'tham quyen ky uy quyen' },
     ],
   },
 ];

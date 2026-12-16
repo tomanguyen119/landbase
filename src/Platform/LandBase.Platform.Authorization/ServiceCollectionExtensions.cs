@@ -17,6 +17,8 @@ public static class AuthorizationServiceCollectionExtensions
         services.AddScoped<RoleAssignmentWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler>(sp => sp.GetRequiredService<RoleAssignmentWorkflowHandler>());
         services.AddScoped<AccessAdministration>();
+        services.AddScoped<SigningAuthorityService>();
+        services.AddScoped<ISigningAuthorities>(sp => sp.GetRequiredService<SigningAuthorityService>());
         return services;
     }
 }

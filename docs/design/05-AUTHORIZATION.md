@@ -592,7 +592,8 @@ khi bị từ chối). **SU** = step-up. Vai trò mặc định dùng mã ở §
 |---|---|---|---|---|
 | `core.legalentity.view` | Xem pháp nhân, cơ cấu sở hữu | N | | mọi vai trò nội bộ |
 | `core.legalentity.manage` | Tạo/sửa pháp nhân, `LegalEntityOwnership` | C | ✔ | SYSTEM_ADMIN (đề xuất), CFO |
-| `core.signingauthority.manage` | Quản lý thẩm quyền ký (`core.SigningAuthority`) | C | ✔ | CEO, LEGAL (lập) |
+| `core.signingauthority.view` | Xem thẩm quyền ký (ADR-020) | N | | LEGAL, CEO, SALES_ADMIN |
+| `core.signingauthority.manage` | Quản lý thẩm quyền ký (`core.SigningAuthority`) | C | ✔ | CEO, LEGAL (lập); người duyệt ≠ người lập (ADR-020) |
 | `core.department.manage` | Cây phòng ban, thành viên (ảnh hưởng phạm vi nhóm) | S | | SYSTEM_ADMIN |
 | `core.user.view` | Xem người dùng | N | | SYSTEM_ADMIN, INTERNAL_CONTROL |
 | `core.user.manage` | Tạo/khóa người dùng, đổi UserType, reset MFA | C | ✔ | SYSTEM_ADMIN |
@@ -733,6 +734,7 @@ khi bị từ chối). **SU** = step-up. Vai trò mặc định dùng mã ở §
 | `ctr.contract.approve` | Duyệt HĐ | C | ✔ | SALES_DIRECTOR, CEO (theo giá trị) |
 | `ctr.contract.sign.send` | Phát hành ký số | C | ✔ | SALES_ADMIN (sau duyệt; người ký phải có `SigningAuthority`) |
 | `ctr.contract.sign.record` | Ghi nhận HĐ ký tay, tải bản ký | S | | SALES_ADMIN |
+| `ctr.contract.sign.verify` | Xác nhận bản ký khớp phiên bản đã duyệt ⇒ HĐ hiệu lực, lập lịch theo HĐ (≠ người ghi nhận; ADR-020) | C | ✔ | LEGAL, SALES_DIRECTOR |
 | `ctr.appendix.manage` | Phụ lục | S | | SALES_ADMIN, LEGAL |
 | `ctr.contract.terminate` | Chấm dứt/thanh lý HĐ | C | ✔ | LEGAL + duyệt CEO |
 

@@ -5,8 +5,8 @@ import { Suspense, type ComponentType } from 'react';
  * each other. Each slot names the props its panels receive.
  */
 export type SlotProps = {
-  /** Panels under a sales transaction (M12 payment schedule and receipts). */
-  'sales.transaction.detail': { transactionId: number; isActive: boolean };
+  /** Panels under a sales transaction (M12 payment schedule and receipts, M11 contracts). */
+  'sales.transaction.detail': { transactionId: number; isActive: boolean; status?: string };
 };
 export type SlotName = keyof SlotProps;
 

@@ -90,6 +90,8 @@ public static class PlatformPermissions
     public const string WorkflowDefinitionManage = "wf.definition.manage";
     public const string WorkflowInstanceView = "wf.instance.view";
     public const string WorkflowDelegationManage = "wf.delegation.manage";
+    public const string SigningAuthorityView = "core.signingauthority.view";
+    public const string SigningAuthorityManage = "core.signingauthority.manage";
     public const string DocumentView = "doc.document.view";
     public const string DocumentUpload = "doc.document.upload";
     public const string DocumentConfidentialView = "doc.document.confidential.view";
@@ -119,6 +121,9 @@ public static class PlatformPermissions
         new(RuleManage, "PL", "Lập/sửa phiên bản quy tắc (DRAFT)", PermissionRisk.Sensitive),
         new(RuleApprove, "PL", "Duyệt/ngưng phiên bản quy tắc", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(SecurityPolicyManage, "PL", "Chính sách bảo mật", PermissionRisk.Critical, RequiresStepUp: true),
+        new(SigningAuthorityView, "PL", "Xem thẩm quyền ký của pháp nhân"),
+        new(SigningAuthorityManage, "PL", "Lập / duyệt (người thứ hai) / thu hồi thẩm quyền ký (giấy ủy quyền)", PermissionRisk.Critical, RequiresStepUp: true,
+            HumanOnly: true),
         new(WorkflowDefinitionView, "PL", "Xem định nghĩa workflow"),
         new(WorkflowDefinitionManage, "PL", "Định nghĩa chuỗi duyệt (phiên bản mới / ngừng)", PermissionRisk.Critical, RequiresStepUp: true),
         new(WorkflowInstanceView, "PL", "Xem tiến trình phê duyệt của chứng từ (không cần là người tham gia)"),
@@ -182,3 +187,24 @@ public interface IUserDirectory
 
 /// <summary><see cref="IsActive"/>: status ACTIVE, not locked (lockout after failed logins does not count as inactive).</summary>
 public sealed record DirectoryUser(long Id, string UserName, string FullName, string UserType, bool IsTenantAdmin, bool IsActive);
+
+/// <summary>Document scopes of core.SigningAuthority.</summary>
+public static class SigningScopes
+{
+    public const string SaleContract = "SALE_CONTRACT";
+    public const string DepositAgreement = "DEPOSIT_AGREEMENT";
+    public const string HandoverMinutes = "HANDOVER_MINUTES";
+    public const string All = "ALL";
+}
+
+/// <summary>Result of a signing-authority lookup: the authority used, or why there is none.</summary>
+public sealed record SigningAuthorityCheck(bool Authorized, long? AuthorityId, string? AuthorizationDocNo, string Message);
+
+/// <summary>Who may sign a document of a legal entity (05 §7.1, core.SigningAuthority): ACTIVE, approved by a second person.</summary>
+public interface ISigningAuthorities
+{
+    /// <summary>An ACTIVE authority of <paramref name="userId"/> in the legal entity for the scope (or ALL), the project (or all projects), the amount
+    /// (or no ceiling) and valid on <paramref name="date"/>.</summary>
+    Task<SigningAuthorityCheck> CheckAsync(long userId, long legalEntityId, string scope, decimal amount, long? projectId, DateOnly date,
+        CancellationToken ct = default);
+}

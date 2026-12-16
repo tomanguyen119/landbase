@@ -69,6 +69,7 @@ public static class SalesModule
         services.AddScoped<SwapService>();
         services.AddScoped<ISalesTransactionDirectory, SalesTransactionDirectory>();
         services.AddScoped<IDepositCollection, DepositCollection>();
+        services.AddScoped<ISalesContracting, SalesContracting>();
         services.AddScoped<IWorkflowDocumentHandler, QuotationWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, CancellationWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, SwapWorkflowHandler>();

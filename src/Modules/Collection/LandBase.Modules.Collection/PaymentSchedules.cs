@@ -68,6 +68,65 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
         await audit.WriteAsync("CLOSE", Entity, s.Id, before: new { s.Status }, after: new { Status = "CLOSED", reason = why }, legalEntityId: s.LegalEntityId, ct: ct);
     }
 
+    public async Task<long> ReplaceWithContractScheduleAsync(ContractScheduleReplacement r, CancellationToken ct = default)
+    {
+        if (Db.Transaction is null) throw new InvalidOperationException("A schedule is replaced inside the caller's transaction.");
+        if (r.Lines.Any(l => l.AmountDue < 0)) throw ValidationException.For("lines", "Số tiền một đợt không được âm.");
+        var old = await FirstAsync<(long Id, string ScheduleKind, int VersionNo, string Status)>("""
+            SELECT Id, ScheduleKind, VersionNo, Status FROM col.PaymentSchedule WITH (UPDLOCK, ROWLOCK)
+            WHERE TransactionId = @TransactionId AND IsCurrent = 1 AND IsDeleted = 0;
+            """, new { r.TransactionId });
+        if (old != default && old.ScheduleKind != "DEPOSIT")
+            throw new BusinessRuleException("COL_SCHEDULE_NOT_DEPOSIT", "Giao dịch đã có lịch thanh toán theo hợp đồng.");
+        decimal depositPaid = 0;
+        if (old != default)
+        {
+            if (await ScalarAsync<int>("""
+                    SELECT COUNT(*) FROM col.Installment WHERE ScheduleId = @Id AND IsDeleted = 0 AND Status NOT IN ('PAID','CANCELLED');
+                    """, new { old.Id }) > 0)
+                throw new BusinessRuleException("COL_DEPOSIT_NOT_PAID", "Tiền đặt cọc chưa thu đủ – chưa thể chuyển sang lịch thanh toán theo hợp đồng.");
+            depositPaid = await ScalarAsync<decimal>(
+                "SELECT ISNULL(SUM(AmountPaid), 0) FROM col.Installment WHERE ScheduleId = @Id AND IsDeleted = 0 AND Status = 'PAID';", new { old.Id });
+        }
+        var lines = r.Lines.Where(l => l.AmountDue > 0).ToList();
+        var total = lines.Sum(l => l.AmountDue) + depositPaid;
+        if (total <= 0) throw ValidationException.For("lines", "Lịch thanh toán theo hợp đồng không có số tiền.");
+        var reason = $"Thay bằng lịch thanh toán theo hợp đồng {r.ContractNo}";
+        if (old != default)
+            await ExecAsync("""
+                UPDATE col.PaymentSchedule SET Status = 'SUPERSEDED', IsCurrent = 0, CloseReason = @reason, ClosedAt = SYSUTCDATETIME(),
+                    UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @Id;
+                """, new { old.Id, reason, me.UserId });
+        var no = $"LT{await ScalarAsync<long>("SELECT NEXT VALUE FOR col.ScheduleNo;"):00000000}";
+        var id = await ScalarAsync<long>("""
+            INSERT INTO col.PaymentSchedule (TenantId, LegalEntityId, ScheduleNo, TransactionId, ProjectId, SubdivisionId, SalesUserId, ContractId, ScheduleKind,
+                VersionNo, IsCurrent, TotalAmount, Status, CreatedBy)
+            OUTPUT INSERTED.Id
+            VALUES (@TenantId, @LegalEntityId, @no, @TransactionId, @ProjectId, @SubdivisionId, @SalesUserId, @ContractId, 'CONTRACT', @version, 1, @total,
+                'ACTIVE', @UserId);
+            """, new { me.TenantId, r.LegalEntityId, no, r.TransactionId, r.ProjectId, r.SubdivisionId, r.SalesUserId, r.ContractId,
+            version = old == default ? 1 : old.VersionNo + 1, total, me.UserId });
+        var today = clock.BusinessToday;
+        foreach (var l in lines)
+        {
+            var status = l.DueDate is not { } due ? "NOT_DUE" : due.AddDays(l.GraceDays) < today ? "OVERDUE" : due <= today ? "DUE" : "NOT_DUE";
+            await ExecAsync("""
+                INSERT INTO col.Installment (TenantId, LegalEntityId, ScheduleId, TransactionId, ProjectId, SeqNo, InstallmentName, Component, TriggerType,
+                    DueDate, GraceDays, AmountDue, PrincipalExVat, VatAmount, Status, CreatedBy)
+                VALUES (@TenantId, @LegalEntityId, @id, @TransactionId, @ProjectId, @SeqNo, @Name, @Component, @TriggerType, @DueDate, @GraceDays, @AmountDue,
+                    @PrincipalExVat, @VatAmount, @status, @UserId);
+                """, new { me.TenantId, r.LegalEntityId, id, r.TransactionId, r.ProjectId, l.SeqNo, l.Name, l.Component, l.TriggerType, l.DueDate, l.GraceDays,
+                l.AmountDue, l.PrincipalExVat, l.VatAmount, status, me.UserId });
+        }
+        if (old != default)
+            await ExecAsync("EXEC col.usp_MoveDepositInstallments @FromScheduleId = @from, @ToScheduleId = @id, @UserId = @UserId, @Reason = @reason;",
+                new { from = old.Id, id, me.UserId, reason });
+        await audit.WriteAsync("CREATE", Entity, id, after: new { no, r.TransactionId, kind = "CONTRACT", r.ContractId, total, lines = lines.Count,
+            supersededScheduleId = old == default ? (long?)null : old.Id, depositPaid }, legalEntityId: r.LegalEntityId, ct: ct);
+        return id;
+    }
+
     /// <summary>Schedules of a transaction (current first), with installments.</summary>
     public async Task<IReadOnlyList<ScheduleDto>> ForTransactionAsync(long transactionId, CancellationToken ct = default)
     {

@@ -55,7 +55,8 @@ public sealed class JobTests(SqlFixture db)
         s.AddSingleton<IClock>(clock);
         s.AddLandBaseUserDirectory();
         s.AddLandBaseNotifications();
-        s.AddLandBaseOutboxDispatcher(new OutboxOptions { MaxAttempts = 2 });
+        // One batch covers every pending event of the run: the events of this test must not depend on how many other tests enqueued before it.
+        s.AddLandBaseOutboxDispatcher(new OutboxOptions { MaxAttempts = 2, BatchSize = 100_000 });
         s.AddLandBaseWorkflowJobs();
         s.AddScoped<IIntegrationEventHandler, RecordingHandler>();
         s.AddSingleton<ScheduledJobRunner>();

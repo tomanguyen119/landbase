@@ -12,6 +12,7 @@ import { RouteError } from './RouteError';
 // Cross-module panels are plugged in here, never imported by the modules themselves (08 §8.1).
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/collection/pages/PaymentScheduleCard')).PaymentScheduleCard })));
+registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await import('../modules/contract/pages/ContractCard')).ContractCard })));
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app" replace /> },
@@ -46,6 +47,10 @@ export const router = createBrowserRouter([
           { path: 'transactions', lazy: async () => ({ Component: (await import('../modules/sales/pages/TransactionsPage')).TransactionsPage }) },
           { path: 'transactions/:id', lazy: async () => ({ Component: (await import('../modules/sales/pages/TransactionDetailPage')).TransactionDetailPage }) },
           { path: 'receipts', lazy: async () => ({ Component: (await import('../modules/collection/pages/ReceiptsPage')).ReceiptsPage }) },
+          { path: 'contracts', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractsPage')).ContractsPage }) },
+          { path: 'contracts/:id', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractDetailPage')).ContractDetailPage }) },
+          { path: 'contract-templates', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractTemplatesPage')).ContractTemplatesPage }) },
+          { path: 'signing-authorities', lazy: async () => ({ Component: (await import('../modules/contract/pages/SigningAuthoritiesPage')).SigningAuthoritiesPage }) },
           { path: 'legal-documents', lazy: async () => ({ Component: (await import('../modules/legal/pages/LegalDocumentsPage')).LegalDocumentsPage }) },
           { path: '*', element: <NotFoundPage /> },
         ],

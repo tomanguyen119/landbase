@@ -156,3 +156,24 @@ public interface IQuotationPricing
     /// <summary>Id of the line of the ACTIVE price-list version for the property, or null.</summary>
     Task<long?> ActivePriceLineIdAsync(long propertyId, CancellationToken ct = default);
 }
+
+/// <summary>Inputs of a contract schedule (03 §2.6.1): the values of the contract, its payment plan, the deposits already paid and the signing date.</summary>
+public sealed record ContractScheduleRequest(long ProjectId, long LegalEntityId, long PaymentPlanTemplateId, decimal NetPriceExVat, decimal VatAmount,
+    decimal MaintenanceFee, decimal DepositsPaid, DateOnly SignDate);
+
+/// <summary>One installment of a contract schedule. AmountDue is after the deposit deduction; CoveredByDeposit = nothing left to collect.</summary>
+public sealed record ContractInstallment(short SeqNo, string LineName, string TriggerType, string Component, string? MilestoneCode, decimal PrincipalExVat,
+    decimal Vat, decimal AmountDue, DateOnly? DueDate, short GraceDays, bool CoveredByDeposit);
+
+public sealed record ContractSchedule(IReadOnlyList<ContractInstallment> Items, string CapBasis, decimal CapBasisAmount, IReadOnlyList<QuoteCapLimit> Caps,
+    IReadOnlyList<QuoteRuleVersion> Rules)
+{
+    public bool CapsPassed => Caps.All(c => c.Passed);
+}
+
+/// <summary>The schedule algorithm of M06 for contracts (same code as quotations), with PRICE_ROUNDING and COL_PAYMENT_CAPS effective on the signing date.</summary>
+public interface IContractScheduling
+{
+    /// <summary>Throws SAL_PAYMENT_PLAN_NOT_AVAILABLE (plan of another project or never approved), RULE_NOT_CONFIGURED.</summary>
+    Task<ContractSchedule> ScheduleAsync(ContractScheduleRequest request, CancellationToken ct = default);
+}

@@ -676,6 +676,11 @@ reason}` → DRAFT (chỉ BOOKED/DEPOSITED; `collectedAmount` máy chủ tính, 
 
 ### 3.11. Hợp đồng – `/api/v1/ctr` (M11, E3)
 
+> **Đã triển khai (sprint 13 – ADR-020):** `GET/POST /templates`, `GET /templates/{id}`, `POST /templates/{id}/submit|discard|retire`;
+> `GET/POST /contracts`, `GET /contracts/{id}` (gồm phiên bản, kết quả kiểm tra, lịch dự kiến), `POST /contracts/{id}/versions`,
+> `/checks/run`, `/legal-review`, `/record-signed`, `/verify-signed`, `/cancel`; thẩm quyền ký ở `/api/v1/core/signing-authorities`
+> (GET, POST, `{id}/approve`, `{id}/revoke`). Bảng dưới là thiết kế đầy đủ; lệch có chủ ý ghi ở ADR-020.
+
 | Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
 |---|---|---|---|---|---|
 | GET | `/templates?contractKind&projectId&status` · `/templates/{id}` | `ctr.template.view` | – | Mẫu + `mergeFieldsJson` | – |

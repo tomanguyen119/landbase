@@ -380,3 +380,46 @@ hạch toán, cổng khách hàng.
 **Hệ quả.** Lần đầu tiền khách nộp đi vào hệ thống – luôn qua hai người, không có số tiền nào do người dùng sửa sau khi ghi, và mọi cột tiền chỉ
 đổi qua thủ tục CSDL có điều kiện. Đảo ngược được: bảng/module mới, thủ tục và trigger `CREATE OR ALTER`; M09 chỉ thêm lời gọi qua hợp đồng.
 
+## ADR-020 – E3 lát 2: Hợp đồng mua bán M11 – mẫu, soạn, 10 kiểm tra, rà soát pháp lý, duyệt, ký tay, lịch theo HĐ (Phase 3 sprint 13)
+**Bối cảnh.** Sau ADR-019 giao dịch dừng ở `DEPOSITED`: chưa có hợp đồng, chưa có lịch thanh toán theo HĐ. 03 §2.5 thiết kế quy trình HĐ
+(soạn từ báo giá đã chấp nhận, kiểm tra nhất quán, rà soát pháp lý, duyệt, ký, hiệu lực); 02 §8 thiết kế `ctr.*`. Nhiều điểm pháp lý còn mở
+(ký số – BQ-40, người nước ngoài – BQ-35, cách trừ cọc – BQ-65, trộn mẫu DOCX) – lát này **chỉ** làm phần không phải giả định chúng.
+**Quyết định.**
+1. **Module M11 `LandBase.Modules.Contract`** (+ `.Contracts`), schema `ctr` (`ContractTemplate`, `Contract`, `ContractVersion`,
+   `ContractCheck`) sinh từ mô hình; V112 thêm quyền, trigger 51096–51101, sequence `ctr.ContractNo` và thủ tục `col.usp_MoveDepositInstallments`.
+   M11 gọi M09 qua `ISalesContracting` (đọc giao dịch/báo giá/cọc, đổi trạng thái), M06 qua `IContractScheduling` (dựng lịch từ mẫu lịch thanh
+   toán + kiểm tra trần thu), M12 qua `IPaymentSchedules.ReplaceWithContractScheduleAsync`. Không module nào chạm bảng của module khác.
+2. **Mẫu HĐ** (`/ctr/templates`): pháp chế tải tệp mẫu (qua `doc`), cùng mã ⇒ phiên bản mới; trình workflow `CONTRACT_TEMPLATE`, người lập
+   không duyệt; chỉ mẫu APPROVED còn hiệu lực mới dùng được. Mẫu đã duyệt bất biến (trigger 51098). **Chưa trộn trường tự động** – tệp HĐ
+   do người soạn lập từ mẫu và tải lên (BQ-108).
+3. **Soạn HĐ** (`ctr.contract.create`): giao dịch phải `DEPOSITED` có báo giá ACCEPTED (`CTR_DEAL_NOT_READY`); giá trị (chưa VAT, QSDĐ
+   trừ, VAT, gồm VAT, phí bảo trì) **chép từ báo giá**, không nhập tay (trigger 51096 chặn sửa). Giao dịch `DEPOSITED → CONTRACT_DRAFTING`.
+   Một HĐ đang mở mỗi giao dịch (chỉ mục duy nhất – `CTR_CONTRACT_EXISTS`). Mỗi phiên bản lưu tệp + ảnh chụp dữ liệu JSON + SHA-256, chỉ ghi
+   thêm (DENY UPDATE).
+4. **10 kiểm tra** (02 §8, chạy lại được, ghi theo lần chạy, ngày tính): PARTY_MATCH, PROPERTY_AVAILABLE, PRICE_MATCH_QUOTATION, POLICY_VALID,
+   SCHEDULE_MATCH, PAYMENT_CAPS, SALES_GATE_CONTRACT, SIGNING_AUTHORITY, FOREIGN_ELIGIBILITY, TEMPLATE_CURRENT. FAIL chặn rà soát/duyệt/ký;
+   WARN bắt buộc nhận xét pháp lý. Khách nước ngoài ⇒ **FAIL** cho đến khi có quy tắc sở hữu (BQ-35) – không giả định hạn mức.
+5. **Cách trừ cọc là quy tắc nghiệp vụ** `SAL_DEPOSIT_OFFSET` (phạm vi pháp nhân/dự án, **không có mặc định**): chưa cấu hình ⇒
+   `RULE_NOT_CONFIGURED`, không soạn/ký được. Lát này chỉ hỗ trợ `PRINCIPAL_IN_SEQUENCE` (trừ dần vào các đợt gốc theo thứ tự) – cách khác
+   ⇒ `CTR_DEPOSIT_OFFSET_UNSUPPORTED` (BQ-65).
+6. **Rà soát pháp lý** (`ctr.contract.legalreview`): người rà soát ≠ người soạn ≠ người bán (`SOD_VIOLATION`); APPROVE chạy lại kiểm tra rồi
+   trình workflow `SALE_CONTRACT`; REQUEST_CHANGES trả về DRAFT. **Duyệt** (`ctr.contract.approve`, Critical, step-up, chỉ người): người duyệt
+   ≠ người soạn, người rà soát, người bán; chốt `ApprovedVersionNo`. Ngưỡng giá trị thêm cấp CEO chưa cấu hình (BQ-106).
+7. **Ký tay, hai người:** `ctr.contract.sign.record` ghi ngày ký (≤ hôm nay, ≥ ngày duyệt), ngày hiệu lực, bản scan; **xác nhận**
+   `ctr.contract.sign.verify` (Critical, step-up, chỉ người, ≠ người ghi nhận) chạy lại kiểm tra tại ngày ký – lịch phải khớp số tiền đã duyệt
+   (`CTR_SCHEDULE_CHANGED`) – rồi trong **một transaction**: HĐ `SIGNED`, giao dịch + căn `CONTRACT_SIGNED`, cọc PAID → APPLIED, lịch cọc
+   `SUPERSEDED`, lịch `CONTRACT` mới (phiên bản +1) dựng từ mẫu lịch và trần thu tại ngày ký, đợt cọc đã thu chuyển sang (`SeqNo 0`, thủ tục
+   CSDL – ứng dụng không ghi tiền vào đợt, trigger 51100); sự kiện `Contract.Signed`. Tiêu chuẩn đối chiếu bản scan chưa quy định (BQ-109).
+8. **Thẩm quyền ký** (`core.SigningAuthority`, `/core/signing-authorities`): người lập ≠ người duyệt, không tự ủy quyền; chỉ bản ACTIVE còn
+   hiệu lực, đúng phạm vi/dự án, trong hạn mức mới qua kiểm tra SIGNING_AUTHORITY; thu hồi có lý do. Bản đã duyệt bất biến (trigger 51099).
+9. **Hủy HĐ chưa ký** (có lý do): rút workflow đang chờ, giao dịch về `DEPOSITED`.
+**Lệch so với 05/06 (có chủ ý).** Tạo HĐ là `POST /ctr/contracts` (không `/from-transaction`); sửa = `POST /contracts/{id}/versions` thay
+`PUT`; không có trạng thái `CHECKING` (kết quả kiểm tra gắn phiên bản + lần chạy); rà soát pháp lý là bước riêng `legal-review` thay
+`submit`; ký tay tách `record-signed` (S) và `verify-signed` (C, step-up) thay `mark-signed`; lịch HĐ lập khi **xác nhận ký** (không lập
+DRAFT khi duyệt) để số tiền tính tại ngày ký. Quyền mới `ctr.contract.sign.verify`; `ctr.contract.create` gồm sửa nháp và hủy (chưa tách
+`ctr.contract.update`).
+**Chưa làm.** Trộn mẫu DOCX/xem thử PDF, ký số (BQ-40), phụ lục, chấm dứt/thanh lý, chuyển nhượng, tải bản ký có audit riêng, lịch có phí bảo trì
+(BQ-110), hạn mức người nước ngoài, cổng khách hàng.
+**Hệ quả.** Từ đặt cọc tới hợp đồng có hiệu lực, mọi số tiền đều lấy từ báo giá/mẫu lịch đã duyệt, mỗi bước do người khác nhau, và việc ký
+chỉ có hiệu lực khi người thứ hai xác nhận bản ký. AI không duyệt/ký (quyền HumanOnly). Đảo ngược được: bảng/module mới, trigger/thủ tục
+`CREATE OR ALTER`; M09/M12 chỉ thêm phương thức qua hợp đồng.

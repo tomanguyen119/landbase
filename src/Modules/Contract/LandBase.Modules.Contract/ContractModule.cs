@@ -1,0 +1,56 @@
+using LandBase.Modules.Contract.Contracts;
+using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LandBase.Modules.Contract;
+
+/// <summary>M11 – registration (01 §3.1, ADR-020). Permissions as 05 §7 ctr.*; SAL_DEPOSIT_OFFSET has no default (BQ-65).</summary>
+public static class ContractModule
+{
+    public const string Code = "M11";
+
+    public const string DepositOffsetSchema =
+        """{"type":"object","required":["offsetInto"],"properties":{"offsetInto":{"enum":["PRINCIPAL_IN_SEQUENCE"]},"note":{"type":"string","maxLength":1000}}}""";
+
+    public static IEnumerable<PermissionDefinition> Permissions() =>
+    [
+        new(ContractPermissions.TemplateView, Code, "Xem mẫu hợp đồng"),
+        new(ContractPermissions.TemplateManage, Code, "Soạn, trình, bỏ, ngừng dùng mẫu hợp đồng", PermissionRisk.Sensitive),
+        new(ContractPermissions.TemplateApprove, Code, "Duyệt mẫu hợp đồng (pháp chế)", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(ContractPermissions.ContractView, Code, "Xem hợp đồng, phiên bản, kết quả kiểm tra"),
+        new(ContractPermissions.ContractCreate, Code, "Soạn hợp đồng từ giao dịch đã cọc, lập phiên bản, chuyển rà soát, hủy hợp đồng chưa ký",
+            PermissionRisk.Sensitive),
+        new(ContractPermissions.ContractCheck, Code, "Chạy 10 kiểm tra hợp đồng"),
+        new(ContractPermissions.ContractLegalReview, Code, "Rà soát pháp lý hợp đồng (không phải người soạn)", PermissionRisk.Sensitive),
+        new(ContractPermissions.ContractApprove, Code, "Duyệt hợp đồng mua bán", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(ContractPermissions.ContractSignRecord, Code, "Ghi nhận ngày ký và bản hợp đồng đã ký (ký tay)", PermissionRisk.Sensitive),
+        new(ContractPermissions.ContractSignVerify, Code, "Xác nhận bản ký khớp phiên bản đã duyệt – hợp đồng có hiệu lực, lập lịch thanh toán theo HĐ",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+    ];
+
+    public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
+    [
+        new(ContractRules.DepositOffset, "SALES", "Cách trừ tiền cọc vào lịch thanh toán hợp đồng",
+            "Tiền cọc đã nộp được trừ vào các đợt gốc theo thứ tự (PRINCIPAL_IN_SEQUENCE). Pháp chế / kế toán xác nhận (BQ-65). Chưa cấu hình thì " +
+            "không soạn / ký hợp đồng.", DepositOffsetSchema, "LEGAL_ENTITY,PROJECT", Code),
+    ];
+
+    public static void Register(IModuleRegistry registry)
+    {
+        foreach (var p in Permissions()) registry.AddPermission(p);
+        foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
+        registry.AddWorkflowDocumentType(TemplateWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(ContractWorkflowHandler.Registration);
+    }
+
+    public static IServiceCollection AddContractModule(this IServiceCollection services)
+    {
+        services.AddScoped<TemplateService>();
+        services.AddScoped<ContractChecker>();
+        services.AddScoped<ContractService>();
+        services.AddScoped<IWorkflowDocumentHandler, TemplateWorkflowHandler>();
+        services.AddScoped<IWorkflowDocumentHandler, ContractWorkflowHandler>();
+        return services;
+    }
+}

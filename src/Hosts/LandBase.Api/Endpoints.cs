@@ -131,6 +131,19 @@ internal static class CoreEndpoints
             await a.RevokeAssignmentAsync(id, aid, http.RequestAborted);
             return Envelope.Ok(http, new { id = aid, revoked = true });
         });
+        core.MapGet("/signing-authorities", async (long? userId, string? status, HttpContext http, SigningAuthorityService a) =>
+            Envelope.Ok(http, await a.ListAsync(userId, status, http.RequestAborted)));
+        core.MapGet("/signing-authorities/{id:long}", async (long id, HttpContext http, SigningAuthorityService a) =>
+            Envelope.Ok(http, await a.GetAsync(id, http.RequestAborted)));
+        core.MapPost("/signing-authorities", async (SigningAuthorityRequest body, HttpContext http, SigningAuthorityService a) =>
+        {
+            var r = await a.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/core/signing-authorities/{r.Id}", r);
+        });
+        core.MapPost("/signing-authorities/{id:long}/approve", async (long id, HttpContext http, SigningAuthorityService a) =>
+            Envelope.Ok(http, await a.ApproveAsync(id, http.RequestAborted)));
+        core.MapPost("/signing-authorities/{id:long}/revoke", async (long id, SigningAuthorityAction body, HttpContext http, SigningAuthorityService a) =>
+            Envelope.Ok(http, await a.RevokeAsync(id, body, http.RequestAborted)));
     }
 
     public sealed record AssignBody(long RoleId, JsonElement Scope, DateOnly? ValidFrom, DateOnly? ValidTo);

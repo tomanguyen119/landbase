@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 82 bảng · 399 khóa ngoại · 270 unique/index · 348 CHECK · 75 bảng có RLS
+**Tổng quan:** 86 bảng · 437 khóa ngoại · 301 unique/index · 385 CHECK · 79 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -236,7 +236,7 @@ Gán vai trò kèm phạm vi dữ liệu đa chiều ScopeJson (05 §3). RLS: te
 **Check:** `ValidTo IS NULL OR ValidFrom IS NULL OR ValidTo >= ValidFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> UserId`
 
 ### `core.SigningAuthority` <sub>biz</sub>
-Thẩm quyền ký chứng từ của pháp nhân. RLS: tenant + pháp nhân.
+Thẩm quyền ký chứng từ của pháp nhân (giấy ủy quyền): người lập ≠ người duyệt ≠ người được ủy quyền; thu hồi có lý do. RLS: tenant + pháp nhân.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -251,6 +251,12 @@ Thẩm quyền ký chứng từ của pháp nhân. RLS: tenant + pháp nhân.
 | DocumentId | bigint | ✓ |  |  |
 | ValidFrom | date |  |  |  |
 | ValidTo | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PENDING_APPROVAL' | PENDING_APPROVAL · ACTIVE · REVOKED |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| RevokedBy | bigint | ✓ |  | → `core.AppUser` |
+| RevokedAt | datetime2(3) | ✓ |  |  |
+| RevokeReason | nvarchar(1000) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -258,7 +264,7 @@ Thẩm quyền ký chứng từ của pháp nhân. RLS: tenant + pháp nhân.
 | IsDeleted | bit |  | 0 |  |
 | RowVersion | rowversion |  |  |  |
 
-**Check:** `ValidTo IS NULL OR ValidTo >= ValidFrom`; `MaxAmount IS NULL OR MaxAmount > 0`
+**Check:** `ValidTo IS NULL OR ValidTo >= ValidFrom`; `MaxAmount IS NULL OR MaxAmount > 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> UserId`; `Status = 'PENDING_APPROVAL' OR Status = 'REVOKED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'REVOKED' OR (RevokeReason IS NOT NULL AND RevokedAt IS NOT NULL)`
 
 ### `core.BusinessRuleDefinition` <sub>sys</sub>
 Định nghĩa quy tắc nghiệp vụ (đăng ký từ mã module) – ADR-005. RLS: không (danh mục toàn cục).
@@ -2075,6 +2081,153 @@ Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do b�
 **Unique:** (TenantId, SwapNo); (ToTransactionId); (FromTransactionId) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0
 
 **Check:** `FromTransactionId <> ToTransactionId`; `FromPropertyId <> ToPropertyId`; `TransferredAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR ApprovedAt IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR ToQuotationId IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`
+
+## `ctr` – Hợp đồng mua bán (lát cắt 1): mẫu HĐ được duyệt, HĐ từ giao dịch đã nộp cọc, 10 kiểm tra, rà soát pháp lý, duyệt, ký tay 4 mắt (đợt E3)
+
+### `ctr.ContractTemplate` <sub>biz</sub>
+Mẫu hợp đồng (tệp do pháp chế soạn, lưu ở doc) theo phiên bản; pháp chế duyệt qua workflow CONTRACT_TEMPLATE, người soạn ≠ người duyệt. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| TemplateCode | nvarchar(50) |  |  |  |
+| TemplateName | nvarchar(255) |  |  |  |
+| ContractKind | nvarchar(30) |  |  | SALE_APARTMENT · SALE_HOUSE · LAND_USE_TRANSFER · DEPOSIT_AGREEMENT · APPENDIX · LIQUIDATION |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| VersionNo | int |  |  |  |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| DocumentVersionNo | int |  |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · REJECTED · RETIRED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| CloseReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, TemplateCode, VersionNo)
+
+**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status NOT IN ('RETIRED','CANCELLED') OR CloseReason IS NOT NULL`
+
+### `ctr.Contract` <sub>biz</sub>
+Hợp đồng bán (SALE) của một giao dịch: giá trị chép từ báo giá đã chấp nhận (bất biến), phiên bản nội dung có SHA-256; người lập ≠ người rà soát pháp lý ≠ người duyệt; người ghi nhận ký ≠ người xác nhận. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ContractNo | nvarchar(50) |  |  |  |
+| Direction | nvarchar(30) |  | 'SALE' | SALE · PURCHASE |
+| ContractKind | nvarchar(30) |  |  | SALE_APARTMENT · SALE_HOUSE · LAND_USE_TRANSFER · DEPOSIT_AGREEMENT · APPENDIX · LIQUIDATION |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SubdivisionId | bigint |  |  | → `prj.Subdivision` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| SalesUserId | bigint |  |  | → `core.AppUser` |
+| TemplateId | bigint |  |  | → `ctr.ContractTemplate` |
+| QuotationId | bigint |  |  | → `sal.Quotation` |
+| PaymentPlanTemplateId | bigint |  |  | → `prop.PaymentPlanTemplate` |
+| ContractValueExVat | decimal(19,4) |  |  |  |
+| LandValueDeductible | decimal(19,4) |  | 0 |  |
+| VatAmount | decimal(19,4) |  |  |  |
+| MaintenanceFee | decimal(19,4) |  | 0 |  |
+| ContractValueIncVat | decimal(19,4) |  |  |  |
+| ExpectedSignDate | date |  |  |  |
+| SignerUserId | bigint |  |  | → `core.AppUser` |
+| CurrentVersionNo | int |  | 1 |  |
+| ApprovedVersionNo | int | ✓ |  |  |
+| LastCheckRunNo | int |  | 0 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · CHECKING · LEGAL_REVIEW · PENDING_APPROVAL · APPROVED · SENT_FOR_SIGNING · SIGNED · LIQUIDATED · TERMINATED · CANCELLED |
+| LegalReviewedBy | bigint | ✓ |  | → `core.AppUser` |
+| LegalReviewedAt | datetime2(3) | ✓ |  |  |
+| LegalReviewNote | nvarchar(2000) | ✓ |  |  |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| SignatureMethod | nvarchar(30) | ✓ |  | WET · DIGITAL |
+| SignedDate | date | ✓ |  |  |
+| EffectiveDate | date | ✓ |  |  |
+| SignedDocumentId | bigint | ✓ |  | → `doc.Document` |
+| SignedRecordedBy | bigint | ✓ |  | → `core.AppUser` |
+| SignedRecordedAt | datetime2(3) | ✓ |  |  |
+| SignedVerifiedBy | bigint | ✓ |  | → `core.AppUser` |
+| SignedVerifiedAt | datetime2(3) | ✓ |  |  |
+| CancelReason | nvarchar(1000) | ✓ |  |  |
+| CancelledAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ContractNo); (TransactionId) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
+
+**Check:** `ContractValueExVat > 0`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `LandValueDeductible >= 0`; `ContractValueIncVat = ContractValueExVat + VatAmount`; `CurrentVersionNo >= 1`; `LegalReviewedBy IS NULL OR LegalReviewedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR LegalReviewedBy IS NULL OR ApprovedBy <> LegalReviewedBy`; `SignedVerifiedBy IS NULL OR SignedVerifiedBy <> SignedRecordedBy`; `Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedVersionNo IS NOT NULL)`; `Status <> 'SIGNED' OR (SignedDate IS NOT NULL AND SignedDocumentId IS NOT NULL AND SignedVerifiedBy IS NOT NULL AND SignatureMethod IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`
+
+### `ctr.ContractVersion` <sub>biz</sub>
+Phiên bản nội dung HĐ (tệp ở doc + ảnh chụp dữ liệu), SHA-256 trên cả hai; bất biến – sửa = phiên bản mới. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ContractId | bigint |  |  | → `ctr.Contract` |
+| VersionNo | int |  |  |  |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| DocumentVersionNo | int |  |  |  |
+| SnapshotJson | nvarchar(max) |  |  | JSON |
+| ContentSha256 | varbinary(32) |  |  |  |
+| ChangeNote | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ContractId, VersionNo)
+
+**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `DATALENGTH(ContentSha256) = 32`
+
+### `ctr.ContractCheck` <sub>biz</sub>
+Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (chỉ ghi thêm). FAIL chặn rà soát/duyệt/ký. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ContractId | bigint |  |  | → `ctr.Contract` |
+| VersionNo | int |  |  |  |
+| RunNo | int |  |  |  |
+| CheckCode | nvarchar(50) |  |  |  |
+| Result | nvarchar(30) |  |  | PASS · WARN · FAIL |
+| Message | nvarchar(1000) |  |  |  |
+| DetailJson | nvarchar(max) | ✓ |  | JSON |
+| CheckedByType | nvarchar(30) |  | 'SYSTEM' | SYSTEM · USER · AI_AGENT |
+| CheckedById | bigint | ✓ |  |  |
+| AsOfDate | date |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ContractId, RunNo, CheckCode)
 
 ## `pay` – Tiền vào (lát cắt 1): phiếu thu lập – xác nhận hai người; số đã phân bổ chỉ đổi qua thủ tục CSDL (đợt E3)
 

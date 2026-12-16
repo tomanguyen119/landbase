@@ -113,3 +113,42 @@ public interface IDepositCollection
 {
     Task<DepositCollectionResult> ApplyCollectedAsync(long depositId, CancellationToken ct = default);
 }
+
+/// <summary>The accepted quotation of a deal: the values a sale contract is drafted from (03 §2.7 – the contract never re-prices).</summary>
+public sealed record SalesQuotationInfo(long Id, string QuotationNo, long PaymentPlanTemplateId, decimal PriceExVat, decimal DiscountTotal,
+    decimal NetPriceExVat, decimal LandValueDeductible, decimal VatAmount, decimal MaintenanceFee, decimal TotalPrice, DateOnly? ExpectedSignDate,
+    DateTime? AcceptedAt);
+
+public sealed record SalesPartyInfo(long CustomerId, string PartyRole, decimal? OwnershipPct);
+
+public sealed record SalesDepositInfo(long Id, string DepositNo, decimal Amount, decimal PaidAmount, string Status);
+
+/// <summary>Everything M11 needs to draft and check a sale contract for a transaction.</summary>
+public sealed record SalesDealInfo(long TransactionId, string TransactionNo, long LegalEntityId, long ProjectId, long SubdivisionId, long PropertyId,
+    long PrimaryCustomerId, long SalesUserId, string Status, bool IsActive, long? ContractId, SalesQuotationInfo? AcceptedQuotation,
+    IReadOnlyList<SalesPartyInfo> Parties, IReadOnlyList<SalesDepositInfo> Deposits)
+{
+    /// <summary>Money collected on deposits that are PAID (and so will be offset into the contract schedule).</summary>
+    public decimal DepositsPaid => Deposits.Where(d => d.Status == "PAID").Sum(d => d.PaidAmount);
+}
+
+/// <summary>
+/// The transaction side of a sale contract (M11 → M09, ADR-020). Each call runs in the caller's database transaction and moves only M09's own
+/// rows (transaction, deposits, history, the property's sales status through IPropertyStatusService).
+/// </summary>
+public interface ISalesContracting
+{
+    Task<SalesDealInfo?> GetDealAsync(long transactionId, CancellationToken ct = default);
+
+    /// <summary>DEPOSITED → CONTRACT_DRAFTING (a contract draft exists). Throws SAL_TRANSACTION_STALE when the deal is not DEPOSITED.</summary>
+    Task StartDraftingAsync(long transactionId, long contractId, string contractNo, CancellationToken ct = default);
+
+    /// <summary>CONTRACT_DRAFTING → DEPOSITED (the draft was cancelled).</summary>
+    Task StopDraftingAsync(long transactionId, long contractId, string reason, CancellationToken ct = default);
+
+    /// <summary>
+    /// The signed contract was verified: transaction CONTRACT_DRAFTING → CONTRACT_SIGNED (ContractId set), PAID deposits → APPLIED, property
+    /// DEPOSITED → CONTRACT_SIGNED. Throws SAL_TRANSACTION_STALE or the property status error.
+    /// </summary>
+    Task MarkSignedAsync(long transactionId, long contractId, string contractNo, CancellationToken ct = default);
+}

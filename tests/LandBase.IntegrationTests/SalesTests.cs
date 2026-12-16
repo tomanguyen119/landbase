@@ -23,7 +23,7 @@ namespace LandBase.IntegrationTests;
 /// below the application.
 /// </summary>
 [Collection(SqlCollection.Name)]
-public sealed class SalesTests(SqlFixture db)
+public sealed partial class SalesTests(SqlFixture db)
 {
     private const string Skip_ = $"{SqlFixture.EnvVar} not set";
     private ApiFactory Api => db.Api;
