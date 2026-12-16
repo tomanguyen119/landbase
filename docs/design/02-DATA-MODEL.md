@@ -1,0 +1,241 @@
+# 02 – Mô hình dữ liệu (Nền tảng + đợt E1–E3)
+
+> Phase 2 – System Design · 16/12/2026. Phạm vi chi tiết: thay đổi nền tảng (`core`) và các schema `prj`, `lgl` (tối thiểu), `prop`, `crm`,
+> `sal`, `ctr` (phía bán), `col`/`pay`. Các schema đợt E4–E9 chỉ ở mức danh sách bảng (Phase 1 `DATABASE_ANALYSIS §3.1`) và sẽ được thiết kế
+> chi tiết trước đợt tương ứng.
+> Tài liệu này là đặc tả cho `database/model/landbase.model.mjs` (Phase 3) – generator sinh DDL, rollback và danh mục bảng từ đó.
+
+## 1. Quy ước
+
+### 1.1. DSL cột (kế thừa ConBase)
+`"Tên kiểu[?] [=mặc định] [>schema.Bảng]"` · `?` nullable · `>` khóa ngoại (tự tạo chỉ mục) · Kiểu: `id` bigint · `int` · `smallint` · `bit` ·
+`date` · `dt` datetime2(3) UTC · `money` decimal(19,4) · `qty` decimal(19,6) · `pct` decimal(9,4) (0–100) · `code` nvarchar(50) ·
+`name` nvarchar(255) · `strN` · `text` nvarchar(max) · `json` nvarchar(max) + `CHECK ISJSON()=1` · `binN` varbinary(N) · `enum(A,B)` nvarchar(30)+CHECK.
+
+### 1.2. Loại bảng & cột chuẩn (đổi so với ConBase: `CompanyId` → `LegalEntityId`)
+
+| Loại | Cột chuẩn | RLS |
+|---|---|---|
+| `biz` | `Id, TenantId, LegalEntityId, CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted, RowVersion` | tenant + pháp nhân |
+| `ten` | như `biz` không có `LegalEntityId` | tenant |
+| `line` | `Id, TenantId, CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, RowVersion` + khóa cha | tenant (+ pháp nhân qua cha ở ứng dụng) |
+| `log` | `Id, TenantId, CreatedAt` – append-only (DENY UPDATE/DELETE cho principal runtime) | tenant |
+| `sys` | `Id` – danh mục toàn cục | – |
+
+- Unique trên bảng có `IsDeleted` luôn lọc `WHERE IsDeleted = 0`.
+- Bảng có vòng đời có `Status` (enum + CHECK); chuyển trạng thái chỉ qua service sở hữu (máy trạng thái ở `03-BUSINESS-PROCESSES.md`).
+- Bảng cấu hình có phiên bản dùng bộ cột: `VersionNo int, EffectiveFrom dt, EffectiveTo dt?, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,ACTIVE,SUPERSEDED,REJECTED,RETIRED)`,
+  `ApprovedBy id? >core.AppUser, ApprovedAt dt?`. Bản ghi `APPROVED/ACTIVE` **bất biến** (service từ chối UPDATE; sửa = phiên bản mới).
+- Dữ liệu cá nhân nhạy cảm: cột `*Enc bin(…)` (AES-256-GCM, khóa theo tenant, `IDataProtector`) + `*Hash bin32` (HMAC-SHA256 trên giá trị
+  chuẩn hóa, khóa riêng) để tìm kiếm/chống trùng + `*Masked str` để hiển thị mặc định.
+
+## 2. Thay đổi nền tảng – schema `core`
+
+| Bảng | Loại | Cột (ngoài cột chuẩn) | Ràng buộc / ghi chú |
+|---|---|---|---|
+| `LegalEntity` | ten | `LegalEntityCode code, LegalName name, ShortName str100?, TaxCode str20?, EnterpriseRegNo str50?, RegisteredAddress str500?, LegalRepName str150?, LegalRepTitle str100?, BaseCurrencyCode str3='VND', EntityType enum(HOLDING,PROJECT_COMPANY,DISTRIBUTION,OPERATIONS,CONSTRUCTION,OTHER), IsDeveloper bit=0, HasForeignInvestment bit=0, AccountingRegime enum(TT99)='TT99', Status enum(ACTIVE,INACTIVE)` | U(TenantId, LegalEntityCode); U(TenantId, TaxCode) lọc NOT NULL. Thay `core.Company` của ConBase. `HasForeignInvestment` được quy tắc trần thu tham chiếu (BQ-16) |
+| `LegalEntityOwnership` | ten | `ParentEntityId id >core.LegalEntity, ChildEntityId id >core.LegalEntity, OwnershipPct pct, VotingPct pct, ConsolidationMethod enum(FULL,EQUITY,NONE), EffectiveFrom date, EffectiveTo date?` | CHECK Parent≠Child; không chồng hiệu lực (service); phục vụ hợp nhất (E8) |
+| `SigningAuthority` | biz | `UserId id >core.AppUser, DocumentScope enum(SALE_CONTRACT,DEPOSIT_AGREEMENT,PURCHASE_CONTRACT,ALL), MaxAmount money?, ProjectId id? >prj.Project, AuthorizationDocNo str100?, DocumentId id? >doc.Document, ValidFrom date, ValidTo date?` | Ai được ký HĐ của pháp nhân nào (Phase 1 §3.2) |
+| `UserLegalEntity` | line | `UserId id >core.AppUser, LegalEntityId id >core.LegalEntity, IsDefault bit=0` | Thay `core.UserCompany` |
+| `AppUser` (sửa) | ten | thêm `UserType enum(INTERNAL,AGENCY,CUSTOMER,VENDOR,SYSTEM)`, `PartnerId id?` (AGENCY/VENDOR), `CustomerId id?` (CUSTOMER) | CHECK: AGENCY/VENDOR ⇒ PartnerId NOT NULL; CUSTOMER ⇒ CustomerId NOT NULL |
+| `RoleAssignment` (sửa) | ten | bỏ `ScopeType/CompanyId/BranchId/ProjectId` đơn lẻ → `ScopeJson json` (tập điều kiện đa chiều, xem 05-AUTHORIZATION) + cột chỉ mục hóa `ScopeLegalEntityId id?`, `ScopeProjectId id?` | Hiệu lực `ValidFrom/ValidTo` giữ nguyên |
+| `BusinessRuleDefinition` | sys | `RuleCode code, Category enum(LEGAL,TAX,ACCOUNTING,SALES,COLLECTION,CRM,SYSTEM), Name name, Description text, ValueSchemaJson json, AllowedScopes str200, OwnerModule code, BlockingWhenMissing bit=1` | U(RuleCode). Đăng ký từ mã module khi khởi động |
+| `BusinessRuleVersion` | ten | `DefinitionId id >core.BusinessRuleDefinition, ScopeLegalEntityId id?, ScopeProjectId id?, ScopePropertyTypeId id?, ScopeTransactionKind code?, ValueJson json, LegalReference str500?, VersionNo int, EffectiveFrom date, EffectiveTo date?, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,RETIRED), ApprovedBy id?, ApprovedAt dt?, ChangeNote str1000?` | Giải quyết: phạm vi cụ thể nhất thắng, hiệu lực tại **ngày nghiệp vụ** (vd ngày ký HĐ); workflow `BUSINESS_RULE`; người lập ≠ người duyệt |
+| `BusinessRuleEvaluation` | log | `RuleCode code, VersionId id?, ContextJson json, ResultJson json, EntityType code, EntityId id` | Bằng chứng: quy tắc nào, phiên bản nào đã áp cho chứng từ nào |
+| `OutboxMessage` / `InboxMessage` | log | (kế thừa ConBase) + `CorrelationId guid, EventVersion int` | Inbox U(Handler, EventId) chống xử lý trùng |
+
+### 2.1. Danh mục mã quy tắc khởi tạo (giá trị do người có thẩm quyền nhập – ADR-005)
+
+| RuleCode | Lược đồ giá trị (tóm tắt) | BQ |
+|---|---|---|
+| `SAL_GATE_REQUIREMENTS` | `{ HOLD:[reqCode…], DEPOSIT:[…], CONTRACT:[…] }` theo loại SP | BQ-10 |
+| `SAL_HOLD_POLICY` | `{ durationHours, maxActivePerSale, maxActivePerAgency, allowMoney:false, queueEnabled }` | BQ-12, BQ-36 |
+| `SAL_DEPOSIT_POLICY` | `{ maxPctOfPrice?, daysToSignContract, forfeitRule }` | BQ-12, BQ-17 |
+| `SAL_FOREIGN_OWNERSHIP` | `{ eligible:bool, maxPctPerBuilding?, maxUnitsPerArea? }` | BQ-35 |
+| `SAL_DISCOUNT_APPROVAL` | `[ {maxPct, approverRole} … ]` | BQ-15 |
+| `COL_PAYMENT_CAPS` | `{ firstPaymentMaxPct, beforeHandoverMaxPct, beforeCertificateMaxPct, depositCountsInFirst:bool, maintenanceFeeExcluded:bool, basis:"PRICE_EX_VAT"|"TOTAL" }` | BQ-16, BQ-17 |
+| `COL_LATE_INTEREST` | `{ method:"FIXED"|"REFERENCE_RATE", annualRatePct?, referenceRateCode?, spreadPct?, dayCount:"ACT/365", graceDays, capPctOfOverdue? }` | BQ-18 |
+| `COL_MILESTONE_REVOCATION` | `{ action:"ALERT_ONLY" }` | BQ-19 |
+| `PRICE_ROUNDING` | `{ currency:"VND", decimals:0, mode:"AWAY_FROM_ZERO", level:"LINE"|"TOTAL" }` | – |
+| `TAX_VAT` | `{ ratePct, landDeductionMethod, invoiceTiming:"ON_COLLECTION" }` | BQ-20, BQ-28 |
+| `TAX_CIT_PREPAY` | `{ pctOfCollection, period:"QUARTER" }` | BQ-29 |
+| `MAINTENANCE_FUND` | `{ pctOfPriceExVat, collectedAtInstallment:"HANDOVER" }` | BQ-21 |
+| `CRM_CUSTOMER_PROTECTION` | `{ matchKeys:["PHONE","NATIONAL_ID"], protectionDays, requireInteractionWithinDays }` | BQ-30 |
+
+## 3. Schema `prj` – Dự án (M04, đợt E1)
+
+| Bảng | Loại | Cột | Ràng buộc |
+|---|---|---|---|
+| `Project` | biz | `ProjectCode code, ProjectName name, ShortName str100?, ProjectType enum(RESIDENTIAL_APARTMENT,LANDED_HOUSING,LAND_PLOTS,MIXED_USE,RESORT,COMMERCIAL,INDUSTRIAL,OTHER), ProvinceCode str10, WardCode str10?, Address str500?, LandAreaM2 qty?, GrossFloorAreaM2 qty?, PlannedUnits int?, ProjectDirectorUserId id? >core.AppUser, StartDate date?, ExpectedHandoverDate date?, Status enum(PLANNING,PRE_DEVELOPMENT,UNDER_CONSTRUCTION,SELLING,HANDING_OVER,COMPLETED,SUSPENDED,CANCELLED)='PLANNING', Description text?` | U(TenantId, ProjectCode). `LegalEntityId` = pháp nhân CĐT. Không xóa khi đã có sản phẩm/giao dịch |
+| `ProjectParticipant` | line | `ProjectId id >prj.Project, LegalEntityId id? >core.LegalEntity, PartnerId id? >core.Partner, ParticipationType enum(CO_DEVELOPER,BCC_PARTNER,JV_PARTNER,INVESTOR), SharePct pct?, ValidFrom date, ValidTo date?` | BQ-02; CHECK đúng một trong LegalEntityId/PartnerId |
+| `ProjectPhase` | biz | `ProjectId id >prj.Project, PhaseCode code, PhaseName name, SortOrder int=0, PlannedStart date?, PlannedEnd date?, Status enum(PLANNED,ACTIVE,COMPLETED,CANCELLED)` | U(ProjectId, PhaseCode) |
+| `Subdivision` | biz | `ProjectId id >prj.Project, PhaseId id? >prj.ProjectPhase, ParentSubdivisionId id? >prj.Subdivision, SubdivisionCode code, SubdivisionName name, SubdivisionType enum(ZONE,BLOCK,TOWER,STREET,FLOOR_GROUP,OTHER), FloorsAbove smallint?, FloorsBelow smallint?, LandAreaM2 qty?, SortOrder int=0, SalesGateLevel enum(CLOSED,HOLD,DEPOSIT,CONTRACT)='CLOSED', SalesGateChangedAt dt?, Status enum(ACTIVE,INACTIVE)` | U(ProjectId, SubdivisionCode); cây không vòng (service). `SalesGateLevel` chỉ do M05 cập nhật (§4) |
+| `Milestone` | biz | `ProjectId id >prj.Project, PhaseId id?, SubdivisionId id? >prj.Subdivision, MilestoneCode code, MilestoneName name, MilestoneType enum(LEGAL,CONSTRUCTION,SALES,HANDOVER,FINANCIAL), PlannedDate date?, ForecastDate date?, ActualDate date?, Status enum(PLANNED,REPORTED,CONFIRMED,REVOKED)='PLANNED', ReportedBy id?, ConfirmedBy id?, ConfirmedAt dt?, RevokedReason str1000?, EvidenceDocumentId id? >doc.Document` | U(ProjectId, SubdivisionId, MilestoneCode). CHECK `ConfirmedBy <> ReportedBy` (4 mắt). `CONFIRMED` phát `Milestone.Confirmed` → kích hoạt đợt thanh toán |
+| `MilestoneHistory` | log | `MilestoneId id, FromStatus, ToStatus, ActualDate date?, ChangedBy id, Reason str1000?` | |
+| `ProjectMember` | line | `ProjectId id >prj.Project, UserId id >core.AppUser, ProjectRole code, ValidFrom date, ValidTo date?` | Phục vụ phạm vi `ASSIGNED_PROJECTS` |
+
+## 4. Schema `lgl` – Pháp lý tối thiểu cho Sales Gate (M05, đợt E1)
+
+| Bảng | Loại | Cột | Ràng buộc |
+|---|---|---|---|
+| `LegalDocumentType` | ten | `TypeCode code, TypeName name, Category enum(INVESTMENT,LAND,PLANNING,CONSTRUCTION,ENVIRONMENT,FIRE,SALES_ELIGIBILITY,GUARANTEE,CERTIFICATE,OTHER), HasExpiry bit=0` | U(TenantId, TypeCode) |
+| `LegalDocument` | biz | `ProjectId id >prj.Project, SubdivisionId id? >prj.Subdivision, TypeId id >lgl.LegalDocumentType, DocumentNo str100, IssuedBy str255, IssuedDate date, EffectiveFrom date?, ExpiryDate date?, Summary str2000?, DocumentId id >doc.Document, Status enum(DRAFT,VERIFIED,EXPIRED,SUPERSEDED,REVOKED)='DRAFT', VerifiedBy id?, VerifiedAt dt?, SupersededById id? >lgl.LegalDocument` | CHECK `VerifiedBy <> CreatedBy`. AI trích xuất chỉ tạo DRAFT |
+| `SalesGateCheck` | biz | `SubdivisionId id >prj.Subdivision, GateLevel enum(HOLD,DEPOSIT,CONTRACT), RequirementCode code, LegalDocumentId id? >lgl.LegalDocument, Status enum(PENDING,SATISFIED,NOT_APPLICABLE,REJECTED)='PENDING', PreparedBy id?, PreparedAt dt?, ConfirmedBy id?, ConfirmedAt dt?, Note str2000?` | U(SubdivisionId, GateLevel, RequirementCode). CHECK `ConfirmedBy <> PreparedBy`. Danh mục yêu cầu lấy từ `SAL_GATE_REQUIREMENTS` |
+| `SalesGateDecision` | biz | `SubdivisionId id, FromLevel, ToLevel, Status enum(PENDING_APPROVAL,APPROVED,REJECTED,CANCELLED), RuleVersionId id >core.BusinessRuleVersion, ChecksSnapshotJson json, Reason str2000?` | Mở/đóng cổng qua workflow `SALES_GATE` (BQ-11). Chỉ khi APPROVED mới cập nhật `prj.Subdivision.SalesGateLevel`. **Không có công cụ AI nào ghi bảng này** |
+
+Quy tắc: cổng chỉ mở tới mức L khi mọi yêu cầu của mọi mức ≤ L là `SATISFIED/NOT_APPLICABLE`; tài liệu căn cứ hết hạn → job quét tạo
+`SalesGateDecision` đóng cổng chờ duyệt + cảnh báo (không tự đóng ⇒ BQ-38 – cần xác nhận có tự đóng hay không).
+
+## 5. Schema `prop` – Sản phẩm, bảng giá, chính sách (M06, đợt E1)
+
+| Bảng | Loại | Cột | Ràng buộc |
+|---|---|---|---|
+| `PropertyType` | ten | `TypeCode code, TypeName name, Category enum(APARTMENT,SHOPHOUSE,TOWNHOUSE,VILLA,LAND_PLOT,OFFICETEL,CONDOTEL,COMMERCIAL_UNIT,PARKING,OTHER), IsResidential bit, DefaultAreaBasis enum(NET,GROSS,LAND,FLOOR,LUMPSUM)` | U(TenantId, TypeCode) |
+| `Property` | biz | `ProjectId id >prj.Project, PhaseId id? >prj.ProjectPhase, SubdivisionId id >prj.Subdivision, PropertyCode code, PropertyTypeId id >prop.PropertyType, FloorNo str10?, UnitNo str20?, Direction enum(N,S,E,W,NE,NW,SE,SW)?, ViewDescription str255?, Bedrooms smallint?, Bathrooms smallint?, NetAreaM2 qty?, GrossAreaM2 qty?, LandAreaM2 qty?, ConstructionAreaM2 qty?, FloorAreaM2 qty?, PriceAreaBasis enum(NET,GROSS,LAND,FLOOR,LUMPSUM), LandUseTerm enum(LONG_TERM,FIXED_TERM)?, LandUseExpiry date?, ConstructionStatus enum(NOT_STARTED,UNDER_CONSTRUCTION,COMPLETED)='NOT_STARTED', SalesStatus enum(NOT_RELEASED,AVAILABLE,LOCKED,HOLD,BOOKED,DEPOSITED,CONTRACT_PENDING,SOLD,HANDED_OVER,CERTIFIED)='NOT_RELEASED', ActiveTransactionId id?, LockReason str500?, LockedBy id?, ForeignBuyerEligible bit=1, AttributesJson json?, GeoJson text?` | U(ProjectId, PropertyCode). Chỉ mục (ProjectId, SubdivisionId, SalesStatus) INCLUDE(PropertyTypeId, NetAreaM2). `SalesStatus/ActiveTransactionId` chỉ `PropertyStatusService` ghi, trong cùng transaction với `sal.Transaction` (ADR-004). CHECK ít nhất một diện tích > 0 khi `PriceAreaBasis <> LUMPSUM` |
+| `PropertyStatusHistory` | log | `PropertyId id, FromStatus code, ToStatus code, TransactionId id?, Reason str500?, ChangedBy id` | Append-only |
+| `PriceList` | biz | `ProjectId id >prj.Project, PriceListCode code, PriceListName name, SubdivisionId id? >prj.Subdivision, CurrencyCode str3='VND', Status enum(ACTIVE,INACTIVE)` | U(ProjectId, PriceListCode) |
+| `PriceListVersion` | biz | `PriceListId id >prop.PriceList, VersionNo int, EffectiveFrom dt, EffectiveTo dt?, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,ACTIVE,SUPERSEDED,REJECTED)='DRAFT', ApprovedBy id?, ApprovedAt dt?, PricingNote str2000?, LineCount int=0, TotalValueExVat money=0` | U(PriceListId, VersionNo). Tối đa một `ACTIVE`/PriceList (unique lọc). Workflow `PRICE_LIST` |
+| `PriceListLine` | line | `PriceListVersionId id >prop.PriceListVersion, PropertyId id >prop.Property, UnitPriceExVat money?, PriceExVat money, LandValueDeductible money=0, VatBase money, VatAmount money, PriceIncVat money, MaintenanceFee money=0, TotalPrice money, FactorsJson json?` | U(VersionId, PropertyId). CHECK `PriceIncVat = PriceExVat + VatAmount`, `TotalPrice = PriceIncVat + MaintenanceFee`, `VatBase = PriceExVat - LandValueDeductible`, mọi số ≥ 0. Tính bởi `PriceCalculator` theo `TAX_VAT`, `MAINTENANCE_FUND`, `PRICE_ROUNDING` (snapshot phiên bản quy tắc trong `core.BusinessRuleEvaluation`) |
+| `PriceFactor` | biz | `ProjectId id, FactorCode code, FactorType enum(FLOOR,DIRECTION,VIEW,CORNER,POSITION,OTHER), MatchJson json, Coefficient qty, Status` | Hỗ trợ lập bảng giá; giá cuối luôn được duyệt theo dòng |
+| `SalesPolicy` | biz | `ProjectId id >prj.Project, PolicyCode code, PolicyName name, PolicyType enum(DISCOUNT,GIFT,INTEREST_SUPPORT,LEASEBACK,PAYMENT_METHOD,LOYALTY,INTERNAL,OTHER), VersionNo int, EffectiveFrom dt, EffectiveTo dt?, Priority int=100, Stackable bit=0, StackGroup code?, ConditionJson json, CalculationJson json, MaxValuePct pct?, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,RETIRED,REJECTED)` | U(ProjectId, PolicyCode, VersionNo). Workflow `SALES_POLICY`. Ngôn ngữ điều kiện/tính toán đặc tả ở `03 §5` (không thực thi mã) |
+| `PaymentPlanTemplate` | biz | `ProjectId id >prj.Project, PlanCode code, PlanName name, PlanType enum(STANDARD,FAST,BANK_LOAN,CUSTOM), VersionNo int, EffectiveFrom dt, EffectiveTo dt?, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,RETIRED,REJECTED)` | U(ProjectId, PlanCode, VersionNo). Kiểm tra `COL_PAYMENT_CAPS` khi trình duyệt |
+| `PaymentPlanTemplateLine` | line | `TemplateId id >prop.PaymentPlanTemplate, SeqNo smallint, LineName str255, TriggerType enum(ON_SIGNING,DAYS_AFTER_SIGNING,FIXED_DATE,MILESTONE,ON_HANDOVER,ON_CERTIFICATE), DaysOffset int?, FixedDate date?, MilestoneCode code?, BasisType enum(PCT_OF_PRICE_EX_VAT,PCT_OF_PRICE_INC_VAT,FIXED_AMOUNT,MAINTENANCE_FEE,REMAINDER), Pct pct?, Amount money?, Component enum(PRINCIPAL,MAINTENANCE_FEE,CERTIFICATE_FEE,OTHER)='PRINCIPAL', GraceDays smallint=0` | U(TemplateId, SeqNo). CHECK theo `TriggerType` (MILESTONE ⇒ MilestoneCode NOT NULL…); đúng một dòng `REMAINDER` cho Component PRINCIPAL |
+
+## 6. Schema `crm` – Khách hàng (M08, đợt E2)
+
+| Bảng | Loại | Cột | Ràng buộc |
+|---|---|---|---|
+| `Customer` | ten | `CustomerCode code, CustomerType enum(INDIVIDUAL,ORGANIZATION), FullName name, FullNameNormalized name, DateOfBirthEnc bin64?, Gender enum(M,F,O)?, NationalityCode str2?, IsForeigner bit=0, TaxCode str20?, PartnerId id? >core.Partner, OwnerUserId id? >core.AppUser, OwnerAgencyPartnerId id? >core.Partner, ProtectedUntil dt?, SegmentCode code?, SourceChannel code?, Status enum(ACTIVE,INACTIVE,MERGED,ANONYMIZED)='ACTIVE', MergedIntoCustomerId id? >crm.Customer` | U(TenantId, CustomerCode). Customer cấp tenant (dùng chung giữa pháp nhân) nhưng **chỉ nhìn thấy qua `CustomerEntityLink` + phạm vi** (BQ-37). `PartnerId` tạo khi cần công nợ/kế toán |
+| `CustomerIdentity` | line | `CustomerId id >crm.Customer, IdType enum(CCCD,CMND,PASSPORT,BUSINESS_REG,OTHER), IdNumberEnc bin128, IdNumberHash bin32, IdNumberMasked str30, IssuedDate date?, IssuedPlace str255?, ExpiryDate date?, IsPrimary bit=0, VerifiedBy id?, VerifiedAt dt?, DocumentId id? >doc.Document` | U(TenantId, IdType, IdNumberHash). Xem đầy đủ cần `crm.customer.pii.view` + step-up + audit |
+| `CustomerContactPoint` | line | `CustomerId id >crm.Customer, Channel enum(PHONE,EMAIL,ZALO,ADDRESS), AddressType enum(PERMANENT,CONTACT,BILLING)?, ValueEnc bin1024, ValueHash bin32, ValueMasked str255, IsPrimary bit=0, IsVerified bit=0` | Chỉ mục (TenantId, Channel, ValueHash). SĐT chuẩn hóa E.164 trước khi băm |
+| `CustomerEntityLink` | line | `CustomerId id >crm.Customer, LegalEntityId id >core.LegalEntity, LinkReason enum(LEAD,OPPORTUNITY,TRANSACTION,SERVICE,IMPORT), FirstLinkedAt dt` | U(CustomerId, LegalEntityId) |
+| `Consent` | ten | `CustomerId id >crm.Customer, PurposeCode code, PolicyVersion str20, Granted bit, Channel enum(WEB_FORM,PAPER,APP,CALL_RECORDED,OTHER), EvidenceDocumentId id?, GrantedAt dt, WithdrawnAt dt?, WithdrawnChannel code?` | Không sửa: rút đồng ý = cập nhật `WithdrawnAt` một lần (service), lịch sử ở AuditLog. BQ-31 |
+| `Lead` | biz | `LeadCode code, ProjectId id? >prj.Project, CustomerId id? >crm.Customer, FullName name, PhoneEnc bin256?, PhoneHash bin32?, PhoneMasked str30?, EmailEnc bin512?, EmailHash bin32?, SourceChannel enum(WEBSITE,FACEBOOK,ZALO,GOOGLE,TIKTOK,EVENT,REFERRAL,AGENCY,WALK_IN,HOTLINE,IMPORT,OTHER), CampaignId id?, AgencyPartnerId id? >core.Partner, UtmJson json?, InterestJson json?, Score int?, ScoreModelVersion str20?, AssignedUserId id?, AssignedAt dt?, Status enum(NEW,CONTACTING,QUALIFIED,UNQUALIFIED,CONVERTED,DUPLICATE,LOST)='NEW', DuplicateOfLeadId id?, ExternalSource code?, ExternalRef str200?` | U(TenantId, ExternalSource, ExternalRef) lọc NOT NULL – nhập lead idempotent. Chỉ mục (TenantId, PhoneHash). `CampaignId` FK tới `mkt.Campaign` khi có E4 |
+| `Opportunity` | biz | `OpportunityCode code, CustomerId id >crm.Customer, ProjectId id >prj.Project, OwnerUserId id, AgencyPartnerId id?, Stage enum(NEW,NEEDS_IDENTIFIED,SITE_VISIT,NEGOTIATION,HOLD,DEPOSIT,WON,LOST)='NEW', ExpectedValue money?, ExpectedCloseDate date?, LostReasonCode code?, TransactionId id?` | |
+| `Activity` | biz | `CustomerId id?, LeadId id?, OpportunityId id?, ActivityType enum(CALL,MEETING,SITE_VISIT,ZALO,EMAIL,SMS,NOTE,TASK), Subject str255, Content text?, DueAt dt?, DoneAt dt?, OwnerUserId id, OutcomeCode code?, Source enum(USER,SYSTEM,AI_PROPOSAL)='USER', AiProposalId id?` | CHECK ít nhất một trong Customer/Lead/Opportunity |
+| `DuplicateCandidate` | ten | `EntityType enum(LEAD,CUSTOMER), LeftId id, RightId id, MatchKeys str200, Score pct, Status enum(OPEN,MERGED,DISMISSED)='OPEN', ResolvedBy id?, ResolvedAt dt?` | U(EntityType, LeftId, RightId), CHECK LeftId < RightId |
+| `CustomerMerge` | log | `SurvivorId id, MergedId id, FieldDecisionsJson json, MergedBy id` | Gộp có lịch sử, không xóa |
+
+## 7. Schema `sal` – Bán hàng (M09, đợt E2)
+
+| Bảng | Loại | Cột | Ràng buộc |
+|---|---|---|---|
+| `Transaction` | biz | `TransactionNo code, ProjectId id >prj.Project, SubdivisionId id >prj.Subdivision, PropertyId id >prop.Property, PrimaryCustomerId id >crm.Customer, SalesChannel enum(DIRECT,AGENCY), AgencyPartnerId id? >core.Partner, SalesUserId id >core.AppUser, OpportunityId id?, Status enum(HOLD,BOOKED,DEPOSITED,CONTRACT_DRAFTING,CONTRACT_SIGNED,HANDED_OVER,CERTIFIED,COMPLETED,EXPIRED,RELEASED,CANCELLED,TERMINATED,SWAPPED_OUT), IsActive bit, StatusChangedAt dt, PriceListLineId id? >prop.PriceListLine, AcceptedQuotationId id?, ContractId id?, SwappedFromTransactionId id? >sal.Transaction, CurrencyCode str3='VND', CloseReason str1000?` | U(TenantId, TransactionNo). **U(PropertyId) WHERE IsActive = 1 AND IsDeleted = 0** (ADR-004). CHECK `IsActive = CASE WHEN Status IN ('EXPIRED','RELEASED','CANCELLED','TERMINATED','SWAPPED_OUT') THEN 0 ELSE 1 END`. CHECK `SalesChannel='AGENCY' ⇔ AgencyPartnerId IS NOT NULL` |
+| `TransactionStatusHistory` | log | `TransactionId id, FromStatus, ToStatus, Reason str1000?, ChangedBy id, SourceType code?, SourceId id?` | |
+| `TransactionParty` | line | `TransactionId id >sal.Transaction, CustomerId id >crm.Customer, PartyRole enum(BUYER,CO_BUYER,REPRESENTATIVE,AUTHORIZED_PERSON,GUARANTOR), OwnershipPct pct?, ValidFrom dt, ValidTo dt?, ContractTransferId id?` | Bên hiện hành = `ValidTo IS NULL`; tổng `OwnershipPct` của BUYER+CO_BUYER hiện hành = 100 (service) |
+| `Hold` | biz | `TransactionId id >sal.Transaction, HoldNo code, HeldAt dt, ExpiresAt dt, QueuePosition smallint=1, HoldAmount money=0, Status enum(ACTIVE,CONVERTED,EXPIRED,RELEASED)='ACTIVE', ReleasedBy id?, ReleaseReason str500?` | CHECK `ExpiresAt > HeldAt`; `HoldAmount > 0` chỉ khi `SAL_HOLD_POLICY.allowMoney` (kiểm tra service). Hàng đợi giữ chỗ chỉ khi `queueEnabled` (BQ-36) – khi đó các hold xếp hàng **không** tạo Transaction active cho tới khi lên vị trí 1 |
+| `Quotation` | biz | `QuotationNo code, TransactionId id?, ProjectId id, PropertyId id >prop.Property, CustomerId id?, PriceListLineId id >prop.PriceListLine, PaymentPlanTemplateId id >prop.PaymentPlanTemplate, PriceExVat money, DiscountTotal money, NetPriceExVat money, LandValueDeductible money, VatAmount money, MaintenanceFee money, TotalPrice money, ScheduleJson json, RuleVersionsJson json, CalcEngineVersion str20, ValidUntil dt, RequiresApproval bit=0, Status enum(DRAFT,PENDING_APPROVAL,ISSUED,ACCEPTED,EXPIRED,SUPERSEDED,CANCELLED,REJECTED)='DRAFT'` | CHECK `NetPriceExVat = PriceExVat - DiscountTotal ≥ 0`, `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`. Số tiền chỉ do `QuotationCalculator` sinh (không nhận từ client) |
+| `QuotationPolicyLine` | line | `QuotationId id >sal.Quotation, SalesPolicyId id >prop.SalesPolicy, PolicyVersionNo int, ApplyOrder smallint, BaseAmount money, Amount money, Description str500` | |
+| `Deposit` | biz | `TransactionId id >sal.Transaction, DepositNo code, AgreementContractId id?, Amount money, DueDate date, SignContractBy date, PaidAmount money=0, Status enum(PENDING_PAYMENT,PAID,APPLIED,REFUND_PENDING,REFUNDED,FORFEITED,CANCELLED)='PENDING_PAYMENT'` | CHECK `PaidAmount ≤ Amount`. Tiền thực nhận đi qua `pay.ReceiptVoucher` + `col.InstallmentAllocation` (đợt cọc là Installment đặc biệt – §9) |
+| `Cancellation` | biz | `CancellationNo code, TransactionId id >sal.Transaction, CancelType enum(CUSTOMER_REQUEST,PAYMENT_DEFAULT,DEVELOPER_DECISION,SWAP,HOLD_RELEASE,OTHER), Reason str2000, CollectedAmount money, PenaltyAmount money=0, RefundAmount money=0, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,REJECTED,COMPLETED)='DRAFT', ApprovedAt dt?` | CHECK `RefundAmount + PenaltyAmount ≤ CollectedAmount`. Workflow `TRANSACTION_CANCEL`. Hoàn tiền thực hiện ở M12 |
+| `UnitSwap` | biz | `SwapNo code, FromTransactionId id >sal.Transaction, ToTransactionId id >sal.Transaction, TransferredAmount money, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,REJECTED,COMPLETED)` | Workflow `UNIT_SWAP` |
+| `ContractTransfer` | biz | `TransferNo code, TransactionId id >sal.Transaction, ToPartiesJson json, TransferFee money=0, EffectiveAt dt?, DocumentId id?, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,REJECTED,COMPLETED)` | Chuyển nhượng HĐ: giữ nguyên Transaction và lịch sử thanh toán; đóng `TransactionParty` cũ, mở mới |
+| `SalesTarget` | biz | `ProjectId id?, OwnerType enum(USER,TEAM,AGENCY), OwnerRef code, PeriodYm int, TargetUnits int?, TargetValue money?` | U(LegalEntityId, ProjectId, OwnerType, OwnerRef, PeriodYm) |
+
+## 8. Schema `ctr` – Hợp đồng phía bán (M11, đợt E3)
+
+| Bảng | Loại | Cột | Ràng buộc |
+|---|---|---|---|
+| `ContractTemplate` | ten | `TemplateCode code, TemplateName name, ContractKind enum(DEPOSIT_AGREEMENT,SALE_APARTMENT,SALE_HOUSE,LAND_USE_TRANSFER,LEASE,LEASE_PURCHASE,TRANSFER_AGREEMENT,APPENDIX,LIQUIDATION), PropertyTypeId id?, ProjectId id?, VersionNo int, DocumentId id >doc.Document, MergeFieldsJson json, EffectiveFrom date, EffectiveTo date?, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,RETIRED,REJECTED)` | U(TenantId, TemplateCode, VersionNo). Pháp chế duyệt (workflow `CONTRACT_TEMPLATE`) |
+| `Contract` | biz | `ContractNo code, Direction enum(SALE,PURCHASE)='SALE', ContractKind code, TransactionId id? >sal.Transaction, ProjectId id >prj.Project, PropertyId id? >prop.Property, ParentContractId id? >ctr.Contract, TemplateId id? >ctr.ContractTemplate, QuotationId id?, ContractValueExVat money, LandValueDeductible money=0, VatAmount money, MaintenanceFee money=0, ContractValueIncVat money, SignedDate date?, EffectiveDate date?, SignatureMethod enum(WET,DIGITAL)?, SignerUserId id?, CurrentVersionNo int=1, GeneratedDocumentId id?, SignedDocumentId id?, Status enum(DRAFT,CHECKING,LEGAL_REVIEW,PENDING_APPROVAL,APPROVED,SENT_FOR_SIGNING,SIGNED,LIQUIDATED,TERMINATED,CANCELLED)='DRAFT'` | U(LegalEntityId, ContractNo). Với SALE (không phải phụ lục): **U(TransactionId, ContractKind) WHERE Status NOT IN ('CANCELLED') AND ParentContractId IS NULL**. CHECK `ContractValueIncVat = ContractValueExVat + VatAmount`. `SignerUserId` phải có `core.SigningAuthority` hiệu lực (service) |
+| `ContractVersion` | line | `ContractId id >ctr.Contract, VersionNo int, DocumentId id >doc.Document, ContentSha256 bin32, ChangeNote str1000?` | U(ContractId, VersionNo) |
+| `ContractCheck` | log | `ContractId id, VersionNo int, CheckCode code, Result enum(PASS,WARN,FAIL), DetailJson json, CheckedByType enum(SYSTEM,USER,AI_AGENT), CheckedById id?` | Mã kiểm tra: `PARTY_MATCH, PROPERTY_AVAILABLE, PRICE_MATCH_QUOTATION, POLICY_VALID, SCHEDULE_MATCH, PAYMENT_CAPS, SALES_GATE_CONTRACT, SIGNING_AUTHORITY, FOREIGN_ELIGIBILITY, TEMPLATE_CURRENT`. Không trình duyệt được khi còn FAIL |
+| `SignatureRequest` | biz | `ContractId id >ctr.Contract, ProviderCode code, ExternalRef str200?, Status enum(CREATED,SENT,PARTIALLY_SIGNED,COMPLETED,DECLINED,EXPIRED,FAILED), SentAt dt?, CompletedAt dt?` | Tích hợp ký số (BQ-40) |
+
+## 9. Schema `col` & `pay` – Lịch thanh toán và thu tiền (M12, đợt E3)
+
+`pay` (port ConBase: `BankAccount`, `BankConnection`, `BankStatement/Line`, `BankWebhookEvent`, `ReceiptVoucher`, `ReceiptRefund`, `CashVoucher`)
+thuộc quyền sở hữu module Collection. Bổ sung:
+
+| Bảng | Loại | Cột | Ràng buộc |
+|---|---|---|---|
+| `col.PaymentSchedule` | biz | `ScheduleNo code, ContractId id? >ctr.Contract, TransactionId id >sal.Transaction, VersionNo int, IsCurrent bit, TemplateId id?, TemplateVersionNo int?, TotalAmount money, CapCheckJson json, Status enum(DRAFT,ACTIVE,SUPERSEDED,CLOSED)='DRAFT', SupersedeReason str1000?` | **U(TransactionId) WHERE IsCurrent = 1**. Lịch đặt cọc tạo trước HĐ (ContractId NULL), thay bằng lịch HĐ khi ký (đợt cọc được chuyển sang lịch mới với số đã thu) |
+| `col.Installment` | line | `ScheduleId id >col.PaymentSchedule, SeqNo smallint, InstallmentName str255, Component enum(DEPOSIT,PRINCIPAL,MAINTENANCE_FEE,CERTIFICATE_FEE,LATE_INTEREST,OTHER), TriggerType code, MilestoneId id? >prj.Milestone, PlannedDueDate date?, DueDate date?, AmountDue money, AmountPaid money=0, AmountWaived money=0, OutstandingAmount AS (AmountDue - AmountPaid - AmountWaived) PERSISTED, Status enum(NOT_DUE,DUE,PARTIALLY_PAID,PAID,OVERDUE,WAIVED,CANCELLED)='NOT_DUE', InvoiceRequired bit=1, ArInvoiceId id?` | U(ScheduleId, SeqNo). CHECK `AmountPaid + AmountWaived ≤ AmountDue`, `AmountDue > 0`. Chỉ mục (Status, DueDate) INCLUDE(OutstandingAmount) cho job đến hạn/quá hạn |
+| `col.InstallmentAllocation` | line | `ReceiptVoucherId id >pay.ReceiptVoucher, InstallmentId id >col.Installment, Amount money, AllocatedAt dt, ReversalOfId id? >col.InstallmentAllocation` | Append-only về nghĩa (đảo bằng dòng âm). Cập nhật `AmountPaid` có điều kiện `WHERE AmountPaid + @x + AmountWaived ≤ AmountDue` (kế thừa mẫu ConBase). Σ phân bổ ≤ số tiền phiếu thu (CHECK qua cột tổng trên phiếu) |
+| `col.VirtualAccount` | biz | `BankConnectionId id >pay.BankConnection, AccountNo str50, TransactionId id >sal.Transaction, CustomerId id, Status enum(ACTIVE,CLOSED)` | U(BankConnectionId, AccountNo). Sao kê về VA → tự gợi ý phân bổ (người xác nhận nếu chưa khớp chắc chắn) |
+| `col.LateInterestAccrual` | biz | `InstallmentId id >col.Installment, FromDate date, ToDate date, Days int, BaseAmount money, AnnualRatePct pct, Amount money, RuleVersionId id, Status enum(ACCRUED,BILLED,WAIVED,PAID,CANCELLED)='ACCRUED', BilledInstallmentId id?` | U(InstallmentId, FromDate). Không chồng khoảng (service). Lãi chỉ thành khoản phải thu khi được lập thành Installment `LATE_INTEREST` (người duyệt) |
+| `col.Waiver` | biz | `WaiverNo code, InstallmentId id?, LateInterestAccrualId id?, Amount money, Reason str2000, Status enum(DRAFT,PENDING_APPROVAL,APPROVED,REJECTED)` | Workflow `COLLECTION_WAIVER`; CHECK đúng một mục tiêu |
+| `col.DunningAction` | biz | `InstallmentId id >col.Installment, Stage enum(PRE_DUE,DUE,OVERDUE_1,OVERDUE_2,FINAL_NOTICE), Channel enum(SMS,ZALO,EMAIL,CALL,LETTER), TemplateCode code, ContentSnapshot text?, ScheduledAt dt, SentAt dt?, Status enum(PLANNED,PENDING_APPROVAL,APPROVED,SENT,FAILED,CANCELLED), ApprovedBy id?, AiProposalId id?, Outcome code?` | U(InstallmentId, Stage, Channel). Gửi tự động chỉ với Stage được tenant bật L5 |
+| `pay.ReceiptVoucher` (mở rộng) | biz | + `PayerCustomerId id?, TransactionId id?, VirtualAccountId id?, AllocatedAmount money=0` | CHECK `AllocatedAmount ≤ Amount` |
+
+Quy tắc trần thu (`COL_PAYMENT_CAPS`) được kiểm tra: (1) khi duyệt mẫu lịch; (2) khi tạo lịch cho HĐ; (3) **khi một đợt chuyển `DUE`** – nếu
+đến hạn làm vượt trần do mốc bàn giao/GCN chưa đạt, đợt giữ `NOT_DUE` và sinh cảnh báo `COL_CAP_BLOCKED`.
+
+## 10. ERD tổng quan E1–E3
+
+```mermaid
+erDiagram
+  LegalEntity ||--o{ Project : "CĐT"
+  Project ||--o{ ProjectPhase : ""
+  Project ||--o{ Subdivision : ""
+  Subdivision ||--o{ Subdivision : "con"
+  Project ||--o{ Milestone : ""
+  Subdivision ||--o{ SalesGateCheck : ""
+  Subdivision ||--o{ SalesGateDecision : ""
+  LegalDocument }o--|| Project : ""
+  SalesGateCheck }o--o| LegalDocument : "căn cứ"
+  Subdivision ||--o{ Property : ""
+  PropertyType ||--o{ Property : ""
+  PriceList ||--o{ PriceListVersion : ""
+  PriceListVersion ||--o{ PriceListLine : ""
+  Property ||--o{ PriceListLine : ""
+  Project ||--o{ SalesPolicy : ""
+  PaymentPlanTemplate ||--o{ PaymentPlanTemplateLine : ""
+  Customer ||--o{ CustomerIdentity : ""
+  Customer ||--o{ CustomerContactPoint : ""
+  Customer ||--o{ CustomerEntityLink : ""
+  Customer ||--o{ Consent : ""
+  Customer ||--o{ Lead : ""
+  Customer ||--o{ Opportunity : ""
+  Property ||--o{ Transaction : "≤1 IsActive"
+  Customer ||--o{ TransactionParty : ""
+  Transaction ||--o{ TransactionParty : ""
+  Transaction ||--o{ Hold : ""
+  Transaction ||--o{ Quotation : ""
+  Quotation ||--o{ QuotationPolicyLine : ""
+  Transaction ||--o{ Deposit : ""
+  Transaction ||--o{ Contract : ""
+  Contract ||--o{ ContractVersion : ""
+  Contract ||--o{ ContractCheck : ""
+  Transaction ||--o{ PaymentSchedule : "1 IsCurrent"
+  PaymentSchedule ||--o{ Installment : ""
+  Milestone ||--o{ Installment : "kích hoạt"
+  ReceiptVoucher ||--o{ InstallmentAllocation : ""
+  Installment ||--o{ InstallmentAllocation : ""
+  Installment ||--o{ LateInterestAccrual : ""
+  Installment ||--o{ DunningAction : ""
+  Transaction ||--o{ Cancellation : ""
+```
+
+## 11. View báo cáo (`rpt`) cho E1–E3
+
+Mỗi view có `TenantId, LegalEntityId, ProjectId` (bắt buộc cho phạm vi), loại bản ghi xóa mềm, không chứa cột `*Enc`.
+
+| View | Grain | Trường chính |
+|---|---|---|
+| `rpt.vw_Property` | 1 dòng/sản phẩm | dự án, phân khu, loại, diện tích, SalesStatus, giá niêm yết hiện hành (ex/inc VAT), ngày mở bán |
+| `rpt.vw_PropertyStatusEvent` | 1 dòng/lần đổi trạng thái | từ–đến, ngày, giao dịch → tính hấp thụ/tồn theo thời điểm |
+| `rpt.vw_Lead` | 1 dòng/lead | nguồn, chiến dịch, đại lý, trạng thái, ngày tạo/chuyển đổi, người phụ trách (không SĐT) |
+| `rpt.vw_Transaction` | 1 dòng/giao dịch | kênh, đại lý, sale, trạng thái, ngày giữ chỗ/cọc/ký, giá trị HĐ ex/inc VAT, chiết khấu |
+| `rpt.vw_Contract` | 1 dòng/HĐ | loại, ngày ký, giá trị, trạng thái, phụ lục |
+| `rpt.vw_Installment` | 1 dòng/đợt | thành phần, hạn, phải thu, đã thu, miễn giảm, còn lại, số ngày quá hạn, nhóm tuổi nợ |
+| `rpt.vw_CollectionReceipt` | 1 dòng/phân bổ | ngày thu, số tiền, đợt, giao dịch, kênh thu |
+
+Chỉ tiêu tương ứng: `07-METRIC-DICTIONARY.md`.
+
+## 12. Chỉ mục & hiệu năng trọng yếu
+
+| Truy vấn nóng | Chỉ mục |
+|---|---|
+| Giỏ hàng theo dự án/phân khu/trạng thái | `prop.Property (TenantId, ProjectId, SubdivisionId, SalesStatus) INCLUDE (PropertyCode, PropertyTypeId, NetAreaM2, Direction)` |
+| Giữ chỗ cạnh tranh | unique lọc `sal.Transaction(PropertyId) WHERE IsActive=1` + `UPDLOCK, ROWLOCK` trên `prop.Property` |
+| Job hết hạn giữ chỗ | `sal.Hold (Status, ExpiresAt)` lọc `Status='ACTIVE'` |
+| Job đến hạn/quá hạn | `col.Installment (Status, DueDate)` INCLUDE (OutstandingAmount) |
+| Chống trùng khách | `crm.CustomerContactPoint (TenantId, Channel, ValueHash)`, `crm.CustomerIdentity` unique hash, `crm.Lead (TenantId, PhoneHash)` |
+| Phân bổ tiền | `col.InstallmentAllocation (InstallmentId)`, `(ReceiptVoucherId)` |
+
+## 13. Câu hỏi mới phát sinh khi thiết kế (đã thêm vào BUSINESS_QUESTIONS)
+- **BQ-36** Có hàng đợi giữ chỗ (nhiều khách xếp hàng một căn) hay chỉ một người giữ tại một thời điểm?
+- **BQ-37** Khách hàng có dùng chung giữa các pháp nhân trong tập đoàn không (CRM tập đoàn) – cần căn cứ đồng ý xử lý dữ liệu?
+- **BQ-38** Khi văn bản căn cứ của cổng mở bán hết hiệu lực, hệ thống tự đóng cổng hay chỉ cảnh báo chờ người quyết định?
+- **BQ-39** Đặt cọc: một thỏa thuận đặt cọc có thể chuyển thành HĐ của căn khác (đổi căn trước khi ký) không; tiền cọc xử lý thế nào?

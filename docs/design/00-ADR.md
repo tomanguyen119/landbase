@@ -1,0 +1,77 @@
+# 00 – Architecture Decision Records (ADR)
+
+> Phase 2 – System Design · 16/12/2026. Mỗi ADR: bối cảnh → quyết định → hệ quả. Trạng thái: **Đã duyệt** (người dùng/chủ sản phẩm
+> phê duyệt), **Đề xuất** (đội kiến trúc quyết, có thể đảo ngược), **Chờ** (cần câu trả lời nghiệp vụ/hạ tầng).
+
+| ADR | Tiêu đề | Trạng thái |
+|---|---|---|
+| ADR-001 | Fork có kiểm soát nền tảng ConBase + Modular Monolith (P3) | **Đã duyệt** 16/12/2026 |
+| ADR-002 | Một CSDL SQL Server, mỗi module một schema, RLS cho tenant/pháp nhân | Đề xuất |
+| ADR-003 | Giao tiếp giữa module: Contracts in-process + sự kiện outbox | Đề xuất |
+| ADR-004 | Giao dịch bán (`sal.Transaction`) là trục của vòng đời bán hàng | Đề xuất |
+| ADR-005 | Quy tắc pháp lý/kế toán/thuế là dữ liệu có hiệu lực theo thời gian (Business Rule Registry) | Đề xuất |
+| ADR-006 | AI chỉ truy cập dữ liệu qua công cụ & Semantic Layer, không Text-to-SQL tự do | Đề xuất (kế thừa ConBase) |
+| ADR-007 | Mô hình triển khai đa tenant + hỗ trợ cài đặt riêng (D-02) | Chờ D-02 |
+| ADR-008 | Kho vector (D-04) | Chờ D-04 – mặc định thiết kế qua `IVectorStore` |
+| ADR-009 | Job nền: Hangfire trên SQL Server (D-06) | Đề xuất |
+| ADR-010 | Frontend: một SPA, ba "app shell" (Nội bộ / Đại lý / Khách hàng), PWA (D-05) | Đề xuất |
+
+---
+
+## ADR-001 – Fork có kiểm soát nền tảng ConBase + Modular Monolith
+**Bối cảnh.** Repo LandBase rỗng; ConBase (commit `395a405`) có nền tảng đã kiểm thử nhưng `Application` là một khối, phạm vi dữ liệu neo
+cứng `prj.Project`.
+**Quyết định.** Mang mã nền tảng ConBase sang LandBase **theo từng thành phần, có ghi nguồn** (bảng theo dõi port ở `01-ARCHITECTURE.md §8`),
+đặt vào kiến trúc Modular Monolith mới. Không sao chép phân hệ xây dựng ở Phase 3; các phân hệ M14–M16 được port khi tới đợt E6–E8.
+**Hệ quả.** Không đụng ConBase. Sửa lỗi bảo mật nền tảng ở ConBase phải được đánh giá áp dụng cho LandBase (quy trình "port-sync" hằng tháng).
+Mở đường trích *Base Platform* (P4) sau này vì lớp Platform không phụ thuộc module nghiệp vụ.
+
+## ADR-002 – Một CSDL, schema theo module, RLS
+**Quyết định.** Một CSDL SQL Server 2022+ (2025 nếu chọn vector trong SQL – ADR-008). Mỗi module sở hữu **một schema**; chỉ module sở hữu được
+ghi vào schema của mình. Đọc chéo module đi qua Contracts (ADR-003); ngoại lệ duy nhất là view báo cáo `rpt.vw_*` (đọc chéo, chỉ SELECT).
+Cách ly tenant + pháp nhân bằng **Row-Level Security** (predicate trên `SESSION_CONTEXT`) bổ sung cho lọc ở ứng dụng.
+**Hệ quả.** Giao dịch ACID trong một module dễ; giao dịch xuyên module dùng outbox trong **cùng transaction CSDL** (cùng CSDL nên vẫn
+nguyên tử) – đơn giản hơn microservices nhưng vẫn giữ ranh giới. Architecture test chặn SQL tham chiếu schema module khác.
+
+## ADR-003 – Giao tiếp giữa module
+**Quyết định.** (a) Lệnh/truy vấn đồng bộ: gọi interface công khai trong `LandBase.Modules.X.Contracts` (DTO bất biến, không lộ entity);
+(b) phản ứng bất đồng bộ: **integration event** ghi vào `core.OutboxMessage` trong cùng transaction, dispatcher phát tới handler đăng ký
+(inbox chống trùng `core.InboxMessage`). Không dùng message broker ngoài ở giai đoạn đầu.
+**Hệ quả.** Module có thể tách thành service sau này bằng cách thay transport. Không có vòng phụ thuộc Contracts (kiểm tra bằng NetArchTest).
+
+## ADR-004 – Giao dịch bán là trục
+**Quyết định.** Mọi bước bán hàng (giữ chỗ, đặt cọc, báo giá được chấp nhận, HĐ, lịch thanh toán, thu tiền, hoa hồng, bàn giao, ghi nhận
+doanh thu/giá vốn) tham chiếu một `sal.Transaction`. Trạng thái sản phẩm **suy ra** từ giao dịch đang hiệu lực, được ghi đệm vào
+`prop.Property.SalesStatus` trong cùng transaction. Một sản phẩm có tối đa một giao dịch hiệu lực – ràng buộc unique có lọc trên cột
+`IsActive` (CHECK bảo đảm `IsActive` khớp `Status`).
+**Hệ quả.** Lineage từ báo cáo về sản phẩm là đường thẳng; đổi căn = đóng giao dịch cũ (`SWAPPED_OUT`) + mở giao dịch mới, chuyển tiền
+đã thu bằng chứng từ chuyển khoản nội bộ có audit.
+
+## ADR-005 – Business Rule Registry
+**Bối cảnh.** 15 câu hỏi "Chặn" (trần thu, điều kiện mở bán, VAT trừ giá đất, tạm nộp TNDN, lãi chậm trả…) chưa có câu trả lời và quy định
+có thể thay đổi theo thời gian.
+**Quyết định.** Bảng `core.BusinessRule` + `core.BusinessRuleVersion`: mã quy tắc, phạm vi áp dụng (tenant/pháp nhân/dự án/loại SP/loại giao
+dịch), giá trị JSON theo lược đồ của mã, hiệu lực từ–đến, căn cứ pháp lý, người duyệt (workflow `BUSINESS_RULE`). Mã nguồn chỉ chứa
+**bộ đánh giá** cho từng mã quy tắc, không chứa giá trị. Khi không có quy tắc hiệu lực → nghiệp vụ liên quan bị **chặn** với lỗi
+`RULE_NOT_CONFIGURED` (không tự dùng mặc định).
+**Hệ quả.** Có thể xây phần mềm trước khi BQ được trả lời; go-live bắt buộc có bộ quy tắc được duyệt.
+
+## ADR-006 – AI truy cập dữ liệu
+Giữ nguyên nguyên tắc ConBase: AI gọi công cụ đã đăng ký → service nghiệp vụ (quyền người hỏi) hoặc Semantic Query → SQL máy biên dịch dưới
+principal chỉ đọc. Chi tiết `09-AI-PLATFORM-DESIGN.md`.
+
+## ADR-007 – Đa tenant (chờ D-02)
+Thiết kế mặc định: mọi bảng nghiệp vụ có `TenantId`; một bản cài đặt có thể chạy một hoặc nhiều tenant. Nếu D-02 chọn "mỗi doanh nghiệp
+một bản cài đặt", thiết kế không đổi (một tenant/CSDL).
+
+## ADR-008 – Kho vector (chờ D-04)
+`IVectorStore` với hai cài đặt dự kiến: `SqlServerVectorStore` (SQL Server 2025, kiểu `VECTOR`) và `QdrantVectorStore`. Lọc ACL luôn thực hiện
+ở SQL Server trên danh sách chunk ứng viên trước khi trả cho mô hình.
+
+## ADR-009 – Job nền
+Hangfire (lưu SQL Server) thay 17 `BackgroundService` tự viết của ConBase: có khóa phân tán, retry, dashboard (chỉ quản trị), chạy được nhiều
+instance. Job định kỳ nghiệp vụ (hết hạn giữ chỗ, đến hạn đợt thanh toán, lãi chậm trả, quét pháp lý hết hạn) chạy trong `LandBase.Worker`.
+
+## ADR-010 – Frontend
+Một codebase React (kế thừa design-system ConBase), ba shell: `/app` (nội bộ), `/agency` (đại lý), `/customer` (khách hàng); người dùng
+chỉ vào được shell của `UserType` mình (kiểm tra cả ở API). PWA cho Sale/khách hàng/phê duyệt trên di động; app native cân nhắc sau.

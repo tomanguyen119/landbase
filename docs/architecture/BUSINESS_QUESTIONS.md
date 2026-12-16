@@ -1,6 +1,6 @@
 # BUSINESS_QUESTIONS – Câu hỏi nghiệp vụ & quyết định cần phê duyệt
 
-> Phase 1 – Deep Analysis · Phiên bản 0.1 · 16/12/2026
+> Phase 1 – Deep Analysis · Phiên bản 0.2 · 16/12/2026 (bổ sung BQ-36..39 trong Phase 2)
 > Theo §13 của master prompt: **không tự giả định các quy tắc quan trọng về pháp lý, kế toán, tài chính**. Mỗi câu dưới đây
 > phải có người có thẩm quyền trả lời và ký xác nhận trước khi lập trình phần liên quan. Phần "Giả định tạm" chỉ dùng cho thiết kế,
 > mọi giá trị đều được tham số hóa để đổi được mà không sửa mã.
@@ -48,6 +48,10 @@
 | BQ-19 | Khi mốc tiến độ đã xác nhận bị sửa/lùi: các đợt thanh toán đã đến hạn xử lý thế nào? | Không tự hủy đến hạn; tạo cảnh báo cho người xử lý | GĐ Dự án, KTT | Cao |
 | BQ-21 | Phí bảo trì 2%: thu đợt nào, tài khoản riêng, hạch toán (thu hộ), quy trình chuyển giao cho Ban quản trị | Thu theo HĐ, theo dõi như khoản thu hộ | KTT, Pháp chế | Cao |
 | BQ-30 | Quy tắc chống trùng khách hàng & ghi nhận "khách thuộc về ai" giữa Sale nội bộ và các đại lý (theo SĐT/CCCD, thời gian hiệu lực bảo vệ khách) | Ưu tiên người đăng ký trước có tương tác trong N ngày; tranh chấp do GĐKD quyết | GĐKD | **Chặn** |
+| BQ-36 | Có hàng đợi giữ chỗ (nhiều khách xếp hàng một căn) hay chỉ một người giữ tại một thời điểm? Thời hạn giữ chỗ, số lượng tối đa mỗi Sale/đại lý? | Một người giữ; hàng đợi là tùy chọn cấu hình (`SAL_HOLD_POLICY`) | GĐKD | Cao |
+| BQ-37 | Khách hàng có dùng chung giữa các pháp nhân trong tập đoàn (CRM tập đoàn) không? Căn cứ đồng ý xử lý dữ liệu cho việc dùng chung? | Khách cấp tập đoàn, chỉ thấy qua liên kết pháp nhân + phạm vi | Pháp chế, GĐKD | **Chặn** |
+| BQ-38 | Khi văn bản căn cứ của cổng mở bán hết hiệu lực: tự đóng cổng hay chỉ cảnh báo chờ người quyết định? | Cảnh báo + tạo đề nghị đóng cổng chờ duyệt | Pháp chế | Cao |
+| BQ-39 | Thỏa thuận đặt cọc có được chuyển sang căn khác trước khi ký HĐ không? Tiền cọc xử lý thế nào? | Cho phép qua quy trình đổi căn có duyệt | GĐKD, Pháp chế | Cao |
 | BQ-33 | Hoa hồng đại lý: công thức, bậc, điều kiện đủ (khách thanh toán bao nhiêu %), thời điểm chi, thu hồi khi khách hủy, xuất hóa đơn | Chính sách cấu hình theo HĐ phân phối | GĐKD, KTT | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
