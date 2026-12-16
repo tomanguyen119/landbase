@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
+import { Slot } from '../../../platform/extensions/slots';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   ACCEPT_CHANNELS, type Quotation, type Transaction, useAcceptQuotation, useCalculateQuotation, useCancelQuotation, useCreateDeposit, useCreateQuotation,
@@ -204,6 +205,7 @@ export function TransactionDetailPage() {
           )}
         </Card>
       )}
+      <Slot name="sales.transaction.detail" props={{ transactionId: tx.id, isActive: tx.isActive }} />
       <ChangeRequestsCard tx={tx} />
       {dialog === 'quote' && <QuotationDialog tx={tx} onClose={() => setDialog(null)} />}
       {dialog === 'deposit' && <DepositDialog tx={tx} onClose={() => setDialog(null)} />}

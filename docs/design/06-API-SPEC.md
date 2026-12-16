@@ -729,6 +729,15 @@ reason}` → DRAFT (chỉ BOOKED/DEPOSITED; `collectedAmount` máy chủ tính, 
 | POST | `/dunning-actions/{id}/approve`, `/cancel`, `/send-now` | `col.dunning.approve` / `.manage` | O | Gửi qua kênh (SMS/Zalo/email) | `CRM_CONSENT_REQUIRED`, `UPSTREAM_UNAVAILABLE` |
 | GET | `/aging?asOfDate&projectId&groupBy` | `col.installment.view` | – | Tuổi nợ (từ `rpt.vw_Installment`) | – |
 
+**Đã triển khai (sprint 12 – ADR-019).** `GET /api/v1/col/schedules?transactionId=` (`col.schedule.view`; lịch mọi phiên bản + đợt:
+`amountDue/amountPaid/amountWaived/outstanding/status`) · `GET /api/v1/pay/receipts?transactionId=&status=&page=` · `GET /api/v1/pay/receipts/{id}`
+(kèm `allocations`) (`pay.receipt.view`) · `POST /api/v1/pay/receipts {transactionId, receiptChannel: BANK_TRANSFER|CASH|POS, receivedDate,
+amount, bankReference?, description?, payerCustomerId?}` (`pay.receipt.create`; lỗi `PAY_RECEIPT_DUPLICATE` 409, `PAY_TRANSACTION_CLOSED`,
+`COL_NO_SCHEDULE`) · `POST /api/v1/pay/receipts/{id}/confirm` (`pay.receipt.confirm`, step-up; xác nhận + phân bổ vào đợt cọc + cập nhật cọc /
+giao dịch; trả thêm `deposits[{depositStatus, paidAmount, transactionStatus, note}]`; lỗi `PAY_SELF_CONFIRM`, `INVALID_TRANSITION`) ·
+`POST /api/v1/pay/receipts/{id}/cancel {reason}` (`pay.receipt.create`; chỉ phiếu chờ xác nhận). Lịch cọc do `POST /sal/deposits` tạo, không có
+endpoint tạo lịch. Các dòng khác của bảng trên chưa triển khai.
+
 Webhook ngân hàng: `POST /api/v1/integrations/banks/{providerCode}/webhooks/{connectionKey}` (§1.14). Quản lý kết nối/khóa webhook port
 ConBase: `/api/v1/col/bank-connections[/{id}]`, `/{id}/webhook-key` (`pay.bank.manage` + `core.integration.manage`).
 

@@ -1,4 +1,6 @@
+import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
+import { registerSlot } from '../platform/extensions/slots';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage';
 import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
@@ -7,6 +9,10 @@ import { RequireAuth } from './RequireAuth';
 import { RouteError } from './RouteError';
 
 /** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. Agency and customer shells come with their modules. */
+// Cross-module panels are plugged in here, never imported by the modules themselves (08 §8.1).
+registerSlot('sales.transaction.detail',
+  lazy(async () => ({ default: (await import('../modules/collection/pages/PaymentScheduleCard')).PaymentScheduleCard })));
+
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app" replace /> },
   { path: '/auth/login', element: <LoginPage /> },
@@ -39,6 +45,7 @@ export const router = createBrowserRouter([
           { path: 'holds', lazy: async () => ({ Component: (await import('../modules/sales/pages/HoldsPage')).HoldsPage }) },
           { path: 'transactions', lazy: async () => ({ Component: (await import('../modules/sales/pages/TransactionsPage')).TransactionsPage }) },
           { path: 'transactions/:id', lazy: async () => ({ Component: (await import('../modules/sales/pages/TransactionDetailPage')).TransactionDetailPage }) },
+          { path: 'receipts', lazy: async () => ({ Component: (await import('../modules/collection/pages/ReceiptsPage')).ReceiptsPage }) },
           { path: 'legal-documents', lazy: async () => ({ Component: (await import('../modules/legal/pages/LegalDocumentsPage')).LegalDocumentsPage }) },
           { path: '*', element: <NotFoundPage /> },
         ],

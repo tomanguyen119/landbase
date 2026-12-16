@@ -289,6 +289,28 @@ CREATE SECURITY POLICY sec.[rls_sal]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[UnitSwap] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_pay' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_pay];
+GO
+CREATE SECURITY POLICY sec.[rls_pay]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pay].[ReceiptVoucher],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pay].[ReceiptVoucher] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pay].[ReceiptVoucher] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_col' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_col];
+GO
+CREATE SECURITY POLICY sec.[rls_col]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PaymentSchedule],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PaymentSchedule] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PaymentSchedule] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[Installment],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[Installment] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[Installment] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);
 GO
 DELETE FROM sec.RlsExemption;

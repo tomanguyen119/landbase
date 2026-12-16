@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Dapper;
+using LandBase.Modules.Collection;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Modules.Sales;
@@ -74,6 +75,7 @@ public sealed class SalesTests(SqlFixture db)
         s.AddProjectDirectory();
         s.AddPropertyJobs();
         s.AddSalesJobs();
+        s.AddCollectionJobs();
         s.AddSingleton<ScheduledJobRunner>();
         return s.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
@@ -117,7 +119,8 @@ public sealed class SalesTests(SqlFixture db)
         var salesRole = await RoleAsync(t, "SALES", "prj.project.view", "prop.property.view", "crm.customer.view", "crm.customer.create",
             "crm.consent.view", "crm.consent.manage", "sal.transaction.view", "sal.transaction.hold", "sal.hold.extend", "sal.transaction.party.manage",
             "sal.quotation.view", "sal.quotation.create", "sal.quotation.accept", "sal.deposit.view", "sal.deposit.create",
-            "sal.cancellation.view", "sal.cancellation.create", "sal.swap.view", "sal.swap.create");
+            "sal.cancellation.view", "sal.cancellation.create", "sal.swap.view", "sal.swap.create", "col.schedule.view", "pay.receipt.view",
+            "pay.receipt.create");
         foreach (var (code, variant, wfType, role) in new[]
                  {
                      ("RULE_SAL", (string?)"SALES", "BUSINESS_RULE", t.ApproverRoleId), ("RULE_CRM", "CRM", "BUSINESS_RULE", t.ApproverRoleId),
@@ -439,6 +442,10 @@ public sealed class SalesTests(SqlFixture db)
         Assert.Equal("CANCELLED", Status(tx1Closed));
         Assert.False(tx1Closed.Data.GetProperty("isActive").GetBoolean());
         Assert.Equal("CANCELLED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/deposits/{deposit.Id}"), Ok)));
+        var closedSchedule = (await TenantScenario.Ok(sales.Get($"/api/v1/col/schedules?transactionId={tx1}"), Ok)).Data[0];
+        Assert.Equal("CLOSED", closedSchedule.GetProperty("status").GetString());   // M12 closes the unpaid deposit schedule with the deal
+        Assert.False(closedSchedule.GetProperty("isCurrent").GetBoolean());
+        Assert.Equal("CANCELLED", closedSchedule.GetProperty("installments")[0].GetProperty("status").GetString());
         Assert.Equal("CANCELLED", await PropertyStatus(p1));   // waits for re-release by M06
         Assert.Single((await TenantScenario.Ok(sales.Get($"/api/v1/sal/cancellations?transactionId={tx1}&status=COMPLETED"), Ok)).Data
             .GetProperty("items").EnumerateArray());
@@ -549,5 +556,164 @@ public sealed class SalesTests(SqlFixture db)
             "('Transaction.Cancelled', 'UnitSwap.Completed')", new { tenantId })).ToList();
         Assert.Equal(1, events.Count(e => e == "Transaction.Cancelled"));
         Assert.Equal(1, events.Count(e => e == "UnitSwap.Completed"));
+    }
+
+    [SkippableFact]
+    public async Task Deposit_money_is_recorded_confirmed_by_a_second_person_and_allocated_to_the_deposit_schedule()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var (t, tenantId, pm, _, sales, sales2, maker, approver, _, tower, units, planId, custA, custB) = await ArrangeAsync(2);
+        var (p1, p2) = (units[0], units[1]);
+        await ApproveRuleAsync(maker, approver, t, "SAL_HOLD_POLICY", new { durationHours = 24, maxActivePerSale = 2, allowMoney = false,
+            queueEnabled = false, extensionHours = 12, maxExtensions = 1 });
+        await ApproveRuleAsync(maker, approver, t, "SAL_QUOTATION_POLICY", new { validityHours = 72 });
+        await ApproveRuleAsync(maker, approver, t, "SAL_DISCOUNT_APPROVAL", new { tiers = new object[] { new { maxPct = 2, approverRole = "NONE" } } });
+        await ApproveRuleAsync(maker, approver, t, "SAL_DEPOSIT_POLICY", new { basis = "NET_PRICE_EX_VAT", maxPctOfPrice = 10, daysToPay = 7,
+            daysToSignContract = 30, requireVerifiedIdentity = false });
+        await SetGateAsync(tenantId, t.LegalEntityId, tower, "DEPOSIT");
+        var accountingRole = await RoleAsync(t, "ACCOUNTING", "prj.project.view", "sal.transaction.view", "sal.deposit.view", "col.schedule.view",
+            "pay.receipt.view", "pay.receipt.create", "pay.receipt.confirm");
+        var cashier = await UserWithRoleAsync(t, "cashier", accountingRole);
+        var accountant = await UserWithRoleAsync(t, "accountant", accountingRole);
+
+        async Task<(long Tx, long Deposit)> BookedDeal(ApiUser who, long propertyId, long customerId)
+        {
+            var h = await TenantScenario.Ok(who.Post("/api/v1/sal/holds", new { propertyId, customerId }), Created);
+            var tx = h.Data.GetProperty("transactionId").GetInt64();
+            var q = await TenantScenario.Ok(who.Post("/api/v1/sal/quotations", new { propertyId, paymentPlanTemplateId = planId, customerId, transactionId = tx }),
+                Created);
+            var issued = await TenantScenario.Ok(who.Post($"/api/v1/sal/quotations/{q.Id}/issue", new { rowVersion = Rv(q) }), Ok);
+            await TenantScenario.Ok(who.Post($"/api/v1/sal/quotations/{q.Id}/accept", new { rowVersion = Rv(issued), acceptanceChannel = "IN_PERSON" }), Ok);
+            await who.StepUp(TenantScenario.NewPassword);
+            var d = await TenantScenario.Ok(who.Post("/api/v1/sal/deposits", new { transactionId = tx, amount = 300_000_000m,
+                dueDate = BusinessToday.AddDays(3).ToString("yyyy-MM-dd"), signContractBy = BusinessToday.AddDays(20).ToString("yyyy-MM-dd") }), Created);
+            return (tx, d.Id);
+        }
+        async Task<JsonElement> Schedule(ApiUser who, long tx) => (await TenantScenario.Ok(who.Get($"/api/v1/col/schedules?transactionId={tx}"), Ok)).Data[0];
+        async Task<string> PropertyStatus(long p) =>
+            (await TenantScenario.Ok(pm.Get($"/api/v1/prop/properties/{p}"), Ok)).Data.GetProperty("statuses").GetProperty("sales").GetString()!;
+
+        // ------------------------------------------------------------------ the deposit brings its schedule
+        var (tx1, dep1) = await BookedDeal(sales, p1, custA);
+        var s1 = await Schedule(sales, tx1);
+        Assert.StartsWith("LT", s1.GetProperty("scheduleNo").GetString());
+        Assert.Equal("DEPOSIT", s1.GetProperty("scheduleKind").GetString());
+        Assert.Equal("ACTIVE", s1.GetProperty("status").GetString());
+        var inst = s1.GetProperty("installments")[0];
+        Assert.Equal("DEPOSIT", inst.GetProperty("component").GetString());
+        Assert.Equal(dep1, inst.GetProperty("sourceDepositId").GetInt64());
+        Assert.Equal(300_000_000m, inst.GetProperty("amountDue").GetDecimal());
+        Assert.Equal("NOT_DUE", inst.GetProperty("status").GetString());
+
+        // ------------------------------------------------------------------ recording money (pending), validations
+        var transfer = new { transactionId = tx1, receiptChannel = "BANK_TRANSFER", receivedDate = Today, amount = 100_000_000m, bankReference = "FT26001",
+            description = "Khách chuyển khoản đợt 1 tiền cọc" };
+        Assert.Equal("VALIDATION_ERROR", (await sales.Post("/api/v1/pay/receipts", transfer with { bankReference = "" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await sales.Post("/api/v1/pay/receipts",
+            transfer with { receivedDate = BusinessToday.AddDays(1).ToString("yyyy-MM-dd") })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await sales.Post("/api/v1/pay/receipts", transfer with { receiptChannel = "OFFSET" })).ErrorCode);
+        var r1 = await TenantScenario.Ok(sales.Post("/api/v1/pay/receipts", transfer), Created);
+        Assert.Equal("PENDING_CONFIRMATION", Status(r1));
+        Assert.StartsWith("PT", r1.Data.GetProperty("receiptNo").GetString());
+        Assert.Equal(custA, r1.Data.GetProperty("payerCustomerId").GetInt64());   // the buyer unless stated
+        Assert.Equal("PAY_RECEIPT_DUPLICATE", (await cashier.Post("/api/v1/pay/receipts", transfer)).ErrorCode);   // one bank reference, one receipt
+        Assert.Equal("FORBIDDEN", (await sales.Post($"/api/v1/pay/receipts/{r1.Id}/confirm")).ErrorCode);
+        Assert.Equal(0m, (await TenantScenario.Ok(sales.Get($"/api/v1/sal/deposits/{dep1}"), Ok)).Data.GetProperty("paidAmount").GetDecimal());
+
+        var r2 = await TenantScenario.Ok(cashier.Post("/api/v1/pay/receipts", new { transactionId = tx1, receiptChannel = "CASH", receivedDate = Today,
+            amount = 250_000_000m }), Created);
+        Assert.Equal("STEP_UP_REQUIRED", (await cashier.Post($"/api/v1/pay/receipts/{r2.Id}/confirm")).ErrorCode);   // critical, human only
+        await cashier.StepUp(TenantScenario.NewPassword);
+        Assert.Equal("PAY_SELF_CONFIRM", (await cashier.Post($"/api/v1/pay/receipts/{r2.Id}/confirm")).ErrorCode);   // two people
+
+        // ------------------------------------------------------------------ confirmation allocates; a fully paid deposit books the deal
+        await accountant.StepUp(TenantScenario.NewPassword);
+        var c1 = await TenantScenario.Ok(accountant.Post($"/api/v1/pay/receipts/{r1.Id}/confirm"), Ok);
+        Assert.Equal("CONFIRMED", Status(c1));
+        Assert.Equal(100_000_000m, c1.Data.GetProperty("allocatedAmount").GetDecimal());
+        Assert.Single(c1.Data.GetProperty("allocations").EnumerateArray());
+        var d1 = await TenantScenario.Ok(sales.Get($"/api/v1/sal/deposits/{dep1}"), Ok);
+        Assert.Equal(100_000_000m, d1.Data.GetProperty("paidAmount").GetDecimal());
+        Assert.Equal("PENDING_PAYMENT", Status(d1));
+        Assert.Equal("BOOKED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx1}"), Ok)));
+        Assert.Equal("NOT_DUE", (await Schedule(sales, tx1)).GetProperty("installments")[0].GetProperty("status").GetString());   // partly paid, not due yet
+
+        var c3 = await TenantScenario.Ok(accountant.Post($"/api/v1/pay/receipts/{r2.Id}/confirm"), Ok);
+        Assert.Equal(200_000_000m, c3.Data.GetProperty("allocatedAmount").GetDecimal());
+        Assert.Equal(50_000_000m, c3.Data.GetProperty("unallocated").GetDecimal());   // the rest stays on the receipt (BQ-103)
+        var applied = c3.Data.GetProperty("deposits")[0];
+        Assert.Equal("PAID", applied.GetProperty("depositStatus").GetString());
+        Assert.Equal("DEPOSITED", applied.GetProperty("transactionStatus").GetString());
+        var d1Paid = await TenantScenario.Ok(sales.Get($"/api/v1/sal/deposits/{dep1}"), Ok);
+        Assert.Equal("PAID", Status(d1Paid));
+        Assert.Equal(300_000_000m, d1Paid.Data.GetProperty("paidAmount").GetDecimal());
+        Assert.Equal("DEPOSITED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx1}"), Ok)));
+        Assert.Equal("DEPOSITED", await PropertyStatus(p1));
+        var paidInst = (await Schedule(sales, tx1)).GetProperty("installments")[0];
+        Assert.Equal("PAID", paidInst.GetProperty("status").GetString());
+        Assert.Equal(0m, paidInst.GetProperty("outstanding").GetDecimal());
+        Assert.Equal("INVALID_TRANSITION", (await accountant.Post($"/api/v1/pay/receipts/{r2.Id}/confirm")).ErrorCode);
+        Assert.Equal("SAL_CANCELLATION_REQUIRES_COLLECTION", (await sales.Post("/api/v1/sal/cancellations",
+            new { transactionId = tx1, cancelType = "CUSTOMER_REQUEST", reason = "Khách không thu xếp được tài chính" })).ErrorCode);
+
+        // ------------------------------------------------------------------ a pending receipt can be dropped, with a reason
+        var r3 = await TenantScenario.Ok(cashier.Post("/api/v1/pay/receipts", new { transactionId = tx1, receiptChannel = "POS", receivedDate = Today,
+            amount = 1_000_000m }), Created);
+        Assert.Equal("VALIDATION_ERROR", (await cashier.Post($"/api/v1/pay/receipts/{r3.Id}/cancel", new { reason = "x" })).ErrorCode);
+        var r3Cancelled = await TenantScenario.Ok(cashier.Post($"/api/v1/pay/receipts/{r3.Id}/cancel", new { reason = "Nhập trùng phiếu" }), Ok);
+        Assert.Equal("CANCELLED", Status(r3Cancelled));
+        Assert.Equal("INVALID_TRANSITION", (await accountant.Post($"/api/v1/pay/receipts/{r3.Id}/confirm")).ErrorCode);
+        var list = await TenantScenario.Ok(accountant.Get($"/api/v1/pay/receipts?transactionId={tx1}&status=CONFIRMED"), Ok);
+        Assert.Equal(2, list.Data.GetProperty("items").GetArrayLength());
+
+        // ------------------------------------------------------------------ dates move installments: due, then overdue (Worker job)
+        var (tx2, _) = await BookedDeal(sales2, p2, custB);
+        var inst2 = (await Schedule(sales2, tx2)).GetProperty("installments")[0].GetProperty("id").GetInt64();
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteAsync(   // as if the deposit was due five days ago, one day of grace
+            "UPDATE col.Installment SET DueDate = @d, GraceDays = 1 WHERE Id = @inst2", new { inst2, d = BusinessToday.AddDays(-5).ToDateTime(TimeOnly.MinValue) }));
+        await using (var worker = Worker())
+            Assert.Contains("overdue=1", await worker.GetRequiredService<ScheduledJobRunner>().RunNowAsync(InstallmentStatusJob.JobId));
+        Assert.Equal("OVERDUE", (await Schedule(sales2, tx2)).GetProperty("installments")[0].GetProperty("status").GetString());
+
+        // ------------------------------------------------------------------ guards below the application
+        await using (var rt = new SqlConnection(db.RuntimeConnectionString))
+        {
+            await rt.OpenAsync();
+            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+                new { tenantId, le = t.LegalEntityId.ToString() });
+            var instId = paidInst.GetProperty("id").GetInt64();
+            var e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE pay.ReceiptVoucher SET Amount = 1 WHERE Id = @Id", new { r1.Id }));
+            Assert.Equal(230, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE pay.ReceiptVoucher SET AllocatedAmount = 0 WHERE Id = @Id", new { r2.Id }));
+            Assert.Equal(230, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE col.Installment SET AmountPaid = AmountDue WHERE Id = @inst2", new { inst2 }));
+            Assert.Equal(230, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("DELETE FROM pay.ReceiptVoucher WHERE Id = @Id", new { r3.Id }));
+            Assert.Equal(229, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("""
+                INSERT INTO col.InstallmentAllocation (TenantId, LegalEntityId, ReceiptVoucherId, InstallmentId, TransactionId, ProjectId, Amount, AllocatedAt)
+                SELECT TenantId, LegalEntityId, @Id, @inst2, TransactionId, ProjectId, 1, SYSUTCDATETIME() FROM pay.ReceiptVoucher WHERE Id = @Id
+                """, new { r2.Id, inst2 }));
+            Assert.Equal(229, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE pay.ReceiptVoucher SET Description = N'Sửa sau khi xác nhận' WHERE Id = @Id",
+                new { r1.Id }));   // a confirmed receipt is final
+            Assert.Equal(51091, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE col.Installment SET Status = 'DUE' WHERE Id = @instId", new { instId }));
+            Assert.Equal(51092, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync(   // the receipt of deal 1 cannot pay deal 2
+                "EXEC col.usp_AllocateReceipt @ReceiptId = @Id, @InstallmentId = @inst2, @Amount = 1, @UserId = 1, @At = '2026-01-01', @Today = '2026-01-01'",
+                new { r2.Id, inst2 }));
+            Assert.Equal(51093, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.Deposit SET PaidAmount = Amount WHERE Id = @dep1", new { dep1 }));
+            Assert.Equal(230, e.Number);
+        }
+
+        await using var sys = new SqlConnection(db.SystemConnectionString);
+        await sys.OpenAsync();
+        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType IN " +
+            "('Receipt.Confirmed', 'Deposit.Paid')", new { tenantId })).ToList();
+        Assert.Equal(2, events.Count(e => e == "Receipt.Confirmed"));
+        Assert.Equal(1, events.Count(e => e == "Deposit.Paid"));
     }
 }

@@ -751,6 +751,7 @@ khi bị từ chối). **SU** = step-up. Vai trò mặc định dùng mã ở §
 | `col.virtualaccount.manage` | Cấp/đóng VA theo giao dịch | S | | ACCOUNTANT |
 | `pay.receipt.view` | Phiếu thu | N | | ACCOUNTANT, CASHIER, CHIEF_ACCOUNTANT, CFO |
 | `pay.receipt.create` | Lập phiếu thu (tiền mặt/chuyển khoản) | S | | CASHIER, ACCOUNTANT |
+| `pay.receipt.confirm` | Xác nhận phiếu thu của người khác (đối chiếu sao kê/quỹ) – phân bổ vào đợt; ≠ người lập, ≠ người bán của giao dịch (ADR-019) | C | ✔ | ACCOUNTANT, CHIEF_ACCOUNTANT |
 | `pay.receipt.cancel` | Hủy phiếu thu đã ghi | C | ✔ | CHIEF_ACCOUNTANT |
 | `pay.statement.view` / `pay.statement.import` | Sao kê | N / S | | ACCOUNTANT |
 | `pay.statement.match` | Xác nhận khớp sao kê ↔ phiếu thu | S | | ACCOUNTANT (≠ người lập phiếu, §9) |

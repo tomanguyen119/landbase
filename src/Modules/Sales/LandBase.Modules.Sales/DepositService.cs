@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Sales.Contracts;
 using LandBase.Platform.Abstractions;
@@ -19,10 +20,10 @@ public sealed record DepositDto(long Id, string DepositNo, long LegalEntityId, l
 /// M09 deposits (03 §2.3 step 8): from an ACTIVE hold of a transaction with an ACCEPTED quotation, within SAL_DEPOSIT_POLICY (cap on the approved
 /// basis, payment and signing deadlines, identity on file), the sales gate at DEPOSIT (checked by M06's status service): Deposit
 /// PENDING_PAYMENT, Hold CONVERTED, Transaction and property HOLD → BOOKED – one database transaction. Money is never entered here:
-/// PaidAmount / PAID come only from collections (M12, later slice; the column is not writable by the application until then).
+/// PaidAmount / PAID come only from collections: M12 gets the deposit schedule here and sal.usp_SyncDepositPaid writes the amount (ADR-019).
 /// </summary>
 public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, TransactionService transactions,
-    IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IPaymentSchedules schedules, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db)
 {
     public const string Entity = "sal.Deposit";
 
@@ -73,6 +74,8 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
                         """, new { hold.Id, now, me.UserId }) == 0)
                     throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ đã hết hạn.");
                 await transactions.MoveTransactionAsync(txId, "HOLD", "BOOKED", note, "Deposit", newId, now);
+                await schedules.CreateDepositScheduleAsync(new DepositScheduleRequest(txId, t.LegalEntityId, t.ProjectId, t.SubdivisionId, t.SalesUserId, newId,
+                    no, amount, due), ct);
                 await transactions.ChangePropertyAsync(t.PropertyId, "BOOKED", txId, "Deposit", newId, note, ct);
                 await rules.RecordEvaluationAsync(rule, Entity, newId, JsonSerializer.Serialize(new { quotationId, amount, due, signBy }),
                     JsonSerializer.Serialize(new { policy.Basis, policy.MaxPctOfPrice, maxAmount = policy.MaxAmount(q.NetPriceExVat, q.VatAmount, q.TotalPrice) }), ct);

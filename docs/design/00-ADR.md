@@ -341,3 +341,42 @@ duyệt thay cho `/approve|/reject`; thêm `/discard`; `POST /swaps` chưa nhậ
 nhắc cọc quá hạn.
 **Hệ quả.** Mọi đường ra khỏi một giao dịch đã đặt chỗ đều có người duyệt độc lập và để lại dấu vết; không có số tiền nào do người dùng gõ. Đảo
 ngược được: bảng mới, trigger thay bằng `CREATE OR ALTER`, một chuyển trạng thái mới (HOLD → SWAPPED_OUT).
+
+## ADR-019 – E3 lát 1: Thu tiền đặt cọc – lịch cọc, phiếu thu hai người, phân bổ (Phase 3 sprint 12)
+**Bối cảnh.** Sau ADR-017/018 phiếu đặt cọc ở `PENDING_PAYMENT` mãi: không ai được gõ số đã nộp (V109 DENY `Deposit.PaidAmount`), nên giao
+dịch không thể sang `DEPOSITED`, còn hủy/đổi căn chặn mọi giao dịch đã có tiền. 03 §2.6.4 thiết kế phiếu thu – xác nhận – phân bổ; 03 §3.7–3.8
+thiết kế lịch và trạng thái đợt. Nhiều điểm kế toán còn mở (chứng từ chính thức, tài khoản nhận tiền, thứ tự phân bổ BQ-63, hoàn tiền) –
+lát này **chỉ** làm phần không phải giả định chúng.
+**Quyết định.**
+1. **Module M12 `LandBase.Modules.Collection`** (+ `.Contracts`), schema `col` (`PaymentSchedule`, `Installment`, `InstallmentAllocation`) và
+   `pay` (`ReceiptVoucher`) sinh từ mô hình (biz). M09 gọi M12 qua `IPaymentSchedules`; M12 đọc giao dịch qua `ISalesTransactionDirectory` và
+   báo tiền cọc đã thu qua `IDepositCollection` – không module nào chạm bảng của module kia (kiểm tra kiến trúc). Web: module không import nhau –
+   thẻ của M12 cắm vào trang giao dịch qua **slot** (`platform/extensions/slots`), do `app/` đăng ký.
+2. **Lịch cọc:** lập phiếu cọc ⇒ cùng transaction CSDL tạo lịch `DEPOSIT` (số `LT…`, hiện hành, ACTIVE) với **một đợt** thành phần `DEPOSIT`,
+   mốc `ON_DEPOSIT`, hạn = hạn nộp cọc, phải thu = số cọc. Giao dịch đóng (hủy, đổi căn) ⇒ lịch CLOSED, đợt chưa thu CANCELLED; lịch đã có
+   tiền thì **từ chối** (`COL_SCHEDULE_HAS_MONEY`) – hoàn/chuyển tiền là lát sau (BQ-96, BQ-97). Lịch hợp đồng (`CONTRACT`) chờ M11.
+3. **Phiếu thu hai người:** `pay.receipt.create` (Sensitive) ghi nhận tiền nhận được cho một giao dịch đang mở có lịch: kênh nhập tay
+   `BANK_TRANSFER` (bắt buộc mã giao dịch ngân hàng, **duy nhất** theo kênh – chỉ mục lọc), `CASH`, `POS`; số nguyên VND > 0; ngày nhận không
+   sau hôm nay; người nộp mặc định là khách chính (phải thuộc pháp nhân). Trạng thái `PENDING_CONFIRMATION`, số `PT…`. **Xác nhận**
+   `pay.receipt.confirm` (**Critical, step-up, chỉ người**): người xác nhận ≠ người lập (cả CHECK CSDL) và ≠ người bán của giao dịch
+   (`PAY_SELF_CONFIRM`). Phiếu chờ xác nhận hủy được, có lý do; phiếu đã xác nhận là **cuối** (trigger 51091) – đảo phiếu là lát sau (BQ-102).
+4. **Phân bổ khi xác nhận**, một transaction CSDL: `col.usp_AllocateReceipt` (dbo – ownership chaining; ứng dụng bị DENY ghi
+   `AllocatedAmount`, `AmountPaid`, `InstallmentAllocation`) cộng có điều kiện vào phiếu và đợt (không vượt số phiếu / số còn phải thu –
+   51094), chỉ phiếu CONFIRMED cùng giao dịch, cùng pháp nhân, đợt còn mở (51093), tính lại trạng thái đợt theo hàm 03 §3.8 cho ngày nghiệp vụ.
+   Lát này chỉ phân bổ khi giao dịch có **đúng một** đợt cọc còn mở – không giả định thứ tự phân bổ (BQ-63); phần dư nằm trên phiếu
+   (`Unallocated`, BQ-103). Sau đó M09 `sal.usp_SyncDepositPaid` đặt `Deposit.PaidAmount` = Σ đã thu của các đợt cọc (người ghi duy nhất cột
+   này); đủ tiền ⇒ cọc `PAID`, sự kiện `Deposit.Paid`, và nếu cổng bán hàng còn cho mức DEPOSIT (xem thử qua M06) giao dịch + căn
+   `BOOKED → DEPOSITED`; cổng đã đóng thì tiền vẫn ghi, giao dịch ở BOOKED, lý do vào audit và phản hồi (BQ-104). Sự kiện `Receipt.Confirmed`.
+5. **Job `col-installment-status`** (Worker, 00:15 giờ VN): `NOT_DUE → DUE` khi đến hạn, `DUE/PARTIALLY_PAID → OVERDUE` sau ân hạn. Lãi chậm
+   trả, nhắc nợ chưa làm (BQ-18, BQ-68).
+6. **Không hạch toán:** phiếu thu chưa là chứng từ kế toán chính thức và không ghi sổ cái (E5, BQ-101).
+**Lệch so với 05/06 (có chủ ý).** Đường dẫn phiếu thu là `/api/v1/pay/receipts` (schema `pay`), lịch ở `/api/v1/col/schedules`. Quyền mới
+`pay.receipt.confirm` (C, step-up) thay cho việc gộp xác nhận vào `pay.statement.match` (S) – xác nhận làm thay đổi số tiền khách đã nộp nên
+xếp Critical; hủy phiếu **chưa xác nhận** dùng `pay.receipt.create` (05 `pay.receipt.cancel` C giữ cho hủy/đảo phiếu đã ghi – lát sau). Phân bổ
+tự động khi xác nhận (chưa có `/allocations` tay, `col.receipt.allocate`); chưa nhận `bankAccountId` (BQ-101); chưa có Idempotency-Key cho
+`POST /receipts` – trùng chuyển khoản được chặn bằng mã giao dịch ngân hàng.
+**Chưa làm.** Lịch theo hợp đồng, VA/webhook/sao kê, phân bổ tay và gợi ý, đảo phân bổ/phiếu, hoàn tiền, miễn giảm, lãi chậm trả, nhắc nợ,
+hạch toán, cổng khách hàng.
+**Hệ quả.** Lần đầu tiền khách nộp đi vào hệ thống – luôn qua hai người, không có số tiền nào do người dùng sửa sau khi ghi, và mọi cột tiền chỉ
+đổi qua thủ tục CSDL có điều kiện. Đảo ngược được: bảng/module mới, thủ tục và trigger `CREATE OR ALTER`; M09 chỉ thêm lời gọi qua hợp đồng.
+

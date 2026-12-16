@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Crm.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
@@ -45,7 +46,7 @@ public sealed record TimelineItem(long Id, string? FromStatus, string ToStatus, 
 /// </summary>
 public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, IPropertyStatusService statuses, ICustomerDirectory customers, IBusinessRules rules, IOutbox outbox, IAuditLog audit,
-    IClock clock) : RepositoryBase(db)
+    IPaymentSchedules schedules, IClock clock) : RepositoryBase(db)
 {
     public const string Entity = "sal.Transaction";
     public const string HoldEntity = "sal.Hold";
@@ -474,7 +475,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
 
     /// <summary>
     /// Closes the open documents of a transaction that is being cancelled or swapped out, in the caller's database transaction: unpaid deposits →
-    /// CANCELLED, draft / pending / issued quotations → CANCELLED (a pending discount approval is withdrawn), an active hold → RELEASED.
+    /// CANCELLED (and its schedule in M12 CLOSED), draft / pending / issued quotations → CANCELLED (a pending discount approval is withdrawn), an active hold → RELEASED.
     /// Accepted quotations stay as the record of the agreed price.
     /// </summary>
     internal async Task CloseOpenDocumentsAsync(long txId, string reason, IWorkflowEngine workflow, DateTime now, CancellationToken ct)
@@ -486,6 +487,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
             """, new { txId, me.UserId });
         var pending = await QueryAsync<long>("SELECT Id FROM sal.Quotation WHERE TransactionId = @txId AND Status = 'PENDING_APPROVAL' AND IsDeleted = 0;",
             new { txId });
+        await schedules.CloseForTransactionAsync(txId, shortReason, ct);
         foreach (var q in pending) await workflow.WithdrawAsync(QuotationWorkflowHandler.Type, q, reason, ct);
         await ExecAsync("""
             UPDATE sal.Quotation SET Status = 'CANCELLED', CancelReason = @shortReason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId

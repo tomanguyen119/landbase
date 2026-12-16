@@ -53,7 +53,8 @@
     "customers": "Khách hàng",
     "salesGroup": "Bán hàng",
     "holds": "Giữ chỗ",
-    "transactions": "Giao dịch"
+    "transactions": "Giao dịch",
+    "receipts": "Phiếu thu"
   },
   "project": {
     "list": "Dự án",
@@ -946,6 +947,74 @@
       "toProperty": "Căn đích",
       "submitCreate": "Giữ căn đích và lập nháp",
       "hint": "Căn đích được giữ ngay cho cùng khách hàng. Lập báo giá cho căn đích, khách chấp nhận, rồi trình duyệt đổi căn. Chỉ đổi trong cùng dự án và khi chưa thu tiền."
+    }
+  },
+  "col": {
+    "statusLabel": "Trạng thái",
+    "all": "Tất cả",
+    "total": "{{value}} bản ghi",
+    "status": {
+      "PENDING_CONFIRMATION": "Chờ xác nhận",
+      "CONFIRMED": "Đã xác nhận",
+      "CANCELLED": "Đã hủy",
+      "ACTIVE": "Đang áp dụng",
+      "CLOSED": "Đã đóng",
+      "SUPERSEDED": "Đã thay thế",
+      "NOT_DUE": "Chưa đến hạn",
+      "DUE": "Đến hạn",
+      "PARTIALLY_PAID": "Đã thu một phần",
+      "PAID": "Đã thu đủ",
+      "OVERDUE": "Quá hạn",
+      "WAIVED": "Đã miễn"
+    },
+    "channel": {
+      "BANK_TRANSFER": "Chuyển khoản",
+      "CASH": "Tiền mặt",
+      "POS": "Quẹt thẻ (POS)",
+      "VIRTUAL_ACCOUNT": "Tài khoản ảo",
+      "LOAN_DISBURSEMENT": "Giải ngân vay",
+      "OFFSET": "Cấn trừ",
+      "OTHER": "Khác"
+    },
+    "kind": {
+      "DEPOSIT": "Lịch thu tiền cọc",
+      "CONTRACT": "Lịch thanh toán hợp đồng"
+    },
+    "schedule": {
+      "title": "Lịch thanh toán & tiền thu",
+      "empty": "Chưa có lịch thanh toán (lịch được tạo khi lập phiếu đặt cọc)."
+    },
+    "installment": {
+      "name": "Đợt",
+      "dueDate": "Hạn",
+      "due": "Phải thu",
+      "paid": "Đã thu",
+      "outstanding": "Còn lại"
+    },
+    "receipt": {
+      "list": "Phiếu thu",
+      "create": "Ghi nhận tiền thu",
+      "save": "Lưu – chờ xác nhận",
+      "no": "Số phiếu",
+      "transaction": "Giao dịch",
+      "channel": "Hình thức",
+      "receivedDate": "Ngày nhận tiền",
+      "amount": "Số tiền (VND)",
+      "allocated": "Đã phân bổ",
+      "unallocated": "Chưa phân bổ",
+      "bankReference": "Mã giao dịch ngân hàng",
+      "description": "Nội dung",
+      "confirm": "Xác nhận",
+      "cancel": "Hủy phiếu",
+      "cancelReason": "Lý do hủy phiếu (tối thiểu 5 ký tự)",
+      "confirmAsk": "Xác nhận đã đối chiếu khoản tiền này với sao kê ngân hàng / quỹ tiền mặt? Sau khi xác nhận phiếu không sửa được.",
+      "hint": "Phiếu chỉ ghi nhận tiền khi một người khác (không phải người lập, không phải nhân viên bán của giao dịch) xác nhận sau khi đối chiếu. Chưa hạch toán sổ cái.",
+      "pageHint": "Người xác nhận phải khác người lập phiếu và cần xác thực lại. Tiền được phân bổ vào đợt cọc; phần dư giữ trên phiếu.",
+      "empty": "Không có phiếu thu.",
+      "stayedBooked": "Cọc đã đủ nhưng giao dịch chưa chuyển trạng thái",
+      "errAmount": "Số tiền phải là số nguyên VND lớn hơn 0.",
+      "errBankRef": "Chuyển khoản phải có mã giao dịch ngân hàng.",
+      "errDate": "Ngày nhận tiền không được sau hôm nay."
     }
   }
 }

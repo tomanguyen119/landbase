@@ -18,6 +18,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E2 lát 1 – sprint 9 (ADR-016): CRM – khách hàng với PII mã hóa AES-GCM + băm tra trùng, xem PII đầy đủ có quyền/step-up/lý do/audit/hạn mức, đồng ý theo quy tắc `CRM_CONSENT_PURPOSES`, chống trùng không lộ khách pháp nhân khác, lead (nhập idempotent, SLA, máy trạng thái, chuyển đổi thành khách + cơ hội), hoạt động; web khách hàng & lead | Xong |
 | 3 | E2 lát 2 – sprint 10 (ADR-017): Bán hàng M09 – giữ chỗ (CSDL tuần tự hóa tranh chấp căn, hạn mức/gia hạn/hết hạn bằng job), báo giá tính ở M06 (chính sách, VAT, lịch + trần thu, thẩm quyền chiết khấu qua workflow), chấp nhận báo giá, đặt cọc trong quy tắc đã duyệt (cổng mức DEPOSIT, không ghi tiền tay); web giữ chỗ & giao dịch | Xong |
 | 3 | E2 lát 3 – sprint 11 (ADR-018): hủy giao dịch đã đặt chỗ và đổi căn trước hợp đồng – đề nghị có duyệt (workflow `TRANSACTION_CANCEL`/`UNIT_SWAP`, người lập/người bán không tự duyệt), giữ căn đích ngay khi lập đổi căn, không ghi tiền tay (đã thu tiền ⇒ chặn tới M12), job hết hạn giữ chỗ tôn trọng đề nghị đang chờ; web thẻ đề nghị trên chi tiết giao dịch | Xong |
+| 3 | E3 lát 1 – sprint 12 (ADR-019): Thu tiền M12 – lịch cọc tạo cùng phiếu đặt cọc, phiếu thu chuyển khoản/tiền mặt/POS do một người ghi và **người thứ hai xác nhận** (step-up, không phải người bán), phân bổ vào đợt cọc bằng thủ tục CSDL, cọc đủ ⇒ PAID và giao dịch/căn BOOKED → DEPOSITED, job trạng thái đợt (đến hạn/quá hạn); không hạch toán; web phiếu thu & lịch thanh toán trên chi tiết giao dịch | Xong |
 
 ## Cấu trúc mã
 ```
@@ -38,7 +39,8 @@ src/Platform/LandBase.Platform.AI             AI Gateway (công tắc tắt, h�
 src/Platform/LandBase.Platform.Jobs           Hangfire trên SQL Server (schema [hangfire]), chạy job trong scope hệ thống, khóa phân tán theo job
 src/Modules/Project/LandBase.Modules.Project[.Contracts]    M04 dự án: CRUD có rowVersion, giai đoạn, cây phân khu (chặn vòng), thành viên; IProjectAccess (phạm vi dự án)
 src/Modules/Property/LandBase.Modules.Property[.Contracts]  M06 sản phẩm: loại SP, đăng ký SP, bảng hàng/tổng hợp; PropertyStatusRules + IPropertyStatusService (đường ghi trạng thái duy nhất)
-src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Modules/Collection/LandBase.Modules.Collection[.Contracts] M12 thu tiền: lịch cọc, phiếu thu hai người, phân bổ qua thủ tục CSDL, job trạng thái đợt (ADR-019)
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop, /crm, /sal, /pay, /col; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
 src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần
 web/                                          SPA nội bộ (React 18 + TS + Vite + Tailwind + React Query + React Router): đăng nhập/step-up, shell theo quyền, dự án, bảng hàng, sản phẩm

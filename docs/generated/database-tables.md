@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 78 bảng · 365 khóa ngoại · 242 unique/index · 319 CHECK · 71 bảng có RLS
+**Tổng quan:** 82 bảng · 399 khóa ngoại · 270 unique/index · 348 CHECK · 75 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2075,3 +2075,134 @@ Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do b�
 **Unique:** (TenantId, SwapNo); (ToTransactionId); (FromTransactionId) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0
 
 **Check:** `FromTransactionId <> ToTransactionId`; `FromPropertyId <> ToPropertyId`; `TransferredAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR ApprovedAt IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR ToQuotationId IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`
+
+## `pay` – Tiền vào (lát cắt 1): phiếu thu lập – xác nhận hai người; số đã phân bổ chỉ đổi qua thủ tục CSDL (đợt E3)
+
+### `pay.ReceiptVoucher` <sub>biz</sub>
+Phiếu thu tiền khách hàng (chuyển khoản, tiền mặt, POS): người lập ≠ người xác nhận; chỉ phiếu CONFIRMED được phân bổ (col.usp_AllocateReceipt). Chưa hạch toán sổ cái (E5). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ReceiptNo | nvarchar(50) |  |  |  |
+| TransactionId | bigint | ✓ |  | → `sal.Transaction` |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| PayerCustomerId | bigint | ✓ |  | → `crm.Customer` |
+| ReceiptChannel | nvarchar(30) |  |  | BANK_TRANSFER · VIRTUAL_ACCOUNT · CASH · POS · LOAN_DISBURSEMENT · OFFSET · OTHER |
+| ReceivedDate | date |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| AllocatedAmount | decimal(19,4) |  | 0 |  |
+| CurrencyCode | nvarchar(3) |  | 'VND' |  |
+| BankReference | nvarchar(100) | ✓ |  |  |
+| Description | nvarchar(500) | ✓ |  |  |
+| EvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| Status | nvarchar(30) |  | 'PENDING_CONFIRMATION' | PENDING_CONFIRMATION · CONFIRMED · CANCELLED |
+| ConfirmedBy | bigint | ✓ |  | → `core.AppUser` |
+| ConfirmedAt | datetime2(3) | ✓ |  |  |
+| CancelReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ReceiptNo); (TenantId, ReceiptChannel, BankReference) WHERE BankReference IS NOT NULL AND Status <> 'CANCELLED' AND IsDeleted = 0
+
+**Check:** `Amount > 0`; `AllocatedAmount >= 0`; `AllocatedAmount <= Amount`; `CurrencyCode = 'VND'`; `ConfirmedBy IS NULL OR ConfirmedBy <> CreatedBy`; `Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR (CancelReason IS NOT NULL AND AllocatedAmount = 0)`; `Status = 'CONFIRMED' OR AllocatedAmount = 0`; `ReceiptChannel <> 'BANK_TRANSFER' OR BankReference IS NOT NULL`
+
+## `col` – Thu tiền (lát cắt 1): lịch thanh toán của giao dịch, đợt, phân bổ phiếu thu vào đợt – bắt đầu từ đợt đặt cọc (đợt E3)
+
+### `col.PaymentSchedule` <sub>biz</sub>
+Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt cọc có trước HĐ (ContractId NULL), được thay bằng lịch HĐ khi ký (E3 lát sau). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ScheduleNo | nvarchar(50) |  |  |  |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SubdivisionId | bigint |  |  | → `prj.Subdivision` |
+| SalesUserId | bigint |  |  | → `core.AppUser` |
+| ContractId | bigint | ✓ |  |  |
+| ScheduleKind | nvarchar(30) |  |  | DEPOSIT · CONTRACT |
+| VersionNo | int |  | 1 |  |
+| IsCurrent | bit |  | 1 |  |
+| TotalAmount | decimal(19,4) |  |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | DRAFT · ACTIVE · SUPERSEDED · CLOSED |
+| CloseReason | nvarchar(1000) | ✓ |  |  |
+| ClosedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ScheduleNo); (TransactionId) WHERE IsCurrent = 1 AND IsDeleted = 0
+
+**Check:** `TotalAmount > 0`; `VersionNo >= 1`; `Status NOT IN ('CLOSED','SUPERSEDED') OR (IsCurrent = 0 AND CloseReason IS NOT NULL)`; `ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL`
+
+### `col.Installment` <sub>biz</sub>
+Đợt phải thu. Số đã thu (AmountPaid) chỉ đổi qua col.usp_AllocateReceipt; đợt DEPOSIT sinh từ sal.Deposit. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ScheduleId | bigint |  |  | → `col.PaymentSchedule` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SeqNo | smallint |  |  |  |
+| InstallmentName | nvarchar(255) |  |  |  |
+| Component | nvarchar(30) |  |  | DEPOSIT · PRINCIPAL · MAINTENANCE_FEE · CERTIFICATE_FEE · LATE_INTEREST · OTHER |
+| TriggerType | nvarchar(30) |  |  | ON_SIGNING · DAYS_AFTER_SIGNING · FIXED_DATE · MILESTONE · ON_HANDOVER · ON_CERTIFICATE · ON_DEPOSIT · MANUAL |
+| SourceDepositId | bigint | ✓ |  | → `sal.Deposit` |
+| DueDate | date | ✓ |  |  |
+| GraceDays | smallint |  | 0 |  |
+| AmountDue | decimal(19,4) |  |  |  |
+| PrincipalExVat | decimal(19,4) |  | 0 |  |
+| VatAmount | decimal(19,4) |  | 0 |  |
+| AmountPaid | decimal(19,4) |  | 0 |  |
+| AmountWaived | decimal(19,4) |  | 0 |  |
+| Status | nvarchar(30) |  | 'NOT_DUE' | NOT_DUE · DUE · PARTIALLY_PAID · PAID · OVERDUE · WAIVED · CANCELLED |
+| PaidAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ScheduleId, SeqNo)
+
+**Check:** `AmountDue > 0`; `AmountPaid >= 0`; `AmountWaived >= 0`; `AmountPaid + AmountWaived <= AmountDue`; `GraceDays >= 0`; `Component <> 'DEPOSIT' OR (SourceDepositId IS NOT NULL AND TriggerType = 'ON_DEPOSIT')`; `Status <> 'PAID' OR AmountPaid + AmountWaived = AmountDue`
+
+### `col.InstallmentAllocation` <sub>biz</sub>
+Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo bằng dòng âm ReversalOfId – lát sau). Chỉ ghi qua col.usp_AllocateReceipt. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ReceiptVoucherId | bigint |  |  | → `pay.ReceiptVoucher` |
+| InstallmentId | bigint |  |  | → `col.Installment` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| Amount | decimal(19,4) |  |  |  |
+| AllocatedAt | datetime2(3) |  |  |  |
+| ReversalOfId | bigint | ✓ |  | → `col.InstallmentAllocation` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `Amount <> 0`; `(ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0)`

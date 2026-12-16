@@ -81,3 +81,35 @@ public sealed record UnitSwapCompleted(long TenantId, long? LegalEntityId, long 
     public string EventType => "UnitSwap.Completed";
     public int EventVersion => 1;
 }
+
+/// <summary>Outbox event: a deposit was fully collected (PAID); the amount comes from M12's allocations, never typed in.</summary>
+public sealed record DepositPaid(long TenantId, long? LegalEntityId, long DepositId, string DepositNo, long TransactionId, decimal Amount, DateTime PaidAt)
+    : IIntegrationEvent
+{
+    public string EventType => "Deposit.Paid";
+    public int EventVersion => 1;
+}
+
+/// <summary>What M12 needs to know about a sales transaction (no permission check: the caller checks its own permission and project scope).</summary>
+public sealed record SalesTransactionInfo(long Id, string TransactionNo, long LegalEntityId, long ProjectId, long PropertyId, long PrimaryCustomerId,
+    long SalesUserId, string Status, bool IsActive);
+
+public interface ISalesTransactionDirectory
+{
+    Task<SalesTransactionInfo?> GetAsync(long transactionId, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<long, string>> NumbersAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default);
+}
+
+/// <summary>Result of applying collected money to a deposit.</summary>
+public sealed record DepositCollectionResult(long DepositId, string DepositStatus, decimal PaidAmount, decimal Amount, string TransactionStatus,
+    string? Note);
+
+/// <summary>
+/// Called by M12 in its database transaction after money was allocated to a deposit installment: M09 takes the collected amount from the
+/// allocations (procedure sal.usp_SyncDepositPaid – the only writer of Deposit.PaidAmount) and, once PAID, moves the transaction and the
+/// property BOOKED → DEPOSITED when the sales gate allows it.
+/// </summary>
+public interface IDepositCollection
+{
+    Task<DepositCollectionResult> ApplyCollectedAsync(long depositId, CancellationToken ct = default);
+}
