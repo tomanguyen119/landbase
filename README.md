@@ -13,6 +13,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Foundation – sprint 4: job nền Hangfire trong `LandBase.Worker` (phát sự kiện outbox, nhắc hạn/báo chậm phê duyệt), module Tài liệu (tải lên có kiểm tra loại tệp, phiên bản chỉ ghi thêm, phân loại mật, link tải ký số 5 phút, audit) | Xong |
 | 3 | Foundation – sprint 5: AI Gateway mức ĐỌC/GỢI Ý (ADR-012) – tắt mặc định, chặn khi chưa có chính sách dữ liệu được duyệt (BQ-45) và ngân sách tháng; công cụ chỉ đọc chạy dưới quyền người hỏi; guardrails; chuỗi mô hình dự phòng; nhật ký chỉ ghi thêm | Xong |
 | 3 | E1 lát 1 – sprint 6 (ADR-013): Dự án (M04: dự án, giai đoạn, cây phân khu/tòa, thành viên, phạm vi dữ liệu theo dự án), Sản phẩm (M06: loại SP, đăng ký SP, bảng hàng), khung trạng thái căn 7 chiều (tài liệu 10: một đường ghi qua thủ tục CSDL, lịch sử chỉ ghi thêm, sự kiện outbox, ràng buộc chéo, khóa/mở khóa có lý do); khung web (`web/`) | Xong |
+| 3 | E1 lát 2 – sprint 7 (ADR-014): Pháp lý & cổng bán hàng (M05: văn bản pháp lý có xác minh 4 mắt, danh mục hồ sơ từ quy tắc đã duyệt `SAL_GATE_REQUIREMENTS`, quyết định mở/đóng cổng qua workflow), bảng giá (phiên bản, tính VAT/phí bảo trì/làm tròn theo quy tắc, duyệt, kích hoạt theo ngày hiệu lực), mở bán `READY_FOR_SALE → AVAILABLE`; web: cổng bán hàng, giấy tờ pháp lý, bảng giá, form tạo/sửa dự án–phân khu–sản phẩm | Xong |
 
 ## Cấu trúc mã
 ```

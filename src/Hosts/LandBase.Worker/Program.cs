@@ -1,4 +1,7 @@
 using Dapper;
+using LandBase.Modules.Project;
+using LandBase.Modules.Property;
+using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using LandBase.Platform.Identity;
 using LandBase.Platform.Integration;
@@ -23,6 +26,11 @@ builder.Services.AddLandBaseUserDirectory();
 builder.Services.AddLandBaseNotifications();
 builder.Services.AddLandBaseOutboxDispatcher(builder.Configuration.GetSection(OutboxOptions.Section).Get<OutboxOptions>());
 builder.Services.AddLandBaseWorkflowJobs();
+builder.Services.AddLandBaseOutbox();
+// Jobs act as the system, never as a user: any permission check of a user command fails closed.
+builder.Services.AddScoped<IPermissionChecker, SystemActorPermissions>();
+builder.Services.AddProjectDirectory();
+builder.Services.AddPropertyJobs();
 if (runOnce is null)
     builder.Services.AddLandBaseJobServer(dbOptions.ConnectionString, builder.Configuration.GetValue("Jobs:WorkerCount", 4));
 else
@@ -47,3 +55,10 @@ if (runOnce is not null)
 JobsServiceCollectionExtensions.SyncRecurringJobs(host.Services);
 await host.RunAsync();
 return 0;
+
+/// <summary>The Worker has no user: a service asking for a user permission is refused (status changes by EVENT/JOB do not ask).</summary>
+internal sealed class SystemActorPermissions : IPermissionChecker
+{
+    public bool Has(string permissionCode) => false;
+    public void Ensure(string permissionCode) => throw new ForbiddenException("Tác vụ nền không thực hiện lệnh cần quyền người dùng.");
+}

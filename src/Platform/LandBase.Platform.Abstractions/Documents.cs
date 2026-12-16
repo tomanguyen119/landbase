@@ -11,3 +11,14 @@ public interface IFileStorage
     /// <summary>Opens the stored content for reading, or throws <see cref="FileNotFoundException"/>.</summary>
     Task<Stream> OpenReadAsync(string key, CancellationToken ct = default);
 }
+
+/// <summary>Facts about a stored document that business modules need to link it as evidence (row-level security applies).</summary>
+public sealed record DocumentRef(long Id, long LegalEntityId, string Title, string Category, string Confidentiality, int CurrentVersionNo,
+    string? CurrentScanStatus);
+
+/// <summary>Read-only lookup of doc.Document for business modules (they never query the doc schema themselves, 01 §3.1).</summary>
+public interface IDocumentDirectory
+{
+    /// <summary>The document, or null when it does not exist, is deleted or is not visible.</summary>
+    Task<DocumentRef?> GetAsync(long documentId, CancellationToken ct = default);
+}

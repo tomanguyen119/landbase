@@ -936,6 +936,121 @@ CREATE TABLE [prj].[ProjectMember] (
     CONSTRAINT [CK_prj_ProjectMember_1] CHECK (ValidTo IS NULL OR ValidTo >= ValidFrom)
 );
 GO
+IF OBJECT_ID(N'lgl.LegalDocumentType', N'U') IS NULL
+CREATE TABLE [lgl].[LegalDocumentType] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalDocumentType] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [TypeCode] nvarchar(50) NOT NULL,
+    [TypeName] nvarchar(255) NOT NULL,
+    [Category] nvarchar(30) NOT NULL,
+    [HasExpiry] bit NOT NULL CONSTRAINT [DF_lgl_LegalDocumentType_HasExpiry] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_lgl_LegalDocumentType_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalDocumentType_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_lgl_LegalDocumentType_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_lgl_LegalDocumentType_Category] CHECK ([Category] IN (N'INVESTMENT', N'LAND', N'PLANNING', N'CONSTRUCTION', N'ENVIRONMENT', N'FIRE', N'SALES_ELIGIBILITY', N'GUARANTEE', N'CERTIFICATE', N'OTHER')),
+    CONSTRAINT [CK_lgl_LegalDocumentType_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE'))
+);
+GO
+IF OBJECT_ID(N'lgl.LegalDocument', N'U') IS NULL
+CREATE TABLE [lgl].[LegalDocument] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalDocument] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [SubdivisionId] bigint NULL,
+    [TypeId] bigint NOT NULL,
+    [DocumentNo] nvarchar(100) NOT NULL,
+    [IssuedBy] nvarchar(255) NOT NULL,
+    [IssuedDate] date NOT NULL,
+    [EffectiveFrom] date NULL,
+    [ExpiryDate] date NULL,
+    [Summary] nvarchar(2000) NULL,
+    [DocumentId] bigint NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_lgl_LegalDocument_Status] DEFAULT ('DRAFT'),
+    [VerifiedBy] bigint NULL,
+    [VerifiedAt] datetime2(3) NULL,
+    [SupersededById] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalDocument_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_lgl_LegalDocument_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_lgl_LegalDocument_Status] CHECK ([Status] IN (N'DRAFT', N'VERIFIED', N'EXPIRED', N'SUPERSEDED', N'REVOKED')),
+    CONSTRAINT [CK_lgl_LegalDocument_1] CHECK (VerifiedBy IS NULL OR VerifiedBy <> CreatedBy),
+    CONSTRAINT [CK_lgl_LegalDocument_2] CHECK (Status <> 'VERIFIED' OR (VerifiedBy IS NOT NULL AND VerifiedAt IS NOT NULL)),
+    CONSTRAINT [CK_lgl_LegalDocument_3] CHECK (ExpiryDate IS NULL OR ExpiryDate >= IssuedDate),
+    CONSTRAINT [CK_lgl_LegalDocument_4] CHECK (EffectiveFrom IS NULL OR EffectiveFrom >= IssuedDate),
+    CONSTRAINT [CK_lgl_LegalDocument_5] CHECK (SupersededById IS NULL OR SupersededById <> Id)
+);
+GO
+IF OBJECT_ID(N'lgl.SalesGateCheck', N'U') IS NULL
+CREATE TABLE [lgl].[SalesGateCheck] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_SalesGateCheck] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [SubdivisionId] bigint NOT NULL,
+    [GateLevel] nvarchar(30) NOT NULL,
+    [RequirementCode] nvarchar(50) NOT NULL,
+    [RequirementName] nvarchar(300) NOT NULL,
+    [LegalDocumentId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_lgl_SalesGateCheck_Status] DEFAULT ('PENDING'),
+    [PreparedBy] bigint NULL,
+    [PreparedAt] datetime2(3) NULL,
+    [ConfirmedBy] bigint NULL,
+    [ConfirmedAt] datetime2(3) NULL,
+    [Note] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_SalesGateCheck_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_lgl_SalesGateCheck_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_lgl_SalesGateCheck_GateLevel] CHECK ([GateLevel] IN (N'HOLD', N'DEPOSIT', N'CONTRACT')),
+    CONSTRAINT [CK_lgl_SalesGateCheck_Status] CHECK ([Status] IN (N'PENDING', N'SATISFIED', N'NOT_APPLICABLE', N'REJECTED')),
+    CONSTRAINT [CK_lgl_SalesGateCheck_1] CHECK (ConfirmedBy IS NULL OR ConfirmedBy <> PreparedBy),
+    CONSTRAINT [CK_lgl_SalesGateCheck_2] CHECK (ConfirmedBy IS NULL OR Status <> 'PENDING'),
+    CONSTRAINT [CK_lgl_SalesGateCheck_3] CHECK (Status = 'PENDING' OR (PreparedBy IS NOT NULL AND PreparedAt IS NOT NULL)),
+    CONSTRAINT [CK_lgl_SalesGateCheck_4] CHECK (Status <> 'SATISFIED' OR LegalDocumentId IS NOT NULL),
+    CONSTRAINT [CK_lgl_SalesGateCheck_5] CHECK (Status <> 'NOT_APPLICABLE' OR Note IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'lgl.SalesGateDecision', N'U') IS NULL
+CREATE TABLE [lgl].[SalesGateDecision] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_SalesGateDecision] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [SubdivisionId] bigint NOT NULL,
+    [FromLevel] nvarchar(30) NOT NULL,
+    [ToLevel] nvarchar(30) NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_lgl_SalesGateDecision_Status] DEFAULT ('PENDING_APPROVAL'),
+    [RuleVersionId] bigint NULL,
+    [ChecksSnapshotJson] nvarchar(max) NULL,
+    [Reason] nvarchar(2000) NOT NULL,
+    [DecidedBy] bigint NULL,
+    [DecidedAt] datetime2(3) NULL,
+    [DecisionComment] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_SalesGateDecision_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_lgl_SalesGateDecision_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_lgl_SalesGateDecision_FromLevel] CHECK ([FromLevel] IN (N'CLOSED', N'HOLD', N'DEPOSIT', N'CONTRACT')),
+    CONSTRAINT [CK_lgl_SalesGateDecision_ToLevel] CHECK ([ToLevel] IN (N'CLOSED', N'HOLD', N'DEPOSIT', N'CONTRACT')),
+    CONSTRAINT [CK_lgl_SalesGateDecision_Status] CHECK ([Status] IN (N'PENDING_APPROVAL', N'APPROVED', N'REJECTED', N'CANCELLED')),
+    CONSTRAINT [CK_lgl_SalesGateDecision_ChecksSnapshotJson_json] CHECK ([ChecksSnapshotJson] IS NULL OR ISJSON([ChecksSnapshotJson]) = 1),
+    CONSTRAINT [CK_lgl_SalesGateDecision_1] CHECK (FromLevel <> ToLevel),
+    CONSTRAINT [CK_lgl_SalesGateDecision_2] CHECK (DecidedBy IS NULL OR DecidedBy <> CreatedBy),
+    CONSTRAINT [CK_lgl_SalesGateDecision_3] CHECK (Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL))
+);
+GO
 IF OBJECT_ID(N'prop.PropertyType', N'U') IS NULL
 CREATE TABLE [prop].[PropertyType] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prop_PropertyType] PRIMARY KEY CLUSTERED,
@@ -1043,6 +1158,101 @@ CREATE TABLE [prop].[Property] (
     CONSTRAINT [CK_prop_Property_23] CHECK (OpenComplaintCount >= 0),
     CONSTRAINT [CK_prop_Property_24] CHECK (SalesStatus <> 'LOCKED' OR LockReason IS NOT NULL),
     CONSTRAINT [CK_prop_Property_25] CHECK (LandUseTerm IS NULL OR LandUseTerm <> 'FIXED_TERM' OR LandUseExpiry IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'prop.PriceList', N'U') IS NULL
+CREATE TABLE [prop].[PriceList] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prop_PriceList] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [PriceListCode] nvarchar(50) NOT NULL,
+    [PriceListName] nvarchar(255) NOT NULL,
+    [SubdivisionId] bigint NULL,
+    [CurrencyCode] nvarchar(3) NOT NULL CONSTRAINT [DF_prop_PriceList_CurrencyCode] DEFAULT ('VND'),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prop_PriceList_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prop_PriceList_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_prop_PriceList_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prop_PriceList_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE')),
+    CONSTRAINT [CK_prop_PriceList_1] CHECK (CurrencyCode = 'VND')
+);
+GO
+IF OBJECT_ID(N'prop.PriceListVersion', N'U') IS NULL
+CREATE TABLE [prop].[PriceListVersion] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prop_PriceListVersion] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [PriceListId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [VersionNo] int NOT NULL,
+    [EffectiveFrom] datetime2(3) NOT NULL,
+    [EffectiveTo] datetime2(3) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prop_PriceListVersion_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [ActivatedAt] datetime2(3) NULL,
+    [PricingNote] nvarchar(2000) NULL,
+    [LineCount] int NOT NULL CONSTRAINT [DF_prop_PriceListVersion_LineCount] DEFAULT (0),
+    [TotalValueExVat] decimal(19,4) NOT NULL CONSTRAINT [DF_prop_PriceListVersion_TotalValueExVat] DEFAULT (0),
+    [TotalPrice] decimal(19,4) NOT NULL CONSTRAINT [DF_prop_PriceListVersion_TotalPrice] DEFAULT (0),
+    [RuleVersionsJson] nvarchar(max) NULL,
+    [CalculatedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prop_PriceListVersion_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_prop_PriceListVersion_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prop_PriceListVersion_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'ACTIVE', N'SUPERSEDED', N'REJECTED')),
+    CONSTRAINT [CK_prop_PriceListVersion_RuleVersionsJson_json] CHECK ([RuleVersionsJson] IS NULL OR ISJSON([RuleVersionsJson]) = 1),
+    CONSTRAINT [CK_prop_PriceListVersion_1] CHECK (VersionNo > 0),
+    CONSTRAINT [CK_prop_PriceListVersion_2] CHECK (EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom),
+    CONSTRAINT [CK_prop_PriceListVersion_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_prop_PriceListVersion_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_prop_PriceListVersion_5] CHECK (Status NOT IN ('APPROVED','ACTIVE','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_prop_PriceListVersion_6] CHECK (Status <> 'ACTIVE' OR ActivatedAt IS NOT NULL),
+    CONSTRAINT [CK_prop_PriceListVersion_7] CHECK (LineCount >= 0),
+    CONSTRAINT [CK_prop_PriceListVersion_8] CHECK (TotalValueExVat >= 0),
+    CONSTRAINT [CK_prop_PriceListVersion_9] CHECK (TotalPrice >= 0)
+);
+GO
+IF OBJECT_ID(N'prop.PriceListLine', N'U') IS NULL
+CREATE TABLE [prop].[PriceListLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prop_PriceListLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [PriceListVersionId] bigint NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [UnitPriceExVat] decimal(19,4) NULL,
+    [PriceExVat] decimal(19,4) NOT NULL,
+    [LandValueDeductible] decimal(19,4) NOT NULL CONSTRAINT [DF_prop_PriceListLine_LandValueDeductible] DEFAULT (0),
+    [VatBase] decimal(19,4) NOT NULL,
+    [VatAmount] decimal(19,4) NOT NULL,
+    [PriceIncVat] decimal(19,4) NOT NULL,
+    [MaintenanceFee] decimal(19,4) NOT NULL CONSTRAINT [DF_prop_PriceListLine_MaintenanceFee] DEFAULT (0),
+    [TotalPrice] decimal(19,4) NOT NULL,
+    [FactorsJson] nvarchar(max) NULL,
+    [Note] nvarchar(500) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prop_PriceListLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prop_PriceListLine_FactorsJson_json] CHECK ([FactorsJson] IS NULL OR ISJSON([FactorsJson]) = 1),
+    CONSTRAINT [CK_prop_PriceListLine_1] CHECK (PriceExVat > 0),
+    CONSTRAINT [CK_prop_PriceListLine_2] CHECK (UnitPriceExVat IS NULL OR UnitPriceExVat > 0),
+    CONSTRAINT [CK_prop_PriceListLine_3] CHECK (LandValueDeductible >= 0),
+    CONSTRAINT [CK_prop_PriceListLine_4] CHECK (LandValueDeductible <= PriceExVat),
+    CONSTRAINT [CK_prop_PriceListLine_5] CHECK (VatBase = PriceExVat - LandValueDeductible),
+    CONSTRAINT [CK_prop_PriceListLine_6] CHECK (VatAmount >= 0),
+    CONSTRAINT [CK_prop_PriceListLine_7] CHECK (PriceIncVat = PriceExVat + VatAmount),
+    CONSTRAINT [CK_prop_PriceListLine_8] CHECK (MaintenanceFee >= 0),
+    CONSTRAINT [CK_prop_PriceListLine_9] CHECK (TotalPrice = PriceIncVat + MaintenanceFee)
 );
 GO
 IF OBJECT_ID(N'prop.PropertyStatusDimension', N'U') IS NULL

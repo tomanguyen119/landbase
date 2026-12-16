@@ -63,14 +63,16 @@ async function send<T>(path: string, opts: RequestOptions, retried: { auth?: boo
   if (token && !opts.anonymous) headers.Authorization = `Bearer ${token}`;
   const le = useLegalEntityStore.getState().current;
   if (le && !opts.anonymous) headers['X-Legal-Entity-Id'] = le;
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = opts.body instanceof FormData;
+  // Multipart bodies set their own boundary header; everything else is JSON.
+  if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
   if (opts.ifMatch) headers['If-Match'] = `"${opts.ifMatch}"`;
 
   const res = await fetch(buildUrl(path, opts.query), {
     method: opts.method ?? 'GET',
     headers,
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
     credentials: 'same-origin',
     signal: opts.signal,
   });
@@ -96,6 +98,8 @@ export const http = {
   get: <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) => send<T>(path, { query, signal }),
   post: <T>(path: string, body?: unknown, o: Omit<RequestOptions, 'method' | 'body'> = {}) => send<T>(path, { ...o, method: 'POST', body: body ?? {} }),
   put: <T>(path: string, body?: unknown, o: Omit<RequestOptions, 'method' | 'body'> = {}) => send<T>(path, { ...o, method: 'PUT', body: body ?? {} }),
+  /** multipart/form-data upload (doc storage). The FormData is re-sent as-is if a token refresh or step-up retries the call. */
+  upload: <T>(path: string, form: FormData, o: Omit<RequestOptions, 'method' | 'body'> = {}) => send<T>(path, { ...o, method: 'POST', body: form }),
   del: <T>(path: string, o: Omit<RequestOptions, 'method'> = {}) => send<T>(path, { ...o, method: 'DELETE' }),
   raw: send,
 };

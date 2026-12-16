@@ -96,8 +96,15 @@ internal sealed class PropertyStatusService(IDbSession db, IDataContextAccessor 
         if (t.TriggerKind == TriggerKinds.Command && t.Permission is not null && !c.IsSystem && c.UserId is not null)
             permissions.Ensure(t.Permission);
         var subdivision = await projects.GetSubdivisionAsync(state.SubdivisionId, ct);
-        // Price lists are a later slice of M06: no property has an active price yet, so release stays closed (fail closed).
-        var guards = new GuardContext(subdivision?.SalesGateLevel ?? "CLOSED", HasActivePrice: false, clock.ToBusinessDate(now));
+        // HAS_ACTIVE_PRICE: a line in the ACTIVE version of an active price list (03 §3.9).
+        var hasActivePrice = await ScalarAsync<int>("""
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM prop.PriceListLine l
+                JOIN prop.PriceListVersion v ON v.Id = l.PriceListVersionId AND v.Status = 'ACTIVE' AND v.IsDeleted = 0
+                JOIN prop.PriceList pl ON pl.Id = v.PriceListId AND pl.IsDeleted = 0 AND pl.Status = 'ACTIVE'
+                WHERE l.PropertyId = @Id) THEN 1 ELSE 0 END;
+            """, new { state.Id }) == 1;
+        var guards = new GuardContext(subdivision?.SalesGateLevel ?? "CLOSED", hasActivePrice, clock.ToBusinessDate(now));
         var warnings = PropertyStatusRules.CheckAfter(state, cmd, t, guards);
         return (state.Statuses[cmd.Dimension], t, warnings, effectiveAt);
     }

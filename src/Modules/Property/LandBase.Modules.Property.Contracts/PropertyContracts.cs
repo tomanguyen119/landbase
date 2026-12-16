@@ -14,6 +14,20 @@ public static class PropertyPermissions
     public const string TypeManage = "prop.propertytype.manage";
     public const string StatusChange = "prop.status.change";
     public const string StatusConfigManage = "prop.status.config.manage";
+    public const string PriceListView = "prop.pricelist.view";
+    /// <summary>Price-list versions that are not (or no longer) the selling price: drafts, pending, approved-not-yet-active (PRICING_UNRELEASED).</summary>
+    public const string PriceListUnreleasedView = "prop.pricelist.unreleased.view";
+    public const string PriceListManage = "prop.pricelist.manage";
+    /// <summary>Approve a price-list version (workflow PRICE_LIST) – a person, never AI.</summary>
+    public const string PriceListApprove = "prop.pricelist.approve";
+}
+
+/// <summary>Outbox event: a price-list version became the selling price (03 §3.9). Amounts are not in the event.</summary>
+public sealed record PriceListActivated(long TenantId, long? LegalEntityId, long ProjectId, long PriceListId, long PriceListVersionId, int VersionNo,
+    long? SupersededVersionId, int LineCount, DateTime ActivatedAt) : IIntegrationEvent
+{
+    public string EventType => "PriceList.Activated";
+    public int EventVersion => 1;
 }
 
 /// <summary>The seven status dimensions of a property (10 §2.1).</summary>

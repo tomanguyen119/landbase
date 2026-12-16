@@ -117,6 +117,42 @@ internal static class PropertyEndpoints
         g.MapGet("/inventory/summary", async (long projectId, string? dimension, HttpContext http, PropertyService svc) =>
             Envelope.Ok(http, await svc.SummaryAsync(projectId, dimension, http.RequestAborted)));
         g.MapGet("/status-catalog", async (HttpContext http, PropertyService svc) => Envelope.Ok(http, await svc.CatalogAsync()));
+
+        // Price lists (03 §3.9) and release for sale.
+        g.MapPost("/properties/release", async (ReleaseRequest body, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.ReleaseAsync(body, http.RequestAborted)));
+        g.MapGet("/properties/{id:long}/price", async (long id, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.ActivePriceAsync(id, http.RequestAborted)));
+        g.MapGet("/price-lists", async (long projectId, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(projectId, http.RequestAborted)));
+        g.MapGet("/price-lists/{id:long}", async (long id, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/price-lists", async (PriceListRequest body, HttpContext http, PriceListService svc) =>
+        {
+            var l = await svc.SaveListAsync(null, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/price-lists/{l.Id}", l);
+        });
+        g.MapPut("/price-lists/{id:long}", async (long id, PriceListRequest body, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.SaveListAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
+        g.MapPost("/price-lists/{id:long}/versions", async (long id, PriceVersionRequest body, HttpContext http, PriceListService svc) =>
+        {
+            var v = await svc.CreateVersionAsync(id, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/price-list-versions/{v.Id}", v);
+        });
+        g.MapGet("/price-list-versions/{vid:long}", async (long vid, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.GetVersionAsync(vid, http.RequestAborted)));
+        g.MapPut("/price-list-versions/{vid:long}", async (long vid, PriceVersionRequest body, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.UpdateVersionAsync(vid, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
+        g.MapGet("/price-list-versions/{vid:long}/lines", async (long vid, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.LinesAsync(vid, http.RequestAborted)));
+        g.MapPost("/price-list-versions/{vid:long}/lines", async (long vid, PriceLinesRequest body, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.UpsertLinesAsync(vid, body, http.RequestAborted)));
+        g.MapDelete("/price-list-versions/{vid:long}/lines/{propertyId:long}", async (long vid, long propertyId, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.DeleteLineAsync(vid, propertyId, http.RequestAborted)));
+        g.MapPost("/price-list-versions/{vid:long}/recalculate", async (long vid, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.RecalculateAsync(vid, http.RequestAborted)));
+        g.MapPost("/price-list-versions/{vid:long}/submit", async (long vid, PriceSubmitRequest body, HttpContext http, PriceListService svc) =>
+            Envelope.Ok(http, await svc.SubmitAsync(vid, body, http.RequestAborted)));
     }
 
     private static readonly Dictionary<string, string> StatusParams = new(StringComparer.OrdinalIgnoreCase)

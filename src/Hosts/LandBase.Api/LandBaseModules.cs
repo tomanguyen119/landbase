@@ -1,3 +1,4 @@
+using LandBase.Modules.Legal;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Platform.Abstractions;
@@ -18,6 +19,7 @@ internal static class LandBaseModules
         var registry = new ModuleRegistry();
         PlatformModule.Register(registry);
         ProjectModule.Register(registry);
+        LegalModule.Register(registry);
         PropertyModule.Register(registry);
         return registry;
     }

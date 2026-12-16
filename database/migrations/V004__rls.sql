@@ -170,6 +170,23 @@ CREATE SECURITY POLICY sec.[rls_prj]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_lgl' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_lgl];
+GO
+CREATE SECURITY POLICY sec.[rls_lgl]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [lgl].[LegalDocumentType],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [lgl].[LegalDocumentType] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [lgl].[LegalDocumentType] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[LegalDocument],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[LegalDocument] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[LegalDocument] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateCheck],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateCheck] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateCheck] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateDecision],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateDecision] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateDecision] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_prop' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_prop];
 GO
 CREATE SECURITY POLICY sec.[rls_prop]
@@ -179,6 +196,15 @@ CREATE SECURITY POLICY sec.[rls_prop]
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[Property],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[Property] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[Property] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[PriceList],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[PriceList] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[PriceList] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[PriceListVersion],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[PriceListVersion] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[PriceListVersion] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PriceListLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PriceListLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PriceListLine] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyStatusHistory],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyStatusHistory] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyStatusHistory] AFTER UPDATE

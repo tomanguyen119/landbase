@@ -12,5 +12,7 @@
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Workflow\LandBase.Platform.Workflow.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Notifications\LandBase.Platform.Notifications.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Jobs\LandBase.Platform.Jobs.csproj" />
+    <ProjectReference Include="..\..\Modules\Project\LandBase.Modules.Project\LandBase.Modules.Project.csproj" />
+    <ProjectReference Include="..\..\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj" />
   </ItemGroup>
 </Project>

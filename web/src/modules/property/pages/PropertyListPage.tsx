@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -5,7 +6,9 @@ import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../de
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { formatArea, formatNumber } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions, useProperties } from '../api';
+import { PropertyForm } from './PropertyForm';
 
 const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 
@@ -16,13 +19,25 @@ export function PropertyListPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const projects = useProjectOptions();
+  const canManage = useCan('prop.property.manage');
+  const [creating, setCreating] = useState(false);
   const { data: catalog } = useStatusCatalog();
   const q = useProperties({ projectId: projectId || undefined, salesStatus: salesStatus || undefined, search: search.trim() || undefined, page, pageSize: 50 });
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
 
   return (
     <>
-      <PageHeader title={t('property.list')} />
+      <PageHeader
+        title={t('property.list')}
+        actions={
+          canManage && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {t('property.create')}
+            </Button>
+          )
+        }
+      />
       <div className="mb-3 flex flex-wrap gap-2">
         <select className={select} aria-label={t('property.chooseProject')} value={projectId} onChange={(e) => { setProjectId(e.target.value); setPage(1); }}>
           <option value="">{t('property.chooseProject')}</option>
@@ -88,6 +103,7 @@ export function PropertyListPage() {
           </div>
         </div>
       )}
+      {creating && <PropertyForm property={null} defaultProjectId={projectId ? Number(projectId) : null} onClose={() => setCreating(false)} />}
     </>
   );
 }

@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\Platform\LandBase.Platform.AI.Infrastructure\LandBase.Platform.AI.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Project\LandBase.Modules.Project\LandBase.Modules.Project.csproj" />
     <ProjectReference Include="..\..\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj" />
+    <ProjectReference Include="..\..\Modules\Legal\LandBase.Modules.Legal\LandBase.Modules.Legal.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.IntegrationTests" />

@@ -1,3 +1,5 @@
+using LandBase.Platform.Abstractions;
+
 namespace LandBase.Modules.Project.Contracts;
 
 /// <summary>Permissions of M04 (05 §7, prj.*). Milestones (prj.milestone.*) come with the construction/collection slice.</summary>
@@ -64,4 +66,24 @@ public interface IProjectDeletionGuard
 {
     /// <summary>Error code and message when the project must not be deleted; null otherwise.</summary>
     Task<(string Code, string Message)?> BlockAsync(long projectId, CancellationToken ct = default);
+}
+
+/// <summary>
+/// The only way to change a subdivision's sales gate (02 §4): called by M05 when a sales-gate decision is APPROVED, inside the approval's
+/// transaction. Writes through prj.usp_SetSalesGateLevel (the runtime login cannot update the column directly, V105) and publishes
+/// <see cref="SubdivisionSalesGateChanged"/>. An architecture test allows only the Legal module to use it.
+/// </summary>
+public interface ISubdivisionSalesGateWriter
+{
+    /// <summary>Moves the gate from <paramref name="fromLevel"/> to <paramref name="toLevel"/>; throws LGL_GATE_SNAPSHOT_STALE (409) when the
+    /// gate is no longer at <paramref name="fromLevel"/>.</summary>
+    Task SetAsync(long subdivisionId, string fromLevel, string toLevel, long decisionId, long approvedBy, CancellationToken ct = default);
+}
+
+/// <summary>Outbox event of an approved sales-gate change (03 §2.1 step 10). No PII.</summary>
+public sealed record SubdivisionSalesGateChanged(long TenantId, long? LegalEntityId, long ProjectId, long SubdivisionId, string FromLevel,
+    string ToLevel, long DecisionId, long ApprovedBy, DateTime ChangedAt) : IIntegrationEvent
+{
+    public string EventType => "Subdivision.SalesGateChanged";
+    public int EventVersion => 1;
 }

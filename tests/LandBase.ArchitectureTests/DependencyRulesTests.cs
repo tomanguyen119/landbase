@@ -88,7 +88,7 @@ public sealed class DependencyRulesTests
     {
         // 01 §3.1: a module's SQL stays in its schema; other modules are reached through their Contracts. Platform tables (core, doc, wf…) are
         // reached through platform services as well.
-        var own = new Dictionary<string, string[]> { ["Project"] = ["prj"], ["Property"] = ["prop"] };
+        var own = new Dictionary<string, string[]> { ["Project"] = ["prj"], ["Property"] = ["prop"], ["Legal"] = ["lgl"] };
         var modules = Path.Combine(Root, "src", "Modules");
         var offenders = new List<string>();
         foreach (var file in Directory.EnumerateFiles(modules, "*.cs", SearchOption.AllDirectories)
@@ -101,6 +101,23 @@ public sealed class DependencyRulesTests
                     offenders.Add($"{Path.GetRelativePath(Root, file)}: {m.Value}");
         }
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Only_the_legal_module_moves_the_sales_gate()
+    {
+        // 02 §4: the sales gate changes only by an approved M05 decision. M04 implements the writer; any other module using it is a bypass.
+        var modules = Path.Combine(Root, "src", "Modules");
+        var offenders = Directory.EnumerateFiles(modules, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(f => File.ReadAllText(f).Contains("ISubdivisionSalesGateWriter"))
+            .Select(f => Path.GetRelativePath(modules, f).Split(Path.DirectorySeparatorChar)[0])
+            .Where(m => m is not ("Legal" or "Project"))
+            .ToList();
+        Assert.Empty(offenders);
+        var hosts = Directory.EnumerateFiles(Path.Combine(Root, "src", "Hosts"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => File.ReadAllText(f).Contains("ISubdivisionSalesGateWriter")).ToList();
+        Assert.Empty(hosts);
     }
 
     [Fact]

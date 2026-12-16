@@ -1,18 +1,33 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatNumber } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
 import { useProjects } from '../api';
+import { ProjectForm } from './ProjectForms';
 
 export function ProjectListPage() {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
+  const canCreate = useCan('prj.project.create');
+  const [creating, setCreating] = useState(false);
   const q = useProjects({ search: search.trim() || undefined });
 
   return (
     <>
-      <PageHeader title={t('project.list')} />
+      <PageHeader
+        title={t('project.list')}
+        actions={
+          canCreate && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {t('project.create')}
+            </Button>
+          )
+        }
+      />
       <div className="mb-3">
         <input
           type="search"
@@ -64,6 +79,7 @@ export function ProjectListPage() {
           <div className="border-t border-line px-3 py-2 text-xs text-ink-muted">{formatNumber(q.data.total)}</div>
         </div>
       )}
+      {creating && <ProjectForm project={null} onClose={() => setCreating(false)} />}
     </>
   );
 }

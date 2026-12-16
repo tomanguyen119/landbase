@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 48 bảng · 177 khóa ngoại · 109 unique/index · 144 CHECK · 41 bảng có RLS
+**Tổng quan:** 55 bảng · 226 khóa ngoại · 143 unique/index · 189 CHECK · 48 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1020,7 +1020,122 @@ Thành viên dự án có hiệu lực theo thời gian – phạm vi assignedPr
 
 **Check:** `ValidTo IS NULL OR ValidTo >= ValidFrom`
 
-## `prop` – Sản phẩm (lát cắt 1): loại sản phẩm, quỹ căn, trạng thái đa chiều và lịch sử trạng thái (đợt E1)
+## `lgl` – Pháp lý tối thiểu cho cổng mở bán (lát cắt 1): loại văn bản, văn bản pháp lý, điều kiện và quyết định cổng mở bán (đợt E1)
+
+### `lgl.LegalDocumentType` <sub>ten</sub>
+Danh mục loại văn bản pháp lý của tenant. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TypeCode | nvarchar(50) |  |  |  |
+| TypeName | nvarchar(255) |  |  |  |
+| Category | nvarchar(30) |  |  | INVESTMENT · LAND · PLANNING · CONSTRUCTION · ENVIRONMENT · FIRE · SALES_ELIGIBILITY · GUARANTEE · CERTIFICATE · OTHER |
+| HasExpiry | bit |  | 0 |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, TypeCode)
+
+### `lgl.LegalDocument` <sub>biz</sub>
+Văn bản pháp lý của dự án/phân khu; tệp ở doc.Document. Xác minh bởi người thứ hai (VerifiedBy ≠ CreatedBy). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SubdivisionId | bigint | ✓ |  | → `prj.Subdivision` |
+| TypeId | bigint |  |  | → `lgl.LegalDocumentType` |
+| DocumentNo | nvarchar(100) |  |  |  |
+| IssuedBy | nvarchar(255) |  |  |  |
+| IssuedDate | date |  |  |  |
+| EffectiveFrom | date | ✓ |  |  |
+| ExpiryDate | date | ✓ |  |  |
+| Summary | nvarchar(2000) | ✓ |  |  |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · VERIFIED · EXPIRED · SUPERSEDED · REVOKED |
+| VerifiedBy | bigint | ✓ |  | → `core.AppUser` |
+| VerifiedAt | datetime2(3) | ✓ |  |  |
+| SupersededById | bigint | ✓ |  | → `lgl.LegalDocument` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `VerifiedBy IS NULL OR VerifiedBy <> CreatedBy`; `Status <> 'VERIFIED' OR (VerifiedBy IS NOT NULL AND VerifiedAt IS NOT NULL)`; `ExpiryDate IS NULL OR ExpiryDate >= IssuedDate`; `EffectiveFrom IS NULL OR EffectiveFrom >= IssuedDate`; `SupersededById IS NULL OR SupersededById <> Id`
+
+### `lgl.SalesGateCheck` <sub>biz</sub>
+Một điều kiện của cổng mở bán cho một phân khu: người lập đánh giá, người thứ hai xác nhận (ConfirmedBy ≠ PreparedBy). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SubdivisionId | bigint |  |  | → `prj.Subdivision` |
+| GateLevel | nvarchar(30) |  |  | HOLD · DEPOSIT · CONTRACT |
+| RequirementCode | nvarchar(50) |  |  |  |
+| RequirementName | nvarchar(300) |  |  |  |
+| LegalDocumentId | bigint | ✓ |  | → `lgl.LegalDocument` |
+| Status | nvarchar(30) |  | 'PENDING' | PENDING · SATISFIED · NOT_APPLICABLE · REJECTED |
+| PreparedBy | bigint | ✓ |  | → `core.AppUser` |
+| PreparedAt | datetime2(3) | ✓ |  |  |
+| ConfirmedBy | bigint | ✓ |  | → `core.AppUser` |
+| ConfirmedAt | datetime2(3) | ✓ |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (SubdivisionId, GateLevel, RequirementCode)
+
+**Check:** `ConfirmedBy IS NULL OR ConfirmedBy <> PreparedBy`; `ConfirmedBy IS NULL OR Status <> 'PENDING'`; `Status = 'PENDING' OR (PreparedBy IS NOT NULL AND PreparedAt IS NOT NULL)`; `Status <> 'SATISFIED' OR LegalDocumentId IS NOT NULL`; `Status <> 'NOT_APPLICABLE' OR Note IS NOT NULL`
+
+### `lgl.SalesGateDecision` <sub>biz</sub>
+Quyết định mở/đóng cổng mở bán, duyệt qua workflow SALES_GATE; chỉ khi APPROVED mới đổi prj.Subdivision.SalesGateLevel. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SubdivisionId | bigint |  |  | → `prj.Subdivision` |
+| FromLevel | nvarchar(30) |  |  | CLOSED · HOLD · DEPOSIT · CONTRACT |
+| ToLevel | nvarchar(30) |  |  | CLOSED · HOLD · DEPOSIT · CONTRACT |
+| Status | nvarchar(30) |  | 'PENDING_APPROVAL' | PENDING_APPROVAL · APPROVED · REJECTED · CANCELLED |
+| RuleVersionId | bigint | ✓ |  | → `core.BusinessRuleVersion` |
+| ChecksSnapshotJson | nvarchar(max) | ✓ |  | JSON |
+| Reason | nvarchar(2000) |  |  |  |
+| DecidedBy | bigint | ✓ |  | → `core.AppUser` |
+| DecidedAt | datetime2(3) | ✓ |  |  |
+| DecisionComment | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (SubdivisionId) WHERE IsDeleted = 0 AND Status = 'PENDING_APPROVAL'
+
+**Check:** `FromLevel <> ToLevel`; `DecidedBy IS NULL OR DecidedBy <> CreatedBy`; `Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL)`
+
+## `prop` – Sản phẩm: loại sản phẩm, quỹ căn, trạng thái đa chiều và lịch sử trạng thái, bảng giá (đợt E1)
 
 ### `prop.PropertyType` <sub>ten</sub>
 Loại sản phẩm của tenant. RLS: tenant.
@@ -1108,6 +1223,96 @@ Sản phẩm (căn/lô). 7 chiều trạng thái chỉ do PropertyStatusService 
 **Unique:** (ProjectId, PropertyCode)
 
 **Check:** `SalesStatus IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED','HOLD','BOOKED','DEPOSITED','CONTRACT_SIGNED','LIQUIDATING','CANCELLED')`; `PaymentStatus IN ('NONE','ON_TRACK','AWAITING_PAYMENT','PARTIALLY_PAID','OVERDUE','FULLY_PAID','REFUND_PROCESSING','REFUNDED')`; `ConstructionStatus IN ('NOT_STARTED','FOUNDATION','STRUCTURE','FINISHING','INTERNAL_INSPECTION','AWAITING_ACCEPTANCE','TECHNICALLY_ACCEPTED','HANDOVER_READY','NOT_HANDOVER_READY')`; `HandoverStatus IN ('NOT_PLANNED','PENDING_ELIGIBILITY','ELIGIBLE','AWAITING_REGISTRATION','SCHEDULED','NOTIFIED','INSPECTING','MINUTES_DRAFTING','HANDED_OVER_WITH_DEFECTS','HANDED_OVER','REFUSED','POSTPONED','APPOINTMENT_CANCELLED')`; `LegalStatus IN ('DOSSIER_INCOMPLETE','DOSSIER_IN_PROGRESS','DOSSIER_COMPLETE','CERTIFICATE_PROCESSING','CERTIFICATE_ISSUED','CERTIFICATE_DELIVERED')`; `OccupancyStatus IN ('NOT_IN_USE','HANDED_OVER','IN_USE','LEASED')`; `WarrantyStatus IN ('NOT_STARTED','UNDER_WARRANTY','WARRANTY_ENDED')`; `SalesStatus NOT IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED') OR (PaymentStatus = 'NONE' AND HandoverStatus = 'NOT_PLANNED' AND OccupancyStatus = 'NOT_IN_USE' AND WarrantyStatus = 'NOT_STARTED')`; `HandoverStatus = 'NOT_PLANNED' OR SalesStatus IN ('CONTRACT_SIGNED','LIQUIDATING')`; `OccupancyStatus = 'NOT_IN_USE' OR HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')`; `WarrantyStatus = 'NOT_STARTED' OR HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')`; `PriceAreaBasis = 'LUMPSUM' OR COALESCE(NetAreaM2, 0) > 0 OR COALESCE(GrossAreaM2, 0) > 0 OR COALESCE(LandAreaM2, 0) > 0 OR COALESCE(FloorAreaM2, 0) > 0`; `NetAreaM2 IS NULL OR NetAreaM2 > 0`; `GrossAreaM2 IS NULL OR GrossAreaM2 > 0`; `LandAreaM2 IS NULL OR LandAreaM2 > 0`; `ConstructionAreaM2 IS NULL OR ConstructionAreaM2 > 0`; `FloorAreaM2 IS NULL OR FloorAreaM2 > 0`; `Bedrooms IS NULL OR Bedrooms >= 0`; `Bathrooms IS NULL OR Bathrooms >= 0`; `StatusVersion >= 0`; `OpenDefectCount >= 0`; `OpenWarrantyRequestCount >= 0`; `OpenComplaintCount >= 0`; `SalesStatus <> 'LOCKED' OR LockReason IS NOT NULL`; `LandUseTerm IS NULL OR LandUseTerm <> 'FIXED_TERM' OR LandUseExpiry IS NOT NULL`
+
+### `prop.PriceList` <sub>biz</sub>
+Bảng giá theo dự án (tùy chọn giới hạn một phân khu). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PriceListCode | nvarchar(50) |  |  |  |
+| PriceListName | nvarchar(255) |  |  |  |
+| SubdivisionId | bigint | ✓ |  | → `prj.Subdivision` |
+| CurrencyCode | nvarchar(3) |  | 'VND' |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, PriceListCode)
+
+**Check:** `CurrencyCode = 'VND'`
+
+### `prop.PriceListVersion` <sub>biz</sub>
+Phiên bản bảng giá: DRAFT → PENDING_APPROVAL → APPROVED → ACTIVE → SUPERSEDED (workflow PRICE_LIST); dòng giá bất biến khi rời DRAFT. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PriceListId | bigint |  |  | → `prop.PriceList` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| VersionNo | int |  |  |  |
+| EffectiveFrom | datetime2(3) |  |  |  |
+| EffectiveTo | datetime2(3) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · ACTIVE · SUPERSEDED · REJECTED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| ActivatedAt | datetime2(3) | ✓ |  |  |
+| PricingNote | nvarchar(2000) | ✓ |  |  |
+| LineCount | int |  | 0 |  |
+| TotalValueExVat | decimal(19,4) |  | 0 |  |
+| TotalPrice | decimal(19,4) |  | 0 |  |
+| RuleVersionsJson | nvarchar(max) | ✓ |  | JSON |
+| CalculatedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (PriceListId, VersionNo); (PriceListId) WHERE IsDeleted = 0 AND Status = 'ACTIVE'
+
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','ACTIVE','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'ACTIVE' OR ActivatedAt IS NOT NULL`; `LineCount >= 0`; `TotalValueExVat >= 0`; `TotalPrice >= 0`
+
+### `prop.PriceListLine` <sub>line</sub>
+Giá một sản phẩm trong một phiên bản; số tiền do PriceCalculator tính theo TAX_VAT, MAINTENANCE_FUND, PRICE_ROUNDING. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| PriceListVersionId | bigint |  |  | → `prop.PriceListVersion` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| UnitPriceExVat | decimal(19,4) | ✓ |  |  |
+| PriceExVat | decimal(19,4) |  |  |  |
+| LandValueDeductible | decimal(19,4) |  | 0 |  |
+| VatBase | decimal(19,4) |  |  |  |
+| VatAmount | decimal(19,4) |  |  |  |
+| PriceIncVat | decimal(19,4) |  |  |  |
+| MaintenanceFee | decimal(19,4) |  | 0 |  |
+| TotalPrice | decimal(19,4) |  |  |  |
+| FactorsJson | nvarchar(max) | ✓ |  | JSON |
+| Note | nvarchar(500) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (PriceListVersionId, PropertyId)
+
+**Check:** `PriceExVat > 0`; `UnitPriceExVat IS NULL OR UnitPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= PriceExVat`; `VatBase = PriceExVat - LandValueDeductible`; `VatAmount >= 0`; `PriceIncVat = PriceExVat + VatAmount`; `MaintenanceFee >= 0`; `TotalPrice = PriceIncVat + MaintenanceFee`
 
 ### `prop.PropertyStatusDimension` <sub>sys</sub>
 Chiều trạng thái và module chủ (10 §2.1) – chỉ đổi qua migration. RLS: không (danh mục toàn cục).

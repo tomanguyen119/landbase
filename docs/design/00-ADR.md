@@ -161,3 +161,33 @@ tenant/loại sản phẩm (`PropertyStatusConfig`, nhiều tầng). Các module
 **Hệ quả.** Bảng hàng và chi tiết căn chạy được trên dữ liệu thật; chưa có màn hình tạo/sửa dự án và sản phẩm (API đã có), nhập Excel, bảng giá,
 cổng bán hàng, realtime SignalR, AI panel, shell đại lý/khách hàng. Đảo ngược được: cấu hình tenant sẽ là lớp phủ lên tầng hệ thống, không đổi
 đường ghi.
+
+## ADR-014 – E1 lát 2: Pháp lý & cổng bán hàng (M05), bảng giá, mở bán (Phase 3 sprint 7)
+**Bối cảnh.** Sprint 6 để `SalesGateLevel` luôn `CLOSED` và `HAS_ACTIVE_PRICE` luôn sai, nên chưa căn nào tới được "Đang mở bán". Master prompt:
+AI và hệ thống không được tự xác nhận dự án đủ điều kiện bán; mọi quy tắc pháp lý/thuế/kế toán phải từ Business Rule Registry đã duyệt.
+**Quyết định.**
+1. **Module `lgl` mới (M05)** – `LegalDocumentType`, `LegalDocument` (DRAFT → VERIFIED → EXPIRED/SUPERSEDED/REVOKED; nội dung bất biến sau DRAFT –
+   trigger), `SalesGateCheck`, `SalesGateDecision` (V106). Văn bản phải có tệp scan cùng pháp nhân, nhóm `LEGAL`; người xác minh ≠ người nhập.
+   Tóm tắt/tệp của văn bản mật bị che với người không có `lgl.document.confidential.view`.
+2. **Danh mục hồ sơ cổng chỉ đến từ quy tắc đã duyệt `SAL_GATE_REQUIREMENTS`** (phạm vi pháp nhân/dự án; mức `HOLD` ⊂ `DEPOSIT` ⊂ `CONTRACT`
+   tích lũy). Không có giá trị mặc định: thiếu quy tắc ⇒ cổng không mở được. Mỗi mục: một người chuẩn bị (gắn văn bản VERIFIED còn hạn, hoặc
+   NOT_APPLICABLE/REJECTED có ghi chú), người khác xác nhận (step-up, chỉ người); mọi thay đổi xóa xác nhận cũ.
+3. **Quyết định mở/đóng cổng đi qua workflow `SALES_GATE`** (biến thể OPEN/CLOSE): khi trình chụp snapshot danh mục + phiên bản quy tắc
+   (ghi `RuleEvaluation`); khi duyệt, handler tính lại – lệch snapshot ⇒ `LGL_GATE_SNAPSHOT_STALE` (409) và không đổi gì. Người xác nhận mục
+   hồ sơ bị loại khỏi danh sách người duyệt. `prj.Subdivision.SalesGateLevel` chỉ đổi qua `ISubdivisionSalesGateWriter` → thủ tục
+   `prj.usp_SetSalesGateLevel` (kiểm tra mức nguồn, khóa UPDLOCK), cùng transaction với audit và sự kiện `Subdivision.SalesGateChanged`;
+   test kiến trúc bảo đảm chỉ module Legal gọi writer. Văn bản hết hạn/thu hồi **không tự đóng cổng** – chỉ cảnh báo (BQ-38).
+4. **Bảng giá trong `prop`** – `PriceList` → `PriceListVersion` (DRAFT → PENDING_APPROVAL → APPROVED → ACTIVE → SUPERSEDED; tiền/hiệu lực khóa
+   sau DRAFT – trigger) → `PriceListLine` (chỉ sửa khi DRAFT). Máy chủ tính giá (`PriceCalculator`, thuần): đơn giá × diện tích theo cơ sở của
+   căn (LUMPSUM nhập giá), trừ giá trị QSDĐ chỉ khi quy tắc `TAX_VAT` cho phép nhập theo dòng, VAT theo `TAX_VAT`, phí bảo trì theo
+   `MAINTENANCE_FUND` (theo loại SP), làm tròn theo `PRICE_ROUNDING` – thiếu quy tắc nào ⇒ `RULE_NOT_CONFIGURED`. Phiên bản quy tắc đã dùng lưu
+   kèm phiên bản giá. Một căn chỉ nằm trong một phiên bản đang chờ duyệt/đã duyệt/đang áp dụng (`PROP_PRICE_LINE_CONFLICT`).
+5. **Duyệt và kích hoạt**: workflow `PRICE_LIST` (Amount = tổng giá); người lập/trình không được duyệt. Duyệt xong nếu đã tới `EffectiveFrom`
+   thì kích hoạt ngay, nếu chưa thì job `prop-price-activation` (5 phút, Worker) kích hoạt; bản ACTIVE cũ → SUPERSEDED; căn `NOT_RELEASED` có
+   giá → `READY_FOR_SALE` (sự kiện). **Mở bán** `READY_FOR_SALE → AVAILABLE` là lệnh có lý do (`prop.property.release`), tất cả hoặc không
+   (≤ 500 căn), guard thật: cổng đủ mức và có giá ACTIVE.
+6. Web: màn hình cổng bán hàng, giấy tờ pháp lý (kèm tải tệp multipart), bảng giá/phiên bản (sửa dòng, tính lại, trình duyệt, mở bán), giá
+   đang áp dụng trên chi tiết căn, form tạo/sửa dự án, phân khu, sản phẩm. Duyệt workflow dùng API `wf` chung (màn hộp duyệt để sprint sau).
+**Hệ quả.** Lần đầu có đường đi trọn vẹn tới "Đang mở bán" trên dữ liệu thật, với mọi điểm quyết định pháp lý/giá do người có thẩm quyền.
+Chưa có: nhập bảng giá Excel, hệ số giá, so sánh phiên bản, chính sách bán hàng, job quét hết hạn văn bản, màn hình hộp duyệt workflow.
+Đảo ngược được: quy tắc và chuỗi duyệt do tenant khai báo; bảng mới không thay đổi bảng cũ.

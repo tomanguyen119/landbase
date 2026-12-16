@@ -265,6 +265,17 @@ public sealed class DocumentDownloads(DownloadTokens tokens, DbSessionFactory se
     private sealed class FixedContext(DataContext c) : IDataContextAccessor { public DataContext Current => c; }
 }
 
+internal sealed class DocumentDirectory(IDbSession db) : RepositoryBase(db), IDocumentDirectory
+{
+    public Task<DocumentRef?> GetAsync(long documentId, CancellationToken ct = default) =>
+        FirstAsync<DocumentRef>("""
+            SELECT d.Id, d.LegalEntityId, d.Title, d.Category, d.Confidentiality, d.CurrentVersionNo, v.ScanStatus AS CurrentScanStatus
+            FROM doc.Document d
+            LEFT JOIN doc.DocumentVersion v ON v.DocumentId = d.Id AND v.VersionNo = d.CurrentVersionNo
+            WHERE d.Id = @documentId AND d.IsDeleted = 0;
+            """, new { documentId });
+}
+
 public static class DocumentServiceCollectionExtensions
 {
     public static IServiceCollection AddLandBaseDocuments(this IServiceCollection services, DocumentOptions options)
@@ -274,6 +285,7 @@ public static class DocumentServiceCollectionExtensions
         services.AddSingleton<DownloadTokens>();
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddScoped<DocumentService>();
+        services.AddScoped<IDocumentDirectory, DocumentDirectory>();
         services.AddSingleton<DocumentDownloads>();
         return services;
     }

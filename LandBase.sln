@@ -65,6 +65,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Property.C
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Property", "src\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj", "{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Legal.Contracts", "src\Modules\Legal\LandBase.Modules.Legal.Contracts\LandBase.Modules.Legal.Contracts.csproj", "{68CE7B7E-2CA0-45C9-A54C-4701D984B196}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Legal", "src\Modules\Legal\LandBase.Modules.Legal\LandBase.Modules.Legal.csproj", "{5C485D45-1E31-4876-81CA-66A832C2C9EB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -170,6 +174,14 @@ Global
 		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{68CE7B7E-2CA0-45C9-A54C-4701D984B196}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{68CE7B7E-2CA0-45C9-A54C-4701D984B196}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{68CE7B7E-2CA0-45C9-A54C-4701D984B196}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{68CE7B7E-2CA0-45C9-A54C-4701D984B196}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C485D45-1E31-4876-81CA-66A832C2C9EB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C485D45-1E31-4876-81CA-66A832C2C9EB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C485D45-1E31-4876-81CA-66A832C2C9EB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C485D45-1E31-4876-81CA-66A832C2C9EB}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{3ED166B1-E733-4771-96EA-3E64A02E9394} = {36A2690E-0BE3-41F6-83B8-F7718FCCD421}
@@ -199,5 +211,7 @@ Global
 		{843DE4C7-0377-4054-8FF9-55D824947881} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
 		{42177D14-DE4F-4FC6-A156-3D09D441C582} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
 		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
+		{68CE7B7E-2CA0-45C9-A54C-4701D984B196} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
+		{5C485D45-1E31-4876-81CA-66A832C2C9EB} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
 	EndGlobalSection
 EndGlobal

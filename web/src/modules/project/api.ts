@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 
@@ -44,4 +44,39 @@ export function useSubdivisionTree(id: number) {
 export function useMembers(id: number, enabled: boolean) {
   const le = useLe();
   return useQuery({ queryKey: ['prj', 'members', le, id], queryFn: ({ signal }) => http.get<Member[]>(`/prj/projects/${id}/members`, undefined, signal), enabled });
+}
+
+export const PROJECT_TYPES = ['RESIDENTIAL_APARTMENT', 'LANDED_HOUSING', 'LAND_PLOTS', 'MIXED_USE', 'RESORT', 'COMMERCIAL', 'INDUSTRIAL', 'OTHER'] as const;
+export const SUBDIVISION_TYPES = ['ZONE', 'BLOCK', 'TOWER', 'STREET', 'FLOOR_GROUP', 'OTHER'] as const;
+
+export type ProjectInput = {
+  projectCode?: string; projectName: string; shortName: string | null; projectType: string; provinceCode: string; wardCode: string | null; address: string | null;
+  landAreaM2: number | null; grossFloorAreaM2: number | null; plannedUnits: number | null; projectDirectorUserId: number | null; startDate: string | null;
+  expectedHandoverDate: string | null; description: string | null; rowVersion?: string;
+};
+export type SubdivisionInput = {
+  subdivisionCode: string; subdivisionName: string; subdivisionType: string; parentSubdivisionId: number | null; phaseId: number | null;
+  floorsAbove: number | null; floorsBelow: number | null; landAreaM2: number | null; sortOrder: number | null; status: string; rowVersion?: string;
+};
+
+/** Create / edit a project (03 §3.7). The legal entity comes from the X-Legal-Entity-Id header; status changes go through /status. */
+export function useSaveProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id?: number; body: ProjectInput }) =>
+      v.id ? http.put<Project>(`/prj/projects/${v.id}`, v.body) : http.post<Project>('/prj/projects', v.body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['prj'] }),
+  });
+}
+
+/** Create / edit a subdivision. The sales gate level is not a field: only an approved M05 decision moves it. */
+export function useSaveSubdivision(projectId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id?: number; body: SubdivisionInput }) =>
+      v.id
+        ? http.put<Subdivision>(`/prj/projects/${projectId}/subdivisions/${v.id}`, v.body)
+        : http.post<Subdivision>(`/prj/projects/${projectId}/subdivisions`, v.body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['prj'] }),
+  });
 }

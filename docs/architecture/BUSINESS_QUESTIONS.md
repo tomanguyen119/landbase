@@ -39,6 +39,7 @@
 | BQ-13 | Các loại HĐ bán đang dùng (HĐMB nhà ở, chuyển nhượng QSDĐ, thuê, thuê mua, HĐ đặt cọc, văn bản chuyển nhượng HĐ)? Mẫu HĐ hiện hành? | Cung cấp bộ mẫu | Pháp chế | Cao |
 | BQ-14 | Diện tích dùng để tính giá (thông thủy, tim tường, đất, sàn xây dựng) theo từng loại SP; công thức điều chỉnh khi chênh lệch diện tích lúc bàn giao (ngưỡng ±%) | Theo điều khoản HĐ mẫu, cấu hình theo dự án | Pháp chế, GĐKD | Cao |
 | BQ-35 | Quy định và hạn mức sở hữu của người nước ngoài áp dụng trên dự án; cách kiểm soát hạn mức theo tòa/khu | Cấu hình hạn mức theo phân khu, chặn khi vượt | Pháp chế | Cao |
+| BQ-79 | Khi văn bản là căn cứ của một mục cổng bị thu hồi/thay thế/hết hạn: mục đó tự về "chưa đạt" (hiện tại – cổng hiện cảnh báo, không tự đóng, BQ-38) hay cần thêm quy trình xử lý bắt buộc (thời hạn trình đóng cổng)? Job quét hết hạn hằng ngày có cần không? | Chỉ cảnh báo trên màn cổng và danh sách "sắp hết hạn 60 ngày"; chưa có job quét; trạng thái EXPIRED tính theo ngày khi đọc | Pháp chế | Cao |
 
 ## D. Giá, chính sách, thu tiền
 
@@ -64,6 +65,9 @@
 | BQ-68 | Kịch bản nhắc nợ: mốc ngày, kênh, nội dung theo giai đoạn; giai đoạn nào cho phép gửi tự động? | Bảng §2.6.6; chỉ PRE_DUE tự động | CSKH, KTT | Cao |
 | BQ-69 | Điều kiện chuyển nhượng HĐ (không nợ quá hạn? tỷ lệ đã thanh toán?), phí, thủ tục xác nhận CĐT; thừa kế xử lý thế nào? | Không có đợt quá hạn; phí theo dự án; thừa kế phí 0 | Pháp chế, GĐKD | Cao |
 | BQ-70 | Thời hạn hiệu lực báo giá; báo giá có giữ giá khi bảng giá/chính sách thay đổi trong thời hạn? | 72 giờ, giữ giá | GĐKD | Cao |
+| BQ-80 | Làm tròn tiền: quy tắc `PRICE_ROUNDING` mức `TOTAL` hiện được áp **cho từng dòng** (VAT, phí bảo trì, tổng của từng căn làm tròn riêng). Có cần làm tròn ở mức tổng hợp đồng/tổng bảng giá thay vì từng căn? | Làm tròn từng dòng, tổng bảng giá = cộng các dòng đã làm tròn | KTT | TB |
+| BQ-81 | Cơ sở tính phí bảo trì 2%: giá bán chưa VAT (hiện tại) hay giá chưa VAT đã trừ giá trị QSDĐ? Có loại trừ diện tích sử dụng chung? Áp cho căn thấp tầng/đất nền không (hiện theo quy tắc `MAINTENANCE_FUND` từng loại SP; thiếu ⇒ chặn)? | Theo giá chưa VAT của căn, tỷ lệ từ quy tắc theo loại SP | KTT, Pháp chế | Cao |
+| BQ-82 | Bỏ một căn khỏi phiên bản bảng giá mới (khi sao chép từ bản đang áp dụng) thì căn đó còn giá không? Hiện tại: khi bản mới ACTIVE, căn không có trong bản mới mất giá ACTIVE (không mở bán thêm được) nhưng trạng thái đã mở bán không đổi | Như hiện tại; cảnh báo khi trình nếu bản mới thiếu căn đang AVAILABLE – chưa làm | GĐ Kinh doanh | TB |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

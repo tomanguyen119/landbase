@@ -10,4 +10,8 @@ describe('visibleNavigation', () => {
     const groups = visibleNavigation(['prop.property.view']);
     expect(groups.flatMap((g) => g.items.map((i) => i.to))).toEqual(['/app', '/app/inventory', '/app/properties']);
   });
+  it('shows legal and price list entries only with their permissions', () => {
+    const groups = visibleNavigation(['prj.project.view', 'lgl.salesgate.view', 'prop.pricelist.view']);
+    expect(groups.flatMap((g) => g.items.map((i) => i.to))).toEqual(['/app', '/app/projects', '/app/sales-gate', '/app/price-lists']);
+  });
 });

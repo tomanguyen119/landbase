@@ -1,22 +1,27 @@
-import { Grid3x3 } from 'lucide-react';
+import { Grid3x3, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatArea, formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useMembers, useProject, useSubdivisionTree, type Subdivision } from '../api';
+import { ProjectForm, SubdivisionForm } from './ProjectForms';
 
-function SubdivisionRows({ nodes, depth = 0 }: { nodes: Subdivision[]; depth?: number }) {
+type RowActions = { onEdit?: (s: Subdivision) => void; gateLink: boolean };
+
+function SubdivisionRows({ nodes, depth = 0, actions }: { nodes: Subdivision[]; depth?: number; actions: RowActions }) {
   return (
     <>
       {nodes.map((s) => (
-        <FragmentRow key={s.id} s={s} depth={depth} />
+        <FragmentRow key={s.id} s={s} depth={depth} actions={actions} />
       ))}
     </>
   );
 }
 
-function FragmentRow({ s, depth }: { s: Subdivision; depth: number }) {
+function FragmentRow({ s, depth, actions }: { s: Subdivision; depth: number; actions: RowActions }) {
+  const { t } = useTranslation();
   return (
     <>
       <tr className="border-t border-line">
@@ -27,11 +32,29 @@ function FragmentRow({ s, depth }: { s: Subdivision; depth: number }) {
         <td className="px-3 py-2 tabular-nums">{s.floorsAbove ?? '—'}</td>
         <td className="px-3 py-2">{s.salesGateLevel}</td>
         <td className="px-3 py-2">{s.status}</td>
+        <td className="whitespace-nowrap px-3 py-2 text-right">
+          {actions.gateLink && (
+            <Link
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+              to={`/app/sales-gate?projectId=${s.projectId}&subdivisionId=${s.id}`}
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden />
+              {t('project.salesGate')}
+            </Link>
+          )}
+          {actions.onEdit && (
+            <Button className="ml-2" aria-label={t('project.editSubdivision')} onClick={() => actions.onEdit!(s)}>
+              <Pencil className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
+        </td>
       </tr>
-      {s.children && s.children.length > 0 && <SubdivisionRows nodes={s.children} depth={depth + 1} />}
+      {s.children && s.children.length > 0 && <SubdivisionRows nodes={s.children} depth={depth + 1} actions={actions} />}
     </>
   );
 }
+
+const flatten = (nodes: Subdivision[]): Subdivision[] => nodes.flatMap((n) => [n, ...flatten(n.children ?? [])]);
 
 export function ProjectDetailPage() {
   const { t } = useTranslation();
@@ -40,6 +63,11 @@ export function ProjectDetailPage() {
   const tree = useSubdivisionTree(id);
   const canSeeInventory = useCan('prop.property.view');
   const members = useMembers(id, useCan('prj.project.view'));
+  const canEdit = useCan('prj.project.update');
+  const canStructure = useCan('prj.structure.manage');
+  const canGate = useCan('lgl.salesgate.view');
+  const [editing, setEditing] = useState(false);
+  const [sub, setSub] = useState<Subdivision | 'new' | null>(null);
 
   if (project.isPending) return <Loading />;
   if (project.isError) return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
@@ -50,12 +78,20 @@ export function ProjectDetailPage() {
       <PageHeader
         title={p.projectName}
         actions={
-          canSeeInventory && (
+          <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <Button onClick={() => setEditing(true)}>
+                <Pencil className="h-4 w-4" aria-hidden />
+                {t('project.edit')}
+              </Button>
+            )}
+          {canSeeInventory && (
             <Link to={`/app/inventory/${p.id}`} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-dark">
               <Grid3x3 className="h-4 w-4" aria-hidden />
               {t('project.openInventory')}
             </Link>
-          )
+          )}
+          </div>
         }
       >
         <span className="font-mono">{p.projectCode}</span> · {p.projectType} · {p.status}
@@ -98,7 +134,18 @@ export function ProjectDetailPage() {
           )}
         </Card>
 
-        <Card title={t('project.subdivisions')} className="lg:col-span-3">
+        <Card
+          title={t('project.subdivisions')}
+          className="lg:col-span-3"
+          actions={
+            canStructure && (
+              <Button onClick={() => setSub('new')}>
+                <Plus className="h-4 w-4" aria-hidden />
+                {t('project.createSubdivision')}
+              </Button>
+            )
+          }
+        >
           {tree.isPending ? (
             <Loading />
           ) : tree.isError ? (
@@ -115,10 +162,11 @@ export function ProjectDetailPage() {
                     <th className="px-3 py-2 font-medium">{t('project.floors')}</th>
                     <th className="px-3 py-2 font-medium">{t('project.salesGate')}</th>
                     <th className="px-3 py-2 font-medium">{t('project.status')}</th>
+                    <th className="px-3 py-2" />
                   </tr>
                 </thead>
                 <tbody>
-                  <SubdivisionRows nodes={tree.data} />
+                  <SubdivisionRows nodes={tree.data} actions={{ gateLink: canGate, onEdit: canStructure ? setSub : undefined }} />
                 </tbody>
               </table>
             </div>
@@ -146,6 +194,16 @@ export function ProjectDetailPage() {
           )}
         </Card>
       </div>
+      {editing && <ProjectForm project={p} onClose={() => setEditing(false)} />}
+      {sub !== null && (
+        <SubdivisionForm
+          projectId={p.id}
+          subdivision={sub === 'new' ? null : sub}
+          all={flatten(tree.data ?? [])}
+          phases={p.phases ?? []}
+          onClose={() => setSub(null)}
+        />
+      )}
     </>
   );
 }

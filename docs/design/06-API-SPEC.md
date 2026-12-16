@@ -452,6 +452,17 @@ Mã lỗi mới: `PRJ_CODE_DUPLICATE`, `PRJ_HAS_PROPERTIES`, `PRJ_SUBDIVISION_CY
 
 > Không có công cụ AI nào gọi được các lệnh `confirm/decide/approve` ở bảng này (02 §4).
 
+**Đã triển khai (sprint 7, lát 1 – ADR-014).** `GET /document-types`, `POST|PUT /document-types[/{id}]` (`lgl.doctype.manage`;
+`LGL_CODE_DUPLICATE`, `LGL_TYPE_IN_USE`) · `GET /legal-documents` (lọc `projectId, subdivisionId, typeId, status, expiringWithinDays, search`) ·
+`GET|POST|PUT|DELETE /legal-documents[/{id}]` (sửa/xóa chỉ DRAFT; `LGL_DOCUMENT_IMMUTABLE`) · `POST /legal-documents/{id}/verify|revoke|supersede`
+`{reason?, rowVersion, supersededById?}` (`LGL_SAME_VERIFIER`, `LGL_DOCUMENT_EXPIRED`, `LGL_DOCUMENT_FILE_MISSING`, `LGL_SUPERSEDE_INVALID`) ·
+`GET /subdivisions/{sid}/sales-gate` (mức hiện tại, mức hồ sơ đáp ứng, thiếu sót từng mức, danh mục, cảnh báo, quyết định) ·
+`POST /subdivisions/{sid}/sales-gate/sync` (tạo mục còn thiếu theo quy tắc) · `POST /sales-gate-checks/{id}/prepare|confirm` (`PENDING` cũng
+được chọn để gỡ; `LGL_DOCUMENT_NOT_VERIFIED`, `LGL_GATE_SAME_CONFIRMER`) · `GET|POST /sales-gate-decisions` (quyền trình là
+`lgl.salesgate.submit` thay cho `decide`; `LGL_GATE_REQUIREMENTS_UNMET` kèm danh sách thiếu, `LGL_GATE_DECISION_PENDING`) ·
+`POST /sales-gate-decisions/{id}/cancel` (chỉ người trình). **Duyệt/từ chối** đi qua API workflow chung (`POST /wf/tasks/{taskId}/act`,
+quyền `lgl.salesgate.approve` trên bước), không có route `/approve` riêng; khi duyệt mà hồ sơ đã đổi ⇒ `LGL_GATE_SNAPSHOT_STALE` (409).
+
 ### 3.7. Sản phẩm, bảng giá, chính sách – `/api/v1/prop` (M06, E1)
 
 | Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
@@ -512,6 +523,17 @@ tới khi có cấu hình tenant). Mã lỗi mới: `ROW_VERSION_REQUIRED` (428)
 `dimensions`), `PROP_PRICE_NOT_ACTIVE`, `SAL_SALES_GATE_CLOSED` (422). `rerelease` theo tài liệu 10 (đích AVAILABLE/LOCKED/NOT_RELEASED, quyền
 `prop.property.rerelease`) – khác bảng trên (BQ-78); hiện bị chặn `RULE_NOT_CONFIGURED` vì chưa có `PROP_RERELEASE_POLICY`. Bảng giá, chính
 sách, phương thức thanh toán, nhập Excel: lát sau.
+
+**Đã triển khai (sprint 7, bảng giá – ADR-014).** `GET /price-lists?projectId=` · `GET /price-lists/{id}` (kèm `versions`, mới nhất trước) ·
+`POST|PUT /price-lists[/{id}]` (`PROP_CODE_DUPLICATE`; `status` ACTIVE/INACTIVE) · `POST /price-lists/{id}/versions` `{effectiveFrom,
+pricingNote?, copyFromVersionId?}` (sao chép dòng của căn chưa bán và tính lại; `PROP_PRICELIST_INACTIVE`) · `GET|PUT /price-list-versions/{vid}`
+(PUT chỉ DRAFT) · `GET /price-list-versions/{vid}/lines` (không phân trang ở lát này) · **`POST`** `/price-list-versions/{vid}/lines`
+`{lines[{propertyId, unitPriceExVat?|priceExVat?, landValueDeductible?, note?}]}` (≤ 2.000; thay cho PUT) · `DELETE …/lines/{propertyId}`
+(theo căn, không theo id dòng) · `POST …/recalculate` · `POST …/submit` `{rowVersion}` (`PROP_PRICELIST_EMPTY`, `PROP_PRICE_LINE_CONFLICT`,
+`PROP_PRICE_AREA_MISSING`, `RULE_NOT_CONFIGURED`) · `GET /properties/{id}/price` (giá ACTIVE hoặc `null`) · `POST /properties/release`
+`{propertyIds[≤500], reason}` (tất cả hoặc không; `PROP_RELEASE_FAILED` kèm lỗi từng căn). Duyệt qua API workflow chung (`PRICE_LIST`);
+kích hoạt bởi handler duyệt hoặc job `prop-price-activation`. Chưa có: import Excel, `compare`, `price-factors`, phân trang/lọc dòng.
+Phiên bản chưa ACTIVE/SUPERSEDED trả `masked: true` (không tổng, không ghi chú) và chặn xem dòng nếu thiếu `prop.pricelist.unreleased.view`.
 
 ### 3.8. (dự phòng) – Agency/Marketing: E4, không đặc tả ở đây.
 

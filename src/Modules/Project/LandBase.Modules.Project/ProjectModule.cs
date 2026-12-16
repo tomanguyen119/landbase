@@ -1,6 +1,8 @@
 using LandBase.Modules.Project.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
+using LandBase.SharedKernel;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.Modules.Project;
@@ -29,6 +31,39 @@ internal sealed class ProjectDirectory(IDbSession db) : RepositoryBase(db), IPro
         FirstAsync<long?>("SELECT ProjectId FROM prj.ProjectPhase WHERE Id = @phaseId AND IsDeleted = 0;", new { phaseId });
 }
 
+/// <summary>
+/// The sales-gate write path (02 §4). M05 calls it while approving a sales-gate decision, inside the engine's transaction; the procedure
+/// re-checks the level the decision was made from, so two approvals can never both apply.
+/// </summary>
+internal sealed class SubdivisionSalesGateWriter(IDbSession db, IDataContextAccessor ctx, IOutbox outbox, IAuditLog audit, IClock clock)
+    : RepositoryBase(db), ISubdivisionSalesGateWriter
+{
+    public async Task SetAsync(long subdivisionId, string fromLevel, string toLevel, long decisionId, long approvedBy, CancellationToken ct = default)
+    {
+        if (Db.Transaction is null)
+            throw new InvalidOperationException("The sales gate changes inside the approval's transaction (IDbSession.InTransactionAsync).");
+        var s = await FirstAsync<SubdivisionInfo>("""
+            SELECT Id, ProjectId, LegalEntityId, SubdivisionCode, SubdivisionName, SalesGateLevel, Status
+            FROM prj.Subdivision WITH (UPDLOCK, ROWLOCK) WHERE Id = @subdivisionId AND IsDeleted = 0;
+            """, new { subdivisionId }) ?? throw new NotFoundException("Phân khu", subdivisionId);
+        var at = clock.UtcNow;
+        try
+        {
+            await ExecAsync("""
+                EXEC prj.usp_SetSalesGateLevel @SubdivisionId = @subdivisionId, @FromLevel = @fromLevel, @ToLevel = @toLevel, @UserId = @approvedBy, @At = @at;
+                """, new { subdivisionId, fromLevel, toLevel, approvedBy, at });
+        }
+        catch (SqlException e) when (e.Number == 51045)
+        {
+            throw new ConflictException("Cổng bán hàng của phân khu đã thay đổi kể từ khi trình quyết định.", "LGL_GATE_SNAPSHOT_STALE");
+        }
+        await audit.WriteAsync("SALES_GATE_CHANGE", "prj.Subdivision", subdivisionId, before: new { SalesGateLevel = fromLevel },
+            after: new { SalesGateLevel = toLevel, decisionId }, legalEntityId: s.LegalEntityId, ct: ct);
+        await outbox.EnqueueAsync(new SubdivisionSalesGateChanged(ctx.Current.TenantId!.Value, s.LegalEntityId, s.ProjectId, subdivisionId, fromLevel,
+            toLevel, decisionId, approvedBy, at), ct);
+    }
+}
+
 /// <summary>M04 – registration (01 §3.1).</summary>
 public static class ProjectModule
 {
@@ -54,6 +89,14 @@ public static class ProjectModule
         services.AddScoped<IProjectAccess, ProjectAccessResolver>();
         services.AddScoped<IProjectDirectory, ProjectDirectory>();
         services.AddScoped<ProjectService>();
+        services.AddScoped<ISubdivisionSalesGateWriter, SubdivisionSalesGateWriter>();
+        return services;
+    }
+
+    /// <summary>Worker only: read-only project lookups for jobs of other modules.</summary>
+    public static IServiceCollection AddProjectDirectory(this IServiceCollection services)
+    {
+        services.AddScoped<IProjectDirectory, ProjectDirectory>();
         return services;
     }
 }

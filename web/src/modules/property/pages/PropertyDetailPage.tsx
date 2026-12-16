@@ -1,4 +1,4 @@
-import { Lock, Unlock } from 'lucide-react';
+import { Lock, Pencil, Rocket, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -6,9 +6,10 @@ import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeade
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
-import { formatArea, formatDateTime } from '../../../platform/format';
+import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useLockMutation, useProperty, useStatusHistory, type Property } from '../api';
+import { useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusHistory, type Property } from '../api';
+import { PropertyForm } from './PropertyForm';
 
 function LockAction({ p }: { p: Property }) {
   const { t } = useTranslation();
@@ -50,12 +51,89 @@ function LockAction({ p }: { p: Property }) {
   );
 }
 
+/** READY_FOR_SALE → AVAILABLE for one unit (03 §3.9); the server re-checks the sales gate and the active price. */
+function ReleaseAction({ p }: { p: Property }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const m = useReleaseProperties();
+  if (p.statuses.sales !== 'READY_FOR_SALE') return null;
+  return (
+    <>
+      <Button variant="primary" onClick={() => { setReason(''); m.reset(); setOpen(true); }}>
+        <Rocket className="h-4 w-4" aria-hidden />
+        {t('price.release')}
+      </Button>
+      <Dialog open={open} title={t('price.release')} onClose={() => setOpen(false)}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!reason.trim()) return;
+            m.mutate({ propertyIds: [p.id], reason: reason.trim() }, { onSuccess: () => setOpen(false) });
+          }}
+        >
+          <Field label={t('property.reason')} required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          {m.isError && <ErrorState error={m.error} />}
+          <div className="flex justify-end gap-2">
+            <Button type="button" onClick={() => setOpen(false)}>
+              {t('app.cancel')}
+            </Button>
+            <Button type="submit" variant="primary" loading={m.isPending} disabled={!reason.trim()}>
+              {t('app.confirm')}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+function PriceCard({ id }: { id: number }) {
+  const { t } = useTranslation();
+  const q = useActivePrice(id, true);
+  return (
+    <Card title={t('price.activePrice')}>
+      {q.isPending ? (
+        <Loading />
+      ) : q.isError ? (
+        <ErrorState error={q.error} />
+      ) : q.data === null ? (
+        <EmptyState>{t('price.noActivePrice')}</EmptyState>
+      ) : (
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+          <dt className="text-ink-muted">{t('price.list')}</dt>
+          <dd>
+            <Link className="text-primary hover:underline" to={`/app/price-list-versions/${q.data.priceListVersionId}`}>
+              {q.data.priceListCode} · v{q.data.versionNo}
+            </Link>
+          </dd>
+          <dt className="text-ink-muted">{t('price.unitPriceExVat')}</dt>
+          <dd className="tabular-nums">{formatVnd(q.data.unitPriceExVat)}</dd>
+          <dt className="text-ink-muted">{t('price.priceExVat')}</dt>
+          <dd className="tabular-nums">{formatVnd(q.data.priceExVat)}</dd>
+          <dt className="text-ink-muted">{t('price.vat')}</dt>
+          <dd className="tabular-nums">{formatVnd(q.data.vatAmount)}</dd>
+          <dt className="text-ink-muted">{t('price.maintenance')}</dt>
+          <dd className="tabular-nums">{formatVnd(q.data.maintenanceFee)}</dd>
+          <dt className="text-ink-muted">{t('price.totalPrice')}</dt>
+          <dd className="font-semibold tabular-nums">{formatVnd(q.data.totalPrice)}</dd>
+        </dl>
+      )}
+    </Card>
+  );
+}
+
 export function PropertyDetailPage() {
   const { t } = useTranslation();
   const id = Number(useParams().id);
   const q = useProperty(id);
   const history = useStatusHistory(id);
   const canLock = useCan('prop.property.lock');
+  const canManage = useCan('prop.property.manage');
+  const canRelease = useCan('prop.property.release');
+  const canSeePrice = useCan('prop.pricelist.view');
+  const [editing, setEditing] = useState(false);
   const { data: catalog } = useStatusCatalog();
   const dimName = (d: string) => catalog?.dimensions.find((x) => x.code === d)?.name ?? d;
 
@@ -65,7 +143,21 @@ export function PropertyDetailPage() {
 
   return (
     <>
-      <PageHeader title={p.propertyCode} actions={canLock && <LockAction p={p} />}>
+      <PageHeader
+        title={p.propertyCode}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {canManage && (
+              <Button onClick={() => setEditing(true)}>
+                <Pencil className="h-4 w-4" aria-hidden />
+                {t('property.edit')}
+              </Button>
+            )}
+            {canRelease && <ReleaseAction p={p} />}
+            {canLock && <LockAction p={p} />}
+          </div>
+        }
+      >
         <Link className="text-primary hover:underline" to={`/app/inventory/${p.projectId}`}>
           {t('property.inventory')}
         </Link>{' '}
@@ -104,9 +196,10 @@ export function PropertyDetailPage() {
             )}
           </dl>
         </Card>
-        <Card title={t('property.statuses')} className="lg:col-span-2">
+        <Card title={t('property.statuses')} className={canSeePrice ? undefined : 'lg:col-span-2'}>
           <PropertyStatusStrip statuses={p.statuses} />
         </Card>
+        {canSeePrice && <PriceCard id={p.id} />}
         <Card title={t('property.history')} className="lg:col-span-3">
           {history.isPending ? (
             <Loading />
@@ -147,6 +240,7 @@ export function PropertyDetailPage() {
           )}
         </Card>
       </div>
+      {editing && <PropertyForm property={p} onClose={() => setEditing(false)} />}
     </>
   );
 }
