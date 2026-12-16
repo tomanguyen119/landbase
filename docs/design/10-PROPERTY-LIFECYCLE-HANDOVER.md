@@ -382,6 +382,7 @@ DSL theo 02 §1.1. Bảng `biz` có cột chuẩn, RLS theo tenant và pháp nh�
 | `PropertyStatusHistory` (sửa) | log | `PropertyId id, DimensionCode code, FromStatus code, ToStatus code, ChangeKind enum(NORMAL,CORRECTION,BULK,RERELEASE)='NORMAL', TriggerKind code, SourceModule code, SourceType code?, SourceId id?, TransactionId id?, ReasonCode code?, Reason str1000?, EffectiveAt dt, ChangedBy id?, ChangedByType enum(USER,SYSTEM,JOB,INTEGRATION), ConfigVersionId id?, ConstraintWarningsJson json?, CorrelationId guid, StatusVersion int` | Append-only. Chỉ mục (PropertyId, DimensionCode, Id) và (TenantId, DimensionCode, ToStatus, EffectiveAt) |
 | `StatusBulkRun` / `StatusBulkRunItem` | ten / line | Run: `DimensionCode, ToStatus, ScopeJson json, SourceEventId guid?, Total int, Applied int, Skipped int, Status enum(RUNNING,DONE,FAILED)`; Item: `RunId, PropertyId, Result enum(APPLIED,SKIPPED,FAILED), ErrorCode code?, Detail str1000?` | |
 | `StatusDrift` | ten | `PropertyId id, DimensionCode code, StoredStatus code, ExpectedStatus code, DetectedAt dt, ResolvedAt dt?, ResolvedBy id?, Resolution str500?` | |
+| `PropertyStatusDaily` | ten | `SnapshotDate date, PropertyId id, ProjectId id, SubdivisionId id, SalesStatus code, PaymentStatus code, ConstructionStatus code, HandoverStatus code, LegalStatus code, OccupancyStatus code, WarrantyStatus code` | U(SnapshotDate, PropertyId). Job chụp cuối ngày – báo cáo tồn kho lịch sử (07) |
 | `StatusReason` | ten | `DimensionCode code?, ReasonCode code, LabelVi name, IsActive bit` | Danh mục lý do (hoãn, từ chối, khóa…) |
 
 ### 7.2. Schema `hdo` – Bàn giao
@@ -702,6 +703,7 @@ View `rpt` mới (có `TenantId, LegalEntityId, ProjectId`; không có cột `*E
 | `rpt.vw_PropertyStatusEvent` (sửa) | 1 dòng/lần đổi | + `DimensionCode`, `EffectiveAt`, `ChangeKind` |
 | `rpt.vw_HandoverItem` | 1 dòng/lần bàn giao | kế hoạch, ngày dự kiến (gốc/hiện hành), ngày thực tế, trễ (ngày), trạng thái, đội, cán bộ, lý do chưa đủ điều kiện (nhóm) |
 | `rpt.vw_HandoverEligibility` | 1 dòng/kết quả yêu cầu của check mới nhất | nhóm, mã, kết quả, số tiền thiếu |
+| `rpt.vw_HandoverEvent` | 1 dòng/lần đổi trạng thái HandoverItem | một trường ngày duy nhất cho semantic layer (đủ ĐK, đặt lịch, bàn giao…) |
 | `rpt.vw_HandoverAppointment` | 1 dòng/lịch | slot, trạng thái, kênh đặt, no-show |
 | `rpt.vw_HandoverDefect` | 1 dòng/lỗi | nguồn, nhóm, mức độ, nhà thầu, hạn, tuổi, số lần xử lý, trạng thái, chi phí |
 | `rpt.vw_WarrantyRequest` | 1 dòng/yêu cầu | hạng mục, phạm vi, SLA, thời gian xử lý, đánh giá, chi phí |

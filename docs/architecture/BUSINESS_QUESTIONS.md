@@ -1,6 +1,6 @@
 # BUSINESS_QUESTIONS – Câu hỏi nghiệp vụ & quyết định cần phê duyệt
 
-> Phase 1 – Deep Analysis · Phiên bản 0.2 · 16/12/2026 (bổ sung BQ-36..39, BQ-53..70 trong Phase 2)
+> Phase 1 – Deep Analysis · Phiên bản 0.2 · 16/12/2026 (bổ sung BQ-36..39, BQ-53..71 trong Phase 2)
 > Theo §13 của master prompt: **không tự giả định các quy tắc quan trọng về pháp lý, kế toán, tài chính**. Mỗi câu dưới đây
 > phải có người có thẩm quyền trả lời và ký xác nhận trước khi lập trình phần liên quan. Phần "Giả định tạm" chỉ dùng cho thiết kế,
 > mọi giá trị đều được tham số hóa để đổi được mà không sửa mã.
@@ -104,3 +104,4 @@
 | BQ-60 | Điều kiện giao GCN cho khách (thanh toán đủ, đã bàn giao, nghĩa vụ thuế/lệ phí) | Thanh toán đủ + đã bàn giao | Pháp chế | Cao |
 | BQ-61 | Hạch toán chi phí sửa chữa/bảo hành: dự phòng bảo hành, trừ tiền giữ lại nhà thầu, chi phí trong kỳ | Theo bên chịu chi phí trên DefectAction | KTT | Cao |
 | BQ-62 | Giá trị pháp lý của biên bản bàn giao ký điện tử với khách cá nhân; khi nào bắt buộc ký tay | Hỗ trợ cả hai; mặc định ký tay + scan | Pháp chế | Cao |
+| BQ-71 | Bên đã chuyển nhượng HĐ còn được xem lịch sử thanh toán/giao dịch trên cổng khách hàng không, trong bao lâu? | Không; chỉ bên hiện hành | Pháp chế, DPO | Cao |
