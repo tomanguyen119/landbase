@@ -1,6 +1,6 @@
 # BUSINESS_QUESTIONS – Câu hỏi nghiệp vụ & quyết định cần phê duyệt
 
-> Phase 1 – Deep Analysis · Phiên bản 0.2 · 16/12/2026 (bổ sung BQ-36..39 trong Phase 2)
+> Phase 1 – Deep Analysis · Phiên bản 0.2 · 16/12/2026 (bổ sung BQ-36..39, BQ-53..70 trong Phase 2)
 > Theo §13 của master prompt: **không tự giả định các quy tắc quan trọng về pháp lý, kế toán, tài chính**. Mỗi câu dưới đây
 > phải có người có thẩm quyền trả lời và ký xác nhận trước khi lập trình phần liên quan. Phần "Giả định tạm" chỉ dùng cho thiết kế,
 > mọi giá trị đều được tham số hóa để đổi được mà không sửa mã.
@@ -53,6 +53,14 @@
 | BQ-38 | Khi văn bản căn cứ của cổng mở bán hết hiệu lực: tự đóng cổng hay chỉ cảnh báo chờ người quyết định? | Cảnh báo + tạo đề nghị đóng cổng chờ duyệt | Pháp chế | Cao |
 | BQ-39 | Thỏa thuận đặt cọc có được chuyển sang căn khác trước khi ký HĐ không? Tiền cọc xử lý thế nào? | Cho phép qua quy trình đổi căn có duyệt | GĐKD, Pháp chế | Cao |
 | BQ-33 | Hoa hồng đại lý: công thức, bậc, điều kiện đủ (khách thanh toán bao nhiêu %), thời điểm chi, thu hồi khi khách hủy, xuất hóa đơn | Chính sách cấu hình theo HĐ phân phối | GĐKD, KTT | Cao |
+| BQ-63 | Thứ tự phân bổ tiền thu: FIFO theo hạn? lãi phạt trước hay sau gốc? phí bảo trì có tài khoản/phiếu thu riêng? có cho trả trước đợt chưa đến hạn? | FIFO theo `DueDate, SeqNo`; lãi sau gốc; bảo trì chỉ khi chỉ định | KTT, Pháp chế | Cao |
+| BQ-64 | Ân hạn thanh toán: trả trong ân hạn có miễn lãi hoàn toàn hay chỉ dời ngày tính lãi? Lãi tính trên dư nợ gồm VAT hay không? | Miễn lãi nếu trả trong ân hạn; lãi trên dư nợ gồm VAT | Pháp chế, KTT | Cao |
+| BQ-65 | Cọc được khấu trừ vào đợt nào khi ký HĐ? Phải nộp đủ 100% cọc mới coi là "đã cọc"? | Khấu trừ đợt gốc đầu tiên; đủ 100% | GĐKD, KTT | Cao |
+| BQ-66 | Ngưỡng duyệt chiết khấu so trên tổng chiết khấu hay chỉ phần ngoài chính sách đã duyệt? | Tổng chiết khấu | GĐKD, CFO | **Chặn** (cùng BQ-15) |
+| BQ-67 | Chiết khấu mua nhiều căn: định nghĩa "nhóm mua"; hủy một căn thì các căn còn lại có bị tính lại chiết khấu không? | Nhóm = cùng bên mua chính, giữ chỗ trong 7 ngày; không tính lại sau ký HĐ | GĐKD | Cao |
+| BQ-68 | Kịch bản nhắc nợ: mốc ngày, kênh, nội dung theo giai đoạn; giai đoạn nào cho phép gửi tự động? | Bảng §2.6.6; chỉ PRE_DUE tự động | CSKH, KTT | Cao |
+| BQ-69 | Điều kiện chuyển nhượng HĐ (không nợ quá hạn? tỷ lệ đã thanh toán?), phí, thủ tục xác nhận CĐT; thừa kế xử lý thế nào? | Không có đợt quá hạn; phí theo dự án; thừa kế phí 0 | Pháp chế, GĐKD | Cao |
+| BQ-70 | Thời hạn hiệu lực báo giá; báo giá có giữ giá khi bảng giá/chính sách thay đổi trong thời hạn? | 72 giờ, giữ giá | GĐKD | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 
@@ -81,3 +89,18 @@
 | BQ-50 | Quy mô dự kiến: số pháp nhân, dự án, sản phẩm, người dùng đồng thời, đỉnh tải khi mở bán | 50 / 100 / 200.000 / 1.000 / 500 booking/phút | CEO, CTO | Cao |
 | BQ-51 | Mục tiêu RPO/RTO, yêu cầu lưu trữ dữ liệu trong nước | RPO 15', RTO 4h, dữ liệu tại VN | CTO | TB |
 | BQ-52 | Hệ thống hiện tại cần chuyển đổi dữ liệu (CRM, phần mềm kế toán, Excel giỏ hàng/công nợ)? Số dư đầu kỳ chốt ngày nào? | Có; chuyển đổi theo dự án thí điểm | CFO, CNTT | Cao |
+
+## G. Vòng đời sản phẩm, bàn giao & bảo hành (Change Request – doc 10)
+
+| ID | Câu hỏi | Giả định tạm | Người trả lời | Mức |
+|---|---|---|---|---|
+| BQ-53 | Điều kiện tài chính để bàn giao theo từng mẫu HĐ/loại sản phẩm: các đợt nào phải thanh toán; lãi chậm trả có phải tất toán; có cho bàn giao có điều kiện (cam kết) không, ai duyệt? | Không mặc định 100%; theo HĐ, cấu hình `HDO_FINANCIAL_CONDITIONS`; thiếu cấu hình ⇒ chặn | Pháp chế, KTT, GĐKD | **Chặn** (E7) |
+| BQ-54 | "Bàn giao có tồn tại cần khắc phục" có được coi là đã bàn giao cho ghi nhận doanh thu, bắt đầu bảo hành, thu phí bảo trì, thời hạn HĐ? | Có (ngày bàn giao thực tế = ngày ký biên bản), chờ KTT xác nhận | KTT, Pháp chế | **Chặn** (E5/E7) |
+| BQ-55 | Thời hạn bảo hành theo hạng mục và loại sản phẩm, mức tối thiểu theo quy định hiện hành, ngày bắt đầu tính | Theo HĐ mẫu; mức tối thiểu do pháp chế nhập | Pháp chế, Ban QLDA | Cao |
+| BQ-56 | Khách không đến nhận sau thông báo: HĐ có điều khoản "coi như đã bàn giao" không, điều kiện và hệ quả? Quy trình thu hồi/hủy HĐ sau bàn giao? | Tắt; chỉ làm qua lệnh riêng có pháp chế duyệt | Pháp chế | **Chặn** (E7) |
+| BQ-57 | Căn đã hủy giao dịch có được mở bán lại trước khi hoàn tiền xong cho khách cũ? Mở lại về AVAILABLE, LOCKED (rà soát giá) hay NOT_RELEASED? Ai ra lệnh? | Về LOCKED, rà soát giá; người ra lệnh ≠ người duyệt hủy | GĐKD, KTT | Cao |
+| BQ-58 | Định nghĩa trạng thái thanh toán (chờ / một phần / đúng tiến độ / chậm), số ngày ân hạn, lãi chậm trả có làm trạng thái "chậm" không | Bảng quyết định ở doc 10 §2.2 | GĐKD, KTT | Cao |
+| BQ-59 | Ngưỡng chênh lệch diện tích khi bàn giao và cách điều chỉnh giá trị HĐ | Theo HĐ; vượt ngưỡng ⇒ đề xuất phụ lục, không tự điều chỉnh | Pháp chế, KTT | Cao |
+| BQ-60 | Điều kiện giao GCN cho khách (thanh toán đủ, đã bàn giao, nghĩa vụ thuế/lệ phí) | Thanh toán đủ + đã bàn giao | Pháp chế | Cao |
+| BQ-61 | Hạch toán chi phí sửa chữa/bảo hành: dự phòng bảo hành, trừ tiền giữ lại nhà thầu, chi phí trong kỳ | Theo bên chịu chi phí trên DefectAction | KTT | Cao |
+| BQ-62 | Giá trị pháp lý của biên bản bàn giao ký điện tử với khách cá nhân; khi nào bắt buộc ký tay | Hỗ trợ cả hai; mặc định ký tay + scan | Pháp chế | Cao |

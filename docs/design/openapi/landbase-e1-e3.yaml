@@ -1,0 +1,2475 @@
+openapi: 3.1.0
+info:
+  title: LandBase API – Nền tảng + E1–E3 (endpoint trọng yếu)
+  version: 0.1.0
+  summary: Đặc tả máy đọc được đi kèm docs/design/06-API-SPEC.md
+  description: |
+    Phạm vi: prop (sản phẩm, import, bảng giá), sal (giữ chỗ, báo giá, giao dịch), ctr (HĐ từ giao dịch, kiểm tra, trình duyệt),
+    col (lịch thanh toán, phân bổ phiếu thu), crm (lead công khai + danh sách, khách hàng đã che + reveal PII).
+    Quy ước chung (envelope, phân trang, Idempotency-Key, rowVersion/If-Match, 404 ngoài phạm vi) – xem 06 §1.
+    Phần mở rộng:
+      x-permission: mã quyền chức năng tối thiểu ({schema}.{resource}.{action}); phạm vi dữ liệu theo 05-AUTHORIZATION.
+      x-idempotency: required | optional | none.
+      x-step-up: true nếu cần step-up còn hiệu lực.
+    Trạng thái sản phẩm là đa chiều (statuses{…}) – xem 10-PROPERTY-LIFECYCLE-HANDOVER.md. API hdo (M21) không nằm trong tệp này.
+servers:
+  - url: https://{host}/api/v1
+    variables:
+      host:
+        default: landbase.local
+security:
+  - bearerAuth: []
+tags:
+  - name: prop
+    description: M06 Sản phẩm, bảng giá
+  - name: sal
+    description: M09 Bán hàng
+  - name: ctr
+    description: M11 Hợp đồng phía bán
+  - name: col
+    description: M12 Lịch thanh toán & thu tiền
+  - name: crm
+    description: M08 Khách hàng & lead
+  - name: public
+    description: Endpoint công khai (API key nguồn + captcha)
+  - name: core
+    description: Thao tác bất đồng bộ
+
+paths:
+  # ───────────────────────────── prop ─────────────────────────────
+  /prop/properties:
+    get:
+      tags: [prop]
+      operationId: listProperties
+      summary: Danh sách sản phẩm (giỏ hàng) – lọc theo mọi chiều trạng thái
+      x-permission: prop.property.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Desc'
+        - $ref: '#/components/parameters/Search'
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [propertyCode, floorNo, netAreaM2, salesStatus, listPrice, updatedAt]
+            default: propertyCode
+        - $ref: '#/components/parameters/ProjectIdQuery'
+        - { name: phaseId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: subdivisionId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: propertyTypeId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - name: salesStatus
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/SalesStatus' } }
+        - name: paymentStatus
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/PaymentStatus' } }
+        - name: constructionStatus
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/ConstructionStatus' } }
+        - name: handoverStatus
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/HandoverStatus' } }
+        - name: legalStatus
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/LegalStatus' } }
+        - name: occupancyStatus
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/OccupancyStatus' } }
+        - name: warrantyStatus
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/WarrantyStatus' } }
+        - { name: hasOpenDefects, in: query, schema: { type: boolean } }
+        - name: direction
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/Direction' } }
+        - { name: bedrooms, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: floorNo, in: query, schema: { type: string, maxLength: 10 } }
+        - { name: netAreaM2From, in: query, schema: { $ref: '#/components/schemas/Qty' } }
+        - { name: netAreaM2To, in: query, schema: { $ref: '#/components/schemas/Qty' } }
+        - { name: priceFrom, in: query, schema: { $ref: '#/components/schemas/Money' } }
+        - { name: priceTo, in: query, schema: { $ref: '#/components/schemas/Money' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/PagedMeta'
+                          - type: object
+                            properties:
+                              items:
+                                type: array
+                                items: { $ref: '#/components/schemas/PropertySummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /prop/properties/{id}:
+    get:
+      tags: [prop]
+      operationId: getProperty
+      summary: Chi tiết sản phẩm (giá niêm yết bị che nếu thiếu quyền PRICING_UNRELEASED)
+      x-permission: prop.property.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/PropertyDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /prop/properties/{id}/lock:
+    post:
+      tags: [prop]
+      operationId: lockProperty
+      summary: "Khóa sản phẩm (chiều sales: AVAILABLE → LOCKED)"
+      x-permission: prop.property.lock
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                rowVersion: { $ref: '#/components/schemas/RowVersion' }
+      responses:
+        '200': { $ref: '#/components/responses/PropertyOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /prop/properties/{id}/unlock:
+    post:
+      tags: [prop]
+      operationId: unlockProperty
+      summary: "Mở khóa sản phẩm (chiều sales: LOCKED → AVAILABLE)"
+      x-permission: prop.property.lock
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+                rowVersion: { $ref: '#/components/schemas/RowVersion' }
+      responses:
+        '200': { $ref: '#/components/responses/PropertyOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /prop/properties/imports:
+    post:
+      tags: [prop]
+      operationId: importProperties
+      summary: Import sản phẩm hai bước (VALIDATE → COMMIT), bất đồng bộ
+      description: |
+        mode=VALIDATE: gửi file + projectId, không ghi nghiệp vụ, trả importId (giữ 24 h).
+        mode=COMMIT: gửi importId (không gửi lại file); chỉ chạy khi lần kiểm tra không có ERROR; tất cả hoặc không gì (≤ 5.000 dòng).
+      x-permission: prop.property.import
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [mode, projectId]
+              properties:
+                mode: { type: string, enum: [VALIDATE, COMMIT] }
+                projectId: { $ref: '#/components/schemas/Id' }
+                importId: { type: string, format: uuid, description: Bắt buộc khi mode=COMMIT }
+                upsert: { type: boolean, default: false, description: Cho phép cập nhật SP đã có (khóa PropertyCode) nếu chưa có giao dịch hiệu lực }
+                file:
+                  type: string
+                  contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                  description: Tệp .xlsx theo mẫu; bắt buộc khi mode=VALIDATE
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /prop/properties/imports/{importId}:
+    get:
+      tags: [prop]
+      operationId: getPropertyImport
+      summary: Trạng thái + tóm tắt kiểm tra của một lần import
+      x-permission: prop.property.import
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/ImportIdPath'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ImportJob' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /prop/properties/imports/{importId}/report:
+    get:
+      tags: [prop]
+      operationId: getPropertyImportReport
+      summary: Báo cáo kiểm tra theo dòng
+      x-permission: prop.property.import
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/ImportIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: severity
+          in: query
+          schema: { type: string, enum: [ERROR, WARNING] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/PagedMeta'
+                          - type: object
+                            properties:
+                              items:
+                                type: array
+                                items: { $ref: '#/components/schemas/ImportIssue' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /prop/price-lists/{id}/versions:
+    get:
+      tags: [prop]
+      operationId: listPriceListVersions
+      summary: Các phiên bản của bảng giá
+      x-permission: prop.pricelist.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - name: status
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/PriceListVersionStatus' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PriceListVersion' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [prop]
+      operationId: createPriceListVersion
+      summary: Tạo phiên bản DRAFT (có thể sao chép từ phiên bản khác)
+      x-permission: prop.pricelist.manage
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriceListVersionCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/PriceListVersion' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /prop/price-list-versions/{id}:
+    get:
+      tags: [prop]
+      operationId: getPriceListVersion
+      x-permission: prop.pricelist.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/PriceListVersion' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /prop/price-list-versions/{id}/lines:
+    get:
+      tags: [prop]
+      operationId: listPriceListLines
+      x-permission: prop.pricelist.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Desc'
+        - name: sort
+          in: query
+          schema: { type: string, enum: [propertyCode, priceExVat, totalPrice], default: propertyCode }
+        - { name: subdivisionId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: propertyTypeId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/PagedMeta'
+                          - type: object
+                            properties:
+                              items:
+                                type: array
+                                items: { $ref: '#/components/schemas/PriceListLine' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [prop]
+      operationId: upsertPriceListLines
+      summary: Upsert dòng giá theo lô (chỉ DRAFT); máy chủ tính VAT, KPBT, tổng
+      x-permission: prop.pricelist.manage
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriceListLinesUpsert' }
+      responses:
+        '200':
+          description: OK – phiên bản sau cập nhật + số dòng đã ghi
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          version: { $ref: '#/components/schemas/PriceListVersion' }
+                          upserted: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /prop/price-list-versions/{id}/lines/imports:
+    post:
+      tags: [prop]
+      operationId: importPriceListLines
+      summary: Import dòng giá từ Excel (VALIDATE → COMMIT)
+      x-permission: prop.pricelist.manage
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [VALIDATE, COMMIT] }
+                importId: { type: string, format: uuid }
+                file:
+                  type: string
+                  contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /prop/price-list-versions/{id}/submit:
+    post:
+      tags: [prop]
+      operationId: submitPriceListVersion
+      summary: Trình duyệt (workflow PRICE_LIST)
+      x-permission: prop.pricelist.manage
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/PriceListVersionOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /prop/price-list-versions/{id}/approve:
+    post:
+      tags: [prop]
+      operationId: approvePriceListVersion
+      summary: Duyệt phiên bản (lối tắt của wf/tasks/{taskId}/act cho nhiệm vụ của người gọi)
+      x-permission: prop.pricelist.approve
+      x-step-up: true
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/PriceListVersionOk' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /prop/price-list-versions/{id}/reject:
+    post:
+      tags: [prop]
+      operationId: rejectPriceListVersion
+      x-permission: prop.pricelist.approve
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/TransitionRequest'
+                - type: object
+                  required: [comment]
+      responses:
+        '200': { $ref: '#/components/responses/PriceListVersionOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  # ───────────────────────────── sal ─────────────────────────────
+  /sal/holds:
+    post:
+      tags: [sal]
+      operationId: createHold
+      summary: Giữ chỗ – tạo Transaction(HOLD) + Hold(ACTIVE), khóa hàng prop.Property (06 §4.1)
+      x-permission: sal.transaction.hold
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HoldCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            Idempotent-Replayed: { $ref: '#/components/headers/IdempotentReplayed' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Hold' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: SAL_PROPERTY_NOT_AVAILABLE · CRM_CUSTOMER_PROTECTED · IDEMPOTENCY_IN_PROGRESS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+              example:
+                success: false
+                data: null
+                error:
+                  code: SAL_PROPERTY_NOT_AVAILABLE
+                  message: Căn A-12-05 đang được giữ chỗ.
+                  details: { propertyId: ['statuses.sales = HOLD'] }
+                traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+        '422':
+          description: SAL_SALES_GATE_CLOSED · SAL_HOLD_LIMIT_EXCEEDED · SAL_FOREIGN_NOT_ELIGIBLE · PROP_PRICE_NOT_ACTIVE · RULE_NOT_CONFIGURED · IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /sal/holds/{id}:
+    get:
+      tags: [sal]
+      operationId: getHold
+      x-permission: sal.transaction.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { $ref: '#/components/responses/HoldOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sal/holds/{id}/release:
+    post:
+      tags: [sal]
+      operationId: releaseHold
+      summary: Hủy giữ chỗ → Hold RELEASED, Transaction RELEASED, sales=AVAILABLE
+      description: Người giữ cần sal.transaction.hold; nhả giữ chỗ của người khác cần sal.transaction.release.
+      x-permission: sal.transaction.hold
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                rowVersion: { $ref: '#/components/schemas/RowVersion' }
+      responses:
+        '200': { $ref: '#/components/responses/HoldOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /sal/transactions:
+    get:
+      tags: [sal]
+      operationId: listTransactions
+      x-permission: sal.transaction.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Desc'
+        - name: sort
+          in: query
+          schema: { type: string, enum: [transactionNo, statusChangedAt, createdAt], default: statusChangedAt }
+        - $ref: '#/components/parameters/ProjectIdQuery'
+        - { name: subdivisionId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: propertyId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: customerId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: agencyPartnerId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: salesUserId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: salesChannel, in: query, schema: { $ref: '#/components/schemas/SalesChannel' } }
+        - { name: isActive, in: query, schema: { type: boolean } }
+        - name: status
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/TransactionStatus' } }
+        - { name: statusChangedFrom, in: query, schema: { type: string, format: date } }
+        - { name: statusChangedTo, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/PagedMeta'
+                          - type: object
+                            properties:
+                              items:
+                                type: array
+                                items: { $ref: '#/components/schemas/TransactionSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /sal/transactions/{id}:
+    get:
+      tags: [sal]
+      operationId: getTransaction
+      x-permission: sal.transaction.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/TransactionDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sal/quotations/calculate:
+    post:
+      tags: [sal]
+      operationId: calculateQuotation
+      summary: Tính thử báo giá (không lưu) – giá, chính sách, VAT, KPBT, lịch, trần thu
+      x-permission: sal.quotation.calculate
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuotationInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/QuotationCalculation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: PROP_PRICE_NOT_ACTIVE · PROP_POLICY_CONFLICT · COL_CAP_EXCEEDED · RULE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+
+  /sal/quotations:
+    post:
+      tags: [sal]
+      operationId: createQuotation
+      summary: Lưu báo giá DRAFT – máy chủ tính lại toàn bộ số tiền
+      x-permission: sal.quotation.issue
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/QuotationInput'
+                - type: object
+                  properties:
+                    validUntil:
+                      type: string
+                      format: date-time
+                      description: Không vượt hạn tối đa theo quy tắc; bỏ trống = mặc định
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Quotation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /sal/quotations/{id}:
+    get:
+      tags: [sal]
+      operationId: getQuotation
+      x-permission: sal.quotation.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { $ref: '#/components/responses/QuotationOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sal/quotations/{id}/issue:
+    post:
+      tags: [sal]
+      operationId: issueQuotation
+      summary: DRAFT → ISSUED (hoặc PENDING_APPROVAL nếu vượt ngưỡng SAL_DISCOUNT_APPROVAL)
+      x-permission: sal.quotation.issue
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/QuotationOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: SAL_QUOTATION_STALE_PRICE · INVALID_TRANSITION · NO_APPROVER
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+
+  /sal/quotations/{id}/accept:
+    post:
+      tags: [sal]
+      operationId: acceptQuotation
+      summary: ISSUED → ACCEPTED; gắn Transaction.AcceptedQuotationId; báo giá ISSUED khác → SUPERSEDED
+      x-permission: sal.quotation.accept
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuotationAccept' }
+      responses:
+        '200': { $ref: '#/components/responses/QuotationOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: SAL_QUOTATION_EXPIRED · SAL_QUOTATION_STALE_PRICE · SAL_QUOTATION_NO_TRANSACTION · INVALID_TRANSITION
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+
+  # ───────────────────────────── ctr ─────────────────────────────
+  /ctr/contracts/from-transaction:
+    post:
+      tags: [ctr]
+      operationId: createContractFromTransaction
+      summary: Tạo HĐ DRAFT từ giao dịch có báo giá ACCEPTED, sinh ContractVersion 1
+      x-permission: ctr.contract.create
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContractCreateFromTransaction' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Contract' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: CTR_CONTRACT_EXISTS · IDEMPOTENCY_IN_PROGRESS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '422':
+          description: CTR_NO_ACCEPTED_QUOTATION · CTR_TEMPLATE_NOT_APPROVED · CTR_TEMPLATE_MERGE_FAILED · SAL_SALES_GATE_CLOSED · CTR_SIGNER_NOT_AUTHORIZED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /ctr/contracts/{id}:
+    get:
+      tags: [ctr]
+      operationId: getContract
+      x-permission: ctr.contract.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { $ref: '#/components/responses/ContractOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /ctr/contracts/{id}/checks/run:
+    post:
+      tags: [ctr]
+      operationId: runContractChecks
+      summary: Chạy bộ kiểm tra nhất quán trên phiên bản hiện hành (→ CHECKING)
+      x-permission: ctr.contract.check
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                checkCodes:
+                  type: array
+                  description: Bỏ trống = chạy tất cả
+                  items: { $ref: '#/components/schemas/ContractCheckCode' }
+      responses:
+        '200': { $ref: '#/components/responses/ContractCheckRunOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /ctr/contracts/{id}/checks:
+    get:
+      tags: [ctr]
+      operationId: listContractChecks
+      x-permission: ctr.contract.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - { name: versionNo, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { $ref: '#/components/responses/ContractCheckRunOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /ctr/contracts/{id}/submit:
+    post:
+      tags: [ctr]
+      operationId: submitContract
+      summary: Trình duyệt HĐ (workflow SALE_CONTRACT); yêu cầu không còn FAIL trên phiên bản hiện hành
+      x-permission: ctr.contract.submit
+      x-idempotency: optional
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/ContractOk' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: CTR_CHECKS_FAILED · CTR_CHECKS_OUTDATED · NO_APPROVER · INVALID_TRANSITION
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+
+  # ───────────────────────────── col ─────────────────────────────
+  /col/schedules:
+    get:
+      tags: [col]
+      operationId: listPaymentSchedules
+      x-permission: col.schedule.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - { name: transactionId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: contractId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: isCurrent, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PaymentScheduleSummary' }
+
+  /col/schedules/{id}:
+    get:
+      tags: [col]
+      operationId: getPaymentSchedule
+      x-permission: col.schedule.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/PaymentSchedule' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /col/receipts/{id}/allocation-suggestions:
+    post:
+      tags: [col]
+      operationId: suggestReceiptAllocation
+      summary: Gợi ý phân bổ phiếu thu (không lưu)
+      x-permission: col.receipt.allocate
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AllocationSuggestion' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /col/receipts/{id}/allocations:
+    post:
+      tags: [col]
+      operationId: allocateReceipt
+      summary: Xác nhận phân bổ phiếu thu vào các đợt (UPDATE có điều kiện, chống phân bổ vượt)
+      x-permission: col.receipt.allocate
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AllocationRequest' }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Idempotent-Replayed: { $ref: '#/components/headers/IdempotentReplayed' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AllocationResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: COL_ALLOCATION_EXCEEDS_OUTSTANDING · CONCURRENCY_CONFLICT · IDEMPOTENCY_IN_PROGRESS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '422':
+          description: COL_ALLOCATION_EXCEEDS_RECEIPT · COL_INSTALLMENT_NOT_PAYABLE · COL_RECEIPT_NOT_CONFIRMED · PERIOD_CLOSED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  # ───────────────────────────── crm ─────────────────────────────
+  /public/crm/leads:
+    post:
+      tags: [public, crm]
+      operationId: intakePublicLead
+      summary: Nhận lead công khai (website/landing/relay) – luôn 202, không tiết lộ trùng
+      x-permission: public (API key nguồn)
+      x-idempotency: optional
+      description: Bắt buộc có Idempotency-Key hoặc externalRef (một trong hai); thiếu cả hai → 428 IDEMPOTENCY_KEY_REQUIRED.
+      security:
+        - leadSourceApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+        - name: X-Captcha-Token
+          in: header
+          required: false
+          description: Bắt buộc với khóa phía trình duyệt; khóa relay máy chủ thay bằng externalRef
+          schema: { type: string, maxLength: 4096 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicLeadIntake' }
+      responses:
+        '202':
+          description: Đã nhận
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [receiptId]
+                        properties:
+                          receiptId: { type: string, format: uuid }
+        '400':
+          description: VALIDATION_ERROR · CRM_CAPTCHA_FAILED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '401':
+          description: CRM_SOURCE_KEY_INVALID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /crm/leads:
+    get:
+      tags: [crm]
+      operationId: listLeads
+      x-permission: crm.lead.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Desc'
+        - name: sort
+          in: query
+          schema: { type: string, enum: [createdAt, score, leadCode, assignedAt], default: createdAt }
+        - $ref: '#/components/parameters/ProjectIdQuery'
+        - name: status
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/LeadStatus' } }
+        - name: sourceChannel
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/LeadSourceChannel' } }
+        - { name: assignedUserId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: agencyPartnerId, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: createdFrom, in: query, schema: { type: string, format: date } }
+        - { name: createdTo, in: query, schema: { type: string, format: date } }
+        - { name: scoreFrom, in: query, schema: { type: integer } }
+        - name: phone
+          in: query
+          description: Tìm chính xác theo SĐT (máy chủ chuẩn hóa E.164 rồi so khớp PhoneHash)
+          schema: { type: string, maxLength: 20 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/PagedMeta'
+                          - type: object
+                            properties:
+                              items:
+                                type: array
+                                items: { $ref: '#/components/schemas/Lead' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /crm/customers/{id}:
+    get:
+      tags: [crm]
+      operationId: getCustomer
+      summary: Hồ sơ khách hàng đã che PII
+      x-permission: crm.customer.view
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/CustomerMasked' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /crm/customers/{id}/pii/reveal:
+    post:
+      tags: [crm]
+      operationId: revealCustomerPii
+      summary: Xem PII đầy đủ – cần step-up, lý do, ghi audit PII_REVEAL; Cache-Control no-store
+      x-permission: crm.customer.pii.view
+      x-step-up: true
+      x-idempotency: none
+      parameters:
+        - $ref: '#/components/parameters/LegalEntityHeader'
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PiiRevealRequest' }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/PiiRevealResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: FORBIDDEN · STEP_UP_REQUIRED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: CRM_PII_REVEAL_LIMIT
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvelopeError' }
+
+  # ───────────────────────────── core ─────────────────────────────
+  /core/operations/{operationId}:
+    get:
+      tags: [core]
+      operationId: getOperation
+      summary: Trạng thái thao tác bất đồng bộ
+      x-permission: người tạo hoặc core.operation.view
+      x-idempotency: none
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Operation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token 15 phút (claim uid/tid/sst/sid); refresh qua cookie HttpOnly tại /auth/refresh
+    leadSourceApiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Khóa API theo nguồn lead (crm.LeadSource), lưu băm, xoay vòng được
+
+  headers:
+    ETag:
+      description: rowVersion dạng base64 trong dấu nháy kép
+      schema: { type: string, example: '"AAAAAAAAB9E="' }
+    Location:
+      description: URL tài nguyên vừa tạo
+      schema: { type: string, format: uri-reference }
+    IdempotentReplayed:
+      description: true khi phản hồi được phát lại từ core.IdempotencyRecord
+      schema: { type: boolean }
+    RetryAfter:
+      description: Số giây chờ trước khi thử lại
+      schema: { type: integer }
+
+  parameters:
+    LegalEntityHeader:
+      name: X-Legal-Entity-Id
+      in: header
+      required: false
+      description: Id pháp nhân làm việc, hoặc ALL (chỉ GET, cần core.legalentity.group_view). Bỏ trống = pháp nhân mặc định.
+      schema:
+        oneOf:
+          - type: string
+            pattern: '^[0-9]{1,18}$'
+          - type: string
+            const: ALL
+    IdempotencyKeyRequired:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Khóa idempotency (06 §1.6). Thiếu → 428 IDEMPOTENCY_KEY_REQUIRED.
+      schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    IdempotencyKeyOptional:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: Thay cho rowVersion trong thân. Thiếu cả hai → 428 ROW_VERSION_REQUIRED; lệch → 409 CONCURRENCY_CONFLICT.
+      schema: { type: string }
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    ImportIdPath:
+      name: importId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+    Desc:
+      name: desc
+      in: query
+      schema: { type: boolean, default: false }
+    Search:
+      name: search
+      in: query
+      schema: { type: string, maxLength: 200 }
+    ProjectIdQuery:
+      name: projectId
+      in: query
+      schema: { $ref: '#/components/schemas/Id' }
+
+  responses:
+    BadRequest:
+      description: VALIDATION_ERROR · LEGAL_ENTITY_REQUIRED
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    Unauthorized:
+      description: UNAUTHORIZED
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    Forbidden:
+      description: FORBIDDEN · USER_TYPE_FORBIDDEN · LEGAL_ENTITY_FORBIDDEN · STEP_UP_REQUIRED
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    NotFound:
+      description: NOT_FOUND – không tồn tại hoặc ngoài phạm vi dữ liệu
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    Conflict:
+      description: CONCURRENCY_CONFLICT · CONFLICT · IDEMPOTENCY_IN_PROGRESS · mã nghiệp vụ 409
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    BusinessRule:
+      description: Lỗi nghiệp vụ 422 (INVALID_TRANSITION, RULE_NOT_CONFIGURED, IMMUTABLE_RECORD, mã MODULE_*)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    PreconditionRequired:
+      description: IDEMPOTENCY_KEY_REQUIRED · ROW_VERSION_REQUIRED
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    UnsupportedMediaType:
+      description: UNSUPPORTED_MEDIA_TYPE
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    TooManyRequests:
+      description: RATE_LIMITED
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    Accepted:
+      description: Đã nhận, xử lý bất đồng bộ
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OperationAccepted' }
+    PropertyOk:
+      description: OK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PropertyDetail' }
+    PriceListVersionOk:
+      description: OK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PriceListVersion' }
+    HoldOk:
+      description: OK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Hold' }
+    QuotationOk:
+      description: OK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Quotation' }
+    ContractOk:
+      description: OK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Contract' }
+    ContractCheckRunOk:
+      description: OK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContractCheckRun' }
+
+  schemas:
+    # ── nguyên tố ──
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Money:
+      type: number
+      format: decimal
+      description: decimal(19,4), tối đa 4 chữ số thập phân; VND làm tròn theo PRICE_ROUNDING
+    Pct:
+      type: number
+      minimum: 0
+      maximum: 100
+      description: pct decimal(9,4), 0–100
+    Qty:
+      type: number
+      description: qty decimal(19,6)
+    RowVersion:
+      type: string
+      contentEncoding: base64
+      description: SQL Server rowversion dạng base64
+      example: AAAAAAAAB9E=
+    IdempotencyKey:
+      type: string
+      minLength: 16
+      maxLength: 64
+      pattern: '^[A-Za-z0-9_-]{16,64}$'
+    CurrencyCode:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      default: VND
+    AuditFields:
+      type: object
+      properties:
+        createdAt: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/Id' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [integer, 'null'], format: int64 }
+        rowVersion: { $ref: '#/components/schemas/RowVersion' }
+
+    # ── envelope ──
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          example: SAL_PROPERTY_NOT_AVAILABLE
+        message: { type: string }
+        details:
+          type: [object, 'null']
+          additionalProperties:
+            type: array
+            items: { type: string }
+    EnvelopeOk:
+      type: object
+      required: [success, data, error, traceId]
+      properties:
+        success: { type: boolean, const: true }
+        data: {}
+        error: { type: 'null' }
+        traceId: { type: string }
+    EnvelopeError:
+      type: object
+      required: [success, data, error, traceId]
+      properties:
+        success: { type: boolean, const: false }
+        data: { type: 'null' }
+        error: { $ref: '#/components/schemas/ApiError' }
+        traceId: { type: string }
+    PagedMeta:
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items: { type: array, items: {} }
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 200 }
+        total: { type: integer, format: int64, minimum: 0 }
+    TransitionRequest:
+      type: object
+      properties:
+        rowVersion: { $ref: '#/components/schemas/RowVersion' }
+        comment: { type: string, maxLength: 2000 }
+
+    # ── core ──
+    OperationStatus:
+      type: string
+      enum: [QUEUED, RUNNING, SUCCEEDED, PARTIALLY_SUCCEEDED, FAILED, CANCELLED]
+    OperationAccepted:
+      type: object
+      required: [operationId, status, statusUrl]
+      properties:
+        operationId: { type: string, format: uuid }
+        importId: { type: [string, 'null'], format: uuid }
+        status: { $ref: '#/components/schemas/OperationStatus' }
+        statusUrl: { type: string, format: uri-reference }
+    Operation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, example: PROP_PROPERTY_IMPORT }
+        status: { $ref: '#/components/schemas/OperationStatus' }
+        progress:
+          type: object
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        resultSummary: { type: [object, 'null'], additionalProperties: true }
+        resultResourceType: { type: [string, 'null'] }
+        resultResourceId: { type: [string, 'null'] }
+        reportDocumentId: { type: [integer, 'null'], format: int64 }
+        error: { oneOf: [ { $ref: '#/components/schemas/ApiError' }, { type: 'null' } ] }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+    ImportJob:
+      type: object
+      properties:
+        importId: { type: string, format: uuid }
+        operationId: { type: string, format: uuid }
+        mode: { type: string, enum: [VALIDATE, COMMIT] }
+        status: { $ref: '#/components/schemas/OperationStatus' }
+        fileName: { type: string }
+        totalRows: { type: integer }
+        validRows: { type: integer }
+        errorCount: { type: integer }
+        warningCount: { type: integer }
+        toCreate: { type: integer }
+        toUpdate: { type: integer }
+        committedAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: string, format: date-time, description: Hạn dùng importId để COMMIT (24 h) }
+    ImportIssue:
+      type: object
+      required: [rowNo, severity, code, message]
+      properties:
+        rowNo: { type: integer, minimum: 1 }
+        key: { type: [string, 'null'], description: Khóa nghiệp vụ của dòng (vd PropertyCode) }
+        field: { type: [string, 'null'] }
+        severity: { type: string, enum: [ERROR, WARNING] }
+        code: { type: string, example: PROP_CODE_DUPLICATE }
+        message: { type: string }
+
+    # ── prop: enum ──
+    SalesStatus:
+      type: string
+      enum: [NOT_RELEASED, READY_FOR_SALE, AVAILABLE, LOCKED, HOLD, BOOKED, DEPOSITED, CONTRACT_SIGNED, LIQUIDATING, CANCELLED]
+    PaymentStatus:
+      type: string
+      enum: [NONE, AWAITING_PAYMENT, PARTIALLY_PAID, ON_TRACK, OVERDUE, FULLY_PAID, REFUND_PROCESSING, REFUNDED]
+    ConstructionStatus:
+      type: string
+      enum: [NOT_STARTED, FOUNDATION, STRUCTURE, FINISHING, INTERNAL_INSPECTION, AWAITING_ACCEPTANCE, TECHNICALLY_ACCEPTED, HANDOVER_READY, NOT_HANDOVER_READY]
+    HandoverStatus:
+      type: string
+      enum: [NOT_PLANNED, PENDING_ELIGIBILITY, ELIGIBLE, AWAITING_REGISTRATION, SCHEDULED, NOTIFIED, INSPECTING, MINUTES_DRAFTING, HANDED_OVER_WITH_DEFECTS, HANDED_OVER, REFUSED, POSTPONED, APPOINTMENT_CANCELLED]
+    LegalStatus:
+      type: string
+      enum: [DOSSIER_INCOMPLETE, DOSSIER_IN_PROGRESS, DOSSIER_COMPLETE, CERTIFICATE_PROCESSING, CERTIFICATE_ISSUED, CERTIFICATE_DELIVERED]
+    OccupancyStatus:
+      type: string
+      enum: [NOT_IN_USE, HANDED_OVER, IN_USE, LEASED]
+    WarrantyStatus:
+      type: string
+      enum: [NOT_STARTED, UNDER_WARRANTY, WARRANTY_ENDED]
+    PropertyStatuses:
+      type: object
+      description: Trạng thái đa chiều của sản phẩm (10-PROPERTY-LIFECYCLE-HANDOVER)
+      required: [sales, payment, construction, handover, legal, occupancy, warranty]
+      properties:
+        sales: { $ref: '#/components/schemas/SalesStatus' }
+        payment: { $ref: '#/components/schemas/PaymentStatus' }
+        construction: { $ref: '#/components/schemas/ConstructionStatus' }
+        handover: { $ref: '#/components/schemas/HandoverStatus' }
+        legal: { $ref: '#/components/schemas/LegalStatus' }
+        occupancy: { $ref: '#/components/schemas/OccupancyStatus' }
+        warranty: { $ref: '#/components/schemas/WarrantyStatus' }
+    Direction:
+      type: string
+      enum: [N, S, E, W, NE, NW, SE, SW]
+    PriceAreaBasis:
+      type: string
+      enum: [NET, GROSS, LAND, FLOOR, LUMPSUM]
+    LandUseTerm:
+      type: string
+      enum: [LONG_TERM, FIXED_TERM]
+    PriceListVersionStatus:
+      type: string
+      enum: [DRAFT, PENDING_APPROVAL, APPROVED, ACTIVE, SUPERSEDED, REJECTED]
+
+    # ── prop: thực thể ──
+    ListPrice:
+      type: [object, 'null']
+      description: Giá niêm yết hiện hành (dòng của phiên bản ACTIVE); null + maskedFields khi bị che
+      properties:
+        priceListVersionId: { $ref: '#/components/schemas/Id' }
+        priceListLineId: { $ref: '#/components/schemas/Id' }
+        priceExVat: { $ref: '#/components/schemas/Money' }
+        vatAmount: { $ref: '#/components/schemas/Money' }
+        priceIncVat: { $ref: '#/components/schemas/Money' }
+        maintenanceFee: { $ref: '#/components/schemas/Money' }
+        totalPrice: { $ref: '#/components/schemas/Money' }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+    PropertySummary:
+      type: object
+      required: [id, projectId, subdivisionId, propertyCode, propertyTypeId, priceAreaBasis, statuses]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        legalEntityId: { $ref: '#/components/schemas/Id' }
+        projectId: { $ref: '#/components/schemas/Id' }
+        phaseId: { type: [integer, 'null'], format: int64 }
+        subdivisionId: { $ref: '#/components/schemas/Id' }
+        subdivisionCode: { type: string }
+        propertyCode: { type: string, maxLength: 50 }
+        propertyTypeId: { $ref: '#/components/schemas/Id' }
+        propertyTypeCode: { type: string }
+        floorNo: { type: [string, 'null'], maxLength: 10 }
+        unitNo: { type: [string, 'null'], maxLength: 20 }
+        direction: { oneOf: [ { $ref: '#/components/schemas/Direction' }, { type: 'null' } ] }
+        bedrooms: { type: [integer, 'null'] }
+        netAreaM2: { type: [number, 'null'] }
+        grossAreaM2: { type: [number, 'null'] }
+        landAreaM2: { type: [number, 'null'] }
+        priceAreaBasis: { $ref: '#/components/schemas/PriceAreaBasis' }
+        statuses: { $ref: '#/components/schemas/PropertyStatuses' }
+        openDefectCount: { type: integer, minimum: 0 }
+        openWarrantyRequestCount: { type: integer, minimum: 0 }
+        listPrice: { $ref: '#/components/schemas/ListPrice' }
+        maskedFields: { type: array, items: { type: string } }
+    PropertyDetail:
+      allOf:
+        - $ref: '#/components/schemas/PropertySummary'
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          properties:
+            viewDescription: { type: [string, 'null'], maxLength: 255 }
+            bathrooms: { type: [integer, 'null'] }
+            constructionAreaM2: { type: [number, 'null'] }
+            floorAreaM2: { type: [number, 'null'] }
+            landUseTerm: { oneOf: [ { $ref: '#/components/schemas/LandUseTerm' }, { type: 'null' } ] }
+            landUseExpiry: { type: [string, 'null'], format: date }
+            activeTransactionId: { type: [integer, 'null'], format: int64 }
+            lockReason: { type: [string, 'null'], maxLength: 500 }
+            lockedBy: { type: [integer, 'null'], format: int64 }
+            foreignBuyerEligible: { type: boolean }
+            attributes: { type: [object, 'null'], additionalProperties: true }
+            geoJson: { type: [string, 'null'] }
+            activeTransaction:
+              type: [object, 'null']
+              description: Tóm tắt giao dịch hiệu lực (chỉ khi người gọi thấy được theo phạm vi sal)
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                transactionNo: { type: string }
+                status: { $ref: '#/components/schemas/TransactionStatus' }
+                salesChannel: { $ref: '#/components/schemas/SalesChannel' }
+    PriceListVersion:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, priceListId, versionNo, effectiveFrom, status]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            priceListId: { $ref: '#/components/schemas/Id' }
+            versionNo: { type: integer, minimum: 1 }
+            effectiveFrom: { type: string, format: date-time }
+            effectiveTo: { type: [string, 'null'], format: date-time }
+            status: { $ref: '#/components/schemas/PriceListVersionStatus' }
+            approvedBy: { type: [integer, 'null'], format: int64 }
+            approvedAt: { type: [string, 'null'], format: date-time }
+            pricingNote: { type: [string, 'null'], maxLength: 2000 }
+            lineCount: { type: integer, minimum: 0 }
+            totalValueExVat: { $ref: '#/components/schemas/Money' }
+            workflowInstanceId: { type: [integer, 'null'], format: int64 }
+            ruleVersions:
+              type: array
+              description: Phiên bản quy tắc đã dùng tính (TAX_VAT, MAINTENANCE_FUND, PRICE_ROUNDING)
+              items: { $ref: '#/components/schemas/RuleVersionRef' }
+    PriceListVersionCreate:
+      type: object
+      required: [effectiveFrom]
+      properties:
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: [string, 'null'], format: date-time }
+        pricingNote: { type: string, maxLength: 2000 }
+        copyFromVersionId: { $ref: '#/components/schemas/Id' }
+        applyFactorIds:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+    PriceListLine:
+      type: object
+      required: [id, priceListVersionId, propertyId, priceExVat, vatBase, vatAmount, priceIncVat, totalPrice]
+      description: CHECK priceIncVat = priceExVat + vatAmount; totalPrice = priceIncVat + maintenanceFee; vatBase = priceExVat − landValueDeductible
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        priceListVersionId: { $ref: '#/components/schemas/Id' }
+        propertyId: { $ref: '#/components/schemas/Id' }
+        propertyCode: { type: string }
+        unitPriceExVat: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        priceExVat: { $ref: '#/components/schemas/Money' }
+        landValueDeductible: { $ref: '#/components/schemas/Money' }
+        vatBase: { $ref: '#/components/schemas/Money' }
+        vatAmount: { $ref: '#/components/schemas/Money' }
+        priceIncVat: { $ref: '#/components/schemas/Money' }
+        maintenanceFee: { $ref: '#/components/schemas/Money' }
+        totalPrice: { $ref: '#/components/schemas/Money' }
+        factors: { type: [object, 'null'], additionalProperties: true }
+        rowVersion: { $ref: '#/components/schemas/RowVersion' }
+    PriceListLinesUpsert:
+      type: object
+      required: [lines]
+      properties:
+        rowVersion:
+          $ref: '#/components/schemas/RowVersion'
+          description: rowVersion của PriceListVersion
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: object
+            required: [propertyId]
+            description: Đúng một trong unitPriceExVat (nhân diện tích theo PriceAreaBasis) hoặc priceExVat
+            properties:
+              propertyId: { $ref: '#/components/schemas/Id' }
+              unitPriceExVat: { $ref: '#/components/schemas/Money' }
+              priceExVat: { $ref: '#/components/schemas/Money' }
+              landValueDeductible: { $ref: '#/components/schemas/Money' }
+              factors: { type: object, additionalProperties: true }
+    RuleVersionRef:
+      type: object
+      required: [ruleCode, versionId]
+      properties:
+        ruleCode: { type: string, example: TAX_VAT }
+        versionId: { $ref: '#/components/schemas/Id' }
+        versionNo: { type: integer }
+
+    # ── sal ──
+    SalesChannel:
+      type: string
+      enum: [DIRECT, AGENCY]
+    TransactionStatus:
+      type: string
+      enum: [HOLD, BOOKED, DEPOSITED, CONTRACT_DRAFTING, CONTRACT_SIGNED, HANDED_OVER, CERTIFIED, COMPLETED, EXPIRED, RELEASED, CANCELLED, TERMINATED, SWAPPED_OUT]
+    HoldStatus:
+      type: string
+      enum: [ACTIVE, CONVERTED, EXPIRED, RELEASED]
+    PartyRole:
+      type: string
+      enum: [BUYER, CO_BUYER, REPRESENTATIVE, AUTHORIZED_PERSON, GUARANTOR]
+    HoldCreate:
+      type: object
+      required: [propertyId, customerId, salesChannel]
+      properties:
+        propertyId: { $ref: '#/components/schemas/Id' }
+        customerId: { $ref: '#/components/schemas/Id' }
+        opportunityId: { $ref: '#/components/schemas/Id' }
+        salesChannel: { $ref: '#/components/schemas/SalesChannel' }
+        agencyPartnerId:
+          $ref: '#/components/schemas/Id'
+          description: Bắt buộc khi salesChannel=AGENCY (CHECK của sal.Transaction)
+        holdAmount:
+          $ref: '#/components/schemas/Money'
+          description: Chỉ > 0 khi SAL_HOLD_POLICY.allowMoney = true
+        note: { type: string, maxLength: 500 }
+    Hold:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, holdNo, transactionId, heldAt, expiresAt, status]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            holdNo: { type: string }
+            transactionId: { $ref: '#/components/schemas/Id' }
+            transactionNo: { type: string }
+            propertyId: { $ref: '#/components/schemas/Id' }
+            propertyCode: { type: string }
+            customerId: { $ref: '#/components/schemas/Id' }
+            heldAt: { type: string, format: date-time }
+            expiresAt: { type: string, format: date-time }
+            remainingSeconds: { type: integer, minimum: 0 }
+            queuePosition: { type: integer, minimum: 1 }
+            holdAmount: { $ref: '#/components/schemas/Money' }
+            status: { $ref: '#/components/schemas/HoldStatus' }
+            releasedBy: { type: [integer, 'null'], format: int64 }
+            releaseReason: { type: [string, 'null'], maxLength: 500 }
+    TransactionSummary:
+      type: object
+      required: [id, transactionNo, projectId, propertyId, primaryCustomerId, salesChannel, status, isActive]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        legalEntityId: { $ref: '#/components/schemas/Id' }
+        transactionNo: { type: string }
+        projectId: { $ref: '#/components/schemas/Id' }
+        subdivisionId: { $ref: '#/components/schemas/Id' }
+        propertyId: { $ref: '#/components/schemas/Id' }
+        propertyCode: { type: string }
+        primaryCustomerId: { $ref: '#/components/schemas/Id' }
+        primaryCustomerName: { type: string }
+        salesChannel: { $ref: '#/components/schemas/SalesChannel' }
+        agencyPartnerId: { type: [integer, 'null'], format: int64 }
+        salesUserId: { $ref: '#/components/schemas/Id' }
+        status: { $ref: '#/components/schemas/TransactionStatus' }
+        isActive: { type: boolean }
+        statusChangedAt: { type: string, format: date-time }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+    TransactionDetail:
+      allOf:
+        - $ref: '#/components/schemas/TransactionSummary'
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          properties:
+            opportunityId: { type: [integer, 'null'], format: int64 }
+            priceListLineId: { type: [integer, 'null'], format: int64 }
+            acceptedQuotationId: { type: [integer, 'null'], format: int64 }
+            contractId: { type: [integer, 'null'], format: int64 }
+            swappedFromTransactionId: { type: [integer, 'null'], format: int64 }
+            closeReason: { type: [string, 'null'], maxLength: 1000 }
+            parties:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { $ref: '#/components/schemas/Id' }
+                  customerId: { $ref: '#/components/schemas/Id' }
+                  customerName: { type: string }
+                  partyRole: { $ref: '#/components/schemas/PartyRole' }
+                  ownershipPct: { oneOf: [ { $ref: '#/components/schemas/Pct' }, { type: 'null' } ] }
+                  validFrom: { type: string, format: date-time }
+                  validTo: { type: [string, 'null'], format: date-time }
+            links:
+              type: object
+              description: Tóm tắt chứng từ liên quan (id + trạng thái), chỉ phần người gọi thấy được
+              properties:
+                holds: { type: array, items: { $ref: '#/components/schemas/DocRef' } }
+                quotations: { type: array, items: { $ref: '#/components/schemas/DocRef' } }
+                deposits: { type: array, items: { $ref: '#/components/schemas/DocRef' } }
+                contracts: { type: array, items: { $ref: '#/components/schemas/DocRef' } }
+                paymentSchedules: { type: array, items: { $ref: '#/components/schemas/DocRef' } }
+    DocRef:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        no: { type: string }
+        status: { type: string }
+
+    QuotationStatus:
+      type: string
+      enum: [DRAFT, PENDING_APPROVAL, ISSUED, ACCEPTED, EXPIRED, SUPERSEDED, CANCELLED, REJECTED]
+    QuotationInput:
+      type: object
+      required: [propertyId, paymentPlanTemplateId]
+      properties:
+        propertyId: { $ref: '#/components/schemas/Id' }
+        paymentPlanTemplateId: { $ref: '#/components/schemas/Id' }
+        salesPolicyIds:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Id' }
+        customerId: { $ref: '#/components/schemas/Id' }
+        transactionId: { $ref: '#/components/schemas/Id' }
+        asOfDate:
+          type: string
+          format: date
+          description: Ngày nghiệp vụ áp quy tắc (mặc định hôm nay giờ VN)
+    QuotationPolicyLine:
+      type: object
+      properties:
+        salesPolicyId: { $ref: '#/components/schemas/Id' }
+        policyCode: { type: string }
+        policyVersionNo: { type: integer }
+        applyOrder: { type: integer }
+        baseAmount: { $ref: '#/components/schemas/Money' }
+        amount: { $ref: '#/components/schemas/Money' }
+        description: { type: string, maxLength: 500 }
+    ScheduleComponent:
+      type: string
+      enum: [DEPOSIT, PRINCIPAL, MAINTENANCE_FEE, CERTIFICATE_FEE, LATE_INTEREST, OTHER]
+    TriggerType:
+      type: string
+      enum: [ON_SIGNING, DAYS_AFTER_SIGNING, FIXED_DATE, MILESTONE, ON_HANDOVER, ON_CERTIFICATE]
+    QuotationScheduleItem:
+      type: object
+      properties:
+        seqNo: { type: integer }
+        lineName: { type: string }
+        component: { $ref: '#/components/schemas/ScheduleComponent' }
+        triggerType: { $ref: '#/components/schemas/TriggerType' }
+        milestoneCode: { type: [string, 'null'] }
+        estimatedDueDate: { type: [string, 'null'], format: date }
+        basisType:
+          type: string
+          enum: [PCT_OF_PRICE_EX_VAT, PCT_OF_PRICE_INC_VAT, FIXED_AMOUNT, MAINTENANCE_FEE, REMAINDER]
+        pct: { oneOf: [ { $ref: '#/components/schemas/Pct' }, { type: 'null' } ] }
+        amount: { $ref: '#/components/schemas/Money' }
+        cumulativePct: { $ref: '#/components/schemas/Pct' }
+    CapCheck:
+      type: object
+      properties:
+        ruleVersion: { $ref: '#/components/schemas/RuleVersionRef' }
+        passed: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              capCode: { type: string, enum: [FIRST_PAYMENT, BEFORE_HANDOVER, BEFORE_CERTIFICATE] }
+              limitPct: { $ref: '#/components/schemas/Pct' }
+              actualPct: { $ref: '#/components/schemas/Pct' }
+              passed: { type: boolean }
+    QuotationAmounts:
+      type: object
+      required: [priceExVat, discountTotal, netPriceExVat, landValueDeductible, vatAmount, maintenanceFee, totalPrice]
+      description: CHECK netPriceExVat = priceExVat − discountTotal ≥ 0; totalPrice = netPriceExVat + vatAmount + maintenanceFee
+      properties:
+        priceListLineId: { $ref: '#/components/schemas/Id' }
+        priceExVat: { $ref: '#/components/schemas/Money' }
+        discountTotal: { $ref: '#/components/schemas/Money' }
+        netPriceExVat: { $ref: '#/components/schemas/Money' }
+        landValueDeductible: { $ref: '#/components/schemas/Money' }
+        vatAmount: { $ref: '#/components/schemas/Money' }
+        maintenanceFee: { $ref: '#/components/schemas/Money' }
+        totalPrice: { $ref: '#/components/schemas/Money' }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+    QuotationCalculation:
+      allOf:
+        - $ref: '#/components/schemas/QuotationAmounts'
+        - type: object
+          properties:
+            policyLines: { type: array, items: { $ref: '#/components/schemas/QuotationPolicyLine' } }
+            schedule: { type: array, items: { $ref: '#/components/schemas/QuotationScheduleItem' } }
+            capCheck: { $ref: '#/components/schemas/CapCheck' }
+            requiresApproval: { type: boolean }
+            ruleVersions: { type: array, items: { $ref: '#/components/schemas/RuleVersionRef' } }
+            calcEngineVersion: { type: string, maxLength: 20 }
+            warnings:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+    Quotation:
+      allOf:
+        - $ref: '#/components/schemas/QuotationCalculation'
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, quotationNo, projectId, propertyId, paymentPlanTemplateId, validUntil, status]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            quotationNo: { type: string }
+            transactionId: { type: [integer, 'null'], format: int64 }
+            projectId: { $ref: '#/components/schemas/Id' }
+            propertyId: { $ref: '#/components/schemas/Id' }
+            customerId: { type: [integer, 'null'], format: int64 }
+            paymentPlanTemplateId: { $ref: '#/components/schemas/Id' }
+            validUntil: { type: string, format: date-time }
+            status: { $ref: '#/components/schemas/QuotationStatus' }
+            acceptedAt: { type: [string, 'null'], format: date-time, description: 'Cột chưa có trong 02 (xem 06 §5)' }
+            acceptanceChannel: { type: [string, 'null'] }
+    QuotationAccept:
+      type: object
+      required: [acceptanceChannel]
+      properties:
+        rowVersion: { $ref: '#/components/schemas/RowVersion' }
+        acceptanceChannel: { type: string, enum: [IN_PERSON, PORTAL, EMAIL, OTHER] }
+        evidenceDocumentId: { $ref: '#/components/schemas/Id' }
+        comment: { type: string, maxLength: 1000 }
+
+    # ── ctr ──
+    ContractKind:
+      type: string
+      enum: [DEPOSIT_AGREEMENT, SALE_APARTMENT, SALE_HOUSE, LAND_USE_TRANSFER, LEASE, LEASE_PURCHASE, TRANSFER_AGREEMENT, APPENDIX, LIQUIDATION]
+    ContractStatus:
+      type: string
+      enum: [DRAFT, CHECKING, LEGAL_REVIEW, PENDING_APPROVAL, APPROVED, SENT_FOR_SIGNING, SIGNED, LIQUIDATED, TERMINATED, CANCELLED]
+    ContractCheckCode:
+      type: string
+      enum: [PARTY_MATCH, PROPERTY_AVAILABLE, PRICE_MATCH_QUOTATION, POLICY_VALID, SCHEDULE_MATCH, PAYMENT_CAPS, SALES_GATE_CONTRACT, SIGNING_AUTHORITY, FOREIGN_ELIGIBILITY, TEMPLATE_CURRENT]
+    ContractCreateFromTransaction:
+      type: object
+      required: [transactionId, contractKind]
+      properties:
+        transactionId: { $ref: '#/components/schemas/Id' }
+        contractKind:
+          $ref: '#/components/schemas/ContractKind'
+          description: Với phía bán E3 thường là SALE_APARTMENT / SALE_HOUSE / LAND_USE_TRANSFER
+        templateId:
+          $ref: '#/components/schemas/Id'
+          description: Bỏ trống = mẫu APPROVED hiệu lực khớp loại SP/dự án
+        signerUserId: { $ref: '#/components/schemas/Id' }
+    Contract:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, contractNo, direction, contractKind, projectId, contractValueExVat, vatAmount, contractValueIncVat, currentVersionNo, status]
+          description: CHECK contractValueIncVat = contractValueExVat + vatAmount
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            legalEntityId: { $ref: '#/components/schemas/Id' }
+            contractNo: { type: string }
+            direction: { type: string, enum: [SALE, PURCHASE] }
+            contractKind: { $ref: '#/components/schemas/ContractKind' }
+            transactionId: { type: [integer, 'null'], format: int64 }
+            projectId: { $ref: '#/components/schemas/Id' }
+            propertyId: { type: [integer, 'null'], format: int64 }
+            parentContractId: { type: [integer, 'null'], format: int64 }
+            templateId: { type: [integer, 'null'], format: int64 }
+            quotationId: { type: [integer, 'null'], format: int64 }
+            contractValueExVat: { $ref: '#/components/schemas/Money' }
+            landValueDeductible: { $ref: '#/components/schemas/Money' }
+            vatAmount: { $ref: '#/components/schemas/Money' }
+            maintenanceFee: { $ref: '#/components/schemas/Money' }
+            contractValueIncVat: { $ref: '#/components/schemas/Money' }
+            signedDate: { type: [string, 'null'], format: date }
+            effectiveDate: { type: [string, 'null'], format: date }
+            signatureMethod: { type: [string, 'null'], enum: [WET, DIGITAL, null] }
+            signerUserId: { type: [integer, 'null'], format: int64 }
+            currentVersionNo: { type: integer, minimum: 1 }
+            generatedDocumentId: { type: [integer, 'null'], format: int64 }
+            signedDocumentId: { type: [integer, 'null'], format: int64 }
+            status: { $ref: '#/components/schemas/ContractStatus' }
+            workflowInstanceId: { type: [integer, 'null'], format: int64 }
+            lastCheck:
+              type: [object, 'null']
+              properties:
+                versionNo: { type: integer }
+                failCount: { type: integer }
+                warnCount: { type: integer }
+                checkedAt: { type: string, format: date-time }
+    ContractCheck:
+      type: object
+      required: [checkCode, result]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        contractId: { $ref: '#/components/schemas/Id' }
+        versionNo: { type: integer }
+        checkCode: { $ref: '#/components/schemas/ContractCheckCode' }
+        result: { type: string, enum: [PASS, WARN, FAIL] }
+        detail: { type: object, additionalProperties: true }
+        checkedByType: { type: string, enum: [SYSTEM, USER, AI_AGENT] }
+        checkedById: { type: [integer, 'null'], format: int64 }
+        createdAt: { type: string, format: date-time }
+    ContractCheckRun:
+      type: object
+      required: [contractId, versionNo, results, hasFailures]
+      properties:
+        contractId: { $ref: '#/components/schemas/Id' }
+        versionNo: { type: integer }
+        contractStatus: { $ref: '#/components/schemas/ContractStatus' }
+        results: { type: array, items: { $ref: '#/components/schemas/ContractCheck' } }
+        hasFailures: { type: boolean }
+        summary:
+          type: object
+          properties:
+            pass: { type: integer }
+            warn: { type: integer }
+            fail: { type: integer }
+
+    # ── col ──
+    PaymentScheduleStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, SUPERSEDED, CLOSED]
+    InstallmentStatus:
+      type: string
+      enum: [NOT_DUE, DUE, PARTIALLY_PAID, PAID, OVERDUE, WAIVED, CANCELLED]
+    PaymentScheduleSummary:
+      type: object
+      required: [id, scheduleNo, transactionId, versionNo, isCurrent, totalAmount, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        scheduleNo: { type: string }
+        contractId: { type: [integer, 'null'], format: int64 }
+        transactionId: { $ref: '#/components/schemas/Id' }
+        versionNo: { type: integer }
+        isCurrent: { type: boolean }
+        templateId: { type: [integer, 'null'], format: int64 }
+        templateVersionNo: { type: [integer, 'null'] }
+        totalAmount: { $ref: '#/components/schemas/Money' }
+        totalPaid: { $ref: '#/components/schemas/Money' }
+        totalOutstanding: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/PaymentScheduleStatus' }
+        supersedeReason: { type: [string, 'null'], maxLength: 1000 }
+    Installment:
+      type: object
+      required: [id, seqNo, installmentName, component, amountDue, amountPaid, amountWaived, outstandingAmount, status]
+      description: outstandingAmount = amountDue − amountPaid − amountWaived (cột PERSISTED)
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        seqNo: { type: integer }
+        installmentName: { type: string, maxLength: 255 }
+        component: { $ref: '#/components/schemas/ScheduleComponent' }
+        triggerType: { type: string }
+        milestoneId: { type: [integer, 'null'], format: int64 }
+        milestoneStatus: { type: [string, 'null'], enum: [PLANNED, REPORTED, CONFIRMED, REVOKED, null] }
+        plannedDueDate: { type: [string, 'null'], format: date }
+        dueDate: { type: [string, 'null'], format: date }
+        amountDue: { $ref: '#/components/schemas/Money' }
+        amountPaid: { $ref: '#/components/schemas/Money' }
+        amountWaived: { $ref: '#/components/schemas/Money' }
+        outstandingAmount: { $ref: '#/components/schemas/Money' }
+        overdueDays: { type: integer, minimum: 0 }
+        status: { $ref: '#/components/schemas/InstallmentStatus' }
+        invoiceRequired: { type: boolean }
+        arInvoiceId: { type: [integer, 'null'], format: int64 }
+        rowVersion: { $ref: '#/components/schemas/RowVersion' }
+    PaymentSchedule:
+      allOf:
+        - $ref: '#/components/schemas/PaymentScheduleSummary'
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          properties:
+            capCheck: { $ref: '#/components/schemas/CapCheck' }
+            installments: { type: array, items: { $ref: '#/components/schemas/Installment' } }
+    AllocationLine:
+      type: object
+      required: [installmentId, amount]
+      properties:
+        installmentId: { $ref: '#/components/schemas/Id' }
+        amount:
+          allOf:
+            - $ref: '#/components/schemas/Money'
+          exclusiveMinimum: 0
+    AllocationRequest:
+      type: object
+      required: [lines]
+      properties:
+        rowVersion:
+          $ref: '#/components/schemas/RowVersion'
+          description: rowVersion của phiếu thu (pay.ReceiptVoucher)
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/AllocationLine' }
+        note: { type: string, maxLength: 1000 }
+    AllocationSuggestion:
+      type: object
+      properties:
+        receiptVoucherId: { $ref: '#/components/schemas/Id' }
+        receiptAmount: { $ref: '#/components/schemas/Money' }
+        unallocatedAmount: { $ref: '#/components/schemas/Money' }
+        matchedBy: { type: string, enum: [VIRTUAL_ACCOUNT, TRANSFER_CONTENT, AMOUNT_EXACT, CUSTOMER_ONLY, NONE] }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        transactionId: { type: [integer, 'null'], format: int64 }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              installmentId: { $ref: '#/components/schemas/Id' }
+              scheduleNo: { type: string }
+              seqNo: { type: integer }
+              installmentName: { type: string }
+              dueDate: { type: [string, 'null'], format: date }
+              outstandingAmount: { $ref: '#/components/schemas/Money' }
+              suggestedAmount: { $ref: '#/components/schemas/Money' }
+    InstallmentAllocation:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        receiptVoucherId: { $ref: '#/components/schemas/Id' }
+        installmentId: { $ref: '#/components/schemas/Id' }
+        amount: { $ref: '#/components/schemas/Money' }
+        allocatedAt: { type: string, format: date-time }
+        reversalOfId: { type: [integer, 'null'], format: int64 }
+    AllocationResult:
+      type: object
+      properties:
+        receiptVoucherId: { $ref: '#/components/schemas/Id' }
+        receiptAmount: { $ref: '#/components/schemas/Money' }
+        allocatedAmount: { $ref: '#/components/schemas/Money' }
+        unallocatedAmount: { $ref: '#/components/schemas/Money' }
+        rowVersion: { $ref: '#/components/schemas/RowVersion' }
+        allocations: { type: array, items: { $ref: '#/components/schemas/InstallmentAllocation' } }
+        installments: { type: array, items: { $ref: '#/components/schemas/Installment' } }
+
+    # ── crm ──
+    LeadStatus:
+      type: string
+      enum: [NEW, CONTACTING, QUALIFIED, UNQUALIFIED, CONVERTED, DUPLICATE, LOST]
+    LeadSourceChannel:
+      type: string
+      enum: [WEBSITE, FACEBOOK, ZALO, GOOGLE, TIKTOK, EVENT, REFERRAL, AGENCY, WALK_IN, HOTLINE, IMPORT, OTHER]
+    PublicLeadIntake:
+      type: object
+      required: [fullName, phone, consent]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 255 }
+        phone: { type: string, minLength: 8, maxLength: 20, description: Chuẩn hóa E.164 phía máy chủ trước khi băm/mã hóa }
+        email: { type: string, format: email, maxLength: 254 }
+        projectCode: { type: string, maxLength: 50, description: Bỏ trống = dự án mặc định của nguồn }
+        externalRef: { type: string, maxLength: 200, description: Bắt buộc với khóa relay máy chủ; unique (ExternalSource, ExternalRef) }
+        interest:
+          type: object
+          properties:
+            propertyTypeCodes: { type: array, maxItems: 10, items: { type: string, maxLength: 50 } }
+            budgetMin: { $ref: '#/components/schemas/Money' }
+            budgetMax: { $ref: '#/components/schemas/Money' }
+            note: { type: string, maxLength: 1000 }
+        utm:
+          type: object
+          properties:
+            source: { type: string, maxLength: 100 }
+            medium: { type: string, maxLength: 100 }
+            campaign: { type: string, maxLength: 200 }
+            term: { type: string, maxLength: 200 }
+            content: { type: string, maxLength: 200 }
+        consent:
+          type: object
+          required: [purposeCode, policyVersion, granted, capturedAt]
+          properties:
+            purposeCode: { type: string, maxLength: 50, example: SALES_CONTACT }
+            policyVersion: { type: string, maxLength: 20 }
+            granted: { type: boolean, const: true }
+            capturedAt: { type: string, format: date-time }
+        website:
+          type: string
+          maxLength: 0
+          description: Trường bẫy (honeypot) – phải rỗng
+    Lead:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, leadCode, fullName, sourceChannel, status]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            legalEntityId: { $ref: '#/components/schemas/Id' }
+            leadCode: { type: string }
+            projectId: { type: [integer, 'null'], format: int64 }
+            customerId: { type: [integer, 'null'], format: int64 }
+            fullName: { type: string }
+            phoneMasked: { type: [string, 'null'], maxLength: 30, example: '090****567' }
+            hasEmail: { type: boolean, description: '02 chưa có EmailMasked – xem 06 §5' }
+            sourceChannel: { $ref: '#/components/schemas/LeadSourceChannel' }
+            campaignId: { type: [integer, 'null'], format: int64 }
+            agencyPartnerId: { type: [integer, 'null'], format: int64 }
+            utm: { type: [object, 'null'], additionalProperties: true }
+            interest: { type: [object, 'null'], additionalProperties: true }
+            score: { type: [integer, 'null'] }
+            scoreModelVersion: { type: [string, 'null'] }
+            assignedUserId: { type: [integer, 'null'], format: int64 }
+            assignedAt: { type: [string, 'null'], format: date-time }
+            status: { $ref: '#/components/schemas/LeadStatus' }
+            duplicateOfLeadId: { type: [integer, 'null'], format: int64 }
+            externalSource: { type: [string, 'null'] }
+            externalRef: { type: [string, 'null'] }
+    CustomerMasked:
+      type: object
+      required: [id, customerCode, customerType, fullName, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        customerCode: { type: string }
+        customerType: { type: string, enum: [INDIVIDUAL, ORGANIZATION] }
+        fullName: { type: string }
+        birthYear: { type: [integer, 'null'], description: 'Năm sinh (DateOfBirthEnc không có cột che – 06 §5)' }
+        gender: { type: [string, 'null'], enum: [M, F, O, null] }
+        nationalityCode: { type: [string, 'null'], pattern: '^[A-Z]{2}$' }
+        isForeigner: { type: boolean }
+        taxCode: { type: [string, 'null'], maxLength: 20 }
+        partnerId: { type: [integer, 'null'], format: int64 }
+        ownerUserId: { type: [integer, 'null'], format: int64 }
+        ownerAgencyPartnerId: { type: [integer, 'null'], format: int64 }
+        protectedUntil: { type: [string, 'null'], format: date-time }
+        segmentCode: { type: [string, 'null'] }
+        sourceChannel: { type: [string, 'null'] }
+        status: { type: string, enum: [ACTIVE, INACTIVE, MERGED, ANONYMIZED] }
+        mergedIntoCustomerId: { type: [integer, 'null'], format: int64 }
+        identities:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              idType: { type: string, enum: [CCCD, CMND, PASSPORT, BUSINESS_REG, OTHER] }
+              idNumberMasked: { type: string, maxLength: 30, example: '0010******89' }
+              issuedDate: { type: [string, 'null'], format: date }
+              issuedPlace: { type: [string, 'null'] }
+              expiryDate: { type: [string, 'null'], format: date }
+              isPrimary: { type: boolean }
+              verifiedAt: { type: [string, 'null'], format: date-time }
+        contactPoints:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              channel: { type: string, enum: [PHONE, EMAIL, ZALO, ADDRESS] }
+              addressType: { type: [string, 'null'], enum: [PERMANENT, CONTACT, BILLING, null] }
+              valueMasked: { type: string, maxLength: 255 }
+              isPrimary: { type: boolean }
+              isVerified: { type: boolean }
+        legalEntityLinks:
+          type: array
+          items:
+            type: object
+            properties:
+              legalEntityId: { $ref: '#/components/schemas/Id' }
+              linkReason: { type: string, enum: [LEAD, OPPORTUNITY, TRANSACTION, SERVICE, IMPORT] }
+              firstLinkedAt: { type: string, format: date-time }
+        maskedFields: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        rowVersion: { $ref: '#/components/schemas/RowVersion' }
+    PiiRevealRequest:
+      type: object
+      required: [items, reason]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            required: [kind]
+            properties:
+              kind: { type: string, enum: [IDENTITY, CONTACT_POINT, DATE_OF_BIRTH] }
+              id:
+                $ref: '#/components/schemas/Id'
+                description: Id CustomerIdentity/CustomerContactPoint; bỏ trống với DATE_OF_BIRTH
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    PiiRevealResponse:
+      type: object
+      required: [items, revealedAt, auditId]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [IDENTITY, CONTACT_POINT, DATE_OF_BIRTH] }
+              id: { type: [integer, 'null'], format: int64 }
+              value: { type: string }
+        revealedAt: { type: string, format: date-time }
+        auditId: { $ref: '#/components/schemas/Id' }

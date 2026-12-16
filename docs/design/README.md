@@ -20,6 +20,7 @@
 | 07 | [07-METRIC-DICTIONARY.md](07-METRIC-DICTIONARY.md) | Từ điển chỉ số v1 (bản DRAFT, chờ ký duyệt), chiều phân tích, ánh xạ semantic layer |
 | 08 | [08-UI-UX-DESIGN-SYSTEM.md](08-UI-UX-DESIGN-SYSTEM.md) | Nguyên tắc, design token, component, 3 shell, AI UX, wireframe màn hình chính |
 | 09 | [09-AI-PLATFORM-DESIGN.md](09-AI-PLATFORM-DESIGN.md) | 24 thành phần AI, interface, vòng đời request, router/planner, grounding số liệu, danh mục tool, đặc tả agent, RAG, OCR, chi phí, đánh giá |
+| 10 | [10-PROPERTY-LIFECYCLE-HANDOVER.md](10-PROPERTY-LIFECYCLE-HANDOVER.md) | **Change Request**: trạng thái sản phẩm 7 chiều độc lập (cấu hình, ràng buộc, lịch sử) và module M21 Bàn giao & Bảo hành (`hdo`): kế hoạch, điều kiện, lịch hẹn, kiểm tra hiện trạng, defect, biên bản, bảo hành, Agent HANDOVER |
 
 > Số 04 để dành cho tài liệu quy trình của các đợt sau (E4+), được bổ sung khi tới đợt đó.
 
@@ -27,7 +28,7 @@
 
 1. `BUSINESS_QUESTIONS.md`: câu trả lời đã ký của người có thẩm quyền luôn thắng.
 2. `00-ADR.md`.
-3. `02-DATA-MODEL.md`: nguồn chuẩn cho tên bảng, cột và trạng thái.
+3. `02-DATA-MODEL.md`: nguồn chuẩn cho tên bảng, cột và trạng thái; riêng trạng thái sản phẩm và schema `hdo` thì `10-PROPERTY-LIFECYCLE-HANDOVER.md` là nguồn chuẩn.
 4. Các tài liệu 03–09.
 
 Phát hiện mâu thuẫn thì sửa tài liệu ở cấp thấp hơn và ghi vào nhật ký thay đổi bên dưới.
@@ -38,8 +39,8 @@ Chưa được bắt đầu lập trình nghiệp vụ một module (Phase 3+) c
 
 - [ ] **D-01** (chiến lược repo) được duyệt chính thức.
 - [ ] **D-02** (mô hình tenant) có quyết định. Nếu chưa, chỉ được làm phần không phụ thuộc mô hình tenant.
-- [ ] Mọi câu hỏi mức **Chặn** của module đó trong `BUSINESS_QUESTIONS.md` đã có câu trả lời ký xác nhận. Hiện có 16 câu,
-      gồm BQ-37 mới phát sinh.
+- [ ] Mọi câu hỏi mức **Chặn** của module đó trong `BUSINESS_QUESTIONS.md` đã có câu trả lời ký xác nhận. Hiện có 20 câu,
+      gồm BQ-37, BQ-53, BQ-54, BQ-56, BQ-66 mới phát sinh.
 - [ ] Giá trị cho các mã quy tắc của module (02 §2.1) đã được người có thẩm quyền nhập. Nếu thiếu, hệ thống báo
       `RULE_NOT_CONFIGURED`, không tự đặt giá trị mặc định.
 - [ ] Từ điển chỉ số 07 được CFO/KTT/GĐKD ký phần liên quan.
@@ -53,3 +54,4 @@ thuộc các BQ nghiệp vụ. Phần này có thể bắt đầu ngay khi D-01 
 | Ngày | Phiên bản | Nội dung |
 |---|---|---|
 | 16/12/2026 | 0.1 | Bản thiết kế đầu tiên (00–03, 05–09). Bổ sung BQ-36…BQ-39 vào `BUSINESS_QUESTIONS.md`. |
+| 16/12/2026 | 0.2 | Change Request trạng thái đa chiều + bàn giao/bảo hành: thêm doc 10, module M21, sửa 01/02; rà soát chéo 03/06/09 → sửa 02 (v0.2); BQ-53…BQ-70. |

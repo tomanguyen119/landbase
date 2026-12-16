@@ -123,7 +123,8 @@ LandBase.Modules.Sales/
 | M17 | Accounting | `gl` `fin` | E5 | sự kiện của M09/M11/M12/M13/M15 | ConBase B |
 | M03 | Land & Investment | `land` `ivm` | E6 | M04 | mới |
 | M15 | Procurement | `pur` `sup` | E6 | M04 | ConBase A |
-| M13 | CustomerService | `cs` | E7 | M09, M11, M12 | mới |
+| M21 | Handover & Warranty (bổ sung theo CR) | `hdo` | E7 (có thể kéo sớm sau E3) | M04, M06, M08, M09, M11, M12 | mới (tái dùng ConBase `acp`/`ops`/`sub.WarrantyClaim` qua sự kiện) – doc 10 |
+| M13 | CustomerService | `cs` | E7 | M09, M11, M12, M21 | mới |
 | M14 | Construction | `ops` `acp` | E7 | M04, M15 | ConBase A/B |
 | M16 | Asset | `ast` | E8 | M17 | ConBase A |
 | M18 | Budget & CashFlow | `bud` `cf` | E8 | M04, M12, M17 | ConBase B |
@@ -143,7 +144,10 @@ flowchart LR
   M09 & M11 & M12 -. events .-> M17[M17 Accounting]
   M04 --> M03[M03 Land&Invest]
   M04 --> M15[M15 Procurement] -. events .-> M17
-  M09 & M11 & M12 --> M13[M13 CustomerService]
+  M09 & M11 & M12 --> M21[M21 Handover&Warranty]
+  M21 --> M13[M13 CustomerService]
+  M14 -. Construction.* .-> M21
+  M21 -. Handover.Completed .-> M17
   M14[M14 Construction] -. Milestone.Confirmed .-> M12
   M17 --> M18[M18 Budget&CashFlow]
   M12 --> M18
@@ -175,7 +179,7 @@ HTTP → RP (TLS, HSTS) → Api
 | Giao dịch | `IUnitOfWork` theo request lệnh; một lệnh nghiệp vụ = một transaction; outbox ghi cùng transaction |
 | Đồng thời | `RowVersion` (409 `CONCURRENCY_CONFLICT`); thao tác tranh chấp (giữ chỗ, phân bổ tiền) dùng `UPDLOCK, ROWLOCK` + ràng buộc unique |
 | Thời gian | Lưu UTC `datetime2(3)`; ngày nghiệp vụ `date` theo giờ VN (`IClock.TodayVn`); hạn chót tính theo giờ VN |
-| Tiền | `decimal(19,4)`, kèm `CurrencyCode`; làm tròn VND theo `BusinessRule ROUNDING` (mặc định 0 chữ số, MidpointRounding.AwayFromZero – chờ KTT) |
+| Tiền | `decimal(19,4)`, kèm `CurrencyCode`; làm tròn VND theo quy tắc `PRICE_ROUNDING` (mặc định 0 chữ số, MidpointRounding.AwayFromZero – chờ KTT) |
 | Mã lỗi | `MODULE_REASON` viết hoa (vd `SAL_PROPERTY_NOT_AVAILABLE`), thông điệp tiếng Việt từ tài nguyên i18n |
 | Đánh số | `INumbering` theo (pháp nhân, mã chứng từ, năm); định dạng cấu hình được (mở rộng ConBase) |
 | Xóa | Không xóa cứng chứng từ; danh mục xóa mềm có điều kiện; hủy = trạng thái + bút toán/ghi đảo |

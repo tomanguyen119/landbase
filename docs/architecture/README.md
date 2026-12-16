@@ -25,7 +25,7 @@
    không OCR, không Gemini/fallback/streaming, trợ lý chưa hiểu ngữ cảnh màn hình.
 5. **Đề xuất (D-01):** fork có kiểm soát nền tảng ConBase thành kiến trúc Modular Monolith mới, re-baseline CSDL, xây phân hệ BĐS theo thứ tự
    Giỏ hàng → Bán hàng → HĐ & Thu tiền → Phân phối → Kế toán BĐS → Đầu tư & Giá vốn → Bàn giao → Tài chính tập đoàn → Điều hành.
-6. **Rủi ro lớn nhất là nghiệp vụ, không phải công nghệ**: 16 câu hỏi mức "Chặn" (gồm BQ-37 bổ sung ở Phase 2) về pháp lý, kế toán, thuế, dữ liệu cá nhân phải được trả lời
+6. **Rủi ro lớn nhất là nghiệp vụ, không phải công nghệ**: 20 câu hỏi mức "Chặn" (gồm BQ-37, BQ-53, BQ-54, BQ-56, BQ-66 bổ sung ở Phase 2) về pháp lý, kế toán, thuế, dữ liệu cá nhân phải được trả lời
    trước khi lập trình các phân hệ liên quan.
 
 Nguồn khảo sát: `tomanguyen119/conbase` commit `395a405` (chỉ đọc, không thay đổi).
