@@ -195,3 +195,119 @@ export const useSubmitPriceVersion = () =>
 /** READY_FOR_SALE → AVAILABLE, all or nothing (03 §3.9). The server re-checks the gate and the active price for every unit. */
 export const useReleaseProperties = () =>
   usePropMutation((v: { propertyIds: number[]; reason: string }) => http.post<ReleaseResult[]>('/prop/properties/release', v));
+
+// ------------------------------------------------------------------ sales policies (03 §5) and payment plan templates (03 §2.6)
+
+export const CATALOG_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'RETIRED', 'REJECTED'] as const;
+export const POLICY_TYPES = ['DISCOUNT', 'GIFT', 'INTEREST_SUPPORT', 'LEASEBACK', 'PAYMENT_METHOD', 'LOYALTY', 'INTERNAL', 'OTHER'] as const;
+export const PLAN_TYPES = ['STANDARD', 'FAST', 'BANK_LOAN', 'CUSTOM'] as const;
+export const TRIGGER_TYPES = ['ON_SIGNING', 'DAYS_AFTER_SIGNING', 'FIXED_DATE', 'MILESTONE', 'ON_HANDOVER', 'ON_CERTIFICATE'] as const;
+export const BASIS_TYPES = ['PCT_OF_PRICE_EX_VAT', 'PCT_OF_PRICE_INC_VAT', 'FIXED_AMOUNT', 'MAINTENANCE_FEE', 'REMAINDER'] as const;
+
+type CatalogAudit = {
+  status: string; submittedBy: number | null; submittedAt: string | null; approvedBy: number | null; approvedAt: string | null; retiredBy: number | null;
+  retiredAt: string | null; retireReason: string | null; createdBy: number | null; createdAt: string; rowVersion: string;
+};
+export type SalesPolicy = CatalogAudit & {
+  id: number; legalEntityId: number; projectId: number; policyCode: string; policyName: string; policyType: string; versionNo: number;
+  effectiveFrom: string; effectiveTo: string | null; priority: number; stackable: boolean; stackGroup: string | null; condition: unknown;
+  calculation: unknown; maxValuePct: number | null; description: string | null;
+};
+export type SalesPolicyInput = {
+  projectId: number; policyCode: string; policyName: string; policyType: string; effectiveFrom: string; effectiveTo: string | null; priority: number;
+  stackable: boolean; stackGroup: string | null; condition: unknown; calculation: unknown; maxValuePct: number | null; description: string | null;
+  rowVersion?: string;
+};
+export type PolicyLineResult = {
+  policyId: number; policyCode: string; versionNo: number; applyOrder: number; effect: string; result: string; baseAmount: number | null; amount: number;
+  capped: boolean; manual: boolean;
+};
+export type PolicyPreview = {
+  listPriceExVat: number; quoteDate: string; facts: Record<string, unknown>; note: string;
+  result: { lines: PolicyLineResult[]; discountTotal: number; netPriceExVat: number; discountPctOfList: number; nonPriceBenefitTotal: number; hasManualDiscount: boolean };
+};
+export type PolicyPreviewInput = {
+  projectId: number; propertyId: number | null; listPriceExVat: number | null; quoteDate: string | null; facts: Record<string, unknown>;
+  manualValues: Record<string, number>; draftPolicyIds: number[];
+};
+
+export type PlanLine = {
+  seqNo: number; lineName: string; triggerType: string; daysOffset: number | null; fixedDate: string | null; milestoneCode: string | null; basisType: string;
+  pct: number | null; amount: number | null; component: string; graceDays: number;
+};
+export type CapLimit = { code: string; amount: number; limit: number; pct: number; maxPct: number; passed: boolean };
+export type CapCheck = { basis: string; basisAmount: number; limits: CapLimit[]; passed: boolean };
+export type PaymentPlan = CatalogAudit & {
+  id: number; legalEntityId: number; projectId: number; planCode: string; planName: string; planType: string; versionNo: number; effectiveFrom: string;
+  effectiveTo: string | null; description: string | null; capCheck: (CapCheck & { sample?: Record<string, number>; rule?: { ruleCode: string; versionNo: number } }) | null;
+  lines?: PlanLine[];
+};
+export type PaymentPlanInput = {
+  projectId: number; planCode: string; planName: string; planType: string; effectiveFrom: string; effectiveTo: string | null; description: string | null;
+  lines: PlanLine[]; rowVersion?: string;
+};
+export type ScheduleItem = {
+  seqNo: number; lineName: string; triggerType: string; component: string; milestoneCode: string | null; principalExVat: number; vat: number; amountDue: number;
+  dueDate: string | null; coveredByDeposit: boolean;
+};
+export type SchedulePreview = {
+  netPriceExVat: number; vat: number; maintenanceFee: number; depositsPaid: number; signDate: string; items: ScheduleItem[]; caps: CapCheck; capRuleVersionNo: number;
+};
+
+export function useSalesPolicies(projectId: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'sales-policies', le, projectId],
+    queryFn: ({ signal }) => http.get<SalesPolicy[]>('/prop/sales-policies', { projectId }, signal),
+    enabled: projectId !== null,
+  });
+}
+
+export function useSalesPolicy(id: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'sales-policy', le, id],
+    queryFn: ({ signal }) => http.get<SalesPolicy>(`/prop/sales-policies/${id}`, undefined, signal),
+    enabled: id !== null,
+  });
+}
+
+export const useSaveSalesPolicy = () =>
+  usePropMutation((v: { id?: number; body: SalesPolicyInput }) =>
+    v.id ? http.put<SalesPolicy>(`/prop/sales-policies/${v.id}`, v.body) : http.post<SalesPolicy>('/prop/sales-policies', v.body));
+export const useValidatePolicy = () =>
+  useMutation({ mutationFn: (v: { condition: unknown; calculation: unknown }) => http.post<{ valid: boolean; effect: string; type: string | null }>('/prop/sales-policies/validate', v) });
+export const usePolicyPreview = () => useMutation({ mutationFn: (v: PolicyPreviewInput) => http.post<PolicyPreview>('/prop/sales-policies/preview', v) });
+export const useSalesPolicyAction = () =>
+  usePropMutation((v: { id: number; action: 'submit' | 'retire' | 'versions'; rowVersion?: string; reason?: string }) =>
+    http.post<SalesPolicy>(`/prop/sales-policies/${v.id}/${v.action}`, v.action === 'versions' ? undefined : { rowVersion: v.rowVersion, reason: v.reason }));
+
+export function usePaymentPlans(projectId: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'payment-plans', le, projectId],
+    queryFn: ({ signal }) => http.get<PaymentPlan[]>('/prop/payment-plan-templates', { projectId }, signal),
+    enabled: projectId !== null,
+  });
+}
+
+export function usePaymentPlan(id: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'payment-plan', le, id],
+    queryFn: ({ signal }) => http.get<PaymentPlan>(`/prop/payment-plan-templates/${id}`, undefined, signal),
+    enabled: id !== null,
+  });
+}
+
+export const useSavePaymentPlan = () =>
+  usePropMutation((v: { id?: number; body: PaymentPlanInput }) =>
+    v.id ? http.put<PaymentPlan>(`/prop/payment-plan-templates/${v.id}`, v.body) : http.post<PaymentPlan>('/prop/payment-plan-templates', v.body));
+export const usePaymentPlanAction = () =>
+  usePropMutation((v: { id: number; action: 'submit' | 'retire' | 'versions'; rowVersion?: string; reason?: string }) =>
+    http.post<PaymentPlan>(`/prop/payment-plan-templates/${v.id}/${v.action}`, v.action === 'versions' ? undefined : { rowVersion: v.rowVersion, reason: v.reason }));
+export const useScheduleCheck = () =>
+  useMutation({
+    mutationFn: (v: { id: number; netPriceExVat: number; vat: number; maintenanceFee: number; depositsPaid: number; signDate: string | null }) =>
+      http.post<SchedulePreview>(`/prop/payment-plan-templates/${v.id}/cap-check`, v),
+  });

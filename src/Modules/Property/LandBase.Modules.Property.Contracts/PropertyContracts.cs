@@ -20,6 +20,22 @@ public static class PropertyPermissions
     public const string PriceListManage = "prop.pricelist.manage";
     /// <summary>Approve a price-list version (workflow PRICE_LIST) – a person, never AI.</summary>
     public const string PriceListApprove = "prop.pricelist.approve";
+    public const string SalesPolicyView = "prop.salespolicy.view";
+    public const string SalesPolicyManage = "prop.salespolicy.manage";
+    /// <summary>Approve a sales policy version (workflow SALES_POLICY) – a person, never AI.</summary>
+    public const string SalesPolicyApprove = "prop.salespolicy.approve";
+    public const string PaymentPlanView = "prop.paymentplan.view";
+    public const string PaymentPlanManage = "prop.paymentplan.manage";
+    /// <summary>Approve a payment plan template (workflow PAYMENT_PLAN_TEMPLATE) – a person, never AI.</summary>
+    public const string PaymentPlanApprove = "prop.paymentplan.approve";
+}
+
+/// <summary>Outbox event: a sales policy or payment plan template version was approved (03 §2.1 step 15).</summary>
+public sealed record SalesCatalogApproved(long TenantId, long? LegalEntityId, long ProjectId, string Kind, long DocumentId, string Code, int VersionNo,
+    DateOnly EffectiveFrom, DateOnly? EffectiveTo) : IIntegrationEvent
+{
+    public string EventType => Kind == "SALES_POLICY" ? "SalesPolicy.Approved" : "PaymentPlanTemplate.Approved";
+    public int EventVersion => 1;
 }
 
 /// <summary>Outbox event: a price-list version became the selling price (03 §3.9). Amounts are not in the event.</summary>

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 55 bảng · 226 khóa ngoại · 143 unique/index · 189 CHECK · 48 bảng có RLS
+**Tổng quan:** 58 bảng · 246 khóa ngoại · 156 unique/index · 220 CHECK · 51 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1313,6 +1313,112 @@ Giá một sản phẩm trong một phiên bản; số tiền do PriceCalculator
 **Unique:** (PriceListVersionId, PropertyId)
 
 **Check:** `PriceExVat > 0`; `UnitPriceExVat IS NULL OR UnitPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= PriceExVat`; `VatBase = PriceExVat - LandValueDeductible`; `VatAmount >= 0`; `PriceIncVat = PriceExVat + VatAmount`; `MaintenanceFee >= 0`; `TotalPrice = PriceIncVat + MaintenanceFee`
+
+### `prop.SalesPolicy` <sub>biz</sub>
+Chính sách bán hàng có phiên bản (03 §5): điều kiện + cách tính bằng JSON khai báo, duyệt qua workflow SALES_POLICY. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PolicyCode | nvarchar(50) |  |  |  |
+| PolicyName | nvarchar(255) |  |  |  |
+| PolicyType | nvarchar(30) |  |  | DISCOUNT · GIFT · INTEREST_SUPPORT · LEASEBACK · PAYMENT_METHOD · LOYALTY · INTERNAL · OTHER |
+| VersionNo | int |  |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| Priority | int |  | 100 |  |
+| Stackable | bit |  | 0 |  |
+| StackGroup | nvarchar(50) | ✓ |  |  |
+| ConditionJson | nvarchar(max) |  |  | JSON |
+| CalculationJson | nvarchar(max) |  |  | JSON |
+| MaxValuePct | decimal(9,4) | ✓ |  |  |
+| Description | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · RETIRED · REJECTED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| RetiredBy | bigint | ✓ |  | → `core.AppUser` |
+| RetiredAt | datetime2(3) | ✓ |  |  |
+| RetireReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, PolicyCode, VersionNo)
+
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `Priority BETWEEN 0 AND 10000`; `MaxValuePct IS NULL OR (MaxValuePct > 0 AND MaxValuePct <= 100)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
+
+### `prop.PaymentPlanTemplate` <sub>biz</sub>
+Mẫu lịch thanh toán có phiên bản (03 §2.6); kiểm trần COL_PAYMENT_CAPS trước khi trình workflow PAYMENT_PLAN_TEMPLATE. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PlanCode | nvarchar(50) |  |  |  |
+| PlanName | nvarchar(255) |  |  |  |
+| PlanType | nvarchar(30) |  |  | STANDARD · FAST · BANK_LOAN · CUSTOM |
+| VersionNo | int |  |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| Description | nvarchar(2000) | ✓ |  |  |
+| CapCheckJson | nvarchar(max) | ✓ |  | JSON |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · RETIRED · REJECTED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| RetiredBy | bigint | ✓ |  | → `core.AppUser` |
+| RetiredAt | datetime2(3) | ✓ |  |  |
+| RetireReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, PlanCode, VersionNo)
+
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
+
+### `prop.PaymentPlanTemplateLine` <sub>line</sub>
+Một đợt của mẫu lịch: thời điểm đến hạn + cơ sở tính; đúng một dòng REMAINDER cho gốc (kiểm ở service). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TemplateId | bigint |  |  | → `prop.PaymentPlanTemplate` |
+| SeqNo | smallint |  |  |  |
+| LineName | nvarchar(255) |  |  |  |
+| TriggerType | nvarchar(30) |  |  | ON_SIGNING · DAYS_AFTER_SIGNING · FIXED_DATE · MILESTONE · ON_HANDOVER · ON_CERTIFICATE |
+| DaysOffset | int | ✓ |  |  |
+| FixedDate | date | ✓ |  |  |
+| MilestoneCode | nvarchar(50) | ✓ |  |  |
+| BasisType | nvarchar(30) |  |  | PCT_OF_PRICE_EX_VAT · PCT_OF_PRICE_INC_VAT · FIXED_AMOUNT · MAINTENANCE_FEE · REMAINDER |
+| Pct | decimal(9,4) | ✓ |  |  |
+| Amount | decimal(19,4) | ✓ |  |  |
+| Component | nvarchar(30) |  | 'PRINCIPAL' | PRINCIPAL · MAINTENANCE_FEE · CERTIFICATE_FEE · OTHER |
+| GraceDays | smallint |  | 0 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TemplateId, SeqNo)
+
+**Check:** `SeqNo > 0`; `GraceDays >= 0`; `TriggerType <> 'DAYS_AFTER_SIGNING' OR (DaysOffset IS NOT NULL AND DaysOffset >= 0)`; `TriggerType <> 'FIXED_DATE' OR FixedDate IS NOT NULL`; `TriggerType <> 'MILESTONE' OR MilestoneCode IS NOT NULL`; `BasisType NOT IN ('PCT_OF_PRICE_EX_VAT','PCT_OF_PRICE_INC_VAT') OR (Pct IS NOT NULL AND Pct > 0 AND Pct <= 100)`; `BasisType <> 'FIXED_AMOUNT' OR (Amount IS NOT NULL AND Amount > 0)`; `BasisType <> 'MAINTENANCE_FEE' OR Component = 'MAINTENANCE_FEE'`; `BasisType <> 'REMAINDER' OR Component = 'PRINCIPAL'`
 
 ### `prop.PropertyStatusDimension` <sub>sys</sub>
 Chiều trạng thái và module chủ (10 §2.1) – chỉ đổi qua migration. RLS: không (danh mục toàn cục).

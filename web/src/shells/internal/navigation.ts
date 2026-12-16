@@ -1,4 +1,4 @@
-import { Building2, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -8,7 +8,14 @@ export type NavGroup = { label: string; items: NavItem[] };
  * perms is UX only (any one grants visibility); the server checks every request. Empty groups are hidden.
  */
 export const navigation: NavGroup[] = [
-  { label: 'nav.overview', items: [{ to: '/app', label: 'nav.home', icon: LayoutDashboard, perms: [] }] },
+  {
+    label: 'nav.overview',
+    items: [
+      { to: '/app', label: 'nav.home', icon: LayoutDashboard, perms: [] },
+      // Anyone may be named approver by a workflow definition; the list is empty otherwise.
+      { to: '/app/approvals', label: 'nav.approvals', icon: CheckSquare, perms: [], keywords: 'duyet phe duyet hop thu' },
+    ],
+  },
   {
     label: 'nav.projectGroup',
     items: [
@@ -23,6 +30,8 @@ export const navigation: NavGroup[] = [
       { to: '/app/inventory', label: 'nav.inventory', icon: Grid3x3, perms: ['prop.property.view'], keywords: 'bang hang' },
       { to: '/app/properties', label: 'nav.properties', icon: List, perms: ['prop.property.view'], keywords: 'san pham can' },
       { to: '/app/price-lists', label: 'nav.priceLists', icon: ReceiptText, perms: ['prop.pricelist.view'], keywords: 'bang gia' },
+      { to: '/app/sales-policies', label: 'nav.salesPolicies', icon: BadgePercent, perms: ['prop.salespolicy.view'], keywords: 'chinh sach chiet khau uu dai' },
+      { to: '/app/payment-plans', label: 'nav.paymentPlans', icon: CalendarClock, perms: ['prop.paymentplan.view'], keywords: 'lich thanh toan tien do' },
     ],
   },
 ];

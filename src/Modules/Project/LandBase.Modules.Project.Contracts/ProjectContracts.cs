@@ -34,7 +34,7 @@ public sealed record ProjectInfo(long Id, long LegalEntityId, string ProjectCode
 
 /// <summary>Subdivision facts other modules need, e.g. the sales gate checked before a property is released (10 §5.1 GUARD_SALES_GATE).</summary>
 public sealed record SubdivisionInfo(long Id, long ProjectId, long LegalEntityId, string SubdivisionCode, string SubdivisionName,
-    string SalesGateLevel, string Status);
+    string SalesGateLevel, string Status, long? ParentSubdivisionId);
 
 /// <summary>Read-only lookups of M04 for other modules (row-level security applies; absent = not visible).</summary>
 public interface IProjectDirectory

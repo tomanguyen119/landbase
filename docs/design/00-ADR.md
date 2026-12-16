@@ -191,3 +191,33 @@ AI và hệ thống không được tự xác nhận dự án đủ điều ki�
 **Hệ quả.** Lần đầu có đường đi trọn vẹn tới "Đang mở bán" trên dữ liệu thật, với mọi điểm quyết định pháp lý/giá do người có thẩm quyền.
 Chưa có: nhập bảng giá Excel, hệ số giá, so sánh phiên bản, chính sách bán hàng, job quét hết hạn văn bản, màn hình hộp duyệt workflow.
 Đảo ngược được: quy tắc và chuỗi duyệt do tenant khai báo; bảng mới không thay đổi bảng cũ.
+
+## ADR-015 – E1 lát 3: Chính sách bán hàng, mẫu lịch thanh toán, hộp duyệt (Phase 3 sprint 8)
+**Bối cảnh.** E1 còn thiếu chính sách bán hàng (03 §5) và mẫu lịch thanh toán (03 §2.6) – hai danh mục báo giá/HĐMB ở E2 sẽ dùng – và
+chưa có màn hình để người duyệt xử lý workflow. Cách chọn tổ hợp chiết khấu có lợi nhất cho khách và ngưỡng duyệt chiết khấu vẫn bị chặn
+(BQ-15, BQ-66), nên lát này **không tính chiết khấu cho báo giá thật**.
+**Quyết định.**
+1. **Bảng `prop.SalesPolicy`, `prop.PaymentPlanTemplate` (+ `Line`)** sinh từ mô hình; V107: DENY DELETE (trừ dòng mẫu khi nháp), trigger
+   chuyển trạng thái `DRAFT → PENDING_APPROVAL → APPROVED → RETIRED` (`PENDING → DRAFT/REJECTED`) và bất biến sau DRAFT (điều kiện, cách tính,
+   hiệu lực, ưu tiên, trần, kết quả kiểm tra trần); dòng mẫu chỉ ghi khi mẫu còn nháp. Có phiên bản theo (dự án, mã); một mã chỉ có một bản
+   nháp/chờ duyệt (`PROP_POLICY_CONFLICT`, `PROP_PAYMENT_PLAN_CONFLICT`).
+2. **DSL chính sách** (`SalesPolicyDsl`, thuần): `{"v":1}` bắt buộc ở cả điều kiện và cách tính; danh mục dữ kiện đóng (03 §5.2), toán tử có
+   kiểm tra kiểu, độ sâu ≤ 5, ≤ 50 lá; cách tính `PCT_OF_BASE`/`FIXED_AMOUNT`/`PER_M2`/`TIERED` (bậc không chồng lấn)/`MANUAL_BOUNDED`; khóa
+   lạ bị từ chối. Kiểm tra ở mỗi lần lưu và lại khi trình. **Bộ đánh giá** (`PolicyEvaluator`, thuần, 03 §5.5): theo `Priority`, rồi mã;
+   không cộng dồn/nhóm loại trừ; trần riêng rồi `MaxValuePct`; làm tròn `PRICE_ROUNDING`; không tìm tổ hợp tối ưu (BQ-15). Phiên bản dùng cho
+   một ngày = phiên bản APPROVED số lớn nhất còn hiệu lực ngày đó (BQ-84).
+3. **Xem thử** `POST /prop/sales-policies/preview`: dữ kiện căn (loại, phân khu + đường dẫn cha, tầng, hướng, diện tích, giá ACTIVE) lấy từ hệ
+   thống, dữ kiện khách/kênh/phương án do người dùng nhập; có thể thử kèm bản nháp. Không lưu gì, không phải báo giá.
+4. **Mẫu lịch** (`PaymentScheduleCalculator`, thuần, 03 §2.6.1–2): đúng một đợt `REMAINDER`, phần lẻ làm tròn dồn vào đó, cọc trừ dần.
+   **Khi trình**, mẫu được tạo lịch trên giá mẫu 1 tỷ (VAT 0, không phí, không cọc) và đối chiếu quy tắc đã duyệt `COL_PAYMENT_CAPS` (mới,
+   nhóm COLLECTION, phạm vi pháp nhân/dự án, **không mặc định**): thiếu ⇒ `RULE_NOT_CONFIGURED`, vượt ⇒ `PROP_PAYMENT_PLAN_CAP_EXCEEDED`; kết
+   quả + phiên bản quy tắc lưu vào `CapCheckJson` và `RuleEvaluation` (BQ-85). `cap-check` cho thử trên số liệu thật, không lưu.
+   `CERTIFICATE_FEE`/`OTHER` tạm bị từ chối (BQ-83).
+5. **Duyệt** qua workflow `SALES_POLICY` (Amount = `MaxValuePct`, BQ-84) và `PAYMENT_PLAN_TEMPLATE`; quyền `.approve` là Critical, step-up,
+   chỉ người; người lập bị loại khỏi người duyệt, handler chặn người lập/trình tự duyệt (`WF_SELF_APPROVAL`) và CHECK ở CSDL. Duyệt phát sự
+   kiện `SalesPolicy.Approved` / `PaymentPlanTemplate.Approved`. Ngừng áp dụng (`retire`) cần quyền duyệt và lý do.
+6. **Web**: hộp duyệt chung `/app/approvals` (cần tôi duyệt/đã xử lý, chi tiết + lịch sử, duyệt/từ chối/trả lại có ý kiến, liên kết tới hồ sơ
+   gốc), trang chính sách (soạn JSON có kiểm tra máy chủ, trình, phiên bản mới, ngừng, xem thử), trang mẫu lịch (sửa đợt, kiểm tra trần, thử
+   lịch). Lỗi kiểm tra hiển thị chi tiết theo trường.
+**Hệ quả.** E1 đủ danh mục cho báo giá E2; chiết khấu thật và ngưỡng duyệt vẫn chờ BQ-15/66. Đảo ngược được: bảng mới, quy tắc do tenant
+cấu hình; không đổi dữ liệu cũ.

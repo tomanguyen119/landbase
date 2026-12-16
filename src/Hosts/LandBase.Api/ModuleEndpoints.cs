@@ -1,6 +1,7 @@
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Modules.Property.Contracts;
+using LandBase.Platform.Abstractions;
 using LandBase.SharedKernel;
 
 namespace LandBase.Api;
@@ -153,6 +154,58 @@ internal static class PropertyEndpoints
             Envelope.Ok(http, await svc.RecalculateAsync(vid, http.RequestAborted)));
         g.MapPost("/price-list-versions/{vid:long}/submit", async (long vid, PriceSubmitRequest body, HttpContext http, PriceListService svc) =>
             Envelope.Ok(http, await svc.SubmitAsync(vid, body, http.RequestAborted)));
+
+        // Sales policies (03 §5) and payment plan templates (03 §2.6), approved through workflow.
+        g.MapGet("/sales-policies", async (long projectId, string? status, HttpContext http, SalesPolicyService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(projectId, status, http.RequestAborted)));
+        g.MapGet("/sales-policies/{id:long}", async (long id, HttpContext http, SalesPolicyService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/sales-policies", async (SalesPolicyRequest body, HttpContext http, SalesPolicyService svc) =>
+        {
+            var p = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/sales-policies/{p.Id}", p);
+        });
+        g.MapPut("/sales-policies/{id:long}", async (long id, SalesPolicyRequest body, HttpContext http, SalesPolicyService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
+        g.MapPost("/sales-policies/{id:long}/versions", async (long id, HttpContext http, SalesPolicyService svc) =>
+        {
+            var p = await svc.NewVersionAsync(id, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/sales-policies/{p.Id}", p);
+        });
+        g.MapPost("/sales-policies/{id:long}/submit", async (long id, CatalogActionRequest body, HttpContext http, SalesPolicyService svc) =>
+            Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
+        g.MapPost("/sales-policies/{id:long}/retire", async (long id, CatalogActionRequest body, HttpContext http, SalesPolicyService svc) =>
+            Envelope.Ok(http, await svc.RetireAsync(id, body, http.RequestAborted)));
+        g.MapPost("/sales-policies/validate", (SalesPolicyRequest body, HttpContext http, IPermissionChecker permissions) =>
+        {
+            permissions.Ensure(PropertyPermissions.SalesPolicyView);
+            return Envelope.Ok(http, SalesPolicyService.Validate(body.Condition, body.Calculation));
+        });
+        g.MapPost("/sales-policies/preview", async (PolicyPreviewRequest body, HttpContext http, SalesPolicyService svc) =>
+            Envelope.Ok(http, await svc.PreviewAsync(body, http.RequestAborted)));
+
+        g.MapGet("/payment-plan-templates", async (long projectId, string? status, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(projectId, status, http.RequestAborted)));
+        g.MapGet("/payment-plan-templates/{id:long}", async (long id, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/payment-plan-templates", async (PaymentPlanRequest body, HttpContext http, PaymentPlanService svc) =>
+        {
+            var t = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/payment-plan-templates/{t.Id}", t);
+        });
+        g.MapPut("/payment-plan-templates/{id:long}", async (long id, PaymentPlanRequest body, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
+        g.MapPost("/payment-plan-templates/{id:long}/versions", async (long id, HttpContext http, PaymentPlanService svc) =>
+        {
+            var t = await svc.NewVersionAsync(id, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/payment-plan-templates/{t.Id}", t);
+        });
+        g.MapPost("/payment-plan-templates/{id:long}/submit", async (long id, CatalogActionRequest body, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
+        g.MapPost("/payment-plan-templates/{id:long}/retire", async (long id, CatalogActionRequest body, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.RetireAsync(id, body, http.RequestAborted)));
+        g.MapPost("/payment-plan-templates/{id:long}/cap-check", async (long id, SchedulePreviewRequest body, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.PreviewAsync(id, body, http.RequestAborted)));
     }
 
     private static readonly Dictionary<string, string> StatusParams = new(StringComparer.OrdinalIgnoreCase)

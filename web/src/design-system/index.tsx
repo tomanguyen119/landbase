@@ -72,6 +72,17 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
         <AlertTriangle className="h-4 w-4" aria-hidden />
         {errorMessage(error)}
       </div>
+      {isHttpError(error) && error.details && Object.keys(error.details).length > 0 && (
+        <ul className="list-inside list-disc text-xs">
+          {Object.entries(error.details)
+            .slice(0, 20)
+            .map(([field, messages]) => (
+              <li key={field}>
+                <span className="font-mono">{field}</span>: {messages.join('; ')}
+              </li>
+            ))}
+        </ul>
+      )}
       {isHttpError(error) && (
         <div className="text-xs opacity-80">
           {error.code}

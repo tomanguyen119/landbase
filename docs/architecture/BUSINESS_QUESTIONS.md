@@ -68,6 +68,9 @@
 | BQ-80 | Làm tròn tiền: quy tắc `PRICE_ROUNDING` mức `TOTAL` hiện được áp **cho từng dòng** (VAT, phí bảo trì, tổng của từng căn làm tròn riêng). Có cần làm tròn ở mức tổng hợp đồng/tổng bảng giá thay vì từng căn? | Làm tròn từng dòng, tổng bảng giá = cộng các dòng đã làm tròn | KTT | TB |
 | BQ-81 | Cơ sở tính phí bảo trì 2%: giá bán chưa VAT (hiện tại) hay giá chưa VAT đã trừ giá trị QSDĐ? Có loại trừ diện tích sử dụng chung? Áp cho căn thấp tầng/đất nền không (hiện theo quy tắc `MAINTENANCE_FUND` từng loại SP; thiếu ⇒ chặn)? | Theo giá chưa VAT của căn, tỷ lệ từ quy tắc theo loại SP | KTT, Pháp chế | Cao |
 | BQ-82 | Bỏ một căn khỏi phiên bản bảng giá mới (khi sao chép từ bản đang áp dụng) thì căn đó còn giá không? Hiện tại: khi bản mới ACTIVE, căn không có trong bản mới mất giá ACTIVE (không mở bán thêm được) nhưng trạng thái đã mở bán không đổi | Như hiện tại; cảnh báo khi trình nếu bản mới thiếu căn đang AVAILABLE – chưa làm | GĐ Kinh doanh | TB |
+| BQ-83 | Mẫu lịch thanh toán: các đợt thành phần `CERTIFICATE_FEE` (lệ phí cấp giấy chứng nhận) và `OTHER` tính trên cơ sở nào, có tính vào trần thu tiền không, có VAT không? Hiện tại: bị từ chối khi lưu mẫu | Chưa hỗ trợ tới khi có quy định | KTT, Pháp chế | TB |
+| BQ-84 | Chính sách bán hàng: (a) cùng mã có nhiều phiên bản đã duyệt cùng hiệu lực – hiện dùng phiên bản số lớn nhất; (b) giá trị trình duyệt (`Amount`) của workflow `SALES_POLICY` hiện là `MaxValuePct` (% giá bảng) để định tuyến theo mức – có cần ước tính bằng tiền không? | (a) số lớn nhất; (b) % trần | GĐKD, CFO | TB |
+| BQ-85 | Kiểm tra trần thu tiền khi trình mẫu lịch dùng giá mẫu 1 tỷ, VAT 0, không phí, không cọc: các đợt số tiền cố định (`FIXED_AMOUNT`) phụ thuộc giá thật nên có thể đạt trên mẫu nhưng vượt trên căn rẻ. Có cần kiểm tra trên giá thấp nhất của dự án hay chỉ kiểm tra lại khi ký HĐ (E2)? | Kiểm tra lại trên giá thật ở E2 | Pháp chế, KTT | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

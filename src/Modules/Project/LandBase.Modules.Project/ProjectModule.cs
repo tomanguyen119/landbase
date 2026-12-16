@@ -16,14 +16,14 @@ internal sealed class ProjectDirectory(IDbSession db) : RepositoryBase(db), IPro
 
     public Task<SubdivisionInfo?> GetSubdivisionAsync(long subdivisionId, CancellationToken ct = default) =>
         FirstAsync<SubdivisionInfo>("""
-            SELECT s.Id, s.ProjectId, s.LegalEntityId, s.SubdivisionCode, s.SubdivisionName, s.SalesGateLevel, s.Status
+            SELECT s.Id, s.ProjectId, s.LegalEntityId, s.SubdivisionCode, s.SubdivisionName, s.SalesGateLevel, s.Status, s.ParentSubdivisionId
             FROM prj.Subdivision s JOIN prj.Project p ON p.Id = s.ProjectId AND p.IsDeleted = 0
             WHERE s.Id = @subdivisionId AND s.IsDeleted = 0;
             """, new { subdivisionId });
 
     public async Task<IReadOnlyList<SubdivisionInfo>> ListSubdivisionsAsync(long projectId, CancellationToken ct = default) =>
         (await QueryAsync<SubdivisionInfo>("""
-            SELECT Id, ProjectId, LegalEntityId, SubdivisionCode, SubdivisionName, SalesGateLevel, Status
+            SELECT Id, ProjectId, LegalEntityId, SubdivisionCode, SubdivisionName, SalesGateLevel, Status, ParentSubdivisionId
             FROM prj.Subdivision WHERE ProjectId = @projectId AND IsDeleted = 0 ORDER BY SortOrder, SubdivisionCode;
             """, new { projectId })).ToList();
 
@@ -43,7 +43,7 @@ internal sealed class SubdivisionSalesGateWriter(IDbSession db, IDataContextAcce
         if (Db.Transaction is null)
             throw new InvalidOperationException("The sales gate changes inside the approval's transaction (IDbSession.InTransactionAsync).");
         var s = await FirstAsync<SubdivisionInfo>("""
-            SELECT Id, ProjectId, LegalEntityId, SubdivisionCode, SubdivisionName, SalesGateLevel, Status
+            SELECT Id, ProjectId, LegalEntityId, SubdivisionCode, SubdivisionName, SalesGateLevel, Status, ParentSubdivisionId
             FROM prj.Subdivision WITH (UPDLOCK, ROWLOCK) WHERE Id = @subdivisionId AND IsDeleted = 0;
             """, new { subdivisionId }) ?? throw new NotFoundException("Phân khu", subdivisionId);
         var at = clock.UtcNow;

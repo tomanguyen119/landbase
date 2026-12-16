@@ -535,6 +535,19 @@ pricingNote?, copyFromVersionId?}` (sao chép dòng của căn chưa bán và t�
 kích hoạt bởi handler duyệt hoặc job `prop-price-activation`. Chưa có: import Excel, `compare`, `price-factors`, phân trang/lọc dòng.
 Phiên bản chưa ACTIVE/SUPERSEDED trả `masked: true` (không tổng, không ghi chú) và chặn xem dòng nếu thiếu `prop.pricelist.unreleased.view`.
 
+**Đã triển khai (sprint 8 – ADR-015).** Tên quyền thực tế là `prop.salespolicy.view|manage|approve` (bảng trên ghi `prop.policy.*`)
+và `prop.paymentplan.view|manage|approve`. **Chính sách:** `GET /sales-policies?projectId&status` (chưa có `effectiveOn`) · `GET /sales-policies/{id}`
+· `POST /sales-policies` (phiên bản 1; `PROP_CODE_DUPLICATE`) · `PUT /sales-policies/{id}` (chỉ DRAFT, `rowVersion`; `PROP_POLICY_NOT_DRAFT`) ·
+`POST /sales-policies/{id}/versions` (bản nháp sao chép; `PROP_POLICY_CONFLICT`) · `POST …/submit {rowVersion}` · `POST …/retire {rowVersion, reason}`
+(`prop.salespolicy.approve`) · `POST /sales-policies/validate {condition, calculation}` · `POST /sales-policies/preview {projectId?, propertyId?,
+listPriceExVat?, quoteDate?, facts{}, manualValues{}, draftPolicyIds[]}`. Thân yêu cầu dùng `condition`/`calculation` (đối tượng JSON, có
+`"v":1`) thay cho `conditionJson`/`calculationJson`. Duyệt/từ chối qua `POST /wf/tasks/{taskId}/act` (không có `/approve`, `/reject` riêng).
+**Mẫu lịch:** `GET /payment-plan-templates?projectId&status` · `GET …/{id}` (kèm `lines`) · `POST` / `PUT …/{id}` (kèm `lines[]`; bỏ `lines` khi
+PUT = giữ nguyên) · `POST …/{id}/versions` · `POST …/submit` (kiểm tra `COL_PAYMENT_CAPS` trên giá mẫu: `RULE_NOT_CONFIGURED`,
+`PROP_PAYMENT_PLAN_CAP_EXCEEDED` kèm details theo mốc) · `POST …/retire` · `POST …/cap-check {netPriceExVat?, vat?, maintenanceFee?, depositsPaid?,
+signDate?}` → `{items[], caps{basis, basisAmount, limits[{code, amount, limit, pct, maxPct, passed}], passed}, capRuleVersionNo}`.
+Sự kiện outbox: `SalesPolicy.Approved`, `PaymentPlanTemplate.Approved`.
+
 ### 3.8. (dự phòng) – Agency/Marketing: E4, không đặc tả ở đây.
 
 ### 3.9. Khách hàng & lead – `/api/v1/crm` (M08, E2)

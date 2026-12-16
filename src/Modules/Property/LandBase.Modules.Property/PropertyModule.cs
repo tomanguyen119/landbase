@@ -36,6 +36,14 @@ public static class PropertyModule
         new(PropertyPermissions.PriceListUnreleasedView, Code, "Xem bảng giá chưa công bố (nháp, chờ duyệt, chưa hiệu lực)", PermissionRisk.Sensitive),
         new(PropertyPermissions.PriceListManage, Code, "Lập/sửa bảng giá nháp, trình duyệt", PermissionRisk.Sensitive),
         new(PropertyPermissions.PriceListApprove, Code, "Duyệt bảng giá (không phải AI)", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(PropertyPermissions.SalesPolicyView, Code, "Xem chính sách bán hàng, xem thử chính sách áp dụng"),
+        new(PropertyPermissions.SalesPolicyManage, Code, "Lập/sửa chính sách bán hàng nháp, trình duyệt", PermissionRisk.Sensitive),
+        new(PropertyPermissions.SalesPolicyApprove, Code, "Duyệt/ngừng áp dụng chính sách bán hàng (không phải AI)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
+        new(PropertyPermissions.PaymentPlanView, Code, "Xem mẫu lịch thanh toán, xem thử lịch"),
+        new(PropertyPermissions.PaymentPlanManage, Code, "Lập/sửa mẫu lịch thanh toán nháp, trình duyệt", PermissionRisk.Sensitive),
+        new(PropertyPermissions.PaymentPlanApprove, Code, "Duyệt/ngừng áp dụng mẫu lịch thanh toán (không phải AI)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
     ];
 
     /// <summary>Approved rule values the price calculator needs (02 §2.1, ADR-005): no default – an unconfigured rule blocks pricing.</summary>
@@ -50,6 +58,11 @@ public static class PropertyModule
             "Tỷ lệ (%) kinh phí bảo trì tính trên giá bán chưa thuế; loại sản phẩm không thu thì cấu hình 0 (BQ-21).",
             """{"type":"object","required":["pctOfPriceExVat"],"properties":{"pctOfPriceExVat":{"type":"number","minimum":0,"maximum":100},"collectedAtInstallment":{"type":"string"}}}""",
             "LEGAL_ENTITY,PROJECT,PROPERTY_TYPE", "M06"),
+        new(PaymentPlanService.CapsRuleCode, "COLLECTION", "Trần thu tiền theo tiến độ",
+            "Tỷ lệ tối đa (%) được thu ở đợt đầu, trước bàn giao, trước khi cấp giấy chứng nhận; cọc có tính vào đợt đầu không; phí bảo trì có loại trừ " +
+            "không; cơ sở tính (giá chưa VAT hoặc tổng). Pháp chế xác nhận theo luật hiện hành (BQ-16, BQ-17). Không có giá trị mặc định.",
+            """{"type":"object","required":["firstPaymentMaxPct","beforeHandoverMaxPct","beforeCertificateMaxPct","depositCountsInFirst","maintenanceFeeExcluded","basis"],"properties":{"firstPaymentMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeHandoverMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeCertificateMaxPct":{"type":"number","minimum":0,"maximum":100},"depositCountsInFirst":{"type":"boolean"},"maintenanceFeeExcluded":{"type":"boolean"},"basis":{"enum":["PRICE_EX_VAT","TOTAL"]}}}""",
+            "LEGAL_ENTITY,PROJECT", "M06"),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -57,6 +70,8 @@ public static class PropertyModule
         foreach (var p in Permissions()) registry.AddPermission(p);
         foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
         registry.AddWorkflowDocumentType(PriceListWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(SalesPolicyWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(PaymentPlanWorkflowHandler.Registration);
     }
 
     public static IServiceCollection AddPropertyModule(this IServiceCollection services)
@@ -67,6 +82,10 @@ public static class PropertyModule
         services.AddScoped<PriceListService>();
         services.AddScoped<PriceListActivator>();
         services.AddScoped<IWorkflowDocumentHandler, PriceListWorkflowHandler>();
+        services.AddScoped<SalesPolicyService>();
+        services.AddScoped<PaymentPlanService>();
+        services.AddScoped<IWorkflowDocumentHandler, SalesPolicyWorkflowHandler>();
+        services.AddScoped<IWorkflowDocumentHandler, PaymentPlanWorkflowHandler>();
         return services;
     }
 
