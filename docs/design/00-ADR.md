@@ -6,15 +6,20 @@
 | ADR | Tiêu đề | Trạng thái |
 |---|---|---|
 | ADR-001 | Fork có kiểm soát nền tảng ConBase + Modular Monolith (P3) | **Đã duyệt** 16/12/2026 |
-| ADR-002 | Một CSDL SQL Server, mỗi module một schema, RLS cho tenant/pháp nhân | Đề xuất |
-| ADR-003 | Giao tiếp giữa module: Contracts in-process + sự kiện outbox | Đề xuất |
+| ADR-002 | Một CSDL SQL Server, mỗi module một schema, RLS cho tenant/pháp nhân | **Đã duyệt** 16/12/2026 (cùng Phase 2) – đã hiện thực ở Phase 3 |
+| ADR-003 | Giao tiếp giữa module: Contracts in-process + sự kiện outbox | **Đã duyệt** 16/12/2026 – outbox đã hiện thực |
 | ADR-004 | Giao dịch bán (`sal.Transaction`) là trục của vòng đời bán hàng | Đề xuất |
-| ADR-005 | Quy tắc pháp lý/kế toán/thuế là dữ liệu có hiệu lực theo thời gian (Business Rule Registry) | Đề xuất |
+| ADR-005 | Quy tắc pháp lý/kế toán/thuế là dữ liệu có hiệu lực theo thời gian (Business Rule Registry) | **Đã duyệt** 16/12/2026 – đã hiện thực |
 | ADR-006 | AI chỉ truy cập dữ liệu qua công cụ & Semantic Layer, không Text-to-SQL tự do | Đề xuất (kế thừa ConBase) |
-| ADR-007 | Mô hình triển khai đa tenant + hỗ trợ cài đặt riêng (D-02) | Chờ D-02 |
-| ADR-008 | Kho vector (D-04) | Chờ D-04 – mặc định thiết kế qua `IVectorStore` |
-| ADR-009 | Job nền: Hangfire trên SQL Server (D-06) | Đề xuất |
-| ADR-010 | Frontend: một SPA, ba "app shell" (Nội bộ / Đại lý / Khách hàng), PWA (D-05) | Đề xuất |
+| ADR-007 | Mô hình triển khai đa tenant + hỗ trợ cài đặt riêng (D-02) | **Đã duyệt theo đề xuất** 16/12/2026 |
+| ADR-008 | Kho vector (D-04) | **Đã duyệt theo đề xuất** 16/12/2026 – SQL Server 2025 qua `IVectorStore` |
+| ADR-009 | Job nền: Hangfire trên SQL Server (D-06) | **Đã duyệt theo đề xuất** 16/12/2026 |
+| ADR-010 | Frontend: một SPA, ba "app shell" (Nội bộ / Đại lý / Khách hàng), PWA (D-05) | **Đã duyệt theo đề xuất** 16/12/2026 |
+
+
+> **16/12/2026 – người dùng "duyệt tiếp tục" sau Phase 2**: ghi nhận D-01 (P3) và D-02..D-06 **theo đề xuất của đội** (bảng A trong
+> `BUSINESS_QUESTIONS.md`). Các quyết định này đảo ngược được ở mức thiết kế; nếu chủ sản phẩm muốn khác, ghi lại ADR mới thay thế.
+> Không bao gồm các câu hỏi nghiệp vụ BQ-xx (pháp lý/kế toán/tài chính) – chúng vẫn mở cho đến khi có người có thẩm quyền trả lời.
 
 ---
 

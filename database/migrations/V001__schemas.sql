@@ -1,0 +1,13 @@
+-- =============================================================================
+-- LANDBASE – V001 schemas
+-- GENERATED from database/model/landbase.model.mjs – DO NOT EDIT BY HAND
+-- =============================================================================
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+IF SCHEMA_ID(N'sec') IS NULL EXEC(N'CREATE SCHEMA [sec]');
+GO
+IF SCHEMA_ID(N'rpt') IS NULL EXEC(N'CREATE SCHEMA [rpt]');
+GO
+IF SCHEMA_ID(N'core') IS NULL EXEC(N'CREATE SCHEMA [core]');
+GO

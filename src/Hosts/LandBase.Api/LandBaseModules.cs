@@ -1,0 +1,31 @@
+using LandBase.Platform.Abstractions;
+
+namespace LandBase.Api;
+
+/// <summary>
+/// Composition root of the modules (01-ARCHITECTURE §3.1). Each business module adds its own registration (rule definitions, permissions,
+/// event handlers) here as it is implemented; sprint 1 has only the platform.
+/// </summary>
+internal static class LandBaseModules
+{
+    public static IModuleRegistry Build()
+    {
+        var registry = new ModuleRegistry();
+        PlatformModule.Register(registry);
+        return registry;
+    }
+}
+
+internal static class PlatformModule
+{
+    public static void Register(IModuleRegistry registry)
+    {
+        // Rule definitions of the platform itself. Values must be configured per tenant and approved (no default, ADR-005).
+        registry.AddRuleDefinition(new BusinessRuleDefinition(
+            RuleCode: "PRICE_ROUNDING", Category: "ACCOUNTING", Name: "Quy tắc làm tròn tiền",
+            Description: "Số chữ số thập phân, cách làm tròn và cấp làm tròn (từng dòng / tổng) khi tính giá, thuế, phân bổ (02 §2.1). " +
+                         "Do kế toán trưởng phê duyệt; chưa cấu hình thì không tính giá.",
+            ValueSchemaJson: """{"type":"object","required":["currency","decimals","mode","level"],"properties":{"currency":{"const":"VND"},"decimals":{"type":"integer","minimum":0,"maximum":4},"mode":{"enum":["AWAY_FROM_ZERO","TO_EVEN","DOWN","UP"]},"level":{"enum":["LINE","TOTAL"]}}}""",
+            AllowedScopes: "LEGAL_ENTITY", OwnerModule: "PL"));
+    }
+}

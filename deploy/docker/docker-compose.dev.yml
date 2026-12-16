@@ -1,0 +1,16 @@
+# Local development database only. Secrets come from deploy/docker/.env (git-ignored), e.g.:
+#   MSSQL_SA_PASSWORD=<generate one: openssl rand -hex 16, plus a letter and a symbol>
+# Then create the application logins (database/security/create-logins.sql) and run LandBase.Migrator – see README.md.
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}   # required, from deploy/docker/.env
+      MSSQL_PID: Developer
+    ports:
+      - "127.0.0.1:14333:1433"
+    volumes:
+      - landbase-sql:/var/opt/mssql
+volumes:
+  landbase-sql:

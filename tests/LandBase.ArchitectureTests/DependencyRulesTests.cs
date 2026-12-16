@@ -1,0 +1,80 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace LandBase.ArchitectureTests;
+
+/// <summary>Structural rules of 01-ARCHITECTURE §3 checked on every build.</summary>
+public sealed class DependencyRulesTests
+{
+    private static readonly string Root = FindRoot();
+
+    private static string FindRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "LandBase.sln"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("LandBase.sln not found");
+    }
+
+    private static IEnumerable<(string Project, string Reference)> References() =>
+        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
+            .SelectMany(p => XDocument.Load(p).Descendants("ProjectReference")
+                .Select(r => (Path.GetFileNameWithoutExtension(p), Path.GetFileNameWithoutExtension(r.Attribute("Include")!.Value.Replace('\\', '/')))));
+
+    [Fact]
+    public void SharedKernel_and_Abstractions_have_no_infrastructure_dependency()
+    {
+        foreach (var asm in new[] { "LandBase.SharedKernel", "LandBase.Platform.Abstractions" })
+        {
+            var refs = Assembly.Load(asm).GetReferencedAssemblies().Select(a => a.Name!).ToList();
+            Assert.DoesNotContain(refs, r => r.StartsWith("Microsoft.Data.SqlClient") || r == "Dapper" || r.StartsWith("Microsoft.AspNetCore"));
+        }
+    }
+
+    [Fact]
+    public void Only_hosts_may_reference_hosts_and_platform_never_references_modules()
+    {
+        foreach (var (project, reference) in References())
+        {
+            if (reference.StartsWith("LandBase.Api") || reference.StartsWith("LandBase.Migrator") || reference.StartsWith("LandBase.Worker"))
+                Assert.Fail($"{project} must not reference host {reference}");
+            if (project.StartsWith("LandBase.Platform") || project == "LandBase.SharedKernel")
+                Assert.True(reference.StartsWith("LandBase.Platform") || reference == "LandBase.SharedKernel",
+                    $"{project} must not reference business module {reference}");
+        }
+    }
+
+    [Fact]
+    public void A_module_references_another_module_only_through_its_Contracts()
+    {
+        foreach (var (project, reference) in References())
+        {
+            if (!project.StartsWith("LandBase.Modules.") || !reference.StartsWith("LandBase.Modules.")) continue;
+            var own = project.Split('.')[2];
+            var other = reference.Split('.')[2];
+            if (own != other) Assert.EndsWith(".Contracts", reference);
+        }
+    }
+
+    [Fact]
+    public void No_secret_is_committed_in_configuration_files()
+    {
+        var pattern = new Regex(@"(Password|Pwd|ApiKey|Secret)[""']?[ \t]*[=:][ \t]*[""']?[^""'\s;{}$<]{4,}", RegexOptions.IgnoreCase);
+        var files = Directory.EnumerateFiles(Root, "*.*", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                        && !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}") && !f.Contains("node_modules"))
+            .Where(f => f.EndsWith(".json") || f.EndsWith(".yml") || f.EndsWith(".yaml") || f.EndsWith(".env") || f.EndsWith(".config"));
+        foreach (var f in files)
+        {
+            var text = File.ReadAllText(f);
+            Assert.False(pattern.IsMatch(text), $"Possible secret in {Path.GetRelativePath(Root, f)}");
+        }
+    }
+
+    [Fact]
+    public void The_api_never_runs_migrations()
+    {
+        var program = File.ReadAllText(Path.Combine(Root, "src", "Hosts", "LandBase.Api", "Program.cs"));
+        Assert.DoesNotContain(".RunAsync(", program);
+    }
+}

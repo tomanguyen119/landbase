@@ -18,6 +18,9 @@
 | D-05 | Cổng đại lý & cổng khách hàng: chung một SPA (tách layout như ConBase) hay ứng dụng riêng (và app mobile native?) | Chung SPA, PWA cho mobile ở giai đoạn đầu | Chủ sản phẩm | TB |
 | D-06 | Bộ lập lịch job: tự viết có khóa phân tán hay Hangfire/Quartz | Hangfire (SQL Server storage) | Tech lead | TB |
 
+> **Trạng thái 16/12/2026:** D-01 đã duyệt P3. D-02..D-06 được ghi nhận **duyệt theo đề xuất của đội** khi người dùng chấp thuận Phase 2
+> ("duyệt tiếp tục") – xem `docs/design/00-ADR.md`. Chủ sản phẩm có thể điều chỉnh; khi đó ghi ADR thay thế.
+
 ## B. Tổ chức & phạm vi
 
 | ID | Câu hỏi | Giả định tạm | Người trả lời | Mức |

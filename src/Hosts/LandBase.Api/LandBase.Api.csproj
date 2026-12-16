@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.Rules\LandBase.Platform.Rules.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.Integration\LandBase.Platform.Integration.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LandBase.IntegrationTests" />
+  </ItemGroup>
+</Project>

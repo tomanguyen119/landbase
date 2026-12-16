@@ -1,0 +1,82 @@
+-- =============================================================================
+-- LANDBASE – V004 row-level security: predicate functions + one security policy per schema
+-- GENERATED from database/model/landbase.model.mjs – DO NOT EDIT BY HAND
+-- =============================================================================
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+IF DATABASE_PRINCIPAL_ID(N'landbase_system') IS NULL CREATE ROLE landbase_system AUTHORIZATION dbo;
+GO
+IF DATABASE_PRINCIPAL_ID(N'landbase_runtime') IS NULL CREATE ROLE landbase_runtime AUTHORIZATION dbo;
+GO
+-- Cross-tenant bypass needs BOTH the session flag IsSystem = 1 AND membership of landbase_system (only the Worker login has it):
+-- an application bug in the API cannot grant itself the bypass. No session context => no row (fail closed).
+CREATE OR ALTER FUNCTION sec.fn_rls_tenant (@TenantId bigint)
+RETURNS TABLE WITH SCHEMABINDING
+AS RETURN
+    SELECT 1 AS ok
+    WHERE @TenantId = CAST(SESSION_CONTEXT(N'TenantId') AS bigint)
+       OR ( CAST(SESSION_CONTEXT(N'IsSystem') AS bit) = 1
+            AND IS_ROLEMEMBER(N'landbase_system') = 1
+            AND (SESSION_CONTEXT(N'TenantId') IS NULL OR @TenantId = CAST(SESSION_CONTEXT(N'TenantId') AS bigint)) );
+GO
+CREATE OR ALTER FUNCTION sec.fn_rls_tenant_le (@TenantId bigint, @LegalEntityId bigint)
+RETURNS TABLE WITH SCHEMABINDING
+AS RETURN
+    SELECT 1 AS ok
+    WHERE ( @TenantId = CAST(SESSION_CONTEXT(N'TenantId') AS bigint)
+            AND @LegalEntityId IN (SELECT TRY_CAST(s.value AS bigint)
+                                   FROM STRING_SPLIT(CAST(SESSION_CONTEXT(N'LegalEntityIds') AS nvarchar(4000)), N',') s) )
+       OR ( CAST(SESSION_CONTEXT(N'IsSystem') AS bit) = 1
+            AND IS_ROLEMEMBER(N'landbase_system') = 1
+            AND (SESSION_CONTEXT(N'TenantId') IS NULL OR @TenantId = CAST(SESSION_CONTEXT(N'TenantId') AS bigint)) );
+GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_core' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_core];
+GO
+CREATE SECURITY POLICY sec.[rls_core]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[LegalEntity],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[LegalEntity] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[LegalEntity] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[LegalEntityOwnership],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[LegalEntityOwnership] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[LegalEntityOwnership] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[UserLegalEntity],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[UserLegalEntity] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[UserLegalEntity] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Role],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Role] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Role] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[RolePermission],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[RolePermission] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[RolePermission] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[RoleAssignment],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[RoleAssignment] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[RoleAssignment] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [core].[SigningAuthority],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [core].[SigningAuthority] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [core].[SigningAuthority] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleVersion],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleVersion] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleVersion] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleEvaluation],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleEvaluation] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleEvaluation] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[OutboxMessage],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[OutboxMessage] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[OutboxMessage] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[InboxMessage],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[InboxMessage] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[InboxMessage] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AuditLog],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AuditLog] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AuditLog] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
+IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);
+GO
+DELETE FROM sec.RlsExemption;
+INSERT sec.RlsExemption (TableName, Reason) VALUES (N'core.AppUser', N'Đăng nhập phải tìm người dùng trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3)');
+GO

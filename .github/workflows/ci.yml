@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generated SQL is up to date with the data model
+        run: node database/model/generate.mjs --check
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Disposable SQL Server for integration tests. The password is generated per run and masked; nothing is stored in the repository.
+      - name: Start SQL Server
+        run: |
+          PW="Ci$(openssl rand -hex 16)a!"
+          echo "::add-mask::$PW"
+          docker run -d --name sql -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$PW" -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 60); do
+            docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$PW" -Q "SELECT 1" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          echo "LANDBASE_TEST_SQL_ADMIN=Server=localhost,1433;User Id=sa;Password=$PW;TrustServerCertificate=True" >> "$GITHUB_ENV"
+
+      - run: dotnet restore LandBase.sln
+      - run: dotnet build LandBase.sln --no-restore -c Release
+      - name: Unit + architecture tests
+        run: |
+          dotnet test tests/LandBase.UnitTests --no-build -c Release
+          dotnet test tests/LandBase.ArchitectureTests --no-build -c Release
+      - name: Integration tests (real SQL Server, RLS, rules, outbox)
+        run: dotnet test tests/LandBase.IntegrationTests --no-build -c Release
