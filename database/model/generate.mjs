@@ -203,7 +203,7 @@ for (const mod of modules) {
       const ref = c.fk ? `→ \`${c.fk}\`` : c.enumValues ? c.enumValues.join(' · ') : c.logicalType === 'json' ? 'JSON' : '';
       md += `| ${c.name} | ${c.sqlType} | ${c.nullable ? '✓' : ''} | ${c.def ? c.def.replace(/\|/g, '\\|') : ''} | ${ref} |\n`;
     }
-    const uq = (t.uniques || []).map((u) => (Array.isArray(u) ? `(${u.join(', ')})` : `(${u.cols.join(', ')}) WHERE ${u.where}`));
+    const uq = (t.uniques || []).map((u) => (Array.isArray(u) ? `(${u.join(', ')})` : `(${u.cols.join(', ')})${u.where ? ` WHERE ${u.where}` : ''}`));
     if (uq.length) md += `\n**Unique:** ${uq.join('; ')}\n`;
     if (t.checks?.length) md += `\n**Check:** ${t.checks.map((c) => '`' + c.replace(/\|/g, '\\|') + '`').join('; ')}\n`;
   }

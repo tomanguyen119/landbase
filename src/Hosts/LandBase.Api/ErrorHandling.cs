@@ -20,6 +20,12 @@ internal sealed class AppExceptionHandler(ILogger<AppExceptionHandler> logger) :
             error = new ApiError(app.Code, app.Message, app.Details);
             logger.LogInformation("Business error {Code} ({Status}) trace {TraceId}", app.Code, status, traceId);
         }
+        else if (exception is BadHttpRequestException bad)
+        {
+            // Malformed JSON, wrong types, missing body: the client's fault, never a 500. No parser detail is echoed back.
+            status = bad.StatusCode is >= 400 and < 500 ? bad.StatusCode : StatusCodes.Status400BadRequest;
+            error = new ApiError(status == 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION_ERROR", "Yêu cầu không hợp lệ (định dạng dữ liệu sai hoặc thiếu).");
+        }
         else
         {
             status = StatusCodes.Status500InternalServerError;

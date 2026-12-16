@@ -72,6 +72,18 @@ public sealed class DependencyRulesTests
     }
 
     [Fact]
+    public void Rls_exempt_identity_tables_are_queried_only_by_Platform_Identity()
+    {
+        // 05 §10 (3): core.AppUser and core.UserSession have no row-level security, so a missing tenant filter elsewhere would leak.
+        var offenders = Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}LandBase.Platform.Identity{Path.DirectorySeparatorChar}"))
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"(FROM|JOIN|UPDATE|INTO)\s+core\.(AppUser|UserSession)\b", RegexOptions.IgnoreCase))
+            .Select(f => Path.GetRelativePath(Root, f)).ToList();
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
     public void The_api_never_runs_migrations()
     {
         var program = File.ReadAllText(Path.Combine(Root, "src", "Hosts", "LandBase.Api", "Program.cs"));

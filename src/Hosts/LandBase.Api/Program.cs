@@ -1,29 +1,63 @@
+using System.Threading.RateLimiting;
 using LandBase.Api;
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.Authorization;
 using LandBase.Platform.Data;
+using LandBase.Platform.Identity;
 using LandBase.Platform.Integration;
 using LandBase.Platform.Rules;
 using LandBase.SharedKernel;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configuration comes from appsettings (non-secret) + environment variables / secret store (Database__ConnectionString, ...).
-// Nothing secret is committed; a missing connection string stops start-up (fail fast).
+// Configuration: appsettings (non-secret) + environment variables / secret store (Database__ConnectionString, Auth__SigningKey, ...).
+// Missing secrets stop start-up (fail fast); nothing secret is committed.
 var dbOptions = builder.Configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
+var authOptions = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+var authPerMinute = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 10);
+
 builder.Services.AddLandBaseData(dbOptions);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IModuleRegistry>(LandBaseModules.Build());
-builder.Services.AddScoped<IPermissionChecker, DenyAllPermissionChecker>(); // replaced by Platform.Authorization (F5)
+builder.Services.AddLandBaseIdentity(authOptions);
+builder.Services.AddLandBaseAuthorization();
 builder.Services.AddLandBaseRules();
 builder.Services.AddLandBaseOutbox();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
+// Body/parameter binding failures become exceptions so they get the standard envelope (400 VALIDATION_ERROR) instead of an empty 400.
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.MapInboundClaims = false;
+    o.TokenValidationParameters = new TokenService(authOptions).ValidationParameters();
+    // An invalid token is simply "not authenticated"; RequestContextMiddleware answers with the standard 401 envelope.
+    o.Events = new JwtBearerEvents { OnChallenge = ctx => { ctx.HandleResponse(); return Task.CompletedTask; } };
+});
+builder.Services.AddRateLimiter(o =>
+{
+    o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        ctx.HttpContext.Response.Headers.RetryAfter = "60";
+        await ctx.HttpContext.Response.WriteAsJsonAsync(
+            ApiResponse.Fail(new ApiError("RATE_LIMITED", "Quá nhiều yêu cầu. Vui lòng thử lại sau."), ctx.HttpContext.TraceIdentifier), ct);
+    };
+});
 
 var app = builder.Build();
 app.UseExceptionHandler();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseMiddleware<RequestContextMiddleware>();
 
 // Liveness: the process answers. Readiness: the database answers with the runtime account and that account is not over-privileged.
-app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).AllowAnonymous();
 app.MapGet("/health/ready", async (IServiceProvider sp, CancellationToken ct) =>
 {
     var runner = new MigrationRunner(dbOptions, sp.GetRequiredService<ILogger<MigrationRunner>>());
@@ -32,12 +66,17 @@ app.MapGet("/health/ready", async (IServiceProvider sp, CancellationToken ct) =>
         ? Results.Ok(new { status = "ready" })
         : Results.Json(new { status = "misconfigured", reason = "Runtime database account has excessive privileges", roles = issues },
             statusCode: StatusCodes.Status503ServiceUnavailable);
-});
+}).AllowAnonymous();
 
-// Rule definitions declared in code are synchronised at start-up (definitions only; values are configured and approved by people).
+AuthEndpoints.Map(app);
+CoreEndpoints.Map(app);
+RuleEndpoints.Map(app);
+
+// Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())
 {
     scope.ServiceProvider.GetRequiredService<ScopedDataContextAccessor>().Set(DataContext.System(correlationId: "startup"));
+    await scope.ServiceProvider.GetRequiredService<PermissionRegistrar>().SyncAsync();
     await scope.ServiceProvider.GetRequiredService<RuleDefinitionRegistrar>().SyncAsync();
 }
 

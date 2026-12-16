@@ -1,0 +1,266 @@
+using Dapper;
+using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
+using LandBase.SharedKernel;
+using Microsoft.Extensions.Logging;
+
+namespace LandBase.Platform.Identity;
+
+public sealed record LoginRequest(string TenantCode, string UserName, string Password, string? IpAddress = null, string? UserAgent = null);
+
+public sealed record IssuedTokens(string AccessToken, DateTime AccessTokenExpiresAt, string? RefreshToken, DateTime RefreshTokenExpiresAt,
+    long TenantId, long UserId, long SessionId, bool MustChangePassword);
+
+/// <summary>The validated identity behind an access token (read from the database on every request).</summary>
+public sealed record SessionPrincipal(long TenantId, long UserId, long SessionId, string UserType, bool IsTenantAdmin, bool MustChangePassword,
+    DateTime? StepUpUntil);
+
+/// <summary>
+/// Login, refresh-token rotation with reuse detection, logout, step-up and password change (05 §1 L1, 06 §3.1).
+/// The identity tables (AppUser, UserSession) are exempt from RLS because they are read before the tenant is known; this class is the
+/// only code that reads them, and every write that belongs to a tenant (audit) runs under that tenant's data context.
+/// </summary>
+public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, PasswordService passwords, TokenService tokens, IClock clock,
+    ILogger<AuthService> logger)
+{
+    private const string InvalidCredentials = "Tên đăng nhập hoặc mật khẩu không đúng.";
+
+    private sealed record UserRow(long Id, long TenantId, string UserName, string? PasswordHash, string UserType, bool IsTenantAdmin, bool IsLocked,
+        int FailedLoginCount, DateTime? LockoutEndAt, bool MustChangePassword, Guid SecurityStamp, string Status, bool IsDeleted);
+
+    private sealed record SessionRow(long Id, long UserId, byte[] RefreshTokenHash, byte[]? PreviousTokenHash, DateTime RefreshExpiresAt, string Status,
+        Guid SecurityStamp, DateTime? StepUpUntil);
+
+    private const string UserColumns = """
+        u.Id, u.TenantId, u.UserName, u.PasswordHash, u.UserType, u.IsTenantAdmin, u.IsLocked, u.FailedLoginCount, u.LockoutEndAt,
+        u.MustChangePassword, u.SecurityStamp, u.Status, u.IsDeleted
+        """;
+
+    public async Task<IssuedTokens> LoginAsync(LoginRequest req, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        UserRow? user;
+        await using (var lookup = sessions.Open(new DataContext()))
+        {
+            user = await lookup.Connection.QueryFirstOrDefaultAsync<UserRow>($"""
+                SELECT {UserColumns}
+                FROM core.Tenant t JOIN core.AppUser u ON u.TenantId = t.Id
+                WHERE t.TenantCode = @TenantCode AND t.Status = 'ACTIVE' AND u.UserName = @UserName AND u.IsDeleted = 0;
+                """, new { req.TenantCode, req.UserName });
+        }
+
+        if (user is null || user.UserType == "SYSTEM" || user.PasswordHash is null)
+        {
+            passwords.Verify(null, req.Password); // same cost as a real verification
+            throw new AuthenticationFailedException("AUTH_INVALID_CREDENTIALS", InvalidCredentials);
+        }
+        if (user.LockoutEndAt > now) throw Locked();
+
+        var (ok, rehash) = passwords.Verify(user.PasswordHash, req.Password);
+        await using var db = sessions.Open(new DataContext { TenantId = user.TenantId, UserId = user.Id, CorrelationId = "auth" });
+        if (!ok)
+        {
+            await RegisterFailureAsync(db, user, "LOGIN_FAILED", ct);
+            throw new AuthenticationFailedException("AUTH_INVALID_CREDENTIALS", InvalidCredentials);
+        }
+        if (user.IsLocked || user.Status != "ACTIVE") throw Locked();
+
+        var refresh = TokenService.NewRefreshToken();
+        var refreshExpires = now.AddDays(options.RefreshTokenDays);
+        var sessionId = await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.AppUser SET FailedLoginCount = 0, LockoutEndAt = NULL, LastLoginAt = @now,
+                       PasswordHash = COALESCE(@NewHash, PasswordHash)
+                WHERE Id = @Id;
+                """, new { user.Id, now, NewHash = rehash ? passwords.Hash(req.Password) : null }, db.Transaction);
+            var id = await db.Connection.ExecuteScalarAsync<long>("""
+                INSERT core.UserSession (TenantId, UserId, RefreshTokenHash, RefreshExpiresAt, Status, SecurityStamp, IpAddress, UserAgent, CreatedBy)
+                OUTPUT inserted.Id
+                VALUES (@TenantId, @UserId, @Hash, @Expires, 'ACTIVE', @Stamp, @Ip, @Ua, @UserId);
+                """, new { user.TenantId, UserId = user.Id, Hash = TokenService.HashRefreshToken(refresh), Expires = refreshExpires,
+                           Stamp = user.SecurityStamp, Ip = Truncate(req.IpAddress, 64), Ua = Truncate(req.UserAgent, 300) }, db.Transaction);
+            await Audit(db, "LOGIN", user.Id, new { sessionId = id, ip = req.IpAddress });
+            return id;
+        }, ct: ct);
+
+        var (access, accessExpires) = tokens.CreateAccessToken(user.TenantId, user.Id, sessionId, user.SecurityStamp, now);
+        return new IssuedTokens(access, accessExpires, refresh, refreshExpires, user.TenantId, user.Id, sessionId, user.MustChangePassword);
+    }
+
+    /// <summary>
+    /// Rotates the refresh token. A token that was already rotated away being presented again means it was stolen or replayed:
+    /// the whole session is revoked (AUTH_REFRESH_REUSED) and both parties must log in again.
+    /// </summary>
+    public async Task<IssuedTokens> RefreshAsync(string refreshToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken)) throw Invalid();
+        var now = clock.UtcNow;
+        var hash = TokenService.HashRefreshToken(refreshToken);
+        SessionRow? s;
+        UserRow? u;
+        await using (var lookup = sessions.Open(new DataContext()))
+        {
+            s = await lookup.Connection.QueryFirstOrDefaultAsync<SessionRow>("""
+                SELECT Id, UserId, RefreshTokenHash, PreviousTokenHash, RefreshExpiresAt, Status, SecurityStamp, StepUpUntil
+                FROM core.UserSession WHERE RefreshTokenHash = @hash OR PreviousTokenHash = @hash;
+                """, new { hash });
+            if (s is null) throw Invalid();
+            u = await lookup.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { s.UserId });
+        }
+
+        await using var db = sessions.Open(new DataContext { TenantId = u.TenantId, UserId = u.Id, CorrelationId = "auth" });
+        if (s.Status != "ACTIVE") throw Invalid();
+        if (s.PreviousTokenHash is not null && s.PreviousTokenHash.SequenceEqual(hash))
+        {
+            await RevokeAsync(db, s.Id, u.Id, "REFRESH_REUSED", ct);
+            logger.LogWarning("Refresh token reuse detected for session {SessionId}; session revoked", s.Id);
+            throw new AuthenticationFailedException("AUTH_REFRESH_REUSED", "Phiên đăng nhập đã bị thu hồi vì phát hiện dùng lại token. Vui lòng đăng nhập lại.");
+        }
+        if (s.RefreshExpiresAt <= now || !UsableUser(u, now) || u.SecurityStamp != s.SecurityStamp) throw Invalid();
+
+        var next = TokenService.NewRefreshToken();
+        var n = await db.Connection.ExecuteAsync("""
+            UPDATE core.UserSession SET PreviousTokenHash = RefreshTokenHash, RefreshTokenHash = @Next, RotatedAt = @now, LastSeenAt = @now
+            WHERE Id = @Id AND RefreshTokenHash = @Current AND Status = 'ACTIVE';
+            """, new { s.Id, Next = TokenService.HashRefreshToken(next), Current = hash, now });
+        if (n == 0) throw Invalid(); // a concurrent refresh won the race
+        var (access, accessExpires) = tokens.CreateAccessToken(u.TenantId, u.Id, s.Id, u.SecurityStamp, now);
+        return new IssuedTokens(access, accessExpires, next, s.RefreshExpiresAt, u.TenantId, u.Id, s.Id, u.MustChangePassword);
+    }
+
+    /// <summary>Revokes the session that owns the refresh token (logout from the cookie).</summary>
+    public async Task LogoutAsync(string? refreshToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken)) return;
+        var hash = TokenService.HashRefreshToken(refreshToken);
+        (long Id, long UserId, long TenantId)? s;
+        await using (var lookup = sessions.Open(new DataContext()))
+            s = await lookup.Connection.QueryFirstOrDefaultAsync<(long, long, long)?>(
+                "SELECT Id, UserId, TenantId FROM core.UserSession WHERE RefreshTokenHash = @hash AND Status = 'ACTIVE'", new { hash });
+        if (s is null) return;
+        await using var db = sessions.Open(new DataContext { TenantId = s.Value.TenantId, UserId = s.Value.UserId, CorrelationId = "auth" });
+        await RevokeAsync(db, s.Value.Id, s.Value.UserId, "LOGOUT", ct);
+    }
+
+    public async Task LogoutSessionAsync(SessionPrincipal p, CancellationToken ct = default)
+    {
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        await RevokeAsync(db, p.SessionId, p.UserId, "LOGOUT", ct);
+    }
+
+    /// <summary>Checks an access token's session against the database. Null = reject (revoked, expired, stamp changed, user locked…).</summary>
+    public async Task<SessionPrincipal?> ValidateSessionAsync(long tenantId, long userId, long sessionId, Guid stamp, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        await using var lookup = sessions.Open(new DataContext());
+        var row = await lookup.Connection.QueryFirstOrDefaultAsync<(long UserId, string Status, DateTime RefreshExpiresAt, Guid SessionStamp, DateTime? StepUpUntil)?>(
+            "SELECT UserId, Status, RefreshExpiresAt, SecurityStamp, StepUpUntil FROM core.UserSession WHERE Id = @sessionId", new { sessionId });
+        if (row is not { } s || s.UserId != userId || s.Status != "ACTIVE" || s.RefreshExpiresAt <= now || s.SessionStamp != stamp) return null;
+        var u = await lookup.Connection.QueryFirstOrDefaultAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @userId", new { userId });
+        if (u is null || u.TenantId != tenantId || u.SecurityStamp != stamp || !UsableUser(u, now)) return null;
+        return new SessionPrincipal(u.TenantId, u.Id, sessionId, u.UserType, u.IsTenantAdmin, u.MustChangePassword, s.StepUpUntil);
+    }
+
+    /// <summary>Re-authentication for sensitive permissions (05 §5.3). Wrong passwords count towards the lockout.</summary>
+    public async Task<DateTime> StepUpAsync(SessionPrincipal p, string password, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        var u = await db.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { p.UserId });
+        if (!passwords.Verify(u.PasswordHash, password).Ok)
+        {
+            await RegisterFailureAsync(db, u, "STEP_UP_FAILED", ct);
+            throw new AccessDeniedException("STEP_UP_FAILED", "Xác thực lại không thành công.");
+        }
+        var until = now.AddMinutes(options.StepUpMinutes);
+        await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("UPDATE core.UserSession SET StepUpUntil = @until WHERE Id = @SessionId AND Status = 'ACTIVE'",
+                new { until, p.SessionId }, db.Transaction);
+            await Audit(db, "STEP_UP", p.UserId, new { p.SessionId, until });
+        }, ct: ct);
+        return until;
+    }
+
+    /// <summary>
+    /// Changes the password, rotates the security stamp (every other session and access token stops working) and returns a new access
+    /// token for the current session.
+    /// </summary>
+    public async Task<IssuedTokens> ChangePasswordAsync(SessionPrincipal p, string currentPassword, string newPassword, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        var u = await db.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { p.UserId });
+        if (!passwords.Verify(u.PasswordHash, currentPassword).Ok)
+        {
+            await RegisterFailureAsync(db, u, "PASSWORD_CHANGE_FAILED", ct);
+            throw new AccessDeniedException("AUTH_INVALID_CREDENTIALS", "Mật khẩu hiện tại không đúng.");
+        }
+        passwords.EnsurePolicy(newPassword, u.UserName);
+        if (passwords.Verify(u.PasswordHash, newPassword).Ok) throw ValidationException.For("newPassword", "Mật khẩu mới phải khác mật khẩu cũ.");
+
+        var stamp = Guid.NewGuid();
+        var expires = await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.AppUser SET PasswordHash = @Hash, PasswordChangedAt = @now, MustChangePassword = 0, SecurityStamp = @stamp,
+                       UpdatedAt = @now, UpdatedBy = @UserId
+                WHERE Id = @UserId;
+                UPDATE core.UserSession SET Status = 'REVOKED', RevokedAt = @now, RevokeReason = 'PASSWORD_CHANGED'
+                WHERE UserId = @UserId AND Status = 'ACTIVE' AND Id <> @SessionId;
+                UPDATE core.UserSession SET SecurityStamp = @stamp WHERE Id = @SessionId;
+                """, new { Hash = passwords.Hash(newPassword), now, stamp, p.UserId, p.SessionId }, db.Transaction);
+            await Audit(db, "PASSWORD_CHANGED", p.UserId, new { p.SessionId });
+            return await db.Connection.ExecuteScalarAsync<DateTime>("SELECT RefreshExpiresAt FROM core.UserSession WHERE Id = @SessionId",
+                new { p.SessionId }, db.Transaction);
+        }, ct: ct);
+        var (access, accessExpires) = tokens.CreateAccessToken(p.TenantId, p.UserId, p.SessionId, stamp, now);
+        return new IssuedTokens(access, accessExpires, null, expires, p.TenantId, p.UserId, p.SessionId, false);
+    }
+
+    private static bool UsableUser(UserRow u, DateTime now) =>
+        !u.IsDeleted && !u.IsLocked && u.Status == "ACTIVE" && u.UserType != "SYSTEM" && !(u.LockoutEndAt > now);
+
+    private async Task RegisterFailureAsync(DbSession db, UserRow user, string action, CancellationToken ct)
+    {
+        await db.InTransactionAsync(async () =>
+        {
+            var locked = await db.Connection.ExecuteScalarAsync<int>("""
+                UPDATE core.AppUser
+                SET FailedLoginCount = CASE WHEN FailedLoginCount + 1 >= @Max THEN 0 ELSE FailedLoginCount + 1 END,
+                    LockoutEndAt     = CASE WHEN FailedLoginCount + 1 >= @Max THEN DATEADD(minute, @Minutes, SYSUTCDATETIME()) ELSE LockoutEndAt END
+                OUTPUT CASE WHEN inserted.LockoutEndAt > SYSUTCDATETIME() THEN 1 ELSE 0 END
+                WHERE Id = @Id;
+                """, new { user.Id, Max = options.MaxFailedLogins, Minutes = options.LockoutMinutes }, db.Transaction);
+            await Audit(db, locked == 1 ? "ACCOUNT_LOCKED_OUT" : action, user.Id, null);
+        }, ct: ct);
+    }
+
+    private async Task RevokeAsync(DbSession db, long sessionId, long userId, string reason, CancellationToken ct) =>
+        await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.UserSession SET Status = 'REVOKED', RevokedAt = SYSUTCDATETIME(), RevokeReason = @reason
+                WHERE Id = @sessionId AND Status = 'ACTIVE';
+                """, new { sessionId, reason }, db.Transaction);
+            await Audit(db, "SESSION_REVOKED", userId, new { sessionId, reason });
+        }, ct: ct);
+
+    private static Task Audit(DbSession db, string action, long userId, object? after) =>
+        new AuditWriter(db, new FixedContext(db)).WriteAsync(action, "core.AppUser", userId, null, after);
+
+    private static AuthenticationFailedException Invalid() =>
+        new("UNAUTHORIZED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
+
+    private AccessDeniedException Locked() =>
+        new("AUTH_ACCOUNT_LOCKED", $"Tài khoản đang bị khóa. Vui lòng thử lại sau hoặc liên hệ quản trị.");
+
+    private static string? Truncate(string? s, int max) => s is null ? null : s.Length <= max ? s : s[..max];
+
+    /// <summary>Exposes the data context a <see cref="DbSession"/> was opened with.</summary>
+    private sealed class FixedContext(DbSession db) : IDataContextAccessor
+    {
+        public DataContext Current => db.Context;
+    }
+}

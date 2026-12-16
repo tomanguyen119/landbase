@@ -68,7 +68,8 @@ public sealed class RowLevelSecurityTests(SqlFixture db)
     private async Task<List<string>> Codes(DataContext ctx, string? cs = null)
     {
         await using var s = db.Session(ctx, cs);
-        return (await s.Connection.QueryAsync<string>("SELECT LegalEntityCode FROM core.LegalEntity ORDER BY LegalEntityCode")).ToList();
+        return (await s.Connection.QueryAsync<string>(
+            "SELECT LegalEntityCode FROM core.LegalEntity WHERE TenantId IN @t ORDER BY LegalEntityCode", new { t = new[] { S.TenantA, S.TenantB } })).ToList();
     }
 
     [SkippableFact]

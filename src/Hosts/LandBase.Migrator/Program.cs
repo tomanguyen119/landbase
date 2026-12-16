@@ -1,12 +1,17 @@
 using LandBase.Platform.Data;
+using LandBase.Platform.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 // LandBase.Migrator – the only component allowed to change the schema. Run it explicitly in a deployment step with the schema-owner
 // account; the API never migrates on start. Settings come from environment variables (Database__MigrationConnectionString, ...)
 // or --Database:... arguments; nothing secret is stored in the repository.
-//   --check   list pending migrations and exit 2 if any (no change)
-var config = new ConfigurationBuilder().AddEnvironmentVariables().AddCommandLine(args.Where(a => a != "--check").ToArray()).Build();
+//   (no flag)    apply pending migrations
+//   --check      list pending migrations and exit 2 if any (no change)
+//   --bootstrap  after migrating, create the first tenant + its administrator from Bootstrap__* settings (once; no-op if it exists).
+//                The administrator must change the password at first login and has platform administration rights only.
+string[] flags = ["--check", "--bootstrap"];
+var config = new ConfigurationBuilder().AddEnvironmentVariables().AddCommandLine(args.Where(a => !flags.Contains(a)).ToArray()).Build();
 var options = config.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 using var loggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true));
 var logger = loggerFactory.CreateLogger("Migrator");
@@ -28,10 +33,22 @@ try
     }
     var applied = await runner.RunAsync();
     logger.LogInformation("Done: {Count} migration(s) applied.", applied);
+
+    if (args.Contains("--bootstrap"))
+    {
+        var b = config.GetSection("Bootstrap");
+        string Need(string key) => b[key] is { Length: > 0 } v ? v : throw new InvalidOperationException($"Bootstrap:{key} is not set.");
+        var auth = config.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+        var created = await new TenantBootstrapper(new DbSessionFactory(options), new PasswordService(auth)).RunAsync(new TenantBootstrapper.Request(
+            Need("TenantCode"), Need("TenantName"), Need("AdminUserName"), Need("AdminEmail"), Need("AdminFullName"), Need("AdminPassword")),
+            options.EffectiveMigrationConnectionString);
+        logger.LogInformation(created ? "Tenant {Tenant} and its administrator were created." : "Tenant {Tenant} already exists; nothing changed.",
+            b["TenantCode"]);
+    }
     return 0;
 }
 catch (Exception ex)
 {
-    logger.LogError(ex, "Migration failed; the failing script was rolled back.");
+    logger.LogError(ex, "Migration/bootstrap failed; the failing step was rolled back.");
     return 1;
 }

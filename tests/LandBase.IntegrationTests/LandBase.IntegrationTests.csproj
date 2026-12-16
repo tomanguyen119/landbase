@@ -8,12 +8,14 @@
     <PackageReference Include="xunit" Version="2.5.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
     <PackageReference Include="Xunit.SkippableFact" Version="1.4.13" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Rules\LandBase.Platform.Rules.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Integration\LandBase.Platform.Integration.csproj" />
+    <ProjectReference Include="..\..\src\Hosts\LandBase.Api\LandBase.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

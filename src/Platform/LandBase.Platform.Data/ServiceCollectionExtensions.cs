@@ -15,6 +15,8 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IDataContextAccessor>(sp => sp.GetRequiredService<ScopedDataContextAccessor>());
         services.AddScoped<DbSession>();
         services.AddScoped<IDbSession>(sp => sp.GetRequiredService<DbSession>());
+        services.AddSingleton<DbSessionFactory>();
+        services.AddScoped<IAuditLog, AuditWriter>();
         return services;
     }
 }

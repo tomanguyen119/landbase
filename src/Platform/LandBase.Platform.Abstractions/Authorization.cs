@@ -1,30 +1,132 @@
 namespace LandBase.Platform.Abstractions;
 
 /// <summary>
-/// Permission check for the current actor (05-AUTHORIZATION §2). The full implementation (roles, multi-dimension scope, SoD, step-up)
-/// is Platform.Authorization (F5); services depend only on this interface.
+/// Functional permission check for the current actor (05-AUTHORIZATION §1 L4, §2). Data scope (L5) is the Scope Resolver's job;
+/// row-level security (L6) is enforced by the database.
 /// </summary>
 public interface IPermissionChecker
 {
     bool Has(string permissionCode);
-    /// <summary>Throws FORBIDDEN when the actor lacks the permission.</summary>
+    /// <summary>Throws FORBIDDEN when the actor lacks the permission, STEP_UP_REQUIRED when it needs a recent re-authentication.</summary>
     void Ensure(string permissionCode);
+}
+
+public enum PermissionRisk { Normal, Sensitive, Critical }
+
+/// <summary>A permission declared in code by its module and synchronised into core.Permission (05 §1 principle 2, §7).</summary>
+public sealed record PermissionDefinition(string Code, string ModuleCode, string Description, PermissionRisk Risk = PermissionRisk.Normal,
+    bool RequiresStepUp = false, string AllowedUserTypes = "INTERNAL,SYSTEM", bool HumanOnly = false)
+{
+    /// <summary>"{schema}.{resource}.{action}" in lower case (sub-resources allowed).</summary>
+    public static bool IsValidCode(string code) =>
+        System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*){2,4}$");
+}
+
+/// <summary>The authenticated actor of the current request (set by the API pipeline after the session is validated in the database).</summary>
+public interface ICurrentUser
+{
+    bool IsAuthenticated { get; }
+    long TenantId { get; }
+    long UserId { get; }
+    long SessionId { get; }
+    string UserType { get; }
+    bool IsTenantAdmin { get; }
+    DateTime? StepUpUntil { get; }
+    /// <summary>Legal entities of the working context (LE_ctx, 05 §2).</summary>
+    IReadOnlyList<long> LegalEntityIds { get; }
+}
+
+public sealed class CurrentUser : ICurrentUser
+{
+    private Snapshot? _s;
+
+    public sealed record Snapshot(long TenantId, long UserId, long SessionId, string UserType, bool IsTenantAdmin, DateTime? StepUpUntil,
+        IReadOnlyList<long> LegalEntityIds);
+
+    public bool IsAuthenticated => _s is not null;
+    public long TenantId => Value.TenantId;
+    public long UserId => Value.UserId;
+    public long SessionId => Value.SessionId;
+    public string UserType => Value.UserType;
+    public bool IsTenantAdmin => Value.IsTenantAdmin;
+    public DateTime? StepUpUntil => Value.StepUpUntil;
+    public IReadOnlyList<long> LegalEntityIds => Value.LegalEntityIds;
+
+    private Snapshot Value => _s ?? throw new LandBase.SharedKernel.UnauthorizedException();
+
+    public void Set(Snapshot snapshot)
+    {
+        if (_s is not null) throw new InvalidOperationException("The current user of a request is set once.");
+        _s = snapshot;
+    }
 }
 
 public static class PlatformPermissions
 {
+    public const string LegalEntityView = "core.legalentity.view";
+    public const string LegalEntityManage = "core.legalentity.manage";
+    public const string LegalEntityGroupView = "core.legalentity.group_view";
+    public const string UserView = "core.user.view";
+    public const string UserManage = "core.user.manage";
+    public const string RoleView = "core.role.view";
+    public const string RoleManage = "core.role.manage";
+    public const string RoleAssignmentManage = "core.roleassignment.manage";
+    public const string AuditView = "core.audit.view";
     public const string RuleView = "core.rule.view";
     public const string RuleManage = "core.rule.manage";
     public const string RuleApprove = "core.rule.approve";
+    public const string SecurityPolicyManage = "sec.policy.manage";
+
+    /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
+    public static IEnumerable<PermissionDefinition> All() =>
+    [
+        new(LegalEntityView, "PL", "Xem pháp nhân, cơ cấu sở hữu"),
+        new(LegalEntityManage, "PL", "Tạo/sửa pháp nhân", PermissionRisk.Critical, RequiresStepUp: true),
+        new(LegalEntityGroupView, "PL", "Xem gộp nhiều pháp nhân (X-Legal-Entity-Id: ALL)", PermissionRisk.Sensitive),
+        new(UserView, "PL", "Xem người dùng"),
+        new(UserManage, "PL", "Tạo/khóa người dùng, gán pháp nhân", PermissionRisk.Critical, RequiresStepUp: true),
+        new(RoleView, "PL", "Xem vai trò, quyền"),
+        new(RoleManage, "PL", "Định nghĩa vai trò", PermissionRisk.Critical, RequiresStepUp: true),
+        new(RoleAssignmentManage, "PL", "Gán vai trò kèm phạm vi", PermissionRisk.Critical, RequiresStepUp: true),
+        new(AuditView, "PL", "Xem nhật ký audit", PermissionRisk.Sensitive),
+        new(RuleView, "PL", "Xem Business Rule Registry"),
+        new(RuleManage, "PL", "Lập/sửa phiên bản quy tắc (DRAFT)", PermissionRisk.Sensitive),
+        new(RuleApprove, "PL", "Duyệt/ngưng phiên bản quy tắc", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(SecurityPolicyManage, "PL", "Chính sách bảo mật", PermissionRisk.Critical, RequiresStepUp: true),
+    ];
+
+    /// <summary>
+    /// What a tenant administrator holds without any role (05 §1 principle 4 and §8 row SYSTEM_ADMIN: G1 manage + G2 view).
+    /// Deliberately excludes business permissions and rule authoring/approval: a tenant admin is not a CFO.
+    /// </summary>
+    public static readonly IReadOnlySet<string> TenantAdminImplicit = new HashSet<string>(StringComparer.Ordinal)
+    {
+        LegalEntityView, LegalEntityManage, LegalEntityGroupView, UserView, UserManage, RoleView, RoleManage, RoleAssignmentManage,
+        AuditView, RuleView, SecurityPolicyManage,
+    };
 }
 
-/// <summary>
-/// Fail-closed placeholder used until Platform.Authorization (F5) is wired: every permission is refused, so no protected
-/// operation can run in a host that has no authorization yet.
-/// </summary>
+/// <summary>Fail-closed checker for hosts or scopes without an authenticated user: every permission is refused.</summary>
 public sealed class DenyAllPermissionChecker : IPermissionChecker
 {
     public bool Has(string permissionCode) => false;
     public void Ensure(string permissionCode) =>
-        throw new LandBase.SharedKernel.ForbiddenException($"Quyền '{permissionCode}' chưa được cấp (chưa cấu hình phân quyền).");
+        throw new LandBase.SharedKernel.ForbiddenException($"Quyền '{permissionCode}' chưa được cấp.");
+}
+
+/// <summary>Append-only audit trail (05 §1 L9) written in the caller's transaction.</summary>
+public interface IAuditLog
+{
+    Task WriteAsync(string action, string entityName, long? entityId, object? before = null, object? after = null, long? legalEntityId = null,
+        CancellationToken ct = default);
+}
+
+/// <summary>
+/// Read access to the identity tables (core.AppUser, core.UserSession are exempt from RLS) for other platform modules.
+/// Only Platform.Identity queries those tables (05 §10, architecture test); everyone else goes through this interface, tenant-filtered.
+/// </summary>
+public interface IUserDirectory
+{
+    /// <summary>The user's type if the user exists in the current tenant and is not deleted; otherwise null.</summary>
+    Task<string?> GetUserTypeAsync(long userId, CancellationToken ct = default);
 }

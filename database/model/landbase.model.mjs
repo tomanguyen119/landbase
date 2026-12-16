@@ -33,9 +33,18 @@ export const modules = [
         cols: ['UserName str100', 'Email str255', 'NormalizedEmail str255', 'PasswordHash str500?', 'FullName str150', 'Phone str30?',
                "UserType enum(INTERNAL,AGENCY,CUSTOMER,VENDOR,SYSTEM)='INTERNAL'", 'PartnerId id?', 'CustomerId id?',
                'IsTenantAdmin bit=0', 'IsLocked bit=0', 'FailedLoginCount int=0', 'LockoutEndAt dt?', 'LastLoginAt dt?',
-               'MustChangePassword bit=0', 'SecurityStamp guid=newid()', "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
+               'MustChangePassword bit=0', 'PasswordChangedAt dt?', 'SecurityStamp guid=newid()', "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
         uniques: [['TenantId', 'UserName'], ['TenantId', 'NormalizedEmail']],
         checks: ["UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL", "UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL"] },
+
+      { name: 'UserSession', kind: 'ten', rls: false,
+        rlsReason: 'Refresh token được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3)',
+        desc: 'Phiên đăng nhập: refresh token xoay vòng (lưu băm), phát hiện dùng lại, step-up, thu hồi',
+        cols: ['UserId id >core.AppUser', 'RefreshTokenHash bin32', 'PreviousTokenHash bin32?', 'RefreshExpiresAt dt',
+               "Status enum(ACTIVE,REVOKED)='ACTIVE'", 'SecurityStamp guid', 'StepUpUntil dt?', 'LastSeenAt dt?', 'RotatedAt dt?',
+               'RevokedAt dt?', 'RevokeReason str100?', 'IpAddress str64?', 'UserAgent str300?'],
+        uniques: [{ cols: ['RefreshTokenHash'], where: null }],
+        indexes: [['PreviousTokenHash'], ['UserId', 'Status']] },
 
       { name: 'LegalEntity', kind: 'ten', desc: 'Pháp nhân (thay core.Company của ConBase)',
         cols: ['LegalEntityCode code', 'LegalName name', 'ShortName str100?', 'TaxCode str20?', 'EnterpriseRegNo str50?',
@@ -58,7 +67,7 @@ export const modules = [
 
       { name: 'Permission', kind: 'sys', desc: 'Danh mục quyền {schema}.{resource}.{action} – do module đăng ký (05 §7)',
         cols: ['PermissionCode str150', 'ModuleCode code', 'Risk enum(NORMAL,SENSITIVE,CRITICAL)=\'NORMAL\'', 'RequiresStepUp bit=0',
-               'Description str500?'],
+               "AllowedUserTypes str100='INTERNAL,SYSTEM'", 'HumanOnly bit=0', 'Description str500?', 'RegisteredAt dt=sysutcdatetime()'],
         uniques: [['PermissionCode']] },
 
       { name: 'RolePermission', kind: 'line', desc: 'Quyền gán cho vai trò',

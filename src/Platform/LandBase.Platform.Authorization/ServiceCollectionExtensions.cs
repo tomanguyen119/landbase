@@ -1,0 +1,18 @@
+using LandBase.Platform.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LandBase.Platform.Authorization;
+
+public static class AuthorizationServiceCollectionExtensions
+{
+    public static IServiceCollection AddLandBaseAuthorization(this IServiceCollection services)
+    {
+        services.AddScoped<CurrentUser>();
+        services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
+        services.AddScoped<PermissionChecker>();
+        services.AddScoped<IPermissionChecker>(sp => sp.GetRequiredService<PermissionChecker>());
+        services.AddScoped<PermissionRegistrar>();
+        services.AddScoped<AccessAdministration>();
+        return services;
+    }
+}

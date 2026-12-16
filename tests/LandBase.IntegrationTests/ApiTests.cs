@@ -1,0 +1,243 @@
+using System.Net;
+using Dapper;
+using LandBase.Platform.Abstractions;
+using Microsoft.Data.SqlClient;
+
+namespace LandBase.IntegrationTests;
+
+/// <summary>End-to-end through HTTP: authentication, authorisation, SoD and the Business Rule Registry (06 §3.1–3.3, 05 §1).</summary>
+[Collection(SqlCollection.Name)]
+public sealed class ApiTests(SqlFixture db)
+{
+    private const string Skip_ = $"{SqlFixture.EnvVar} not set";
+    private ApiFactory Api => db.Api;
+    private ApiUser Anonymous() => new(Api.CreateClient());
+
+    private static object RoundingValue(string mode = "AWAY_FROM_ZERO") => new { currency = "VND", decimals = 0, mode, level = "LINE" };
+
+    [SkippableFact]
+    public async Task Rule_governance_end_to_end()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+
+        // The tenant administrator manages access but is not a business approver (05 §1 principle 4).
+        var adminCreate = await t.Admin.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", scopeLegalEntityId = t.LegalEntityId,
+            value = RoundingValue(), effectiveFrom = "2027-01-01" });
+        Assert.Equal((HttpStatusCode.Forbidden, "FORBIDDEN"), (adminCreate.Status, adminCreate.ErrorCode));
+        var selfAssign = await t.Admin.Post($"/api/v1/core/users/{(await t.Admin.Get("/api/v1/auth/me")).Data.GetProperty("userId").GetInt64()}/role-assignments",
+            new { roleId = t.MakerRoleId, scope = new { v = 1, all = true } });
+        Assert.Equal("SOD_VIOLATION", selfAssign.ErrorCode);
+
+        var maker = await t.SignInAsync(Api, "maker");
+        var me = (await maker.Get("/api/v1/auth/me")).Data;
+        Assert.Equal([t.LegalEntityId], me.GetProperty("workingLegalEntityIds").EnumerateArray().Select(x => x.GetInt64()));
+        Assert.Contains("core.rule.manage", me.GetProperty("permissions").EnumerateArray().Select(x => x.GetString()));
+
+        // Value must match the definition's schema; scope must be allowed by the definition.
+        var bad = await maker.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", scopeLegalEntityId = t.LegalEntityId,
+            value = new { currency = "VND", decimals = 9, mode = "SOMETIMES", level = "LINE" }, effectiveFrom = "2027-01-01" });
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "RULE_SCHEMA_INVALID"), (bad.Status, bad.ErrorCode));
+        var badScope = await maker.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", scopeProjectId = 5,
+            value = RoundingValue(), effectiveFrom = "2027-01-01" });
+        Assert.Equal("RULE_SCOPE_NOT_ALLOWED", badScope.ErrorCode);
+
+        // Missing rule blocks: no default value exists anywhere.
+        var missing = await maker.Post("/api/v1/core/rules/evaluate-preview", new { ruleCode = "PRICE_ROUNDING", legalEntityId = t.LegalEntityId,
+            businessDate = "2027-02-01" });
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "RULE_NOT_CONFIGURED"), (missing.Status, missing.ErrorCode));
+        var gaps = await maker.Get($"/api/v1/core/rules/coverage?legalEntityId={t.LegalEntityId}&onDate=2027-02-01");
+        Assert.Contains("PRICE_ROUNDING", gaps.Data.EnumerateArray().Select(x => x.GetProperty("ruleCode").GetString()));
+
+        var created = await maker.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", scopeLegalEntityId = t.LegalEntityId,
+            value = RoundingValue(), legalReference = "Quyết định KTT số 01/2027", effectiveFrom = "2027-01-01" });
+        Assert.True(created.Status == HttpStatusCode.Created, created.ToString());
+        var id = created.Id;
+        Assert.Equal(HttpStatusCode.OK, (await maker.Post($"/api/v1/core/rules/versions/{id}/submit")).Status);
+        Assert.Equal("INVALID_TRANSITION", (await maker.Post($"/api/v1/core/rules/versions/{id}/submit")).ErrorCode);
+        Assert.Equal("FORBIDDEN", (await maker.Post($"/api/v1/core/rules/versions/{id}/approve")).ErrorCode); // maker lacks core.rule.approve
+
+        var approver = await t.SignInAsync(Api, "approver");
+        Assert.Equal("STEP_UP_REQUIRED", (await approver.Post($"/api/v1/core/rules/versions/{id}/approve")).ErrorCode);
+        Assert.Equal("STEP_UP_FAILED", (await approver.Post("/api/v1/security/step-up", new { password = "wrong-password-1" })).ErrorCode);
+        await approver.StepUp(TenantScenario.NewPassword);
+        var approved = await approver.Post($"/api/v1/core/rules/versions/{id}/approve");
+        Assert.True(approved.Status == HttpStatusCode.OK, approved.ToString());
+
+        var preview = await maker.Post("/api/v1/core/rules/evaluate-preview", new { ruleCode = "PRICE_ROUNDING", legalEntityId = t.LegalEntityId,
+            businessDate = "2027-02-01" });
+        Assert.Equal(id, preview.Data.GetProperty("versionId").GetInt64());
+        Assert.Equal("AWAY_FROM_ZERO", System.Text.Json.JsonDocument.Parse(preview.Data.GetProperty("valueJson").GetString()!).RootElement
+            .GetProperty("mode").GetString());
+        gaps = await maker.Get($"/api/v1/core/rules/coverage?legalEntityId={t.LegalEntityId}&onDate=2027-02-01");
+        Assert.DoesNotContain("PRICE_ROUNDING", gaps.Data.EnumerateArray().Select(x => x.GetProperty("ruleCode").GetString()));
+
+        // Every step left an audit record in the tenant.
+        await using var conn = new SqlConnection(db.SystemConnectionString);
+        await conn.OpenAsync();
+        await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        var actions = (await conn.QueryAsync<string>(
+            "SELECT Action FROM core.AuditLog WHERE EntityName = 'core.BusinessRuleVersion' AND EntityId = @id ORDER BY Id", new { id })).ToList();
+        Assert.Equal(["CREATE", "SUBMIT", "APPROVE"], actions);
+
+        // Another tenant cannot see the version, even knowing its id (404, not 403).
+        var other = await TenantScenario.CreateAsync(db, Api);
+        var stranger = await other.SignInAsync(Api, "maker");
+        var foreign = await stranger.Get($"/api/v1/core/rules/versions/{id}");
+        Assert.Equal((HttpStatusCode.NotFound, "NOT_FOUND"), (foreign.Status, foreign.ErrorCode));
+    }
+
+    [SkippableFact]
+    public async Task A_user_holding_both_roles_still_cannot_approve_their_own_rule()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var roles = (await t.Admin.Get("/api/v1/core/roles")).Data.EnumerateArray().ToList();
+        var approverRole = roles.Single(r => r.GetProperty("roleCode").GetString() == "RULE_APPROVER").GetProperty("id").GetInt64();
+        Assert.Equal(HttpStatusCode.Created, (await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/role-assignments",
+            new { roleId = approverRole, scope = new { v = 1, all = true } })).Status);
+
+        var maker = await t.SignInAsync(Api, "maker");
+        await maker.StepUp(TenantScenario.NewPassword);
+        var id = (await maker.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", value = RoundingValue(), effectiveFrom = "2027-01-01" })).Id;
+        await maker.Post($"/api/v1/core/rules/versions/{id}/submit");
+        var self = await maker.Post($"/api/v1/core/rules/versions/{id}/approve");
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "SELF_APPROVAL_FORBIDDEN"), (self.Status, self.ErrorCode));
+    }
+
+    [SkippableFact]
+    public async Task Revoking_a_role_takes_effect_on_the_next_request()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var maker = await t.SignInAsync(Api, "maker");
+        Assert.Equal(HttpStatusCode.OK, (await maker.Get("/api/v1/core/rules/definitions")).Status);
+        var aid = (await t.Admin.Get($"/api/v1/core/users/{t.MakerId}/role-assignments")).Data[0].GetProperty("id").GetInt64();
+        Assert.Equal(HttpStatusCode.OK, (await t.Admin.Delete($"/api/v1/core/users/{t.MakerId}/role-assignments/{aid}")).Status);
+        Assert.Equal("FORBIDDEN", (await maker.Get("/api/v1/core/rules/definitions")).ErrorCode);
+    }
+
+    [SkippableFact]
+    public async Task Unauthenticated_and_forged_requests_get_401_envelopes()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var anon = Anonymous();
+        var r = await anon.Get("/api/v1/core/rules/definitions");
+        Assert.Equal((HttpStatusCode.Unauthorized, "UNAUTHORIZED"), (r.Status, r.ErrorCode));
+        anon.AccessToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.Get("/api/v1/auth/me")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().Get("/health/live")).Status);
+    }
+
+    [SkippableFact]
+    public async Task Wrong_tenant_user_or_password_look_identical_and_repeated_failures_lock_the_account()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var u = Anonymous();
+        var noTenant = await u.Login("NO_SUCH_TENANT", "maker", "whatever-123456");
+        var noUser = await u.Login(t.Code, "nobody", "whatever-123456");
+        var badPw = await u.Login(t.Code, "maker", "whatever-123456");
+        Assert.All(new[] { noTenant, noUser, badPw }, x => Assert.Equal((HttpStatusCode.Unauthorized, "AUTH_INVALID_CREDENTIALS"), (x.Status, x.ErrorCode)));
+        Assert.Equal(noTenant.Body.GetProperty("error").GetProperty("message").GetString(), badPw.Body.GetProperty("error").GetProperty("message").GetString());
+
+        for (var i = 0; i < 4; i++) await u.Login(t.Code, "maker", "whatever-123456"); // 5 failures in total
+        var locked = await u.Login(t.Code, "maker", TenantScenario.Password);           // correct password, but locked out
+        Assert.Equal((HttpStatusCode.Forbidden, "AUTH_ACCOUNT_LOCKED"), (locked.Status, locked.ErrorCode));
+    }
+
+    [SkippableFact]
+    public async Task Refresh_tokens_rotate_and_a_replayed_token_revokes_the_session()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var maker = await t.SignInAsync(Api, "maker");
+        var first = maker.RefreshCookie!;
+        var r1 = await maker.Post("/api/v1/auth/refresh");
+        Assert.Equal(HttpStatusCode.OK, r1.Status);
+        var second = maker.RefreshCookie!;
+        Assert.NotEqual(first, second);
+        maker.AccessToken = r1.Data.GetProperty("accessToken").GetString();
+        Assert.Equal(HttpStatusCode.OK, (await maker.Get("/api/v1/auth/me")).Status);
+
+        var thief = Anonymous();
+        thief.RefreshCookie = first;                                     // replay of the rotated-away token
+        Assert.Equal("AUTH_REFRESH_REUSED", (await thief.Post("/api/v1/auth/refresh")).ErrorCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await maker.Post("/api/v1/auth/refresh")).Status); // whole session revoked
+        Assert.Equal(HttpStatusCode.Unauthorized, (await maker.Get("/api/v1/auth/me")).Status);
+    }
+
+    [SkippableFact]
+    public async Task Logout_password_change_and_locking_invalidate_access_tokens_immediately()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var a = await t.SignInAsync(Api, "maker");
+        var b = new ApiUser(Api.CreateClient());
+        await b.Login(t.Code, "maker", TenantScenario.NewPassword);       // a second session of the same user
+        Assert.Equal(HttpStatusCode.OK, (await b.Get("/api/v1/auth/me")).Status);
+
+        Assert.Equal(HttpStatusCode.OK, (await a.Post("/api/v1/auth/logout")).Status);
+        Assert.Null(a.RefreshCookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await a.Get("/api/v1/auth/me")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await b.Get("/api/v1/auth/me")).Status);       // other session unaffected
+
+        Assert.Equal(HttpStatusCode.OK, (await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/lock", new { locked = true })).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await b.Get("/api/v1/auth/me")).Status);
+        Assert.Equal("AUTH_ACCOUNT_LOCKED", (await Anonymous().Login(t.Code, "maker", TenantScenario.NewPassword)).ErrorCode);
+    }
+
+    [SkippableFact]
+    public async Task First_login_is_limited_to_changing_the_password()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var u = Anonymous();
+        await u.Login(t.Code, "maker", TenantScenario.Password);
+        Assert.Equal("PASSWORD_CHANGE_REQUIRED", (await u.Get("/api/v1/core/rules/definitions")).ErrorCode);
+        Assert.Equal(HttpStatusCode.OK, (await u.Get("/api/v1/auth/me")).Status);
+        var weak = await u.Post("/api/v1/auth/change-password", new { currentPassword = TenantScenario.Password, newPassword = "short" });
+        Assert.Equal("VALIDATION_ERROR", weak.ErrorCode);
+        await u.ChangePassword(TenantScenario.Password, TenantScenario.NewPassword);
+        Assert.Equal(HttpStatusCode.OK, (await u.Get("/api/v1/core/rules/definitions")).Status);
+    }
+
+    [SkippableFact]
+    public async Task Legal_entity_header_is_checked_against_memberships()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var maker = await t.SignInAsync(Api, "maker");
+        maker.LegalEntityHeader = (t.LegalEntityId + 1000).ToString();
+        Assert.Equal("LEGAL_ENTITY_FORBIDDEN", (await maker.Get("/api/v1/core/rules/definitions")).ErrorCode);
+        maker.LegalEntityHeader = "ALL";
+        Assert.Equal("LEGAL_ENTITY_FORBIDDEN", (await maker.Get("/api/v1/core/rules/definitions")).ErrorCode); // no group_view
+        Assert.Equal("LEGAL_ENTITY_REQUIRED", (await maker.Post("/api/v1/core/rules/versions/1/submit")).ErrorCode);
+        maker.LegalEntityHeader = t.LegalEntityId.ToString();
+        Assert.Equal(HttpStatusCode.OK, (await maker.Get("/api/v1/core/rules/definitions")).Status);
+    }
+
+    [SkippableFact]
+    public async Task Malformed_input_is_a_400_and_never_leaks_internals()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var maker = await t.SignInAsync(Api, "maker");
+        var r = await maker.Send(HttpMethod.Post, "/api/v1/core/rules/versions", null, "{ not json");
+        Assert.Equal((HttpStatusCode.BadRequest, "VALIDATION_ERROR"), (r.Status, r.ErrorCode));
+        Assert.DoesNotContain("Exception", r.Body.ToString());
+        var scope = await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/role-assignments", new { roleId = t.MakerRoleId, scope = new { v = 1 } });
+        Assert.Equal("VALIDATION_ERROR", scope.ErrorCode);
+    }
+
+    [SkippableFact]
+    public async Task Permission_catalogue_is_synchronised_from_code()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        _ = Api.Services; // start the host
+        await using var conn = new SqlConnection(db.AdminDbConnectionString);
+        var codes = (await conn.QueryAsync<string>("SELECT PermissionCode FROM core.Permission")).ToHashSet();
+        Assert.All(PlatformPermissions.All(), p => Assert.Contains(p.Code, codes));
+        Assert.True(await conn.ExecuteScalarAsync<bool>("SELECT HumanOnly FROM core.Permission WHERE PermissionCode = 'core.rule.approve'"));
+    }
+}

@@ -7,7 +7,8 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 |---|---|---|
 | 1 | Deep analysis | Xong |
 | 2 | System design (+ CR Property Lifecycle & Handover, doc 10) | Xong, đã duyệt |
-| 3 | Foundation – sprint 1: khung solution, truy cập dữ liệu + RLS, migrator, Business Rule Registry, outbox, health | **Đang làm** |
+| 3 | Foundation – sprint 1: khung solution, truy cập dữ liệu + RLS, migrator, Business Rule Registry, outbox, health | Xong |
+| 3 | Foundation – sprint 2: đăng nhập/phiên/step-up, phân quyền (RBAC + cổng UserType + pháp nhân ngữ cảnh + SoD), audit, API quản trị tổ chức & Business Rule Registry | Xong |
 
 ## Cấu trúc mã
 ```
@@ -16,8 +17,10 @@ src/Platform/LandBase.Platform.Abstractions   DataContext (tenant/pháp nhân/ng
 src/Platform/LandBase.Platform.Data           DbSession (SESSION_CONTEXT read-only cho RLS), Dapper, MigrationRunner
 src/Platform/LandBase.Platform.Rules          tra cứu quy tắc theo phạm vi/hiệu lực, quy trình lập–duyệt (maker–checker), đồng bộ định nghĩa
 src/Platform/LandBase.Platform.Integration    OutboxWriter (sự kiện ghi cùng transaction nghiệp vụ)
-src/Hosts/LandBase.Api                        API (sprint 1: health; xử lý lỗi chuẩn; không tự migrate)
-src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema
+src/Platform/LandBase.Platform.Identity       đăng nhập, JWT 15', refresh token xoay vòng + phát hiện dùng lại, khóa tài khoản, step-up, đổi mật khẩu, người dùng, bootstrap tenant
+src/Platform/LandBase.Platform.Authorization  danh mục quyền, kiểm tra quyền (cổng UserType, step-up, HumanOnly), ScopeJson v1, pháp nhân ngữ cảnh, vai trò & phân công
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema; --bootstrap tạo tenant + quản trị đầu tiên
 database/                                     mô hình dữ liệu, generator, migrations (xem database/README.md)
 tests/                                        Unit, Architecture, Integration (SQL Server thật)
 ```
@@ -39,9 +42,14 @@ export Database__MigrationConnectionString="Server=localhost,14333;Database=Land
 export Database__RuntimeUser=landbase_api Database__SystemUser=landbase_worker
 dotnet run --project src/Hosts/LandBase.Migrator            # --check: liệt kê migration chưa áp dụng, exit 2 nếu có
 
-# 4. API với tài khoản runtime (không DDL)
+# 3b. Tenant đầu tiên + quản trị (một lần; mật khẩu lấy từ kho bí mật, phải đổi khi đăng nhập lần đầu)
+Bootstrap__TenantCode=DEMO Bootstrap__TenantName="..." Bootstrap__AdminUserName=admin Bootstrap__AdminEmail=... \
+Bootstrap__AdminFullName="..." Bootstrap__AdminPassword=... dotnet run --project src/Hosts/LandBase.Migrator -- --bootstrap
+
+# 4. API với tài khoản runtime (không DDL) và khóa ký token (base64 ≥ 32 byte, từ kho bí mật)
 export Database__ConnectionString="Server=localhost,14333;Database=LandBase_dev;User Id=landbase_api;Password=...;TrustServerCertificate=True"
-dotnet run --project src/Hosts/LandBase.Api                 # GET /health/live, /health/ready
+export Auth__SigningKey="$(openssl rand -base64 32)"
+dotnet run --project src/Hosts/LandBase.Api                 # /health/live, /health/ready, POST /api/v1/auth/login …
 ```
 
 ## Kiểm thử
@@ -57,3 +65,11 @@ Integration test bị **bỏ qua** (không giả lập) khi không có `LANDBASE
 ## Nguyên tắc không đổi
 Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự giả định quy tắc pháp lý/kế toán/tài chính (quy tắc chưa cấu hình ⇒
 `RULE_NOT_CONFIGURED`, không có giá trị mặc định) · không dữ liệu giả thay nghiệp vụ · thay đổi production rủi ro cao phải được duyệt trước.
+
+## Hạn chế đã biết (sẽ làm ở các sprint sau)
+- Chưa có MFA/passkey, quên mật khẩu, cổng khách hàng/đại lý (route đã bị chặn theo `UserType`).
+- Quyền và pháp nhân được đọc từ CSDL **mỗi request** (thu hồi có hiệu lực ngay) – chưa có cache Redis (05 §3.6).
+- Scope Resolver (lọc dữ liệu theo dự án/phân khu/kênh/chủ sở hữu, 05 §3.3–3.5) làm cùng module nghiệp vụ đầu tiên (E1) vì cần neo thực thể;
+  hiện ScopeJson đã được kiểm tra hợp lệ khi gán và lưu.
+- Gán vai trò có quyền mức C chưa đi qua workflow duyệt `ROLE_ASSIGNMENT` (chờ Workflow engine); hiện bắt buộc step-up + SoD #15 + audit.
+- Idempotency-Key, ETag/RowVersion, OpenTelemetry, giới hạn tần suất phân tán – chưa làm.

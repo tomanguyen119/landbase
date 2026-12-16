@@ -10,6 +10,7 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<IBusinessRules, BusinessRuleService>();
         services.AddScoped<RuleAdministration>();
         services.AddScoped<RuleDefinitionRegistrar>();
+        services.AddScoped<RuleQueries>();
         return services;
     }
 }

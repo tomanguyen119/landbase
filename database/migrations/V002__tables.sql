@@ -34,6 +34,7 @@ CREATE TABLE [core].[AppUser] (
     [LockoutEndAt] datetime2(3) NULL,
     [LastLoginAt] datetime2(3) NULL,
     [MustChangePassword] bit NOT NULL CONSTRAINT [DF_core_AppUser_MustChangePassword] DEFAULT (0),
+    [PasswordChangedAt] datetime2(3) NULL,
     [SecurityStamp] uniqueidentifier NOT NULL CONSTRAINT [DF_core_AppUser_SecurityStamp] DEFAULT (newid()),
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_AppUser_Status] DEFAULT ('ACTIVE'),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AppUser_CreatedAt] DEFAULT (sysutcdatetime()),
@@ -46,6 +47,32 @@ CREATE TABLE [core].[AppUser] (
     CONSTRAINT [CK_core_AppUser_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE')),
     CONSTRAINT [CK_core_AppUser_1] CHECK (UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL),
     CONSTRAINT [CK_core_AppUser_2] CHECK (UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'core.UserSession', N'U') IS NULL
+CREATE TABLE [core].[UserSession] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_UserSession] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [UserId] bigint NOT NULL,
+    [RefreshTokenHash] varbinary(32) NOT NULL,
+    [PreviousTokenHash] varbinary(32) NULL,
+    [RefreshExpiresAt] datetime2(3) NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_UserSession_Status] DEFAULT ('ACTIVE'),
+    [SecurityStamp] uniqueidentifier NOT NULL,
+    [StepUpUntil] datetime2(3) NULL,
+    [LastSeenAt] datetime2(3) NULL,
+    [RotatedAt] datetime2(3) NULL,
+    [RevokedAt] datetime2(3) NULL,
+    [RevokeReason] nvarchar(100) NULL,
+    [IpAddress] nvarchar(64) NULL,
+    [UserAgent] nvarchar(300) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_UserSession_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_UserSession_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_UserSession_Status] CHECK ([Status] IN (N'ACTIVE', N'REVOKED'))
 );
 GO
 IF OBJECT_ID(N'core.LegalEntity', N'U') IS NULL
@@ -138,7 +165,10 @@ CREATE TABLE [core].[Permission] (
     [ModuleCode] nvarchar(50) NOT NULL,
     [Risk] nvarchar(30) NOT NULL CONSTRAINT [DF_core_Permission_Risk] DEFAULT ('NORMAL'),
     [RequiresStepUp] bit NOT NULL CONSTRAINT [DF_core_Permission_RequiresStepUp] DEFAULT (0),
+    [AllowedUserTypes] nvarchar(100) NOT NULL CONSTRAINT [DF_core_Permission_AllowedUserTypes] DEFAULT ('INTERNAL,SYSTEM'),
+    [HumanOnly] bit NOT NULL CONSTRAINT [DF_core_Permission_HumanOnly] DEFAULT (0),
     [Description] nvarchar(500) NULL,
+    [RegisteredAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_Permission_RegisteredAt] DEFAULT (sysutcdatetime()),
     CONSTRAINT [CK_core_Permission_Risk] CHECK ([Risk] IN (N'NORMAL', N'SENSITIVE', N'CRITICAL'))
 );
 GO

@@ -1,0 +1,128 @@
+using Dapper;
+using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
+using LandBase.SharedKernel;
+
+namespace LandBase.Platform.Identity;
+
+public sealed record CreateUserRequest(string UserName, string Email, string FullName, string? Phone, string InitialPassword,
+    IReadOnlyList<long> LegalEntityIds, long? DefaultLegalEntityId);
+public sealed record UserDto(long Id, string UserName, string Email, string FullName, string UserType, bool IsTenantAdmin, bool IsLocked, string Status,
+    bool MustChangePassword, DateTime? LastLoginAt);
+
+/// <summary>
+/// Internal users of the tenant (06 §3.2). core.AppUser is outside row-level security (identity table), so every statement here filters
+/// on the caller's tenant explicitly. A new user must change the initial password at first login.
+/// </summary>
+public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IAuditLog audit, PasswordService passwords)
+    : RepositoryBase(db)
+{
+    public async Task<IReadOnlyList<UserDto>> ListAsync()
+    {
+        permissions.Ensure(PlatformPermissions.UserView);
+        return (await QueryAsync<UserDto>("""
+            SELECT Id, UserName, Email, FullName, UserType, IsTenantAdmin, IsLocked, Status, MustChangePassword, LastLoginAt
+            FROM core.AppUser WHERE TenantId = @TenantId AND IsDeleted = 0 AND UserType <> 'SYSTEM' ORDER BY UserName;
+            """, new { me.TenantId })).ToList();
+    }
+
+    public async Task<long> CreateAsync(CreateUserRequest req, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.UserManage);
+        if (string.IsNullOrWhiteSpace(req.UserName) || req.UserName.Length > 100 || !req.UserName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-'))
+            throw ValidationException.For("userName", "Tên đăng nhập 1–100 ký tự: chữ, số, '.', '_', '-'.");
+        if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@') || req.Email.Length > 255) throw ValidationException.For("email", "Email không hợp lệ.");
+        if (string.IsNullOrWhiteSpace(req.FullName)) throw ValidationException.For("fullName", "Bắt buộc nhập.");
+        if (req.DefaultLegalEntityId is { } d && !req.LegalEntityIds.Contains(d))
+            throw ValidationException.For("defaultLegalEntityId", "Pháp nhân mặc định phải nằm trong danh sách pháp nhân.");
+        passwords.EnsurePolicy(req.InitialPassword, req.UserName);
+        var les = req.LegalEntityIds.Distinct().ToList();
+
+        return await Db.InTransactionAsync(async () =>
+        {
+            var normalizedEmail = req.Email.Trim().ToUpperInvariant();
+            if (await ScalarAsync<int>("""
+                    SELECT COUNT(*) FROM core.AppUser WITH (UPDLOCK, HOLDLOCK)
+                    WHERE TenantId = @TenantId AND IsDeleted = 0 AND (UserName = @UserName OR NormalizedEmail = @normalizedEmail);
+                    """, new { me.TenantId, req.UserName, normalizedEmail }) > 0)
+                throw new ConflictException("Tên đăng nhập hoặc email đã được dùng.", "CORE_USER_DUPLICATE");
+            if (les.Count > 0 && await ScalarAsync<int>("SELECT COUNT(*) FROM core.LegalEntity WHERE Id IN @les AND IsDeleted = 0", new { les }) != les.Count)
+                throw ValidationException.For("legalEntityIds", "Có pháp nhân không tồn tại.");
+
+            var id = await ScalarAsync<long>("""
+                INSERT core.AppUser (TenantId, UserName, Email, NormalizedEmail, PasswordHash, FullName, Phone, UserType, MustChangePassword, CreatedBy)
+                OUTPUT inserted.Id VALUES (@TenantId, @UserName, @Email, @normalizedEmail, @Hash, @FullName, @Phone, 'INTERNAL', 1, @UserId);
+                """, new { me.TenantId, req.UserName, Email = req.Email.Trim(), normalizedEmail, Hash = passwords.Hash(req.InitialPassword), req.FullName,
+                           req.Phone, me.UserId });
+            foreach (var le in les)
+                await ExecAsync("""
+                    INSERT core.UserLegalEntity (TenantId, UserId, LegalEntityId, IsDefault, CreatedBy) VALUES (@TenantId, @NewUserId, @Le, @IsDefault, @UserId);
+                    """, new { me.TenantId, NewUserId = id, Le = le, IsDefault = le == req.DefaultLegalEntityId, me.UserId });
+            await audit.WriteAsync("CREATE", "core.AppUser", id, null, new { req.UserName, req.Email, req.FullName, LegalEntityIds = les,
+                req.DefaultLegalEntityId }, null, ct);
+            return id;
+        }, ct: ct);
+    }
+
+    /// <summary>Locks or unlocks a user. Locking rotates the security stamp: every session and access token of that user stops at once.</summary>
+    public async Task SetLockedAsync(long userId, bool locked, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.UserManage);
+        if (userId == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Không được tự khóa/mở khóa tài khoản của chính mình.");
+        await Db.InTransactionAsync(async () =>
+        {
+            var n = await ExecAsync("""
+                UPDATE core.AppUser SET IsLocked = @locked, SecurityStamp = CASE WHEN @locked = 1 THEN NEWID() ELSE SecurityStamp END,
+                       FailedLoginCount = 0, LockoutEndAt = NULL, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @TargetUserId AND TenantId = @TenantId AND IsDeleted = 0 AND UserType <> 'SYSTEM';
+                UPDATE core.UserSession SET Status = 'REVOKED', RevokedAt = SYSUTCDATETIME(), RevokeReason = 'USER_LOCKED'
+                WHERE @locked = 1 AND UserId = @TargetUserId AND TenantId = @TenantId AND Status = 'ACTIVE';
+                """, new { TargetUserId = userId, locked, me.UserId, me.TenantId });
+            if (n == 0) throw new NotFoundException("Người dùng", userId);
+            await audit.WriteAsync(locked ? "LOCK" : "UNLOCK", "core.AppUser", userId, null, null, null, ct);
+        }, ct: ct);
+    }
+}
+
+/// <summary>
+/// Creates the first tenant and its administrator (run once by LandBase.Migrator --bootstrap with values from the environment / secret store).
+/// The administrator only has platform administration rights (05 §1 principle 4) and must change the password at first login.
+/// No business data (legal entities, roles, rules) is created: those are real decisions of the customer.
+/// </summary>
+public sealed class TenantBootstrapper(DbSessionFactory sessions, PasswordService passwords)
+{
+    public sealed record Request(string TenantCode, string TenantName, string AdminUserName, string AdminEmail, string AdminFullName, string AdminPassword);
+
+    /// <returns>false when the tenant already exists (nothing changed).</returns>
+    public async Task<bool> RunAsync(Request r, string connectionString, CancellationToken ct = default)
+    {
+        passwords.EnsurePolicy(r.AdminPassword, r.AdminUserName);
+        await using (var check = sessions.Open(new DataContext(), connectionString))
+        {
+            if (await check.Connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.Tenant WHERE TenantCode = @TenantCode", new { r.TenantCode }) > 0)
+                return false;
+        }
+        long tenantId, userId;
+        await using (var db = sessions.Open(new DataContext(), connectionString))
+        {
+            (tenantId, userId) = await db.InTransactionAsync(async () =>
+            {
+                var t = await db.Connection.ExecuteScalarAsync<long>(
+                    "INSERT core.Tenant (TenantCode, TenantName) OUTPUT inserted.Id VALUES (@TenantCode, @TenantName)", r, db.Transaction);
+                var u = await db.Connection.ExecuteScalarAsync<long>("""
+                    INSERT core.AppUser (TenantId, UserName, Email, NormalizedEmail, PasswordHash, FullName, UserType, IsTenantAdmin, MustChangePassword)
+                    OUTPUT inserted.Id VALUES (@t, @AdminUserName, @AdminEmail, UPPER(@AdminEmail), @Hash, @AdminFullName, 'INTERNAL', 1, 1);
+                    """, new { t, r.AdminUserName, r.AdminEmail, Hash = passwords.Hash(r.AdminPassword), r.AdminFullName }, db.Transaction);
+                return (t, u);
+            }, ct: ct);
+        }
+        await using (var db = sessions.Open(new DataContext { TenantId = tenantId, UserId = userId, CorrelationId = "bootstrap" }, connectionString))
+            await new AuditWriter(db, new Fixed(db.Context)).WriteAsync("BOOTSTRAP", "core.Tenant", tenantId, null, new { r.TenantCode, r.AdminUserName }, ct: ct);
+        return true;
+    }
+
+    private sealed class Fixed(DataContext c) : IDataContextAccessor
+    {
+        public DataContext Current => c;
+    }
+}

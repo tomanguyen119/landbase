@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.Identity\LandBase.Platform.Identity.csproj" />
   </ItemGroup>
 </Project>

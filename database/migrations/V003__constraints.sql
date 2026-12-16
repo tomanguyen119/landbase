@@ -13,6 +13,14 @@ IF OBJECT_ID(N'core.FK_core_AppUser_UpdatedBy', N'F') IS NULL ALTER TABLE [core]
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_AppUser_1' AND object_id = OBJECT_ID(N'core.AppUser')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_AppUser_1] ON [core].[AppUser] ([TenantId], [UserName]) WHERE IsDeleted = 0;
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_AppUser_2' AND object_id = OBJECT_ID(N'core.AppUser')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_AppUser_2] ON [core].[AppUser] ([TenantId], [NormalizedEmail]) WHERE IsDeleted = 0;
 GO
+IF OBJECT_ID(N'core.FK_core_UserSession_TenantId', N'F') IS NULL ALTER TABLE [core].[UserSession] ADD CONSTRAINT [FK_core_UserSession_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_UserSession_UserId', N'F') IS NULL ALTER TABLE [core].[UserSession] ADD CONSTRAINT [FK_core_UserSession_UserId] FOREIGN KEY ([UserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_UserSession_CreatedBy', N'F') IS NULL ALTER TABLE [core].[UserSession] ADD CONSTRAINT [FK_core_UserSession_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_UserSession_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[UserSession] ADD CONSTRAINT [FK_core_UserSession_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_UserSession_1' AND object_id = OBJECT_ID(N'core.UserSession')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_UserSession_1] ON [core].[UserSession] ([RefreshTokenHash]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_UserSession_1' AND object_id = OBJECT_ID(N'core.UserSession')) CREATE NONCLUSTERED INDEX [IX_core_UserSession_1] ON [core].[UserSession] ([PreviousTokenHash]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_UserSession_2' AND object_id = OBJECT_ID(N'core.UserSession')) CREATE NONCLUSTERED INDEX [IX_core_UserSession_2] ON [core].[UserSession] ([UserId], [Status]);
+GO
 IF OBJECT_ID(N'core.FK_core_LegalEntity_TenantId', N'F') IS NULL ALTER TABLE [core].[LegalEntity] ADD CONSTRAINT [FK_core_LegalEntity_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'core.FK_core_LegalEntity_CreatedBy', N'F') IS NULL ALTER TABLE [core].[LegalEntity] ADD CONSTRAINT [FK_core_LegalEntity_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'core.FK_core_LegalEntity_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[LegalEntity] ADD CONSTRAINT [FK_core_LegalEntity_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);

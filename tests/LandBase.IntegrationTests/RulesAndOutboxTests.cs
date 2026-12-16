@@ -47,7 +47,7 @@ public sealed class BusinessRuleTests(SqlFixture db)
     {
         var acc = new ScopedDataContextAccessor();
         acc.Set(c);
-        return new RuleAdministration(s, acc, new AllowAllPermissions());
+        return new RuleAdministration(s, acc, new AllowAllPermissions(), new AuditWriter(s, acc));
     }
 
     private async Task<ResolvedRule?> ResolveAsync(string code, RuleScope scope, DateOnly date, DataContext? ctx = null)
@@ -80,7 +80,7 @@ public sealed class BusinessRuleTests(SqlFixture db)
         Assert.Null(await ResolveAsync(code, new(S.Le1), D));
 
         await using (var s = db.Session(Maker))
-            await Assert.ThrowsAsync<ForbiddenException>(() => Admin(s, Maker).ApproveAsync(id));
+            Assert.Equal("SELF_APPROVAL_FORBIDDEN", (await Assert.ThrowsAsync<BusinessRuleException>(() => Admin(s, Maker).ApproveAsync(id))).Code);
 
         await ApproveAsync(id);
         var r = await ResolveAsync(code, new(S.Le1), D);

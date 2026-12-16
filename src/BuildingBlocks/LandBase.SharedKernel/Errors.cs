@@ -56,3 +56,16 @@ public sealed class RuleNotConfiguredException(string ruleCode, DateOnly busines
 /// <summary>An external dependency failed; nothing was changed.</summary>
 public sealed class UpstreamException(string code, string message)
     : AppException(code, message, 503);
+
+/// <summary>The permission needs a recent re-authentication (05 §5.3). The client calls POST /api/v1/security/step-up and retries.</summary>
+public sealed class StepUpRequiredException(string permissionCode)
+    : AppException("STEP_UP_REQUIRED", "Thao tác này cần xác thực lại.", 403,
+        new Dictionary<string, string[]> { ["permission"] = [permissionCode] });
+
+/// <summary>A 403 with a specific code (USER_TYPE_FORBIDDEN, LEGAL_ENTITY_FORBIDDEN, PASSWORD_CHANGE_REQUIRED, AUTH_ACCOUNT_LOCKED…).</summary>
+public sealed class AccessDeniedException(string code, string message)
+    : AppException(code, message, 403);
+
+/// <summary>A 401 with a specific code (AUTH_INVALID_CREDENTIALS, AUTH_REFRESH_REUSED…). Never says which part was wrong.</summary>
+public sealed class AuthenticationFailedException(string code, string message)
+    : AppException(code, message, 401);

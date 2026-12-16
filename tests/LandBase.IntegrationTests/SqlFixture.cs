@@ -68,8 +68,13 @@ public sealed class SqlFixture : IAsyncLifetime
         return new DbSession(Options(connectionString), accessor);
     }
 
+    private ApiFactory? _api;
+    /// <summary>The API host on this database, created on first use and shared by the collection.</summary>
+    public ApiFactory Api => _api ??= new ApiFactory(this);
+
     public async Task DisposeAsync()
     {
+        if (_api is not null) await _api.DisposeAsync();
         if (!Available) return;
         SqlConnection.ClearAllPools();
         await using var master = new SqlConnection(new SqlConnectionStringBuilder(_admin) { InitialCatalog = "master" }.ConnectionString);

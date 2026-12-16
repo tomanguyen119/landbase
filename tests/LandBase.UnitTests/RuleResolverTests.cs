@@ -70,7 +70,8 @@ public sealed class RuleResolverTests
     public void Scope_dimensions_must_be_allowed_by_the_definition()
     {
         RuleAdministration.EnsureScopeAllowed("LEGAL_ENTITY", new RuleScope(1));
-        Assert.Throws<ValidationException>(() => RuleAdministration.EnsureScopeAllowed("LEGAL_ENTITY", new RuleScope(1, ProjectId: 2)));
-        Assert.Throws<ValidationException>(() => RuleAdministration.EnsureScopeAllowed("", new RuleScope(TransactionKind: "X")));
+        Assert.Equal("RULE_SCOPE_NOT_ALLOWED",
+            Assert.Throws<BusinessRuleException>(() => RuleAdministration.EnsureScopeAllowed("LEGAL_ENTITY", new RuleScope(1, ProjectId: 2))).Code);
+        Assert.Throws<BusinessRuleException>(() => RuleAdministration.EnsureScopeAllowed("", new RuleScope(TransactionKind: "X")));
     }
 }

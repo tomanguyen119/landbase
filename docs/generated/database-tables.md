@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 17 bảng · 54 khóa ngoại · 33 unique/index · 32 CHECK · 13 bảng có RLS
+**Tổng quan:** 18 bảng · 58 khóa ngoại · 36 unique/index · 33 CHECK · 13 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -41,6 +41,7 @@ Người dùng (nội bộ, đại lý, khách hàng, nhà cung cấp, danh tín
 | LockoutEndAt | datetime2(3) | ✓ |  |  |
 | LastLoginAt | datetime2(3) | ✓ |  |  |
 | MustChangePassword | bit |  | 0 |  |
+| PasswordChangedAt | datetime2(3) | ✓ |  |  |
 | SecurityStamp | uniqueidentifier |  | newid() |  |
 | Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
@@ -53,6 +54,35 @@ Người dùng (nội bộ, đại lý, khách hàng, nhà cung cấp, danh tín
 **Unique:** (TenantId, UserName); (TenantId, NormalizedEmail)
 
 **Check:** `UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL`; `UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL`
+
+### `core.UserSession` <sub>ten</sub>
+Phiên đăng nhập: refresh token xoay vòng (lưu băm), phát hiện dùng lại, step-up, thu hồi. RLS: miễn trừ – Refresh token được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| UserId | bigint |  |  | → `core.AppUser` |
+| RefreshTokenHash | varbinary(32) |  |  |  |
+| PreviousTokenHash | varbinary(32) | ✓ |  |  |
+| RefreshExpiresAt | datetime2(3) |  |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · REVOKED |
+| SecurityStamp | uniqueidentifier |  |  |  |
+| StepUpUntil | datetime2(3) | ✓ |  |  |
+| LastSeenAt | datetime2(3) | ✓ |  |  |
+| RotatedAt | datetime2(3) | ✓ |  |  |
+| RevokedAt | datetime2(3) | ✓ |  |  |
+| RevokeReason | nvarchar(100) | ✓ |  |  |
+| IpAddress | nvarchar(64) | ✓ |  |  |
+| UserAgent | nvarchar(300) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (RefreshTokenHash)
 
 ### `core.LegalEntity` <sub>ten</sub>
 Pháp nhân (thay core.Company của ConBase). RLS: tenant.
@@ -155,7 +185,10 @@ Danh mục quyền {schema}.{resource}.{action} – do module đăng ký (05 §7
 | ModuleCode | nvarchar(50) |  |  |  |
 | Risk | nvarchar(30) |  | 'NORMAL' | NORMAL · SENSITIVE · CRITICAL |
 | RequiresStepUp | bit |  | 0 |  |
+| AllowedUserTypes | nvarchar(100) |  | 'INTERNAL,SYSTEM' |  |
+| HumanOnly | bit |  | 0 |  |
 | Description | nvarchar(500) | ✓ |  |  |
+| RegisteredAt | datetime2(3) |  | sysutcdatetime() |  |
 
 **Unique:** (PermissionCode)
 

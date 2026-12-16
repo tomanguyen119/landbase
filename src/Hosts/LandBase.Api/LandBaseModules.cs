@@ -20,6 +20,8 @@ internal static class PlatformModule
 {
     public static void Register(IModuleRegistry registry)
     {
+        foreach (var p in PlatformPermissions.All()) registry.AddPermission(p);
+
         // Rule definitions of the platform itself. Values must be configured per tenant and approved (no default, ADR-005).
         registry.AddRuleDefinition(new BusinessRuleDefinition(
             RuleCode: "PRICE_ROUNDING", Category: "ACCOUNTING", Name: "Quy tắc làm tròn tiền",

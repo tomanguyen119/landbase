@@ -32,6 +32,9 @@ public sealed class DbSession(DatabaseOptions options, IDataContextAccessor cont
 
     public IDbTransaction? Transaction => _transaction;
 
+    /// <summary>The data context this session writes to SESSION_CONTEXT.</summary>
+    public DataContext Context => contextAccessor.Current;
+
     public async Task<T> InTransactionAsync<T>(Func<Task<T>> work, IsolationLevel isolation = IsolationLevel.ReadCommitted, CancellationToken ct = default)
     {
         if (_transaction is not null) return await work();

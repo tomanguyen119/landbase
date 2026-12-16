@@ -249,6 +249,7 @@ Chỉ tiêu tương ứng: `07-METRIC-DICTIONARY.md`.
 
 | Ngày | Phiên bản | Nội dung |
 |---|---|---|
+| 16/12/2026 | 0.3 (Phase 3 sprint 2) | `core.UserSession` (thay `sec.UserSession` của ConBase; miễn RLS vì refresh token được tra trước khi biết tenant, chỉ Platform.Identity truy vấn): refresh token lưu băm SHA-256, xoay vòng một hàng/phiên với `PreviousTokenHash` để phát hiện dùng lại, `StepUpUntil`, `SecurityStamp`. `core.Permission` thêm `AllowedUserTypes`, `HumanOnly`, `RegisteredAt` (05 §2, §9 #19). `core.AppUser` thêm `PasswordChangedAt` |
 | 16/12/2026 | 0.2b | Theo rà soát 05/07: `crm.CustomerProjectLink`; sao chép cột neo phạm vi (`LegalEntityId`, `ProjectId`, `SubdivisionId`, `SalesUserId`, `AgencyPartnerId`) xuống `ctr.Contract`, `col.PaymentSchedule`, `col.Installment`, `col.InstallmentAllocation` để RLS theo pháp nhân áp được trên bảng tiền (bảng `line` có cột neo được áp policy như `biz`); `Contract.ContractKind` thành enum. Quy ước: mọi bảng có nhãn "người lập ≠ người duyệt" (PriceListVersion, SalesPolicy, PaymentPlanTemplate, BusinessRuleVersion, ContractTemplate) có CHECK `ApprovedBy <> CreatedBy` |
 | 16/12/2026 | 0.2 | Thay `Property.SalesStatus`/`ConstructionStatus` đơn bằng 7 chiều (doc 10); thêm `QUEUED`, `DealGroupId` cho Transaction; `GraceDays`, `PrincipalExVat`, `VatAmount` cho Installment; cột chấp nhận báo giá; `EmailMasked`/SLA lead; `ReceiptChannel`; bảng `core.IdempotencyRecord`, `core.Operation`, `crm.LeadSource`; mã quy tắc mới. Theo rà soát chéo các tài liệu 03, 06, 09, 10 |
 
