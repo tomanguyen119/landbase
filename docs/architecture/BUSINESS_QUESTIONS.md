@@ -1,0 +1,79 @@
+# BUSINESS_QUESTIONS – Câu hỏi nghiệp vụ & quyết định cần phê duyệt
+
+> Phase 1 – Deep Analysis · Phiên bản 0.1 · 16/12/2026
+> Theo §13 của master prompt: **không tự giả định các quy tắc quan trọng về pháp lý, kế toán, tài chính**. Mỗi câu dưới đây
+> phải có người có thẩm quyền trả lời và ký xác nhận trước khi lập trình phần liên quan. Phần "Giả định tạm" chỉ dùng cho thiết kế,
+> mọi giá trị đều được tham số hóa để đổi được mà không sửa mã.
+>
+> Mức độ: **Chặn** = phải trả lời trước Phase 2 của module liên quan · **Cao** = trước Phase 4 của module · **TB** = trước go-live.
+
+## A. Quyết định kiến trúc (Decision log)
+
+| ID | Quyết định | Đề xuất của đội | Người duyệt | Mức |
+|---|---|---|---|---|
+| D-01 | Phương án xây dựng LandBase: P1 greenfield / P2 thêm vào ConBase / **P3 fork có kiểm soát nền tảng ConBase + modular hóa** / P4 trích Base Platform dùng chung | **P3 ngay**, chuẩn bị P4 sau khi ổn định (SYSTEM_ANALYSIS §4) | Chủ sản phẩm / CTO | **Chặn** |
+| D-02 | Mô hình triển khai: SaaS đa tenant dùng chung CSDL hay mỗi doanh nghiệp một bản cài đặt riêng | Hỗ trợ cả hai (thiết kế đa tenant + RLS); bản riêng cho doanh nghiệp lớn | Chủ sản phẩm | **Chặn** |
+| D-03 | Hạ tầng: on-prem Windows/IIS (như ConBase), Linux + Docker, hay cloud (nhà cung cấp nào, đặt tại VN?) | Docker/Linux làm chuẩn, giữ khả năng IIS | CTO | Cao |
+| D-04 | Kho vector: SQL Server 2025 (VECTOR) hay CSDL vector riêng | SQL Server 2025 nếu hạ tầng cho phép, qua abstraction `IVectorStore` | CTO | Cao |
+| D-05 | Cổng đại lý & cổng khách hàng: chung một SPA (tách layout như ConBase) hay ứng dụng riêng (và app mobile native?) | Chung SPA, PWA cho mobile ở giai đoạn đầu | Chủ sản phẩm | TB |
+| D-06 | Bộ lập lịch job: tự viết có khóa phân tán hay Hangfire/Quartz | Hangfire (SQL Server storage) | Tech lead | TB |
+
+## B. Tổ chức & phạm vi
+
+| ID | Câu hỏi | Giả định tạm | Người trả lời | Mức |
+|---|---|---|---|---|
+| BQ-01 | Cấu trúc tập đoàn thực tế: số pháp nhân, công ty dự án (SPV), công ty phân phối, BQL vận hành? Có công ty niêm yết? | Holding + nhiều SPV + 1 công ty phân phối | CEO/CFO | **Chặn** |
+| BQ-02 | Dự án có hình thức hợp tác (BCC, liên doanh, góp vốn) không? Chia doanh thu/lợi nhuận/chi phí thế nào trên hệ thống? | Có thể có; dự án có 1 CĐT chính + danh sách bên hợp tác với tỷ lệ | CFO, Pháp chế | Cao |
+| BQ-03 | Doanh nghiệp dùng HRM nào (HrOnline hay khác)? Đồng bộ nhân sự/phòng ban từ đâu? | HrOnline (tích hợp có sẵn) | HCNS | TB |
+
+## C. Pháp lý dự án & điều kiện bán hàng
+
+| ID | Câu hỏi | Giả định tạm | Người trả lời | Mức |
+|---|---|---|---|---|
+| BQ-10 | Danh mục điều kiện để mở giữ chỗ / nhận đặt cọc / ký HĐ cho từng loại sản phẩm (nhà ở hình thành trong tương lai, đất nền, BĐS du lịch…) theo quy định hiện hành | Cấu hình `SalesGateRule` theo loại SP × loại giao dịch; người có thẩm quyền xác nhận từng điều kiện | Pháp chế | **Chặn** |
+| BQ-11 | Ai có thẩm quyền xác nhận "đủ điều kiện mở bán" cho phân khu? Cần mấy cấp? | Pháp chế lập, TGĐ duyệt | Pháp chế, CEO | **Chặn** |
+| BQ-12 | Có thu tiền giữ chỗ/thiện chí trước khi đủ điều kiện kinh doanh không? Nếu có thì hình thức pháp lý nào được phép? | **Không thu tiền** khi chưa đủ điều kiện; chỉ đăng ký nguyện vọng | Pháp chế | **Chặn** |
+| BQ-13 | Các loại HĐ bán đang dùng (HĐMB nhà ở, chuyển nhượng QSDĐ, thuê, thuê mua, HĐ đặt cọc, văn bản chuyển nhượng HĐ)? Mẫu HĐ hiện hành? | Cung cấp bộ mẫu | Pháp chế | Cao |
+| BQ-14 | Diện tích dùng để tính giá (thông thủy, tim tường, đất, sàn xây dựng) theo từng loại SP; công thức điều chỉnh khi chênh lệch diện tích lúc bàn giao (ngưỡng ±%) | Theo điều khoản HĐ mẫu, cấu hình theo dự án | Pháp chế, GĐKD | Cao |
+| BQ-35 | Quy định và hạn mức sở hữu của người nước ngoài áp dụng trên dự án; cách kiểm soát hạn mức theo tòa/khu | Cấu hình hạn mức theo phân khu, chặn khi vượt | Pháp chế | Cao |
+
+## D. Giá, chính sách, thu tiền
+
+| ID | Câu hỏi | Giả định tạm | Người trả lời | Mức |
+|---|---|---|---|---|
+| BQ-15 | Chính sách bán hàng: các loại chiết khấu, có cộng dồn không, thứ tự áp dụng (trước/sau VAT, trên giá có/không gồm QSDĐ), giới hạn chiết khấu theo cấp duyệt | Engine quy tắc có thứ tự, giới hạn theo cấp | GĐKD, CFO | **Chặn** |
+| BQ-16 | Trần tỷ lệ thu tiền theo pháp luật hiện hành cho từng loại giao dịch (đợt đầu, trước bàn giao, trước cấp GCN; khác biệt nếu bên bán có vốn nước ngoài) và thời điểm hiệu lực | Bảng `CapRule` có hiệu lực theo thời gian; giá trị do pháp chế nhập | Pháp chế, KTT | **Chặn** |
+| BQ-17 | Tiền đặt cọc có tính vào trần thu đợt đầu không? Phí bảo trì có nằm ngoài trần không? | Do pháp chế xác nhận | Pháp chế | **Chặn** |
+| BQ-18 | Lãi chậm thanh toán: lãi suất (cố định hay theo lãi suất ngân hàng tham chiếu), cách tính ngày, ân hạn, trần lãi; ai được miễn giảm | Theo HĐ; tham số theo dự án; miễn giảm qua workflow | Pháp chế, CFO | Cao |
+| BQ-19 | Khi mốc tiến độ đã xác nhận bị sửa/lùi: các đợt thanh toán đã đến hạn xử lý thế nào? | Không tự hủy đến hạn; tạo cảnh báo cho người xử lý | GĐ Dự án, KTT | Cao |
+| BQ-21 | Phí bảo trì 2%: thu đợt nào, tài khoản riêng, hạch toán (thu hộ), quy trình chuyển giao cho Ban quản trị | Thu theo HĐ, theo dõi như khoản thu hộ | KTT, Pháp chế | Cao |
+| BQ-30 | Quy tắc chống trùng khách hàng & ghi nhận "khách thuộc về ai" giữa Sale nội bộ và các đại lý (theo SĐT/CCCD, thời gian hiệu lực bảo vệ khách) | Ưu tiên người đăng ký trước có tương tác trong N ngày; tranh chấp do GĐKD quyết | GĐKD | **Chặn** |
+| BQ-33 | Hoa hồng đại lý: công thức, bậc, điều kiện đủ (khách thanh toán bao nhiêu %), thời điểm chi, thu hồi khi khách hủy, xuất hóa đơn | Chính sách cấu hình theo HĐ phân phối | GĐKD, KTT | Cao |
+
+## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
+
+| ID | Câu hỏi | Giả định tạm | Người trả lời | Mức |
+|---|---|---|---|---|
+| BQ-20 | Cách xác định giá đất được trừ khi tính thuế GTGT cho từng loại SP; nguồn số liệu (quyết định giá đất, tiền SDĐ đã nộp) và phân bổ cho từng SP | Bảng giá đất được trừ theo SP, do KTT duyệt | KTT, tư vấn thuế | **Chặn** |
+| BQ-22 | Cây khoản mục chi phí đầu tư chuẩn của doanh nghiệp (BUSINESS_ANALYSIS §4.1) và tiêu thức phân bổ từng khoản về sản phẩm | Theo đề xuất §4.1, KTT điều chỉnh | CFO, KTT | **Chặn** |
+| BQ-23 | Chính sách vốn hóa chi phí lãi vay vào giá trị dự án (thời gian vốn hóa, khoản vay nào) | Vốn hóa trong thời gian xây dựng theo chuẩn mực | KTT | Cao |
+| BQ-24 | Chi phí bán hàng (hoa hồng, marketing): ghi nhận chi phí kỳ phát sinh hay phân bổ theo doanh thu ghi nhận? | Theo chính sách KTT | KTT | Cao |
+| BQ-25 | Có BĐS đầu tư cho thuê/giữ lại khai thác không? Phương pháp khấu hao? | Có; đường thẳng | KTT | TB |
+| BQ-26 | Chính sách trích trước giá vốn khi bàn giao mà chi phí chưa tập hợp đủ; cách xác định giá vốn dự toán; quyết toán lại | Theo dự toán được duyệt, quyết toán khi hoàn công | KTT | **Chặn** |
+| BQ-27 | Hạch toán tiền khách trả theo tiến độ trước bàn giao (TK sử dụng), thời điểm ghi nhận doanh thu (bàn giao? cấp GCN?) theo chế độ kế toán doanh nghiệp đang áp dụng (TT99/2025?) | Ghi nhận doanh thu khi bàn giao; tiền thu trước là khách hàng trả trước | KTT | **Chặn** |
+| BQ-28 | Thời điểm lập hóa đơn GTGT với tiền thu theo tiến độ; tích hợp nhà cung cấp HĐĐT nào | Lập khi thu tiền theo tiến độ | KTT | **Chặn** |
+| BQ-29 | Tạm nộp thuế TNDN trên tiền thu BĐS: tỷ lệ, kỳ, cách bù trừ khi quyết toán theo quy định hiện hành | Tham số theo hiệu lực, KTT nhập | KTT, tư vấn thuế | Cao |
+| BQ-34 | Phạm vi hợp nhất: danh sách công ty con/liên kết, tỷ lệ sở hữu, phương pháp (hợp nhất toàn bộ/vốn chủ sở hữu), danh mục giao dịch nội bộ cần loại trừ, kỳ hợp nhất | Hợp nhất quý & năm | CFO, KTT | Cao |
+
+## F. Dữ liệu, tích hợp, vận hành
+
+| ID | Câu hỏi | Giả định tạm | Người trả lời | Mức |
+|---|---|---|---|---|
+| BQ-31 | Chính sách dữ liệu cá nhân: mẫu đồng ý, mục đích, thời hạn lưu, quy trình xóa/ẩn danh, đánh giá tác động, cán bộ phụ trách | Theo quy định hiện hành, pháp chế cung cấp mẫu | Pháp chế, DPO | **Chặn** |
+| BQ-40 | Nhà cung cấp: HĐĐT, chữ ký số (ký HĐ với khách), ký số nội bộ | Chưa chọn | CFO, CTO | Cao |
+| BQ-41 | Kênh liên lạc khách hàng: SMS brandname, Zalo OA/ZNS, email; nhà cung cấp | Zalo ZNS + email + SMS | Marketing, CSKH | Cao |
+| BQ-42 | Cần SSO với hệ thống danh tính doanh nghiệp (Microsoft Entra ID, Google Workspace)? | Chưa cần ở giai đoạn đầu | CTO | TB |
+| BQ-45 | Có được gửi dữ liệu nghiệp vụ/dữ liệu cá nhân tới nhà cung cấp AI nước ngoài không? Loại dữ liệu nào bắt buộc xử lý bằng mô hình nội bộ? Nhà cung cấp AI nào được phép? | Che PII trước khi gửi; tài liệu mật chỉ xử lý bằng mô hình nội bộ | Pháp chế, CTO | **Chặn** (cho AI) |
+| BQ-50 | Quy mô dự kiến: số pháp nhân, dự án, sản phẩm, người dùng đồng thời, đỉnh tải khi mở bán | 50 / 100 / 200.000 / 1.000 / 500 booking/phút | CEO, CTO | Cao |
+| BQ-51 | Mục tiêu RPO/RTO, yêu cầu lưu trữ dữ liệu trong nước | RPO 15', RTO 4h, dữ liệu tại VN | CTO | TB |
+| BQ-52 | Hệ thống hiện tại cần chuyển đổi dữ liệu (CRM, phần mềm kế toán, Excel giỏ hàng/công nợ)? Số dư đầu kỳ chốt ngày nào? | Có; chuyển đổi theo dự án thí điểm | CFO, CNTT | Cao |
