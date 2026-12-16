@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+    <ProjectReference Include="..\LandBase.Platform.Authorization\LandBase.Platform.Authorization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LandBase.UnitTests" />
+  </ItemGroup>
+</Project>

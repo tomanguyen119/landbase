@@ -92,6 +92,7 @@
 | BQ-50 | Quy mô dự kiến: số pháp nhân, dự án, sản phẩm, người dùng đồng thời, đỉnh tải khi mở bán | 50 / 100 / 200.000 / 1.000 / 500 booking/phút | CEO, CTO | Cao |
 | BQ-51 | Mục tiêu RPO/RTO, yêu cầu lưu trữ dữ liệu trong nước | RPO 15', RTO 4h, dữ liệu tại VN | CTO | TB |
 | BQ-52 | Hệ thống hiện tại cần chuyển đổi dữ liệu (CRM, phần mềm kế toán, Excel giỏ hàng/công nợ)? Số dư đầu kỳ chốt ngày nào? | Có; chuyển đổi theo dự án thí điểm | CFO, CNTT | Cao |
+| BQ-72 | Ai duyệt việc gán vai trò có quyền trọng yếu (duyệt quy tắc, duyệt bảng giá, quản trị người dùng…): quản trị tenant thứ hai, hay lãnh đạo (TGĐ/CFO) theo loại vai trò? Số quản trị tenant tối thiểu? Chuỗi duyệt cho từng nhóm quy tắc (pháp chế/thuế/kế toán/kinh doanh) do ai ký xác nhận? | Quản trị tenant thứ hai duyệt mọi gán vai trò mức C; tối thiểu 2 quản trị; chuỗi duyệt quy tắc theo gợi ý 03 §4 – **hệ thống không tạo sẵn chuỗi duyệt nào**, tenant phải khai báo (thiếu ⇒ `WF_NOT_CONFIGURED`) | TGĐ, KTT, Pháp chế, CNTT | Cao |
 
 ## G. Vòng đời sản phẩm, bàn giao & bảo hành (Change Request – doc 10)
 

@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Integration\LandBase.Platform.Integration.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Identity\LandBase.Platform.Identity.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Authorization\LandBase.Platform.Authorization.csproj" />
+    <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Workflow\LandBase.Platform.Workflow.csproj" />
   </ItemGroup>
 
   <ItemGroup>

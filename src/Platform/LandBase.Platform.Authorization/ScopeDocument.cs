@@ -18,6 +18,19 @@ public sealed record ScopeDocument(bool All, IReadOnlyList<long>? LegalEntityIds
     public long? SingleLegalEntityId => LegalEntityIds is [var x] ? x : null;
     public long? SingleProjectId => ProjectIds is [var x] ? x : null;
 
+    /// <summary>
+    /// Whether the scope grants its permissions on the whole of a legal entity (or, for null, on every legal entity) – the question asked
+    /// when looking for approvers. Deliberately conservative until the Scope Resolver exists (E1): a scope narrowed by any other
+    /// dimension (projects, own records, channels, …) does not count, so a project-limited approver is never picked for a company-wide document.
+    /// </summary>
+    public bool CoversWholeLegalEntity(long? legalEntityId)
+    {
+        if (All) return true;
+        if (legalEntityId is null || LegalEntityIds is null || !LegalEntityIds.Contains(legalEntityId.Value)) return false;
+        return ProjectIds is null && SubdivisionIds is null && DepartmentIds is null && SalesChannels is null && AgencyPartnerIds is null
+               && !Own && !AssignedProjects;
+    }
+
     public static ScopeDocument Parse(string json)
     {
         JsonDocument doc;

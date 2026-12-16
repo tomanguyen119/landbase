@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 18 bảng · 58 khóa ngoại · 36 unique/index · 33 CHECK · 13 bảng có RLS
+**Tổng quan:** 25 bảng · 95 khóa ngoại · 58 unique/index · 52 CHECK · 20 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -223,6 +223,9 @@ Gán vai trò kèm phạm vi dữ liệu đa chiều ScopeJson (05 §3). RLS: te
 | ScopeProjectId | bigint | ✓ |  |  |
 | ValidFrom | date | ✓ |  |  |
 | ValidTo | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | PENDING_APPROVAL · ACTIVE · REJECTED · CANCELLED |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -230,7 +233,7 @@ Gán vai trò kèm phạm vi dữ liệu đa chiều ScopeJson (05 §3). RLS: te
 | IsDeleted | bit |  | 0 |  |
 | RowVersion | rowversion |  |  |  |
 
-**Check:** `ValidTo IS NULL OR ValidFrom IS NULL OR ValidTo >= ValidFrom`
+**Check:** `ValidTo IS NULL OR ValidFrom IS NULL OR ValidTo >= ValidFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> UserId`
 
 ### `core.SigningAuthority` <sub>biz</sub>
 Thẩm quyền ký chứng từ của pháp nhân. RLS: tenant + pháp nhân.
@@ -388,6 +391,27 @@ Nhật ký thao tác + dữ liệu trước/sau thay đổi. RLS: tenant.
 | CorrelationId | nvarchar(64) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
+### `core.Notification` <sub>ten</sub>
+Thông báo trong ứng dụng cho từng người dùng (ghi cùng transaction nghiệp vụ). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| UserId | bigint |  |  | → `core.AppUser` |
+| Category | nvarchar(50) |  |  |  |
+| Title | nvarchar(300) |  |  |  |
+| Body | nvarchar(2000) | ✓ |  |  |
+| EntityType | nvarchar(100) | ✓ |  |  |
+| EntityId | bigint | ✓ |  |  |
+| ReadAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
 ### `core.IdempotencyRecord` <sub>ten</sub>
 Khóa Idempotency-Key của API, ghi cùng transaction với thay đổi nghiệp vụ (06 §1). RLS: tenant.
 
@@ -411,3 +435,149 @@ Khóa Idempotency-Key của API, ghi cùng transaction với thay đổi nghiệ
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (TenantId, UserId, IdemKey)
+
+## `wf` – Nền tảng: workflow phê duyệt (định nghĩa có phiên bản, nhiệm vụ, ủy quyền) (đợt F)
+
+### `wf.WorkflowDefinition` <sub>ten</sub>
+Định nghĩa chuỗi duyệt theo loại chứng từ, biến thể, pháp nhân, khoảng giá trị; lưu = phiên bản mới. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| WorkflowCode | nvarchar(50) |  |  |  |
+| WorkflowName | nvarchar(255) |  |  |  |
+| DocumentType | nvarchar(50) |  |  |  |
+| Variant | nvarchar(50) | ✓ |  |  |
+| LegalEntityId | bigint | ✓ |  | → `core.LegalEntity` |
+| MinAmount | decimal(19,4) | ✓ |  |  |
+| MaxAmount | decimal(19,4) | ✓ |  |  |
+| Priority | int |  | 0 |  |
+| VersionNo | int |  |  |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, WorkflowCode, VersionNo)
+
+**Check:** `MinAmount IS NULL OR MaxAmount IS NULL OR MaxAmount >= MinAmount`; `VersionNo > 0`; `Priority BETWEEN 0 AND 1000`
+
+### `wf.WorkflowStep` <sub>line</sub>
+Bước duyệt: tuần tự theo StepNo; nhiều người duyệt song song trong một bước (ANY/ALL). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DefinitionId | bigint |  |  | → `wf.WorkflowDefinition` |
+| StepNo | int |  |  |  |
+| StepName | nvarchar(255) |  |  |  |
+| ApprovalMode | nvarchar(30) |  | 'ANY' | ANY · ALL |
+| ApproverType | nvarchar(30) |  |  | ROLE · USER · TENANT_ADMIN |
+| ApproverRoleId | bigint | ✓ |  | → `core.Role` |
+| ApproverUserId | bigint | ✓ |  | → `core.AppUser` |
+| MinAmount | decimal(19,4) | ✓ |  |  |
+| SlaHours | int | ✓ |  |  |
+| AllowDelegate | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (DefinitionId, StepNo)
+
+**Check:** `ApproverType <> 'ROLE' OR ApproverRoleId IS NOT NULL`; `ApproverType <> 'USER' OR ApproverUserId IS NOT NULL`; `StepNo > 0`; `SlaHours IS NULL OR SlaHours > 0`
+
+### `wf.WorkflowInstance` <sub>ten</sub>
+Một lần trình duyệt một chứng từ; giữ định nghĩa đã chọn lúc trình. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DefinitionId | bigint |  |  | → `wf.WorkflowDefinition` |
+| DocumentType | nvarchar(50) |  |  |  |
+| DocumentId | bigint |  |  |  |
+| DocumentNo | nvarchar(50) | ✓ |  |  |
+| Title | nvarchar(300) |  |  |  |
+| Amount | decimal(19,4) | ✓ |  |  |
+| LegalEntityId | bigint | ✓ |  | → `core.LegalEntity` |
+| Variant | nvarchar(50) | ✓ |  |  |
+| ExcludedUserIdsJson | nvarchar(max) | ✓ |  | JSON |
+| CurrentStepNo | int |  | 0 |  |
+| SubmittedBy | bigint |  |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) |  |  |  |
+| CompletedAt | datetime2(3) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PENDING' | PENDING · APPROVED · REJECTED · RETURNED · CANCELLED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, DocumentType, DocumentId) WHERE IsDeleted = 0 AND Status = 'PENDING'
+
+### `wf.WorkflowTask` <sub>line</sub>
+Nhiệm vụ duyệt của từng người. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| InstanceId | bigint |  |  | → `wf.WorkflowInstance` |
+| StepId | bigint |  |  | → `wf.WorkflowStep` |
+| StepNo | int |  |  |  |
+| AssigneeUserId | bigint |  |  | → `core.AppUser` |
+| DelegatedFromUserId | bigint | ✓ |  | → `core.AppUser` |
+| DueAt | datetime2(3) | ✓ |  |  |
+| ActedAt | datetime2(3) | ✓ |  |  |
+| Comment | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PENDING' | PENDING · APPROVED · REJECTED · RETURNED · DELEGATED · SKIPPED · CANCELLED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+### `wf.WorkflowHistory` <sub>log</sub>
+Lịch sử phê duyệt (chỉ ghi thêm). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| InstanceId | bigint |  |  | → `wf.WorkflowInstance` |
+| TaskId | bigint | ✓ |  | → `wf.WorkflowTask` |
+| Action | nvarchar(30) |  |  | SUBMIT · APPROVE · REJECT · RETURN · DELEGATE · CANCEL · WITHDRAW · COMPLETE |
+| ActorUserId | bigint | ✓ |  | → `core.AppUser` |
+| Comment | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `wf.ApprovalDelegation` <sub>ten</sub>
+Ủy quyền duyệt theo thời gian (vắng mặt). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| FromUserId | bigint |  |  | → `core.AppUser` |
+| ToUserId | bigint |  |  | → `core.AppUser` |
+| DocumentType | nvarchar(50) | ✓ |  |  |
+| StartDate | date |  |  |  |
+| EndDate | date |  |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · CANCELLED |
+| Reason | nvarchar(500) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `EndDate >= StartDate`; `FromUserId <> ToUserId`

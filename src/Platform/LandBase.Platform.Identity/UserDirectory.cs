@@ -9,4 +9,20 @@ public sealed class UserDirectory(IDbSession db, IDataContextAccessor ctx) : Rep
     public Task<string?> GetUserTypeAsync(long userId, CancellationToken ct = default) =>
         FirstAsync<string?>("SELECT UserType FROM core.AppUser WHERE Id = @TargetUserId AND TenantId = @TenantId AND IsDeleted = 0",
             new { TargetUserId = userId, ctx.Current.TenantId });
+
+    public async Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(IReadOnlyCollection<long> userIds, CancellationToken ct = default)
+    {
+        if (userIds.Count == 0) return [];
+        return (await QueryAsync<DirectoryUser>("""
+            SELECT Id, UserName, FullName, UserType, IsTenantAdmin,
+                   CAST(CASE WHEN Status = 'ACTIVE' AND IsLocked = 0 THEN 1 ELSE 0 END AS bit) AS IsActive
+            FROM core.AppUser WHERE Id IN @Ids AND TenantId = @TenantId AND IsDeleted = 0;
+            """, new { Ids = userIds.Distinct().ToArray(), ctx.Current.TenantId })).ToList();
+    }
+
+    public async Task<IReadOnlyList<long>> ListTenantAdminsAsync(CancellationToken ct = default) =>
+        (await QueryAsync<long>("""
+            SELECT Id FROM core.AppUser
+            WHERE TenantId = @TenantId AND IsDeleted = 0 AND IsTenantAdmin = 1 AND UserType = 'INTERNAL' AND Status = 'ACTIVE' AND IsLocked = 0;
+            """, new { ctx.Current.TenantId })).ToList();
 }

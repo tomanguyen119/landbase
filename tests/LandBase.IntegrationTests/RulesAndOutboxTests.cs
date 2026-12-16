@@ -47,7 +47,7 @@ public sealed class BusinessRuleTests(SqlFixture db)
     {
         var acc = new ScopedDataContextAccessor();
         acc.Set(c);
-        return new RuleAdministration(s, acc, new AllowAllPermissions(), new AuditWriter(s, acc));
+        return new RuleAdministration(s, acc, new AllowAllPermissions(), new AuditWriter(s, acc), new InlineWorkflow(s, acc));
     }
 
     private async Task<ResolvedRule?> ResolveAsync(string code, RuleScope scope, DateOnly date, DataContext? ctx = null)

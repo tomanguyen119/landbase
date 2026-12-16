@@ -8,6 +8,8 @@
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Authorization\LandBase.Platform.Authorization.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Rules\LandBase.Platform.Rules.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Integration\LandBase.Platform.Integration.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.Workflow\LandBase.Platform.Workflow.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.Notifications\LandBase.Platform.Notifications.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.IntegrationTests" />

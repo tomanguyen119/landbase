@@ -10,7 +10,9 @@ using Microsoft.Extensions.Logging;
 //   --check      list pending migrations and exit 2 if any (no change)
 //   --bootstrap  after migrating, create the first tenant + its administrator from Bootstrap__* settings (once; no-op if it exists).
 //                The administrator must change the password at first login and has platform administration rights only.
-string[] flags = ["--check", "--bootstrap"];
+//   --add-admin  add another administrator to an existing tenant (Bootstrap__TenantCode, Bootstrap__AdminUserName/Email/FullName/Password).
+//                A tenant needs two administrators: critical role assignments are approved by a second person (05 §9 #15).
+string[] flags = ["--check", "--bootstrap", "--add-admin"];
 var config = new ConfigurationBuilder().AddEnvironmentVariables().AddCommandLine(args.Where(a => !flags.Contains(a)).ToArray()).Build();
 var options = config.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 using var loggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true));
@@ -44,6 +46,16 @@ try
             options.EffectiveMigrationConnectionString);
         logger.LogInformation(created ? "Tenant {Tenant} and its administrator were created." : "Tenant {Tenant} already exists; nothing changed.",
             b["TenantCode"]);
+    }
+    else if (args.Contains("--add-admin"))
+    {
+        var b = config.GetSection("Bootstrap");
+        string Need(string key) => b[key] is { Length: > 0 } v ? v : throw new InvalidOperationException($"Bootstrap:{key} is not set.");
+        var auth = config.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+        var added = await new TenantBootstrapper(new DbSessionFactory(options), new PasswordService(auth)).AddAdministratorAsync(Need("TenantCode"),
+            Need("AdminUserName"), Need("AdminEmail"), Need("AdminFullName"), Need("AdminPassword"), options.EffectiveMigrationConnectionString);
+        logger.LogInformation(added ? "Administrator {User} was added to tenant {Tenant}." : "User {User} already exists in tenant {Tenant}; nothing changed.",
+            b["AdminUserName"], b["TenantCode"]);
     }
     return 0;
 }

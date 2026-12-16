@@ -7,6 +7,8 @@ public interface IModuleRegistry
     IReadOnlyCollection<BusinessRuleDefinition> RuleDefinitions { get; }
     void AddPermission(PermissionDefinition permission);
     IReadOnlyCollection<PermissionDefinition> Permissions { get; }
+    void AddWorkflowDocumentType(WorkflowDocumentType documentType);
+    IReadOnlyCollection<WorkflowDocumentType> WorkflowDocumentTypes { get; }
 }
 
 public sealed class ModuleRegistry : IModuleRegistry
@@ -15,7 +17,23 @@ public sealed class ModuleRegistry : IModuleRegistry
 
     private readonly Dictionary<string, PermissionDefinition> _permissions = new(StringComparer.Ordinal);
 
+    private readonly Dictionary<string, WorkflowDocumentType> _documentTypes = new(StringComparer.Ordinal);
+
     public IReadOnlyCollection<BusinessRuleDefinition> RuleDefinitions => _rules.Values;
+    public IReadOnlyCollection<WorkflowDocumentType> WorkflowDocumentTypes => _documentTypes.Values;
+
+    /// <summary>Register permissions first: the approve permission must exist and be human-only (AI never approves, 05 §9 #19).</summary>
+    public void AddWorkflowDocumentType(WorkflowDocumentType documentType)
+    {
+        if (!WorkflowDocumentType.IsValidCode(documentType.Code))
+            throw new InvalidOperationException($"Workflow document type '{documentType.Code}' must be UPPER_SNAKE_CASE.");
+        if (!_permissions.TryGetValue(documentType.ApprovePermission, out var p))
+            throw new InvalidOperationException($"Document type {documentType.Code}: approve permission {documentType.ApprovePermission} is not registered.");
+        if (!p.HumanOnly || p.Risk != PermissionRisk.Critical)
+            throw new InvalidOperationException($"Document type {documentType.Code}: {p.Code} must be a human-only critical permission.");
+        if (!_documentTypes.TryAdd(documentType.Code, documentType))
+            throw new InvalidOperationException($"Workflow document type {documentType.Code} is registered twice.");
+    }
     public IReadOnlyCollection<PermissionDefinition> Permissions => _permissions.Values;
 
     public void AddPermission(PermissionDefinition permission)

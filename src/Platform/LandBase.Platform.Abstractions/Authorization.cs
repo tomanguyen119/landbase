@@ -71,11 +71,16 @@ public static class PlatformPermissions
     public const string RoleView = "core.role.view";
     public const string RoleManage = "core.role.manage";
     public const string RoleAssignmentManage = "core.roleassignment.manage";
+    public const string RoleAssignmentApprove = "core.roleassignment.approve";
     public const string AuditView = "core.audit.view";
     public const string RuleView = "core.rule.view";
     public const string RuleManage = "core.rule.manage";
     public const string RuleApprove = "core.rule.approve";
     public const string SecurityPolicyManage = "sec.policy.manage";
+    public const string WorkflowDefinitionView = "wf.definition.view";
+    public const string WorkflowDefinitionManage = "wf.definition.manage";
+    public const string WorkflowInstanceView = "wf.instance.view";
+    public const string WorkflowDelegationManage = "wf.delegation.manage";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -88,11 +93,17 @@ public static class PlatformPermissions
         new(RoleView, "PL", "Xem vai trò, quyền"),
         new(RoleManage, "PL", "Định nghĩa vai trò", PermissionRisk.Critical, RequiresStepUp: true),
         new(RoleAssignmentManage, "PL", "Gán vai trò kèm phạm vi", PermissionRisk.Critical, RequiresStepUp: true),
+        new(RoleAssignmentApprove, "PL", "Duyệt gán vai trò có quyền trọng yếu (workflow ROLE_ASSIGNMENT, người duyệt thứ hai)",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(AuditView, "PL", "Xem nhật ký audit", PermissionRisk.Sensitive),
         new(RuleView, "PL", "Xem Business Rule Registry"),
         new(RuleManage, "PL", "Lập/sửa phiên bản quy tắc (DRAFT)", PermissionRisk.Sensitive),
         new(RuleApprove, "PL", "Duyệt/ngưng phiên bản quy tắc", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(SecurityPolicyManage, "PL", "Chính sách bảo mật", PermissionRisk.Critical, RequiresStepUp: true),
+        new(WorkflowDefinitionView, "PL", "Xem định nghĩa workflow"),
+        new(WorkflowDefinitionManage, "PL", "Định nghĩa chuỗi duyệt (phiên bản mới / ngừng)", PermissionRisk.Critical, RequiresStepUp: true),
+        new(WorkflowInstanceView, "PL", "Xem tiến trình phê duyệt của chứng từ (không cần là người tham gia)"),
+        new(WorkflowDelegationManage, "PL", "Quản lý ủy quyền duyệt của người khác", PermissionRisk.Sensitive),
     ];
 
     /// <summary>
@@ -102,7 +113,9 @@ public static class PlatformPermissions
     public static readonly IReadOnlySet<string> TenantAdminImplicit = new HashSet<string>(StringComparer.Ordinal)
     {
         LegalEntityView, LegalEntityManage, LegalEntityGroupView, UserView, UserManage, RoleView, RoleManage, RoleAssignmentManage,
-        AuditView, RuleView, SecurityPolicyManage,
+        AuditView, RuleView, SecurityPolicyManage, WorkflowDefinitionView, WorkflowDefinitionManage,
+        // Second-person approval of critical role assignments: another tenant administrator (05 §9 #15, ADR D-07).
+        RoleAssignmentApprove,
     };
 }
 
@@ -129,4 +142,13 @@ public interface IUserDirectory
 {
     /// <summary>The user's type if the user exists in the current tenant and is not deleted; otherwise null.</summary>
     Task<string?> GetUserTypeAsync(long userId, CancellationToken ct = default);
+
+    /// <summary>Users of the current tenant (not deleted) among the ids, with their state; unknown ids are absent.</summary>
+    Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(IReadOnlyCollection<long> userIds, CancellationToken ct = default);
+
+    /// <summary>Active, unlocked internal tenant administrators of the current tenant.</summary>
+    Task<IReadOnlyList<long>> ListTenantAdminsAsync(CancellationToken ct = default);
 }
+
+/// <summary><see cref="IsActive"/>: status ACTIVE, not locked (lockout after failed logins does not count as inactive).</summary>
+public sealed record DirectoryUser(long Id, string UserName, string FullName, string UserType, bool IsTenantAdmin, bool IsActive);

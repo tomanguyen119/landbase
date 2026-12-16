@@ -5,7 +5,9 @@ using LandBase.Platform.Authorization;
 using LandBase.Platform.Data;
 using LandBase.Platform.Identity;
 using LandBase.Platform.Integration;
+using LandBase.Platform.Notifications;
 using LandBase.Platform.Rules;
+using LandBase.Platform.Workflow;
 using LandBase.SharedKernel;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
@@ -24,6 +26,8 @@ builder.Services.AddLandBaseIdentity(authOptions);
 builder.Services.AddLandBaseAuthorization();
 builder.Services.AddLandBaseRules();
 builder.Services.AddLandBaseOutbox();
+builder.Services.AddLandBaseWorkflow();
+builder.Services.AddLandBaseNotifications();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 // Body/parameter binding failures become exceptions so they get the standard envelope (400 VALIDATION_ERROR) instead of an empty 400.
@@ -71,11 +75,15 @@ app.MapGet("/health/ready", async (IServiceProvider sp, CancellationToken ct) =>
 AuthEndpoints.Map(app);
 CoreEndpoints.Map(app);
 RuleEndpoints.Map(app);
+WorkflowEndpoints.Map(app);
+NotificationEndpoints.Map(app);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())
 {
     scope.ServiceProvider.GetRequiredService<ScopedDataContextAccessor>().Set(DataContext.System(correlationId: "startup"));
+    WorkflowServiceCollectionExtensions.EnsureWorkflowHandlers(scope.ServiceProvider.GetRequiredService<IModuleRegistry>(),
+        scope.ServiceProvider.GetRequiredService<IEnumerable<IWorkflowDocumentHandler>>());
     await scope.ServiceProvider.GetRequiredService<PermissionRegistrar>().SyncAsync();
     await scope.ServiceProvider.GetRequiredService<RuleDefinitionRegistrar>().SyncAsync();
 }

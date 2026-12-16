@@ -149,3 +149,39 @@ public sealed class AllowAllPermissions : IPermissionChecker
     public bool Has(string permissionCode) => true;
     public void Ensure(string permissionCode) { }
 }
+
+/// <summary>
+/// Single-step stand-in for the workflow engine in repository-level rule tests (the real engine is tested end-to-end through the API):
+/// whoever is neither the submitter nor excluded may decide, and the BUSINESS_RULE handler applies the decision in the same transaction.
+/// </summary>
+public sealed class InlineWorkflow(IDbSession db, IDataContextAccessor ctx) : IWorkflowEngine
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, long), (long Submitter, long[] Excluded)> Pending = new();
+
+    public Task<long> SubmitAsync(WorkflowSubmission s, CancellationToken ct = default)
+    {
+        Pending[(s.DocumentType, s.DocumentId)] = (ctx.Current.UserId!.Value, (s.ExcludedApproverIds ?? []).ToArray());
+        return Task.FromResult(s.DocumentId);
+    }
+
+    public Task<long?> FindMyPendingTaskAsync(string documentType, long documentId, CancellationToken ct = default)
+    {
+        var me = ctx.Current.UserId!.Value;
+        return Task.FromResult<long?>(Pending.TryGetValue((documentType, documentId), out var p) && p.Submitter != me && !p.Excluded.Contains(me)
+            ? documentId : null);
+    }
+
+    public async Task<long> ActAsync(long taskId, WorkflowActRequest request, CancellationToken ct = default)
+    {
+        var handler = new LandBase.Platform.Rules.BusinessRuleWorkflow(db, ctx, new AuditWriter(db, ctx));
+        var outcome = new WorkflowOutcome(taskId, "BUSINESS_RULE", taskId, request.Action, Pending[("BUSINESS_RULE", taskId)].Submitter,
+            ctx.Current.UserId!.Value, request.Comment);
+        await db.InTransactionAsync(() => request.Action == WorkflowActions.Approve ? handler.OnApprovedAsync(outcome, ct) : handler.OnRejectedAsync(outcome, ct),
+            ct: ct);
+        Pending.TryRemove(("BUSINESS_RULE", taskId), out _);
+        return taskId;
+    }
+
+    public Task WithdrawAsync(string documentType, long documentId, string reason, CancellationToken ct = default) =>
+        Task.FromResult(Pending.TryRemove((documentType, documentId), out _));
+}

@@ -9,6 +9,8 @@ public static class RulesServiceCollectionExtensions
     {
         services.AddScoped<IBusinessRules, BusinessRuleService>();
         services.AddScoped<RuleAdministration>();
+        services.AddScoped<BusinessRuleWorkflow>();
+        services.AddScoped<IWorkflowDocumentHandler>(sp => sp.GetRequiredService<BusinessRuleWorkflow>());
         services.AddScoped<RuleDefinitionRegistrar>();
         services.AddScoped<RuleQueries>();
         return services;

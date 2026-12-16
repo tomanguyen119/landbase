@@ -9,6 +9,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 2 | System design (+ CR Property Lifecycle & Handover, doc 10) | Xong, đã duyệt |
 | 3 | Foundation – sprint 1: khung solution, truy cập dữ liệu + RLS, migrator, Business Rule Registry, outbox, health | Xong |
 | 3 | Foundation – sprint 2: đăng nhập/phiên/step-up, phân quyền (RBAC + cổng UserType + pháp nhân ngữ cảnh + SoD), audit, API quản trị tổ chức & Business Rule Registry | Xong |
+| 3 | Foundation – sprint 3: workflow phê duyệt dùng chung (ADR-011) – duyệt quy tắc và gán vai trò trọng yếu chạy qua workflow; ủy quyền; thông báo trong ứng dụng | Xong |
 
 ## Cấu trúc mã
 ```
@@ -18,9 +19,12 @@ src/Platform/LandBase.Platform.Data           DbSession (SESSION_CONTEXT read-on
 src/Platform/LandBase.Platform.Rules          tra cứu quy tắc theo phạm vi/hiệu lực, quy trình lập–duyệt (maker–checker), đồng bộ định nghĩa
 src/Platform/LandBase.Platform.Integration    OutboxWriter (sự kiện ghi cùng transaction nghiệp vụ)
 src/Platform/LandBase.Platform.Identity       đăng nhập, JWT 15', refresh token xoay vòng + phát hiện dùng lại, khóa tài khoản, step-up, đổi mật khẩu, người dùng, bootstrap tenant
-src/Platform/LandBase.Platform.Authorization  danh mục quyền, kiểm tra quyền (cổng UserType, step-up, HumanOnly), ScopeJson v1, pháp nhân ngữ cảnh, vai trò & phân công
-src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
-src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema; --bootstrap tạo tenant + quản trị đầu tiên
+src/Platform/LandBase.Platform.Authorization  danh mục quyền, kiểm tra quyền (cổng UserType, step-up, HumanOnly), ScopeJson v1, pháp nhân ngữ cảnh, vai trò & phân công,
+                                              tra ngược "ai có quyền X trên pháp nhân Y" (tìm người duyệt), workflow ROLE_ASSIGNMENT
+src/Platform/LandBase.Platform.Workflow       engine phê duyệt: định nghĩa có phiên bản, bước ANY/ALL, ngưỡng, SLA, ủy quyền, trả lại, rút lại, lịch sử
+src/Platform/LandBase.Platform.Notifications  thông báo trong ứng dụng (ghi cùng transaction)
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema; --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 database/                                     mô hình dữ liệu, generator, migrations (xem database/README.md)
 tests/                                        Unit, Architecture, Integration (SQL Server thật)
 ```
@@ -45,6 +49,11 @@ dotnet run --project src/Hosts/LandBase.Migrator            # --check: liệt k�
 # 3b. Tenant đầu tiên + quản trị (một lần; mật khẩu lấy từ kho bí mật, phải đổi khi đăng nhập lần đầu)
 Bootstrap__TenantCode=DEMO Bootstrap__TenantName="..." Bootstrap__AdminUserName=admin Bootstrap__AdminEmail=... \
 Bootstrap__AdminFullName="..." Bootstrap__AdminPassword=... dotnet run --project src/Hosts/LandBase.Migrator -- --bootstrap
+# 3c. Quản trị thứ hai (bắt buộc để duyệt gán vai trò trọng yếu – một người không tự duyệt việc nâng quyền, ADR-011)
+Bootstrap__TenantCode=DEMO Bootstrap__AdminUserName=admin2 Bootstrap__AdminEmail=... Bootstrap__AdminFullName="..." \
+Bootstrap__AdminPassword=... dotnet run --project src/Hosts/LandBase.Migrator -- --add-admin
+# 3d. Sau khi đăng nhập: khai báo chuỗi duyệt (POST /api/v1/wf/definitions) cho ROLE_ASSIGNMENT và từng nhóm BUSINESS_RULE.
+#     Hệ thống không tạo sẵn chuỗi duyệt nào; thiếu chuỗi duyệt ⇒ trình duyệt bị chặn với WF_NOT_CONFIGURED.
 
 # 4. API với tài khoản runtime (không DDL) và khóa ký token (base64 ≥ 32 byte, từ kho bí mật)
 export Database__ConnectionString="Server=localhost,14333;Database=LandBase_dev;User Id=landbase_api;Password=...;TrustServerCertificate=True"
@@ -71,5 +80,8 @@ Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự gi
 - Quyền và pháp nhân được đọc từ CSDL **mỗi request** (thu hồi có hiệu lực ngay) – chưa có cache Redis (05 §3.6).
 - Scope Resolver (lọc dữ liệu theo dự án/phân khu/kênh/chủ sở hữu, 05 §3.3–3.5) làm cùng module nghiệp vụ đầu tiên (E1) vì cần neo thực thể;
   hiện ScopeJson đã được kiểm tra hợp lệ khi gán và lưu.
-- Gán vai trò có quyền mức C chưa đi qua workflow duyệt `ROLE_ASSIGNMENT` (chờ Workflow engine); hiện bắt buộc step-up + SoD #15 + audit.
+- Người duyệt workflow: chỉ phân công phạm vi `all` hoặc bao trọn pháp nhân được tính (thận trọng) cho đến khi có Scope Resolver; chưa có
+  loại người duyệt theo phòng ban/quản lý dự án; chưa có nhắc hạn/leo thang SLA tự động (cần job nền – Hangfire) và `wf.instance.admin`
+  (chuyển người duyệt cho phiên bị kẹt).
+- Thông báo mới ở mức trong ứng dụng (đọc qua API); chưa đẩy thời gian thực (SignalR), e-mail, SMS/Zalo.
 - Idempotency-Key, ETag/RowVersion, OpenTelemetry, giới hạn tần suất phân tán – chưa làm.

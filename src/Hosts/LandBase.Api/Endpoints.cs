@@ -2,7 +2,9 @@ using System.Text.Json;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Authorization;
 using LandBase.Platform.Identity;
+using LandBase.Platform.Notifications;
 using LandBase.Platform.Rules;
+using LandBase.Platform.Workflow;
 using LandBase.SharedKernel;
 
 namespace LandBase.Api;
@@ -118,8 +120,8 @@ internal static class CoreEndpoints
             Envelope.Ok(http, await a.ListAssignmentsAsync(id)));
         core.MapPost("/users/{id:long}/role-assignments", async (long id, AssignBody body, HttpContext http, AccessAdministration a) =>
         {
-            var aid = await a.AssignRoleAsync(id, new AssignRoleRequest(body.RoleId, body.Scope.GetRawText(), body.ValidFrom, body.ValidTo), http.RequestAborted);
-            return Envelope.Created(http, $"/api/v1/core/users/{id}/role-assignments/{aid}", new { id = aid });
+            var r = await a.AssignRoleAsync(id, new AssignRoleRequest(body.RoleId, body.Scope.GetRawText(), body.ValidFrom, body.ValidTo), http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/core/users/{id}/role-assignments/{r.Id}", r);
         });
         core.MapDelete("/users/{id:long}/role-assignments/{aid:long}", async (long id, long aid, HttpContext http, AccessAdministration a) =>
         {
@@ -137,6 +139,7 @@ internal static class RuleEndpoints
     public sealed record CreateVersionBody(string RuleCode, long? ScopeLegalEntityId, long? ScopeProjectId, long? ScopePropertyTypeId,
         string? ScopeTransactionKind, JsonElement Value, string? LegalReference, DateOnly EffectiveFrom, DateOnly? EffectiveTo, string? ChangeNote);
     public sealed record RejectBody(string Reason);
+    public sealed record ApproveBody(string? Comment);
     public sealed record PreviewBody(string RuleCode, long? LegalEntityId, long? ProjectId, long? PropertyTypeId, string? TransactionKind, DateOnly BusinessDate);
 
     public static void Map(WebApplication app)
@@ -167,16 +170,11 @@ internal static class RuleEndpoints
             await a.SubmitAsync(id, http.RequestAborted);
             return Envelope.Ok(http, new { id, status = RuleStatus.PendingApproval });
         });
-        r.MapPost("/versions/{id:long}/approve", async (long id, HttpContext http, RuleAdministration a) =>
-        {
-            await a.ApproveAsync(id, http.RequestAborted);
-            return Envelope.Ok(http, new { id, status = RuleStatus.Approved });
-        });
+        // Shortcuts for the caller's pending workflow task on the version (06 §1.8); status stays PENDING_APPROVAL while levels remain.
+        r.MapPost("/versions/{id:long}/approve", async (long id, ApproveBody? body, HttpContext http, RuleAdministration a) =>
+            Envelope.Ok(http, new { id, status = await a.ApproveAsync(id, body?.Comment, http.RequestAborted) }));
         r.MapPost("/versions/{id:long}/reject", async (long id, RejectBody body, HttpContext http, RuleAdministration a) =>
-        {
-            await a.RejectAsync(id, body.Reason, http.RequestAborted);
-            return Envelope.Ok(http, new { id, status = RuleStatus.Rejected });
-        });
+            Envelope.Ok(http, new { id, status = await a.RejectAsync(id, body.Reason, http.RequestAborted) }));
         r.MapPost("/versions/{id:long}/retire", async (long id, HttpContext http, RuleAdministration a) =>
         {
             await a.RetireAsync(id, http.RequestAborted);
@@ -189,5 +187,81 @@ internal static class RuleEndpoints
             Envelope.Ok(http, await q.CoverageGapsAsync(new RuleScope(legalEntityId, projectId), onDate ?? clock.BusinessToday, http.RequestAborted)));
         r.MapGet("/evaluations", async (string entityType, long entityId, HttpContext http, RuleQueries q) =>
             Envelope.Ok(http, await q.EvaluationsAsync(entityType, entityId)));
+    }
+}
+
+/// <summary>/api/v1/wf – approval engine (06 §3.4).</summary>
+internal static class WorkflowEndpoints
+{
+    public sealed record ActBody(string Action, string? Comment, long? DelegateToUserId, string? RowVersion);
+    public sealed record CancelBody(string? Comment);
+
+    public static void Map(WebApplication app)
+    {
+        var wf = app.MapGroup("/api/v1/wf");
+        wf.MapGet("/document-types", (HttpContext http, WorkflowAdministration a) => Envelope.Ok(http, a.DocumentTypes()));
+        wf.MapGet("/definitions", async (string? documentType, bool? includeInactive, HttpContext http, WorkflowAdministration a) =>
+            Envelope.Ok(http, await a.ListDefinitionsAsync(documentType, includeInactive ?? false)));
+        wf.MapGet("/definitions/{id:long}", async (long id, HttpContext http, WorkflowAdministration a) => Envelope.Ok(http, await a.GetDefinitionAsync(id)));
+        wf.MapPost("/definitions", async (DefinitionInput body, HttpContext http, WorkflowAdministration a) =>
+        {
+            var id = await a.SaveDefinitionAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/wf/definitions/{id}", new { id });
+        });
+        wf.MapPost("/definitions/{id:long}/deactivate", async (long id, HttpContext http, WorkflowAdministration a) =>
+        {
+            await a.DeactivateDefinitionAsync(id, http.RequestAborted);
+            return Envelope.Ok(http, new { id, isActive = false });
+        });
+
+        wf.MapGet("/tasks", async (string? box, string? documentType, int? page, int? pageSize, HttpContext http, WorkflowQueries q) =>
+            Envelope.Ok(http, await q.MyTasksAsync(box, documentType, page ?? 1, pageSize ?? 20)));
+        wf.MapPost("/tasks/{taskId:long}/act", async (long taskId, ActBody body, HttpContext http, WorkflowEngine engine, WorkflowQueries q) =>
+        {
+            var instanceId = await engine.ActAsync(taskId, new WorkflowActRequest(body.Action, body.Comment, body.DelegateToUserId, body.RowVersion),
+                http.RequestAborted);
+            return Envelope.Ok(http, await q.GetInstanceAsync(instanceId, http.RequestAborted));
+        });
+        wf.MapGet("/instances/{id:long}", async (long id, HttpContext http, WorkflowQueries q) => Envelope.Ok(http, await q.GetInstanceAsync(id)));
+        wf.MapPost("/instances/{id:long}/cancel", async (long id, CancelBody? body, HttpContext http, WorkflowEngine engine) =>
+        {
+            await engine.CancelAsync(id, body?.Comment, http.RequestAborted);
+            return Envelope.Ok(http, new { id, status = "CANCELLED" });
+        });
+        wf.MapGet("/documents/{documentType}/{documentId:long}", async (string documentType, long documentId, HttpContext http, WorkflowQueries q) =>
+            Envelope.Ok(http, await q.GetLatestForDocumentAsync(documentType, documentId, http.RequestAborted)));
+
+        wf.MapGet("/delegations", async (string? box, HttpContext http, WorkflowAdministration a) =>
+            Envelope.Ok(http, await a.ListDelegationsAsync(string.Equals(box, "all", StringComparison.OrdinalIgnoreCase))));
+        wf.MapPost("/delegations", async (DelegationInput body, HttpContext http, WorkflowAdministration a) =>
+        {
+            var id = await a.CreateDelegationAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/wf/delegations/{id}", new { id });
+        });
+        wf.MapPost("/delegations/{id:long}/cancel", async (long id, HttpContext http, WorkflowAdministration a) =>
+        {
+            await a.CancelDelegationAsync(id, http.RequestAborted);
+            return Envelope.Ok(http, new { id, status = "CANCELLED" });
+        });
+    }
+}
+
+/// <summary>/api/v1/me/notifications – the caller's in-app notifications.</summary>
+internal static class NotificationEndpoints
+{
+    public static void Map(WebApplication app)
+    {
+        var n = app.MapGroup("/api/v1/me/notifications");
+        n.MapGet("", async (bool? unreadOnly, int? take, HttpContext http, NotificationInbox inbox) =>
+        {
+            var (items, unread) = await inbox.ListAsync(unreadOnly ?? false, take ?? 50);
+            return Envelope.Ok(http, new { items, unread });
+        });
+        n.MapPost("/{id:long}/read", async (long id, HttpContext http, NotificationInbox inbox) =>
+        {
+            await inbox.MarkReadAsync(id);
+            return Envelope.Ok(http, new { id, read = true });
+        });
+        n.MapPost("/read-all", async (HttpContext http, NotificationInbox inbox) => Envelope.Ok(http, new { updated = await inbox.MarkAllReadAsync() }));
     }
 }

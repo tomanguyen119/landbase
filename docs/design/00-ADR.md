@@ -15,6 +15,7 @@
 | ADR-008 | Kho vector (D-04) | **Đã duyệt theo đề xuất** 16/12/2026 – SQL Server 2025 qua `IVectorStore` |
 | ADR-009 | Job nền: Hangfire trên SQL Server (D-06) | **Đã duyệt theo đề xuất** 16/12/2026 |
 | ADR-010 | Frontend: một SPA, ba "app shell" (Nội bộ / Đại lý / Khách hàng), PWA (D-05) | **Đã duyệt theo đề xuất** 16/12/2026 |
+| ADR-011 | Workflow phê duyệt dùng chung: người duyệt phải có quyền duyệt, không chuỗi duyệt mặc định, gán vai trò trọng yếu cần người thứ hai | Đề xuất (Phase 3 sprint 3) – đã hiện thực; BQ-72 |
 
 
 > **16/12/2026 – người dùng "duyệt tiếp tục" sau Phase 2**: ghi nhận D-01 (P3) và D-02..D-06 **theo đề xuất của đội** (bảng A trong
@@ -80,3 +81,24 @@ instance. Job định kỳ nghiệp vụ (hết hạn giữ chỗ, đến hạn 
 ## ADR-010 – Frontend
 Một codebase React (kế thừa design-system ConBase), ba shell: `/app` (nội bộ), `/agency` (đại lý), `/customer` (khách hàng); người dùng
 chỉ vào được shell của `UserType` mình (kiểm tra cả ở API). PWA cho Sale/khách hàng/phê duyệt trên di động; app native cân nhắc sau.
+
+## ADR-011 – Workflow phê duyệt dùng chung (Phase 3 sprint 3)
+**Bối cảnh.** Nhiều chứng từ cần lập–duyệt (03 §4); ConBase có engine M17 nhưng định nghĩa quy trình có thể trỏ tới bất kỳ ai. Với LandBase,
+người duyệt quy tắc pháp lý/kế toán và người cấp quyền là điểm kiểm soát trọng yếu.
+**Quyết định.**
+1. `Platform.Workflow` (port ConBase M17): bước tuần tự, song song ANY/ALL trong bước, ngưỡng giá trị, SLA, ủy quyền theo thời gian và theo
+   nhiệm vụ, trả lại, rút lại, lịch sử chỉ ghi thêm; định nghĩa có phiên bản (lưu = phiên bản mới, phiên duyệt đang chạy giữ phiên bản cũ).
+2. Mỗi loại chứng từ được module đăng ký trong mã kèm **một quyền duyệt `HumanOnly` mức C**. Tenant chỉ cấu hình *ai* duyệt; engine kiểm tra
+   người được giao **có quyền đó trên pháp nhân của chứng từ** khi tạo nhiệm vụ và khi thao tác (thu hồi vai trò ⇒ mất quyền duyệt ngay).
+   Người trình và người module loại trừ (người lập, người được gán vai trò…) không bao giờ duyệt; một người chỉ duyệt một cấp của cùng yêu cầu.
+3. **Không có chuỗi duyệt mặc định**: thiếu định nghĩa ⇒ `WF_NOT_CONFIGURED`; hai định nghĩa cùng mức cụ thể/ưu tiên ⇒ `WF_DEFINITION_AMBIGUOUS`
+   (không chọn tùy ý).
+4. Kết quả duyệt được module áp dụng **trong cùng transaction** với quyết định (handler đồng bộ), không qua outbox – không thể có "đã duyệt
+   nhưng chứng từ chưa đổi trạng thái".
+5. Gán vai trò chứa quyền mức C đi qua `ROLE_ASSIGNMENT`; quản trị tenant ngầm có `core.roleassignment.approve` (không có quyền duyệt nghiệp vụ).
+   Vì một quản trị không thể tự duyệt việc nâng quyền, quản trị thứ hai được thêm ngoài API bằng `LandBase.Migrator --add-admin` (người vận hành,
+   có audit). Ai duyệt gán vai trò trong thực tế (quản trị thứ hai hay lãnh đạo) là câu hỏi **BQ-72**.
+6. Cho đến khi có Scope Resolver (E1), chỉ phân công có phạm vi `all` hoặc bao trọn pháp nhân (không bị giới hạn thêm theo dự án/kênh/chủ sở
+   hữu) mới đủ điều kiện làm người duyệt – thận trọng, không mở rộng quyền.
+**Hệ quả.** Tenant mới phải khai báo chuỗi duyệt trước khi trình duyệt quy tắc; cần ít nhất hai quản trị để cấp vai trò trọng yếu.
+Đảo ngược được: các bất biến nằm trong engine, chuỗi duyệt là dữ liệu.

@@ -92,15 +92,16 @@ public sealed class ApiTests(SqlFixture db)
     {
         Skip.IfNot(db.Available, Skip_);
         var t = await TenantScenario.CreateAsync(db, Api);
-        var roles = (await t.Admin.Get("/api/v1/core/roles")).Data.EnumerateArray().ToList();
-        var approverRole = roles.Single(r => r.GetProperty("roleCode").GetString() == "RULE_APPROVER").GetProperty("id").GetInt64();
         Assert.Equal(HttpStatusCode.Created, (await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/role-assignments",
-            new { roleId = approverRole, scope = new { v = 1, all = true } })).Status);
+            new { roleId = t.ApproverRoleId, scope = new { v = 1, all = true } })).Status);
+        await t.ApproveAllPendingAsync(t.Admin2);
 
         var maker = await t.SignInAsync(Api, "maker");
         await maker.StepUp(TenantScenario.NewPassword);
-        var id = (await maker.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", value = RoundingValue(), effectiveFrom = "2027-01-01" })).Id;
-        await maker.Post($"/api/v1/core/rules/versions/{id}/submit");
+        var id = (await maker.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", scopeLegalEntityId = t.LegalEntityId,
+            value = RoundingValue(), effectiveFrom = "2027-01-01" })).Id;
+        await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{id}/submit"), HttpStatusCode.OK);
+        Assert.Empty((await maker.Get("/api/v1/wf/tasks")).Data.GetProperty("items").EnumerateArray()); // the maker gets no task
         var self = await maker.Post($"/api/v1/core/rules/versions/{id}/approve");
         Assert.Equal((HttpStatusCode.UnprocessableEntity, "SELF_APPROVAL_FORBIDDEN"), (self.Status, self.ErrorCode));
     }

@@ -286,6 +286,7 @@ gọi ngược API nhà cung cấp để xác minh (không tin thân callback). 
 | RULE | `RULE_SCOPE_NOT_ALLOWED` | 422 | Phạm vi không nằm trong `AllowedScopes` |
 | RULE | `RULE_VERSION_OVERLAP` | 422 | Chồng hiệu lực với phiên bản đã duyệt cùng phạm vi |
 | WF | `WF_TASK_CLOSED`, `WF_NO_PENDING_TASK`, `WF_DELEGATION_OVERLAP` | 409/422/409 | Port (`TASK_CLOSED`, `DELEGATION_OVERLAP`) |
+| WF | `WF_NOT_CONFIGURED`, `WF_DEFINITION_AMBIGUOUS`, `WF_NO_APPROVER`, `WF_NO_APPLICABLE_STEP`, `WF_DELEGATE_NOT_ALLOWED`, `WF_ALREADY_PENDING` | 422 (…`PENDING` 409) | Mới (sprint 3, ADR-011): không có chuỗi duyệt/người duyệt mặc định |
 | DOC | `DOC_FILE_TYPE_NOT_ALLOWED`, `DOC_VIRUS_DETECTED` | 415/422 | Tệp bị từ chối |
 | PRJ | `PRJ_HAS_PROPERTIES`, `PRJ_SUBDIVISION_CYCLE`, `PRJ_MILESTONE_SAME_CONFIRMER` | 422 | Xóa dự án có SP; cây vòng; người báo = người xác nhận mốc |
 | LGL | `LGL_DOCUMENT_NOT_VERIFIED` | 422 | Văn bản căn cứ chưa `VERIFIED` |

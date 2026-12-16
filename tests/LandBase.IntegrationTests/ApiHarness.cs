@@ -90,7 +90,11 @@ public sealed class ApiUser(HttpClient http)
     private const string AuthCookie = "lb_rt";
 }
 
-/// <summary>Creates a tenant the way a customer would: bootstrap admin, then legal entity, users, roles and assignments through the API.</summary>
+/// <summary>
+/// Creates a tenant the way a customer would: bootstrap administrator + a second administrator (Migrator --add-admin), then through the API:
+/// legal entity, users, roles, workflow definitions (ROLE_ASSIGNMENT approved by the other administrator, BUSINESS_RULE/ACCOUNTING by
+/// RULE_APPROVER) and role assignments – the critical one approved by the second administrator.
+/// </summary>
 public sealed class TenantScenario
 {
     public const string Password = "Initial-pass-2027";
@@ -100,7 +104,9 @@ public sealed class TenantScenario
     public required long MakerId { get; init; }
     public required long ApproverId { get; init; }
     public required long MakerRoleId { get; init; }
+    public required long ApproverRoleId { get; init; }
     public required ApiUser Admin { get; init; }
+    public required ApiUser Admin2 { get; init; }
 
     public static async Task<TenantScenario> CreateAsync(SqlFixture db, ApiFactory api)
     {
@@ -108,11 +114,11 @@ public sealed class TenantScenario
         var boot = new TenantBootstrapper(new DbSessionFactory(db.Options()), new PasswordService(new AuthOptions()));
         Assert.True(await boot.RunAsync(new(code, "Tenant " + code, "admin", "admin@" + code + ".test", "Quản trị", Password), db.AdminDbConnectionString));
         Assert.False(await boot.RunAsync(new(code, "again", "admin", "x@x.test", "x", Password), db.AdminDbConnectionString)); // idempotent
+        Assert.True(await boot.AddAdministratorAsync(code, "admin2", "admin2@" + code + ".test", "Quản trị 2", Password, db.AdminDbConnectionString));
+        Assert.False(await boot.AddAdministratorAsync(code, "admin2", "y@y.test", "y", Password, db.AdminDbConnectionString));
 
-        var admin = new ApiUser(api.CreateClient());
-        Assert.Equal(HttpStatusCode.OK, (await admin.Login(code, "admin", Password)).Status);
-        await admin.ChangePassword(Password, NewPassword);
-        await admin.StepUp(NewPassword);
+        var admin = await AdminAsync(api, code, "admin");
+        var admin2 = await AdminAsync(api, code, "admin2");
 
         var le = (await admin.Post("/api/v1/core/legal-entities", new { code = "LE1", legalName = "Công ty dự án 1", entityType = "PROJECT_COMPANY" })).Id;
         var maker = await CreateUser(admin, "maker", le);
@@ -121,13 +127,53 @@ public sealed class TenantScenario
             permissions = new[] { "core.rule.view", "core.rule.manage" } })).Id;
         var approverRole = (await admin.Post("/api/v1/core/roles", new { code = "RULE_APPROVER", name = "Duyệt quy tắc",
             permissions = new[] { "core.rule.view", "core.rule.approve" } })).Id;
+
+        await Ok(admin.Post("/api/v1/wf/definitions", new { workflowCode = "ROLE_GRANT", workflowName = "Duyệt gán vai trò", documentType = "ROLE_ASSIGNMENT",
+            priority = 0, steps = new[] { new { stepNo = 1, stepName = "Quản trị thứ hai", approvalMode = "ANY", approverType = "TENANT_ADMIN" } } }),
+            HttpStatusCode.Created);
+        await Ok(admin.Post("/api/v1/wf/definitions", new { workflowCode = "RULE_ACC", workflowName = "Duyệt quy tắc kế toán", documentType = "BUSINESS_RULE",
+            variant = "ACCOUNTING", priority = 0,
+            steps = new[] { new { stepNo = 1, stepName = "Kế toán trưởng", approvalMode = "ANY", approverType = "ROLE", approverRoleId = approverRole } } }),
+            HttpStatusCode.Created);
+
         var scope = new { v = 1, legalEntityIds = new[] { le } };
-        Assert.Equal(HttpStatusCode.Created, (await admin.Post($"/api/v1/core/users/{maker}/role-assignments", new { roleId = makerRole, scope })).Status);
-        Assert.Equal(HttpStatusCode.Created, (await admin.Post($"/api/v1/core/users/{approver}/role-assignments", new { roleId = approverRole, scope })).Status);
-        return new TenantScenario { Code = code, LegalEntityId = le, MakerId = maker, ApproverId = approver, MakerRoleId = makerRole, Admin = admin };
+        var m = await admin.Post($"/api/v1/core/users/{maker}/role-assignments", new { roleId = makerRole, scope });
+        Assert.Equal((HttpStatusCode.Created, "ACTIVE"), (m.Status, m.Data.GetProperty("status").GetString())); // no critical permission
+        var a = await admin.Post($"/api/v1/core/users/{approver}/role-assignments", new { roleId = approverRole, scope });
+        Assert.True(a.Status == HttpStatusCode.Created, a.ToString());
+        Assert.Equal("PENDING_APPROVAL", a.Data.GetProperty("status").GetString());
+        var t = new TenantScenario { Code = code, LegalEntityId = le, MakerId = maker, ApproverId = approver, MakerRoleId = makerRole,
+            ApproverRoleId = approverRole, Admin = admin, Admin2 = admin2 };
+        await t.ApproveAllPendingAsync(admin2);
+        return t;
     }
 
-    private static async Task<long> CreateUser(ApiUser admin, string name, long le)
+    /// <summary>The given user approves every task in their inbox.</summary>
+    public async Task ApproveAllPendingAsync(ApiUser approver)
+    {
+        var inbox = await approver.Get("/api/v1/wf/tasks?box=inbox");
+        Assert.True(inbox.Status == HttpStatusCode.OK, inbox.ToString());
+        foreach (var task in inbox.Data.GetProperty("items").EnumerateArray())
+            await Ok(approver.Post($"/api/v1/wf/tasks/{task.GetProperty("taskId").GetInt64()}/act", new { action = "APPROVE" }), HttpStatusCode.OK);
+    }
+
+    public static async Task<ApiUser.Result> Ok(Task<ApiUser.Result> call, HttpStatusCode expected)
+    {
+        var r = await call;
+        Assert.True(r.Status == expected, r.ToString());
+        return r;
+    }
+
+    private static async Task<ApiUser> AdminAsync(ApiFactory api, string code, string userName)
+    {
+        var u = new ApiUser(api.CreateClient());
+        Assert.Equal(HttpStatusCode.OK, (await u.Login(code, userName, Password)).Status);
+        await u.ChangePassword(Password, NewPassword);
+        await u.StepUp(NewPassword);
+        return u;
+    }
+
+    public static async Task<long> CreateUser(ApiUser admin, string name, long le)
     {
         var r = await admin.Post("/api/v1/core/users", new { userName = name, email = name + "@example.test", fullName = name, initialPassword = Password,
             legalEntityIds = new[] { le }, defaultLegalEntityId = le });

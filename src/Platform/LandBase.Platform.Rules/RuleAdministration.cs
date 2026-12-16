@@ -11,16 +11,18 @@ public sealed record CreateRuleVersionRequest(string RuleCode, RuleScope Scope, 
     string? LegalReference, string? ChangeNote);
 
 /// <summary>
-/// Maker-checker workflow for rule values (ADR-005, 05 SoD #1): DRAFT → PENDING_APPROVAL → APPROVED | REJECTED; APPROVED → RETIRED.
+/// Maker-checker for rule values (ADR-005, 05 SoD #3): DRAFT → PENDING_APPROVAL (workflow BUSINESS_RULE) → APPROVED | REJECTED | back to DRAFT
+/// (returned / withdrawn); APPROVED → RETIRED. The approval effect itself is applied by <see cref="BusinessRuleWorkflow"/> when the workflow ends.
 /// The approver must differ from the creator (also a CHECK constraint); an approved version is immutable (trigger V101):
 /// a change of value is a new version. Approval is serialised per rule + scope (sp_getapplock) so two concurrent approvals cannot
 /// create overlapping effective ranges.
 /// </summary>
-public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, IPermissionChecker permissions, IAuditLog audit) : RepositoryBase(db)
+public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, IPermissionChecker permissions, IAuditLog audit,
+    IWorkflowEngine workflow) : RepositoryBase(db)
 {
     private sealed record VersionRow(long Id, long DefinitionId, string RuleCode, long? ScopeLegalEntityId, long? ScopeProjectId,
         long? ScopePropertyTypeId, string? ScopeTransactionKind, string ValueJson, string? LegalReference, int VersionNo, DateOnly EffectiveFrom,
-        DateOnly? EffectiveTo, string Status, long? CreatedBy, string AllowedScopes);
+        DateOnly? EffectiveTo, string Status, long? CreatedBy, long? SubmittedBy, string AllowedScopes, string Category);
 
     public async Task<long> CreateDraftAsync(CreateRuleVersionRequest req, CancellationToken ct = default)
     {
@@ -63,78 +65,57 @@ public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, 
         }, IsolationLevel.ReadCommitted, ct);
     }
 
+    /// <summary>
+    /// DRAFT → PENDING_APPROVAL and starts workflow BUSINESS_RULE (variant = the rule's category, so each category has its own chain of
+    /// approvers, 03 §4). The creator and the submitter are excluded from approving (SoD #3). No workflow configured ⇒ WF_NOT_CONFIGURED.
+    /// </summary>
     public async Task SubmitAsync(long versionId, CancellationToken ct = default)
     {
         permissions.Ensure(PlatformPermissions.RuleManage);
         var (_, userId) = Actor();
-        await TransitionAsync(versionId, "SUBMIT", """
-            UPDATE core.BusinessRuleVersion SET Status = 'PENDING_APPROVAL', SubmittedBy = @UserId, SubmittedAt = SYSUTCDATETIME(),
-                   UpdatedBy = @UserId, UpdatedAt = SYSUTCDATETIME()
-            WHERE Id = @Id AND Status = 'DRAFT' AND IsDeleted = 0;
-            """, new { Id = versionId, UserId = userId }, "Chỉ gửi duyệt được phiên bản ở trạng thái Nháp.", ct);
-    }
-
-    public async Task RejectAsync(long versionId, string reason, CancellationToken ct = default)
-    {
-        permissions.Ensure(PlatformPermissions.RuleApprove);
-        if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.For("reason", "Phải nêu lý do từ chối.");
-        var (_, userId) = Actor();
-        await TransitionAsync(versionId, "REJECT", """
-            UPDATE core.BusinessRuleVersion SET Status = 'REJECTED', ChangeNote = LEFT(CONCAT(ChangeNote, N' | Từ chối: ', @Reason), 1000),
-                   UpdatedBy = @UserId, UpdatedAt = SYSUTCDATETIME()
-            WHERE Id = @Id AND Status = 'PENDING_APPROVAL' AND IsDeleted = 0;
-            """, new { Id = versionId, UserId = userId, Reason = reason }, "Chỉ từ chối được phiên bản đang chờ duyệt.", ct);
-    }
-
-    /// <summary>
-    /// Approves a pending version. An older approved open-ended version of the same scope starting earlier is closed the day before;
-    /// any other overlap is refused (RULE_VERSION_OVERLAP) – the person must retire or close the older version explicitly.
-    /// </summary>
-    public async Task ApproveAsync(long versionId, CancellationToken ct = default)
-    {
-        permissions.Ensure(PlatformPermissions.RuleApprove);
-        var (_, userId) = Actor();
         await Db.InTransactionAsync(async () =>
         {
             var v = await LoadAsync(versionId);
-            if (v.Status != RuleStatus.PendingApproval) throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ duyệt được phiên bản đang chờ duyệt.");
-            if (v.CreatedBy is null || v.CreatedBy == userId)
-                throw new BusinessRuleException("SELF_APPROVAL_FORBIDDEN", "Người duyệt phải khác người lập quy tắc (tách biệt nhiệm vụ, SoD #3).");
-
-            await AppLockAsync(v.DefinitionId, new RuleScope(v.ScopeLegalEntityId, v.ScopeProjectId, v.ScopePropertyTypeId, v.ScopeTransactionKind));
-            var approved = (await QueryAsync<RuleVersionRow>("""
-                SELECT v.Id, v.DefinitionId, d.RuleCode, v.ScopeLegalEntityId, v.ScopeProjectId, v.ScopePropertyTypeId, v.ScopeTransactionKind,
-                       v.ValueJson, v.LegalReference, v.VersionNo, v.EffectiveFrom, v.EffectiveTo, v.Status
-                FROM core.BusinessRuleVersion v WITH (UPDLOCK, HOLDLOCK)
-                JOIN core.BusinessRuleDefinition d ON d.Id = v.DefinitionId
-                WHERE v.DefinitionId = @DefinitionId AND v.Status = 'APPROVED' AND v.IsDeleted = 0 AND v.Id <> @Id;
-                """, new { v.DefinitionId, v.Id })).ToList();
-
-            var me = ToRow(v);
-            foreach (var other in approved.Where(o => RuleResolver.SameScope(o, me)))
-            {
-                if (!RuleResolver.Overlaps(other.EffectiveFrom, other.EffectiveTo, me.EffectiveFrom, me.EffectiveTo)) continue;
-                if (other.EffectiveTo is null && other.EffectiveFrom < me.EffectiveFrom)
-                {
-                    // Close the previous open-ended version: the immutability trigger allows exactly this change (V101).
-                    await ExecAsync("""
-                        UPDATE core.BusinessRuleVersion SET EffectiveTo = @To, UpdatedBy = @UserId, UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id;
-                        """, new { other.Id, To = me.EffectiveFrom.AddDays(-1), UserId = userId });
-                    continue;
-                }
-                throw new ConflictException(
-                    $"Phiên bản {other.VersionNo} cùng phạm vi đang có hiệu lực từ {other.EffectiveFrom:dd/MM/yyyy}" +
-                    (other.EffectiveTo is { } t ? $" đến {t:dd/MM/yyyy}" : "") + "; hãy đóng hoặc ngưng phiên bản đó trước.",
-                    "RULE_VERSION_OVERLAP");
-            }
-
+            if (v.Status != RuleStatus.Draft) throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ gửi duyệt được phiên bản ở trạng thái Nháp.");
             await ExecAsync("""
-                UPDATE core.BusinessRuleVersion SET Status = 'APPROVED', ApprovedBy = @UserId, ApprovedAt = SYSUTCDATETIME(),
+                UPDATE core.BusinessRuleVersion SET Status = 'PENDING_APPROVAL', SubmittedBy = @UserId, SubmittedAt = SYSUTCDATETIME(),
                        UpdatedBy = @UserId, UpdatedAt = SYSUTCDATETIME()
-                WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
+                WHERE Id = @Id AND Status = 'DRAFT';
                 """, new { v.Id, UserId = userId });
-            await audit.WriteAsync("APPROVE", "core.BusinessRuleVersion", v.Id, new { v.Status }, new { Status = RuleStatus.Approved }, v.ScopeLegalEntityId, ct);
+            await workflow.SubmitAsync(new WorkflowSubmission(BusinessRuleWorkflow.DocumentType, v.Id, $"Quy tắc {v.RuleCode} – phiên bản {v.VersionNo}",
+                DocumentNo: $"{v.RuleCode}#{v.VersionNo}", LegalEntityId: v.ScopeLegalEntityId, Variant: v.Category,
+                ExcludedApproverIds: v.CreatedBy is { } c ? [c] : []), ct);
+            await audit.WriteAsync("SUBMIT", "core.BusinessRuleVersion", v.Id, new { v.Status }, new { Status = RuleStatus.PendingApproval },
+                v.ScopeLegalEntityId, ct);
         }, IsolationLevel.ReadCommitted, ct);
+    }
+
+    /// <summary>Shortcut for the caller's pending workflow task on this version (06 §1.8). Returns the version's status afterwards
+    /// (still PENDING_APPROVAL when further approval levels remain).</summary>
+    public Task<string> ApproveAsync(long versionId, string? comment = null, CancellationToken ct = default) =>
+        ActAsync(versionId, WorkflowActions.Approve, comment, ct);
+
+    public Task<string> RejectAsync(long versionId, string reason, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.For("reason", "Phải nêu lý do từ chối.");
+        return ActAsync(versionId, WorkflowActions.Reject, reason, ct);
+    }
+
+    private async Task<string> ActAsync(long versionId, string action, string? comment, CancellationToken ct)
+    {
+        permissions.Ensure(PlatformPermissions.RuleApprove);
+        var (_, userId) = Actor();
+        var v = await LoadAsync(versionId);
+        if (v.Status != RuleStatus.PendingApproval) throw new BusinessRuleException("INVALID_TRANSITION", "Phiên bản không ở trạng thái chờ duyệt.");
+        var task = await workflow.FindMyPendingTaskAsync(BusinessRuleWorkflow.DocumentType, versionId, ct);
+        if (task is null)
+        {
+            if (v.CreatedBy == userId || v.SubmittedBy == userId)
+                throw new BusinessRuleException("SELF_APPROVAL_FORBIDDEN", "Người duyệt phải khác người lập / người trình quy tắc (tách biệt nhiệm vụ, SoD #3).");
+            throw new BusinessRuleException("WF_NO_PENDING_TASK", "Bạn không có nhiệm vụ duyệt đang chờ cho phiên bản này.");
+        }
+        await workflow.ActAsync(task.Value, new WorkflowActRequest(action, comment), ct);
+        return await ScalarAsync<string>("SELECT Status FROM core.BusinessRuleVersion WHERE Id = @versionId", new { versionId });
     }
 
     /// <summary>Retires an approved version (it stops applying). Retiring is a decision of an approver, not of the maker.</summary>
@@ -175,22 +156,14 @@ public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, 
     private async Task<VersionRow> LoadAsync(long id) =>
         await FirstAsync<VersionRow>("""
             SELECT v.Id, v.DefinitionId, d.RuleCode, v.ScopeLegalEntityId, v.ScopeProjectId, v.ScopePropertyTypeId, v.ScopeTransactionKind,
-                   v.ValueJson, v.LegalReference, v.VersionNo, v.EffectiveFrom, v.EffectiveTo, v.Status, v.CreatedBy, d.AllowedScopes
+                   v.ValueJson, v.LegalReference, v.VersionNo, v.EffectiveFrom, v.EffectiveTo, v.Status, v.CreatedBy, v.SubmittedBy, d.AllowedScopes,
+                   d.Category
             FROM core.BusinessRuleVersion v WITH (UPDLOCK)
             JOIN core.BusinessRuleDefinition d ON d.Id = v.DefinitionId
             WHERE v.Id = @Id AND v.IsDeleted = 0;
             """, new { Id = id }) ?? throw new NotFoundException("Phiên bản quy tắc", id);
 
-    private static RuleVersionRow ToRow(VersionRow v) => new(v.Id, v.DefinitionId, v.RuleCode, v.ScopeLegalEntityId, v.ScopeProjectId,
-        v.ScopePropertyTypeId, v.ScopeTransactionKind, v.ValueJson, v.LegalReference, v.VersionNo, v.EffectiveFrom, v.EffectiveTo, v.Status);
-
-    private Task AppLockAsync(long definitionId, RuleScope s) =>
-        Db.Connection.ExecuteAsync("""
-            DECLARE @r int;
-            EXEC @r = sys.sp_getapplock @Resource = @Res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
-            IF @r < 0 THROW 51002, 'RULE_LOCK_TIMEOUT', 1;
-            """, new { Res = $"rule:{ctx.Current.TenantId}:{definitionId}:{s.LegalEntityId}:{s.ProjectId}:{s.PropertyTypeId}:{s.TransactionKind}" },
-            Db.Transaction);
+    private Task AppLockAsync(long definitionId, RuleScope s) => RuleLocks.AcquireAsync(Db, ctx.Current.TenantId, definitionId, s);
 
     private (long TenantId, long UserId) Actor()
     {

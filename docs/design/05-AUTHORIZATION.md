@@ -598,6 +598,7 @@ khi bị từ chối). **SU** = step-up. Vai trò mặc định dùng mã ở §
 | `core.role.view` | Xem vai trò, quyền | N | | SYSTEM_ADMIN, INTERNAL_CONTROL |
 | `core.role.manage` | Định nghĩa vai trò (nội dung quyền) | C | ✔ | SYSTEM_ADMIN |
 | `core.roleassignment.manage` | Gán vai trò + ScopeJson | C | ✔ | SYSTEM_ADMIN (vai trò có quyền C cần duyệt `ROLE_ASSIGNMENT`, §9) |
+| `core.roleassignment.approve` | Duyệt gán vai trò có quyền C (workflow `ROLE_ASSIGNMENT`, người thứ hai) – HumanOnly | C | ✔ | SYSTEM_ADMIN khác người gán (ngầm cho quản trị tenant, ADR-011; BQ-72) |
 | `core.partner.view` / `core.partner.manage` | Đối tác (đại lý, NCC, ngân hàng) | N / S | | mọi nội bộ / SALES_ADMIN, ACCOUNTANT |
 | `core.lookup.manage` | Danh mục dùng chung | N | | SYSTEM_ADMIN |
 | `core.numbering.manage` | Mẫu đánh số chứng từ | S | | CHIEF_ACCOUNTANT |

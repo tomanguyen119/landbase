@@ -121,6 +121,41 @@ public sealed class TenantBootstrapper(DbSessionFactory sessions, PasswordServic
         return true;
     }
 
+    /// <summary>
+    /// Adds another tenant administrator (operator path, run with the schema-owner account – never reachable from the API, because granting
+    /// administration cannot be approved by the only administrator). A tenant needs two administrators so that critical role assignments can be
+    /// approved by a second person (05 §9 #15). Returns false when the user name or e-mail already exists in the tenant (nothing changed).
+    /// </summary>
+    public async Task<bool> AddAdministratorAsync(string tenantCode, string userName, string email, string fullName, string password,
+        string connectionString, CancellationToken ct = default)
+    {
+        passwords.EnsurePolicy(password, userName);
+        long tenantId;
+        long? userId;
+        await using (var db = sessions.Open(new DataContext(), connectionString))
+        {
+            tenantId = await db.Connection.ExecuteScalarAsync<long?>("SELECT Id FROM core.Tenant WHERE TenantCode = @tenantCode", new { tenantCode })
+                       ?? throw new InvalidOperationException($"Tenant {tenantCode} does not exist.");
+            userId = await db.InTransactionAsync(async () =>
+            {
+                if (await db.Connection.ExecuteScalarAsync<int>("""
+                        SELECT COUNT(*) FROM core.AppUser WITH (UPDLOCK, HOLDLOCK)
+                        WHERE TenantId = @tenantId AND (UserName = @userName OR NormalizedEmail = UPPER(@email)) AND IsDeleted = 0;
+                        """, new { tenantId, userName, email }, db.Transaction) > 0)
+                    return (long?)null;
+                return await db.Connection.ExecuteScalarAsync<long>("""
+                    INSERT core.AppUser (TenantId, UserName, Email, NormalizedEmail, PasswordHash, FullName, UserType, IsTenantAdmin, MustChangePassword)
+                    OUTPUT inserted.Id VALUES (@tenantId, @userName, @email, UPPER(@email), @Hash, @fullName, 'INTERNAL', 1, 1);
+                    """, new { tenantId, userName, email, Hash = passwords.Hash(password), fullName }, db.Transaction);
+            }, ct: ct);
+        }
+        if (userId is null) return false;
+        await using (var audit = sessions.Open(new DataContext { TenantId = tenantId, CorrelationId = "add-admin" }, connectionString))
+            await new AuditWriter(audit, new Fixed(audit.Context)).WriteAsync("ADD_TENANT_ADMIN", "core.AppUser", userId, null,
+                new { userName, email, Via = "LandBase.Migrator --add-admin" }, ct: ct);
+        return true;
+    }
+
     private sealed class Fixed(DataContext c) : IDataContextAccessor
     {
         public DataContext Current => c;

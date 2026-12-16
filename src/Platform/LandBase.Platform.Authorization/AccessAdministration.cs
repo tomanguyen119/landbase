@@ -12,17 +12,20 @@ public sealed record RoleDto(long Id, string RoleCode, string RoleName, string? 
 public sealed record PermissionDto(string PermissionCode, string ModuleCode, string Risk, bool RequiresStepUp, string AllowedUserTypes, bool HumanOnly,
     string? Description);
 public sealed record AssignRoleRequest(long RoleId, string ScopeJson, DateOnly? ValidFrom, DateOnly? ValidTo);
-public sealed record RoleAssignmentDto(long Id, long UserId, long RoleId, string RoleCode, string ScopeJson, DateOnly? ValidFrom, DateOnly? ValidTo);
+public sealed record RoleAssignmentDto(long Id, long UserId, long RoleId, string RoleCode, string ScopeJson, DateOnly? ValidFrom, DateOnly? ValidTo,
+    string Status, long? ApprovedBy, DateTime? ApprovedAt);
+public sealed record AssignRoleResult(long Id, string Status, long? WorkflowInstanceId);
 
 /// <summary>
 /// Legal entities, roles and role assignments (06 §3.2). Every change is audited. Rules enforced here:
 /// a role contains only catalogued permissions meant for internal users; nobody changes their own role assignments (SoD #15);
 /// a scope is validated (05 §3.1) and its legal entities must exist in the tenant.
-/// Not yet: approval workflow for roles holding critical permissions (comes with the workflow engine) and the
-/// "assigner's scope must cover the assigned scope" check (comes with the Scope Resolver).
+/// a role holding a critical permission is granted only after a second person approves (workflow ROLE_ASSIGNMENT, 05 §8, §9 #15):
+/// until then the assignment is PENDING_APPROVAL and grants nothing.
+/// Not yet: the "assigner's scope must cover the assigned scope" check (comes with the Scope Resolver).
 /// </summary>
 public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IAuditLog audit, IModuleRegistry registry,
-    IUserDirectory users)
+    IUserDirectory users, IWorkflowEngine workflow)
     : RepositoryBase(db)
 {
     public async Task<IReadOnlyList<LegalEntityDto>> ListLegalEntitiesAsync()
@@ -112,13 +115,13 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
     {
         permissions.Ensure(PlatformPermissions.RoleView);
         return (await QueryAsync<RoleAssignmentDto>("""
-            SELECT a.Id, a.UserId, a.RoleId, r.RoleCode, a.ScopeJson, a.ValidFrom, a.ValidTo
+            SELECT a.Id, a.UserId, a.RoleId, r.RoleCode, a.ScopeJson, a.ValidFrom, a.ValidTo, a.Status, a.ApprovedBy, a.ApprovedAt
             FROM core.RoleAssignment a JOIN core.Role r ON r.Id = a.RoleId
             WHERE a.UserId = @userId AND a.IsDeleted = 0 ORDER BY a.Id;
             """, new { userId })).ToList();
     }
 
-    public async Task<long> AssignRoleAsync(long userId, AssignRoleRequest req, CancellationToken ct = default)
+    public async Task<AssignRoleResult> AssignRoleAsync(long userId, AssignRoleRequest req, CancellationToken ct = default)
     {
         permissions.Ensure(PlatformPermissions.RoleAssignmentManage);
         if (userId == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Không được tự thay đổi phân công vai trò của chính mình (SoD #15).");
@@ -128,21 +131,32 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
         {
             var userType = await users.GetUserTypeAsync(userId, ct) ?? throw new NotFoundException("Người dùng", userId);
             if (userType != "INTERNAL") throw ValidationException.For("userId", "Chỉ gán vai trò nội bộ cho người dùng nội bộ.");
-            if (await ScalarAsync<int>("SELECT COUNT(*) FROM core.Role WHERE Id = @RoleId AND IsDeleted = 0", new { req.RoleId }) == 0)
-                throw new NotFoundException("Vai trò", req.RoleId);
+            var role = await FirstAsync<(long Id, string RoleCode)?>("SELECT Id, RoleCode FROM core.Role WHERE Id = @RoleId AND IsDeleted = 0",
+                new { req.RoleId }) ?? throw new NotFoundException("Vai trò", req.RoleId);
             if (scope.LegalEntityIds is { } les)
             {
                 var found = await ScalarAsync<int>("SELECT COUNT(*) FROM core.LegalEntity WHERE Id IN @les AND IsDeleted = 0", new { les });
                 if (found != les.Count) throw ValidationException.For("scope", "Phạm vi chứa pháp nhân không tồn tại.");
             }
+            var codes = (await QueryAsync<string>("""
+                SELECT p.PermissionCode FROM core.RolePermission rp JOIN core.Permission p ON p.Id = rp.PermissionId WHERE rp.RoleId = @RoleId;
+                """, new { req.RoleId })).ToHashSet(StringComparer.Ordinal);
+            var critical = registry.Permissions.Where(p => p.Risk == PermissionRisk.Critical && codes.Contains(p.Code)).Select(p => p.Code).ToList();
+            var status = critical.Count > 0 ? RoleAssignmentStatus.PendingApproval : RoleAssignmentStatus.Active;
             var id = await ScalarAsync<long>("""
-                INSERT core.RoleAssignment (TenantId, UserId, RoleId, ScopeJson, ScopeLegalEntityId, ScopeProjectId, ValidFrom, ValidTo, CreatedBy)
-                OUTPUT inserted.Id VALUES (@TenantId, @TargetUserId, @RoleId, @ScopeJson, @Le, @Prj, @ValidFrom, @ValidTo, @UserId);
+                INSERT core.RoleAssignment (TenantId, UserId, RoleId, ScopeJson, ScopeLegalEntityId, ScopeProjectId, ValidFrom, ValidTo, Status, CreatedBy)
+                OUTPUT inserted.Id VALUES (@TenantId, @TargetUserId, @RoleId, @ScopeJson, @Le, @Prj, @ValidFrom, @ValidTo, @Status, @UserId);
                 """, new { me.TenantId, TargetUserId = userId, req.RoleId, req.ScopeJson, Le = scope.SingleLegalEntityId, Prj = scope.SingleProjectId, req.ValidFrom,
-                           req.ValidTo, me.UserId });
-            await audit.WriteAsync("ASSIGN_ROLE", "core.RoleAssignment", id, null, new { userId, req.RoleId, req.ScopeJson, req.ValidFrom, req.ValidTo },
-                null, ct);
-            return id;
+                           req.ValidTo, Status = status, me.UserId });
+            await audit.WriteAsync("ASSIGN_ROLE", "core.RoleAssignment", id, null,
+                new { userId, req.RoleId, req.ScopeJson, req.ValidFrom, req.ValidTo, Status = status, CriticalPermissions = critical }, null, ct);
+            long? instanceId = null;
+            if (status == RoleAssignmentStatus.PendingApproval)
+                // The person receiving the role never approves it; the assigner is the submitter and is excluded by the engine.
+                instanceId = await workflow.SubmitAsync(new WorkflowSubmission(RoleAssignmentWorkflowHandler.DocumentType, id,
+                    $"Gán vai trò {role.RoleCode} cho người dùng #{userId}", LegalEntityId: scope.All ? null : scope.SingleLegalEntityId,
+                    ExcludedApproverIds: [userId]), ct);
+            return new AssignRoleResult(id, status, instanceId);
         }, ct: ct);
     }
 
@@ -152,11 +166,16 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
         if (userId == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Không được tự thay đổi phân công vai trò của chính mình (SoD #15).");
         await Db.InTransactionAsync(async () =>
         {
-            var n = await ExecAsync("""
-                UPDATE core.RoleAssignment SET IsDeleted = 1, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
-                WHERE Id = @AssignmentId AND UserId = @TargetUserId AND IsDeleted = 0;
-                """, new { AssignmentId = assignmentId, TargetUserId = userId, me.UserId });
-            if (n == 0) throw new NotFoundException("Phân công vai trò", assignmentId);
+            var status = await FirstAsync<string?>("""
+                SELECT Status FROM core.RoleAssignment WITH (UPDLOCK) WHERE Id = @AssignmentId AND UserId = @TargetUserId AND IsDeleted = 0;
+                """, new { AssignmentId = assignmentId, TargetUserId = userId }) ?? throw new NotFoundException("Phân công vai trò", assignmentId);
+            await ExecAsync("""
+                UPDATE core.RoleAssignment SET IsDeleted = 1, Status = CASE WHEN Status = 'PENDING_APPROVAL' THEN 'CANCELLED' ELSE Status END,
+                       UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @AssignmentId;
+                """, new { AssignmentId = assignmentId, me.UserId });
+            if (status == RoleAssignmentStatus.PendingApproval)
+                await workflow.WithdrawAsync(RoleAssignmentWorkflowHandler.DocumentType, assignmentId, "Phân công bị thu hồi trước khi được duyệt.", ct);
             await audit.WriteAsync("REVOKE_ROLE", "core.RoleAssignment", assignmentId, new { userId }, null, null, ct);
         }, ct: ct);
     }

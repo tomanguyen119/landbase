@@ -75,7 +75,7 @@ public sealed class PermissionChecker(ICurrentUser user, IModuleRegistry registr
             JOIN core.Role r ON r.Id = a.RoleId AND r.IsDeleted = 0
             JOIN core.RolePermission rp ON rp.RoleId = r.Id
             JOIN core.Permission p ON p.Id = rp.PermissionId
-            WHERE a.UserId = @UserId AND a.IsDeleted = 0
+            WHERE a.UserId = @UserId AND a.IsDeleted = 0 AND a.Status = 'ACTIVE'
               AND (a.ValidFrom IS NULL OR a.ValidFrom <= @Today) AND (a.ValidTo IS NULL OR a.ValidTo >= @Today);
             """, new { user.UserId, Today = clock.BusinessToday }).ToList();
     }

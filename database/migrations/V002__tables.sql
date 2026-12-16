@@ -196,14 +196,20 @@ CREATE TABLE [core].[RoleAssignment] (
     [ScopeProjectId] bigint NULL,
     [ValidFrom] date NULL,
     [ValidTo] date NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_RoleAssignment_Status] DEFAULT ('ACTIVE'),
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_RoleAssignment_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_RoleAssignment_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_RoleAssignment_Status] CHECK ([Status] IN (N'PENDING_APPROVAL', N'ACTIVE', N'REJECTED', N'CANCELLED')),
     CONSTRAINT [CK_core_RoleAssignment_ScopeJson_json] CHECK (ISJSON([ScopeJson]) = 1),
-    CONSTRAINT [CK_core_RoleAssignment_1] CHECK (ValidTo IS NULL OR ValidFrom IS NULL OR ValidTo >= ValidFrom)
+    CONSTRAINT [CK_core_RoleAssignment_1] CHECK (ValidTo IS NULL OR ValidFrom IS NULL OR ValidTo >= ValidFrom),
+    CONSTRAINT [CK_core_RoleAssignment_2] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_core_RoleAssignment_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> UserId)
 );
 GO
 IF OBJECT_ID(N'core.SigningAuthority', N'U') IS NULL
@@ -351,6 +357,25 @@ CREATE TABLE [core].[AuditLog] (
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AuditLog_CreatedAt] DEFAULT (sysutcdatetime())
 );
 GO
+IF OBJECT_ID(N'core.Notification', N'U') IS NULL
+CREATE TABLE [core].[Notification] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_Notification] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [UserId] bigint NOT NULL,
+    [Category] nvarchar(50) NOT NULL,
+    [Title] nvarchar(300) NOT NULL,
+    [Body] nvarchar(2000) NULL,
+    [EntityType] nvarchar(100) NULL,
+    [EntityId] bigint NULL,
+    [ReadAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_Notification_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_Notification_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
+);
+GO
 IF OBJECT_ID(N'core.IdempotencyRecord', N'U') IS NULL
 CREATE TABLE [core].[IdempotencyRecord] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_IdempotencyRecord] PRIMARY KEY CLUSTERED,
@@ -370,5 +395,141 @@ CREATE TABLE [core].[IdempotencyRecord] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_IdempotencyRecord_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_core_IdempotencyRecord_ResponseJson_json] CHECK ([ResponseJson] IS NULL OR ISJSON([ResponseJson]) = 1)
+);
+GO
+IF OBJECT_ID(N'wf.WorkflowDefinition', N'U') IS NULL
+CREATE TABLE [wf].[WorkflowDefinition] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowDefinition] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [WorkflowCode] nvarchar(50) NOT NULL,
+    [WorkflowName] nvarchar(255) NOT NULL,
+    [DocumentType] nvarchar(50) NOT NULL,
+    [Variant] nvarchar(50) NULL,
+    [LegalEntityId] bigint NULL,
+    [MinAmount] decimal(19,4) NULL,
+    [MaxAmount] decimal(19,4) NULL,
+    [Priority] int NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_Priority] DEFAULT (0),
+    [VersionNo] int NOT NULL,
+    [IsActive] bit NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_wf_WorkflowDefinition_1] CHECK (MinAmount IS NULL OR MaxAmount IS NULL OR MaxAmount >= MinAmount),
+    CONSTRAINT [CK_wf_WorkflowDefinition_2] CHECK (VersionNo > 0),
+    CONSTRAINT [CK_wf_WorkflowDefinition_3] CHECK (Priority BETWEEN 0 AND 1000)
+);
+GO
+IF OBJECT_ID(N'wf.WorkflowStep', N'U') IS NULL
+CREATE TABLE [wf].[WorkflowStep] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowStep] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DefinitionId] bigint NOT NULL,
+    [StepNo] int NOT NULL,
+    [StepName] nvarchar(255) NOT NULL,
+    [ApprovalMode] nvarchar(30) NOT NULL CONSTRAINT [DF_wf_WorkflowStep_ApprovalMode] DEFAULT ('ANY'),
+    [ApproverType] nvarchar(30) NOT NULL,
+    [ApproverRoleId] bigint NULL,
+    [ApproverUserId] bigint NULL,
+    [MinAmount] decimal(19,4) NULL,
+    [SlaHours] int NULL,
+    [AllowDelegate] bit NOT NULL CONSTRAINT [DF_wf_WorkflowStep_AllowDelegate] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowStep_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_wf_WorkflowStep_ApprovalMode] CHECK ([ApprovalMode] IN (N'ANY', N'ALL')),
+    CONSTRAINT [CK_wf_WorkflowStep_ApproverType] CHECK ([ApproverType] IN (N'ROLE', N'USER', N'TENANT_ADMIN')),
+    CONSTRAINT [CK_wf_WorkflowStep_1] CHECK (ApproverType <> 'ROLE' OR ApproverRoleId IS NOT NULL),
+    CONSTRAINT [CK_wf_WorkflowStep_2] CHECK (ApproverType <> 'USER' OR ApproverUserId IS NOT NULL),
+    CONSTRAINT [CK_wf_WorkflowStep_3] CHECK (StepNo > 0),
+    CONSTRAINT [CK_wf_WorkflowStep_4] CHECK (SlaHours IS NULL OR SlaHours > 0)
+);
+GO
+IF OBJECT_ID(N'wf.WorkflowInstance', N'U') IS NULL
+CREATE TABLE [wf].[WorkflowInstance] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowInstance] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DefinitionId] bigint NOT NULL,
+    [DocumentType] nvarchar(50) NOT NULL,
+    [DocumentId] bigint NOT NULL,
+    [DocumentNo] nvarchar(50) NULL,
+    [Title] nvarchar(300) NOT NULL,
+    [Amount] decimal(19,4) NULL,
+    [LegalEntityId] bigint NULL,
+    [Variant] nvarchar(50) NULL,
+    [ExcludedUserIdsJson] nvarchar(max) NULL,
+    [CurrentStepNo] int NOT NULL CONSTRAINT [DF_wf_WorkflowInstance_CurrentStepNo] DEFAULT (0),
+    [SubmittedBy] bigint NOT NULL,
+    [SubmittedAt] datetime2(3) NOT NULL,
+    [CompletedAt] datetime2(3) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_wf_WorkflowInstance_Status] DEFAULT ('PENDING'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowInstance_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_wf_WorkflowInstance_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_wf_WorkflowInstance_Status] CHECK ([Status] IN (N'PENDING', N'APPROVED', N'REJECTED', N'RETURNED', N'CANCELLED')),
+    CONSTRAINT [CK_wf_WorkflowInstance_ExcludedUserIdsJson_json] CHECK ([ExcludedUserIdsJson] IS NULL OR ISJSON([ExcludedUserIdsJson]) = 1)
+);
+GO
+IF OBJECT_ID(N'wf.WorkflowTask', N'U') IS NULL
+CREATE TABLE [wf].[WorkflowTask] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowTask] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [InstanceId] bigint NOT NULL,
+    [StepId] bigint NOT NULL,
+    [StepNo] int NOT NULL,
+    [AssigneeUserId] bigint NOT NULL,
+    [DelegatedFromUserId] bigint NULL,
+    [DueAt] datetime2(3) NULL,
+    [ActedAt] datetime2(3) NULL,
+    [Comment] nvarchar(2000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_wf_WorkflowTask_Status] DEFAULT ('PENDING'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowTask_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_wf_WorkflowTask_Status] CHECK ([Status] IN (N'PENDING', N'APPROVED', N'REJECTED', N'RETURNED', N'DELEGATED', N'SKIPPED', N'CANCELLED'))
+);
+GO
+IF OBJECT_ID(N'wf.WorkflowHistory', N'U') IS NULL
+CREATE TABLE [wf].[WorkflowHistory] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowHistory] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [InstanceId] bigint NOT NULL,
+    [TaskId] bigint NULL,
+    [Action] nvarchar(30) NOT NULL,
+    [ActorUserId] bigint NULL,
+    [Comment] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowHistory_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_wf_WorkflowHistory_Action] CHECK ([Action] IN (N'SUBMIT', N'APPROVE', N'REJECT', N'RETURN', N'DELEGATE', N'CANCEL', N'WITHDRAW', N'COMPLETE'))
+);
+GO
+IF OBJECT_ID(N'wf.ApprovalDelegation', N'U') IS NULL
+CREATE TABLE [wf].[ApprovalDelegation] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_ApprovalDelegation] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [FromUserId] bigint NOT NULL,
+    [ToUserId] bigint NOT NULL,
+    [DocumentType] nvarchar(50) NULL,
+    [StartDate] date NOT NULL,
+    [EndDate] date NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_wf_ApprovalDelegation_Status] DEFAULT ('ACTIVE'),
+    [Reason] nvarchar(500) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_ApprovalDelegation_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_wf_ApprovalDelegation_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_wf_ApprovalDelegation_Status] CHECK ([Status] IN (N'ACTIVE', N'CANCELLED')),
+    CONSTRAINT [CK_wf_ApprovalDelegation_1] CHECK (EndDate >= StartDate),
+    CONSTRAINT [CK_wf_ApprovalDelegation_2] CHECK (FromUserId <> ToUserId)
 );
 GO

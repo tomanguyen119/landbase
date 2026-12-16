@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+  </ItemGroup>
+</Project>

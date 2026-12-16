@@ -37,6 +37,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Platform.Identity"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Platform.Authorization", "src\Platform\LandBase.Platform.Authorization\LandBase.Platform.Authorization.csproj", "{52E18B9A-0EE8-4758-B7EB-D218E3F96BA0}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Platform", "Platform", "{4BB744AA-193A-49D3-B1F7-F2D9A1F99CF4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Platform.Workflow", "src\Platform\LandBase.Platform.Workflow\LandBase.Platform.Workflow.csproj", "{ADAA0D3E-2582-4C00-9E6C-3647993BAA05}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Platform.Notifications", "src\Platform\LandBase.Platform.Notifications\LandBase.Platform.Notifications.csproj", "{382DA0D7-DEC6-43E3-A649-5BD4899F520E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -94,6 +100,14 @@ Global
 		{52E18B9A-0EE8-4758-B7EB-D218E3F96BA0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{52E18B9A-0EE8-4758-B7EB-D218E3F96BA0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{52E18B9A-0EE8-4758-B7EB-D218E3F96BA0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ADAA0D3E-2582-4C00-9E6C-3647993BAA05}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ADAA0D3E-2582-4C00-9E6C-3647993BAA05}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ADAA0D3E-2582-4C00-9E6C-3647993BAA05}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ADAA0D3E-2582-4C00-9E6C-3647993BAA05}.Release|Any CPU.Build.0 = Release|Any CPU
+		{382DA0D7-DEC6-43E3-A649-5BD4899F520E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{382DA0D7-DEC6-43E3-A649-5BD4899F520E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{382DA0D7-DEC6-43E3-A649-5BD4899F520E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{382DA0D7-DEC6-43E3-A649-5BD4899F520E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{3ED166B1-E733-4771-96EA-3E64A02E9394} = {36A2690E-0BE3-41F6-83B8-F7718FCCD421}
@@ -111,5 +125,7 @@ Global
 		{F76A3865-952A-4151-A406-2314505229DB} = {295F5E53-0ACF-40F5-9F3C-4AB3427CA5F4}
 		{61E2A324-A333-4E50-AB3C-192C37A0F57D} = {3ED166B1-E733-4771-96EA-3E64A02E9394}
 		{52E18B9A-0EE8-4758-B7EB-D218E3F96BA0} = {3ED166B1-E733-4771-96EA-3E64A02E9394}
+		{ADAA0D3E-2582-4C00-9E6C-3647993BAA05} = {4BB744AA-193A-49D3-B1F7-F2D9A1F99CF4}
+		{382DA0D7-DEC6-43E3-A649-5BD4899F520E} = {4BB744AA-193A-49D3-B1F7-F2D9A1F99CF4}
 	EndGlobalSection
 EndGlobal

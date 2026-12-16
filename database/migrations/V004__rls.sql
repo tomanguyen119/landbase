@@ -70,9 +70,35 @@ CREATE SECURITY POLICY sec.[rls_core]
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AuditLog],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AuditLog] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AuditLog] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Notification],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Notification] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Notification] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_wf' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_wf];
+GO
+CREATE SECURITY POLICY sec.[rls_wf]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowDefinition],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowDefinition] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowDefinition] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowStep],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowStep] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowStep] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowInstance],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowInstance] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowInstance] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowTask],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowTask] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowTask] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowHistory],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowHistory] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[WorkflowHistory] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[ApprovalDelegation],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[ApprovalDelegation] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[ApprovalDelegation] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);

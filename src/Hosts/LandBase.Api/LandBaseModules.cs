@@ -1,4 +1,6 @@
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.Authorization;
+using LandBase.Platform.Rules;
 
 namespace LandBase.Api;
 
@@ -21,6 +23,11 @@ internal static class PlatformModule
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in PlatformPermissions.All()) registry.AddPermission(p);
+
+        // Workflow document types of the platform (03 §4). Tenants configure who approves; the approve permission is fixed here.
+        registry.AddWorkflowDocumentType(new WorkflowDocumentType(BusinessRuleWorkflow.DocumentType, "Phiên bản quy tắc nghiệp vụ", "PL",
+            PlatformPermissions.RuleApprove, BusinessRuleWorkflow.Categories));
+        registry.AddWorkflowDocumentType(RoleAssignmentWorkflowHandler.Registration);
 
         // Rule definitions of the platform itself. Values must be configured per tenant and approved (no default, ADR-005).
         registry.AddRuleDefinition(new BusinessRuleDefinition(
