@@ -101,6 +101,7 @@ public static class PropertyStatusRules
             new(D.Sales, "BOOKED", "DEPOSITED", K.Command, Sal, Guards: [GuardSalesGateDeposit]),
             new(D.Sales, "DEPOSITED", "CONTRACT_SIGNED", K.Command, Sal),
             new(D.Sales, "HOLD", "AVAILABLE", K.Command, Sal),
+            new(D.Sales, "HOLD", "AVAILABLE", K.Job, Sal),
             new(D.Sales, "BOOKED", "AVAILABLE", K.Command, Sal),
             new(D.Sales, "BOOKED", "CANCELLED", K.Command, Sal),
             new(D.Sales, "DEPOSITED", "CANCELLED", K.Command, Sal),

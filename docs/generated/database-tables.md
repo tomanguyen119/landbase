@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 69 bảng · 306 khóa ngoại · 196 unique/index · 256 CHECK · 62 bảng có RLS
+**Tổng quan:** 76 bảng · 351 khóa ngoại · 230 unique/index · 302 CHECK · 69 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1779,3 +1779,228 @@ Cặp nghi trùng chờ người xử lý (không tự gộp). RLS: tenant.
 **Unique:** (TenantId, EntityType, LeftId, RightId)
 
 **Check:** `LeftId < RightId`; `Score >= 0 AND Score <= 100`
+
+## `sal` – Bán hàng (lát cắt 2): giao dịch, bên mua, giữ chỗ, báo giá (máy tính M06), đặt cọc (đợt E2)
+
+### `sal.Transaction` <sub>biz</sub>
+Giao dịch bán một sản phẩm (ADR-004): tối đa một giao dịch đang hiệu lực trên một căn (unique lọc IsActive). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| TransactionNo | nvarchar(50) |  |  |  |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SubdivisionId | bigint |  |  | → `prj.Subdivision` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| PrimaryCustomerId | bigint |  |  | → `crm.Customer` |
+| SalesChannel | nvarchar(30) |  |  | DIRECT · AGENCY |
+| AgencyPartnerId | bigint | ✓ |  |  |
+| SalesUserId | bigint |  |  | → `core.AppUser` |
+| OpportunityId | bigint | ✓ |  |  |
+| Status | nvarchar(30) |  |  | QUEUED · HOLD · BOOKED · DEPOSITED · CONTRACT_DRAFTING · CONTRACT_SIGNED · HANDED_OVER · CERTIFIED · COMPLETED · EXPIRED · RELEASED · CANCELLED · TERMINATED · SWAPPED_OUT |
+| IsActive | bit |  |  |  |
+| DealGroupId | bigint | ✓ |  |  |
+| StatusChangedAt | datetime2(3) |  |  |  |
+| PriceListLineId | bigint | ✓ |  | → `prop.PriceListLine` |
+| AcceptedQuotationId | bigint | ✓ |  |  |
+| ContractId | bigint | ✓ |  |  |
+| SwappedFromTransactionId | bigint | ✓ |  | → `sal.Transaction` |
+| CurrencyCode | nvarchar(3) |  | 'VND' |  |
+| CloseReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, TransactionNo); (PropertyId) WHERE IsActive = 1 AND IsDeleted = 0
+
+**Check:** `IsActive = CASE WHEN Status IN ('QUEUED','EXPIRED','RELEASED','CANCELLED','TERMINATED','SWAPPED_OUT') THEN 0 ELSE 1 END`; `(SalesChannel = 'AGENCY' AND AgencyPartnerId IS NOT NULL) OR (SalesChannel = 'DIRECT' AND AgencyPartnerId IS NULL)`; `CurrencyCode = 'VND'`; `IsActive = 1 OR CloseReason IS NOT NULL OR Status = 'QUEUED'`; `SwappedFromTransactionId IS NULL OR SwappedFromTransactionId <> Id`
+
+### `sal.TransactionStatusHistory` <sub>log</sub>
+Lịch sử trạng thái giao dịch (chỉ ghi thêm). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| FromStatus | nvarchar(50) | ✓ |  |  |
+| ToStatus | nvarchar(50) |  |  |  |
+| Reason | nvarchar(1000) | ✓ |  |  |
+| ChangedBy | bigint | ✓ |  |  |
+| SourceType | nvarchar(50) | ✓ |  |  |
+| SourceId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Check:** `FromStatus IS NULL OR FromStatus <> ToStatus`
+
+### `sal.TransactionParty` <sub>line</sub>
+Bên tham gia giao dịch; bên hiện hành = ValidTo IS NULL; tổng sở hữu BUYER + CO_BUYER = 100 (service). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| PartyRole | nvarchar(30) |  |  | BUYER · CO_BUYER · REPRESENTATIVE · AUTHORIZED_PERSON · GUARANTOR |
+| OwnershipPct | decimal(9,4) | ✓ |  |  |
+| ValidFrom | datetime2(3) |  |  |  |
+| ValidTo | datetime2(3) | ✓ |  |  |
+| ContractTransferId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TransactionId, CustomerId, PartyRole) WHERE ValidTo IS NULL
+
+**Check:** `(PartyRole IN ('BUYER','CO_BUYER') AND OwnershipPct IS NOT NULL AND OwnershipPct > 0 AND OwnershipPct <= 100) OR (PartyRole NOT IN ('BUYER','CO_BUYER') AND OwnershipPct IS NULL)`; `ValidTo IS NULL OR ValidTo >= ValidFrom`
+
+### `sal.Hold` <sub>biz</sub>
+Giữ chỗ có thời hạn theo SAL_HOLD_POLICY; job sal-hold-expiry trả căn khi hết hạn. Lát này không thu tiền giữ chỗ (BQ-12). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| HoldNo | nvarchar(50) |  |  |  |
+| HeldAt | datetime2(3) |  |  |  |
+| ExpiresAt | datetime2(3) |  |  |  |
+| QueuePosition | smallint |  | 1 |  |
+| HoldAmount | decimal(19,4) |  | 0 |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · CONVERTED · EXPIRED · RELEASED |
+| ExtendedCount | smallint |  | 0 |  |
+| ClosedAt | datetime2(3) | ✓ |  |  |
+| ReleasedBy | bigint | ✓ |  |  |
+| ReleaseReason | nvarchar(500) | ✓ |  |  |
+| RuleVersionId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, HoldNo); (TransactionId) WHERE Status = 'ACTIVE' AND IsDeleted = 0
+
+**Check:** `ExpiresAt > HeldAt`; `QueuePosition >= 1`; `HoldAmount >= 0`; `ExtendedCount >= 0`; `Status = 'ACTIVE' OR ClosedAt IS NOT NULL`; `Status <> 'RELEASED' OR ReleaseReason IS NOT NULL`
+
+### `sal.Quotation` <sub>biz</sub>
+Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nhận từ client/AI); duyệt chiết khấu qua workflow QUOTATION_DISCOUNT. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| QuotationNo | nvarchar(50) |  |  |  |
+| TransactionId | bigint | ✓ |  | → `sal.Transaction` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| CustomerId | bigint | ✓ |  | → `crm.Customer` |
+| PriceListLineId | bigint |  |  | → `prop.PriceListLine` |
+| PaymentPlanTemplateId | bigint |  |  | → `prop.PaymentPlanTemplate` |
+| PriceExVat | decimal(19,4) |  |  |  |
+| DiscountTotal | decimal(19,4) |  |  |  |
+| DiscountPctOfList | decimal(9,4) |  |  |  |
+| NetPriceExVat | decimal(19,4) |  |  |  |
+| LandValueDeductible | decimal(19,4) |  |  |  |
+| VatAmount | decimal(19,4) |  |  |  |
+| MaintenanceFee | decimal(19,4) |  |  |  |
+| TotalPrice | decimal(19,4) |  |  |  |
+| ExpectedSignDate | date | ✓ |  |  |
+| InputJson | nvarchar(max) |  |  | JSON |
+| ScheduleJson | nvarchar(max) |  |  | JSON |
+| CapCheckJson | nvarchar(max) |  |  | JSON |
+| RuleVersionsJson | nvarchar(max) |  |  | JSON |
+| CalcEngineVersion | nvarchar(20) |  |  |  |
+| CalculatedAt | datetime2(3) |  |  |  |
+| ValidUntil | datetime2(3) |  |  |  |
+| RequiresApproval | bit |  | 0 |  |
+| ApproverRole | nvarchar(50) | ✓ |  |  |
+| IssuedBy | bigint | ✓ |  |  |
+| IssuedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  |  |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| AcceptedAt | datetime2(3) | ✓ |  |  |
+| AcceptedBy | bigint | ✓ |  |  |
+| AcceptedChannel | nvarchar(30) | ✓ |  | IN_PERSON · PORTAL · EMAIL · ZALO |
+| AcceptanceEvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| CancelReason | nvarchar(1000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · ISSUED · ACCEPTED · EXPIRED · SUPERSEDED · CANCELLED · REJECTED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, QuotationNo); (TransactionId) WHERE Status = 'ACCEPTED' AND IsDeleted = 0
+
+**Check:** `PriceExVat > 0`; `DiscountTotal >= 0`; `NetPriceExVat = PriceExVat - DiscountTotal`; `NetPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= NetPriceExVat`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`; `DiscountPctOfList >= 0 AND DiscountPctOfList <= 100`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `RequiresApproval = 0 OR ApproverRole IS NOT NULL`; `Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)`; `Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL`; `Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL`
+
+### `sal.QuotationPolicyLine` <sub>line</sub>
+Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do bỏ qua) – để giải thích cho Sale/AI. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| QuotationId | bigint |  |  | → `sal.Quotation` |
+| SalesPolicyId | bigint |  |  | → `prop.SalesPolicy` |
+| PolicyCode | nvarchar(50) |  |  |  |
+| PolicyVersionNo | int |  |  |  |
+| ApplyOrder | smallint |  |  |  |
+| Effect | nvarchar(50) |  |  |  |
+| Result | nvarchar(50) |  |  |  |
+| BaseAmount | decimal(19,4) | ✓ |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| Capped | bit |  | 0 |  |
+| Manual | bit |  | 0 |  |
+| Description | nvarchar(500) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (QuotationId, SalesPolicyId)
+
+**Check:** `Amount >= 0`; `Result = 'APPLIED' OR Amount = 0`
+
+### `sal.Deposit` <sub>biz</sub>
+Đặt cọc theo báo giá đã chấp nhận; tiền thực nhận chỉ đi qua thu tiền M12 (lát sau) – không nhập tay số đã thu. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| DepositNo | nvarchar(50) |  |  |  |
+| QuotationId | bigint |  |  | → `sal.Quotation` |
+| AgreementContractId | bigint | ✓ |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| DueDate | date |  |  |  |
+| SignContractBy | date |  |  |  |
+| PaidAmount | decimal(19,4) |  | 0 |  |
+| Status | nvarchar(30) |  | 'PENDING_PAYMENT' | PENDING_PAYMENT · PAID · APPLIED · REFUND_PENDING · REFUNDED · FORFEITED · CANCELLED |
+| RuleVersionId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, DepositNo); (TransactionId) WHERE Status IN ('PENDING_PAYMENT','PAID') AND IsDeleted = 0
+
+**Check:** `Amount > 0`; `PaidAmount >= 0`; `PaidAmount <= Amount`; `SignContractBy >= DueDate`

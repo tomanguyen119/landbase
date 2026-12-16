@@ -104,3 +104,55 @@ public sealed record PropertyStatusChanged(long TenantId, long? LegalEntityId, l
     public string EventType => "Property.StatusChanged";
     public int EventVersion => 1;
 }
+
+// ------------------------------------------------------------------------------------------------ for M09 (sales, E2)
+
+/// <summary>What M09 needs to know about a property it sells. Read without a lock; the status service locks it when the status changes.</summary>
+public sealed record PropertySaleInfo(long Id, long LegalEntityId, long ProjectId, long SubdivisionId, string PropertyCode, string SalesStatus,
+    int StatusVersion, bool ForeignBuyerEligible, long? ActiveTransactionId);
+
+/// <summary>Read side of properties for other modules (no permission check: the caller checks its own permission and project scope).</summary>
+public interface IPropertySalesDirectory
+{
+    Task<PropertySaleInfo?> GetAsync(long propertyId, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<long, string>> CodesAsync(IReadOnlyCollection<long> propertyIds, CancellationToken ct = default);
+}
+
+/// <param name="Facts">Facts not taken from the property or the plan (customer.*, channel, date.sign…), by catalogue name (03 §5.2).</param>
+/// <param name="ManualValues">Values for MANUAL_BOUNDED policies, by policy code.</param>
+public sealed record QuotePricingRequest(long PropertyId, long PaymentPlanTemplateId, DateOnly QuoteDate, DateOnly? ExpectedSignDate,
+    IReadOnlyDictionary<string, object?> Facts, IReadOnlyDictionary<string, decimal>? ManualValues);
+
+public sealed record QuotePolicyLine(long PolicyId, string PolicyCode, string PolicyName, int VersionNo, int ApplyOrder, string Effect, string Result,
+    decimal? BaseAmount, decimal Amount, bool Capped, bool Manual);
+
+public sealed record QuoteInstallment(short SeqNo, string LineName, string TriggerType, string Component, string? MilestoneCode, decimal PrincipalExVat,
+    decimal Vat, decimal AmountDue, DateOnly? DueDate);
+
+public sealed record QuoteCapLimit(string Code, decimal Amount, decimal Limit, decimal Pct, decimal MaxPct, bool Passed);
+
+public sealed record QuoteRuleVersion(string RuleCode, long VersionId, int VersionNo);
+
+/// <summary>
+/// The result of the quotation calculator (03 §2.4 steps 1–9): every amount is computed by M06 from the ACTIVE price line, the APPROVED
+/// policies and payment plan template and the approved TAX_VAT / MAINTENANCE_FUND / PRICE_ROUNDING / COL_PAYMENT_CAPS rules – never taken
+/// from a client or an AI. Identities: NetPriceExVat = PriceExVat − DiscountTotal; TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee.
+/// </summary>
+public sealed record QuotePricing(long PropertyId, long ProjectId, long LegalEntityId, long PriceListLineId, long PriceListVersionId,
+    long PaymentPlanTemplateId, string PlanCode, string PlanType, int PlanVersionNo, decimal PriceExVat, decimal DiscountTotal, decimal DiscountPctOfList,
+    bool HasManualDiscount, decimal NetPriceExVat, decimal LandValueDeductible, decimal VatAmount, decimal MaintenanceFee, decimal TotalPrice,
+    IReadOnlyList<QuotePolicyLine> Policies, IReadOnlyList<QuoteInstallment> Schedule, string CapBasis, decimal CapBasisAmount,
+    IReadOnlyList<QuoteCapLimit> Caps, IReadOnlyList<QuoteRuleVersion> Rules, IReadOnlyDictionary<string, object?> Facts, string CalcEngineVersion)
+{
+    public bool CapsPassed => Caps.All(c => c.Passed);
+}
+
+/// <summary>The deterministic quotation calculator of M06, used by M09 for preview, draft, issue and the stale-price check.</summary>
+public interface IQuotationPricing
+{
+    /// <summary>Throws PROP_PRICE_NOT_ACTIVE (no active price line), SAL_PAYMENT_PLAN_NOT_AVAILABLE, RULE_NOT_CONFIGURED.</summary>
+    Task<QuotePricing> PriceAsync(QuotePricingRequest request, CancellationToken ct = default);
+
+    /// <summary>Id of the line of the ACTIVE price-list version for the property, or null.</summary>
+    Task<long?> ActivePriceLineIdAsync(long propertyId, CancellationToken ct = default);
+}

@@ -1,0 +1,65 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { formatDateTime, formatNumber } from '../../../platform/format';
+import { useTransactions } from '../api';
+import { SalStatus, inputCls } from './shared';
+
+const STATUSES = ['HOLD', 'BOOKED', 'RELEASED', 'EXPIRED'] as const;
+
+export function TransactionsPage() {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [mine, setMine] = useState(false);
+  const [page, setPage] = useState(1);
+  const q = useTransactions({ search: search.trim() || undefined, status: status || undefined, mine, page, pageSize: 50 });
+  return (
+    <>
+      <PageHeader title={t('sal.transaction.list')} />
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        <input type="search" aria-label={t('sal.transaction.search')} placeholder={t('sal.transaction.search')} className={`${inputCls} w-64`} value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+        <select aria-label={t('sal.statusLabel')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value="">{t('sal.all')}</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{t(`sal.status.${s}`)}</option>)}
+        </select>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{t('sal.mine')}</label>
+      </div>
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
+        <EmptyState>{t('sal.transaction.empty')}</EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-left text-ink-muted">
+              <tr>
+                {['transaction.no', 'property', 'customer', 'statusLabel', 'transaction.changedAt'].map((h) => <th key={h} className="px-3 py-2 font-medium">{t(`sal.${h}`)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {q.data.items.map((x) => (
+                <tr key={x.id} className="border-t border-line">
+                  <td className="px-3 py-2 font-mono">
+                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${x.id}`}>{x.transactionNo}</Link>
+                  </td>
+                  <td className="px-3 py-2">{x.propertyCode ?? `#${x.propertyId}`}</td>
+                  <td className="px-3 py-2">{x.customerName ?? `#${x.primaryCustomerId}`}</td>
+                  <td className="px-3 py-2"><SalStatus status={x.status} t={t} /></td>
+                  <td className="px-3 py-2">{formatDateTime(x.statusChangedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-muted">
+            <span>{t('sal.total', { value: formatNumber(q.data.total) })}</span>
+            <span className="flex gap-2">
+              <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</Button>
+              <Button disabled={page * q.data.pageSize >= q.data.total} onClick={() => setPage((p) => p + 1)}>›</Button>
+            </span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

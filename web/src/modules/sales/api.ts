@@ -1,0 +1,124 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http } from '../../platform/http/client';
+import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+
+export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
+
+export type Hold = {
+  id: number; holdNo: string; transactionId: number; transactionNo: string; projectId: number; propertyId: number; propertyCode: string | null;
+  customerId: number; customerName: string | null; salesUserId: number; heldAt: string; expiresAt: string; remainingSeconds: number; status: string;
+  extendedCount: number; closedAt: string | null; releaseReason: string | null; rowVersion: string;
+};
+export type TransactionListItem = {
+  id: number; transactionNo: string; projectId: number; propertyId: number; propertyCode: string | null; primaryCustomerId: number;
+  customerName: string | null; salesChannel: string; salesUserId: number; status: string; isActive: boolean; statusChangedAt: string;
+  acceptedQuotationId: number | null; createdAt: string;
+};
+export type Party = { id: number; customerId: number; customerName: string | null; partyRole: string; ownershipPct: number | null; validFrom: string; validTo: string | null };
+export type DocRef = { id: number; no: string; status: string; amount: number | null; at: string | null };
+export type Transaction = TransactionListItem & {
+  legalEntityId: number; subdivisionId: number; agencyPartnerId: number | null; opportunityId: number | null; priceListLineId: number | null;
+  closeReason: string | null; parties: Party[]; holds: DocRef[]; quotations: DocRef[]; deposits: DocRef[]; rowVersion: string;
+};
+export type TimelineItem = { id: number; fromStatus: string | null; toStatus: string; reason: string | null; changedBy: number | null; sourceType: string | null; sourceId: number | null; createdAt: string };
+
+export type Installment = { seqNo: number; lineName: string; triggerType: string; component: string; principalExVat: number; vat: number; amountDue: number; dueDate: string | null };
+export type QuotePolicyLine = { policyCode: string; policyName?: string; effect: string; result: string; amount: number; capped: boolean; manual: boolean; description?: string };
+export type Pricing = {
+  priceExVat: number; discountTotal: number; discountPctOfList: number; netPriceExVat: number; landValueDeductible: number; vatAmount: number;
+  maintenanceFee: number; totalPrice: number; policies: QuotePolicyLine[]; schedule: Installment[]; capsPassed: boolean; planCode: string;
+};
+export type Preview = { pricing: Pricing; discountApproval: { requiresApproval: boolean; approverRole: string | null; exceedsLimit: boolean } | null; validityHours: number | null; warnings: string[] };
+export type Quotation = {
+  id: number; quotationNo: string; transactionId: number | null; projectId: number; propertyId: number; propertyCode: string | null; customerId: number | null;
+  customerName: string | null; paymentPlanTemplateId: number; priceExVat: number; discountTotal: number; discountPctOfList: number; netPriceExVat: number;
+  landValueDeductible: number; vatAmount: number; maintenanceFee: number; totalPrice: number; schedule: Installment[]; validUntil: string; isExpired: boolean;
+  requiresApproval: boolean; approverRole: string | null; status: string; acceptedAt: string | null; cancelReason: string | null; createdAt: string;
+  policyLines: QuotePolicyLine[]; rowVersion: string;
+};
+export type QuotationInput = { propertyId: number; paymentPlanTemplateId: number; customerId: number; transactionId: number; expectedSignDate?: string | null };
+export type Deposit = {
+  id: number; depositNo: string; transactionId: number; transactionNo: string; quotationId: number; amount: number; dueDate: string; signContractBy: string;
+  paidAmount: number; status: string; isOverdue: boolean; createdAt: string;
+};
+export type PlanOption = { id: number; planCode: string; planName: string; planType: string; status: string };
+export type CustomerOption = { id: number; customerCode: string; fullName: string };
+export type PropertyOption = { id: number; propertyCode: string; projectId: number };
+
+/** Acceptance channels as the server checks them (SalesStatus.AcceptChannels). */
+export const ACCEPT_CHANNELS = ['IN_PERSON', 'PORTAL', 'EMAIL', 'ZALO'] as const;
+
+const useLe = () => useLegalEntityStore((s) => s.current);
+const key = (...k: unknown[]) => ['sal', ...k];
+
+export function useHolds(params: Record<string, string | number | boolean | undefined>) {
+  const le = useLe();
+  return useQuery({ queryKey: key('holds', le, params), queryFn: ({ signal }) => http.get<Paged<Hold>>('/sal/holds', params, signal), refetchInterval: 60_000 });
+}
+export function useTransactions(params: Record<string, string | number | boolean | undefined>) {
+  const le = useLe();
+  return useQuery({ queryKey: key('transactions', le, params), queryFn: ({ signal }) => http.get<Paged<TransactionListItem>>('/sal/transactions', params, signal) });
+}
+export function useTransaction(id: number) {
+  const le = useLe();
+  return useQuery({ queryKey: key('transaction', le, id), queryFn: ({ signal }) => http.get<Transaction>(`/sal/transactions/${id}`, undefined, signal) });
+}
+export function useTimeline(id: number) {
+  const le = useLe();
+  return useQuery({ queryKey: key('timeline', le, id), queryFn: ({ signal }) => http.get<TimelineItem[]>(`/sal/transactions/${id}/timeline`, undefined, signal) });
+}
+export function useQuotations(transactionId: number) {
+  const le = useLe();
+  return useQuery({ queryKey: key('quotations', le, transactionId), queryFn: ({ signal }) => http.get<Paged<Quotation>>('/sal/quotations', { transactionId, pageSize: 50 }, signal) });
+}
+export function useQuotation(id: number | null) {
+  const le = useLe();
+  return useQuery({ queryKey: key('quotation', le, id), queryFn: ({ signal }) => http.get<Quotation>(`/sal/quotations/${id}`, undefined, signal), enabled: id !== null });
+}
+export function useDeposits(transactionId: number) {
+  const le = useLe();
+  return useQuery({ queryKey: key('deposits', le, transactionId), queryFn: ({ signal }) => http.get<Paged<Deposit>>('/sal/deposits', { transactionId, pageSize: 20 }, signal) });
+}
+
+// Other modules are read only through their APIs (08 §8.1).
+export function usePlanOptions(projectId: number) {
+  const le = useLe();
+  return useQuery({
+    queryKey: key('plans', le, projectId),
+    queryFn: ({ signal }) => http.get<PlanOption[]>('/prop/payment-plan-templates', { projectId, status: 'APPROVED' }, signal),
+    staleTime: 60_000,
+  });
+}
+export function useCustomerOptions(search: string) {
+  const le = useLe();
+  return useQuery({
+    queryKey: key('customer-options', le, search),
+    queryFn: ({ signal }) => http.get<Paged<CustomerOption>>('/crm/customers', { search, pageSize: 20 }, signal).then((r) => r.items),
+    enabled: search.trim().length >= 2,
+  });
+}
+export function useAvailableProperties(search: string) {
+  const le = useLe();
+  return useQuery({
+    queryKey: key('property-options', le, search),
+    queryFn: ({ signal }) => http.get<Paged<PropertyOption>>('/prop/properties', { search, salesStatus: 'AVAILABLE', pageSize: 20 }, signal).then((r) => r.items),
+    enabled: search.trim().length >= 1,
+  });
+}
+
+function useSalMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['sal'] }) });
+}
+
+export const usePlaceHold = () => useSalMutation((v: { propertyId: number; customerId: number; note?: string }) => http.post<Hold>('/sal/holds', { ...v, salesChannel: 'DIRECT' }));
+export const useReleaseHold = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Hold>(`/sal/holds/${v.id}/release`, v));
+export const useExtendHold = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Hold>(`/sal/holds/${v.id}/extend`, v));
+export const useCalculateQuotation = () => useMutation({ mutationFn: (v: QuotationInput) => http.post<Preview>('/sal/quotations/calculate', v) });
+export const useCreateQuotation = () => useSalMutation((v: QuotationInput) => http.post<Quotation>('/sal/quotations', v));
+export const useIssueQuotation = () => useSalMutation((v: { id: number; rowVersion: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/issue`, v));
+export const useAcceptQuotation = () =>
+  useSalMutation((v: { id: number; rowVersion: string; acceptanceChannel: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/accept`, v));
+export const useCancelQuotation = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/cancel`, v));
+export const useCreateDeposit = () =>
+  useSalMutation((v: { transactionId: number; amount: number; dueDate: string; signContractBy: string; note?: string }) => http.post<Deposit>('/sal/deposits', v));

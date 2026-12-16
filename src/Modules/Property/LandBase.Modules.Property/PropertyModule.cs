@@ -86,6 +86,9 @@ public static class PropertyModule
         services.AddScoped<PaymentPlanService>();
         services.AddScoped<IWorkflowDocumentHandler, SalesPolicyWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, PaymentPlanWorkflowHandler>();
+        services.AddScoped<QuotationPricing>();
+        services.AddScoped<IQuotationPricing>(sp => sp.GetRequiredService<QuotationPricing>());
+        services.AddScoped<IPropertySalesDirectory>(sp => sp.GetRequiredService<QuotationPricing>());
         return services;
     }
 

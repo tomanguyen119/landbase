@@ -1,4 +1,4 @@
-import { BadgePercent, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, UserPlus, Users, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -39,6 +39,13 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/leads', label: 'nav.leads', icon: UserPlus, perms: ['crm.lead.view'], keywords: 'khach tiem nang lead' },
       { to: '/app/customers', label: 'nav.customers', icon: Users, perms: ['crm.customer.view'], keywords: 'khach hang crm' },
+    ],
+  },
+  {
+    label: 'nav.salesGroup',
+    items: [
+      { to: '/app/holds', label: 'nav.holds', icon: Timer, perms: ['sal.transaction.view'], keywords: 'giu cho booking' },
+      { to: '/app/transactions', label: 'nav.transactions', icon: Handshake, perms: ['sal.transaction.view'], keywords: 'giao dich bao gia dat coc' },
     ],
   },
 ];

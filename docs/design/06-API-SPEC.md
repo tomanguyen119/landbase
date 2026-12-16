@@ -650,6 +650,21 @@ có quyền gọi reveal (05/09).
 | POST | `/transfers` | `sal.transfer.create` | **B** | Chuyển nhượng HĐ `{transactionId, toParties[], transferFee}` | `SAL_PARTY_SHARE_INVALID`, `CRM_CONSENT_REQUIRED` |
 | POST | `/transfers/{id}/submit`, `/approve`, `/reject`, `/complete` | `sal.transfer.create` / `sal.transfer.approve` | O | COMPLETED → đóng `TransactionParty` cũ, mở mới (giữ lịch sử thanh toán) | `INVALID_TRANSITION` |
 
+**Đã triển khai (sprint 10 – ADR-017).** `POST /holds {propertyId, customerId, opportunityId?, salesChannel=DIRECT, note?}` (AGENCY và
+`holdAmount > 0` ⇒ VALIDATION_ERROR ở lát này) · `GET /holds?status&mine&projectId&page&pageSize` · `GET /holds/{id}` (`remainingSeconds`) ·
+`POST /holds/{id}/release|extend {rowVersion, reason}` (người khác: `sal.hold.release`) · `GET /transactions?projectId&propertyId&customerId&status&
+salesUserId&isActive&mine&search` · `GET /transactions/{id}` (bên giao dịch, giữ chỗ/báo giá/cọc dạng `{id, no, status, amount, at}`) ·
+`GET /transactions/{id}/timeline` · `PUT /transactions/{id}/parties {rowVersion, parties[{customerId, partyRole, ownershipPct}]}`
+(`sal.transaction.party.manage`) · `POST /quotations/calculate {propertyId, paymentPlanTemplateId, customerId?, transactionId?, expectedSignDate?,
+manualValues?}` → `{pricing, discountApproval, validityHours, warnings}` · `POST /quotations` (DRAFT) · `GET /quotations?transactionId&propertyId&
+status` · `GET /quotations/{id}` · `POST /quotations/{id}/issue|cancel {rowVersion, reason?}` · `POST /quotations/{id}/accept {rowVersion,
+acceptanceChannel: IN_PERSON|PORTAL|EMAIL|ZALO, evidenceDocumentId?}` · `POST /deposits {transactionId, amount, dueDate, signContractBy, note?}`
+(`sal.deposit.create`, step-up) · `GET /deposits?transactionId&status` · `GET /deposits/{id}`. Duyệt chiết khấu: hộp duyệt workflow
+(`QUOTATION_DISCOUNT`, biến thể = cấp duyệt). Mã lỗi mới: `SAL_HOLD_LIMIT_EXCEEDED`, `SAL_HOLD_EXTENSION_NOT_ALLOWED`, `SAL_NOT_TRANSACTION_OWNER`,
+`SAL_TRANSACTION_NOT_ACTIVE`, `SAL_QUOTATION_EXPIRED`, `SAL_QUOTATION_ALREADY_ACCEPTED`, `SAL_QUOTATION_CUSTOMER_MISMATCH`, `SAL_NO_ACCEPTED_QUOTATION`,
+`SAL_DEPOSIT_EXCEEDS_POLICY`, `SAL_DEPOSIT_EXISTS`, `SAL_CUSTOMER_PROFILE_INCOMPLETE`, `SAL_FOREIGN_NOT_ELIGIBLE`, `SAL_SALES_GATE_CLOSED`.
+Chưa có: khóa idempotency, `/quotations/{id}/pdf`, hủy/đổi căn/chuyển nhượng, đại lý.
+
 ### 3.11. Hợp đồng – `/api/v1/ctr` (M11, E3)
 
 | Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |

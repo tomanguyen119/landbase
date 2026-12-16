@@ -14,5 +14,6 @@
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Jobs\LandBase.Platform.Jobs.csproj" />
     <ProjectReference Include="..\..\Modules\Project\LandBase.Modules.Project\LandBase.Modules.Project.csproj" />
     <ProjectReference Include="..\..\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj" />
+    <ProjectReference Include="..\..\Modules\Sales\LandBase.Modules.Sales\LandBase.Modules.Sales.csproj" />
   </ItemGroup>
 </Project>

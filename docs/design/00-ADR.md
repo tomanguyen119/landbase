@@ -261,3 +261,46 @@ trọng, đảo ngược được** và không tự đặt quy tắc pháp lý.
 (API key + captcha), cơ hội đầy đủ (đổi giai đoạn), xác minh giấy tờ, mã hóa lại khi đổi khóa.
 **Hệ quả.** M09 có khách hàng chuẩn để giữ chỗ/đặt cọc. Đảo ngược được: bảng mới; phạm vi BQ-30/31/37 là cấu hình/quy tắc, đổi được khi có
 quyết định mà không phải sửa dữ liệu.
+
+## ADR-017 – E2 lát 2: Bán hàng M09 – giữ chỗ, báo giá, đặt cọc (Phase 3 sprint 10)
+**Bối cảnh.** Có dự án/cổng mở bán/bảng giá/chính sách/lịch thanh toán (E1) và khách hàng có đồng ý (ADR-016). M09 là nơi tranh chấp căn
+khi mở bán (ADR-004) và là nơi đầu tiên chạm tới tiền. Các BQ chặn còn mở: BQ-12 (tiền giữ chỗ), BQ-15/66 (thẩm quyền chiết khấu), BQ-17/65
+(cọc và trần thu), BQ-35 (người nước ngoài), BQ-36 (hàng đợi giữ chỗ). Lát này **không tự đặt** các giá trị đó: mọi ngưỡng là quy tắc có
+duyệt, không mặc định.
+**Quyết định.**
+1. **Schema `sal`** sinh từ mô hình: `Transaction` (biz; một dòng xuyên suốt HOLD → BOOKED → …), `TransactionStatusHistory` (log),
+   `TransactionParty` (line; bên mua/đồng sở hữu, đóng bằng `ValidTo`), `Hold`, `Quotation`, `QuotationPolicyLine`, `Deposit`. V109: DENY
+   DELETE (trừ dòng chính sách của báo giá nháp), DENY UPDATE cột định danh/số tiền cọc/`PaidAmount`; trigger máy trạng thái giao dịch
+   (51080–51081), giữ chỗ (51082), báo giá (51083 số tiền/lịch đóng băng khi rời DRAFT, 51084 chuyển trạng thái), dòng chính sách chỉ sửa khi
+   nháp (51085), cọc (51086, PAID chỉ khi `PaidAmount = Amount`); sequence GD/GC/BG/DC.
+2. **Tranh chấp căn (ADR-004):** chèn `Transaction` trước – chỉ mục duy nhất có lọc `U(PropertyId) WHERE IsActive = 1` tuần tự hóa hai
+   yêu cầu cùng căn (người thua nhận 409 `SAL_PROPERTY_NOT_AVAILABLE`), rồi dịch vụ trạng thái M06 khóa căn (UPDLOCK), kiểm cổng
+   (`SALES_GATE_HOLD` / `SALES_GATE_DEPOSIT`) và ghi `prop.usp_ApplyPropertyStatus` – nay nhận `@TransactionId`, bắt buộc với HOLD/BOOKED
+   (51034) và ghi `ActiveTransactionId`. Căn đổi trạng thái khi và chỉ khi giao dịch tồn tại – một transaction CSDL.
+3. **Giữ chỗ** theo `SAL_HOLD_POLICY` (thời lượng, tối đa mỗi người bán – khóa ứng dụng theo người, gia hạn): chỉ kênh DIRECT, **không thu
+   tiền** (BQ-12), **không hàng đợi** (BQ-36); khách phải thấy được ở pháp nhân, ACTIVE, có đồng ý `TRANSACTION_CREATE` (mục đích mới của
+   `CRM_CONSENT_PURPOSES`), không bị bảo vệ bởi người khác; khách nước ngoài bị chặn tới khi có quy tắc `SAL_FOREIGN_OWNERSHIP` (BQ-35). Hủy
+   (lý do, của mình hoặc `sal.hold.release`), gia hạn, hết hạn bằng job Worker `sal-hold-expiry` (mỗi phút, khóa UPDLOCK từng giữ chỗ).
+4. **Báo giá:** máy tính giá ở M06 (`IQuotationPricing`, engine Q1.0) – giá bảng giá ACTIVE, chính sách APPROVED (DSL ADR-015), VAT/phí bảo
+   trì/làm tròn, lịch thanh toán + trần `COL_PAYMENT_CAPS`; máy chủ luôn tính lại, bỏ qua số gửi lên; tính lại khi phát hành, khác ⇒ cập
+   nhật nháp + 409 `SAL_QUOTATION_STALE_PRICE`. Hiệu lực theo `SAL_QUOTATION_POLICY`. Thẩm quyền chiết khấu theo `SAL_DISCOUNT_APPROVAL`:
+   bậc `{maxPct, approverRole}` với **cấp duyệt** cố định (NONE, SALES_MANAGER, SALES_DIRECTOR, DEPUTY_GENERAL_DIRECTOR, GENERAL_DIRECTOR,
+   BOARD) = biến thể của workflow `QUOTATION_DISCOUNT`; mỗi tenant khai báo ai duyệt ở từng cấp; người lập/trình không tự duyệt; chiết khấu
+   nhập tay luôn cần duyệt; vượt bậc cuối ⇒ không lập. Khách chấp nhận (kênh, bằng chứng) ⇒ ghi `AcceptedQuotationId`, báo giá ISSUED khác
+   SUPERSEDED; hết hạn hoặc bảng giá đổi ⇒ không chấp nhận được.
+5. **Đặt cọc:** từ giữ chỗ ACTIVE + báo giá ACCEPTED; số tiền và hạn nộp/hạn ký HĐ trong `SAL_DEPOSIT_POLICY` (cơ sở tính – giá chưa VAT,
+   gồm VAT, hay tổng – là **một phần giá trị quy tắc**, hệ thống không tự chọn; BQ-17/65); khách phải có giấy tờ (đã xác minh nếu quy tắc
+   yêu cầu). Một transaction: `Deposit PENDING_PAYMENT`, `Hold CONVERTED`, giao dịch và căn HOLD → BOOKED (cổng phải ở mức DEPOSIT).
+   `sal.deposit.create` là Critical, step-up, chỉ người. **Không ghi tiền:** `PaidAmount`/PAID chỉ do thu tiền M12 (lát sau); sự kiện
+   `Deposit.Created` để M12 lập lịch cọc/tài khoản ảo.
+6. **Sự kiện** (không PII): `Transaction.StatusChanged`, `Quotation.Accepted`, `Deposit.Created`; đánh giá quy tắc ghi
+   `BusinessRuleEvaluation` cho giữ chỗ, báo giá, đặt cọc.
+7. **Web:** giữ chỗ (tạo, đếm ngược, gia hạn, hủy), danh sách/chi tiết giao dịch (bên giao dịch, lịch sử, báo giá: tính thử – lưu nháp –
+   phát hành – chấp nhận – hủy, đặt cọc).
+**Lệch so với 06 §3.10 (có chủ ý).** Duyệt chiết khấu qua hộp duyệt workflow chung thay cho `/quotations/{id}/approve`; quyền
+`sal.hold.release` thay `sal.transaction.release`, `sal.quotation.create` thay `calculate/issue`; chưa có khóa idempotency (chưa có hạ tầng
+dùng chung – tạo lại an toàn nhờ chỉ mục duy nhất); chưa có PDF báo giá.
+**Chưa làm (lát sau).** Kênh đại lý (E4), tiền giữ chỗ và hàng đợi, hủy/đổi căn/chuyển nhượng, lịch cọc và thu tiền (M12), hoàn/mất cọc,
+hợp đồng (M11), hạn mức sở hữu người nước ngoài.
+**Hệ quả.** Tranh chấp căn được CSDL bảo đảm, không phụ thuộc ứng dụng; mọi ngưỡng pháp lý/tài chính nằm trong quy tắc có duyệt và có thể
+thay đổi không sửa mã. Đảo ngược được: bảng mới, cột `@TransactionId` có mặc định NULL cho các lời gọi cũ.

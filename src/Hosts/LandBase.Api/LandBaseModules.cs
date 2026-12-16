@@ -2,6 +2,7 @@ using LandBase.Modules.Crm;
 using LandBase.Modules.Legal;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
+using LandBase.Modules.Sales;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.AI;
 using LandBase.Platform.Authorization;
@@ -23,6 +24,7 @@ internal static class LandBaseModules
         LegalModule.Register(registry);
         PropertyModule.Register(registry);
         CrmModule.Register(registry);
+        SalesModule.Register(registry);
         return registry;
     }
 }

@@ -50,6 +50,7 @@ public static class CrmModule
     {
         services.AddScoped<CustomerService>();
         services.AddScoped<LeadService>();
+        services.AddScoped<ICustomerDirectory, CustomerDirectory>();
         return services;
     }
 }

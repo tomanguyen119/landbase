@@ -1,0 +1,71 @@
+using LandBase.Modules.Sales.Contracts;
+using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LandBase.Modules.Sales;
+
+/// <summary>M09 – registration (01 §3.1, ADR-017). Permissions as 05 §7.4; rules have no default value (BQ-12, BQ-13, BQ-14, BQ-36).</summary>
+public static class SalesModule
+{
+    public const string Code = "M09";
+
+    public static IEnumerable<PermissionDefinition> Permissions() =>
+    [
+        new(SalesPermissions.TransactionView, Code, "Xem giao dịch bán hàng, giữ chỗ"),
+        new(SalesPermissions.Hold, Code, "Giữ chỗ căn cho khách hàng", PermissionRisk.Sensitive),
+        new(SalesPermissions.HoldRelease, Code, "Hủy giữ chỗ của người khác, thao tác thay người bán", PermissionRisk.Sensitive),
+        new(SalesPermissions.HoldExtend, Code, "Gia hạn giữ chỗ (trong giới hạn quy tắc)", PermissionRisk.Sensitive),
+        new(SalesPermissions.PartyManage, Code, "Khai báo đồng sở hữu / bên giao dịch"),
+        new(SalesPermissions.QuotationView, Code, "Xem báo giá"),
+        new(SalesPermissions.QuotationCreate, Code, "Lập, trình, hủy báo giá"),
+        new(SalesPermissions.QuotationAccept, Code, "Ghi nhận khách chấp nhận báo giá", PermissionRisk.Sensitive),
+        new(SalesPermissions.QuotationApprove, Code, "Duyệt chiết khấu báo giá vượt ngưỡng", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(SalesPermissions.DepositView, Code, "Xem phiếu đặt cọc"),
+        new(SalesPermissions.DepositCreate, Code, "Lập phiếu đặt cọc (giữ chỗ → đặt chỗ)", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+    ];
+
+    public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
+    [
+        new(SalesRules.HoldPolicy, "SALES", "Chính sách giữ chỗ",
+            "Thời gian giữ chỗ (giờ), số giữ chỗ đang hiệu lực tối đa mỗi người bán / mỗi đại lý, có cho thu tiền giữ chỗ không, có hàng chờ không, " +
+            "gia hạn. Chưa cấu hình thì không giữ chỗ (BQ-12). Thu tiền giữ chỗ và hàng chờ chưa hỗ trợ ở lát này.",
+            SalesPolicies.HoldPolicySchema, "LEGAL_ENTITY,PROJECT", Code),
+        new(SalesRules.QuotationPolicy, "SALES", "Hiệu lực báo giá",
+            "Số giờ báo giá có hiệu lực kể từ khi phát hành. Chưa cấu hình thì không lập báo giá.",
+            SalesPolicies.QuotationPolicySchema, "LEGAL_ENTITY,PROJECT", Code),
+        new(SalesRules.DiscountApproval, "SALES", "Thẩm quyền duyệt chiết khấu báo giá",
+            "Bậc chiết khấu (% trên giá niêm yết) và vai trò phê duyệt; NONE = không cần duyệt. Vượt bậc cao nhất thì không được lập; chiết khấu nhập tay " +
+            "luôn cần duyệt (BQ-13).",
+            SalesPolicies.DiscountApprovalSchema, "LEGAL_ENTITY,PROJECT", Code),
+        new(SalesRules.DepositPolicy, "SALES", "Chính sách đặt cọc",
+            "Cơ sở tính và tỷ lệ cọc tối đa, số ngày nộp cọc, số ngày phải ký hợp đồng, có bắt buộc giấy tờ đã xác minh không, quy tắc mất cọc (mô tả). " +
+            "Pháp chế xác nhận theo luật hiện hành (BQ-14, BQ-36). Không có giá trị mặc định.",
+            SalesPolicies.DepositPolicySchema, "LEGAL_ENTITY,PROJECT", Code),
+    ];
+
+    public static void Register(IModuleRegistry registry)
+    {
+        foreach (var p in Permissions()) registry.AddPermission(p);
+        foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
+        registry.AddWorkflowDocumentType(QuotationWorkflowHandler.Registration);
+    }
+
+    public static IServiceCollection AddSalesModule(this IServiceCollection services)
+    {
+        services.AddScoped<TransactionService>();
+        services.AddScoped<QuotationService>();
+        services.AddScoped<DepositService>();
+        services.AddScoped<HoldExpirer>();
+        services.AddScoped<IWorkflowDocumentHandler, QuotationWorkflowHandler>();
+        return services;
+    }
+
+    /// <summary>Worker only: hold expiry (needs M06's status service, registered by AddPropertyJobs).</summary>
+    public static IServiceCollection AddSalesJobs(this IServiceCollection services)
+    {
+        services.AddScoped<HoldExpirer>();
+        services.AddScheduledJob<HoldExpiryJob>(HoldExpiryJob.JobId, "* * * * *", "Hết hạn giữ chỗ: trả căn về sẵn sàng bán, đóng giao dịch");
+        return services;
+    }
+}

@@ -50,7 +50,10 @@
     "paymentPlans": "Mẫu lịch thanh toán",
     "customerGroup": "Khách hàng",
     "leads": "Khách tiềm năng (lead)",
-    "customers": "Khách hàng"
+    "customers": "Khách hàng",
+    "salesGroup": "Bán hàng",
+    "holds": "Giữ chỗ",
+    "transactions": "Giao dịch"
   },
   "project": {
     "list": "Dự án",
@@ -795,6 +798,123 @@
       "done": "Đã hoàn thành",
       "add": "Ghi hoạt động",
       "pending": "chưa làm"
+    }
+  },
+  "sal": {
+    "status": {
+      "HOLD": "Đang giữ chỗ",
+      "BOOKED": "Đã đặt cọc (chờ nộp)",
+      "DEPOSITED": "Đã nộp cọc",
+      "RELEASED": "Đã hủy giữ chỗ",
+      "EXPIRED": "Hết hạn",
+      "CANCELLED": "Đã hủy",
+      "ACTIVE": "Đang hiệu lực",
+      "CONVERTED": "Đã chuyển đặt cọc",
+      "DRAFT": "Nháp",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "ISSUED": "Đã phát hành",
+      "ACCEPTED": "Khách đã chấp nhận",
+      "REJECTED": "Bị từ chối",
+      "SUPERSEDED": "Bị thay thế",
+      "PENDING_PAYMENT": "Chờ nộp tiền",
+      "PAID": "Đã nộp đủ",
+      "APPLIED": "Đã cấn trừ",
+      "REFUND_PENDING": "Chờ hoàn",
+      "REFUNDED": "Đã hoàn",
+      "FORFEITED": "Mất cọc",
+      "QUEUED": "Đang xếp hàng"
+    },
+    "statusLabel": "Trạng thái",
+    "all": "Tất cả",
+    "mine": "Của tôi",
+    "property": "Căn",
+    "customer": "Khách hàng",
+    "note": "Ghi chú",
+    "reason": "Lý do (ít nhất 5 ký tự)",
+    "total": "{{value}} bản ghi",
+    "level": {
+      "SALES_MANAGER": "Trưởng phòng kinh doanh",
+      "SALES_DIRECTOR": "Giám đốc kinh doanh",
+      "DEPUTY_GENERAL_DIRECTOR": "Phó tổng giám đốc",
+      "GENERAL_DIRECTOR": "Tổng giám đốc",
+      "BOARD": "Hội đồng quản trị"
+    },
+    "partyRole": {
+      "BUYER": "Người mua",
+      "CO_BUYER": "Đồng sở hữu",
+      "REPRESENTATIVE": "Người đại diện"
+    },
+    "acceptChannel": {
+      "IN_PERSON": "Trực tiếp",
+      "PORTAL": "Cổng khách hàng",
+      "EMAIL": "Email",
+      "ZALO": "Zalo"
+    },
+    "hold": {
+      "list": "Giữ chỗ",
+      "create": "Giữ chỗ mới",
+      "submit": "Giữ chỗ",
+      "no": "Số phiếu",
+      "expiresAt": "Hết hạn lúc",
+      "remaining": "Còn lại (giờ:phút)",
+      "empty": "Chưa có giữ chỗ.",
+      "release": "Hủy giữ chỗ",
+      "extend": "Gia hạn",
+      "property": "Căn",
+      "customer": "Khách hàng",
+      "propertySearch": "Tìm căn đang mở bán (mã căn)",
+      "pickProperty": "— chọn căn —",
+      "customerSearch": "Tìm khách hàng (tên, mã)",
+      "pickCustomer": "— chọn khách hàng —",
+      "hint": "Kênh trực tiếp, không thu tiền giữ chỗ. Thời gian giữ, số giữ chỗ tối đa và gia hạn theo quy tắc SAL_HOLD_POLICY đã duyệt; khách hàng phải có đồng ý xử lý dữ liệu cho giao dịch."
+    },
+    "transaction": {
+      "list": "Giao dịch",
+      "title": "Giao dịch",
+      "no": "Số giao dịch",
+      "search": "Tìm số giao dịch, mã căn",
+      "empty": "Chưa có giao dịch.",
+      "changedAt": "Cập nhật trạng thái",
+      "parties": "Các bên giao dịch",
+      "timeline": "Lịch sử trạng thái"
+    },
+    "quotation": {
+      "list": "Báo giá",
+      "create": "Lập báo giá",
+      "no": "Số báo giá",
+      "plan": "Lịch thanh toán",
+      "pickPlan": "— chọn lịch thanh toán đã duyệt —",
+      "expectedSignDate": "Dự kiến ký hợp đồng",
+      "calculate": "Tính giá",
+      "saveDraft": "Lưu nháp",
+      "issue": "Phát hành",
+      "accept": "Khách chấp nhận",
+      "cancel": "Hủy báo giá",
+      "channel": "Kênh chấp nhận",
+      "validUntil": "Hiệu lực đến",
+      "expired": "đã hết hạn",
+      "empty": "Chưa có báo giá.",
+      "needsApproval": "Chiết khấu cần {{role}} duyệt trước khi phát hành.",
+      "capsFailed": "Lịch thanh toán vượt trần thu tiền đã duyệt (COL_PAYMENT_CAPS): không lập được báo giá."
+    },
+    "price": {
+      "list": "Giá niêm yết (chưa VAT)",
+      "discount": "Chiết khấu",
+      "net": "Giá sau chiết khấu (chưa VAT)",
+      "vat": "Thuế GTGT",
+      "fund": "Kinh phí bảo trì",
+      "total": "Tổng giá trị"
+    },
+    "deposit": {
+      "list": "Đặt cọc",
+      "create": "Lập phiếu đặt cọc",
+      "submit": "Lập phiếu",
+      "amount": "Số tiền cọc (VND)",
+      "dueDate": "Hạn nộp cọc",
+      "signBy": "Hạn ký hợp đồng",
+      "empty": "Chưa có phiếu đặt cọc.",
+      "overdue": "Quá hạn nộp",
+      "hint": "Số tiền và các hạn theo SAL_DEPOSIT_POLICY đã duyệt; cổng mở bán phải ở mức Đặt cọc. Tiền nộp chỉ được ghi nhận qua thu tiền, không nhập tay tại đây."
     }
   }
 }

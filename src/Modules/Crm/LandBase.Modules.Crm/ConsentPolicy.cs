@@ -7,13 +7,13 @@ namespace LandBase.Modules.Crm;
 
 /// <summary>
 /// The approved CRM_CONSENT_PURPOSES value (BQ-31): which purposes exist, the policy version a consent must name, and for which actions a
-/// purpose is required ("CUSTOMER_CREATE", "LEAD_CONVERT"). Which purposes a developer must collect is a legal decision of the tenant –
+/// purpose is required ("CUSTOMER_CREATE", "LEAD_CONVERT", "TRANSACTION_CREATE" of M09). Which purposes a developer must collect is a legal decision of the tenant –
 /// the system only enforces what was approved and never assumes a purpose.
 /// </summary>
 internal sealed record ConsentPolicy(string PolicyVersion, IReadOnlyList<ConsentPurpose> Purposes, ResolvedRule Rule)
 {
-    public const string ActionCustomerCreate = "CUSTOMER_CREATE";
-    public const string ActionLeadConvert = "LEAD_CONVERT";
+    public const string ActionCustomerCreate = ConsentActions.CustomerCreate;
+    public const string ActionLeadConvert = ConsentActions.LeadConvert;
 
     public static async Task<ConsentPolicy> RequireAsync(IBusinessRules rules, long legalEntityId, DateOnly date, CancellationToken ct)
     {
@@ -46,7 +46,7 @@ internal sealed record ConsentPolicy(string PolicyVersion, IReadOnlyList<Consent
                 new Dictionary<string, string[]> { ["purposes"] = missing });
     }
 
-    public const string ValueSchema = """{"type":"object","required":["policyVersion","purposes"],"properties":{"policyVersion":{"type":"string","minLength":1,"maxLength":20},"purposes":{"type":"array","minItems":1,"items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","pattern":"^[A-Z0-9][A-Z0-9_.-]{0,49}$"},"name":{"type":"string","minLength":1},"requiredFor":{"type":"array","items":{"enum":["CUSTOMER_CREATE","LEAD_CONVERT"]}}}}}}}""";
+    public const string ValueSchema = """{"type":"object","required":["policyVersion","purposes"],"properties":{"policyVersion":{"type":"string","minLength":1,"maxLength":20},"purposes":{"type":"array","minItems":1,"items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","pattern":"^[A-Z0-9][A-Z0-9_.-]{0,49}$"},"name":{"type":"string","minLength":1},"requiredFor":{"type":"array","items":{"enum":["CUSTOMER_CREATE","LEAD_CONVERT","TRANSACTION_CREATE"]}}}}}}}""";
 }
 
 internal sealed record ConsentPurpose(string Code, string Name, IReadOnlyList<string> RequiredFor);

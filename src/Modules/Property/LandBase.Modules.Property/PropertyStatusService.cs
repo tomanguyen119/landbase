@@ -35,10 +35,11 @@ internal sealed class PropertyStatusService(IDbSession db, IDataContextAccessor 
         {
             version = await ScalarAsync<int>("""
                 EXEC prop.usp_ApplyPropertyStatus @PropertyId = @PropertyId, @DimensionCode = @Dimension, @FromStatus = @from, @ToStatus = @ToStatus,
-                    @ExpectedVersion = @StatusVersion, @UserId = @UserId, @At = @effectiveAt, @LockReason = @LockReason;
+                    @ExpectedVersion = @StatusVersion, @UserId = @UserId, @At = @effectiveAt, @LockReason = @LockReason,
+                    @TransactionId = @TransactionId;
                 """, new
             {
-                cmd.PropertyId, cmd.Dimension, from, cmd.ToStatus, state.StatusVersion, c.UserId, effectiveAt,
+                cmd.PropertyId, cmd.Dimension, from, cmd.ToStatus, state.StatusVersion, c.UserId, effectiveAt, cmd.TransactionId,
                 LockReason = cmd.Dimension == StatusDimensions.Sales && cmd.ToStatus == "LOCKED" ? Truncate(cmd.Reason ?? cmd.ReasonCode, 500) : null,
             });
         }

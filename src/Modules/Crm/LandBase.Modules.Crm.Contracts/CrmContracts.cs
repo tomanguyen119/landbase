@@ -48,3 +48,33 @@ public sealed record LeadConverted(long TenantId, long? LegalEntityId, long Lead
     public string EventType => "Lead.Converted";
     public int EventVersion => 1;
 }
+
+/// <summary>What M09 needs about a customer (no masked or encrypted PII; the name is shown on the deal as in CRM lists).</summary>
+public sealed record CustomerSaleInfo(long Id, string CustomerCode, string FullName, string CustomerType, bool IsForeigner, string? SegmentCode,
+    string Status, long? OwnerUserId, long? OwnerAgencyPartnerId, DateTime? ProtectedUntil, bool HasIdentity, bool HasVerifiedIdentity);
+
+/// <summary>Actions of other modules that CRM_CONSENT_PURPOSES can make a purpose mandatory for (requiredFor).</summary>
+public static class ConsentActions
+{
+    public const string CustomerCreate = "CUSTOMER_CREATE";
+    public const string LeadConvert = "LEAD_CONVERT";
+    /// <summary>A customer becomes a party of a sales transaction (hold, co-buyer) – M09.</summary>
+    public const string TransactionCreate = "TRANSACTION_CREATE";
+}
+
+/// <summary>Read side of CRM for other modules. Visibility follows CRM (BQ-37): a customer is known to a legal entity only through its link.</summary>
+public interface ICustomerDirectory
+{
+    /// <summary>The customer if linked to <paramref name="legalEntityId"/>, else null (never says whether it exists elsewhere).</summary>
+    Task<CustomerSaleInfo?> GetAsync(long customerId, long legalEntityId, CancellationToken ct = default);
+
+    Task<IReadOnlyDictionary<long, string>> NamesAsync(IReadOnlyCollection<long> customerIds, CancellationToken ct = default);
+
+    /// <summary>Throws RULE_NOT_CONFIGURED (no approved CRM_CONSENT_PURPOSES) or CRM_CONSENT_REQUIRED (a purpose required for the action is
+    /// not granted). Records the rule version used on <paramref name="entityType"/>/<paramref name="entityId"/> when given.</summary>
+    Task RequireConsentAsync(long customerId, long legalEntityId, string action, DateOnly date, string? entityType = null, long? entityId = null,
+        CancellationToken ct = default);
+
+    /// <summary>Links the customer to the project (idempotent), as CRM does when a lead converts.</summary>
+    Task LinkProjectAsync(long customerId, long projectId, long legalEntityId, string reason, CancellationToken ct = default);
+}

@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj" />
     <ProjectReference Include="..\..\Modules\Legal\LandBase.Modules.Legal\LandBase.Modules.Legal.csproj" />
     <ProjectReference Include="..\..\Modules\Crm\LandBase.Modules.Crm\LandBase.Modules.Crm.csproj" />
+    <ProjectReference Include="..\..\Modules\Sales\LandBase.Modules.Sales\LandBase.Modules.Sales.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.IntegrationTests" />

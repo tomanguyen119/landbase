@@ -1,6 +1,7 @@
 using Dapper;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
+using LandBase.Modules.Sales;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using LandBase.Platform.Identity;
@@ -31,6 +32,7 @@ builder.Services.AddLandBaseOutbox();
 builder.Services.AddScoped<IPermissionChecker, SystemActorPermissions>();
 builder.Services.AddProjectDirectory();
 builder.Services.AddPropertyJobs();
+builder.Services.AddSalesJobs();
 if (runOnce is null)
     builder.Services.AddLandBaseJobServer(dbOptions.ConnectionString, builder.Configuration.GetValue("Jobs:WorkerCount", 4));
 else
