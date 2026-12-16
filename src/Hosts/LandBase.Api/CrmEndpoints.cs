@@ -1,0 +1,90 @@
+using LandBase.Modules.Crm;
+
+namespace LandBase.Api;
+
+/// <summary>/api/v1/crm – customers, consents, leads, activities, duplicates (06 §3.9, slice 1).</summary>
+internal static class CrmEndpoints
+{
+    public sealed record CompleteBody(string? OutcomeCode);
+
+    public static void Map(WebApplication app)
+    {
+        var g = app.MapGroup("/api/v1/crm");
+
+        g.MapGet("/customers", async (string? search, string? phone, string? idNumber, string? customerType, string? status, int? page, int? pageSize,
+                HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new CustomerListQuery(search, phone, idNumber, customerType, status, page ?? 1, pageSize ?? 50),
+                http.RequestAborted)));
+        g.MapGet("/customers/{id:long}", async (long id, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/customers", async (CreateCustomerRequest body, HttpContext http, CustomerService svc) =>
+        {
+            var c = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/crm/customers/{c.Id}", c);
+        });
+        g.MapPut("/customers/{id:long}", async (long id, UpdateCustomerRequest body, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
+        g.MapPost("/customers/{id:long}/identities", async (long id, IdentityInput body, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.AddIdentityAsync(id, body, http.RequestAborted)));
+        g.MapPost("/customers/{id:long}/contact-points", async (long id, AddContactRequest body, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.AddContactPointAsync(id, body, http.RequestAborted)));
+        g.MapDelete("/customers/{id:long}/contact-points/{cid:long}", async (long id, long cid, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.DeactivateContactPointAsync(id, cid, http.RequestAborted)));
+        // Full values: never cached by the browser or a proxy (06 §1.9).
+        g.MapPost("/customers/{id:long}/pii/reveal", async (long id, RevealRequest body, HttpContext http, CustomerService svc) =>
+        {
+            var result = await svc.RevealAsync(id, body, http.TraceIdentifier, http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers.Pragma = "no-cache";
+            return Envelope.Ok(http, result);
+        });
+        g.MapGet("/customers/{id:long}/consents", async (long id, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.ListConsentsAsync(id, http.RequestAborted)));
+        g.MapPost("/customers/{id:long}/consents", async (long id, ConsentInput body, HttpContext http, CustomerService svc) =>
+        {
+            var c = await svc.GrantConsentAsync(id, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/crm/customers/{id}/consents", c);
+        });
+        g.MapPost("/consents/{id:long}/withdraw", async (long id, WithdrawConsentRequest body, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.WithdrawConsentAsync(id, body, http.RequestAborted)));
+
+        g.MapGet("/duplicates", async (string? entityType, string? status, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ListDuplicatesAsync(entityType, status, http.RequestAborted)));
+        g.MapPost("/duplicates/{id:long}/dismiss", async (long id, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.DismissDuplicateAsync(id, http.RequestAborted)));
+
+        g.MapGet("/leads", async (long? projectId, string? status, string? sourceChannel, long? assignedUserId, string? search, string? phone, int? page,
+                int? pageSize, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new LeadListQuery(projectId, status, sourceChannel, assignedUserId, search, phone, page ?? 1,
+                pageSize ?? 50), http.RequestAborted)));
+        g.MapGet("/leads/{id:long}", async (long id, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/leads", async (LeadRequest body, HttpContext http, LeadService svc) =>
+        {
+            var (lead, created) = await svc.CreateAsync(body, http.RequestAborted);
+            return created ? Envelope.Created(http, $"/api/v1/crm/leads/{lead.Id}", lead) : Envelope.Ok(http, lead);
+        });
+        g.MapPut("/leads/{id:long}", async (long id, LeadUpdateRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
+        g.MapPost("/leads/{id:long}/assign", async (long id, LeadAssignRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.AssignAsync(id, body, http.RequestAborted)));
+        g.MapPost("/leads/{id:long}/status", async (long id, LeadStatusRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ChangeStatusAsync(id, body, http.RequestAborted)));
+        g.MapPost("/leads/{id:long}/mark-duplicate", async (long id, LeadDuplicateRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.MarkDuplicateAsync(id, body, http.RequestAborted)));
+        g.MapPost("/leads/{id:long}/convert", async (long id, LeadConvertRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ConvertAsync(id, body, http.RequestAborted)));
+
+        g.MapGet("/opportunities", async (long? customerId, long? projectId, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ListOpportunitiesAsync(customerId, projectId, http.RequestAborted)));
+        g.MapGet("/activities", async (long? leadId, long? customerId, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ListActivitiesAsync(leadId, customerId, http.RequestAborted)));
+        g.MapPost("/activities", async (ActivityRequest body, HttpContext http, LeadService svc) =>
+        {
+            var a = await svc.CreateActivityAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/crm/activities/{a.Id}", a);
+        });
+        g.MapPost("/activities/{id:long}/done", async (long id, CompleteBody body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.CompleteActivityAsync(id, body.OutcomeCode, http.RequestAborted)));
+    }
+}

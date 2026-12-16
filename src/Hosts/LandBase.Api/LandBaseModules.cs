@@ -1,3 +1,4 @@
+using LandBase.Modules.Crm;
 using LandBase.Modules.Legal;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
@@ -21,6 +22,7 @@ internal static class LandBaseModules
         ProjectModule.Register(registry);
         LegalModule.Register(registry);
         PropertyModule.Register(registry);
+        CrmModule.Register(registry);
         return registry;
     }
 }

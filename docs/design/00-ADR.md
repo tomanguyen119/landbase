@@ -221,3 +221,43 @@ chưa có màn hình để người duyệt xử lý workflow. Cách chọn tổ
    lịch). Lỗi kiểm tra hiển thị chi tiết theo trường.
 **Hệ quả.** E1 đủ danh mục cho báo giá E2; chiết khấu thật và ngưỡng duyệt vẫn chờ BQ-15/66. Đảo ngược được: bảng mới, quy tắc do tenant
 cấu hình; không đổi dữ liệu cũ.
+
+## ADR-016 – E2 lát 1: CRM – khách hàng có PII mã hóa, đồng ý, lead, chống trùng (Phase 3 sprint 9)
+**Bối cảnh.** E2 bắt đầu từ M08: bán hàng (M09) cần khách hàng đã qua chống trùng và có đồng ý xử lý dữ liệu. Ba BQ chặn vẫn mở: BQ-30
+(khách thuộc về ai / bảo vệ khách), BQ-31 (chính sách dữ liệu cá nhân), BQ-37 (khách dùng chung giữa pháp nhân). Lát này chọn cách **thận
+trọng, đảo ngược được** và không tự đặt quy tắc pháp lý.
+**Quyết định.**
+1. **Bảo vệ PII ở tầng ứng dụng** (`IPiiProtector`, Platform): AES-256-GCM, vòng khóa có phiên bản (`Pii:Keys:{id}`, `Pii:ActiveKeyId`), mục
+   đích (`crm.phone`, `crm.id`…) là dữ liệu liên kết nên bản mã của loại này không giải được thành loại khác; băm HMAC-SHA256 với khóa riêng
+   `Pii:HashKey` trên "tenant|mục đích|giá trị chuẩn hóa" để tra trùng chính xác mà không lưu bản rõ. Khóa chỉ từ kho bí mật, thiếu/yếu ⇒ dừng
+   khởi động; CSDL không bao giờ thấy khóa. Chuẩn hóa: SĐT về E.164 (VN), email chữ thường, số giấy tờ in hoa bỏ khoảng trắng; dạng che theo
+   05 §5.2. Đổi khóa mã hóa: thêm khóa mới làm active, khóa cũ giữ để đọc (mã hóa lại hàng loạt – việc sau); khóa băm không đổi được nếu không
+   băm lại.
+2. **Bảng `crm`** sinh từ mô hình: `Customer` (ten), `CustomerIdentity`, `CustomerContactPoint` (+`IsActive`), `CustomerEntityLink`,
+   `CustomerProjectLink`, `Consent` (ten), `Lead`, `Opportunity`, `Activity` (biz), `DuplicateCandidate`, `PiiReveal` (log). V108: DENY DELETE
+   toàn schema; DENY UPDATE cột bản mã/băm/che (sửa = thêm mới + ngừng bản cũ) và bằng chứng đồng ý; trigger rút đồng ý một lần (51070), máy
+   trạng thái lead + khóa lead đã chuyển đổi/trùng (51071–51072); sequence số KH/LD/CH.
+3. **Phạm vi nhìn thấy (BQ-37, mặc định khuyến nghị):** khách cấp tenant nhưng chỉ thấy qua `CustomerEntityLink` tới pháp nhân trong ngữ cảnh
+   làm việc; ngoài ra là NOT_FOUND. Trùng số giấy tờ với khách **không thấy được** ⇒ 409 `CRM_DUPLICATE_SUSPECTED` với `candidates` rỗng (không
+   lộ thông tin, không tự liên kết sang pháp nhân mới). Lead là biz (RLS pháp nhân) và theo phạm vi dự án của quyền.
+4. **Chống trùng, không sở hữu (BQ-30):** số giấy tờ là duy nhất trong tenant (luôn chặn); trùng SĐT/email với khách thấy được ⇒ 409 trừ khi
+   người dùng xác nhận "người khác", khi đó (và khi trùng với khách không thấy được) ghi `DuplicateCandidate` để người có
+   `crm.duplicate.resolve` xem/bỏ qua; **không gộp tự động, không bảo vệ khách** (`ProtectedUntil` để trống, `CRM_CUSTOMER_PROTECTED` chưa dùng).
+   Lead: trùng lead đang mở cùng dự án theo SĐT/email ⇒ 409 hoặc tạo kèm cặp nghi trùng; đánh dấu trùng chuyển hoạt động sang lead gốc.
+5. **Đồng ý (BQ-31):** quy tắc mới `CRM_CONSENT_PURPOSES` (nhóm CRM, phạm vi pháp nhân, **không mặc định**): danh sách mục đích, phiên bản
+   chính sách hiện hành và mục đích bắt buộc cho `CUSTOMER_CREATE` / `LEAD_CONVERT`. Chưa duyệt ⇒ không tạo khách (`RULE_NOT_CONFIGURED`);
+   mục đích/phiên bản lạ ⇒ VALIDATION_ERROR; thiếu mục đích bắt buộc ⇒ 422 `CRM_CONSENT_REQUIRED`. Đồng ý không sửa; rút một lần.
+6. **Xem PII đầy đủ** chỉ qua `POST /crm/customers/{id}/pii/reveal`: SĐT/email/Zalo cần `crm.customer.contact.view` (Sensitive); số giấy tờ,
+   ngày sinh, địa chỉ cần `crm.customer.pii.view` (Critical, step-up, chỉ người). Bắt buộc lý do; ghi `crm.PiiReveal` + AuditLog `PII_REVEAL`
+   (loại, id, lý do, traceId – không ghi giá trị); 20 lần/giờ/người (khóa ứng dụng `sp_getapplock` chống vượt khi gọi song song; 429
+   `CRM_PII_REVEAL_LIMIT`); phản hồi `Cache-Control: no-store`. AI không có quyền này (05/09) và không có công cụ đọc `crm`.
+7. **Lead** (03 §3.12): nhập idempotent theo `(ExternalSource, ExternalRef)`; SLA liên hệ đầu từ quy tắc `CRM_LEAD_ASSIGNMENT` nếu đã duyệt
+   (không có ⇒ không có hạn, không chặn); hoạt động hoàn thành đầu tiên chuyển NEW → CONTACTING; lý do bắt buộc khi loại/mất; chuyển đổi
+   QUALIFIED → CONVERTED trong một transaction: khách có sẵn (liên kết pháp nhân/dự án, kiểm đồng ý) hoặc khách mới (qua chống trùng, liên hệ
+   mặc định lấy từ lead) + `Opportunity` nếu lead có dự án. Sự kiện `Customer.Created`, `Lead.Converted` không chứa PII.
+8. **Web**: danh sách/chi tiết khách (giá trị che, nút xem có lý do, tự ẩn sau 60 s, kênh liên hệ, đồng ý ghi nhận/rút), danh sách/chi tiết
+   lead (tạo, nhận phụ trách, chuyển trạng thái, ghi hoạt động, chuyển đổi), xử lý 409 nghi trùng có xác nhận.
+**Chưa làm (lát sau).** Gộp khách (`/customers/merge`), ẩn danh (BQ-31), xuất danh sách, khách 360, import lead hai bước, nguồn lead công khai
+(API key + captcha), cơ hội đầy đủ (đổi giai đoạn), xác minh giấy tờ, mã hóa lại khi đổi khóa.
+**Hệ quả.** M09 có khách hàng chuẩn để giữ chỗ/đặt cọc. Đảo ngược được: bảng mới; phạm vi BQ-30/31/37 là cấu hình/quy tắc, đổi được khi có
+quyết định mà không phải sửa dữ liệu.

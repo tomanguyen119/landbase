@@ -1,0 +1,546 @@
+using System.Text.Json;
+using LandBase.Modules.Crm.Contracts;
+using LandBase.Modules.Project.Contracts;
+using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
+using LandBase.SharedKernel;
+using Microsoft.Data.SqlClient;
+
+namespace LandBase.Modules.Crm;
+
+/// <param name="AllowDuplicate">Create although an open lead of the same project has the same phone / e-mail; the pair is recorded for review.</param>
+public sealed record LeadRequest(long? LegalEntityId, long? ProjectId, string? FullName, string? Phone, string? Email, string? SourceChannel,
+    JsonElement? Interest, JsonElement? Utm, string? Note, string? ExternalSource, string? ExternalRef, bool? AllowDuplicate);
+public sealed record LeadUpdateRequest(string? FullName, JsonElement? Interest, string? Note, string? RowVersion);
+public sealed record LeadAssignRequest(long? AssignedUserId, string? RowVersion);
+public sealed record LeadStatusRequest(string? Status, string? Reason, string? RowVersion);
+public sealed record LeadDuplicateRequest(long? DuplicateOfLeadId, string? RowVersion);
+/// <summary>Either an existing visible customer or the data of a new one (contacts default to the lead's phone / e-mail).</summary>
+public sealed record LeadConvertRequest(long? CustomerId, CreateCustomerRequest? Customer, bool? CreateOpportunity, decimal? ExpectedValue,
+    DateOnly? ExpectedCloseDate, string? RowVersion);
+public sealed record LeadListQuery(long? ProjectId, string? Status, string? SourceChannel, long? AssignedUserId, string? Search, string? Phone,
+    int Page = 1, int PageSize = 50);
+public sealed record ActivityRequest(long? LeadId, long? CustomerId, long? OpportunityId, string? ActivityType, string? Subject, string? Content,
+    DateTime? DueAt, bool? Done, string? OutcomeCode);
+
+public sealed record LeadListItem(long Id, string LeadCode, long LegalEntityId, long? ProjectId, string FullName, string? PhoneMasked, string? EmailMasked,
+    string SourceChannel, string Status, long? AssignedUserId, DateTime? FirstContactDueAt, bool IsOverdue, DateTime CreatedAt);
+public sealed record ActivityDto(long Id, long? CustomerId, long? LeadId, long? OpportunityId, string ActivityType, string Subject, string? Content,
+    DateTime? DueAt, DateTime? DoneAt, long OwnerUserId, string? OutcomeCode, string Source, DateTime CreatedAt);
+public sealed record LeadDto(long Id, string LeadCode, long LegalEntityId, long? ProjectId, long? CustomerId, string FullName, string? PhoneMasked,
+    string? EmailMasked, string SourceChannel, JsonElement? Interest, JsonElement? Utm, string? Note, string Status, string? StatusReason,
+    long? DuplicateOfLeadId, long? AssignedUserId, DateTime? AssignedAt, DateTime? FirstContactDueAt, DateTime? FirstContactedAt, bool IsOverdue,
+    string? ExternalSource, string? ExternalRef, DateTime CreatedAt, string RowVersion, IReadOnlyList<ActivityDto> Activities);
+public sealed record LeadConvertResult(long LeadId, long CustomerId, long? OpportunityId);
+public sealed record OpportunityDto(long Id, string OpportunityCode, long CustomerId, long ProjectId, long? LeadId, long OwnerUserId, string Stage,
+    decimal? ExpectedValue, DateOnly? ExpectedCloseDate, DateTime CreatedAt);
+public sealed record DuplicateCandidateDto(long Id, string EntityType, long LeftId, long RightId, string MatchKeys, decimal Score, string Status,
+    DateTime CreatedAt);
+
+/// <summary>
+/// M08 leads (03 §3.12, 06 §3.9). Leads are business rows of a legal entity (row-level security) and, with a project, of the caller's project
+/// scope. Phone / e-mail are stored like customer contacts (encrypted + hash + masked). An import is idempotent on (ExternalSource,
+/// ExternalRef). The first-contact SLA comes from CRM_LEAD_ASSIGNMENT when approved; nobody owns or protects a lead or customer automatically
+/// (BQ-30), duplicates are flagged for a person.
+/// </summary>
+public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IProjectAccess access,
+    IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock)
+    : RepositoryBase(db)
+{
+    public const string Entity = "crm.Lead";
+    public static readonly string[] SourceChannels =
+        ["WEBSITE", "FACEBOOK", "ZALO", "GOOGLE", "TIKTOK", "EVENT", "REFERRAL", "AGENCY", "WALK_IN", "HOTLINE", "IMPORT", "OTHER"];
+    public static readonly string[] OpenStatuses = ["NEW", "CONTACTING", "QUALIFIED"];
+    public static readonly string[] ActivityTypes = ["CALL", "MEETING", "SITE_VISIT", "ZALO", "EMAIL", "SMS", "NOTE", "TASK"];
+
+    /// <summary>Transitions a person may ask for (03 §3.12); NEW → CONTACTING happens with the first completed activity, CONVERTED / DUPLICATE
+    /// through their own commands.</summary>
+    internal static readonly IReadOnlyDictionary<string, string[]> ManualTransitions = new Dictionary<string, string[]>
+    {
+        ["NEW"] = ["LOST"],
+        ["CONTACTING"] = ["QUALIFIED", "UNQUALIFIED", "LOST"],
+        ["QUALIFIED"] = ["LOST"],
+        ["UNQUALIFIED"] = ["CONTACTING"],
+        ["LOST"] = ["CONTACTING"],
+    };
+
+    // ------------------------------------------------------------------------------------------------------------------ queries
+
+    public async Task<PagedResult<LeadListItem>> ListAsync(LeadListQuery q, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadView);
+        var scope = await access.ForPermissionAsync(CrmPermissions.LeadView, ct);
+        var page = Math.Max(1, q.Page);
+        var size = Math.Clamp(q.PageSize, 1, 200);
+        byte[]? phoneHash = string.IsNullOrWhiteSpace(q.Phone) ? null
+            : pii.Hash(me.TenantId, PiiPurpose.Phone, Pii.NormalizePhone(q.Phone) ?? throw ValidationException.For("phone", "Số điện thoại không hợp lệ."));
+        var p = new
+        {
+            projectId = q.ProjectId, status = q.Status?.Trim().ToUpperInvariant() is { Length: > 0 } s ? s : null,
+            source = Input.OptionalOneOf(q.SourceChannel, "sourceChannel", SourceChannels), assigned = q.AssignedUserId, search = Like(q.Search), phoneHash,
+            all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), now = clock.UtcNow, skip = (page - 1) * size, size,
+        };
+        const string where = """
+            FROM crm.Lead l
+            WHERE l.IsDeleted = 0 AND (l.ProjectId IS NULL OR @all = 1 OR l.ProjectId IN @projectIds)
+              AND (@projectId IS NULL OR l.ProjectId = @projectId) AND (@status IS NULL OR l.Status = @status)
+              AND (@source IS NULL OR l.SourceChannel = @source) AND (@assigned IS NULL OR l.AssignedUserId = @assigned)
+              AND (@search IS NULL OR l.FullName LIKE @search OR l.LeadCode LIKE @search) AND (@phoneHash IS NULL OR l.PhoneHash = @phoneHash)
+            """;
+        var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) {where};", p);
+        var items = (await QueryAsync<LeadListItem>($"""
+            SELECT l.Id, l.LeadCode, l.LegalEntityId, l.ProjectId, l.FullName, l.PhoneMasked, l.EmailMasked, l.SourceChannel, l.Status, l.AssignedUserId,
+                   l.FirstContactDueAt,
+                   CAST(CASE WHEN l.FirstContactedAt IS NULL AND l.FirstContactDueAt < @now AND l.Status = 'NEW' THEN 1 ELSE 0 END AS bit) AS IsOverdue,
+                   l.CreatedAt
+            {where}
+            ORDER BY l.Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;
+            """, p)).ToList();
+        return new PagedResult<LeadListItem>(items, page, size, total);
+    }
+
+    public async Task<LeadDto> GetAsync(long id, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadView);
+        var l = await LoadAsync(id, CrmPermissions.LeadView, ct);
+        var activities = permissions.Has(CrmPermissions.ActivityView)
+            ? (await QueryAsync<ActivityDto>($"{ActivitySelect} WHERE LeadId = @id AND IsDeleted = 0 ORDER BY ISNULL(DoneAt, DueAt) DESC, Id DESC;", new { id })).ToList()
+            : [];
+        return l.ToDto(clock.UtcNow, activities);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ commands
+
+    public async Task<(LeadDto Lead, bool Created)> CreateAsync(LeadRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadCreate);
+        long le;
+        if (r.ProjectId is { } projectId)
+        {
+            var project = await projects.GetProjectAsync(projectId, ct);
+            if (project is null || !(await access.ForPermissionAsync(CrmPermissions.LeadCreate, ct)).Allows(projectId)) throw new NotFoundException("Dự án", projectId);
+            le = project.LegalEntityId;
+        }
+        else if (r.LegalEntityId is { } requested)
+            le = me.LegalEntityIds.Contains(requested) ? requested : throw new AccessDeniedException("LEGAL_ENTITY_FORBIDDEN", "Pháp nhân không thuộc ngữ cảnh làm việc.");
+        else le = me.LegalEntityIds.Count == 1 ? me.LegalEntityIds[0] : throw ValidationException.For("legalEntityId", "Chọn dự án hoặc pháp nhân.");
+
+        var name = Input.Text(r.FullName, "fullName", 255);
+        var phone = string.IsNullOrWhiteSpace(r.Phone) ? null : PiiValues.Contact(pii, me.TenantId, "PHONE", r.Phone, "phone");
+        var email = string.IsNullOrWhiteSpace(r.Email) ? null : PiiValues.Contact(pii, me.TenantId, "EMAIL", r.Email, "email");
+        if (phone is null && email is null) throw ValidationException.For("phone", "Cần số điện thoại hoặc email.");
+        var source = Input.OneOf(r.SourceChannel, "sourceChannel", SourceChannels);
+        var extSource = Input.OptionalCode(r.ExternalSource, "externalSource");
+        var extRef = Input.Optional(r.ExternalRef, "externalRef", 200);
+        if ((extSource is null) != (extRef is null)) throw ValidationException.For("externalRef", "externalSource và externalRef đi cùng nhau.");
+        var interest = Input.Json(r.Interest, "interest");
+        var utm = Input.Json(r.Utm, "utm", 2000);
+        var note = Input.Optional(r.Note, "note", 2000);
+
+        if (extSource is not null && await FirstAsync<long?>("SELECT Id FROM crm.Lead WHERE ExternalSource = @extSource AND ExternalRef = @extRef;",
+                new { extSource, extRef }) is { } existing)
+            return (await GetAsync(existing, ct), false);   // idempotent import / intake
+
+        var sla = await rules.ResolveAsync(CrmRules.LeadAssignment, new RuleScope(le, r.ProjectId), clock.BusinessToday, ct);
+        DateTime? due = null;
+        if (sla is not null)
+        {
+            using var doc = JsonDocument.Parse(sla.ValueJson);
+            if (doc.RootElement.TryGetProperty("firstContactSlaMinutes", out var m) && m.TryGetInt32(out var minutes)) due = clock.UtcNow.AddMinutes(minutes);
+        }
+
+        var id = await Db.InTransactionAsync(async () =>
+        {
+            var dupes = (await QueryAsync<long>("""
+                SELECT Id FROM crm.Lead WITH (UPDLOCK, HOLDLOCK)
+                WHERE IsDeleted = 0 AND Status IN @OpenStatuses AND ISNULL(ProjectId, 0) = ISNULL(@ProjectId, 0)
+                  AND ((@phoneHash IS NOT NULL AND PhoneHash = @phoneHash) OR (@emailHash IS NOT NULL AND EmailHash = @emailHash));
+                """, new { OpenStatuses, r.ProjectId, phoneHash = phone?.Hash, emailHash = email?.Hash })).ToList();
+            if (dupes.Count > 0 && r.AllowDuplicate != true)
+                throw new DuplicateSuspectedException("Đã có lead đang mở cùng số điện thoại/email cho dự án này.", dupes);
+            var no = await ScalarAsync<long>("SELECT NEXT VALUE FOR crm.LeadNo;");
+            long newId;
+            try
+            {
+                newId = await ScalarAsync<long>("""
+                    INSERT INTO crm.Lead (TenantId, LegalEntityId, LeadCode, ProjectId, FullName, PhoneEnc, PhoneHash, PhoneMasked, EmailEnc, EmailHash,
+                        EmailMasked, FirstContactDueAt, SourceChannel, UtmJson, InterestJson, ExternalSource, ExternalRef, Note, CreatedBy)
+                    OUTPUT inserted.Id
+                    VALUES (@TenantId, @le, @code, @ProjectId, @name, @phoneEnc, @phoneHash, @phoneMasked, @emailEnc, @emailHash, @emailMasked, @due,
+                        @source, @utm, @interest, @extSource, @extRef, @note, @UserId);
+                    """, new { me.TenantId, le, code = $"LD{no:00000000}", r.ProjectId, name, phoneEnc = phone?.Enc, phoneHash = phone?.Hash,
+                        phoneMasked = phone?.Masked, emailEnc = email?.Enc, emailHash = email?.Hash, emailMasked = email?.Masked, due, source, utm, interest,
+                        extSource, extRef, note, me.UserId });
+            }
+            catch (SqlException e) when (e.Number is 2601 or 2627)
+            {
+                throw new ConflictException("Lead với mã ngoài này đã được nhập.", "CONFLICT");
+            }
+            foreach (var other in dupes)
+                await ExecAsync("""
+                    INSERT INTO crm.DuplicateCandidate (TenantId, EntityType, LeftId, RightId, MatchKeys, Score, CreatedBy)
+                    VALUES (@TenantId, 'LEAD', @other, @newId, @keys, 90, @UserId);
+                    """, new { me.TenantId, other, newId, keys = phone is not null ? "PHONE" : "EMAIL", me.UserId });
+            if (sla is not null)
+                await rules.RecordEvaluationAsync(sla, Entity, newId, "{}", JsonSerializer.Serialize(new { firstContactDueAt = due }), ct);
+            await audit.WriteAsync("CREATE", Entity, newId, after: new { name, r.ProjectId, source, phone = phone?.Masked, email = email?.Masked, extSource, extRef },
+                legalEntityId: le, ct: ct);
+            return newId;
+        }, ct: ct);
+        return (await GetAsync(id, ct), true);
+    }
+
+    public async Task<LeadDto> UpdateAsync(long id, LeadUpdateRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadUpdate);
+        var rowVersion = Input.RowVersion(r.RowVersion);
+        var l = await LoadAsync(id, CrmPermissions.LeadUpdate, ct);
+        RequireOpen(l);
+        var name = Input.Text(r.FullName ?? l.FullName, "fullName", 255);
+        var interest = r.Interest is null ? l.InterestJson : Input.Json(r.Interest, "interest");
+        var note = r.Note is null ? l.Note : Input.Optional(r.Note, "note", 2000);
+        await Db.InTransactionAsync(async () =>
+        {
+            await UpdateOrConflictAsync("""
+                UPDATE crm.Lead SET FullName = @name, InterestJson = @interest, Note = @note, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
+                """, new { name, interest, note, me.UserId, id, rowVersion });
+            await audit.WriteAsync("UPDATE", Entity, id, before: new { l.FullName, l.Note }, after: new { name, note }, legalEntityId: l.LegalEntityId, ct: ct);
+        }, ct: ct);
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<LeadDto> AssignAsync(long id, LeadAssignRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadAssign);
+        var rowVersion = Input.RowVersion(r.RowVersion);
+        var l = await LoadAsync(id, CrmPermissions.LeadAssign, ct);
+        RequireOpen(l);
+        var userId = r.AssignedUserId ?? throw ValidationException.For("assignedUserId", "Bắt buộc.");
+        var u = (await users.GetUsersAsync([userId], ct)).FirstOrDefault();
+        if (u is null || !u.IsActive || u.UserType != "INTERNAL") throw ValidationException.For("assignedUserId", "Người dùng nội bộ đang hoạt động của tenant.");
+        await Db.InTransactionAsync(async () =>
+        {
+            await UpdateOrConflictAsync("""
+                UPDATE crm.Lead SET AssignedUserId = @assignee, AssignedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
+                """, new { assignee = userId, me.UserId, id, rowVersion });
+            await audit.WriteAsync("ASSIGN", Entity, id, before: new { l.AssignedUserId }, after: new { assignedUserId = userId }, legalEntityId: l.LegalEntityId, ct: ct);
+        }, ct: ct);
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<LeadDto> ChangeStatusAsync(long id, LeadStatusRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadUpdate);
+        var rowVersion = Input.RowVersion(r.RowVersion);
+        var l = await LoadAsync(id, CrmPermissions.LeadUpdate, ct);
+        var to = Input.OneOf(r.Status, "status", ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"]);
+        if (!ManualTransitions.TryGetValue(l.Status, out var allowed) || !allowed.Contains(to))
+            throw new BusinessRuleException("INVALID_TRANSITION", $"Không chuyển lead từ {l.Status} sang {to}.");
+        var reason = Input.Optional(r.Reason, "reason", 1000);
+        if (to is "UNQUALIFIED" or "LOST" && reason is null) throw ValidationException.For("reason", "Bắt buộc khi loại hoặc mất lead.");
+        await Db.InTransactionAsync(async () =>
+        {
+            await UpdateOrConflictAsync("""
+                UPDATE crm.Lead SET Status = @to, StatusReason = @reason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
+                """, new { to, reason, me.UserId, id, rowVersion });
+            await audit.WriteAsync("STATUS_CHANGE", Entity, id, before: new { l.Status }, after: new { status = to, reason }, legalEntityId: l.LegalEntityId, ct: ct);
+        }, ct: ct);
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<LeadDto> MarkDuplicateAsync(long id, LeadDuplicateRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadUpdate);
+        var rowVersion = Input.RowVersion(r.RowVersion);
+        var l = await LoadAsync(id, CrmPermissions.LeadUpdate, ct);
+        if (l.Status != "NEW") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ lead mới (NEW) được đánh dấu trùng.");
+        var originalId = r.DuplicateOfLeadId ?? throw ValidationException.For("duplicateOfLeadId", "Bắt buộc.");
+        if (originalId == id) throw ValidationException.For("duplicateOfLeadId", "Không trùng với chính nó.");
+        var original = await LoadAsync(originalId, CrmPermissions.LeadView, ct);
+        if (original.Status == "DUPLICATE") throw ValidationException.For("duplicateOfLeadId", "Lead gốc cũng là lead trùng; chọn lead gốc thật.");
+        await Db.InTransactionAsync(async () =>
+        {
+            await UpdateOrConflictAsync("""
+                UPDATE crm.Lead SET Status = 'DUPLICATE', DuplicateOfLeadId = @originalId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
+                """, new { originalId, me.UserId, id, rowVersion });
+            await ExecAsync("""
+                UPDATE crm.Activity SET LeadId = @originalId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE LeadId = @id AND IsDeleted = 0;
+                UPDATE crm.DuplicateCandidate SET Status = 'MERGED', ResolvedBy = @UserId, ResolvedAt = SYSUTCDATETIME()
+                WHERE EntityType = 'LEAD' AND Status = 'OPEN' AND LeftId = @left AND RightId = @right;
+                """, new { originalId, id, me.UserId, left = Math.Min(id, originalId), right = Math.Max(id, originalId) });
+            await audit.WriteAsync("MARK_DUPLICATE", Entity, id, after: new { duplicateOfLeadId = originalId }, legalEntityId: l.LegalEntityId, ct: ct);
+        }, ct: ct);
+        return await GetAsync(id, ct);
+    }
+
+    /// <summary>
+    /// QUALIFIED → CONVERTED (03 §3.12): links an existing visible customer (to the lead's legal entity and project) or creates one through the
+    /// customer duplicate checks; the consent purposes required for LEAD_CONVERT by CRM_CONSENT_PURPOSES must be granted; an opportunity is
+    /// opened for the lead's project unless declined. All in one transaction.
+    /// </summary>
+    public async Task<LeadConvertResult> ConvertAsync(long id, LeadConvertRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadConvert);
+        var rowVersion = Input.RowVersion(r.RowVersion);
+        var l = await LoadAsync(id, CrmPermissions.LeadConvert, ct);
+        if (l.Status != "QUALIFIED") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ lead đã đủ điều kiện (QUALIFIED) được chuyển đổi.");
+        if ((r.CustomerId is null) == (r.Customer is null)) throw ValidationException.For("customerId", "Chọn khách hàng có sẵn hoặc nhập khách hàng mới.");
+        if (r.ExpectedValue is < 0) throw ValidationException.For("expectedValue", "Không âm.");
+        var withOpportunity = r.CreateOpportunity ?? true;
+        if (withOpportunity && l.ProjectId is not null) permissions.Ensure(CrmPermissions.OpportunityManage);
+        var result = await Db.InTransactionAsync(async () =>
+        {
+            long customerId;
+            if (r.CustomerId is { } existing)
+            {
+                await customers.LoadAsync(existing);
+                var policy = await ConsentPolicy.RequireAsync(rules, l.LegalEntityId, clock.BusinessToday, ct);
+                policy.RequireGranted(ConsentPolicy.ActionLeadConvert, await customers.ActivePurposesAsync(existing));
+                await customers.LinkEntityAsync(existing, l.LegalEntityId, "LEAD");
+                customerId = existing;
+            }
+            else
+            {
+                permissions.Ensure(CrmPermissions.CustomerCreate);
+                var c = r.Customer!;
+                var contacts = c.ContactPoints is { Count: > 0 } ? c.ContactPoints : DefaultContacts(l);
+                customerId = await customers.CreateInTransactionAsync(c with { LegalEntityId = l.LegalEntityId, ContactPoints = contacts,
+                    FullName = c.FullName ?? l.FullName, SourceChannel = c.SourceChannel ?? l.SourceChannel }, "LEAD", ConsentPolicy.ActionLeadConvert, ct);
+            }
+            long? opportunityId = null;
+            if (l.ProjectId is { } projectId)
+            {
+                await customers.LinkProjectAsync(customerId, projectId, l.LegalEntityId, "LEAD");
+                if (withOpportunity)
+                {
+                    var no = await ScalarAsync<long>("SELECT NEXT VALUE FOR crm.OpportunityNo;");
+                    opportunityId = await ScalarAsync<long>("""
+                        INSERT INTO crm.Opportunity (TenantId, LegalEntityId, OpportunityCode, CustomerId, ProjectId, LeadId, OwnerUserId, ExpectedValue,
+                            ExpectedCloseDate, CreatedBy)
+                        OUTPUT inserted.Id
+                        VALUES (@TenantId, @LegalEntityId, @code, @customerId, @projectId, @id, @owner, @ExpectedValue, @ExpectedCloseDate, @UserId);
+                        """, new { me.TenantId, l.LegalEntityId, code = $"CH{no:00000000}", customerId, projectId, id, owner = l.AssignedUserId ?? me.UserId,
+                            r.ExpectedValue, r.ExpectedCloseDate, me.UserId });
+                }
+            }
+            await UpdateOrConflictAsync("""
+                UPDATE crm.Lead SET Status = 'CONVERTED', CustomerId = @customerId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
+                """, new { customerId, me.UserId, id, rowVersion });
+            await audit.WriteAsync("CONVERT", Entity, id, after: new { customerId, opportunityId }, legalEntityId: l.LegalEntityId, ct: ct);
+            await outbox.EnqueueAsync(new LeadConverted(me.TenantId, l.LegalEntityId, id, customerId, l.ProjectId, opportunityId), ct);
+            return new LeadConvertResult(id, customerId, opportunityId);
+        }, ct: ct);
+        return result;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ activities
+
+    public async Task<IReadOnlyList<ActivityDto>> ListActivitiesAsync(long? leadId, long? customerId, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.ActivityView);
+        if (leadId is { } lid) await LoadAsync(lid, CrmPermissions.LeadView, ct);
+        else if (customerId is { } cid) await customers.LoadAsync(cid);
+        else throw ValidationException.For("leadId", "Chọn lead hoặc khách hàng.");
+        return (await QueryAsync<ActivityDto>($"""
+            {ActivitySelect} WHERE IsDeleted = 0 AND (@leadId IS NULL OR LeadId = @leadId) AND (@customerId IS NULL OR CustomerId = @customerId)
+            ORDER BY ISNULL(DoneAt, DueAt) DESC, Id DESC;
+            """, new { leadId, customerId })).ToList();
+    }
+
+    /// <summary>A completed activity on a NEW lead is its first contact: the lead becomes CONTACTING and the SLA clock stops (03 §3.12).</summary>
+    public async Task<ActivityDto> CreateActivityAsync(ActivityRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.ActivityManage);
+        var type = Input.OneOf(r.ActivityType, "activityType", ActivityTypes);
+        var subject = Input.Text(r.Subject, "subject", 255);
+        var content = Input.Optional(r.Content, "content", 4000);
+        var outcome = Input.OptionalCode(r.OutcomeCode, "outcomeCode");
+        long le;
+        LeadRow? lead = null;
+        if (r.LeadId is { } leadId)
+        {
+            lead = await LoadAsync(leadId, CrmPermissions.LeadView, ct);
+            le = lead.LegalEntityId;
+        }
+        else if (r.CustomerId is { } customerId)
+        {
+            await customers.LoadAsync(customerId);
+            le = (await QueryAsync<long>("SELECT LegalEntityId FROM crm.CustomerEntityLink WHERE CustomerId = @customerId AND LegalEntityId IN @les;",
+                new { customerId, les = me.LegalEntityIds })).First();
+        }
+        else throw ValidationException.For("leadId", "Chọn lead hoặc khách hàng.");
+        var done = r.Done == true;
+        var id = await Db.InTransactionAsync(async () =>
+        {
+            var newId = await ScalarAsync<long>("""
+                INSERT INTO crm.Activity (TenantId, LegalEntityId, CustomerId, LeadId, ActivityType, Subject, Content, DueAt, DoneAt, OwnerUserId, OutcomeCode,
+                    CreatedBy)
+                OUTPUT inserted.Id
+                VALUES (@TenantId, @le, @CustomerId, @LeadId, @type, @subject, @content, @DueAt, @doneAt, @UserId, @outcome, @UserId);
+                """, new { me.TenantId, le, CustomerId = r.CustomerId ?? lead?.CustomerId, r.LeadId, type, subject, content, r.DueAt,
+                    doneAt = done ? clock.UtcNow : (DateTime?)null, me.UserId, outcome });
+            if (done && lead is not null) await FirstContactAsync(lead.Id);
+            await audit.WriteAsync("CREATE", "crm.Activity", newId, after: new { type, subject, r.LeadId, r.CustomerId, done }, legalEntityId: le, ct: ct);
+            return newId;
+        }, ct: ct);
+        return (await FirstAsync<ActivityDto>($"{ActivitySelect} WHERE Id = @id;", new { id }))!;
+    }
+
+    public async Task<ActivityDto> CompleteActivityAsync(long id, string? outcomeCode, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.ActivityManage);
+        var a = await FirstAsync<ActivityDto>($"{ActivitySelect} WHERE Id = @id AND IsDeleted = 0;", new { id }) ?? throw new NotFoundException("Hoạt động", id);
+        if (a.LeadId is { } leadId) await LoadAsync(leadId, CrmPermissions.LeadView, ct);
+        else if (a.CustomerId is { } customerId) await customers.LoadAsync(customerId);
+        if (a.DoneAt is not null) throw new BusinessRuleException("INVALID_TRANSITION", "Hoạt động đã hoàn thành.");
+        var outcome = Input.OptionalCode(outcomeCode, "outcomeCode");
+        await Db.InTransactionAsync(async () =>
+        {
+            await ExecAsync("""
+                UPDATE crm.Activity SET DoneAt = SYSUTCDATETIME(), OutcomeCode = ISNULL(@outcome, OutcomeCode), UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @id AND DoneAt IS NULL;
+                """, new { outcome, me.UserId, id });
+            if (a.LeadId is { } lid) await FirstContactAsync(lid);
+            await audit.WriteAsync("COMPLETE", "crm.Activity", id, after: new { outcome }, ct: ct);
+        }, ct: ct);
+        return (await FirstAsync<ActivityDto>($"{ActivitySelect} WHERE Id = @id;", new { id }))!;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ opportunities, duplicates
+
+    public async Task<IReadOnlyList<OpportunityDto>> ListOpportunitiesAsync(long? customerId, long? projectId, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.OpportunityView);
+        var scope = await access.ForPermissionAsync(CrmPermissions.OpportunityView, ct);
+        if (customerId is { } cid) await customers.LoadAsync(cid);
+        return (await QueryAsync<OpportunityDto>("""
+            SELECT Id, OpportunityCode, CustomerId, ProjectId, LeadId, OwnerUserId, Stage, ExpectedValue, ExpectedCloseDate, CreatedAt
+            FROM crm.Opportunity
+            WHERE IsDeleted = 0 AND (@all = 1 OR ProjectId IN @projectIds) AND (@customerId IS NULL OR CustomerId = @customerId)
+              AND (@projectId IS NULL OR ProjectId = @projectId)
+            ORDER BY Id DESC;
+            """, new { all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), customerId, projectId })).ToList();
+    }
+
+    /// <summary>Open pairs whose both sides the caller can see (customers through their legal-entity links, leads through row-level security).</summary>
+    public async Task<IReadOnlyList<DuplicateCandidateDto>> ListDuplicatesAsync(string? entityType, string? status, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.DuplicateResolve);
+        var type = Input.OptionalOneOf(entityType, "entityType", ["LEAD", "CUSTOMER"]);
+        var st = Input.OneOf(status ?? "OPEN", "status", ["OPEN", "MERGED", "DISMISSED"]);
+        return (await QueryAsync<DuplicateCandidateDto>("""
+            SELECT d.Id, d.EntityType, d.LeftId, d.RightId, d.MatchKeys, d.Score, d.Status, d.CreatedAt
+            FROM crm.DuplicateCandidate d
+            WHERE d.Status = @st AND (@type IS NULL OR d.EntityType = @type)
+              AND ((d.EntityType = 'LEAD' AND EXISTS (SELECT 1 FROM crm.Lead a WHERE a.Id = d.LeftId AND a.IsDeleted = 0)
+                                          AND EXISTS (SELECT 1 FROM crm.Lead b WHERE b.Id = d.RightId AND b.IsDeleted = 0))
+                OR (d.EntityType = 'CUSTOMER'
+                    AND EXISTS (SELECT 1 FROM crm.CustomerEntityLink a WHERE a.CustomerId = d.LeftId AND a.LegalEntityId IN @les)
+                    AND EXISTS (SELECT 1 FROM crm.CustomerEntityLink b WHERE b.CustomerId = d.RightId AND b.LegalEntityId IN @les)))
+            ORDER BY d.Id DESC;
+            """, new { st, type, les = me.LegalEntityIds })).ToList();
+    }
+
+    public async Task<DuplicateCandidateDto> DismissDuplicateAsync(long id, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.DuplicateResolve);
+        var d = (await ListDuplicatesAsync(null, "OPEN", ct)).FirstOrDefault(x => x.Id == id) ?? throw new NotFoundException("Cặp nghi trùng", id);
+        await Db.InTransactionAsync(async () =>
+        {
+            await ExecAsync("""
+                UPDATE crm.DuplicateCandidate SET Status = 'DISMISSED', ResolvedBy = @UserId, ResolvedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(),
+                    UpdatedBy = @UserId
+                WHERE Id = @id AND Status = 'OPEN';
+                """, new { me.UserId, id });
+            await audit.WriteAsync("DISMISS", "crm.DuplicateCandidate", id, before: new { d.EntityType, d.LeftId, d.RightId }, ct: ct);
+        }, ct: ct);
+        return d with { Status = "DISMISSED" };
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ helpers
+
+    private async Task FirstContactAsync(long leadId) =>
+        await ExecAsync("""
+            UPDATE crm.Lead SET FirstContactedAt = ISNULL(FirstContactedAt, SYSUTCDATETIME()),
+                Status = CASE WHEN Status = 'NEW' THEN 'CONTACTING' ELSE Status END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+            WHERE Id = @leadId AND (Status = 'NEW' OR FirstContactedAt IS NULL) AND Status NOT IN ('CONVERTED', 'DUPLICATE');
+            """, new { leadId, me.UserId });
+
+    private IReadOnlyList<ContactInput> DefaultContacts(LeadRow l)
+    {
+        var list = new List<ContactInput>();
+        if (l.PhoneEnc is { } p) list.Add(new ContactInput("PHONE", pii.Decrypt(p, PiiPurpose.Phone), null, true));
+        if (l.EmailEnc is { } e) list.Add(new ContactInput("EMAIL", pii.Decrypt(e, PiiPurpose.Email), null, true));
+        return list;
+    }
+
+    private static void RequireOpen(LeadRow l)
+    {
+        if (l.Status is "CONVERTED" or "DUPLICATE") throw new BusinessRuleException("INVALID_TRANSITION", "Lead đã đóng (chuyển đổi hoặc trùng).");
+    }
+
+    private async Task UpdateOrConflictAsync(string sql, object p)
+    {
+        int n;
+        try { n = await ExecAsync(sql, p); }
+        catch (SqlException e) when (e.Number is 51071 or 51072) { throw new BusinessRuleException("INVALID_TRANSITION", "Chuyển trạng thái lead không hợp lệ."); }
+        if (n == 0) throw new ConcurrencyConflictException();
+    }
+
+    private async Task<LeadRow> LoadAsync(long id, string permission, CancellationToken ct)
+    {
+        var l = await FirstAsync<LeadRow>("""
+            SELECT Id, LeadCode, LegalEntityId, ProjectId, CustomerId, FullName, PhoneEnc, PhoneMasked, EmailEnc, EmailMasked, SourceChannel, InterestJson,
+                   UtmJson, Note, Status, StatusReason, DuplicateOfLeadId, AssignedUserId, AssignedAt, FirstContactDueAt, FirstContactedAt, ExternalSource,
+                   ExternalRef, CreatedAt, RowVersion
+            FROM crm.Lead WHERE Id = @id AND IsDeleted = 0;
+            """, new { id });
+        if (l is null || l.ProjectId is { } pid && !(await access.ForPermissionAsync(permission, ct)).Allows(pid)) throw new NotFoundException("Lead", id);
+        return l;
+    }
+
+    private const string ActivitySelect = """
+        SELECT Id, CustomerId, LeadId, OpportunityId, ActivityType, Subject, Content, DueAt, DoneAt, OwnerUserId, OutcomeCode, Source, CreatedAt FROM crm.Activity
+        """;
+
+    internal sealed class LeadRow
+    {
+        public long Id { get; init; }
+        public string LeadCode { get; init; } = "";
+        public long LegalEntityId { get; init; }
+        public long? ProjectId { get; init; }
+        public long? CustomerId { get; init; }
+        public string FullName { get; init; } = "";
+        public byte[]? PhoneEnc { get; init; }
+        public string? PhoneMasked { get; init; }
+        public byte[]? EmailEnc { get; init; }
+        public string? EmailMasked { get; init; }
+        public string SourceChannel { get; init; } = "";
+        public string? InterestJson { get; init; }
+        public string? UtmJson { get; init; }
+        public string? Note { get; init; }
+        public string Status { get; init; } = "";
+        public string? StatusReason { get; init; }
+        public long? DuplicateOfLeadId { get; init; }
+        public long? AssignedUserId { get; init; }
+        public DateTime? AssignedAt { get; init; }
+        public DateTime? FirstContactDueAt { get; init; }
+        public DateTime? FirstContactedAt { get; init; }
+        public string? ExternalSource { get; init; }
+        public string? ExternalRef { get; init; }
+        public DateTime CreatedAt { get; init; }
+        public byte[] RowVersion { get; init; } = [];
+
+        public LeadDto ToDto(DateTime now, IReadOnlyList<ActivityDto> activities) => new(Id, LeadCode, LegalEntityId, ProjectId, CustomerId, FullName,
+            PhoneMasked, EmailMasked, SourceChannel, Parse(InterestJson), Parse(UtmJson), Note, Status, StatusReason, DuplicateOfLeadId, AssignedUserId,
+            AssignedAt, FirstContactDueAt, FirstContactedAt, Status == "NEW" && FirstContactedAt is null && FirstContactDueAt < now, ExternalSource,
+            ExternalRef, CreatedAt, Convert.ToBase64String(RowVersion), activities);
+
+        private static JsonElement? Parse(string? json) => json is null ? null : JsonDocument.Parse(json).RootElement.Clone();
+    }
+}

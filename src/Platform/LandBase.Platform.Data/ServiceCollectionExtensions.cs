@@ -19,6 +19,13 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IAuditLog, AuditWriter>();
         return services;
     }
+
+    /// <summary>Field-level encryption of personal data (05 §5). Keys missing or malformed ⇒ start-up fails.</summary>
+    public static IServiceCollection AddLandBasePii(this IServiceCollection services, PiiOptions options)
+    {
+        services.AddSingleton<IPiiProtector>(new PiiProtector(options));
+        return services;
+    }
 }
 
 /// <summary>Scopes for background work (ADR-009): a fresh DI scope whose data context is fixed before the first query.</summary>

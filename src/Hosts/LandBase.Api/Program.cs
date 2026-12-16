@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using LandBase.Api;
+using LandBase.Modules.Crm;
 using LandBase.Modules.Legal;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
@@ -24,6 +25,8 @@ var builder = WebApplication.CreateBuilder(args);
 var dbOptions = builder.Configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 var authOptions = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
 var docOptions = builder.Configuration.GetSection(DocumentOptions.Section).Get<DocumentOptions>() ?? new DocumentOptions();
+// Personal-data keys (05 §5): Pii__Keys__{id}, Pii__ActiveKeyId, Pii__HashKey – secret store only.
+var piiOptions = builder.Configuration.GetSection(PiiOptions.Section).Get<PiiOptions>() ?? new PiiOptions();
 var authPerMinute = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 10);
 
 builder.Services.AddLandBaseData(dbOptions);
@@ -36,6 +39,7 @@ builder.Services.AddLandBaseOutbox();
 builder.Services.AddLandBaseWorkflow();
 builder.Services.AddLandBaseNotifications();
 builder.Services.AddLandBaseDocuments(docOptions);
+builder.Services.AddLandBasePii(piiOptions);
 // AI (slice 1, read/suggest). API keys only from the secret store: AiSecrets__{name} (the database holds the name, never the key).
 builder.Services.AddLandBaseAi(builder.Configuration.GetSection("AiSecrets").GetChildren()
     .Where(c => c.Value is not null).ToDictionary(c => c.Key, c => c.Value!));
@@ -44,6 +48,7 @@ builder.Services.AddLandBaseAnthropic();
 builder.Services.AddProjectModule();
 builder.Services.AddPropertyModule();
 builder.Services.AddLegalModule();
+builder.Services.AddCrmModule();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 // Body/parameter binding failures become exceptions so they get the standard envelope (400 VALIDATION_ERROR) instead of an empty 400.
@@ -98,6 +103,7 @@ AiEndpoints.Map(app);
 ProjectEndpoints.Map(app);
 PropertyEndpoints.Map(app);
 LegalEndpoints.Map(app);
+CrmEndpoints.Map(app);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())

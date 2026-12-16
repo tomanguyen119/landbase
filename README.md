@@ -15,6 +15,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E1 lát 1 – sprint 6 (ADR-013): Dự án (M04: dự án, giai đoạn, cây phân khu/tòa, thành viên, phạm vi dữ liệu theo dự án), Sản phẩm (M06: loại SP, đăng ký SP, bảng hàng), khung trạng thái căn 7 chiều (tài liệu 10: một đường ghi qua thủ tục CSDL, lịch sử chỉ ghi thêm, sự kiện outbox, ràng buộc chéo, khóa/mở khóa có lý do); khung web (`web/`) | Xong |
 | 3 | E1 lát 2 – sprint 7 (ADR-014): Pháp lý & cổng bán hàng (M05: văn bản pháp lý có xác minh 4 mắt, danh mục hồ sơ từ quy tắc đã duyệt `SAL_GATE_REQUIREMENTS`, quyết định mở/đóng cổng qua workflow), bảng giá (phiên bản, tính VAT/phí bảo trì/làm tròn theo quy tắc, duyệt, kích hoạt theo ngày hiệu lực), mở bán `READY_FOR_SALE → AVAILABLE`; web: cổng bán hàng, giấy tờ pháp lý, bảng giá, form tạo/sửa dự án–phân khu–sản phẩm | Xong |
 | 3 | E1 lát 3 – sprint 8 (ADR-015): chính sách bán hàng (DSL điều kiện/cách tính 03 §5, phiên bản, duyệt qua workflow, xem thử áp dụng – chưa tính chiết khấu báo giá do BQ-15), mẫu lịch thanh toán (đợt theo mốc/cơ sở, kiểm tra trần `COL_PAYMENT_CAPS` khi trình, thử lịch), hộp duyệt web dùng chung | Xong |
+| 3 | E2 lát 1 – sprint 9 (ADR-016): CRM – khách hàng với PII mã hóa AES-GCM + băm tra trùng, xem PII đầy đủ có quyền/step-up/lý do/audit/hạn mức, đồng ý theo quy tắc `CRM_CONSENT_PURPOSES`, chống trùng không lộ khách pháp nhân khác, lead (nhập idempotent, SLA, máy trạng thái, chuyển đổi thành khách + cơ hội), hoạt động; web khách hàng & lead | Xong |
 
 ## Cấu trúc mã
 ```
@@ -73,6 +74,8 @@ Bootstrap__AdminPassword=... dotnet run --project src/Hosts/LandBase.Migrator --
 export Database__ConnectionString="Server=localhost,14333;Database=LandBase_dev;User Id=landbase_api;Password=...;TrustServerCertificate=True"
 export Auth__SigningKey="$(openssl rand -base64 32)"
 export Documents__UrlSigningKey="$(openssl rand -base64 32)" Documents__LocalRoot=/var/lib/landbase/files   # ngoài web root
+# Khóa mã hóa dữ liệu cá nhân (AES-256, đúng 32 byte) + khóa băm tra trùng (≥ 32 byte) – CHỈ từ kho bí mật; mất khóa = mất dữ liệu PII.
+export Pii__Keys__k2026="$(openssl rand -base64 32)" Pii__ActiveKeyId=k2026 Pii__HashKey="$(openssl rand -base64 32)"
 export AiSecrets__anthropic_main="<khóa API từ kho bí mật>"   # tùy chọn; CSDL chỉ lưu TÊN bí mật (ai.Provider.ApiKeySecretName)
 dotnet run --project src/Hosts/LandBase.Api                 # /health/live, /health/ready, POST /api/v1/auth/login …
 

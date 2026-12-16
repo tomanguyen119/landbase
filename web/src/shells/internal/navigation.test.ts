@@ -20,4 +20,9 @@ describe('visibleNavigation', () => {
   it('shows sales policies and payment plans with their view permissions', () => {
     expect(paths(['prop.salespolicy.view', 'prop.paymentplan.view'])).toEqual(['/app', '/app/approvals', '/app/sales-policies', '/app/payment-plans']);
   });
+  it('shows the customer group with CRM view permissions', () => {
+    expect(paths(['crm.lead.view'])).toEqual(['/app', '/app/approvals', '/app/leads']);
+    expect(paths(['crm.lead.view', 'crm.customer.view'])).toEqual(['/app', '/app/approvals', '/app/leads', '/app/customers']);
+    expect(visibleNavigation(['crm.customer.view']).map((g) => g.label)).toEqual(['nav.overview', 'nav.customerGroup']);
+  });
 });

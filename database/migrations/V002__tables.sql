@@ -1430,3 +1430,284 @@ CREATE TABLE [prop].[PropertyStatusHistory] (
     CONSTRAINT [CK_prop_PropertyStatusHistory_2] CHECK (StatusVersion > 0)
 );
 GO
+IF OBJECT_ID(N'crm.Customer', N'U') IS NULL
+CREATE TABLE [crm].[Customer] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_Customer] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerCode] nvarchar(50) NOT NULL,
+    [CustomerType] nvarchar(30) NOT NULL,
+    [FullName] nvarchar(255) NOT NULL,
+    [FullNameNormalized] nvarchar(255) NOT NULL,
+    [DateOfBirthEnc] varbinary(64) NULL,
+    [Gender] nvarchar(30) NULL,
+    [NationalityCode] nvarchar(2) NULL,
+    [IsForeigner] bit NOT NULL CONSTRAINT [DF_crm_Customer_IsForeigner] DEFAULT (0),
+    [TaxCode] nvarchar(20) NULL,
+    [PartnerId] bigint NULL,
+    [OwnerUserId] bigint NULL,
+    [OwnerAgencyPartnerId] bigint NULL,
+    [ProtectedUntil] datetime2(3) NULL,
+    [SegmentCode] nvarchar(50) NULL,
+    [SourceChannel] nvarchar(50) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_Customer_Status] DEFAULT ('ACTIVE'),
+    [MergedIntoCustomerId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Customer_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_Customer_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_Customer_CustomerType] CHECK ([CustomerType] IN (N'INDIVIDUAL', N'ORGANIZATION')),
+    CONSTRAINT [CK_crm_Customer_Gender] CHECK ([Gender] IN (N'M', N'F', N'O')),
+    CONSTRAINT [CK_crm_Customer_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE', N'MERGED', N'ANONYMIZED')),
+    CONSTRAINT [CK_crm_Customer_1] CHECK (Status <> 'MERGED' OR MergedIntoCustomerId IS NOT NULL),
+    CONSTRAINT [CK_crm_Customer_2] CHECK (MergedIntoCustomerId IS NULL OR MergedIntoCustomerId <> Id)
+);
+GO
+IF OBJECT_ID(N'crm.CustomerIdentity', N'U') IS NULL
+CREATE TABLE [crm].[CustomerIdentity] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_CustomerIdentity] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [IdType] nvarchar(30) NOT NULL,
+    [IdNumberEnc] varbinary(128) NOT NULL,
+    [IdNumberHash] varbinary(32) NOT NULL,
+    [IdNumberMasked] nvarchar(30) NOT NULL,
+    [IssuedDate] date NULL,
+    [IssuedPlace] nvarchar(255) NULL,
+    [ExpiryDate] date NULL,
+    [IsPrimary] bit NOT NULL CONSTRAINT [DF_crm_CustomerIdentity_IsPrimary] DEFAULT (0),
+    [VerifiedBy] bigint NULL,
+    [VerifiedAt] datetime2(3) NULL,
+    [DocumentId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_CustomerIdentity_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_CustomerIdentity_IdType] CHECK ([IdType] IN (N'CCCD', N'CMND', N'PASSPORT', N'BUSINESS_REG', N'OTHER')),
+    CONSTRAINT [CK_crm_CustomerIdentity_1] CHECK (ExpiryDate IS NULL OR IssuedDate IS NULL OR ExpiryDate >= IssuedDate)
+);
+GO
+IF OBJECT_ID(N'crm.CustomerContactPoint', N'U') IS NULL
+CREATE TABLE [crm].[CustomerContactPoint] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_CustomerContactPoint] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [Channel] nvarchar(30) NOT NULL,
+    [AddressType] nvarchar(30) NULL,
+    [ValueEnc] varbinary(1024) NOT NULL,
+    [ValueHash] varbinary(32) NOT NULL,
+    [ValueMasked] nvarchar(255) NOT NULL,
+    [IsPrimary] bit NOT NULL CONSTRAINT [DF_crm_CustomerContactPoint_IsPrimary] DEFAULT (0),
+    [IsVerified] bit NOT NULL CONSTRAINT [DF_crm_CustomerContactPoint_IsVerified] DEFAULT (0),
+    [IsActive] bit NOT NULL CONSTRAINT [DF_crm_CustomerContactPoint_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_CustomerContactPoint_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_CustomerContactPoint_Channel] CHECK ([Channel] IN (N'PHONE', N'EMAIL', N'ZALO', N'ADDRESS')),
+    CONSTRAINT [CK_crm_CustomerContactPoint_AddressType] CHECK ([AddressType] IN (N'PERMANENT', N'CONTACT', N'BILLING')),
+    CONSTRAINT [CK_crm_CustomerContactPoint_1] CHECK (Channel = 'ADDRESS' OR AddressType IS NULL)
+);
+GO
+IF OBJECT_ID(N'crm.CustomerProjectLink', N'U') IS NULL
+CREATE TABLE [crm].[CustomerProjectLink] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_CustomerProjectLink] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [LinkReason] nvarchar(30) NOT NULL,
+    [FirstLinkedAt] datetime2(3) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_CustomerProjectLink_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_CustomerProjectLink_LinkReason] CHECK ([LinkReason] IN (N'LEAD', N'OPPORTUNITY', N'TRANSACTION', N'SERVICE', N'IMPORT'))
+);
+GO
+IF OBJECT_ID(N'crm.CustomerEntityLink', N'U') IS NULL
+CREATE TABLE [crm].[CustomerEntityLink] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_CustomerEntityLink] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [LinkReason] nvarchar(30) NOT NULL,
+    [FirstLinkedAt] datetime2(3) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_CustomerEntityLink_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_CustomerEntityLink_LinkReason] CHECK ([LinkReason] IN (N'LEAD', N'OPPORTUNITY', N'TRANSACTION', N'SERVICE', N'IMPORT'))
+);
+GO
+IF OBJECT_ID(N'crm.Consent', N'U') IS NULL
+CREATE TABLE [crm].[Consent] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_Consent] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [PurposeCode] nvarchar(50) NOT NULL,
+    [PolicyVersion] nvarchar(20) NOT NULL,
+    [Granted] bit NOT NULL,
+    [Channel] nvarchar(30) NOT NULL,
+    [EvidenceDocumentId] bigint NULL,
+    [GrantedAt] datetime2(3) NOT NULL,
+    [WithdrawnAt] datetime2(3) NULL,
+    [WithdrawnChannel] nvarchar(50) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Consent_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_Consent_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_Consent_Channel] CHECK ([Channel] IN (N'WEB_FORM', N'PAPER', N'APP', N'CALL_RECORDED', N'OTHER')),
+    CONSTRAINT [CK_crm_Consent_1] CHECK (WithdrawnAt IS NULL OR WithdrawnAt >= GrantedAt),
+    CONSTRAINT [CK_crm_Consent_2] CHECK (WithdrawnAt IS NULL OR WithdrawnChannel IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'crm.Lead', N'U') IS NULL
+CREATE TABLE [crm].[Lead] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_Lead] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [LeadCode] nvarchar(50) NOT NULL,
+    [ProjectId] bigint NULL,
+    [CustomerId] bigint NULL,
+    [FullName] nvarchar(255) NOT NULL,
+    [PhoneEnc] varbinary(256) NULL,
+    [PhoneHash] varbinary(32) NULL,
+    [PhoneMasked] nvarchar(30) NULL,
+    [EmailEnc] varbinary(512) NULL,
+    [EmailHash] varbinary(32) NULL,
+    [EmailMasked] nvarchar(255) NULL,
+    [FirstContactDueAt] datetime2(3) NULL,
+    [FirstContactedAt] datetime2(3) NULL,
+    [SourceChannel] nvarchar(30) NOT NULL,
+    [CampaignId] bigint NULL,
+    [AgencyPartnerId] bigint NULL,
+    [UtmJson] nvarchar(max) NULL,
+    [InterestJson] nvarchar(max) NULL,
+    [Score] int NULL,
+    [ScoreModelVersion] nvarchar(20) NULL,
+    [AssignedUserId] bigint NULL,
+    [AssignedAt] datetime2(3) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_Lead_Status] DEFAULT ('NEW'),
+    [StatusReason] nvarchar(1000) NULL,
+    [DuplicateOfLeadId] bigint NULL,
+    [ExternalSource] nvarchar(50) NULL,
+    [ExternalRef] nvarchar(200) NULL,
+    [Note] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Lead_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_Lead_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_Lead_SourceChannel] CHECK ([SourceChannel] IN (N'WEBSITE', N'FACEBOOK', N'ZALO', N'GOOGLE', N'TIKTOK', N'EVENT', N'REFERRAL', N'AGENCY', N'WALK_IN', N'HOTLINE', N'IMPORT', N'OTHER')),
+    CONSTRAINT [CK_crm_Lead_Status] CHECK ([Status] IN (N'NEW', N'CONTACTING', N'QUALIFIED', N'UNQUALIFIED', N'CONVERTED', N'DUPLICATE', N'LOST')),
+    CONSTRAINT [CK_crm_Lead_UtmJson_json] CHECK ([UtmJson] IS NULL OR ISJSON([UtmJson]) = 1),
+    CONSTRAINT [CK_crm_Lead_InterestJson_json] CHECK ([InterestJson] IS NULL OR ISJSON([InterestJson]) = 1),
+    CONSTRAINT [CK_crm_Lead_1] CHECK ((PhoneEnc IS NULL AND PhoneHash IS NULL AND PhoneMasked IS NULL) OR (PhoneEnc IS NOT NULL AND PhoneHash IS NOT NULL AND PhoneMasked IS NOT NULL)),
+    CONSTRAINT [CK_crm_Lead_2] CHECK ((EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)),
+    CONSTRAINT [CK_crm_Lead_3] CHECK (Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL),
+    CONSTRAINT [CK_crm_Lead_4] CHECK (Status <> 'CONVERTED' OR CustomerId IS NOT NULL),
+    CONSTRAINT [CK_crm_Lead_5] CHECK (Status NOT IN ('UNQUALIFIED','LOST') OR StatusReason IS NOT NULL),
+    CONSTRAINT [CK_crm_Lead_6] CHECK (DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id),
+    CONSTRAINT [CK_crm_Lead_7] CHECK ((ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'crm.Opportunity', N'U') IS NULL
+CREATE TABLE [crm].[Opportunity] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_Opportunity] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [OpportunityCode] nvarchar(50) NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [LeadId] bigint NULL,
+    [OwnerUserId] bigint NOT NULL,
+    [AgencyPartnerId] bigint NULL,
+    [Stage] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_Opportunity_Stage] DEFAULT ('NEW'),
+    [ExpectedValue] decimal(19,4) NULL,
+    [ExpectedCloseDate] date NULL,
+    [LostReasonCode] nvarchar(50) NULL,
+    [TransactionId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Opportunity_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_Opportunity_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_Opportunity_Stage] CHECK ([Stage] IN (N'NEW', N'NEEDS_IDENTIFIED', N'SITE_VISIT', N'NEGOTIATION', N'HOLD', N'DEPOSIT', N'WON', N'LOST')),
+    CONSTRAINT [CK_crm_Opportunity_1] CHECK (ExpectedValue IS NULL OR ExpectedValue >= 0),
+    CONSTRAINT [CK_crm_Opportunity_2] CHECK (Stage <> 'LOST' OR LostReasonCode IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'crm.Activity', N'U') IS NULL
+CREATE TABLE [crm].[Activity] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_Activity] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [CustomerId] bigint NULL,
+    [LeadId] bigint NULL,
+    [OpportunityId] bigint NULL,
+    [ActivityType] nvarchar(30) NOT NULL,
+    [Subject] nvarchar(255) NOT NULL,
+    [Content] nvarchar(max) NULL,
+    [DueAt] datetime2(3) NULL,
+    [DoneAt] datetime2(3) NULL,
+    [OwnerUserId] bigint NOT NULL,
+    [OutcomeCode] nvarchar(50) NULL,
+    [Source] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_Activity_Source] DEFAULT ('USER'),
+    [AiProposalId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Activity_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_Activity_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_Activity_ActivityType] CHECK ([ActivityType] IN (N'CALL', N'MEETING', N'SITE_VISIT', N'ZALO', N'EMAIL', N'SMS', N'NOTE', N'TASK')),
+    CONSTRAINT [CK_crm_Activity_Source] CHECK ([Source] IN (N'USER', N'SYSTEM', N'AI_PROPOSAL')),
+    CONSTRAINT [CK_crm_Activity_1] CHECK (CustomerId IS NOT NULL OR LeadId IS NOT NULL OR OpportunityId IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'crm.PiiReveal', N'U') IS NULL
+CREATE TABLE [crm].[PiiReveal] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_PiiReveal] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [UserId] bigint NOT NULL,
+    [Items] nvarchar(500) NOT NULL,
+    [Reason] nvarchar(1000) NOT NULL,
+    [TraceId] nvarchar(64) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_PiiReveal_CreatedAt] DEFAULT (sysutcdatetime())
+);
+GO
+IF OBJECT_ID(N'crm.DuplicateCandidate', N'U') IS NULL
+CREATE TABLE [crm].[DuplicateCandidate] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_DuplicateCandidate] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [EntityType] nvarchar(30) NOT NULL,
+    [LeftId] bigint NOT NULL,
+    [RightId] bigint NOT NULL,
+    [MatchKeys] nvarchar(200) NOT NULL,
+    [Score] decimal(9,4) NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_DuplicateCandidate_Status] DEFAULT ('OPEN'),
+    [ResolvedBy] bigint NULL,
+    [ResolvedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_DuplicateCandidate_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_DuplicateCandidate_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_DuplicateCandidate_EntityType] CHECK ([EntityType] IN (N'LEAD', N'CUSTOMER')),
+    CONSTRAINT [CK_crm_DuplicateCandidate_Status] CHECK ([Status] IN (N'OPEN', N'MERGED', N'DISMISSED')),
+    CONSTRAINT [CK_crm_DuplicateCandidate_1] CHECK (LeftId < RightId),
+    CONSTRAINT [CK_crm_DuplicateCandidate_2] CHECK (Score >= 0 AND Score <= 100)
+);
+GO

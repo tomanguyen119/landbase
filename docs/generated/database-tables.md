@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 58 bảng · 246 khóa ngoại · 156 unique/index · 220 CHECK · 51 bảng có RLS
+**Tổng quan:** 69 bảng · 306 khóa ngoại · 196 unique/index · 256 CHECK · 62 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1480,3 +1480,302 @@ Lịch sử thay đổi trạng thái (chỉ ghi thêm): chiều, từ→đến,
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 **Check:** `FromStatus <> ToStatus`; `StatusVersion > 0`
+
+## `crm` – Khách hàng (lát cắt 1): khách hàng có PII mã hóa, định danh, kênh liên hệ, đồng ý, lead, cơ hội, hoạt động, nghi trùng (đợt E2)
+
+### `crm.Customer` <sub>ten</sub>
+Khách hàng cấp tenant; chỉ nhìn thấy qua CustomerEntityLink tới pháp nhân trong phạm vi (BQ-37). PII nhạy cảm lưu mã hóa. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerCode | nvarchar(50) |  |  |  |
+| CustomerType | nvarchar(30) |  |  | INDIVIDUAL · ORGANIZATION |
+| FullName | nvarchar(255) |  |  |  |
+| FullNameNormalized | nvarchar(255) |  |  |  |
+| DateOfBirthEnc | varbinary(64) | ✓ |  |  |
+| Gender | nvarchar(30) | ✓ |  | M · F · O |
+| NationalityCode | nvarchar(2) | ✓ |  |  |
+| IsForeigner | bit |  | 0 |  |
+| TaxCode | nvarchar(20) | ✓ |  |  |
+| PartnerId | bigint | ✓ |  |  |
+| OwnerUserId | bigint | ✓ |  | → `core.AppUser` |
+| OwnerAgencyPartnerId | bigint | ✓ |  |  |
+| ProtectedUntil | datetime2(3) | ✓ |  |  |
+| SegmentCode | nvarchar(50) | ✓ |  |  |
+| SourceChannel | nvarchar(50) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE · MERGED · ANONYMIZED |
+| MergedIntoCustomerId | bigint | ✓ |  | → `crm.Customer` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, CustomerCode)
+
+**Check:** `Status <> 'MERGED' OR MergedIntoCustomerId IS NOT NULL`; `MergedIntoCustomerId IS NULL OR MergedIntoCustomerId <> Id`
+
+### `crm.CustomerIdentity` <sub>line</sub>
+Giấy tờ định danh: số mã hóa + băm HMAC (tra trùng) + dạng che; xem đầy đủ cần crm.customer.pii.view + step-up + audit. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| IdType | nvarchar(30) |  |  | CCCD · CMND · PASSPORT · BUSINESS_REG · OTHER |
+| IdNumberEnc | varbinary(128) |  |  |  |
+| IdNumberHash | varbinary(32) |  |  |  |
+| IdNumberMasked | nvarchar(30) |  |  |  |
+| IssuedDate | date | ✓ |  |  |
+| IssuedPlace | nvarchar(255) | ✓ |  |  |
+| ExpiryDate | date | ✓ |  |  |
+| IsPrimary | bit |  | 0 |  |
+| VerifiedBy | bigint | ✓ |  |  |
+| VerifiedAt | datetime2(3) | ✓ |  |  |
+| DocumentId | bigint | ✓ |  | → `doc.Document` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, IdType, IdNumberHash)
+
+**Check:** `ExpiryDate IS NULL OR IssuedDate IS NULL OR ExpiryDate >= IssuedDate`
+
+### `crm.CustomerContactPoint` <sub>line</sub>
+Kênh liên hệ (SĐT chuẩn hóa E.164 trước khi băm); ngừng dùng = IsActive 0, không xóa. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| Channel | nvarchar(30) |  |  | PHONE · EMAIL · ZALO · ADDRESS |
+| AddressType | nvarchar(30) | ✓ |  | PERMANENT · CONTACT · BILLING |
+| ValueEnc | varbinary(1024) |  |  |  |
+| ValueHash | varbinary(32) |  |  |  |
+| ValueMasked | nvarchar(255) |  |  |  |
+| IsPrimary | bit |  | 0 |  |
+| IsVerified | bit |  | 0 |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `Channel = 'ADDRESS' OR AddressType IS NULL`
+
+### `crm.CustomerProjectLink` <sub>line</sub>
+Neo phạm vi dự án của khách (05 §3). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| LinkReason | nvarchar(30) |  |  | LEAD · OPPORTUNITY · TRANSACTION · SERVICE · IMPORT |
+| FirstLinkedAt | datetime2(3) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (CustomerId, ProjectId)
+
+### `crm.CustomerEntityLink` <sub>line</sub>
+Khách hàng được pháp nhân nào nhìn thấy (BQ-37). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| LinkReason | nvarchar(30) |  |  | LEAD · OPPORTUNITY · TRANSACTION · SERVICE · IMPORT |
+| FirstLinkedAt | datetime2(3) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (CustomerId, LegalEntityId)
+
+### `crm.Consent` <sub>ten</sub>
+Đồng ý xử lý dữ liệu cá nhân theo mục đích + phiên bản chính sách; rút đồng ý = đặt WithdrawnAt một lần (BQ-31). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| PurposeCode | nvarchar(50) |  |  |  |
+| PolicyVersion | nvarchar(20) |  |  |  |
+| Granted | bit |  |  |  |
+| Channel | nvarchar(30) |  |  | WEB_FORM · PAPER · APP · CALL_RECORDED · OTHER |
+| EvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| GrantedAt | datetime2(3) |  |  |  |
+| WithdrawnAt | datetime2(3) | ✓ |  |  |
+| WithdrawnChannel | nvarchar(50) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `WithdrawnAt IS NULL OR WithdrawnAt >= GrantedAt`; `WithdrawnAt IS NULL OR WithdrawnChannel IS NOT NULL`
+
+### `crm.Lead` <sub>biz</sub>
+Khách tiềm năng; nhập idempotent theo (ExternalSource, ExternalRef); SĐT/email mã hóa + băm. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| LeadCode | nvarchar(50) |  |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| CustomerId | bigint | ✓ |  | → `crm.Customer` |
+| FullName | nvarchar(255) |  |  |  |
+| PhoneEnc | varbinary(256) | ✓ |  |  |
+| PhoneHash | varbinary(32) | ✓ |  |  |
+| PhoneMasked | nvarchar(30) | ✓ |  |  |
+| EmailEnc | varbinary(512) | ✓ |  |  |
+| EmailHash | varbinary(32) | ✓ |  |  |
+| EmailMasked | nvarchar(255) | ✓ |  |  |
+| FirstContactDueAt | datetime2(3) | ✓ |  |  |
+| FirstContactedAt | datetime2(3) | ✓ |  |  |
+| SourceChannel | nvarchar(30) |  |  | WEBSITE · FACEBOOK · ZALO · GOOGLE · TIKTOK · EVENT · REFERRAL · AGENCY · WALK_IN · HOTLINE · IMPORT · OTHER |
+| CampaignId | bigint | ✓ |  |  |
+| AgencyPartnerId | bigint | ✓ |  |  |
+| UtmJson | nvarchar(max) | ✓ |  | JSON |
+| InterestJson | nvarchar(max) | ✓ |  | JSON |
+| Score | int | ✓ |  |  |
+| ScoreModelVersion | nvarchar(20) | ✓ |  |  |
+| AssignedUserId | bigint | ✓ |  | → `core.AppUser` |
+| AssignedAt | datetime2(3) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'NEW' | NEW · CONTACTING · QUALIFIED · UNQUALIFIED · CONVERTED · DUPLICATE · LOST |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| DuplicateOfLeadId | bigint | ✓ |  | → `crm.Lead` |
+| ExternalSource | nvarchar(50) | ✓ |  |  |
+| ExternalRef | nvarchar(200) | ✓ |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LeadCode); (TenantId, ExternalSource, ExternalRef) WHERE ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL
+
+**Check:** `(PhoneEnc IS NULL AND PhoneHash IS NULL AND PhoneMasked IS NULL) OR (PhoneEnc IS NOT NULL AND PhoneHash IS NOT NULL AND PhoneMasked IS NOT NULL)`; `(EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)`; `Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL`; `Status <> 'CONVERTED' OR CustomerId IS NOT NULL`; `Status NOT IN ('UNQUALIFIED','LOST') OR StatusReason IS NOT NULL`; `DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id`; `(ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)`
+
+### `crm.Opportunity` <sub>biz</sub>
+Cơ hội bán hàng của khách tại một dự án. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| OpportunityCode | nvarchar(50) |  |  |  |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| LeadId | bigint | ✓ |  | → `crm.Lead` |
+| OwnerUserId | bigint |  |  | → `core.AppUser` |
+| AgencyPartnerId | bigint | ✓ |  |  |
+| Stage | nvarchar(30) |  | 'NEW' | NEW · NEEDS_IDENTIFIED · SITE_VISIT · NEGOTIATION · HOLD · DEPOSIT · WON · LOST |
+| ExpectedValue | decimal(19,4) | ✓ |  |  |
+| ExpectedCloseDate | date | ✓ |  |  |
+| LostReasonCode | nvarchar(50) | ✓ |  |  |
+| TransactionId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, OpportunityCode)
+
+**Check:** `ExpectedValue IS NULL OR ExpectedValue >= 0`; `Stage <> 'LOST' OR LostReasonCode IS NOT NULL`
+
+### `crm.Activity` <sub>biz</sub>
+Hoạt động chăm sóc (gọi, gặp, xem nhà, ghi chú…) gắn với khách, lead hoặc cơ hội. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| CustomerId | bigint | ✓ |  | → `crm.Customer` |
+| LeadId | bigint | ✓ |  | → `crm.Lead` |
+| OpportunityId | bigint | ✓ |  | → `crm.Opportunity` |
+| ActivityType | nvarchar(30) |  |  | CALL · MEETING · SITE_VISIT · ZALO · EMAIL · SMS · NOTE · TASK |
+| Subject | nvarchar(255) |  |  |  |
+| Content | nvarchar(max) | ✓ |  |  |
+| DueAt | datetime2(3) | ✓ |  |  |
+| DoneAt | datetime2(3) | ✓ |  |  |
+| OwnerUserId | bigint |  |  | → `core.AppUser` |
+| OutcomeCode | nvarchar(50) | ✓ |  |  |
+| Source | nvarchar(30) |  | 'USER' | USER · SYSTEM · AI_PROPOSAL |
+| AiProposalId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `CustomerId IS NOT NULL OR LeadId IS NOT NULL OR OpportunityId IS NOT NULL`
+
+### `crm.PiiReveal` <sub>log</sub>
+Lần xem PII đầy đủ (kèm AuditLog PII_REVEAL): hạn mức 20 lần/giờ/người dùng (06 §1.9). Không lưu giá trị. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| UserId | bigint |  |  | → `core.AppUser` |
+| Items | nvarchar(500) |  |  |  |
+| Reason | nvarchar(1000) |  |  |  |
+| TraceId | nvarchar(64) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `crm.DuplicateCandidate` <sub>ten</sub>
+Cặp nghi trùng chờ người xử lý (không tự gộp). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| EntityType | nvarchar(30) |  |  | LEAD · CUSTOMER |
+| LeftId | bigint |  |  |  |
+| RightId | bigint |  |  |  |
+| MatchKeys | nvarchar(200) |  |  |  |
+| Score | decimal(9,4) |  |  |  |
+| Status | nvarchar(30) |  | 'OPEN' | OPEN · MERGED · DISMISSED |
+| ResolvedBy | bigint | ✓ |  |  |
+| ResolvedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, EntityType, LeftId, RightId)
+
+**Check:** `LeftId < RightId`; `Score >= 0 AND Score <= 100`

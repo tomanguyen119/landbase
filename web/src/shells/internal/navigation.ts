@@ -1,4 +1,4 @@
-import { BadgePercent, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, UserPlus, Users, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -32,6 +32,13 @@ export const navigation: NavGroup[] = [
       { to: '/app/price-lists', label: 'nav.priceLists', icon: ReceiptText, perms: ['prop.pricelist.view'], keywords: 'bang gia' },
       { to: '/app/sales-policies', label: 'nav.salesPolicies', icon: BadgePercent, perms: ['prop.salespolicy.view'], keywords: 'chinh sach chiet khau uu dai' },
       { to: '/app/payment-plans', label: 'nav.paymentPlans', icon: CalendarClock, perms: ['prop.paymentplan.view'], keywords: 'lich thanh toan tien do' },
+    ],
+  },
+  {
+    label: 'nav.customerGroup',
+    items: [
+      { to: '/app/leads', label: 'nav.leads', icon: UserPlus, perms: ['crm.lead.view'], keywords: 'khach tiem nang lead' },
+      { to: '/app/customers', label: 'nav.customers', icon: Users, perms: ['crm.customer.view'], keywords: 'khach hang crm' },
     ],
   },
 ];

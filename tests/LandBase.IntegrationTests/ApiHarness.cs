@@ -28,6 +28,9 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Documents:LocalRoot", StorageRoot);
         builder.UseSetting("Documents:MaxFileBytes", MaxFileBytes.ToString());
         // AI: a scripted stand-in for the provider (registered last, so it wins over the Anthropic adapter); never a real key or call.
+        builder.UseSetting("Pii:Keys:t1", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        builder.UseSetting("Pii:ActiveKeyId", "t1");
+        builder.UseSetting("Pii:HashKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("AiSecrets:test_key", "not-a-real-key");
         builder.ConfigureTestServices(s => s.AddSingleton<ILlmProvider>(Llm));
     }

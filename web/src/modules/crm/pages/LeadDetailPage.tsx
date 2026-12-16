@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { useAuthStore } from '../../../platform/auth/authStore';
+import { formatDateTime } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
+import { ACTIVITY_TYPES, CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useConvertLead, useCreateActivity, useLead, useLeadStatus, type Lead } from '../api';
+import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
+
+function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const m = useLeadStatus(lead.id);
+  const [reason, setReason] = useState('');
+  const needsReason = to === 'UNQUALIFIED' || to === 'LOST';
+  return (
+    <Dialog open title={t(`crm.lead.to.${to}`)} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate({ status: to, reason: reason.trim() || null, rowVersion: lead.rowVersion }, { onSuccess: onClose });
+      }}>
+        <Field label={t('crm.lead.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required={needsReason} maxLength={1000} />
+        {m.isError && <ErrorState error={m.error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={needsReason && !reason.trim()}>{t('app.confirm')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** QUALIFIED → CONVERTED: an existing customer (by id) or a new one from the lead's name and contacts, with the required consents. */
+function ConvertDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const m = useConvertLead(lead.id);
+  const [mode, setMode] = useState<'new' | 'existing'>('new');
+  const [f, setF] = useState({ customerId: '', fullName: lead.fullName, purposes: '', policyVersion: '', channel: 'PAPER', expectedValue: '' });
+  const [confirm, setConfirm] = useState(false);
+  const candidates = duplicateCandidates(m.error);
+  return (
+    <Dialog open title={t('crm.lead.convert')} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        const expectedValue = f.expectedValue ? Number(f.expectedValue) : null;
+        m.mutate(mode === 'existing'
+          ? { customerId: Number(f.customerId), expectedValue, rowVersion: lead.rowVersion }
+          : {
+              customer: {
+                customerType: 'INDIVIDUAL', fullName: f.fullName.trim(), confirmNotDuplicate: confirm,
+                consents: splitCodes(f.purposes).map((p) => ({ purposeCode: p, policyVersion: f.policyVersion.trim(), granted: true, channel: f.channel })),
+              },
+              expectedValue, rowVersion: lead.rowVersion,
+            },
+          { onSuccess: (r) => navigate(`/app/customers/${r.customerId}`) });
+      }}>
+        <div className="flex gap-4 text-sm">
+          <label className="flex items-center gap-1"><input type="radio" checked={mode === 'new'} onChange={() => setMode('new')} />{t('crm.lead.newCustomer')}</label>
+          <label className="flex items-center gap-1"><input type="radio" checked={mode === 'existing'} onChange={() => setMode('existing')} />{t('crm.lead.existingCustomer')}</label>
+        </div>
+        {mode === 'existing' ? (
+          <Field label={t('crm.lead.customerId')} value={f.customerId} onChange={(e) => setF({ ...f, customerId: e.target.value })} inputMode="numeric" required />
+        ) : (
+          <>
+            <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required />
+            <p className="text-xs text-ink-muted">{t('crm.lead.contactsFromLead')}</p>
+            <Field label={t('crm.consent.purposes')} value={f.purposes} onChange={(e) => setF({ ...f, purposes: e.target.value })} placeholder="CONTRACT" />
+            <Field label={t('crm.consent.policyVersion')} value={f.policyVersion} onChange={(e) => setF({ ...f, policyVersion: e.target.value })} />
+            <Select label={t('crm.consent.channel')} value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={CONSENT_CHANNELS} t={t} prefix="crm.consentChannel" />
+          </>
+        )}
+        {lead.projectId && (
+          <Field label={t('crm.lead.expectedValue')} value={f.expectedValue} onChange={(e) => setF({ ...f, expectedValue: e.target.value })} inputMode="numeric" />
+        )}
+        {m.isError && <ErrorState error={m.error} />}
+        {candidates && candidates.length > 0 && mode === 'new' && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+            {t('crm.duplicate.confirmDifferent')} ({candidates.map((c) => `#${c}`).join(', ')})
+          </label>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending}>{t('crm.lead.convert')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function ActivityForm({ leadId }: { leadId: number }) {
+  const { t } = useTranslation();
+  const m = useCreateActivity();
+  const [type, setType] = useState('CALL');
+  const [subject, setSubject] = useState('');
+  const [done, setDone] = useState(true);
+  return (
+    <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      m.mutate({ leadId, activityType: type, subject: subject.trim(), done }, { onSuccess: () => setSubject('') });
+    }}>
+      <Select label={t('crm.activity.type')} value={type} onChange={setType} options={ACTIVITY_TYPES} t={t} prefix="crm.activityType" />
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        {t('crm.activity.subject')}
+        <input className={`${inputCls} w-72`} value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
+      </label>
+      <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />{t('crm.activity.done')}</label>
+      <Button type="submit" loading={m.isPending} disabled={!subject.trim()}>{t('crm.activity.add')}</Button>
+      {m.isError && <div className="w-full"><ErrorState error={m.error} /></div>}
+    </form>
+  );
+}
+
+export function LeadDetailPage() {
+  const { t } = useTranslation();
+  const id = Number(useParams().id);
+  const q = useLead(id);
+  const me = useAuthStore((s) => s.me);
+  const canUpdate = useCan('crm.lead.update');
+  const canAssign = useCan('crm.lead.assign');
+  const canConvert = useCan('crm.lead.convert');
+  const canActivity = useCan('crm.activity.manage');
+  const assign = useAssignLead(id);
+  const [to, setTo] = useState<string | null>(null);
+  const [converting, setConverting] = useState(false);
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const l = q.data;
+  const open = !['CONVERTED', 'DUPLICATE'].includes(l.status);
+  return (
+    <>
+      <PageHeader title={`${l.leadCode} · ${l.fullName}`} actions={<CrmStatus status={l.status} t={t} />}>
+        <Link className="text-sm text-primary underline" to="/app/leads">{t('app.back')}</Link>
+      </PageHeader>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={t('crm.lead.info')}>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <dt className="text-ink-muted">{t('crm.customer.phone')}</dt><dd className="font-mono">{l.phoneMasked ?? '—'}</dd>
+            <dt className="text-ink-muted">{t('crm.customer.email')}</dt><dd className="font-mono">{l.emailMasked ?? '—'}</dd>
+            <dt className="text-ink-muted">{t('crm.lead.source')}</dt><dd>{t(`crm.source.${l.sourceChannel}`, { defaultValue: l.sourceChannel })}</dd>
+            <dt className="text-ink-muted">{t('crm.lead.firstContactDue')}</dt>
+            <dd className={cx(l.isOverdue && 'font-medium text-danger')}>{l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : t('crm.lead.noSla')}</dd>
+            <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd>{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
+            <dt className="text-ink-muted">{t('crm.lead.assigned')}</dt><dd>{l.assignedUserId ? `#${l.assignedUserId}` : '—'}</dd>
+            {l.statusReason && (<><dt className="text-ink-muted">{t('crm.lead.reason')}</dt><dd>{l.statusReason}</dd></>)}
+            {l.customerId && (<><dt className="text-ink-muted">{t('crm.lead.customer')}</dt><dd><Link className="text-primary underline" to={`/app/customers/${l.customerId}`}>#{l.customerId}</Link></dd></>)}
+            {l.duplicateOfLeadId && (<><dt className="text-ink-muted">{t('crm.lead.duplicateOf')}</dt><dd><Link className="text-primary underline" to={`/app/leads/${l.duplicateOfLeadId}`}>#{l.duplicateOfLeadId}</Link></dd></>)}
+            {l.note && (<><dt className="text-ink-muted">{t('crm.lead.note')}</dt><dd className="whitespace-pre-wrap">{l.note}</dd></>)}
+          </dl>
+        </Card>
+        <Card title={t('crm.lead.actions')}>
+          {!open ? <p className="text-sm text-ink-muted">{t('crm.lead.closed')}</p> : (
+            <div className="flex flex-wrap gap-2">
+              {canAssign && me && l.assignedUserId !== me.userId && (
+                <Button loading={assign.isPending} onClick={() => assign.mutate({ assignedUserId: me.userId, rowVersion: l.rowVersion })}>{t('crm.lead.assignToMe')}</Button>
+              )}
+              {canUpdate && (LEAD_NEXT[l.status] ?? []).map((s) => <Button key={s} onClick={() => setTo(s)}>{t(`crm.lead.to.${s}`)}</Button>)}
+              {canConvert && l.status === 'QUALIFIED' && <Button variant="primary" onClick={() => setConverting(true)}>{t('crm.lead.convert')}</Button>}
+            </div>
+          )}
+          {l.status === 'NEW' && <p className="mt-2 text-xs text-ink-muted">{t('crm.lead.newHint')}</p>}
+          {assign.isError && <ErrorState error={assign.error} />}
+        </Card>
+        <Card title={t('crm.activity.title')} className="lg:col-span-2">
+          {l.activities.length === 0 ? <EmptyState>{t('crm.activity.empty')}</EmptyState> : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {l.activities.map((a) => (
+                <li key={a.id} className="flex flex-wrap gap-3 border-b border-line pb-1">
+                  <span className="w-28 text-ink-muted">{t(`crm.activityType.${a.activityType}`)}</span>
+                  <span className="flex-1">{a.subject}</span>
+                  <span className="text-ink-muted">{a.doneAt ? formatDateTime(a.doneAt) : t('crm.activity.pending')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {canActivity && open && <ActivityForm leadId={l.id} />}
+        </Card>
+      </div>
+      {to && <StatusDialog lead={l} to={to} onClose={() => setTo(null)} />}
+      {converting && <ConvertDialog lead={l} onClose={() => setConverting(false)} />}
+    </>
+  );
+}

@@ -47,7 +47,10 @@
     "priceLists": "Bảng giá",
     "approvals": "Hộp duyệt",
     "salesPolicies": "Chính sách bán hàng",
-    "paymentPlans": "Mẫu lịch thanh toán"
+    "paymentPlans": "Mẫu lịch thanh toán",
+    "customerGroup": "Khách hàng",
+    "leads": "Khách tiềm năng (lead)",
+    "customers": "Khách hàng"
   },
   "project": {
     "list": "Dự án",
@@ -221,7 +224,12 @@
     "COL_SCHEDULE_REMAINDER_ZERO": "Đợt còn lại (REMAINDER) bằng 0 hoặc âm.",
     "COL_DEPOSIT_EXCEEDS_PRICE": "Tiền cọc lớn hơn giá bán.",
     "RULE_VALUE_INVALID": "Giá trị quy tắc nghiệp vụ không hợp lệ – liên hệ người quản trị quy tắc.",
-    "INVALID_TRANSITION": "Trạng thái hồ sơ không cho phép thao tác này."
+    "INVALID_TRANSITION": "Trạng thái hồ sơ không cho phép thao tác này.",
+    "CRM_DUPLICATE_SUSPECTED": "Nghi trùng với khách hàng/lead đã có.",
+    "CRM_CONSENT_REQUIRED": "Thiếu đồng ý xử lý dữ liệu cá nhân cho mục đích bắt buộc.",
+    "CRM_PII_REVEAL_LIMIT": "Đã vượt hạn mức xem dữ liệu cá nhân trong giờ này.",
+    "CRM_CONTACT_EXISTS": "Khách hàng đã có kênh liên hệ này.",
+    "LEGAL_ENTITY_FORBIDDEN": "Pháp nhân không thuộc ngữ cảnh làm việc."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -603,6 +611,190 @@
       "FIXED_AMOUNT": "Số tiền cố định",
       "MAINTENANCE_FEE": "Phí bảo trì",
       "REMAINDER": "Phần còn lại"
+    }
+  },
+  "crm": {
+    "createdAt": "Ngày tạo",
+    "total": "{{value}} bản ghi",
+    "status": {
+      "ACTIVE": "Đang hoạt động",
+      "INACTIVE": "Ngừng",
+      "MERGED": "Đã gộp",
+      "ANONYMIZED": "Đã ẩn danh",
+      "NEW": "Mới",
+      "CONTACTING": "Đang liên hệ",
+      "QUALIFIED": "Đủ điều kiện",
+      "UNQUALIFIED": "Không phù hợp",
+      "CONVERTED": "Đã chuyển đổi",
+      "DUPLICATE": "Trùng",
+      "LOST": "Mất"
+    },
+    "customerType": {
+      "INDIVIDUAL": "Cá nhân",
+      "ORGANIZATION": "Tổ chức"
+    },
+    "gender": {
+      "M": "Nam",
+      "F": "Nữ",
+      "O": "Khác"
+    },
+    "idType": {
+      "CCCD": "CCCD",
+      "CMND": "CMND",
+      "PASSPORT": "Hộ chiếu",
+      "BUSINESS_REG": "ĐKKD",
+      "OTHER": "Khác"
+    },
+    "channel": {
+      "PHONE": "Điện thoại",
+      "EMAIL": "Email",
+      "ZALO": "Zalo",
+      "ADDRESS": "Địa chỉ"
+    },
+    "consentChannel": {
+      "WEB_FORM": "Biểu mẫu web",
+      "PAPER": "Văn bản giấy",
+      "APP": "Ứng dụng",
+      "CALL_RECORDED": "Cuộc gọi có ghi âm",
+      "OTHER": "Khác"
+    },
+    "withdrawChannel": {
+      "HOTLINE": "Tổng đài",
+      "EMAIL": "Email",
+      "PAPER": "Văn bản giấy",
+      "APP": "Ứng dụng",
+      "OTHER": "Khác"
+    },
+    "source": {
+      "WEBSITE": "Website",
+      "FACEBOOK": "Facebook",
+      "ZALO": "Zalo",
+      "GOOGLE": "Google",
+      "TIKTOK": "TikTok",
+      "EVENT": "Sự kiện",
+      "REFERRAL": "Giới thiệu",
+      "AGENCY": "Đại lý",
+      "WALK_IN": "Khách đến trực tiếp",
+      "HOTLINE": "Tổng đài",
+      "IMPORT": "Nhập file",
+      "OTHER": "Khác"
+    },
+    "activityType": {
+      "CALL": "Gọi điện",
+      "MEETING": "Gặp mặt",
+      "SITE_VISIT": "Đi xem dự án",
+      "ZALO": "Zalo",
+      "EMAIL": "Email",
+      "SMS": "SMS",
+      "NOTE": "Ghi chú",
+      "TASK": "Việc cần làm"
+    },
+    "customer": {
+      "list": "Khách hàng",
+      "create": "Thêm khách hàng",
+      "empty": "Chưa có khách hàng nào trong pháp nhân đang làm việc.",
+      "search": "Tìm theo tên",
+      "phoneExact": "SĐT (khớp chính xác)",
+      "code": "Mã KH",
+      "type": "Loại khách",
+      "fullName": "Họ tên",
+      "dateOfBirth": "Ngày sinh",
+      "gender": "Giới tính",
+      "nationality": "Quốc tịch",
+      "foreigner": "người nước ngoài",
+      "phone": "Điện thoại",
+      "email": "Email",
+      "idType": "Loại giấy tờ",
+      "idNumber": "Số giấy tờ",
+      "status": "Trạng thái",
+      "profile": "Hồ sơ",
+      "identities": "Giấy tờ định danh",
+      "contacts": "Kênh liên hệ",
+      "issued": "cấp ngày"
+    },
+    "contact": {
+      "channel": "Kênh",
+      "value": "Giá trị",
+      "add": "Thêm liên hệ",
+      "primary": "chính",
+      "inactive": "đã ngừng dùng",
+      "deactivate": "Ngừng dùng"
+    },
+    "consent": {
+      "title": "Đồng ý xử lý dữ liệu cá nhân",
+      "empty": "Chưa ghi nhận đồng ý nào.",
+      "purposes": "Mục đích đồng ý (mã, cách nhau dấu phẩy)",
+      "purpose": "Mục đích",
+      "policyVersion": "Phiên bản chính sách",
+      "channel": "Hình thức ghi nhận",
+      "grantedAt": "Ghi nhận lúc",
+      "withdrawnAt": "Rút lúc",
+      "refused": "từ chối",
+      "grant": "Ghi nhận đồng ý",
+      "withdraw": "Rút đồng ý",
+      "withdrawChannel": "Kênh khách rút đồng ý",
+      "withdrawHint": "Rút đồng ý chỉ ghi một lần và không hoàn tác; bản ghi đồng ý được giữ làm bằng chứng.",
+      "hint": "Mục đích và phiên bản chính sách phải khớp quy tắc CRM_CONSENT_PURPOSES đã được phê duyệt cho pháp nhân."
+    },
+    "reveal": {
+      "title": "Xem dữ liệu đầy đủ",
+      "reason": "Lý do xem (ghi nhật ký)",
+      "show": "Xem",
+      "hide": "Ẩn",
+      "notice": "Lần xem được ghi nhật ký kiểm toán và tính vào hạn mức 20 lần/giờ. Giá trị tự ẩn sau 60 giây."
+    },
+    "duplicate": {
+      "candidates": "Khách hàng có thể trùng:",
+      "openLeads": "Lead đang mở có thể trùng:",
+      "confirmDifferent": "Tôi đã kiểm tra – đây là người khác",
+      "createAnyway": "Vẫn tạo (ghi nhận cặp nghi trùng để xử lý)"
+    },
+    "lead": {
+      "list": "Khách tiềm năng",
+      "create": "Thêm lead",
+      "empty": "Chưa có lead nào.",
+      "search": "Tìm theo tên / mã",
+      "code": "Mã lead",
+      "project": "Dự án quan tâm",
+      "noProject": "— Không gắn dự án —",
+      "source": "Nguồn",
+      "status": "Trạng thái",
+      "allStatuses": "Mọi trạng thái",
+      "firstContactDue": "Hạn liên hệ đầu",
+      "firstContacted": "Liên hệ đầu lúc",
+      "overdue": "quá hạn",
+      "noSla": "Không có SLA",
+      "assigned": "Phụ trách",
+      "note": "Ghi chú",
+      "info": "Thông tin lead",
+      "actions": "Thao tác",
+      "assignToMe": "Nhận phụ trách",
+      "reason": "Lý do",
+      "customer": "Khách hàng",
+      "duplicateOf": "Trùng với lead",
+      "closed": "Lead đã đóng (đã chuyển đổi hoặc là lead trùng).",
+      "newHint": "Lead chuyển sang \"Đang liên hệ\" khi ghi nhận hoạt động hoàn thành đầu tiên.",
+      "convert": "Chuyển thành khách hàng",
+      "newCustomer": "Tạo khách hàng mới",
+      "existingCustomer": "Khách hàng có sẵn",
+      "customerId": "Mã số (ID) khách hàng",
+      "contactsFromLead": "SĐT/email lấy từ lead.",
+      "expectedValue": "Giá trị dự kiến (VND)",
+      "to": {
+        "CONTACTING": "Mở lại / liên hệ",
+        "QUALIFIED": "Đủ điều kiện",
+        "UNQUALIFIED": "Không phù hợp",
+        "LOST": "Đánh dấu mất"
+      }
+    },
+    "activity": {
+      "title": "Hoạt động",
+      "empty": "Chưa có hoạt động.",
+      "type": "Loại",
+      "subject": "Nội dung",
+      "done": "Đã hoàn thành",
+      "add": "Ghi hoạt động",
+      "pending": "chưa làm"
     }
   }
 }

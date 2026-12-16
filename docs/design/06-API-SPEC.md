@@ -580,6 +580,27 @@ Sự kiện outbox: `SalesPolicy.Approved`, `PaymentPlanTemplate.Approved`.
 | GET/POST/PUT | `/opportunities[/{id}]`, POST `/opportunities/{id}/stage` | `crm.opportunity.view` / `.manage` | O | Cơ hội | `INVALID_TRANSITION` |
 | GET/POST/PUT | `/activities[/{id}]`, POST `/activities/{id}/done` | `crm.activity.view` / `.manage` | O | Hoạt động (CHECK ít nhất một liên kết) | – |
 
+**Đã triển khai (sprint 9 – ADR-016).** `GET /customers?search&phone&idNumber&customerType&status&page&pageSize` (chưa lọc `ownerUserId`,
+`segmentCode`) · `GET /customers/{id}` (kèm `identities`, `contactPoints`, `legalEntityIds` thấy được, `dateOfBirthMasked`) · `POST /customers`
+`{legalEntityId?, customerType, fullName, dateOfBirth?, gender?, nationalityCode?, isForeigner?, taxCode?, segmentCode?, sourceChannel?,
+identities[], contactPoints[{channel, value, addressType?, isPrimary?}], consents[{purposeCode, policyVersion, granted, channel,
+evidenceDocumentId?}], confirmNotDuplicate?}` · `PUT /customers/{id}` (`rowVersion`) · `POST /customers/{id}/identities` · `POST
+/customers/{id}/contact-points {…, confirmNotDuplicate?}` (`CRM_CONTACT_EXISTS`) · `DELETE /customers/{id}/contact-points/{cid}` (ngừng dùng,
+không xóa) · `POST /customers/{id}/pii/reveal` → `{items[{kind, id, value}], revealedAt, revealId}` (`auditId` thay bằng `revealId`; quyền theo
+loại: liên hệ ⇒ `crm.customer.contact.view`, giấy tờ/ngày sinh/địa chỉ ⇒ `crm.customer.pii.view` + step-up) · `GET|POST /customers/{id}/consents`
+· `POST /consents/{id}/withdraw {channel}` · `GET /duplicates?entityType&status` và `POST /duplicates/{id}/dismiss` dùng quyền
+`crm.duplicate.resolve` (05 §7.4) thay cho `crm.customer.merge` · `GET /leads?projectId&status&sourceChannel&assignedUserId&search&phone&page`
+· `GET /leads/{id}` (kèm `activities`) · `POST /leads {projectId?|legalEntityId?, fullName, phone?, email?, sourceChannel, interest?, utm?, note?,
+externalSource?, externalRef?, allowDuplicate?}` (201; trùng `(externalSource, externalRef)` ⇒ 200 lead cũ) · `PUT /leads/{id}` · `POST
+/leads/{id}/assign|status|mark-duplicate|convert` (tất cả kèm `rowVersion`; `convert {customerId? | customer{…}, createOpportunity?,
+expectedValue?, expectedCloseDate?}` → `{leadId, customerId, opportunityId}`) · `GET /opportunities?customerId&projectId` · `GET
+/activities?leadId|customerId` · `POST /activities {leadId?|customerId?, activityType, subject, content?, dueAt?, done?, outcomeCode?}` · `POST
+/activities/{id}/done {outcomeCode?}`. Quyền lead dùng tên 06 (`crm.lead.update`, `crm.lead.convert`) thay `crm.lead.manage` của 05; thêm
+`crm.opportunity.manage` khi chuyển đổi tạo cơ hội. Lỗi: `CRM_DUPLICATE_SUSPECTED` (409, `details.candidates` chỉ id thấy được),
+`CRM_CONSENT_REQUIRED` (422, `details.purposes`), `CRM_PII_REVEAL_LIMIT` (429), `RULE_NOT_CONFIGURED` (`CRM_CONSENT_PURPOSES`),
+`INVALID_TRANSITION`, `LEGAL_ENTITY_FORBIDDEN`. Sự kiện outbox: `Customer.Created`, `Lead.Converted` (không chứa PII). Chưa có: `/360`,
+`verify-identity`, `merge`, `export`, `imports`, `lead-sources`, public intake, sửa/đổi giai đoạn cơ hội, sửa hoạt động.
+
 #### 3.9.1. Lộ PII (reveal)
 Phản hồi `{ items: [{kind, id, value}], revealedAt, auditId }`. UI tự ẩn sau 60 s; không có endpoint "danh sách PII đầy đủ". Công cụ AI không
 có quyền gọi reveal (05/09).

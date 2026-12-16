@@ -1,0 +1,264 @@
+import { Eye, EyeOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { formatDate, formatDateTime } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
+import {
+  CONSENT_CHANNELS, useAddContact, useConsents, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
+  type ContactPoint, type RevealKind,
+} from '../api';
+import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
+
+const HIDE_AFTER_MS = 60_000;
+const WITHDRAW_CHANNELS = ['HOTLINE', 'EMAIL', 'PAPER', 'APP', 'OTHER'] as const;
+type RevealTarget = { kind: RevealKind; id: number | null; label: string };
+const keyOf = (kind: RevealKind, id: number | null) => `${kind}:${id ?? ''}`;
+
+/** Asks for the reason (audited as PII_REVEAL); identity data asks for step-up through the http client. */
+function RevealDialog({ customerId, target, onRevealed, onClose }: {
+  customerId: number; target: RevealTarget; onRevealed: (values: Record<string, string>) => void; onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const m = useReveal(customerId);
+  const [reason, setReason] = useState('');
+  return (
+    <Dialog open title={t('crm.reveal.title')} onClose={onClose}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate({ items: [{ kind: target.kind, id: target.id }], reason: reason.trim() }, {
+            onSuccess: (r) => {
+              onRevealed(Object.fromEntries(r.items.map((i) => [keyOf(i.kind, i.id), i.value])));
+              onClose();
+            },
+          });
+        }}
+      >
+        <p className="text-sm">{target.label}</p>
+        <p className="text-xs text-ink-muted">{t('crm.reveal.notice')}</p>
+        <Field label={t('crm.reveal.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} maxLength={1000} />
+        {m.isError && <ErrorState error={m.error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={reason.trim().length < 5}>{t('crm.reveal.show')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function AddContactForm({ customerId }: { customerId: number }) {
+  const { t } = useTranslation();
+  const m = useAddContact(customerId);
+  const [channel, setChannel] = useState('PHONE');
+  const [value, setValue] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const candidates = duplicateCandidates(m.error);
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-end gap-2"
+      autoComplete="off"
+      onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate({ channel, value: value.trim(), addressType: channel === 'ADDRESS' ? 'CONTACT' : null, confirmNotDuplicate: confirm }, {
+          onSuccess: () => { setValue(''); setConfirm(false); },
+        });
+      }}
+    >
+      <Select label={t('crm.contact.channel')} value={channel} onChange={setChannel} options={['PHONE', 'EMAIL', 'ZALO', 'ADDRESS']} t={t} prefix="crm.channel" />
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        {t('crm.contact.value')}
+        <input className={`${inputCls} w-72`} value={value} onChange={(e) => setValue(e.target.value)} required />
+      </label>
+      <Button type="submit" loading={m.isPending} disabled={!value.trim()}>{t('crm.contact.add')}</Button>
+      {m.isError && (
+        <div className="w-full">
+          <ErrorState error={m.error} />
+          {candidates && candidates.length > 0 && (
+            <label className="mt-1 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+              {t('crm.duplicate.confirmDifferent')} ({candidates.map((c) => `#${c}`).join(', ')})
+            </label>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
+
+function ConsentsCard({ customerId }: { customerId: number }) {
+  const { t } = useTranslation();
+  const canManage = useCan('crm.consent.manage');
+  const q = useConsents(customerId, true);
+  const grant = useGrantConsent(customerId);
+  const withdraw = useWithdrawConsent();
+  const [f, setF] = useState({ purposeCode: '', policyVersion: '', channel: 'PAPER' });
+  const [withdrawing, setWithdrawing] = useState<number | null>(null);
+  const [withdrawChannel, setWithdrawChannel] = useState('HOTLINE');
+  return (
+    <Card title={t('crm.consent.title')}>
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.length === 0 ? <EmptyState>{t('crm.consent.empty')}</EmptyState> : (
+        <table className="w-full text-sm">
+          <thead className="text-left text-ink-muted">
+            <tr>
+              <th className="py-1 font-medium">{t('crm.consent.purpose')}</th>
+              <th className="py-1 font-medium">{t('crm.consent.policyVersion')}</th>
+              <th className="py-1 font-medium">{t('crm.consent.grantedAt')}</th>
+              <th className="py-1 font-medium">{t('crm.consent.withdrawnAt')}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {q.data.map((c) => (
+              <tr key={c.id} className="border-t border-line">
+                <td className="py-1 font-mono">{c.purposeCode}{!c.granted && ` (${t('crm.consent.refused')})`}</td>
+                <td className="py-1">{c.policyVersion}</td>
+                <td className="py-1">{formatDateTime(c.grantedAt)} · {t(`crm.consentChannel.${c.channel}`, { defaultValue: c.channel })}</td>
+                <td className="py-1">{c.withdrawnAt ? `${formatDateTime(c.withdrawnAt)} · ${c.withdrawnChannel}` : '—'}</td>
+                <td className="py-1 text-right">
+                  {canManage && !c.withdrawnAt && (
+                    <Button onClick={() => setWithdrawing(c.id)}>{t('crm.consent.withdraw')}</Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {withdrawing !== null && (
+        <Dialog open title={t('crm.consent.withdraw')} onClose={() => setWithdrawing(null)}>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-ink-muted">{t('crm.consent.withdrawHint')}</p>
+            <Select label={t('crm.consent.withdrawChannel')} value={withdrawChannel} onChange={setWithdrawChannel} options={WITHDRAW_CHANNELS} t={t} prefix="crm.withdrawChannel" />
+            {withdraw.isError && <ErrorState error={withdraw.error} />}
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setWithdrawing(null)}>{t('app.cancel')}</Button>
+              <Button variant="danger" loading={withdraw.isPending}
+                onClick={() => withdraw.mutate({ id: withdrawing, channel: withdrawChannel }, { onSuccess: () => setWithdrawing(null) })}>
+                {t('crm.consent.withdraw')}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {canManage && (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            grant.mutate({ purposeCode: f.purposeCode.trim().toUpperCase(), policyVersion: f.policyVersion.trim(), granted: true, channel: f.channel }, {
+              onSuccess: () => setF((s) => ({ ...s, purposeCode: '' })),
+            });
+          }}
+        >
+          <Field label={t('crm.consent.purpose')} value={f.purposeCode} onChange={(e) => setF({ ...f, purposeCode: e.target.value })} required />
+          <Field label={t('crm.consent.policyVersion')} value={f.policyVersion} onChange={(e) => setF({ ...f, policyVersion: e.target.value })} required />
+          <Select label={t('crm.consent.channel')} value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={CONSENT_CHANNELS} t={t} prefix="crm.consentChannel" />
+          <Button type="submit" loading={grant.isPending}>{t('crm.consent.grant')}</Button>
+          {grant.isError && <div className="w-full"><ErrorState error={grant.error} /></div>}
+        </form>
+      )}
+    </Card>
+  );
+}
+
+export function CustomerDetailPage() {
+  const { t } = useTranslation();
+  const id = Number(useParams().id);
+  const q = useCustomer(id);
+  const canUpdate = useCan('crm.customer.update');
+  const canContact = useCan('crm.customer.contact.view');
+  const canPii = useCan('crm.customer.pii.view');
+  const canConsents = useCan('crm.consent.view');
+  const deactivate = useDeactivateContact(id);
+  const [target, setTarget] = useState<RevealTarget | null>(null);
+  const [revealed, setRevealed] = useState<Record<string, string>>({});
+
+  // Revealed values disappear after 60 s and when leaving the page (06 §3.9.1).
+  useEffect(() => {
+    if (Object.keys(revealed).length === 0) return;
+    const h = window.setTimeout(() => setRevealed({}), HIDE_AFTER_MS);
+    return () => window.clearTimeout(h);
+  }, [revealed]);
+
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const c = q.data;
+  const canReveal = (cp: ContactPoint) => (cp.channel === 'ADDRESS' ? canPii : canContact);
+  const value = (kind: RevealKind, rid: number | null, masked: string, allowed: boolean, label: string) => {
+    const full = revealed[keyOf(kind, rid)];
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span className="font-mono">{full ?? masked}</span>
+        {full ? (
+          <button type="button" aria-label={t('crm.reveal.hide')} className="text-ink-muted" onClick={() => setRevealed({})}>
+            <EyeOff className="h-4 w-4" />
+          </button>
+        ) : allowed && (
+          <button type="button" aria-label={t('crm.reveal.show')} className="text-primary" onClick={() => setTarget({ kind, id: rid, label })}>
+            <Eye className="h-4 w-4" />
+          </button>
+        )}
+      </span>
+    );
+  };
+
+  return (
+    <>
+      <PageHeader title={`${c.customerCode} · ${c.fullName}`} actions={<CrmStatus status={c.status} t={t} />}>
+        <Link className="text-sm text-primary underline" to="/app/customers">{t('app.back')}</Link>
+      </PageHeader>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={t('crm.customer.profile')}>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <dt className="text-ink-muted">{t('crm.customer.type')}</dt><dd>{t(`crm.customerType.${c.customerType}`)}</dd>
+            <dt className="text-ink-muted">{t('crm.customer.dateOfBirth')}</dt>
+            <dd>{c.dateOfBirthMasked ? value('DATE_OF_BIRTH', null, c.dateOfBirthMasked, canPii, t('crm.customer.dateOfBirth')) : '—'}</dd>
+            <dt className="text-ink-muted">{t('crm.customer.gender')}</dt><dd>{c.gender ? t(`crm.gender.${c.gender}`) : '—'}</dd>
+            <dt className="text-ink-muted">{t('crm.customer.nationality')}</dt><dd>{c.nationalityCode ?? '—'}{c.isForeigner && ` · ${t('crm.customer.foreigner')}`}</dd>
+            <dt className="text-ink-muted">{t('crm.createdAt')}</dt><dd>{formatDate(c.createdAt)}</dd>
+          </dl>
+        </Card>
+        <Card title={t('crm.customer.identities')}>
+          {c.identities.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {c.identities.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center gap-3">
+                  <span className="w-24 text-ink-muted">{t(`crm.idType.${i.idType}`, { defaultValue: i.idType })}</span>
+                  {value('IDENTITY', i.id, i.idNumberMasked, canPii, t(`crm.idType.${i.idType}`, { defaultValue: i.idType }))}
+                  {i.issuedDate && <span className="text-xs text-ink-muted">{t('crm.customer.issued')} {formatDate(i.issuedDate)}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title={t('crm.customer.contacts')} className="lg:col-span-2">
+          {c.contactPoints.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {c.contactPoints.map((cp) => (
+                <li key={cp.id} className={`flex flex-wrap items-center gap-3 ${cp.isActive ? '' : 'opacity-50'}`}>
+                  <span className="w-24 text-ink-muted">{t(`crm.channel.${cp.channel}`)}</span>
+                  {value('CONTACT_POINT', cp.id, cp.valueMasked, canReveal(cp) && cp.isActive, t(`crm.channel.${cp.channel}`))}
+                  {cp.isPrimary && <span className="text-xs text-ink-muted">{t('crm.contact.primary')}</span>}
+                  {!cp.isActive && <span className="text-xs">{t('crm.contact.inactive')}</span>}
+                  {canUpdate && cp.isActive && (
+                    <Button loading={deactivate.isPending} onClick={() => deactivate.mutate(cp.id)}>{t('crm.contact.deactivate')}</Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {deactivate.isError && <ErrorState error={deactivate.error} />}
+          {canUpdate && <AddContactForm customerId={id} />}
+        </Card>
+        {canConsents && <div className="lg:col-span-2"><ConsentsCard customerId={id} /></div>}
+      </div>
+      {target && (
+        <RevealDialog customerId={id} target={target} onClose={() => setTarget(null)} onRevealed={(v) => setRevealed((s) => ({ ...s, ...v }))} />
+      )}
+    </>
+  );
+}

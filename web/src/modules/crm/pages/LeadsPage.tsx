@@ -1,0 +1,148 @@
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { formatDateTime, formatNumber } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
+import { SOURCE_CHANNELS, useCreateLead, useLeads, useProjectOptions } from '../api';
+import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
+
+const STATUSES = ['NEW', 'CONTACTING', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED', 'DUPLICATE', 'LOST'] as const;
+
+function CreateLeadDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const projects = useProjectOptions();
+  const m = useCreateLead();
+  const [f, setF] = useState({ projectId: '', fullName: '', phone: '', email: '', sourceChannel: 'WEBSITE', note: '' });
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const candidates = duplicateCandidates(m.error);
+  return (
+    <Dialog open title={t('crm.lead.create')} onClose={onClose}>
+      <form
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate({
+            projectId: f.projectId ? Number(f.projectId) : null, fullName: f.fullName.trim(), phone: f.phone.trim() || undefined,
+            email: f.email.trim() || undefined, sourceChannel: f.sourceChannel, note: f.note.trim() || undefined, allowDuplicate,
+          }, { onSuccess: (l) => navigate(`/app/leads/${l.id}`) });
+        }}
+      >
+        <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
+          {t('crm.lead.project')}
+          <select className={inputCls} value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}>
+            <option value="">{t('crm.lead.noProject')}</option>
+            {(projects.data ?? []).map((p) => (
+              <option key={p.id} value={p.id}>{p.projectCode} · {p.projectName}</option>
+            ))}
+          </select>
+        </label>
+        <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required maxLength={255} />
+        <Select label={t('crm.lead.source')} value={f.sourceChannel} onChange={(v) => setF({ ...f, sourceChannel: v })} options={SOURCE_CHANNELS} t={t} prefix="crm.source" />
+        <Field label={t('crm.customer.phone')} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} inputMode="tel" />
+        <Field label={t('crm.customer.email')} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
+          {t('crm.lead.note')}
+          <textarea className={`${inputCls} min-h-16`} maxLength={2000} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+        </label>
+        {m.isError && (
+          <div className="sm:col-span-2">
+            <ErrorState error={m.error} />
+            {candidates && candidates.length > 0 && (
+              <div className="mt-2 flex flex-col gap-1 text-sm">
+                <span>{t('crm.duplicate.openLeads')}</span>
+                {candidates.map((id) => <Link key={id} className="text-primary underline" to={`/app/leads/${id}`}>#{id}</Link>)}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={allowDuplicate} onChange={(e) => setAllowDuplicate(e.target.checked)} />
+                  {t('crm.duplicate.createAnyway')}
+                </label>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex justify-end gap-2 sm:col-span-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={!f.fullName.trim() || (!f.phone.trim() && !f.email.trim())}>
+            {t('app.save')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export function LeadsPage() {
+  const { t } = useTranslation();
+  const canCreate = useCan('crm.lead.create');
+  const [creating, setCreating] = useState(false);
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const q = useLeads({ status: status || undefined, search: search.trim() || undefined, page, pageSize: 50 });
+  return (
+    <>
+      <PageHeader
+        title={t('crm.lead.list')}
+        actions={canCreate && (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {t('crm.lead.create')}
+          </Button>
+        )}
+      />
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <input type="search" aria-label={t('crm.lead.search')} placeholder={t('crm.lead.search')} className={`${inputCls} w-64`} value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+        <select aria-label={t('crm.lead.status')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value="">{t('crm.lead.allStatuses')}</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{t(`crm.status.${s}`)}</option>)}
+        </select>
+      </div>
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
+        <EmptyState>{t('crm.lead.empty')}</EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-left text-ink-muted">
+              <tr>
+                <th className="px-3 py-2 font-medium">{t('crm.lead.code')}</th>
+                <th className="px-3 py-2 font-medium">{t('crm.customer.fullName')}</th>
+                <th className="px-3 py-2 font-medium">{t('crm.customer.phone')}</th>
+                <th className="px-3 py-2 font-medium">{t('crm.lead.source')}</th>
+                <th className="px-3 py-2 font-medium">{t('crm.lead.status')}</th>
+                <th className="px-3 py-2 font-medium">{t('crm.lead.firstContactDue')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {q.data.items.map((l) => (
+                <tr key={l.id} className="border-t border-line">
+                  <td className="px-3 py-2 font-mono">
+                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/leads/${l.id}`}>{l.leadCode}</Link>
+                  </td>
+                  <td className="px-3 py-2">{l.fullName}</td>
+                  <td className="px-3 py-2 font-mono">{l.phoneMasked ?? l.emailMasked ?? '—'}</td>
+                  <td className="px-3 py-2">{t(`crm.source.${l.sourceChannel}`, { defaultValue: l.sourceChannel })}</td>
+                  <td className="px-3 py-2"><CrmStatus status={l.status} t={t} /></td>
+                  <td className={cx('px-3 py-2', l.isOverdue && 'font-medium text-danger')}>
+                    {l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : '—'}{l.isOverdue && ` · ${t('crm.lead.overdue')}`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-muted">
+            <span>{t('crm.total', { count: q.data.total, value: formatNumber(q.data.total) })}</span>
+            <span className="flex gap-2">
+              <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</Button>
+              <Button disabled={page * q.data.pageSize >= q.data.total} onClick={() => setPage((p) => p + 1)}>›</Button>
+            </span>
+          </div>
+        </div>
+      )}
+      {creating && <CreateLeadDialog onClose={() => setCreating(false)} />}
+    </>
+  );
+}
