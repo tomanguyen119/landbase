@@ -662,3 +662,31 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_Deposit_1' AND ob
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_Deposit_LegalEntityId' AND object_id = OBJECT_ID(N'sal.Deposit')) CREATE NONCLUSTERED INDEX [IX_sal_Deposit_LegalEntityId] ON [sal].[Deposit] ([LegalEntityId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_Deposit_QuotationId' AND object_id = OBJECT_ID(N'sal.Deposit')) CREATE NONCLUSTERED INDEX [IX_sal_Deposit_QuotationId] ON [sal].[Deposit] ([QuotationId]);
 GO
+IF OBJECT_ID(N'sal.FK_sal_Cancellation_TenantId', N'F') IS NULL ALTER TABLE [sal].[Cancellation] ADD CONSTRAINT [FK_sal_Cancellation_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_Cancellation_LegalEntityId', N'F') IS NULL ALTER TABLE [sal].[Cancellation] ADD CONSTRAINT [FK_sal_Cancellation_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_Cancellation_TransactionId', N'F') IS NULL ALTER TABLE [sal].[Cancellation] ADD CONSTRAINT [FK_sal_Cancellation_TransactionId] FOREIGN KEY ([TransactionId]) REFERENCES [sal].[Transaction]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_Cancellation_CreatedBy', N'F') IS NULL ALTER TABLE [sal].[Cancellation] ADD CONSTRAINT [FK_sal_Cancellation_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_Cancellation_UpdatedBy', N'F') IS NULL ALTER TABLE [sal].[Cancellation] ADD CONSTRAINT [FK_sal_Cancellation_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_sal_Cancellation_1' AND object_id = OBJECT_ID(N'sal.Cancellation')) CREATE UNIQUE NONCLUSTERED INDEX [UX_sal_Cancellation_1] ON [sal].[Cancellation] ([TenantId], [CancellationNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_sal_Cancellation_2' AND object_id = OBJECT_ID(N'sal.Cancellation')) CREATE UNIQUE NONCLUSTERED INDEX [UX_sal_Cancellation_2] ON [sal].[Cancellation] ([TransactionId]) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_Cancellation_1' AND object_id = OBJECT_ID(N'sal.Cancellation')) CREATE NONCLUSTERED INDEX [IX_sal_Cancellation_1] ON [sal].[Cancellation] ([Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_Cancellation_LegalEntityId' AND object_id = OBJECT_ID(N'sal.Cancellation')) CREATE NONCLUSTERED INDEX [IX_sal_Cancellation_LegalEntityId] ON [sal].[Cancellation] ([LegalEntityId]);
+GO
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_TenantId', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_LegalEntityId', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_FromTransactionId', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_FromTransactionId] FOREIGN KEY ([FromTransactionId]) REFERENCES [sal].[Transaction]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_ToTransactionId', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_ToTransactionId] FOREIGN KEY ([ToTransactionId]) REFERENCES [sal].[Transaction]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_FromPropertyId', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_FromPropertyId] FOREIGN KEY ([FromPropertyId]) REFERENCES [prop].[Property]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_ToPropertyId', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_ToPropertyId] FOREIGN KEY ([ToPropertyId]) REFERENCES [prop].[Property]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_ToQuotationId', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_ToQuotationId] FOREIGN KEY ([ToQuotationId]) REFERENCES [sal].[Quotation]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_CreatedBy', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'sal.FK_sal_UnitSwap_UpdatedBy', N'F') IS NULL ALTER TABLE [sal].[UnitSwap] ADD CONSTRAINT [FK_sal_UnitSwap_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_sal_UnitSwap_1' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE UNIQUE NONCLUSTERED INDEX [UX_sal_UnitSwap_1] ON [sal].[UnitSwap] ([TenantId], [SwapNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_sal_UnitSwap_2' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE UNIQUE NONCLUSTERED INDEX [UX_sal_UnitSwap_2] ON [sal].[UnitSwap] ([ToTransactionId]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_sal_UnitSwap_3' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE UNIQUE NONCLUSTERED INDEX [UX_sal_UnitSwap_3] ON [sal].[UnitSwap] ([FromTransactionId]) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_UnitSwap_1' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE NONCLUSTERED INDEX [IX_sal_UnitSwap_1] ON [sal].[UnitSwap] ([Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_UnitSwap_LegalEntityId' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE NONCLUSTERED INDEX [IX_sal_UnitSwap_LegalEntityId] ON [sal].[UnitSwap] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_UnitSwap_FromPropertyId' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE NONCLUSTERED INDEX [IX_sal_UnitSwap_FromPropertyId] ON [sal].[UnitSwap] ([FromPropertyId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_UnitSwap_ToPropertyId' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE NONCLUSTERED INDEX [IX_sal_UnitSwap_ToPropertyId] ON [sal].[UnitSwap] ([ToPropertyId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_sal_UnitSwap_ToQuotationId' AND object_id = OBJECT_ID(N'sal.UnitSwap')) CREATE NONCLUSTERED INDEX [IX_sal_UnitSwap_ToQuotationId] ON [sal].[UnitSwap] ([ToQuotationId]);
+GO

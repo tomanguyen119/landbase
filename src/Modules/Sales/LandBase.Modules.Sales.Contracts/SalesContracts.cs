@@ -21,6 +21,16 @@ public static class SalesPermissions
     public const string QuotationApprove = "sal.quotation.approve";
     public const string DepositView = "sal.deposit.view";
     public const string DepositCreate = "sal.deposit.create";
+    public const string CancellationView = "sal.cancellation.view";
+    /// <summary>Draft, submit and discard a cancellation request (slice 3, ADR-018).</summary>
+    public const string CancellationCreate = "sal.cancellation.create";
+    /// <summary>Approve a cancellation (workflow TRANSACTION_CANCEL) – a person, never AI; not the requester nor the deal's sales person.</summary>
+    public const string CancellationApprove = "sal.cancellation.approve";
+    public const string SwapView = "sal.swap.view";
+    /// <summary>Request a unit swap (holds the target property while it is reviewed), submit and discard it.</summary>
+    public const string SwapCreate = "sal.swap.create";
+    /// <summary>Approve a unit swap (workflow UNIT_SWAP) – a person, never AI; not the requester nor the deal's sales person.</summary>
+    public const string SwapApprove = "sal.swap.approve";
 }
 
 /// <summary>Rule codes of M09 (02 §2.1). None has a default value: an operation needing one refuses until it is approved.</summary>
@@ -53,5 +63,21 @@ public sealed record DepositCreated(long TenantId, long? LegalEntityId, long Dep
     DateOnly DueDate, DateOnly SignContractBy) : IIntegrationEvent
 {
     public string EventType => "Deposit.Created";
+    public int EventVersion => 1;
+}
+
+/// <summary>Outbox event: an approved cancellation closed a transaction (refunds/penalties are settled by M12 from CollectedAmount; later slice).</summary>
+public sealed record TransactionCancelled(long TenantId, long? LegalEntityId, long CancellationId, string CancellationNo, long TransactionId, long PropertyId,
+    string CancelType, decimal CollectedAmount, DateTime CancelledAt) : IIntegrationEvent
+{
+    public string EventType => "Transaction.Cancelled";
+    public int EventVersion => 1;
+}
+
+/// <summary>Outbox event: an approved unit swap moved the deal from one property to another.</summary>
+public sealed record UnitSwapCompleted(long TenantId, long? LegalEntityId, long SwapId, string SwapNo, long FromTransactionId, long ToTransactionId,
+    long FromPropertyId, long ToPropertyId, decimal TransferredAmount, DateTime CompletedAt) : IIntegrationEvent
+{
+    public string EventType => "UnitSwap.Completed";
     public int EventVersion => 1;
 }

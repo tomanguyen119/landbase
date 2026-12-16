@@ -63,69 +63,38 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         if (r.HoldAmount is > 0)
             throw ValidationException.For("holdAmount", "Lát này không thu tiền giữ chỗ (BQ-12): tiền chỉ đi qua thu tiền M12.");
         var note = Input.Optional(r.Note, "note", 1000);
+        if (r.OpportunityId is < 1) throw ValidationException.For("opportunityId", "Không hợp lệ.");
+        var plan = await PrepareHoldAsync(propertyId, customerId, SalesPermissions.Hold, ct);
+        var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(
+            async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct)).HoldId, ct: ct));
+        return await GetHoldAsync(holdId, ct);
+    }
 
+    /// <summary>Checks done before a hold (property available, customer, price, rule) – also used for the target of a unit swap.</summary>
+    internal async Task<HoldPlan> PrepareHoldAsync(long propertyId, long customerId, string permission, CancellationToken ct)
+    {
         var p = await properties.GetAsync(propertyId, ct);
-        if (p is null || !(await access.ForPermissionAsync(SalesPermissions.Hold, ct)).Allows(p.ProjectId)) throw new NotFoundException("Sản phẩm", propertyId);
+        if (p is null || !(await access.ForPermissionAsync(permission, ct)).Allows(p.ProjectId)) throw new NotFoundException("Sản phẩm", propertyId);
         if (!me.LegalEntityIds.Contains(p.LegalEntityId))
             throw new AccessDeniedException("LEGAL_ENTITY_FORBIDDEN", "Pháp nhân của dự án không thuộc ngữ cảnh làm việc.");
         if (p.SalesStatus != "AVAILABLE")
             throw new SalesConflictException("SAL_PROPERTY_NOT_AVAILABLE", "Sản phẩm không ở trạng thái đang mở bán.");
         var c = await CustomerAsync(customerId, p.LegalEntityId, ct);
-        var now = clock.UtcNow;
         var today = clock.BusinessToday;
-        CheckProtection(c, now);
+        CheckProtection(c, clock.UtcNow);
         CheckForeigner(c, p, today);
         var priceLineId = await pricing.ActivePriceLineIdAsync(p.Id, ct)
                           ?? throw new BusinessRuleException("PROP_PRICE_NOT_ACTIVE", "Căn chưa có giá trong bảng giá đang hiệu lực.");
         var holdRule = await rules.RequireAsync(SalesRules.HoldPolicy, new RuleScope(p.LegalEntityId, p.ProjectId), today, ct);
-        var policy = SalesPolicies.ParseHold(holdRule.ValueJson);
-        if (r.OpportunityId is < 1) throw ValidationException.For("opportunityId", "Không hợp lệ.");
+        return new HoldPlan(p, customerId, priceLineId, holdRule, SalesPolicies.ParseHold(holdRule.ValueJson));
+    }
 
+    /// <summary>Maps the database's serialisation of competing holds to 409 SAL_PROPERTY_NOT_AVAILABLE (ADR-004).</summary>
+    internal static async Task<T> MapHoldConflicts<T>(Func<Task<T>> work)
+    {
         try
         {
-            var holdId = await Db.InTransactionAsync(async () =>
-            {
-                // Quota per sales person (03 §2.3 step 3): serialised by an application lock, counted on active holds.
-                await ExecAsync("EXEC sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;",
-                    new { res = $"sal.hold-quota.{me.TenantId}.{me.UserId}" });
-                var active = await ScalarAsync<int>("""
-                    SELECT COUNT(*) FROM sal.Hold h JOIN sal.[Transaction] t ON t.Id = h.TransactionId
-                    WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.SalesUserId = @UserId;
-                    """, new { me.UserId });
-                if (active >= policy.MaxActivePerSale)
-                    throw new BusinessRuleException("SAL_HOLD_LIMIT_EXCEEDED", $"Đã đạt số giữ chỗ tối đa ({policy.MaxActivePerSale}) đang hiệu lực của bạn.");
-
-                var txNo = $"GD{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.TransactionNo;"):00000000}";
-                var txId = await ScalarAsync<long>("""
-                    INSERT INTO sal.[Transaction] (TenantId, LegalEntityId, TransactionNo, ProjectId, SubdivisionId, PropertyId, PrimaryCustomerId, SalesChannel,
-                        SalesUserId, OpportunityId, Status, IsActive, StatusChangedAt, PriceListLineId, CurrencyCode, CreatedBy)
-                    OUTPUT INSERTED.Id
-                    VALUES (@TenantId, @LegalEntityId, @txNo, @ProjectId, @SubdivisionId, @PropertyId, @customerId, @channel, @UserId, @OpportunityId, 'HOLD', 1,
-                        @now, @priceLineId, 'VND', @UserId);
-                    """, new { me.TenantId, p.LegalEntityId, txNo, p.ProjectId, p.SubdivisionId, PropertyId = p.Id, customerId, channel, me.UserId,
-                    r.OpportunityId, now, priceLineId });
-                await ExecAsync("""
-                    INSERT INTO sal.TransactionParty (TenantId, TransactionId, CustomerId, PartyRole, OwnershipPct, ValidFrom, CreatedBy)
-                    VALUES (@TenantId, @txId, @customerId, 'BUYER', 100, @now, @UserId);
-                    """, new { me.TenantId, txId, customerId, now, me.UserId });
-                var holdNo = $"GC{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.HoldNo;"):00000000}";
-                var id = await ScalarAsync<long>("""
-                    INSERT INTO sal.Hold (TenantId, LegalEntityId, TransactionId, HoldNo, HeldAt, ExpiresAt, QueuePosition, HoldAmount, Status, RuleVersionId, CreatedBy)
-                    OUTPUT INSERTED.Id
-                    VALUES (@TenantId, @LegalEntityId, @txId, @holdNo, @now, @expires, 1, 0, 'ACTIVE', @VersionId, @UserId);
-                    """, new { me.TenantId, p.LegalEntityId, txId, holdNo, now, expires = now.AddHours(policy.DurationHours), holdRule.VersionId, me.UserId });
-                await HistoryAsync(txId, null, "HOLD", note, HoldEntity, id);
-                await ChangePropertyAsync(p.Id, "HOLD", txId, "Hold", id, note, ct);
-                await customers.RequireConsentAsync(customerId, p.LegalEntityId, ConsentActions.TransactionCreate, today, Entity, txId, ct);
-                await customers.LinkProjectAsync(customerId, p.ProjectId, p.LegalEntityId, "TRANSACTION", ct);
-                await rules.RecordEvaluationAsync(holdRule, HoldEntity, id, JsonSerializer.Serialize(new { propertyId = p.Id, salesUserId = me.UserId, active }),
-                    JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale }), ct);
-                await audit.WriteAsync("HOLD", Entity, txId, after: new { txNo, holdNo, propertyId = p.Id, customerId, channel, expiresAt = now.AddHours(policy.DurationHours) },
-                    legalEntityId: p.LegalEntityId, ct: ct);
-                await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, p.LegalEntityId, txId, txNo, p.ProjectId, p.Id, null, "HOLD", "Hold", id, now), ct);
-                return id;
-            }, ct: ct);
-            return await GetHoldAsync(holdId, ct);
+            return await work();
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
@@ -135,6 +104,68 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         {
             throw new SalesConflictException("SAL_PROPERTY_NOT_AVAILABLE", "Sản phẩm không còn ở trạng thái đang mở bán.");
         }
+    }
+
+    /// <summary>
+    /// Inserts the transaction first (the filtered unique index serialises competing holds), the parties (the buyer, or a copy of the parties of
+    /// the swapped-from transaction), the hold and the property status – inside the caller's database transaction.
+    /// </summary>
+    internal async Task<(long TransactionId, long HoldId, string TransactionNo)> PlaceHoldInTransactionAsync(HoldPlan plan, long? opportunityId, string? note,
+        long? swappedFromTransactionId, IReadOnlyList<PartyDto>? parties, CancellationToken ct, long? salesUserId = null)
+    {
+        var p = plan.Property;
+        var seller = salesUserId ?? me.UserId;
+        var customerId = plan.CustomerId;
+        var policy = plan.Policy;
+        var now = clock.UtcNow;
+        var today = clock.BusinessToday;
+        // Quota per sales person (03 §2.3 step 3): serialised by an application lock, counted on active holds.
+        await ExecAsync("EXEC sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;",
+            new { res = $"sal.hold-quota.{me.TenantId}.{seller}" });
+        var active = await ScalarAsync<int>("""
+            SELECT COUNT(*) FROM sal.Hold h JOIN sal.[Transaction] t ON t.Id = h.TransactionId
+            WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.SalesUserId = @seller;
+            """, new { seller });
+        if (active >= policy.MaxActivePerSale)
+            throw new BusinessRuleException("SAL_HOLD_LIMIT_EXCEEDED", $"Đã đạt số giữ chỗ tối đa ({policy.MaxActivePerSale}) đang hiệu lực của bạn.");
+
+        var txNo = $"GD{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.TransactionNo;"):00000000}";
+        var txId = await ScalarAsync<long>("""
+            INSERT INTO sal.[Transaction] (TenantId, LegalEntityId, TransactionNo, ProjectId, SubdivisionId, PropertyId, PrimaryCustomerId, SalesChannel,
+                SalesUserId, OpportunityId, Status, IsActive, StatusChangedAt, PriceListLineId, SwappedFromTransactionId, CurrencyCode, CreatedBy)
+            OUTPUT INSERTED.Id
+            VALUES (@TenantId, @LegalEntityId, @txNo, @ProjectId, @SubdivisionId, @PropertyId, @customerId, 'DIRECT', @seller, @opportunityId, 'HOLD', 1,
+                @now, @PriceLineId, @swappedFromTransactionId, 'VND', @UserId);
+            """, new { me.TenantId, p.LegalEntityId, txNo, p.ProjectId, p.SubdivisionId, PropertyId = p.Id, customerId, seller, me.UserId, opportunityId, now,
+            plan.PriceLineId, swappedFromTransactionId });
+        var partyRows = parties is { Count: > 0 }
+            ? parties.Select(x => (x.CustomerId, x.PartyRole, x.OwnershipPct)).ToList()
+            : [(customerId, "BUYER", (decimal?)100m)];
+        foreach (var x in partyRows)
+        {
+            await ExecAsync("""
+                INSERT INTO sal.TransactionParty (TenantId, TransactionId, CustomerId, PartyRole, OwnershipPct, ValidFrom, CreatedBy)
+                VALUES (@TenantId, @txId, @CustomerId, @PartyRole, @OwnershipPct, @now, @UserId);
+                """, new { me.TenantId, txId, x.CustomerId, x.PartyRole, x.OwnershipPct, now, me.UserId });
+            if (x.PartyRole is "BUYER" or "CO_BUYER")
+                await customers.RequireConsentAsync(x.CustomerId, p.LegalEntityId, ConsentActions.TransactionCreate, today, Entity, txId, ct);
+            await customers.LinkProjectAsync(x.CustomerId, p.ProjectId, p.LegalEntityId, "TRANSACTION", ct);
+        }
+        var holdNo = $"GC{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.HoldNo;"):00000000}";
+        var expires = now.AddHours(policy.DurationHours);
+        var id = await ScalarAsync<long>("""
+            INSERT INTO sal.Hold (TenantId, LegalEntityId, TransactionId, HoldNo, HeldAt, ExpiresAt, QueuePosition, HoldAmount, Status, RuleVersionId, CreatedBy)
+            OUTPUT INSERTED.Id
+            VALUES (@TenantId, @LegalEntityId, @txId, @holdNo, @now, @expires, 1, 0, 'ACTIVE', @VersionId, @UserId);
+            """, new { me.TenantId, p.LegalEntityId, txId, holdNo, now, expires, plan.Rule.VersionId, me.UserId });
+        await HistoryAsync(txId, null, "HOLD", note, HoldEntity, id);
+        await ChangePropertyAsync(p.Id, "HOLD", txId, "Hold", id, note, ct);
+        await rules.RecordEvaluationAsync(plan.Rule, HoldEntity, id, JsonSerializer.Serialize(new { propertyId = p.Id, salesUserId = seller, active }),
+            JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale }), ct);
+        await audit.WriteAsync("HOLD", Entity, txId, after: new { txNo, holdNo, propertyId = p.Id, customerId, channel = "DIRECT", expiresAt = expires,
+            swappedFromTransactionId }, legalEntityId: p.LegalEntityId, ct: ct);
+        await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, p.LegalEntityId, txId, txNo, p.ProjectId, p.Id, null, "HOLD", "Hold", id, now), ct);
+        return (txId, id, txNo);
     }
 
     public async Task<HoldDto> GetHoldAsync(long id, CancellationToken ct = default)
@@ -173,6 +204,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         var h = await HoldRowAsync(id, SalesPermissions.Hold, ct);
         if (h.SalesUserId != me.UserId) permissions.Ensure(SalesPermissions.HoldRelease);
         if (h.Status != "ACTIVE") throw new BusinessRuleException("SAL_HOLD_NOT_ACTIVE", "Giữ chỗ không còn hiệu lực.");
+        await EnsureNoOpenRequestAsync(h.TransactionId);
         var now = clock.UtcNow;
         await Db.InTransactionAsync(async () =>
         {
@@ -408,7 +440,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         await HistoryAsync(txId, from, to, reason, sourceType, sourceId);
     }
 
-    private async Task CloseTransactionAsync(long txId, string from, string to, string reason, string sourceType, long sourceId, DateTime now)
+    internal async Task CloseTransactionAsync(long txId, string from, string to, string reason, string sourceType, long sourceId, DateTime now)
     {
         if (await ExecAsync("""
                 UPDATE sal.[Transaction] SET Status = @to, IsActive = 0, CloseReason = @reason, StatusChangedAt = @now, UpdatedAt = SYSUTCDATETIME(),
@@ -422,6 +454,74 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
     internal Task ChangePropertyAsync(long propertyId, string to, long txId, string sourceType, long sourceId, string? reason, CancellationToken ct) =>
         statuses.ChangeAsync(new StatusChangeCommand(propertyId, StatusDimensions.Sales, to, "sal", TriggerKinds.Command, SourceType: sourceType,
             SourceId: sourceId, Reason: reason, TransactionId: txId), ct);
+
+    /// <summary>Money received on the transaction, as recorded by collections (only deposits carry it in this slice; M12 fills PaidAmount).</summary>
+    internal Task<decimal> CollectedAsync(long txId) =>
+        ScalarAsync<decimal>("SELECT ISNULL(SUM(PaidAmount), 0) FROM sal.Deposit WHERE TransactionId = @txId AND IsDeleted = 0;", new { txId });
+
+    /// <summary>A transaction under an open cancellation or unit swap (draft or pending approval) does not change by other paths meanwhile.</summary>
+    internal async Task EnsureNoOpenRequestAsync(long txId)
+    {
+        if (await ScalarAsync<int>("""
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM sal.Cancellation WHERE TransactionId = @txId AND Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0)
+                              OR EXISTS (SELECT 1 FROM sal.UnitSwap WHERE (FromTransactionId = @txId OR ToTransactionId = @txId)
+                                         AND Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0)
+                            THEN 1 ELSE 0 END;
+                """, new { txId }) == 1)
+            throw new BusinessRuleException("SAL_OPEN_CHANGE_REQUEST",
+                "Giao dịch đang có đề nghị hủy / đổi căn chưa xử lý xong – hoàn tất hoặc hủy đề nghị đó trước.");
+    }
+
+    /// <summary>
+    /// Closes the open documents of a transaction that is being cancelled or swapped out, in the caller's database transaction: unpaid deposits →
+    /// CANCELLED, draft / pending / issued quotations → CANCELLED (a pending discount approval is withdrawn), an active hold → RELEASED.
+    /// Accepted quotations stay as the record of the agreed price.
+    /// </summary>
+    internal async Task CloseOpenDocumentsAsync(long txId, string reason, IWorkflowEngine workflow, DateTime now, CancellationToken ct)
+    {
+        var shortReason = reason.Length > 500 ? reason[..500] : reason;
+        await ExecAsync("""
+            UPDATE sal.Deposit SET Status = 'CANCELLED', UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+            WHERE TransactionId = @txId AND Status = 'PENDING_PAYMENT' AND PaidAmount = 0 AND IsDeleted = 0;
+            """, new { txId, me.UserId });
+        var pending = await QueryAsync<long>("SELECT Id FROM sal.Quotation WHERE TransactionId = @txId AND Status = 'PENDING_APPROVAL' AND IsDeleted = 0;",
+            new { txId });
+        foreach (var q in pending) await workflow.WithdrawAsync(QuotationWorkflowHandler.Type, q, reason, ct);
+        await ExecAsync("""
+            UPDATE sal.Quotation SET Status = 'CANCELLED', CancelReason = @shortReason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+            WHERE TransactionId = @txId AND Status IN ('DRAFT','PENDING_APPROVAL','ISSUED') AND IsDeleted = 0;
+            """, new { txId, shortReason, me.UserId });
+        await ExecAsync("""
+            UPDATE sal.Hold SET Status = 'RELEASED', ClosedAt = @now, ReleasedBy = @UserId, ReleaseReason = @shortReason, UpdatedAt = SYSUTCDATETIME(),
+                UpdatedBy = @UserId
+            WHERE TransactionId = @txId AND Status = 'ACTIVE' AND IsDeleted = 0;
+            """, new { txId, now, shortReason, me.UserId });
+    }
+
+    /// <summary>Releases a held transaction (hold, transaction and property) – the target of a rejected or discarded unit swap.</summary>
+    internal async Task ReleaseHeldTransactionAsync(long txId, string reason, string sourceType, long sourceId, DateTime now, CancellationToken ct)
+    {
+        var t = await FirstAsync<(long Id, string TransactionNo, long LegalEntityId, long ProjectId, long PropertyId, string Status)>("""
+            SELECT Id, TransactionNo, LegalEntityId, ProjectId, PropertyId, Status FROM sal.[Transaction] WITH (UPDLOCK, ROWLOCK) WHERE Id = @txId;
+            """, new { txId });
+        if (t.Status != "HOLD") return; // already expired / released: nothing is held any more
+        var shortReason = reason.Length > 500 ? reason[..500] : reason;
+        await ExecAsync("""
+            UPDATE sal.Hold SET Status = 'RELEASED', ClosedAt = @now, ReleasedBy = @UserId, ReleaseReason = @shortReason, UpdatedAt = SYSUTCDATETIME(),
+                UpdatedBy = @UserId
+            WHERE TransactionId = @txId AND Status = 'ACTIVE' AND IsDeleted = 0;
+            """, new { txId, now, shortReason, me.UserId });
+        await CloseTransactionAsync(txId, "HOLD", "RELEASED", shortReason, sourceType, sourceId, now);
+        await ChangePropertyAsync(t.PropertyId, "AVAILABLE", txId, sourceType, sourceId, shortReason, ct);
+        await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, t.LegalEntityId, txId, t.TransactionNo, t.ProjectId, t.PropertyId, "HOLD",
+            "RELEASED", sourceType, sourceId, now), ct);
+    }
+
+    internal async Task<IReadOnlyList<PartyDto>> CurrentPartiesAsync(long txId) =>
+        (await QueryAsync<PartyDto>("""
+            SELECT Id, CustomerId, CAST(NULL AS nvarchar(255)) AS CustomerName, PartyRole, OwnershipPct, ValidFrom, ValidTo
+            FROM sal.TransactionParty WHERE TransactionId = @txId AND ValidTo IS NULL ORDER BY Id;
+            """, new { txId })).ToList();
 
     // ------------------------------------------------------------------------------------------------------------------ helpers
 
@@ -448,6 +548,8 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
             h.Status == "ACTIVE" ? Math.Max(0, (long)(h.ExpiresAt - now).TotalSeconds) : 0, h.Status, h.ExtendedCount, h.ClosedAt, h.ReleaseReason,
             Convert.ToBase64String(h.RowVersion))).ToList();
     }
+
+    internal sealed record HoldPlan(PropertySaleInfo Property, long CustomerId, long PriceLineId, ResolvedRule Rule, HoldPolicy Policy);
 
     internal sealed record HoldRow(long Id, string HoldNo, long TransactionId, string TransactionNo, long LegalEntityId, long ProjectId, long PropertyId,
         long PrimaryCustomerId, long SalesUserId, DateTime HeldAt, DateTime ExpiresAt, string Status, short ExtendedCount, DateTime? ClosedAt,

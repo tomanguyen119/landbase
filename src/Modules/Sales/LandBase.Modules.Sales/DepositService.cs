@@ -36,6 +36,7 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
         var note = Input.Optional(r.Note, "note", 1000);
         var t = await transactions.LoadAsync(txId, SalesPermissions.DepositCreate, ct);
         if (t.Status != "HOLD") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ đặt cọc cho giao dịch đang giữ chỗ.");
+        await transactions.EnsureNoOpenRequestAsync(txId);
         var now = clock.UtcNow;
         var today = clock.BusinessToday;
         var hold = await FirstAsync<(long Id, DateTime ExpiresAt, string Status)>(

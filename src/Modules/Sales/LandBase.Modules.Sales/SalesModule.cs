@@ -23,6 +23,12 @@ public static class SalesModule
         new(SalesPermissions.QuotationApprove, Code, "Duyệt chiết khấu báo giá vượt ngưỡng", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(SalesPermissions.DepositView, Code, "Xem phiếu đặt cọc"),
         new(SalesPermissions.DepositCreate, Code, "Lập phiếu đặt cọc (giữ chỗ → đặt chỗ)", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(SalesPermissions.CancellationView, Code, "Xem đề nghị hủy giao dịch"),
+        new(SalesPermissions.CancellationCreate, Code, "Lập, trình, bỏ đề nghị hủy giao dịch", PermissionRisk.Sensitive),
+        new(SalesPermissions.CancellationApprove, Code, "Duyệt hủy giao dịch", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(SalesPermissions.SwapView, Code, "Xem đề nghị đổi căn"),
+        new(SalesPermissions.SwapCreate, Code, "Lập (giữ căn đích), trình, bỏ đề nghị đổi căn", PermissionRisk.Sensitive),
+        new(SalesPermissions.SwapApprove, Code, "Duyệt đổi căn", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 
     public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
@@ -49,6 +55,8 @@ public static class SalesModule
         foreach (var p in Permissions()) registry.AddPermission(p);
         foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
         registry.AddWorkflowDocumentType(QuotationWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(CancellationWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(SwapWorkflowHandler.Registration);
     }
 
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
@@ -57,7 +65,11 @@ public static class SalesModule
         services.AddScoped<QuotationService>();
         services.AddScoped<DepositService>();
         services.AddScoped<HoldExpirer>();
+        services.AddScoped<CancellationService>();
+        services.AddScoped<SwapService>();
         services.AddScoped<IWorkflowDocumentHandler, QuotationWorkflowHandler>();
+        services.AddScoped<IWorkflowDocumentHandler, CancellationWorkflowHandler>();
+        services.AddScoped<IWorkflowDocumentHandler, SwapWorkflowHandler>();
         return services;
     }
 

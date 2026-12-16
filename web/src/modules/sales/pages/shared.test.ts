@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { businessDatePlus, formatRemaining, quotationActions } from './shared';
+import { businessDatePlus, changeRequestOptions, formatRemaining, isOpenRequest, quotationActions } from './shared';
 
 describe('sales helpers', () => {
   it('formats the remaining hold time', () => {
@@ -16,5 +16,13 @@ describe('sales helpers', () => {
     expect(quotationActions('DRAFT', false)).toEqual(['issue', 'cancel']);
     expect(quotationActions('PENDING_APPROVAL', false)).not.toContain('issue');
     expect(quotationActions('ACCEPTED', false)).toEqual([]);
+  });
+  it('offers cancellation for bookings and swaps for holds and bookings, one request at a time', () => {
+    expect(changeRequestOptions('HOLD', true, false)).toEqual(['swap']);
+    expect(changeRequestOptions('BOOKED', true, false)).toEqual(['cancel', 'swap']);
+    expect(changeRequestOptions('BOOKED', true, true)).toEqual([]);
+    expect(changeRequestOptions('CANCELLED', false, false)).toEqual([]);
+    expect(isOpenRequest('PENDING_APPROVAL')).toBe(true);
+    expect(isOpenRequest('COMPLETED')).toBe(false);
   });
 });

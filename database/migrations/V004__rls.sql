@@ -280,7 +280,13 @@ CREATE SECURITY POLICY sec.[rls_sal]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [sal].[QuotationPolicyLine] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[Deposit],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[Deposit] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[Deposit] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[Deposit] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[Cancellation],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[Cancellation] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[Cancellation] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[UnitSwap],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[UnitSwap] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [sal].[UnitSwap] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);

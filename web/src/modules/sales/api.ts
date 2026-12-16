@@ -122,3 +122,47 @@ export const useAcceptQuotation = () =>
 export const useCancelQuotation = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/cancel`, v));
 export const useCreateDeposit = () =>
   useSalMutation((v: { transactionId: number; amount: number; dueDate: string; signContractBy: string; note?: string }) => http.post<Deposit>('/sal/deposits', v));
+
+// ------------------------------------------------------------------ cancellation and unit swap (ADR-018)
+export type Cancellation = {
+  id: number; cancellationNo: string; transactionId: number; transactionNo: string; propertyId: number; cancelType: string; reason: string; fromStatus: string;
+  collectedAmount: number; penaltyAmount: number; refundAmount: number; status: string; submittedAt: string | null; approvedAt: string | null;
+  completedAt: string | null; discardReason: string | null; createdAt: string; rowVersion: string;
+};
+export type UnitSwap = {
+  id: number; swapNo: string; fromTransactionId: number; fromTransactionNo: string; toTransactionId: number; toTransactionNo: string; fromPropertyId: number;
+  fromPropertyCode: string | null; toPropertyId: number; toPropertyCode: string | null; reason: string; fromStatus: string; fromTotalPrice: number | null;
+  toQuotationId: number | null; toTotalPrice: number | null; approvalVariant: string | null; status: string; submittedAt: string | null; approvedAt: string | null;
+  discardReason: string | null; createdAt: string; rowVersion: string;
+};
+
+/** Cancellation types as the server checks them (CancellationService.CancelTypes). */
+export const CANCEL_TYPES = ['CUSTOMER_REQUEST', 'PAYMENT_DEFAULT', 'DEVELOPER_DECISION', 'OTHER'] as const;
+
+export function useCancellations(transactionId: number, enabled = true) {
+  const le = useLe();
+  return useQuery({
+    queryKey: key('cancellations', le, transactionId),
+    queryFn: ({ signal }) => http.get<Paged<Cancellation>>('/sal/cancellations', { transactionId, pageSize: 20 }, signal),
+    enabled,
+  });
+}
+export function useSwaps(transactionId: number, enabled = true) {
+  const le = useLe();
+  return useQuery({
+    queryKey: key('swaps', le, transactionId),
+    queryFn: ({ signal }) => http.get<Paged<UnitSwap>>('/sal/swaps', { transactionId, pageSize: 20 }, signal),
+    enabled,
+  });
+}
+
+export const useCreateCancellation = () =>
+  useSalMutation((v: { transactionId: number; cancelType: string; reason: string }) => http.post<Cancellation>('/sal/cancellations', v));
+export const useCancellationAction = () =>
+  useSalMutation((v: { id: number; action: 'submit' | 'discard'; rowVersion: string; reason?: string }) =>
+    http.post<Cancellation>(`/sal/cancellations/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+export const useCreateSwap = () =>
+  useSalMutation((v: { fromTransactionId: number; toPropertyId: number; reason: string }) => http.post<UnitSwap>('/sal/swaps', v));
+export const useSwapAction = () =>
+  useSalMutation((v: { id: number; action: 'submit' | 'discard'; rowVersion: string; reason?: string }) =>
+    http.post<UnitSwap>(`/sal/swaps/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));

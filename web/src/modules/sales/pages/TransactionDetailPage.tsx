@@ -8,6 +8,7 @@ import {
   ACCEPT_CHANNELS, type Quotation, type Transaction, useAcceptQuotation, useCalculateQuotation, useCancelQuotation, useCreateDeposit, useCreateQuotation,
   useDeposits, useIssueQuotation, usePlanOptions, useQuotations, useTimeline, useTransaction,
 } from '../api';
+import { ChangeRequestsCard } from './ChangeRequests';
 import { SalStatus, businessDatePlus, inputCls, quotationActions } from './shared';
 
 /** A quotation is always computed by the server (M06 calculator); the preview is never what gets stored. */
@@ -151,6 +152,7 @@ export function TransactionDetailPage() {
       <PageHeader title={`${t('sal.transaction.title')} ${tx.transactionNo}`}>
         <span className="flex items-center gap-2 text-sm"><SalStatus status={tx.status} t={t} />{tx.propertyCode} · {tx.customerName}</span>
       </PageHeader>
+      {tx.closeReason && <p className="mb-3 text-sm text-ink-muted">{t('sal.transaction.closeReason')}: {tx.closeReason}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('sal.transaction.parties')}>
           <ul className="text-sm">
@@ -202,6 +204,7 @@ export function TransactionDetailPage() {
           )}
         </Card>
       )}
+      <ChangeRequestsCard tx={tx} />
       {dialog === 'quote' && <QuotationDialog tx={tx} onClose={() => setDialog(null)} />}
       {dialog === 'deposit' && <DepositDialog tx={tx} onClose={() => setDialog(null)} />}
     </>

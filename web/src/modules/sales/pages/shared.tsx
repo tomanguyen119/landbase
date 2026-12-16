@@ -8,7 +8,8 @@ const tone: Record<string, string> = {
   CONVERTED: 'bg-success-soft text-success', ISSUED: 'bg-info-soft text-info', ACCEPTED: 'bg-success-soft text-success', PAID: 'bg-success-soft text-success',
   PENDING_APPROVAL: 'bg-warning-soft text-warning', PENDING_PAYMENT: 'bg-warning-soft text-warning', DRAFT: 'bg-surface-2 text-ink-muted',
   EXPIRED: 'bg-surface-2 text-ink-muted', RELEASED: 'bg-surface-2 text-ink-muted', SUPERSEDED: 'bg-surface-2 text-ink-muted',
-  CANCELLED: 'bg-surface-2 text-ink-muted', REJECTED: 'bg-danger-soft text-danger',
+  CANCELLED: 'bg-surface-2 text-ink-muted', REJECTED: 'bg-danger-soft text-danger', APPROVED: 'bg-success-soft text-success',
+  COMPLETED: 'bg-success-soft text-success', SWAPPED_OUT: 'bg-surface-2 text-ink-muted',
 };
 
 export function SalStatus({ status, t }: { status: string; t: TFunction }) {
@@ -38,3 +39,16 @@ export function quotationActions(status: string, isExpired: boolean): ('issue' |
     default: return [];
   }
 }
+
+/** Change requests a person may start on a transaction (the server checks again): a booking is cancelled, a hold is released instead;
+ *  a hold or booking may be swapped to another unit. Nothing while another request is open. */
+export function changeRequestOptions(status: string, isActive: boolean, hasOpenRequest: boolean): ('cancel' | 'swap')[] {
+  if (!isActive || hasOpenRequest) return [];
+  const result: ('cancel' | 'swap')[] = [];
+  if (status === 'BOOKED' || status === 'DEPOSITED') result.push('cancel');
+  if (status === 'HOLD' || status === 'BOOKED') result.push('swap');
+  return result;
+}
+
+/** A request is open while it is a draft or waiting for approval. */
+export const isOpenRequest = (status: string) => status === 'DRAFT' || status === 'PENDING_APPROVAL';

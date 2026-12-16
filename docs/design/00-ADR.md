@@ -304,3 +304,40 @@ dùng chung – tạo lại an toàn nhờ chỉ mục duy nhất); chưa có PD
 hợp đồng (M11), hạn mức sở hữu người nước ngoài.
 **Hệ quả.** Tranh chấp căn được CSDL bảo đảm, không phụ thuộc ứng dụng; mọi ngưỡng pháp lý/tài chính nằm trong quy tắc có duyệt và có thể
 thay đổi không sửa mã. Đảo ngược được: bảng mới, cột `@TransactionId` có mặc định NULL cho các lời gọi cũ.
+
+## ADR-018 – E2 lát 3: Hủy giao dịch và đổi căn trước hợp đồng (Phase 3 sprint 11)
+**Bối cảnh.** Sau ADR-017 giao dịch đi được HOLD → BOOKED nhưng không có đường ra có kiểm soát ngoài hủy giữ chỗ / hết hạn. 03 §2.7 (P-G) và
+03 §4 thiết kế `TRANSACTION_CANCEL` và `UNIT_SWAP` có duyệt. Hoàn tiền, phạt cọc và chuyển tiền giữa giao dịch cần thu tiền M12 và quy tắc phạt
+chưa có (BQ-14, BQ-36) – lát này **không tự định** các khoản đó.
+**Quyết định.**
+1. **Bảng `sal.Cancellation`, `sal.UnitSwap`** sinh từ mô hình (biz). U một đề nghị mở (DRAFT/PENDING_APPROVAL) mỗi giao dịch (đổi căn: mỗi
+   giao dịch nguồn; giao dịch đích là duy nhất); CHECK phạt + hoàn ≤ đã thu, người duyệt ≠ người lập, đã duyệt phải có thời điểm, bỏ phải có lý
+   do, đổi căn chờ duyệt phải có báo giá đích. V110: DENY DELETE, DENY UPDATE cột định danh và **số tiền** (`CollectedAmount`, `PenaltyAmount`,
+   `RefundAmount`, `TransferredAmount` – chỉ M12 ghi), trigger 51087–51090 (máy trạng thái, đóng băng lý do/loại/báo giá sau khi trình),
+   sequence HG/DCN; máy trạng thái giao dịch thêm **HOLD → SWAPPED_OUT**.
+2. **Hủy giao dịch** (`sal.cancellation.create` lập/trình/bỏ, `sal.cancellation.approve` Critical + step-up + chỉ người): chỉ giao dịch đã đặt
+   chỗ (BOOKED/DEPOSITED) – giữ chỗ thì hủy giữ chỗ. Số đã thu do máy chủ đọc (Σ `Deposit.PaidAmount`); **> 0 ⇒ từ chối**
+   `SAL_CANCELLATION_REQUIRES_COLLECTION` tới khi có M12 và quy tắc phạt (BQ-96). Workflow `TRANSACTION_CANCEL` (biến thể STANDARD; WITH_MONEY
+   để dành cho khi có tiền), loại trừ người lập, người trình và người bán của giao dịch (kiểm lại trong handler: `WF_SELF_APPROVAL`). Duyệt –
+   một transaction CSDL: kiểm lại (chưa thu tiền, giao dịch còn ở trạng thái lúc lập), cọc chưa nộp → CANCELLED, báo giá nháp/chờ duyệt/đã
+   phát hành → CANCELLED (rút workflow chiết khấu đang chờ), giao dịch → CANCELLED (đóng, lý do), căn SALES → CANCELLED (mở bán lại do M06 theo
+   `PROP_RERELEASE_POLICY`), đề nghị → COMPLETED; sự kiện `Transaction.StatusChanged`, `Transaction.Cancelled`. Từ chối: REJECTED; trả lại /
+   rút: DRAFT.
+3. **Đổi căn** (`sal.swap.create`, `sal.swap.approve` Critical + step-up + chỉ người): giao dịch nguồn HOLD/BOOKED, chưa thu tiền
+   (`SAL_SWAP_REQUIRES_COLLECTION`), căn đích **cùng dự án** (BQ-98). Lập đề nghị = **giữ căn đích ngay** trong cùng transaction CSDL: giao dịch
+   đích HOLD (`SwappedFromTransactionId` ghi lúc chèn, cùng khách/bên giao dịch, cùng người bán; tranh chấp căn đích do chỉ mục ADR-004 tuần tự
+   hóa) + `UnitSwap DRAFT`. Căn đích đi luồng báo giá bình thường; trình khi khách đã chấp nhận báo giá căn đích; biến thể `LOWER_PRICE` khi
+   tổng giá đích < tổng giá đã chấp nhận của nguồn (03 §4: thêm CFO), ngược lại `STANDARD`. Duyệt: kiểm lại, đóng chứng từ mở của nguồn, nguồn →
+   SWAPPED_OUT (giữ chỗ nguồn RELEASED), căn nguồn → AVAILABLE (từ HOLD) hoặc CANCELLED (từ BOOKED, chờ mở bán lại); giữ chỗ đích **tính lại từ
+   lúc duyệt** theo `SAL_HOLD_POLICY` (BQ-99); sự kiện `UnitSwap.Completed`. Từ chối / bỏ nháp: thả giữ chỗ đích (RELEASED, căn AVAILABLE).
+4. **Trong lúc có đề nghị mở**, giao dịch không đổi bằng đường khác: hủy giữ chỗ, đặt cọc ⇒ `SAL_OPEN_CHANGE_REQUEST`. Job hết hạn giữ chỗ
+   **bỏ qua** giữ chỗ nguồn/đích của đổi căn đang chờ duyệt (người duyệt quyết định); giữ chỗ của đổi căn nháp hết hạn ⇒ đề nghị CANCELLED (nếu
+   nguồn hết hạn thì thả luôn giữ chỗ đích).
+5. **Web:** thẻ "Đề nghị hủy / đổi căn" trên chi tiết giao dịch (lập, trình, bỏ; liên kết giao dịch nguồn/đích); duyệt trong hộp duyệt chung.
+**Lệch so với 06 §3.10 (có chủ ý).** Không nhận `penaltyAmount/refundAmount` từ client (máy chủ không có căn cứ tính – BQ-96); duyệt qua hộp
+duyệt thay cho `/approve|/reject`; thêm `/discard`; `POST /swaps` chưa nhận `quotationInput` (báo giá căn đích lập riêng); quyền xem
+`sal.cancellation.view`/`sal.swap.view`; chưa chuyển `payment=REFUND_PROCESSING` và yêu cầu hoàn tiền sang M12.
+**Chưa làm.** Hủy/đổi căn khi đã thu tiền (hoàn, phạt, chuyển tiền nội bộ), thanh lý sau hợp đồng (TERMINATED), chuyển nhượng, đổi khác dự án,
+nhắc cọc quá hạn.
+**Hệ quả.** Mọi đường ra khỏi một giao dịch đã đặt chỗ đều có người duyệt độc lập và để lại dấu vết; không có số tiền nào do người dùng gõ. Đảo
+ngược được: bảng mới, trigger thay bằng `CREATE OR ALTER`, một chuyển trạng thái mới (HOLD → SWAPPED_OUT).

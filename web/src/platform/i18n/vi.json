@@ -822,7 +822,10 @@
       "REFUND_PENDING": "Chờ hoàn",
       "REFUNDED": "Đã hoàn",
       "FORFEITED": "Mất cọc",
-      "QUEUED": "Đang xếp hàng"
+      "QUEUED": "Đang xếp hàng",
+      "APPROVED": "Đã duyệt",
+      "COMPLETED": "Hoàn tất",
+      "SWAPPED_OUT": "Đã đổi sang căn khác"
     },
     "statusLabel": "Trạng thái",
     "all": "Tất cả",
@@ -876,7 +879,8 @@
       "empty": "Chưa có giao dịch.",
       "changedAt": "Cập nhật trạng thái",
       "parties": "Các bên giao dịch",
-      "timeline": "Lịch sử trạng thái"
+      "timeline": "Lịch sử trạng thái",
+      "closeReason": "Lý do đóng giao dịch"
     },
     "quotation": {
       "list": "Báo giá",
@@ -915,6 +919,33 @@
       "empty": "Chưa có phiếu đặt cọc.",
       "overdue": "Quá hạn nộp",
       "hint": "Số tiền và các hạn theo SAL_DEPOSIT_POLICY đã duyệt; cổng mở bán phải ở mức Đặt cọc. Tiền nộp chỉ được ghi nhận qua thu tiền, không nhập tay tại đây."
+    },
+    "cancelType": {
+      "CUSTOMER_REQUEST": "Khách hàng yêu cầu",
+      "PAYMENT_DEFAULT": "Khách vi phạm thanh toán",
+      "DEVELOPER_DECISION": "Chủ đầu tư quyết định",
+      "OTHER": "Khác"
+    },
+    "request": {
+      "list": "Đề nghị hủy / đổi căn",
+      "empty": "Chưa có đề nghị hủy hay đổi căn.",
+      "submit": "Trình duyệt",
+      "discard": "Bỏ đề nghị",
+      "inboxHint": "Đề nghị được duyệt trong Hộp duyệt; người lập và người bán của giao dịch không tự duyệt."
+    },
+    "cancellation": {
+      "title": "Hủy giao dịch",
+      "create": "Đề nghị hủy giao dịch",
+      "type": "Loại hủy",
+      "saveDraft": "Lưu nháp",
+      "hint": "Số tiền đã thu do hệ thống lấy từ phân hệ thu tiền. Khi giao dịch đã thu tiền, việc hủy kèm hoàn tiền / phạt cọc chưa được hỗ trợ ở giai đoạn này. Sau khi duyệt, căn chuyển sang \"Đã hủy\" và chờ mở bán lại."
+    },
+    "swap": {
+      "title": "Đổi căn",
+      "create": "Đề nghị đổi căn",
+      "toProperty": "Căn đích",
+      "submitCreate": "Giữ căn đích và lập nháp",
+      "hint": "Căn đích được giữ ngay cho cùng khách hàng. Lập báo giá cho căn đích, khách chấp nhận, rồi trình duyệt đổi căn. Chỉ đổi trong cùng dự án và khi chưa thu tiền."
     }
   }
 }

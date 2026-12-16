@@ -663,7 +663,16 @@ acceptanceChannel: IN_PERSON|PORTAL|EMAIL|ZALO, evidenceDocumentId?}` · `POST /
 (`QUOTATION_DISCOUNT`, biến thể = cấp duyệt). Mã lỗi mới: `SAL_HOLD_LIMIT_EXCEEDED`, `SAL_HOLD_EXTENSION_NOT_ALLOWED`, `SAL_NOT_TRANSACTION_OWNER`,
 `SAL_TRANSACTION_NOT_ACTIVE`, `SAL_QUOTATION_EXPIRED`, `SAL_QUOTATION_ALREADY_ACCEPTED`, `SAL_QUOTATION_CUSTOMER_MISMATCH`, `SAL_NO_ACCEPTED_QUOTATION`,
 `SAL_DEPOSIT_EXCEEDS_POLICY`, `SAL_DEPOSIT_EXISTS`, `SAL_CUSTOMER_PROFILE_INCOMPLETE`, `SAL_FOREIGN_NOT_ELIGIBLE`, `SAL_SALES_GATE_CLOSED`.
-Chưa có: khóa idempotency, `/quotations/{id}/pdf`, hủy/đổi căn/chuyển nhượng, đại lý.
+Chưa có: khóa idempotency, `/quotations/{id}/pdf`, chuyển nhượng, đại lý.
+
+**Đã triển khai (sprint 11 – ADR-018).** `POST /cancellations {transactionId, cancelType: CUSTOMER_REQUEST|PAYMENT_DEFAULT|DEVELOPER_DECISION|OTHER,
+reason}` → DRAFT (chỉ BOOKED/DEPOSITED; `collectedAmount` máy chủ tính, > 0 ⇒ `SAL_CANCELLATION_REQUIRES_COLLECTION`) · `POST /cancellations/{id}/submit|discard
+{rowVersion, reason?}` (`sal.cancellation.create`) · `GET /cancellations?transactionId&status` · `GET /cancellations/{id}` (`sal.cancellation.view`) ·
+`POST /swaps {fromTransactionId, toPropertyId, reason}` → giao dịch đích HOLD + `UnitSwap DRAFT` (nguồn HOLD/BOOKED, chưa thu tiền, cùng dự án) ·
+`POST /swaps/{id}/submit|discard {rowVersion, reason?}` (trình cần báo giá căn đích đã chấp nhận) · `GET /swaps?transactionId&status` (nguồn hoặc
+đích) · `GET /swaps/{id}`. Duyệt: hộp duyệt workflow `TRANSACTION_CANCEL` (STANDARD/WITH_MONEY), `UNIT_SWAP` (STANDARD/LOWER_PRICE). Mã lỗi mới:
+`SAL_OPEN_CHANGE_REQUEST`, `SAL_CANCELLATION_EXISTS`, `SAL_CANCELLATION_REQUIRES_COLLECTION`, `SAL_SWAP_EXISTS`, `SAL_SWAP_REQUIRES_COLLECTION`,
+`SAL_SWAP_OTHER_PROJECT`, `WF_SELF_APPROVAL`. Chưa có: hoàn/phạt/chuyển tiền (M12), thanh lý sau HĐ, chuyển nhượng.
 
 ### 3.11. Hợp đồng – `/api/v1/ctr` (M11, E3)
 

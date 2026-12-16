@@ -97,10 +97,12 @@ public sealed class SalesTests(SqlFixture db)
         db.AsTenantAdminAsync(tenantId, [le], c => c.ExecuteAsync("UPDATE prj.Subdivision SET SalesGateLevel = @level WHERE Id = @subdivisionId",
             new { level, subdivisionId }));
 
-    [SkippableFact]
-    public async Task Holds_quotations_and_deposits_follow_the_rules_and_the_database_serialises_the_property()
+    private sealed record Arranged(TenantScenario T, long TenantId, ApiUser Pm, ApiUser Director, ApiUser Sales, ApiUser Sales2, ApiUser Maker,
+        ApiUser Approver, long Project, long Tower, List<long> Units, long PlanId, long CustA, long CustB);
+
+    /// <summary>Tenant, roles, workflow definitions, released and priced units, an approved payment plan and two customers.</summary>
+    private async Task<Arranged> ArrangeAsync(int unitCount)
     {
-        Skip.IfNot(db.Available, Skip_);
         var t = await TenantScenario.CreateAsync(db, Api);
         var admin = t.Admin;
         var tenantId = await TenantIdAsync(t.Code);
@@ -110,17 +112,20 @@ public sealed class SalesTests(SqlFixture db)
             "prop.property.release", "prop.salespolicy.view", "prop.salespolicy.manage", "prop.paymentplan.view", "prop.paymentplan.manage");
         var directorRole = await RoleAsync(t, "SALES_DIRECTOR", "prj.project.view", "prop.pricelist.view", "prop.pricelist.unreleased.view",
             "prop.pricelist.approve", "prop.salespolicy.view", "prop.salespolicy.approve", "prop.paymentplan.view", "prop.paymentplan.approve",
-            "sal.transaction.view", "sal.quotation.view", "sal.quotation.approve", "sal.hold.release");
+            "sal.transaction.view", "sal.quotation.view", "sal.quotation.approve", "sal.hold.release", "sal.cancellation.view",
+            "sal.cancellation.approve", "sal.swap.view", "sal.swap.approve");
         var salesRole = await RoleAsync(t, "SALES", "prj.project.view", "prop.property.view", "crm.customer.view", "crm.customer.create",
             "crm.consent.view", "crm.consent.manage", "sal.transaction.view", "sal.transaction.hold", "sal.hold.extend", "sal.transaction.party.manage",
-            "sal.quotation.view", "sal.quotation.create", "sal.quotation.accept", "sal.deposit.view", "sal.deposit.create");
+            "sal.quotation.view", "sal.quotation.create", "sal.quotation.accept", "sal.deposit.view", "sal.deposit.create",
+            "sal.cancellation.view", "sal.cancellation.create", "sal.swap.view", "sal.swap.create");
         foreach (var (code, variant, wfType, role) in new[]
                  {
                      ("RULE_SAL", (string?)"SALES", "BUSINESS_RULE", t.ApproverRoleId), ("RULE_CRM", "CRM", "BUSINESS_RULE", t.ApproverRoleId),
                      ("RULE_COL", "COLLECTION", "BUSINESS_RULE", t.ApproverRoleId), ("RULE_TAX", "TAX", "BUSINESS_RULE", t.ApproverRoleId),
                      ("RULE_PROP", "PROPERTY", "BUSINESS_RULE", t.ApproverRoleId), ("PRICE", null, "PRICE_LIST", directorRole),
                      ("POLICY", null, "SALES_POLICY", directorRole), ("PLAN", null, "PAYMENT_PLAN_TEMPLATE", directorRole),
-                     ("QDISC", "SALES_DIRECTOR", "QUOTATION_DISCOUNT", directorRole),
+                     ("QDISC", "SALES_DIRECTOR", "QUOTATION_DISCOUNT", directorRole), ("TXCANCEL", null, "TRANSACTION_CANCEL", directorRole),
+                     ("SWAP", "STANDARD", "UNIT_SWAP", directorRole), ("SWAP_LOW", "LOWER_PRICE", "UNIT_SWAP", directorRole),
                  })
             await TenantScenario.Ok(admin.Post("/api/v1/wf/definitions", new { workflowCode = code, workflowName = code, documentType = wfType, variant,
                 priority = 0, steps = new[] { new { stepNo = 1, stepName = "Duyệt", approvalMode = "ANY", approverType = "ROLE", approverRoleId = role } } }),
@@ -142,10 +147,9 @@ public sealed class SalesTests(SqlFixture db)
         var type = (await TenantScenario.Ok(pm.Post("/api/v1/prop/property-types", new { typeCode = "APT", typeName = "Căn hộ", category = "APARTMENT",
             defaultAreaBasis = "NET" }), Created)).Id;
         var units = new List<long>();
-        foreach (var no in new[] { "01", "02", "03" })
+        foreach (var no in Enumerable.Range(1, unitCount).Select(i => i.ToString("00")))
             units.Add((await TenantScenario.Ok(pm.Post("/api/v1/prop/properties", new { projectId = project, subdivisionId = tower, propertyTypeId = type,
                 propertyCode = $"A-12{no}", floorNo = "12", unitNo = no, netAreaM2 = 75.5m }), Created)).Id);
-        var (p1, p2, p3) = (units[0], units[1], units[2]);
 
         await ApproveRuleAsync(maker, approver, t, "TAX_VAT", new { ratePct = 10, landDeductionMethod = "PER_LINE_INPUT", invoiceTiming = "ON_COLLECTION" });
         await ApproveRuleAsync(maker, approver, t, "MAINTENANCE_FUND", new { pctOfPriceExVat = 2, collectedAtInstallment = "HANDOVER" });
@@ -190,6 +194,15 @@ public sealed class SalesTests(SqlFixture db)
         };
         var custA = (await TenantScenario.Ok(sales.Post("/api/v1/crm/customers", Customer("Nguyễn Văn An", "079085000111", "0912000111")), Created)).Id;
         var custB = (await TenantScenario.Ok(sales2.Post("/api/v1/crm/customers", Customer("Trần Thị Bình", "079085000222", "0912000222")), Created)).Id;
+        return new Arranged(t, tenantId, pm, director, sales, sales2, maker, approver, project, tower, units, plan.Id, custA, custB);
+    }
+
+    [SkippableFact]
+    public async Task Holds_quotations_and_deposits_follow_the_rules_and_the_database_serialises_the_property()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var (t, tenantId, pm, director, sales, sales2, maker, approver, project, tower, units, planId, custA, custB) = await ArrangeAsync(3);
+        var (p1, p2, p3) = (units[0], units[1], units[2]);
 
         // ------------------------------------------------------------------ holds
         var holdP1 = new { propertyId = p1, customerId = custA, salesChannel = "DIRECT" };
@@ -248,7 +261,7 @@ public sealed class SalesTests(SqlFixture db)
 
         // ------------------------------------------------------------------ quotations
         var txId = h1.Data.GetProperty("transactionId").GetInt64();
-        var quoteInput = new { propertyId = p1, paymentPlanTemplateId = plan.Id, customerId = custA, transactionId = txId };
+        var quoteInput = new { propertyId = p1, paymentPlanTemplateId = planId, customerId = custA, transactionId = txId };
         var preview = await TenantScenario.Ok(sales.Post("/api/v1/sal/quotations/calculate", quoteInput), Ok);
         Assert.NotEmpty(preview.Data.GetProperty("warnings").EnumerateArray());   // validity and discount rules not configured yet
         Assert.Equal(4_178_000_000m, preview.Data.GetProperty("pricing").GetProperty("totalPrice").GetDecimal());
@@ -366,5 +379,175 @@ public sealed class SalesTests(SqlFixture db)
         Assert.True(events.Count(e => e == "Transaction.StatusChanged") >= 6);
         Assert.Equal(1, await sys.ExecuteScalarAsync<int>(
             "SELECT COUNT(*) FROM core.BusinessRuleEvaluation WHERE EntityType = 'sal.Deposit' AND EntityId = @Id", new { deposit.Id }));
+    }
+
+    [SkippableFact]
+    public async Task Cancellation_and_unit_swap_go_through_approval_and_close_the_old_deal()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var (t, tenantId, pm, director, sales, sales2, maker, approver, _, tower, units, planId, custA, custB) = await ArrangeAsync(4);
+        var (p1, p2, p3, p4) = (units[0], units[1], units[2], units[3]);
+        await ApproveRuleAsync(maker, approver, t, "SAL_HOLD_POLICY", new { durationHours = 24, maxActivePerSale = 2, allowMoney = false,
+            queueEnabled = false, extensionHours = 12, maxExtensions = 1 });
+        await ApproveRuleAsync(maker, approver, t, "SAL_QUOTATION_POLICY", new { validityHours = 72 });
+        await ApproveRuleAsync(maker, approver, t, "SAL_DISCOUNT_APPROVAL", new { tiers = new object[] { new { maxPct = 2, approverRole = "NONE" } } });
+        await ApproveRuleAsync(maker, approver, t, "SAL_DEPOSIT_POLICY", new { basis = "NET_PRICE_EX_VAT", maxPctOfPrice = 10, daysToPay = 7,
+            daysToSignContract = 30, requireVerifiedIdentity = false });
+        await SetGateAsync(tenantId, t.LegalEntityId, tower, "DEPOSIT");
+        string SalesStatusOf(ApiUser.Result r) => r.Data.GetProperty("statuses").GetProperty("sales").GetString()!;
+        async Task<string> PropertyStatus(long p) => SalesStatusOf(await TenantScenario.Ok(pm.Get($"/api/v1/prop/properties/{p}"), Ok));
+        async Task<ApiUser.Result> AcceptedQuotation(ApiUser who, long propertyId, long customerId, long transactionId)
+        {
+            var q = await TenantScenario.Ok(who.Post("/api/v1/sal/quotations", new { propertyId, paymentPlanTemplateId = planId, customerId, transactionId }), Created);
+            var issued = await TenantScenario.Ok(who.Post($"/api/v1/sal/quotations/{q.Id}/issue", new { rowVersion = Rv(q) }), Ok);
+            return await TenantScenario.Ok(who.Post($"/api/v1/sal/quotations/{q.Id}/accept", new { rowVersion = Rv(issued), acceptanceChannel = "IN_PERSON" }), Ok);
+        }
+
+        // ------------------------------------------------------------------ a booked deal on P1
+        var h1 = await TenantScenario.Ok(sales.Post("/api/v1/sal/holds", new { propertyId = p1, customerId = custA }), Created);
+        var tx1 = h1.Data.GetProperty("transactionId").GetInt64();
+        Assert.Equal("INVALID_TRANSITION", (await sales.Post("/api/v1/sal/cancellations",
+            new { transactionId = tx1, cancelType = "CUSTOMER_REQUEST", reason = "Khách đổi ý" })).ErrorCode);   // a hold is released, not cancelled
+        await AcceptedQuotation(sales, p1, custA, tx1);
+        await sales.StepUp(TenantScenario.NewPassword);
+        var deposit = await TenantScenario.Ok(sales.Post("/api/v1/sal/deposits", new { transactionId = tx1, amount = 300_000_000m,
+            dueDate = BusinessToday.AddDays(3).ToString("yyyy-MM-dd"), signContractBy = BusinessToday.AddDays(20).ToString("yyyy-MM-dd") }), Created);
+
+        // ------------------------------------------------------------------ cancellation: draft, discard, again, approve
+        var cancelBody = new { transactionId = tx1, cancelType = "CUSTOMER_REQUEST", reason = "Khách không thu xếp được tài chính" };
+        Assert.Equal("VALIDATION_ERROR", (await sales.Post("/api/v1/sal/cancellations", cancelBody with { cancelType = "WHATEVER" })).ErrorCode);
+        var c1 = await TenantScenario.Ok(sales.Post("/api/v1/sal/cancellations", cancelBody), Created);
+        Assert.Equal("DRAFT", Status(c1));
+        Assert.StartsWith("HG", c1.Data.GetProperty("cancellationNo").GetString());
+        Assert.Equal(0m, c1.Data.GetProperty("collectedAmount").GetDecimal());
+        Assert.Equal("BOOKED", c1.Data.GetProperty("fromStatus").GetString());
+        Assert.Equal("SAL_OPEN_CHANGE_REQUEST", (await sales.Post("/api/v1/sal/cancellations", cancelBody)).ErrorCode);
+        Assert.Equal("SAL_OPEN_CHANGE_REQUEST", (await sales.Post("/api/v1/sal/swaps",
+            new { fromTransactionId = tx1, toPropertyId = p4, reason = "Khách muốn căn góc" })).ErrorCode);
+        var discarded = await TenantScenario.Ok(sales.Post($"/api/v1/sal/cancellations/{c1.Id}/discard", new { rowVersion = Rv(c1), reason = "Khách ở lại" }), Ok);
+        Assert.Equal("CANCELLED", Status(discarded));
+
+        var c2 = await TenantScenario.Ok(sales.Post("/api/v1/sal/cancellations", cancelBody), Created);
+        var c2Pending = await TenantScenario.Ok(sales.Post($"/api/v1/sal/cancellations/{c2.Id}/submit", new { rowVersion = Rv(c2) }), Ok);
+        Assert.Equal("PENDING_APPROVAL", Status(c2Pending));
+        Assert.Equal("BOOKED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx1}"), Ok)));   // nothing changes before approval
+        await TenantScenario.Ok(ActAsync(director, "TRANSACTION_CANCEL", c2.Id, "APPROVE", "Đồng ý hủy"), Ok);
+        var c2Done = await TenantScenario.Ok(sales.Get($"/api/v1/sal/cancellations/{c2.Id}"), Ok);
+        Assert.Equal("COMPLETED", Status(c2Done));
+        Assert.NotEqual(JsonValueKind.Null, c2Done.Data.GetProperty("approvedBy").ValueKind);
+        var tx1Closed = await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx1}"), Ok);
+        Assert.Equal("CANCELLED", Status(tx1Closed));
+        Assert.False(tx1Closed.Data.GetProperty("isActive").GetBoolean());
+        Assert.Equal("CANCELLED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/deposits/{deposit.Id}"), Ok)));
+        Assert.Equal("CANCELLED", await PropertyStatus(p1));   // waits for re-release by M06
+        Assert.Single((await TenantScenario.Ok(sales.Get($"/api/v1/sal/cancellations?transactionId={tx1}&status=COMPLETED"), Ok)).Data
+            .GetProperty("items").EnumerateArray());
+
+        // ------------------------------------------------------------------ unit swap of a held deal P2 → P3 (approved)
+        var h2 = await TenantScenario.Ok(sales2.Post("/api/v1/sal/holds", new { propertyId = p2, customerId = custB }), Created);
+        var tx2 = h2.Data.GetProperty("transactionId").GetInt64();
+        Assert.Equal("SAL_PROPERTY_NOT_AVAILABLE", (await sales2.Post("/api/v1/sal/swaps",
+            new { fromTransactionId = tx2, toPropertyId = p1, reason = "Khách muốn đổi căn" })).ErrorCode);   // P1 is CANCELLED, not on sale
+        var w1 = await TenantScenario.Ok(sales2.Post("/api/v1/sal/swaps", new { fromTransactionId = tx2, toPropertyId = p3, reason = "Khách muốn tầng cao" }),
+            Created);
+        Assert.Equal("DRAFT", Status(w1));
+        Assert.StartsWith("DCN", w1.Data.GetProperty("swapNo").GetString());
+        var tx3 = w1.Data.GetProperty("toTransactionId").GetInt64();
+        Assert.Equal("HOLD", await PropertyStatus(p3));
+        var tx3Dto = await TenantScenario.Ok(sales2.Get($"/api/v1/sal/transactions/{tx3}"), Ok);
+        Assert.Equal("HOLD", Status(tx3Dto));
+        Assert.Equal(custB, tx3Dto.Data.GetProperty("primaryCustomerId").GetInt64());
+        Assert.Equal("SAL_NO_ACCEPTED_QUOTATION", (await sales2.Post($"/api/v1/sal/swaps/{w1.Id}/submit", new { rowVersion = Rv(w1) })).ErrorCode);
+        Assert.Equal("SAL_OPEN_CHANGE_REQUEST", (await sales2.Post($"/api/v1/sal/holds/{h2.Id}/release",
+            new { rowVersion = Rv(h2), reason = "Khách đổi ý" })).ErrorCode);
+        await AcceptedQuotation(sales2, p3, custB, tx3);
+        var w1Fresh = await TenantScenario.Ok(sales2.Get($"/api/v1/sal/swaps/{w1.Id}"), Ok);
+        var w1Pending = await TenantScenario.Ok(sales2.Post($"/api/v1/sal/swaps/{w1.Id}/submit", new { rowVersion = Rv(w1Fresh) }), Ok);
+        Assert.Equal("PENDING_APPROVAL", Status(w1Pending));
+        Assert.Equal("STANDARD", w1Pending.Data.GetProperty("approvalVariant").GetString());
+
+        // Holds under review do not expire: the approval decides.
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteAsync("""
+            UPDATE sal.Hold SET HeldAt = DATEADD(HOUR, -30, SYSUTCDATETIME()), ExpiresAt = DATEADD(MINUTE, -1, SYSUTCDATETIME())
+            WHERE TransactionId IN (@tx2, @tx3);
+            """, new { tx2, tx3 }));
+        await using (var worker = Worker())
+            await worker.GetRequiredService<ScheduledJobRunner>().RunNowAsync(HoldExpiryJob.JobId);
+        Assert.Equal("HOLD", Status(await TenantScenario.Ok(sales2.Get($"/api/v1/sal/transactions/{tx3}"), Ok)));
+        Assert.Equal("HOLD", Status(await TenantScenario.Ok(sales2.Get($"/api/v1/sal/transactions/{tx2}"), Ok)));
+
+        await TenantScenario.Ok(ActAsync(director, "UNIT_SWAP", w1.Id, "APPROVE", "Đồng ý đổi căn"), Ok);
+        Assert.Equal("APPROVED", Status(await TenantScenario.Ok(sales2.Get($"/api/v1/sal/swaps/{w1.Id}"), Ok)));
+        var tx2Closed = await TenantScenario.Ok(sales2.Get($"/api/v1/sal/transactions/{tx2}"), Ok);
+        Assert.Equal("SWAPPED_OUT", Status(tx2Closed));
+        Assert.False(tx2Closed.Data.GetProperty("isActive").GetBoolean());
+        Assert.Equal("RELEASED", Status(await TenantScenario.Ok(sales2.Get($"/api/v1/sal/holds/{h2.Id}"), Ok)));
+        Assert.Equal("AVAILABLE", await PropertyStatus(p2));
+        Assert.Equal("HOLD", await PropertyStatus(p3));
+        var h3 = (await TenantScenario.Ok(sales2.Get($"/api/v1/sal/holds?status=ACTIVE&mine=true"), Ok)).Data.GetProperty("items").EnumerateArray()
+            .Single(x => x.GetProperty("transactionId").GetInt64() == tx3);
+        Assert.True(h3.GetProperty("expiresAt").GetDateTime() > DateTime.UtcNow.AddHours(23));   // restarted for the policy's duration
+
+        // ------------------------------------------------------------------ swap P2 → P4: discard, expiry of a draft, rejection
+        var h2b = await TenantScenario.Ok(sales.Post("/api/v1/sal/holds", new { propertyId = p2, customerId = custA }), Created);
+        var tx2b = h2b.Data.GetProperty("transactionId").GetInt64();
+        var swapBody = new { fromTransactionId = tx2b, toPropertyId = p4, reason = "Khách muốn căn góc" };
+        var w2 = await TenantScenario.Ok(sales.Post("/api/v1/sal/swaps", swapBody), Created);
+        Assert.Equal("HOLD", await PropertyStatus(p4));
+        Assert.Equal("CANCELLED", Status(await TenantScenario.Ok(sales.Post($"/api/v1/sal/swaps/{w2.Id}/discard",
+            new { rowVersion = Rv(w2), reason = "Khách giữ căn cũ" }), Ok)));
+        Assert.Equal("AVAILABLE", await PropertyStatus(p4));
+        Assert.Equal("RELEASED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{w2.Data.GetProperty("toTransactionId").GetInt64()}"), Ok)));
+
+        var w3 = await TenantScenario.Ok(sales.Post("/api/v1/sal/swaps", swapBody), Created);
+        var tx4 = w3.Data.GetProperty("toTransactionId").GetInt64();
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteAsync("""
+            UPDATE sal.Hold SET HeldAt = DATEADD(HOUR, -30, SYSUTCDATETIME()), ExpiresAt = DATEADD(MINUTE, -1, SYSUTCDATETIME()) WHERE TransactionId = @tx4;
+            """, new { tx4 }));
+        await using (var worker = Worker())
+            Assert.Contains("expired=1", await worker.GetRequiredService<ScheduledJobRunner>().RunNowAsync(HoldExpiryJob.JobId));
+        Assert.Equal("CANCELLED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/swaps/{w3.Id}"), Ok)));
+        Assert.Equal("EXPIRED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx4}"), Ok)));
+        Assert.Equal("HOLD", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx2b}"), Ok)));   // the source is untouched
+
+        var w4 = await TenantScenario.Ok(sales.Post("/api/v1/sal/swaps", swapBody), Created);
+        var tx5 = w4.Data.GetProperty("toTransactionId").GetInt64();
+        await AcceptedQuotation(sales, p4, custA, tx5);
+        await TenantScenario.Ok(sales.Post($"/api/v1/sal/swaps/{w4.Id}/submit",
+            new { rowVersion = Rv(await TenantScenario.Ok(sales.Get($"/api/v1/sal/swaps/{w4.Id}"), Ok)) }), Ok);
+        await TenantScenario.Ok(ActAsync(director, "UNIT_SWAP", w4.Id, "REJECT", "Không đủ điều kiện"), Ok);
+        var w4Rejected = await TenantScenario.Ok(sales.Get($"/api/v1/sal/swaps/{w4.Id}"), Ok);
+        Assert.Equal("REJECTED", Status(w4Rejected));
+        Assert.Equal("RELEASED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx5}"), Ok)));
+        Assert.Equal("AVAILABLE", await PropertyStatus(p4));
+        Assert.Equal("HOLD", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx2b}"), Ok)));
+
+        // ------------------------------------------------------------------ guards below the application
+        await using (var rt = new SqlConnection(db.RuntimeConnectionString))
+        {
+            await rt.OpenAsync();
+            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+                new { tenantId, le = t.LegalEntityId.ToString() });
+            var e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.Cancellation SET Status = 'DRAFT' WHERE Id = @Id", new { c2.Id }));
+            Assert.Equal(51087, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.Cancellation SET Reason = N'Lý do khác' WHERE Id = @Id", new { c2.Id }));
+            Assert.Equal(51088, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.Cancellation SET RefundAmount = 1 WHERE Id = @Id", new { c2.Id }));
+            Assert.Equal(230, e.Number);   // money comes from collections only
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.UnitSwap SET Status = 'DRAFT' WHERE Id = @Id", new { w1.Id }));
+            Assert.Equal(51089, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("DELETE FROM sal.UnitSwap WHERE Id = @Id", new { w1.Id }));
+            Assert.Equal(229, e.Number);
+            e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.[Transaction] SET Status = 'CONTRACT_SIGNED' WHERE Id = @tx2b", new { tx2b }));
+            Assert.Equal(51080, e.Number);
+        }
+
+        await using var sys = new SqlConnection(db.SystemConnectionString);
+        await sys.OpenAsync();
+        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType IN " +
+            "('Transaction.Cancelled', 'UnitSwap.Completed')", new { tenantId })).ToList();
+        Assert.Equal(1, events.Count(e => e == "Transaction.Cancelled"));
+        Assert.Equal(1, events.Count(e => e == "UnitSwap.Completed"));
     }
 }

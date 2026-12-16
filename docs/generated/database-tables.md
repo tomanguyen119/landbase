@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 76 bảng · 351 khóa ngoại · 230 unique/index · 302 CHECK · 69 bảng có RLS
+**Tổng quan:** 78 bảng · 365 khóa ngoại · 242 unique/index · 319 CHECK · 71 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1780,7 +1780,7 @@ Cặp nghi trùng chờ người xử lý (không tự gộp). RLS: tenant.
 
 **Check:** `LeftId < RightId`; `Score >= 0 AND Score <= 100`
 
-## `sal` – Bán hàng (lát cắt 2): giao dịch, bên mua, giữ chỗ, báo giá (máy tính M06), đặt cọc (đợt E2)
+## `sal` – Bán hàng (lát cắt 2–3): giao dịch, bên mua, giữ chỗ, báo giá (máy tính M06), đặt cọc, hủy, đổi căn (đợt E2)
 
 ### `sal.Transaction` <sub>biz</sub>
 Giao dịch bán một sản phẩm (ADR-004): tối đa một giao dịch đang hiệu lực trên một căn (unique lọc IsActive). RLS: tenant + pháp nhân.
@@ -2004,3 +2004,74 @@ Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do b�
 **Unique:** (TenantId, DepositNo); (TransactionId) WHERE Status IN ('PENDING_PAYMENT','PAID') AND IsDeleted = 0
 
 **Check:** `Amount > 0`; `PaidAmount >= 0`; `PaidAmount <= Amount`; `SignContractBy >= DueDate`
+
+### `sal.Cancellation` <sub>biz</sub>
+Đề nghị hủy giao dịch trước hợp đồng; duyệt qua workflow TRANSACTION_CANCEL. Số đã thu lấy từ chứng từ (không nhập tay); hoàn tiền thực hiện ở M12. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| CancellationNo | nvarchar(50) |  |  |  |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| CancelType | nvarchar(30) |  |  | CUSTOMER_REQUEST · PAYMENT_DEFAULT · DEVELOPER_DECISION · OTHER |
+| Reason | nvarchar(2000) |  |  |  |
+| FromStatus | nvarchar(50) |  |  |  |
+| CollectedAmount | decimal(19,4) |  | 0 |  |
+| PenaltyAmount | decimal(19,4) |  | 0 |  |
+| RefundAmount | decimal(19,4) |  | 0 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · REJECTED · CANCELLED · COMPLETED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  |  |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| CompletedAt | datetime2(3) | ✓ |  |  |
+| DiscardReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, CancellationNo); (TransactionId) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0
+
+**Check:** `CollectedAmount >= 0`; `PenaltyAmount >= 0`; `RefundAmount >= 0`; `PenaltyAmount + RefundAmount <= CollectedAmount`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('APPROVED','COMPLETED') OR ApprovedAt IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`
+
+### `sal.UnitSwap` <sub>biz</sub>
+Đổi căn trước hợp đồng: giao dịch đích giữ căn mới trong lúc duyệt (workflow UNIT_SWAP); duyệt ⇒ giao dịch nguồn SWAPPED_OUT. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| SwapNo | nvarchar(50) |  |  |  |
+| FromTransactionId | bigint |  |  | → `sal.Transaction` |
+| ToTransactionId | bigint |  |  | → `sal.Transaction` |
+| FromPropertyId | bigint |  |  | → `prop.Property` |
+| ToPropertyId | bigint |  |  | → `prop.Property` |
+| Reason | nvarchar(2000) |  |  |  |
+| FromStatus | nvarchar(50) |  |  |  |
+| FromTotalPrice | decimal(19,4) | ✓ |  |  |
+| ToQuotationId | bigint | ✓ |  | → `sal.Quotation` |
+| ToTotalPrice | decimal(19,4) | ✓ |  |  |
+| TransferredAmount | decimal(19,4) |  | 0 |  |
+| ApprovalVariant | nvarchar(50) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · REJECTED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  |  |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| DiscardReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, SwapNo); (ToTransactionId); (FromTransactionId) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0
+
+**Check:** `FromTransactionId <> ToTransactionId`; `FromPropertyId <> ToPropertyId`; `TransferredAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR ApprovedAt IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR ToQuotationId IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`

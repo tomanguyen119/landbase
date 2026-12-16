@@ -2,7 +2,7 @@ using LandBase.Modules.Sales;
 
 namespace LandBase.Api;
 
-/// <summary>/api/v1/sal – holds, transactions, quotations, deposits (06 §3.10, ADR-017).</summary>
+/// <summary>/api/v1/sal – holds, transactions, quotations, deposits (06 §3.10, ADR-017), cancellations and unit swaps (ADR-018).</summary>
 internal static class SalesEndpoints
 {
     public static void Map(WebApplication app)
@@ -61,5 +61,33 @@ internal static class SalesEndpoints
             var d = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/deposits/{d.Id}", d);
         });
+
+        g.MapGet("/cancellations", async (long? transactionId, string? status, int? page, int? pageSize, HttpContext http, CancellationService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new CancellationListQuery(transactionId, status, page ?? 1, pageSize ?? 20), http.RequestAborted)));
+        g.MapGet("/cancellations/{id:long}", async (long id, HttpContext http, CancellationService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/cancellations", async (CancellationRequest body, HttpContext http, CancellationService svc) =>
+        {
+            var c = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/sal/cancellations/{c.Id}", c);
+        });
+        g.MapPost("/cancellations/{id:long}/submit", async (long id, CancellationActionRequest body, HttpContext http, CancellationService svc) =>
+            Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
+        g.MapPost("/cancellations/{id:long}/discard", async (long id, CancellationActionRequest body, HttpContext http, CancellationService svc) =>
+            Envelope.Ok(http, await svc.DiscardAsync(id, body, http.RequestAborted)));
+
+        g.MapGet("/swaps", async (long? transactionId, string? status, int? page, int? pageSize, HttpContext http, SwapService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new SwapListQuery(transactionId, status, page ?? 1, pageSize ?? 20), http.RequestAborted)));
+        g.MapGet("/swaps/{id:long}", async (long id, HttpContext http, SwapService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/swaps", async (SwapRequest body, HttpContext http, SwapService svc) =>
+        {
+            var w = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/sal/swaps/{w.Id}", w);
+        });
+        g.MapPost("/swaps/{id:long}/submit", async (long id, SwapActionRequest body, HttpContext http, SwapService svc) =>
+            Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
+        g.MapPost("/swaps/{id:long}/discard", async (long id, SwapActionRequest body, HttpContext http, SwapService svc) =>
+            Envelope.Ok(http, await svc.DiscardAsync(id, body, http.RequestAborted)));
     }
 }
