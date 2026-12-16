@@ -578,3 +578,256 @@ CREATE TABLE [doc].[DocumentVersion] (
     CONSTRAINT [CK_doc_DocumentVersion_2] CHECK (VersionNo > 0)
 );
 GO
+IF OBJECT_ID(N'ai.Setting', N'U') IS NULL
+CREATE TABLE [ai].[Setting] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_Setting] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [AiEnabled] bit NOT NULL CONSTRAINT [DF_ai_Setting_AiEnabled] DEFAULT (0),
+    [DisabledReason] nvarchar(500) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_Setting_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_Setting_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
+);
+GO
+IF OBJECT_ID(N'ai.Provider', N'U') IS NULL
+CREATE TABLE [ai].[Provider] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_Provider] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ProviderCode] nvarchar(30) NOT NULL,
+    [DisplayName] nvarchar(255) NOT NULL,
+    [BaseUrl] nvarchar(500) NULL,
+    [ApiKeySecretName] nvarchar(100) NOT NULL,
+    [DataResidency] nvarchar(30) NOT NULL,
+    [IsActive] bit NOT NULL CONSTRAINT [DF_ai_Provider_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_Provider_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_Provider_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_Provider_ProviderCode] CHECK ([ProviderCode] IN (N'ANTHROPIC')),
+    CONSTRAINT [CK_ai_Provider_DataResidency] CHECK ([DataResidency] IN (N'VN', N'FOREIGN', N'SELF_HOSTED'))
+);
+GO
+IF OBJECT_ID(N'ai.ModelCatalog', N'U') IS NULL
+CREATE TABLE [ai].[ModelCatalog] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_ModelCatalog] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ProviderId] bigint NOT NULL,
+    [ModelKey] nvarchar(100) NOT NULL,
+    [DisplayName] nvarchar(255) NOT NULL,
+    [CapabilitiesJson] nvarchar(max) NOT NULL,
+    [MaxOutputTokens] int NOT NULL,
+    [InputCostPerMTok] decimal(19,4) NOT NULL,
+    [OutputCostPerMTok] decimal(19,4) NOT NULL,
+    [CacheReadCostPerMTok] decimal(19,4) NULL,
+    [CacheWriteCostPerMTok] decimal(19,4) NULL,
+    [BillingCurrency] nvarchar(3) NOT NULL CONSTRAINT [DF_ai_ModelCatalog_BillingCurrency] DEFAULT ('USD'),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_ModelCatalog_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_ModelCatalog_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_ModelCatalog_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_ModelCatalog_Status] CHECK ([Status] IN (N'ACTIVE', N'RETIRED')),
+    CONSTRAINT [CK_ai_ModelCatalog_CapabilitiesJson_json] CHECK (ISJSON([CapabilitiesJson]) = 1),
+    CONSTRAINT [CK_ai_ModelCatalog_1] CHECK (MaxOutputTokens > 0),
+    CONSTRAINT [CK_ai_ModelCatalog_2] CHECK (InputCostPerMTok >= 0),
+    CONSTRAINT [CK_ai_ModelCatalog_3] CHECK (OutputCostPerMTok >= 0)
+);
+GO
+IF OBJECT_ID(N'ai.ModelProfile', N'U') IS NULL
+CREATE TABLE [ai].[ModelProfile] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_ModelProfile] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ProfileCode] nvarchar(50) NOT NULL,
+    [PrimaryModelId] bigint NOT NULL,
+    [Effort] nvarchar(30) NULL,
+    [MaxOutputTokens] int NOT NULL,
+    [TimeoutSeconds] int NOT NULL CONSTRAINT [DF_ai_ModelProfile_TimeoutSeconds] DEFAULT (60),
+    [MaxDataClass] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_ModelProfile_MaxDataClass] DEFAULT ('INTERNAL'),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_ModelProfile_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_ModelProfile_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_ModelProfile_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_ModelProfile_Effort] CHECK ([Effort] IN (N'low', N'medium', N'high', N'xhigh', N'max')),
+    CONSTRAINT [CK_ai_ModelProfile_MaxDataClass] CHECK ([MaxDataClass] IN (N'PUBLIC', N'INTERNAL', N'CONFIDENTIAL', N'SECRET')),
+    CONSTRAINT [CK_ai_ModelProfile_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE')),
+    CONSTRAINT [CK_ai_ModelProfile_1] CHECK (MaxOutputTokens > 0),
+    CONSTRAINT [CK_ai_ModelProfile_2] CHECK (TimeoutSeconds BETWEEN 5 AND 600)
+);
+GO
+IF OBJECT_ID(N'ai.ModelProfileFallback', N'U') IS NULL
+CREATE TABLE [ai].[ModelProfileFallback] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_ModelProfileFallback] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ProfileId] bigint NOT NULL,
+    [SeqNo] smallint NOT NULL,
+    [ModelId] bigint NOT NULL,
+    [OnConditions] nvarchar(200) NOT NULL CONSTRAINT [DF_ai_ModelProfileFallback_OnConditions] DEFAULT ('TRANSIENT,RATE_LIMIT,REFUSAL'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_ModelProfileFallback_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_ModelProfileFallback_1] CHECK (SeqNo > 0)
+);
+GO
+IF OBJECT_ID(N'ai.DataPolicy', N'U') IS NULL
+CREATE TABLE [ai].[DataPolicy] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_DataPolicy] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DataClass] nvarchar(30) NOT NULL,
+    [AllowedResidency] nvarchar(100) NOT NULL,
+    [PiiHandling] nvarchar(30) NOT NULL,
+    [ContentLogging] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_DataPolicy_ContentLogging] DEFAULT ('REDACTED'),
+    [ConversationRetentionDays] int NOT NULL CONSTRAINT [DF_ai_DataPolicy_ConversationRetentionDays] DEFAULT (365),
+    [Note] nvarchar(1000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_DataPolicy_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_DataPolicy_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_DataPolicy_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_DataPolicy_DataClass] CHECK ([DataClass] IN (N'PUBLIC', N'INTERNAL', N'CONFIDENTIAL', N'SECRET')),
+    CONSTRAINT [CK_ai_DataPolicy_PiiHandling] CHECK ([PiiHandling] IN (N'BLOCK', N'REDACT', N'ALLOW')),
+    CONSTRAINT [CK_ai_DataPolicy_ContentLogging] CHECK ([ContentLogging] IN (N'NONE', N'REDACTED', N'FULL')),
+    CONSTRAINT [CK_ai_DataPolicy_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'REJECTED', N'RETIRED')),
+    CONSTRAINT [CK_ai_DataPolicy_1] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_ai_DataPolicy_2] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_ai_DataPolicy_3] CHECK (ConversationRetentionDays BETWEEN 1 AND 3650)
+);
+GO
+IF OBJECT_ID(N'ai.UsageBudget', N'U') IS NULL
+CREATE TABLE [ai].[UsageBudget] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_UsageBudget] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [PeriodMonth] nvarchar(7) NOT NULL,
+    [CostLimit] decimal(19,4) NOT NULL,
+    [UsedCost] decimal(19,4) NOT NULL CONSTRAINT [DF_ai_UsageBudget_UsedCost] DEFAULT (0),
+    [ReservedCost] decimal(19,4) NOT NULL CONSTRAINT [DF_ai_UsageBudget_ReservedCost] DEFAULT (0),
+    [SoftLimitPct] decimal(9,4) NOT NULL CONSTRAINT [DF_ai_UsageBudget_SoftLimitPct] DEFAULT (80),
+    [Currency] nvarchar(3) NOT NULL CONSTRAINT [DF_ai_UsageBudget_Currency] DEFAULT ('USD'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_UsageBudget_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_UsageBudget_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_UsageBudget_1] CHECK (CostLimit >= 0),
+    CONSTRAINT [CK_ai_UsageBudget_2] CHECK (UsedCost >= 0),
+    CONSTRAINT [CK_ai_UsageBudget_3] CHECK (ReservedCost >= 0)
+);
+GO
+IF OBJECT_ID(N'ai.Conversation', N'U') IS NULL
+CREATE TABLE [ai].[Conversation] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_Conversation] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [UserId] bigint NOT NULL,
+    [LegalEntityId] bigint NULL,
+    [Channel] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_Conversation_Channel] DEFAULT ('WEB_PANEL'),
+    [Title] nvarchar(300) NOT NULL,
+    [ContextJson] nvarchar(max) NULL,
+    [ContextHash] varbinary(32) NULL,
+    [ContextStatus] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_Conversation_ContextStatus] DEFAULT ('NONE'),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_Conversation_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_Conversation_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_Conversation_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_Conversation_Channel] CHECK ([Channel] IN (N'WEB_PANEL', N'CONTEXT_ACTION', N'API')),
+    CONSTRAINT [CK_ai_Conversation_ContextStatus] CHECK ([ContextStatus] IN (N'NONE', N'VERIFIED', N'DROPPED_NO_ACCESS', N'DROPPED_INVALID')),
+    CONSTRAINT [CK_ai_Conversation_Status] CHECK ([Status] IN (N'ACTIVE', N'ARCHIVED')),
+    CONSTRAINT [CK_ai_Conversation_ContextJson_json] CHECK ([ContextJson] IS NULL OR ISJSON([ContextJson]) = 1)
+);
+GO
+IF OBJECT_ID(N'ai.Message', N'U') IS NULL
+CREATE TABLE [ai].[Message] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_Message] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ConversationId] bigint NOT NULL,
+    [Role] nvarchar(30) NOT NULL,
+    [Content] nvarchar(max) NULL,
+    [ContentRedacted] bit NOT NULL CONSTRAINT [DF_ai_Message_ContentRedacted] DEFAULT (0),
+    [ContextHash] varbinary(32) NULL,
+    [ModelProfileCode] nvarchar(50) NULL,
+    [Model] nvarchar(100) NULL,
+    [FallbackUsed] bit NOT NULL CONSTRAINT [DF_ai_Message_FallbackUsed] DEFAULT (0),
+    [StopReason] nvarchar(30) NULL,
+    [GroundingStatus] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_Message_GroundingStatus] DEFAULT ('NOT_APPLICABLE'),
+    [TraceId] nvarchar(64) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_Message_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_ai_Message_Role] CHECK ([Role] IN (N'USER', N'ASSISTANT')),
+    CONSTRAINT [CK_ai_Message_GroundingStatus] CHECK ([GroundingStatus] IN (N'NOT_APPLICABLE', N'PASSED', N'FAILED'))
+);
+GO
+IF OBJECT_ID(N'ai.ToolExecution', N'U') IS NULL
+CREATE TABLE [ai].[ToolExecution] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_ToolExecution] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ConversationId] bigint NULL,
+    [ToolCode] nvarchar(100) NOT NULL,
+    [OnBehalfOfUserId] bigint NOT NULL,
+    [LegalEntityId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL,
+    [PolicyCode] nvarchar(50) NULL,
+    [InputSha256] varbinary(32) NOT NULL,
+    [ResultSha256] varbinary(32) NULL,
+    [DurationMs] int NOT NULL,
+    [TraceId] nvarchar(64) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_ToolExecution_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_ai_ToolExecution_Status] CHECK ([Status] IN (N'SUCCEEDED', N'DENIED', N'FAILED'))
+);
+GO
+IF OBJECT_ID(N'ai.UsageLog', N'U') IS NULL
+CREATE TABLE [ai].[UsageLog] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_UsageLog] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [UserId] bigint NULL,
+    [LegalEntityId] bigint NULL,
+    [ConversationId] bigint NULL,
+    [Feature] nvarchar(50) NOT NULL,
+    [ModelProfileCode] nvarchar(50) NOT NULL,
+    [ProviderCode] nvarchar(50) NOT NULL,
+    [Model] nvarchar(100) NOT NULL,
+    [FallbackFromModel] nvarchar(100) NULL,
+    [FallbackReason] nvarchar(50) NULL,
+    [TokensIn] int NOT NULL,
+    [TokensOut] int NOT NULL,
+    [CacheReadTokens] int NOT NULL CONSTRAINT [DF_ai_UsageLog_CacheReadTokens] DEFAULT (0),
+    [CacheWriteTokens] int NOT NULL CONSTRAINT [DF_ai_UsageLog_CacheWriteTokens] DEFAULT (0),
+    [Cost] decimal(19,4) NOT NULL,
+    [LatencyMs] int NOT NULL,
+    [StopReason] nvarchar(30) NOT NULL,
+    [TraceId] nvarchar(64) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_UsageLog_CreatedAt] DEFAULT (sysutcdatetime())
+);
+GO
+IF OBJECT_ID(N'ai.GuardrailEvent', N'U') IS NULL
+CREATE TABLE [ai].[GuardrailEvent] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_GuardrailEvent] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ConversationId] bigint NULL,
+    [UserId] bigint NULL,
+    [RuleCode] nvarchar(50) NOT NULL,
+    [Action] nvarchar(30) NOT NULL,
+    [Detail] nvarchar(500) NULL,
+    [TraceId] nvarchar(64) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_GuardrailEvent_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_ai_GuardrailEvent_Action] CHECK ([Action] IN (N'BLOCK', N'REDACT', N'FLAG'))
+);
+GO

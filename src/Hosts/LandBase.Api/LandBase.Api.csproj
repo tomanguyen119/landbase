@@ -11,6 +11,8 @@
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Workflow\LandBase.Platform.Workflow.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Notifications\LandBase.Platform.Notifications.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Documents\LandBase.Platform.Documents.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.AI\LandBase.Platform.AI.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.AI.Infrastructure\LandBase.Platform.AI.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.IntegrationTests" />

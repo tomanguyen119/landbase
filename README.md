@@ -11,6 +11,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Foundation – sprint 2: đăng nhập/phiên/step-up, phân quyền (RBAC + cổng UserType + pháp nhân ngữ cảnh + SoD), audit, API quản trị tổ chức & Business Rule Registry | Xong |
 | 3 | Foundation – sprint 3: workflow phê duyệt dùng chung (ADR-011) – duyệt quy tắc và gán vai trò trọng yếu chạy qua workflow; ủy quyền; thông báo trong ứng dụng | Xong |
 | 3 | Foundation – sprint 4: job nền Hangfire trong `LandBase.Worker` (phát sự kiện outbox, nhắc hạn/báo chậm phê duyệt), module Tài liệu (tải lên có kiểm tra loại tệp, phiên bản chỉ ghi thêm, phân loại mật, link tải ký số 5 phút, audit) | Xong |
+| 3 | Foundation – sprint 5: AI Gateway mức ĐỌC/GỢI Ý (ADR-012) – tắt mặc định, chặn khi chưa có chính sách dữ liệu được duyệt (BQ-45) và ngân sách tháng; công cụ chỉ đọc chạy dưới quyền người hỏi; guardrails; chuỗi mô hình dự phòng; nhật ký chỉ ghi thêm | Xong |
 
 ## Cấu trúc mã
 ```
@@ -25,8 +26,11 @@ src/Platform/LandBase.Platform.Authorization  danh mục quyền, kiểm tra quy
 src/Platform/LandBase.Platform.Workflow       engine phê duyệt: định nghĩa có phiên bản, bước ANY/ALL, ngưỡng, SLA, ủy quyền, trả lại, rút lại, lịch sử
 src/Platform/LandBase.Platform.Notifications  thông báo trong ứng dụng (ghi cùng transaction)
 src/Platform/LandBase.Platform.Documents      tài liệu: kiểm tra loại tệp theo nội dung, SHA-256, phiên bản chỉ ghi thêm, mức mật, link tải ký HMAC có hạn, kho tệp (Local)
+src/Platform/LandBase.Platform.AI.Abstractions  hợp đồng trung lập nhà cung cấp (LlmCall/LlmResult, ILlmProvider), mô tả công cụ AI, mức hành động L1–L5, quy tắc đăng ký công cụ
+src/Platform/LandBase.Platform.AI.Infrastructure adapter Anthropic trên SDK C# chính thức (effort/strict theo danh mục mô hình, không ép tool_choice)
+src/Platform/LandBase.Platform.AI             AI Gateway (công tắc tắt, hồ sơ mô hình, chính sách dữ liệu, ngân sách, dự phòng), guardrails, công cụ chỉ đọc, trợ lý chat, quản trị AI
 src/Platform/LandBase.Platform.Jobs           Hangfire trên SQL Server (schema [hangfire]), chạy job trong scope hệ thống, khóa phân tán theo job
-src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
 src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần
 database/                                     mô hình dữ liệu, generator, migrations (xem database/README.md)
@@ -63,6 +67,7 @@ Bootstrap__AdminPassword=... dotnet run --project src/Hosts/LandBase.Migrator --
 export Database__ConnectionString="Server=localhost,14333;Database=LandBase_dev;User Id=landbase_api;Password=...;TrustServerCertificate=True"
 export Auth__SigningKey="$(openssl rand -base64 32)"
 export Documents__UrlSigningKey="$(openssl rand -base64 32)" Documents__LocalRoot=/var/lib/landbase/files   # ngoài web root
+export AiSecrets__anthropic_main="<khóa API từ kho bí mật>"   # tùy chọn; CSDL chỉ lưu TÊN bí mật (ai.Provider.ApiKeySecretName)
 dotnet run --project src/Hosts/LandBase.Api                 # /health/live, /health/ready, POST /api/v1/auth/login …
 
 # 5. Worker (job nền) với login Worker (thuộc landbase_system; khởi động sẽ dừng nếu không phải)

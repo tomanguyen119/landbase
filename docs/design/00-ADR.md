@@ -109,3 +109,28 @@ người duyệt quy tắc pháp lý/kế toán và người cấp quyền là �
    hữu) mới đủ điều kiện làm người duyệt – thận trọng, không mở rộng quyền.
 **Hệ quả.** Tenant mới phải khai báo chuỗi duyệt trước khi trình duyệt quy tắc; cần ít nhất hai quản trị để cấp vai trò trọng yếu.
 Đảo ngược được: các bất biến nằm trong engine, chuỗi duyệt là dữ liệu.
+
+## ADR-012 – AI Gateway lát 1: chỉ đọc và gợi ý (Phase 3 sprint 5)
+**Bối cảnh.** Master prompt: AI không được ghi trực tiếp CSDL, không duyệt/ký/chuyển tiền/hạch toán/xóa/cấp quyền/xác nhận đủ điều kiện bán;
+không hard-code khóa API; dữ liệu gửi ra nhà cung cấp phụ thuộc quyết định pháp lý BQ-45 (chưa có câu trả lời).
+**Quyết định.**
+1. Mọi lời gọi mô hình đi qua `AiGateway`, kiểm tra theo thứ tự và **đóng khi thiếu**: AI bật cho tenant (mặc định TẮT, `AI_DISABLED`) → hồ sơ mô
+   hình (`AI_PROFILE_NOT_CONFIGURED`) → mức dữ liệu ≤ giới hạn hồ sơ và có `ai.DataPolicy` **đã duyệt** cho mức đó, nơi lưu dữ liệu của nhà cung
+   cấp nằm trong danh sách cho phép, khóa có trên máy chủ (`AI_DATA_POLICY_NOT_CONFIGURED`/`AI_DATA_CLASS_NOT_ALLOWED`/`AI_NO_ALLOWED_MODEL`) →
+   ngân sách tháng (giữ chỗ nguyên tử, quyết toán theo chi phí thực; `AI_BUDGET_NOT_CONFIGURED`/`AI_BUDGET_EXCEEDED`).
+2. Chính sách dữ liệu là chứng từ lập–duyệt qua workflow `AI_DATA_POLICY` (quyền `ai.datapolicy.approve` HumanOnly, mức C, step-up; quản trị
+   tenant **không** ngầm có). Bản đã duyệt bất biến (trigger V104), chỉ được thay bằng bản duyệt mới (bản cũ → RETIRED).
+3. Mô hình, năng lực (effort, strict tools) và đơn giá là **dữ liệu** (`ai.ModelCatalog`), không có tên mô hình trong mã. Khóa API không vào
+   CSDL: `ai.Provider.ApiKeySecretName` → cấu hình máy chủ `AiSecrets__{tên}`.
+4. Dự phòng: chuỗi `ai.ModelProfileFallback` do gateway điều khiển, chuyển mô hình khi TRANSIENT / RATE_LIMIT / REFUSAL (theo cấu hình); lỗi do
+   chính yêu cầu (sai yêu cầu, xác thực) không chuyển. **Không** dùng tính năng dự phòng phía máy chủ (beta) của nhà cung cấp để giữ một nơi
+   kiểm soát duy nhất cho chính sách dữ liệu, ngân sách và nhật ký – xem lại khi tính năng đó GA.
+5. Công cụ chạy AS_REQUESTER (cùng scope DI, quyền, RLS với người hỏi). Lát 1 chỉ cho công cụ QUERY mức L1/L2; tên công cụ mang động từ cấm bị từ
+   chối khi khởi động. Kết quả công cụ được bọc `<du_lieu … tin_cay=…>` (dữ liệu, không phải chỉ dẫn). Không ép `tool_choice`.
+6. Guardrails xác định trước: yêu cầu *thực hiện* hành động cấm được trả lời cố định, không gọi mô hình; nghi prompt injection chỉ gắn cờ; PII
+   (email, SĐT VN, số giấy tờ sau từ khóa) chặn/che/cho phép theo chính sách. Hội thoại, lần chạy công cụ (băm SHA-256), sử dụng, sự kiện guardrail
+   do mã nền tảng ghi và **chỉ ghi thêm** (DENY UPDATE/DELETE).
+7. Prompt hệ thống và danh sách công cụ cố định (cache được); ngày và ngữ cảnh màn hình nằm trong tin nhắn người dùng cuối. Trong một lượt, khối
+   suy luận của mô hình được gửi lại nguyên vẹn; lượt trước chỉ gửi lại dạng văn bản.
+**Hệ quả.** Chưa có BQ-45 thì AI không chạy ở bất kỳ tenant nào – đúng ý định. Chưa có: streaming SSE, đề xuất/nháp (L3+), kiểm tra căn cứ
+(grounding), RAG, xóa hội thoại theo thời hạn lưu (cần job + quyền DELETE riêng). Đảo ngược được: cấu hình là dữ liệu.

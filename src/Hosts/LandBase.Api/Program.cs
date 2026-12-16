@@ -1,6 +1,8 @@
 using System.Threading.RateLimiting;
 using LandBase.Api;
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.AI;
+using LandBase.Platform.AI.Infrastructure;
 using LandBase.Platform.Authorization;
 using LandBase.Platform.Data;
 using LandBase.Platform.Documents;
@@ -31,6 +33,10 @@ builder.Services.AddLandBaseOutbox();
 builder.Services.AddLandBaseWorkflow();
 builder.Services.AddLandBaseNotifications();
 builder.Services.AddLandBaseDocuments(docOptions);
+// AI (slice 1, read/suggest). API keys only from the secret store: AiSecrets__{name} (the database holds the name, never the key).
+builder.Services.AddLandBaseAi(builder.Configuration.GetSection("AiSecrets").GetChildren()
+    .Where(c => c.Value is not null).ToDictionary(c => c.Key, c => c.Value!));
+builder.Services.AddLandBaseAnthropic();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 // Body/parameter binding failures become exceptions so they get the standard envelope (400 VALIDATION_ERROR) instead of an empty 400.
@@ -81,6 +87,7 @@ RuleEndpoints.Map(app);
 WorkflowEndpoints.Map(app);
 NotificationEndpoints.Map(app);
 DocumentEndpoints.Map(app, docOptions);
+AiEndpoints.Map(app);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())

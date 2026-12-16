@@ -1,4 +1,5 @@
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.AI;
 using LandBase.Platform.Authorization;
 using LandBase.Platform.Rules;
 
@@ -28,6 +29,7 @@ internal static class PlatformModule
         registry.AddWorkflowDocumentType(new WorkflowDocumentType(BusinessRuleWorkflow.DocumentType, "Phiên bản quy tắc nghiệp vụ", "PL",
             PlatformPermissions.RuleApprove, BusinessRuleWorkflow.Categories));
         registry.AddWorkflowDocumentType(RoleAssignmentWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(DataPolicyWorkflowHandler.Registration);
 
         // Rule definitions of the platform itself. Values must be configured per tenant and approved (no default, ADR-005).
         registry.AddRuleDefinition(new BusinessRuleDefinition(

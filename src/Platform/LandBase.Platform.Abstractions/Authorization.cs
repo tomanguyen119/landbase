@@ -86,6 +86,11 @@ public static class PlatformPermissions
     public const string DocumentConfidentialView = "doc.document.confidential.view";
     /// <summary>Owned by the CRM module (05 §6.3); files classified PII need it. Until CRM registers it, nobody can read or store PII files.</summary>
     public const string CustomerPiiView = "crm.customer.pii.view";
+    public const string AiAssistantUse = "ai.assistant.use";
+    public const string AiAdminManage = "ai.admin.manage";
+    public const string AiDataPolicyManage = "ai.datapolicy.manage";
+    public const string AiDataPolicyApprove = "ai.datapolicy.approve";
+    public const string AiUsageView = "ai.usage.view";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -112,6 +117,12 @@ public static class PlatformPermissions
         new(DocumentView, "PL", "Xem tài liệu và lấy link tải có hạn (tài liệu thường)"),
         new(DocumentUpload, "PL", "Tải lên tài liệu / phiên bản mới"),
         new(DocumentConfidentialView, "PL", "Xem/tải tài liệu LEGAL_CONFIDENTIAL", PermissionRisk.Sensitive),
+        new(AiAssistantUse, "PL", "Dùng trợ lý AI (chỉ đọc và gợi ý, theo đúng quyền của người dùng)"),
+        new(AiAdminManage, "PL", "Bật/tắt AI, cấu hình nhà cung cấp, mô hình, hồ sơ, ngân sách", PermissionRisk.Critical, RequiresStepUp: true),
+        new(AiDataPolicyManage, "PL", "Lập chính sách dữ liệu gửi tới nhà cung cấp AI (bản nháp, trình duyệt)", PermissionRisk.Sensitive),
+        new(AiDataPolicyApprove, "PL", "Duyệt chính sách dữ liệu AI (workflow AI_DATA_POLICY)", PermissionRisk.Critical, RequiresStepUp: true,
+            HumanOnly: true),
+        new(AiUsageView, "PL", "Xem chi phí và nhật ký sử dụng AI", PermissionRisk.Sensitive),
     ];
 
     /// <summary>
@@ -124,6 +135,8 @@ public static class PlatformPermissions
         AuditView, RuleView, SecurityPolicyManage, WorkflowDefinitionView, WorkflowDefinitionManage,
         // Second-person approval of critical role assignments: another tenant administrator (05 §9 #15, ADR D-07).
         RoleAssignmentApprove,
+        // AI platform configuration (not the data policy approval: that is a legal/CTO decision – BQ-45).
+        AiAdminManage, AiDataPolicyManage, AiUsageView,
     };
 }
 

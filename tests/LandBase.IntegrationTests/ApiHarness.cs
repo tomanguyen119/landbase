@@ -3,10 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Platform.Data;
 using LandBase.Platform.Identity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.IntegrationTests;
 
@@ -24,7 +27,12 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Documents:UrlSigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("Documents:LocalRoot", StorageRoot);
         builder.UseSetting("Documents:MaxFileBytes", MaxFileBytes.ToString());
+        // AI: a scripted stand-in for the provider (registered last, so it wins over the Anthropic adapter); never a real key or call.
+        builder.UseSetting("AiSecrets:test_key", "not-a-real-key");
+        builder.ConfigureTestServices(s => s.AddSingleton<ILlmProvider>(Llm));
     }
+
+    public FakeLlm Llm { get; } = new();
 
     /// <summary>Small limit so the size check is testable without 50 MB uploads.</summary>
     public const long MaxFileBytes = 1024 * 1024;
@@ -55,6 +63,7 @@ public sealed class ApiUser(HttpClient http)
     public Task<Result> Get(string url) => Send(HttpMethod.Get, url, null);
     public Task<Result> Post(string url, object? body = null) => Send(HttpMethod.Post, url, body);
     public Task<Result> Delete(string url) => Send(HttpMethod.Delete, url, null);
+    public Task<Result> Put(string url, object? body = null) => Send(HttpMethod.Put, url, body);
 
     /// <summary>multipart/form-data upload: one file in field "file" plus text fields.</summary>
     public Task<Result> Upload(string url, string fileName, byte[] content, IDictionary<string, string>? fields = null)
@@ -224,4 +233,43 @@ public sealed class TenantScenario
         await u.ChangePassword(Password, NewPassword);
         return u;
     }
+}
+
+/// <summary>Scripted LLM provider for tests: records every call; <see cref="Handler"/> decides the answer per model.</summary>
+public sealed class FakeLlm : ILlmProvider
+{
+    public sealed class TransientFailure() : Exception("simulated overload");
+    public sealed class BadRequestFailure() : Exception("simulated invalid request");
+
+    public string ProviderCode => "ANTHROPIC";
+    public List<(string Model, LlmCall Call)> Calls { get; } = [];
+    public Func<ModelBinding, LlmCall, int, LlmResult>? Handler { get; set; }
+
+    public static LlmResult Text(string text, string model = "fake") =>
+        new([new TextContent(text)], "end_turn", new LlmUsage(1000, 200, 0, 0), model);
+
+    public static LlmResult ToolUse(string id, string wireName, string inputJson, string model = "fake") =>
+        new([new OpaqueContent("ANTHROPIC", """{"type":"thinking","thinking":"","signature":"sig"}"""),
+             new ToolUseContent(id, wireName, JsonDocument.Parse(inputJson).RootElement.Clone())], "tool_use", new LlmUsage(800, 50, 0, 0), model);
+
+    public void Reset(Func<ModelBinding, LlmCall, int, LlmResult>? handler = null)
+    {
+        lock (Calls) Calls.Clear();
+        Handler = handler;
+    }
+
+    public Task<LlmResult> CompleteAsync(ModelBinding model, LlmCall call, TimeSpan timeout, CancellationToken ct)
+    {
+        int n;
+        lock (Calls) { Calls.Add((model.ModelKey, call)); n = Calls.Count; }
+        var h = Handler ?? ((m, _, _) => Text("Xin chào", m.ModelKey));
+        return Task.FromResult(h(model, call, n));
+    }
+
+    public LlmErrorClass Classify(Exception ex) => ex switch
+    {
+        TransientFailure => LlmErrorClass.Transient,
+        BadRequestFailure => LlmErrorClass.InvalidRequest,
+        _ => LlmErrorClass.Unknown,
+    };
 }

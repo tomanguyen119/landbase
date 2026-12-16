@@ -112,6 +112,47 @@ CREATE SECURITY POLICY sec.[rls_doc]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_ai' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_ai];
+GO
+CREATE SECURITY POLICY sec.[rls_ai]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Setting],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Setting] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Setting] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Provider],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Provider] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Provider] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelCatalog],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelCatalog] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelCatalog] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelProfile],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelProfile] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelProfile] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelProfileFallback],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelProfileFallback] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ModelProfileFallback] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[DataPolicy],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[DataPolicy] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[DataPolicy] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageBudget],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageBudget] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageBudget] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Conversation],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Conversation] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Conversation] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Message],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Message] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[Message] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ToolExecution],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ToolExecution] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[ToolExecution] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageLog],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageLog] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageLog] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);
 GO
 DELETE FROM sec.RlsExemption;

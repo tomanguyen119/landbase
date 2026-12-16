@@ -197,3 +197,74 @@ IF OBJECT_ID(N'doc.FK_doc_DocumentVersion_UploadedBy', N'F') IS NULL ALTER TABLE
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_doc_DocumentVersion_1' AND object_id = OBJECT_ID(N'doc.DocumentVersion')) CREATE UNIQUE NONCLUSTERED INDEX [UX_doc_DocumentVersion_1] ON [doc].[DocumentVersion] ([DocumentId], [VersionNo]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_DocumentVersion_UploadedBy' AND object_id = OBJECT_ID(N'doc.DocumentVersion')) CREATE NONCLUSTERED INDEX [IX_doc_DocumentVersion_UploadedBy] ON [doc].[DocumentVersion] ([UploadedBy]);
 GO
+IF OBJECT_ID(N'ai.FK_ai_Setting_TenantId', N'F') IS NULL ALTER TABLE [ai].[Setting] ADD CONSTRAINT [FK_ai_Setting_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Setting_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[Setting] ADD CONSTRAINT [FK_ai_Setting_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Setting_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[Setting] ADD CONSTRAINT [FK_ai_Setting_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_Setting_1' AND object_id = OBJECT_ID(N'ai.Setting')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_Setting_1] ON [ai].[Setting] ([TenantId]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'ai.FK_ai_Provider_TenantId', N'F') IS NULL ALTER TABLE [ai].[Provider] ADD CONSTRAINT [FK_ai_Provider_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Provider_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[Provider] ADD CONSTRAINT [FK_ai_Provider_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Provider_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[Provider] ADD CONSTRAINT [FK_ai_Provider_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_Provider_1' AND object_id = OBJECT_ID(N'ai.Provider')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_Provider_1] ON [ai].[Provider] ([TenantId], [DisplayName]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'ai.FK_ai_ModelCatalog_TenantId', N'F') IS NULL ALTER TABLE [ai].[ModelCatalog] ADD CONSTRAINT [FK_ai_ModelCatalog_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelCatalog_ProviderId', N'F') IS NULL ALTER TABLE [ai].[ModelCatalog] ADD CONSTRAINT [FK_ai_ModelCatalog_ProviderId] FOREIGN KEY ([ProviderId]) REFERENCES [ai].[Provider]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelCatalog_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[ModelCatalog] ADD CONSTRAINT [FK_ai_ModelCatalog_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelCatalog_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[ModelCatalog] ADD CONSTRAINT [FK_ai_ModelCatalog_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_ModelCatalog_1' AND object_id = OBJECT_ID(N'ai.ModelCatalog')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_ModelCatalog_1] ON [ai].[ModelCatalog] ([ProviderId], [ModelKey]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'ai.FK_ai_ModelProfile_TenantId', N'F') IS NULL ALTER TABLE [ai].[ModelProfile] ADD CONSTRAINT [FK_ai_ModelProfile_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelProfile_PrimaryModelId', N'F') IS NULL ALTER TABLE [ai].[ModelProfile] ADD CONSTRAINT [FK_ai_ModelProfile_PrimaryModelId] FOREIGN KEY ([PrimaryModelId]) REFERENCES [ai].[ModelCatalog]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelProfile_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[ModelProfile] ADD CONSTRAINT [FK_ai_ModelProfile_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelProfile_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[ModelProfile] ADD CONSTRAINT [FK_ai_ModelProfile_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_ModelProfile_1' AND object_id = OBJECT_ID(N'ai.ModelProfile')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_ModelProfile_1] ON [ai].[ModelProfile] ([TenantId], [ProfileCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_ModelProfile_PrimaryModelId' AND object_id = OBJECT_ID(N'ai.ModelProfile')) CREATE NONCLUSTERED INDEX [IX_ai_ModelProfile_PrimaryModelId] ON [ai].[ModelProfile] ([PrimaryModelId]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_ModelProfileFallback_TenantId', N'F') IS NULL ALTER TABLE [ai].[ModelProfileFallback] ADD CONSTRAINT [FK_ai_ModelProfileFallback_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelProfileFallback_ProfileId', N'F') IS NULL ALTER TABLE [ai].[ModelProfileFallback] ADD CONSTRAINT [FK_ai_ModelProfileFallback_ProfileId] FOREIGN KEY ([ProfileId]) REFERENCES [ai].[ModelProfile]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelProfileFallback_ModelId', N'F') IS NULL ALTER TABLE [ai].[ModelProfileFallback] ADD CONSTRAINT [FK_ai_ModelProfileFallback_ModelId] FOREIGN KEY ([ModelId]) REFERENCES [ai].[ModelCatalog]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelProfileFallback_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[ModelProfileFallback] ADD CONSTRAINT [FK_ai_ModelProfileFallback_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ModelProfileFallback_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[ModelProfileFallback] ADD CONSTRAINT [FK_ai_ModelProfileFallback_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_ModelProfileFallback_1' AND object_id = OBJECT_ID(N'ai.ModelProfileFallback')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_ModelProfileFallback_1] ON [ai].[ModelProfileFallback] ([ProfileId], [SeqNo]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_ModelProfileFallback_ModelId' AND object_id = OBJECT_ID(N'ai.ModelProfileFallback')) CREATE NONCLUSTERED INDEX [IX_ai_ModelProfileFallback_ModelId] ON [ai].[ModelProfileFallback] ([ModelId]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_DataPolicy_TenantId', N'F') IS NULL ALTER TABLE [ai].[DataPolicy] ADD CONSTRAINT [FK_ai_DataPolicy_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_DataPolicy_SubmittedBy', N'F') IS NULL ALTER TABLE [ai].[DataPolicy] ADD CONSTRAINT [FK_ai_DataPolicy_SubmittedBy] FOREIGN KEY ([SubmittedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_DataPolicy_ApprovedBy', N'F') IS NULL ALTER TABLE [ai].[DataPolicy] ADD CONSTRAINT [FK_ai_DataPolicy_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_DataPolicy_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[DataPolicy] ADD CONSTRAINT [FK_ai_DataPolicy_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_DataPolicy_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[DataPolicy] ADD CONSTRAINT [FK_ai_DataPolicy_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_DataPolicy_1' AND object_id = OBJECT_ID(N'ai.DataPolicy')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_DataPolicy_1] ON [ai].[DataPolicy] ([TenantId], [DataClass]) WHERE IsDeleted = 0 AND Status = 'APPROVED';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_DataPolicy_SubmittedBy' AND object_id = OBJECT_ID(N'ai.DataPolicy')) CREATE NONCLUSTERED INDEX [IX_ai_DataPolicy_SubmittedBy] ON [ai].[DataPolicy] ([SubmittedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_DataPolicy_ApprovedBy' AND object_id = OBJECT_ID(N'ai.DataPolicy')) CREATE NONCLUSTERED INDEX [IX_ai_DataPolicy_ApprovedBy] ON [ai].[DataPolicy] ([ApprovedBy]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_UsageBudget_TenantId', N'F') IS NULL ALTER TABLE [ai].[UsageBudget] ADD CONSTRAINT [FK_ai_UsageBudget_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_UsageBudget_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[UsageBudget] ADD CONSTRAINT [FK_ai_UsageBudget_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_UsageBudget_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[UsageBudget] ADD CONSTRAINT [FK_ai_UsageBudget_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_UsageBudget_1' AND object_id = OBJECT_ID(N'ai.UsageBudget')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_UsageBudget_1] ON [ai].[UsageBudget] ([TenantId], [PeriodMonth]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'ai.FK_ai_Conversation_TenantId', N'F') IS NULL ALTER TABLE [ai].[Conversation] ADD CONSTRAINT [FK_ai_Conversation_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Conversation_UserId', N'F') IS NULL ALTER TABLE [ai].[Conversation] ADD CONSTRAINT [FK_ai_Conversation_UserId] FOREIGN KEY ([UserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Conversation_LegalEntityId', N'F') IS NULL ALTER TABLE [ai].[Conversation] ADD CONSTRAINT [FK_ai_Conversation_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Conversation_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[Conversation] ADD CONSTRAINT [FK_ai_Conversation_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Conversation_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[Conversation] ADD CONSTRAINT [FK_ai_Conversation_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_Conversation_1' AND object_id = OBJECT_ID(N'ai.Conversation')) CREATE NONCLUSTERED INDEX [IX_ai_Conversation_1] ON [ai].[Conversation] ([TenantId], [UserId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_Conversation_UserId' AND object_id = OBJECT_ID(N'ai.Conversation')) CREATE NONCLUSTERED INDEX [IX_ai_Conversation_UserId] ON [ai].[Conversation] ([UserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_Conversation_LegalEntityId' AND object_id = OBJECT_ID(N'ai.Conversation')) CREATE NONCLUSTERED INDEX [IX_ai_Conversation_LegalEntityId] ON [ai].[Conversation] ([LegalEntityId]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_Message_TenantId', N'F') IS NULL ALTER TABLE [ai].[Message] ADD CONSTRAINT [FK_ai_Message_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_Message_ConversationId', N'F') IS NULL ALTER TABLE [ai].[Message] ADD CONSTRAINT [FK_ai_Message_ConversationId] FOREIGN KEY ([ConversationId]) REFERENCES [ai].[Conversation]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_Message_1' AND object_id = OBJECT_ID(N'ai.Message')) CREATE NONCLUSTERED INDEX [IX_ai_Message_1] ON [ai].[Message] ([ConversationId]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_ToolExecution_TenantId', N'F') IS NULL ALTER TABLE [ai].[ToolExecution] ADD CONSTRAINT [FK_ai_ToolExecution_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ToolExecution_ConversationId', N'F') IS NULL ALTER TABLE [ai].[ToolExecution] ADD CONSTRAINT [FK_ai_ToolExecution_ConversationId] FOREIGN KEY ([ConversationId]) REFERENCES [ai].[Conversation]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_ToolExecution_OnBehalfOfUserId', N'F') IS NULL ALTER TABLE [ai].[ToolExecution] ADD CONSTRAINT [FK_ai_ToolExecution_OnBehalfOfUserId] FOREIGN KEY ([OnBehalfOfUserId]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_ToolExecution_1' AND object_id = OBJECT_ID(N'ai.ToolExecution')) CREATE NONCLUSTERED INDEX [IX_ai_ToolExecution_1] ON [ai].[ToolExecution] ([TenantId], [CreatedAt]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_ToolExecution_ConversationId' AND object_id = OBJECT_ID(N'ai.ToolExecution')) CREATE NONCLUSTERED INDEX [IX_ai_ToolExecution_ConversationId] ON [ai].[ToolExecution] ([ConversationId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_ToolExecution_OnBehalfOfUserId' AND object_id = OBJECT_ID(N'ai.ToolExecution')) CREATE NONCLUSTERED INDEX [IX_ai_ToolExecution_OnBehalfOfUserId] ON [ai].[ToolExecution] ([OnBehalfOfUserId]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_UsageLog_TenantId', N'F') IS NULL ALTER TABLE [ai].[UsageLog] ADD CONSTRAINT [FK_ai_UsageLog_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_UsageLog_1' AND object_id = OBJECT_ID(N'ai.UsageLog')) CREATE NONCLUSTERED INDEX [IX_ai_UsageLog_1] ON [ai].[UsageLog] ([TenantId], [CreatedAt]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_GuardrailEvent_TenantId', N'F') IS NULL ALTER TABLE [ai].[GuardrailEvent] ADD CONSTRAINT [FK_ai_GuardrailEvent_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_GuardrailEvent_1' AND object_id = OBJECT_ID(N'ai.GuardrailEvent')) CREATE NONCLUSTERED INDEX [IX_ai_GuardrailEvent_1] ON [ai].[GuardrailEvent] ([TenantId], [CreatedAt]);
+GO

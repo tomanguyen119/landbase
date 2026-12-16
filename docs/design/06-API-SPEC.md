@@ -287,6 +287,8 @@ gọi ngược API nhà cung cấp để xác minh (không tin thân callback). 
 | RULE | `RULE_VERSION_OVERLAP` | 422 | Chồng hiệu lực với phiên bản đã duyệt cùng phạm vi |
 | WF | `WF_TASK_CLOSED`, `WF_NO_PENDING_TASK`, `WF_DELEGATION_OVERLAP` | 409/422/409 | Port (`TASK_CLOSED`, `DELEGATION_OVERLAP`) |
 | WF | `WF_NOT_CONFIGURED`, `WF_DEFINITION_AMBIGUOUS`, `WF_NO_APPROVER`, `WF_NO_APPLICABLE_STEP`, `WF_DELEGATE_NOT_ALLOWED`, `WF_ALREADY_PENDING` | 422 (…`PENDING` 409) | Mới (sprint 3, ADR-011): không có chuỗi duyệt/người duyệt mặc định |
+| AI | `AI_DISABLED`, `AI_PROFILE_NOT_CONFIGURED`, `AI_DATA_POLICY_NOT_CONFIGURED`, `AI_DATA_CLASS_NOT_ALLOWED`, `AI_NO_ALLOWED_MODEL`, `AI_BUDGET_NOT_CONFIGURED`, `AI_BUDGET_EXCEEDED`, `AI_BUDGET_CURRENCY_MISMATCH`, `AI_BUDGET_CURRENCY_LOCKED`, `AI_PII_BLOCKED`, `AI_CONVERSATION_CLOSED` | 422 | Mới (sprint 5): cấu hình AI đóng khi thiếu (ADR-012) |
+| AI | `AI_PROVIDER_UNAVAILABLE`, `AI_PROVIDER_ERROR` | 503 | Nhà cung cấp lỗi sau khi đã thử chuỗi dự phòng / lỗi không dự phòng; không có gì bị thay đổi |
 | DOC | `DOC_FILE_TYPE_NOT_ALLOWED`, `DOC_VIRUS_DETECTED` | 415/422 | Tệp bị từ chối (`DOC_VIRUS_DETECTED` dành cho khi nối máy quét) |
 | DOC | `DOC_LINK_INVALID`, `DOC_ARCHIVED`, `DOC_CONTENT_MISSING` | 403/422/503 | Mới (sprint 4): link tải sai/hết hạn; tài liệu đã lưu trữ; tệp không đọc được trong kho |
 | PRJ | `PRJ_HAS_PROPERTIES`, `PRJ_SUBDIVISION_CYCLE`, `PRJ_MILESTONE_SAME_CONFIRMER` | 422 | Xóa dự án có SP; cây vòng; người báo = người xác nhận mốc |
@@ -651,6 +653,14 @@ dùng DTO riêng của cổng (không lộ trường nội bộ: người duyệ
 `POST /api/v1/ai/conversations` · `POST /api/v1/ai/conversations/{id}/messages` (SSE, §1.13) · `GET /api/v1/ai/runs/{id}[/events]` ·
 `POST /api/v1/ai/runs/{id}/cancel` · `GET/POST /api/v1/ai/proposals[/{id}/approve|reject]` (Approval Center). Quyền `ai.chat.use`,
 `ai.proposal.approve`; công cụ AI gọi lại **chính các service ở §3** dưới quyền người hỏi – không có endpoint "AI riêng" ghi dữ liệu.
+
+**Đã triển khai (sprint 5, lát 1 – ADR-012).** `POST /ai/chat` `{conversationId?, message, context?:{type,id}, channel?}` (không streaming;
+quyền `ai.assistant.use`; trả `answer`, `status` ANSWERED/BLOCKED_FORBIDDEN_ACTION/MODEL_REFUSED/INCOMPLETE, `contextStatus`, `toolsUsed`,
+`model`, `fallbackUsed`) · `GET /ai/conversations` · `GET /ai/conversations/{id}/messages` (chỉ chủ hội thoại) ·
+`GET|PUT /ai/admin/settings` · `GET|POST /ai/admin/providers` · `GET|POST /ai/admin/models`, `PUT /ai/admin/models/{id}/status` ·
+`GET|PUT /ai/admin/profiles` · `GET|PUT /ai/admin/budgets` · `GET /ai/admin/usage?periodMonth=` · `GET|POST /ai/admin/data-policies`,
+`POST /ai/admin/data-policies/{id}/submit` (duyệt qua hộp thư workflow). Quyền: `ai.admin.manage` (C, step-up), `ai.datapolicy.manage`,
+`ai.datapolicy.approve` (HumanOnly), `ai.usage.view`. SSE, runs, proposals: các lát sau.
 
 ---
 

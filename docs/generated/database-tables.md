@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 27 bảng · 102 khóa ngoại · 63 unique/index · 59 CHECK · 22 bảng có RLS
+**Tổng quan:** 39 bảng · 141 khóa ngoại · 83 unique/index · 90 CHECK · 34 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -631,3 +631,275 @@ Phiên bản tệp (chỉ ghi thêm); nội dung nằm ở kho tệp theo Storag
 **Unique:** (DocumentId, VersionNo)
 
 **Check:** `FileSize > 0`; `VersionNo > 0`
+
+## `ai` – Nền tảng AI (lát cắt 1 – chỉ đọc & gợi ý): nhà cung cấp, mô hình, hồ sơ, chính sách dữ liệu, ngân sách, hội thoại, nhật ký (đợt F)
+
+### `ai.Setting` <sub>ten</sub>
+Công tắc AI của tenant (mặc định TẮT – kill switch). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| AiEnabled | bit |  | 0 |  |
+| DisabledReason | nvarchar(500) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId)
+
+### `ai.Provider` <sub>ten</sub>
+Nhà cung cấp mô hình; khóa API KHÔNG lưu trong CSDL – chỉ tên bí mật trong kho bí mật của host (AiSecrets:{tên}). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ProviderCode | nvarchar(30) |  |  | ANTHROPIC |
+| DisplayName | nvarchar(255) |  |  |  |
+| BaseUrl | nvarchar(500) | ✓ |  |  |
+| ApiKeySecretName | nvarchar(100) |  |  |  |
+| DataResidency | nvarchar(30) |  |  | VN · FOREIGN · SELF_HOSTED |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, DisplayName)
+
+### `ai.ModelCatalog` <sub>ten</sub>
+Mô hình của nhà cung cấp; khả năng là dữ liệu (không đoán theo tên), giá để tính chi phí. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ProviderId | bigint |  |  | → `ai.Provider` |
+| ModelKey | nvarchar(100) |  |  |  |
+| DisplayName | nvarchar(255) |  |  |  |
+| CapabilitiesJson | nvarchar(max) |  |  | JSON |
+| MaxOutputTokens | int |  |  |  |
+| InputCostPerMTok | decimal(19,4) |  |  |  |
+| OutputCostPerMTok | decimal(19,4) |  |  |  |
+| CacheReadCostPerMTok | decimal(19,4) | ✓ |  |  |
+| CacheWriteCostPerMTok | decimal(19,4) | ✓ |  |  |
+| BillingCurrency | nvarchar(3) |  | 'USD' |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · RETIRED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProviderId, ModelKey)
+
+**Check:** `MaxOutputTokens > 0`; `InputCostPerMTok >= 0`; `OutputCostPerMTok >= 0`
+
+### `ai.ModelProfile` <sub>ten</sub>
+Hồ sơ năng lực (FAST/STANDARD/REASONING…) → mô hình chính + chuỗi dự phòng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ProfileCode | nvarchar(50) |  |  |  |
+| PrimaryModelId | bigint |  |  | → `ai.ModelCatalog` |
+| Effort | nvarchar(30) | ✓ |  | low · medium · high · xhigh · max |
+| MaxOutputTokens | int |  |  |  |
+| TimeoutSeconds | int |  | 60 |  |
+| MaxDataClass | nvarchar(30) |  | 'INTERNAL' | PUBLIC · INTERNAL · CONFIDENTIAL · SECRET |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ProfileCode)
+
+**Check:** `MaxOutputTokens > 0`; `TimeoutSeconds BETWEEN 5 AND 600`
+
+### `ai.ModelProfileFallback` <sub>line</sub>
+Mô hình dự phòng theo thứ tự; phải thỏa chính sách dữ liệu như mô hình chính. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ProfileId | bigint |  |  | → `ai.ModelProfile` |
+| SeqNo | smallint |  |  |  |
+| ModelId | bigint |  |  | → `ai.ModelCatalog` |
+| OnConditions | nvarchar(200) |  | 'TRANSIENT,RATE_LIMIT,REFUSAL' |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProfileId, SeqNo)
+
+**Check:** `SeqNo > 0`
+
+### `ai.DataPolicy` <sub>ten</sub>
+Dữ liệu loại nào được gửi tới nhà cung cấp ở đâu, xử lý PII, ghi nội dung (BQ-45). Lập–duyệt; thiếu bản đã duyệt ⇒ AI bị chặn. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DataClass | nvarchar(30) |  |  | PUBLIC · INTERNAL · CONFIDENTIAL · SECRET |
+| AllowedResidency | nvarchar(100) |  |  |  |
+| PiiHandling | nvarchar(30) |  |  | BLOCK · REDACT · ALLOW |
+| ContentLogging | nvarchar(30) |  | 'REDACTED' | NONE · REDACTED · FULL |
+| ConversationRetentionDays | int |  | 365 |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · REJECTED · RETIRED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, DataClass) WHERE IsDeleted = 0 AND Status = 'APPROVED'
+
+**Check:** `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `ConversationRetentionDays BETWEEN 1 AND 3650`
+
+### `ai.UsageBudget` <sub>ten</sub>
+Ngân sách chi phí AI theo tháng của tenant; đặt trước rồi quyết toán (không vượt trần). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| PeriodMonth | nvarchar(7) |  |  |  |
+| CostLimit | decimal(19,4) |  |  |  |
+| UsedCost | decimal(19,4) |  | 0 |  |
+| ReservedCost | decimal(19,4) |  | 0 |  |
+| SoftLimitPct | decimal(9,4) |  | 80 |  |
+| Currency | nvarchar(3) |  | 'USD' |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, PeriodMonth)
+
+**Check:** `CostLimit >= 0`; `UsedCost >= 0`; `ReservedCost >= 0`
+
+### `ai.Conversation` <sub>ten</sub>
+Hội thoại của một người dùng (chỉ chủ hội thoại đọc được). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| UserId | bigint |  |  | → `core.AppUser` |
+| LegalEntityId | bigint | ✓ |  | → `core.LegalEntity` |
+| Channel | nvarchar(30) |  | 'WEB_PANEL' | WEB_PANEL · CONTEXT_ACTION · API |
+| Title | nvarchar(300) |  |  |  |
+| ContextJson | nvarchar(max) | ✓ |  | JSON |
+| ContextHash | varbinary(32) | ✓ |  |  |
+| ContextStatus | nvarchar(30) |  | 'NONE' | NONE · VERIFIED · DROPPED_NO_ACCESS · DROPPED_INVALID |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · ARCHIVED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+### `ai.Message` <sub>log</sub>
+Tin nhắn; nội dung lưu theo DataPolicy.ContentLogging. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ConversationId | bigint |  |  | → `ai.Conversation` |
+| Role | nvarchar(30) |  |  | USER · ASSISTANT |
+| Content | nvarchar(max) | ✓ |  |  |
+| ContentRedacted | bit |  | 0 |  |
+| ContextHash | varbinary(32) | ✓ |  |  |
+| ModelProfileCode | nvarchar(50) | ✓ |  |  |
+| Model | nvarchar(100) | ✓ |  |  |
+| FallbackUsed | bit |  | 0 |  |
+| StopReason | nvarchar(30) | ✓ |  |  |
+| GroundingStatus | nvarchar(30) |  | 'NOT_APPLICABLE' | NOT_APPLICABLE · PASSED · FAILED |
+| TraceId | nvarchar(64) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `ai.ToolExecution` <sub>log</sub>
+Mỗi lần AI gọi công cụ: dưới danh tính người hỏi, kết quả chính sách, băm đầu vào/kết quả. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ConversationId | bigint | ✓ |  | → `ai.Conversation` |
+| ToolCode | nvarchar(100) |  |  |  |
+| OnBehalfOfUserId | bigint |  |  | → `core.AppUser` |
+| LegalEntityId | bigint | ✓ |  |  |
+| Status | nvarchar(30) |  |  | SUCCEEDED · DENIED · FAILED |
+| PolicyCode | nvarchar(50) | ✓ |  |  |
+| InputSha256 | varbinary(32) |  |  |  |
+| ResultSha256 | varbinary(32) | ✓ |  |  |
+| DurationMs | int |  |  |  |
+| TraceId | nvarchar(64) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `ai.UsageLog` <sub>log</sub>
+Mỗi lần gọi mô hình: token, chi phí, độ trễ, dự phòng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| UserId | bigint | ✓ |  |  |
+| LegalEntityId | bigint | ✓ |  |  |
+| ConversationId | bigint | ✓ |  |  |
+| Feature | nvarchar(50) |  |  |  |
+| ModelProfileCode | nvarchar(50) |  |  |  |
+| ProviderCode | nvarchar(50) |  |  |  |
+| Model | nvarchar(100) |  |  |  |
+| FallbackFromModel | nvarchar(100) | ✓ |  |  |
+| FallbackReason | nvarchar(50) | ✓ |  |  |
+| TokensIn | int |  |  |  |
+| TokensOut | int |  |  |  |
+| CacheReadTokens | int |  | 0 |  |
+| CacheWriteTokens | int |  | 0 |  |
+| Cost | decimal(19,4) |  |  |  |
+| LatencyMs | int |  |  |  |
+| StopReason | nvarchar(30) |  |  |  |
+| TraceId | nvarchar(64) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `ai.GuardrailEvent` <sub>log</sub>
+Sự kiện bảo vệ: chặn, che PII, nghi chèn lệnh, yêu cầu thao tác bị cấm. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ConversationId | bigint | ✓ |  |  |
+| UserId | bigint | ✓ |  |  |
+| RuleCode | nvarchar(50) |  |  |  |
+| Action | nvarchar(30) |  |  | BLOCK · REDACT · FLAG |
+| Detail | nvarchar(500) | ✓ |  |  |
+| TraceId | nvarchar(64) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\LandBase.Platform.AI.Abstractions\LandBase.Platform.AI.Abstractions.csproj" />
+    <ProjectReference Include="..\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+    <ProjectReference Include="..\LandBase.Platform.Workflow\LandBase.Platform.Workflow.csproj" />
+    <ProjectReference Include="..\LandBase.Platform.Rules\LandBase.Platform.Rules.csproj" />
+    <ProjectReference Include="..\LandBase.Platform.Documents\LandBase.Platform.Documents.csproj" />
+    <ProjectReference Include="..\LandBase.Platform.Notifications\LandBase.Platform.Notifications.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LandBase.UnitTests" />
+    <InternalsVisibleTo Include="LandBase.IntegrationTests" />
+  </ItemGroup>
+</Project>

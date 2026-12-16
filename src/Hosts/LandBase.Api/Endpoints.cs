@@ -1,5 +1,7 @@
 using System.Text.Json;
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.AI;
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Platform.Authorization;
 using LandBase.Platform.Documents;
 using LandBase.Platform.Identity;
@@ -319,5 +321,68 @@ internal static class DocumentEndpoints
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
         if (form.Files.Count != 1 || form.Files[0].Name != "file") throw ValidationException.For("file", "Gửi đúng một tệp trong trường 'file'.");
         return (form, form.Files[0]);
+    }
+}
+
+/// <summary>/api/v1/ai – assistant (read / suggest) and AI administration (06 §3.9, 09).</summary>
+internal static class AiEndpoints
+{
+    public sealed record ContextBody(string Type, long Id);
+    public sealed record ChatBody(long? ConversationId, string Message, ContextBody? Context, string? Channel);
+    public sealed record EnabledBody(bool Enabled, string? Reason);
+    public sealed record StatusBody(string Status);
+
+    public static void Map(WebApplication app)
+    {
+        var ai = app.MapGroup("/api/v1/ai");
+
+        // Non-streaming in slice 1; the reply says which tools were used and whether a fallback model answered.
+        ai.MapPost("/chat", async (ChatBody b, HttpContext http, ChatService chat) =>
+            Envelope.Ok(http, await chat.SendAsync(new ChatRequest(b.ConversationId, b.Message,
+                b.Context is null ? null : new AiEntityRef(b.Context.Type, b.Context.Id), b.Channel), http.TraceIdentifier, http.RequestAborted)));
+        ai.MapGet("/conversations", async (HttpContext http, ChatService chat) => Envelope.Ok(http, await chat.ListConversationsAsync()));
+        ai.MapGet("/conversations/{id:long}/messages", async (long id, HttpContext http, ChatService chat) =>
+            Envelope.Ok(http, await chat.MessagesAsync(id)));
+
+        var admin = ai.MapGroup("/admin");
+        admin.MapGet("/settings", async (HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.GetSettingAsync()));
+        admin.MapPut("/settings", async (EnabledBody b, HttpContext http, AiAdministration a) =>
+            Envelope.Ok(http, await a.SetEnabledAsync(b.Enabled, b.Reason, http.RequestAborted)));
+        admin.MapGet("/providers", async (HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.ListProvidersAsync()));
+        admin.MapPost("/providers", async (ProviderRequest b, HttpContext http, AiAdministration a) =>
+        {
+            var id = await a.CreateProviderAsync(b, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/ai/admin/providers/{id}", new { id });
+        });
+        admin.MapGet("/models", async (HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.ListModelsAsync()));
+        admin.MapPost("/models", async (ModelRequest b, HttpContext http, AiAdministration a) =>
+        {
+            var id = await a.CreateModelAsync(b, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/ai/admin/models/{id}", new { id });
+        });
+        admin.MapPut("/models/{id:long}/status", async (long id, StatusBody b, HttpContext http, AiAdministration a) =>
+        {
+            await a.SetModelStatusAsync(id, b.Status, http.RequestAborted);
+            return Envelope.Ok(http, new { id, b.Status });
+        });
+        admin.MapGet("/profiles", async (HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.ListProfilesAsync()));
+        admin.MapPut("/profiles", async (ProfileRequest b, HttpContext http, AiAdministration a) =>
+            Envelope.Ok(http, new { id = await a.SaveProfileAsync(b, http.RequestAborted) }));
+        admin.MapGet("/budgets", async (HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.ListBudgetsAsync()));
+        admin.MapPut("/budgets", async (BudgetRequest b, HttpContext http, AiAdministration a) =>
+            Envelope.Ok(http, await a.SetBudgetAsync(b, http.RequestAborted)));
+        admin.MapGet("/usage", async (string periodMonth, HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.UsageAsync(periodMonth)));
+        admin.MapGet("/data-policies", async (HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.ListDataPoliciesAsync()));
+        admin.MapPost("/data-policies", async (DataPolicyRequest b, HttpContext http, AiAdministration a) =>
+        {
+            var p = await a.CreateDataPolicyAsync(b, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/ai/admin/data-policies/{p.Id}", p);
+        });
+        // Approval goes through the workflow inbox (/api/v1/wf/tasks/{id}/act) like every other approval.
+        admin.MapPost("/data-policies/{id:long}/submit", async (long id, HttpContext http, AiAdministration a) =>
+        {
+            await a.SubmitDataPolicyAsync(id, http.RequestAborted);
+            return Envelope.Ok(http, new { id, status = "PENDING_APPROVAL" });
+        });
     }
 }
