@@ -14,6 +14,12 @@ public static class IdentityServiceCollectionExtensions
         services.AddSingleton<AuthService>();
         services.AddSingleton<TenantBootstrapper>();
         services.AddScoped<UserAdministration>();
+        return services.AddLandBaseUserDirectory();
+    }
+
+    /// <summary>Read-only user directory for hosts without sign-in (LandBase.Worker): no signing key needed.</summary>
+    public static IServiceCollection AddLandBaseUserDirectory(this IServiceCollection services)
+    {
         services.AddScoped<IUserDirectory, UserDirectory>();
         return services;
     }

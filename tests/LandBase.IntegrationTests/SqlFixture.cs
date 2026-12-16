@@ -48,6 +48,7 @@ public sealed class SqlFixture : IAsyncLifetime
             await master.ExecuteAsync($"CREATE LOGIN [{SystemLogin}] WITH PASSWORD = N'{_systemPassword}', CHECK_POLICY = OFF;");
         }
         AppliedOnFirstRun = await Runner().RunAsync();
+        LandBase.Platform.Jobs.JobStorageSetup.Install(AdminDbConnectionString); // as LandBase.Migrator does after the migrations
         Data = await SeedAsync();
         Available = true;
     }

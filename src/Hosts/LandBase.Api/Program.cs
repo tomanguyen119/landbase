@@ -3,6 +3,7 @@ using LandBase.Api;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Authorization;
 using LandBase.Platform.Data;
+using LandBase.Platform.Documents;
 using LandBase.Platform.Identity;
 using LandBase.Platform.Integration;
 using LandBase.Platform.Notifications;
@@ -17,6 +18,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Missing secrets stop start-up (fail fast); nothing secret is committed.
 var dbOptions = builder.Configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 var authOptions = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+var docOptions = builder.Configuration.GetSection(DocumentOptions.Section).Get<DocumentOptions>() ?? new DocumentOptions();
 var authPerMinute = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 10);
 
 builder.Services.AddLandBaseData(dbOptions);
@@ -28,6 +30,7 @@ builder.Services.AddLandBaseRules();
 builder.Services.AddLandBaseOutbox();
 builder.Services.AddLandBaseWorkflow();
 builder.Services.AddLandBaseNotifications();
+builder.Services.AddLandBaseDocuments(docOptions);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 // Body/parameter binding failures become exceptions so they get the standard envelope (400 VALIDATION_ERROR) instead of an empty 400.
@@ -77,6 +80,7 @@ CoreEndpoints.Map(app);
 RuleEndpoints.Map(app);
 WorkflowEndpoints.Map(app);
 NotificationEndpoints.Map(app);
+DocumentEndpoints.Map(app, docOptions);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())

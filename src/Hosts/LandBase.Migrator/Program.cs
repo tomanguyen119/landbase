@@ -1,12 +1,13 @@
 using LandBase.Platform.Data;
 using LandBase.Platform.Identity;
+using LandBase.Platform.Jobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 // LandBase.Migrator – the only component allowed to change the schema. Run it explicitly in a deployment step with the schema-owner
 // account; the API never migrates on start. Settings come from environment variables (Database__MigrationConnectionString, ...)
 // or --Database:... arguments; nothing secret is stored in the repository.
-//   (no flag)    apply pending migrations
+//   (no flag)    apply pending migrations, then install/upgrade the Hangfire job storage tables
 //   --check      list pending migrations and exit 2 if any (no change)
 //   --bootstrap  after migrating, create the first tenant + its administrator from Bootstrap__* settings (once; no-op if it exists).
 //                The administrator must change the password at first login and has platform administration rights only.
@@ -35,6 +36,9 @@ try
     }
     var applied = await runner.RunAsync();
     logger.LogInformation("Done: {Count} migration(s) applied.", applied);
+    // Hangfire job storage (ADR-009) in schema [hangfire]; idempotent, upgrades itself when the Hangfire package is upgraded.
+    JobStorageSetup.Install(options.EffectiveMigrationConnectionString);
+    logger.LogInformation("Job storage schema [{Schema}] is up to date.", JobStorageSetup.Schema);
 
     if (args.Contains("--bootstrap"))
     {

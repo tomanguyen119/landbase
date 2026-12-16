@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 25 bảng · 95 khóa ngoại · 58 unique/index · 52 CHECK · 20 bảng có RLS
+**Tổng quan:** 27 bảng · 102 khóa ngoại · 63 unique/index · 59 CHECK · 22 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -538,6 +538,8 @@ Nhiệm vụ duyệt của từng người. RLS: tenant.
 | DueAt | datetime2(3) | ✓ |  |  |
 | ActedAt | datetime2(3) | ✓ |  |  |
 | Comment | nvarchar(2000) | ✓ |  |  |
+| RemindedAt | datetime2(3) | ✓ |  |  |
+| EscalatedAt | datetime2(3) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'PENDING' | PENDING · APPROVED · REJECTED · RETURNED · DELEGATED · SKIPPED · CANCELLED |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
@@ -554,7 +556,7 @@ Lịch sử phê duyệt (chỉ ghi thêm). RLS: tenant.
 | TenantId | bigint |  |  | → `core.Tenant` |
 | InstanceId | bigint |  |  | → `wf.WorkflowInstance` |
 | TaskId | bigint | ✓ |  | → `wf.WorkflowTask` |
-| Action | nvarchar(30) |  |  | SUBMIT · APPROVE · REJECT · RETURN · DELEGATE · CANCEL · WITHDRAW · COMPLETE |
+| Action | nvarchar(30) |  |  | SUBMIT · APPROVE · REJECT · RETURN · DELEGATE · CANCEL · WITHDRAW · COMPLETE · REMIND · ESCALATE |
 | ActorUserId | bigint | ✓ |  | → `core.AppUser` |
 | Comment | nvarchar(2000) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
@@ -581,3 +583,51 @@ Lịch sử phê duyệt (chỉ ghi thêm). RLS: tenant.
 | RowVersion | rowversion |  |  |  |
 
 **Check:** `EndDate >= StartDate`; `FromUserId <> ToUserId`
+
+## `doc` – Nền tảng: tài liệu (tệp có phiên bản, lưu ngoài CSDL, tải qua URL có hạn) (đợt F)
+
+### `doc.Document` <sub>biz</sub>
+Tài liệu thuộc một pháp nhân; module nghiệp vụ tham chiếu bằng DocumentId (02 §5). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| Title | nvarchar(300) |  |  |  |
+| Category | nvarchar(30) |  |  | LEGAL · CONTRACT · IDENTITY · PROPERTY · HANDOVER · TEMPLATE · FINANCE · EVIDENCE · OTHER |
+| Confidentiality | nvarchar(30) |  | 'INTERNAL' | INTERNAL · PII · LEGAL_CONFIDENTIAL |
+| Description | nvarchar(2000) | ✓ |  |  |
+| CurrentVersionNo | int |  | 0 |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · ARCHIVED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `CurrentVersionNo >= 0`
+
+### `doc.DocumentVersion` <sub>log</sub>
+Phiên bản tệp (chỉ ghi thêm); nội dung nằm ở kho tệp theo StorageKey, kiểm tra bằng SHA-256. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| VersionNo | int |  |  |  |
+| FileName | nvarchar(255) |  |  |  |
+| ContentType | nvarchar(100) |  |  |  |
+| FileSize | bigint |  |  |  |
+| StorageKey | nvarchar(500) |  |  |  |
+| Sha256 | varbinary(32) |  |  |  |
+| ScanStatus | nvarchar(30) |  | 'NOT_SCANNED' | NOT_SCANNED · CLEAN |
+| ChangeNote | nvarchar(500) | ✓ |  |  |
+| UploadedBy | bigint |  |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (DocumentId, VersionNo)
+
+**Check:** `FileSize > 0`; `VersionNo > 0`

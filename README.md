@@ -10,6 +10,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Foundation – sprint 1: khung solution, truy cập dữ liệu + RLS, migrator, Business Rule Registry, outbox, health | Xong |
 | 3 | Foundation – sprint 2: đăng nhập/phiên/step-up, phân quyền (RBAC + cổng UserType + pháp nhân ngữ cảnh + SoD), audit, API quản trị tổ chức & Business Rule Registry | Xong |
 | 3 | Foundation – sprint 3: workflow phê duyệt dùng chung (ADR-011) – duyệt quy tắc và gán vai trò trọng yếu chạy qua workflow; ủy quyền; thông báo trong ứng dụng | Xong |
+| 3 | Foundation – sprint 4: job nền Hangfire trong `LandBase.Worker` (phát sự kiện outbox, nhắc hạn/báo chậm phê duyệt), module Tài liệu (tải lên có kiểm tra loại tệp, phiên bản chỉ ghi thêm, phân loại mật, link tải ký số 5 phút, audit) | Xong |
 
 ## Cấu trúc mã
 ```
@@ -17,14 +18,17 @@ src/BuildingBlocks/LandBase.SharedKernel      lỗi chuẩn, phân trang, đồn
 src/Platform/LandBase.Platform.Abstractions   DataContext (tenant/pháp nhân/người dùng), IDbSession, IBusinessRules, IOutbox, IPermissionChecker
 src/Platform/LandBase.Platform.Data           DbSession (SESSION_CONTEXT read-only cho RLS), Dapper, MigrationRunner
 src/Platform/LandBase.Platform.Rules          tra cứu quy tắc theo phạm vi/hiệu lực, quy trình lập–duyệt (maker–checker), đồng bộ định nghĩa
-src/Platform/LandBase.Platform.Integration    OutboxWriter (sự kiện ghi cùng transaction nghiệp vụ)
+src/Platform/LandBase.Platform.Integration    OutboxWriter (sự kiện ghi cùng transaction nghiệp vụ), OutboxDispatcher (giao ít nhất một lần, chống trùng theo handler)
 src/Platform/LandBase.Platform.Identity       đăng nhập, JWT 15', refresh token xoay vòng + phát hiện dùng lại, khóa tài khoản, step-up, đổi mật khẩu, người dùng, bootstrap tenant
 src/Platform/LandBase.Platform.Authorization  danh mục quyền, kiểm tra quyền (cổng UserType, step-up, HumanOnly), ScopeJson v1, pháp nhân ngữ cảnh, vai trò & phân công,
                                               tra ngược "ai có quyền X trên pháp nhân Y" (tìm người duyệt), workflow ROLE_ASSIGNMENT
 src/Platform/LandBase.Platform.Workflow       engine phê duyệt: định nghĩa có phiên bản, bước ANY/ALL, ngưỡng, SLA, ủy quyền, trả lại, rút lại, lịch sử
 src/Platform/LandBase.Platform.Notifications  thông báo trong ứng dụng (ghi cùng transaction)
-src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
-src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema; --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
+src/Platform/LandBase.Platform.Documents      tài liệu: kiểm tra loại tệp theo nội dung, SHA-256, phiên bản chỉ ghi thêm, mức mật, link tải ký HMAC có hạn, kho tệp (Local)
+src/Platform/LandBase.Platform.Jobs           Hangfire trên SQL Server (schema [hangfire]), chạy job trong scope hệ thống, khóa phân tán theo job
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
+src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần
 database/                                     mô hình dữ liệu, generator, migrations (xem database/README.md)
 tests/                                        Unit, Architecture, Integration (SQL Server thật)
 ```
@@ -58,7 +62,12 @@ Bootstrap__AdminPassword=... dotnet run --project src/Hosts/LandBase.Migrator --
 # 4. API với tài khoản runtime (không DDL) và khóa ký token (base64 ≥ 32 byte, từ kho bí mật)
 export Database__ConnectionString="Server=localhost,14333;Database=LandBase_dev;User Id=landbase_api;Password=...;TrustServerCertificate=True"
 export Auth__SigningKey="$(openssl rand -base64 32)"
+export Documents__UrlSigningKey="$(openssl rand -base64 32)" Documents__LocalRoot=/var/lib/landbase/files   # ngoài web root
 dotnet run --project src/Hosts/LandBase.Api                 # /health/live, /health/ready, POST /api/v1/auth/login …
+
+# 5. Worker (job nền) với login Worker (thuộc landbase_system; khởi động sẽ dừng nếu không phải)
+Database__ConnectionString="Server=localhost,14333;Database=LandBase_dev;User Id=landbase_worker;Password=...;TrustServerCertificate=True" \
+  dotnet run --project src/Hosts/LandBase.Worker            # outbox-dispatch mỗi phút, workflow-sla mỗi 15'; --run <job-id> để chạy một lần
 ```
 
 ## Kiểm thử
@@ -81,7 +90,12 @@ Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự gi
 - Scope Resolver (lọc dữ liệu theo dự án/phân khu/kênh/chủ sở hữu, 05 §3.3–3.5) làm cùng module nghiệp vụ đầu tiên (E1) vì cần neo thực thể;
   hiện ScopeJson đã được kiểm tra hợp lệ khi gán và lưu.
 - Người duyệt workflow: chỉ phân công phạm vi `all` hoặc bao trọn pháp nhân được tính (thận trọng) cho đến khi có Scope Resolver; chưa có
-  loại người duyệt theo phòng ban/quản lý dự án; chưa có nhắc hạn/leo thang SLA tự động (cần job nền – Hangfire) và `wf.instance.admin`
-  (chuyển người duyệt cho phiên bị kẹt).
+  loại người duyệt theo phòng ban/quản lý dự án; chưa có `wf.instance.admin` (chuyển người duyệt cho phiên bị kẹt). Job SLA chỉ **nhắc và
+  báo** (người duyệt; người trình + quản trị tenant), không tự chuyển người duyệt – ai nhận báo chậm và có được chuyển hay không là BQ-73.
+- Tài liệu: mới có kho `Local` (dev / một node hoặc volume dùng chung); adapter MinIO/S3 làm cùng hạ tầng triển khai. **Chưa nối máy quét
+  virus**: phiên bản lưu với `ScanStatus = NOT_SCANNED` (không bao giờ báo "sạch" khi chưa quét). Chưa có watermark khi tải tài liệu mật,
+  link chia sẻ ra ngoài (`doc.document.share`), ACL theo thực thể gốc (hiện lọc theo pháp nhân + mức mật), lưu trữ/hủy theo thời hạn (BQ-74), dọn tệp mồ côi khi ghi CSDL lỗi. Tệp PII bị chặn cho
+  tới khi module CRM đăng ký `crm.customer.pii.view`.
+- Hangfire dashboard chưa bật (Worker không có HTTP); xem job qua log và bảng `[hangfire]`.
 - Thông báo mới ở mức trong ứng dụng (đọc qua API); chưa đẩy thời gian thực (SignalR), e-mail, SMS/Zalo.
 - Idempotency-Key, ETag/RowVersion, OpenTelemetry, giới hạn tần suất phân tán – chưa làm.

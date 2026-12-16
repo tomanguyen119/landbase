@@ -489,6 +489,8 @@ CREATE TABLE [wf].[WorkflowTask] (
     [DueAt] datetime2(3) NULL,
     [ActedAt] datetime2(3) NULL,
     [Comment] nvarchar(2000) NULL,
+    [RemindedAt] datetime2(3) NULL,
+    [EscalatedAt] datetime2(3) NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_wf_WorkflowTask_Status] DEFAULT ('PENDING'),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowTask_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
@@ -508,7 +510,7 @@ CREATE TABLE [wf].[WorkflowHistory] (
     [ActorUserId] bigint NULL,
     [Comment] nvarchar(2000) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowHistory_CreatedAt] DEFAULT (sysutcdatetime()),
-    CONSTRAINT [CK_wf_WorkflowHistory_Action] CHECK ([Action] IN (N'SUBMIT', N'APPROVE', N'REJECT', N'RETURN', N'DELEGATE', N'CANCEL', N'WITHDRAW', N'COMPLETE'))
+    CONSTRAINT [CK_wf_WorkflowHistory_Action] CHECK ([Action] IN (N'SUBMIT', N'APPROVE', N'REJECT', N'RETURN', N'DELEGATE', N'CANCEL', N'WITHDRAW', N'COMPLETE', N'REMIND', N'ESCALATE'))
 );
 GO
 IF OBJECT_ID(N'wf.ApprovalDelegation', N'U') IS NULL
@@ -531,5 +533,48 @@ CREATE TABLE [wf].[ApprovalDelegation] (
     CONSTRAINT [CK_wf_ApprovalDelegation_Status] CHECK ([Status] IN (N'ACTIVE', N'CANCELLED')),
     CONSTRAINT [CK_wf_ApprovalDelegation_1] CHECK (EndDate >= StartDate),
     CONSTRAINT [CK_wf_ApprovalDelegation_2] CHECK (FromUserId <> ToUserId)
+);
+GO
+IF OBJECT_ID(N'doc.Document', N'U') IS NULL
+CREATE TABLE [doc].[Document] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_doc_Document] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [Title] nvarchar(300) NOT NULL,
+    [Category] nvarchar(30) NOT NULL,
+    [Confidentiality] nvarchar(30) NOT NULL CONSTRAINT [DF_doc_Document_Confidentiality] DEFAULT ('INTERNAL'),
+    [Description] nvarchar(2000) NULL,
+    [CurrentVersionNo] int NOT NULL CONSTRAINT [DF_doc_Document_CurrentVersionNo] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_doc_Document_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_doc_Document_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_doc_Document_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_doc_Document_Category] CHECK ([Category] IN (N'LEGAL', N'CONTRACT', N'IDENTITY', N'PROPERTY', N'HANDOVER', N'TEMPLATE', N'FINANCE', N'EVIDENCE', N'OTHER')),
+    CONSTRAINT [CK_doc_Document_Confidentiality] CHECK ([Confidentiality] IN (N'INTERNAL', N'PII', N'LEGAL_CONFIDENTIAL')),
+    CONSTRAINT [CK_doc_Document_Status] CHECK ([Status] IN (N'ACTIVE', N'ARCHIVED')),
+    CONSTRAINT [CK_doc_Document_1] CHECK (CurrentVersionNo >= 0)
+);
+GO
+IF OBJECT_ID(N'doc.DocumentVersion', N'U') IS NULL
+CREATE TABLE [doc].[DocumentVersion] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_doc_DocumentVersion] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DocumentId] bigint NOT NULL,
+    [VersionNo] int NOT NULL,
+    [FileName] nvarchar(255) NOT NULL,
+    [ContentType] nvarchar(100) NOT NULL,
+    [FileSize] bigint NOT NULL,
+    [StorageKey] nvarchar(500) NOT NULL,
+    [Sha256] varbinary(32) NOT NULL,
+    [ScanStatus] nvarchar(30) NOT NULL CONSTRAINT [DF_doc_DocumentVersion_ScanStatus] DEFAULT ('NOT_SCANNED'),
+    [ChangeNote] nvarchar(500) NULL,
+    [UploadedBy] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_doc_DocumentVersion_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_doc_DocumentVersion_ScanStatus] CHECK ([ScanStatus] IN (N'NOT_SCANNED', N'CLEAN')),
+    CONSTRAINT [CK_doc_DocumentVersion_1] CHECK (FileSize > 0),
+    CONSTRAINT [CK_doc_DocumentVersion_2] CHECK (VersionNo > 0)
 );
 GO

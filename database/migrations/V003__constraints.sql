@@ -163,6 +163,7 @@ IF OBJECT_ID(N'wf.FK_wf_WorkflowTask_DelegatedFromUserId', N'F') IS NULL ALTER T
 IF OBJECT_ID(N'wf.FK_wf_WorkflowTask_CreatedBy', N'F') IS NULL ALTER TABLE [wf].[WorkflowTask] ADD CONSTRAINT [FK_wf_WorkflowTask_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'wf.FK_wf_WorkflowTask_UpdatedBy', N'F') IS NULL ALTER TABLE [wf].[WorkflowTask] ADD CONSTRAINT [FK_wf_WorkflowTask_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_wf_WorkflowTask_1' AND object_id = OBJECT_ID(N'wf.WorkflowTask')) CREATE NONCLUSTERED INDEX [IX_wf_WorkflowTask_1] ON [wf].[WorkflowTask] ([AssigneeUserId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_wf_WorkflowTask_2' AND object_id = OBJECT_ID(N'wf.WorkflowTask')) CREATE NONCLUSTERED INDEX [IX_wf_WorkflowTask_2] ON [wf].[WorkflowTask] ([Status], [DueAt]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_wf_WorkflowTask_InstanceId' AND object_id = OBJECT_ID(N'wf.WorkflowTask')) CREATE NONCLUSTERED INDEX [IX_wf_WorkflowTask_InstanceId] ON [wf].[WorkflowTask] ([InstanceId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_wf_WorkflowTask_StepId' AND object_id = OBJECT_ID(N'wf.WorkflowTask')) CREATE NONCLUSTERED INDEX [IX_wf_WorkflowTask_StepId] ON [wf].[WorkflowTask] ([StepId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_wf_WorkflowTask_DelegatedFromUserId' AND object_id = OBJECT_ID(N'wf.WorkflowTask')) CREATE NONCLUSTERED INDEX [IX_wf_WorkflowTask_DelegatedFromUserId] ON [wf].[WorkflowTask] ([DelegatedFromUserId]);
@@ -182,4 +183,17 @@ IF OBJECT_ID(N'wf.FK_wf_ApprovalDelegation_CreatedBy', N'F') IS NULL ALTER TABLE
 IF OBJECT_ID(N'wf.FK_wf_ApprovalDelegation_UpdatedBy', N'F') IS NULL ALTER TABLE [wf].[ApprovalDelegation] ADD CONSTRAINT [FK_wf_ApprovalDelegation_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_wf_ApprovalDelegation_1' AND object_id = OBJECT_ID(N'wf.ApprovalDelegation')) CREATE NONCLUSTERED INDEX [IX_wf_ApprovalDelegation_1] ON [wf].[ApprovalDelegation] ([FromUserId], [Status]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_wf_ApprovalDelegation_ToUserId' AND object_id = OBJECT_ID(N'wf.ApprovalDelegation')) CREATE NONCLUSTERED INDEX [IX_wf_ApprovalDelegation_ToUserId] ON [wf].[ApprovalDelegation] ([ToUserId]);
+GO
+IF OBJECT_ID(N'doc.FK_doc_Document_TenantId', N'F') IS NULL ALTER TABLE [doc].[Document] ADD CONSTRAINT [FK_doc_Document_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_Document_LegalEntityId', N'F') IS NULL ALTER TABLE [doc].[Document] ADD CONSTRAINT [FK_doc_Document_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_Document_CreatedBy', N'F') IS NULL ALTER TABLE [doc].[Document] ADD CONSTRAINT [FK_doc_Document_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_Document_UpdatedBy', N'F') IS NULL ALTER TABLE [doc].[Document] ADD CONSTRAINT [FK_doc_Document_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_Document_1' AND object_id = OBJECT_ID(N'doc.Document')) CREATE NONCLUSTERED INDEX [IX_doc_Document_1] ON [doc].[Document] ([TenantId], [LegalEntityId], [Category]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_Document_LegalEntityId' AND object_id = OBJECT_ID(N'doc.Document')) CREATE NONCLUSTERED INDEX [IX_doc_Document_LegalEntityId] ON [doc].[Document] ([LegalEntityId]);
+GO
+IF OBJECT_ID(N'doc.FK_doc_DocumentVersion_TenantId', N'F') IS NULL ALTER TABLE [doc].[DocumentVersion] ADD CONSTRAINT [FK_doc_DocumentVersion_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_DocumentVersion_DocumentId', N'F') IS NULL ALTER TABLE [doc].[DocumentVersion] ADD CONSTRAINT [FK_doc_DocumentVersion_DocumentId] FOREIGN KEY ([DocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_DocumentVersion_UploadedBy', N'F') IS NULL ALTER TABLE [doc].[DocumentVersion] ADD CONSTRAINT [FK_doc_DocumentVersion_UploadedBy] FOREIGN KEY ([UploadedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_doc_DocumentVersion_1' AND object_id = OBJECT_ID(N'doc.DocumentVersion')) CREATE UNIQUE NONCLUSTERED INDEX [UX_doc_DocumentVersion_1] ON [doc].[DocumentVersion] ([DocumentId], [VersionNo]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_DocumentVersion_UploadedBy' AND object_id = OBJECT_ID(N'doc.DocumentVersion')) CREATE NONCLUSTERED INDEX [IX_doc_DocumentVersion_UploadedBy] ON [doc].[DocumentVersion] ([UploadedBy]);
 GO

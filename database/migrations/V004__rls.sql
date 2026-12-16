@@ -101,6 +101,17 @@ CREATE SECURITY POLICY sec.[rls_wf]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [wf].[ApprovalDelegation] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_doc' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_doc];
+GO
+CREATE SECURITY POLICY sec.[rls_doc]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [doc].[Document],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [doc].[Document] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [doc].[Document] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);
 GO
 DELETE FROM sec.RlsExemption;

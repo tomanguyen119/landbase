@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Integration\LandBase.Platform.Integration.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Workflow\LandBase.Platform.Workflow.csproj" />
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Notifications\LandBase.Platform.Notifications.csproj" />
+    <ProjectReference Include="..\..\Platform\LandBase.Platform.Documents\LandBase.Platform.Documents.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.IntegrationTests" />

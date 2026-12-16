@@ -81,6 +81,11 @@ public static class PlatformPermissions
     public const string WorkflowDefinitionManage = "wf.definition.manage";
     public const string WorkflowInstanceView = "wf.instance.view";
     public const string WorkflowDelegationManage = "wf.delegation.manage";
+    public const string DocumentView = "doc.document.view";
+    public const string DocumentUpload = "doc.document.upload";
+    public const string DocumentConfidentialView = "doc.document.confidential.view";
+    /// <summary>Owned by the CRM module (05 §6.3); files classified PII need it. Until CRM registers it, nobody can read or store PII files.</summary>
+    public const string CustomerPiiView = "crm.customer.pii.view";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -104,6 +109,9 @@ public static class PlatformPermissions
         new(WorkflowDefinitionManage, "PL", "Định nghĩa chuỗi duyệt (phiên bản mới / ngừng)", PermissionRisk.Critical, RequiresStepUp: true),
         new(WorkflowInstanceView, "PL", "Xem tiến trình phê duyệt của chứng từ (không cần là người tham gia)"),
         new(WorkflowDelegationManage, "PL", "Quản lý ủy quyền duyệt của người khác", PermissionRisk.Sensitive),
+        new(DocumentView, "PL", "Xem tài liệu và lấy link tải có hạn (tài liệu thường)"),
+        new(DocumentUpload, "PL", "Tải lên tài liệu / phiên bản mới"),
+        new(DocumentConfidentialView, "PL", "Xem/tải tài liệu LEGAL_CONFIDENTIAL", PermissionRisk.Sensitive),
     ];
 
     /// <summary>

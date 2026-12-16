@@ -287,7 +287,8 @@ gọi ngược API nhà cung cấp để xác minh (không tin thân callback). 
 | RULE | `RULE_VERSION_OVERLAP` | 422 | Chồng hiệu lực với phiên bản đã duyệt cùng phạm vi |
 | WF | `WF_TASK_CLOSED`, `WF_NO_PENDING_TASK`, `WF_DELEGATION_OVERLAP` | 409/422/409 | Port (`TASK_CLOSED`, `DELEGATION_OVERLAP`) |
 | WF | `WF_NOT_CONFIGURED`, `WF_DEFINITION_AMBIGUOUS`, `WF_NO_APPROVER`, `WF_NO_APPLICABLE_STEP`, `WF_DELEGATE_NOT_ALLOWED`, `WF_ALREADY_PENDING` | 422 (…`PENDING` 409) | Mới (sprint 3, ADR-011): không có chuỗi duyệt/người duyệt mặc định |
-| DOC | `DOC_FILE_TYPE_NOT_ALLOWED`, `DOC_VIRUS_DETECTED` | 415/422 | Tệp bị từ chối |
+| DOC | `DOC_FILE_TYPE_NOT_ALLOWED`, `DOC_VIRUS_DETECTED` | 415/422 | Tệp bị từ chối (`DOC_VIRUS_DETECTED` dành cho khi nối máy quét) |
+| DOC | `DOC_LINK_INVALID`, `DOC_ARCHIVED`, `DOC_CONTENT_MISSING` | 403/422/503 | Mới (sprint 4): link tải sai/hết hạn; tài liệu đã lưu trữ; tệp không đọc được trong kho |
 | PRJ | `PRJ_HAS_PROPERTIES`, `PRJ_SUBDIVISION_CYCLE`, `PRJ_MILESTONE_SAME_CONFIRMER` | 422 | Xóa dự án có SP; cây vòng; người báo = người xác nhận mốc |
 | LGL | `LGL_DOCUMENT_NOT_VERIFIED` | 422 | Văn bản căn cứ chưa `VERIFIED` |
 | LGL | `LGL_GATE_REQUIREMENTS_UNMET` | 422 | Còn yêu cầu chưa `SATISFIED/NOT_APPLICABLE` ở mức ≤ L; `details` liệt kê |
@@ -407,6 +408,7 @@ Dấu ★ = có trong `openapi/landbase-e1-e3.yaml`.
 | POST | `/doc/documents` (multipart) | `doc.document.upload` | B | Tải lên (≤ 50 MB, kiểm tra loại, quét virus) | `DOC_FILE_TYPE_NOT_ALLOWED`, `PAYLOAD_TOO_LARGE` |
 | POST | `/doc/documents/{id}/versions` | `doc.document.upload` | B | Phiên bản mới | – |
 | GET | `/doc/documents/{id}/download-url?version=` | `doc.document.view` | – | URL có chữ ký, hạn 5 phút (SEC-11); ghi audit tải | – |
+| GET | `/doc/files/{token}` | link ký (không cần bearer) | – | Trả tệp `attachment`, `nosniff`, `no-store`; token HMAC gắn người dùng + pháp nhân + phiên bản; ghi audit `DOWNLOAD` | `DOC_LINK_INVALID` |
 
 ### 3.5. Dự án – `/api/v1/prj` (M04, E1)
 

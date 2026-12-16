@@ -13,7 +13,7 @@
 | ADR-006 | AI chỉ truy cập dữ liệu qua công cụ & Semantic Layer, không Text-to-SQL tự do | Đề xuất (kế thừa ConBase) |
 | ADR-007 | Mô hình triển khai đa tenant + hỗ trợ cài đặt riêng (D-02) | **Đã duyệt theo đề xuất** 16/12/2026 |
 | ADR-008 | Kho vector (D-04) | **Đã duyệt theo đề xuất** 16/12/2026 – SQL Server 2025 qua `IVectorStore` |
-| ADR-009 | Job nền: Hangfire trên SQL Server (D-06) | **Đã duyệt theo đề xuất** 16/12/2026 |
+| ADR-009 | Job nền: Hangfire trên SQL Server (D-06) | **Đã duyệt theo đề xuất** 16/12/2026 – hiện thực ở Phase 3 sprint 4 |
 | ADR-010 | Frontend: một SPA, ba "app shell" (Nội bộ / Đại lý / Khách hàng), PWA (D-05) | **Đã duyệt theo đề xuất** 16/12/2026 |
 | ADR-011 | Workflow phê duyệt dùng chung: người duyệt phải có quyền duyệt, không chuỗi duyệt mặc định, gán vai trò trọng yếu cần người thứ hai | Đề xuất (Phase 3 sprint 3) – đã hiện thực; BQ-72 |
 
@@ -77,6 +77,13 @@ một bản cài đặt", thiết kế không đổi (một tenant/CSDL).
 ## ADR-009 – Job nền
 Hangfire (lưu SQL Server) thay 17 `BackgroundService` tự viết của ConBase: có khóa phân tán, retry, dashboard (chỉ quản trị), chạy được nhiều
 instance. Job định kỳ nghiệp vụ (hết hạn giữ chỗ, đến hạn đợt thanh toán, lãi chậm trả, quét pháp lý hết hạn) chạy trong `LandBase.Worker`.
+**Hiện thực (sprint 4).** Bảng Hangfire ở schema `[hangfire]`, do Migrator cài bằng tài khoản migrator (Hangfire không tự tạo bảng khi
+chạy); chỉ login Worker (`landbase_system`) có quyền dữ liệu trên schema này (V103), API không chạy/xếp job. Module đăng ký job bằng
+`AddScheduledJob<T>(id, cron)`; mỗi lần chạy là một scope riêng với `DataContext.System()` (không tenant), việc của từng tenant chạy trong
+scope con cố định tenant đó. Khóa phân tán theo job (`DisableConcurrentExecution`), không retry tự động (lần chạy sau làm tiếp, job phải
+lũy đẳng). Job **không duyệt, không ghi sổ, không xóa** dữ liệu nghiệp vụ. Job đầu tiên: `outbox-dispatch` (mỗi phút; giao sự kiện cho
+handler trong tiến trình, ít nhất một lần, chống trùng bằng `core.InboxMessage`; lỗi ⇒ lùi thời gian thử lại, quá số lần ⇒ `FAILED` giữ lại
+cho người vận hành) và `workflow-sla` (15 phút; nhắc/báo, không tự chuyển người duyệt – BQ-73).
 
 ## ADR-010 – Frontend
 Một codebase React (kế thừa design-system ConBase), ba shell: `/app` (nội bộ), `/agency` (đại lý), `/customer` (khách hàng); người dùng

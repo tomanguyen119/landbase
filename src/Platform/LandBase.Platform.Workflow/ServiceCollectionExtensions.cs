@@ -1,4 +1,5 @@
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.Platform.Workflow;
@@ -13,6 +14,10 @@ public static class WorkflowServiceCollectionExtensions
         services.AddScoped<WorkflowQueries>();
         return services;
     }
+
+    /// <summary>Worker only: SLA reminder / escalation job, every 15 minutes.</summary>
+    public static IServiceCollection AddLandBaseWorkflowJobs(this IServiceCollection services) =>
+        services.AddScheduledJob<WorkflowSlaJob>("workflow-sla", "*/15 * * * *", "Nhắc hạn và báo chậm phê duyệt (không tự chuyển người duyệt)");
 
     /// <summary>Start-up check: every registered document type has exactly one handler (otherwise approvals could end without effect).</summary>
     public static void EnsureWorkflowHandlers(IModuleRegistry registry, IEnumerable<IWorkflowDocumentHandler> handlers)

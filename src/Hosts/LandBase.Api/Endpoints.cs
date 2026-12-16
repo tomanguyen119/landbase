@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Authorization;
+using LandBase.Platform.Documents;
 using LandBase.Platform.Identity;
 using LandBase.Platform.Notifications;
 using LandBase.Platform.Rules;
@@ -263,5 +264,60 @@ internal static class NotificationEndpoints
             return Envelope.Ok(http, new { id, read = true });
         });
         n.MapPost("/read-all", async (HttpContext http, NotificationInbox inbox) => Envelope.Ok(http, new { updated = await inbox.MarkAllReadAsync() }));
+    }
+}
+
+/// <summary>/api/v1/doc (06 §3.4). Uploads are multipart/form-data (field "file" + metadata fields); downloads only through signed links.</summary>
+internal static class DocumentEndpoints
+{
+    public static void Map(WebApplication app, DocumentOptions options)
+    {
+        var d = app.MapGroup("/api/v1/doc");
+        var bodyLimit = new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(options.MaxFileBytes + 1024 * 1024);
+
+        d.MapGet("/documents", async (string? category, string? search, int? page, int? pageSize, HttpContext http, DocumentService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new DocumentListQuery(category, search, page ?? 1, pageSize ?? 50))));
+
+        d.MapGet("/documents/{id:long}", async (long id, HttpContext http, DocumentService svc) => Envelope.Ok(http, await svc.GetAsync(id)));
+
+        d.MapPost("/documents", async (HttpContext http, DocumentService svc) =>
+        {
+            var (form, file) = await ReadFormAsync(http);
+            var doc = await svc.UploadAsync(new UploadRequest(form["title"].ToString(), form["category"].ToString(),
+                form["confidentiality"].ToString(), NullIfEmpty(form["description"]), NullIfEmpty(form["changeNote"])),
+                new FileUpload(file.FileName, file.Length, file.OpenReadStream()), http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/doc/documents/{doc.Id}", doc);
+        }).DisableAntiforgery().WithMetadata(bodyLimit);
+
+        d.MapPost("/documents/{id:long}/versions", async (long id, HttpContext http, DocumentService svc) =>
+        {
+            var (form, file) = await ReadFormAsync(http);
+            var doc = await svc.AddVersionAsync(id, new FileUpload(file.FileName, file.Length, file.OpenReadStream()), NullIfEmpty(form["changeNote"]),
+                http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/doc/documents/{doc.Id}", doc);
+        }).DisableAntiforgery().WithMetadata(bodyLimit);
+
+        d.MapGet("/documents/{id:long}/download-url", async (long id, int? version, HttpContext http, DocumentService svc) =>
+            Envelope.Ok(http, await svc.IssueDownloadLinkAsync(id, version, http.RequestAborted)));
+
+        // The signed link is the credential (5 minutes, bound to the user it was issued to); no bearer token, nothing cached.
+        d.MapGet("/files/{token}", async (string token, HttpContext http, DocumentDownloads downloads) =>
+        {
+            var f = await downloads.OpenAsync(token, http.TraceIdentifier, http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+            return Results.File(f.Content, f.ContentType, f.FileName, enableRangeProcessing: false);
+        }).AllowAnonymous();
+    }
+
+    private static string? NullIfEmpty(Microsoft.Extensions.Primitives.StringValues v) => string.IsNullOrWhiteSpace(v) ? null : v.ToString().Trim();
+
+    private static async Task<(IFormCollection Form, IFormFile File)> ReadFormAsync(HttpContext http)
+    {
+        if (!http.Request.HasFormContentType) throw ValidationException.For("file", "Gửi tệp bằng multipart/form-data.");
+        var form = await http.Request.ReadFormAsync(http.RequestAborted);
+        if (form.Files.Count != 1 || form.Files[0].Name != "file") throw ValidationException.For("file", "Gửi đúng một tệp trong trường 'file'.");
+        return (form, form.Files[0]);
     }
 }

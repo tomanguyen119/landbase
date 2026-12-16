@@ -1,0 +1,49 @@
+using Dapper;
+using LandBase.Platform.Data;
+using LandBase.Platform.Identity;
+using LandBase.Platform.Integration;
+using LandBase.Platform.Jobs;
+using LandBase.Platform.Notifications;
+using LandBase.Platform.Workflow;
+using LandBase.SharedKernel;
+using Microsoft.Data.SqlClient;
+
+// LandBase.Worker – background jobs (ADR-009). No HTTP endpoint. It connects with the Worker login, which is a member of landbase_system
+// (cross-tenant infrastructure work under RLS, V004/V100) and the only login that can use the [hangfire] schema (V103).
+// Settings: Database__ConnectionString (Worker login), Outbox__*, Jobs__WorkerCount. Nothing secret in the repository.
+//   (no flag)        run the job server
+//   --run <job-id>   run one registered job once and exit (operators, smoke tests)
+var builder = Host.CreateApplicationBuilder(args.Where(a => a != "--run").ToArray());
+var dbOptions = builder.Configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
+var runOnce = Array.IndexOf(args, "--run") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+
+builder.Services.AddLandBaseData(dbOptions);
+builder.Services.AddSingleton<IClock, SystemClock>();
+builder.Services.AddLandBaseUserDirectory();
+builder.Services.AddLandBaseNotifications();
+builder.Services.AddLandBaseOutboxDispatcher(builder.Configuration.GetSection(OutboxOptions.Section).Get<OutboxOptions>());
+builder.Services.AddLandBaseWorkflowJobs();
+if (runOnce is null)
+    builder.Services.AddLandBaseJobServer(dbOptions.ConnectionString, builder.Configuration.GetValue("Jobs:WorkerCount", 4));
+else
+    builder.Services.AddSingleton<ScheduledJobRunner>();
+
+var host = builder.Build();
+
+// Fail fast when the login cannot do cross-tenant work: jobs would silently see no rows under RLS.
+await using (var conn = new SqlConnection(dbOptions.ConnectionString))
+{
+    if (await conn.ExecuteScalarAsync<int>("SELECT ISNULL(IS_ROLEMEMBER('landbase_system'), 0)") != 1)
+        throw new InvalidOperationException("The Worker database user must be a member of landbase_system (Database:SystemUser in LandBase.Migrator).");
+}
+
+if (runOnce is not null)
+{
+    var summary = await host.Services.GetRequiredService<ScheduledJobRunner>().RunNowAsync(runOnce);
+    Console.WriteLine($"{runOnce}: {summary}");
+    return 0;
+}
+
+JobsServiceCollectionExtensions.SyncRecurringJobs(host.Services);
+await host.RunAsync();
+return 0;

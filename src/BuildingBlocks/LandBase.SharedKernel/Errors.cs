@@ -69,3 +69,7 @@ public sealed class AccessDeniedException(string code, string message)
 /// <summary>A 401 with a specific code (AUTH_INVALID_CREDENTIALS, AUTH_REFRESH_REUSED…). Never says which part was wrong.</summary>
 public sealed class AuthenticationFailedException(string code, string message)
     : AppException(code, message, 401);
+
+/// <summary>The request body itself is refused: PAYLOAD_TOO_LARGE (413), DOC_FILE_TYPE_NOT_ALLOWED (415).</summary>
+public sealed class PayloadRejectedException(string code, string message, int statusCode)
+    : AppException(code, message, statusCode);

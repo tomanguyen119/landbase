@@ -50,4 +50,12 @@ public static class IntegrationServiceCollectionExtensions
         services.AddScoped<IOutbox, OutboxWriter>();
         return services;
     }
+
+    /// <summary>Worker only: the dispatcher job (every minute) that delivers outbox rows to in-process handlers.</summary>
+    public static IServiceCollection AddLandBaseOutboxDispatcher(this IServiceCollection services, OutboxOptions? options = null)
+    {
+        services.AddSingleton(options ?? new OutboxOptions());
+        services.AddScheduledJob<OutboxDispatcher>("outbox-dispatch", "* * * * *", "Phát sự kiện tích hợp từ hộp thư đi (ADR-003)");
+        return services;
+    }
 }

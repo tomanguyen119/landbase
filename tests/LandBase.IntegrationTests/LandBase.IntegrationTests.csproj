@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Rules\LandBase.Platform.Rules.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Integration\LandBase.Platform.Integration.csproj" />
     <ProjectReference Include="..\..\src\Hosts\LandBase.Api\LandBase.Api.csproj" />
+    <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Jobs\LandBase.Platform.Jobs.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

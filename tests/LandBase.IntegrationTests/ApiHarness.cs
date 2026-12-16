@@ -21,6 +21,19 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Database:ConnectionString", db.RuntimeConnectionString);
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("RateLimit:AuthPerMinute", "100000");
+        builder.UseSetting("Documents:UrlSigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        builder.UseSetting("Documents:LocalRoot", StorageRoot);
+        builder.UseSetting("Documents:MaxFileBytes", MaxFileBytes.ToString());
+    }
+
+    /// <summary>Small limit so the size check is testable without 50 MB uploads.</summary>
+    public const long MaxFileBytes = 1024 * 1024;
+    public string StorageRoot { get; } = Path.Combine(Path.GetTempPath(), "lb-docs-" + Guid.NewGuid().ToString("N"));
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(StorageRoot)) Directory.Delete(StorageRoot, recursive: true);
     }
 }
 
@@ -43,9 +56,30 @@ public sealed class ApiUser(HttpClient http)
     public Task<Result> Post(string url, object? body = null) => Send(HttpMethod.Post, url, body);
     public Task<Result> Delete(string url) => Send(HttpMethod.Delete, url, null);
 
-    public async Task<Result> Send(HttpMethod method, string url, object? body, string? rawJson = null)
+    /// <summary>multipart/form-data upload: one file in field "file" plus text fields.</summary>
+    public Task<Result> Upload(string url, string fileName, byte[] content, IDictionary<string, string>? fields = null)
+    {
+        var form = new MultipartFormDataContent();
+        foreach (var (k, v) in fields ?? new Dictionary<string, string>()) form.Add(new StringContent(v), k);
+        var file = new ByteArrayContent(content);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "file", fileName);
+        return Send(HttpMethod.Post, url, null, content: form);
+    }
+
+    /// <summary>Raw GET (downloads): status, bytes and response headers.</summary>
+    public async Task<(HttpStatusCode Status, byte[] Bytes, HttpResponseMessage Response)> GetRaw(string url)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        if (AccessToken is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
+        var res = await http.SendAsync(req);
+        return (res.StatusCode, await res.Content.ReadAsByteArrayAsync(), res);
+    }
+
+    public async Task<Result> Send(HttpMethod method, string url, object? body, string? rawJson = null, HttpContent? content = null)
     {
         using var req = new HttpRequestMessage(method, url);
+        if (content is not null) req.Content = content;
         if (AccessToken is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
         if (RefreshCookie is not null) req.Headers.Add("Cookie", $"{AuthCookie}={RefreshCookie}");
         if (LegalEntityHeader is not null) req.Headers.Add("X-Legal-Entity-Id", LegalEntityHeader);
