@@ -1,0 +1,69 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { formatDate, formatNumber } from '../../../platform/format';
+import { useProjects } from '../api';
+
+export function ProjectListPage() {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState('');
+  const q = useProjects({ search: search.trim() || undefined });
+
+  return (
+    <>
+      <PageHeader title={t('project.list')} />
+      <div className="mb-3">
+        <input
+          type="search"
+          aria-label={t('project.search')}
+          placeholder={t('project.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full max-w-sm rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm"
+        />
+      </div>
+      {q.isPending ? (
+        <Loading />
+      ) : q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : q.data.items.length === 0 ? (
+        <EmptyState>{t('project.empty')}</EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-left text-ink-muted">
+              <tr>
+                <th className="px-3 py-2 font-medium">{t('project.code')}</th>
+                <th className="px-3 py-2 font-medium">{t('project.name')}</th>
+                <th className="px-3 py-2 font-medium">{t('project.type')}</th>
+                <th className="px-3 py-2 font-medium">{t('project.province')}</th>
+                <th className="px-3 py-2 text-right font-medium">{t('project.plannedUnits')}</th>
+                <th className="px-3 py-2 font-medium">{t('project.handover')}</th>
+                <th className="px-3 py-2 font-medium">{t('project.status')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {q.data.items.map((p) => (
+                <tr key={p.id} className="border-t border-line hover:bg-surface-2">
+                  <td className="px-3 py-2 font-mono text-xs">{p.projectCode}</td>
+                  <td className="px-3 py-2">
+                    <Link className="text-primary hover:underline" to={`/app/projects/${p.id}`}>
+                      {p.projectName}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2">{p.projectType}</td>
+                  <td className="px-3 py-2">{p.provinceCode}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatNumber(p.plannedUnits)}</td>
+                  <td className="px-3 py-2">{formatDate(p.expectedHandoverDate)}</td>
+                  <td className="px-3 py-2">{p.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="border-t border-line px-3 py-2 text-xs text-ink-muted">{formatNumber(q.data.total)}</div>
+        </div>
+      )}
+    </>
+  );
+}

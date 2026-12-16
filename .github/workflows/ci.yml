@@ -49,3 +49,23 @@ jobs:
           dotnet test tests/LandBase.ArchitectureTests --no-build -c Release
       - name: Integration tests (real SQL Server, RLS, rules, outbox)
         run: dotnet test tests/LandBase.IntegrationTests --no-build -c Release
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc -b
+      - name: Unit tests (format, status meta, navigation, token contrast)
+        run: npm test
+      - run: npx vite build

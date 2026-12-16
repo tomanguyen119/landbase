@@ -13,7 +13,7 @@ public sealed record Grant(string PermissionCode, long AssignmentId, string Scop
 /// Grants are read from the database once per request (no token claims, no cross-request cache yet), so revoking a role assignment
 /// takes effect on the next request. Permission metadata (step-up, allowed user types, human-only) comes from code (the catalogue).
 /// </summary>
-public sealed class PermissionChecker(ICurrentUser user, IModuleRegistry registry, DbSessionFactory sessions, IClock clock) : IPermissionChecker
+public sealed class PermissionChecker(ICurrentUser user, IModuleRegistry registry, DbSessionFactory sessions, IClock clock) : IPermissionChecker, IGrantScopes
 {
     private IReadOnlyList<Grant>? _grants;
     private Dictionary<string, PermissionDefinition>? _catalogue;
@@ -30,6 +30,14 @@ public sealed class PermissionChecker(ICurrentUser user, IModuleRegistry registr
             case Decision.StepUpRequired: throw new StepUpRequiredException(permissionCode);
             default: throw new ForbiddenException();
         }
+    }
+
+    public IReadOnlyList<string> ScopesFor(string permissionCode)
+    {
+        if (Decide(permissionCode) == Decision.Denied) return [];
+        var scopes = Grants.Where(g => g.PermissionCode == permissionCode).Select(g => g.ScopeJson).ToList();
+        if (scopes.Count == 0) scopes.Add("""{"v":1,"all":true}"""); // implicit tenant-admin permission
+        return scopes;
     }
 
     /// <summary>Permissions the user holds (ignoring step-up freshness) – for the UI (GET /auth/me). Never used to authorise.</summary>

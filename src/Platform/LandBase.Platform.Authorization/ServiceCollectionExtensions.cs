@@ -11,6 +11,7 @@ public static class AuthorizationServiceCollectionExtensions
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<PermissionChecker>();
         services.AddScoped<IPermissionChecker>(sp => sp.GetRequiredService<PermissionChecker>());
+        services.AddScoped<IGrantScopes>(sp => sp.GetRequiredService<PermissionChecker>());
         services.AddScoped<PermissionRegistrar>();
         services.AddScoped<IPermissionDirectory, PermissionDirectory>();
         services.AddScoped<RoleAssignmentWorkflowHandler>();

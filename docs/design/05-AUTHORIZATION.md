@@ -526,7 +526,8 @@ riêng nhóm **tiền** luôn đòi lại cho mỗi chứng từ). Thất bại 
 Danh sách step-up v1: `ctr.contract.approve`, `ctr.contract.terminate`, `ctr.template.approve`, `prop.pricelist.approve`,
 `prop.salespolicy.approve`, `prop.paymentplan.approve`, `lgl.salesgate.confirm`, `lgl.salesgate.approve`, `prj.milestone.confirm`,
 `prj.milestone.revoke`, `sal.quotation.approve`, `sal.transaction.cancel.approve`, `sal.unitswap.approve`, `sal.contracttransfer.approve`,
-`col.waiver.approve`, `col.allocation.reverse`, `prop.status.config.manage`, `prop.property.rerelease`, `hdo.eligibility.confirm`,
+`col.waiver.approve`, `col.allocation.reverse`, `prop.status.config.manage`, `prop.property.rerelease`, `prop.status.change` (bổ sung sprint 6 –
+đổi tay trạng thái là ngoại lệ, luôn có lý do và lịch sử), `hdo.eligibility.confirm`,
 `hdo.minutes.sign`, `hdo.minutes.approve`, `hdo.handover.complete`, `pay.refund.approve`, `pay.receipt.cancel`, `pay.bank.manage`, `crm.customer.pii.view`
 (mỗi lần reveal), `crm.customer.export`, `crm.customer.anonymize`, `crm.ownership.override`, `core.role.manage`, `core.roleassignment.manage`,
 `core.user.manage` (đổi `UserType`/khóa/reset MFA), `core.rule.approve`, `core.signingauthority.manage`, `core.period.reopen`,
@@ -669,7 +670,7 @@ khi bị từ chối). **SU** = step-up. Vai trò mặc định dùng mã ở §
 | `prop.property.lock` | Khóa/mở khóa SP (`LOCKED`) | S | | SALES_DIRECTOR |
 | `prop.property.release` | `NOT_RELEASED → READY_FOR_SALE → AVAILABLE` (cần cổng ≥ HOLD) | S | | SALES_DIRECTOR |
 | `prop.propertytype.manage` | Loại SP | N | | SALES_ADMIN |
-| `prop.status.change` | Đổi thủ công một chiều trạng thái được phép đổi tay (theo cấu hình chuyển trạng thái của `10-PROPERTY-LIFECYCLE-HANDOVER.md`); chiều do giao dịch/thu tiền/bàn giao suy ra **không** đổi tay được | S | | SALES_ADMIN (Sales), HANDOVER_MANAGER (Construction/Handover/Occupancy), LEGAL (Legal) – kiểm tra chiều theo vai trò ở service |
+| `prop.status.change` | Đổi thủ công một chiều trạng thái được phép đổi tay (theo cấu hình chuyển trạng thái của `10-PROPERTY-LIFECYCLE-HANDOVER.md`); chiều do giao dịch/thu tiền/bàn giao suy ra **không** đổi tay được | S | ✔ | SALES_ADMIN (Sales), HANDOVER_MANAGER (Construction/Handover/Occupancy), LEGAL (Legal) – kiểm tra chiều theo vai trò ở service. Sprint 6: chỉ cho chuyển trạng thái cấu hình là lệnh của M06 (CONSTRUCTION, LEGAL); chưa tách quyền theo chiều |
 | `prop.status.config.manage` | Cấu hình máy trạng thái đa chiều, quy tắc suy ra, nhãn hiển thị | C | ✔ | SALES_DIRECTOR + HANDOVER_MANAGER (đồng duyệt) |
 | `prop.property.rerelease` | Đưa SP đã `CANCELLED`/thanh lý trở lại `READY_FOR_SALE` (sau hủy/thanh lý HĐ) | C | ✔ | SALES_DIRECTOR |
 | `prop.pricelist.view` | Bảng giá `ACTIVE` | N | | SALES, SALES_LEAD, SALES_ADMIN, SALES_DIRECTOR, CEO, CFO, CHIEF_ACCOUNTANT |

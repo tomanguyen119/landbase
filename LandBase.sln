@@ -55,6 +55,16 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Platform.AI.Infras
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Platform.AI", "src\Platform\LandBase.Platform.AI\LandBase.Platform.AI.csproj", "{6B32BB8A-3D15-4F56-A9A6-8F728D334A06}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Modules", "Modules", "{A01E6372-55C1-4F53-824A-8D3F658200F8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Project.Contracts", "src\Modules\Project\LandBase.Modules.Project.Contracts\LandBase.Modules.Project.Contracts.csproj", "{8291B88D-2847-40B3-89A0-BCB3EF9107C3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Project", "src\Modules\Project\LandBase.Modules.Project\LandBase.Modules.Project.csproj", "{843DE4C7-0377-4054-8FF9-55D824947881}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Property.Contracts", "src\Modules\Property\LandBase.Modules.Property.Contracts\LandBase.Modules.Property.Contracts.csproj", "{42177D14-DE4F-4FC6-A156-3D09D441C582}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Property", "src\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj", "{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -144,6 +154,22 @@ Global
 		{6B32BB8A-3D15-4F56-A9A6-8F728D334A06}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6B32BB8A-3D15-4F56-A9A6-8F728D334A06}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6B32BB8A-3D15-4F56-A9A6-8F728D334A06}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8291B88D-2847-40B3-89A0-BCB3EF9107C3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8291B88D-2847-40B3-89A0-BCB3EF9107C3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8291B88D-2847-40B3-89A0-BCB3EF9107C3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8291B88D-2847-40B3-89A0-BCB3EF9107C3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{843DE4C7-0377-4054-8FF9-55D824947881}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{843DE4C7-0377-4054-8FF9-55D824947881}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{843DE4C7-0377-4054-8FF9-55D824947881}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{843DE4C7-0377-4054-8FF9-55D824947881}.Release|Any CPU.Build.0 = Release|Any CPU
+		{42177D14-DE4F-4FC6-A156-3D09D441C582}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{42177D14-DE4F-4FC6-A156-3D09D441C582}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{42177D14-DE4F-4FC6-A156-3D09D441C582}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{42177D14-DE4F-4FC6-A156-3D09D441C582}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{3ED166B1-E733-4771-96EA-3E64A02E9394} = {36A2690E-0BE3-41F6-83B8-F7718FCCD421}
@@ -169,5 +195,9 @@ Global
 		{42AE316E-E9A7-466C-84BC-86CFE314B789} = {3ED166B1-E733-4771-96EA-3E64A02E9394}
 		{39466F8F-1147-4332-87DD-7B5B353A6686} = {3ED166B1-E733-4771-96EA-3E64A02E9394}
 		{6B32BB8A-3D15-4F56-A9A6-8F728D334A06} = {3ED166B1-E733-4771-96EA-3E64A02E9394}
+		{8291B88D-2847-40B3-89A0-BCB3EF9107C3} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
+		{843DE4C7-0377-4054-8FF9-55D824947881} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
+		{42177D14-DE4F-4FC6-A156-3D09D441C582} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
+		{0A5B6BED-4B07-4013-99CA-FD4EB5C82B3B} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
 	EndGlobalSection
 EndGlobal

@@ -1,3 +1,5 @@
+using LandBase.Modules.Project;
+using LandBase.Modules.Property;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.AI;
 using LandBase.Platform.Authorization;
@@ -7,7 +9,7 @@ namespace LandBase.Api;
 
 /// <summary>
 /// Composition root of the modules (01-ARCHITECTURE §3.1). Each business module adds its own registration (rule definitions, permissions,
-/// event handlers) here as it is implemented; sprint 1 has only the platform.
+/// event handlers) here as it is implemented.
 /// </summary>
 internal static class LandBaseModules
 {
@@ -15,6 +17,8 @@ internal static class LandBaseModules
     {
         var registry = new ModuleRegistry();
         PlatformModule.Register(registry);
+        ProjectModule.Register(registry);
+        PropertyModule.Register(registry);
         return registry;
     }
 }

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 39 bảng · 141 khóa ngoại · 83 unique/index · 90 CHECK · 34 bảng có RLS
+**Tổng quan:** 48 bảng · 177 khóa ngoại · 109 unique/index · 144 CHECK · 41 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -903,3 +903,269 @@ Sự kiện bảo vệ: chặn, che PII, nghi chèn lệnh, yêu cầu thao tác
 | Detail | nvarchar(500) | ✓ |  |  |
 | TraceId | nvarchar(64) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+## `prj` – Dự án (lát cắt 1): dự án, giai đoạn, phân khu, thành viên dự án (đợt E1)
+
+### `prj.Project` <sub>biz</sub>
+Dự án; LegalEntityId = pháp nhân chủ đầu tư. Không xóa khi đã có sản phẩm. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectCode | nvarchar(50) |  |  |  |
+| ProjectName | nvarchar(255) |  |  |  |
+| ShortName | nvarchar(100) | ✓ |  |  |
+| ProjectType | nvarchar(30) |  |  | RESIDENTIAL_APARTMENT · LANDED_HOUSING · LAND_PLOTS · MIXED_USE · RESORT · COMMERCIAL · INDUSTRIAL · OTHER |
+| ProvinceCode | nvarchar(10) |  |  |  |
+| WardCode | nvarchar(10) | ✓ |  |  |
+| Address | nvarchar(500) | ✓ |  |  |
+| LandAreaM2 | decimal(19,6) | ✓ |  |  |
+| GrossFloorAreaM2 | decimal(19,6) | ✓ |  |  |
+| PlannedUnits | int | ✓ |  |  |
+| ProjectDirectorUserId | bigint | ✓ |  | → `core.AppUser` |
+| StartDate | date | ✓ |  |  |
+| ExpectedHandoverDate | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PLANNING' | PLANNING · PRE_DEVELOPMENT · UNDER_CONSTRUCTION · SELLING · HANDING_OVER · COMPLETED · SUSPENDED · CANCELLED |
+| Description | nvarchar(max) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ProjectCode)
+
+**Check:** `LandAreaM2 IS NULL OR LandAreaM2 > 0`; `GrossFloorAreaM2 IS NULL OR GrossFloorAreaM2 > 0`; `PlannedUnits IS NULL OR PlannedUnits >= 0`; `ExpectedHandoverDate IS NULL OR StartDate IS NULL OR ExpectedHandoverDate >= StartDate`
+
+### `prj.ProjectPhase` <sub>biz</sub>
+Giai đoạn đầu tư/mở bán của dự án. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PhaseCode | nvarchar(50) |  |  |  |
+| PhaseName | nvarchar(255) |  |  |  |
+| SortOrder | int |  | 0 |  |
+| PlannedStart | date | ✓ |  |  |
+| PlannedEnd | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PLANNED' | PLANNED · ACTIVE · COMPLETED · CANCELLED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, PhaseCode)
+
+**Check:** `PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart`
+
+### `prj.Subdivision` <sub>biz</sub>
+Phân khu/block/tòa (cây). SalesGateLevel chỉ do M05 cập nhật qua quyết định cổng mở bán đã duyệt (02 §4). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PhaseId | bigint | ✓ |  | → `prj.ProjectPhase` |
+| ParentSubdivisionId | bigint | ✓ |  | → `prj.Subdivision` |
+| SubdivisionCode | nvarchar(50) |  |  |  |
+| SubdivisionName | nvarchar(255) |  |  |  |
+| SubdivisionType | nvarchar(30) |  |  | ZONE · BLOCK · TOWER · STREET · FLOOR_GROUP · OTHER |
+| FloorsAbove | smallint | ✓ |  |  |
+| FloorsBelow | smallint | ✓ |  |  |
+| LandAreaM2 | decimal(19,6) | ✓ |  |  |
+| SortOrder | int |  | 0 |  |
+| SalesGateLevel | nvarchar(30) |  | 'CLOSED' | CLOSED · HOLD · DEPOSIT · CONTRACT |
+| SalesGateChangedAt | datetime2(3) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, SubdivisionCode)
+
+**Check:** `FloorsAbove IS NULL OR FloorsAbove >= 0`; `FloorsBelow IS NULL OR FloorsBelow >= 0`; `ParentSubdivisionId IS NULL OR ParentSubdivisionId <> Id`
+
+### `prj.ProjectMember` <sub>line</sub>
+Thành viên dự án có hiệu lực theo thời gian – phạm vi assignedProjects (05 §3.1). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| UserId | bigint |  |  | → `core.AppUser` |
+| ProjectRole | nvarchar(50) |  |  |  |
+| ValidFrom | date |  |  |  |
+| ValidTo | date | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, UserId, ProjectRole, ValidFrom)
+
+**Check:** `ValidTo IS NULL OR ValidTo >= ValidFrom`
+
+## `prop` – Sản phẩm (lát cắt 1): loại sản phẩm, quỹ căn, trạng thái đa chiều và lịch sử trạng thái (đợt E1)
+
+### `prop.PropertyType` <sub>ten</sub>
+Loại sản phẩm của tenant. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TypeCode | nvarchar(50) |  |  |  |
+| TypeName | nvarchar(255) |  |  |  |
+| Category | nvarchar(30) |  |  | APARTMENT · SHOPHOUSE · TOWNHOUSE · VILLA · LAND_PLOT · OFFICETEL · CONDOTEL · COMMERCIAL_UNIT · PARKING · OTHER |
+| IsResidential | bit |  |  |  |
+| DefaultAreaBasis | nvarchar(30) |  |  | NET · GROSS · LAND · FLOOR · LUMPSUM |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, TypeCode)
+
+### `prop.Property` <sub>biz</sub>
+Sản phẩm (căn/lô). 7 chiều trạng thái chỉ do PropertyStatusService ghi qua prop.usp_ApplyPropertyStatus (10 §4). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PhaseId | bigint | ✓ |  | → `prj.ProjectPhase` |
+| SubdivisionId | bigint |  |  | → `prj.Subdivision` |
+| PropertyCode | nvarchar(50) |  |  |  |
+| PropertyTypeId | bigint |  |  | → `prop.PropertyType` |
+| FloorNo | nvarchar(10) | ✓ |  |  |
+| UnitNo | nvarchar(20) | ✓ |  |  |
+| Direction | nvarchar(30) | ✓ |  | N · S · E · W · NE · NW · SE · SW |
+| ViewDescription | nvarchar(255) | ✓ |  |  |
+| Bedrooms | smallint | ✓ |  |  |
+| Bathrooms | smallint | ✓ |  |  |
+| NetAreaM2 | decimal(19,6) | ✓ |  |  |
+| GrossAreaM2 | decimal(19,6) | ✓ |  |  |
+| LandAreaM2 | decimal(19,6) | ✓ |  |  |
+| ConstructionAreaM2 | decimal(19,6) | ✓ |  |  |
+| FloorAreaM2 | decimal(19,6) | ✓ |  |  |
+| PriceAreaBasis | nvarchar(30) |  |  | NET · GROSS · LAND · FLOOR · LUMPSUM |
+| LandUseTerm | nvarchar(30) | ✓ |  | LONG_TERM · FIXED_TERM |
+| LandUseExpiry | date | ✓ |  |  |
+| SalesStatus | nvarchar(50) |  | 'NOT_RELEASED' |  |
+| PaymentStatus | nvarchar(50) |  | 'NONE' |  |
+| ConstructionStatus | nvarchar(50) |  | 'NOT_STARTED' |  |
+| HandoverStatus | nvarchar(50) |  | 'NOT_PLANNED' |  |
+| LegalStatus | nvarchar(50) |  | 'DOSSIER_INCOMPLETE' |  |
+| OccupancyStatus | nvarchar(50) |  | 'NOT_IN_USE' |  |
+| WarrantyStatus | nvarchar(50) |  | 'NOT_STARTED' |  |
+| StatusVersion | int |  | 0 |  |
+| SalesStatusAt | datetime2(3) | ✓ |  |  |
+| PaymentStatusAt | datetime2(3) | ✓ |  |  |
+| ConstructionStatusAt | datetime2(3) | ✓ |  |  |
+| HandoverStatusAt | datetime2(3) | ✓ |  |  |
+| LegalStatusAt | datetime2(3) | ✓ |  |  |
+| OccupancyStatusAt | datetime2(3) | ✓ |  |  |
+| WarrantyStatusAt | datetime2(3) | ✓ |  |  |
+| EligibilityFailed | bit |  | 0 |  |
+| OpenDefectCount | int |  | 0 |  |
+| OpenWarrantyRequestCount | int |  | 0 |  |
+| OpenComplaintCount | int |  | 0 |  |
+| ActualHandoverDate | date | ✓ |  |  |
+| HandoverAreaM2 | decimal(19,6) | ✓ |  |  |
+| ActiveTransactionId | bigint | ✓ |  |  |
+| LockReason | nvarchar(500) | ✓ |  |  |
+| LockedBy | bigint | ✓ |  | → `core.AppUser` |
+| ForeignBuyerEligible | bit |  | 1 |  |
+| AttributesJson | nvarchar(max) | ✓ |  | JSON |
+| GeoJson | nvarchar(max) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, PropertyCode)
+
+**Check:** `SalesStatus IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED','HOLD','BOOKED','DEPOSITED','CONTRACT_SIGNED','LIQUIDATING','CANCELLED')`; `PaymentStatus IN ('NONE','ON_TRACK','AWAITING_PAYMENT','PARTIALLY_PAID','OVERDUE','FULLY_PAID','REFUND_PROCESSING','REFUNDED')`; `ConstructionStatus IN ('NOT_STARTED','FOUNDATION','STRUCTURE','FINISHING','INTERNAL_INSPECTION','AWAITING_ACCEPTANCE','TECHNICALLY_ACCEPTED','HANDOVER_READY','NOT_HANDOVER_READY')`; `HandoverStatus IN ('NOT_PLANNED','PENDING_ELIGIBILITY','ELIGIBLE','AWAITING_REGISTRATION','SCHEDULED','NOTIFIED','INSPECTING','MINUTES_DRAFTING','HANDED_OVER_WITH_DEFECTS','HANDED_OVER','REFUSED','POSTPONED','APPOINTMENT_CANCELLED')`; `LegalStatus IN ('DOSSIER_INCOMPLETE','DOSSIER_IN_PROGRESS','DOSSIER_COMPLETE','CERTIFICATE_PROCESSING','CERTIFICATE_ISSUED','CERTIFICATE_DELIVERED')`; `OccupancyStatus IN ('NOT_IN_USE','HANDED_OVER','IN_USE','LEASED')`; `WarrantyStatus IN ('NOT_STARTED','UNDER_WARRANTY','WARRANTY_ENDED')`; `SalesStatus NOT IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED') OR (PaymentStatus = 'NONE' AND HandoverStatus = 'NOT_PLANNED' AND OccupancyStatus = 'NOT_IN_USE' AND WarrantyStatus = 'NOT_STARTED')`; `HandoverStatus = 'NOT_PLANNED' OR SalesStatus IN ('CONTRACT_SIGNED','LIQUIDATING')`; `OccupancyStatus = 'NOT_IN_USE' OR HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')`; `WarrantyStatus = 'NOT_STARTED' OR HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')`; `PriceAreaBasis = 'LUMPSUM' OR COALESCE(NetAreaM2, 0) > 0 OR COALESCE(GrossAreaM2, 0) > 0 OR COALESCE(LandAreaM2, 0) > 0 OR COALESCE(FloorAreaM2, 0) > 0`; `NetAreaM2 IS NULL OR NetAreaM2 > 0`; `GrossAreaM2 IS NULL OR GrossAreaM2 > 0`; `LandAreaM2 IS NULL OR LandAreaM2 > 0`; `ConstructionAreaM2 IS NULL OR ConstructionAreaM2 > 0`; `FloorAreaM2 IS NULL OR FloorAreaM2 > 0`; `Bedrooms IS NULL OR Bedrooms >= 0`; `Bathrooms IS NULL OR Bathrooms >= 0`; `StatusVersion >= 0`; `OpenDefectCount >= 0`; `OpenWarrantyRequestCount >= 0`; `OpenComplaintCount >= 0`; `SalesStatus <> 'LOCKED' OR LockReason IS NOT NULL`; `LandUseTerm IS NULL OR LandUseTerm <> 'FIXED_TERM' OR LandUseExpiry IS NOT NULL`
+
+### `prop.PropertyStatusDimension` <sub>sys</sub>
+Chiều trạng thái và module chủ (10 §2.1) – chỉ đổi qua migration. RLS: không (danh mục toàn cục).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| DimensionCode | nvarchar(50) |  |  |  |
+| Name | nvarchar(255) |  |  |  |
+| OwnerModule | nvarchar(50) |  |  |  |
+| ChangeMode | nvarchar(30) |  |  | COMMAND · DERIVED · EVENT · MIXED |
+| SortOrder | int |  |  |  |
+
+**Unique:** (DimensionCode)
+
+### `prop.PropertyStatusCode` <sub>sys</sub>
+Mã trạng thái chuẩn theo chiều (10 §2.2) – tenant không tạo mã mới. RLS: không (danh mục toàn cục).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| DimensionCode | nvarchar(50) |  |  |  |
+| StatusCode | nvarchar(50) |  |  |  |
+| DefaultLabelVi | nvarchar(255) |  |  |  |
+| DefaultLabelEn | nvarchar(255) |  |  |  |
+| IsInitial | bit |  |  |  |
+| IsTerminal | bit |  |  |  |
+| SemanticGroup | nvarchar(50) | ✓ |  |  |
+| SortOrder | int |  |  |  |
+
+**Unique:** (DimensionCode, StatusCode)
+
+### `prop.PropertyStatusHistory` <sub>log</sub>
+Lịch sử thay đổi trạng thái (chỉ ghi thêm): chiều, từ→đến, nguồn, lý do, thời điểm nghiệp vụ, người/job. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| DimensionCode | nvarchar(50) |  |  |  |
+| FromStatus | nvarchar(50) |  |  |  |
+| ToStatus | nvarchar(50) |  |  |  |
+| ChangeKind | nvarchar(30) |  | 'NORMAL' | NORMAL · CORRECTION · BULK · RERELEASE |
+| TriggerKind | nvarchar(30) |  |  | COMMAND · EVENT · DERIVED · JOB |
+| SourceModule | nvarchar(50) |  |  |  |
+| SourceType | nvarchar(50) | ✓ |  |  |
+| SourceId | bigint | ✓ |  |  |
+| TransactionId | bigint | ✓ |  |  |
+| ReasonCode | nvarchar(50) | ✓ |  |  |
+| Reason | nvarchar(1000) | ✓ |  |  |
+| EffectiveAt | datetime2(3) |  |  |  |
+| ChangedBy | bigint | ✓ |  |  |
+| ChangedByType | nvarchar(30) |  |  | USER · SYSTEM · JOB · INTEGRATION |
+| ConfigVersionId | bigint | ✓ |  |  |
+| ConstraintWarningsJson | nvarchar(max) | ✓ |  | JSON |
+| CorrelationId | uniqueidentifier |  |  |  |
+| StatusVersion | int |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Check:** `FromStatus <> ToStatus`; `StatusVersion > 0`

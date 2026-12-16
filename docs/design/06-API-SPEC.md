@@ -372,7 +372,7 @@ Dấu ★ = có trong `openapi/landbase-e1-e3.yaml`.
 | POST/PUT | `/legal-entities`, `/legal-entities/{id}` | `core.legalentity.manage` | O/– | Tạo/sửa pháp nhân (step-up) | `CORE_LEGAL_ENTITY_CODE_DUPLICATE`, `CORE_TAX_CODE_DUPLICATE` |
 | GET/POST/PUT | `/legal-entities/{id}/ownerships[/{oid}]` | `core.legalentity.manage` | O | Tỷ lệ sở hữu theo hiệu lực | `CORE_OWNERSHIP_OVERLAP` |
 | GET/POST/PUT | `/signing-authorities[/{id}]` | `core.signingauthority.manage` (xem: `.view`) | O | Ủy quyền ký theo pháp nhân/dự án/hạn mức | `CORE_SIGNING_AUTHORITY_INVALID` |
-| GET | `/me/legal-entities` | đăng nhập | – | Pháp nhân của tôi (chọn ngữ cảnh) | – |
+| GET | `/me/legal-entities` | đăng nhập | – | Pháp nhân của tôi (chọn ngữ cảnh): `{id, legalEntityCode, legalName, shortName, isDefault}` – chỉ pháp nhân người dùng là thành viên (sprint 6) | – |
 | GET/POST/PUT | `/users[/{id}]`, POST `/users/{id}/legal-entities` | `core.user.view` / `core.user.manage` | – | Người dùng, `userType`, gán pháp nhân | `VALIDATION_ERROR` (CHECK UserType ⇒ PartnerId/CustomerId) |
 | GET/POST/PUT/DELETE | `/roles[/{id}]`, `/users/{id}/role-assignments[/{aid}]` | `core.role.view` / `core.role.manage` | – | Vai trò + `scope` đa chiều (05) – step-up | `SOD_VIOLATION` |
 | GET | `/audit-logs` | `core.audit.view` | – | Lọc `entityType, entityId, userId, action, from, to` | – |
@@ -427,6 +427,12 @@ Dấu ★ = có trong `openapi/landbase-e1-e3.yaml`.
 | POST | `/milestones/{mid}/confirm` | `prj.milestone.confirm` (step-up) | O | → `CONFIRMED`, phát `Milestone.Confirmed` (kích hoạt đợt thanh toán) | `PRJ_MILESTONE_SAME_CONFIRMER` |
 | POST | `/milestones/{mid}/revoke` | `prj.milestone.confirm` | O | `{reason}` → `REVOKED`; chỉ cảnh báo thu (`COL_MILESTONE_REVOCATION`) | – |
 | GET/POST/DELETE | `/projects/{id}/members[/{memberId}]` | `prj.member.manage` | – | Thành viên (phạm vi `ASSIGNED_PROJECTS`) | – |
+
+**Đã triển khai (sprint 6, lát 1 – ADR-013).** `GET|POST /projects`, `GET|PUT /projects/{id}` (PUT cần `rowVersion`; mã dự án không đổi),
+`POST /projects/{id}/status` (bắt buộc lý do; `COMPLETED`/`CANCELLED` là trạng thái cuối – BQ-76), `DELETE /projects/{id}?rowVersion=` hoặc
+`If-Match` (chặn khi còn sản phẩm: `PRJ_HAS_PROPERTIES`), `GET|POST /projects/{id}/phases`, `PUT …/phases/{phaseId}`,
+`GET /projects/{id}/subdivisions?tree=true`, `POST|PUT …/subdivisions[/{sid}]` (`PRJ_SUBDIVISION_CYCLE`), `GET|POST|DELETE …/members`.
+Mã lỗi mới: `PRJ_CODE_DUPLICATE`, `PRJ_HAS_PROPERTIES`, `PRJ_SUBDIVISION_CYCLE`. Mốc tiến độ: lát sau.
 
 ### 3.6. Pháp lý & cổng mở bán – `/api/v1/lgl` (M05, E1)
 
@@ -492,6 +498,20 @@ Dấu ★ = có trong `openapi/landbase-e1-e3.yaml`.
 | POST/PUT | `/payment-plan-templates[/{id}]` (kèm `lines[]`) | `prop.paymentplan.manage` | O/– | Tạo/sửa `DRAFT` | `VALIDATION_ERROR` (CHECK theo `TriggerType`, đúng một `REMAINDER`) |
 | POST | `/payment-plan-templates/{id}/cap-check` | `prop.paymentplan.view` | – | Kiểm tra `COL_PAYMENT_CAPS` với giá mẫu → từng ngưỡng PASS/FAIL | `RULE_NOT_CONFIGURED` |
 | POST | `/payment-plan-templates/{id}/submit`, `/approve`, `/reject`, `/retire` | `prop.paymentplan.manage` / `prop.paymentplan.approve` | O | Workflow | `PROP_PAYMENT_PLAN_CAP_EXCEEDED` |
+
+**Đã triển khai (sprint 6, lát 1 – ADR-013).** `GET|POST /property-types`, `PUT /property-types/{id}` (`PROP_TYPE_CODE_DUPLICATE`,
+`PROP_TYPE_IN_USE`) · `GET /properties` (lọc `projectId, subdivisionId, propertyTypeId, direction, bedrooms, floorNo, netAreaM2From/To,
+search, hasOpenDefects`, mỗi chiều trạng thái `salesStatus=…,…` … `warrantyStatus=`, `sort` theo danh sách trắng) · `GET /properties/{id}`
+(ETag) · `POST /properties`, `PUT /properties/{id}` (`PROP_CODE_DUPLICATE`, `PROP_HAS_ACTIVE_TRANSACTION`) · `POST /properties/{id}/lock|unlock`
+`{reason, rowVersion}` · `GET /properties/{id}/status-history?dimension=` · `POST /properties/{id}/status-changes` `{dimension, toStatus,
+reason, reasonCode?, rowVersion}` (quyền `prop.status.change`, S + step-up; chỉ chuyển trạng thái cấu hình là lệnh của M06) và
+`…/status-changes/preview` (chạy thử, không ghi) · `GET /inventory/grid?projectId&subdivisionId&colorBy=` · `GET /inventory/summary` ·
+`GET /status-catalog` (chiều, mã, nhãn vi/en, chuyển trạng thái, ràng buộc – nguồn nhãn cho frontend; thay cho `status-definitions` ở 08 §2.2
+tới khi có cấu hình tenant). Mã lỗi mới: `ROW_VERSION_REQUIRED` (428), `CONCURRENCY_CONFLICT` (409), `PROP_STATUS_STALE` (409),
+`PROP_STATUS_NOT_OWNER`, `PROP_STATUS_DISABLED`, `PROP_STATUS_TRANSITION_NOT_ALLOWED`, `PROP_STATUS_CONFLICT` (details `constraintCode`,
+`dimensions`), `PROP_PRICE_NOT_ACTIVE`, `SAL_SALES_GATE_CLOSED` (422). `rerelease` theo tài liệu 10 (đích AVAILABLE/LOCKED/NOT_RELEASED, quyền
+`prop.property.rerelease`) – khác bảng trên (BQ-78); hiện bị chặn `RULE_NOT_CONFIGURED` vì chưa có `PROP_RERELEASE_POLICY`. Bảng giá, chính
+sách, phương thức thanh toán, nhập Excel: lát sau.
 
 ### 3.8. (dự phòng) – Agency/Marketing: E4, không đặc tả ở đây.
 

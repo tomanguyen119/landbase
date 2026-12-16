@@ -1,0 +1,76 @@
+using LandBase.Platform.Abstractions;
+
+namespace LandBase.Modules.Property.Contracts;
+
+/// <summary>Permissions of M06 used by slice 1 (05 §7, prop.*). Price lists, policies and payment plans come with their slices.</summary>
+public static class PropertyPermissions
+{
+    public const string View = "prop.property.view";
+    public const string Manage = "prop.property.manage";
+    public const string Import = "prop.property.import";
+    public const string Lock = "prop.property.lock";
+    public const string Release = "prop.property.release";
+    public const string Rerelease = "prop.property.rerelease";
+    public const string TypeManage = "prop.propertytype.manage";
+    public const string StatusChange = "prop.status.change";
+    public const string StatusConfigManage = "prop.status.config.manage";
+}
+
+/// <summary>The seven status dimensions of a property (10 §2.1).</summary>
+public static class StatusDimensions
+{
+    public const string Sales = "SALES";
+    public const string Payment = "PAYMENT";
+    public const string Construction = "CONSTRUCTION";
+    public const string Handover = "HANDOVER";
+    public const string Legal = "LEGAL";
+    public const string Occupancy = "OCCUPANCY";
+    public const string Warranty = "WARRANTY";
+    public static readonly IReadOnlyList<string> All = [Sales, Payment, Construction, Handover, Legal, Occupancy, Warranty];
+}
+
+public static class TriggerKinds
+{
+    public const string Command = "COMMAND";
+    public const string Event = "EVENT";
+    public const string Derived = "DERIVED";
+    public const string Job = "JOB";
+}
+
+/// <summary>
+/// One status change of one dimension (10 §4.1). <paramref name="SourceModule"/> is the schema of the calling module (sal, col, hdo, prop…);
+/// <paramref name="SourceType"/>/<paramref name="SourceId"/> the document that causes it. <paramref name="EffectiveAt"/> is the business time
+/// (e.g. the actual handover date), defaulting to now. <paramref name="ExpectedStatusVersion"/> guards against a stale read.
+/// </summary>
+public sealed record StatusChangeCommand(long PropertyId, string Dimension, string ToStatus, string SourceModule, string TriggerKind,
+    string? SourceType = null, long? SourceId = null, string? ReasonCode = null, string? Reason = null, DateTime? EffectiveAt = null,
+    long? ExpectedStatusVersion = null, long? TransactionId = null, string ChangeKind = "NORMAL");
+
+public sealed record StatusChangeResult(long PropertyId, string Dimension, string FromStatus, string ToStatus, int StatusVersion,
+    IReadOnlyList<StatusWarning> Warnings);
+
+public sealed record StatusWarning(string ConstraintCode, string Message);
+
+/// <summary>Result of a dry run: whether the change would be accepted, and if not the error it would raise.</summary>
+public sealed record StatusChangePreview(bool Allowed, string FromStatus, string? ErrorCode, string? Message, string? ConstraintCode,
+    IReadOnlyList<StatusWarning> Warnings);
+
+/// <summary>
+/// The only way to change a status dimension of a property (10 §4). Call <see cref="ChangeAsync"/> inside the caller's database transaction
+/// (IDbSession.InTransactionAsync), so the status changes if and only if the source document does (ADR-004). Violations raise
+/// PROP_STATUS_* errors; nothing is written.
+/// </summary>
+public interface IPropertyStatusService
+{
+    Task<StatusChangeResult> ChangeAsync(StatusChangeCommand command, CancellationToken ct = default);
+    Task<StatusChangePreview> PreviewAsync(StatusChangeCommand command, CancellationToken ct = default);
+}
+
+/// <summary>Published in the same transaction as every status change (outbox, ADR-003). No PII.</summary>
+public sealed record PropertyStatusChanged(long TenantId, long? LegalEntityId, long PropertyId, long ProjectId, long SubdivisionId, string Dimension,
+    string FromStatus, string ToStatus, string ChangeKind, string TriggerKind, string SourceModule, string? SourceType, long? SourceId,
+    DateTime EffectiveAt, int StatusVersion) : IIntegrationEvent
+{
+    public string EventType => "Property.StatusChanged";
+    public int EventVersion => 1;
+}

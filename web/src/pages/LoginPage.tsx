@@ -1,0 +1,47 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router';
+import { Button, ErrorState, Field } from '../design-system';
+import { login } from '../platform/auth/session';
+
+export function LoginPage() {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const [form, setForm] = useState({ tenantCode: '', userName: '', password: '' });
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await login(form.tenantCode.trim(), form.userName.trim(), form.password);
+      const next = params.get('next');
+      nav(r.mustChangePassword ? '/auth/change-password' : next && next.startsWith('/app') ? next : '/app', { replace: true });
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-sm">
+        <div>
+          <div className="text-xs font-semibold tracking-widest text-primary">{t('app.name')}</div>
+          <h1 className="text-lg font-semibold">{t('auth.title')}</h1>
+        </div>
+        <Field label={t('auth.tenant')} autoComplete="organization" required value={form.tenantCode} onChange={(e) => setForm({ ...form, tenantCode: e.target.value })} />
+        <Field label={t('auth.username')} autoComplete="username" required value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} />
+        <Field label={t('auth.passwordLabel')} type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        {error !== null && <ErrorState error={error} />}
+        <Button variant="primary" type="submit" loading={busy}>
+          {t('auth.submit')}
+        </Button>
+      </form>
+    </main>
+  );
+}

@@ -268,3 +268,74 @@ GO
 IF OBJECT_ID(N'ai.FK_ai_GuardrailEvent_TenantId', N'F') IS NULL ALTER TABLE [ai].[GuardrailEvent] ADD CONSTRAINT [FK_ai_GuardrailEvent_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_GuardrailEvent_1' AND object_id = OBJECT_ID(N'ai.GuardrailEvent')) CREATE NONCLUSTERED INDEX [IX_ai_GuardrailEvent_1] ON [ai].[GuardrailEvent] ([TenantId], [CreatedAt]);
 GO
+IF OBJECT_ID(N'prj.FK_prj_Project_TenantId', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Project_LegalEntityId', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Project_ProjectDirectorUserId', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_ProjectDirectorUserId] FOREIGN KEY ([ProjectDirectorUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Project_CreatedBy', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Project_UpdatedBy', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prj_Project_1' AND object_id = OBJECT_ID(N'prj.Project')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prj_Project_1] ON [prj].[Project] ([TenantId], [ProjectCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_Project_1' AND object_id = OBJECT_ID(N'prj.Project')) CREATE NONCLUSTERED INDEX [IX_prj_Project_1] ON [prj].[Project] ([TenantId], [LegalEntityId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_Project_LegalEntityId' AND object_id = OBJECT_ID(N'prj.Project')) CREATE NONCLUSTERED INDEX [IX_prj_Project_LegalEntityId] ON [prj].[Project] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_Project_ProjectDirectorUserId' AND object_id = OBJECT_ID(N'prj.Project')) CREATE NONCLUSTERED INDEX [IX_prj_Project_ProjectDirectorUserId] ON [prj].[Project] ([ProjectDirectorUserId]);
+GO
+IF OBJECT_ID(N'prj.FK_prj_ProjectPhase_TenantId', N'F') IS NULL ALTER TABLE [prj].[ProjectPhase] ADD CONSTRAINT [FK_prj_ProjectPhase_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectPhase_LegalEntityId', N'F') IS NULL ALTER TABLE [prj].[ProjectPhase] ADD CONSTRAINT [FK_prj_ProjectPhase_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectPhase_ProjectId', N'F') IS NULL ALTER TABLE [prj].[ProjectPhase] ADD CONSTRAINT [FK_prj_ProjectPhase_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectPhase_CreatedBy', N'F') IS NULL ALTER TABLE [prj].[ProjectPhase] ADD CONSTRAINT [FK_prj_ProjectPhase_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectPhase_UpdatedBy', N'F') IS NULL ALTER TABLE [prj].[ProjectPhase] ADD CONSTRAINT [FK_prj_ProjectPhase_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prj_ProjectPhase_1' AND object_id = OBJECT_ID(N'prj.ProjectPhase')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prj_ProjectPhase_1] ON [prj].[ProjectPhase] ([ProjectId], [PhaseCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_ProjectPhase_LegalEntityId' AND object_id = OBJECT_ID(N'prj.ProjectPhase')) CREATE NONCLUSTERED INDEX [IX_prj_ProjectPhase_LegalEntityId] ON [prj].[ProjectPhase] ([LegalEntityId]);
+GO
+IF OBJECT_ID(N'prj.FK_prj_Subdivision_TenantId', N'F') IS NULL ALTER TABLE [prj].[Subdivision] ADD CONSTRAINT [FK_prj_Subdivision_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Subdivision_LegalEntityId', N'F') IS NULL ALTER TABLE [prj].[Subdivision] ADD CONSTRAINT [FK_prj_Subdivision_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Subdivision_ProjectId', N'F') IS NULL ALTER TABLE [prj].[Subdivision] ADD CONSTRAINT [FK_prj_Subdivision_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Subdivision_PhaseId', N'F') IS NULL ALTER TABLE [prj].[Subdivision] ADD CONSTRAINT [FK_prj_Subdivision_PhaseId] FOREIGN KEY ([PhaseId]) REFERENCES [prj].[ProjectPhase]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Subdivision_ParentSubdivisionId', N'F') IS NULL ALTER TABLE [prj].[Subdivision] ADD CONSTRAINT [FK_prj_Subdivision_ParentSubdivisionId] FOREIGN KEY ([ParentSubdivisionId]) REFERENCES [prj].[Subdivision]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Subdivision_CreatedBy', N'F') IS NULL ALTER TABLE [prj].[Subdivision] ADD CONSTRAINT [FK_prj_Subdivision_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_Subdivision_UpdatedBy', N'F') IS NULL ALTER TABLE [prj].[Subdivision] ADD CONSTRAINT [FK_prj_Subdivision_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prj_Subdivision_1' AND object_id = OBJECT_ID(N'prj.Subdivision')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prj_Subdivision_1] ON [prj].[Subdivision] ([ProjectId], [SubdivisionCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_Subdivision_LegalEntityId' AND object_id = OBJECT_ID(N'prj.Subdivision')) CREATE NONCLUSTERED INDEX [IX_prj_Subdivision_LegalEntityId] ON [prj].[Subdivision] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_Subdivision_PhaseId' AND object_id = OBJECT_ID(N'prj.Subdivision')) CREATE NONCLUSTERED INDEX [IX_prj_Subdivision_PhaseId] ON [prj].[Subdivision] ([PhaseId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_Subdivision_ParentSubdivisionId' AND object_id = OBJECT_ID(N'prj.Subdivision')) CREATE NONCLUSTERED INDEX [IX_prj_Subdivision_ParentSubdivisionId] ON [prj].[Subdivision] ([ParentSubdivisionId]);
+GO
+IF OBJECT_ID(N'prj.FK_prj_ProjectMember_TenantId', N'F') IS NULL ALTER TABLE [prj].[ProjectMember] ADD CONSTRAINT [FK_prj_ProjectMember_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectMember_ProjectId', N'F') IS NULL ALTER TABLE [prj].[ProjectMember] ADD CONSTRAINT [FK_prj_ProjectMember_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectMember_UserId', N'F') IS NULL ALTER TABLE [prj].[ProjectMember] ADD CONSTRAINT [FK_prj_ProjectMember_UserId] FOREIGN KEY ([UserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectMember_CreatedBy', N'F') IS NULL ALTER TABLE [prj].[ProjectMember] ADD CONSTRAINT [FK_prj_ProjectMember_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prj.FK_prj_ProjectMember_UpdatedBy', N'F') IS NULL ALTER TABLE [prj].[ProjectMember] ADD CONSTRAINT [FK_prj_ProjectMember_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prj_ProjectMember_1' AND object_id = OBJECT_ID(N'prj.ProjectMember')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prj_ProjectMember_1] ON [prj].[ProjectMember] ([ProjectId], [UserId], [ProjectRole], [ValidFrom]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prj_ProjectMember_1' AND object_id = OBJECT_ID(N'prj.ProjectMember')) CREATE NONCLUSTERED INDEX [IX_prj_ProjectMember_1] ON [prj].[ProjectMember] ([UserId], [ProjectId]);
+GO
+IF OBJECT_ID(N'prop.FK_prop_PropertyType_TenantId', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_PropertyType_CreatedBy', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_PropertyType_UpdatedBy', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prop_PropertyType_1' AND object_id = OBJECT_ID(N'prop.PropertyType')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prop_PropertyType_1] ON [prop].[PropertyType] ([TenantId], [TypeCode]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'prop.FK_prop_Property_TenantId', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_LegalEntityId', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_ProjectId', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_PhaseId', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_PhaseId] FOREIGN KEY ([PhaseId]) REFERENCES [prj].[ProjectPhase]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_SubdivisionId', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_SubdivisionId] FOREIGN KEY ([SubdivisionId]) REFERENCES [prj].[Subdivision]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_PropertyTypeId', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_PropertyTypeId] FOREIGN KEY ([PropertyTypeId]) REFERENCES [prop].[PropertyType]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_LockedBy', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_LockedBy] FOREIGN KEY ([LockedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_CreatedBy', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_Property_UpdatedBy', N'F') IS NULL ALTER TABLE [prop].[Property] ADD CONSTRAINT [FK_prop_Property_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prop_Property_1' AND object_id = OBJECT_ID(N'prop.Property')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prop_Property_1] ON [prop].[Property] ([ProjectId], [PropertyCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_1' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_1] ON [prop].[Property] ([TenantId], [ProjectId], [SubdivisionId], [SalesStatus]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_2' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_2] ON [prop].[Property] ([TenantId], [ProjectId], [HandoverStatus]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_3' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_3] ON [prop].[Property] ([TenantId], [ProjectId], [PaymentStatus]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_LegalEntityId' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_LegalEntityId] ON [prop].[Property] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_PhaseId' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_PhaseId] ON [prop].[Property] ([PhaseId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_SubdivisionId' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_SubdivisionId] ON [prop].[Property] ([SubdivisionId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_PropertyTypeId' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_PropertyTypeId] ON [prop].[Property] ([PropertyTypeId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_Property_LockedBy' AND object_id = OBJECT_ID(N'prop.Property')) CREATE NONCLUSTERED INDEX [IX_prop_Property_LockedBy] ON [prop].[Property] ([LockedBy]);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prop_PropertyStatusDimension_1' AND object_id = OBJECT_ID(N'prop.PropertyStatusDimension')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prop_PropertyStatusDimension_1] ON [prop].[PropertyStatusDimension] ([DimensionCode]);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_prop_PropertyStatusCode_1' AND object_id = OBJECT_ID(N'prop.PropertyStatusCode')) CREATE UNIQUE NONCLUSTERED INDEX [UX_prop_PropertyStatusCode_1] ON [prop].[PropertyStatusCode] ([DimensionCode], [StatusCode]);
+GO
+IF OBJECT_ID(N'prop.FK_prop_PropertyStatusHistory_TenantId', N'F') IS NULL ALTER TABLE [prop].[PropertyStatusHistory] ADD CONSTRAINT [FK_prop_PropertyStatusHistory_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'prop.FK_prop_PropertyStatusHistory_PropertyId', N'F') IS NULL ALTER TABLE [prop].[PropertyStatusHistory] ADD CONSTRAINT [FK_prop_PropertyStatusHistory_PropertyId] FOREIGN KEY ([PropertyId]) REFERENCES [prop].[Property]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_PropertyStatusHistory_1' AND object_id = OBJECT_ID(N'prop.PropertyStatusHistory')) CREATE NONCLUSTERED INDEX [IX_prop_PropertyStatusHistory_1] ON [prop].[PropertyStatusHistory] ([PropertyId], [DimensionCode]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_prop_PropertyStatusHistory_2' AND object_id = OBJECT_ID(N'prop.PropertyStatusHistory')) CREATE NONCLUSTERED INDEX [IX_prop_PropertyStatusHistory_2] ON [prop].[PropertyStatusHistory] ([TenantId], [DimensionCode], [ToStatus], [EffectiveAt]);
+GO

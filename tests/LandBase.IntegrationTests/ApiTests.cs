@@ -33,6 +33,11 @@ public sealed class ApiTests(SqlFixture db)
         var me = (await maker.Get("/api/v1/auth/me")).Data;
         Assert.Equal([t.LegalEntityId], me.GetProperty("workingLegalEntityIds").EnumerateArray().Select(x => x.GetInt64()));
         Assert.Contains("core.rule.manage", me.GetProperty("permissions").EnumerateArray().Select(x => x.GetString()));
+        // The context switcher lists the caller's own memberships with names, without any catalogue permission.
+        var mine = (await maker.Get("/api/v1/core/me/legal-entities")).Data.EnumerateArray().ToList();
+        Assert.Equal([t.LegalEntityId], mine.Select(x => x.GetProperty("id").GetInt64()));
+        Assert.True(mine[0].GetProperty("isDefault").GetBoolean());
+        Assert.False(string.IsNullOrEmpty(mine[0].GetProperty("legalName").GetString()));
 
         // Value must match the definition's schema; scope must be allowed by the definition.
         var bad = await maker.Post("/api/v1/core/rules/versions", new { ruleCode = "PRICE_ROUNDING", scopeLegalEntityId = t.LegalEntityId,

@@ -11,6 +11,15 @@ public interface IPermissionChecker
     void Ensure(string permissionCode);
 }
 
+/// <summary>
+/// The data scopes (core.RoleAssignment.ScopeJson, 05 §3) through which the current actor holds a permission – input of the module scope
+/// resolvers (L5). Empty when the permission is not held. A tenant administrator's implicit platform permissions count as {"v":1,"all":true}.
+/// </summary>
+public interface IGrantScopes
+{
+    IReadOnlyList<string> ScopesFor(string permissionCode);
+}
+
 public enum PermissionRisk { Normal, Sensitive, Critical }
 
 /// <summary>A permission declared in code by its module and synchronised into core.Permission (05 §1 principle 2, §7).</summary>

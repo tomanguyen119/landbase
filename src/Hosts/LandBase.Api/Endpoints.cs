@@ -98,7 +98,7 @@ internal static class CoreEndpoints
             var id = await a.CreateLegalEntityAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/core/legal-entities/{id}", new { id });
         });
-        core.MapGet("/me/legal-entities", (HttpContext http, ICurrentUser me) => Envelope.Ok(http, me.LegalEntityIds));
+        core.MapGet("/me/legal-entities", async (HttpContext http, AccessAdministration a) => Envelope.Ok(http, await a.MyLegalEntitiesAsync()));
 
         core.MapGet("/users", async (HttpContext http, UserAdministration u) => Envelope.Ok(http, await u.ListAsync()));
         core.MapPost("/users", async (CreateUserRequest body, HttpContext http, UserAdministration u) =>

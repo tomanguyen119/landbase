@@ -38,6 +38,14 @@ public sealed class UnauthorizedException(string message = "Phiên đăng nhập
 public sealed class ConflictException(string message, string code = "CONFLICT")
     : AppException(code, message, 409);
 
+/// <summary>An update without the rowVersion it must carry (06 §1.7): 428 ROW_VERSION_REQUIRED.</summary>
+public sealed class RowVersionRequiredException()
+    : AppException("ROW_VERSION_REQUIRED", "Thiếu rowVersion của bản ghi (tải lại bản ghi rồi gửi kèm).", 428);
+
+/// <summary>The record changed since the client read it (06 §1.7): 409 CONCURRENCY_CONFLICT.</summary>
+public sealed class ConcurrencyConflictException()
+    : AppException("CONCURRENCY_CONFLICT", "Bản ghi đã bị người khác thay đổi. Tải lại rồi thử lại.", 409);
+
 public sealed class BusinessRuleException(string code, string message, IReadOnlyDictionary<string, string[]>? details = null)
     : AppException(code, message, 422, details);
 

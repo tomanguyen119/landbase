@@ -1,0 +1,150 @@
+using LandBase.Modules.Project;
+using LandBase.Modules.Property;
+using LandBase.Modules.Property.Contracts;
+using LandBase.SharedKernel;
+
+namespace LandBase.Api;
+
+/// <summary>/api/v1/prj – projects, phases, subdivisions, members (06 §3.5; milestones come with a later slice).</summary>
+internal static class ProjectEndpoints
+{
+    public sealed record DeleteBody(string? RowVersion);
+
+    public static void Map(WebApplication app)
+    {
+        var g = app.MapGroup("/api/v1/prj");
+        g.MapGet("/projects", async (string? status, string? projectType, string? provinceCode, string? search, int? page, int? pageSize,
+                HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new ProjectListQuery(status, projectType, provinceCode, search, page ?? 1, pageSize ?? 50), http.RequestAborted)));
+        g.MapGet("/projects/{id:long}", async (long id, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/projects", async (ProjectRequest body, HttpContext http, ProjectService svc) =>
+        {
+            var p = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prj/projects/{p.Id}", p);
+        });
+        g.MapPut("/projects/{id:long}", async (long id, ProjectRequest body, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/status", async (long id, ProjectStatusRequest body, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.ChangeStatusAsync(id, body, http.RequestAborted)));
+        g.MapDelete("/projects/{id:long}", async (long id, string? rowVersion, HttpContext http, ProjectService svc) =>
+        {
+            await svc.DeleteAsync(id, rowVersion ?? IfMatch(http), http.RequestAborted);
+            return Envelope.Ok(http, new { id, deleted = true });
+        });
+
+        g.MapGet("/projects/{id:long}/phases", async (long id, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.ListPhasesAsync(id, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/phases", async (long id, PhaseRequest body, HttpContext http, ProjectService svc) =>
+        {
+            var p = await svc.SavePhaseAsync(id, null, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prj/projects/{id}/phases/{p.Id}", p);
+        });
+        g.MapPut("/projects/{id:long}/phases/{phaseId:long}", async (long id, long phaseId, PhaseRequest body, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.SavePhaseAsync(id, phaseId, body, http.RequestAborted)));
+
+        g.MapGet("/projects/{id:long}/subdivisions", async (long id, bool? tree, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.ListSubdivisionsAsync(id, tree ?? false, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/subdivisions", async (long id, SubdivisionRequest body, HttpContext http, ProjectService svc) =>
+        {
+            var s = await svc.SaveSubdivisionAsync(id, null, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prj/projects/{id}/subdivisions/{s.Id}", s);
+        });
+        g.MapPut("/projects/{id:long}/subdivisions/{sid:long}", async (long id, long sid, SubdivisionRequest body, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.SaveSubdivisionAsync(id, sid, body, http.RequestAborted)));
+
+        g.MapGet("/projects/{id:long}/members", async (long id, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.ListMembersAsync(id, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/members", async (long id, MemberRequest body, HttpContext http, ProjectService svc, IClock clock) =>
+        {
+            var m = await svc.AddMemberAsync(id, body, clock.BusinessToday, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prj/projects/{id}/members/{m.Id}", m);
+        });
+        g.MapDelete("/projects/{id:long}/members/{memberId:long}", async (long id, long memberId, HttpContext http, ProjectService svc, IClock clock) =>
+        {
+            await svc.EndMemberAsync(id, memberId, clock.BusinessToday, http.RequestAborted);
+            return Envelope.Ok(http, new { id = memberId, ended = true });
+        });
+    }
+
+    internal static string? IfMatch(HttpContext http) =>
+        http.Request.Headers.IfMatch.ToString() is { Length: > 0 } v ? v.Trim('"') : null;
+}
+
+/// <summary>/api/v1/prop – property types, properties, status commands, inventory (06 §3.7 slice 1; price lists/policies/import later).</summary>
+internal static class PropertyEndpoints
+{
+    public static void Map(WebApplication app)
+    {
+        var g = app.MapGroup("/api/v1/prop");
+        g.MapGet("/property-types", async (HttpContext http, PropertyService svc) => Envelope.Ok(http, await svc.ListTypesAsync()));
+        g.MapPost("/property-types", async (PropertyTypeRequest body, HttpContext http, PropertyService svc) =>
+        {
+            var t = await svc.SaveTypeAsync(null, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/property-types/{t.Id}", t);
+        });
+        g.MapPut("/property-types/{id:long}", async (long id, PropertyTypeRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.SaveTypeAsync(id, body, http.RequestAborted)));
+
+        g.MapGet("/properties", async (HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(ParseQuery(http.Request.Query), http.RequestAborted)));
+        g.MapGet("/properties/{id:long}", async (long id, HttpContext http, PropertyService svc) =>
+        {
+            var p = await svc.GetAsync(id, http.RequestAborted);
+            http.Response.Headers.ETag = $"\"{p.RowVersion}\"";
+            return Envelope.Ok(http, p);
+        });
+        g.MapPost("/properties", async (PropertyRequest body, HttpContext http, PropertyService svc) =>
+        {
+            var p = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prop/properties/{p.Id}", p);
+        });
+        g.MapPut("/properties/{id:long}", async (long id, PropertyRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
+        g.MapPost("/properties/{id:long}/lock", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.LockAsync(id, body, locked: true, http.RequestAborted)));
+        g.MapPost("/properties/{id:long}/unlock", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.LockAsync(id, body, locked: false, http.RequestAborted)));
+        g.MapGet("/properties/{id:long}/status-history", async (long id, string? dimension, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.HistoryAsync(id, dimension, http.RequestAborted)));
+        g.MapPost("/properties/{id:long}/status-changes", async (long id, StatusCommandRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.ChangeStatusAsync(id, body, http.RequestAborted)));
+        g.MapPost("/properties/{id:long}/status-changes/preview", async (long id, StatusCommandRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.PreviewStatusAsync(id, body, http.RequestAborted)));
+
+        g.MapGet("/inventory/grid", async (long projectId, long? subdivisionId, string? colorBy, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.GridAsync(projectId, subdivisionId, colorBy, http.RequestAborted)));
+        g.MapGet("/inventory/summary", async (long projectId, string? dimension, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.SummaryAsync(projectId, dimension, http.RequestAborted)));
+        g.MapGet("/status-catalog", async (HttpContext http, PropertyService svc) => Envelope.Ok(http, await svc.CatalogAsync()));
+    }
+
+    private static readonly Dictionary<string, string> StatusParams = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["salesStatus"] = StatusDimensions.Sales, ["paymentStatus"] = StatusDimensions.Payment, ["constructionStatus"] = StatusDimensions.Construction,
+        ["handoverStatus"] = StatusDimensions.Handover, ["legalStatus"] = StatusDimensions.Legal, ["occupancyStatus"] = StatusDimensions.Occupancy,
+        ["warrantyStatus"] = StatusDimensions.Warranty,
+    };
+
+    private static PropertyListQuery ParseQuery(IQueryCollection q)
+    {
+        static long? Long(string? s, string field) => string.IsNullOrEmpty(s) ? null
+            : long.TryParse(s, out var v) ? v : throw ValidationException.For(field, "Không phải số.");
+        static decimal? Dec(string? s, string field) => string.IsNullOrEmpty(s) ? null
+            : decimal.TryParse(s, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v
+            : throw ValidationException.For(field, "Không phải số.");
+        static bool? Bool(string? s, string field) => string.IsNullOrEmpty(s) ? null
+            : bool.TryParse(s, out var v) ? v : throw ValidationException.For(field, "Giá trị true/false.");
+        var statuses = new Dictionary<string, string[]>();
+        foreach (var (param, dimension) in StatusParams)
+            if (q.TryGetValue(param, out var values))
+                statuses[dimension] = values.SelectMany(v => (v ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    .Select(v => v.ToUpperInvariant()).Distinct().ToArray();
+        var bedrooms = Long(q["bedrooms"], "bedrooms");
+        return new PropertyListQuery(Long(q["projectId"], "projectId"), Long(q["subdivisionId"], "subdivisionId"), Long(q["propertyTypeId"], "propertyTypeId"),
+            q["direction"].ToString() is { Length: > 0 } d ? d.ToUpperInvariant() : null, bedrooms is null ? null : (short)Math.Clamp(bedrooms.Value, 0, 99),
+            q["floorNo"].ToString() is { Length: > 0 } f ? f : null, Dec(q["netAreaM2From"], "netAreaM2From"), Dec(q["netAreaM2To"], "netAreaM2To"),
+            q["search"].ToString() is { Length: > 0 } s ? s : null, statuses, Bool(q["hasOpenDefects"], "hasOpenDefects"),
+            q["sort"].ToString() is { Length: > 0 } so ? so : null, (int)(Long(q["page"], "page") ?? 1), (int)(Long(q["pageSize"], "pageSize") ?? 50));
+    }
+}

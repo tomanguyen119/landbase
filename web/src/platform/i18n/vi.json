@@ -1,0 +1,42 @@
+{
+  "app": { "name": "LANDBASE", "loading": "Đang tải…", "retry": "Thử lại", "cancel": "Hủy", "save": "Lưu", "confirm": "Xác nhận", "close": "Đóng", "back": "Quay lại", "none": "Chưa có dữ liệu" },
+  "auth": {
+    "title": "Đăng nhập", "tenant": "Mã doanh nghiệp", "username": "Tên đăng nhập", "passwordLabel": "Mật khẩu", "submit": "Đăng nhập",
+    "logout": "Đăng xuất", "changePassword": "Đổi mật khẩu", "currentPasswordLabel": "Mật khẩu hiện tại", "newPasswordLabel": "Mật khẩu mới",
+    "confirmPasswordLabel": "Nhập lại mật khẩu mới", "mismatch": "Mật khẩu nhập lại không khớp.", "mustChange": "Bạn cần đổi mật khẩu trước khi tiếp tục.",
+    "stepUpTitle": "Xác thực lại", "stepUpHint": "Thao tác này cần xác nhận lại mật khẩu của bạn."
+  },
+  "shell": {
+    "legalEntity": "Pháp nhân", "allEntities": "Toàn tập đoàn", "defaultEntity": "Mặc định", "entity": "Pháp nhân #{{id}}",
+    "menu": "Menu", "skip": "Bỏ qua tới nội dung chính"
+  },
+  "nav": {
+    "overview": "Tổng quan", "home": "Trang chủ",
+    "projectGroup": "Dự án & Pháp lý", "projects": "Dự án",
+    "productGroup": "Sản phẩm", "inventory": "Bảng hàng", "properties": "Danh sách sản phẩm"
+  },
+  "project": {
+    "list": "Dự án", "code": "Mã dự án", "name": "Tên dự án", "type": "Loại hình", "province": "Tỉnh/TP", "status": "Trạng thái",
+    "plannedUnits": "Số căn dự kiến", "handover": "Bàn giao dự kiến", "search": "Tìm theo mã hoặc tên", "empty": "Chưa có dự án nào trong phạm vi của bạn.",
+    "phases": "Giai đoạn", "subdivisions": "Phân khu / tòa", "salesGate": "Cổng bán hàng", "members": "Thành viên", "openInventory": "Mở bảng hàng",
+    "noPhases": "Chưa khai báo giai đoạn.", "noSubdivisions": "Chưa khai báo phân khu / tòa.", "floors": "Số tầng", "address": "Địa chỉ",
+    "landArea": "Diện tích đất", "startDate": "Khởi công", "role": "Vai trò", "validFrom": "Từ ngày", "validTo": "Đến ngày", "user": "Người dùng #{{id}}",
+    "noMembers": "Chưa có thành viên."
+  },
+  "property": {
+    "inventory": "Bảng hàng", "chooseProject": "Chọn dự án", "allSubdivisions": "Tất cả phân khu", "colorBy": "Tô màu theo", "floor": "Tầng",
+    "total": "Tổng {{count}} căn", "emptyGrid": "Dự án chưa có sản phẩm trong phạm vi của bạn.", "detail": "Chi tiết sản phẩm", "code": "Mã căn",
+    "type": "Loại", "netArea": "DT thông thủy", "grossArea": "DT tim tường", "landArea": "DT đất", "direction": "Hướng", "bedrooms": "Phòng ngủ",
+    "view": "View", "statuses": "Trạng thái", "history": "Lịch sử trạng thái", "noHistory": "Chưa có thay đổi trạng thái.",
+    "lock": "Khóa nội bộ", "unlock": "Mở khóa", "reason": "Lý do", "reasonRequired": "Bắt buộc nhập lý do.", "lockReason": "Lý do khóa",
+    "openDefects": "Lỗi đang mở", "statusVersion": "Phiên bản trạng thái", "changedBy": "Người/Nguồn", "at": "Thời điểm", "from": "Từ", "to": "Sang",
+    "list": "Danh sách sản phẩm", "emptyList": "Không có sản phẩm phù hợp.", "openDetail": "Xem chi tiết", "legend": "Chú giải"
+  },
+  "home": { "welcome": "Xin chào", "hint": "Các module đã triển khai hiện trên menu theo quyền của bạn. Module chưa triển khai không hiển thị." },
+  "errors": {
+    "UNKNOWN": "Đã có lỗi xảy ra.", "NETWORK": "Không kết nối được máy chủ.",
+    "CONCURRENCY_CONFLICT": "Dữ liệu vừa được người khác cập nhật. Hãy tải lại và thử lại.",
+    "PROP_STATUS_STALE": "Trạng thái căn vừa thay đổi. Hãy tải lại.",
+    "ROW_VERSION_REQUIRED": "Thiếu phiên bản dữ liệu. Hãy tải lại trang."
+  }
+}

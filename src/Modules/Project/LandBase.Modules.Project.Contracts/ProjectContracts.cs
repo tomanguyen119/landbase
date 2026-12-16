@@ -1,0 +1,67 @@
+namespace LandBase.Modules.Project.Contracts;
+
+/// <summary>Permissions of M04 (05 §7, prj.*). Milestones (prj.milestone.*) come with the construction/collection slice.</summary>
+public static class ProjectPermissions
+{
+    public const string View = "prj.project.view";
+    public const string Create = "prj.project.create";
+    public const string Update = "prj.project.update";
+    public const string StatusChange = "prj.project.status.change";
+    /// <summary>Phases and the subdivision tree – never the sales gate level (02 §4). 06 §3.5 calls it prj.subdivision.manage.</summary>
+    public const string StructureManage = "prj.structure.manage";
+    public const string MemberManage = "prj.member.manage";
+}
+
+/// <summary>
+/// Projects the current actor may act on through one permission (data scope L5, 05 §3), on top of row-level security (tenant + working
+/// legal entities). <see cref="All"/>: every project the legal-entity context shows.
+/// </summary>
+public sealed record ProjectAccess(bool All, IReadOnlySet<long> ProjectIds)
+{
+    public static readonly ProjectAccess None = new(false, new HashSet<long>());
+    public bool Allows(long projectId) => All || ProjectIds.Contains(projectId);
+    public bool IsEmpty => !All && ProjectIds.Count == 0;
+}
+
+public interface IProjectAccess
+{
+    Task<ProjectAccess> ForPermissionAsync(string permissionCode, CancellationToken ct = default);
+}
+
+public sealed record ProjectInfo(long Id, long LegalEntityId, string ProjectCode, string ProjectName, string ProjectType, string Status);
+
+/// <summary>Subdivision facts other modules need, e.g. the sales gate checked before a property is released (10 §5.1 GUARD_SALES_GATE).</summary>
+public sealed record SubdivisionInfo(long Id, long ProjectId, long LegalEntityId, string SubdivisionCode, string SubdivisionName,
+    string SalesGateLevel, string Status);
+
+/// <summary>Read-only lookups of M04 for other modules (row-level security applies; absent = not visible).</summary>
+public interface IProjectDirectory
+{
+    Task<ProjectInfo?> GetProjectAsync(long projectId, CancellationToken ct = default);
+    Task<SubdivisionInfo?> GetSubdivisionAsync(long subdivisionId, CancellationToken ct = default);
+    Task<IReadOnlyList<SubdivisionInfo>> ListSubdivisionsAsync(long projectId, CancellationToken ct = default);
+    /// <summary>The project of a (not deleted, visible) phase, or null.</summary>
+    Task<long?> GetPhaseProjectIdAsync(long phaseId, CancellationToken ct = default);
+}
+
+/// <summary>Sales gate levels in order (02 §4).</summary>
+public static class SalesGate
+{
+    public static readonly IReadOnlyList<string> Levels = ["CLOSED", "HOLD", "DEPOSIT", "CONTRACT"];
+    public static bool AtLeast(string level, string required) => Rank(level) >= Rank(required);
+    private static int Rank(string level)
+    {
+        for (var i = 0; i < Levels.Count; i++) if (Levels[i] == level) return i;
+        return -1;
+    }
+}
+
+/// <summary>
+/// Implemented by modules that hold records of a project (e.g. M06 properties): a project is soft-deleted only when no guard objects
+/// (06 §3.5 PRJ_HAS_PROPERTIES). Lets M04 stay ignorant of the modules downstream of it.
+/// </summary>
+public interface IProjectDeletionGuard
+{
+    /// <summary>Error code and message when the project must not be deleted; null otherwise.</summary>
+    Task<(string Code, string Message)?> BlockAsync(long projectId, CancellationToken ct = default);
+}

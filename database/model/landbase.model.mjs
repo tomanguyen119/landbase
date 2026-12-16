@@ -20,6 +20,32 @@
 // Unique keys on tables having IsDeleted are filtered "WHERE IsDeleted = 0" unless an explicit where is given.
 // =====================================================================================
 
+// Standard property status codes per dimension (10 §2.2). System-defined: tenants configure labels/enablement, never new codes (10 §3.3).
+// The same list is seeded into prop.PropertyStatusCode (V105) and mirrored by PropertyStatusCatalog in code (a test compares them).
+export const PROPERTY_STATUS = {
+  SALES: ['NOT_RELEASED', 'READY_FOR_SALE', 'AVAILABLE', 'LOCKED', 'HOLD', 'BOOKED', 'DEPOSITED', 'CONTRACT_SIGNED', 'LIQUIDATING', 'CANCELLED'],
+  PAYMENT: ['NONE', 'ON_TRACK', 'AWAITING_PAYMENT', 'PARTIALLY_PAID', 'OVERDUE', 'FULLY_PAID', 'REFUND_PROCESSING', 'REFUNDED'],
+  CONSTRUCTION: ['NOT_STARTED', 'FOUNDATION', 'STRUCTURE', 'FINISHING', 'INTERNAL_INSPECTION', 'AWAITING_ACCEPTANCE', 'TECHNICALLY_ACCEPTED',
+    'HANDOVER_READY', 'NOT_HANDOVER_READY'],
+  HANDOVER: ['NOT_PLANNED', 'PENDING_ELIGIBILITY', 'ELIGIBLE', 'AWAITING_REGISTRATION', 'SCHEDULED', 'NOTIFIED', 'INSPECTING', 'MINUTES_DRAFTING',
+    'HANDED_OVER_WITH_DEFECTS', 'HANDED_OVER', 'REFUSED', 'POSTPONED', 'APPOINTMENT_CANCELLED'],
+  LEGAL: ['DOSSIER_INCOMPLETE', 'DOSSIER_IN_PROGRESS', 'DOSSIER_COMPLETE', 'CERTIFICATE_PROCESSING', 'CERTIFICATE_ISSUED', 'CERTIFICATE_DELIVERED'],
+  OCCUPANCY: ['NOT_IN_USE', 'HANDED_OVER', 'IN_USE', 'LEASED'],
+  WARRANTY: ['NOT_STARTED', 'UNDER_WARRANTY', 'WARRANTY_ENDED'],
+};
+const STATUS_COLUMN = { SALES: 'SalesStatus', PAYMENT: 'PaymentStatus', CONSTRUCTION: 'ConstructionStatus', HANDOVER: 'HandoverStatus',
+  LEGAL: 'LegalStatus', OCCUPANCY: 'OccupancyStatus', WARRANTY: 'WarrantyStatus' };
+const inList = (codes) => codes.map((c) => `'${c}'`).join(',');
+const statusChecks = Object.entries(PROPERTY_STATUS).map(([d, codes]) => `${STATUS_COLUMN[d]} IN (${inList(codes)})`);
+const HANDED = "HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')";
+// Cross-dimension constraints that are simple and invariant, enforced again by the database (10 §5.2, §7.1): C01, C02, C05, C06.
+const crossChecks = [
+  "SalesStatus NOT IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED') OR (PaymentStatus = 'NONE' AND HandoverStatus = 'NOT_PLANNED' AND OccupancyStatus = 'NOT_IN_USE' AND WarrantyStatus = 'NOT_STARTED')",
+  "HandoverStatus = 'NOT_PLANNED' OR SalesStatus IN ('CONTRACT_SIGNED','LIQUIDATING')",
+  `OccupancyStatus = 'NOT_IN_USE' OR ${HANDED}`,
+  `WarrantyStatus = 'NOT_STARTED' OR ${HANDED}`,
+];
+
 export const modules = [
   {
     schema: 'core', code: 'PL', title: 'Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện', wave: 'F',
@@ -243,6 +269,85 @@ export const modules = [
       { name: 'GuardrailEvent', kind: 'log', desc: 'Sự kiện bảo vệ: chặn, che PII, nghi chèn lệnh, yêu cầu thao tác bị cấm',
         cols: ['ConversationId id?', 'UserId id?', 'RuleCode code', 'Action enum(BLOCK,REDACT,FLAG)', 'Detail str500?', 'TraceId str64?'],
         indexes: [['TenantId', 'CreatedAt']] },
+    ],
+  },
+  {
+    schema: 'prj', code: 'M04', title: 'Dự án (lát cắt 1): dự án, giai đoạn, phân khu, thành viên dự án', wave: 'E1',
+    tables: [
+      { name: 'Project', kind: 'biz', desc: 'Dự án; LegalEntityId = pháp nhân chủ đầu tư. Không xóa khi đã có sản phẩm',
+        cols: ['ProjectCode code', 'ProjectName name', 'ShortName str100?',
+               'ProjectType enum(RESIDENTIAL_APARTMENT,LANDED_HOUSING,LAND_PLOTS,MIXED_USE,RESORT,COMMERCIAL,INDUSTRIAL,OTHER)',
+               'ProvinceCode str10', 'WardCode str10?', 'Address str500?', 'LandAreaM2 qty?', 'GrossFloorAreaM2 qty?', 'PlannedUnits int?',
+               'ProjectDirectorUserId id? >core.AppUser', 'StartDate date?', 'ExpectedHandoverDate date?',
+               "Status enum(PLANNING,PRE_DEVELOPMENT,UNDER_CONSTRUCTION,SELLING,HANDING_OVER,COMPLETED,SUSPENDED,CANCELLED)='PLANNING'",
+               'Description text?'],
+        uniques: [['TenantId', 'ProjectCode']],
+        indexes: [['TenantId', 'LegalEntityId', 'Status']],
+        checks: ['LandAreaM2 IS NULL OR LandAreaM2 > 0', 'GrossFloorAreaM2 IS NULL OR GrossFloorAreaM2 > 0', 'PlannedUnits IS NULL OR PlannedUnits >= 0',
+                 'ExpectedHandoverDate IS NULL OR StartDate IS NULL OR ExpectedHandoverDate >= StartDate'] },
+      { name: 'ProjectPhase', kind: 'biz', desc: 'Giai đoạn đầu tư/mở bán của dự án',
+        cols: ['ProjectId id >prj.Project', 'PhaseCode code', 'PhaseName name', 'SortOrder int=0', 'PlannedStart date?', 'PlannedEnd date?',
+               "Status enum(PLANNED,ACTIVE,COMPLETED,CANCELLED)='PLANNED'"],
+        uniques: [['ProjectId', 'PhaseCode']],
+        checks: ['PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart'] },
+      { name: 'Subdivision', kind: 'biz', desc: 'Phân khu/block/tòa (cây). SalesGateLevel chỉ do M05 cập nhật qua quyết định cổng mở bán đã duyệt (02 §4)',
+        cols: ['ProjectId id >prj.Project', 'PhaseId id? >prj.ProjectPhase', 'ParentSubdivisionId id? >prj.Subdivision', 'SubdivisionCode code',
+               'SubdivisionName name', 'SubdivisionType enum(ZONE,BLOCK,TOWER,STREET,FLOOR_GROUP,OTHER)', 'FloorsAbove smallint?', 'FloorsBelow smallint?',
+               'LandAreaM2 qty?', 'SortOrder int=0', "SalesGateLevel enum(CLOSED,HOLD,DEPOSIT,CONTRACT)='CLOSED'", 'SalesGateChangedAt dt?',
+               "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
+        uniques: [['ProjectId', 'SubdivisionCode']],
+        checks: ['FloorsAbove IS NULL OR FloorsAbove >= 0', 'FloorsBelow IS NULL OR FloorsBelow >= 0', 'ParentSubdivisionId IS NULL OR ParentSubdivisionId <> Id'] },
+      { name: 'ProjectMember', kind: 'line', desc: 'Thành viên dự án có hiệu lực theo thời gian – phạm vi assignedProjects (05 §3.1)',
+        cols: ['ProjectId id >prj.Project', 'UserId id >core.AppUser', 'ProjectRole code', 'ValidFrom date', 'ValidTo date?'],
+        uniques: [['ProjectId', 'UserId', 'ProjectRole', 'ValidFrom']],
+        indexes: [['UserId', 'ProjectId']],
+        checks: ['ValidTo IS NULL OR ValidTo >= ValidFrom'] },
+    ],
+  },
+  {
+    schema: 'prop', code: 'M06', title: 'Sản phẩm (lát cắt 1): loại sản phẩm, quỹ căn, trạng thái đa chiều và lịch sử trạng thái', wave: 'E1',
+    tables: [
+      { name: 'PropertyType', kind: 'ten', desc: 'Loại sản phẩm của tenant',
+        cols: ['TypeCode code', 'TypeName name',
+               'Category enum(APARTMENT,SHOPHOUSE,TOWNHOUSE,VILLA,LAND_PLOT,OFFICETEL,CONDOTEL,COMMERCIAL_UNIT,PARKING,OTHER)',
+               'IsResidential bit', 'DefaultAreaBasis enum(NET,GROSS,LAND,FLOOR,LUMPSUM)', "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
+        uniques: [['TenantId', 'TypeCode']] },
+      { name: 'Property', kind: 'biz', desc: 'Sản phẩm (căn/lô). 7 chiều trạng thái chỉ do PropertyStatusService ghi qua prop.usp_ApplyPropertyStatus (10 §4)',
+        cols: ['ProjectId id >prj.Project', 'PhaseId id? >prj.ProjectPhase', 'SubdivisionId id >prj.Subdivision', 'PropertyCode code',
+               'PropertyTypeId id >prop.PropertyType', 'FloorNo str10?', 'UnitNo str20?', 'Direction enum(N,S,E,W,NE,NW,SE,SW)?',
+               'ViewDescription str255?', 'Bedrooms smallint?', 'Bathrooms smallint?', 'NetAreaM2 qty?', 'GrossAreaM2 qty?', 'LandAreaM2 qty?',
+               'ConstructionAreaM2 qty?', 'FloorAreaM2 qty?', 'PriceAreaBasis enum(NET,GROSS,LAND,FLOOR,LUMPSUM)', 'LandUseTerm enum(LONG_TERM,FIXED_TERM)?',
+               'LandUseExpiry date?',
+               "SalesStatus code='NOT_RELEASED'", "PaymentStatus code='NONE'", "ConstructionStatus code='NOT_STARTED'", "HandoverStatus code='NOT_PLANNED'",
+               "LegalStatus code='DOSSIER_INCOMPLETE'", "OccupancyStatus code='NOT_IN_USE'", "WarrantyStatus code='NOT_STARTED'", 'StatusVersion int=0',
+               'SalesStatusAt dt?', 'PaymentStatusAt dt?', 'ConstructionStatusAt dt?', 'HandoverStatusAt dt?', 'LegalStatusAt dt?', 'OccupancyStatusAt dt?',
+               'WarrantyStatusAt dt?', 'EligibilityFailed bit=0', 'OpenDefectCount int=0', 'OpenWarrantyRequestCount int=0', 'OpenComplaintCount int=0',
+               'ActualHandoverDate date?', 'HandoverAreaM2 qty?', 'ActiveTransactionId id?', 'LockReason str500?', 'LockedBy id? >core.AppUser',
+               'ForeignBuyerEligible bit=1', 'AttributesJson json?', 'GeoJson text?'],
+        uniques: [['ProjectId', 'PropertyCode']],
+        indexes: [['TenantId', 'ProjectId', 'SubdivisionId', 'SalesStatus'], ['TenantId', 'ProjectId', 'HandoverStatus'], ['TenantId', 'ProjectId', 'PaymentStatus']],
+        checks: [...statusChecks, ...crossChecks,
+                 "PriceAreaBasis = 'LUMPSUM' OR COALESCE(NetAreaM2, 0) > 0 OR COALESCE(GrossAreaM2, 0) > 0 OR COALESCE(LandAreaM2, 0) > 0 OR COALESCE(FloorAreaM2, 0) > 0",
+                 'NetAreaM2 IS NULL OR NetAreaM2 > 0', 'GrossAreaM2 IS NULL OR GrossAreaM2 > 0', 'LandAreaM2 IS NULL OR LandAreaM2 > 0',
+                 'ConstructionAreaM2 IS NULL OR ConstructionAreaM2 > 0', 'FloorAreaM2 IS NULL OR FloorAreaM2 > 0',
+                 'Bedrooms IS NULL OR Bedrooms >= 0', 'Bathrooms IS NULL OR Bathrooms >= 0', 'StatusVersion >= 0',
+                 'OpenDefectCount >= 0', 'OpenWarrantyRequestCount >= 0', 'OpenComplaintCount >= 0',
+                 "SalesStatus <> 'LOCKED' OR LockReason IS NOT NULL", "LandUseTerm IS NULL OR LandUseTerm <> 'FIXED_TERM' OR LandUseExpiry IS NOT NULL"] },
+      { name: 'PropertyStatusDimension', kind: 'sys', desc: 'Chiều trạng thái và module chủ (10 §2.1) – chỉ đổi qua migration',
+        cols: ['DimensionCode code', 'Name name', 'OwnerModule code', 'ChangeMode enum(COMMAND,DERIVED,EVENT,MIXED)', 'SortOrder int'],
+        uniques: [['DimensionCode']] },
+      { name: 'PropertyStatusCode', kind: 'sys', desc: 'Mã trạng thái chuẩn theo chiều (10 §2.2) – tenant không tạo mã mới',
+        cols: ['DimensionCode code', 'StatusCode code', 'DefaultLabelVi name', 'DefaultLabelEn name', 'IsInitial bit', 'IsTerminal bit',
+               'SemanticGroup code?', 'SortOrder int'],
+        uniques: [['DimensionCode', 'StatusCode']] },
+      { name: 'PropertyStatusHistory', kind: 'log', desc: 'Lịch sử thay đổi trạng thái (chỉ ghi thêm): chiều, từ→đến, nguồn, lý do, thời điểm nghiệp vụ, người/job',
+        cols: ['PropertyId id >prop.Property', 'DimensionCode code', 'FromStatus code', 'ToStatus code',
+               "ChangeKind enum(NORMAL,CORRECTION,BULK,RERELEASE)='NORMAL'", 'TriggerKind enum(COMMAND,EVENT,DERIVED,JOB)', 'SourceModule code',
+               'SourceType code?', 'SourceId id?', 'TransactionId id?', 'ReasonCode code?', 'Reason str1000?', 'EffectiveAt dt', 'ChangedBy id?',
+               'ChangedByType enum(USER,SYSTEM,JOB,INTEGRATION)', 'ConfigVersionId id?', 'ConstraintWarningsJson json?', 'CorrelationId guid',
+               'StatusVersion int'],
+        indexes: [['PropertyId', 'DimensionCode'], ['TenantId', 'DimensionCode', 'ToStatus', 'EffectiveAt']],
+        checks: ['FromStatus <> ToStatus', 'StatusVersion > 0'] },
     ],
   },
 ];

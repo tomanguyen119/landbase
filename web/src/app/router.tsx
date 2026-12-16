@@ -1,0 +1,35 @@
+import { createBrowserRouter, Navigate } from 'react-router';
+import { ChangePasswordPage } from '../pages/ChangePasswordPage';
+import { HomePage } from '../pages/HomePage';
+import { LoginPage } from '../pages/LoginPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
+import { RequireAuth } from './RequireAuth';
+import { RouteError } from './RouteError';
+
+/** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. Agency and customer shells come with their modules. */
+export const router = createBrowserRouter([
+  { path: '/', element: <Navigate to="/app" replace /> },
+  { path: '/auth/login', element: <LoginPage /> },
+  { path: '/auth/change-password', element: <ChangePasswordPage /> },
+  {
+    path: '/app',
+    element: <RequireAuth />,
+    errorElement: <RouteError />,
+    children: [
+      {
+        lazy: async () => ({ Component: (await import('../shells/internal/InternalShell')).InternalShell }),
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'projects', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectListPage')).ProjectListPage }) },
+          { path: 'projects/:id', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectDetailPage')).ProjectDetailPage }) },
+          { path: 'inventory', lazy: async () => ({ Component: (await import('../modules/property/pages/InventoryPage')).InventoryPage }) },
+          { path: 'inventory/:projectId', lazy: async () => ({ Component: (await import('../modules/property/pages/InventoryPage')).InventoryPage }) },
+          { path: 'properties', lazy: async () => ({ Component: (await import('../modules/property/pages/PropertyListPage')).PropertyListPage }) },
+          { path: 'properties/:id', lazy: async () => ({ Component: (await import('../modules/property/pages/PropertyDetailPage')).PropertyDetailPage }) },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+    ],
+  },
+  { path: '*', element: <NotFoundPage /> },
+]);

@@ -21,6 +21,8 @@
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Documents\LandBase.Platform.Documents.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.AI\LandBase.Platform.AI.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.AI.Infrastructure\LandBase.Platform.AI.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Project\LandBase.Modules.Project\LandBase.Modules.Project.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj" />
   </ItemGroup>
 
   <ItemGroup>

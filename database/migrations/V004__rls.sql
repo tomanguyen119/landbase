@@ -153,6 +153,37 @@ CREATE SECURITY POLICY sec.[rls_ai]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_prj' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_prj];
+GO
+CREATE SECURITY POLICY sec.[rls_prj]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[Project],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[Project] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[Project] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectPhase],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectPhase] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectPhase] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[Subdivision],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[Subdivision] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[Subdivision] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_prop' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_prop];
+GO
+CREATE SECURITY POLICY sec.[rls_prop]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyType],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyType] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyType] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[Property],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[Property] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prop].[Property] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyStatusHistory],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyStatusHistory] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prop].[PropertyStatusHistory] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);
 GO
 DELETE FROM sec.RlsExemption;

@@ -1,0 +1,78 @@
+import { useQuery } from '@tanstack/react-query';
+import {
+  Ban, Bookmark, CircleCheck, CircleDashed, Clock, EyeOff, FileCheck2, FileX2, HandCoins, HardHat, Home, KeyRound, Lock, Scale, ShieldCheck, Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import type { PaletteToken } from '../design-system/tokens';
+import { http } from '../platform/http/client';
+
+export const DIMENSIONS = ['SALES', 'PAYMENT', 'CONSTRUCTION', 'HANDOVER', 'LEGAL', 'OCCUPANCY', 'WARRANTY'] as const;
+export type Dimension = (typeof DIMENSIONS)[number];
+
+export type StatusCode = { code: string; labelVi: string; labelEn: string; isInitial: boolean; isTerminal: boolean; semanticGroup: string | null; sortOrder: number };
+export type StatusDimension = { code: Dimension; name: string; ownerModule: string; changeMode: string; statuses: StatusCode[]; disabledByCategory: Record<string, string[]> };
+export type StatusTransition = { dimension: string; from: string; to: string; triggerKind: string; sources: string[]; permission: string | null; guards: string[] | null; requiresReason: boolean };
+export type StatusCatalog = { dimensions: StatusDimension[]; transitions: StatusTransition[]; constraints: unknown[] };
+
+/** Status labels come from the server catalogue (GET /prop/status-catalog), cached a day (08 §2.2) – never hard-coded here. */
+export const useStatusCatalog = () =>
+  useQuery({ queryKey: ['prop', 'status-catalog'], queryFn: () => http.get<StatusCatalog>('/prop/status-catalog'), staleTime: 24 * 3600_000 });
+
+export const dimensionIcon: Record<Dimension, LucideIcon> = {
+  SALES: CircleCheck, PAYMENT: Wallet, CONSTRUCTION: HardHat, HANDOVER: KeyRound, LEGAL: Scale, OCCUPANCY: Home, WARRANTY: ShieldCheck,
+};
+
+type Default = { token: PaletteToken; short?: string; icon?: LucideIcon; pattern?: 'striped' | 'dashed' | 'struck' };
+
+/** Default display tokens (08 §2.2): palette token, short code and icon. Tenant configuration (later slice) overrides them. */
+export const defaults: Record<Dimension, Record<string, Default>> = {
+  SALES: {
+    NOT_RELEASED: { token: 'slate', short: 'CM', icon: EyeOff, pattern: 'striped' },
+    READY_FOR_SALE: { token: 'sky', short: 'SS', icon: CircleDashed },
+    AVAILABLE: { token: 'green', short: 'MB', icon: CircleCheck },
+    LOCKED: { token: 'zinc', short: 'KH', icon: Lock },
+    HOLD: { token: 'amber', short: 'GC', icon: Clock },
+    BOOKED: { token: 'orange', short: 'DK', icon: Bookmark },
+    DEPOSITED: { token: 'purple', short: 'DC', icon: HandCoins },
+    CONTRACT_SIGNED: { token: 'rose', short: 'HĐ', icon: FileCheck2 },
+    LIQUIDATING: { token: 'red', short: 'TL', icon: FileX2, pattern: 'dashed' },
+    CANCELLED: { token: 'stone', short: 'HY', icon: Ban, pattern: 'struck' },
+  },
+  PAYMENT: {
+    NONE: { token: 'slate' }, AWAITING_PAYMENT: { token: 'sky' }, PARTIALLY_PAID: { token: 'amber' }, ON_TRACK: { token: 'blue' },
+    OVERDUE: { token: 'red' }, FULLY_PAID: { token: 'green' }, REFUND_PROCESSING: { token: 'purple' }, REFUNDED: { token: 'stone' },
+  },
+  CONSTRUCTION: {
+    NOT_STARTED: { token: 'slate' }, FOUNDATION: { token: 'sky' }, STRUCTURE: { token: 'sky' }, FINISHING: { token: 'sky' },
+    INTERNAL_INSPECTION: { token: 'blue' }, AWAITING_ACCEPTANCE: { token: 'amber' }, TECHNICALLY_ACCEPTED: { token: 'teal' },
+    HANDOVER_READY: { token: 'green' }, NOT_HANDOVER_READY: { token: 'red' },
+  },
+  HANDOVER: {
+    NOT_PLANNED: { token: 'slate' }, PENDING_ELIGIBILITY: { token: 'amber' }, ELIGIBLE: { token: 'sky' }, AWAITING_REGISTRATION: { token: 'blue' },
+    SCHEDULED: { token: 'blue' }, NOTIFIED: { token: 'blue' }, INSPECTING: { token: 'indigo' }, MINUTES_DRAFTING: { token: 'indigo' },
+    HANDED_OVER_WITH_DEFECTS: { token: 'orange' }, HANDED_OVER: { token: 'green' }, REFUSED: { token: 'red' }, POSTPONED: { token: 'amber' },
+    APPOINTMENT_CANCELLED: { token: 'stone' },
+  },
+  LEGAL: {
+    DOSSIER_INCOMPLETE: { token: 'red' }, DOSSIER_IN_PROGRESS: { token: 'sky' }, DOSSIER_COMPLETE: { token: 'blue' },
+    CERTIFICATE_PROCESSING: { token: 'amber' }, CERTIFICATE_ISSUED: { token: 'teal' }, CERTIFICATE_DELIVERED: { token: 'green' },
+  },
+  OCCUPANCY: { NOT_IN_USE: { token: 'slate' }, HANDED_OVER: { token: 'sky' }, IN_USE: { token: 'green' }, LEASED: { token: 'teal' } },
+  WARRANTY: { NOT_STARTED: { token: 'slate' }, UNDER_WARRANTY: { token: 'green' }, WARRANTY_ENDED: { token: 'stone' } },
+};
+
+export type StatusMeta = { label: string; short: string; icon: LucideIcon; token: PaletteToken; pattern?: Default['pattern']; known: boolean };
+
+/** Pure resolver (tested): catalogue label + default token; an unknown code shows the code itself in the neutral tone (08 §2.2). */
+export function resolveStatusMeta(catalog: StatusCatalog | undefined, dimension: string, code: string): StatusMeta {
+  const dim = catalog?.dimensions.find((d) => d.code === dimension);
+  const def = (defaults as Record<string, Record<string, Default>>)[dimension]?.[code];
+  const label = dim?.statuses.find((s) => s.code === code)?.labelVi;
+  const icon = def?.icon ?? dimensionIcon[dimension as Dimension] ?? CircleDashed;
+  return { label: label ?? code, short: def?.short ?? label ?? code, icon, token: def?.token ?? 'slate', pattern: def?.pattern, known: !!label };
+}
+
+export function usePropertyStatusMeta(dimension: string, code: string): StatusMeta {
+  const { data } = useStatusCatalog();
+  return resolveStatusMeta(data, dimension, code);
+}

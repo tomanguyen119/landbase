@@ -12,6 +12,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Foundation – sprint 3: workflow phê duyệt dùng chung (ADR-011) – duyệt quy tắc và gán vai trò trọng yếu chạy qua workflow; ủy quyền; thông báo trong ứng dụng | Xong |
 | 3 | Foundation – sprint 4: job nền Hangfire trong `LandBase.Worker` (phát sự kiện outbox, nhắc hạn/báo chậm phê duyệt), module Tài liệu (tải lên có kiểm tra loại tệp, phiên bản chỉ ghi thêm, phân loại mật, link tải ký số 5 phút, audit) | Xong |
 | 3 | Foundation – sprint 5: AI Gateway mức ĐỌC/GỢI Ý (ADR-012) – tắt mặc định, chặn khi chưa có chính sách dữ liệu được duyệt (BQ-45) và ngân sách tháng; công cụ chỉ đọc chạy dưới quyền người hỏi; guardrails; chuỗi mô hình dự phòng; nhật ký chỉ ghi thêm | Xong |
+| 3 | E1 lát 1 – sprint 6 (ADR-013): Dự án (M04: dự án, giai đoạn, cây phân khu/tòa, thành viên, phạm vi dữ liệu theo dự án), Sản phẩm (M06: loại SP, đăng ký SP, bảng hàng), khung trạng thái căn 7 chiều (tài liệu 10: một đường ghi qua thủ tục CSDL, lịch sử chỉ ghi thêm, sự kiện outbox, ràng buộc chéo, khóa/mở khóa có lý do); khung web (`web/`) | Xong |
 
 ## Cấu trúc mã
 ```
@@ -30,9 +31,12 @@ src/Platform/LandBase.Platform.AI.Abstractions  hợp đồng trung lập nhà c
 src/Platform/LandBase.Platform.AI.Infrastructure adapter Anthropic trên SDK C# chính thức (effort/strict theo danh mục mô hình, không ép tool_choice)
 src/Platform/LandBase.Platform.AI             AI Gateway (công tắc tắt, hồ sơ mô hình, chính sách dữ liệu, ngân sách, dự phòng), guardrails, công cụ chỉ đọc, trợ lý chat, quản trị AI
 src/Platform/LandBase.Platform.Jobs           Hangfire trên SQL Server (schema [hangfire]), chạy job trong scope hệ thống, khóa phân tán theo job
-src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Modules/Project/LandBase.Modules.Project[.Contracts]    M04 dự án: CRUD có rowVersion, giai đoạn, cây phân khu (chặn vòng), thành viên; IProjectAccess (phạm vi dự án)
+src/Modules/Property/LandBase.Modules.Property[.Contracts]  M06 sản phẩm: loại SP, đăng ký SP, bảng hàng/tổng hợp; PropertyStatusRules + IPropertyStatusService (đường ghi trạng thái duy nhất)
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
 src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần
+web/                                          SPA nội bộ (React 18 + TS + Vite + Tailwind + React Query + React Router): đăng nhập/step-up, shell theo quyền, dự án, bảng hàng, sản phẩm
 database/                                     mô hình dữ liệu, generator, migrations (xem database/README.md)
 tests/                                        Unit, Architecture, Integration (SQL Server thật)
 ```
@@ -69,6 +73,9 @@ export Auth__SigningKey="$(openssl rand -base64 32)"
 export Documents__UrlSigningKey="$(openssl rand -base64 32)" Documents__LocalRoot=/var/lib/landbase/files   # ngoài web root
 export AiSecrets__anthropic_main="<khóa API từ kho bí mật>"   # tùy chọn; CSDL chỉ lưu TÊN bí mật (ai.Provider.ApiKeySecretName)
 dotnet run --project src/Hosts/LandBase.Api                 # /health/live, /health/ready, POST /api/v1/auth/login …
+
+# 4b. Web (dev): Vite proxy /api → API (mặc định http://localhost:5132, đổi bằng LANDBASE_API) để cookie refresh cùng nguồn
+cd web && npm ci && npm run dev                              # http://localhost:5173 ; npm test (đơn vị + ranh giới import + tương phản token), npm run build
 
 # 5. Worker (job nền) với login Worker (thuộc landbase_system; khởi động sẽ dừng nếu không phải)
 Database__ConnectionString="Server=localhost,14333;Database=LandBase_dev;User Id=landbase_worker;Password=...;TrustServerCertificate=True" \

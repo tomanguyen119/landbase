@@ -134,3 +134,30 @@ không hard-code khóa API; dữ liệu gửi ra nhà cung cấp phụ thuộc q
    suy luận của mô hình được gửi lại nguyên vẹn; lượt trước chỉ gửi lại dạng văn bản.
 **Hệ quả.** Chưa có BQ-45 thì AI không chạy ở bất kỳ tenant nào – đúng ý định. Chưa có: streaming SSE, đề xuất/nháp (L3+), kiểm tra căn cứ
 (grounding), RAG, xóa hội thoại theo thời hạn lưu (cần job + quyền DELETE riêng). Đảo ngược được: cấu hình là dữ liệu.
+
+## ADR-013 – E1 lát 1: Dự án, Sản phẩm, khung trạng thái căn và khung web (Phase 3 sprint 6)
+**Bối cảnh.** Tài liệu 10 đặt trạng thái căn thành 7 chiều độc lập, mỗi chiều có module chủ sở hữu, kèm ràng buộc chéo và cấu hình theo
+tenant/loại sản phẩm (`PropertyStatusConfig`, nhiều tầng). Các module chủ sở hữu (sal, col, hdo, lgl, ops) chưa tồn tại; quy tắc mở bán lại
+(BQ-57), cổng bán hàng (M05) và bảng giá chưa có.
+**Quyết định.**
+1. **Một đường ghi duy nhất**: mọi thay đổi trạng thái đi qua `IPropertyStatusService` → thủ tục `prop.usp_ApplyPropertyStatus` (khóa lạc
+   quan theo `StatusVersion`), cùng transaction ghi `PropertyStatusHistory` (chỉ ghi thêm) và sự kiện outbox `Property.StatusChanged`. Login
+   ứng dụng bị DENY UPDATE trên các cột trạng thái, bộ đếm, `SalesGateLevel`; trigger chặn tạo căn với trạng thái khác trạng thái đầu.
+2. **Tầng hệ thống của cấu hình nằm trong mã** (`PropertyStatusRules`: mã, chủ sở hữu, chuyển trạng thái, guard, ràng buộc C01–C07, C09, C11),
+   bảng danh mục `PropertyStatusDimension/Code` được seed và có test đối chiếu mã ↔ CSDL. **Tầng cấu hình tenant/loại sản phẩm (nhãn, màu,
+   chuyển trạng thái tùy chỉnh) hoãn** tới khi có người duyệt cấu hình (`prop.status.config.manage`, C). Chỉ chiều có `prop` là chủ sở hữu
+   (SALES khóa/mở khóa, CONSTRUCTION, LEGAL theo lệnh có lý do) được đổi tay; chiều khác chỉ đổi bằng sự kiện của module chủ.
+3. **Đóng khi thiếu**: guard chưa có nguồn dữ liệu trả lỗi thay vì cho qua – `RERELEASE_POLICY`/`CERT_DELIVERY` → `RULE_NOT_CONFIGURED`,
+   `HAS_ACTIVE_PRICE` luôn sai cho tới khi có bảng giá (`PROP_PRICE_NOT_ACTIVE`), `BOOKED/DEPOSITED` cần cổng `DEPOSIT` (BQ-77). Chiều phạm vi
+   chưa có neo dữ liệu (`subdivisionIds`, `departmentIds`, `salesChannels`, `agencyPartnerIds`, `own`) không khớp căn nào.
+4. Ranh giới module: hai project mỗi module (`*.Contracts` + triển khai), module khác chỉ tham chiếu Contracts; SQL của module chỉ chạm schema của
+   mình (test kiến trúc). `prop` lấy thông tin dự án/phân khu qua `IProjectDirectory`, `prj` hỏi `IProjectDeletionGuard` trước khi xóa.
+5. **Khung web** (`web/`, ADR-010): React 18 + TypeScript + Vite + Tailwind 3.4 + React Query 5 + Zustand + React Router 7 + react-i18next.
+   Token màu một nguồn (`design-system/tokens.ts`, sinh CSS variable lúc khởi động, test tương phản WCAG cho mọi cặp chữ và toàn bộ palette
+   trạng thái). Nhãn trạng thái lấy từ `GET /prop/status-catalog`; frontend chỉ giữ token màu/icon/mã ngắn mặc định. Chỉ màn hình đã có API:
+   đăng nhập/đổi mật khẩu/step-up, shell nội bộ (menu lọc theo quyền, chọn pháp nhân), dự án (danh sách, chi tiết, cây phân khu, thành viên),
+   bảng hàng 7 lăng kính, danh sách và chi tiết sản phẩm (7 chiều, lịch sử, khóa/mở khóa có lý do). Access token chỉ trong bộ nhớ; refresh
+   token là cookie HttpOnly; dev dùng proxy Vite để cookie cùng nguồn.
+**Hệ quả.** Bảng hàng và chi tiết căn chạy được trên dữ liệu thật; chưa có màn hình tạo/sửa dự án và sản phẩm (API đã có), nhập Excel, bảng giá,
+cổng bán hàng, realtime SignalR, AI panel, shell đại lý/khách hàng. Đảo ngược được: cấu hình tenant sẽ là lớp phủ lên tầng hệ thống, không đổi
+đường ghi.

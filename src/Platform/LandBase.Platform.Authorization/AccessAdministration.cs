@@ -7,6 +7,8 @@ namespace LandBase.Platform.Authorization;
 public sealed record CreateLegalEntityRequest(string Code, string LegalName, string EntityType, string? ShortName, string? TaxCode, bool IsDeveloper);
 public sealed record LegalEntityDto(long Id, string LegalEntityCode, string LegalName, string? ShortName, string? TaxCode, string EntityType,
     bool IsDeveloper, string Status);
+/// <summary>A legal entity the signed-in user belongs to (06 §3.2 GET /core/me/legal-entities – the context switcher).</summary>
+public sealed record MyLegalEntityDto(long Id, string LegalEntityCode, string LegalName, string? ShortName, bool IsDefault);
 public sealed record CreateRoleRequest(string Code, string Name, string? Description, IReadOnlyList<string> Permissions);
 public sealed record RoleDto(long Id, string RoleCode, string RoleName, string? Description, IReadOnlyList<string> Permissions);
 public sealed record PermissionDto(string PermissionCode, string ModuleCode, string Risk, bool RequiresStepUp, string AllowedUserTypes, bool HumanOnly,
@@ -36,6 +38,15 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
             FROM core.LegalEntity WHERE IsDeleted = 0 ORDER BY LegalEntityCode;
             """)).ToList();
     }
+
+    /// <summary>The caller's own active memberships – any signed-in user may list them (no catalogue permission needed).</summary>
+    public async Task<IReadOnlyList<MyLegalEntityDto>> MyLegalEntitiesAsync() =>
+        (await QueryAsync<MyLegalEntityDto>("""
+            SELECT le.Id, le.LegalEntityCode, le.LegalName, le.ShortName, ule.IsDefault
+            FROM core.UserLegalEntity ule JOIN core.LegalEntity le ON le.Id = ule.LegalEntityId
+            WHERE ule.UserId = @UserId AND le.IsDeleted = 0 AND le.Status = 'ACTIVE'
+            ORDER BY ule.IsDefault DESC, le.LegalEntityCode;
+            """, new { me.UserId })).ToList();
 
     public async Task<long> CreateLegalEntityAsync(CreateLegalEntityRequest req, CancellationToken ct = default)
     {

@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { StatusBadge } from '../../../domain-ui/StatusBadge';
+import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
+import { formatArea, formatNumber } from '../../../platform/format';
+import { useProjectOptions, useProperties } from '../api';
+
+const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+
+export function PropertyListPage() {
+  const { t } = useTranslation();
+  const [projectId, setProjectId] = useState('');
+  const [salesStatus, setSalesStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const projects = useProjectOptions();
+  const { data: catalog } = useStatusCatalog();
+  const q = useProperties({ projectId: projectId || undefined, salesStatus: salesStatus || undefined, search: search.trim() || undefined, page, pageSize: 50 });
+  const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
+
+  return (
+    <>
+      <PageHeader title={t('property.list')} />
+      <div className="mb-3 flex flex-wrap gap-2">
+        <select className={select} aria-label={t('property.chooseProject')} value={projectId} onChange={(e) => { setProjectId(e.target.value); setPage(1); }}>
+          <option value="">{t('property.chooseProject')}</option>
+          {projects.data?.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.projectCode} · {p.projectName}
+            </option>
+          ))}
+        </select>
+        <select className={select} aria-label={catalog?.dimensions.find((d) => d.code === 'SALES')?.name ?? 'SALES'} value={salesStatus} onChange={(e) => { setSalesStatus(e.target.value); setPage(1); }}>
+          <option value="">{catalog?.dimensions.find((d) => d.code === 'SALES')?.name ?? 'SALES'}</option>
+          {catalog?.dimensions.find((d) => d.code === 'SALES')?.statuses.map((s) => (
+            <option key={s.code} value={s.code}>
+              {s.labelVi}
+            </option>
+          ))}
+        </select>
+        <input type="search" className={select} aria-label={t('property.code')} placeholder={t('property.code')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+      </div>
+      {q.isPending ? (
+        <Loading />
+      ) : q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : q.data.items.length === 0 ? (
+        <EmptyState>{t('property.emptyList')}</EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-left text-ink-muted">
+              <tr>
+                <th className="px-3 py-2 font-medium">{t('property.code')}</th>
+                <th className="px-3 py-2 font-medium">{t('property.type')}</th>
+                <th className="px-3 py-2 font-medium">{t('property.floor')}</th>
+                <th className="px-3 py-2 text-right font-medium">{t('property.netArea')}</th>
+                <th className="px-3 py-2 font-medium">{catalog?.dimensions.find((d) => d.code === 'SALES')?.name ?? 'SALES'}</th>
+                <th className="px-3 py-2 font-medium">{catalog?.dimensions.find((d) => d.code === 'HANDOVER')?.name ?? 'HANDOVER'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {q.data.items.map((p) => (
+                <tr key={p.id} className="border-t border-line hover:bg-surface-2">
+                  <td className="px-3 py-2">
+                    <Link className="font-mono text-xs text-primary hover:underline" to={`/app/properties/${p.id}`}>
+                      {p.propertyCode}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2">{p.propertyTypeCode}</td>
+                  <td className="px-3 py-2">{p.floorNo ?? '—'}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatArea(p.netAreaM2)}</td>
+                  <td className="px-3 py-2"><StatusBadge dimension="SALES" code={p.statuses.sales} /></td>
+                  <td className="px-3 py-2"><StatusBadge dimension="HANDOVER" code={p.statuses.handover} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-muted">
+            <span>{formatNumber(q.data.total)}</span>
+            <span className="flex items-center gap-2">
+              <Button variant="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</Button>
+              {page}/{pages}
+              <Button variant="ghost" disabled={page >= pages} onClick={() => setPage(page + 1)}>›</Button>
+            </span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -84,6 +84,26 @@ public sealed class DependencyRulesTests
     }
 
     [Fact]
+    public void A_module_queries_only_its_own_schema()
+    {
+        // 01 §3.1: a module's SQL stays in its schema; other modules are reached through their Contracts. Platform tables (core, doc, wf…) are
+        // reached through platform services as well.
+        var own = new Dictionary<string, string[]> { ["Project"] = ["prj"], ["Property"] = ["prop"] };
+        var modules = Path.Combine(Root, "src", "Modules");
+        var offenders = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(modules, "*.cs", SearchOption.AllDirectories)
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")))
+        {
+            var module = Path.GetRelativePath(modules, file).Split(Path.DirectorySeparatorChar)[0];
+            var allowed = own.TryGetValue(module, out var schemas) ? schemas : [];
+            foreach (Match m in Regex.Matches(File.ReadAllText(file), @"\b(?:FROM|JOIN|UPDATE|INTO|EXEC|DELETE)\s+([a-z]+)\.[A-Za-z_]+", RegexOptions.IgnoreCase))
+                if (!allowed.Contains(m.Groups[1].Value))
+                    offenders.Add($"{Path.GetRelativePath(Root, file)}: {m.Value}");
+        }
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
     public void The_api_never_runs_migrations()
     {
         var program = File.ReadAllText(Path.Combine(Root, "src", "Hosts", "LandBase.Api", "Program.cs"));
