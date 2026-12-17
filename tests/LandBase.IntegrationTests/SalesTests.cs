@@ -125,7 +125,7 @@ public sealed partial class SalesTests(SqlFixture db)
                  {
                      ("RULE_SAL", (string?)"SALES", "BUSINESS_RULE", t.ApproverRoleId), ("RULE_CRM", "CRM", "BUSINESS_RULE", t.ApproverRoleId),
                      ("RULE_COL", "COLLECTION", "BUSINESS_RULE", t.ApproverRoleId), ("RULE_TAX", "TAX", "BUSINESS_RULE", t.ApproverRoleId),
-                     ("RULE_PROP", "PROPERTY", "BUSINESS_RULE", t.ApproverRoleId), ("PRICE", null, "PRICE_LIST", directorRole),
+                     ("RULE_PROP", "PROPERTY", "BUSINESS_RULE", t.ApproverRoleId), ("RULE_HDO", "HANDOVER", "BUSINESS_RULE", t.ApproverRoleId), ("PRICE", null, "PRICE_LIST", directorRole),
                      ("POLICY", null, "SALES_POLICY", directorRole), ("PLAN", null, "PAYMENT_PLAN_TEMPLATE", directorRole),
                      ("QDISC", "SALES_DIRECTOR", "QUOTATION_DISCOUNT", directorRole), ("TXCANCEL", null, "TRANSACTION_CANCEL", directorRole),
                      ("SWAP", "STANDARD", "UNIT_SWAP", directorRole), ("SWAP_LOW", "LOWER_PRICE", "UNIT_SWAP", directorRole),

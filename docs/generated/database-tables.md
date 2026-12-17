@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 86 bảng · 438 khóa ngoại · 302 unique/index · 389 CHECK · 79 bảng có RLS
+**Tổng quan:** 92 bảng · 479 khóa ngoại · 330 unique/index · 420 CHECK · 85 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2228,6 +2228,191 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (ContractId, RunNo, CheckCode)
+
+## `hdo` – Bàn giao (lát cắt 1): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
+
+### `hdo.HandoverPlan` <sub>biz</sub>
+Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PLAN (người lập ≠ người duyệt). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PlanNo | nvarchar(50) |  |  |  |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PlanName | nvarchar(255) |  |  |  |
+| PlannedStart | date |  |  |  |
+| PlannedEnd | date |  |  |  |
+| OwnerUserId | bigint |  |  | → `core.AppUser` |
+| Note | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · IN_PROGRESS · COMPLETED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| CloseReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, PlanNo)
+
+**Check:** `PlannedEnd >= PlannedStart`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('APPROVED','IN_PROGRESS','COMPLETED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR CloseReason IS NOT NULL`
+
+### `hdo.HandoverItem` <sub>biz</sub>
+Một lần bàn giao một căn (căn đã ký HĐ). Tối đa một lần đang hoạt động mỗi căn; chỉ lệnh hoàn tất chuyển HANDED_OVER. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PlanId | bigint |  |  | → `hdo.HandoverPlan` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| ContractId | bigint |  |  | → `ctr.Contract` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| AttemptNo | smallint |  | 1 |  |
+| PlannedDate | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PENDING_ELIGIBILITY' | PENDING_ELIGIBILITY · NOT_ELIGIBLE · ELIGIBLE · AWAITING_REGISTRATION · SCHEDULED · NOTIFIED · INSPECTING · MINUTES_DRAFTING · HANDED_OVER_WITH_DEFECTS · HANDED_OVER · REFUSED · POSTPONED · APPOINTMENT_CANCELLED · WITHDRAWN |
+| IsActive | bit |  | 1 |  |
+| LatestEligibilityCheckId | bigint | ✓ |  |  |
+| AppointmentAt | datetime2(3) | ✓ |  |  |
+| AppointmentLocation | nvarchar(255) | ✓ |  |  |
+| NoticeChannel | nvarchar(30) | ✓ |  | PAPER · EMAIL · SMS · ZALO · PORTAL |
+| NoticeSentAt | datetime2(3) | ✓ |  |  |
+| NoticeDocumentId | bigint | ✓ |  | → `doc.Document` |
+| InspectionStartedAt | datetime2(3) | ✓ |  |  |
+| InspectionNote | nvarchar(2000) | ✓ |  |  |
+| ActualHandoverAt | datetime2(3) | ✓ |  |  |
+| CompletedBy | bigint | ✓ |  | → `core.AppUser` |
+| ReasonCode | nvarchar(50) | ✓ |  |  |
+| Reason | nvarchar(1000) | ✓ |  |  |
+| PostponedUntil | date | ✓ |  |  |
+| ClosedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (PropertyId) WHERE IsActive = 1 AND IsDeleted = 0; (PropertyId, AttemptNo)
+
+**Check:** `AttemptNo >= 1`; `IsActive = CASE WHEN Status IN ('HANDED_OVER','WITHDRAWN') THEN 0 ELSE 1 END`; `Status <> 'HANDED_OVER' OR (ActualHandoverAt IS NOT NULL AND CompletedBy IS NOT NULL)`; `Status NOT IN ('NOTIFIED','INSPECTING','MINUTES_DRAFTING','HANDED_OVER') OR (NoticeSentAt IS NOT NULL AND NoticeDocumentId IS NOT NULL)`; `Status NOT IN ('REFUSED','POSTPONED','APPOINTMENT_CANCELLED','WITHDRAWN') OR Reason IS NOT NULL`
+
+### `hdo.HandoverItemStatusHistory` <sub>log</sub>
+Lịch sử trạng thái của một lần bàn giao (chỉ ghi thêm). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ItemId | bigint |  |  | → `hdo.HandoverItem` |
+| FromStatus | nvarchar(50) |  |  |  |
+| ToStatus | nvarchar(50) |  |  |  |
+| Reason | nvarchar(1000) | ✓ |  |  |
+| SourceType | nvarchar(50) | ✓ |  |  |
+| SourceId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `hdo.EligibilityCheck` <sub>biz</sub>
+Một lần kiểm tra đủ điều kiện bàn giao (4 nhóm). Người lập ≠ người xác nhận; chỉ check CONFIRMED + PASS chuyển căn sang ELIGIBLE. Số liệu công nợ + phiên bản quy tắc chụp vào kết quả. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ItemId | bigint |  |  | → `hdo.HandoverItem` |
+| CheckNo | int |  |  |  |
+| AsOfDate | date |  |  |  |
+| Outcome | nvarchar(30) |  |  | PASS · FAIL · INCOMPLETE |
+| ShortfallAmount | decimal(19,4) |  | 0 |  |
+| FinancialRuleVersionId | bigint | ✓ |  | → `core.BusinessRuleVersion` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · CONFIRMED · SUPERSEDED |
+| ConfirmedBy | bigint | ✓ |  | → `core.AppUser` |
+| ConfirmedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ItemId, CheckNo)
+
+**Check:** `CheckNo >= 1`; `ShortfallAmount >= 0`; `ConfirmedBy IS NULL OR ConfirmedBy <> CreatedBy`; `Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL)`
+
+### `hdo.EligibilityCheckResult` <sub>line</sub>
+Kết quả từng yêu cầu của một lần kiểm tra (AUTO do hệ thống tính, MANUAL do người lập ghi); bất biến. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CheckId | bigint |  |  | → `hdo.EligibilityCheck` |
+| RequirementCode | nvarchar(50) |  |  |  |
+| GroupCode | nvarchar(30) |  |  | CONTRACT · FINANCIAL · TECHNICAL · DOCUMENT |
+| EvaluationMode | nvarchar(30) |  |  | AUTO · MANUAL |
+| Result | nvarchar(30) |  |  | PASS · FAIL · NOT_CHECKED · NOT_APPLICABLE |
+| Message | nvarchar(1000) | ✓ |  |  |
+| EvidenceJson | nvarchar(max) | ✓ |  | JSON |
+| EvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| ShortfallAmount | decimal(19,4) | ✓ |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (CheckId, RequirementCode)
+
+**Check:** `Result NOT IN ('FAIL','NOT_APPLICABLE') OR EvaluationMode = 'AUTO' OR Note IS NOT NULL`; `ShortfallAmount IS NULL OR ShortfallAmount >= 0`
+
+### `hdo.HandoverMinutes` <sub>biz</sub>
+Biên bản bàn giao đã ký (lát 1: ký tay + bản scan). Đại diện CĐT phải có thẩm quyền ký HANDOVER_MINUTES; tối đa một biên bản SIGNED mỗi lần bàn giao; sửa = VOID + biên bản mới. Ký biên bản KHÔNG làm căn thành đã bàn giao. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| MinutesNo | nvarchar(50) |  |  |  |
+| ItemId | bigint |  |  | → `hdo.HandoverItem` |
+| HandoverDate | date |  |  |  |
+| HandoverAreaM2 | decimal(19,6) | ✓ |  |  |
+| ElectricMeterReading | decimal(19,6) | ✓ |  |  |
+| WaterMeterReading | decimal(19,6) | ✓ |  |  |
+| KeysCount | smallint | ✓ |  |  |
+| AccessCardsCount | smallint | ✓ |  |  |
+| CustomerOpinion | nvarchar(4000) | ✓ |  |  |
+| DeveloperOpinion | nvarchar(4000) | ✓ |  |  |
+| DeveloperSignerUserId | bigint |  |  | → `core.AppUser` |
+| SigningAuthorityId | bigint | ✓ |  | → `core.SigningAuthority` |
+| SignatureMethod | nvarchar(30) |  | 'WET_SCANNED' | WET_SCANNED |
+| SignedDocumentId | bigint |  |  | → `doc.Document` |
+| DataSnapshotJson | nvarchar(max) |  |  | JSON |
+| Status | nvarchar(30) |  | 'SIGNED' | SIGNED · VOIDED |
+| VoidReason | nvarchar(1000) | ✓ |  |  |
+| VoidedBy | bigint | ✓ |  |  |
+| VoidedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, MinutesNo); (ItemId) WHERE Status = 'SIGNED' AND IsDeleted = 0
+
+**Check:** `HandoverAreaM2 IS NULL OR HandoverAreaM2 > 0`; `KeysCount IS NULL OR KeysCount >= 0`; `AccessCardsCount IS NULL OR AccessCardsCount >= 0`; `Status <> 'VOIDED' OR (VoidReason IS NOT NULL AND VoidedBy IS NOT NULL)`
 
 ## `pay` – Tiền vào (lát cắt 1): phiếu thu lập – xác nhận hai người; số đã phân bổ chỉ đổi qua thủ tục CSDL (đợt E3)
 

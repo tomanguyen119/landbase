@@ -306,6 +306,29 @@ CREATE SECURITY POLICY sec.[rls_ctr]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractCheck] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
+GO
+CREATE SECURITY POLICY sec.[rls_hdo]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverPlan],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverPlan] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverPlan] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverItem],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverItem] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverItem] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[HandoverItemStatusHistory],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[HandoverItemStatusHistory] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[HandoverItemStatusHistory] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[EligibilityCheck],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[EligibilityCheck] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[EligibilityCheck] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[EligibilityCheckResult],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[EligibilityCheckResult] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[EligibilityCheckResult] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverMinutes],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverMinutes] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverMinutes] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_pay' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_pay];
 GO
 CREATE SECURITY POLICY sec.[rls_pay]

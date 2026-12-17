@@ -775,9 +775,9 @@ khi bị từ chối). **SU** = step-up. Vai trò mặc định dùng mã ở §
 | `hdo.defect.manage` | Giao xử lý, cập nhật tiến độ sửa, ghi nhận đã sửa | S | | HANDOVER_STAFF, TECHNICIAN, CONTRACTOR (lỗi của mình) |
 | `hdo.defect.verify` | Nghiệm thu lỗi đã sửa (đóng lỗi) | S | | HANDOVER_MANAGER, TECHNICIAN (≠ người ghi nhận sửa, §9) |
 | `hdo.minutes.draft` | Soạn biên bản bàn giao | S | | HANDOVER_STAFF |
-| `hdo.minutes.sign` | Ghi nhận ký biên bản (đại diện CĐT; chữ ký khách qua ký số/bản ký) | C | ✔ | HANDOVER_MANAGER (người có `core.SigningAuthority`) |
+| `hdo.minutes.sign` | Ghi nhận ký biên bản (đại diện CĐT; chữ ký khách qua ký số/bản ký; lát 1 ký tay + scan, người ký phải có thẩm quyền `HANDOVER_MINUTES` – ADR-022) | C | ✔ | HANDOVER_MANAGER (người có `core.SigningAuthority`) |
 | `hdo.minutes.approve` | Duyệt biên bản trước khi ký/phát hành | C | ✔ | HANDOVER_MANAGER, PROJECT_DIRECTOR |
-| `hdo.handover.complete` | Hoàn tất bàn giao (phát `Handover.Completed` ⇒ ghi nhận doanh thu E5) | C | ✔ | HANDOVER_MANAGER – chỉ khi biên bản đã ký (§9) |
+| `hdo.handover.complete` | Hoàn tất bàn giao (phát `Handover.Completed` ⇒ ghi nhận doanh thu E5; ≠ người ghi biên bản, chạy lại điều kiện tại ngày bàn giao – ADR-022) | C | ✔ | HANDOVER_MANAGER – chỉ khi biên bản đã ký (§9) |
 | `hdo.warranty.view` / `hdo.warranty.manage` | Yêu cầu bảo hành | N / S | | CUSTOMER_CARE, HANDOVER_*, TECHNICIAN / HANDOVER_STAFF, TECHNICIAN, CONTRACTOR (của mình) |
 | `hdo.config.manage` | Danh mục lỗi, checklist kiểm tra, SLA, thời hạn bảo hành | S | | HANDOVER_MANAGER |
 

@@ -457,3 +457,45 @@ không có `allocation-suggestions` (AI/VA – lát tích hợp ngân hàng); c�
 bằng dòng âm có người thứ hai và lý do – không có số tiền nào bị sửa đè. Đảo ngược được: thủ tục/trigger `CREATE OR ALTER`, cột mới có mặc
 định; tắt tự phân bổ bằng cách ngừng hiệu lực quy tắc.
 
+
+## ADR-022 – M21 bàn giao lát 1: kế hoạch có duyệt, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra, biên bản đã ký, lệnh hoàn tất riêng (Phase 3 sprint 15)
+**Bối cảnh.** Sau ADR-020/021 giao dịch đã ký HĐ và thu tiền theo lịch, nhưng không có cách nào đưa căn sang "đã bàn giao": chiều HANDOVER /
+OCCUPANCY của căn (doc 10 §2) đứng yên ở NOT_PLANNED / NOT_IN_USE, đợt "thanh toán khi bàn giao" không bao giờ có hạn. Change Request bàn
+giao yêu cầu: **không mặc định thanh toán 100%** mới được bàn giao, **không tự đánh dấu đã bàn giao** chỉ vì đã lập biên bản hay gửi thông
+báo, khảo sát CSDL trước – không tạo bảng trùng (schema `hdo` đã thiết kế ở 10 §7.2, chưa có bảng nào).
+**Quyết định.**
+1. **Schema `hdo` (V114, 7 bảng):** `HandoverPlan`, `HandoverItem` (+ `HandoverItemStatusHistory`), `EligibilityCheck` (+ `EligibilityCheckResult`),
+   `HandoverMinutes`. Không tạo lại thông tin đã có ở `prop`/`sal`/`ctr`/`col` – `HandoverItem` chỉ tham chiếu; số liệu đọc qua `.Contracts`
+   (`IPropertySalesDirectory.StatusesAsync`, `IContractDirectory.GetAsync`, `ICollectionQuery.CurrentScheduleAsync` – mới, chỉ đọc).
+2. **Kế hoạch** (`hdo.plan.manage`): lập → trình qua workflow `HANDOVER_PLAN` (người duyệt ≠ người lập, `WF_SELF_APPROVAL`) → APPROVED.
+   Chỉ kế hoạch đã duyệt mới nhận căn; căn phải có giao dịch CONTRACT_SIGNED còn hiệu lực và HĐ SIGNED; tối đa một lần bàn giao đang hoạt
+   động mỗi căn (chỉ mục duy nhất lọc). Thêm căn ⇒ chiều HANDOVER NOT_PLANNED → PENDING_ELIGIBILITY.
+3. **Kiểm tra đủ điều kiện 4 mắt:** 8 điều kiện (4 nhóm HĐ / tài chính / kỹ thuật / hồ sơ; 5 tự động, 3 ghi tay có ghi chú, BQ-115). Điều kiện
+   tài chính **chỉ** theo quy tắc `HDO_FINANCIAL_CONDITIONS` đã duyệt (nhóm HANDOVER, **không có mặc định**, BQ-53): `basis: CONTRACT_SCHEDULE`,
+   `requireDueInstallmentsPaid`, `asOf` (ngày dự kiến bàn giao | ngày kiểm tra), `requiredComponents`, `requiredTriggerTypes`, `toleranceAmount`.
+   Chỉ đợt đến hạn (theo ngày) hoặc thành phần/loại mốc quy tắc nêu mới bắt buộc; đợt chưa có ngày hạn không bao giờ "đến hạn"; đợt hủy/miễn
+   bỏ qua. Thiếu quy tắc ⇒ hai điều kiện tài chính `NOT_CHECKED` ⇒ kết quả INCOMPLETE (không PASS). Kết quả FAIL ghi số tiền thiếu và từng
+   đợt còn thiếu. Người xác nhận (`hdo.eligibility.confirm`, C, step-up) ≠ người lập (CHECK CSDL); xác nhận lại tính chữ ký kết quả – số liệu
+   đổi sau khi lập ⇒ `HDO_CHECK_STALE`. Chỉ check CONFIRMED + PASS: thi công TECHNICALLY_ACCEPTED → HANDOVER_READY (C03), căn → ELIGIBLE.
+4. **Hẹn – thông báo – kiểm tra:** mời đăng ký, đặt lịch, thông báo (bắt buộc tệp văn bản thông báo, BQ-116), bắt đầu / kết thúc kiểm tra
+   hiện trạng, khách từ chối, hoãn, hủy hẹn, kiểm tra lại – mỗi bước có lịch sử trạng thái; trigger 51111 chặn chuyển trạng thái sai.
+   **Gửi thông báo không làm căn "đã bàn giao".**
+5. **Biên bản** (`hdo.minutes.sign`, C): ký tay + bản scan (`WET_SCANNED`, BQ-118), đại diện CĐT phải có thẩm quyền ký `HANDOVER_MINUTES`
+   còn hiệu lực; ảnh chụp dữ liệu (HĐ, khách, căn, công nợ) lưu kèm; tối đa một biên bản SIGNED; sửa = hủy (có lý do) + lập lại; không hủy
+   được sau khi hoàn tất (51115). **Ký biên bản không làm căn "đã bàn giao".**
+6. **Hoàn tất** `POST /hdo/items/{id}/complete` (`hdo.handover.complete`, C, step-up, ≠ người ghi biên bản): check gần nhất CONFIRMED PASS,
+   biên bản SIGNED, **chạy lại** các điều kiện tự động tại ngày bàn giao – thiếu tiền ⇒ `HDO_NOT_ELIGIBLE` (kèm số thiếu). Trong một
+   transaction: lần bàn giao HANDED_OVER, căn HANDOVER → HANDED_OVER và OCCUPANCY → HANDED_OVER, giao dịch CONTRACT_SIGNED → HANDED_OVER
+   (M09, `MarkHandedOverAsync`), đợt ON_HANDOVER chưa có hạn được gán hạn = ngày bàn giao (M12, BQ-117), outbox `Handover.Completed`, audit.
+   Trigger 51112/51113 đảm bảo ở CSDL: HANDED_OVER chỉ khi có check PASS đã xác nhận và biên bản SIGNED do người khác ghi.
+7. **Bảo vệ CSDL:** DENY DELETE mọi bảng `hdo`, DENY UPDATE lịch sử/kết quả và cột bất biến; trigger 51110–51115.
+8. **Web:** nhóm menu Bàn giao – danh sách/chi tiết kế hoạch (tiến độ), trang lần bàn giao (kết quả kiểm tra theo nhóm, các nút theo trạng
+   thái, hộp thoại lập kiểm tra/đặt lịch/thông báo/biên bản), thẻ bàn giao trên trang căn (slot, không import chéo module).
+**Lệch so với 10 §12 (có chủ ý).** Duyệt kế hoạch qua hộp duyệt workflow (không có `/plans/{id}/approve`, `/rebaseline`); lịch hẹn là các
+bước trên lần bàn giao (chưa có `slots`/`appointments` riêng); kiểm tra hiện trạng chỉ ghi chú (chưa có `inspections`, ảnh, lỗi – lát 2);
+biên bản ghi bản đã ký, chưa `render`/`send-for-signing`; chưa có `deem-handed-over` (BQ-56, mặc định tắt); `hdo.minutes.draft/approve`
+chưa dùng.
+**Chưa làm.** Lỗi tồn tại / HANDED_OVER_WITH_DEFECTS (BQ-54), punch list, bảo hành (BQ-55), cập nhật `ActualHandoverDate`/`HandoverAreaM2`
+và chênh lệch diện tích (BQ-59, BQ-119), ký điện tử (BQ-62/118), cổng khách/nhà thầu, dashboard, AI `HANDOVER`, ghi nhận doanh thu (E5).
+**Hệ quả.** Một căn chỉ "đã bàn giao" khi có lệnh hoàn tất của người có quyền, sau kiểm tra 4 mắt theo quy tắc tài chính đã duyệt và biên
+bản đã ký – CSDL chặn cả khi gọi sai từ ứng dụng. Đảo ngược được: bảng mới, trigger `CREATE OR ALTER`, thay đổi ở module khác chỉ thêm hàm.

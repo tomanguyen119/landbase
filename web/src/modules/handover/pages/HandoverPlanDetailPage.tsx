@@ -1,0 +1,130 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { formatDate, formatDateTime } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
+import { type HandoverPlan, useAddItem, useItems, usePlan, usePlanAction } from '../api';
+import { planActions } from '../logic';
+import { HdoStatus } from './shared';
+
+/** A handover plan: its approval, the units in it and their handover status. */
+export function HandoverPlanDetailPage() {
+  const { t } = useTranslation();
+  const id = Number(useParams().id);
+  const q = usePlan(id);
+  const items = useItems({ planId: id });
+  const canManage = useCan('hdo.plan.manage');
+  const action = usePlanAction();
+  const [dialog, setDialog] = useState<'add' | 'cancel' | null>(null);
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const p = q.data;
+  const actions = planActions(p, canManage);
+  return (
+    <>
+      <PageHeader title={`${t('hdo.plan.title')} ${p.planNo}`}
+        actions={
+          <span className="flex flex-wrap gap-2">
+            {actions.includes('submit') && (
+              <Button variant="primary" loading={action.isPending} onClick={() => action.mutate({ id: p.id, action: 'submit', rowVersion: p.rowVersion })}>
+                {t('hdo.plan.submit')}
+              </Button>
+            )}
+            {actions.includes('addItem') && <Button variant="primary" onClick={() => setDialog('add')}>{t('hdo.item.add')}</Button>}
+            {actions.includes('cancel') && <Button onClick={() => setDialog('cancel')}>{t('hdo.plan.cancel')}</Button>}
+          </span>
+        }>
+        <span className="flex flex-wrap items-center gap-2 text-sm">
+          <HdoStatus status={p.status} t={t} /> {p.planName} · {formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}
+        </span>
+      </PageHeader>
+      {action.isError && <div className="mb-3"><ErrorState error={action.error} /></div>}
+      {p.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('hdo.plan.pendingHint')}</p>}
+      <Card title={t('hdo.plan.trail')}>
+        <ul className="text-sm">
+          <li>{t('hdo.trail.created')}: #{p.createdBy} · {formatDateTime(p.createdAt)}</li>
+          {p.approvedAt && <li>{t('hdo.trail.approved')}: #{p.approvedBy} · {formatDateTime(p.approvedAt)}</li>}
+          {p.note && <li className="text-ink-muted">{p.note}</li>}
+          {p.closeReason && <li className="text-ink-muted">{t('hdo.trail.cancelled')}: {p.closeReason}</li>}
+        </ul>
+      </Card>
+      <Card className="mt-4" title={t('hdo.item.list')}>
+        {items.isPending ? <Loading /> : items.isError ? <ErrorState error={items.error} /> : items.data.items.length === 0 ? (
+          <EmptyState>{t('hdo.item.empty')}</EmptyState>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-ink-muted">
+              <tr>
+                <th className="px-3 py-1 font-medium">{t('hdo.item.property')}</th>
+                <th className="px-3 py-1 font-medium">{t('hdo.item.transaction')}</th>
+                <th className="px-3 py-1 font-medium">{t('hdo.item.plannedDate')}</th>
+                <th className="px-3 py-1 font-medium">{t('hdo.statusLabel')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.data.items.map((i) => (
+                <tr key={i.id} className="border-t border-line">
+                  <td className="px-3 py-1"><Link className="text-primary underline-offset-2 hover:underline" to={`/app/handover-items/${i.id}`}>{i.propertyCode ?? `#${i.propertyId}`}</Link>
+                    {i.attemptNo > 1 && <span className="ml-1 text-xs text-ink-muted">({t('hdo.item.attempt', { n: i.attemptNo })})</span>}</td>
+                  <td className="px-3 py-1">{i.transactionNo}</td>
+                  <td className="px-3 py-1">{i.appointmentAt ? formatDateTime(i.appointmentAt) : formatDate(i.plannedDate)}</td>
+                  <td className="px-3 py-1"><HdoStatus status={i.status} t={t} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+      {dialog === 'add' && <AddItemDialog plan={p} onClose={() => setDialog(null)} />}
+      {dialog === 'cancel' && <CancelPlanDialog plan={p} onClose={() => setDialog(null)} />}
+    </>
+  );
+}
+
+function AddItemDialog({ plan, onClose }: { plan: HandoverPlan; onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const m = useAddItem();
+  const [tx, setTx] = useState('');
+  const [date, setDate] = useState('');
+  return (
+    <Dialog open title={t('hdo.item.add')} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate({ planId: plan.id, transactionId: Number(tx), plannedDate: date || undefined },
+          { onSuccess: (i) => { onClose(); void navigate(`/app/handover-items/${i.id}`); } });
+      }}>
+        <Field label={t('hdo.item.transactionId')} type="number" min={1} value={tx} onChange={(e) => setTx(e.target.value)} required />
+        <Field label={t('hdo.item.plannedDate')} type="date" min={plan.plannedStart} max={plan.plannedEnd} value={date} onChange={(e) => setDate(e.target.value)} />
+        <p className="text-xs text-ink-muted">{t('hdo.item.addHint')}</p>
+        {m.isError && <ErrorState error={m.error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={!tx}>{t('hdo.item.add')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function CancelPlanDialog({ plan, onClose }: { plan: HandoverPlan; onClose: () => void }) {
+  const { t } = useTranslation();
+  const m = usePlanAction();
+  const [reason, setReason] = useState('');
+  return (
+    <Dialog open title={t('hdo.plan.cancel')} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate({ id: plan.id, action: 'cancel', rowVersion: plan.rowVersion, reason: reason.trim() }, { onSuccess: onClose });
+      }}>
+        <Field label={t('hdo.reason')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} required />
+        {m.isError && <ErrorState error={m.error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={reason.trim().length < 5}>{t('hdo.plan.cancel')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

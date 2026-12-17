@@ -489,6 +489,8 @@ quyền `lgl.salesgate.approve` trên bước), không có route `/approve` riê
 | GET/POST | `/status-config/constraints` | `prop.property.view` / `prop.statusconfig.manage` | O | Ràng buộc liên chiều (`constraintCode`) | `VALIDATION_ERROR` |
 
 > Trạng thái sản phẩm là **đa chiều** (`statuses{sales,payment,construction,handover,legal,occupancy,warranty}`); mô hình, máy trạng thái và API bàn giao/bảo hành (`/api/v1/hdo`, M21) đặc tả ở `10-PROPERTY-LIFECYCLE-HANDOVER.md` – không lặp ở đây.
+>
+> **Đã triển khai (sprint 15 – ADR-022):** `GET /hdo/requirements`; `GET/POST /hdo/plans`, `GET /hdo/plans/{id}`, `POST /hdo/plans/{id}/submit|cancel|items`; `GET /hdo/items`, `GET /hdo/items/{id}`; `POST /hdo/items/{id}/eligibility-checks`, `POST /hdo/eligibility-checks/{id}/confirm`; `POST /hdo/items/{id}/invite|schedule|notify|start-inspection|finish-inspection|refuse|postpone|cancel-appointment|recheck|minutes|complete`; `POST /hdo/minutes/{id}/void`. Lỗi mới: `HDO_NOT_ELIGIBLE` (kèm số thiếu), `HDO_CHECK_STALE`, `HDO_FINANCIAL_CONDITIONS_UNSUPPORTED`. Lệch so với 10 §12 ghi ở ADR-022.
 | GET/POST/PUT | `/price-lists[/{id}]` | `prop.pricelist.view` / `prop.pricelist.manage` | O | Bảng giá theo dự án/phân khu | `CONFLICT` |
 | GET ★ | `/price-lists/{id}/versions` | `prop.pricelist.view` | – | Phiên bản | – |
 | POST ★ | `/price-lists/{id}/versions` | `prop.pricelist.manage` | B | Tạo `DRAFT` `{effectiveFrom, effectiveTo?, pricingNote?, copyFromVersionId?, applyFactorIds?}` | – |

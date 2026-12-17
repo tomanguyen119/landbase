@@ -749,6 +749,8 @@ khoảng thời gian. Bộ lọc được lưu theo người dùng và được 
 
 ## 12. API (bổ sung cho 06 – quy ước giống 06: envelope, `X-Legal-Entity-Id`, `Idempotency-Key`, ETag/409, 404 ngoài phạm vi)
 
+> Lát 1 đã triển khai ở sprint 15 – danh sách endpoint thực tế và các lệch có chủ ý: ADR-022, 06 §3.
+
 | Method | Path | Quyền | Ghi chú |
 |---|---|---|---|
 | GET | `/api/v1/prop/properties/{id}/status-history?dimension=` | `prop.property.view` | |

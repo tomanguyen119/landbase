@@ -72,6 +72,17 @@ public sealed class SalesContracting(IDbSession db, ICurrentUser me, Transaction
             after: new { Status = "CONTRACT_SIGNED", ContractId = contractId, DepositsApplied = applied }, legalEntityId: t.LegalEntityId, ct: ct);
     }
 
+    public async Task MarkHandedOverAsync(long transactionId, long handoverItemId, DateTime handedOverAt, CancellationToken ct = default)
+    {
+        if (Db.Transaction is null) throw new InvalidOperationException("Marking a deal handed over runs inside a transaction.");
+        var t = await LockAsync(transactionId);
+        await transactions.MoveTransactionAsync(t.Id, "CONTRACT_SIGNED", "HANDED_OVER", "Hoàn tất bàn giao", "HandoverItem", handoverItemId, handedOverAt);
+        await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, t.LegalEntityId, t.Id, t.TransactionNo, t.ProjectId, t.PropertyId,
+            "CONTRACT_SIGNED", "HANDED_OVER", "HandoverItem", handoverItemId, handedOverAt), ct);
+        await audit.WriteAsync("HANDED_OVER", TransactionService.Entity, t.Id, before: new { t.Status }, after: new { Status = "HANDED_OVER", handoverItemId },
+            legalEntityId: t.LegalEntityId, ct: ct);
+    }
+
     private async Task<TxRow> LockAsync(long transactionId) =>
         await FirstAsync<TxRow>("""
             SELECT Id, TransactionNo, LegalEntityId, ProjectId, SubdivisionId, PropertyId, PrimaryCustomerId, SalesUserId, Status, IsActive, ContractId,

@@ -13,6 +13,7 @@ import { RouteError } from './RouteError';
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/collection/pages/PaymentScheduleCard')).PaymentScheduleCard })));
 registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await import('../modules/contract/pages/ContractCard')).ContractCard })));
+registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await import('../modules/handover/pages/HandoverCard')).HandoverCard })));
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app" replace /> },
@@ -52,6 +53,9 @@ export const router = createBrowserRouter([
           { path: 'contracts/:id', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractDetailPage')).ContractDetailPage }) },
           { path: 'contract-templates', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractTemplatesPage')).ContractTemplatesPage }) },
           { path: 'signing-authorities', lazy: async () => ({ Component: (await import('../modules/contract/pages/SigningAuthoritiesPage')).SigningAuthoritiesPage }) },
+          { path: 'handover-plans', lazy: async () => ({ Component: (await import('../modules/handover/pages/HandoverPlansPage')).HandoverPlansPage }) },
+          { path: 'handover-plans/:id', lazy: async () => ({ Component: (await import('../modules/handover/pages/HandoverPlanDetailPage')).HandoverPlanDetailPage }) },
+          { path: 'handover-items/:id', lazy: async () => ({ Component: (await import('../modules/handover/pages/HandoverItemPage')).HandoverItemPage }) },
           { path: 'legal-documents', lazy: async () => ({ Component: (await import('../modules/legal/pages/LegalDocumentsPage')).LegalDocumentsPage }) },
           { path: '*', element: <NotFoundPage /> },
         ],

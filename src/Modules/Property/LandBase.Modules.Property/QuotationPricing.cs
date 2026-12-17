@@ -142,6 +142,13 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             .ToDictionary(x => x.Id, x => x.PropertyCode);
     }
 
+    public Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default) =>
+        FirstAsync<PropertyStatusSnapshot>("""
+            SELECT Id, LegalEntityId, ProjectId, SubdivisionId, PropertyCode, SalesStatus, ConstructionStatus, HandoverStatus, OccupancyStatus, WarrantyStatus,
+                   StatusVersion, ActiveTransactionId
+            FROM prop.Property WHERE Id = @propertyId AND IsDeleted = 0;
+            """, new { propertyId });
+
     private Task<LineRow?> ActiveLineAsync(long propertyId) =>
         FirstAsync<LineRow>("""
             SELECT TOP (1) l.Id, l.PriceListVersionId, l.PriceExVat, l.LandValueDeductible FROM prop.PriceListLine l

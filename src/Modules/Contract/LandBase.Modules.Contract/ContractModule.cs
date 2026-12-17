@@ -49,6 +49,7 @@ public static class ContractModule
         services.AddScoped<TemplateService>();
         services.AddScoped<ContractChecker>();
         services.AddScoped<ContractService>();
+        services.AddScoped<IContractDirectory, ContractDirectory>();
         services.AddScoped<IWorkflowDocumentHandler, TemplateWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, ContractWorkflowHandler>();
         return services;

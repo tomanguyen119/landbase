@@ -1,0 +1,118 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http } from '../../platform/http/client';
+import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+
+export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
+
+export type HandoverPlan = {
+  id: number; planNo: string; legalEntityId: number; projectId: number; planName: string; plannedStart: string; plannedEnd: string; ownerUserId: number;
+  note: string | null; status: string; submittedBy: number | null; submittedAt: string | null; approvedBy: number | null; approvedAt: string | null;
+  closeReason: string | null; createdBy: number | null; createdAt: string; itemCount: number; handedOverCount: number; rowVersion: string;
+};
+export type CheckResult = {
+  requirementCode: string; groupCode: string; evaluationMode: 'AUTO' | 'MANUAL'; result: 'PASS' | 'FAIL' | 'NOT_CHECKED' | 'NOT_APPLICABLE';
+  message: string | null; evidenceJson: string | null; evidenceDocumentId: number | null; shortfallAmount: number | null; note: string | null;
+};
+export type EligibilityCheck = {
+  id: number; itemId: number; checkNo: number; asOfDate: string; outcome: 'PASS' | 'FAIL' | 'INCOMPLETE'; shortfallAmount: number;
+  financialRuleVersionId: number | null; status: 'DRAFT' | 'CONFIRMED' | 'SUPERSEDED'; createdBy: number | null; createdAt: string;
+  confirmedBy: number | null; confirmedAt: string | null; results: CheckResult[];
+};
+export type HandoverMinutes = {
+  id: number; minutesNo: string; itemId: number; handoverDate: string; handoverAreaM2: number | null; electricMeterReading: number | null;
+  waterMeterReading: number | null; keysCount: number | null; accessCardsCount: number | null; customerOpinion: string | null;
+  developerOpinion: string | null; developerSignerUserId: number; signingAuthorityId: number | null; signatureMethod: string; signedDocumentId: number;
+  status: 'SIGNED' | 'VOIDED'; voidReason: string | null; voidedBy: number | null; voidedAt: string | null; createdBy: number | null; createdAt: string;
+};
+export type HandoverItem = {
+  id: number; planId: number; planNo: string; legalEntityId: number; projectId: number; propertyId: number; propertyCode: string | null;
+  transactionId: number; transactionNo: string | null; contractId: number; contractNo: string | null; customerId: number; attemptNo: number;
+  plannedDate: string | null; status: string; isActive: boolean; latestEligibilityCheckId: number | null; appointmentAt: string | null;
+  appointmentLocation: string | null; noticeChannel: string | null; noticeSentAt: string | null; noticeDocumentId: number | null;
+  inspectionStartedAt: string | null; inspectionNote: string | null; actualHandoverAt: string | null; completedBy: number | null;
+  reasonCode: string | null; reason: string | null; postponedUntil: string | null; createdBy: number | null; createdAt: string; rowVersion: string;
+  latestCheck: EligibilityCheck | null; checks: EligibilityCheck[]; minutes: HandoverMinutes[];
+  history: { fromStatus: string; toStatus: string; reason: string | null; sourceType: string | null; sourceId: number | null; createdAt: string }[];
+};
+export type Requirement = { code: string; group: string; mode: 'AUTO' | 'MANUAL'; name: string; description: string };
+export type ProjectOption = { id: number; projectCode: string; projectName: string };
+
+export const PLAN_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
+export const ITEM_STATUSES = [
+  'PENDING_ELIGIBILITY', 'NOT_ELIGIBLE', 'ELIGIBLE', 'AWAITING_REGISTRATION', 'SCHEDULED', 'NOTIFIED', 'INSPECTING', 'MINUTES_DRAFTING', 'HANDED_OVER',
+  'REFUSED', 'POSTPONED', 'APPOINTMENT_CANCELLED',
+] as const;
+export const NOTICE_CHANNELS = ['PAPER', 'EMAIL', 'SMS', 'ZALO', 'PORTAL'] as const;
+
+const useLe = () => useLegalEntityStore((s) => s.current);
+
+export function usePlans(params: { projectId?: number; status?: string; page?: number }) {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'plans', le, params], queryFn: ({ signal }) => http.get<Paged<HandoverPlan>>('/hdo/plans', params, signal) });
+}
+export function usePlan(id: number) {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'plan', le, id], queryFn: ({ signal }) => http.get<HandoverPlan>(`/hdo/plans/${id}`, undefined, signal) });
+}
+export function useItems(params: { planId?: number; transactionId?: number; status?: string; page?: number }, enabled = true) {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'items', le, params], queryFn: ({ signal }) => http.get<Paged<HandoverItem>>('/hdo/items', params, signal),
+    enabled });
+}
+export function useItem(id: number) {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'item', le, id], queryFn: ({ signal }) => http.get<HandoverItem>(`/hdo/items/${id}`, undefined, signal) });
+}
+export function useRequirements() {
+  return useQuery({ queryKey: ['hdo', 'requirements'], queryFn: ({ signal }) => http.get<Requirement[]>('/hdo/requirements', undefined, signal),
+    staleTime: Infinity });
+}
+/** Projects for the plan form (read through the API – web modules do not import each other). */
+export function useProjectOptions() {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'projects', le],
+    queryFn: ({ signal }) => http.get<Paged<ProjectOption>>('/prj/projects', { pageSize: 200 }, signal) });
+}
+
+/** Handover steps move the property, the deal and the schedule too: refresh them all. */
+function useHdoMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      for (const key of ['hdo', 'prop', 'sal', 'col', 'wf']) void qc.invalidateQueries({ queryKey: [key] });
+    },
+  });
+}
+
+export type PlanInput = { projectId: number; planName: string; plannedStart: string; plannedEnd: string; ownerUserId: number; note?: string };
+export const useCreatePlan = () => useHdoMutation((v: PlanInput) => http.post<HandoverPlan>('/hdo/plans', v));
+export const usePlanAction = () =>
+  useHdoMutation((v: { id: number; action: 'submit' | 'cancel'; rowVersion: string; reason?: string }) =>
+    http.post<HandoverPlan>(`/hdo/plans/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+export const useAddItem = () =>
+  useHdoMutation((v: { planId: number; transactionId: number; plannedDate?: string }) =>
+    http.post<HandoverItem>(`/hdo/plans/${v.planId}/items`, { transactionId: v.transactionId, plannedDate: v.plannedDate }));
+
+export type ManualInput = { requirementCode: string; result: string; note?: string; evidenceDocumentId?: number };
+export const usePrepareCheck = () =>
+  useHdoMutation((v: { itemId: number; manual: ManualInput[] }) => http.post<HandoverItem>(`/hdo/items/${v.itemId}/eligibility-checks`, { manual: v.manual }));
+export const useConfirmCheck = () => useHdoMutation((checkId: number) => http.post<HandoverItem>(`/hdo/eligibility-checks/${checkId}/confirm`, {}));
+
+export type ItemStep =
+  | { kind: 'invite' | 'start-inspection' | 'recheck' | 'complete'; body: Record<string, never> }
+  | { kind: 'schedule'; body: { appointmentAt: string; location: string } }
+  | { kind: 'notify'; body: { channel: string; sentAt: string; noticeDocumentId: number } }
+  | { kind: 'finish-inspection'; body: { note?: string } }
+  | { kind: 'refuse' | 'cancel-appointment'; body: { reason: string; reasonCode?: string } }
+  | { kind: 'postpone'; body: { reason: string; postponedUntil?: string } }
+  | { kind: 'minutes'; body: MinutesInput };
+export type MinutesInput = {
+  handoverDate: string; handoverAreaM2?: number; electricMeterReading?: number; waterMeterReading?: number; keysCount?: number;
+  accessCardsCount?: number; customerOpinion?: string; developerOpinion?: string; developerSignerUserId: number; signedDocumentId: number;
+};
+export const useItemStep = () =>
+  useHdoMutation((v: { id: number; rowVersion: string; step: ItemStep }) =>
+    http.post<HandoverItem>(`/hdo/items/${v.id}/${v.step.kind}`, { ...v.step.body, rowVersion: v.rowVersion }));
+export const useVoidMinutes = () =>
+  useHdoMutation((v: { minutesId: number; reason: string }) => http.post<HandoverItem>(`/hdo/minutes/${v.minutesId}/void`, { reason: v.reason }));

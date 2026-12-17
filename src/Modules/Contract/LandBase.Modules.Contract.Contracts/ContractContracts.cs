@@ -47,3 +47,12 @@ public sealed record ContractApproved(long TenantId, long? LegalEntityId, long C
     public string EventType => "Contract.Approved";
     public int EventVersion => 1;
 }
+
+/// <summary>Read side of M11 for other modules (M21 handover eligibility, ADR-022). No permission check: the caller checks its own.</summary>
+public interface IContractDirectory
+{
+    Task<ContractInfo?> GetAsync(long contractId, CancellationToken ct = default);
+}
+
+public sealed record ContractInfo(long Id, string ContractNo, long LegalEntityId, long TransactionId, long ProjectId, long PropertyId, string Status,
+    decimal ContractValueIncVat, DateOnly? SignedDate, DateOnly? EffectiveDate, DateTime? SignedVerifiedAt);

@@ -14,7 +14,7 @@ namespace LandBase.IntegrationTests;
 public sealed partial class SalesTests
 {
     [SkippableFact]
-    public async Task Sale_contract_is_drafted_checked_reviewed_approved_signed_and_replaces_the_deposit_schedule()
+    public async Task Sale_contract_is_drafted_checked_reviewed_approved_signed_and_replaces_the_deposit_schedule_then_the_unit_is_handed_over()
     {
         Skip.IfNot(db.Available, Skip_);
         var (t, tenantId, pm, director, sales, _, maker, approver, _, tower, units, planId, custA, _) = await ArrangeAsync(1);
@@ -348,5 +348,9 @@ public sealed partial class SalesTests
             """, new { tenantId })).ToList();
         Assert.Contains("CONTRACT_SIGNED", changes);
         Assert.Equal(2, changes.Count(x => x == "CONTRACT_DRAFTING"));
+
+        // ------------------------------------------------------------------ handover of the contracted unit (Sprint 15, HandoverTests.cs)
+        await HandoverFlowAsync(new HandoverArrange(t, tenantId, pm, director, maker, approver, cashier, accountant, collector, controller, auth1, auth2, p1,
+            tx, id, dueId, dueAmount, r1.Id, r2.Id));
     }
 }

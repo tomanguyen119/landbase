@@ -47,6 +47,31 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
         return id;
     }
 
+    public async Task<int> SetHandoverDueDatesAsync(long transactionId, DateOnly handoverDate, CancellationToken ct = default)
+    {
+        if (Db.Transaction is null) throw new InvalidOperationException("Due dates are set inside the caller's transaction.");
+        var today = clock.BusinessToday;
+        var rows = (await QueryAsync<(long Id, long LegalEntityId)>("""
+            SELECT i.Id, i.LegalEntityId FROM col.Installment i WITH (UPDLOCK, ROWLOCK) JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
+            WHERE s.TransactionId = @transactionId AND s.IsCurrent = 1 AND s.Status = 'ACTIVE' AND s.IsDeleted = 0 AND i.IsDeleted = 0
+              AND i.TriggerType = 'ON_HANDOVER' AND i.DueDate IS NULL AND i.Status IN ('NOT_DUE','DUE','PARTIALLY_PAID','OVERDUE');
+            """, new { transactionId })).ToList();
+        if (rows.Count == 0) return 0;
+        await ExecAsync("""
+            UPDATE col.Installment SET DueDate = @handoverDate,
+                Status = CASE WHEN AmountPaid > 0 THEN 'PARTIALLY_PAID'
+                              WHEN @handoverDate > @today THEN 'NOT_DUE'
+                              WHEN @today > DATEADD(DAY, GraceDays, @handoverDate) THEN 'OVERDUE'
+                              ELSE 'DUE' END,
+                UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+            WHERE Id IN @ids;
+            """, new { handoverDate, today, me.UserId, ids = rows.Select(r => r.Id).ToList() });
+        foreach (var r in rows)
+            await audit.WriteAsync("DUE_DATE_SET", "col.Installment", r.Id, after: new { DueDate = handoverDate, reason = "ON_HANDOVER" },
+                legalEntityId: r.LegalEntityId, ct: ct);
+        return rows.Count;
+    }
+
     public async Task CloseForTransactionAsync(long transactionId, string reason, CancellationToken ct = default)
     {
         if (Db.Transaction is null) throw new InvalidOperationException("A schedule is closed inside the caller's transaction.");

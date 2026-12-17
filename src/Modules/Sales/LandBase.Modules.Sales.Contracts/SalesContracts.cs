@@ -151,4 +151,8 @@ public interface ISalesContracting
     /// DEPOSITED → CONTRACT_SIGNED. Throws SAL_TRANSACTION_STALE or the property status error.
     /// </summary>
     Task MarkSignedAsync(long transactionId, long contractId, string contractNo, CancellationToken ct = default);
+
+    /// <summary>The handover was completed by M21 (ADR-022): transaction CONTRACT_SIGNED → HANDED_OVER (stays active). The property's sales
+    /// dimension does not change. Throws SAL_TRANSACTION_STALE when the deal is not CONTRACT_SIGNED.</summary>
+    Task MarkHandedOverAsync(long transactionId, long handoverItemId, DateTime handedOverAt, CancellationToken ct = default);
 }

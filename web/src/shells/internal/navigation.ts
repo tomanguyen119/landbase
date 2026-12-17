@@ -1,4 +1,4 @@
-import { BadgePercent, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { BadgePercent, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -57,6 +57,12 @@ export const navigation: NavGroup[] = [
       { to: '/app/contract-templates', label: 'nav.contractTemplates', icon: FileText, perms: ['ctr.template.view'], keywords: 'mau hop dong' },
       { to: '/app/signing-authorities', label: 'nav.signingAuthorities', icon: PenTool, perms: ['core.signingauthority.view'],
         keywords: 'tham quyen ky uy quyen' },
+    ],
+  },
+  {
+    label: 'nav.handoverGroup',
+    items: [
+      { to: '/app/handover-plans', label: 'nav.handoverPlans', icon: KeyRound, perms: ['hdo.plan.view'], keywords: 'ban giao nha can ho bien ban' },
     ],
   },
 ];

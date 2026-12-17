@@ -1,6 +1,6 @@
 # BUSINESS_QUESTIONS – Câu hỏi nghiệp vụ & quyết định cần phê duyệt
 
-> Phase 1 – Deep Analysis · Phiên bản 0.2 · 16/12/2026 (bổ sung BQ-36..39, BQ-53..71 trong Phase 2)
+> Phase 1 – Deep Analysis · Phiên bản 0.2 · 16/12/2026 (bổ sung BQ-36..39, BQ-53..71 trong Phase 2; BQ-115..119 trong sprint 15)
 > Theo §13 của master prompt: **không tự giả định các quy tắc quan trọng về pháp lý, kế toán, tài chính**. Mỗi câu dưới đây
 > phải có người có thẩm quyền trả lời và ký xác nhận trước khi lập trình phần liên quan. Phần "Giả định tạm" chỉ dùng cho thiết kế,
 > mọi giá trị đều được tham số hóa để đổi được mà không sửa mã.
@@ -100,6 +100,11 @@
 | BQ-112 | Trừ cọc vào lịch HĐ (cùng BQ-65): xác nhận cách `PRINCIPAL_IN_SEQUENCE` (trừ dần vào các đợt gốc theo thứ tự) – hay trừ vào đợt cuối / đợt đầu, có trừ vào VAT không? Quy tắc `SAL_DEPOSIT_OFFSET` không có mặc định, phải được duyệt trước khi soạn HĐ | `PRINCIPAL_IN_SEQUENCE` | KTT, Pháp chế | **Chặn** (soạn HĐ) |
 | BQ-113 | Xác nhận giá trị quy tắc `COL_ALLOCATION_ORDER` (cùng BQ-63): thứ tự hạn sớm trước rồi số đợt; thành phần nào được tự phân bổ (gốc, phí cấp sổ, khác); có cho trả trước đợt chưa đến hạn không? Hiện: quy tắc không có mặc định – chưa duyệt thì tiền thu theo HĐ chờ phân bổ tay | `DUE_DATE_THEN_SEQ`, chỉ PRINCIPAL, không trả trước | KTT | Cao |
 | BQ-114 | Ai được phân bổ tay và ai được đảo phân bổ (kế toán công nợ / KTT)? Đảo phân bổ có cần duyệt của KTT không, có giới hạn theo kỳ kế toán đã khóa (E5)? Hiện: người có `col.allocation.reverse` (step-up), khác người đã phân bổ, không phải người bán; không giới hạn kỳ | KTT đảo, chặn khi kỳ đã khóa (E5) | KTT | Cao |
+| BQ-115 | Danh mục điều kiện bàn giao có khác nhau theo dự án / loại sản phẩm không (thêm/bớt điều kiện, điều kiện nào bắt buộc ký xác nhận tay)? Hiện: 8 điều kiện cố định trong mã (HĐ hiệu lực, giao dịch còn hiệu lực, thông tin khách, đã thanh toán đợt đến hạn, các thành phần bắt buộc, căn hoàn thành thi công, QC nội bộ, hồ sơ bàn giao) – 3 điều kiện tay | Danh mục cố định lát 1; cấu hình theo dự án ở lát sau | GĐ Bàn giao, Pháp chế | TB |
+| BQ-116 | Thông báo bàn giao: kênh nào có giá trị pháp lý, phải báo trước bao nhiêu ngày, khách được đổi lịch mấy lần? Hiện: bắt buộc có tệp thông báo (văn bản đã gửi) trước khi kiểm tra hiện trạng; không kiểm tra thời hạn báo trước; hoãn/hủy hẹn không giới hạn số lần (có lý do) | Báo trước theo HĐ; chưa chặn theo số ngày | Pháp chế, CSKH | Cao |
+| BQ-117 | Đợt "thanh toán khi bàn giao" (ON_HANDOVER) đến hạn khi nào: đúng ngày bàn giao, hay sau N ngày, hay theo thông báo? Hiện: khi hoàn tất bàn giao, các đợt ON_HANDOVER còn mở chưa có hạn được gán hạn = ngày bàn giao (không tính lại đợt đã có hạn) | Ngày bàn giao | KTT, Pháp chế | Cao |
+| BQ-118 | Biên bản bàn giao ký điện tử (cùng BQ-62): khi nào chấp nhận, nhà cung cấp nào (BQ-40)? Hiện: chỉ `WET_SCANNED` – ký tay, tải bản scan; đại diện CĐT phải có thẩm quyền ký `HANDOVER_MINUTES` | Ký tay + scan | Pháp chế | Cao |
+| BQ-119 | Sau bàn giao: có cập nhật `ActualHandoverDate` / `HandoverAreaM2` của căn từ biên bản (ảnh hưởng chênh lệch diện tích – BQ-59) không; "bàn giao có tồn tại" (HANDED_OVER_WITH_DEFECTS, BQ-54) làm thế nào; bảo hành bắt đầu từ ngày nào (BQ-55)? Hiện: lát 1 chưa ghi hai cột này, chưa có lỗi tồn tại, chưa kích hoạt bảo hành – chỉ ghi số liệu trong biên bản và ảnh chụp dữ liệu | Chờ lát 2 bàn giao | KTT, Pháp chế, Ban QLDA | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

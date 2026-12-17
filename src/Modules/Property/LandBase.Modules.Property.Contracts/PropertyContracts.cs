@@ -116,7 +116,13 @@ public interface IPropertySalesDirectory
 {
     Task<PropertySaleInfo?> GetAsync(long propertyId, CancellationToken ct = default);
     Task<IReadOnlyDictionary<long, string>> CodesAsync(IReadOnlyCollection<long> propertyIds, CancellationToken ct = default);
+
+    /// <summary>The seven status dimensions of a property (M21 reads CONSTRUCTION / HANDOVER; ADR-022).</summary>
+    Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default);
 }
+
+public sealed record PropertyStatusSnapshot(long Id, long LegalEntityId, long ProjectId, long SubdivisionId, string PropertyCode, string SalesStatus,
+    string ConstructionStatus, string HandoverStatus, string OccupancyStatus, string WarrantyStatus, int StatusVersion, long? ActiveTransactionId);
 
 /// <param name="Facts">Facts not taken from the property or the plan (customer.*, channel, date.sign…), by catalogue name (03 §5.2).</param>
 /// <param name="ManualValues">Values for MANUAL_BOUNDED policies, by policy code.</param>
