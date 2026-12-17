@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -6,8 +6,8 @@ import { Button, Dialog, ErrorState, Field, cx } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { RECEIPT_CHANNELS, type Receipt, useCreateReceipt, useReceiptAction } from '../api';
-import { receiptActions, receiptInputError } from '../logic';
+import { RECEIPT_CHANNELS, type Receipt, type ReceiptAllocation, useAllocate, useCreateReceipt, useReceiptAction, useReverseAllocation, useSchedules } from '../api';
+import { allocationError, canReverse, receiptActions, receiptInputError } from '../logic';
 
 export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 
@@ -69,11 +69,18 @@ function ReceiptActions({ r }: { r: Receipt }) {
   const { t } = useTranslation();
   const me = useAuthStore((s) => s.me);
   const perms = { confirm: useCan('pay.receipt.confirm'), create: useCan('pay.receipt.create') };
+  const canAllocate = useCan('col.receipt.allocate');
   const m = useReceiptAction();
+  const [allocating, setAllocating] = useState(false);
   const actions = receiptActions(r.status, r.createdBy, me?.userId ?? null, perms);
   const result = m.data?.deposits[0];
   return (
     <span className="flex flex-wrap justify-end gap-2">
+      {canAllocate && r.status === 'CONFIRMED' && r.unallocated > 0 && r.transactionId !== null && (
+        <Button onClick={() => setAllocating(true)}>{t('col.allocate.action')}</Button>
+      )}
+      {allocating && r.transactionId !== null && <AllocateDialog receipt={r} transactionId={r.transactionId} onClose={() => setAllocating(false)} />}
+      {m.data?.allocationNote && <span className="text-xs text-warning">{m.data.allocationNote}</span>}
       {actions.includes('confirm') && (
         <Button variant="primary" loading={m.isPending} onClick={() => { if (window.confirm(t('col.receipt.confirmAsk'))) m.mutate({ id: r.id, action: 'confirm' }); }}>
           {t('col.receipt.confirm')}
@@ -111,7 +118,8 @@ export function ReceiptTable({ items, showTransaction }: { items: Receipt[]; sho
         </thead>
         <tbody>
           {items.map((r) => (
-            <tr key={r.id} className="border-t border-line align-top">
+            <Fragment key={r.id}>
+            <tr className="border-t border-line align-top">
               <td className="px-3 py-2">
                 <span className="font-mono">{r.receiptNo}</span>
                 {r.payerName && <div className="text-xs text-ink-muted">{r.payerName}</div>}
@@ -135,9 +143,89 @@ export function ReceiptTable({ items, showTransaction }: { items: Receipt[]; sho
               </td>
               <td className="px-3 py-2"><ReceiptActions r={r} /></td>
             </tr>
+            {r.allocations.length > 0 && (
+              <tr className="align-top">
+                <td colSpan={showTransaction ? 8 : 7} className="px-3 pb-2"><AllocationLines lines={r.allocations} /></td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** How a receipt's money went to installments: each line with its method; a reversal is a negative line pointing at the line it undoes. */
+function AllocationLines({ lines }: { lines: ReceiptAllocation[] }) {
+  const { t } = useTranslation();
+  const me = useAuthStore((s) => s.me);
+  const perm = useCan('col.allocation.reverse');
+  const m = useReverseAllocation();
+  return (
+    <div className="rounded-md bg-surface-2 px-3 py-1 text-xs">
+      {lines.map((a) => (
+        <div key={a.id} className={cx('flex flex-wrap items-center gap-2 py-0.5', a.reversed && 'text-ink-muted line-through')}>
+          <span>{a.seqNo}. {a.installmentName}</span>
+          <span className={cx('font-medium', a.amount < 0 && 'text-danger')}>{formatVnd(a.amount)}</span>
+          <span className="text-ink-muted">{t(`col.allocate.method.${a.method}`, { defaultValue: a.method })} · {formatDateTime(a.allocatedAt)}</span>
+          {a.note && <span className="text-ink-muted">“{a.note}”</span>}
+          {canReverse(a, a.component === 'DEPOSIT', me?.userId ?? null, perm) && (
+            <Button loading={m.isPending} onClick={() => {
+              const reason = window.prompt(t('col.allocate.reverseReason'));
+              if (reason && reason.trim().length >= 5) m.mutate({ allocationId: a.id, reason: reason.trim() });
+            }}>{t('col.allocate.reverse')}</Button>
+          )}
+        </div>
+      ))}
+      {m.isError && <ErrorState error={m.error} />}
+    </div>
+  );
+}
+
+/** Allocation by hand of a confirmed receipt's unallocated money to open installments of the deal's current schedule (another person than the seller). */
+function AllocateDialog({ receipt, transactionId, onClose }: { receipt: Receipt; transactionId: number; onClose: () => void }) {
+  const { t } = useTranslation();
+  const schedules = useSchedules(transactionId);
+  const m = useAllocate();
+  const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [note, setNote] = useState('');
+  const open = (schedules.data?.find((s) => s.isCurrent && s.status === 'ACTIVE')?.installments ?? [])
+    .filter((i) => !['PAID', 'WAIVED', 'CANCELLED'].includes(i.status) && i.outstanding > 0);
+  const rows = open.map((i) => ({ installmentId: i.id, amount: amounts[i.id] ?? '', outstanding: i.outstanding }));
+  const error = allocationError(rows, receipt.unallocated);
+  return (
+    <Dialog open title={t('col.allocate.title', { no: receipt.receiptNo })} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        if (error) return;
+        m.mutate({ id: receipt.id, lines: rows.filter((r) => r.amount.trim() !== '').map((r) => ({ installmentId: r.installmentId, amount: Number(r.amount) })),
+          note: note.trim() || undefined }, { onSuccess: onClose });
+      }}>
+        <p className="text-sm">{t('col.allocate.available', { amount: formatVnd(receipt.unallocated) })}</p>
+        {schedules.isError && <ErrorState error={schedules.error} />}
+        {open.length === 0 && !schedules.isPending && <p className="text-sm text-ink-muted">{t('col.allocate.none')}</p>}
+        {open.map((i) => (
+          <label key={i.id} className="flex items-center justify-between gap-3 text-sm">
+            <span>
+              {i.seqNo}. {i.installmentName}
+              <span className="block text-xs text-ink-muted">
+                {i.dueDate ? formatDate(i.dueDate) : '—'} · {t('col.installment.outstanding')} {formatVnd(i.outstanding)}
+              </span>
+            </span>
+            <input aria-label={`${i.seqNo}. ${i.installmentName}`} inputMode="numeric" className={cx(inputCls, 'w-40 text-right')} value={amounts[i.id] ?? ''}
+              onChange={(e) => setAmounts((a) => ({ ...a, [i.id]: e.target.value.replace(/[^\d]/g, '') }))} />
+          </label>
+        ))}
+        <Field label={t('col.allocate.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+        <p className="text-xs text-ink-muted">{t('col.allocate.hint')}</p>
+        {error && rows.some((r) => r.amount) && <p className="text-xs text-danger">{t(error)}</p>}
+        {m.isError && <ErrorState error={m.error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={!!error}>{t('col.allocate.save')}</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

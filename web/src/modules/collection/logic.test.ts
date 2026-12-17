@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { receiptActions, receiptInputError } from './logic';
+import { allocationError, canReverse, receiptActions, receiptInputError } from './logic';
 
 describe('collection helpers', () => {
   it('never offers confirming one’s own receipt, nor acting on a final one', () => {
@@ -17,5 +17,27 @@ describe('collection helpers', () => {
     expect(receiptInputError({ ...ok, bankReference: ' ' }, '2026-12-16')).toBe('col.receipt.errBankRef');
     expect(receiptInputError({ ...ok, channel: 'CASH', bankReference: '' }, '2026-12-16')).toBeNull();
     expect(receiptInputError({ ...ok, receivedDate: '2026-12-17' }, '2026-12-16')).toBe('col.receipt.errDate');
+  });
+});
+
+describe('allocation helpers', () => {
+  const lines = [{ installmentId: 1, amount: '100', outstanding: 100 }, { installmentId: 2, amount: '', outstanding: 500 }];
+  it('checks amounts against the installment and the receipt', () => {
+    expect(allocationError(lines, 100)).toBeNull();
+    expect(allocationError(lines, 99)).toBe('col.allocate.errReceipt');
+    expect(allocationError([{ installmentId: 1, amount: '101', outstanding: 100 }], 1000)).toBe('col.allocate.errInstallment');
+    expect(allocationError([{ installmentId: 1, amount: '1.5', outstanding: 100 }], 1000)).toBe('col.receipt.errAmount');
+    expect(allocationError([{ installmentId: 1, amount: '', outstanding: 100 }], 1000)).toBe('col.allocate.errEmpty');
+    expect(allocationError([{ installmentId: 1, amount: '1', outstanding: 100 }, { installmentId: 1, amount: '1', outstanding: 100 }], 1000))
+      .toBe('col.allocate.errDuplicate');
+  });
+  it('offers reversal only of someone else’s live allocation, never a deposit or a reversal line', () => {
+    const line = { amount: 100, reversed: false, reversalOfId: null, createdBy: 5 };
+    expect(canReverse(line, false, 6, true)).toBe(true);
+    expect(canReverse(line, false, 5, true)).toBe(false);
+    expect(canReverse(line, true, 6, true)).toBe(false);
+    expect(canReverse(line, false, 6, false)).toBe(false);
+    expect(canReverse({ ...line, reversed: true }, false, 6, true)).toBe(false);
+    expect(canReverse({ ...line, amount: -100, reversalOfId: 3 }, false, 6, true)).toBe(false);
   });
 });

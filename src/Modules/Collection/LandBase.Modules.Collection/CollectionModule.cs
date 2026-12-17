@@ -17,11 +17,24 @@ public static class CollectionModule
         new(CollectionPermissions.ReceiptCreate, Code, "Ghi nhận tiền thu (chờ xác nhận), hủy phiếu chưa xác nhận", PermissionRisk.Sensitive),
         new(CollectionPermissions.ReceiptConfirm, Code, "Xác nhận phiếu thu của người khác (đối chiếu sao kê / quỹ) – phân bổ vào đợt", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
+        new(CollectionPermissions.ReceiptAllocate, Code, "Phân bổ tay số tiền chưa phân bổ của phiếu thu đã xác nhận vào đợt (không phải người bán)",
+            PermissionRisk.Sensitive),
+        new(CollectionPermissions.AllocationReverse, Code, "Đảo một dòng phân bổ (dòng âm, có lý do) – không phải người đã phân bổ", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
+    ];
+
+    public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
+    [
+        new(CollectionRules.AllocationOrder, "COLLECTION", "Thứ tự phân bổ tiền thu vào đợt thanh toán theo hợp đồng",
+            "Tiền đã xác nhận được tự phân bổ vào các đợt đến hạn của các thành phần nêu trong quy tắc, hạn sớm trước rồi số đợt (DUE_DATE_THEN_SEQ); " +
+            "allowPrepayment cho phép trả trước đợt chưa đến hạn. Phí bảo trì và lãi chậm trả không tự phân bổ. Kế toán trưởng xác nhận (BQ-63). " +
+            "Chưa cấu hình thì tiền chờ phân bổ tay.", AllocationOrder.Schema, "LEGAL_ENTITY,PROJECT", Code, BlockingWhenMissing: false),
     ];
 
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
+        foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
     }
 
     public static IServiceCollection AddCollectionModule(this IServiceCollection services)
@@ -29,6 +42,7 @@ public static class CollectionModule
         services.AddScoped<PaymentScheduleService>();
         services.AddScoped<IPaymentSchedules>(sp => sp.GetRequiredService<PaymentScheduleService>());
         services.AddScoped<ReceiptService>();
+        services.AddScoped<InstallmentQueries>();
         return services;
     }
 

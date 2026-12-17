@@ -58,7 +58,8 @@
     "contractGroup": "Hợp đồng",
     "contracts": "Hợp đồng mua bán",
     "contractTemplates": "Mẫu hợp đồng",
-    "signingAuthorities": "Thẩm quyền ký"
+    "signingAuthorities": "Thẩm quyền ký",
+    "receivables": "Công nợ theo đợt"
   },
   "project": {
     "list": "Dự án",
@@ -1015,12 +1016,43 @@
       "cancelReason": "Lý do hủy phiếu (tối thiểu 5 ký tự)",
       "confirmAsk": "Xác nhận đã đối chiếu khoản tiền này với sao kê ngân hàng / quỹ tiền mặt? Sau khi xác nhận phiếu không sửa được.",
       "hint": "Phiếu chỉ ghi nhận tiền khi một người khác (không phải người lập, không phải nhân viên bán của giao dịch) xác nhận sau khi đối chiếu. Chưa hạch toán sổ cái.",
-      "pageHint": "Người xác nhận phải khác người lập phiếu và cần xác thực lại. Tiền được phân bổ vào đợt cọc; phần dư giữ trên phiếu.",
+      "pageHint": "Người xác nhận phải khác người lập phiếu và cần xác thực lại. Tiền vào đợt cọc, hoặc theo quy tắc thứ tự phân bổ đã duyệt với lịch hợp đồng; phần còn lại chờ phân bổ tay.",
       "empty": "Không có phiếu thu.",
       "stayedBooked": "Cọc đã đủ nhưng giao dịch chưa chuyển trạng thái",
       "errAmount": "Số tiền phải là số nguyên VND lớn hơn 0.",
       "errBankRef": "Chuyển khoản phải có mã giao dịch ngân hàng.",
-      "errDate": "Ngày nhận tiền không được sau hôm nay."
+      "errDate": "Ngày nhận tiền không được sau hôm nay.",
+      "unallocatedOnly": "Chỉ phiếu còn tiền chưa phân bổ"
+    },
+    "allocate": {
+      "action": "Phân bổ",
+      "title": "Phân bổ phiếu {{no}}",
+      "available": "Còn chưa phân bổ: {{amount}}",
+      "none": "Giao dịch không còn đợt mở để phân bổ.",
+      "note": "Ghi chú (căn cứ phân bổ)",
+      "save": "Phân bổ",
+      "hint": "Chỉ phân bổ vào đợt còn mở của lịch hiện hành; nhân viên bán của giao dịch không phân bổ. Phân bổ sai thì người khác đảo bằng dòng âm.",
+      "errEmpty": "Nhập số tiền cho ít nhất một đợt.",
+      "errInstallment": "Số tiền vượt số còn phải thu của đợt.",
+      "errReceipt": "Tổng vượt số chưa phân bổ của phiếu.",
+      "errDuplicate": "Mỗi đợt chỉ một dòng.",
+      "reverse": "Đảo",
+      "reverseReason": "Lý do đảo phân bổ (tối thiểu 5 ký tự)",
+      "method": {
+        "DEPOSIT_SINGLE": "tự động – đợt cọc",
+        "RULE": "tự động – theo quy tắc",
+        "MANUAL": "phân bổ tay",
+        "REVERSAL": "đảo phân bổ"
+      }
+    },
+    "receivable": {
+      "title": "Công nợ theo đợt",
+      "hint": "Các đợt còn phải thu của lịch thanh toán hiện hành, hạn sớm trước. Chưa tính lãi chậm trả, chưa nhắc nợ tự động.",
+      "overdueOnly": "Chỉ đợt quá hạn",
+      "outstanding": "Còn phải thu",
+      "overdue": "Quá hạn",
+      "empty": "Không có đợt còn phải thu.",
+      "daysPastDue": "quá hạn {{days}} ngày"
     }
   },
   "ctr": {

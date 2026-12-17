@@ -12,6 +12,17 @@ public static class CollectionPermissions
     public const string ReceiptCreate = "pay.receipt.create";
     /// <summary>Confirm a receipt recorded by someone else (checked against the bank statement / cash count) – allocates it. A person, never AI.</summary>
     public const string ReceiptConfirm = "pay.receipt.confirm";
+    /// <summary>Allocate the unallocated money of a confirmed receipt to installments by hand (ADR-021).</summary>
+    public const string ReceiptAllocate = "col.receipt.allocate";
+    /// <summary>Reverse an allocation line (negative line, reason) – never one's own allocation. A person, never AI.</summary>
+    public const string AllocationReverse = "col.allocation.reverse";
+}
+
+/// <summary>Business rules owned by M12.</summary>
+public static class CollectionRules
+{
+    /// <summary>How confirmed money is allocated to contract installments (03 §2.6.4, BQ-63). No default: unset ⇒ money waits for allocation by hand.</summary>
+    public const string AllocationOrder = "COL_ALLOCATION_ORDER";
 }
 
 /// <summary>A deposit schedule asked for by M09 when a deposit is created (one installment, component DEPOSIT).</summary>
@@ -48,5 +59,21 @@ public sealed record ReceiptConfirmed(long TenantId, long? LegalEntityId, long R
     decimal AllocatedAmount, DateOnly ReceivedDate, DateTime ConfirmedAt) : IIntegrationEvent
 {
     public string EventType => "Receipt.Confirmed";
+    public int EventVersion => 1;
+}
+
+/// <summary>Outbox event: money of a confirmed receipt was allocated by hand (ids and amounts only).</summary>
+public sealed record ReceiptAllocated(long TenantId, long? LegalEntityId, long ReceiptId, long TransactionId, decimal Amount, int Lines, DateTime At)
+    : IIntegrationEvent
+{
+    public string EventType => "Receipt.Allocated";
+    public int EventVersion => 1;
+}
+
+/// <summary>Outbox event: an allocation line was reversed (the money is unallocated on the receipt again).</summary>
+public sealed record AllocationReversed(long TenantId, long? LegalEntityId, long AllocationId, long ReversalId, long ReceiptId, long InstallmentId,
+    long TransactionId, decimal Amount, DateTime At) : IIntegrationEvent
+{
+    public string EventType => "Allocation.Reversed";
     public int EventVersion => 1;
 }

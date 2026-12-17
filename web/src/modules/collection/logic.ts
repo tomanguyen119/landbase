@@ -18,3 +18,30 @@ export function receiptInputError(v: { channel: string; amount: string; bankRefe
   if (!v.receivedDate || v.receivedDate > today) return 'col.receipt.errDate';
   return null;
 }
+
+/**
+ * Allocation by hand, mirrored from the server for early feedback: whole VND amounts > 0, one line per installment, no line above what is left on
+ * the installment, the total not above what is left on the receipt. Empty amounts are ignored.
+ */
+export function allocationError(lines: { installmentId: number; amount: string; outstanding: number }[], unallocated: number): string | null {
+  const used = lines.filter((l) => l.amount.trim() !== '');
+  if (used.length === 0) return 'col.allocate.errEmpty';
+  let total = 0;
+  for (const l of used) {
+    const a = Number(l.amount);
+    if (!Number.isInteger(a) || a <= 0) return 'col.receipt.errAmount';
+    if (a > l.outstanding) return 'col.allocate.errInstallment';
+    total += a;
+  }
+  if (new Set(used.map((l) => l.installmentId)).size !== used.length) return 'col.allocate.errDuplicate';
+  return total > unallocated ? 'col.allocate.errReceipt' : null;
+}
+
+/**
+ * Whether the screen offers to reverse an allocation line: a positive, not yet reversed line, not on a deposit installment, by someone other
+ * than the person who allocated it. The server decides (step-up, the deal's seller excluded).
+ */
+export function canReverse(line: { amount: number; reversed: boolean; reversalOfId: number | null; createdBy: number | null }, isDeposit: boolean,
+  me: number | null, perm: boolean): boolean {
+  return perm && me !== null && line.amount > 0 && !line.reversed && line.reversalOfId === null && !isDeposit && line.createdBy !== me;
+}

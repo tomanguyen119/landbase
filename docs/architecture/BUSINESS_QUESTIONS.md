@@ -98,6 +98,8 @@
 | BQ-110 | Kinh phí bảo trì (2%) thu theo đợt nào trong lịch HĐ (khi bàn giao?), có nằm trong mẫu lịch thanh toán không? Hiện: mẫu lịch không có dòng phí bảo trì ⇒ lịch HĐ chưa gồm phí bảo trì; giá trị HĐ gồm VAT không gồm phí | Thu khi bàn giao, dòng riêng trong mẫu lịch | Pháp chế, KTT | Cao |
 | BQ-111 | Khách nước ngoài / Việt kiều mua căn: kiểm tra điều kiện sở hữu (cùng BQ-35) – hiện kiểm tra `FOREIGN_ELIGIBILITY` luôn FAIL nên không ký được HĐ với khách nước ngoài | Chặn cho đến khi có quy tắc hạn mức | Pháp chế | **Chặn** (khách nước ngoài) |
 | BQ-112 | Trừ cọc vào lịch HĐ (cùng BQ-65): xác nhận cách `PRINCIPAL_IN_SEQUENCE` (trừ dần vào các đợt gốc theo thứ tự) – hay trừ vào đợt cuối / đợt đầu, có trừ vào VAT không? Quy tắc `SAL_DEPOSIT_OFFSET` không có mặc định, phải được duyệt trước khi soạn HĐ | `PRINCIPAL_IN_SEQUENCE` | KTT, Pháp chế | **Chặn** (soạn HĐ) |
+| BQ-113 | Xác nhận giá trị quy tắc `COL_ALLOCATION_ORDER` (cùng BQ-63): thứ tự hạn sớm trước rồi số đợt; thành phần nào được tự phân bổ (gốc, phí cấp sổ, khác); có cho trả trước đợt chưa đến hạn không? Hiện: quy tắc không có mặc định – chưa duyệt thì tiền thu theo HĐ chờ phân bổ tay | `DUE_DATE_THEN_SEQ`, chỉ PRINCIPAL, không trả trước | KTT | Cao |
+| BQ-114 | Ai được phân bổ tay và ai được đảo phân bổ (kế toán công nợ / KTT)? Đảo phân bổ có cần duyệt của KTT không, có giới hạn theo kỳ kế toán đã khóa (E5)? Hiện: người có `col.allocation.reverse` (step-up), khác người đã phân bổ, không phải người bán; không giới hạn kỳ | KTT đảo, chặn khi kỳ đã khóa (E5) | KTT | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

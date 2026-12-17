@@ -423,3 +423,37 @@ DRAFT khi duyệt) để số tiền tính tại ngày ký. Quyền mới `ctr.c
 **Hệ quả.** Từ đặt cọc tới hợp đồng có hiệu lực, mọi số tiền đều lấy từ báo giá/mẫu lịch đã duyệt, mỗi bước do người khác nhau, và việc ký
 chỉ có hiệu lực khi người thứ hai xác nhận bản ký. AI không duyệt/ký (quyền HumanOnly). Đảo ngược được: bảng/module mới, trigger/thủ tục
 `CREATE OR ALTER`; M09/M12 chỉ thêm phương thức qua hợp đồng.
+
+## ADR-021 – E3 lát 3: Thu tiền theo lịch hợp đồng – phân bổ theo quy tắc, phân bổ tay, đảo phân bổ, công nợ theo đợt (Phase 3 sprint 14)
+**Bối cảnh.** Sau ADR-020 giao dịch đã ký có lịch `CONTRACT`, nhưng phiếu thu chỉ được tự phân bổ khi có **đúng một** đợt cọc mở (ADR-019): tiền
+thu theo hợp đồng nằm treo trên phiếu, không ai phân bổ được, không có cách sửa một phân bổ sai, không có danh sách công nợ. 03 §2.6.4 thiết kế
+thứ tự phân bổ mặc định nhưng đánh dấu ⚠BQ-63 (chưa được KTT xác nhận) – lát này **không** tự áp thứ tự đó.
+**Quyết định.**
+1. **Quy tắc `COL_ALLOCATION_ORDER`** (nhóm COLLECTION, phạm vi pháp nhân/dự án, **không có mặc định**, không chặn khi thiếu): giá trị
+   `{order: DUE_DATE_THEN_SEQ, components: [PRINCIPAL|CERTIFICATE_FEE|OTHER…], allowPrepayment}`. Khi phiếu thu của giao dịch có lịch
+   `CONTRACT` được xác nhận (người thứ hai, step-up – như ADR-019), nếu có phiên bản quy tắc đã duyệt hiệu lực hôm nay: phân bổ vào các đợt
+   DUE / PARTIALLY_PAID / OVERDUE (và NOT_DUE đã tới ngày) của các thành phần quy tắc nêu, hạn sớm trước rồi số đợt, lấp đầy từng đợt; trả trước
+   đợt chưa đến hạn chỉ khi `allowPrepayment`. Đợt chưa có ngày hạn (mốc tiến độ chưa xảy ra), **phí bảo trì** (BQ-21) và **lãi chậm trả**
+   không bao giờ tự nhận tiền. Mỗi dòng ghi `Method = RULE` + phiên bản quy tắc; có `BusinessRuleEvaluation`. Không có quy tắc / giá trị chưa
+   hỗ trợ ⇒ phiếu vẫn xác nhận, tiền nằm chờ, phản hồi nêu lý do (`allocationNote`).
+2. **Phân bổ tay** `POST /pay/receipts/{id}/allocations` (`col.receipt.allocate`, S): phiếu CONFIRMED, các dòng vào đợt còn mở của lịch hiện
+   hành, số nguyên VND, không vượt số chưa phân bổ của phiếu / số còn phải thu của đợt, một transaction; **không phải người bán** của giao
+   dịch (05 §9 SoD). Tiền vào đợt cọc thì M09 tính lại cọc như ADR-019. `Method = MANUAL`, ghi chú tùy chọn; sự kiện `Receipt.Allocated`.
+3. **Đảo phân bổ** `POST /pay/allocations/{id}/reverse` (`col.allocation.reverse`, C, step-up, chỉ người): dòng âm `ReversalOfId` có lý do
+   (`Method = REVERSAL`), mỗi dòng đảo một lần (chỉ mục duy nhất), tiền trở lại "chưa phân bổ" trên phiếu, đợt mở lại (PAID → trạng thái theo
+   ngày; trigger 51092 chỉ cho PAID mở lại khi số đã thu giảm). Người đảo ≠ người đã phân bổ (với dòng tự động là người xác nhận phiếu) và ≠
+   người bán. **Không đảo đợt cọc** – cọc đã quyết định trạng thái giao dịch (BQ-102). Sự kiện `Allocation.Reversed`.
+4. **CSDL:** V113 – `col.usp_AllocateReceipt` thêm `@Method/@RuleVersionId/@Note`, chỉ nhận đợt thuộc lịch hiện hành ACTIVE; thủ tục mới
+   `col.usp_ReverseAllocation` (lỗi 51102); ứng dụng vẫn bị DENY ghi `InstallmentAllocation`, `AmountPaid`, `AllocatedAmount`.
+5. **Công nợ theo đợt** `GET /col/installments` (`col.schedule.view`): đợt còn phải thu của lịch hiện hành trong phạm vi dự án của người
+   dùng, hạn sớm trước, số ngày quá hạn, tổng còn phải thu / quá hạn. Chỉ đọc.
+6. **Web:** nút Phân bổ và các dòng phân bổ (cách phân bổ, ghi chú, Đảo) trên bảng phiếu thu; lọc "còn tiền chưa phân bổ"; trang Công nợ
+   theo đợt.
+**Lệch so với 05/06 (có chủ ý).** Đường dẫn `/pay/receipts/{id}/allocations` và `/pay/allocations/{id}/reverse` (06 §3.12 ghi dưới `/col`);
+không có `allocation-suggestions` (AI/VA – lát tích hợp ngân hàng); công nợ dùng `col.schedule.view` thay `col.installment.view`; hủy phiếu
+đã xác nhận / hoàn tiền vẫn chưa có.
+**Chưa làm.** Lãi chậm trả (BQ-18, BQ-64), nhắc nợ (BQ-68), miễn giảm, hoàn tiền, VA/sao kê, đảo phiếu thu (BQ-102), hạch toán (E5).
+**Hệ quả.** Tiền thu theo hợp đồng không còn bị treo: hoặc theo quy tắc kế toán đã duyệt, hoặc do người có quyền phân bổ, và mọi sai sót sửa
+bằng dòng âm có người thứ hai và lý do – không có số tiền nào bị sửa đè. Đảo ngược được: thủ tục/trigger `CREATE OR ALTER`, cột mới có mặc
+định; tắt tự phân bổ bằng cách ngừng hiệu lực quy tắc.
+

@@ -12,15 +12,25 @@ export type Schedule = {
   id: number; scheduleNo: string; transactionId: number; projectId: number; scheduleKind: string; versionNo: number; isCurrent: boolean;
   totalAmount: number; totalPaid: number; status: string; closeReason: string | null; createdAt: string; installments: Installment[];
 };
-export type ReceiptAllocation = { id: number; installmentId: number; installmentName: string; amount: number; allocatedAt: string };
+export type ReceiptAllocation = {
+  id: number; installmentId: number; installmentName: string; seqNo: number; component: string; amount: number; allocatedAt: string; method: string;
+  reversalOfId: number | null; reversed: boolean; note: string | null; createdBy: number | null;
+};
 export type DepositCollection = { depositId: number; depositStatus: string; paidAmount: number; amount: number; transactionStatus: string; note: string | null };
 export type Receipt = {
   id: number; receiptNo: string; legalEntityId: number; transactionId: number | null; transactionNo: string | null; projectId: number | null;
   payerCustomerId: number | null; payerName: string | null; receiptChannel: string; receivedDate: string; amount: number; allocatedAmount: number;
   unallocated: number; currencyCode: string; bankReference: string | null; description: string | null; status: string; createdBy: number | null;
   createdAt: string; confirmedBy: number | null; confirmedAt: string | null; cancelReason: string | null; allocations: ReceiptAllocation[];
-  deposits: DepositCollection[];
+  deposits: DepositCollection[]; allocationNote?: string | null;
 };
+export type InstallmentAging = {
+  id: number; transactionId: number; transactionNo: string | null; projectId: number; scheduleNo: string; scheduleKind: string; seqNo: number;
+  installmentName: string; component: string; dueDate: string | null; graceDays: number; amountDue: number; amountPaid: number; outstanding: number;
+  status: string; daysPastDue: number;
+};
+export type InstallmentAgingPage = Paged<InstallmentAging> & { totals: { count: number; outstanding: number; overdueOutstanding: number } };
+export type AllocationLine = { installmentId: number; amount: number };
 export type ReceiptInput = {
   transactionId: number; receiptChannel: string; receivedDate: string; amount: number; bankReference?: string; description?: string; payerCustomerId?: number;
 };
@@ -28,10 +38,11 @@ export type ReceiptInput = {
 /** Channels recorded by hand in slice 1 (virtual accounts, loan disbursement and offsets come with bank integration). */
 export const RECEIPT_CHANNELS = ['BANK_TRANSFER', 'CASH', 'POS'] as const;
 export const RECEIPT_STATUSES = ['PENDING_CONFIRMATION', 'CONFIRMED', 'CANCELLED'] as const;
+export const OPEN_INSTALLMENT_STATUSES = ['NOT_DUE', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'] as const;
 
 const useLe = () => useLegalEntityStore((s) => s.current);
 
-export function useReceipts(params: { transactionId?: number; status?: string; page?: number; pageSize?: number }, enabled = true) {
+export function useReceipts(params: { transactionId?: number; status?: string; unallocatedOnly?: boolean; page?: number; pageSize?: number }, enabled = true) {
   const le = useLe();
   return useQuery({ queryKey: ['col', 'receipts', le, params], queryFn: ({ signal }) => http.get<Paged<Receipt>>('/pay/receipts', params, signal), enabled });
 }
@@ -41,6 +52,14 @@ export function useSchedules(transactionId: number, enabled = true) {
     queryKey: ['col', 'schedules', le, transactionId],
     queryFn: ({ signal }) => http.get<Schedule[]>('/col/schedules', { transactionId }, signal),
     enabled,
+  });
+}
+
+export function useInstallments(params: { projectId?: number; status?: string; overdueOnly?: boolean; dueTo?: string; page?: number; pageSize?: number }) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['col', 'installments', le, params],
+    queryFn: ({ signal }) => http.get<InstallmentAgingPage>('/col/installments', params, signal),
   });
 }
 
@@ -56,3 +75,8 @@ export const useCreateReceipt = () => useColMutation((v: ReceiptInput) => http.p
 export const useReceiptAction = () =>
   useColMutation((v: { id: number; action: 'confirm' | 'cancel'; reason?: string }) =>
     http.post<Receipt>(`/pay/receipts/${v.id}/${v.action}`, v.action === 'cancel' ? { reason: v.reason } : {}));
+export const useAllocate = () =>
+  useColMutation((v: { id: number; lines: AllocationLine[]; note?: string }) =>
+    http.post<Receipt>(`/pay/receipts/${v.id}/allocations`, { lines: v.lines, note: v.note }));
+export const useReverseAllocation = () =>
+  useColMutation((v: { allocationId: number; reason: string }) => http.post<Receipt>(`/pay/allocations/${v.allocationId}/reverse`, { reason: v.reason }));

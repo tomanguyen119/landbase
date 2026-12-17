@@ -704,6 +704,10 @@ reason}` → DRAFT (chỉ BOOKED/DEPOSITED; `collectedAmount` máy chủ tính, 
 
 ### 3.12. Lịch thanh toán & thu tiền – `/api/v1/col` (M12, E3)
 
+> **Đã triển khai (sprint 12–14 – ADR-019, ADR-021):** `GET /col/schedules?transactionId=`, `GET /col/installments?projectId&status&overdueOnly&dueTo`
+> (công nợ theo đợt, tổng còn phải thu/quá hạn); phiếu thu ở `/api/v1/pay`: `GET/POST /receipts` (`unallocatedOnly`), `POST /receipts/{id}/confirm|cancel`,
+> `POST /receipts/{id}/allocations` (phân bổ tay), `POST /allocations/{id}/reverse` (đảo, step-up). Bảng dưới là thiết kế đầy đủ.
+
 | Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
 |---|---|---|---|---|---|
 | GET ★ | `/schedules?transactionId=&contractId=&isCurrent=` | `col.schedule.view` | – | Lịch (mọi phiên bản) | – |

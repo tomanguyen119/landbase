@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { Button, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
+import { OPEN_INSTALLMENT_STATUSES, useInstallments } from '../api';
+import { ColStatus, inputCls } from './shared';
+
+/**
+ * Receivables by installment (ADR-021): open installments of current schedules in the user's projects, oldest due first, with days past due.
+ * Read only – late interest and reminders are not computed yet (BQ-18, BQ-68).
+ */
+export function ReceivablesPage() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const q = useInstallments({ status: status || undefined, overdueOnly: overdueOnly || undefined, page, pageSize: 50 });
+  return (
+    <>
+      <PageHeader title={t('col.receivable.title')} />
+      <p className="mb-3 text-sm text-ink-muted">{t('col.receivable.hint')}</p>
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        <select aria-label={t('col.statusLabel')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value="">{t('col.all')}</option>
+          {OPEN_INSTALLMENT_STATUSES.map((s) => <option key={s} value={s}>{t(`col.status.${s}`)}</option>)}
+        </select>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={overdueOnly} onChange={(e) => { setOverdueOnly(e.target.checked); setPage(1); }} />
+          {t('col.receivable.overdueOnly')}
+        </label>
+      </div>
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
+        <>
+          <div className="mb-3 flex flex-wrap gap-6 text-sm">
+            <span>{t('col.receivable.outstanding')}: <b>{formatVnd(q.data.totals.outstanding)}</b></span>
+            <span>{t('col.receivable.overdue')}: <b className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger')}>{formatVnd(q.data.totals.overdueOutstanding)}</b></span>
+          </div>
+          {q.data.items.length === 0 ? <EmptyState>{t('col.receivable.empty')}</EmptyState> : (
+            <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+              <table className="w-full text-sm">
+                <thead className="bg-surface-2 text-left text-ink-muted">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">{t('col.receipt.transaction')}</th>
+                    <th className="px-3 py-2 font-medium">{t('col.installment.name')}</th>
+                    <th className="px-3 py-2 font-medium">{t('col.installment.dueDate')}</th>
+                    <th className="px-3 py-2 text-right font-medium">{t('col.installment.due')}</th>
+                    <th className="px-3 py-2 text-right font-medium">{t('col.installment.paid')}</th>
+                    <th className="px-3 py-2 text-right font-medium">{t('col.installment.outstanding')}</th>
+                    <th className="px-3 py-2 font-medium">{t('col.statusLabel')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {q.data.items.map((i) => (
+                    <tr key={i.id} className="border-t border-line">
+                      <td className="px-3 py-2">
+                        <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
+                        <div className="font-mono text-xs text-ink-muted">{i.scheduleNo}</div>
+                      </td>
+                      <td className="px-3 py-2">{i.seqNo}. {i.installmentName}</td>
+                      <td className="px-3 py-2">
+                        {i.dueDate ? formatDate(i.dueDate) : '—'}
+                        {i.daysPastDue > 0 && <div className="text-xs text-danger">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
+                      </td>
+                      <td className="px-3 py-2 text-right">{formatVnd(i.amountDue)}</td>
+                      <td className="px-3 py-2 text-right">{formatVnd(i.amountPaid)}</td>
+                      <td className="px-3 py-2 text-right font-medium">{formatVnd(i.outstanding)}</td>
+                      <td className="px-3 py-2"><ColStatus status={i.status} t={t} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="mt-3 flex items-center justify-between text-sm text-ink-muted">
+            <span>{t('col.total', { value: formatNumber(q.data.total) })}</span>
+            <span className="flex gap-2">
+              <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</Button>
+              <Button disabled={page * q.data.pageSize >= q.data.total} onClick={() => setPage((p) => p + 1)}>›</Button>
+            </span>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

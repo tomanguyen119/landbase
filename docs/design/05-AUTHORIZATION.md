@@ -745,8 +745,8 @@ khi bị từ chối). **SU** = step-up. Vai trò mặc định dùng mã ở §
 | `col.schedule.view` | Lịch thanh toán, đợt | N | | SALES (own), SALES_ADMIN, ACCOUNTANT, CUSTOMER_CARE, CHIEF_ACCOUNTANT |
 | `col.schedule.manage` | Tạo/thay lịch (phiên bản mới) | S | | ACCOUNTANT, SALES_ADMIN |
 | `col.installment.view` | Đợt, tuổi nợ | N | | như `col.schedule.view` |
-| `col.receipt.allocate` | Phân bổ phiếu thu vào đợt | S | | ACCOUNTANT |
-| `col.allocation.reverse` | Đảo phân bổ | C | ✔ | CHIEF_ACCOUNTANT |
+| `col.receipt.allocate` | Phân bổ tay phiếu thu vào đợt (không phải người bán của giao dịch – ADR-021) | S | | ACCOUNTANT |
+| `col.allocation.reverse` | Đảo phân bổ (dòng âm, lý do; ≠ người đã phân bổ, ≠ người bán; không đảo đợt cọc – ADR-021) | C | ✔ | CHIEF_ACCOUNTANT |
 | `col.lateinterest.view` / `col.lateinterest.bill` | Lãi chậm trả / lập thành đợt phải thu | N / S | | ACCOUNTANT / CHIEF_ACCOUNTANT |
 | `col.waiver.request` / `col.waiver.approve` | Miễn giảm (workflow `COLLECTION_WAIVER`) | S / C | – / ✔ | ACCOUNTANT, CUSTOMER_CARE / CFO |
 | `col.dunning.view` / `col.dunning.manage` / `col.dunning.approve` | Nhắc nợ | N / S / S | | CUSTOMER_CARE, ACCOUNTANT / CUSTOMER_CARE / CHIEF_ACCOUNTANT |

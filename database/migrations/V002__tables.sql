@@ -2306,13 +2306,20 @@ CREATE TABLE [col].[InstallmentAllocation] (
     [Amount] decimal(19,4) NOT NULL,
     [AllocatedAt] datetime2(3) NOT NULL,
     [ReversalOfId] bigint NULL,
+    [Method] nvarchar(30) NOT NULL CONSTRAINT [DF_col_InstallmentAllocation_Method] DEFAULT ('MANUAL'),
+    [RuleVersionId] bigint NULL,
+    [Note] nvarchar(1000) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_InstallmentAllocation_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_col_InstallmentAllocation_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_col_InstallmentAllocation_Method] CHECK ([Method] IN (N'DEPOSIT_SINGLE', N'RULE', N'MANUAL', N'REVERSAL')),
     CONSTRAINT [CK_col_InstallmentAllocation_1] CHECK (Amount <> 0),
-    CONSTRAINT [CK_col_InstallmentAllocation_2] CHECK ((ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0))
+    CONSTRAINT [CK_col_InstallmentAllocation_2] CHECK ((ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0)),
+    CONSTRAINT [CK_col_InstallmentAllocation_3] CHECK ((Method = 'REVERSAL' AND ReversalOfId IS NOT NULL) OR (Method <> 'REVERSAL' AND ReversalOfId IS NULL)),
+    CONSTRAINT [CK_col_InstallmentAllocation_4] CHECK (Method <> 'REVERSAL' OR Note IS NOT NULL),
+    CONSTRAINT [CK_col_InstallmentAllocation_5] CHECK (Method <> 'RULE' OR RuleVersionId IS NOT NULL)
 );
 GO

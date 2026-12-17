@@ -9,8 +9,9 @@ import { ReceiptTable, inputCls } from './shared';
 export function ReceiptsPage() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<string>('PENDING_CONFIRMATION');
+  const [unallocatedOnly, setUnallocatedOnly] = useState(false);
   const [page, setPage] = useState(1);
-  const q = useReceipts({ status: status || undefined, page, pageSize: 50 });
+  const q = useReceipts({ status: status || undefined, unallocatedOnly: unallocatedOnly || undefined, page, pageSize: 50 });
   return (
     <>
       <PageHeader title={t('col.receipt.list')} />
@@ -20,6 +21,10 @@ export function ReceiptsPage() {
           <option value="">{t('col.all')}</option>
           {RECEIPT_STATUSES.map((s) => <option key={s} value={s}>{t(`col.status.${s}`)}</option>)}
         </select>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={unallocatedOnly} onChange={(e) => { setUnallocatedOnly(e.target.checked); if (e.target.checked) setStatus(''); setPage(1); }} />
+          {t('col.receipt.unallocatedOnly')}
+        </label>
       </div>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
         <EmptyState>{t('col.receipt.empty')}</EmptyState>

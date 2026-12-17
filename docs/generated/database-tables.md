@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 86 bảng · 437 khóa ngoại · 301 unique/index · 385 CHECK · 79 bảng có RLS
+**Tổng quan:** 86 bảng · 438 khóa ngoại · 302 unique/index · 389 CHECK · 79 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2337,7 +2337,7 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 **Check:** `AmountDue > 0`; `AmountPaid >= 0`; `AmountWaived >= 0`; `AmountPaid + AmountWaived <= AmountDue`; `GraceDays >= 0`; `Component <> 'DEPOSIT' OR (SourceDepositId IS NOT NULL AND TriggerType = 'ON_DEPOSIT')`; `Status <> 'PAID' OR AmountPaid + AmountWaived = AmountDue`
 
 ### `col.InstallmentAllocation` <sub>biz</sub>
-Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo bằng dòng âm ReversalOfId – lát sau). Chỉ ghi qua col.usp_AllocateReceipt. RLS: tenant + pháp nhân.
+Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo bằng dòng âm ReversalOfId, mỗi dòng đảo một lần). Cách phân bổ: đợt cọc duy nhất, theo quy tắc COL_ALLOCATION_ORDER (phiên bản ghi lại), tay. Chỉ ghi qua col.usp_AllocateReceipt / col.usp_ReverseAllocation. RLS: tenant + pháp nhân.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -2351,6 +2351,9 @@ Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo b
 | Amount | decimal(19,4) |  |  |  |
 | AllocatedAt | datetime2(3) |  |  |  |
 | ReversalOfId | bigint | ✓ |  | → `col.InstallmentAllocation` |
+| Method | nvarchar(30) |  | 'MANUAL' | DEPOSIT_SINGLE · RULE · MANUAL · REVERSAL |
+| RuleVersionId | bigint | ✓ |  | → `core.BusinessRuleVersion` |
+| Note | nvarchar(1000) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2358,4 +2361,6 @@ Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo b
 | IsDeleted | bit |  | 0 |  |
 | RowVersion | rowversion |  |  |  |
 
-**Check:** `Amount <> 0`; `(ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0)`
+**Unique:** (ReversalOfId) WHERE ReversalOfId IS NOT NULL
+
+**Check:** `Amount <> 0`; `(ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0)`; `(Method = 'REVERSAL' AND ReversalOfId IS NOT NULL) OR (Method <> 'REVERSAL' AND ReversalOfId IS NULL)`; `Method <> 'REVERSAL' OR Note IS NOT NULL`; `Method <> 'RULE' OR RuleVersionId IS NOT NULL`

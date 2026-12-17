@@ -212,6 +212,89 @@ public sealed partial class SalesTests
         var list = await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/contracts?transactionId={tx}"), Ok);
         Assert.Equal(2, list.Data.GetProperty("items").GetArrayLength());
 
+        // ------------------------------------------------------------------ collection on the contract schedule (ADR-021)
+        var collectorRole = await RoleAsync(t, "COLLECTOR", "prj.project.view", "sal.transaction.view", "col.schedule.view", "pay.receipt.view",
+            "col.receipt.allocate", "col.allocation.reverse");
+        var collector = await UserWithRoleAsync(t, "collector", collectorRole);
+        var controller = await UserWithRoleAsync(t, "controller", collectorRole);
+        var due = lines.Single(x => x.GetProperty("triggerType").GetString() == "ON_SIGNING");
+        var dueId = due.GetProperty("id").GetInt64();
+        var dueAmount = due.GetProperty("amountDue").GetDecimal();
+        Assert.True(dueAmount > 150_000_000m);
+        async Task<JsonElement> Installment(long instId) => (await TenantScenario.Ok(clerk.Get($"/api/v1/col/schedules?transactionId={tx}"), Ok)).Data
+            .EnumerateArray().First().GetProperty("installments").EnumerateArray().Single(x => x.GetProperty("id").GetInt64() == instId);
+        async Task<(string, decimal)> DueState() { var i = await Installment(dueId); return (i.GetProperty("status").GetString()!, i.GetProperty("amountPaid").GetDecimal()); }
+
+        // no approved COL_ALLOCATION_ORDER: the confirmed money waits on the receipt (BQ-63)
+        var r1 = await TenantScenario.Ok(cashier.Post("/api/v1/pay/receipts", new { transactionId = tx, receiptChannel = "BANK_TRANSFER",
+            receivedDate = Today, amount = 100_000_000m, bankReference = "FT26COL1" }), Created);
+        var c1 = await TenantScenario.Ok(accountant.Post($"/api/v1/pay/receipts/{r1.Id}/confirm"), Ok);
+        Assert.Equal(0m, c1.Data.GetProperty("allocatedAmount").GetDecimal());
+        Assert.Contains("COL_ALLOCATION_ORDER", c1.Data.GetProperty("allocationNote").GetString());
+        var waiting = await TenantScenario.Ok(collector.Get($"/api/v1/pay/receipts?transactionId={tx}&unallocatedOnly=true"), Ok);
+        Assert.Equal([r1.Id], waiting.Data.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToList());
+
+        // the approved rule allocates the next receipt to what is due, oldest first; nothing goes to installments not yet due
+        await ApproveRuleAsync(maker, approver, t, "COL_ALLOCATION_ORDER", new { order = "DUE_DATE_THEN_SEQ", components = new[] { "PRINCIPAL" },
+            allowPrepayment = false });
+        var r2 = await TenantScenario.Ok(cashier.Post("/api/v1/pay/receipts", new { transactionId = tx, receiptChannel = "CASH", receivedDate = Today,
+            amount = 50_000_000m }), Created);
+        var c2 = await TenantScenario.Ok(accountant.Post($"/api/v1/pay/receipts/{r2.Id}/confirm"), Ok);
+        Assert.Equal(50_000_000m, c2.Data.GetProperty("allocatedAmount").GetDecimal());
+        var ruleLine = c2.Data.GetProperty("allocations").EnumerateArray().Single();
+        Assert.Equal((dueId, "RULE"), (ruleLine.GetProperty("installmentId").GetInt64(), ruleLine.GetProperty("method").GetString()));
+        Assert.Equal(("PARTIALLY_PAID", 50_000_000m), await DueState());
+
+        // by hand: the waiting money of receipt 1, within what is left on the receipt and on the installment, open installments only
+        var depositInst = carried.GetProperty("id").GetInt64();
+        Assert.Equal("FORBIDDEN", (await cashier.Post($"/api/v1/pay/receipts/{r1.Id}/allocations",
+            new { lines = new[] { new { installmentId = dueId, amount = 1m } } })).ErrorCode);
+        Assert.Equal("COL_ALLOCATION_EXCEEDS", (await collector.Post($"/api/v1/pay/receipts/{r1.Id}/allocations",
+            new { lines = new[] { new { installmentId = dueId, amount = 100_000_001m } } })).ErrorCode);
+        Assert.Equal("COL_ALLOCATION_INVALID", (await collector.Post($"/api/v1/pay/receipts/{r1.Id}/allocations",
+            new { lines = new[] { new { installmentId = depositInst, amount = 1m } } })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await collector.Post($"/api/v1/pay/receipts/{r1.Id}/allocations",
+            new { lines = new[] { new { installmentId = dueId, amount = 0.5m } } })).ErrorCode);
+        var a1 = await TenantScenario.Ok(collector.Post($"/api/v1/pay/receipts/{r1.Id}/allocations",
+            new { lines = new[] { new { installmentId = dueId, amount = 100_000_000m } }, note = "Khách xác nhận nộp cho đợt ký HĐ" }), Ok);
+        Assert.Equal(0m, a1.Data.GetProperty("unallocated").GetDecimal());
+        var manualLine = a1.Data.GetProperty("allocations").EnumerateArray().Single();
+        Assert.Equal("MANUAL", manualLine.GetProperty("method").GetString());
+        Assert.Equal(("PARTIALLY_PAID", 150_000_000m), await DueState());
+
+        // receivables by installment
+        var aging = await TenantScenario.Ok(collector.Get("/api/v1/col/installments"), Ok);
+        var row = aging.Data.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetInt64() == dueId);
+        Assert.Equal(dueAmount - 150_000_000m, row.GetProperty("outstanding").GetDecimal());
+        Assert.False(string.IsNullOrEmpty(row.GetProperty("transactionNo").GetString()));
+        Assert.Equal(0m, aging.Data.GetProperty("totals").GetProperty("overdueOutstanding").GetDecimal());
+        Assert.DoesNotContain(aging.Data.GetProperty("items").EnumerateArray(), x => x.GetProperty("component").GetString() == "DEPOSIT");
+
+        // reversal: step-up, a second person, a reason; never twice, never a deposit installment
+        var manualId = manualLine.GetProperty("id").GetInt64();
+        Assert.Equal("STEP_UP_REQUIRED", (await controller.Post($"/api/v1/pay/allocations/{manualId}/reverse", new { reason = "Khớp nhầm giao dịch" })).ErrorCode);
+        await collector.StepUp(TenantScenario.NewPassword);
+        Assert.Equal("SOD_VIOLATION", (await collector.Post($"/api/v1/pay/allocations/{manualId}/reverse", new { reason = "Khớp nhầm giao dịch" })).ErrorCode);
+        await controller.StepUp(TenantScenario.NewPassword);
+        Assert.Equal("VALIDATION_ERROR", (await controller.Post($"/api/v1/pay/allocations/{manualId}/reverse", new { reason = "x" })).ErrorCode);
+        var rev = await TenantScenario.Ok(controller.Post($"/api/v1/pay/allocations/{manualId}/reverse", new { reason = "Khớp nhầm giao dịch" }), Ok);
+        Assert.Equal(100_000_000m, rev.Data.GetProperty("unallocated").GetDecimal());
+        var revLines = rev.Data.GetProperty("allocations").EnumerateArray().ToList();
+        Assert.True(revLines.Single(x => x.GetProperty("id").GetInt64() == manualId).GetProperty("reversed").GetBoolean());
+        var negative = revLines.Single(x => x.GetProperty("reversalOfId").ValueKind == JsonValueKind.Number);
+        Assert.Equal((-100_000_000m, "REVERSAL", manualId), (negative.GetProperty("amount").GetDecimal(), negative.GetProperty("method").GetString(),
+            negative.GetProperty("reversalOfId").GetInt64()));
+        Assert.Equal(("PARTIALLY_PAID", 50_000_000m), await DueState());
+        Assert.Equal("INVALID_TRANSITION", (await controller.Post($"/api/v1/pay/allocations/{manualId}/reverse", new { reason = "Đảo lần hai" })).ErrorCode);
+        var depositAllocation = (await TenantScenario.Ok(collector.Get($"/api/v1/pay/receipts/{receipt.Id}"), Ok)).Data.GetProperty("allocations")
+            .EnumerateArray().Single().GetProperty("id").GetInt64();
+        Assert.Equal("COL_REVERSAL_DEPOSIT", (await controller.Post($"/api/v1/pay/allocations/{depositAllocation}/reverse",
+            new { reason = "Đảo tiền cọc" })).ErrorCode);
+        // a rule line is reversed by someone other than the confirmer; the installment reopens to DUE
+        await TenantScenario.Ok(controller.Post($"/api/v1/pay/allocations/{ruleLine.GetProperty("id").GetInt64()}/reverse",
+            new { reason = "Phiếu tiền mặt ghi nhầm giao dịch" }), Ok);
+        Assert.Equal(("DUE", 0m), await DueState());
+
         // ------------------------------------------------------------------ guards below the application
         var scheduleId = current.GetProperty("id").GetInt64();
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
@@ -238,6 +321,16 @@ public sealed partial class SalesTests
                 """, new { scheduleId });
             await Throws(51101, "EXEC col.usp_MoveDepositInstallments @FromScheduleId = @scheduleId, @ToScheduleId = @scheduleId, @UserId = 1, @Reason = N'x'",
                 new { scheduleId });
+            var collectorId = await UserId(collector);
+            var r1Line = (await rt.QueryAsync<long>("SELECT Id FROM col.InstallmentAllocation WHERE ReceiptVoucherId = @Id AND Method = 'MANUAL'", new { r1.Id }))
+                .Single();
+            await Throws(51102, "EXEC col.usp_ReverseAllocation @AllocationId = @r1Line, @UserId = 1, @At = '2026-12-17', @Today = '2026-12-17', @Reason = N'Đảo lại'",
+                new { r1Line });   // already reversed
+            await Throws(51093, """
+                EXEC col.usp_AllocateReceipt @ReceiptId = @Id, @InstallmentId = @depositInst, @Amount = 1, @UserId = @collectorId, @At = '2026-12-17',
+                    @Today = '2026-12-17'
+                """, new { r1.Id, depositInst, collectorId });   // a paid installment takes no more
+            await Throws(229, "UPDATE col.InstallmentAllocation SET Amount = 1 WHERE ReceiptVoucherId = @Id", new { r1.Id });
         }
 
         await using var sys = new SqlConnection(db.SystemConnectionString);
@@ -246,6 +339,10 @@ public sealed partial class SalesTests
         var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType LIKE 'Contract.%'",
             new { tenantId })).ToList();
         Assert.Equal(["Contract.Approved", "Contract.Signed"], events.Order().ToList());
+        var colEvents = (await sys.QueryAsync<string>("""
+            SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType IN ('Receipt.Allocated', 'Allocation.Reversed')
+            """, new { tenantId })).ToList();
+        Assert.Equal(["Allocation.Reversed", "Allocation.Reversed", "Receipt.Allocated"], colEvents.Order().ToList());
         var changes = (await sys.QueryAsync<string>("""
             SELECT JSON_VALUE(PayloadJson, '$.toStatus') FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType = 'Transaction.StatusChanged'
             """, new { tenantId })).ToList();
