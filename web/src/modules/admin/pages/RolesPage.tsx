@@ -10,6 +10,7 @@ export function RolesPage() {
   const { t } = useTranslation();
   const roles = useRoles();
   const perms = usePermissions();
+  const describe = new Map((perms.data ?? []).map((p) => [p.permissionCode, p.description || p.permissionCode]));
   const can = useCan('core.role.manage');
   const create = useCreateRole();
   const mfa = useRoleMfa();
@@ -26,8 +27,12 @@ export function RolesPage() {
             <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.name')}</th><th>{t('admin.permissions')}</th><th>{t('admin.requiresMfa')}</th></tr></thead>
             <tbody>{roles.data.map((r) => (
               <tr key={r.id} className="border-t border-line align-top">
-                <td className="font-mono">{r.roleCode}</td><td>{r.roleName}</td>
-                <td className="text-xs text-ink-muted">{r.permissions.join(', ')}</td>
+                <td className="whitespace-nowrap font-mono">{r.roleCode}</td><td className="min-w-40">{r.roleName}</td>
+                <td className="text-xs text-ink-muted">
+                  <ul className="flex flex-wrap gap-1">{r.permissions.map((code) => (
+                    <li key={code} className="rounded bg-surface-2 px-1.5 py-0.5" title={code}>{describe.get(code) ?? code}</li>
+                  ))}</ul>
+                </td>
                 <td>
                   <input type="checkbox" aria-label={`${t('admin.requiresMfa')} ${r.roleCode}`} checked={r.requiresMfa} disabled={!can || mfa.isPending}
                     onChange={(e) => mfa.mutate({ id: r.id, requiresMfa: e.target.checked })} />
@@ -49,7 +54,7 @@ export function RolesPage() {
                 {list.map((p) => (
                   <label key={p.permissionCode} className="flex items-center gap-1" title={p.description ?? ''}>
                     <input type="checkbox" checked={f.permissions.includes(p.permissionCode)} onChange={(e) => toggle(p.permissionCode, e.target.checked)} />
-                    <span className="font-mono">{p.permissionCode}</span>{p.risk === 'CRITICAL' && <span className="text-danger">★</span>}
+                    <span>{p.description || p.permissionCode}</span> <span className="font-mono text-xs text-ink-muted">{p.permissionCode}</span>{p.risk === 'CRITICAL' && <span className="text-danger">★</span>}
                   </label>
                 ))}
               </fieldset>
