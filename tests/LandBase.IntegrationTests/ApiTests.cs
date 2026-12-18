@@ -239,6 +239,12 @@ public sealed class ApiTests(SqlFixture db)
         var reset = Anonymous();
         Assert.True((await reset.Login(t.Code, "maker", TenantScenario.Password)).Data.GetProperty("mustChangePassword").GetBoolean());
         Assert.Equal("PASSWORD_CHANGE_REQUIRED", (await reset.Get("/api/v1/core/rules/definitions")).ErrorCode);
+
+        // colleague lookup: names only, at least two characters
+        var found = await t.Admin.Get("/api/v1/core/user-directory?q=make");
+        Assert.Contains(found.Data.EnumerateArray(), x => x.GetProperty("userName").GetString() == "maker");
+        Assert.False(found.Data.EnumerateArray().First().TryGetProperty("email", out _));
+        Assert.Equal(0, (await t.Admin.Get("/api/v1/core/user-directory?q=m")).Data.GetArrayLength());
     }
 
     private static string Now(byte[] secret) => LandBase.Platform.Identity.Totp.Code(secret, LandBase.Platform.Identity.Totp.StepAt(DateTime.UtcNow));

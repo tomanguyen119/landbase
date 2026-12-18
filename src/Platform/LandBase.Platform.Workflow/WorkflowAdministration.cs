@@ -21,7 +21,7 @@ public sealed record DocumentTypeDto(string Code, string Name, string ModuleCode
     bool SupportsReturn);
 public sealed record DelegationInput(long? FromUserId, long ToUserId, string? DocumentType, DateOnly StartDate, DateOnly EndDate, string? Reason);
 public sealed record DelegationDto(long Id, long FromUserId, long ToUserId, string? DocumentType, DateOnly StartDate, DateOnly EndDate, string Status,
-    string? Reason, DateTime CreatedAt);
+    string? Reason, DateTime CreatedAt, string? FromName = null, string? ToName = null);
 
 /// <summary>
 /// Workflow definitions (versioned: saving creates a new version and retires the previous active one; running requests keep the version
@@ -186,9 +186,13 @@ public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser m
     {
         if (all) permissions.Ensure(PlatformPermissions.WorkflowDelegationManage);
         return (await QueryAsync<DelegationDto>("""
-            SELECT Id, FromUserId, ToUserId, DocumentType, StartDate, EndDate, Status, Reason, CreatedAt FROM wf.ApprovalDelegation
-            WHERE IsDeleted = 0 AND (@all = 1 OR FromUserId = @UserId OR ToUserId = @UserId)
-            ORDER BY StartDate DESC, Id DESC;
+            SELECT d.Id, d.FromUserId, d.ToUserId, d.DocumentType, d.StartDate, d.EndDate, d.Status, d.Reason, d.CreatedAt,
+                   f.FullName AS FromName, t.FullName AS ToName
+            FROM wf.ApprovalDelegation d
+            LEFT JOIN core.AppUser f ON f.Id = d.FromUserId AND f.TenantId = d.TenantId
+            LEFT JOIN core.AppUser t ON t.Id = d.ToUserId AND t.TenantId = d.TenantId
+            WHERE d.IsDeleted = 0 AND (@all = 1 OR d.FromUserId = @UserId OR d.ToUserId = @UserId)
+            ORDER BY d.StartDate DESC, d.Id DESC;
             """, new { all, me.UserId })).ToList();
     }
 

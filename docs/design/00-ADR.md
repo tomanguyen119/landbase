@@ -845,3 +845,13 @@ quy trình phê duyệt (xem, tạo định nghĩa nhiều bước theo vai trò
   bắt đổi ở lần đăng nhập sau, thu hồi mọi phiên, xóa khóa tạm, audit; không tự đặt cho mình).
 - **Chưa bắt buộc** 2FA theo vai trò / cho quản trị viên – chính sách bắt buộc là quyết định của doanh nghiệp (BQ-158). Chưa có mã khôi phục dự phòng.
 **Hệ quả.** Thêm 4 cột (sinh lại baseline V002, chưa phát hành production); đảo ngược được (tắt 2FA / bỏ cột).
+
+## ADR-048 – Thông báo trong ứng dụng và ủy quyền duyệt trên web (Phase 3 sprint 41)
+**Bối cảnh.** API thông báo (`/me/notifications`) và ủy quyền duyệt (`/wf/delegations`) có từ sprint 3 nhưng chưa có màn hình; người dùng không thấy nhắc hạn duyệt
+và không tự ủy quyền được khi vắng mặt.
+**Quyết định.**
+- Chuông thông báo trên thanh đầu khung nội bộ: số chưa đọc, danh sách 30 mới nhất, mở là đánh dấu đã đọc, "đã đọc hết"; tải lại mỗi phút (chưa có đẩy thời gian thực).
+- Trang "Ủy quyền duyệt": chọn đồng nghiệp qua tra cứu mới `GET /api/v1/core/user-directory?q=` (chỉ người dùng **nội bộ đang hoạt động**, chỉ trả Id / tên đăng nhập /
+  họ tên, cần ≥ 2 ký tự, tối đa 20 – không lộ email/điện thoại); loại chứng từ, thời gian, lý do; danh sách kèm tên người; hủy ủy quyền. Người có
+  `wf.delegation.manage` xem của mọi người. Máy chủ vẫn kiểm tra người nhận có quyền duyệt cho từng việc.
+**Hệ quả.** Thêm một endpoint chỉ đọc + tên trong danh sách ủy quyền; đảo ngược được.

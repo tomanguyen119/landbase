@@ -1,4 +1,4 @@
-import { Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -14,6 +14,7 @@ export const navigation: NavGroup[] = [
       { to: '/app', label: 'nav.home', icon: LayoutDashboard, perms: [] },
       // Anyone may be named approver by a workflow definition; the list is empty otherwise.
       { to: '/app/approvals', label: 'nav.approvals', icon: CheckSquare, perms: [], keywords: 'duyet phe duyet hop thu' },
+      { to: '/app/delegations', label: 'nav.delegations', icon: UserCheck, perms: [], keywords: 'uy quyen duyet vang mat' },
     ],
   },
   {

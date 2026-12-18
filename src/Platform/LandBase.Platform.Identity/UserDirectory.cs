@@ -25,4 +25,22 @@ public sealed class UserDirectory(IDbSession db, IDataContextAccessor ctx) : Rep
             SELECT Id FROM core.AppUser
             WHERE TenantId = @TenantId AND IsDeleted = 0 AND IsTenantAdmin = 1 AND UserType = 'INTERNAL' AND Status = 'ACTIVE' AND IsLocked = 0;
             """, new { ctx.Current.TenantId })).ToList();
+
+    /// <summary>
+    /// Colleagues to pick from (e.g. as the delegate of one's approvals): active internal users whose name or user name contains the text,
+    /// at most 20, name only. Needs at least two characters so the whole staff list is never dumped.
+    /// </summary>
+    public async Task<IReadOnlyList<DirectoryUser>> SearchInternalAsync(string? text, CancellationToken ct = default)
+    {
+        text = text?.Trim();
+        if (text is null || text.Length < 2) return [];
+        var like = "%" + text.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal) + "%";
+        return (await QueryAsync<DirectoryUser>("""
+            SELECT TOP (20) Id, UserName, FullName, UserType, IsTenantAdmin, CAST(1 AS bit) AS IsActive
+            FROM core.AppUser
+            WHERE TenantId = @TenantId AND IsDeleted = 0 AND UserType = 'INTERNAL' AND Status = 'ACTIVE' AND IsLocked = 0
+              AND (FullName LIKE @like OR UserName LIKE @like)
+            ORDER BY FullName;
+            """, new { ctx.Current.TenantId, like })).ToList();
+    }
 }

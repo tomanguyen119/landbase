@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
 import { useAuthStore } from '../../platform/auth/authStore';
 import { logout } from '../../platform/auth/session';
+import { NotificationBell } from '../../domain-ui/NotificationBell';
 import { StepUpDialog } from '../../platform/auth/StepUpDialog';
 import { LegalEntitySwitcher } from '../../platform/legal-entity/LegalEntitySwitcher';
 import { useTheme } from '../../platform/theme';
@@ -34,6 +35,7 @@ export function InternalShell() {
         <LegalEntitySwitcher />
         <div className="ml-auto flex items-center gap-1">
           <AssistantPanel />
+          <NotificationBell />
           <button className="rounded p-1.5 hover:bg-white/10" aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>
             {mode === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
           </button>

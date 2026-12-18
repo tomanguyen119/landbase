@@ -59,3 +59,26 @@ export function documentLink(documentType: string, documentId: number): string |
       return null;
   }
 }
+
+/** Delegation of my approvals while away (ADR-011): who acts for me, for which document type (all when empty), between which dates. */
+export type Delegation = { id: number; fromUserId: number; toUserId: number; documentType: string | null; startDate: string; endDate: string; status: string;
+  reason: string | null; createdAt: string; fromName: string | null; toName: string | null };
+export type Colleague = { id: number; userName: string; fullName: string };
+
+export const useDelegations = (all: boolean) => useQuery({ queryKey: ['wf', 'delegations', all],
+  queryFn: ({ signal }) => http.get<Delegation[]>('/wf/delegations', all ? { box: 'all' } : undefined, signal) });
+export const useColleagues = (q: string) => useQuery({ queryKey: ['core', 'user-directory', q], enabled: q.trim().length >= 2,
+  queryFn: ({ signal }) => http.get<Colleague[]>('/core/user-directory', { q: q.trim() }, signal) });
+export const useWfDocumentTypes = () => useQuery({ queryKey: ['wf', 'document-types'],
+  queryFn: ({ signal }) => http.get<{ code: string; name: string }[]>('/wf/document-types', undefined, signal) });
+
+function useDelegationMutation<V>(fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ['wf', 'delegations'] }) });
+}
+export const useCreateDelegation = () => useDelegationMutation((v: { toUserId: number; documentType: string | null; startDate: string; endDate: string;
+  reason: string }) => http.post<{ id: number }>('/wf/delegations', v));
+export const useCancelDelegation = () => useDelegationMutation((id: number) => http.post(`/wf/delegations/${id}/cancel`, {}));
+
+/** Whether a delegation is in force on the given day (yyyy-mm-dd). */
+export const delegationInForce = (d: Delegation, today: string) => d.status === 'ACTIVE' && d.startDate <= today && today <= d.endDate;

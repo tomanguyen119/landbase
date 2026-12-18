@@ -89,7 +89,8 @@
     "adminRoles": "Vai trò & quyền",
     "adminLes": "Pháp nhân",
     "adminRules": "Quy tắc nghiệp vụ",
-    "adminWorkflows": "Quy trình phê duyệt"
+    "adminWorkflows": "Quy trình phê duyệt",
+    "delegations": "Ủy quyền duyệt"
   },
   "project": {
     "list": "Dự án",
@@ -2382,5 +2383,35 @@
     "reset": "Đặt lại 2FA",
     "resetConfirm": "Đặt lại xác thực hai bước của người dùng này? Mọi phiên đăng nhập của họ sẽ kết thúc.",
     "mfaCol": "2FA"
+  },
+  "notify": {
+    "title": "Thông báo",
+    "readAll": "Đánh dấu đã đọc hết",
+    "empty": "Chưa có thông báo.",
+    "error": "Không tải được thông báo."
+  },
+  "wf": {
+    "delegations": "Ủy quyền duyệt",
+    "newDelegation": "Ủy quyền mới",
+    "delegationHint": "Trong thời gian ủy quyền, việc duyệt mới của bạn chuyển cho đồng nghiệp – chỉ khi họ cũng có quyền duyệt loại chứng từ đó. Việc đã giao cho bạn vẫn ở lại.",
+    "delegateTo": "Người nhận ủy quyền",
+    "searchColleague": "Gõ ít nhất 2 ký tự tên đồng nghiệp",
+    "change": "Đổi",
+    "documentType": "Loại chứng từ",
+    "allDocumentTypes": "Mọi loại chứng từ",
+    "startDate": "Từ ngày",
+    "endDate": "Đến ngày",
+    "reason": "Lý do",
+    "delegate": "Ủy quyền",
+    "delegationList": "Danh sách ủy quyền",
+    "allPeople": "Xem của mọi người",
+    "noDelegations": "Chưa có ủy quyền.",
+    "from": "Người ủy quyền",
+    "period": "Thời gian",
+    "inForce": "Đang hiệu lực",
+    "expired": "Đã hết hạn",
+    "upcoming": "Sắp hiệu lực",
+    "cancelled": "Đã hủy",
+    "cancelDelegation": "Hủy ủy quyền"
   }
 }

@@ -20,7 +20,8 @@ public static class IdentityServiceCollectionExtensions
     /// <summary>Read-only user directory for hosts without sign-in (LandBase.Worker): no signing key needed.</summary>
     public static IServiceCollection AddLandBaseUserDirectory(this IServiceCollection services)
     {
-        services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<UserDirectory>();
+        services.AddScoped<IUserDirectory>(sp => sp.GetRequiredService<UserDirectory>());
         return services;
     }
 }
