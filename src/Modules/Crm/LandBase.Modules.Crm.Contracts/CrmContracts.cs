@@ -78,3 +78,12 @@ public interface ICustomerDirectory
     /// <summary>Links the customer to the project (idempotent), as CRM does when a lead converts.</summary>
     Task LinkProjectAsync(long customerId, long projectId, long legalEntityId, string reason, CancellationToken ct = default);
 }
+
+/// <summary>Lead counts of one marketing campaign (no personal data): all leads, still open, converted to customers, lost / unqualified / duplicate.</summary>
+public sealed record CampaignLeadStats(long CampaignId, int Leads, int Open, int Converted, int Closed);
+
+/// <summary>Aggregates of M08 leads for M07 (ADR-026). No permission check: the caller checks its own (the campaign's visibility).</summary>
+public interface ILeadStatistics
+{
+    Task<IReadOnlyDictionary<long, CampaignLeadStats>> ByCampaignAsync(IReadOnlyCollection<long> campaignIds, CancellationToken ct = default);
+}

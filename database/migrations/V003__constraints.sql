@@ -525,6 +525,7 @@ IF OBJECT_ID(N'crm.FK_crm_Lead_TenantId', N'F') IS NULL ALTER TABLE [crm].[Lead]
 IF OBJECT_ID(N'crm.FK_crm_Lead_LegalEntityId', N'F') IS NULL ALTER TABLE [crm].[Lead] ADD CONSTRAINT [FK_crm_Lead_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'crm.FK_crm_Lead_ProjectId', N'F') IS NULL ALTER TABLE [crm].[Lead] ADD CONSTRAINT [FK_crm_Lead_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
 IF OBJECT_ID(N'crm.FK_crm_Lead_CustomerId', N'F') IS NULL ALTER TABLE [crm].[Lead] ADD CONSTRAINT [FK_crm_Lead_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [crm].[Customer]([Id]);
+IF OBJECT_ID(N'crm.FK_crm_Lead_CampaignId', N'F') IS NULL ALTER TABLE [crm].[Lead] ADD CONSTRAINT [FK_crm_Lead_CampaignId] FOREIGN KEY ([CampaignId]) REFERENCES [mkt].[Campaign]([Id]);
 IF OBJECT_ID(N'crm.FK_crm_Lead_AssignedUserId', N'F') IS NULL ALTER TABLE [crm].[Lead] ADD CONSTRAINT [FK_crm_Lead_AssignedUserId] FOREIGN KEY ([AssignedUserId]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'crm.FK_crm_Lead_DuplicateOfLeadId', N'F') IS NULL ALTER TABLE [crm].[Lead] ADD CONSTRAINT [FK_crm_Lead_DuplicateOfLeadId] FOREIGN KEY ([DuplicateOfLeadId]) REFERENCES [crm].[Lead]([Id]);
 IF OBJECT_ID(N'crm.FK_crm_Lead_CreatedBy', N'F') IS NULL ALTER TABLE [crm].[Lead] ADD CONSTRAINT [FK_crm_Lead_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
@@ -535,6 +536,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_1' AND objec
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_2' AND object_id = OBJECT_ID(N'crm.Lead')) CREATE NONCLUSTERED INDEX [IX_crm_Lead_2] ON [crm].[Lead] ([TenantId], [EmailHash]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_3' AND object_id = OBJECT_ID(N'crm.Lead')) CREATE NONCLUSTERED INDEX [IX_crm_Lead_3] ON [crm].[Lead] ([TenantId], [LegalEntityId], [Status]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_4' AND object_id = OBJECT_ID(N'crm.Lead')) CREATE NONCLUSTERED INDEX [IX_crm_Lead_4] ON [crm].[Lead] ([AssignedUserId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_5' AND object_id = OBJECT_ID(N'crm.Lead')) CREATE NONCLUSTERED INDEX [IX_crm_Lead_5] ON [crm].[Lead] ([CampaignId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_LegalEntityId' AND object_id = OBJECT_ID(N'crm.Lead')) CREATE NONCLUSTERED INDEX [IX_crm_Lead_LegalEntityId] ON [crm].[Lead] ([LegalEntityId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_ProjectId' AND object_id = OBJECT_ID(N'crm.Lead')) CREATE NONCLUSTERED INDEX [IX_crm_Lead_ProjectId] ON [crm].[Lead] ([ProjectId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_Lead_CustomerId' AND object_id = OBJECT_ID(N'crm.Lead')) CREATE NONCLUSTERED INDEX [IX_crm_Lead_CustomerId] ON [crm].[Lead] ([CustomerId]);
@@ -799,6 +801,28 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_agy_DistributionAlloc
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_agy_DistributionAllocation_3' AND object_id = OBJECT_ID(N'agy.DistributionAllocation')) CREATE NONCLUSTERED INDEX [IX_agy_DistributionAllocation_3] ON [agy].[DistributionAllocation] ([SubdivisionId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_agy_DistributionAllocation_ProjectId' AND object_id = OBJECT_ID(N'agy.DistributionAllocation')) CREATE NONCLUSTERED INDEX [IX_agy_DistributionAllocation_ProjectId] ON [agy].[DistributionAllocation] ([ProjectId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_agy_DistributionAllocation_RevokedBy' AND object_id = OBJECT_ID(N'agy.DistributionAllocation')) CREATE NONCLUSTERED INDEX [IX_agy_DistributionAllocation_RevokedBy] ON [agy].[DistributionAllocation] ([RevokedBy]);
+GO
+IF OBJECT_ID(N'mkt.FK_mkt_Campaign_TenantId', N'F') IS NULL ALTER TABLE [mkt].[Campaign] ADD CONSTRAINT [FK_mkt_Campaign_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_Campaign_LegalEntityId', N'F') IS NULL ALTER TABLE [mkt].[Campaign] ADD CONSTRAINT [FK_mkt_Campaign_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_Campaign_ProjectId', N'F') IS NULL ALTER TABLE [mkt].[Campaign] ADD CONSTRAINT [FK_mkt_Campaign_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_Campaign_OwnerUserId', N'F') IS NULL ALTER TABLE [mkt].[Campaign] ADD CONSTRAINT [FK_mkt_Campaign_OwnerUserId] FOREIGN KEY ([OwnerUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_Campaign_CreatedBy', N'F') IS NULL ALTER TABLE [mkt].[Campaign] ADD CONSTRAINT [FK_mkt_Campaign_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_Campaign_UpdatedBy', N'F') IS NULL ALTER TABLE [mkt].[Campaign] ADD CONSTRAINT [FK_mkt_Campaign_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_mkt_Campaign_1' AND object_id = OBJECT_ID(N'mkt.Campaign')) CREATE UNIQUE NONCLUSTERED INDEX [UX_mkt_Campaign_1] ON [mkt].[Campaign] ([TenantId], [CampaignCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_mkt_Campaign_2' AND object_id = OBJECT_ID(N'mkt.Campaign')) CREATE UNIQUE NONCLUSTERED INDEX [UX_mkt_Campaign_2] ON [mkt].[Campaign] ([TenantId], [UtmCampaign]) WHERE UtmCampaign IS NOT NULL AND IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_Campaign_1' AND object_id = OBJECT_ID(N'mkt.Campaign')) CREATE NONCLUSTERED INDEX [IX_mkt_Campaign_1] ON [mkt].[Campaign] ([ProjectId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_Campaign_LegalEntityId' AND object_id = OBJECT_ID(N'mkt.Campaign')) CREATE NONCLUSTERED INDEX [IX_mkt_Campaign_LegalEntityId] ON [mkt].[Campaign] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_Campaign_OwnerUserId' AND object_id = OBJECT_ID(N'mkt.Campaign')) CREATE NONCLUSTERED INDEX [IX_mkt_Campaign_OwnerUserId] ON [mkt].[Campaign] ([OwnerUserId]);
+GO
+IF OBJECT_ID(N'mkt.FK_mkt_CampaignCost_TenantId', N'F') IS NULL ALTER TABLE [mkt].[CampaignCost] ADD CONSTRAINT [FK_mkt_CampaignCost_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_CampaignCost_CampaignId', N'F') IS NULL ALTER TABLE [mkt].[CampaignCost] ADD CONSTRAINT [FK_mkt_CampaignCost_CampaignId] FOREIGN KEY ([CampaignId]) REFERENCES [mkt].[Campaign]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_CampaignCost_DocumentId', N'F') IS NULL ALTER TABLE [mkt].[CampaignCost] ADD CONSTRAINT [FK_mkt_CampaignCost_DocumentId] FOREIGN KEY ([DocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_CampaignCost_VoidedBy', N'F') IS NULL ALTER TABLE [mkt].[CampaignCost] ADD CONSTRAINT [FK_mkt_CampaignCost_VoidedBy] FOREIGN KEY ([VoidedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_CampaignCost_CreatedBy', N'F') IS NULL ALTER TABLE [mkt].[CampaignCost] ADD CONSTRAINT [FK_mkt_CampaignCost_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'mkt.FK_mkt_CampaignCost_UpdatedBy', N'F') IS NULL ALTER TABLE [mkt].[CampaignCost] ADD CONSTRAINT [FK_mkt_CampaignCost_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_CampaignCost_1' AND object_id = OBJECT_ID(N'mkt.CampaignCost')) CREATE NONCLUSTERED INDEX [IX_mkt_CampaignCost_1] ON [mkt].[CampaignCost] ([CampaignId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_CampaignCost_DocumentId' AND object_id = OBJECT_ID(N'mkt.CampaignCost')) CREATE NONCLUSTERED INDEX [IX_mkt_CampaignCost_DocumentId] ON [mkt].[CampaignCost] ([DocumentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_CampaignCost_VoidedBy' AND object_id = OBJECT_ID(N'mkt.CampaignCost')) CREATE NONCLUSTERED INDEX [IX_mkt_CampaignCost_VoidedBy] ON [mkt].[CampaignCost] ([VoidedBy]);
 GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);

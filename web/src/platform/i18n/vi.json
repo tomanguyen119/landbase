@@ -62,8 +62,9 @@
     "receivables": "Công nợ theo đợt",
     "handoverGroup": "Bàn giao",
     "handoverPlans": "Kế hoạch bàn giao",
-    "agencyGroup": "Phân phối",
-    "agency": "Đại lý & HĐ phân phối"
+    "agencyGroup": "Phân phối & marketing",
+    "agency": "Đại lý & HĐ phân phối",
+    "campaigns": "Chiến dịch marketing"
   },
   "project": {
     "list": "Dự án",
@@ -798,7 +799,9 @@
         "QUALIFIED": "Đủ điều kiện",
         "UNQUALIFIED": "Không phù hợp",
         "LOST": "Đánh dấu mất"
-      }
+      },
+      "campaign": "Chiến dịch (gắn khi tạo, không đổi sau)",
+      "noCampaign": "— Không thuộc chiến dịch —"
     },
     "activity": {
       "title": "Hoạt động",
@@ -1569,6 +1572,76 @@
       "AS_OF": "Tại thời điểm",
       "PERIOD": "Trong kỳ",
       "FORMULA": "Tỷ lệ trong kỳ"
+    }
+  },
+  "mkt": {
+    "title": "Chiến dịch marketing",
+    "create": "Tạo chiến dịch",
+    "hint": "Chi phí ghi theo hóa đơn / xác nhận nhà cung cấp là số quản trị, không phải bút toán kế toán. Lead gắn chiến dịch khi tạo.",
+    "search": "Tìm mã, tên, UTM",
+    "statusLabel": "Trạng thái",
+    "allStatuses": "Mọi trạng thái",
+    "channel": "Kênh",
+    "allChannels": "Mọi kênh",
+    "empty": "Chưa có chiến dịch.",
+    "code": "Mã chiến dịch",
+    "name": "Tên chiến dịch",
+    "period": "Thời gian",
+    "cost": "Chi phí đã ghi",
+    "leads": "Lead",
+    "openLeads": "Lead đang mở",
+    "converted": "Đã chuyển đổi",
+    "cpl": "Chi phí / lead",
+    "cpa": "Chi phí / chuyển đổi",
+    "budget": "Ngân sách kế hoạch",
+    "budgetUsed": "Đã dùng ngân sách",
+    "utm": "Mã UTM campaign",
+    "project": "Dự án",
+    "noProject": "— Toàn pháp nhân —",
+    "start": "Ngày bắt đầu",
+    "end": "Ngày kết thúc",
+    "note": "Ghi chú",
+    "budgetHint": "Ngân sách chỉ để theo dõi; duyệt ngân sách và chi trả theo quy trình tài chính (BQ-129).",
+    "reasonAsk": "Lý do (tối thiểu 5 ký tự):",
+    "reason": "Lý do",
+    "figuresHint": "Chi phí / lead = chi phí đã ghi (trừ dòng đã hủy) / số lead gắn chiến dịch. Không gồm chi phí chưa ghi nhận.",
+    "costs": "Chi phí đã ghi nhận",
+    "noCosts": "Chưa ghi chi phí.",
+    "costDate": "Ngày chi phí",
+    "description": "Nội dung",
+    "vendor": "Nhà cung cấp",
+    "amount": "Số tiền (VND)",
+    "addCost": "Ghi chi phí",
+    "voidCost": "Hủy dòng",
+    "act": {
+      "activate": "Chạy chiến dịch",
+      "pause": "Tạm dừng",
+      "resume": "Chạy lại",
+      "end": "Kết thúc",
+      "cancel": "Hủy"
+    },
+    "status": {
+      "DRAFT": "Nháp",
+      "ACTIVE": "Đang chạy",
+      "PAUSED": "Tạm dừng",
+      "ENDED": "Đã kết thúc",
+      "CANCELLED": "Đã hủy",
+      "RECORDED": "Đã ghi",
+      "VOIDED": "Đã hủy"
+    },
+    "channelValue": {
+      "WEBSITE": "Website",
+      "FACEBOOK": "Facebook",
+      "ZALO": "Zalo",
+      "GOOGLE": "Google",
+      "TIKTOK": "TikTok",
+      "EVENT": "Sự kiện",
+      "REFERRAL": "Giới thiệu",
+      "AGENCY": "Đại lý",
+      "WALK_IN": "Khách vãng lai",
+      "HOTLINE": "Hotline",
+      "IMPORT": "Nhập file",
+      "OTHER": "Khác"
     }
   }
 }

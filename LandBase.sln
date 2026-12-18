@@ -111,6 +111,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Reporting.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Reporting", "src\Modules\Reporting\LandBase.Modules.Reporting\LandBase.Modules.Reporting.csproj", "{F510EAEB-F479-414F-B97B-BBBA95096656}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Marketing", "Marketing", "{45AD8E5D-46F8-4296-B554-356C627CB6A2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Marketing.Contracts", "src\Modules\Marketing\LandBase.Modules.Marketing.Contracts\LandBase.Modules.Marketing.Contracts.csproj", "{791440C2-8E08-491F-9EA9-8E7BF35AA01E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Marketing", "src\Modules\Marketing\LandBase.Modules.Marketing\LandBase.Modules.Marketing.csproj", "{0B63393C-7A0A-475D-8788-5762AA5D44FE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -280,6 +286,14 @@ Global
 		{F510EAEB-F479-414F-B97B-BBBA95096656}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F510EAEB-F479-414F-B97B-BBBA95096656}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F510EAEB-F479-414F-B97B-BBBA95096656}.Release|Any CPU.Build.0 = Release|Any CPU
+		{791440C2-8E08-491F-9EA9-8E7BF35AA01E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{791440C2-8E08-491F-9EA9-8E7BF35AA01E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{791440C2-8E08-491F-9EA9-8E7BF35AA01E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{791440C2-8E08-491F-9EA9-8E7BF35AA01E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0B63393C-7A0A-475D-8788-5762AA5D44FE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0B63393C-7A0A-475D-8788-5762AA5D44FE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0B63393C-7A0A-475D-8788-5762AA5D44FE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0B63393C-7A0A-475D-8788-5762AA5D44FE}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{3ED166B1-E733-4771-96EA-3E64A02E9394} = {36A2690E-0BE3-41F6-83B8-F7718FCCD421}
@@ -330,5 +344,8 @@ Global
 		{80268E47-46A5-44F8-9641-6EE9F6E272C1} = {F489317B-BD61-42F1-A0EF-43E5C7767BC7}
 		{7F97CBC4-7B99-4880-A8B7-6FAFECD72A9A} = {C898652E-374A-416A-8707-7D5A7825739B}
 		{F510EAEB-F479-414F-B97B-BBBA95096656} = {C898652E-374A-416A-8707-7D5A7825739B}
+		{45AD8E5D-46F8-4296-B554-356C627CB6A2} = {0153CFE1-D0D4-4C5B-AD66-120F31E3D60E}
+		{791440C2-8E08-491F-9EA9-8E7BF35AA01E} = {45AD8E5D-46F8-4296-B554-356C627CB6A2}
+		{0B63393C-7A0A-475D-8788-5762AA5D44FE} = {45AD8E5D-46F8-4296-B554-356C627CB6A2}
 	EndGlobalSection
 EndGlobal

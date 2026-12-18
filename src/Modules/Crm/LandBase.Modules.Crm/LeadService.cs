@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LandBase.Modules.Crm.Contracts;
+using LandBase.Modules.Marketing.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -10,7 +11,7 @@ namespace LandBase.Modules.Crm;
 
 /// <param name="AllowDuplicate">Create although an open lead of the same project has the same phone / e-mail; the pair is recorded for review.</param>
 public sealed record LeadRequest(long? LegalEntityId, long? ProjectId, string? FullName, string? Phone, string? Email, string? SourceChannel,
-    JsonElement? Interest, JsonElement? Utm, string? Note, string? ExternalSource, string? ExternalRef, bool? AllowDuplicate);
+    JsonElement? Interest, JsonElement? Utm, string? Note, string? ExternalSource, string? ExternalRef, bool? AllowDuplicate, long? CampaignId = null);
 public sealed record LeadUpdateRequest(string? FullName, JsonElement? Interest, string? Note, string? RowVersion);
 public sealed record LeadAssignRequest(long? AssignedUserId, string? RowVersion);
 public sealed record LeadStatusRequest(string? Status, string? Reason, string? RowVersion);
@@ -19,7 +20,7 @@ public sealed record LeadDuplicateRequest(long? DuplicateOfLeadId, string? RowVe
 public sealed record LeadConvertRequest(long? CustomerId, CreateCustomerRequest? Customer, bool? CreateOpportunity, decimal? ExpectedValue,
     DateOnly? ExpectedCloseDate, string? RowVersion);
 public sealed record LeadListQuery(long? ProjectId, string? Status, string? SourceChannel, long? AssignedUserId, string? Search, string? Phone,
-    int Page = 1, int PageSize = 50);
+    int Page = 1, int PageSize = 50, long? CampaignId = null);
 public sealed record ActivityRequest(long? LeadId, long? CustomerId, long? OpportunityId, string? ActivityType, string? Subject, string? Content,
     DateTime? DueAt, bool? Done, string? OutcomeCode);
 
@@ -30,7 +31,7 @@ public sealed record ActivityDto(long Id, long? CustomerId, long? LeadId, long? 
 public sealed record LeadDto(long Id, string LeadCode, long LegalEntityId, long? ProjectId, long? CustomerId, string FullName, string? PhoneMasked,
     string? EmailMasked, string SourceChannel, JsonElement? Interest, JsonElement? Utm, string? Note, string Status, string? StatusReason,
     long? DuplicateOfLeadId, long? AssignedUserId, DateTime? AssignedAt, DateTime? FirstContactDueAt, DateTime? FirstContactedAt, bool IsOverdue,
-    string? ExternalSource, string? ExternalRef, DateTime CreatedAt, string RowVersion, IReadOnlyList<ActivityDto> Activities);
+    string? ExternalSource, string? ExternalRef, DateTime CreatedAt, string RowVersion, IReadOnlyList<ActivityDto> Activities, long? CampaignId = null);
 public sealed record LeadConvertResult(long LeadId, long CustomerId, long? OpportunityId);
 public sealed record OpportunityDto(long Id, string OpportunityCode, long CustomerId, long ProjectId, long? LeadId, long OwnerUserId, string Stage,
     decimal? ExpectedValue, DateOnly? ExpectedCloseDate, DateTime CreatedAt);
@@ -44,7 +45,7 @@ public sealed record DuplicateCandidateDto(long Id, string EntityType, long Left
 /// (BQ-30), duplicates are flagged for a person.
 /// </summary>
 public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IProjectAccess access,
-    IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock)
+    IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock, IMarketingDirectory marketing)
     : RepositoryBase(db)
 {
     public const string Entity = "crm.Lead";
@@ -77,14 +78,14 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var p = new
         {
             projectId = q.ProjectId, status = q.Status?.Trim().ToUpperInvariant() is { Length: > 0 } s ? s : null,
-            source = Input.OptionalOneOf(q.SourceChannel, "sourceChannel", SourceChannels), assigned = q.AssignedUserId, search = Like(q.Search), phoneHash,
+            source = Input.OptionalOneOf(q.SourceChannel, "sourceChannel", SourceChannels), campaignId = q.CampaignId, assigned = q.AssignedUserId, search = Like(q.Search), phoneHash,
             all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), now = clock.UtcNow, skip = (page - 1) * size, size,
         };
         const string where = """
             FROM crm.Lead l
             WHERE l.IsDeleted = 0 AND (l.ProjectId IS NULL OR @all = 1 OR l.ProjectId IN @projectIds)
               AND (@projectId IS NULL OR l.ProjectId = @projectId) AND (@status IS NULL OR l.Status = @status)
-              AND (@source IS NULL OR l.SourceChannel = @source) AND (@assigned IS NULL OR l.AssignedUserId = @assigned)
+              AND (@source IS NULL OR l.SourceChannel = @source) AND (@campaignId IS NULL OR l.CampaignId = @campaignId) AND (@assigned IS NULL OR l.AssignedUserId = @assigned)
               AND (@search IS NULL OR l.FullName LIKE @search OR l.LeadCode LIKE @search) AND (@phoneHash IS NULL OR l.PhoneHash = @phoneHash)
             """;
         var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) {where};", p);
@@ -136,6 +137,12 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var interest = Input.Json(r.Interest, "interest");
         var utm = Input.Json(r.Utm, "utm", 2000);
         var note = Input.Optional(r.Note, "note", 2000);
+        if (r.CampaignId is { } campaignId)
+        {
+            // ADR-026: attribution is fixed at creation; the campaign must have run and belong to the lead's legal entity / project.
+            var check = await marketing.CheckLeadCampaignAsync(campaignId, le, r.ProjectId, ct);
+            if (!check.Allowed) throw ValidationException.For("campaignId", check.Message ?? "Chiến dịch không hợp lệ.");
+        }
 
         if (extSource is not null && await FirstAsync<long?>("SELECT Id FROM crm.Lead WHERE ExternalSource = @extSource AND ExternalRef = @extRef;",
                 new { extSource, extRef }) is { } existing)
@@ -164,17 +171,21 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
             {
                 newId = await ScalarAsync<long>("""
                     INSERT INTO crm.Lead (TenantId, LegalEntityId, LeadCode, ProjectId, FullName, PhoneEnc, PhoneHash, PhoneMasked, EmailEnc, EmailHash,
-                        EmailMasked, FirstContactDueAt, SourceChannel, UtmJson, InterestJson, ExternalSource, ExternalRef, Note, CreatedBy)
-                    OUTPUT inserted.Id
+                        EmailMasked, FirstContactDueAt, SourceChannel, CampaignId, UtmJson, InterestJson, ExternalSource, ExternalRef, Note, CreatedBy)
                     VALUES (@TenantId, @le, @code, @ProjectId, @name, @phoneEnc, @phoneHash, @phoneMasked, @emailEnc, @emailHash, @emailMasked, @due,
-                        @source, @utm, @interest, @extSource, @extRef, @note, @UserId);
-                    """, new { me.TenantId, le, code = $"LD{no:00000000}", r.ProjectId, name, phoneEnc = phone?.Enc, phoneHash = phone?.Hash,
+                        @source, @CampaignId, @utm, @interest, @extSource, @extRef, @note, @UserId);
+                    SELECT CAST(SCOPE_IDENTITY() AS bigint);
+                    """, new { me.TenantId, le, code = $"LD{no:00000000}", r.ProjectId, r.CampaignId, name, phoneEnc = phone?.Enc, phoneHash = phone?.Hash,
                         phoneMasked = phone?.Masked, emailEnc = email?.Enc, emailHash = email?.Hash, emailMasked = email?.Masked, due, source, utm, interest,
                         extSource, extRef, note, me.UserId });
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
                 throw new ConflictException("Lead với mã ngoài này đã được nhập.", "CONFLICT");
+            }
+            catch (SqlException e) when (e.Number == 51132)
+            {
+                throw ValidationException.For("campaignId", "Chiến dịch không còn hợp lệ cho pháp nhân / dự án của lead.");
             }
             foreach (var other in dupes)
                 await ExecAsync("""
@@ -183,7 +194,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                     """, new { me.TenantId, other, newId, keys = phone is not null ? "PHONE" : "EMAIL", me.UserId });
             if (sla is not null)
                 await rules.RecordEvaluationAsync(sla, Entity, newId, "{}", JsonSerializer.Serialize(new { firstContactDueAt = due }), ct);
-            await audit.WriteAsync("CREATE", Entity, newId, after: new { name, r.ProjectId, source, phone = phone?.Masked, email = email?.Masked, extSource, extRef },
+            await audit.WriteAsync("CREATE", Entity, newId, after: new { name, r.ProjectId, source, r.CampaignId, phone = phone?.Masked, email = email?.Masked, extSource, extRef },
                 legalEntityId: le, ct: ct);
             return newId;
         }, ct: ct);
@@ -497,7 +508,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var l = await FirstAsync<LeadRow>("""
             SELECT Id, LeadCode, LegalEntityId, ProjectId, CustomerId, FullName, PhoneEnc, PhoneMasked, EmailEnc, EmailMasked, SourceChannel, InterestJson,
                    UtmJson, Note, Status, StatusReason, DuplicateOfLeadId, AssignedUserId, AssignedAt, FirstContactDueAt, FirstContactedAt, ExternalSource,
-                   ExternalRef, CreatedAt, RowVersion
+                   ExternalRef, CreatedAt, RowVersion, CampaignId
             FROM crm.Lead WHERE Id = @id AND IsDeleted = 0;
             """, new { id });
         if (l is null || l.ProjectId is { } pid && !(await access.ForPermissionAsync(permission, ct)).Allows(pid)) throw new NotFoundException("Lead", id);
@@ -535,11 +546,12 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         public string? ExternalRef { get; init; }
         public DateTime CreatedAt { get; init; }
         public byte[] RowVersion { get; init; } = [];
+        public long? CampaignId { get; init; }
 
         public LeadDto ToDto(DateTime now, IReadOnlyList<ActivityDto> activities) => new(Id, LeadCode, LegalEntityId, ProjectId, CustomerId, FullName,
             PhoneMasked, EmailMasked, SourceChannel, Parse(InterestJson), Parse(UtmJson), Note, Status, StatusReason, DuplicateOfLeadId, AssignedUserId,
             AssignedAt, FirstContactDueAt, FirstContactedAt, Status == "NEW" && FirstContactedAt is null && FirstContactDueAt < now, ExternalSource,
-            ExternalRef, CreatedAt, Convert.ToBase64String(RowVersion), activities);
+            ExternalRef, CreatedAt, Convert.ToBase64String(RowVersion), activities, CampaignId);
 
         private static JsonElement? Parse(string? json) => json is null ? null : JsonDocument.Parse(json).RootElement.Clone();
     }

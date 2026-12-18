@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 103 bảng · 543 khóa ngoại · 374 unique/index · 469 CHECK · 96 bảng có RLS
+**Tổng quan:** 105 bảng · 556 khóa ngoại · 383 unique/index · 477 CHECK · 98 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1662,7 +1662,7 @@ Khách tiềm năng; nhập idempotent theo (ExternalSource, ExternalRef); SĐT/
 | FirstContactDueAt | datetime2(3) | ✓ |  |  |
 | FirstContactedAt | datetime2(3) | ✓ |  |  |
 | SourceChannel | nvarchar(30) |  |  | WEBSITE · FACEBOOK · ZALO · GOOGLE · TIKTOK · EVENT · REFERRAL · AGENCY · WALK_IN · HOTLINE · IMPORT · OTHER |
-| CampaignId | bigint | ✓ |  |  |
+| CampaignId | bigint | ✓ |  | → `mkt.Campaign` |
 | AgencyPartnerId | bigint | ✓ |  |  |
 | UtmJson | nvarchar(max) | ✓ |  | JSON |
 | InterestJson | nvarchar(max) | ✓ |  | JSON |
@@ -2319,6 +2319,64 @@ Phân giỏ: căn hoặc phân khu giao cho HĐ phân phối; độc quyền th�
 | RowVersion | rowversion |  |  |  |
 
 **Check:** `(SubdivisionId IS NULL AND PropertyId IS NOT NULL) OR (SubdivisionId IS NOT NULL AND PropertyId IS NULL)`; `ValidTo IS NULL OR ValidTo >= ValidFrom`; `Status <> 'REVOKED' OR (RevokedBy IS NOT NULL AND RevokedAt IS NOT NULL AND RevokeReason IS NOT NULL)`
+
+## `mkt` – Marketing (lát cắt 1): chiến dịch theo pháp nhân / dự án, chi phí ghi nhận (số quản trị, không phải bút toán), lead gắn chiến dịch, chỉ số lead / chi phí trên lead (ADR-026) (đợt E4)
+
+### `mkt.Campaign` <sub>biz</sub>
+Chiến dịch marketing; ngân sách kế hoạch chỉ để theo dõi. Lead chỉ gắn được vào chiến dịch đã chạy (ACTIVE/PAUSED/ENDED). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| CampaignCode | nvarchar(50) |  |  |  |
+| CampaignName | nvarchar(255) |  |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| Channel | nvarchar(30) |  |  | WEBSITE · FACEBOOK · ZALO · GOOGLE · TIKTOK · EVENT · REFERRAL · AGENCY · WALK_IN · HOTLINE · IMPORT · OTHER |
+| UtmCampaign | nvarchar(50) | ✓ |  |  |
+| StartDate | date |  |  |  |
+| EndDate | date | ✓ |  |  |
+| PlannedBudget | decimal(19,4) | ✓ |  |  |
+| OwnerUserId | bigint |  |  | → `core.AppUser` |
+| Note | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · ACTIVE · PAUSED · ENDED · CANCELLED |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, CampaignCode); (TenantId, UtmCampaign) WHERE UtmCampaign IS NOT NULL AND IsDeleted = 0
+
+**Check:** `EndDate IS NULL OR EndDate >= StartDate`; `PlannedBudget IS NULL OR PlannedBudget >= 0`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `mkt.CampaignCost` <sub>line</sub>
+Chi phí chiến dịch đã phát sinh (theo hóa đơn / xác nhận NCC); ghi nhận để quản trị, hủy thay vì sửa/xóa. Không tạo bút toán (BQ-130). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CampaignId | bigint |  |  | → `mkt.Campaign` |
+| CostDate | date |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| Description | nvarchar(500) |  |  |  |
+| VendorName | nvarchar(255) | ✓ |  |  |
+| DocumentId | bigint | ✓ |  | → `doc.Document` |
+| Status | nvarchar(30) |  | 'RECORDED' | RECORDED · VOIDED |
+| VoidedBy | bigint | ✓ |  | → `core.AppUser` |
+| VoidedAt | datetime2(3) | ✓ |  |  |
+| VoidReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `Amount > 0`; `Status <> 'VOIDED' OR (VoidedBy IS NOT NULL AND VoidedAt IS NOT NULL AND VoidReason IS NOT NULL)`
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

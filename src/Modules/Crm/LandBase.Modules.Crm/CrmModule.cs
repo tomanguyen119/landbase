@@ -51,6 +51,7 @@ public static class CrmModule
         services.AddScoped<CustomerService>();
         services.AddScoped<LeadService>();
         services.AddScoped<ICustomerDirectory, CustomerDirectory>();
+        services.AddScoped<ILeadStatistics, LeadStatistics>();
         return services;
     }
 }

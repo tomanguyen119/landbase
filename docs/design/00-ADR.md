@@ -556,3 +556,23 @@ không cần bảng mới – mọi số đều tính được từ dữ liệu 
   số liệu kế toán.
 **Chưa làm.** Báo cáo chi tiết / xuất Excel, so sánh kế hoạch, ngưỡng cảnh báo, biểu đồ xu hướng, ảnh chụp số liệu theo kỳ, AI tóm tắt.
 **Hệ quả.** Không thay đổi dữ liệu hay hành vi module khác; xóa schema `rpt` là đảo ngược hoàn toàn. Đổi cấu trúc bảng nguồn phải sửa view.
+
+## ADR-026 – M07 marketing lát 1: chiến dịch, chi phí ghi nhận (không bút toán), lead gắn chiến dịch khi tạo (Phase 3 sprint 19)
+**Bối cảnh.** `crm.Lead.CampaignId` có từ lát CRM nhưng là cột rời, chưa có danh mục chiến dịch; ban MKT cần biết lead và chi phí theo chiến
+dịch (CPL/CPA). Khảo sát CSDL: chưa có bảng chiến dịch/chi phí marketing → tạo schema `mkt` mới, không trùng.
+**Quyết định.**
+- `mkt.Campaign` (biz, RLS theo pháp nhân; tùy chọn một dự án → áp phạm vi dự án): DRAFT → ACTIVE ⇄ PAUSED → ENDED, DRAFT → CANCELLED (trigger
+  51130); kênh và ngày bắt đầu khóa sau DRAFT; mã chiến dịch và mã UTM duy nhất. **Ngân sách kế hoạch chỉ để theo dõi**, không duyệt/chặn (BQ-129).
+- `mkt.CampaignCost` (line): chi phí ghi theo hóa đơn / xác nhận NCC, số VND dương, không ngày tương lai; chỉ ghi khi chiến dịch đã chạy và chỉ
+  **hủy có lý do**, không sửa/xóa (trigger 51131 + DENY cột). **Không tạo bút toán**: kế toán hạch toán chi phí bán hàng ở M17 (BQ-130).
+- Gắn lead: CRM nhận `campaignId` khi tạo lead, kiểm qua contract `IMarketingDirectory` (chiến dịch ACTIVE/PAUSED/ENDED, cùng pháp nhân, cùng
+  dự án nếu cả hai có dự án) và trigger `crm.TR_Lead_Campaign` (51132); **không đổi sau khi tạo** (DENY UPDATE cột – first-touch, BQ-131). Lead
+  đến muộn sau khi chiến dịch kết thúc vẫn gắn được.
+- Chỉ số: M07 lấy số lead theo chiến dịch qua contract `ILeadStatistics` của CRM (chỉ đếm, không dữ liệu cá nhân); chi phí/lead, chi phí/
+  chuyển đổi, tỷ lệ chuyển đổi, % ngân sách tính từ chi phí đã ghi (trừ dòng hủy); mẫu số 0 → không có giá trị.
+- Quyền `mkt.campaign.view` / `mkt.campaign.manage` / `mkt.cost.manage`. Web: danh sách + chi tiết chiến dịch; form tạo lead có chọn chiến dịch
+  (đặt sẵn kênh theo chiến dịch) khi người dùng có quyền xem chiến dịch.
+**Chưa làm.** Nhập lead tự động theo UTM từ form/website, ngân sách theo kỳ, đối soát hóa đơn NCC, AI gợi ý phân bổ ngân sách, KPI marketing trên
+bảng điều hành.
+**Hệ quả.** Lead cũ không đổi (CampaignId null). Thêm FK/chỉ mục trên `crm.Lead.CampaignId`; LeadService chuyển sang `SCOPE_IDENTITY()` vì bảng có
+trigger INSERT. Đảo ngược được: schema mới, thay đổi CRM chỉ thêm trường tùy chọn.

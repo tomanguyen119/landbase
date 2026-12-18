@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\LandBase.Modules.Crm.Contracts\LandBase.Modules.Crm.Contracts.csproj" />
     <ProjectReference Include="..\..\Project\LandBase.Modules.Project.Contracts\LandBase.Modules.Project.Contracts.csproj" />
+    <ProjectReference Include="..\..\Marketing\LandBase.Modules.Marketing.Contracts\LandBase.Modules.Marketing.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
   </ItemGroup>
   <ItemGroup>

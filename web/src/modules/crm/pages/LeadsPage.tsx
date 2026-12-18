@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { SOURCE_CHANNELS, useCreateLead, useLeads, useProjectOptions } from '../api';
+import { SOURCE_CHANNELS, useCampaignOptions, useCreateLead, useLeads, useProjectOptions } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
 
 const STATUSES = ['NEW', 'CONTACTING', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED', 'DUPLICATE', 'LOST'] as const;
@@ -15,7 +15,10 @@ function CreateLeadDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const projects = useProjectOptions();
   const m = useCreateLead();
-  const [f, setF] = useState({ projectId: '', fullName: '', phone: '', email: '', sourceChannel: 'WEBSITE', note: '' });
+  const canCampaigns = useCan('mkt.campaign.view');
+  const campaigns = useCampaignOptions(canCampaigns);
+  const [f, setF] = useState({ projectId: '', fullName: '', phone: '', email: '', sourceChannel: 'WEBSITE', note: '', campaignId: '' });
+  const campaignChoices = (campaigns.data ?? []).filter((c) => c.projectId == null || !f.projectId || String(c.projectId) === f.projectId);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const candidates = duplicateCandidates(m.error);
   return (
@@ -28,6 +31,7 @@ function CreateLeadDialog({ onClose }: { onClose: () => void }) {
           m.mutate({
             projectId: f.projectId ? Number(f.projectId) : null, fullName: f.fullName.trim(), phone: f.phone.trim() || undefined,
             email: f.email.trim() || undefined, sourceChannel: f.sourceChannel, note: f.note.trim() || undefined, allowDuplicate,
+            campaignId: f.campaignId ? Number(f.campaignId) : undefined,
           }, { onSuccess: (l) => navigate(`/app/leads/${l.id}`) });
         }}
       >
@@ -42,6 +46,18 @@ function CreateLeadDialog({ onClose }: { onClose: () => void }) {
         </label>
         <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required maxLength={255} />
         <Select label={t('crm.lead.source')} value={f.sourceChannel} onChange={(v) => setF({ ...f, sourceChannel: v })} options={SOURCE_CHANNELS} t={t} prefix="crm.source" />
+        {canCampaigns && (
+          <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
+            {t('crm.lead.campaign')}
+            <select className={inputCls} value={f.campaignId} onChange={(e) => {
+              const c = campaignChoices.find((x) => String(x.id) === e.target.value);
+              setF({ ...f, campaignId: e.target.value, sourceChannel: c?.channel ?? f.sourceChannel });
+            }}>
+              <option value="">{t('crm.lead.noCampaign')}</option>
+              {campaignChoices.map((c) => <option key={c.id} value={c.id}>{c.campaignCode} · {c.campaignName}</option>)}
+            </select>
+          </label>
+        )}
         <Field label={t('crm.customer.phone')} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} inputMode="tel" />
         <Field label={t('crm.customer.email')} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">

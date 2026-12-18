@@ -43,7 +43,8 @@ export type Lead = LeadListItem & {
   customerId: number | null; interest: unknown; note: string | null; statusReason: string | null; duplicateOfLeadId: number | null; assignedAt: string | null;
   firstContactedAt: string | null; externalSource: string | null; externalRef: string | null; rowVersion: string; activities: Activity[];
 };
-export type CreateLead = { projectId?: number | null; fullName: string; phone?: string; email?: string; sourceChannel: string; note?: string; allowDuplicate?: boolean };
+export type CreateLead = { projectId?: number | null; fullName: string; phone?: string; email?: string; sourceChannel: string; note?: string; allowDuplicate?: boolean;
+  campaignId?: number };
 
 export const SOURCE_CHANNELS = ['WEBSITE', 'FACEBOOK', 'ZALO', 'GOOGLE', 'TIKTOK', 'EVENT', 'REFERRAL', 'AGENCY', 'WALK_IN', 'HOTLINE', 'OTHER'] as const;
 export const ACTIVITY_TYPES = ['CALL', 'MEETING', 'SITE_VISIT', 'ZALO', 'EMAIL', 'SMS', 'NOTE', 'TASK'] as const;
@@ -56,6 +57,15 @@ export const LEAD_NEXT: Record<string, string[]> = {
 const useLe = () => useLegalEntityStore((s) => s.current);
 
 // Projects are read through the prj API (08 §8.1: a module never imports another module's code).
+export type CampaignOption = { id: number; campaignCode: string; campaignName: string; projectId: number | null; channel: string };
+/** Running campaigns a new lead may be attributed to (ADR-026); only asked for when the user can see campaigns. */
+export function useCampaignOptions(enabled: boolean) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['crm', 'campaign-options', le], enabled,
+    queryFn: ({ signal }) => http.get<Paged<CampaignOption>>('/mkt/campaigns', { status: 'ACTIVE', pageSize: 200 }, signal).then((r) => r.items),
+  });
+}
 export function useProjectOptions() {
   const le = useLe();
   return useQuery({

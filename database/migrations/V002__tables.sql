@@ -2270,6 +2270,60 @@ CREATE TABLE [agy].[DistributionAllocation] (
     CONSTRAINT [CK_agy_DistributionAllocation_3] CHECK (Status <> 'REVOKED' OR (RevokedBy IS NOT NULL AND RevokedAt IS NOT NULL AND RevokeReason IS NOT NULL))
 );
 GO
+IF OBJECT_ID(N'mkt.Campaign', N'U') IS NULL
+CREATE TABLE [mkt].[Campaign] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_mkt_Campaign] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [CampaignCode] nvarchar(50) NOT NULL,
+    [CampaignName] nvarchar(255) NOT NULL,
+    [ProjectId] bigint NULL,
+    [Channel] nvarchar(30) NOT NULL,
+    [UtmCampaign] nvarchar(50) NULL,
+    [StartDate] date NOT NULL,
+    [EndDate] date NULL,
+    [PlannedBudget] decimal(19,4) NULL,
+    [OwnerUserId] bigint NOT NULL,
+    [Note] nvarchar(2000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_mkt_Campaign_Status] DEFAULT ('DRAFT'),
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_mkt_Campaign_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_mkt_Campaign_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_mkt_Campaign_Channel] CHECK ([Channel] IN (N'WEBSITE', N'FACEBOOK', N'ZALO', N'GOOGLE', N'TIKTOK', N'EVENT', N'REFERRAL', N'AGENCY', N'WALK_IN', N'HOTLINE', N'IMPORT', N'OTHER')),
+    CONSTRAINT [CK_mkt_Campaign_Status] CHECK ([Status] IN (N'DRAFT', N'ACTIVE', N'PAUSED', N'ENDED', N'CANCELLED')),
+    CONSTRAINT [CK_mkt_Campaign_1] CHECK (EndDate IS NULL OR EndDate >= StartDate),
+    CONSTRAINT [CK_mkt_Campaign_2] CHECK (PlannedBudget IS NULL OR PlannedBudget >= 0),
+    CONSTRAINT [CK_mkt_Campaign_3] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'mkt.CampaignCost', N'U') IS NULL
+CREATE TABLE [mkt].[CampaignCost] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_mkt_CampaignCost] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CampaignId] bigint NOT NULL,
+    [CostDate] date NOT NULL,
+    [Amount] decimal(19,4) NOT NULL,
+    [Description] nvarchar(500) NOT NULL,
+    [VendorName] nvarchar(255) NULL,
+    [DocumentId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_mkt_CampaignCost_Status] DEFAULT ('RECORDED'),
+    [VoidedBy] bigint NULL,
+    [VoidedAt] datetime2(3) NULL,
+    [VoidReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_mkt_CampaignCost_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_mkt_CampaignCost_Status] CHECK ([Status] IN (N'RECORDED', N'VOIDED')),
+    CONSTRAINT [CK_mkt_CampaignCost_1] CHECK (Amount > 0),
+    CONSTRAINT [CK_mkt_CampaignCost_2] CHECK (Status <> 'VOIDED' OR (VoidedBy IS NOT NULL AND VoidedAt IS NOT NULL AND VoidReason IS NOT NULL))
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,

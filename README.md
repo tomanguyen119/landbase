@@ -25,6 +25,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | M21 bàn giao lát 2 – sprint 16 (ADR-023): checklist kiểm tra có phiên bản, phiên kiểm tra nội bộ/cùng khách, lỗi tồn tại (punch list) có ảnh trước/sau, nghiệm thu 4 mắt, lỗi chặn bàn giao, bàn giao có tồn tại kèm cam kết khắc phục → tự sang "đã bàn giao" khi đóng lỗi cuối; web: mục lỗi trên trang bàn giao | Xong |
 | 3 | E4 lát 1 – sprint 17 (ADR-024): M10 đại lý – đối tác kích hoạt 4 mắt, hợp đồng phân phối duyệt qua workflow (điều khoản hoa hồng chép từ HĐ đã ký, chưa tính), phân giỏ căn/phân khu (độc quyền), mở kênh AGENCY cho giữ chỗ với hạn mức theo đại lý; web: trang đại lý, chi tiết HĐ phân phối, chọn đại lý khi giữ chỗ | Xong |
 | 3 | E9 lát 1 – sprint 18 (ADR-025): M01 bảng điều hành – schema `rpt` chỉ view, 21 KPI (bảng hàng, bán hàng, CRM, thu tiền, bàn giao) theo định nghĩa, ẩn KPI khi thiếu quyền nguồn, phạm vi dự án; web: thẻ KPI trên Trang chủ | Xong |
+| 3 | E4 lát 2 – sprint 19 (ADR-026): M07 marketing – chiến dịch theo pháp nhân/dự án, ghi chi phí theo hóa đơn (số quản trị, chỉ hủy), lead gắn chiến dịch khi tạo (trong pháp nhân/dự án), chi phí/lead, chi phí/chuyển đổi, % ngân sách; web: danh sách + chi tiết chiến dịch, chọn chiến dịch khi tạo lead | Xong |
 
 ## Cấu trúc mã
 ```
@@ -49,6 +50,7 @@ src/Modules/Collection/LandBase.Modules.Collection[.Contracts] M12 thu tiền: l
 src/Modules/Contract/LandBase.Modules.Contract[.Contracts]    M11 hợp đồng: mẫu, soạn từ giao dịch, 10 kiểm tra, rà soát pháp lý, duyệt, ký hai người, lịch theo HĐ
 src/Modules/Agency/LandBase.Modules.Agency[.Contracts]        M10 đại lý: đối tác, HĐ phân phối (workflow), phân giỏ; IAgencyDirectory cho M09 (giữ chỗ kênh đại lý)
 src/Modules/Reporting/LandBase.Modules.Reporting[.Contracts]    M01 bảng điều hành: KPI từ view `rpt.*`, ẩn theo quyền nguồn
+src/Modules/Marketing/LandBase.Modules.Marketing[.Contracts]    M07 marketing: chiến dịch, chi phí ghi nhận; IMarketingDirectory cho M08 (gắn lead)
 src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop, /crm, /sal, /ctr, /pay, /col; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
 src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần

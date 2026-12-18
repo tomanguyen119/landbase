@@ -114,6 +114,9 @@
 | BQ-126 | "Doanh số" trên bảng điều hành: giá trị HĐ ký trước VAT sau chiết khấu (hiện dùng), hay gồm VAT / theo ngày đặt cọc / ghi nhận doanh thu kế toán? | Giá trị HĐ mua bán chính ký trong kỳ, sau chiết khấu, chưa VAT, không gồm phí bảo trì; không phải doanh thu kế toán | KTT, Ban điều hành | Cao |
 | BQ-127 | "Tiền thực thu" lấy theo ngày tiền về (ReceivedDate) hay ngày hạch toán/xác nhận phiếu thu; có tính phí bảo trì thu hộ không? | Ngày tiền về; tách 2 chỉ số: không gồm và gồm phí bảo trì | KTT | Cao |
 | BQ-128 | Ngưỡng cảnh báo (đỏ/vàng) cho tỷ lệ quá hạn, tồn kho, giữ chỗ → cọc do ai đặt; có cần so sánh cùng kỳ / kế hoạch kinh doanh không? | Chưa hiển thị ngưỡng; chỉ số thực tế, không có kế hoạch | Ban điều hành | Trung bình |
+| BQ-129 | Ngân sách chiến dịch marketing có cần duyệt (ai, ngưỡng nào) trước khi chạy; vượt ngân sách thì chặn hay cảnh báo? | Ngân sách chỉ theo dõi; không chặn, không duyệt trong hệ thống | Giám đốc KD/MKT, CFO | Trung bình |
+| BQ-130 | Chi phí marketing ghi ở M07 có là nguồn hạch toán (chi phí bán hàng, phân bổ theo dự án, chi phí hoa hồng/môi giới) hay kế toán ghi riêng từ hóa đơn? | Số quản trị, không tạo bút toán; kế toán hạch toán từ hóa đơn ở M17 | KTT | Cao |
+| BQ-131 | Lead đã gắn chiến dịch có được đổi chiến dịch (sửa nguồn sai) không, ai được đổi; quy tắc attribution khi khách đến từ nhiều kênh (first/last touch)? | Không đổi sau khi tạo; first-touch theo lead | Giám đốc MKT | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 
