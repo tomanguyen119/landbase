@@ -74,6 +74,8 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
       area: type === 'LINE' ? visual.area ?? false : undefined,
       donut: type === 'PIE' ? visual.donut ?? false : undefined,
       goodWhen: type === 'KPI' ? visual.goodWhen ?? 'UP' : undefined,
+      // ADR-084: previous period of the same length – a single-number KPI only (the server rejects it with a dimension)
+      comparePrevious: type === 'KPI' && dimensions.length === 0 ? visual.comparePrevious ?? false : undefined,
       dateColumn: visual.dateColumn ?? null,
     };
     return { title: name, type, savedReportId: source === 'REPORT' ? reportId : null, query, visual: v, ...pos };
@@ -87,7 +89,7 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
   const toggleDim = (k: string) => setDims((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
   const toggleMeasure = (column: string, agg: Agg) => setMeasures((ms) => (ms.some((m) => m.column === column && m.agg === agg)
     ? ms.filter((m) => !(m.column === column && m.agg === agg)) : [...ms, { column, agg }]));
-  const dateCols = ds?.columns.filter((c) => c.type === 'DATE') ?? [];
+  const dateCols = ds?.columns.filter((c) => c.type === 'DATE' && !c.customEntity) ?? [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/40 p-4">
@@ -227,6 +229,10 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
                     <select className={input} value={visual.goodWhen ?? 'UP'} onChange={(e) => setVisual((v) => ({ ...v, goodWhen: e.target.value as 'UP' | 'DOWN' }))}>
                       <option value="UP">{t('dashboards.goodUp')}</option><option value="DOWN">{t('dashboards.goodDown')}</option>
                     </select></label>
+                )}
+                {type === 'KPI' && (
+                  <label className="flex items-center gap-1" title={t('dashboards.comparePreviousHint')}><input type="checkbox" checked={!!visual.comparePrevious}
+                    onChange={(e) => setVisual((v) => ({ ...v, comparePrevious: e.target.checked }))} />{t('dashboards.comparePrevious')}</label>
                 )}
                 {source === 'DATASET' && dateCols.length > 1 && (
                   <label className="flex items-center gap-1">{t('dashboards.dateColumn')}

@@ -106,3 +106,26 @@ export function codeFromLabel(label: string): string {
   return label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
     .toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'F_$1').slice(0, 50);
 }
+
+/** Scope pickers (ADR-084): the projects / property types a field can be limited to, instead of typing ids. */
+export type ScopeOption = { id: number; label: string };
+export const useScopeProjects = (enabled: boolean) =>
+  useQuery({ queryKey: ['admin', 'customFields', 'scopeProjects'], enabled, staleTime: 60_000,
+    queryFn: async ({ signal }) => (await http.get<{ items: Array<{ id: number; projectCode: string; projectName: string }> }>('/prj/projects', { pageSize: 200 }, signal))
+      .items.map((p): ScopeOption => ({ id: p.id, label: `${p.projectCode} – ${p.projectName}` })) });
+export const useScopePropertyTypes = (enabled: boolean) =>
+  useQuery({ queryKey: ['admin', 'customFields', 'scopePropertyTypes'], enabled, staleTime: 60_000,
+    queryFn: async ({ signal }) => (await http.get<Array<{ id: number; typeCode: string; typeName: string }>>('/prop/property-types', undefined, signal))
+      .map((p): ScopeOption => ({ id: p.id, label: `${p.typeCode} – ${p.typeName}` })) });
+
+/** Ids of a draft's comma list (order kept, duplicates and junk dropped). */
+export function idList(csv: string): number[] {
+  const out: number[] = [];
+  for (const s of csv.split(/[,;\s]+/)) { const n = Number(s); if (s && Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n); }
+  return out;
+}
+/** Adds or removes one id of a draft's comma list. */
+export function toggleId(csv: string, id: number, on: boolean): string {
+  const ids = idList(csv).filter((x) => x !== id);
+  return (on ? [...ids, id] : ids).join(', ');
+}

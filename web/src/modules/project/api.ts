@@ -20,7 +20,7 @@ export type Member = { id: number; projectId: number; userId: number; projectRol
 // Query keys always carry the legal-entity context (08 §8.3).
 const useLe = () => useLegalEntityStore((s) => s.current);
 
-export function useProjects(params: { search?: string; status?: string; page?: number }) {
+export function useProjects(params: { search?: string; status?: string; page?: number } & Record<string, string | number | undefined>) {
   const le = useLe();
   return useQuery({
     queryKey: ['prj', 'projects', le, params],

@@ -5,8 +5,8 @@ import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeade
 import type { CustomFieldDefinition, CustomFieldEntityType, CustomFieldType } from '../../../domain-ui/customFields';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  codeFromLabel, emptyDraft, move, toBody, toDraft, useAdminDefinitions, useCustomFieldMeta, useReorderDefinitions, useSaveDefinition,
-  type DefinitionDraft,
+  codeFromLabel, emptyDraft, idList, move, toBody, toDraft, toggleId, useAdminDefinitions, useCustomFieldMeta, useReorderDefinitions, useSaveDefinition,
+  useScopeProjects, useScopePropertyTypes, type DefinitionDraft, type ScopeOption,
 } from '../customFieldsApi';
 import { inputCls, th } from './shared';
 
@@ -104,6 +104,8 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
 }) {
   const { t } = useTranslation();
   const save = useSaveDefinition();
+  const projects = useScopeProjects(scopes.includes('PROJECT'));
+  const types = useScopePropertyTypes(scopes.includes('PROPERTY_TYPE'));
   const [d, setD] = useState<DefinitionDraft>(definition ? toDraft(definition) : emptyDraft());
   const set = (patch: Partial<DefinitionDraft>) => setD((x) => ({ ...x, ...patch }));
   const isNew = definition === null;
@@ -170,11 +172,12 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
         )}
         <Field label={t('customFields.defaultValue')} value={d.defaultValue} placeholder={t('customFields.defaultHint')} onChange={(e) => set({ defaultValue: e.target.value })} />
         {scopes.includes('PROJECT') && (
-          <Field label={t('customFields.scopeProjects')} value={d.scopeProjectIds} placeholder={t('customFields.idsHint')} onChange={(e) => set({ scopeProjectIds: e.target.value })} />
+          <ScopePicker label={t('customFields.scopeProjects')} value={d.scopeProjectIds} options={projects.data ?? []} loading={projects.isPending}
+            onChange={(v) => set({ scopeProjectIds: v })} />
         )}
         {scopes.includes('PROPERTY_TYPE') && (
-          <Field label={t('customFields.scopePropertyTypes')} value={d.scopePropertyTypeIds} placeholder={t('customFields.idsHint')}
-            onChange={(e) => set({ scopePropertyTypeIds: e.target.value })} />
+          <ScopePicker label={t('customFields.scopePropertyTypes')} value={d.scopePropertyTypeIds} options={types.data ?? []} loading={types.isPending}
+            onChange={(v) => set({ scopePropertyTypeIds: v })} />
         )}
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-1"><input type="checkbox" checked={d.isRequired} onChange={(e) => set({ isRequired: e.target.checked })} />{t('customFields.required')}</label>
@@ -189,5 +192,29 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** Checklist of projects / property types for a field's scope; none ticked = all. Ids no longer listed (no access, deleted) stay and can be removed. */
+export function ScopePicker({ label, value, options, loading, onChange }: { label: string; value: string; options: ScopeOption[]; loading: boolean;
+  onChange: (csv: string) => void }) {
+  const { t } = useTranslation();
+  const ids = idList(value);
+  const known = new Set(options.map((o) => o.id));
+  const all = [...options, ...ids.filter((id) => !known.has(id)).map((id) => ({ id, label: `#${id}` }))];
+  return (
+    <fieldset className="flex flex-col gap-1 text-sm">
+      <legend className="font-medium">{label}</legend>
+      <span className="text-xs text-ink-muted">{ids.length === 0 ? t('customFields.scopeAll') : t('customFields.scopeCount', { n: ids.length })}</span>
+      {loading ? <Loading /> : all.length === 0 ? <span className="text-xs text-ink-muted">{t('customFields.scopeNone')}</span> : (
+        <div className="grid max-h-40 grid-cols-1 gap-x-4 overflow-y-auto sm:grid-cols-2">
+          {all.map((o) => (
+            <label key={o.id} className="flex items-center gap-1">
+              <input type="checkbox" checked={ids.includes(o.id)} onChange={(e) => onChange(toggleId(value, o.id, e.target.checked))} />{o.label}
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
   );
 }

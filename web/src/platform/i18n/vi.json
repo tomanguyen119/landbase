@@ -3224,7 +3224,20 @@
         "USER_INACTIVE": "Người dùng đã ngừng hoạt động",
         "SEND_FAILED": "Gửi email lỗi"
       }
-    }
+    },
+    "chartType": "Kiểu biểu đồ",
+    "chartUnfit": "Kiểu biểu đồ này không hợp với kết quả hiện tại (số chiều / chỉ số)",
+    "chartTypes": {
+      "TABLE": "Bảng",
+      "BAR": "Cột",
+      "LINE": "Đường",
+      "PIE": "Tròn",
+      "KPI": "Số liệu KPI"
+    },
+    "showTable": "Hiện bảng số liệu",
+    "hideTable": "Ẩn bảng số liệu",
+    "inactive": "ngừng dùng",
+    "emptyValue": "(trống)"
   },
   "apiKeys": {
     "title": "Khoá API đối tác",
@@ -3498,6 +3511,12 @@
       "RULE": "Theo quy tắc",
       "MANUAL": "Thủ công",
       "REVERSAL": "Đảo"
+    },
+    "comparePrevious": "So với kỳ trước cùng độ dài",
+    "comparePreviousHint": "Chỉ áp dụng khi bảng điều khiển lọc theo khoảng ngày (có cả Từ và Đến); kỳ trước là khoảng cùng số ngày, liền trước.",
+    "compare": {
+      "NO_DATE_RANGE": "Chọn khoảng ngày (Từ – Đến) để so với kỳ trước",
+      "NOT_APPLICABLE": "Không so sánh được với kỳ trước"
     }
   },
   "customFields": {
@@ -3531,8 +3550,8 @@
     "optionInUse": "Đang dùng ở {{n}} bản ghi – chỉ ngừng dùng được",
     "defaultValue": "Giá trị mặc định",
     "defaultHint": "Để trống nếu không có; lựa chọn nhiều: mã cách nhau bởi dấu phẩy",
-    "scopeProjects": "Chỉ áp dụng cho dự án (ID)",
-    "scopePropertyTypes": "Chỉ áp dụng cho loại sản phẩm (ID)",
+    "scopeProjects": "Chỉ áp dụng cho dự án",
+    "scopePropertyTypes": "Chỉ áp dụng cho loại sản phẩm",
     "idsHint": "Để trống = tất cả; nhiều ID cách nhau bởi dấu phẩy",
     "required": "Bắt buộc",
     "sensitive": "Nhạy cảm",
@@ -3578,7 +3597,14 @@
       "min": "Không nhỏ hơn {{n}}.",
       "max": "Không lớn hơn {{n}}.",
       "maxLength": "Tối đa {{n}} ký tự."
-    }
+    },
+    "searchUser": "Tìm người dùng theo tên (ít nhất 2 chữ)",
+    "chooseUser": "Chọn người dùng",
+    "clearUser": "Bỏ chọn",
+    "noUser": "Không tìm thấy người dùng phù hợp",
+    "scopeAll": "Không chọn = áp dụng cho tất cả",
+    "scopeCount": "Đã chọn {{n}}",
+    "scopeNone": "Không có mục nào để chọn"
   },
   "commission": {
     "title": "Hoa hồng đại lý",
