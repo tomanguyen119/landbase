@@ -7,6 +7,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { type HandoverPlan, useAddItem, useItems, usePlan, usePlanAction } from '../api';
 import { planActions } from '../logic';
 import { HdoStatus } from './shared';
+import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 
 /** A handover plan: its approval, the units in it and their handover status. */
 export function HandoverPlanDetailPage() {
@@ -78,6 +79,7 @@ export function HandoverPlanDetailPage() {
       </Card>
       {dialog === 'add' && <AddItemDialog plan={p} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelPlanDialog plan={p} onClose={() => setDialog(null)} />}
+      <div className="mt-4"><ApprovalTrail documentType="HANDOVER_PLAN" documentId={id} /></div>
     </>
   );
 }

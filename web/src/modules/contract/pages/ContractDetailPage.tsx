@@ -9,6 +9,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { type Contract, type ContractStep, useContract, useContractStep } from '../api';
 import { contractActions, legalNoteRequired } from '../logic';
 import { ChecksTable, CtrStatus, FileInput, businessToday, inputCls } from './shared';
+import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 
 /**
  * A sale contract (ADR-020): values from the accepted quotation, versions (file + hashed data snapshot), the latest checks, and the steps the
@@ -123,6 +124,7 @@ export function ContractDetailPage() {
       {dialog === 'review' && <ReviewDialog c={c} onClose={() => setDialog(null)} />}
       {dialog === 'record' && <RecordDialog c={c} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelDialog c={c} onClose={() => setDialog(null)} />}
+      <div className="mt-4"><ApprovalTrail documentType="SALE_CONTRACT" documentId={id} /></div>
     </>
   );
 }

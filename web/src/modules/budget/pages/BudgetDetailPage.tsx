@@ -5,6 +5,7 @@ import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { budgetActions, useBudget, useBudgetAction } from '../api';
 import { BudStatus } from './shared';
+import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 
 /** One budget version: lines by cost code, approval state; submit to workflow BUDGET or cancel while open. */
 export function BudgetDetailPage() {
@@ -45,6 +46,7 @@ export function BudgetDetailPage() {
           ))}</tbody>
         </table>
       </Card>
+      <div className="mt-4"><ApprovalTrail documentType="BUDGET" documentId={id} /></div>
     </>
   );
 }

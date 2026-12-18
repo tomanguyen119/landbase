@@ -529,6 +529,17 @@
       "PRICE_LIST": "Bảng giá",
       "SALES_POLICY": "Chính sách bán hàng",
       "PAYMENT_PLAN_TEMPLATE": "Mẫu lịch thanh toán"
+    },
+    "trail": "Lịch sử phê duyệt",
+    "notSubmitted": "Chứng từ chưa được trình duyệt.",
+    "instanceStatus": {
+      "PENDING": "Đang chờ duyệt",
+      "IN_PROGRESS": "Đang duyệt",
+      "APPROVED": "Đã duyệt",
+      "REJECTED": "Bị từ chối",
+      "RETURNED": "Trả lại",
+      "CANCELLED": "Đã hủy",
+      "WITHDRAWN": "Đã rút"
     }
   },
   "policy": {

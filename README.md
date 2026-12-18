@@ -59,6 +59,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 50: giao dịch – **sửa bên mua / đồng sở hữu / người bảo lãnh** trước hợp đồng (một người mua chính, tổng tỷ lệ 100%, giữ lịch sử) | Xong |
 | 3 | Sprint 51: dự án – **thêm / sửa giai đoạn** (mã, tên, thứ tự, thời gian dự kiến, trạng thái) trên trang chi tiết | Xong |
 | 3 | Sprint 52: căn – **cập nhật trạng thái thủ công** theo cấu hình M06 (vd tiến độ xây dựng): kiểm tra trước, lý do bắt buộc, xác thực lại | Xong |
+| 3 | Sprint 53: **lịch sử phê duyệt** (luồng duyệt, người xử lý, ý kiến) trên trang chi tiết hợp đồng, ngân sách, kế hoạch bàn giao, yêu cầu mua hàng, thanh lý tài sản | Xong |
 
 ## Cấu trúc mã
 ```

@@ -6,6 +6,7 @@ import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { itemsTotal, requestActions, toItems, useCreateOrder, useOrders, useRequest, useRequestAction, useSuppliers, type ItemInput } from '../api';
 import { businessToday, inputCls, ItemsEditor, PurStatus } from './shared';
+import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 
 /** One purchase request: items, approval state, its orders, and a new order (approved requests only, within the estimate). */
 export function RequestDetailPage() {
@@ -89,6 +90,7 @@ export function RequestDetailPage() {
           </form>
         </Card>
       )}
+      <div className="mt-4"><ApprovalTrail documentType="PURCHASE_REQUEST" documentId={id} /></div>
     </>
   );
 }

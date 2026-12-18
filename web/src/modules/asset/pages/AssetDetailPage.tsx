@@ -6,6 +6,7 @@ import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { assetActions, parseVnd, useAsset, useAssetDepreciation, useDisposal, useProjectOptions, useSetupDepreciation, useTransfer } from '../api';
 import { AstStatus, inputCls } from './shared';
+import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 
 /** One asset: data, movement log, transfer (location / custodian / project), disposal request through workflow. */
 export function AssetDetailPage() {
@@ -121,6 +122,7 @@ export function AssetDetailPage() {
           ))}</tbody>
         </table>
       </Card>
+      <div className="mt-4"><ApprovalTrail documentType="ASSET_DISPOSAL" documentId={id} /></div>
     </>
   );
 }
