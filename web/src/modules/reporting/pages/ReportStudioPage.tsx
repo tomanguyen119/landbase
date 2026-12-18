@@ -31,7 +31,7 @@ const toRows = (q: StudioQuery): FilterRow[] => q.filters.map((f) => {
  * measures, calculated measures, filters, top-N or a pivot; preview, save, export CSV / Excel and schedule e-mail delivery.
  */
 export function ReportStudioPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const manage = useCan('rpt.report.manage');
   const canExport = useCan('rpt.report.export');
   const datasets = useDatasets();
@@ -99,7 +99,9 @@ export function ReportStudioPage() {
     if (col.key === 'ProjectId' && typeof v === 'number') return projectName.get(v) ?? `#${v}`;
     if (typeof v === 'boolean') return v ? t('reportStudio.yes') : t('reportStudio.no');
     if (typeof v === 'number') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v)}${col.type === 'PERCENT' ? ' %' : ''}`;
-    return String(v);
+    // Same status/channel labels as the chart above the table (AVAILABLE → Đang mở bán), never the raw code when a label exists.
+    const valueKey = `dashboards.value.${String(v)}`;
+    return i18n.exists(valueKey) ? t(valueKey) : String(v);
   };
   const colLabel = (key: string) => ds?.columns.find((c) => c.key === key)?.label ?? key;
   const measureLabel = (k: string) => {

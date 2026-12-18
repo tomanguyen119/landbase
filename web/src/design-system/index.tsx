@@ -33,7 +33,7 @@ export function Button({ variant = 'secondary', loading, className, children, di
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx('rounded-lg border border-line bg-surface', className)}>
+    <section className={cx('min-w-0 rounded-lg border border-line bg-surface', className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
           <h2 className="text-sm font-semibold">{title}</h2>
@@ -122,7 +122,9 @@ export function Field({ label, error, ...rest }: InputHTMLAttributes<HTMLInputEl
 }
 
 /** Modal dialog: focus moves inside on open, Esc closes, focus returns to the opener. */
-export function Dialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+/** size "wide" for dialogs that hold a table (statement detail); the default suits forms. */
+export function Dialog({ open, title, onClose, children, size = 'md' }: { open: boolean; title: string; onClose: () => void; children: ReactNode;
+  size?: 'md' | 'wide' }) {
   const ref = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
   useEffect(() => {
@@ -139,7 +141,7 @@ export function Dialog({ open, title, onClose, children }: { open: boolean; titl
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md rounded-lg border border-line bg-surface shadow-xl">
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cx('w-full rounded-lg border border-line bg-surface shadow-xl', size === 'wide' ? 'max-w-4xl' : 'max-w-md')}>
         <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
           <h2 className="text-sm font-semibold">{title}</h2>
           <button aria-label={t('app.close')} onClick={onClose} className="rounded p-1 text-ink-muted hover:bg-surface-2">

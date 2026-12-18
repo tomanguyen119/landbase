@@ -170,7 +170,7 @@ public static class PolicyEvaluator
     {
         if (input.ListPriceExVat <= 0) throw ValidationException.For("listPriceExVat", "Giá bảng phải lớn hơn 0.");
         decimal R(decimal v) => MoneyMath.Round(v, input.Rounding.Decimals, input.Rounding.Mode);
-        string M(decimal v) => v.ToString("#,0.##", CultureInfo.InvariantCulture);
+        string M(decimal v) => v.ToString("#,0.##", CultureInfo.GetCultureInfo("vi-VN")) + " ₫";   // Vietnamese grouping (243.760.000 ₫), as on screen
         var list = input.ListPriceExVat;
         var running = list;
         var facts = new Dictionary<string, object?>(input.Facts, StringComparer.Ordinal);

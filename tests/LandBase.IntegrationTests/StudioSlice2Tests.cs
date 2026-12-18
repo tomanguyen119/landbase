@@ -261,6 +261,12 @@ public sealed class StudioSlice2Tests(SqlFixture db)
         var a = await Query(analyst, agency);
         Assert.Equal((2m, 2m, 1m), (Map(a)["Đại lý Ánh Dương"]!.Value, Map(a, 2)["Đại lý Ánh Dương"]!.Value, Map(a, 3)["Đại lý Ánh Dương"]!.Value));
         Assert.Equal(1m, Map(await Query(scoped, agency))["Đại lý Ánh Dương"]);
+        // block / tower names come with the result (ids alone mean nothing on screen); a scoped user only gets the names of their project's blocks
+        var bySub = new { dataset = "AGENCY_SALES", dimensions = new[] { "SubdivisionId" }, measures = new[] { new { column = "Id", agg = "count" } } };
+        var subLabels = (await Query(analyst, bySub)).Data.GetProperty("labels").GetProperty("SubdivisionId").EnumerateObject().Select(p => p.Value.GetString()).ToList();
+        Assert.Equal(["S1 – Khu 1", "S2 – Khu 2"], subLabels.Order());
+        Assert.Equal(["S1 – Khu 1"], (await Query(scoped, bySub)).Data.GetProperty("labels").GetProperty("SubdivisionId").EnumerateObject()
+            .Select(p => p.Value.GetString()));
         var top = await Query(analyst, new { dataset = "RECEIVABLE_AGING", dimensions = new[] { "AgingBucket" },
             measures = new[] { new { column = "OutstandingAmount", agg = "sum" } }, top = new { key = "sum_OutstandingAmount", n = 2 } });
         Assert.Equal(["D61_90", "D90_PLUS"], top.Data.GetProperty("rows").EnumerateArray().Select(r => r[0].GetString()));

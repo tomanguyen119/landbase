@@ -28,12 +28,12 @@ export function LegalEntitySwitcher() {
   };
 
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex min-w-0 shrink items-center gap-2 text-sm">
       <span className="sr-only">{t('shell.legalEntity')}</span>
       <select
         value={current ?? ''}
         onChange={(e) => void change(e.target.value)}
-        className="max-w-[16rem] rounded-md border border-white/30 bg-navy px-2 py-1 text-white"
+        className="w-full min-w-0 max-w-[16rem] rounded-md border border-white/30 bg-navy px-2 py-1 text-white"
       >
         <option value="">{t('shell.defaultEntity')}</option>
         {canAll && <option value="ALL">{t('shell.allEntities')}</option>}

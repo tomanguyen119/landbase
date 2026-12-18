@@ -29,10 +29,10 @@ export function CommissionPage() {
       <PageHeader title={t('commission.title')} />
       <p className="mb-3 text-sm text-ink-muted">{t('commission.hint')}</p>
       <TaxParamBanner />
-      <div className="mb-3 flex gap-1 border-b border-line">
+      <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map((x) => (
-          <button key={x} type="button" onClick={() => setSp({ tab: x })}
-            className={cx('px-3 py-1.5 text-sm', tab === x ? 'border-b-2 border-primary font-medium text-primary' : 'text-ink-muted')}>
+          <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setSp({ tab: x })}
+            className={cx('shrink-0 px-3 py-1.5 text-sm', tab === x ? 'border-b-2 border-primary font-medium text-primary' : 'text-ink-muted')}>
             {t(`commission.tab.${x}`)}
           </button>
         ))}
@@ -231,7 +231,7 @@ function StatementDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const s: Statement | undefined = q.data;
   const err = act.error ?? adjust.error ?? remove.error;
   return (
-    <Dialog open title={s ? `${s.statementNo} – ${s.partnerName}` : t('commission.statement.title')} onClose={onClose}>
+    <Dialog open size="wide" title={s ? `${s.statementNo} – ${s.partnerName}` : t('commission.statement.title')} onClose={onClose}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : s && (
         <div className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto pr-1">
           <div className="flex flex-wrap gap-4 text-sm">
@@ -240,7 +240,7 @@ function StatementDialog({ id, onClose }: { id: number; onClose: () => void }) {
             {s.agencyResponse && <span>{t(`commission.response.${s.agencyResponse}`)}{s.agencyResponseNote ? `: ${s.agencyResponseNote}` : ''}</span>}
             {s.paymentReference && <span>{t('commission.statement.paidRef')}: {s.paymentReference} ({formatDate(s.paidDate)})</span>}
           </div>
-          <LineTable lines={s.lines} onRemove={manage && s.status === 'DRAFT' ? (l) => {
+          <LineTable lines={s.lines} showPartner={false} onRemove={manage && s.status === 'DRAFT' ? (l) => {
             const reason = window.prompt(t('commission.reasonAsk'))?.trim();
             if (reason) remove.mutate({ id: s.id, lineId: l.id, rowVersion: s.rowVersion, reason });
           } : undefined} />

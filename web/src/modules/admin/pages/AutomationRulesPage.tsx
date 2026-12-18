@@ -160,7 +160,7 @@ function RuleEditor({ catalog, rule, onSaved }: { catalog: Catalog; rule?: Rule;
   };
   return (
     <Card title={rule ? t('automations.editTitle', { v: latest?.versionNo }) : t('automations.new')}>
-      <fieldset disabled={readOnly} className="grid gap-4 p-4 text-sm">
+      <fieldset disabled={readOnly} className="grid min-w-0 grid-cols-1 gap-4 p-4 text-sm">
         {rule?.status === 'ACTIVE' && latest?.status === 'ACTIVE' && <p className="text-xs text-ink-muted">{t('automations.newVersionNote')}</p>}
         <div className="grid gap-2 md:grid-cols-2">
           <label className="block">{t('automations.name')}

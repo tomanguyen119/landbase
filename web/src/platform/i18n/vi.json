@@ -271,7 +271,8 @@
     "newStatus": "Trạng thái mới",
     "preview": "Kiểm tra trước",
     "previewOk": "Được phép chuyển. Bấm Xác nhận để ghi (cần xác thực lại).",
-    "summaryTotal": "Tổng"
+    "summaryTotal": "Tổng",
+    "viewDescription": "View / tầm nhìn"
   },
   "home": {
     "welcome": "Xin chào",
@@ -418,7 +419,8 @@
     "DOCGEN_PII_FORBIDDEN": "Mẫu này in thông tin cá nhân của khách hàng; bạn cần quyền xem thông tin cá nhân khách hàng để tạo tài liệu.",
     "DOCGEN_SOURCE_MISSING": "Loại tài liệu chưa có nguồn dữ liệu.",
     "DOC_PII_FORBIDDEN": "Cần quyền xem thông tin cá nhân khách hàng để lưu tài liệu chứa thông tin cá nhân.",
-    "CTR_TEMPLATE_CODE_MISMATCH": "Mã mẫu đã dùng cho loại tài liệu / pháp nhân / dự án khác."
+    "CTR_TEMPLATE_CODE_MISMATCH": "Mã mẫu đã dùng cho loại tài liệu / pháp nhân / dự án khác.",
+    "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -4364,7 +4366,7 @@
     "base": "Cơ sở tính",
     "amount": "Giá trị",
     "why": "Giải thích",
-    "group": "Nhóm",
+    "group": "Nhóm {{group}}",
     "result": {
       "APPLIED": "Áp dụng",
       "NOT_EFFECTIVE": "Chưa/hết hiệu lực",

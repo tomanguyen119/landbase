@@ -262,7 +262,7 @@ export function CustomerDetailPage() {
       )}>
         <Link className="text-sm text-primary underline" to="/app/customers">{t('app.back')}</Link>
       </PageHeader>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t('crm.customer.profile')}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             <dt className="text-ink-muted">{t('crm.customer.type')}</dt><dd>{t(`crm.customerType.${c.customerType}`)}</dd>

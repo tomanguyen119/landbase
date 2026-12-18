@@ -12,6 +12,7 @@ export function PromotionLines({ lines }: { lines: QuotePolicyLine[] }) {
   if (lines.length === 0) return <p className="text-sm text-ink-muted">{t('promotions.noPolicies')}</p>;
   const { applied, skipped } = splitLines(lines);
   return (
+    <div className="overflow-x-auto">
     <table className="w-full text-sm">
       <thead className="text-left text-ink-muted">
         <tr>
@@ -38,13 +39,14 @@ export function PromotionLines({ lines }: { lines: QuotePolicyLine[] }) {
                 </span>
                 {l.benefit && <div className="mt-1 text-xs">{t(`promotions.benefit.${l.benefit.kind}`, { defaultValue: l.benefit.kind })}</div>}
               </td>
-              <td className="py-1 pr-2 text-right">{l.baseAmount == null ? '' : l.baseAmount >= 10_000 ? formatVnd(l.baseAmount) : formatNumber(l.baseAmount)}</td>
-              <td className="py-1 pr-2 text-right">{l.result === 'APPLIED' && l.amount > 0 ? (l.effect === 'PRICE_REDUCTION' ? `−${formatVnd(l.amount)}` : formatVnd(l.amount)) : ''}</td>
+              <td className="whitespace-nowrap py-1 pr-2 text-right">{l.baseAmount == null ? '' : l.baseAmount >= 10_000 ? formatVnd(l.baseAmount) : formatNumber(l.baseAmount)}</td>
+              <td className="whitespace-nowrap py-1 pr-2 text-right">{l.result === 'APPLIED' && l.amount > 0 ? (l.effect === 'PRICE_REDUCTION' ? `−${formatVnd(l.amount)}` : formatVnd(l.amount)) : ''}</td>
               <td className="py-1 text-xs text-ink-muted">{l.detail}{terms && <div>{terms}</div>}</td>
             </tr>
           );
         })}
       </tbody>
     </table>
+    </div>
   );
 }

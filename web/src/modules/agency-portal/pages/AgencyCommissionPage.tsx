@@ -38,7 +38,7 @@ export function AgencyCommissionPage() {
       {open !== null && <MyStatement id={open} onClose={() => setOpen(null)} />}
       <Card className="mt-4" title={t('commission.lines.title')}>
         {lines.isPending ? <Loading /> : lines.isError ? <ErrorState error={lines.error} /> : lines.data.length === 0
-          ? <EmptyState>{t('commission.lines.empty')}</EmptyState> : <LineTable lines={lines.data} />}
+          ? <EmptyState>{t('commission.lines.empty')}</EmptyState> : <LineTable lines={lines.data} showPartner={false} />}
       </Card>
     </>
   );
@@ -54,7 +54,7 @@ function MyStatement({ id, onClose }: { id: number; onClose: () => void }) {
       actions={<Button onClick={onClose}>{t('app.close')}</Button>}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
         <div className="flex flex-col gap-3">
-          <LineTable lines={q.data.lines} />
+          <LineTable lines={q.data.lines} showPartner={false} />
           {q.data.status === 'SUBMITTED' && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex flex-1 flex-col gap-1 text-sm"><span>{t('commission.portal.note')}</span>

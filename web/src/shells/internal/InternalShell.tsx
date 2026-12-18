@@ -49,9 +49,9 @@ export function InternalShell() {
           <Menu className="h-5 w-5" aria-hidden />
         </button>
         <Link to="/app" aria-label={t('app.name')}><Logo compact /></Link>
-        <div className="mx-2 h-5 w-px bg-white/20" aria-hidden />
+        <div className="mx-2 hidden h-5 w-px bg-white/20 sm:block" aria-hidden />
         <LegalEntitySwitcher />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <AssistantPanel />
           <NotificationBell />
           <button className="rounded p-1.5 hover:bg-white/10" aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>

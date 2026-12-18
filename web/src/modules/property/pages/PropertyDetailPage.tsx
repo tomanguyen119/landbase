@@ -235,7 +235,7 @@ export function PropertyDetailPage() {
             <dd>{p.bedrooms ?? '—'}</dd>
             <dt className="text-ink-muted">{t('property.direction')}</dt>
             <dd>{p.direction ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('property.view')}</dt>
+            <dt className="text-ink-muted">{t('property.viewDescription')}</dt>
             <dd>{p.viewDescription ?? '—'}</dd>
             <dt className="text-ink-muted">{t('property.openDefects')}</dt>
             <dd>{p.openDefectCount}</dd>

@@ -90,7 +90,14 @@ export function toBody(d: RuleDraft) {
 export function fromVersion(rule: Rule, v: RuleVersion): RuleDraft {
   const c = v.condition as Partial<Group>;
   return { name: rule.name, description: rule.description ?? '', projectId: rule.projectId, triggerCode: v.triggerCode, triggerOffset: v.triggerOffset,
-    condition: c.op && c.items ? (c as Group) : { op: 'AND', items: [] }, actions: v.actions, maxPerHour: v.maxPerHour, changeNote: '' };
+    condition: c.op && c.items ? (c as Group) : { op: 'AND', items: [] }, actions: v.actions.map(taskAssignee), maxPerHour: v.maxPerHour, changeNote: '' };
+}
+
+/** The server stores a task's assignee in "recipient"; the form edits it as "assignee" (otherwise a saved USER task re-opened as OWNER and lost its user). */
+function taskAssignee(a: Action): Action {
+  if (a.type !== 'CREATE_TASK' || a.assignee || !a.recipient) return a;
+  const { recipient, ...rest } = a;
+  return { ...rest, assignee: recipient as 'OWNER' | 'USER' };
 }
 
 export const emptyDraft = (trigger?: Trigger): RuleDraft => ({

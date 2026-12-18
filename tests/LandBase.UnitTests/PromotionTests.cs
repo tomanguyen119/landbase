@@ -104,6 +104,7 @@ public sealed class PromotionTests
         Assert.Equal(3_620_000_000m, r.NetPriceExVat);
         Assert.Contains("giá chưa VAT", r.Lines[0].Detail);
         Assert.Contains("phí bảo trì", r.Lines[0].Detail);
+        Assert.Contains("200.000.000 ₫", r.Lines[0].Detail);   // Vietnamese grouping, as everywhere else on screen (not 200,000,000)
     }
 
     [Fact]

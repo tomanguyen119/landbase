@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allowedActions, availableCommands, depth, emptyDraft, fromVersion, insertPlaceholder, newLeaf, toBody, unknownPlaceholders, type Catalog, type Rule, type Trigger,
+  allowedActions, availableCommands, depth, emptyDraft, fromVersion, insertPlaceholder, newLeaf, toBody, unknownPlaceholders, type Action, type Catalog, type Rule, type Trigger,
 } from './automationRulesApi';
 import vi from '../../platform/i18n/vi.json';
 
@@ -52,5 +52,19 @@ describe('automation rule builder helpers', () => {
     expect(availableCommands({ ...rule, status: 'ACTIVE', versions: [{ ...version, status: 'ACTIVE' }] }, { userId: 8, canManage: true, canActivate: true }))
       .toEqual(['pause']);
     expect(fromVersion(rule, version).condition).toEqual({ op: 'AND', items: [] });
+  });
+
+  it('re-opens a stored task action with its assignee and user (stored as recipient)', () => {
+    const version = { id: 1, versionNo: 1, triggerCode: 'LEAD_CREATED', triggerOffset: null, condition: {}, maxPerHour: 60, status: 'DRAFT' as const,
+      actions: [{ type: 'CREATE_TASK', delayMinutes: 0, recipient: 'USER', userId: 3, subject: 'Gọi lead', dueInHours: 4 },
+        { type: 'NOTIFY', delayMinutes: 0, recipient: 'USER', userId: 3, title: 'Lead mới' }] as Action[],
+      createdBy: 7, updatedBy: null, createdAt: '', submittedBy: null, submittedAt: null, activatedBy: null, activatedAt: null, rejectedBy: null, rejectReason: null,
+      changeNote: null };
+    const rule: Rule = { id: 1, name: 'A', description: null, legalEntityId: 1, projectId: null, status: 'DRAFT', activeVersionId: null, pausedAt: null,
+      createdBy: 7, createdAt: '', versions: [version] };
+    const [task, notify] = fromVersion(rule, version).actions;
+    expect(task).toMatchObject({ type: 'CREATE_TASK', assignee: 'USER', userId: 3 });
+    expect(task).not.toHaveProperty('recipient');
+    expect(notify).toMatchObject({ type: 'NOTIFY', recipient: 'USER', userId: 3 });
   });
 });

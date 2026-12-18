@@ -44,7 +44,7 @@ public sealed record ExportFile(string FileName, string ContentType, byte[] Cont
 /// are visible to everyone holding the dataset permission, and always run with the viewer's own scope. Read-only on business data.
 /// </summary>
 public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IUserDirectory users,
-    IAuditLog audit, ICatalogue catalogue) : RepositoryBase(db)
+    IAuditLog audit, ICatalogue catalogue, IProjectDirectory projects) : RepositoryBase(db)
 {
     public const string Entity = "rpt.SavedReport";
     private static readonly string[] Visibilities = ["PRIVATE", "SHARED"];
@@ -125,6 +125,15 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
             {
                 var ids = present.Select(x => long.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(x => x > 0).ToList();
                 source = (await users.GetUsersAsync(ids, ct)).ToDictionary(u => u.Id.ToString(CultureInfo.InvariantCulture), u => u.FullName);
+            }
+            else if (col.Key == "SubdivisionId")
+            {
+                // Block / tower names instead of bare ids (found in the browser: the studio showed "1", "2"); M04 directory, RLS applies.
+                var map2 = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var x in present)
+                    if (long.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && await projects.GetSubdivisionAsync(id, ct) is { } sd)
+                        map2[x] = $"{sd.SubdivisionCode} – {sd.SubdivisionName}";
+                source = map2;
             }
             if (source is null) continue;
             var map = present.Where(source.ContainsKey).ToDictionary(x => x, x => source[x], StringComparer.Ordinal);

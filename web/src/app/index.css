@@ -12,3 +12,10 @@
   th, td { padding: 0.375rem 0.5rem; vertical-align: top; }
   th { font-weight: 500; white-space: nowrap; }
 }
+
+/* Phones: a data table wider than the screen scrolls inside its card instead of pushing the whole page sideways (seen in the browser at 390 px on
+   list screens: API keys, custom fields, vendor orders, commission lines…). The table box becomes a scroll container; its rows keep table layout. */
+@media (max-width: 639px) {
+  main table { display: block; max-width: 100%; overflow-x: auto; }
+  main select { max-width: 100%; }   /* long option labels (automation triggers) */
+}

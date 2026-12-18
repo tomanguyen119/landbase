@@ -158,7 +158,7 @@ export function PropertyForm({ property, defaultProjectId, onClose }: { property
           <Field label={t('property.bedrooms')} type="number" min="0" max="50" value={f.bedrooms} onChange={set('bedrooms')} />
           <Field label={t('property.bathrooms')} type="number" min="0" max="50" value={f.bathrooms} onChange={set('bathrooms')} />
         </div>
-        <Field label={t('property.view')} maxLength={200} value={f.viewDescription} onChange={set('viewDescription')} />
+        <Field label={t('property.viewDescription')} maxLength={200} value={f.viewDescription} onChange={set('viewDescription')} />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={f.foreignBuyerEligible} onChange={(e) => setF({ ...f, foreignBuyerEligible: e.target.checked })} />
           {t('property.foreignBuyerEligible')}

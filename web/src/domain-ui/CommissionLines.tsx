@@ -29,24 +29,27 @@ export function CmStatus({ status, t }: { status: string; t: TFunction }) {
 
 
 
-export function LineTable({ lines, onEvidence, onRemove }: { lines: Line[]; onEvidence?: (l: Line) => void; onRemove?: (l: Line) => void }) {
+/** showPartner=false where every line has the same partner (one statement, the agency's own portal). Scrolls sideways on a phone. */
+export function LineTable({ lines, onEvidence, onRemove, showPartner = true }: { lines: Line[]; onEvidence?: (l: Line) => void; onRemove?: (l: Line) => void;
+  showPartner?: boolean }) {
   const { t } = useTranslation();
   return (
+    <div className="overflow-x-auto">
     <table className="w-full text-sm">
       <thead><tr className="text-left text-ink-muted">
-        <th>{t('commission.lines.deal')}</th><th>{t('commission.partner')}</th><th>{t('commission.lines.type')}</th><th>{t('commission.lines.stage')}</th>
+        <th>{t('commission.lines.deal')}</th>{showPartner && <th>{t('commission.partner')}</th>}<th>{t('commission.lines.type')}</th><th>{t('commission.lines.stage')}</th>
         <th>{t('commission.lines.policy')}</th><th>{t('commission.lines.earnedOn')}</th><th>{t('commission.statusLabel')}</th>
         <th className="text-right">{t('commission.amount')}</th><th />
       </tr></thead>
       <tbody>
         {lines.map((l) => (
           <tr key={l.id} className="border-t border-line">
-            <td className="font-mono">{l.transactionNo ?? '–'}</td><td>{l.partnerName}</td><td>{t(`commission.lineType.${l.lineType}`)}</td>
+            <td className="font-mono">{l.transactionNo ?? '–'}</td>{showPartner && <td>{l.partnerName}</td>}<td>{t(`commission.lineType.${l.lineType}`)}</td>
             <td>{l.stageKey ? t(`commission.stageKey.${l.stageKey.replace(/_\d+$/, '')}`, { defaultValue: l.stageKey }) + (/_\d+$/.test(l.stageKey) ? ` ${l.stageKey.split('_').at(-1)}%` : '')
               : l.periodKey ?? l.reason ?? '–'}</td>
-            <td>{l.policyCode ? `${l.policyCode} v${l.policyVersionNo}` : '–'}</td><td>{formatDate(l.earnedOn)}</td>
+            <td className="whitespace-nowrap">{l.policyCode ? `${l.policyCode} v${l.policyVersionNo}` : '–'}</td><td className="whitespace-nowrap">{formatDate(l.earnedOn)}</td>
             <td><CmStatus status={l.status} t={t} />{l.statementNo && <span className="ml-1 font-mono text-xs">{l.statementNo}</span>}</td>
-            <td className={cx('text-right', l.amount < 0 && 'text-danger')}>{formatVnd(l.amount)}</td>
+            <td className={cx('whitespace-nowrap text-right tabular-nums', l.amount < 0 && 'text-danger')}>{formatVnd(l.amount)}</td>
             <td className="flex gap-1 py-1">
               {onEvidence && l.evidenceJson !== '{}' && <Button onClick={() => onEvidence(l)}>{t('commission.lines.evidence')}</Button>}
               {onRemove && l.lineType === 'MANUAL' && l.status === 'IN_STATEMENT' && <Button onClick={() => onRemove(l)}>{t('commission.remove')}</Button>}
@@ -55,6 +58,7 @@ export function LineTable({ lines, onEvidence, onRemove }: { lines: Line[]; onEv
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

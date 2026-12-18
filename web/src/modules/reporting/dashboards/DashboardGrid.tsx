@@ -1,4 +1,4 @@
-import { GripVertical, MoveDiagonal2 } from 'lucide-react';
+import { GripHorizontal, MoveDiagonal2 } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COLS, flow, keyStep, move, resize, type Box } from './layout';
@@ -58,11 +58,11 @@ export function DashboardGrid({ boxes, editing, onChange, render }: { boxes: Box
           {render(b.key)}
           {editing && onChange && (
             <>
-              <button type="button" className="absolute left-1/2 top-0.5 -translate-x-1/2 cursor-move touch-none rounded bg-surface-2/90 p-0.5 text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              <button type="button" className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded border border-line bg-surface-2 px-1.5 leading-none text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 aria-label={t('dashboards.moveHint')} title={t('dashboards.moveHint')}
                 onPointerDown={(e) => begin(e, b.key, 'move')}
                 onKeyDown={(e) => { const next = keyStep(boxes, b.key, e.key, e.shiftKey); if (next) { e.preventDefault(); onChange(next); } }}>
-                <GripVertical className="h-4 w-4" aria-hidden />
+                <GripHorizontal className="h-4 w-4" aria-hidden />
               </button>
               <span aria-hidden className="absolute bottom-0.5 right-0.5 cursor-se-resize touch-none rounded p-0.5 text-ink-subtle"
                 onPointerDown={(e) => begin(e, b.key, 'resize')}>

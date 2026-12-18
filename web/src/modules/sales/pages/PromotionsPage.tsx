@@ -122,7 +122,7 @@ function Simulator({ projectId }: { projectId: number }) {
           <p className="text-xs text-ink-muted">{t('promotions.readOnly')}</p>
         </div>
       </Card>
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {simulate.isError && <ErrorState error={simulate.error} />}
         {simulate.data ? <SimulationResult r={simulate.data} codes={Object.fromEntries((units.data?.items ?? []).map((u) => [u.id, u.propertyCode]))} />
           : <EmptyState>{t('promotions.resultHint')}</EmptyState>}
