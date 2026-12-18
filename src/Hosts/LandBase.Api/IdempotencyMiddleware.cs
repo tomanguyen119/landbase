@@ -21,24 +21,28 @@ namespace LandBase.Api;
 /// </summary>
 internal sealed class IdempotencyMiddleware(RequestDelegate next, IConfiguration configuration)
 {
-    /// <summary>06 §1.6: a POST that creates a numbered document must carry a key (428 otherwise). On by default; "Idempotency:Enforce=false" turns it off (ADR-060).</summary>
+    /// <summary>Every signed-in business POST must carry a key (428 otherwise; ADR-060, widened by ADR-063 from numbered documents to all POSTs).
+    /// On by default; "Idempotency:Enforce=false" turns it off.</summary>
     private readonly bool _enforce = configuration.GetValue("Idempotency:Enforce", true);
 
     public const string HeaderName = "Idempotency-Key";
     private static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
     private const int MaxStoredBytes = 1 << 20;
 
+    private static bool Exempt(string path) =>
+        path.StartsWith("/api/v1/auth", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/api/v1/security", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/api/v1/ai/", StringComparison.OrdinalIgnoreCase);
+
     public async Task InvokeAsync(HttpContext http, ICurrentUser user, DbSessionFactory sessions, IClock clock)
     {
         var key = http.Request.Headers[HeaderName].ToString();
         var path = http.Request.Path.Value ?? "";
-        if (string.IsNullOrEmpty(key) && _enforce && HttpMethods.IsPost(http.Request.Method) && user.IsAuthenticated
-            && http.GetEndpoint()?.Metadata.GetMetadata<IdempotencyKeyRequired>() is not null)
+        // Enforced: every signed-in business POST carries a key (sign-in / account / security / AI routes excepted, as below).
+        if (string.IsNullOrEmpty(key) && _enforce && HttpMethods.IsPost(http.Request.Method) && user.IsAuthenticated && !Exempt(path))
             throw new PayloadRejectedException("IDEMPOTENCY_KEY_REQUIRED",
                 "Thiếu khóa chống gửi trùng (Idempotency-Key) cho thao tác tạo chứng từ. Hãy tải lại trang rồi thử lại.", StatusCodes.Status428PreconditionRequired);
         if (string.IsNullOrEmpty(key) || !HttpMethods.IsPost(http.Request.Method) || !user.IsAuthenticated
-            || path.StartsWith("/api/v1/auth", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/api/v1/security", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/api/v1/ai/", StringComparison.OrdinalIgnoreCase))
+            || Exempt(path))
         {
             await next(http);
             return;

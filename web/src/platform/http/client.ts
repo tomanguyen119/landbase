@@ -1,6 +1,7 @@
 import { useAuthStore } from '../auth/authStore';
 import { useLegalEntityStore } from '../legal-entity/legalEntityStore';
 import { HttpError, type ApiEnvelope } from './errors';
+import { newIdempotencyKey } from './idempotency';
 
 export const API_BASE = '/api/v1';
 
@@ -101,10 +102,14 @@ async function send<T>(path: string, opts: RequestOptions, retried: { auth?: boo
 
 export const http = {
   get: <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) => send<T>(path, { query, signal }),
-  post: <T>(path: string, body?: unknown, o: Omit<RequestOptions, 'method' | 'body'> = {}) => send<T>(path, { ...o, method: 'POST', body: body ?? {} }),
+  // Every POST carries an Idempotency-Key (ADR-063): forms that can be re-sent pass their own (useIdempotentMutation); otherwise one per call,
+  // kept across the token-refresh / step-up retries of that call.
+  post: <T>(path: string, body?: unknown, o: Omit<RequestOptions, 'method' | 'body'> = {}) =>
+    send<T>(path, { ...o, idempotencyKey: o.idempotencyKey ?? newIdempotencyKey(), method: 'POST', body: body ?? {} }),
   put: <T>(path: string, body?: unknown, o: Omit<RequestOptions, 'method' | 'body'> = {}) => send<T>(path, { ...o, method: 'PUT', body: body ?? {} }),
   /** multipart/form-data upload (doc storage). The FormData is re-sent as-is if a token refresh or step-up retries the call. */
-  upload: <T>(path: string, form: FormData, o: Omit<RequestOptions, 'method' | 'body'> = {}) => send<T>(path, { ...o, method: 'POST', body: form }),
+  upload: <T>(path: string, form: FormData, o: Omit<RequestOptions, 'method' | 'body'> = {}) =>
+    send<T>(path, { ...o, idempotencyKey: o.idempotencyKey ?? newIdempotencyKey(), method: 'POST', body: form }),
   del: <T>(path: string, o: Omit<RequestOptions, 'method'> = {}) => send<T>(path, { ...o, method: 'DELETE' }),
   raw: send,
 };

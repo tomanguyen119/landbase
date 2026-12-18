@@ -376,6 +376,8 @@ public sealed partial class SalesTests
             var missing = await strict.Post("/api/v1/pay/receipts", receiptBody with { bankReference = "FT26STRICT" });
             Assert.Equal((System.Net.HttpStatusCode)428, missing.Status);
             Assert.Equal("IDEMPOTENCY_KEY_REQUIRED", missing.ErrorCode);
+            Assert.Equal("IDEMPOTENCY_KEY_REQUIRED", (await strict.Post("/api/v1/crm/customers", new { fullName = "x" })).ErrorCode);   // every business POST (ADR-063)
+            Assert.NotEqual("IDEMPOTENCY_KEY_REQUIRED", (await strict.Post("/api/v1/auth/logout")).ErrorCode);   // account routes are exempt
             strict.IdempotencyKey = "strict-" + Guid.NewGuid().ToString("N");
             await TenantScenario.Ok(strict.Post("/api/v1/pay/receipts", receiptBody with { bankReference = "FT26STRICT" }), Created);
             Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pay.ReceiptVoucher WHERE TenantId = @tenantId AND BankReference = 'FT26STRICT'", new { tenantId }));

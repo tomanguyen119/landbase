@@ -995,3 +995,12 @@ giấy tờ / kênh liên hệ). Hồ sơ MERGED không sửa được và khôn
 trang Bảo mật. Không làm đẩy thời gian thực (SSE / SignalR): chuông thông báo hỏi lại mỗi 60 giây; nhiều máy chủ API cần backplane (Redis – chưa chọn).
 
 **Hệ quả.** Thêm một cột (baseline chưa phát hành). Chưa có bật/tắt theo từng loại thông báo. Đảo ngược được.
+
+## ADR-063 – Idempotency-Key bắt buộc cho mọi POST nghiệp vụ (Phase 3 sprint 65; mở rộng ADR-060 theo yêu cầu doanh nghiệp 18/12/2026)
+
+**Quyết định.** "API phải có khóa hết": khi `Idempotency:Enforce=true` (mặc định) mọi POST của người đã đăng nhập phải có `Idempotency-Key`, thiếu → 428
+`IDEMPOTENCY_KEY_REQUIRED`, không thực thi. Miễn: `/auth/*`, `/security/*` (đăng nhập, đổi mật khẩu, xác thực bước 2 – không lưu phản hồi chứa token),
+`/ai/*` (trả lời dạng luồng, không ghi dữ liệu nghiệp vụ), và yêu cầu chưa đăng nhập. Web: `http.post` / `http.upload` tự gắn một khóa mỗi lần gọi
+(giữ nguyên khi tự làm mới token / xác thực bước 2); form chứng từ tiền vẫn dùng khóa theo phiên form (ADR-053). PUT / DELETE dùng RowVersion / If-Match.
+
+**Hệ quả.** Mỗi POST ghi thêm một dòng `core.IdempotencyRecord` (job dọn sau 24 h). Tích hợp ngoài phải gửi khóa. Đảo ngược được bằng cấu hình.
