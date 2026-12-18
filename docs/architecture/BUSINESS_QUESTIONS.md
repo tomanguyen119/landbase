@@ -123,6 +123,9 @@
 | BQ-135 | Chế độ kế toán áp dụng cho từng pháp nhân (TT200 / TT133 / chế độ riêng) và hệ thống tài khoản chi tiết cấp 2–3 cho BĐS (doanh thu chưa thực hiện, người mua trả tiền trước, chi phí dở dang theo dự án)? | Không có bộ tài khoản mặc định; kế toán khai báo / nhập | Kế toán trưởng | Cao |
 | BQ-136 | Quy tắc hạch toán tự động từ nghiệp vụ (phiếu thu cọc / theo HĐ, hoàn tiền, hoa hồng đại lý, bàn giao ghi nhận doanh thu, VAT đầu ra theo tiến độ): tài khoản Nợ/Có, thời điểm ghi nhận doanh thu theo VAS 14 / chuẩn mực? | Chưa hạch toán tự động; chỉ bút toán thủ công hai người | Kế toán trưởng + kiểm toán | Cao |
 | BQ-137 | Năm tài chính (khác năm dương lịch?), quy trình mở lại kỳ đã khóa (ai duyệt, ghi nhận lý do), điều chỉnh sau khóa sổ / sau kiểm toán? | Kỳ theo tháng dương lịch; khóa là cuối cùng | Kế toán trưởng / Giám đốc tài chính | Trung bình |
+| BQ-138 | Đơn mua vượt dự toán đề nghị: cho phép dung sai (%, số tiền) với ai duyệt, hay luôn phải lập đề nghị bổ sung? Hạn mức duyệt đề nghị theo giá trị (bước workflow theo ngưỡng)? | Không cho vượt; ngưỡng duyệt cấu hình bằng bước workflow theo số tiền | Giám đốc mua hàng / Tài chính | Trung bình |
+| BQ-139 | Thuế GTGT đầu vào: thuế suất theo loại hàng/dịch vụ, hóa đơn điện tử đầu vào, khấu trừ – nhập thủ công theo báo giá hay tự tính? | Nhập số thuế theo báo giá, không tự tính | Kế toán thuế | Cao |
+| BQ-140 | Thanh toán nhà cung cấp: tạm ứng, thanh toán theo tiến độ / nghiệm thu, giữ lại bảo hành, kiểm soát thay đổi tài khoản ngân hàng NCC (chống gian lận), đối chiếu 3 bên (đơn – nhận hàng – hóa đơn)? | Chưa có; chỉ đơn và nhận hàng | Tài chính / Kiểm soát nội bộ | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

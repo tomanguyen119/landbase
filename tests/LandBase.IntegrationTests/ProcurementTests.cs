@@ -1,0 +1,86 @@
+using System.Net;
+
+namespace LandBase.IntegrationTests;
+
+/// <summary>
+/// Sprint 24 end-to-end (M15 slice 1, ADR-031): supplier; purchase request of a project approved in workflow PURCHASE_REQUEST (not by its author);
+/// order from the approved request within its estimate, issued by a second person to an active supplier; receipts line by line up to the
+/// ordered quantity, the order becomes RECEIVED.
+/// </summary>
+public sealed partial class SalesTests
+{
+    [SkippableFact]
+    public async Task Purchases_go_from_approved_request_to_order_issued_by_a_second_person_to_receipt()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var (t, _, _, _, _, _, _, _, project, _, _, _, _, _) = await ArrangeAsync(1);
+        var buyerRole = await RoleAsync(t, "PUR_BUYER", "prj.project.view", "pur.supplier.view", "pur.supplier.manage", "pur.request.view", "pur.request.create",
+            "pur.order.create", "pur.receipt.manage");
+        var headRole = await RoleAsync(t, "PUR_HEAD", "prj.project.view", "pur.supplier.view", "pur.request.view", "pur.request.approve", "pur.order.issue");
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = "PURREQ", workflowName = "Duyệt đề nghị mua", documentType = "PURCHASE_REQUEST",
+            variant = "STANDARD", priority = 0,
+            steps = new[] { new { stepNo = 1, stepName = "Trưởng mua hàng", approvalMode = "ANY", approverType = "ROLE", approverRoleId = headRole } } }), Created);
+        var buyer = await UserWithRoleAsync(t, "purbuyer", buyerRole);
+        var head = await UserWithRoleAsync(t, "purhead", headRole);
+        await head.StepUp(TenantScenario.NewPassword);
+        string St(ApiUser.Result r) => r.Data.GetProperty("status").GetString()!;
+
+        // ------------------------------------------------------------------ supplier
+        Assert.Equal("VALIDATION_ERROR", (await buyer.Post("/api/v1/pur/suppliers", new { supplierCode = "NCC01", supplierName = "Thép Việt", taxCode = "12345" })).ErrorCode);
+        var sup = await TenantScenario.Ok(buyer.Post("/api/v1/pur/suppliers", new { supplierCode = "NCC01", supplierName = "Công ty Thép Việt", taxCode = "0101234567",
+            contactName = "Anh Nam", contactPhone = "0901000111" }), Created);
+        Assert.Equal(HttpStatusCode.Conflict, (await buyer.Post("/api/v1/pur/suppliers", new { supplierCode = "NCC02", supplierName = "Trùng MST", taxCode = "0101234567" })).Status);
+
+        // ------------------------------------------------------------------ request → workflow approval (author cannot approve)
+        var items = new[] { new { description = "Thép D16", unit = "tấn", quantity = 10m, unitPrice = 15_000_000m },
+                            new { description = "Xi măng PCB40", unit = "bao", quantity = 200m, unitPrice = 90_000m } };
+        var req = await TenantScenario.Ok(buyer.Post("/api/v1/pur/requests", new { projectId = project, title = "Vật tư móng tháp A", lines = items }), Created);
+        Assert.Equal(168_000_000m, req.Data.GetProperty("estimatedAmount").GetDecimal());
+        var noOrder = await buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, lines = items });
+        Assert.Equal("PUR_REQUEST_NOT_APPROVED", noOrder.ErrorCode);
+        req = await TenantScenario.Ok(buyer.Post($"/api/v1/pur/requests/{req.Id}/submit", new { rowVersion = Rv(req) }), Ok);
+        Assert.Equal("PENDING_APPROVAL", St(req));
+        Assert.Equal("PUR_REQUEST_LOCKED", (await buyer.Put($"/api/v1/pur/requests/{req.Id}", new { projectId = project, title = "Sửa", lines = items, rowVersion = Rv(req) })).ErrorCode);
+        await TenantScenario.Ok(ActAsync(head, "PURCHASE_REQUEST", req.Id, "APPROVE", "Đúng dự toán"), Ok);
+        req = await TenantScenario.Ok(buyer.Get($"/api/v1/pur/requests/{req.Id}"), Ok);
+        Assert.Equal("APPROVED", St(req));
+
+        // ------------------------------------------------------------------ order within the estimate; issued by the head, not the buyer
+        var over = new[] { new { description = "Thép D16", unit = "tấn", quantity = 12m, unitPrice = 15_000_000m } };
+        Assert.Equal("PUR_OVER_ESTIMATE", (await buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, lines = over })).ErrorCode);
+        var steel = new[] { new { description = "Thép D16", unit = "tấn", quantity = 10m, unitPrice = 14_800_000m } };
+        var po = await TenantScenario.Ok(buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, vatAmount = 14_800_000m, lines = steel,
+            terms = "Giao tại công trường" }), Created);
+        Assert.Equal((148_000_000m, 162_800_000m, "DRAFT"),
+            (po.Data.GetProperty("subTotal").GetDecimal(), po.Data.GetProperty("totalAmount").GetDecimal(), St(po)));
+        Assert.Equal("FORBIDDEN", (await buyer.Post($"/api/v1/pur/orders/{po.Id}/issue", new { rowVersion = Rv(po) })).ErrorCode);
+
+        // A blocked supplier gets nothing issued.
+        var blocked = await TenantScenario.Ok(buyer.Post($"/api/v1/pur/suppliers/{sup.Id}/block", new { rowVersion = Rv(sup), reason = "Đang rà soát chất lượng" }), Ok);
+        Assert.Equal("PUR_ORDER_ISSUE", (await head.Post($"/api/v1/pur/orders/{po.Id}/issue", new { rowVersion = Rv(po) })).ErrorCode);
+        await TenantScenario.Ok(buyer.Post($"/api/v1/pur/suppliers/{sup.Id}/unblock", new { rowVersion = Rv(blocked) }), Ok);
+        po = await TenantScenario.Ok(head.Post($"/api/v1/pur/orders/{po.Id}/issue", new { rowVersion = Rv(po) }), Ok);
+        Assert.Equal("ISSUED", St(po));
+        Assert.Equal("PUR_ORDER_LOCKED", (await buyer.Put($"/api/v1/pur/orders/{po.Id}", new { supplierId = sup.Id, lines = steel, rowVersion = Rv(po) })).ErrorCode);
+        req = await TenantScenario.Ok(buyer.Get($"/api/v1/pur/requests/{req.Id}"), Ok);
+        Assert.Equal(148_000_000m, req.Data.GetProperty("orderedAmount").GetDecimal());
+
+        // ------------------------------------------------------------------ receipts: partial, never past the ordered quantity, then full
+        var line = po.Data.GetProperty("lines")[0].GetProperty("id").GetInt64();
+        Assert.Equal("VALIDATION_ERROR", (await buyer.Post($"/api/v1/pur/orders/{po.Id}/receipts", new { lines = new[] { new { orderLineId = line, quantity = 11m } } })).ErrorCode);
+        po = await TenantScenario.Ok(buyer.Post($"/api/v1/pur/orders/{po.Id}/receipts", new { note = "Đợt 1", lines = new[] { new { orderLineId = line, quantity = 4m } } }), Ok);
+        Assert.Equal("PARTIALLY_RECEIVED", St(po));
+        Assert.Equal("INVALID_TRANSITION", (await buyer.Post($"/api/v1/pur/orders/{po.Id}/cancel", new { rowVersion = Rv(po), reason = "Không cần nữa" })).ErrorCode);
+        po = await TenantScenario.Ok(buyer.Post($"/api/v1/pur/orders/{po.Id}/receipts", new { lines = new[] { new { orderLineId = line, quantity = 6m } } }), Ok);
+        Assert.Equal("RECEIVED", St(po));
+        Assert.Equal(2, po.Data.GetProperty("receipts").GetArrayLength());
+        Assert.Equal("PUR_ORDER_NOT_ISSUED", (await buyer.Post($"/api/v1/pur/orders/{po.Id}/receipts", new { lines = new[] { new { orderLineId = line, quantity = 1m } } })).ErrorCode);
+
+        // The request cannot be cancelled once ordered; it is closed instead.
+        Assert.Equal("PUR_REQUEST_HAS_ORDERS", (await buyer.Post($"/api/v1/pur/requests/{req.Id}/cancel", new { rowVersion = Rv(req), reason = "Không mua nữa" })).ErrorCode);
+        req = await TenantScenario.Ok(buyer.Post($"/api/v1/pur/requests/{req.Id}/close", new { rowVersion = Rv(req), reason = "Đã mua đủ thép" }), Ok);
+        Assert.Equal("CLOSED", St(req));
+        var orders = await TenantScenario.Ok(buyer.Get($"/api/v1/pur/orders?requestId={req.Id}"), Ok);
+        Assert.Equal(1, orders.Data.GetProperty("total").GetInt64());
+    }
+}

@@ -1,0 +1,91 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http } from '../../platform/http/client';
+import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+
+export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
+export type Supplier = { id: number; supplierCode: string; supplierName: string; taxCode: string | null; address: string | null; contactName: string | null;
+  contactPhone: string | null; email: string | null; note: string | null; status: string; statusReason: string | null; rowVersion: string };
+export type Item = { id: number; seq: number; description: string; unit: string; quantity: number; unitPrice: number; amount: number; receivedQuantity: number };
+export type PurchaseRequest = { id: number; requestNo: string; projectId: number; title: string; purpose: string | null; neededBy: string | null;
+  estimatedAmount: number; orderedAmount: number; status: string; createdBy: number | null; statusReason: string | null; rowVersion: string; lines: Item[] };
+export type Receipt = { id: number; receiptNo: string; receivedDate: string; note: string | null; lines: { orderLineId: number; quantity: number }[] };
+export type Order = { id: number; orderNo: string; supplierId: number; supplierName: string; projectId: number; requestId: number; requestNo: string;
+  orderDate: string; expectedDate: string | null; subTotal: number; vatAmount: number; totalAmount: number; terms: string | null; status: string;
+  createdBy: number | null; issuedAt: string | null; statusReason: string | null; rowVersion: string; lines: Item[]; receipts: Receipt[] };
+export type OrderListItem = { id: number; orderNo: string; supplierName: string; requestNo: string; orderDate: string; totalAmount: number; status: string };
+export type ProjectOption = { id: number; projectCode: string; projectName: string };
+export type ItemInput = { description: string; unit: string; quantity: string; unitPrice: string };
+
+const useLe = () => useLegalEntityStore((s) => s.current);
+
+export function useSuppliers(q?: string) {
+  const le = useLe();
+  return useQuery({ queryKey: ['pur', 'suppliers', le, q], queryFn: ({ signal }) => http.get<Supplier[]>('/pur/suppliers', { q }, signal) });
+}
+export function useRequests(params: { status?: string; q?: string; projectId?: number }) {
+  const le = useLe();
+  return useQuery({ queryKey: ['pur', 'requests', le, params], queryFn: ({ signal }) => http.get<Paged<PurchaseRequest>>('/pur/requests', params, signal) });
+}
+export function useRequest(id: number) {
+  const le = useLe();
+  return useQuery({ queryKey: ['pur', 'request', le, id], queryFn: ({ signal }) => http.get<PurchaseRequest>(`/pur/requests/${id}`, undefined, signal) });
+}
+export function useOrders(params: { requestId?: number; status?: string }) {
+  const le = useLe();
+  return useQuery({ queryKey: ['pur', 'orders', le, params], queryFn: ({ signal }) => http.get<Paged<OrderListItem>>('/pur/orders', params, signal) });
+}
+export function useOrder(id: number) {
+  const le = useLe();
+  return useQuery({ queryKey: ['pur', 'order', le, id], queryFn: ({ signal }) => http.get<Order>(`/pur/orders/${id}`, undefined, signal) });
+}
+export function useProjectOptions() {
+  const le = useLe();
+  return useQuery({ queryKey: ['pur', 'projects', le], queryFn: ({ signal }) => http.get<Paged<ProjectOption>>('/prj/projects', { pageSize: 200 }, signal) });
+}
+
+function usePurMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['pur'] }) });
+}
+export const useCreateSupplier = () => usePurMutation((v: Partial<Supplier>) => http.post<Supplier>('/pur/suppliers', v));
+export const useSupplierStatus = () =>
+  usePurMutation((v: { id: number; action: 'block' | 'unblock'; rowVersion: string; reason?: string }) =>
+    http.post<Supplier>(`/pur/suppliers/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+export const useCreateRequest = () =>
+  usePurMutation((v: { projectId: number; title: string; purpose?: string; neededBy?: string; lines: ReturnType<typeof toItems> }) =>
+    http.post<PurchaseRequest>('/pur/requests', v));
+export const useRequestAction = () =>
+  usePurMutation((v: { id: number; action: 'submit' | 'cancel' | 'close'; rowVersion: string; reason?: string }) =>
+    http.post<PurchaseRequest>(`/pur/requests/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+export const useCreateOrder = () =>
+  usePurMutation((v: { requestId: number; supplierId: number; orderDate?: string; expectedDate?: string; vatAmount: number; terms?: string; lines: ReturnType<typeof toItems> }) =>
+    http.post<Order>('/pur/orders', v));
+export const useOrderAction = () =>
+  usePurMutation((v: { id: number; action: 'issue' | 'cancel' | 'close'; rowVersion: string; reason?: string }) =>
+    http.post<Order>(`/pur/orders/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+export const useReceive = () =>
+  usePurMutation((v: { id: number; receivedDate?: string; note?: string; lines: { orderLineId: number; quantity: number }[] }) =>
+    http.post<Order>(`/pur/orders/${v.id}/receipts`, v));
+
+const num = (s: string) => Number(s.replace(/\s/g, '').replace(/\./g, '').replace(',', '.')) || 0;
+
+/** Item rows as sent to the server (empty rows dropped); amounts are rounded to the đồng like the server. */
+export function toItems(rows: ItemInput[]) {
+  return rows.filter((r) => r.description.trim() && num(r.quantity) > 0)
+    .map((r) => ({ description: r.description.trim(), unit: r.unit.trim() || '-', quantity: num(r.quantity), unitPrice: Math.round(num(r.unitPrice)) }));
+}
+export const itemsTotal = (rows: ItemInput[]) => toItems(rows).reduce((s, x) => s + Math.round(x.quantity * x.unitPrice), 0);
+
+export function requestActions(status: string, canCreate: boolean): ('submit' | 'cancel' | 'close')[] {
+  if (!canCreate) return [];
+  return ({ DRAFT: ['submit', 'cancel'], PENDING_APPROVAL: ['cancel'], APPROVED: ['close', 'cancel'] } as Record<string, ('submit' | 'cancel' | 'close')[]>)[status] ?? [];
+}
+/** Issue is offered to someone other than the preparer (the server checks it again). */
+export function orderActions(o: Pick<Order, 'status' | 'createdBy' | 'lines'>, me: number | undefined, canCreate: boolean, canIssue: boolean): ('issue' | 'cancel' | 'close')[] {
+  const a: ('issue' | 'cancel' | 'close')[] = [];
+  const received = o.lines.some((l) => l.receivedQuantity > 0);
+  if (o.status === 'DRAFT' && canIssue && o.createdBy !== me) a.push('issue');
+  if (canCreate && (o.status === 'DRAFT' || (o.status === 'ISSUED' && !received))) a.push('cancel');
+  if (canCreate && (o.status === 'ISSUED' || o.status === 'PARTIALLY_RECEIVED') && received) a.push('close');
+  return a;
+}

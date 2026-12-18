@@ -2494,6 +2494,166 @@ CREATE TABLE [gl].[JournalLine] (
     CONSTRAINT [CK_gl_JournalLine_3] CHECK ((Debit > 0 AND Credit = 0) OR (Credit > 0 AND Debit = 0))
 );
 GO
+IF OBJECT_ID(N'pur.Supplier', N'U') IS NULL
+CREATE TABLE [pur].[Supplier] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_Supplier] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [SupplierCode] nvarchar(50) NOT NULL,
+    [SupplierName] nvarchar(255) NOT NULL,
+    [TaxCode] nvarchar(50) NULL,
+    [Address] nvarchar(500) NULL,
+    [ContactName] nvarchar(255) NULL,
+    [ContactPhone] nvarchar(50) NULL,
+    [Email] nvarchar(255) NULL,
+    [Note] nvarchar(1000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_Supplier_Status] DEFAULT ('ACTIVE'),
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_Supplier_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_Supplier_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_Supplier_Status] CHECK ([Status] IN (N'ACTIVE', N'BLOCKED')),
+    CONSTRAINT [CK_pur_Supplier_1] CHECK (Status <> 'BLOCKED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'pur.PurchaseRequest', N'U') IS NULL
+CREATE TABLE [pur].[PurchaseRequest] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_PurchaseRequest] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [RequestNo] nvarchar(50) NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [Title] nvarchar(255) NOT NULL,
+    [Purpose] nvarchar(2000) NULL,
+    [NeededBy] date NULL,
+    [EstimatedAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PurchaseRequest_EstimatedAmount] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_PurchaseRequest_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_PurchaseRequest_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_PurchaseRequest_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_PurchaseRequest_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'CLOSED', N'CANCELLED')),
+    CONSTRAINT [CK_pur_PurchaseRequest_1] CHECK (EstimatedAmount >= 0),
+    CONSTRAINT [CK_pur_PurchaseRequest_2] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_pur_PurchaseRequest_3] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'pur.PurchaseRequestLine', N'U') IS NULL
+CREATE TABLE [pur].[PurchaseRequestLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_PurchaseRequestLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [RequestId] bigint NOT NULL,
+    [Seq] smallint NOT NULL,
+    [Description] nvarchar(500) NOT NULL,
+    [Unit] nvarchar(50) NOT NULL,
+    [Quantity] decimal(19,6) NOT NULL,
+    [EstimatedUnitPrice] decimal(19,4) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_PurchaseRequestLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_PurchaseRequestLine_1] CHECK (Quantity > 0),
+    CONSTRAINT [CK_pur_PurchaseRequestLine_2] CHECK (EstimatedUnitPrice >= 0)
+);
+GO
+IF OBJECT_ID(N'pur.PurchaseOrder', N'U') IS NULL
+CREATE TABLE [pur].[PurchaseOrder] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_PurchaseOrder] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [OrderNo] nvarchar(50) NOT NULL,
+    [SupplierId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [RequestId] bigint NOT NULL,
+    [OrderDate] date NOT NULL,
+    [ExpectedDate] date NULL,
+    [SubTotal] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_SubTotal] DEFAULT (0),
+    [VatAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_VatAmount] DEFAULT (0),
+    [TotalAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_TotalAmount] DEFAULT (0),
+    [Terms] nvarchar(2000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_Status] DEFAULT ('DRAFT'),
+    [IssuedBy] bigint NULL,
+    [IssuedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_PurchaseOrder_Status] CHECK ([Status] IN (N'DRAFT', N'ISSUED', N'PARTIALLY_RECEIVED', N'RECEIVED', N'CLOSED', N'CANCELLED')),
+    CONSTRAINT [CK_pur_PurchaseOrder_1] CHECK (SubTotal >= 0),
+    CONSTRAINT [CK_pur_PurchaseOrder_2] CHECK (VatAmount >= 0),
+    CONSTRAINT [CK_pur_PurchaseOrder_3] CHECK (TotalAmount = SubTotal + VatAmount),
+    CONSTRAINT [CK_pur_PurchaseOrder_4] CHECK (Status IN ('DRAFT','CANCELLED') OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)),
+    CONSTRAINT [CK_pur_PurchaseOrder_5] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'pur.PurchaseOrderLine', N'U') IS NULL
+CREATE TABLE [pur].[PurchaseOrderLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_PurchaseOrderLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [OrderId] bigint NOT NULL,
+    [Seq] smallint NOT NULL,
+    [Description] nvarchar(500) NOT NULL,
+    [Unit] nvarchar(50) NOT NULL,
+    [Quantity] decimal(19,6) NOT NULL,
+    [UnitPrice] decimal(19,4) NOT NULL,
+    [ReceivedQuantity] decimal(19,6) NOT NULL CONSTRAINT [DF_pur_PurchaseOrderLine_ReceivedQuantity] DEFAULT (0),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_PurchaseOrderLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_PurchaseOrderLine_1] CHECK (Quantity > 0),
+    CONSTRAINT [CK_pur_PurchaseOrderLine_2] CHECK (UnitPrice >= 0),
+    CONSTRAINT [CK_pur_PurchaseOrderLine_3] CHECK (ReceivedQuantity >= 0 AND ReceivedQuantity <= Quantity)
+);
+GO
+IF OBJECT_ID(N'pur.GoodsReceipt', N'U') IS NULL
+CREATE TABLE [pur].[GoodsReceipt] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_GoodsReceipt] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ReceiptNo] nvarchar(50) NOT NULL,
+    [OrderId] bigint NOT NULL,
+    [ReceivedDate] date NOT NULL,
+    [Note] nvarchar(1000) NULL,
+    [DocumentId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_GoodsReceipt_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_GoodsReceipt_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
+);
+GO
+IF OBJECT_ID(N'pur.GoodsReceiptLine', N'U') IS NULL
+CREATE TABLE [pur].[GoodsReceiptLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_GoodsReceiptLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ReceiptId] bigint NOT NULL,
+    [OrderLineId] bigint NOT NULL,
+    [Quantity] decimal(19,6) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_GoodsReceiptLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_GoodsReceiptLine_1] CHECK (Quantity > 0)
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,

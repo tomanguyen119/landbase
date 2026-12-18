@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 111 bảng · 595 khóa ngoại · 410 unique/index · 506 CHECK · 104 bảng có RLS
+**Tổng quan:** 118 bảng · 633 khóa ngoại · 432 unique/index · 524 CHECK · 111 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2552,6 +2552,188 @@ Dòng bút toán: một tài khoản chi tiết, Nợ hoặc Có (một bên > 0
 **Unique:** (EntryId, LineNo)
 
 **Check:** `Debit >= 0`; `Credit >= 0`; `(Debit > 0 AND Credit = 0) OR (Credit > 0 AND Debit = 0)`
+
+## `pur` – Mua sắm (lát cắt 1): nhà cung cấp, đề nghị mua theo dự án có duyệt workflow, đơn mua hàng phát hành bởi người thứ hai, nhận hàng theo dòng (ADR-031) (đợt E6)
+
+### `pur.Supplier` <sub>biz</sub>
+Nhà cung cấp của pháp nhân. BLOCKED thì không phát hành đơn mới. Tài khoản ngân hàng / thanh toán là lát sau (BQ-140). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| SupplierCode | nvarchar(50) |  |  |  |
+| SupplierName | nvarchar(255) |  |  |  |
+| TaxCode | nvarchar(50) | ✓ |  |  |
+| Address | nvarchar(500) | ✓ |  |  |
+| ContactName | nvarchar(255) | ✓ |  |  |
+| ContactPhone | nvarchar(50) | ✓ |  |  |
+| Email | nvarchar(255) | ✓ |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · BLOCKED |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, SupplierCode); (TenantId, LegalEntityId, TaxCode) WHERE TaxCode IS NOT NULL AND IsDeleted = 0
+
+**Check:** `Status <> 'BLOCKED' OR StatusReason IS NOT NULL`
+
+### `pur.PurchaseRequest` <sub>biz</sub>
+Đề nghị mua theo dự án: lập – trình workflow PURCHASE_REQUEST – duyệt (không phải người lập). Đơn mua chỉ lập từ đề nghị đã duyệt, trong số tiền dự toán. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| RequestNo | nvarchar(50) |  |  |  |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| Title | nvarchar(255) |  |  |  |
+| Purpose | nvarchar(2000) | ✓ |  |  |
+| NeededBy | date | ✓ |  |  |
+| EstimatedAmount | decimal(19,4) |  | 0 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · CLOSED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, RequestNo)
+
+**Check:** `EstimatedAmount >= 0`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `pur.PurchaseRequestLine` <sub>line</sub>
+Dòng hàng hóa / dịch vụ đề nghị mua với đơn giá dự toán; chỉ đổi khi đề nghị còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| RequestId | bigint |  |  | → `pur.PurchaseRequest` |
+| Seq | smallint |  |  |  |
+| Description | nvarchar(500) |  |  |  |
+| Unit | nvarchar(50) |  |  |  |
+| Quantity | decimal(19,6) |  |  |  |
+| EstimatedUnitPrice | decimal(19,4) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (RequestId, Seq)
+
+**Check:** `Quantity > 0`; `EstimatedUnitPrice >= 0`
+
+### `pur.PurchaseOrder` <sub>biz</sub>
+Đơn mua hàng với nhà cung cấp từ đề nghị đã duyệt; người thứ hai phát hành. Thuế GTGT nhập theo báo giá, không tự tính (BQ-139). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| OrderNo | nvarchar(50) |  |  |  |
+| SupplierId | bigint |  |  | → `pur.Supplier` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| RequestId | bigint |  |  | → `pur.PurchaseRequest` |
+| OrderDate | date |  |  |  |
+| ExpectedDate | date | ✓ |  |  |
+| SubTotal | decimal(19,4) |  | 0 |  |
+| VatAmount | decimal(19,4) |  | 0 |  |
+| TotalAmount | decimal(19,4) |  | 0 |  |
+| Terms | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · ISSUED · PARTIALLY_RECEIVED · RECEIVED · CLOSED · CANCELLED |
+| IssuedBy | bigint | ✓ |  | → `core.AppUser` |
+| IssuedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, OrderNo)
+
+**Check:** `SubTotal >= 0`; `VatAmount >= 0`; `TotalAmount = SubTotal + VatAmount`; `Status IN ('DRAFT','CANCELLED') OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `pur.PurchaseOrderLine` <sub>line</sub>
+Dòng đơn mua: số lượng, đơn giá (trước thuế); số đã nhận chỉ tăng qua phiếu nhận hàng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| OrderId | bigint |  |  | → `pur.PurchaseOrder` |
+| Seq | smallint |  |  |  |
+| Description | nvarchar(500) |  |  |  |
+| Unit | nvarchar(50) |  |  |  |
+| Quantity | decimal(19,6) |  |  |  |
+| UnitPrice | decimal(19,4) |  |  |  |
+| ReceivedQuantity | decimal(19,6) |  | 0 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (OrderId, Seq)
+
+**Check:** `Quantity > 0`; `UnitPrice >= 0`; `ReceivedQuantity >= 0 AND ReceivedQuantity <= Quantity`
+
+### `pur.GoodsReceipt` <sub>biz</sub>
+Phiếu nhận hàng / nghiệm thu dịch vụ theo đơn đã phát hành; chỉ thêm, không sửa. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ReceiptNo | nvarchar(50) |  |  |  |
+| OrderId | bigint |  |  | → `pur.PurchaseOrder` |
+| ReceivedDate | date |  |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| DocumentId | bigint | ✓ |  | → `doc.Document` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ReceiptNo)
+
+### `pur.GoodsReceiptLine` <sub>line</sub>
+Số lượng nhận theo dòng đơn mua (cộng dồn không vượt số đặt). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ReceiptId | bigint |  |  | → `pur.GoodsReceipt` |
+| OrderLineId | bigint |  |  | → `pur.PurchaseOrderLine` |
+| Quantity | decimal(19,6) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `Quantity > 0`
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

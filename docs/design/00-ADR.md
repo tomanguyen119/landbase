@@ -639,3 +639,17 @@ thống tài khoản và quy tắc hạch toán là quyết định kế toán /
 **Chưa làm.** Hạch toán tự động từ M09/M11/M12/M10/M21 theo quy tắc đã duyệt (BQ-136), mở lại kỳ (BQ-137), ngoại tệ, kết chuyển cuối kỳ, báo cáo tài
 chính, thuế, hợp nhất.
 **Hệ quả.** Không đổi module khác. Đảo ngược được: schema mới.
+
+## ADR-031 – M15 mua sắm lát 1: nhà cung cấp, đề nghị mua có duyệt, đơn mua phát hành bởi người thứ hai, nhận hàng (Phase 3 sprint 24)
+**Bối cảnh.** E6 cần kiểm soát chi từ nhu cầu đến cam kết với nhà cung cấp. Khảo sát CSDL: chưa có bảng mua sắm / nhà cung cấp → schema `pur` mới.
+**Quyết định.**
+- `pur.Supplier` theo pháp nhân (mã, MST 10/13 số duy nhất, liên hệ); **chặn** có lý do → không phát hành đơn mới. Tài khoản ngân hàng / thanh toán chưa có (BQ-140).
+- `pur.PurchaseRequest` theo dự án (phạm vi dự án áp dụng): dòng hàng + đơn giá dự toán; trình **workflow PURCHASE_REQUEST** (số tiền = dự toán, để
+  định nghĩa bước theo ngưỡng); người lập không tự duyệt (handler + trigger 51160); nội dung cố định khi đã trình. Hủy khi chưa có đơn; đã có đơn thì **đóng**.
+- `pur.PurchaseOrder` chỉ từ đề nghị **đã duyệt** cùng dự án / pháp nhân; tổng tiền hàng các đơn còn hiệu lực **không vượt dự toán** (BQ-138 – không
+  giả định dung sai); thuế GTGT **nhập theo báo giá** (BQ-139). **Phát hành** (`pur.order.issue`: Critical, step-up, HumanOnly) bởi người khác người
+  lập, NCC đang hoạt động; CSDL kiểm tra lại (51164). Đơn đã phát hành không sửa; hủy khi chưa nhận gì, đóng khi phần còn lại không giao.
+- Nhận hàng (`GoodsReceipt` + dòng, chỉ thêm) cộng dồn số đã nhận ≤ số đặt (51165); đủ hết → RECEIVED, chưa đủ → PARTIALLY_RECEIVED.
+- Web: nhà cung cấp, đề nghị mua (danh sách, lập, chi tiết + lập đơn), chi tiết đơn (phát hành, nhận hàng, hủy / đóng).
+**Chưa làm.** Thanh toán NCC, đối chiếu 3 bên với hóa đơn, hợp đồng thầu / khối lượng xây dựng (M14), đánh giá NCC, hạch toán (BQ-136).
+**Hệ quả.** Không đổi module khác. Đảo ngược được: schema mới.
