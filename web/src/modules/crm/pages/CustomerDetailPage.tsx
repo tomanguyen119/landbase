@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime } from '../../../platform/format';
+import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   CONSENT_CHANNELS, useAddContact, useConsents, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
@@ -208,7 +209,12 @@ export function CustomerDetailPage() {
 
   return (
     <>
-      <PageHeader title={`${c.customerCode} · ${c.fullName}`} actions={<CrmStatus status={c.status} t={t} />}>
+      <PageHeader title={`${c.customerCode} · ${c.fullName}`} actions={(
+        <span className="flex items-center gap-2">
+          {c.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'CUSTOMER', customerId: c.id }} legalEntityIds={c.legalEntityIds} defaultName={c.fullName} />}
+          <CrmStatus status={c.status} t={t} />
+        </span>
+      )}>
         <Link className="text-sm text-primary underline" to="/app/customers">{t('app.back')}</Link>
       </PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">

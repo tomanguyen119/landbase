@@ -2256,5 +2256,14 @@
       "CONTRACT_SIGNED": "Đã ký hợp đồng"
     },
     "notAvailable": "Chưa / không mở bán"
+  },
+  "portalAccount": {
+    "open": "Mở tài khoản cổng",
+    "title": "Mở tài khoản cổng",
+    "hint": "Tài khoản chỉ xem dữ liệu của chính khách hàng / đại lý này. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.",
+    "fullName": "Họ tên hiển thị",
+    "initialPassword": "Mật khẩu ban đầu",
+    "create": "Tạo tài khoản",
+    "done": "Đã tạo tài khoản. Hãy gửi tên đăng nhập và mật khẩu ban đầu cho người dùng qua kênh an toàn."
   }
 }

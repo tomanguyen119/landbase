@@ -4,6 +4,8 @@ import { Link } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate } from '../../../platform/format';
+import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
+import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AgyStatus, businessToday, inputCls } from './shared';
 import {
@@ -17,6 +19,8 @@ export function AgencyPage() {
   const activate = useCan('agy.partner.activate');
   const manageContract = useCan('agy.contract.manage');
   const partners = usePartners({});
+  const me = useAuthStore((s) => s.me);
+  const workingLes = me?.workingLegalEntityIds ?? [];
   const [status, setStatus] = useState('');
   const contracts = useContracts({ status: status || undefined });
   const act = usePartnerAction();
@@ -54,6 +58,7 @@ export function AgencyPage() {
                     {activate && (p.status === 'DRAFT' || p.status === 'SUSPENDED') && <Button onClick={() => step(p, 'activate')}>{t('agy.partner.activate')}</Button>}
                     {activate && p.status === 'ACTIVE' && <Button onClick={() => step(p, 'suspend')}>{t('agy.partner.suspend')}</Button>}
                     {activate && (p.status === 'ACTIVE' || p.status === 'SUSPENDED') && <Button onClick={() => step(p, 'terminate')}>{t('agy.partner.terminate')}</Button>}
+                    {p.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'AGENCY', partnerId: p.id }} legalEntityIds={workingLes} defaultName={p.partnerName} />}
                   </td>
                 </tr>
               ))}

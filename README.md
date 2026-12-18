@@ -142,7 +142,8 @@ Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự gi
 `RULE_NOT_CONFIGURED`, không có giá trị mặc định) · không dữ liệu giả thay nghiệp vụ · thay đổi production rủi ro cao phải được duyệt trước.
 
 ## Hạn chế đã biết (sẽ làm ở các sprint sau)
-- Chưa có MFA/passkey, quên mật khẩu, cổng khách hàng/đại lý (route đã bị chặn theo `UserType`).
+- Chưa có MFA/passkey, quên mật khẩu. Cổng khách hàng / đại lý lát 1 chỉ xem (+ gửi yêu cầu hỗ trợ); tự giữ chỗ, đăng ký khách, thanh toán trực tuyến, tải hợp đồng
+  chờ BQ-155/156. Chưa có cổng nhà cung cấp (VENDOR) và trang quản trị người dùng nội bộ trên web (tạo qua API).
 - Quyền và pháp nhân được đọc từ CSDL **mỗi request** (thu hồi có hiệu lực ngay) – chưa có cache Redis (05 §3.6).
 - Scope Resolver (lọc dữ liệu theo dự án/phân khu/kênh/chủ sở hữu, 05 §3.3–3.5) làm cùng module nghiệp vụ đầu tiên (E1) vì cần neo thực thể;
   hiện ScopeJson đã được kiểm tra hợp lệ khi gán và lưu.
