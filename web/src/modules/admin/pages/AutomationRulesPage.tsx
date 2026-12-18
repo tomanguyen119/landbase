@@ -12,6 +12,7 @@ import {
   type Trigger,
 } from '../automationRulesApi';
 import { inputCls, th } from './shared';
+import { UserPicker, useUserNames } from '../../../domain-ui/UserPicker';
 
 const statusCls: Record<string, string> = {
   ACTIVE: 'bg-success-soft text-success-fg', DONE: 'bg-success-soft text-success-fg', PAUSED: 'bg-warning-soft text-warning-fg',
@@ -403,6 +404,7 @@ function Recipient({ value, options, userId, roleCode, onChange }: {
   value: string; options: string[]; userId?: number; roleCode?: string; onChange: (v: { recipient: Action['recipient']; userId?: number; roleCode?: string }) => void;
 }) {
   const { t } = useTranslation();
+  const names = useUserNames(value === 'USER' ? [userId] : []);
   return (
     <div className="flex flex-wrap items-end gap-2">
       <select aria-label={t('automations.recipient')} className={inputCls} value={value}
@@ -410,9 +412,11 @@ function Recipient({ value, options, userId, roleCode, onChange }: {
         {options.map((o) => <option key={o} value={o}>{t(`automations.recipients.${o}`)}</option>)}
       </select>
       {value === 'USER' && (
-        <label className="flex items-center gap-1">{t('automations.userId')}
-          <input type="number" min={1} className={`w-28 ${inputCls}`} value={userId ?? ''} onChange={(e) => onChange({ recipient: 'USER', userId: Number(e.target.value) || undefined })} />
-        </label>
+        <div className="min-w-64">
+          <span className="text-sm">{t('automations.userId')}</span>
+          <UserPicker value={userId ?? null} currentName={userId ? names.data?.[userId] : null} className={inputCls} label={t('automations.userId')}
+            onChange={(id) => onChange({ recipient: 'USER', userId: id ?? undefined })} />
+        </div>
       )}
       {value === 'ROLE' && (
         <label className="flex items-center gap-1">{t('automations.roleCode')}

@@ -121,6 +121,9 @@ export function Field({ label, error, ...rest }: InputHTMLAttributes<HTMLInputEl
   );
 }
 
+/** The one modal backdrop of the app: clearly dimmed in light and dark themes, scrolls when the dialog is taller than the screen. */
+export const dialogOverlayCls = 'fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-[1px] dark:bg-black/70';
+
 /** Modal dialog: focus moves inside on open, Esc closes, focus returns to the opener. */
 /** size "wide" for dialogs that hold a table (statement detail); the default suits forms. */
 export function Dialog({ open, title, onClose, children, size = 'md' }: { open: boolean; title: string; onClose: () => void; children: ReactNode;
@@ -140,8 +143,8 @@ export function Dialog({ open, title, onClose, children, size = 'md' }: { open: 
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cx('w-full rounded-lg border border-line bg-surface shadow-xl', size === 'wide' ? 'max-w-4xl' : 'max-w-md')}>
+    <div className={cx(dialogOverlayCls, 'items-start')}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cx('my-auto w-full rounded-lg border border-line bg-surface shadow-xl', size === 'wide' ? 'max-w-4xl' : 'max-w-md')}>
         <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
           <h2 className="text-sm font-semibold">{title}</h2>
           <button aria-label={t('app.close')} onClick={onClose} className="rounded p-1 text-ink-muted hover:bg-surface-2">

@@ -14,6 +14,16 @@ export function useUserDirectory(q: string) {
   });
 }
 
+/** Names of saved internal user ids (e.g. a saved automation recipient), from the same directory by id; name only. */
+export function useUserNames(ids: readonly (number | null | undefined)[]) {
+  const list = [...new Set(ids.filter((x): x is number => typeof x === 'number' && x > 0))].sort((a, b) => a - b);
+  return useQuery({
+    queryKey: ['core', 'user-directory', 'ids', list.join(',')], enabled: list.length > 0, staleTime: 60_000,
+    queryFn: ({ signal }) => http.get<DirectoryUser[]>('/core/user-directory', { ids: list.join(',') }, signal),
+    select: (users) => Object.fromEntries(users.map((u) => [u.id, u.fullName])) as Record<number, string>,
+  });
+}
+
 /**
  * Picks an internal user by name instead of typing an id (ADR-084): shows the current choice, a search box and the matching users.
  * The value stays the user id; `currentName` is the server's display text of the saved value.

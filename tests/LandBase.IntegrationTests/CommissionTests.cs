@@ -378,6 +378,14 @@ public sealed partial class SalesTests
         Assert.Equal(("EARNED", Today), (line.GetProperty("status").GetString(), line.GetProperty("earnedOn").GetString()));
         var again = await TenantScenario.Ok(adm.Post("/api/v1/agy/commission/recalculate", new { }), Ok);
         Assert.Equal((0, 0), (again.Data.GetProperty("created").GetInt32(), again.Data.GetProperty("updated").GetInt32()));
+
+        // the statement shows the unit and project codes (through the M06 / M04 contracts), not internal ids
+        var stm = await TenantScenario.Ok(adm.Post("/api/v1/agy/commission/statements", new { partnerId = c.PartnerA, legalEntityId = t.LegalEntityId,
+            periodFrom = Today, periodTo = Today }), Created);
+        var unit = (await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{stm.Id}"), Ok)).Data.GetProperty("units").EnumerateArray().Single();
+        var code = (await TenantScenario.Ok(a.Pm.Get($"/api/v1/prop/properties/{p1}"), Ok)).Data.GetProperty("propertyCode").GetString();
+        Assert.Equal((p1, code, "SAL"), (unit.GetProperty("propertyId").GetInt64(), unit.GetProperty("propertyCode").GetString(),
+            unit.GetProperty("projectCode").GetString()));
     }
 
     private ServiceProvider CommissionWorker()

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LandBase.Modules.Agency.Contracts;
 using LandBase.Modules.Project.Contracts;
+using LandBase.Modules.Property.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using LandBase.SharedKernel;
@@ -22,8 +23,12 @@ public sealed record CommissionLineDto(long Id, long LegalEntityId, long Partner
     long? TransactionId, string? TransactionNo, long? ProjectId, long? PropertyId, string LineType, string? StageKey, string? PeriodKey, decimal Amount,
     decimal? BaseAmount, string Status, DateOnly? EarnedOn, long? StatementId, string? StatementNo, string? Reason, string? ReverseReason, string EvidenceJson,
     DateTime CreatedAt);
-/// <summary>Statement total per property unit (null = period bonus / manual adjustment not tied to a unit) – kept for the later cost-deferral step.</summary>
-public sealed record StatementUnitTotal(long? PropertyId, long? TransactionId, string? TransactionNo, decimal Amount, int Lines);
+/// <summary>
+/// Statement total per property unit (null = period bonus / manual adjustment not tied to a unit) – kept for the later cost-deferral step.
+/// PropertyCode / ProjectCode are read through the Property and Project module contracts (null when not visible).
+/// </summary>
+public sealed record StatementUnitTotal(long? PropertyId, long? TransactionId, string? TransactionNo, decimal Amount, int Lines, long? ProjectId = null,
+    string? PropertyCode = null, string? ProjectCode = null);
 public sealed record CommissionStatementDto(long Id, string StatementNo, long LegalEntityId, long PartnerId, string PartnerName, DateOnly PeriodFrom,
     DateOnly PeriodTo, decimal TotalAmount, int LineCount, string Status, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt,
     string? PaymentReference, DateOnly? PaidDate, string? AgencyResponse, string? AgencyResponseNote, DateTime? AgencyRespondedAt, string? CancelReason,
@@ -47,7 +52,7 @@ public sealed record StatementTaxDto(string? PayeeType, string? PartnerPayeeType
 /// </summary>
 public sealed partial class CommissionStatementService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
     IWorkflowEngine workflow, IAuditLog audit, IClock clock, CommissionEngine engine, IBusinessRules rules, CommissionAccounting accounting,
-    CommissionAccountingService accountingQueries) : RepositoryBase(db)
+    CommissionAccountingService accountingQueries, IPropertySalesDirectory properties, IProjectDirectory projects) : RepositoryBase(db)
 {
     public const string Entity = "agy.CommissionStatement";
     public static readonly string[] Statuses = ["DRAFT", "SUBMITTED", "APPROVED", "PAID", "CANCELLED"];
@@ -100,7 +105,8 @@ public sealed partial class CommissionStatementService(IDbSession db, ICurrentUs
     {
         permissions.Ensure(AgencyPermissions.CommissionView);
         var s = await LoadAsync(id);
-        return await DetailAsync(s) with { Tax = await TaxAsync(s, ct) };
+        var detail = await DetailAsync(s);
+        return await WithUnitCodesAsync(detail, properties, projects, ct) with { Tax = await TaxAsync(s, ct) };
     }
 
     public async Task<CommissionStatementDto> GenerateAsync(StatementGenerateRequest r, CancellationToken ct = default)
@@ -323,10 +329,30 @@ public sealed partial class CommissionStatementService(IDbSession db, ICurrentUs
     {
         var live = lines.Where(l => l.Status is "IN_STATEMENT" or "PAID").ToList();
         var units = live.GroupBy(l => (l.PropertyId, l.TransactionId)).Select(g => new StatementUnitTotal(g.Key.PropertyId, g.Key.TransactionId,
-            g.First().TransactionNo, g.Sum(x => x.Amount), g.Count())).OrderBy(u => u.TransactionNo ?? "~").ToList();
+            g.First().TransactionNo, g.Sum(x => x.Amount), g.Count(), g.Select(x => x.ProjectId).FirstOrDefault(x => x is not null)))
+            .OrderBy(u => u.TransactionNo ?? "~").ToList();
         return new(s.Id, s.StatementNo, s.LegalEntityId, s.PartnerId, s.PartnerName, s.PeriodFrom, s.PeriodTo, s.TotalAmount, s.LineCount, s.Status, s.SubmittedBy,
             s.SubmittedAt, s.ApprovedBy, s.ApprovedAt, s.PaymentReference, s.PaidDate, s.AgencyResponse, s.AgencyResponseNote, s.AgencyRespondedAt, s.CancelReason,
             s.CreatedBy, s.CreatedAt, Convert.ToBase64String(s.RowVersion), lines, units);
+    }
+
+    /// <summary>Unit and project codes of the per-unit totals, through the M06 / M04 contracts (no cross-schema SQL; ADR-002).</summary>
+    internal static async Task<CommissionStatementDto> WithUnitCodesAsync(CommissionStatementDto d, IPropertySalesDirectory properties, IProjectDirectory projects,
+        CancellationToken ct)
+    {
+        if (d.Units.Count == 0) return d;
+        var propertyCodes = await properties.CodesAsync(d.Units.Where(u => u.PropertyId is not null).Select(u => u.PropertyId!.Value).Distinct().ToArray(), ct);
+        var projectCodes = new Dictionary<long, string>();
+        foreach (var pid in d.Units.Where(u => u.ProjectId is not null).Select(u => u.ProjectId!.Value).Distinct())
+            if (await projects.GetProjectAsync(pid, ct) is { } p) projectCodes[pid] = p.ProjectCode;
+        return d with
+        {
+            Units = d.Units.Select(u => u with
+            {
+                PropertyCode = u.PropertyId is { } id ? propertyCodes.GetValueOrDefault(id) : null,
+                ProjectCode = u.ProjectId is { } pj ? projectCodes.GetValueOrDefault(pj) : null,
+            }).ToList(),
+        };
     }
 
     internal const string LineSelect = """
@@ -397,7 +423,8 @@ public sealed class CommissionStatementWorkflowHandler(IDbSession db, IAuditLog 
 }
 
 /// <summary>Agency portal (ADR-044/076): the signed-in agency sees only its own commission lines and its statements once submitted; confirms or disputes.</summary>
-public sealed class AgencyCommissionPortal(IDbSession db, ICurrentUser me, IAuditLog audit) : RepositoryBase(db)
+public sealed class AgencyCommissionPortal(IDbSession db, ICurrentUser me, IAuditLog audit, IPropertySalesDirectory properties, IProjectDirectory projects)
+    : RepositoryBase(db)
 {
     public async Task<IReadOnlyList<CommissionLineDto>> LinesAsync(CancellationToken ct = default)
     {
@@ -424,7 +451,7 @@ public sealed class AgencyCommissionPortal(IDbSession db, ICurrentUser me, IAudi
         var s = await OwnAsync(id);
         var lines = (await QueryAsync<CommissionLineDto>($"{CommissionStatementService.LineSelect} WHERE l.StatementId = @id AND l.IsDeleted = 0 ORDER BY l.TransactionNo, l.Id;",
             new { id })).Select(l => l with { EvidenceJson = "{}" }).ToList();
-        return CommissionStatementService.Map(s, lines);
+        return await CommissionStatementService.WithUnitCodesAsync(CommissionStatementService.Map(s, lines), properties, projects, ct);
     }
 
     public Task<CommissionStatementDto> ConfirmAsync(long id, AgencyResponseRequest r, CancellationToken ct = default) => RespondAsync(id, "CONFIRMED",

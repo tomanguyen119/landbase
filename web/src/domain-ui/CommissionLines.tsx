@@ -10,7 +10,15 @@ export type Line = {
   periodKey: string | null; amount: number; baseAmount: number | null; status: string; earnedOn: string | null; statementId: number | null;
   statementNo: string | null; reason: string | null; reverseReason: string | null; evidenceJson: string; createdAt: string;
 };
-export type UnitTotal = { propertyId: number | null; transactionId: number | null; transactionNo: string | null; amount: number; lines: number };
+export type UnitTotal = { propertyId: number | null; transactionId: number | null; transactionNo: string | null; amount: number; lines: number;
+  projectId?: number | null; propertyCode?: string | null; projectCode?: string | null };
+
+/** "SAL · A-1201" – the unit as people know it; the id only when the code is not visible. */
+export function unitLabel(u: UnitTotal): string {
+  if (u.propertyId === null) return '–';
+  const unit = u.propertyCode ?? `#${u.propertyId}`;
+  return u.projectCode ? `${u.projectCode} · ${unit}` : unit;
+}
 export type Statement = {
   id: number; statementNo: string; legalEntityId: number; partnerId: number; partnerName: string; periodFrom: string; periodTo: string; totalAmount: number;
   lineCount: number; status: string; submittedBy: number | null; approvedBy: number | null; approvedAt: string | null; paymentReference: string | null;
@@ -24,7 +32,7 @@ const tone: Record<string, string> = {
   REVERSED: 'bg-danger-soft text-danger', SUBMITTED: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success', CANCELLED: 'bg-surface-2 text-ink-muted',
 };
 export function CmStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`commission.status.${status}`, { defaultValue: status })}</span>;
+  return <span className={cx('inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`commission.status.${status}`, { defaultValue: status })}</span>;
 }
 
 
@@ -34,7 +42,7 @@ export function LineTable({ lines, onEvidence, onRemove, showPartner = true }: {
   showPartner?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-x-auto">
+    <div className="shrink-0 overflow-x-auto">
     <table className="w-full text-sm">
       <thead><tr className="text-left text-ink-muted">
         <th>{t('commission.lines.deal')}</th>{showPartner && <th>{t('commission.partner')}</th>}<th>{t('commission.lines.type')}</th><th>{t('commission.lines.stage')}</th>
@@ -44,11 +52,11 @@ export function LineTable({ lines, onEvidence, onRemove, showPartner = true }: {
       <tbody>
         {lines.map((l) => (
           <tr key={l.id} className="border-t border-line">
-            <td className="font-mono">{l.transactionNo ?? '–'}</td>{showPartner && <td>{l.partnerName}</td>}<td>{t(`commission.lineType.${l.lineType}`)}</td>
+            <td className="font-mono">{l.transactionNo ?? '–'}</td>{showPartner && <td>{l.partnerName}</td>}<td className="whitespace-nowrap">{t(`commission.lineType.${l.lineType}`)}</td>
             <td>{l.stageKey ? t(`commission.stageKey.${l.stageKey.replace(/_\d+$/, '')}`, { defaultValue: l.stageKey }) + (/_\d+$/.test(l.stageKey) ? ` ${l.stageKey.split('_').at(-1)}%` : '')
               : l.periodKey ?? l.reason ?? '–'}</td>
             <td className="whitespace-nowrap">{l.policyCode ? `${l.policyCode} v${l.policyVersionNo}` : '–'}</td><td className="whitespace-nowrap">{formatDate(l.earnedOn)}</td>
-            <td><CmStatus status={l.status} t={t} />{l.statementNo && <span className="ml-1 font-mono text-xs">{l.statementNo}</span>}</td>
+            <td className="whitespace-nowrap"><CmStatus status={l.status} t={t} />{l.statementNo && <span className="ml-1 font-mono text-xs">{l.statementNo}</span>}</td>
             <td className={cx('whitespace-nowrap text-right tabular-nums', l.amount < 0 && 'text-danger')}>{formatVnd(l.amount)}</td>
             <td className="flex gap-1 py-1">
               {onEvidence && l.evidenceJson !== '{}' && <Button onClick={() => onEvidence(l)}>{t('commission.lines.evidence')}</Button>}

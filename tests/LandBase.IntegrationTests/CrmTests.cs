@@ -127,6 +127,9 @@ public sealed class CrmTests(SqlFixture db)
         }
         var consents = await TenantScenario.Ok(sales.Get($"/api/v1/crm/customers/{aId}/consents"), Ok);
         Assert.Equal(2, consents.Data.GetArrayLength());
+        // the approved purpose name is shown, not only the code
+        Assert.Equal(("CONTRACT", "Giao kết và thực hiện hợp đồng"), consents.Data.EnumerateArray().Where(c => c.GetProperty("purposeCode").GetString() == "CONTRACT")
+            .Select(c => (c.GetProperty("purposeCode").GetString(), c.GetProperty("purposeName").GetString())).Single());
 
         // ------------------------------------------------------------------ duplicates
         var sameId = await sales.Post("/api/v1/crm/customers", customerA with { fullName = "Người khác", contactPoints = Array.Empty<object>() });

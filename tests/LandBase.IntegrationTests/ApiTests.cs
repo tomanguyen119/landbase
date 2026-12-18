@@ -351,6 +351,10 @@ public sealed class ApiTests(SqlFixture db)
         Assert.Contains(found.Data.EnumerateArray(), x => x.GetProperty("userName").GetString() == "maker");
         Assert.False(found.Data.EnumerateArray().First().TryGetProperty("email", out _));
         Assert.Equal(0, (await t.Admin.Get("/api/v1/core/user-directory?q=m")).Data.GetArrayLength());
+        // names of saved choices by id (internal users only; junk ids ignored)
+        var named = await t.Admin.Get($"/api/v1/core/user-directory?ids={t.MakerId},abc,999999999");
+        Assert.Equal("maker", named.Data.EnumerateArray().Single().GetProperty("userName").GetString());
+        Assert.False(named.Data.EnumerateArray().Single().TryGetProperty("email", out _));
     }
 
     private async Task<int> RecoveryCodeInClearAsync(string code)

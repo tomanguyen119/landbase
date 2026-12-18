@@ -57,4 +57,20 @@ public sealed class UserDirectory(IDbSession db, IDataContextAccessor ctx) : Rep
             ORDER BY FullName;
             """, new { ctx.Current.TenantId, like })).ToList();
     }
+
+    /// <summary>
+    /// Names of the given internal users (at most 50 ids, name only) – to show a saved choice such as an automation recipient by name (ADR-084).
+    /// Inactive users are included so a saved reference still reads; other user types are never returned.
+    /// </summary>
+    public async Task<IReadOnlyList<DirectoryUser>> NamesInternalAsync(IReadOnlyCollection<long> userIds, CancellationToken ct = default)
+    {
+        var ids = userIds.Where(x => x > 0).Distinct().Take(50).ToArray();
+        if (ids.Length == 0) return [];
+        return (await QueryAsync<DirectoryUser>("""
+            SELECT Id, UserName, FullName, UserType, IsTenantAdmin, CAST(CASE WHEN Status = 'ACTIVE' AND IsLocked = 0 THEN 1 ELSE 0 END AS bit) AS IsActive
+            FROM core.AppUser
+            WHERE Id IN @ids AND TenantId = @TenantId AND IsDeleted = 0 AND UserType = 'INTERNAL'
+            ORDER BY FullName;
+            """, new { ids, ctx.Current.TenantId })).ToList();
+    }
 }

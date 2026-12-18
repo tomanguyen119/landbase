@@ -3748,7 +3748,8 @@
       "priorityHint": "Khi nhiều chính sách cùng áp dụng cho một giao dịch, chính sách có độ ưu tiên cao hơn được dùng. Cùng độ ưu tiên thì hệ thống từ chối gửi duyệt.",
       "newVersion": "Tạo phiên bản mới",
       "retire": "Ngừng áp dụng",
-      "approveHint": "Chính sách được duyệt trong Hộp duyệt; người lập không tự duyệt. Chính sách đang áp dụng không sửa được, muốn đổi thì tạo phiên bản mới."
+      "approveHint": "Chính sách được duyệt trong Hộp duyệt; người lập không tự duyệt. Chính sách đang áp dụng không sửa được, muốn đổi thì tạo phiên bản mới.",
+      "openEnded": "từ {{from}}"
     },
     "scope": {
       "title": "Phạm vi áp dụng",
@@ -4029,7 +4030,7 @@
     "smsText": "Nội dung SMS (đúng mẫu brandname đã đăng ký)",
     "consentNote": "Chỉ gửi khi khách đã đồng ý mục đích tương ứng (quy tắc CRM_CONSENT_PURPOSES: AUTOMATION_SERVICE / AUTOMATION_MARKETING). Tin tiếp thị không gửi nếu chưa khai báo mục đích.",
     "recipient": "Người nhận",
-    "userId": "Mã người dùng",
+    "userId": "Người dùng",
     "roleCode": "Mã vai trò",
     "recipients": {
       "OWNER": "Người phụ trách",

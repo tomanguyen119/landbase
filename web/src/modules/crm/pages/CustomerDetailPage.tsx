@@ -159,7 +159,11 @@ function ConsentsCard({ customerId }: { customerId: number }) {
           <tbody>
             {q.data.map((c) => (
               <tr key={c.id} className="border-t border-line">
-                <td className="py-1 font-mono">{c.purposeCode}{!c.granted && ` (${t('crm.consent.refused')})`}</td>
+                <td className="py-1">
+                  {c.purposeName ?? <span className="font-mono">{c.purposeCode}</span>}
+                  {c.purposeName && <span className="ml-1 font-mono text-xs text-ink-muted">{c.purposeCode}</span>}
+                  {!c.granted && ` (${t('crm.consent.refused')})`}
+                </td>
                 <td className="py-1">{c.policyVersion}</td>
                 <td className="py-1">{formatDateTime(c.grantedAt)} · {t(`crm.consentChannel.${c.channel}`, { defaultValue: c.channel })}</td>
                 <td className="py-1">{c.withdrawnAt ? `${formatDateTime(c.withdrawnAt)} · ${c.withdrawnChannel}` : '—'}</td>

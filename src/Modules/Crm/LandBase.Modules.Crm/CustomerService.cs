@@ -31,8 +31,10 @@ public sealed record CustomerListItem(long Id, string CustomerCode, string Custo
 public sealed record IdentityDto(long Id, string IdType, string IdNumberMasked, DateOnly? IssuedDate, string? IssuedPlace, DateOnly? ExpiryDate,
     bool IsPrimary, DateTime? VerifiedAt);
 public sealed record ContactPointDto(long Id, string Channel, string? AddressType, string ValueMasked, bool IsPrimary, bool IsVerified, bool IsActive);
+/// <param name="PurposeName">Name of the purpose in the approved CRM_CONSENT_PURPOSES of the customer's legal entity today (null: not configured or
+/// no longer listed – show the code).</param>
 public sealed record ConsentDto(long Id, string PurposeCode, string PolicyVersion, bool Granted, string Channel, long? EvidenceDocumentId,
-    DateTime GrantedAt, DateTime? WithdrawnAt, string? WithdrawnChannel);
+    DateTime GrantedAt, DateTime? WithdrawnAt, string? WithdrawnChannel, string? PurposeName = null);
 public sealed record CustomerDto(long Id, string CustomerCode, string CustomerType, string FullName, string? DateOfBirthMasked, string? Gender,
     string? NationalityCode, bool IsForeigner, string? TaxCode, long? OwnerUserId, string? SegmentCode, string? SourceChannel, string Status,
     IReadOnlyList<long> LegalEntityIds, IReadOnlyList<IdentityDto> Identities, IReadOnlyList<ContactPointDto> ContactPoints, DateTime CreatedAt,
@@ -336,7 +338,9 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
     {
         permissions.Ensure(CrmPermissions.ConsentView);
         await LoadAsync(id);
-        return (await QueryAsync<ConsentDto>($"{ConsentSelect} WHERE CustomerId = @id AND IsDeleted = 0 ORDER BY GrantedAt DESC, Id DESC;", new { id })).ToList();
+        var rows = (await QueryAsync<ConsentDto>($"{ConsentSelect} WHERE CustomerId = @id AND IsDeleted = 0 ORDER BY GrantedAt DESC, Id DESC;", new { id })).ToList();
+        var names = await PurposeNamesAsync(id, ct);
+        return rows.Select(c => c with { PurposeName = names.GetValueOrDefault(c.PurposeCode) }).ToList();
     }
 
     public async Task<ConsentDto> GrantConsentAsync(long id, ConsentInput r, CancellationToken ct = default)
@@ -353,7 +357,18 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             await audit.WriteAsync("CONSENT_GRANT", "crm.Consent", newId, after: new { customerId = id, consent.Purpose, consent.Granted, consent.Channel }, ct: ct);
             return newId;
         }, ct: ct);
-        return (await FirstAsync<ConsentDto>($"{ConsentSelect} WHERE Id = @consentId;", new { consentId }))!;
+        var dto = (await FirstAsync<ConsentDto>($"{ConsentSelect} WHERE Id = @consentId;", new { consentId }))!;
+        return dto with { PurposeName = policy.Purposes.FirstOrDefault(p => p.Code == dto.PurposeCode)?.Name };
+    }
+
+    /// <summary>Purpose names of the approved CRM_CONSENT_PURPOSES (today) of the customer's first visible legal entity; empty when not configured.</summary>
+    private async Task<IReadOnlyDictionary<string, string>> PurposeNamesAsync(long customerId, CancellationToken ct)
+    {
+        var le = (await QueryAsync<long>("SELECT LegalEntityId FROM crm.CustomerEntityLink WHERE CustomerId = @customerId AND LegalEntityId IN @les ORDER BY Id;",
+            new { customerId, les = me.LegalEntityIds.DefaultIfEmpty(-1).ToArray() })).FirstOrDefault();
+        if (le == 0) return new Dictionary<string, string>();
+        var names = await ConsentPolicy.TryNamesAsync(rules, le, clock.BusinessToday, ct);
+        return names ?? new Dictionary<string, string>();
     }
 
     /// <summary>Withdrawal is recorded once (the database refuses a second change); the consent row stays as evidence.</summary>
@@ -538,7 +553,7 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             """, new { me.TenantId, customerId, c.Purpose, c.PolicyVersion, c.Granted, c.Channel, c.EvidenceDocumentId, me.UserId });
 
     private const string ConsentSelect = """
-        SELECT Id, PurposeCode, PolicyVersion, Granted, Channel, EvidenceDocumentId, GrantedAt, WithdrawnAt, WithdrawnChannel FROM crm.Consent
+        SELECT Id, PurposeCode, PolicyVersion, Granted, Channel, EvidenceDocumentId, GrantedAt, WithdrawnAt, WithdrawnChannel, CAST(NULL AS nvarchar(200)) AS PurposeName FROM crm.Consent
         """;
 
     internal sealed class CustomerRow
