@@ -6,6 +6,7 @@ using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Modules.Collection;
 using LandBase.Modules.Contract;
+using LandBase.Modules.Agency;
 using LandBase.Modules.Handover;
 using LandBase.Modules.Sales;
 using LandBase.Platform.Abstractions;
@@ -57,6 +58,7 @@ builder.Services.AddSalesModule();
 builder.Services.AddCollectionModule();
 builder.Services.AddContractModule();
 builder.Services.AddHandoverModule();
+builder.Services.AddAgencyModule();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 // Body/parameter binding failures become exceptions so they get the standard envelope (400 VALIDATION_ERROR) instead of an empty 400.
@@ -116,6 +118,7 @@ SalesEndpoints.Map(app);
 CollectionEndpoints.Map(app);
 ContractEndpoints.Map(app);
 HandoverEndpoints.Map(app);
+AgencyEndpoints.Map(app);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())

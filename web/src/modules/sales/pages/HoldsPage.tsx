@@ -5,10 +5,10 @@ import { Link } from 'react-router';
 import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { type Hold, useAvailableProperties, useCustomerOptions, useExtendHold, useHolds, usePlaceHold, useReleaseHold } from '../api';
+import { type Hold, useAgencyPartnerOptions, useAvailableProperties, useCustomerOptions, useExtendHold, useHolds, usePlaceHold, useReleaseHold } from '../api';
 import { SalStatus, formatRemaining, inputCls } from './shared';
 
-/** Placing a hold (06 §3.10): DIRECT channel only in this slice, no money; the server decides availability, quota and duration (SAL_HOLD_POLICY). */
+/** Placing a hold (06 §3.10): direct, or for an agency partner (unit allocated to its active distribution contract – ADR-024); no money; the server decides availability, quota and duration (SAL_HOLD_POLICY). */
 function PlaceHoldDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const m = usePlaceHold();
@@ -17,13 +17,16 @@ function PlaceHoldDialog({ onClose }: { onClose: () => void }) {
   const [propertyId, setPropertyId] = useState<number | null>(null);
   const [customerId, setCustomerId] = useState<number | null>(null);
   const [note, setNote] = useState('');
+  const [partnerId, setPartnerId] = useState('');
+  const canPickAgency = useCan('agy.partner.view');
+  const partners = useAgencyPartnerOptions(canPickAgency);
   const properties = useAvailableProperties(propertySearch);
   const customers = useCustomerOptions(customerSearch);
   return (
     <Dialog open title={t('sal.hold.create')} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
-        if (propertyId && customerId) m.mutate({ propertyId, customerId, note: note.trim() || undefined }, { onSuccess: onClose });
+        if (propertyId && customerId) m.mutate({ propertyId, customerId, note: note.trim() || undefined, agencyPartnerId: partnerId ? Number(partnerId) : undefined }, { onSuccess: onClose });
       }}>
         <Field label={t('sal.hold.propertySearch')} value={propertySearch} onChange={(e) => { setPropertySearch(e.target.value); setPropertyId(null); }} />
         <select aria-label={t('sal.hold.property')} className={inputCls} value={propertyId ?? ''} onChange={(e) => setPropertyId(Number(e.target.value) || null)}>
@@ -35,6 +38,12 @@ function PlaceHoldDialog({ onClose }: { onClose: () => void }) {
           <option value="">{t('sal.hold.pickCustomer')}</option>
           {(customers.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.customerCode} – {c.fullName}</option>)}
         </select>
+        {canPickAgency && (
+          <select aria-label={t('sal.hold.channel')} className={inputCls} value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+            <option value="">{t('sal.hold.direct')}</option>
+            {(partners.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{t('sal.hold.viaAgency', { name: `${p.partnerCode} – ${p.partnerName}` })}</option>)}
+          </select>
+        )}
         <Field label={t('sal.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
         <p className="text-xs text-ink-muted">{t('sal.hold.hint')}</p>
         {m.isError && <ErrorState error={m.error} />}

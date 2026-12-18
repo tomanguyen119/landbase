@@ -23,6 +23,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E3 lát 3 – sprint 14 (ADR-021): thu tiền theo lịch hợp đồng – tự phân bổ khi xác nhận phiếu **chỉ** theo quy tắc `COL_ALLOCATION_ORDER` đã duyệt (không có mặc định, BQ-63), phân bổ tay (không phải người bán), đảo phân bổ bằng dòng âm (step-up, người khác, có lý do, không đảo cọc), công nợ theo đợt; web phân bổ/đảo trên phiếu thu và trang công nợ | Xong |
 | 3 | M21 bàn giao lát 1 – sprint 15 (ADR-022): kế hoạch bàn giao có duyệt, kiểm tra đủ điều kiện 4 mắt (8 điều kiện; tài chính **chỉ** theo quy tắc `HDO_FINANCIAL_CONDITIONS` đã duyệt – không mặc định 100%, BQ-53), hẹn – thông báo – kiểm tra hiện trạng, biên bản ký tay có thẩm quyền ký, **lệnh hoàn tất riêng** (người khác người ghi biên bản, chạy lại điều kiện tại ngày bàn giao) cập nhật căn, giao dịch và hạn đợt "khi bàn giao"; trigger CSDL chặn bàn giao sai; web Bàn giao |
 | 3 | M21 bàn giao lát 2 – sprint 16 (ADR-023): checklist kiểm tra có phiên bản, phiên kiểm tra nội bộ/cùng khách, lỗi tồn tại (punch list) có ảnh trước/sau, nghiệm thu 4 mắt, lỗi chặn bàn giao, bàn giao có tồn tại kèm cam kết khắc phục → tự sang "đã bàn giao" khi đóng lỗi cuối; web: mục lỗi trên trang bàn giao | Xong |
+| 3 | E4 lát 1 – sprint 17 (ADR-024): M10 đại lý – đối tác kích hoạt 4 mắt, hợp đồng phân phối duyệt qua workflow (điều khoản hoa hồng chép từ HĐ đã ký, chưa tính), phân giỏ căn/phân khu (độc quyền), mở kênh AGENCY cho giữ chỗ với hạn mức theo đại lý; web: trang đại lý, chi tiết HĐ phân phối, chọn đại lý khi giữ chỗ | Xong |
 
 ## Cấu trúc mã
 ```
@@ -45,6 +46,7 @@ src/Modules/Project/LandBase.Modules.Project[.Contracts]    M04 dự án: CRUD c
 src/Modules/Property/LandBase.Modules.Property[.Contracts]  M06 sản phẩm: loại SP, đăng ký SP, bảng hàng/tổng hợp; PropertyStatusRules + IPropertyStatusService (đường ghi trạng thái duy nhất)
 src/Modules/Collection/LandBase.Modules.Collection[.Contracts] M12 thu tiền: lịch cọc/HĐ, phiếu thu hai người, phân bổ theo quy tắc/tay + đảo qua thủ tục CSDL, công nợ theo đợt, job trạng thái đợt (ADR-019)
 src/Modules/Contract/LandBase.Modules.Contract[.Contracts]    M11 hợp đồng: mẫu, soạn từ giao dịch, 10 kiểm tra, rà soát pháp lý, duyệt, ký hai người, lịch theo HĐ
+src/Modules/Agency/LandBase.Modules.Agency[.Contracts]        M10 đại lý: đối tác, HĐ phân phối (workflow), phân giỏ; IAgencyDirectory cho M09 (giữ chỗ kênh đại lý)
 src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop, /crm, /sal, /ctr, /pay, /col; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
 src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần

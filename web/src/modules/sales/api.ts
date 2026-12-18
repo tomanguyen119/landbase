@@ -111,7 +111,15 @@ function useSalMutation<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['sal'] }) });
 }
 
-export const usePlaceHold = () => useSalMutation((v: { propertyId: number; customerId: number; note?: string }) => http.post<Hold>('/sal/holds', { ...v, salesChannel: 'DIRECT' }));
+/** Active agency partners to place a hold for (M10); the server checks the contract and the allocation. */
+export function useAgencyPartnerOptions(enabled: boolean) {
+  const le = useLe();
+  return useQuery({ queryKey: key('agency-partners', le), enabled,
+    queryFn: ({ signal }) => http.get<Paged<{ id: number; partnerCode: string; partnerName: string }>>('/agy/partners', { status: 'ACTIVE', pageSize: 200 }, signal) });
+}
+export const usePlaceHold = () =>
+  useSalMutation((v: { propertyId: number; customerId: number; note?: string; agencyPartnerId?: number }) =>
+    http.post<Hold>('/sal/holds', { ...v, salesChannel: v.agencyPartnerId ? 'AGENCY' : 'DIRECT' }));
 export const useReleaseHold = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Hold>(`/sal/holds/${v.id}/release`, v));
 export const useExtendHold = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Hold>(`/sal/holds/${v.id}/extend`, v));
 export const useCalculateQuotation = () => useMutation({ mutationFn: (v: QuotationInput) => http.post<Preview>('/sal/quotations/calculate', v) });

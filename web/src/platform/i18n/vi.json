@@ -61,7 +61,9 @@
     "signingAuthorities": "Thẩm quyền ký",
     "receivables": "Công nợ theo đợt",
     "handoverGroup": "Bàn giao",
-    "handoverPlans": "Kế hoạch bàn giao"
+    "handoverPlans": "Kế hoạch bàn giao",
+    "agencyGroup": "Phân phối",
+    "agency": "Đại lý & HĐ phân phối"
   },
   "project": {
     "list": "Dự án",
@@ -879,7 +881,10 @@
       "pickProperty": "— chọn căn —",
       "customerSearch": "Tìm khách hàng (tên, mã)",
       "pickCustomer": "— chọn khách hàng —",
-      "hint": "Kênh trực tiếp, không thu tiền giữ chỗ. Thời gian giữ, số giữ chỗ tối đa và gia hạn theo quy tắc SAL_HOLD_POLICY đã duyệt; khách hàng phải có đồng ý xử lý dữ liệu cho giao dịch."
+      "hint": "Kênh trực tiếp, không thu tiền giữ chỗ. Thời gian giữ, số giữ chỗ tối đa và gia hạn theo quy tắc SAL_HOLD_POLICY đã duyệt; khách hàng phải có đồng ý xử lý dữ liệu cho giao dịch.",
+      "channel": "Kênh bán",
+      "direct": "Bán trực tiếp",
+      "viaAgency": "Qua đại lý {{name}}"
     },
     "transaction": {
       "list": "Giao dịch",
@@ -1457,6 +1462,91 @@
         "resume": "Tiếp tục",
         "cancel": "Hủy lỗi"
       }
+    }
+  },
+  "agy": {
+    "title": "Đại lý phân phối",
+    "hint": "Đối tác do người khác kích hoạt; hợp đồng phân phối duyệt tại hộp duyệt (người duyệt khác người lập). Đại lý chỉ giữ chỗ được căn đã phân giỏ cho hợp đồng đang hiệu lực. Hệ thống chưa tính hoa hồng.",
+    "reasonAsk": "Lý do (tối thiểu 5 ký tự):",
+    "partner": {
+      "list": "Đối tác đại lý",
+      "empty": "Chưa có đối tác.",
+      "create": "Đăng ký đối tác",
+      "code": "Mã",
+      "name": "Đối tác",
+      "taxCode": "Mã số thuế",
+      "contracts": "HĐ hiệu lực",
+      "representative": "Người đại diện",
+      "phone": "Điện thoại",
+      "email": "Email",
+      "address": "Địa chỉ",
+      "activate": "Kích hoạt",
+      "suspend": "Tạm ngưng",
+      "terminate": "Chấm dứt",
+      "hint": "Đối tác mới ở trạng thái nháp; người khác người đăng ký kích hoạt. Mã số thuế không sửa được sau khi kích hoạt."
+    },
+    "contract": {
+      "list": "Hợp đồng phân phối",
+      "empty": "Chưa có hợp đồng phân phối.",
+      "create": "Lập HĐ phân phối",
+      "title": "HĐ phân phối",
+      "no": "Số HĐ",
+      "period": "Hiệu lực",
+      "project": "Dự án",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "maxHolds": "Số giữ chỗ tối đa đồng thời",
+      "file": "Bản HĐ đã ký",
+      "noFile": "Chưa đính kèm",
+      "info": "Thông tin",
+      "approvedBy": "Người duyệt",
+      "pendingHint": "Đang chờ duyệt tại hộp duyệt.",
+      "act": {
+        "submit": "Trình duyệt",
+        "cancel": "Hủy",
+        "suspend": "Tạm ngưng",
+        "resume": "Tiếp tục",
+        "terminate": "Chấm dứt"
+      }
+    },
+    "terms": {
+      "title": "Điều khoản hoa hồng (theo HĐ đã ký)",
+      "basis": "Cơ sở tính",
+      "rate": "Tỷ lệ (%)",
+      "fixed": "Số tiền cố định mỗi căn",
+      "condition": "Điều kiện chi trả",
+      "clause": "Điều khoản HĐ",
+      "hint": "Chép đúng hợp đồng đã ký; hệ thống chỉ lưu, chưa tính hay chi hoa hồng (BQ-33). Không sửa được sau khi trình duyệt.",
+      "basisValue": {
+        "NET_EX_VAT": "Giá bán sau chiết khấu, chưa VAT",
+        "LIST_EX_VAT": "Giá niêm yết, chưa VAT",
+        "NET_INC_VAT": "Giá bán sau chiết khấu, gồm VAT",
+        "OTHER": "Khác (xem điều khoản)"
+      }
+    },
+    "alloc": {
+      "title": "Phân giỏ hàng",
+      "target": "Căn / phân khu",
+      "exclusive": "Độc quyền",
+      "revoke": "Thu hồi",
+      "kind": "Loại",
+      "property": "Căn (ID)",
+      "subdivision": "Phân khu",
+      "id": "ID",
+      "add": "Phân giỏ"
+    },
+    "statusLabel": "Trạng thái",
+    "all": "Tất cả",
+    "reason": "Lý do",
+    "status": {
+      "DRAFT": "Nháp",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "ACTIVE": "Đang hiệu lực",
+      "SUSPENDED": "Tạm ngưng",
+      "EXPIRED": "Hết hạn",
+      "TERMINATED": "Đã chấm dứt",
+      "CANCELLED": "Đã hủy",
+      "REVOKED": "Đã thu hồi"
     }
   }
 }

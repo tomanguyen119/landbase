@@ -519,3 +519,22 @@ nhẹ. Khảo sát CSDL trước khi tạo bảng: chưa có bảng Defect / Ins
 duyệt checklist (BQ-122), AI phân loại ảnh lỗi (chỉ gợi ý, chưa bật).
 **Hệ quả.** Không bàn giao khi còn lỗi chặn; bàn giao có tồn tại luôn kèm danh sách và cam kết đã ký. Đảo ngược được: bảng mới, trigger
 `CREATE OR ALTER`, thủ tục mới; không đổi dữ liệu hiện có.
+
+## ADR-024 – M10 đại lý lát 1: đối tác kích hoạt 4 mắt, HĐ phân phối có duyệt, phân giỏ, mở kênh AGENCY cho giữ chỗ (Phase 3 sprint 17)
+**Bối cảnh.** Từ ADR-017 kênh `AGENCY` của giữ chỗ bị chặn vì chưa có danh mục đối tác (05 §6.2). Khảo sát CSDL: chưa có bảng đối tác/HĐ
+phân phối/phân giỏ nào (`sal.Transaction.AgencyPartnerId`, `crm.*.AgencyPartnerId` chỉ là cột id rời) → tạo schema `agy` mới, không trùng.
+**Quyết định.**
+- `agy.AgencyPartner` (ten; DRAFT → ACTIVE ⇄ SUSPENDED → TERMINATED, trigger 51120): kích hoạt bởi người khác người đăng ký (CHECK + dịch vụ,
+  quyền `agy.partner.activate` HumanOnly + step-up); mã số thuế duy nhất, bất biến sau kích hoạt.
+- `agy.AgencyContract` (biz; một HĐ còn sống mỗi đối tác + dự án): duyệt qua workflow `AGENCY_CONTRACT`, người duyệt ≠ người lập, ACTIVE cần
+  bản HĐ đã ký và đối tác ACTIVE (trigger 51121). **Điều khoản hoa hồng** (cơ sở, % và/hoặc số tiền cố định, điều kiện chi bằng lời) chép
+  từ HĐ đã ký, đóng băng khi trình; hệ thống **không tính, không chi** hoa hồng ở lát này (BQ-33, BQ-24).
+- `agy.DistributionAllocation` (line): phân căn hoặc phân khu cho HĐ; chỉ thêm và thu hồi (51122); độc quyền thì không HĐ khác (kể cả nháp)
+  có cùng căn – trigger kiểm cả hai chiều căn ↔ phân khu.
+- M09: giữ chỗ `AGENCY` qua contract `IAgencyDirectory`: đối tác ACTIVE, HĐ ACTIVE trong hạn của dự án, căn được phân giỏ trong hạn; hạn mức
+  giữ chỗ đồng thời của đại lý = min(`MaxActiveHolds` của HĐ, `SAL_HOLD_POLICY.maxActivePerAgency`), khóa `sp_getapplock` theo đại lý. Đổi căn
+  giữ kênh đại lý và kiểm tra lại căn đích. Bán trực tiếp căn đang phân giỏ độc quyền vẫn được (BQ-123).
+**Chưa làm.** Tính / đối soát / chi hoa hồng (BQ-33), cổng đại lý `/agency` và người dùng AGENCY (05 §6.2), bảo vệ khách giữa đại lý (BQ-30),
+job tự chuyển EXPIRED (hiện kiểm theo ngày), M07 Marketing.
+**Hệ quả.** Không đại lý nào giữ được căn ngoài giỏ hay khi HĐ/đối tác chưa duyệt; CSDL chặn sửa điều khoản sau khi trình. Đảo ngược được:
+schema mới, thay đổi M09 chỉ thêm nhánh kênh đại lý (kênh trực tiếp không đổi).

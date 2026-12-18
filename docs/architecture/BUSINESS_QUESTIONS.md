@@ -108,6 +108,9 @@
 | BQ-120 | Đóng lỗi tồn tại cần khách xác nhận thế nào (ký biên bản nghiệm thu, OTP, cổng khách) và nếu khách không phản hồi sau N ngày có tự coi là chấp nhận không? Hiện: người có quyền nghiệm thu đóng với ghi chú/ảnh xác nhận; không có tự chấp nhận. | Lát 2 bàn giao | Ban QLDA, Pháp chế | Trung bình |
 | BQ-121 | Ai được hủy lỗi đã ghi nhận và khi nào (lỗi đã nằm trong biên bản bàn giao có tồn tại)? Hiện: người có quyền nghiệm thu, khác người ghi nhận, chỉ trước khi bắt đầu sửa; lỗi đã ghi vào biên bản không hủy được. | Lát 2 bàn giao | Ban QLDA | Thấp |
 | BQ-122 | Checklist kiểm tra bàn giao có cần duyệt trước khi kích hoạt (workflow) không, ai duyệt? Hiện: người có quyền `hdo.config.manage` kích hoạt bản nháp; phiên bản cũ tự ngưng. | Lát 2 bàn giao | Ban QLDA, QA | Thấp |
+| BQ-123 | Căn đã phân giỏ độc quyền cho đại lý: Sale nội bộ có được bán trực tiếp không, và khi đó đại lý có hưởng hoa hồng không? Hiện: độc quyền chỉ chặn đại lý khác; bán trực tiếp vẫn được. | Lát 1 đại lý | GĐKD | Cao |
+| BQ-124 | Thu hồi phân giỏ khi đại lý đang có giữ chỗ / đặt cọc trên căn đó: giao dịch giữ nguyên hay phải chuyển kênh? Hiện: thu hồi không ảnh hưởng giao dịch đã tạo, chỉ chặn giữ chỗ mới. | Lát 1 đại lý | GĐKD, Pháp chế | Trung bình |
+| BQ-125 | Hợp đồng phân phối hết hạn tự động (job) hay cần thao tác; gia hạn bằng phụ lục (phiên bản) hay HĐ mới? Hiện: hết hạn được kiểm theo ngày khi giữ chỗ; gia hạn = HĐ mới sau khi chấm dứt. | Lát 1 đại lý | GĐKD | Thấp |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

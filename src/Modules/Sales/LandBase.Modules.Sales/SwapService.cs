@@ -55,6 +55,7 @@ public sealed class SwapService(IDbSession db, ICurrentUser me, IPermissionCheck
         var plan = await transactions.PrepareHoldAsync(toPropertyId, s.PrimaryCustomerId, SalesPermissions.SwapCreate, ct);
         if (plan.Property.ProjectId != s.ProjectId)
             throw new BusinessRuleException("SAL_SWAP_OTHER_PROJECT", "Lát này chỉ đổi sang căn cùng dự án (đổi khác dự án chờ quy định – BQ-98).");
+        var agency = await transactions.AgencyAsync(s.AgencyPartnerId, toPropertyId, ct);
         var parties = await transactions.CurrentPartiesAsync(fromId);
         var fromTotal = s.AcceptedQuotationId is { } qid
             ? await FirstAsync<decimal?>("SELECT TotalPrice FROM sal.Quotation WHERE Id = @qid;", new { qid })
@@ -62,7 +63,7 @@ public sealed class SwapService(IDbSession db, ICurrentUser me, IPermissionCheck
         var id = await TransactionService.MapHoldConflicts(() => MapSwapExists(() => Db.InTransactionAsync(async () =>
         {
             var target = await transactions.PlaceHoldInTransactionAsync(plan, s.OpportunityId, $"Đổi căn từ giao dịch {s.TransactionNo}", fromId, parties, ct,
-                s.SalesUserId);
+                s.SalesUserId, agency);
             var no = $"DCN{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.SwapNo;"):00000000}";
             var newId = await ScalarAsync<long>("""
                 INSERT INTO sal.UnitSwap (TenantId, LegalEntityId, SwapNo, FromTransactionId, ToTransactionId, FromPropertyId, ToPropertyId, Reason, FromStatus,

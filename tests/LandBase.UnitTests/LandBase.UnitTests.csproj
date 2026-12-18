@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\src\Modules\Collection\LandBase.Modules.Collection\LandBase.Modules.Collection.csproj" />
     <ProjectReference Include="..\..\src\Modules\Contract\LandBase.Modules.Contract\LandBase.Modules.Contract.csproj" />
     <ProjectReference Include="..\..\src\Modules\Handover\LandBase.Modules.Handover\LandBase.Modules.Handover.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Agency\LandBase.Modules.Agency\LandBase.Modules.Agency.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LandBase.Modules.Agency.Contracts;
 using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Crm.Contracts;
 using LandBase.Modules.Project.Contracts;
@@ -46,7 +47,7 @@ public sealed record TimelineItem(long Id, string? FromStatus, string ToStatus, 
 /// </summary>
 public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, IPropertyStatusService statuses, ICustomerDirectory customers, IBusinessRules rules, IOutbox outbox, IAuditLog audit,
-    IPaymentSchedules schedules, IClock clock) : RepositoryBase(db)
+    IPaymentSchedules schedules, IAgencyDirectory agencies, IClock clock) : RepositoryBase(db)
 {
     public const string Entity = "sal.Transaction";
     public const string HoldEntity = "sal.Hold";
@@ -59,17 +60,30 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         var propertyId = r.PropertyId ?? throw ValidationException.For("propertyId", "Bắt buộc.");
         var customerId = r.CustomerId ?? throw ValidationException.For("customerId", "Bắt buộc.");
         var channel = Input.OneOf(r.SalesChannel ?? "DIRECT", "salesChannel", SalesStatus.Channels);
-        if (channel == "AGENCY" || r.AgencyPartnerId is not null)
-            throw ValidationException.For("salesChannel", "Kênh đại lý mở ở đợt E4 (chưa có danh mục đối tác); lát này chỉ nhận DIRECT.");
+        if (channel == "DIRECT" && r.AgencyPartnerId is not null)
+            throw ValidationException.For("agencyPartnerId", "Kênh trực tiếp không có đại lý.");
+        if (channel == "AGENCY" && r.AgencyPartnerId is null) throw ValidationException.For("agencyPartnerId", "Kênh đại lý: chọn đối tác đại lý.");
         if (r.HoldAmount is > 0)
             throw ValidationException.For("holdAmount", "Lát này không thu tiền giữ chỗ (BQ-12): tiền chỉ đi qua thu tiền M12.");
         var note = Input.Optional(r.Note, "note", 1000);
         if (r.OpportunityId is < 1) throw ValidationException.For("opportunityId", "Không hợp lệ.");
         var plan = await PrepareHoldAsync(propertyId, customerId, SalesPermissions.Hold, ct);
+        var agency = await AgencyAsync(r.AgencyPartnerId, propertyId, ct);
         var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(
-            async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct)).HoldId, ct: ct));
+            async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct, agency: agency)).HoldId, ct: ct));
         return await GetHoldAsync(holdId, ct);
     }
+
+    /// <summary>An AGENCY hold needs the partner's active distribution contract and the unit allocated to it (M10, ADR-024).</summary>
+    internal async Task<AgencyHold?> AgencyAsync(long? partnerId, long propertyId, CancellationToken ct)
+    {
+        if (partnerId is not { } id) return null;
+        var check = await agencies.CheckSaleAsync(id, propertyId, clock.BusinessToday, ct);
+        if (!check.Allowed) throw new BusinessRuleException(check.Code ?? "AGY_NOT_ALLOWED", check.Message ?? "Đại lý không được bán căn này.");
+        return new AgencyHold(id, check.ContractId!.Value, check.MaxActiveHolds);
+    }
+
+    internal sealed record AgencyHold(long PartnerId, long ContractId, int? MaxActiveHolds);
 
     /// <summary>Checks done before a hold (property available, customer, price, rule) – also used for the target of a unit swap.</summary>
     internal async Task<HoldPlan> PrepareHoldAsync(long propertyId, long customerId, string permission, CancellationToken ct)
@@ -112,7 +126,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
     /// the swapped-from transaction), the hold and the property status – inside the caller's database transaction.
     /// </summary>
     internal async Task<(long TransactionId, long HoldId, string TransactionNo)> PlaceHoldInTransactionAsync(HoldPlan plan, long? opportunityId, string? note,
-        long? swappedFromTransactionId, IReadOnlyList<PartyDto>? parties, CancellationToken ct, long? salesUserId = null)
+        long? swappedFromTransactionId, IReadOnlyList<PartyDto>? parties, CancellationToken ct, long? salesUserId = null, AgencyHold? agency = null)
     {
         var p = plan.Property;
         var seller = salesUserId ?? me.UserId;
@@ -130,15 +144,29 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         if (active >= policy.MaxActivePerSale)
             throw new BusinessRuleException("SAL_HOLD_LIMIT_EXCEEDED", $"Đã đạt số giữ chỗ tối đa ({policy.MaxActivePerSale}) đang hiệu lực của bạn.");
 
+        // Quota per agency: the contract's limit, else SAL_HOLD_POLICY.maxActivePerAgency (none of them = no agency limit).
+        var agencyLimit = agency is null ? null : new[] { agency.MaxActiveHolds, policy.MaxActivePerAgency }.Where(x => x is not null).Min();
+        if (agency is not null && agencyLimit is { } limit)
+        {
+            await ExecAsync("EXEC sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;",
+                new { res = $"sal.hold-quota-agy.{me.TenantId}.{agency.PartnerId}" });
+            var agencyActive = await ScalarAsync<int>("""
+                SELECT COUNT(*) FROM sal.Hold h JOIN sal.[Transaction] t ON t.Id = h.TransactionId
+                WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.AgencyPartnerId = @PartnerId;
+                """, new { agency.PartnerId });
+            if (agencyActive >= limit)
+                throw new BusinessRuleException("SAL_AGENCY_HOLD_LIMIT_EXCEEDED", $"Đại lý đã đạt số giữ chỗ tối đa ({limit}) đang hiệu lực.");
+        }
+        var channel = agency is null ? "DIRECT" : "AGENCY";
         var txNo = $"GD{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.TransactionNo;"):00000000}";
         var txId = await ScalarAsync<long>("""
             INSERT INTO sal.[Transaction] (TenantId, LegalEntityId, TransactionNo, ProjectId, SubdivisionId, PropertyId, PrimaryCustomerId, SalesChannel,
-                SalesUserId, OpportunityId, Status, IsActive, StatusChangedAt, PriceListLineId, SwappedFromTransactionId, CurrencyCode, CreatedBy)
+                AgencyPartnerId, SalesUserId, OpportunityId, Status, IsActive, StatusChangedAt, PriceListLineId, SwappedFromTransactionId, CurrencyCode, CreatedBy)
             OUTPUT INSERTED.Id
-            VALUES (@TenantId, @LegalEntityId, @txNo, @ProjectId, @SubdivisionId, @PropertyId, @customerId, 'DIRECT', @seller, @opportunityId, 'HOLD', 1,
+            VALUES (@TenantId, @LegalEntityId, @txNo, @ProjectId, @SubdivisionId, @PropertyId, @customerId, @channel, @agencyPartnerId, @seller, @opportunityId, 'HOLD', 1,
                 @now, @PriceLineId, @swappedFromTransactionId, 'VND', @UserId);
             """, new { me.TenantId, p.LegalEntityId, txNo, p.ProjectId, p.SubdivisionId, PropertyId = p.Id, customerId, seller, me.UserId, opportunityId, now,
-            plan.PriceLineId, swappedFromTransactionId });
+            plan.PriceLineId, swappedFromTransactionId, channel, agencyPartnerId = agency?.PartnerId });
         var partyRows = parties is { Count: > 0 }
             ? parties.Select(x => (x.CustomerId, x.PartyRole, x.OwnershipPct)).ToList()
             : [(customerId, "BUYER", (decimal?)100m)];
@@ -163,7 +191,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         await ChangePropertyAsync(p.Id, "HOLD", txId, "Hold", id, note, ct);
         await rules.RecordEvaluationAsync(plan.Rule, HoldEntity, id, JsonSerializer.Serialize(new { propertyId = p.Id, salesUserId = seller, active }),
             JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale }), ct);
-        await audit.WriteAsync("HOLD", Entity, txId, after: new { txNo, holdNo, propertyId = p.Id, customerId, channel = "DIRECT", expiresAt = expires,
+        await audit.WriteAsync("HOLD", Entity, txId, after: new { txNo, holdNo, propertyId = p.Id, customerId, channel, agencyPartnerId = agency?.PartnerId, agencyContractId = agency?.ContractId, expiresAt = expires,
             swappedFromTransactionId }, legalEntityId: p.LegalEntityId, ct: ct);
         await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, p.LegalEntityId, txId, txNo, p.ProjectId, p.Id, null, "HOLD", "Hold", id, now), ct);
         return (txId, id, txNo);

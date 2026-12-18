@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 100 bảng · 523 khóa ngoại · 360 unique/index · 454 CHECK · 93 bảng có RLS
+**Tổng quan:** 103 bảng · 543 khóa ngoại · 374 unique/index · 469 CHECK · 96 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2228,6 +2228,97 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (ContractId, RunNo, CheckCode)
+
+## `agy` – Đại lý phân phối (lát cắt 1): đối tác đại lý kích hoạt 4 mắt, hợp đồng phân phối theo dự án có duyệt (điều khoản hoa hồng ghi theo HĐ đã ký, chưa tính), phân giỏ hàng cho đại lý (ADR-024) (đợt E4)
+
+### `agy.AgencyPartner` <sub>ten</sub>
+Đối tác đại lý (pháp nhân bên ngoài). Chỉ đối tác ACTIVE (kích hoạt bởi người khác người lập) mới bán được. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| PartnerCode | nvarchar(50) |  |  |  |
+| PartnerName | nvarchar(255) |  |  |  |
+| TaxCode | nvarchar(20) |  |  |  |
+| Address | nvarchar(500) | ✓ |  |  |
+| Representative | nvarchar(255) | ✓ |  |  |
+| ContactPhone | nvarchar(30) | ✓ |  |  |
+| ContactEmail | nvarchar(255) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · ACTIVE · SUSPENDED · TERMINATED |
+| ActivatedBy | bigint | ✓ |  | → `core.AppUser` |
+| ActivatedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, PartnerCode); (TenantId, TaxCode) WHERE IsDeleted = 0
+
+**Check:** `ActivatedBy IS NULL OR ActivatedBy <> CreatedBy`; `Status = 'DRAFT' OR ActivatedBy IS NOT NULL`; `Status NOT IN ('SUSPENDED','TERMINATED') OR StatusReason IS NOT NULL`
+
+### `agy.AgencyContract` <sub>biz</sub>
+Hợp đồng phân phối một dự án với một đại lý; duyệt bởi người khác người lập (step-up). Điều khoản hoa hồng chép từ HĐ đã ký, hệ thống chưa tính hoa hồng (BQ-33). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ContractNo | nvarchar(50) |  |  |  |
+| PartnerId | bigint |  |  | → `agy.AgencyPartner` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| ValidFrom | date |  |  |  |
+| ValidTo | date |  |  |  |
+| SignedDocumentId | bigint | ✓ |  | → `doc.Document` |
+| CommissionTermsJson | nvarchar(max) |  |  | JSON |
+| MaxActiveHolds | smallint | ✓ |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · ACTIVE · SUSPENDED · EXPIRED · TERMINATED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ContractNo); (PartnerId, ProjectId) WHERE Status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','SUSPENDED') AND IsDeleted = 0
+
+**Check:** `ValidTo >= ValidFrom`; `MaxActiveHolds IS NULL OR MaxActiveHolds >= 1`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('ACTIVE','SUSPENDED','EXPIRED','TERMINATED') OR (ApprovedBy IS NOT NULL AND SignedDocumentId IS NOT NULL)`; `Status NOT IN ('SUSPENDED','TERMINATED','CANCELLED') OR StatusReason IS NOT NULL`
+
+### `agy.DistributionAllocation` <sub>line</sub>
+Phân giỏ: căn hoặc phân khu giao cho HĐ phân phối; độc quyền thì không đại lý khác bán được căn đó. Thu hồi thay vì xóa. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ContractId | bigint |  |  | → `agy.AgencyContract` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SubdivisionId | bigint | ✓ |  | → `prj.Subdivision` |
+| PropertyId | bigint | ✓ |  | → `prop.Property` |
+| IsExclusive | bit |  | 0 |  |
+| ValidFrom | date |  |  |  |
+| ValidTo | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · REVOKED |
+| RevokedBy | bigint | ✓ |  | → `core.AppUser` |
+| RevokedAt | datetime2(3) | ✓ |  |  |
+| RevokeReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `(SubdivisionId IS NULL AND PropertyId IS NOT NULL) OR (SubdivisionId IS NOT NULL AND PropertyId IS NULL)`; `ValidTo IS NULL OR ValidTo >= ValidFrom`; `Status <> 'REVOKED' OR (RevokedBy IS NOT NULL AND RevokedAt IS NOT NULL AND RevokeReason IS NOT NULL)`
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

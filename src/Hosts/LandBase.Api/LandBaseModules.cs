@@ -4,6 +4,7 @@ using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Modules.Collection;
 using LandBase.Modules.Contract;
+using LandBase.Modules.Agency;
 using LandBase.Modules.Handover;
 using LandBase.Modules.Sales;
 using LandBase.Platform.Abstractions;
@@ -31,6 +32,7 @@ internal static class LandBaseModules
         CollectionModule.Register(registry);
         ContractModule.Register(registry);
         HandoverModule.Register(registry);
+        AgencyModule.Register(registry);
         return registry;
     }
 }

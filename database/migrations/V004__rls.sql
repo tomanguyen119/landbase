@@ -306,6 +306,20 @@ CREATE SECURITY POLICY sec.[rls_ctr]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ctr].[ContractCheck] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_agy' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_agy];
+GO
+CREATE SECURITY POLICY sec.[rls_agy]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [agy].[AgencyPartner],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [agy].[AgencyPartner] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [agy].[AgencyPartner] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[AgencyContract],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[AgencyContract] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[AgencyContract] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [agy].[DistributionAllocation],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [agy].[DistributionAllocation] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [agy].[DistributionAllocation] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
 GO
 CREATE SECURITY POLICY sec.[rls_hdo]

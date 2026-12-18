@@ -60,6 +60,12 @@ export const navigation: NavGroup[] = [
     ],
   },
   {
+    label: 'nav.agencyGroup',
+    items: [
+      { to: '/app/agency', label: 'nav.agency', icon: Handshake, perms: ['agy.partner.view', 'agy.contract.view'], keywords: 'dai ly phan phoi f1 hop dong phan gio' },
+    ],
+  },
+  {
     label: 'nav.handoverGroup',
     items: [
       { to: '/app/handover-plans', label: 'nav.handoverPlans', icon: KeyRound, perms: ['hdo.plan.view'], keywords: 'ban giao nha can ho bien ban' },

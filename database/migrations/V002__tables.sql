@@ -2182,6 +2182,94 @@ CREATE TABLE [ctr].[ContractCheck] (
     CONSTRAINT [CK_ctr_ContractCheck_DetailJson_json] CHECK ([DetailJson] IS NULL OR ISJSON([DetailJson]) = 1)
 );
 GO
+IF OBJECT_ID(N'agy.AgencyPartner', N'U') IS NULL
+CREATE TABLE [agy].[AgencyPartner] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_agy_AgencyPartner] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [PartnerCode] nvarchar(50) NOT NULL,
+    [PartnerName] nvarchar(255) NOT NULL,
+    [TaxCode] nvarchar(20) NOT NULL,
+    [Address] nvarchar(500) NULL,
+    [Representative] nvarchar(255) NULL,
+    [ContactPhone] nvarchar(30) NULL,
+    [ContactEmail] nvarchar(255) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_agy_AgencyPartner_Status] DEFAULT ('DRAFT'),
+    [ActivatedBy] bigint NULL,
+    [ActivatedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_AgencyPartner_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_agy_AgencyPartner_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_agy_AgencyPartner_Status] CHECK ([Status] IN (N'DRAFT', N'ACTIVE', N'SUSPENDED', N'TERMINATED')),
+    CONSTRAINT [CK_agy_AgencyPartner_1] CHECK (ActivatedBy IS NULL OR ActivatedBy <> CreatedBy),
+    CONSTRAINT [CK_agy_AgencyPartner_2] CHECK (Status = 'DRAFT' OR ActivatedBy IS NOT NULL),
+    CONSTRAINT [CK_agy_AgencyPartner_3] CHECK (Status NOT IN ('SUSPENDED','TERMINATED') OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'agy.AgencyContract', N'U') IS NULL
+CREATE TABLE [agy].[AgencyContract] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_agy_AgencyContract] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ContractNo] nvarchar(50) NOT NULL,
+    [PartnerId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [ValidFrom] date NOT NULL,
+    [ValidTo] date NOT NULL,
+    [SignedDocumentId] bigint NULL,
+    [CommissionTermsJson] nvarchar(max) NOT NULL,
+    [MaxActiveHolds] smallint NULL,
+    [Note] nvarchar(2000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_agy_AgencyContract_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_AgencyContract_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_agy_AgencyContract_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_agy_AgencyContract_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'ACTIVE', N'SUSPENDED', N'EXPIRED', N'TERMINATED', N'CANCELLED')),
+    CONSTRAINT [CK_agy_AgencyContract_CommissionTermsJson_json] CHECK (ISJSON([CommissionTermsJson]) = 1),
+    CONSTRAINT [CK_agy_AgencyContract_1] CHECK (ValidTo >= ValidFrom),
+    CONSTRAINT [CK_agy_AgencyContract_2] CHECK (MaxActiveHolds IS NULL OR MaxActiveHolds >= 1),
+    CONSTRAINT [CK_agy_AgencyContract_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_agy_AgencyContract_4] CHECK (Status NOT IN ('ACTIVE','SUSPENDED','EXPIRED','TERMINATED') OR (ApprovedBy IS NOT NULL AND SignedDocumentId IS NOT NULL)),
+    CONSTRAINT [CK_agy_AgencyContract_5] CHECK (Status NOT IN ('SUSPENDED','TERMINATED','CANCELLED') OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'agy.DistributionAllocation', N'U') IS NULL
+CREATE TABLE [agy].[DistributionAllocation] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_agy_DistributionAllocation] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ContractId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [SubdivisionId] bigint NULL,
+    [PropertyId] bigint NULL,
+    [IsExclusive] bit NOT NULL CONSTRAINT [DF_agy_DistributionAllocation_IsExclusive] DEFAULT (0),
+    [ValidFrom] date NOT NULL,
+    [ValidTo] date NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_agy_DistributionAllocation_Status] DEFAULT ('ACTIVE'),
+    [RevokedBy] bigint NULL,
+    [RevokedAt] datetime2(3) NULL,
+    [RevokeReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_DistributionAllocation_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_agy_DistributionAllocation_Status] CHECK ([Status] IN (N'ACTIVE', N'REVOKED')),
+    CONSTRAINT [CK_agy_DistributionAllocation_1] CHECK ((SubdivisionId IS NULL AND PropertyId IS NOT NULL) OR (SubdivisionId IS NOT NULL AND PropertyId IS NULL)),
+    CONSTRAINT [CK_agy_DistributionAllocation_2] CHECK (ValidTo IS NULL OR ValidTo >= ValidFrom),
+    CONSTRAINT [CK_agy_DistributionAllocation_3] CHECK (Status <> 'REVOKED' OR (RevokedBy IS NOT NULL AND RevokedAt IS NOT NULL AND RevokeReason IS NOT NULL))
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,
