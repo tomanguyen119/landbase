@@ -68,5 +68,28 @@ internal static class PortalEndpoints
         var v = app.MapGroup("/api/v1/vendor/me");
         v.MapGet("/orders", async (HttpContext http, VendorPortal s) => Envelope.Ok(http, await s.OrdersAsync(http.RequestAborted)));
         v.MapGet("/orders/{id:long}", async (long id, HttpContext http, VendorPortal s) => Envelope.Ok(http, await s.OrderAsync(id, http.RequestAborted)));
+        // ADR-075: answer an issued order once; invoices with a PDF/XML file (declared amounts; no posting, no payable).
+        v.MapPost("/orders/{id:long}/confirm", async (long id, VendorConfirmRequest body, HttpContext http, VendorPortal s) =>
+            Envelope.Ok(http, await s.ConfirmAsync(id, body, http.RequestAborted)));
+        v.MapPost("/orders/{id:long}/decline", async (long id, VendorDeclineRequest body, HttpContext http, VendorPortal s) =>
+            Envelope.Ok(http, await s.DeclineAsync(id, body, http.RequestAborted)));
+        v.MapGet("/invoices", async (HttpContext http, VendorPortal s) => Envelope.Ok(http, await s.InvoicesAsync(http.RequestAborted)));
+        var docOptions = app.Services.GetRequiredService<LandBase.Platform.Documents.DocumentOptions>();
+        v.MapPost("/invoices", async (HttpContext http, VendorPortal s) =>
+        {
+            if (!http.Request.HasFormContentType) throw ValidationException.For("file", "Gửi hóa đơn bằng multipart/form-data.");
+            var form = await http.Request.ReadFormAsync(http.RequestAborted);
+            if (form.Files.Count > 1 || (form.Files.Count == 1 && form.Files[0].Name != "file"))
+                throw ValidationException.For("file", "Gửi đúng một tệp trong trường 'file'.");
+            var f = form.Files.Count == 1 ? form.Files[0] : null;
+            string? Text(string k) => string.IsNullOrWhiteSpace(form[k]) ? null : form[k].ToString().Trim();
+            T? Parse<T>(string k) where T : struct, IParsable<T> =>
+                Text(k) is not { } t ? null : T.TryParse(t, System.Globalization.CultureInfo.InvariantCulture, out var x) ? x
+                    : throw ValidationException.For(char.ToLowerInvariant(k[0]) + k[1..], "Giá trị không hợp lệ.");
+            var input = new VendorInvoiceInput(Parse<long>("orderId"), Text("invoiceNo"), Parse<DateOnly>("invoiceDate"), Parse<decimal>("amountBeforeTax"),
+                Parse<decimal>("vatAmount"), Parse<decimal>("totalAmount"), Text("note"));
+            var r = await s.SubmitInvoiceAsync(input, f is null ? null : new VendorInvoiceFile(f.FileName, f.Length, f.OpenReadStream()), http.RequestAborted);
+            return Envelope.Created(http, "/api/v1/vendor/me/invoices", r);
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(docOptions.MaxFileBytes + 1024 * 1024));
     }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemsTotal, orderActions, requestActions, toItems } from './api';
+import { invoiceReviewActions, itemsTotal, orderActions, requestActions, toItems } from './api';
 
 describe('procurement', () => {
   it('parses item rows and totals like the server', () => {
@@ -17,5 +17,10 @@ describe('procurement', () => {
     expect(orderActions(o, 6, false, true)).toEqual(['issue']);
     expect(orderActions({ status: 'PARTIALLY_RECEIVED', createdBy: 5, lines: [{ receivedQuantity: 1 } as never] }, 5, true, false)).toEqual(['close']);
     expect(requestActions('APPROVED', true)).toEqual(['close', 'cancel']);
+  });
+  it('offers invoice review only for a submitted invoice and with the permission', () => {
+    expect(invoiceReviewActions({ status: 'SUBMITTED' }, true)).toEqual(['accept', 'reject']);
+    expect(invoiceReviewActions({ status: 'SUBMITTED' }, false)).toEqual([]);
+    expect(invoiceReviewActions({ status: 'REJECTED' }, true)).toEqual([]);
   });
 });

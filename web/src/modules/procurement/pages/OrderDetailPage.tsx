@@ -5,7 +5,7 @@ import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-s
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { orderActions, useOrder, useOrderAction, useReceive } from '../api';
+import { invoiceReviewActions, openInvoiceFile, orderActions, useOrder, useOrderAction, useOrderVendorActivity, useReceive, useReviewInvoice } from '../api';
 import { businessToday, inputCls, PurStatus } from './shared';
 
 /** One purchase order: issue by a second person, receipts line by line, cancel / close. */
@@ -70,11 +70,56 @@ export function OrderDetailPage() {
           )}
         </form>
       </Card>
+      {o.status !== 'DRAFT' && <VendorActivityCard orderId={o.id} />}
       {o.receipts.length > 0 && (
         <Card title={t('pur.receipts')} className="mt-4">
           <ul className="text-sm">{o.receipts.map((r) => <li key={r.id}><span className="font-mono">{r.receiptNo}</span> · {formatDate(r.receivedDate)} · {r.lines.length} {t('pur.lines')}{r.note && ` · ${r.note}`}</li>)}</ul>
         </Card>
       )}
     </>
+  );
+}
+
+/** The supplier's answer and the invoices it submitted on the vendor portal (ADR-075); reviewers accept (documents in order) or reject with a reason. */
+function VendorActivityCard({ orderId }: { orderId: number }) {
+  const { t } = useTranslation();
+  const q = useOrderVendorActivity(orderId);
+  const review = useReviewInvoice();
+  if (q.isPending) return null;
+  if (q.isError) return <div className="mt-4"><ErrorState error={q.error} /></div>;
+  const { response: r, invoices, canReview } = q.data;
+  return (
+    <Card title={t('vendorPortal.internal.title')} className="mt-4">
+      <p className="text-sm">
+        {r ? <>{t(`vendorPortal.responseStatus.${r.response}`)} · {formatDate(r.respondedAt)}
+          {r.promisedDate && <> · {t('vendorPortal.promisedDate')} {formatDate(r.promisedDate)}</>}
+          {r.note && <> · {r.note}</>}</> : <span className="text-ink-muted">{t('vendorPortal.internal.noResponse')}</span>}
+      </p>
+      {review.isError && <div className="mt-2"><ErrorState error={review.error} /></div>}
+      {invoices.length === 0 ? <p className="mt-2 text-sm text-ink-muted">{t('vendorPortal.noInvoices')}</p> : (
+        <table className="mt-2 w-full text-sm">
+          <thead><tr className="text-left text-ink-muted"><th>{t('vendorPortal.invoiceNo')}</th><th>{t('vendorPortal.invoiceDate')}</th>
+            <th className="text-right">{t('vendorPortal.amountBeforeTax')}</th><th className="text-right">{t('vendorPortal.vat')}</th>
+            <th className="text-right">{t('vendorPortal.total')}</th><th>{t('vendorPortal.invoiceStatusLabel')}</th><th /></tr></thead>
+          <tbody>{invoices.map((i) => (
+            <tr key={i.id} className="border-t border-line align-top">
+              <td className="font-mono"><button type="button" className="text-primary underline" onClick={() => void openInvoiceFile(i.documentId)}>{i.invoiceNo}</button></td>
+              <td>{formatDate(i.invoiceDate)}</td><td className="text-right tabular-nums">{formatVnd(i.amountBeforeTax)}</td>
+              <td className="text-right tabular-nums">{formatVnd(i.vatAmount)}</td><td className="text-right tabular-nums">{formatVnd(i.totalAmount)}</td>
+              <td>{t(`vendorPortal.invoiceStatus.${i.status}`)}{i.reviewReason && <div className="text-xs text-ink-muted">{i.reviewReason}</div>}
+                {i.vendorNote && <div className="text-xs text-ink-muted">{i.vendorNote}</div>}</td>
+              <td className="whitespace-nowrap">{invoiceReviewActions(i, canReview).map((a) => (
+                <Button key={a} variant={a === 'accept' ? 'primary' : 'danger'} className="ml-1" loading={review.isPending} onClick={() => {
+                  const reason = a === 'reject' ? window.prompt(t('vendorPortal.internal.rejectAsk')) ?? '' : undefined;
+                  if (a === 'reject' && !reason?.trim()) return;
+                  review.mutate({ id: i.id, action: a, rowVersion: i.rowVersion, reason });
+                }}>{t(`vendorPortal.internal.${a}`)}</Button>
+              ))}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+      <p className="mt-2 text-xs text-ink-muted">{t('vendorPortal.internal.hint')}</p>
+    </Card>
   );
 }

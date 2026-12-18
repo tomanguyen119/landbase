@@ -41,7 +41,7 @@ public sealed record DownloadFile(Stream Content, string FileName, string Conten
 ///  • downloads only through a signed link valid a few minutes; issuing the link and the download are both audited.
 /// </summary>
 public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IFileStorage storage, DownloadTokens tokens,
-    DocumentOptions options, IAuditLog audit, IClock clock, IMalwareScanner? scanner = null) : RepositoryBase(db)
+    DocumentOptions options, IAuditLog audit, IClock clock, IMalwareScanner? scanner = null) : RepositoryBase(db), IDocumentIntake
 {
     public const string EntityName = "doc.Document";
 
@@ -70,6 +70,34 @@ public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionC
             await audit.WriteAsync("UPLOAD", EntityName, id, after: new { title, r.Category, confidentiality, versionNo = 1, stored.FileName,
                 stored.Size, sha256 = Convert.ToHexString(stored.Sha256) }, legalEntityId: legalEntityId, ct: ct);
             return await LoadDetailAsync(id);
+        }, ct: ct);
+    }
+
+    /// <summary>
+    /// Document intake for a module that has authorised the caller itself (ADR-075): no document permission is checked, but the legal entity
+    /// must be one of the caller's (RLS applies too), the class is always INTERNAL, and the type / malware checks are the same as an upload.
+    /// </summary>
+    public async Task<StoredDocument> IntakeAsync(DocumentIntakeRequest r, CancellationToken ct = default)
+    {
+        if (!me.LegalEntityIds.Contains(r.LegalEntityId)) throw new AccessDeniedException("LEGAL_ENTITY_FORBIDDEN", "Không thuộc pháp nhân của bạn.");
+        var title = (r.Title ?? "").Trim();
+        if (title.Length is 0 or > 300) throw ValidationException.For("title", "Tiêu đề bắt buộc, tối đa 300 ký tự.");
+        if (!DocumentCategories.All.Contains(r.Category ?? "")) throw ValidationException.For("category", "Nhóm tài liệu không hợp lệ.");
+        var ext = Path.GetExtension(FileTypePolicy.SafeFileName(r.FileName ?? ""));
+        if (!r.AllowedExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+            throw new PayloadRejectedException("DOC_FILE_TYPE_NOT_ALLOWED", $"Chỉ chấp nhận: {string.Join(", ", r.AllowedExtensions)}.", 415);
+        var stored = await StoreAsync(new FileUpload(r.FileName ?? "", r.Length, r.Content), ct, intakeTypes: true);
+        return await Db.InTransactionAsync(async () =>
+        {
+            var id = await ScalarAsync<long>("""
+                INSERT doc.Document (TenantId, LegalEntityId, Title, Category, Confidentiality, CurrentVersionNo, CreatedBy)
+                OUTPUT inserted.Id
+                VALUES (@TenantId, @LegalEntityId, @title, @Category, 'INTERNAL', 1, @UserId);
+                """, new { me.TenantId, r.LegalEntityId, title, r.Category, me.UserId });
+            await InsertVersionAsync(id, 1, stored, null);
+            await audit.WriteAsync("UPLOAD", EntityName, id, after: new { title, r.Category, confidentiality = "INTERNAL", versionNo = 1, stored.FileName,
+                stored.Size, sha256 = Convert.ToHexString(stored.Sha256), intake = true }, legalEntityId: r.LegalEntityId, ct: ct);
+            return new StoredDocument(id, stored.FileName, stored.ContentType, stored.ScanStatus);
         }, ct: ct);
     }
 
@@ -194,7 +222,7 @@ public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionC
         return doc;
     }
 
-    private async Task<Stored> StoreAsync(FileUpload file, CancellationToken ct)
+    private async Task<Stored> StoreAsync(FileUpload file, CancellationToken ct, bool intakeTypes = false)
     {
         if (file.Length <= 0) throw ValidationException.For("file", "Tệp rỗng.");
         if (file.Length > options.MaxFileBytes)
@@ -219,7 +247,7 @@ public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionC
             await spool.WriteAsync(buffer.AsMemory(0, read), ct);
         }
         if (total == 0) throw ValidationException.For("file", "Tệp rỗng.");
-        var contentType = FileTypePolicy.Classify(fileName, spool)
+        var contentType = FileTypePolicy.Classify(fileName, spool, intakeTypes)
             ?? throw new PayloadRejectedException("DOC_FILE_TYPE_NOT_ALLOWED",
                 $"Loại tệp không được chấp nhận hoặc nội dung không khớp phần mở rộng. Chấp nhận: {string.Join(", ", FileTypePolicy.Extensions)}.", 415);
 
@@ -305,6 +333,7 @@ public static class DocumentServiceCollectionExtensions
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         if (!string.IsNullOrWhiteSpace(options.ClamAvHost)) services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddScoped<DocumentService>();
+        services.AddScoped<IDocumentIntake>(sp => sp.GetRequiredService<DocumentService>());
         services.AddScoped<IDocumentDirectory, DocumentDirectory>();
         services.AddSingleton<DocumentDownloads>();
         return services;

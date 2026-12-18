@@ -61,5 +61,13 @@ internal static class ProcurementEndpoints
                 Envelope.Ok(http, await act(svc, id, body, http.RequestAborted)));
         pur.MapPost("/orders/{id:long}/receipts", async (long id, ReceiptInput body, HttpContext http, PurchaseService svc) =>
             Envelope.Ok(http, await svc.ReceiveAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
+
+        // Vendor portal, internal side (ADR-075): the supplier's response and invoices on an order; invoice review (no posting, no payment).
+        pur.MapGet("/orders/{id:long}/vendor-activity", async (long id, HttpContext http, SupplierInvoiceService svc) =>
+            Envelope.Ok(http, await svc.ForOrderAsync(id, http.RequestAborted)));
+        pur.MapPost("/supplier-invoices/{id:long}/accept", async (long id, PurchaseActionRequest body, HttpContext http, SupplierInvoiceService svc) =>
+            Envelope.Ok(http, await svc.AcceptAsync(id, body, http.RequestAborted)));
+        pur.MapPost("/supplier-invoices/{id:long}/reject", async (long id, PurchaseActionRequest body, HttpContext http, SupplierInvoiceService svc) =>
+            Envelope.Ok(http, await svc.RejectAsync(id, body, http.RequestAborted)));
     }
 }

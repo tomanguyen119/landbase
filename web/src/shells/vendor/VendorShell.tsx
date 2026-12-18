@@ -15,6 +15,7 @@ export function VendorShell() {
         <span className="font-semibold tracking-wide">{t('vendorPortal.title')}</span>
         <nav aria-label={t('shell.menu')} className="flex gap-1">
           <NavLink to="/vendor" end className={link}>{t('vendorPortal.orders')}</NavLink>
+          <NavLink to="/vendor/invoices" className={link}>{t('vendorPortal.invoices')}</NavLink>
           <NavLink to="/vendor/security" className={link}>{t('auth.security')}</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2 text-sm">

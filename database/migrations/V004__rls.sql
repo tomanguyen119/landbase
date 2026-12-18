@@ -397,7 +397,13 @@ CREATE SECURITY POLICY sec.[rls_pur]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pur].[GoodsReceipt] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [pur].[GoodsReceiptLine],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [pur].[GoodsReceiptLine] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [pur].[GoodsReceiptLine] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [pur].[GoodsReceiptLine] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pur].[VendorOrderResponse],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pur].[VendorOrderResponse] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pur].[VendorOrderResponse] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pur].[SupplierInvoice],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pur].[SupplierInvoice] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [pur].[SupplierInvoice] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_bud' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_bud];
