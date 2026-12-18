@@ -41,6 +41,8 @@ export type FormulaVersion = {
   resultDecimals: number | null; roundingMode: string; legalBasis: string | null; changeNote: string | null; variables: string[]; references: string[];
   sourceVersionId: number | null; status: VersionStatus; createdBy: number | null; createdAt: string; submittedBy: number | null; submittedAt: string | null;
   approvedBy: number | null; approvedAt: string | null; expiredBy: number | null; expiredAt: string | null; returnNote: string | null; rowVersion: string;
+  /** ADR-094 (BQ-202): why it was retired. */
+  expireReason?: string | null;
 };
 
 export type FormulaDetail = {

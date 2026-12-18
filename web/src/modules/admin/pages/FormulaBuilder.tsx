@@ -49,13 +49,12 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
   onSimulate: (id: number) => void }) {
   const { t } = useTranslation();
   const canManage = useCan('core.formula.manage');
-  const canApprove = useCan('core.formula.approve');
   const canSimulate = useCan('core.formula.simulate');
   const act = useVersionAction();
   const del = useDeleteDraft();
   const [rollingBack, setRollingBack] = useState<FormulaVersion | null>(null);
+  const [retiring, setRetiring] = useState<FormulaVersion | null>(null);
   const run = (v: FormulaVersion, action: VersionAction, body?: Record<string, unknown>) => {
-    if (action === 'expire' && !window.confirm(t('formula.confirmExpire'))) return;
     if (action === 'confirm' && !window.confirm(t('formula.confirmConfirm', { no: v.versionNo, from: v.effectiveFrom }))) return;
     act.mutate({ id: v.id, action, body });
   };
@@ -74,7 +73,8 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
               <td className="whitespace-nowrap">v{v.versionNo}{v.sourceVersionId !== null && <span className="block text-xs text-ink-muted">{t('formula.rolledBackFrom', { id: v.sourceVersionId })}</span>}</td>
               <td><span className={cx('rounded px-1.5 py-0.5 text-xs', statusCls[v.status])}>{t(`formula.status${v.status}`)}</span>
                 {v.approvedAt && <span className="mt-1 block text-xs text-ink-muted">{t('formula.confirmedAt', { at: v.approvedAt.slice(0, 16).replace('T', ' '), by: v.approvedBy ?? '' })}</span>}
-                {v.returnNote && <span className="mt-1 block text-xs text-danger-fg">{v.returnNote}</span>}</td>
+                {v.returnNote && <span className="mt-1 block text-xs text-danger-fg">{v.returnNote}</span>}
+                {v.expireReason && <span className="mt-1 block text-xs text-ink-muted">{t('formula.expireReasonShown', { reason: v.expireReason })}</span>}</td>
               <td className="max-w-md">
                 <code className="block whitespace-pre-wrap break-all text-xs">{v.expression}</code>
                 {v.conditionExpression && <code className="block whitespace-pre-wrap break-all text-xs text-ink-muted">{t('formula.when')}: {v.conditionExpression}</code>}
@@ -90,16 +90,40 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
                   <Button variant="ghost" onClick={() => window.confirm(t('formula.confirmDelete')) && del.mutate(v.id)}>{t('formula.delete')}</Button>
                 </>}
                 {canManage && v.status === 'PENDING' && <Button variant="ghost" onClick={() => run(v, 'confirm')}>{t('formula.confirmVersion')}</Button>}
-                {canApprove && v.status === 'APPROVED' && <Button variant="ghost" onClick={() => run(v, 'expire')}>{t('formula.expire')}</Button>}
+                {canManage && v.status === 'APPROVED' && <Button variant="ghost" onClick={() => setRetiring(v)}>{t('formula.expire')}</Button>}
                 {canManage && v.status !== 'DRAFT' && <Button variant="ghost" onClick={() => setRollingBack(v)}>{t('formula.rollback')}</Button>}
               </td>
             </tr>
           ))}</tbody>
         </table>
       )}
+      {retiring && <RetireDialog version={retiring} onClose={() => setRetiring(null)}
+        onOk={(reason, retireFrom) => { run(retiring, 'expire', { reason, retireFrom }); setRetiring(null); }} />}
       {rollingBack && <RollbackDialog version={rollingBack} onClose={() => setRollingBack(null)}
         onOk={(effectiveFrom) => { run(rollingBack, 'rollback', { effectiveFrom }); setRollingBack(null); }} />}
     </Card>
+  );
+}
+
+/** ADR-094 (BQ-202): "cho hết hiệu lực" – a reason and the first day the version no longer applies (today or later, never back-dated). The server
+ *  refuses (FORMULA_RETIRE_IN_USE) while an approved payment method or another formula still uses it without a confirmed successor version. */
+function RetireDialog({ version, onClose, onOk }: { version: FormulaVersion; onClose: () => void; onOk: (reason: string, retireFrom: string) => void }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const [from, setFrom] = useState(today());
+  return (
+    <Dialog open title={t('formula.retireTitle', { no: version.versionNo })} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-muted">{t('formula.retireHint')}</p>
+        <label className="block text-sm">{t('formula.retireReason')}
+          <textarea className={inputCls} rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <Field label={t('formula.retireFrom')} type="date" min={today()} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{t('app.cancel')}</Button>
+          <Button variant="primary" disabled={reason.trim().length === 0 || from < today()} onClick={() => onOk(reason.trim(), from)}>{t('formula.expire')}</Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

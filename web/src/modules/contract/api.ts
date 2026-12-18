@@ -176,7 +176,19 @@ export type PmcSide = { planId: number; planName: string | null; totalPrice: num
 export type PmcPreview = { phase: 'BEFORE_SIGNING' | 'AFTER_SIGNING'; transactionId: number; transactionNo: string; contractId: number | null;
   contractNo: string | null; contractStatus: string | null; from: PmcSide; to: PmcSide; paidAmount: number; effectiveDate: string;
   requiresDiscountApproval: boolean; approverRole: string | null; approvalVariant: string; warnings: string[]; fingerprint: string;
-  reprice: PmcReprice };
+  reprice: PmcReprice;
+  /** ADR-094 (BQ-187 / BQ-197): the legal collection ceilings checked on the new price (a breach is refused by the server). */
+  legalCaps?: PmcCapCheck | null;
+  /** ADR-094 (BQ-200): new installments already due on the signing date – overdue at once (the grace still applies). */
+  overdueAtOnce?: PmcOverdueInstallment[] | null };
+export type PmcCapLimit = { code: 'DEPOSIT' | 'FIRST' | 'BEFORE_HANDOVER' | 'BEFORE_CERTIFICATE'; amount: number; limit: number; pct: number; maxPct: number;
+  passed: boolean; breachSeqNo: number | null; collectedAlone: boolean };
+export type PmcCapCheck = { ruleCode: string; ruleVersionNo: number; basis: string; basisAmount: number; foreignInvestedSeller: boolean;
+  legalReference: string | null; limits: PmcCapLimit[]; passed: boolean };
+export type PmcOverdueInstallment = { seqNo: number; name: string; dueDate: string; amountDue: number; daysOverdue: number; graceDays: number };
+/** ADR-094 (BQ-200 / BQ-201): what signing on a date does – re-split of the remainder (money received since the approval), overdue lines, warnings. */
+export type PmcSignPreview = { id: number; signedDate: string; rescheduled: boolean; overdueAtOnce: PmcOverdueInstallment[]; warnings: string[];
+  preview: PmcPreview };
 /** How the new price was computed (ADR-090 pricing seam): repricer, configured formula + version (null = quotation calculator). */
 export type PmcReprice = { repricerCode: string; formulaCode: string | null; formulaVersionNo: number | null; explanation: string;
   priceLines: { code: string; label: string; before: number; after: number }[]; formulaTrace?: FormulaTraceStepView[] | null };
@@ -187,7 +199,9 @@ export type PaymentMethodChange = { id: number; changeNo: string; transactionId:
   newQuotationId: number | null; newScheduleId: number | null; contractVersionNo: number | null; closeReason: string | null; rowVersion: string;
   preview: PmcPreview; repricerCode: string; formulaCode: string | null; formulaVersionNo: number | null;
   /** ADR-092: the evaluation snapshot of the price formula, and the signing of an amendment after signing (BQ-192: effective on that date). */
-  formulaSnapshotId?: number | null; signedDate?: string | null; signedBy?: number | null; signedAt?: string | null };
+  formulaSnapshotId?: number | null; signedDate?: string | null; signedBy?: number | null; signedAt?: string | null;
+  /** ADR-094: the schedule applied at signing when it was re-split (BQ-201), and the signing warnings (BQ-200). */
+  signedPreview?: PmcPreview | null; warnings?: string[] | null };
 export type PlanChoice = { id: number; planCode: string; planName: string; versionNo: number; status: string };
 export const CONSENT_CHANNELS = ['IN_PERSON', 'PORTAL', 'EMAIL', 'ZALO'] as const;
 
@@ -210,6 +224,9 @@ export const useCreatePaymentMethodChange = () =>
   useIdempotentMutation((v: { transactionId: number; toPlanId: number; reason: string; consentChannel: string }, idempotencyKey) =>
     http.post<PaymentMethodChange>('/ctr/payment-method-changes', v, { idempotencyKey }), [['ctr'], ['sal'], ['col'], ['wf']]);
 /** ADR-092 (BQ-192): records the signing date written on an approved amendment after signing; it applies from that date. */
+export const usePaymentMethodChangeSignPreview = () =>
+  useMutation({ mutationFn: (v: { id: number; signedDate: string }) =>
+    http.post<PmcSignPreview>(`/ctr/payment-method-changes/${v.id}/sign-preview`, { signedDate: v.signedDate }) });
 export const useSignPaymentMethodChange = () =>
   useIdempotentMutation((v: { id: number; rowVersion: string; signedDate: string }, idempotencyKey) =>
     http.post<PaymentMethodChange>(`/ctr/payment-method-changes/${v.id}/sign`, { rowVersion: v.rowVersion, signedDate: v.signedDate }, { idempotencyKey }),
