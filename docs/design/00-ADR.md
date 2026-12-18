@@ -1004,3 +1004,16 @@ trang Bảo mật. Không làm đẩy thời gian thực (SSE / SignalR): chuôn
 (giữ nguyên khi tự làm mới token / xác thực bước 2); form chứng từ tiền vẫn dùng khóa theo phiên form (ADR-053). PUT / DELETE dùng RowVersion / If-Match.
 
 **Hệ quả.** Mỗi POST ghi thêm một dòng `core.IdempotencyRecord` (job dọn sau 24 h). Tích hợp ngoài phải gửi khóa. Đảo ngược được bằng cấu hình.
+
+## ADR-064 – Kết nối SMS brandname và Zalo OA (ZNS) chỉ bằng cấu hình (Phase 3 sprint 66; yêu cầu doanh nghiệp 18/12/2026)
+
+**Quyết định.** `IMessageGateway` (Platform.Notifications). SMS: `Messaging:Sms:Provider` = `ESMS` (esms.vn REST v4), `SPEEDSMS` (speedsms.vn) hoặc `HTTP`
+(cổng bất kỳ nhận `{to, text, sender}` + Bearer key); Zalo: ZNS gửi tin theo **mẫu đã được Zalo duyệt** (`template_id` + `template_data`) bằng access token
+của OA, token tự làm mới bằng refresh token (dùng một lần – token mới được lưu **mã hóa** trong `core.IntegrationToken`, khởi động lại vẫn dùng tiếp).
+Khóa (`ApiKey`, `SecretKey`, `RefreshToken`) chỉ đặt qua kho bí mật / biến môi trường (`Messaging__Sms__ApiKey`…), không có trong mã hay appsettings;
+API chỉ trả "đã kết nối / chưa". Mỗi lần gửi ghi `core.MessageLog` (số che, mã mẫu, kết quả, mã tin của nhà cung cấp) – **không lưu nội dung**.
+Nhà cung cấp từ chối → trả `sent=false` + lý do, không ném lỗi. Quản trị: trang "SMS / Zalo OA" (`core.messaging.manage`, chỉ người): trạng thái,
+gửi tin thử, nhật ký. Các module gọi `IMessageGateway.SendAsync` khi có nghiệp vụ cần nhắn (nhắc đến hạn thanh toán, hẹn bàn giao…).
+
+**Hệ quả.** Định dạng API nhà cung cấp theo tài liệu công khai, kiểm thử bằng máy giả lập – cần gửi thử một tin thật khi có tài khoản. Chưa gắn tự động vào
+nghiệp vụ nào: gửi cho khách cần căn cứ đồng ý xử lý dữ liệu (Nghị định 13/2023) và mẫu tin đã đăng ký – doanh nghiệp chọn mẫu, tôi nối vào. Đảo ngược được.

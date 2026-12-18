@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 130 bảng · 712 khóa ngoại · 491 unique/index · 567 CHECK · 123 bảng có RLS
+**Tổng quan:** 132 bảng · 714 khóa ngoại · 494 unique/index · 569 CHECK · 124 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -428,6 +428,38 @@ Thông báo trong ứng dụng cho từng người dùng (ghi cùng transaction 
 | UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
 | IsDeleted | bit |  | 0 |  |
 | RowVersion | rowversion |  |  |  |
+
+### `core.MessageLog` <sub>log</sub>
+Tin SMS / Zalo OA đã gửi (ADR-064): không lưu nội dung, chỉ số che, mẫu, kết quả nhà cung cấp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| Channel | nvarchar(30) |  |  | SMS · ZALO |
+| PhoneMasked | nvarchar(20) |  |  |  |
+| TemplateCode | nvarchar(100) | ✓ |  |  |
+| Status | nvarchar(30) |  |  | SENT · FAILED |
+| ProviderMessageId | nvarchar(100) | ✓ |  |  |
+| Error | nvarchar(500) | ✓ |  |  |
+| SourceType | nvarchar(100) | ✓ |  |  |
+| SourceId | bigint | ✓ |  |  |
+| SentBy | bigint | ✓ |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `core.IntegrationToken` <sub>sys</sub>
+Token truy cập nhà cung cấp tự làm mới (Zalo OA, ADR-064) – mã hóa; không có giá trị trong cấu hình sau lần đầu. RLS: không (danh mục toàn cục).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| Provider | nvarchar(50) |  |  |  |
+| AccessTokenEnc | varbinary(4000) | ✓ |  |  |
+| RefreshTokenEnc | varbinary(4000) | ✓ |  |  |
+| AccessExpiresAt | datetime2(3) | ✓ |  |  |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+
+**Unique:** (Provider)
 
 ### `core.IdempotencyRecord` <sub>ten</sub>
 Khóa Idempotency-Key của API, ghi cùng transaction với thay đổi nghiệp vụ (06 §1). RLS: tenant.

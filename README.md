@@ -72,6 +72,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 63: **gộp khách trùng thận trọng** – chỉ hồ sơ chưa có chứng từ / giấy tờ / tài khoản cổng, không chuyển dữ liệu, có nhật ký (ADR-061, BQ-160) | Xong |
 | 3 | Sprint 64: **người dùng tự tắt / bật email thông báo** (trang Bảo mật; email đặt lại mật khẩu luôn gửi – ADR-062) | Xong |
 | 3 | Sprint 65: **mọi POST nghiệp vụ bắt buộc Idempotency-Key** (428 nếu thiếu; web tự gắn khóa – ADR-063) | Xong |
+| 3 | Sprint 66: **SMS brandname (eSMS / SpeedSMS / cổng HTTP) và Zalo OA ZNS** – chỉ cần điền tham số; trang quản trị gửi thử + nhật ký (ADR-064) | Xong |
 
 ## Cấu trúc mã
 ```

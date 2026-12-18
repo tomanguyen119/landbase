@@ -400,6 +400,34 @@ CREATE TABLE [core].[Notification] (
     [RowVersion] rowversion NOT NULL
 );
 GO
+IF OBJECT_ID(N'core.MessageLog', N'U') IS NULL
+CREATE TABLE [core].[MessageLog] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_MessageLog] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [Channel] nvarchar(30) NOT NULL,
+    [PhoneMasked] nvarchar(20) NOT NULL,
+    [TemplateCode] nvarchar(100) NULL,
+    [Status] nvarchar(30) NOT NULL,
+    [ProviderMessageId] nvarchar(100) NULL,
+    [Error] nvarchar(500) NULL,
+    [SourceType] nvarchar(100) NULL,
+    [SourceId] bigint NULL,
+    [SentBy] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_MessageLog_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_MessageLog_Channel] CHECK ([Channel] IN (N'SMS', N'ZALO')),
+    CONSTRAINT [CK_core_MessageLog_Status] CHECK ([Status] IN (N'SENT', N'FAILED'))
+);
+GO
+IF OBJECT_ID(N'core.IntegrationToken', N'U') IS NULL
+CREATE TABLE [core].[IntegrationToken] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_IntegrationToken] PRIMARY KEY CLUSTERED,
+    [Provider] nvarchar(50) NOT NULL,
+    [AccessTokenEnc] varbinary(4000) NULL,
+    [RefreshTokenEnc] varbinary(4000) NULL,
+    [AccessExpiresAt] datetime2(3) NULL,
+    [UpdatedAt] datetime2(3) NULL
+);
+GO
 IF OBJECT_ID(N'core.IdempotencyRecord', N'U') IS NULL
 CREATE TABLE [core].[IdempotencyRecord] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_IdempotencyRecord] PRIMARY KEY CLUSTERED,

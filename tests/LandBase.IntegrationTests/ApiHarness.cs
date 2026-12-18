@@ -38,15 +38,25 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Documents:ScanTimeoutSeconds", "5");
         // Most scenarios post without a key; enforcement (ADR-060) is switched on and checked in ContractTests.
         builder.UseSetting("Idempotency:Enforce", "false");
+        // SMS / Zalo OA (ADR-064): dummy keys; every provider call goes to FakeProviders below, never to the Internet.
+        builder.UseSetting("Messaging:Sms:Provider", "ESMS");
+        builder.UseSetting("Messaging:Sms:ApiKey", "test-esms-key");
+        builder.UseSetting("Messaging:Sms:SecretKey", "test-esms-secret");
+        builder.UseSetting("Messaging:Sms:BrandName", "LANDBASE");
+        builder.UseSetting("Messaging:Zalo:AppId", "1234567890");
+        builder.UseSetting("Messaging:Zalo:SecretKey", "test-zalo-secret");
+        builder.UseSetting("Messaging:Zalo:RefreshToken", "rt-initial");
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<ILlmProvider>(Llm);
             s.AddSingleton<LandBase.Platform.Abstractions.IEmailQueue>(Mail); // captured, never sent
+            s.AddSingleton(new LandBase.Platform.Notifications.MessagingHttp(new HttpClient(Providers)));
         });
     }
 
     public FakeLlm Llm { get; } = new();
     public CapturedMail Mail { get; } = new();
+    public FakeProviders Providers { get; } = new();
     public FakeClamd Clamd { get; } = new();
 
     /// <summary>Small limit so the size check is testable without 50 MB uploads.</summary>
@@ -356,5 +366,30 @@ public sealed class FakeClamd : IDisposable
     {
         stop.Cancel();
         listener.Stop();
+    }
+}
+
+/// <summary>Stands in for eSMS / Zalo OA: records each request (URL, headers, body) and answers like the real APIs.</summary>
+public sealed class FakeProviders : HttpMessageHandler
+{
+    public sealed record Call(string Url, Dictionary<string, string> Headers, string Body);
+    public System.Collections.Concurrent.ConcurrentQueue<Call> Calls { get; } = new();
+    private int _refresh;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+        Calls.Enqueue(new Call(request.RequestUri!.ToString(), request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value)), body));
+        var url = request.RequestUri!.ToString();
+        string json;
+        if (url.Contains("esms.vn")) json = body.Contains("0900000000") ? """{"CodeResult":"104","ErrorMessage":"Brandname chua dang ky"}""" : """{"CodeResult":"100","SMSID":"esms-1"}""";
+        else if (url.Contains("oauth.zaloapp.com"))
+        {
+            var n = Interlocked.Increment(ref _refresh);
+            json = $$"""{"access_token":"at-{{n}}","refresh_token":"rt-{{n + 1}}","expires_in":"90000"}""";
+        }
+        else if (url.Contains("business.openapi.zalo.me")) json = """{"error":0,"message":"Success","data":{"msg_id":"zns-1"}}""";
+        else return new HttpResponseMessage(HttpStatusCode.NotFound);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
     }
 }

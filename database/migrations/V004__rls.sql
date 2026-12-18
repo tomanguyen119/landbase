@@ -73,6 +73,9 @@ CREATE SECURITY POLICY sec.[rls_core]
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Notification],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Notification] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[Notification] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[MessageLog],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[MessageLog] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[MessageLog] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER UPDATE

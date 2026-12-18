@@ -111,7 +111,8 @@
     "crmDuplicates": "Nghi trùng",
     "checklistTemplates": "Mẫu checklist kiểm tra",
     "documents": "Tài liệu",
-    "cashFlow": "Dòng tiền dự kiến"
+    "cashFlow": "Dòng tiền dự kiến",
+    "adminMessaging": "SMS / Zalo OA"
   },
   "project": {
     "list": "Dự án",
@@ -2753,5 +2754,31 @@
     "title": "Thông báo",
     "notifyByEmail": "Nhận thông báo qua email",
     "hint": "Thông báo vẫn hiển thị trong ứng dụng. Email đặt lại mật khẩu luôn được gửi."
+  },
+  "msg": {
+    "title": "Kết nối SMS / Zalo OA",
+    "channels": "Trạng thái kết nối",
+    "channel": {
+      "SMS": "SMS brandname",
+      "ZALO": "Zalo OA (ZNS)"
+    },
+    "connected": "Đã kết nối – {{provider}}",
+    "notConnected": "Chưa kết nối",
+    "howTo": "Điền tham số nhà cung cấp vào kho bí mật / biến môi trường của máy chủ (không lưu trong mã nguồn), rồi khởi động lại API:",
+    "test": "Gửi tin thử",
+    "channelLabel": "Kênh",
+    "phone": "Số điện thoại",
+    "text": "Nội dung (đúng mẫu brandname đã đăng ký)",
+    "templateId": "Mã mẫu ZNS",
+    "templateData": "Tham số mẫu (mỗi dòng: tên=giá trị)",
+    "send": "Gửi thử",
+    "sent": "Đã gửi (mã nhà cung cấp: {{id}})",
+    "failed": "Không gửi được: {{error}}",
+    "log": "Nhật ký gửi (100 tin gần nhất)",
+    "noLog": "Chưa có tin nào.",
+    "time": "Thời gian",
+    "result": "Kết quả",
+    "statusSent": "Đã gửi",
+    "statusFailed": "Lỗi"
   }
 }

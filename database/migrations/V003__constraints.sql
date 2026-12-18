@@ -123,6 +123,13 @@ IF OBJECT_ID(N'core.FK_core_Notification_CreatedBy', N'F') IS NULL ALTER TABLE [
 IF OBJECT_ID(N'core.FK_core_Notification_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[Notification] ADD CONSTRAINT [FK_core_Notification_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_Notification_1' AND object_id = OBJECT_ID(N'core.Notification')) CREATE NONCLUSTERED INDEX [IX_core_Notification_1] ON [core].[Notification] ([UserId], [ReadAt]);
 GO
+IF OBJECT_ID(N'core.FK_core_MessageLog_TenantId', N'F') IS NULL ALTER TABLE [core].[MessageLog] ADD CONSTRAINT [FK_core_MessageLog_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_MessageLog_SentBy', N'F') IS NULL ALTER TABLE [core].[MessageLog] ADD CONSTRAINT [FK_core_MessageLog_SentBy] FOREIGN KEY ([SentBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_MessageLog_1' AND object_id = OBJECT_ID(N'core.MessageLog')) CREATE NONCLUSTERED INDEX [IX_core_MessageLog_1] ON [core].[MessageLog] ([CreatedAt]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_MessageLog_SentBy' AND object_id = OBJECT_ID(N'core.MessageLog')) CREATE NONCLUSTERED INDEX [IX_core_MessageLog_SentBy] ON [core].[MessageLog] ([SentBy]);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_IntegrationToken_1' AND object_id = OBJECT_ID(N'core.IntegrationToken')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_IntegrationToken_1] ON [core].[IntegrationToken] ([Provider]);
+GO
 IF OBJECT_ID(N'core.FK_core_IdempotencyRecord_TenantId', N'F') IS NULL ALTER TABLE [core].[IdempotencyRecord] ADD CONSTRAINT [FK_core_IdempotencyRecord_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'core.FK_core_IdempotencyRecord_CreatedBy', N'F') IS NULL ALTER TABLE [core].[IdempotencyRecord] ADD CONSTRAINT [FK_core_IdempotencyRecord_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'core.FK_core_IdempotencyRecord_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[IdempotencyRecord] ADD CONSTRAINT [FK_core_IdempotencyRecord_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);

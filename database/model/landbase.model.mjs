@@ -159,6 +159,13 @@ export const modules = [
         cols: ['UserId id >core.AppUser', 'Category code', 'Title str300', 'Body str2000?', 'EntityType str100?', 'EntityId id?', 'ReadAt dt?', 'EmailedAt dt?'],
         indexes: [['UserId', 'ReadAt']] },
 
+      { name: 'MessageLog', kind: 'log', desc: 'Tin SMS / Zalo OA đã gửi (ADR-064): không lưu nội dung, chỉ số che, mẫu, kết quả nhà cung cấp',
+        cols: ['Channel enum(SMS,ZALO)', 'PhoneMasked str20', 'TemplateCode str100?', "Status enum(SENT,FAILED)", 'ProviderMessageId str100?', 'Error str500?',
+               'SourceType str100?', 'SourceId id?', 'SentBy id? >core.AppUser'],
+        indexes: [['CreatedAt']] },
+      { name: 'IntegrationToken', kind: 'sys', desc: 'Token truy cập nhà cung cấp tự làm mới (Zalo OA, ADR-064) – mã hóa; không có giá trị trong cấu hình sau lần đầu',
+        cols: ['Provider code', 'AccessTokenEnc bin4000?', 'RefreshTokenEnc bin4000?', 'AccessExpiresAt dt?', 'UpdatedAt dt?'],
+        uniques: [['Provider']] },
       { name: 'IdempotencyRecord', kind: 'ten', desc: 'Khóa Idempotency-Key của API, ghi cùng transaction với thay đổi nghiệp vụ (06 §1)',
         cols: ['IdemKey str100', 'UserId id', 'Method str10', 'Path str300', 'RequestHash bin32', 'StatusCode smallint',
                'ResponseJson json?', 'ExpiresAt dt'],

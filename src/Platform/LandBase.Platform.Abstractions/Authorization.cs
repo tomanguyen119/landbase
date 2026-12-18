@@ -124,6 +124,8 @@ public static class PlatformPermissions
     public const string AiDataPolicyManage = "ai.datapolicy.manage";
     public const string AiDataPolicyApprove = "ai.datapolicy.approve";
     public const string AiUsageView = "ai.usage.view";
+    /// <summary>SMS / Zalo OA connection status, send log and a test message (ADR-064).</summary>
+    public const string MessagingManage = "core.messaging.manage";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -159,6 +161,7 @@ public static class PlatformPermissions
         new(AiDataPolicyApprove, "PL", "Duyệt chính sách dữ liệu AI (workflow AI_DATA_POLICY)", PermissionRisk.Critical, RequiresStepUp: true,
             HumanOnly: true),
         new(AiUsageView, "PL", "Xem chi phí và nhật ký sử dụng AI", PermissionRisk.Sensitive),
+        new(MessagingManage, "PL", "Xem kết nối SMS / Zalo OA, nhật ký gửi, gửi tin thử", PermissionRisk.Sensitive, HumanOnly: true),
     ];
 
     /// <summary>

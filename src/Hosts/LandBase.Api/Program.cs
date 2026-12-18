@@ -54,6 +54,7 @@ builder.Services.AddLandBaseWorkflow();
 builder.Services.AddLandBaseNotifications();
 // SMTP: Email__Host, Email__From, Email__UserName; Email__Password only from the secret store. Without a host nothing is sent.
 builder.Services.AddLandBaseEmail(builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions());
+builder.Services.AddLandBaseMessaging(builder.Configuration.GetSection(MessagingOptions.Section).Get<MessagingOptions>() ?? new MessagingOptions());
 builder.Services.AddLandBaseDocuments(docOptions);
 builder.Services.AddLandBasePii(piiOptions);
 // AI (slice 1, read/suggest). API keys only from the secret store: AiSecrets__{name} (the database holds the name, never the key).
@@ -126,6 +127,7 @@ app.MapGet("/health/ready", async (IServiceProvider sp, CancellationToken ct) =>
 
 AuthEndpoints.Map(app);
 CoreEndpoints.Map(app);
+MessagingEndpoints.Map(app);
 RuleEndpoints.Map(app);
 WorkflowEndpoints.Map(app);
 NotificationEndpoints.Map(app);
