@@ -218,11 +218,11 @@
 | BQ-179 | Sinh tài liệu từ mẫu (ADR-085): (1) cách đọc số bằng chữ – 'linh'/'lẻ', 'bốn'/'tư', 'nghìn'/'ngàn' có cấu hình theo vùng; (2) vai trò nào được sinh tài liệu; tài liệu có thông tin cá nhân có cần duyệt trước khi in; (3) HĐMB sinh ra có trở thành bản hợp đồng chính thức (phiên bản tệp HĐ) không; (4) có bỏ luồng mẫu HĐ dạng tệp cũ; (5) biên bản bàn giao chưa có số liệu ký thì để trống hay chặn sinh | Tạm: linh / bốn / nghìn; chưa vai trò nào có quyền sinh mặc định; HĐMB sinh ra chưa thay tệp HĐ; giữ luồng cũ; để trống để ghi tay | Pháp chế, GĐKD | TB |
 | BQ-180 | CRM (ADR-088): (1) lead UNQUALIFIED có cần danh mục lý do riêng; (2) mở lại lead có bắt buộc lý do, có giới hạn thời gian/số lần; (3) 'thắng' cơ hội có phải gắn với giao dịch đã cọc/đã ký; (4) vai trò mặc định nào có quyền mở lại lead/cơ hội | Tạm: UNQUALIFIED ghi chú tự do; mở lại lead không bắt buộc lý do (cơ hội bắt buộc); chưa gắn giao dịch; chưa vai trò nào có quyền mở lại | GĐKD | TB |
 | BQ-181 | Quản trị viên doanh nghiệp tạo tài khoản cổng nhà cung cấp: coi quản trị viên quản lý MỌI pháp nhân của doanh nghiệp (đọc nhà cung cấp trong đúng pháp nhân được chọn, vẫn theo RLS) | Tạm: có – vì quản trị viên đã tạo pháp nhân và gán người dùng vào bất kỳ pháp nhân nào | CTO, Kiểm soát nội bộ | TB |
-| BQ-182 | Có cho đổi phương thức thanh toán sau khi báo giá đã chấp nhận / đã đặt cọc không (ADR-089) | Tạm: không – muốn đổi phải lập báo giá mới, HĐ nháp báo CTR_QUOTATION_CHANGED | Giám đốc kinh doanh, Pháp chế | 
-| BQ-183 | Chính sách lãi phạt của phương thức bị ngừng hiệu lực trước khi soạn HĐ: chặn, cảnh báo hay chấp nhận (ADR-089) | Tạm: chưa kiểm tra khi soạn; khi ký kiểm tra lại pháp nhân/dự án | Kế toán trưởng, Pháp chế | 
-| BQ-184 | Sau khi ký, luôn dùng chính sách lãi phạt đã chụp tại thời điểm ký kể cả khi chính sách đó hết hiệu lực về sau (ADR-089) | Tạm: có – là điều khoản đã ký | Pháp chế | 
-| BQ-185 | Pháp chế duyệt câu gợi ý điều kiện đến hạn từng đợt (ký HĐ, N ngày sau ký, mốc, bàn giao, cấp sổ) (ADR-089) | Tạm: câu gợi ý sửa được khi còn nháp | Pháp chế | 
-| BQ-186 | Phương thức thanh toán có bắt buộc gắn chính sách lãi phạt trước khi duyệt không (ADR-089) | Tạm: không bắt buộc; nếu trống dùng chính sách chung của pháp nhân/dự án (ADR-082) | Kế toán trưởng, Pháp chế | 
+| BQ-182 | Có cho đổi phương thức thanh toán sau khi báo giá đã chấp nhận / đã đặt cọc không (ADR-089) | **Đã chốt 18/12/2026: CHO đổi** sau khi chấp nhận báo giá/đặt cọc, nhưng phải **tính lại** lịch thanh toán và đi **quy trình phê duyệt hợp đồng** (ADR-090) | Giám đốc kinh doanh, Pháp chế | 
+| BQ-183 | Chính sách lãi phạt của phương thức bị ngừng hiệu lực trước khi soạn HĐ: chặn, cảnh báo hay chấp nhận (ADR-089) | **Đã chốt 18/12/2026: vẫn cho soạn/ký** – không chặn, không bắt buộc cảnh báo | Kế toán trưởng, Pháp chế | 
+| BQ-184 | Sau khi ký, luôn dùng chính sách lãi phạt đã chụp tại thời điểm ký kể cả khi chính sách đó hết hiệu lực về sau (ADR-089) | **Đã chốt 18/12/2026: đã ký thì hiệu lực vĩnh viễn** cho hợp đồng đó (đúng như đang làm) | Pháp chế | 
+| BQ-185 | Pháp chế duyệt câu gợi ý điều kiện đến hạn từng đợt (ký HĐ, N ngày sau ký, mốc, bàn giao, cấp sổ) (ADR-089) | **Đã chốt 18/12/2026: mỗi doanh nghiệp tự tuỳ chỉnh** câu gợi ý điều kiện đến hạn (ADR-090) | Pháp chế | 
+| BQ-186 | Phương thức thanh toán có bắt buộc gắn chính sách lãi phạt trước khi duyệt không (ADR-089) | **Đã chốt 18/12/2026: mỗi doanh nghiệp tự cấu hình** có bắt buộc gắn chính sách lãi phạt hay không (ADR-090) | Kế toán trưởng, Pháp chế | 
 
 
 ## Quyết định đã nhận (18/12/2026)
@@ -231,3 +231,4 @@
 - **BQ-144** – có tính khấu hao tài sản (ADR-042).
 - **Đền bù giải phóng mặt bằng** – chưa cần, ngoài phạm vi.
 - **Cổng khách hàng và cổng đại lý** – có, là hai cổng riêng.
+- **BQ-182..186** – phương thức thanh toán: cho đổi sau báo giá/cọc nhưng tính lại + phê duyệt hợp đồng; chính sách lãi phạt hết hiệu lực vẫn cho soạn; đã ký thì hiệu lực vĩnh viễn; câu gợi ý đến hạn và việc bắt buộc chính sách lãi phạt do từng doanh nghiệp cấu hình.
