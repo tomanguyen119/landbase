@@ -104,6 +104,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/admin/rules', label: 'nav.adminRules', icon: SlidersHorizontal, perms: ['core.rule.view'], keywords: 'quy tac nghiep vu tham so cau hinh' },
       { to: '/app/admin/custom-fields', label: 'nav.adminCustomFields', icon: ListPlus, perms: ['core.customfield.manage'], keywords: 'truong du lieu tuy chinh thuoc tinh mo rong cau hinh' },
       { to: '/app/admin/catalogues', label: 'nav.adminCatalogues', icon: ListTree, perms: ['core.catalogue.manage'], keywords: 'danh muc nguon lead loai hoat dong phan loai yeu cau tuy bien' },
+      { to: '/app/admin/formulas', label: 'nav.adminFormulas', icon: Calculator, perms: ['core.formula.view'], keywords: 'cong thuc tinh gia thue vat tien su dung dat thue dat chiet khau phan bo gia von phuong thuc thanh toan mo phong' },
       { to: '/app/hr/org', label: 'hr.title', icon: Network, perms: ['hr.org.view'], keywords: 'so do to chuc phong ban nhan vien chuc danh truong phong quan ly nhan su' },
       { to: '/app/admin/workflows', label: 'nav.adminWorkflows', icon: GitBranch, perms: ['wf.definition.view'], keywords: 'quy trinh phe duyet workflow' },
       { to: '/app/admin/automations', label: 'nav.adminAutomations', icon: Zap, perms: ['core.messaging.manage'], keywords: 'tu dong hoa sinh nhat chuc mung nhac han ban giao sms zalo lich' },

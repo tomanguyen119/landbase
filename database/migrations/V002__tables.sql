@@ -712,6 +712,129 @@ CREATE TABLE [core].[CustomFieldValue] (
     [RowVersion] rowversion NOT NULL
 );
 GO
+IF OBJECT_ID(N'core.FormulaVariable', N'U') IS NULL
+CREATE TABLE [core].[FormulaVariable] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_FormulaVariable] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [VariableCode] nvarchar(50) NOT NULL,
+    [Name] nvarchar(200) NOT NULL,
+    [Description] nvarchar(1000) NULL,
+    [DataType] nvarchar(30) NOT NULL,
+    [Unit] nvarchar(50) NULL,
+    [SourceType] nvarchar(30) NOT NULL CONSTRAINT [DF_core_FormulaVariable_SourceType] DEFAULT ('INPUT'),
+    [SystemFieldKey] nvarchar(100) NULL,
+    [DefaultValue] nvarchar(500) NULL,
+    [AllowedValuesJson] nvarchar(max) NULL,
+    [IsRequired] bit NOT NULL CONSTRAINT [DF_core_FormulaVariable_IsRequired] DEFAULT (0),
+    [AccessPermission] nvarchar(150) NULL,
+    [IsActive] bit NOT NULL CONSTRAINT [DF_core_FormulaVariable_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_FormulaVariable_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_FormulaVariable_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_FormulaVariable_DataType] CHECK ([DataType] IN (N'DECIMAL', N'INTEGER', N'DATE', N'BOOLEAN', N'STRING')),
+    CONSTRAINT [CK_core_FormulaVariable_SourceType] CHECK ([SourceType] IN (N'INPUT', N'SYSTEM')),
+    CONSTRAINT [CK_core_FormulaVariable_AllowedValuesJson_json] CHECK ([AllowedValuesJson] IS NULL OR ISJSON([AllowedValuesJson]) = 1),
+    CONSTRAINT [CK_core_FormulaVariable_1] CHECK ((SourceType = 'INPUT' AND SystemFieldKey IS NULL) OR (SourceType = 'SYSTEM' AND SystemFieldKey IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'core.Formula', N'U') IS NULL
+CREATE TABLE [core].[Formula] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_Formula] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [FormulaCode] nvarchar(50) NOT NULL,
+    [Name] nvarchar(200) NOT NULL,
+    [GroupCode] nvarchar(50) NOT NULL,
+    [Description] nvarchar(1000) NULL,
+    [ResultType] nvarchar(30) NOT NULL,
+    [Unit] nvarchar(50) NULL,
+    [LatestVersionNo] int NOT NULL CONSTRAINT [DF_core_Formula_LatestVersionNo] DEFAULT (0),
+    [IsActive] bit NOT NULL CONSTRAINT [DF_core_Formula_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_Formula_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_Formula_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_Formula_ResultType] CHECK ([ResultType] IN (N'DECIMAL', N'INTEGER', N'DATE', N'BOOLEAN', N'STRING')),
+    CONSTRAINT [CK_core_Formula_1] CHECK (LatestVersionNo >= 0)
+);
+GO
+IF OBJECT_ID(N'core.FormulaVersion', N'U') IS NULL
+CREATE TABLE [core].[FormulaVersion] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_FormulaVersion] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [FormulaId] bigint NOT NULL,
+    [VersionNo] int NOT NULL,
+    [Expression] nvarchar(4000) NOT NULL,
+    [ConditionExpression] nvarchar(2000) NULL,
+    [ScopeLegalEntityId] bigint NULL,
+    [ScopeProjectId] bigint NULL,
+    [EffectiveFrom] date NOT NULL,
+    [EffectiveTo] date NULL,
+    [ResultDecimals] smallint NULL,
+    [RoundingMode] nvarchar(30) NOT NULL CONSTRAINT [DF_core_FormulaVersion_RoundingMode] DEFAULT ('HALF_UP'),
+    [LegalBasis] nvarchar(1000) NULL,
+    [ChangeNote] nvarchar(1000) NULL,
+    [VariablesJson] nvarchar(max) NULL,
+    [ReferencesJson] nvarchar(max) NULL,
+    [SourceVersionId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_FormulaVersion_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [ExpiredBy] bigint NULL,
+    [ExpiredAt] datetime2(3) NULL,
+    [ReturnNote] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_FormulaVersion_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_FormulaVersion_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_FormulaVersion_RoundingMode] CHECK ([RoundingMode] IN (N'HALF_UP', N'HALF_EVEN', N'DOWN', N'UP')),
+    CONSTRAINT [CK_core_FormulaVersion_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING', N'APPROVED', N'EXPIRED')),
+    CONSTRAINT [CK_core_FormulaVersion_VariablesJson_json] CHECK ([VariablesJson] IS NULL OR ISJSON([VariablesJson]) = 1),
+    CONSTRAINT [CK_core_FormulaVersion_ReferencesJson_json] CHECK ([ReferencesJson] IS NULL OR ISJSON([ReferencesJson]) = 1),
+    CONSTRAINT [CK_core_FormulaVersion_1] CHECK (VersionNo > 0),
+    CONSTRAINT [CK_core_FormulaVersion_2] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
+    CONSTRAINT [CK_core_FormulaVersion_3] CHECK (ResultDecimals IS NULL OR ResultDecimals BETWEEN -12 AND 10),
+    CONSTRAINT [CK_core_FormulaVersion_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_core_FormulaVersion_5] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_core_FormulaVersion_6] CHECK (Status NOT IN ('APPROVED','EXPIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_core_FormulaVersion_7] CHECK (Status <> 'EXPIRED' OR ExpiredAt IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'core.FormulaEvaluation', N'U') IS NULL
+CREATE TABLE [core].[FormulaEvaluation] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_FormulaEvaluation] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [FormulaId] bigint NOT NULL,
+    [VersionId] bigint NOT NULL,
+    [FormulaCode] nvarchar(50) NOT NULL,
+    [VersionNo] int NOT NULL,
+    [ExpressionText] nvarchar(4000) NOT NULL,
+    [ConditionText] nvarchar(2000) NULL,
+    [AsOfDate] date NOT NULL,
+    [ScopeLegalEntityId] bigint NULL,
+    [ScopeProjectId] bigint NULL,
+    [ResultType] nvarchar(20) NOT NULL,
+    [ResultValue] nvarchar(500) NULL,
+    [InputsJson] nvarchar(max) NOT NULL,
+    [DependenciesJson] nvarchar(max) NULL,
+    [TraceJson] nvarchar(max) NOT NULL,
+    [SourceType] nvarchar(100) NOT NULL,
+    [SourceId] bigint NOT NULL,
+    [EvaluatedBy] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_FormulaEvaluation_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_FormulaEvaluation_InputsJson_json] CHECK (ISJSON([InputsJson]) = 1),
+    CONSTRAINT [CK_core_FormulaEvaluation_DependenciesJson_json] CHECK ([DependenciesJson] IS NULL OR ISJSON([DependenciesJson]) = 1),
+    CONSTRAINT [CK_core_FormulaEvaluation_TraceJson_json] CHECK (ISJSON([TraceJson]) = 1)
+);
+GO
 IF OBJECT_ID(N'wf.WorkflowDefinition', N'U') IS NULL
 CREATE TABLE [wf].[WorkflowDefinition] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowDefinition] PRIMARY KEY CLUSTERED,

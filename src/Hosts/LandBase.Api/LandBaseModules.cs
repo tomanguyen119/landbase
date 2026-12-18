@@ -20,6 +20,7 @@ using LandBase.Modules.Sales;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.AI;
 using LandBase.Platform.Authorization;
+using LandBase.Platform.Formulas;
 using LandBase.Platform.Rules;
 
 namespace LandBase.Api;
@@ -68,6 +69,7 @@ internal static class PlatformModule
             PlatformPermissions.RuleApprove, BusinessRuleWorkflow.Categories));
         registry.AddWorkflowDocumentType(RoleAssignmentWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(DataPolicyWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(FormulaWorkflow.Registration);   // ADR-091
 
         // Rule definitions of the platform itself. Values must be configured per tenant and approved (no default, ADR-005).
         registry.AddRuleDefinition(new BusinessRuleDefinition(
