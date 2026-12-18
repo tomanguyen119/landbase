@@ -26,6 +26,12 @@ const q = <T,>(key: unknown[], path: string, query?: Record<string, string | num
   ({ queryKey: ['admin', ...key], queryFn: ({ signal }: { signal: AbortSignal }) => http.get<T>(path, query, signal) });
 export const useLegalEntities = () => useQuery(q<LegalEntity[]>(['les'], '/core/legal-entities'));
 export const useUsers = () => useQuery(q<User[]>(['users'], '/core/users'));
+/** ADR-096 (BQ-181): portal accounts for the periodic review – who created them and when they last signed in (longest idle first). */
+export type PortalAccountReviewItem = { id: number; userName: string; fullName: string; userType: 'CUSTOMER' | 'AGENCY' | 'VENDOR'; partnerId: number | null;
+  customerId: number | null; status: string; isLocked: boolean; createdAt: string; createdBy: number | null; createdByName: string | null;
+  lastLoginAt: string | null; daysSinceLastLogin: number | null };
+export const usePortalAccountReview = (enabled: boolean, userType?: string) =>
+  useQuery({ ...q<PortalAccountReviewItem[]>(['users', 'portal-review', userType ?? ''], '/core/portal-users/review', userType ? { userType } : undefined), enabled });
 export const usePermissions = () => useQuery({ ...q<Permission[]>(['perms'], '/core/permissions'), staleTime: 3600_000 });
 export const useRoles = () => useQuery(q<Role[]>(['roles'], '/core/roles'));
 export const useAssignments = (userId: number | null) =>

@@ -11,7 +11,8 @@ public sealed record CustomFieldOptionInput(string? Code, string? Label, bool? I
 public sealed record CustomFieldDefinitionRequest(string? EntityType, string? FieldCode, string? Label, string? DataType, bool? IsRequired,
     short? Decimals, decimal? MinValue, decimal? MaxValue, int? MaxLength, string? ValidationPreset, JsonElement? DefaultValue, string? HelpText,
     string? GroupName, int? DisplayOrder, IReadOnlyList<long>? ScopeProjectIds, IReadOnlyList<long>? ScopePropertyTypeIds, bool? IsSensitive,
-    bool? IsActive, IReadOnlyList<CustomFieldOptionInput>? Options, string? RowVersion);
+    bool? IsActive, IReadOnlyList<CustomFieldOptionInput>? Options, string? RowVersion, string? DataClassification = null,
+    string? ProcessingPurpose = null, bool? LockAfterSign = null);
 
 public sealed record CustomFieldReorderRequest(string? EntityType, IReadOnlyList<long>? FieldIds);
 
@@ -20,7 +21,8 @@ public sealed record CustomFieldOptionDto(string Code, string Label, int Display
 public sealed record CustomFieldDefinitionDto(long Id, string EntityType, string FieldCode, string Label, string DataType, bool IsRequired,
     short? Decimals, decimal? MinValue, decimal? MaxValue, int? MaxLength, string? ValidationPreset, JsonElement? DefaultValue, string? HelpText,
     string? GroupName, int DisplayOrder, IReadOnlyList<long> ScopeProjectIds, IReadOnlyList<long> ScopePropertyTypeIds, bool IsSensitive,
-    bool IsActive, int ValueCount, IReadOnlyList<CustomFieldOptionDto> Options, string RowVersion);
+    bool IsActive, int ValueCount, IReadOnlyList<CustomFieldOptionDto> Options, string RowVersion, string DataClassification = "THONG_THUONG",
+    string? ProcessingPurpose = null, bool LockAfterSign = true);
 
 public sealed record CustomFieldEntityTypeDto(string EntityType, string Label, IReadOnlyCollection<string> SupportedScopes);
 
@@ -57,6 +59,9 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
         public bool IsSensitive { get; init; }
         public bool IsActive { get; init; }
         public byte[] RowVersion { get; init; } = [];
+        public string DataClassification { get; init; } = CustomFieldClassifications.Normal;
+        public string? ProcessingPurpose { get; init; }
+        public bool LockAfterSign { get; init; } = true;
 
         public IReadOnlyList<long> ScopeProjects => Ids(ScopeProjectIdsJson);
         public IReadOnlyList<long> ScopePropertyTypes => Ids(ScopePropertyTypeIdsJson);
@@ -68,7 +73,8 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
 
     internal const string DefinitionColumns = """
         Id, EntityType, FieldCode, Label, DataType, IsRequired, Decimals, MinValue, MaxValue, MaxLength, ValidationPreset, DefaultValueJson, HelpText,
-        GroupName, DisplayOrder, ScopeProjectIdsJson, ScopePropertyTypeIdsJson, IsSensitive, IsActive, RowVersion
+        GroupName, DisplayOrder, ScopeProjectIdsJson, ScopePropertyTypeIdsJson, IsSensitive, IsActive, RowVersion, DataClassification, ProcessingPurpose,
+        LockAfterSign
         """;
 
     public IReadOnlyList<CustomFieldEntityTypeDto> EntityTypes() =>
@@ -112,7 +118,7 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
         var code = CustomFieldRules.NormalizeCode(r.FieldCode, "fieldCode");
         var type = (r.DataType ?? "").Trim().ToUpperInvariant();
         if (!CustomFieldTypes.All.Contains(type)) throw ValidationException.For("dataType", "Kiểu dữ liệu không hợp lệ.");
-        var v = await ValidateAsync(adapter, code, type, r, existingOptions: [], usedCodes: new HashSet<string>(), ct);
+        var v = await ValidateAsync(adapter, code, type, r, existingOptions: [], usedCodes: new HashSet<string>(), null, ct);
         return await Db.InTransactionAsync(async () =>
         {
             if (await ScalarAsync<int>("""
@@ -124,19 +130,20 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
             var id = await ScalarAsync<long>("""
                 INSERT core.CustomFieldDefinition (TenantId, EntityType, FieldCode, Label, DataType, IsRequired, Decimals, MinValue, MaxValue, MaxLength,
                     ValidationPreset, DefaultValueJson, HelpText, GroupName, DisplayOrder, ScopeProjectIdsJson, ScopePropertyTypeIdsJson, IsSensitive,
-                    IsActive, CreatedBy)
+                    IsActive, DataClassification, ProcessingPurpose, LockAfterSign, CreatedBy)
                 OUTPUT inserted.Id
                 VALUES (@TenantId, @EntityType, @FieldCode, @Label, @DataType, @IsRequired, @Decimals, @MinValue, @MaxValue, @MaxLength, @ValidationPreset,
-                    @DefaultValueJson, @HelpText, @GroupName, @DisplayOrder, @ScopeProjectIdsJson, @ScopePropertyTypeIdsJson, @IsSensitive, @IsActive, @UserId);
+                    @DefaultValueJson, @HelpText, @GroupName, @DisplayOrder, @ScopeProjectIdsJson, @ScopePropertyTypeIdsJson, @IsSensitive, @IsActive,
+                    @DataClassification, @ProcessingPurpose, @LockAfterSign, @UserId);
                 """, new
             {
                 me.TenantId, EntityType = adapter.EntityType, FieldCode = code, v.Label, DataType = type, v.IsRequired, v.Decimals, v.MinValue, v.MaxValue,
                 v.MaxLength, v.ValidationPreset, v.DefaultValueJson, v.HelpText, v.GroupName, DisplayOrder = order, v.ScopeProjectIdsJson,
-                v.ScopePropertyTypeIdsJson, v.IsSensitive, IsActive = r.IsActive ?? true, me.UserId,
+                v.ScopePropertyTypeIdsJson, v.IsSensitive, IsActive = r.IsActive ?? true, v.DataClassification, v.ProcessingPurpose, v.LockAfterSign, me.UserId,
             });
             await SaveOptionsAsync(id, v.Options, [], new HashSet<string>());
             await audit.WriteAsync("CREATE", AuditEntity, id, null, new { EntityType = adapter.EntityType, FieldCode = code, DataType = type, v.Label,
-                v.IsRequired, v.IsSensitive, Options = v.Options.Select(o => o.Code) }, ct: ct);
+                v.IsRequired, v.IsSensitive, v.DataClassification, v.ProcessingPurpose, v.LockAfterSign, Options = v.Options.Select(o => o.Code) }, ct: ct);
             return (await ToDtosAsync([await LoadAsync(id)], true))[0];
         }, IsolationLevel.ReadCommitted, ct);
     }
@@ -159,7 +166,7 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
         var existing = (await QueryAsync<OptionRow>("SELECT Id, FieldId, OptionCode, Label, DisplayOrder, IsActive FROM core.CustomFieldOption WHERE FieldId = @id;",
             new { id })).ToList();
         var used = await UsedOptionCodesAsync(id, before.DataType);
-        var v = await ValidateAsync(adapter, before.FieldCode, type, r, existing, used, ct);
+        var v = await ValidateAsync(adapter, before.FieldCode, type, r, existing, used, before, ct);
         return await Db.InTransactionAsync(async () =>
         {
             var n = await ExecAsync("""
@@ -167,20 +174,22 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
                     MinValue = @MinValue, MaxValue = @MaxValue, MaxLength = @MaxLength, ValidationPreset = @ValidationPreset,
                     DefaultValueJson = @DefaultValueJson, HelpText = @HelpText, GroupName = @GroupName, DisplayOrder = @DisplayOrder,
                     ScopeProjectIdsJson = @ScopeProjectIdsJson, ScopePropertyTypeIdsJson = @ScopePropertyTypeIdsJson, IsSensitive = @IsSensitive,
-                    IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                    IsActive = @IsActive, DataClassification = @DataClassification, ProcessingPurpose = @ProcessingPurpose, LockAfterSign = @LockAfterSign,
+                    UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                 WHERE Id = @id AND IsDeleted = 0 AND RowVersion = @rowVersion;
                 """, new
             {
                 v.Label, DataType = type, v.IsRequired, v.Decimals, v.MinValue, v.MaxValue, v.MaxLength, v.ValidationPreset, v.DefaultValueJson,
                 v.HelpText, v.GroupName, DisplayOrder = r.DisplayOrder ?? before.DisplayOrder, v.ScopeProjectIdsJson, v.ScopePropertyTypeIdsJson,
-                v.IsSensitive, IsActive = r.IsActive ?? before.IsActive, me.UserId, id, rowVersion,
+                v.IsSensitive, IsActive = r.IsActive ?? before.IsActive, v.DataClassification, v.ProcessingPurpose, v.LockAfterSign, me.UserId, id, rowVersion,
             });
             if (n == 0) throw new ConcurrencyConflictException();
             await SaveOptionsAsync(id, v.Options, existing, used);
             await audit.WriteAsync("UPDATE", AuditEntity, id,
-                new { before.Label, before.DataType, before.IsRequired, before.IsSensitive, before.IsActive, Options = existing.Select(o => $"{o.OptionCode}:{o.IsActive}") },
-                new { v.Label, DataType = type, v.IsRequired, v.IsSensitive, IsActive = r.IsActive ?? before.IsActive,
-                    Options = v.Options.Select(o => $"{o.Code}:{o.IsActive}") }, ct: ct);
+                new { before.Label, before.DataType, before.IsRequired, before.IsSensitive, before.IsActive, before.DataClassification, before.ProcessingPurpose,
+                    before.LockAfterSign, Options = existing.Select(o => $"{o.OptionCode}:{o.IsActive}") },
+                new { v.Label, DataType = type, v.IsRequired, v.IsSensitive, IsActive = r.IsActive ?? before.IsActive, v.DataClassification, v.ProcessingPurpose,
+                    v.LockAfterSign, Options = v.Options.Select(o => $"{o.Code}:{o.IsActive}") }, ct: ct);
             return (await ToDtosAsync([await LoadAsync(id)], true))[0];
         }, IsolationLevel.ReadCommitted, ct);
     }
@@ -209,16 +218,19 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
 
     private sealed record Validated(string Label, bool IsRequired, short? Decimals, decimal? MinValue, decimal? MaxValue, int? MaxLength,
         string? ValidationPreset, string? DefaultValueJson, string? HelpText, string? GroupName, string? ScopeProjectIdsJson,
-        string? ScopePropertyTypeIdsJson, bool IsSensitive, IReadOnlyList<(string Code, string Label, bool IsActive)> Options);
+        string? ScopePropertyTypeIdsJson, bool IsSensitive, IReadOnlyList<(string Code, string Label, bool IsActive)> Options, string DataClassification,
+        string? ProcessingPurpose, bool LockAfterSign);
 
     private async Task<Validated> ValidateAsync(ICustomFieldEntityAccess adapter, string code, string type, CustomFieldDefinitionRequest r,
-        IReadOnlyList<OptionRow> existingOptions, IReadOnlySet<string> usedCodes, CancellationToken ct)
+        IReadOnlyList<OptionRow> existingOptions, IReadOnlySet<string> usedCodes, DefinitionRow? before, CancellationToken ct)
     {
         var label = (r.Label ?? "").Trim();
         if (label.Length is 0 or > 200) throw ValidationException.For("label", "Tên hiển thị bắt buộc, tối đa 200 ký tự.");
         if (CustomFieldRules.LooksLikeRestrictedPii(code, label))
             throw new BusinessRuleException("CF_PII_NOT_ALLOWED",
-                "Không khai báo số giấy tờ tùy thân, tài khoản ngân hàng, số thẻ… thành trường tùy chỉnh: dữ liệu cá nhân phải lưu ở trường mã hóa của CRM.");
+                "Không khai báo số giấy tờ tùy thân, mã số thuế cá nhân, số BHXH / BHYT, giấy phép lái xe, tài khoản ngân hàng, số thẻ… hay dữ liệu nhạy " +
+                "cảm (sức khoẻ, tôn giáo, chính kiến, tiền án, sinh trắc học, xu hướng tình dục, vị trí cá nhân) thành trường tùy chỉnh: dữ liệu cá nhân " +
+                "định danh phải lưu ở trường mã hóa của CRM (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP).");
         var s = CustomFieldRules.ValidateSettings(type, r.Decimals, r.MinValue, r.MaxValue, r.MaxLength, r.ValidationPreset);
         string? Opt(string? text, int max, string field)
         {
@@ -275,10 +287,24 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
                 if (defaultJson.Length > 1000) throw ValidationException.For("defaultValue", "Giá trị mặc định quá dài.");
             }
         }
-        var sensitive = r.IsSensitive ?? false;
+        // ADR-096 (BQ-172): the data classification is declared (THONG_THUONG / NHAY_CAM); "nhạy cảm" is the same flag as isSensitive (masked,
+        // special permission). A request may give either; both must agree. An update that gives neither keeps the stored one.
+        var classification = r.DataClassification?.Trim().ToUpperInvariant() is { Length: > 0 } dc
+            ? (CustomFieldClassifications.All.Contains(dc) ? dc : throw ValidationException.For("dataClassification", "Phân loại dữ liệu là THONG_THUONG hoặc NHAY_CAM."))
+            : r.IsSensitive is { } flag ? CustomFieldClassifications.Of(flag)
+            : before?.DataClassification ?? CustomFieldClassifications.Normal;
+        if (r.IsSensitive is { } given && CustomFieldClassifications.Of(given) != classification)
+            throw ValidationException.For("dataClassification", "Phân loại dữ liệu không khớp với cờ nhạy cảm.");
+        var sensitive = classification == CustomFieldClassifications.Sensitive;
         if (sensitive && type == CustomFieldTypes.User) throw ValidationException.For("isSensitive", "Trường người dùng không đánh dấu nhạy cảm.");
+        // The processing purpose is mandatory for every new field (a field created before ADR-096 may keep none until it is edited with one).
+        var purpose = r.ProcessingPurpose is null ? before?.ProcessingPurpose : Opt(r.ProcessingPurpose, 500, "processingPurpose");
+        if (purpose is null && (before is null || r.ProcessingPurpose is not null))
+            throw ValidationException.For("processingPurpose", "Khai báo mục đích xử lý của dữ liệu trường này (tối đa 500 ký tự).");
+        // Contract fields: locked after signing unless declared "theo dõi nội bộ" (lockAfterSign = false). Default yes.
+        var lockAfterSign = r.LockAfterSign ?? before?.LockAfterSign ?? true;
         return new Validated(label, r.IsRequired ?? false, s.Decimals, s.Min, s.Max, s.MaxLength, s.Preset, defaultJson, help, group, scopeProjects,
-            scopeTypes, sensitive, options);
+            scopeTypes, sensitive, options, classification, purpose, lockAfterSign);
     }
 
     private async Task SaveOptionsAsync(long fieldId, IReadOnlyList<(string Code, string Label, bool IsActive)> options, IReadOnlyList<OptionRow> existing,
@@ -339,7 +365,7 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
                 r.MaxLength, r.ValidationPreset, r.DefaultValueJson is null ? null : JsonDocument.Parse(r.DefaultValueJson).RootElement.Clone(), r.HelpText,
                 r.GroupName, r.DisplayOrder, r.ScopeProjects, r.ScopePropertyTypes, r.IsSensitive, r.IsActive, counts.GetValueOrDefault(r.Id),
                 options[r.Id].Select(o => new CustomFieldOptionDto(o.OptionCode, o.Label, o.DisplayOrder, o.IsActive, used.GetValueOrDefault(o.OptionCode))).ToList(),
-                Convert.ToBase64String(r.RowVersion)));
+                Convert.ToBase64String(r.RowVersion), r.DataClassification, r.ProcessingPurpose, r.LockAfterSign));
         }
         return result;
     }

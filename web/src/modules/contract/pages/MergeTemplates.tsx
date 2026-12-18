@@ -15,6 +15,7 @@ export function MergeTemplateDialog({ onClose }: { onClose: () => void }) {
   const le = useWorkingLegalEntity();
   const m = useUploadMergeTemplate();
   const [f, setF] = useState({ code: '', name: '', type: 'SALE_CONTRACT' as GeneratedDocumentType, kind: 'SALE_APARTMENT', from: businessToday(), to: '' });
+  const [handwriting, setHandwriting] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const problem = templateFileProblem(file);
@@ -25,7 +26,8 @@ export function MergeTemplateDialog({ onClose }: { onClose: () => void }) {
         e.preventDefault();
         if (invalid || !file || !le) return;
         m.mutate({ legalEntityId: le, templateCode: f.code.trim(), templateName: f.name.trim(), documentType: f.type,
-          contractKind: f.type === 'SALE_CONTRACT' ? f.kind : undefined, effectiveFrom: f.from, effectiveTo: f.to || undefined, file }, { onSuccess: onClose });
+          contractKind: f.type === 'SALE_CONTRACT' ? f.kind : undefined, effectiveFrom: f.from, effectiveTo: f.to || undefined, file,
+          allowHandwriting: f.type === 'HANDOVER_MINUTES' && handwriting }, { onSuccess: onClose });
       }}>
         {!le && <p className="text-sm text-warning">{t('ctr.chooseLegalEntity')}</p>}
         <Field label={t('ctr.template.code')} value={f.code} onChange={set('code')} maxLength={50} required />
@@ -43,6 +45,10 @@ export function MergeTemplateDialog({ onClose }: { onClose: () => void }) {
               {SALE_KINDS.map((k) => <option key={k} value={k}>{t(`ctr.kind.${k}`)}</option>)}
             </select>
           </label>
+        )}
+        {f.type === 'HANDOVER_MINUTES' && (
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={handwriting} onChange={(e) => setHandwriting(e.target.checked)} />
+            {t('docgen.upload.allowHandwriting')}</label>
         )}
         <Field label={t('ctr.template.effectiveFrom')} type="date" value={f.from} onChange={set('from')} required />
         <Field label={t('ctr.template.effectiveTo')} type="date" value={f.to} onChange={set('to')} />

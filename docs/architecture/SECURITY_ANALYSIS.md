@@ -98,7 +98,7 @@ GĐ Dự án, Kỹ sư giám sát, GĐ Kinh doanh, Trưởng nhóm Sale, Sale, S
 
 | Văn bản (hiểu biết hiện tại) | Ảnh hưởng thiết kế |
 |---|---|
-| Quy định về bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP; Luật Bảo vệ dữ liệu cá nhân 2025) | Đồng ý, mục đích xử lý, quyền của chủ thể dữ liệu, đánh giá tác động, chuyển dữ liệu ra nước ngoài (ảnh hưởng việc gửi dữ liệu cho nhà cung cấp AI nước ngoài) |
+| Quy định về bảo vệ dữ liệu cá nhân (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15; Nghị định 356/2025/NĐ-CP; xử phạt: Nghị định 330/2026/NĐ-CP – thay Nghị định 13/2023/NĐ-CP từ 01/01/2026, ADR-096) | Đồng ý, mục đích xử lý, quyền của chủ thể dữ liệu, đánh giá tác động, chuyển dữ liệu ra nước ngoài (ảnh hưởng việc gửi dữ liệu cho nhà cung cấp AI nước ngoài) |
 | Luật An ninh mạng và văn bản hướng dẫn | Lưu trữ dữ liệu trong nước (ảnh hưởng lựa chọn cloud) |
 | Quy định về chứng từ, hóa đơn điện tử, lưu trữ chứng từ kế toán | Thời hạn lưu trữ, không xóa chứng từ – xung đột với yêu cầu xóa dữ liệu cá nhân → cần chính sách |
 | Giao dịch điện tử, chữ ký số | Ký HĐ điện tử với khách hàng |

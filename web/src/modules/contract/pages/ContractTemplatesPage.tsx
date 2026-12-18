@@ -4,7 +4,7 @@ import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } fr
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { type ContractTemplate, TEMPLATE_KINDS, useCreateTemplate, useTemplateAction, useTemplates } from '../api';
+import { type ContractTemplate, type NumberWordsOptions, TEMPLATE_KINDS, useCreateTemplate, useNumberWords, useSaveNumberWords, useTemplateAction, useTemplates } from '../api';
 import { MergeTemplateDialog, FieldReferenceDialog, PreviewDialog } from './MergeTemplates';
 import { templateActions } from '../logic';
 import { CtrStatus, FileInput, businessToday, inputCls, useWorkingLegalEntity } from './shared';
@@ -54,7 +54,38 @@ export function ContractTemplatesPage() {
       {dialog === 'file' && <TemplateDialog onClose={() => setDialog(null)} />}
       {dialog === 'merge' && <MergeTemplateDialog onClose={() => setDialog(null)} />}
       {dialog === 'fields' && <FieldReferenceDialog onClose={() => setDialog(null)} />}
+      <NumberWordsCard canManage={canManage} />
     </>
+  );
+}
+
+/** ADR-096 (BQ-179): the tenant's way of writing amounts in words ("linh/lẻ", "nghìn/ngàn", "tư/bốn" after the tens); a template may override it. */
+function NumberWordsCard({ canManage }: { canManage: boolean }) {
+  const { t } = useTranslation();
+  const q = useNumberWords();
+  const save = useSaveNumberWords();
+  const [draft, setDraft] = useState<NumberWordsOptions | null>(null);
+  if (q.isPending || q.isError) return null;
+  const v = draft ?? q.data.options;
+  const pick = (k: keyof NumberWordsOptions, choices: string[]) => (
+    <label className="flex flex-col gap-1">{t(`docgen.numberWords.${k}`)}
+      <select className={inputCls} disabled={!canManage} value={v[k]} onChange={(e) => setDraft({ ...v, [k]: e.target.value })}>
+        {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select></label>
+  );
+  return (
+    <section className="mt-4 rounded-lg border border-line p-3 text-sm">
+      <h2 className="mb-2 font-medium">{t('docgen.numberWords.title')}</h2>
+      <div className="flex flex-wrap items-end gap-3">
+        {pick('zero', q.data.zeroChoices)}
+        {pick('thousand', q.data.thousandChoices)}
+        {pick('fourAfterTens', q.data.fourChoices)}
+        {canManage && draft && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}>
+          {t('app.save')}</Button>}
+      </div>
+      <p className="mt-2 text-xs text-ink-muted">{t('docgen.numberWords.sample', { text: q.data.sample })}</p>
+      {save.isError && <ErrorState error={save.error} />}
+    </section>
   );
 }
 

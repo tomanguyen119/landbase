@@ -21,9 +21,12 @@ internal sealed record ConsentPolicy(string PolicyVersion, IReadOnlyList<Consent
         using var doc = JsonDocument.Parse(rule.ValueJson);
         var root = doc.RootElement;
         var version = root.GetProperty("policyVersion").GetString()!;
-        var purposes = root.GetProperty("purposes").EnumerateArray().Select(p => new ConsentPurpose(p.GetProperty("code").GetString()!,
-            p.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
-            p.TryGetProperty("requiredFor", out var r) ? r.EnumerateArray().Select(x => x.GetString()!).ToArray() : [])).ToList();
+        // ADR-096: a purpose with "active": false is declared but switched off – not grantable, never required, and (marketing) still fail closed.
+        var purposes = root.GetProperty("purposes").EnumerateArray()
+            .Where(p => !(p.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.False))
+            .Select(p => new ConsentPurpose(p.GetProperty("code").GetString()!,
+                p.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
+                p.TryGetProperty("requiredFor", out var r) ? r.EnumerateArray().Select(x => x.GetString()!).ToArray() : [])).ToList();
         return new ConsentPolicy(version, purposes, rule);
     }
 
@@ -60,7 +63,20 @@ internal sealed record ConsentPolicy(string PolicyVersion, IReadOnlyList<Consent
                 new Dictionary<string, string[]> { ["purposes"] = missing });
     }
 
-    public const string ValueSchema = """{"type":"object","required":["policyVersion","purposes"],"properties":{"policyVersion":{"type":"string","minLength":1,"maxLength":20},"purposes":{"type":"array","minItems":1,"items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","pattern":"^[A-Z0-9][A-Z0-9_.-]{0,49}$"},"name":{"type":"string","minLength":1},"requiredFor":{"type":"array","items":{"enum":["CUSTOMER_CREATE","LEAD_CONVERT","TRANSACTION_CREATE","PAYMENT_REMINDER","BIRTHDAY_GREETING","HANDOVER_REMINDER","AUTOMATION_SERVICE","AUTOMATION_MARKETING"]}}}}}}}""";
+    public const string ValueSchema = """{"type":"object","required":["policyVersion","purposes"],"properties":{"policyVersion":{"type":"string","minLength":1,"maxLength":20},"purposes":{"type":"array","minItems":1,"items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","pattern":"^[A-Z0-9][A-Z0-9_.-]{0,49}$"},"name":{"type":"string","minLength":1},"requiredFor":{"type":"array","items":{"enum":["CUSTOMER_CREATE","LEAD_CONVERT","TRANSACTION_CREATE","PAYMENT_REMINDER","BIRTHDAY_GREETING","HANDOVER_REMINDER","AUTOMATION_SERVICE","AUTOMATION_MARKETING"]}},"active":{"type":"boolean"},"legalBasis":{"type":"string","maxLength":500}}}}}}""";
+
+    /// <summary>
+    /// ADR-096 (BQ-174): the two automation purposes the expert recommends declaring – offered as a starting point for the DPO's rule value, both
+    /// switched off ("active": false). The system never switches them on; the tenant's DPO / legal approves the rule with "active": true when the
+    /// purpose, the wording and the opt-out are ready (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP).
+    /// </summary>
+    public static readonly object[] AutomationPurposeTemplate =
+    [
+        new { code = "AUTOMATION_SERVICE", name = "Nhắn tin chăm sóc khách hàng tự động (nhắc lịch, thông báo dịch vụ)", requiredFor = new[] { "AUTOMATION_SERVICE" },
+            active = false, legalBasis = "Luật BVDLCN 91/2025/QH15; Nghị định 356/2025/NĐ-CP" },
+        new { code = "AUTOMATION_MARKETING", name = "Nhắn tin quảng cáo, giới thiệu sản phẩm tự động", requiredFor = new[] { "AUTOMATION_MARKETING" },
+            active = false, legalBasis = "Luật BVDLCN 91/2025/QH15; Nghị định 356/2025/NĐ-CP" },
+    ];
 }
 
 internal sealed record ConsentPurpose(string Code, string Name, IReadOnlyList<string> RequiredFor);

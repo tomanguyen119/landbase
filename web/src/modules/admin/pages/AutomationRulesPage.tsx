@@ -7,7 +7,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   allowedActions, availableCommands, defaultValue, depth, emptyDraft, fromVersion, insertPlaceholder, isGroup, listOps, newLeaf, noValueOps,
-  unknownPlaceholders, useCatalog, useCreateRule, useDryRun, useExecutions, useRejectRule, useRule, useRuleCommand, useRules, useTemplates,
+  unknownPlaceholders, LEAD_PRIORITIES, SETTABLE_FIELDS, useCatalog, useSaveSendingSettings, useSendingSettings, type SendingSettings, type SettableField, useCreateRule, useDryRun, useExecutions, useRejectRule, useRule, useRuleCommand, useRules, useTemplates,
   useUpdateRule, type Action, type ActionType, type Catalog, type ExecutionStatus, type Group, type Leaf, type Rule, type RuleDraft, type RuleStatus,
   type Trigger,
 } from '../automationRulesApi';
@@ -72,7 +72,41 @@ export function AutomationRulesPage() {
       )}
       {catalog.data && selected === 'new' && <RuleEditor key="new" catalog={catalog.data} onSaved={(r) => setSelected(r.id)} />}
       {catalog.data && typeof selected === 'number' && <RuleDetail key={selected} id={selected} catalog={catalog.data} />}
+      <SendingSettingsCard />
     </>
+  );
+}
+
+/** ADR-096 (BQ-174): quiet hours (Vietnam time) and the hourly cap of the tenant; marketing never goes out in quiet hours. */
+function SendingSettingsCard() {
+  const { t } = useTranslation();
+  const canEdit = useCan('automation.rule.activate');
+  const q = useSendingSettings();
+  const save = useSaveSendingSettings();
+  const [draft, setDraft] = useState<Omit<SendingSettings, 'isDefault' | 'bounds'> | null>(null);
+  if (q.isPending) return null;
+  if (q.isError) return <ErrorState error={q.error} />;
+  const v = draft ?? q.data;
+  const num = (k: 'quietFromHour' | 'quietUntilHour' | 'maxMessagesPerHour', min: number, max: number) => (
+    <label className="flex flex-col gap-1">{t(`automations.sending.${k}`)}
+      <input type="number" min={min} max={max} disabled={!canEdit} className={`w-28 ${inputCls}`} value={v[k]}
+        onChange={(e) => setDraft({ ...v, [k]: Number(e.target.value) })} /></label>
+  );
+  return (
+    <Card title={t('automations.sending.title')} className="mt-4">
+      <p className="mb-2 text-xs text-ink-muted">{t('automations.sending.hint')}</p>
+      <div className="flex flex-wrap items-end gap-3 text-sm">
+        {num('quietFromHour', 18, 22)}
+        {num('quietUntilHour', 6, 9)}
+        {num('maxMessagesPerHour', 1, 1000)}
+        <label className="flex items-center gap-1"><input type="checkbox" disabled={!canEdit} checked={v.allowServiceInQuietHours}
+          onChange={(e) => setDraft({ ...v, allowServiceInQuietHours: e.target.checked })} />{t('automations.sending.allowService')}</label>
+        {canEdit && draft && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}>
+          {t('app.save')}</Button>}
+      </div>
+      {q.data.isDefault && <p className="mt-2 text-xs text-ink-muted">{t('automations.sending.isDefault')}</p>}
+      {save.isError && <ErrorState error={save.error} />}
+    </Card>
   );
 }
 
@@ -328,6 +362,7 @@ function ActionEditor({ action: a, trigger, onChange, onRemove }: { action: Acti
   const unknown = ['smsText', 'title', 'body', 'subject', 'content'].flatMap((n) => unknownPlaceholders(a[n as keyof Action] as string | undefined, trigger, message));
   const setType = (type: ActionType) => onChange(type === 'SEND_MESSAGE' ? { type, channel: 'SMS', purpose: 'SERVICE', smsText: '', delayMinutes: a.delayMinutes }
     : type === 'NOTIFY' ? { type, recipient: trigger.hasOwner ? 'OWNER' : 'USER', title: '', delayMinutes: a.delayMinutes }
+    : type === 'SET_FIELD' ? { type, field: 'LEAD_PRIORITY', value: 'HIGH', delayMinutes: a.delayMinutes }
     : { type, assignee: trigger.hasOwner ? 'OWNER' : 'USER', subject: '', dueInHours: 24, delayMinutes: a.delayMinutes });
   return (
     <div className="grid gap-2 rounded border border-line bg-surface-2/40 p-2">
@@ -373,6 +408,24 @@ function ActionEditor({ action: a, trigger, onChange, onRemove }: { action: Acti
           <label className="block">{t('automations.notifyTitle')}<input maxLength={200} {...textProps('title')} /></label>
           <label className="block">{t('automations.notifyBody')}<textarea rows={2} maxLength={1000} {...textProps('body')} /></label>
         </>
+      )}
+      {a.type === 'SET_FIELD' && (
+        <div className="flex flex-wrap items-end gap-2">
+          <select aria-label={t('automations.setField')} className={inputCls} value={a.field ?? 'LEAD_PRIORITY'}
+            onChange={(e) => onChange({ ...a, field: e.target.value as SettableField, value: e.target.value === 'LEAD_PRIORITY' ? 'HIGH' : '' })}>
+            {SETTABLE_FIELDS.map((f) => <option key={f} value={f}>{t(`automations.settable.${f}`)}</option>)}
+          </select>
+          {(a.field ?? 'LEAD_PRIORITY') === 'LEAD_PRIORITY' ? (
+            <select aria-label={t('automations.value')} className={inputCls} value={a.value ?? 'HIGH'} onChange={(e) => onChange({ ...a, value: e.target.value })}>
+              {LEAD_PRIORITIES.map((p) => <option key={p} value={p}>{t(`crm.lead.priorities.${p}`)}</option>)}
+            </select>
+          ) : (
+            <label className="block min-w-64 flex-1">{a.field === 'LEAD_TAG' ? t('automations.tagCode') : t('automations.noteText')}
+              <input className={`mt-1 block w-full ${inputCls}`} maxLength={a.field === 'LEAD_TAG' ? 50 : 1000} value={a.value ?? ''}
+                onChange={(e) => onChange({ ...a, value: e.target.value })} /></label>
+          )}
+          <p className="w-full text-xs text-ink-muted">{t('automations.setFieldHint')}</p>
+        </div>
       )}
       {a.type === 'CREATE_TASK' && (
         <>

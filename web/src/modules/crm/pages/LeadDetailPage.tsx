@@ -16,18 +16,22 @@ function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: 
   const { t } = useTranslation();
   const m = useLeadStatus(lead.id);
   const [reason, setReason] = useState('');
-  const needsReason = to === 'UNQUALIFIED';
+  const [code, setCode] = useState('');
+  // ADR-096 (BQ-180): unqualified needs a reason from the tenant list; the free text is an optional note.
+  const needsCode = to === 'UNQUALIFIED';
   return (
     <Dialog open title={t(`crm.lead.to.${to}`)} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
-        m.mutate({ status: to, reason: reason.trim() || null, rowVersion: lead.rowVersion }, { onSuccess: onClose });
+        m.mutate({ status: to, reason: reason.trim() || null, unqualifiedReasonCode: needsCode ? code : null, rowVersion: lead.rowVersion }, { onSuccess: onClose });
       }}>
-        <Field label={t('crm.lead.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required={needsReason} maxLength={1000} />
+        {needsCode && <CatalogueSelect typeCode={CATALOGUES.unqualifiedReason} label={t('crm.lead.unqualifiedReason')} value={code} onChange={setCode}
+          allowEmpty={t('crm.lead.unqualifiedReasonPick')} required />}
+        <Field label={needsCode ? t('crm.lost.note') : t('crm.lead.reason')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
         {m.isError && <ErrorState error={m.error} />}
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={m.isPending} disabled={needsReason && !reason.trim()}>{t('app.confirm')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={needsCode && !code}>{t('app.confirm')}</Button>
         </div>
       </form>
     </Dialog>
@@ -48,7 +52,7 @@ function LeadReopenDialog({ lead, onClose }: { lead: Lead; onClose: () => void }
   const { t } = useTranslation();
   const m = useReopenLead(lead.id);
   return (
-    <ReopenDialog title={t('crm.lost.reopenLead')} hint={t('crm.lost.reopenLeadHint')} reasonRequired={false} pending={m.isPending}
+    <ReopenDialog title={t('crm.lost.reopenLead')} hint={t('crm.lost.reopenLeadHint')} reasonRequired pending={m.isPending}
       error={m.isError ? m.error : null} onClose={onClose} onSubmit={(reason) => m.mutate({ reason, rowVersion: lead.rowVersion }, { onSuccess: onClose })} />
   );
 }
@@ -148,6 +152,7 @@ export function LeadDetailPage() {
   const canConvert = useCan('crm.lead.convert');
   const canReopen = useCan('crm.lead.reopen');
   const lostReasons = useCatalogue(CATALOGUES.lostReason);
+  const unqualifiedReasons = useCatalogue(CATALOGUES.unqualifiedReason);
   const [losing, setLosing] = useState(false);
   const [reopening, setReopening] = useState(false);
   const canActivity = useCan('crm.activity.manage');
@@ -176,7 +181,10 @@ export function LeadDetailPage() {
             <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd>{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
             <dt className="text-ink-muted">{t('crm.lead.assigned')}</dt><dd>{l.assignedUserId ? `#${l.assignedUserId}` : '—'}</dd>
             {l.lostReasonCode && (<><dt className="text-ink-muted">{t('crm.lost.reason')}</dt><dd>{lostReasonLabel(lostReasons.data, l.lostReasonCode)}</dd></>)}
-            {l.statusReason && (<><dt className="text-ink-muted">{l.lostReasonCode ? t('crm.lost.note') : t('crm.lead.reason')}</dt><dd>{l.statusReason}</dd></>)}
+            {l.unqualifiedReasonCode && (<><dt className="text-ink-muted">{t('crm.lead.unqualifiedReason')}</dt><dd>{catalogueLabel(unqualifiedReasons.data, l.unqualifiedReasonCode)}</dd></>)}
+            {!!l.reopenCount && (<><dt className="text-ink-muted">{t('crm.lead.reopenCount')}</dt><dd className={cx(l.reopenCount > 2 && 'font-medium text-danger')}>{l.reopenCount}</dd></>)}
+            {l.priority && (<><dt className="text-ink-muted">{t('crm.lead.priority')}</dt><dd>{t(`crm.lead.priorities.${l.priority}`)}</dd></>)}
+            {l.statusReason && (<><dt className="text-ink-muted">{l.lostReasonCode || l.unqualifiedReasonCode ? t('crm.lost.note') : t('crm.lead.reason')}</dt><dd>{l.statusReason}</dd></>)}
             {l.customerId && (<><dt className="text-ink-muted">{t('crm.lead.customer')}</dt><dd><Link className="text-primary underline" to={`/app/customers/${l.customerId}`}>#{l.customerId}</Link></dd></>)}
             {l.duplicateOfLeadId && (<><dt className="text-ink-muted">{t('crm.lead.duplicateOf')}</dt><dd><Link className="text-primary underline" to={`/app/leads/${l.duplicateOfLeadId}`}>#{l.duplicateOfLeadId}</Link></dd></>)}
             {l.note && (<><dt className="text-ink-muted">{t('crm.lead.note')}</dt><dd className="whitespace-pre-wrap">{l.note}</dd></>)}
@@ -191,12 +199,12 @@ export function LeadDetailPage() {
               {canUpdate && l.status !== 'LOST' && (LEAD_NEXT[l.status] ?? []).map((s) => (
                 <Button key={s} variant={s === 'LOST' ? 'danger' : 'secondary'} onClick={() => (s === 'LOST' ? setLosing(true) : setTo(s))}>{t(`crm.lead.to.${s}`)}</Button>
               ))}
-              {canUpdate && canReopen && l.status === 'LOST' && <Button onClick={() => setReopening(true)}>{t('crm.lost.reopen')}</Button>}
+              {canUpdate && canReopen && (l.status === 'LOST' || l.status === 'UNQUALIFIED') && <Button onClick={() => setReopening(true)}>{t('crm.lost.reopen')}</Button>}
               {canConvert && l.status === 'QUALIFIED' && <Button variant="primary" onClick={() => setConverting(true)}>{t('crm.lead.convert')}</Button>}
             </div>
           )}
           {l.status === 'NEW' && <p className="mt-2 text-xs text-ink-muted">{t('crm.lead.newHint')}</p>}
-          {l.status === 'LOST' && !(canUpdate && canReopen) && <p className="mt-2 text-xs text-ink-muted">{t('crm.lost.reopenNoPermission')}</p>}
+          {(l.status === 'LOST' || l.status === 'UNQUALIFIED') && !(canUpdate && canReopen) && <p className="mt-2 text-xs text-ink-muted">{t('crm.lost.reopenNoPermission')}</p>}
           {assign.isError && <ErrorState error={assign.error} />}
         </Card>
         <Card title={t('crm.activity.title')} className="lg:col-span-2">

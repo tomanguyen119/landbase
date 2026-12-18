@@ -140,6 +140,16 @@ public interface ILeadStatistics
     Task<IReadOnlyDictionary<long, CampaignLeadStats>> ByCampaignAsync(IReadOnlyCollection<long> campaignIds, CancellationToken ct = default);
 }
 
+/// <summary>
+/// ADR-096 (BQ-180): an opportunity is won only with a deposited deal – an active sales transaction of the opportunity (or the one linked to it) in
+/// DEPOSITED or a later stage. Implemented by M09; without it closing as won is refused (fail closed).
+/// </summary>
+public interface IOpportunityDealCheck
+{
+    /// <summary>The id of the deposited deal, or null when there is none.</summary>
+    Task<long?> DepositedDealAsync(long opportunityId, long? transactionId, CancellationToken ct = default);
+}
+
 /// <summary>Tenant catalogues owned by M08 (ADR-082). Lead source is shared with M07 campaigns (a lead picks up its campaign's channel).</summary>
 public static class CrmCatalogues
 {
@@ -151,6 +161,10 @@ public static class CrmCatalogues
     public const string LostReason = "CRM_LOST_REASON";
     /// <summary>Tags on customers (many-to-many through crm.CustomerTag, colour shown as a chip) – ADR-088.</summary>
     public const string CustomerTag = "CRM_CUSTOMER_TAG";
+    /// <summary>Tags on leads (crm.LeadTag) – set by users or by the whitelisted SET_FIELD automation action (ADR-096).</summary>
+    public const string LeadTag = "CRM_LEAD_TAG";
+    /// <summary>Why a lead was marked unqualified – mandatory (ADR-096, BQ-180).</summary>
+    public const string LeadUnqualifiedReason = "CRM_LEAD_UNQUALIFIED_REASON";
 }
 
 /// <summary>Personal data of a party printed on a generated document (ADR-085) – only when the template needs it and the caller holds crm.customer.pii.view.</summary>

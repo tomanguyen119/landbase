@@ -99,10 +99,10 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Customer, cf, ct) : null,
             tags = tags.DefaultIfEmpty("~").ToArray(), tagNeed = tags.Count == 0 ? 0 : tagAll ? tags.Count : 1,
         };
-        const string where = $"""
+        var where = $"""
             FROM crm.Customer c
             WHERE c.IsDeleted = 0 AND {VisibleSql}
-              AND (@cfIds IS NULL OR c.Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
+              AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("c.Id", "@cfIds")})
               AND (@search IS NULL OR c.FullNameNormalized LIKE @search)
               AND (@type IS NULL OR c.CustomerType = @type) AND (@status IS NULL OR c.Status = @status)
               AND (@phoneHash IS NULL OR EXISTS (SELECT 1 FROM crm.CustomerContactPoint cp WHERE cp.CustomerId = c.Id AND cp.Channel IN ('PHONE','ZALO')
@@ -146,6 +146,13 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
         {
             Tags = (await TagsAsync([id])).GetValueOrDefault(id) ?? [],
         };
+    }
+
+    /// <summary>ADR-096: suggested consent purposes for automation (both switched off) – a starting point for the CRM_CONSENT_PURPOSES rule value.</summary>
+    public IReadOnlyList<object> ConsentPurposeTemplate()
+    {
+        permissions.Ensure(CrmPermissions.ConsentView);
+        return ConsentPolicy.AutomationPurposeTemplate;
     }
 
     // ------------------------------------------------------------------------------------------------------------------ tags (ADR-088)

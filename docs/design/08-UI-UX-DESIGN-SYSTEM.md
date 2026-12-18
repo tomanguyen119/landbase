@@ -589,7 +589,7 @@ sở hữu (giao dịch/khóa có lý do, thu tiền, mốc thi công, bàn giao
 ││[Giữ chỗ] [Báo giá]  ││ │ [                   ] │ │ │Tổng 3.087.500.000₫│ │ │ hết hạn 23/12/2026     │
 │└─────────────────────┘│ │ ⚠ Giữ chỗ không thu   │ │ │ + lịch 6 đợt  ▾   │ │ │ ☑ Đính kèm PDF         │
 │┌ A-24-02 ◉MB … ──────┐│ │   tiền (theo quy tắc) │ │ └───────────────────┘ │ │ Khách đã đồng ý nhận  │
-│                       ││ │                       │ │ Hiệu lực đến 18/12    │ │ tin qua Zalo ✓ (ND13)  │
+│                       ││ │                       │ │ Hiệu lực đến 18/12    │ │ tin qua Zalo ✓ (L91)   │
 │[✦ Gợi ý căn cho khách]││ │                       │ │                       │ │                        │
 ├───────────────────────┤│ ├───────────────────────┤ ├───────────────────────┤ ├───────────────────────┤
 │ Bảng hàng Khách ＋ GD ☰││ │ [   Xác nhận giữ chỗ ]│ │ [Lưu nháp] [Phát hành]│ │ [      Gửi      ]      │

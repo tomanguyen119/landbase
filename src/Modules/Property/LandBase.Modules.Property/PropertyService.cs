@@ -182,7 +182,7 @@ public sealed class PropertyService(IDbSession db, ICurrentUser me, IPermissionC
         if (q.CustomFields is { Count: > 0 } cf)
         {
             // Custom field filter (ADR-079): ids from the platform service, intersected here with this module's own scope.
-            where.Add("p.Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@CfIds))");
+            where.Add(CustomFieldFilterSql.Where("p.Id", "@CfIds"));
             args.Add("CfIds", await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Property, cf, ct));
         }
         var order = q.Sort is { Length: > 0 } sort

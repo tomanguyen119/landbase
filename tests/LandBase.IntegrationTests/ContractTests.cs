@@ -120,12 +120,20 @@ public sealed partial class SalesTests
         Assert.StartsWith("HD", c.Data.GetProperty("contractNo").GetString());
         Assert.Equal("DRAFT", Status(c));
         // custom-field filter on the contract list (ADR-084): only the contract holding the value, within the caller's scope
-        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/custom-fields/definitions", new { entityType = "CONTRACT", fieldCode = "NGAN_HANG_BL",
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/custom-fields/definitions", new { entityType = "CONTRACT", processingPurpose = "Kiểm thử", fieldCode = "NGAN_HANG_BL",
             label = "Ngân hàng bảo lãnh", dataType = "TEXT" }), Created);
         await TenantScenario.Ok(clerk.Put($"/api/v1/core/custom-fields/values/CONTRACT/{id}", new { values = new { NGAN_HANG_BL = "Vietcombank" } }), Ok);
         Assert.Equal([id], (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?cf.NGAN_HANG_BL=vietcom"), Ok)).Data.GetProperty("items")
             .EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToArray());
         Assert.Equal(2, (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts"), Ok)).Data.GetProperty("items").GetArrayLength());
+        // ADR-096: "empty" filter = contracts without a value; an internal-tracking field (lockAfterSign = false) stays editable after signing
+        var emptyBl = (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?cf.NGAN_HANG_BL.empty=true"), Ok)).Data.GetProperty("items")
+            .EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToArray();
+        Assert.Single(emptyBl);
+        Assert.DoesNotContain(id, emptyBl);
+        Assert.Equal("VALIDATION_ERROR", (await clerk.Get("/api/v1/ctr/contracts?cf.NGAN_HANG_BL=x&cf.NGAN_HANG_BL.empty=true")).ErrorCode);
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/custom-fields/definitions", new { entityType = "CONTRACT", processingPurpose = "Theo dõi nội bộ",
+            fieldCode = "GHI_CHU_NB", label = "Ghi chú nội bộ", dataType = "TEXT", lockAfterSign = false }), Created);
         Assert.Equal(accepted.Data.GetProperty("netPriceExVat").GetDecimal(), c.Data.GetProperty("contractValueExVat").GetDecimal());
         Assert.Equal(accepted.Data.GetProperty("vatAmount").GetDecimal(), c.Data.GetProperty("vatAmount").GetDecimal());
         var v1 = c.Data.GetProperty("versions")[0];
@@ -208,6 +216,10 @@ public sealed partial class SalesTests
         Assert.Equal("WET", signedC.Data.GetProperty("signatureMethod").GetString());
         Assert.Equal("INVALID_TRANSITION", (await clerk.Post($"/api/v1/ctr/contracts/{id}/cancel", new { rowVersion = Rv(signedC),
             reason = "Không còn hủy được" })).ErrorCode);
+        // ADR-096 (BQ-172): a custom field merged into the contract is locked once signed (amendment instead); internal tracking is not.
+        Assert.Equal("CF_LOCKED_AFTER_SIGN", (await clerk.Put($"/api/v1/core/custom-fields/values/CONTRACT/{id}",
+            new { values = new { NGAN_HANG_BL = "BIDV" } })).ErrorCode);
+        await TenantScenario.Ok(clerk.Put($"/api/v1/core/custom-fields/values/CONTRACT/{id}", new { values = new { GHI_CHU_NB = "Khách hẹn nhận nhà quý 3" } }), Ok);
 
         // ------------------------------------------------------------------ the deal, the property, the deposit and the schedules moved together
         var deal = await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx}"), Ok);

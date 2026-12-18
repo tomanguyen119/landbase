@@ -11,7 +11,10 @@ namespace LandBase.Modules.Reporting;
 public sealed record DashboardWidgetRequest(string? Title, string? Type, long? SavedReportId, StudioQueryRequest? Query, JsonElement? Visual,
     int? X, int? Y, int? W, int? H);
 public sealed record DashboardRequest(string? Name, string? Description, string? Visibility, IReadOnlyList<DashboardWidgetRequest>? Widgets,
-    string? RowVersion = null);
+    string? RowVersion = null, IReadOnlyList<DashboardShareDto>? Shares = null);
+/// <summary>A person (USER), role (ROLE) or department (DEPARTMENT) a SHARED_TARGETED dashboard is shared with (ADR-096).</summary>
+public sealed record DashboardShareDto(string? TargetType, long? TargetId, string? Name = null);
+public sealed record DashboardShareTargetsDto(IReadOnlyList<AudienceOption> Roles, IReadOnlyList<AudienceOption> Departments);
 public sealed record DashboardCopyRequest(string? TemplateCode, string? Name);
 public sealed record DashboardFilter(DateOnly? From, DateOnly? To, long? ProjectId, long? LegalEntityId);
 public sealed record DashboardPreviewRequest(DashboardWidgetRequest? Widget, DateOnly? From, DateOnly? To, long? ProjectId, long? LegalEntityId);
@@ -24,7 +27,7 @@ public sealed record DashboardWidgetDto(long Id, string Title, string Type, long
     IReadOnlyList<string> Filters);
 public sealed record DynamicDashboardDto(long Id, string Name, string? Description, string Visibility, long OwnerUserId, string? OwnerName, bool IsOwner,
     bool IsHome, string? TemplateCode, long? SourceDashboardId, DateTime CreatedAt, DateTime? UpdatedAt, string RowVersion,
-    IReadOnlyList<DashboardWidgetDto> Widgets);
+    IReadOnlyList<DashboardWidgetDto> Widgets, IReadOnlyList<DashboardShareDto>? Shares = null);
 public sealed record DashboardWidgetDataDto(StudioResultDto Result, DashboardVisual Visual, IReadOnlyList<string> AppliedFilters,
     IReadOnlyList<string> IgnoredFilters, DashboardComparisonDto? Comparison = null);
 /// <summary>
@@ -44,13 +47,18 @@ public sealed record DashboardTemplateDto(string Code, string Name, string Descr
 /// Dashboard-level filters (date range, project, legal entity) are added as studio filters to widgets whose dataset has the matching column.
 /// </summary>
 public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IUserDirectory users, IAuditLog audit,
-    StudioService studio) : RepositoryBase(db)
+    StudioService studio, IUserAudience audience) : RepositoryBase(db)
 {
     public const string Entity = "rpt.Dashboard";
     public const int MaxWidgets = 24;
     /// <summary>Studio filters a widget may carry itself: the studio limit minus the three dashboard-level filters.</summary>
     public const int MaxWidgetFilters = StudioCompiler.MaxFilters - 3;
-    private static readonly string[] Visibilities = ["PRIVATE", "SHARED"];
+    /// <summary>ADR-096 (BQ-170): PRIVATE; SHARED_TARGETED – chosen people / roles / departments (the default of "Share"); SHARED_ALL – everyone
+    /// with rpt.report.view. "SHARED" (ADR-077) is read as SHARED_ALL. Data always follows the viewer's permissions.</summary>
+    public const string Private = "PRIVATE", Targeted = "SHARED_TARGETED", All = "SHARED_ALL";
+    private static readonly string[] Visibilities = [Private, Targeted, All];
+    public const int MaxShares = 100;
+    private static readonly string[] ShareTypes = ["USER", "ROLE", "DEPARTMENT"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     // ------------------------------------------------------------------------------------------------------------------ read
@@ -58,14 +66,14 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
     public async Task<IReadOnlyList<DashboardSummaryDto>> ListAsync(CancellationToken ct = default)
     {
         permissions.Ensure(ReportingPermissions.ReportView);
-        var rows = (await QueryAsync<SummaryRow>("""
+        var rows = (await QueryAsync<SummaryRow>($"""
             SELECT d.Id, d.DashboardName, d.Description, d.Visibility, d.OwnerUserId, d.TemplateCode, d.CreatedAt, d.UpdatedAt,
                    (SELECT COUNT(*) FROM rpt.DashboardWidget w WHERE w.DashboardId = d.Id) AS WidgetCount,
                    CAST(CASE WHEN EXISTS (SELECT 1 FROM rpt.DashboardHome h WHERE h.DashboardId = d.Id AND h.UserId = @UserId) THEN 1 ELSE 0 END AS bit) AS IsHome
             FROM rpt.Dashboard d
-            WHERE d.IsDeleted = 0 AND (d.OwnerUserId = @UserId OR d.Visibility = 'SHARED')
+            WHERE d.IsDeleted = 0 AND ({VisibleSql("d")})
             ORDER BY CASE WHEN d.OwnerUserId = @UserId THEN 0 ELSE 1 END, d.DashboardName;
-            """, new { me.UserId })).ToList();
+            """, await VisibleArgsAsync(ct))).ToList();
         var owners = await OwnerNamesAsync(rows.Select(r => r.OwnerUserId), ct);
         return rows.Select(r => new DashboardSummaryDto(r.Id, r.DashboardName, r.Description, r.Visibility, r.OwnerUserId, owners.GetValueOrDefault(r.OwnerUserId),
             r.OwnerUserId == me.UserId, r.IsHome, r.WidgetCount, r.TemplateCode, r.CreatedAt, r.UpdatedAt)).ToList();
@@ -80,8 +88,11 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
         var owners = await OwnerNamesAsync([d.OwnerUserId], ct);
         var list = new List<DashboardWidgetDto>();
         foreach (var w in widgets) list.Add(await WidgetDtoAsync(w, ct));
+        // The share list is the owner's business (who sees it); viewers do not get it.
+        var shares = d.OwnerUserId == me.UserId ? await SharesAsync(id, ct) : null;
         return new DynamicDashboardDto(d.Id, d.DashboardName, d.Description, d.Visibility, d.OwnerUserId, owners.GetValueOrDefault(d.OwnerUserId),
-            d.OwnerUserId == me.UserId, home == d.Id, d.TemplateCode, d.SourceDashboardId, d.CreatedAt, d.UpdatedAt, Convert.ToBase64String(d.RowVersion), list);
+            d.OwnerUserId == me.UserId, home == d.Id, d.TemplateCode, d.SourceDashboardId, d.CreatedAt, d.UpdatedAt, Convert.ToBase64String(d.RowVersion), list,
+            shares);
     }
 
     public IReadOnlyList<DashboardTemplateDto> Templates()
@@ -97,8 +108,9 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
     {
         permissions.Ensure(ReportingPermissions.ReportManage);
         var head = ReadHead(r);
+        var shares = await ValidateSharesAsync(head.Visibility, r.Shares, ct);
         var widgets = await ValidateWidgetsAsync(r.Widgets, head.Visibility, ct);
-        var id = await InsertAsync(head, widgets, null, null, new { }, ct);
+        var id = await InsertAsync(head, widgets, null, null, new { }, ct, shares);
         return await GetAsync(id, ct);
     }
 
@@ -108,8 +120,10 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
         var rv = Input.RowVersion(r.RowVersion);
         var d = await LoadOwnAsync(id);
         var head = ReadHead(r);
+        var shares = await ValidateSharesAsync(head.Visibility, r.Shares, ct);
         var widgets = await ValidateWidgetsAsync(r.Widgets, head.Visibility, ct);
         var before = await WidgetsAsync(id);
+        var sharesBefore = await SharesAsync(id, ct);
         await Db.InTransactionAsync(async () =>
         {
             try
@@ -127,9 +141,12 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
             }
             await ExecAsync("DELETE FROM rpt.DashboardWidget WHERE DashboardId = @id;", new { id });
             await InsertWidgetsAsync(id, widgets);
+            await ReplaceSharesAsync(id, shares);
             await audit.WriteAsync("UPDATE", Entity, id,
-                before: new { name = d.DashboardName, d.Visibility, widgets = before.Select(AuditWidget).ToList() },
-                after: new { head.Name, head.Visibility, widgets = widgets.Select(AuditWidget).ToList() }, ct: ct);
+                before: new { name = d.DashboardName, d.Visibility, shares = sharesBefore.Select(x => new { x.TargetType, x.TargetId }).ToList(),
+                    widgets = before.Select(AuditWidget).ToList() },
+                after: new { head.Name, head.Visibility, shares = shares.Select(x => new { x.TargetType, x.TargetId }).ToList(),
+                    widgets = widgets.Select(AuditWidget).ToList() }, ct: ct);
         }, ct: ct);
         return await GetAsync(id, ct);
     }
@@ -212,15 +229,15 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
     }
 
     /// <summary>CSV of one widget's data as the viewer sees it (rpt.report.export; audited on the dashboard).</summary>
-    public async Task<CsvFile> ExportCsvAsync(long id, long widgetId, DashboardFilter f, CancellationToken ct = default)
+    public async Task<CsvFile> ExportCsvAsync(long id, long widgetId, DashboardFilter f, CancellationToken ct = default, bool withCodes = false)
     {
         permissions.Ensure(ReportingPermissions.ReportView);
         permissions.Ensure(ReportingPermissions.ReportExport);
         var data = await DataAsync(id, widgetId, f, ct);
         var w = await LoadWidgetAsync(id, widgetId);
         await Db.InTransactionAsync(() => audit.WriteAsync("EXPORT", Entity, id, after: new { format = "CSV", widgetId, w.Title,
-            dataset = data.Result.Dataset, rows = data.Result.RowCount, data.Result.Truncated, filters = f }, ct: ct), ct: ct);
-        return new CsvFile($"{FileSafe(w.Title)}.csv", StudioService.Csv(data.Result));
+            dataset = data.Result.Dataset, rows = data.Result.RowCount, data.Result.Truncated, filters = f, withCodes }, ct: ct), ct: ct);
+        return new CsvFile($"{FileSafe(w.Title)}.csv", StudioService.Csv(data.Result, withCodes));
     }
 
     // ------------------------------------------------------------------------------------------------------------------ home
@@ -228,10 +245,10 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
     public async Task<long?> HomeAsync(CancellationToken ct = default)
     {
         permissions.Ensure(ReportingPermissions.ReportView);
-        return await ScalarAsync<long?>("""
+        return await ScalarAsync<long?>($"""
             SELECT h.DashboardId FROM rpt.DashboardHome h JOIN rpt.Dashboard d ON d.Id = h.DashboardId
-            WHERE h.UserId = @UserId AND d.IsDeleted = 0 AND (d.OwnerUserId = @UserId OR d.Visibility = 'SHARED');
-            """, new { me.UserId });
+            WHERE h.UserId = @UserId AND d.IsDeleted = 0 AND ({VisibleSql("d")});
+            """, await VisibleArgsAsync(ct));
     }
 
     /// <summary>The caller's own preference (any dashboard they can see, or none). Not business data: not audited.</summary>
@@ -257,7 +274,8 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
         int X, int Y, int W, int H);
 
     private static Head ReadHead(DashboardRequest r) => new(Input.Text(r.Name, "name", 200), Input.Optional(r.Description, "description", 1000),
-        Input.OneOf(r.Visibility ?? "PRIVATE", "visibility", Visibilities));
+        Input.OneOf(string.Equals(r.Visibility?.Trim(), "SHARED", StringComparison.OrdinalIgnoreCase) ? All : r.Visibility ?? Private, "visibility",
+            Visibilities));
 
     private async Task<List<ValidWidget>> ValidateWidgetsAsync(IReadOnlyList<DashboardWidgetRequest>? list, string visibility, CancellationToken ct)
     {
@@ -284,7 +302,7 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
             SavedReportDto report;
             try { report = await studio.GetAsync(reportId, ct); }
             catch (NotFoundException) { throw ValidationException.For($"{field}.savedReportId", "Báo cáo đã lưu không tồn tại hoặc bạn không xem được."); }
-            if (visibility == "SHARED" && report.Visibility != "SHARED")
+            if (visibility is Targeted or All && report.Visibility != "SHARED")
                 throw ValidationException.For($"{field}.savedReportId", "Dashboard chia sẻ chỉ dùng báo cáo đã chia sẻ.");
             ds = await studio.ResolveDatasetAsync(report.Dataset, ct);
             plan = StudioCompiler.Compile(ds, ToRequest(ds.Code, JsonSerializer.Serialize(report.Definition, Json)));
@@ -432,7 +450,7 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
             SELECT Id, DashboardName, Description, Visibility, OwnerUserId, TemplateCode, SourceDashboardId, CreatedAt, UpdatedAt, RowVersion
             FROM rpt.Dashboard WHERE Id = @id AND IsDeleted = 0;
             """, new { id });
-        return row is not null && (row.OwnerUserId == me.UserId || row.Visibility == "SHARED") ? row : throw new NotFoundException("Dashboard", id);
+        return row is not null && await CanSeeAsync(row) ? row : throw new NotFoundException("Dashboard", id);
     }
 
     private async Task<DashRow> LoadOwnAsync(long id)
@@ -478,7 +496,8 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
             ok ? DashboardVisuals.Applicable(inline!, visual) : []);
     }
 
-    private async Task<long> InsertAsync(Head head, List<ValidWidget> widgets, string? templateCode, long? sourceId, object auditExtra, CancellationToken ct) =>
+    private async Task<long> InsertAsync(Head head, List<ValidWidget> widgets, string? templateCode, long? sourceId, object auditExtra, CancellationToken ct,
+        IReadOnlyList<DashboardShareDto>? shares = null) =>
         await Db.InTransactionAsync(async () =>
         {
             long id;
@@ -495,8 +514,10 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
                 throw new ConflictException("Bạn đã có dashboard cùng tên.", "RPT_DASHBOARD_EXISTS");
             }
             await InsertWidgetsAsync(id, widgets);
+            await ReplaceSharesAsync(id, shares ?? []);
             await audit.WriteAsync("CREATE", Entity, id,
-                after: new { head.Name, head.Visibility, extra = auditExtra, widgets = widgets.Select(AuditWidget).ToList() }, ct: ct);
+                after: new { head.Name, head.Visibility, shares = (shares ?? []).Select(x => new { x.TargetType, x.TargetId }).ToList(), extra = auditExtra,
+                    widgets = widgets.Select(AuditWidget).ToList() }, ct: ct);
             return id;
         }, ct: ct);
 
@@ -535,6 +556,111 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
     {
         var safe = new string(name.Select(ch => char.IsLetterOrDigit(ch) || ch is ' ' or '-' or '_' ? ch : '_').ToArray()).Trim();
         return safe.Length == 0 ? "widget" : safe.Length > 100 ? safe[..100] : safe;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ targeted sharing (ADR-096)
+
+    public async Task<DashboardShareTargetsDto> ShareTargetsAsync(CancellationToken ct = default)
+    {
+        permissions.Ensure(ReportingPermissions.ReportManage);
+        return new DashboardShareTargetsDto(await audience.RolesAsync(ct), await audience.DepartmentsAsync(ct));
+    }
+
+    private (IReadOnlyList<long> Roles, IReadOnlyList<long> Departments)? _audience;
+
+    private async Task<(IReadOnlyList<long> Roles, IReadOnlyList<long> Departments)> ViewerAsync(CancellationToken ct) =>
+        _audience ??= (await audience.RoleIdsAsync(me.UserId, ct), await audience.DepartmentIdsAsync(me.UserId, ct));
+
+    /// <summary>Owner, SHARED_ALL, or SHARED_TARGETED naming the viewer, one of the viewer's roles or the viewer's department.</summary>
+    private static string VisibleSql(string d) => $"""
+        {d}.OwnerUserId = @UserId OR {d}.Visibility = 'SHARED_ALL'
+        OR ({d}.Visibility = 'SHARED_TARGETED' AND EXISTS (SELECT 1 FROM rpt.DashboardShare s WHERE s.DashboardId = {d}.Id AND (
+              (s.TargetType = 'USER' AND s.TargetId = @UserId)
+           OR (s.TargetType = 'ROLE' AND s.TargetId IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@roleIds)))
+           OR (s.TargetType = 'DEPARTMENT' AND s.TargetId IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@departmentIds))))))
+        """;
+
+    private async Task<object> VisibleArgsAsync(CancellationToken ct)
+    {
+        var (roles, departments) = await ViewerAsync(ct);
+        return new { me.UserId, roleIds = JsonSerializer.Serialize(roles), departmentIds = JsonSerializer.Serialize(departments) };
+    }
+
+    private async Task<bool> CanSeeAsync(DashRow row)
+    {
+        if (row.OwnerUserId == me.UserId || row.Visibility == All) return true;
+        if (row.Visibility != Targeted) return false;
+        var (roles, departments) = await ViewerAsync(default);
+        return await ScalarAsync<int>("""
+            SELECT COUNT(*) FROM rpt.DashboardShare WHERE DashboardId = @Id AND (
+                (TargetType = 'USER' AND TargetId = @UserId) OR (TargetType = 'ROLE' AND TargetId IN @roles)
+                OR (TargetType = 'DEPARTMENT' AND TargetId IN @departments));
+            """, new { row.Id, me.UserId, roles = roles.DefaultIfEmpty(-1).ToArray(), departments = departments.DefaultIfEmpty(-1).ToArray() }) > 0;
+    }
+
+    private async Task<List<DashboardShareDto>> SharesAsync(long id, CancellationToken ct)
+    {
+        var rows = (await QueryAsync<(string TargetType, long TargetId)>(
+            "SELECT TargetType, TargetId FROM rpt.DashboardShare WHERE DashboardId = @id ORDER BY TargetType, TargetId;", new { id })).ToList();
+        if (rows.Count == 0) return [];
+        var userNames = await OwnerNamesAsync(rows.Where(r => r.TargetType == "USER").Select(r => r.TargetId), ct);
+        var roles = rows.Any(r => r.TargetType == "ROLE") ? (await audience.RolesAsync(ct)).ToDictionary(x => x.Id, x => x.Name) : [];
+        var departments = rows.Any(r => r.TargetType == "DEPARTMENT") ? (await audience.DepartmentsAsync(ct)).ToDictionary(x => x.Id, x => x.Name) : [];
+        return rows.Select(r => new DashboardShareDto(r.TargetType, r.TargetId, r.TargetType switch
+        {
+            "USER" => userNames.GetValueOrDefault(r.TargetId),
+            "ROLE" => roles.GetValueOrDefault(r.TargetId),
+            _ => departments.GetValueOrDefault(r.TargetId),
+        })).ToList();
+    }
+
+    /// <summary>SHARED_TARGETED needs 1..100 targets that exist in the tenant (active internal users, roles, active departments); other levels none.</summary>
+    private async Task<List<DashboardShareDto>> ValidateSharesAsync(string visibility, IReadOnlyList<DashboardShareDto>? shares, CancellationToken ct)
+    {
+        var list = (shares ?? []).ToList();
+        if (visibility != Targeted)
+        {
+            if (list.Count > 0) throw ValidationException.For("shares", "Chỉ khi chia sẻ có chọn lọc mới chọn người / vai trò / phòng ban.");
+            return [];
+        }
+        if (list.Count == 0) throw ValidationException.For("shares", "Chọn ít nhất một người, vai trò hoặc phòng ban được xem.");
+        if (list.Count > MaxShares) throw ValidationException.For("shares", $"Tối đa {MaxShares} người / vai trò / phòng ban.");
+        var result = new List<DashboardShareDto>();
+        foreach (var (x, i) in list.Select((x, i) => (x, i)))
+        {
+            var type = Input.OneOf(x?.TargetType, $"shares[{i}].targetType", ShareTypes);
+            var targetId = Input.Required(x!.TargetId, $"shares[{i}].targetId");
+            if (!result.Any(r => r.TargetType == type && r.TargetId == targetId)) result.Add(new DashboardShareDto(type, targetId));
+        }
+        var userIds = result.Where(r => r.TargetType == "USER").Select(r => r.TargetId!.Value).ToList();
+        if (userIds.Count > 0)
+        {
+            var ok = (await users.GetUsersAsync(userIds, ct)).Where(u => u.IsActive && u.UserType == "INTERNAL").Select(u => u.Id).ToHashSet();
+            var bad = userIds.FirstOrDefault(u => !ok.Contains(u));
+            if (bad != 0) throw ValidationException.For("shares", $"Người dùng #{bad} không tồn tại hoặc không phải người dùng nội bộ đang hoạt động.");
+        }
+        if (result.Any(r => r.TargetType == "ROLE"))
+        {
+            var roles = (await audience.RolesAsync(ct)).Select(x => x.Id).ToHashSet();
+            if (result.FirstOrDefault(r => r.TargetType == "ROLE" && !roles.Contains(r.TargetId!.Value)) is { } bad)
+                throw ValidationException.For("shares", $"Vai trò #{bad.TargetId} không tồn tại.");
+        }
+        if (result.Any(r => r.TargetType == "DEPARTMENT"))
+        {
+            var departments = (await audience.DepartmentsAsync(ct)).Select(x => x.Id).ToHashSet();
+            if (result.FirstOrDefault(r => r.TargetType == "DEPARTMENT" && !departments.Contains(r.TargetId!.Value)) is { } bad)
+                throw ValidationException.For("shares", $"Phòng ban #{bad.TargetId} không tồn tại hoặc ngừng hoạt động.");
+        }
+        return result;
+    }
+
+    private async Task ReplaceSharesAsync(long id, IReadOnlyList<DashboardShareDto> shares)
+    {
+        await ExecAsync("DELETE FROM rpt.DashboardShare WHERE DashboardId = @id;", new { id });
+        foreach (var x in shares)
+            await ExecAsync("""
+                INSERT INTO rpt.DashboardShare (TenantId, DashboardId, TargetType, TargetId, CreatedBy) VALUES (@TenantId, @id, @TargetType, @TargetId, @UserId);
+                """, new { me.TenantId, id, x.TargetType, x.TargetId, me.UserId });
     }
 
     private async Task<Dictionary<long, string>> OwnerNamesAsync(IEnumerable<long> ids, CancellationToken ct)

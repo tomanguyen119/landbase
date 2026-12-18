@@ -129,7 +129,7 @@ public sealed class DynamicDashboardTests(SqlFixture db)
             rowVersion = report.Data.GetProperty("rowVersion").GetString() }), Ok);
         var rv = dash.Data.GetProperty("rowVersion").GetString();
         dash = await TenantScenario.Ok(analyst.Put($"/api/v1/rpt/dashboards/{dash.Id}", body with { visibility = "SHARED", rowVersion = rv }), Ok);
-        Assert.Equal("SHARED", dash.Data.GetProperty("visibility").GetString());
+        Assert.Equal("SHARED_ALL", dash.Data.GetProperty("visibility").GetString());
         Assert.Equal("CONCURRENCY_CONFLICT", (await analyst.Put($"/api/v1/rpt/dashboards/{dash.Id}", body with { rowVersion = rv })).ErrorCode);
         widgets = dash.Data.GetProperty("widgets");
         w0 = widgets[0].GetProperty("id").GetInt64();

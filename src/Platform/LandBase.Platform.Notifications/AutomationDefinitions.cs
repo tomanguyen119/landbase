@@ -236,7 +236,9 @@ public static class AutomationActionTypes
     public const string SendMessage = "SEND_MESSAGE";
     public const string Notify = "NOTIFY";
     public const string CreateTask = "CREATE_TASK";
-    public static readonly IReadOnlyList<string> All = [SendMessage, Notify, CreateTask];
+    /// <summary>ADR-096: set one whitelisted lead field (<see cref="AutomationSettableFields"/>); only on lead triggers.</summary>
+    public const string SetField = "SET_FIELD";
+    public static readonly IReadOnlyList<string> All = [SendMessage, Notify, CreateTask, SetField];
     public static readonly IReadOnlyList<string> Recipients = ["OWNER", "OWNER_MANAGER", "USER", "ROLE"];
     public static readonly IReadOnlyList<string> Assignees = ["OWNER", "USER"];
     public const int MaxActions = 5;
@@ -247,7 +249,7 @@ public static class AutomationActionTypes
 /// purpose required for AUTOMATION_MARKETING).</param>
 public sealed record AutomationAction(string Type, int DelayMinutes, string? Channel = null, string? SmsText = null, string? TemplateId = null,
     string? Purpose = null, string? Recipient = null, long? UserId = null, string? RoleCode = null, string? Title = null, string? Body = null,
-    string? Subject = null, string? Content = null, int? DueInHours = null);
+    string? Subject = null, string? Content = null, int? DueInHours = null, string? Field = null, string? Value = null);
 
 public static partial class AutomationActions
 {
@@ -275,7 +277,7 @@ public static partial class AutomationActions
             var type = (S("type") ?? "").ToUpperInvariant();
             if (!AutomationActionTypes.All.Contains(type))
                 throw new BusinessRuleException("AUTOMATION_ACTION_NOT_ALLOWED",
-                    $"Hành động '{type}' không có trong danh mục cho phép (gửi tin, thông báo, tạo việc cần làm).");
+                    $"Hành động '{type}' không có trong danh mục cho phép (gửi tin, thông báo, tạo việc cần làm, đặt trường trong danh sách trắng).");
             var delay = N("delayMinutes") ?? 0;
             if (delay < 0 || delay > AutomationActionTypes.MaxDelayMinutes) throw Invalid(i, "Thời gian chờ từ 0 đến 30 ngày.");
             AutomationAction action;
@@ -310,6 +312,32 @@ public static partial class AutomationActions
                     CheckPlaceholders(i, title, trigger, customer: false);
                     CheckPlaceholders(i, body, trigger, customer: false);
                     action = new(type, delay, Recipient: recipient, UserId: userId, RoleCode: role, Title: title, Body: body);
+                    break;
+                }
+                case AutomationActionTypes.SetField:
+                {
+                    var field = (S("field") ?? "").ToUpperInvariant();
+                    if (!AutomationSettableFields.All.Contains(field))
+                        throw new BusinessRuleException("AUTOMATION_FIELD_NOT_ALLOWED",
+                            $"Trường '{field}' không được phép đặt tự động. Chỉ: mức ưu tiên lead, thẻ lead, ghi chú hệ thống.");
+                    if (trigger.EntityType != "crm.Lead") throw Invalid(i, "Đặt trường chỉ dùng cho sự kiện của lead.");
+                    var value = S("value") ?? throw Invalid(i, "Nhập giá trị.");
+                    switch (field)
+                    {
+                        case AutomationSettableFields.LeadPriority:
+                            value = value.ToUpperInvariant();
+                            if (!AutomationSettableFields.Priorities.Contains(value)) throw Invalid(i, "Mức ưu tiên: LOW, NORMAL, HIGH hoặc URGENT.");
+                            break;
+                        case AutomationSettableFields.LeadTag:
+                            value = value.ToUpperInvariant();
+                            if (value.Length > 50) throw Invalid(i, "Mã thẻ tối đa 50 ký tự (danh mục CRM_LEAD_TAG).");
+                            break;
+                        default:
+                            if (value.Length > 1000) throw Invalid(i, "Ghi chú tối đa 1000 ký tự.");
+                            CheckPlaceholders(i, value, trigger, customer: false);
+                            break;
+                    }
+                    action = new(type, delay, Field: field, Value: value);
                     break;
                 }
                 default:

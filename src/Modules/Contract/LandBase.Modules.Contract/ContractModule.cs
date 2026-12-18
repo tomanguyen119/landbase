@@ -68,6 +68,7 @@ public static class ContractModule
         services.AddScoped<IDocumentMergeSource, ContractDocumentSources>();
         services.AddScoped<DocumentDataComposer>();
         services.AddScoped<DocumentGenerationService>();
+        services.AddScoped<NumberWordsSettings>();
         return services;
     }
 }

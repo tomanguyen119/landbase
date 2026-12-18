@@ -48,6 +48,8 @@ export type Lead = LeadListItem & {
   customerId: number | null; interest: unknown; note: string | null; statusReason: string | null; duplicateOfLeadId: number | null; assignedAt: string | null;
   firstContactedAt: string | null; externalSource: string | null; externalRef: string | null; rowVersion: string; activities: Activity[];
   lostReasonCode: string | null;
+  /** ADR-096: catalogue CRM_LEAD_UNQUALIFIED_REASON; how many times the lead was reopened; priority set by people or automation. */
+  unqualifiedReasonCode?: string | null; reopenCount?: number; priority?: string | null;
 };
 export type CreateLead = { projectId?: number | null; fullName: string; phone?: string; email?: string; sourceChannel: string; note?: string; allowDuplicate?: boolean;
   campaignId?: number };
@@ -56,7 +58,7 @@ export type CreateLead = { projectId?: number | null; fullName: string; phone?: 
 export const CONSENT_CHANNELS = ['WEB_FORM', 'PAPER', 'APP', 'CALL_RECORDED', 'OTHER'] as const;
 /** Transitions a person may ask for (03 §3.12); the server checks them again. */
 export const LEAD_NEXT: Record<string, string[]> = {
-  NEW: ['LOST'], CONTACTING: ['QUALIFIED', 'UNQUALIFIED', 'LOST'], QUALIFIED: ['LOST'], UNQUALIFIED: ['CONTACTING'], LOST: ['CONTACTING'],
+  NEW: ['LOST'], CONTACTING: ['QUALIFIED', 'UNQUALIFIED', 'LOST'], QUALIFIED: ['LOST'], UNQUALIFIED: [], LOST: [],
 };
 
 const useLe = () => useLegalEntityStore((s) => s.current);
@@ -142,7 +144,7 @@ export function useLead(id: number) {
 export const useCreateLead = () => useCrmMutation((v: CreateLead) => http.post<Lead>('/crm/leads', v));
 export const useAssignLead = (id: number) => useCrmMutation((v: { assignedUserId: number; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/assign`, v));
 export const useLeadStatus = (id: number) =>
-  useCrmMutation((v: { status: string; reason?: string | null; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/status`, v));
+  useCrmMutation((v: { status: string; reason?: string | null; unqualifiedReasonCode?: string | null; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/status`, v));
 /** ADR-088: close as lost with a reason from CRM_LOST_REASON (+ optional note); reopen a lost lead (crm.lead.reopen). */
 export const useCloseLeadLost = (id: number) =>
   useCrmMutation((v: { lostReasonCode: string; note?: string | null; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/close-lost`, v));

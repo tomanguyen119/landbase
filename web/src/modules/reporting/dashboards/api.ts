@@ -14,9 +14,15 @@ export type Visual = { x: string | null; series: string | null; measures: string
 export type Widget = { id: number; title: string; type: WidgetType; savedReportId: number | null; savedReportName: string | null;
   dataset: string | null; datasetName: string | null; definition: Definition | null; visual: Visual | null; x: number; y: number; w: number; h: number;
   accessible: boolean; filters: DashFilterKind[] };
-export type DashboardSummary = { id: number; name: string; description: string | null; visibility: 'PRIVATE' | 'SHARED'; ownerUserId: number;
+/** ADR-096 (BQ-170): private, shared with chosen people / roles / departments, or with everyone who may read the datasets. */
+export type DashboardVisibility = 'PRIVATE' | 'SHARED_TARGETED' | 'SHARED_ALL';
+export const DASHBOARD_VISIBILITIES: DashboardVisibility[] = ['PRIVATE', 'SHARED_TARGETED', 'SHARED_ALL'];
+export type DashboardShare = { targetType: 'USER' | 'ROLE' | 'DEPARTMENT'; targetId: number; name?: string | null };
+export type ShareTargets = { roles: { id: number; code: string; name: string }[]; departments: { id: number; code: string; name: string }[] };
+export type DashboardSummary = { id: number; name: string; description: string | null; visibility: DashboardVisibility; ownerUserId: number;
   ownerName: string | null; isOwner: boolean; isHome: boolean; widgetCount: number; templateCode: string | null; createdAt: string; updatedAt: string | null };
-export type DashboardDetail = Omit<DashboardSummary, 'widgetCount'> & { sourceDashboardId: number | null; rowVersion: string; widgets: Widget[] };
+export type DashboardDetail = Omit<DashboardSummary, 'widgetCount'> & { sourceDashboardId: number | null; rowVersion: string; widgets: Widget[];
+  shares?: DashboardShare[] };
 export type DashboardTemplate = { code: string; name: string; description: string; widgetCount: number; availableWidgetCount: number; datasets: string[] };
 /** KPI vs the previous period of the same length (ADR-084), computed on the server with the viewer's scope; only with a from–to date range. */
 export type Comparison = { status: 'OK' | 'NO_DATE_RANGE' | 'NOT_APPLICABLE'; from: string | null; to: string | null; previousFrom: string | null;
@@ -28,7 +34,8 @@ export type DashFilter = { from?: string; to?: string; projectId?: number; legal
 /** A widget as sent to the server: a saved report OR an inline studio query, a visual config, a grid position. */
 export type WidgetInput = { title: string; type: WidgetType; savedReportId: number | null; query: StudioQuery | null; visual: Partial<Visual>;
   x: number; y: number; w: number; h: number };
-export type DashboardInput = { name: string; description?: string | null; visibility: 'PRIVATE' | 'SHARED'; widgets: WidgetInput[] };
+export type DashboardInput = { name: string; description?: string | null; visibility: DashboardVisibility; widgets: WidgetInput[];
+  shares?: Pick<DashboardShare, 'targetType' | 'targetId'>[] };
 
 const useLe = () => useLegalEntityStore((s) => s.current);
 const KEY = ['rpt', 'dashboards'] as const;
@@ -41,6 +48,11 @@ export function useDashboard(id: number | null) {
   const le = useLe();
   return useQuery({ queryKey: [...KEY, 'one', id, le], enabled: id !== null,
     queryFn: ({ signal }) => http.get<DashboardDetail>(`/rpt/dashboards/${id}`, undefined, signal) });
+}
+/** Roles and departments a dashboard can be shared with (rpt.report.manage). */
+export function useShareTargets(enabled: boolean) {
+  return useQuery({ queryKey: [...KEY, 'share-targets'], enabled, staleTime: 60_000,
+    queryFn: ({ signal }) => http.get<ShareTargets>('/rpt/dashboards/share-targets', undefined, signal) });
 }
 export function useTemplates() {
   const le = useLe();

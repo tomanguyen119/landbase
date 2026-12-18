@@ -19,7 +19,7 @@ public sealed partial class SalesTests
     private sealed record DocGenKit(TenantScenario T, ApiUser Legal, ApiUser LegalHead, ApiUser Clerk);
 
     /// <summary>The merged text and table rows of a generated document, as stored by the documents platform.</summary>
-    private sealed record GeneratedDoc(long DocumentId, int VersionNo, string Text, List<string> Rows);
+    private sealed record GeneratedDoc(long DocumentId, int VersionNo, string Text, List<string> Rows, string FileKind = "GENERATED", string FileName = "");
 
     private async Task<DocGenKit> DocGenKitAsync(TenantScenario t)
     {
@@ -41,7 +41,7 @@ public sealed partial class SalesTests
 
     /// <summary>Uploads a merge template (one paragraph per line, one table per row template), submits and approves it.</summary>
     private async Task<long> ApprovedMergeTemplateAsync(DocGenKit k, string documentType, string code, string[] lines, string[][]? tables = null,
-        string? contractKind = null)
+        string? contractKind = null, IReadOnlyDictionary<string, string>? extra = null)
     {
         var form = new Dictionary<string, string>
         {
@@ -49,6 +49,7 @@ public sealed partial class SalesTests
             ["effectiveFrom"] = Today,
         };
         if (contractKind is not null) form["contractKind"] = contractKind;
+        foreach (var (key, value) in extra ?? new Dictionary<string, string>()) form[key] = value;
         var tpl = await TenantScenario.Ok(k.Legal.Upload("/api/v1/ctr/templates/merge", $"{code}.docx", MergeDocx(lines, tables: tables), form), Created);
         Assert.False(tpl.Data.GetProperty("containsPii").GetBoolean());
         await TenantScenario.Ok(k.Legal.Post($"/api/v1/ctr/templates/{tpl.Id}/submit", new { rowVersion = Rv(tpl) }), Ok);
@@ -67,7 +68,8 @@ public sealed partial class SalesTests
         Assert.Equal(HttpStatusCode.OK, file.Status);
         var text = DocxText(file.Bytes);
         Assert.DoesNotContain("{{", text);
-        return new GeneratedDoc(documentId, g.Data.GetProperty("documentVersionNo").GetInt32(), text, DocxTableRows(file.Bytes));
+        return new GeneratedDoc(documentId, g.Data.GetProperty("documentVersionNo").GetInt32(), text, DocxTableRows(file.Bytes),
+            g.Data.GetProperty("fileKind").GetString()!, g.Data.GetProperty("fileName").GetString()!);
     }
 
     // ------------------------------------------------------------------------------------------------ HĐMB from the signed contract of the chain
@@ -111,6 +113,9 @@ public sealed partial class SalesTests
             ["{{#installments}}Đợt {{seqNo}}", "{{name}}", "{{dueTerm}}", "{{amountDue}}", "{{amountDue.words}}{{/installments}}"],
         ], contractKind: "SALE_APARTMENT");
         var doc = await GenerateDocAsync(k, "SALE_CONTRACT", contractId, tpl);
+        // ADR-096 (BQ-179): a generated sale contract is only a draft for review, never the signed original
+        Assert.Equal("DRAFT_GENERATED", doc.FileKind);
+        Assert.StartsWith("DU_THAO_SALE_CONTRACT_", doc.FileName);
 
         var lines = doc.Text.Split('\n');
         Assert.Contains($"HỢP ĐỒNG MUA BÁN CĂN HỘ số {contract.GetProperty("contractNo").GetString()}", lines);
@@ -167,7 +172,10 @@ public sealed partial class SalesTests
             "Ngày dự kiến {{handover.plannedDate}}; lịch hẹn {{handover.appointmentTime}} ngày {{handover.appointmentDate}} tại {{handover.location}}",
             "Theo hợp đồng số {{contract.number}} ký ngày {{contract.signedDate}}",
         ], [["{{#installments}}{{seqNo}}", "{{name}}", "{{outstanding}}{{/installments}}"]]),
-        await ApprovedMergeTemplateAsync(k, "HANDOVER_MINUTES", "BBBG",
+        await ApprovedMergeTemplateAsync(k, "HANDOVER_MINUTES", "BBBG", MinutesLines, extra: new Dictionary<string, string> { ["allowHandwriting"] = "true" }));
+
+    /// <summary>ADR-096: the minutes template – the actual figures are required unless the template is made to be filled in by hand.</summary>
+    private static readonly string[] MinutesLines =
         [
             "BIÊN BẢN BÀN GIAO căn {{property.code}} – {{handover.planNo}}",
             MinutesNoLine,
@@ -175,7 +183,7 @@ public sealed partial class SalesTests
             "Chỉ số điện: {{handover.electricMeter}}; chỉ số nước: {{handover.waterMeter}}",
             "Số chìa khóa: {{handover.keysCount}}; số thẻ ra vào: {{handover.accessCardsCount}}",
             "Bên mua: {{buyer.fullName}}",
-        ]));
+        ];
 
     /// <summary>The item, the unit and the deal as they stand (status and row version): generating must leave them as they are.</summary>
     private static async Task<string> HandoverStateAsync(ApiUser hm, ApiUser pm, long itemId, long propertyId)
@@ -217,15 +225,26 @@ public sealed partial class SalesTests
         string planNo, JsonElement? signedMinutes)
     {
         var before = await HandoverStateAsync(hm, pm, itemId, a.PropertyId);
+        if (signedMinutes is null)
+        {
+            // ADR-096 (BQ-179): a template not made for handwriting refuses to print minutes without the actual figures
+            var strict = await ApprovedMergeTemplateAsync(k, "HANDOVER_MINUTES", "BBBG-STRICT", MinutesLines);
+            var refused = await k.Clerk.Post("/api/v1/ctr/documents/generate", new { documentType = "HANDOVER_MINUTES", recordId = itemId, templateId = strict });
+            Assert.Equal("DOCGEN_REQUIRED_DATA_MISSING", refused.ErrorCode);
+            Assert.Equal(["handover.areaM2", "handover.electricMeter", "handover.handoverDate", "handover.waterMeter"],
+                refused.Body.GetProperty("error").GetProperty("details").GetProperty("fields").EnumerateArray().Select(x => x.GetString()!).Order());
+            var st = await TenantScenario.Ok(k.Legal.Get($"/api/v1/ctr/templates/{strict}"), Ok);
+            await TenantScenario.Ok(k.Legal.Post($"/api/v1/ctr/templates/{strict}/retire", new { rowVersion = Rv(st), reason = "Mẫu thử ADR-096" }), Ok);
+        }
         var doc = await GenerateDocAsync(k, "HANDOVER_MINUTES", itemId, templateId);
         var lines = doc.Text.Split('\n');
         Assert.Contains($"BIÊN BẢN BÀN GIAO căn A-1201 – {planNo}", lines);
         Assert.Contains("Bên mua: Nguyễn Văn An", lines);
         if (signedMinutes is not { } m)
         {
-            Assert.Contains("Số biên bản:  – ngày bàn giao ", lines);
-            Assert.Contains("Diện tích bàn giao:  m²", lines);
-            Assert.Contains("Chỉ số điện: ; chỉ số nước: ", lines);
+            Assert.Contains("Số biên bản:  – ngày bàn giao ……", lines);
+            Assert.Contains("Diện tích bàn giao: …… m²", lines);
+            Assert.Contains("Chỉ số điện: ……; chỉ số nước: ……", lines);
             Assert.Contains("Số chìa khóa: ; số thẻ ra vào: ", lines);
         }
         else

@@ -18,7 +18,8 @@ public sealed class DocumentGenerationTests
     [InlineData("11", "Mười một đồng")]
     [InlineData("15", "Mười lăm đồng")]
     [InlineData("21", "Hai mươi mốt đồng")]
-    [InlineData("24", "Hai mươi bốn đồng")]
+    [InlineData("24", "Hai mươi tư đồng")]
+    [InlineData("14", "Mười bốn đồng")]
     [InlineData("25", "Hai mươi lăm đồng")]
     [InlineData("100", "Một trăm đồng")]
     [InlineData("105", "Một trăm linh năm đồng")]
@@ -37,6 +38,19 @@ public sealed class DocumentGenerationTests
     [InlineData("1234.5", "Một nghìn hai trăm ba mươi lăm đồng")]
     public void Vnd_amounts_are_read_in_vietnamese(string amount, string words) =>
         Assert.Equal(words, VietnameseNumberWords.ToVndWords(decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>ADR-096: regional variants are options; the grammar ("mốt", "lăm", the zero group) stays fixed.</summary>
+    [Fact]
+    public void Number_words_options_change_only_the_regional_variants()
+    {
+        var south = new VietnameseNumberWordsOptions(Zero: "lẻ", Thousand: "ngàn", FourAfterTens: "bốn");
+        Assert.Equal("Một ngàn không trăm lẻ năm đồng", VietnameseNumberWords.ToVndWords(1005m, south));
+        Assert.Equal("Hai mươi bốn ngàn không trăm hai mươi mốt đồng", VietnameseNumberWords.ToVndWords(24021m, south));
+        Assert.Equal("Hai mươi tư nghìn không trăm hai mươi lăm đồng", VietnameseNumberWords.ToVndWords(24025m));
+        Assert.Equal("Một ngàn tỷ đồng", VietnameseNumberWords.ToVndWords(1_000_000_000_000m, south));
+        // an invalid choice falls back to the default, never to free text
+        Assert.Equal("Một trăm linh bốn đồng", VietnameseNumberWords.ToVndWords(104m, new VietnameseNumberWordsOptions(Zero: "xyz")));
+    }
 
     private static readonly DocxTemplateEngine Engine = new();
 

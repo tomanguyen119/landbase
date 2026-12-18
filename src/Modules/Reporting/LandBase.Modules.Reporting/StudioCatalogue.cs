@@ -76,6 +76,13 @@ internal sealed record StudioColumn(string Key, string Label, string Type, strin
 /// </summary>
 internal sealed record StudioDataset(string Code, string Name, string Description, string Permission, string View, StudioColumn[] Columns)
 {
+    /// <summary>
+    /// The business date a dashboard date range applies to by default (ADR-096, BQ-170): declared per dataset (sales = contract signing date,
+    /// receipts = the day the money arrived, debt / aging = due date, leads = created, commission = earned, purchases = order date) – never "the
+    /// first date column". The dashboard owner may still choose another DATE column per widget. Null = the dataset has no date.
+    /// </summary>
+    public string? DefaultDateColumn { get; init; }
+
     public StudioColumn? Find(string? key) =>
         key is null ? null : Columns.FirstOrDefault(c => string.Equals(c.Key, key.Trim(), StringComparison.OrdinalIgnoreCase));
 }
@@ -116,7 +123,8 @@ internal static class StudioCatalogue
     private static readonly string[] Component = ["DEPOSIT", "PRINCIPAL", "MAINTENANCE_FEE", "CERTIFICATE_FEE", "LATE_INTEREST", "OTHER"];
     private static readonly string[] LeadStatus = ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"];
     /// <summary>Tenant catalogue types (ADR-082) whose codes appear in dataset columns.</summary>
-    private const string LeadSource = "CRM_LEAD_SOURCE", TicketCategory = "CS_TICKET_CATEGORY", LostReason = "CRM_LOST_REASON";
+    private const string LeadSource = "CRM_LEAD_SOURCE", TicketCategory = "CS_TICKET_CATEGORY", LostReason = "CRM_LOST_REASON",
+        UnqualifiedReason = "CRM_LEAD_UNQUALIFIED_REASON";
     private static readonly string[] TicketChannel = ["HOTLINE", "EMAIL", "ZALO", "WALK_IN", "PORTAL", "STAFF", "OTHER"];
 
     public static readonly StudioDataset[] Datasets =
@@ -141,7 +149,7 @@ internal static class StudioCatalogue
             Dim("EventType", "Sự kiện", StudioType.Text, values: EventType),
             Dim("EventDate", "Ngày sự kiện", StudioType.Date), MonthOf("EventMonth", "Tháng sự kiện", "EventDate"),
             Rows("Số sự kiện"),
-        ]),
+        ]) { DefaultDateColumn = "EventDate" },
         new("CONTRACTS", "Hợp đồng", "Mỗi dòng nguồn là một hợp đồng chưa xóa; giá trị trước / sau VAT theo hợp đồng",
             "ctr.contract.view", "vw_Contract",
         [
@@ -154,7 +162,7 @@ internal static class StudioCatalogue
             Dim("SignedDate", "Ngày ký", StudioType.Date), MonthOf("SignedMonth", "Tháng ký", "SignedDate"),
             Measure("ContractValueExVat", "Giá trị HĐ trước VAT"), Measure("ContractValueIncVat", "Giá trị HĐ gồm VAT"),
             Rows("Số hợp đồng"),
-        ]),
+        ]) { DefaultDateColumn = "SignedDate" },
         new("INSTALLMENTS", "Công nợ theo đợt thanh toán", "Mỗi dòng nguồn là một đợt của lịch thanh toán hiện hành (không gồm đợt hủy)",
             "col.schedule.view", "vw_Installment",
         [
@@ -165,7 +173,7 @@ internal static class StudioCatalogue
             Measure("AmountDue", "Số phải thu"), Measure("AmountPaid", "Số đã thu"), Measure("AmountWaived", "Số miễn giảm"),
             Measure("OutstandingAmount", "Dư nợ"),
             Rows("Số đợt"),
-        ]),
+        ]) { DefaultDateColumn = "DueDate" },
         new("RECEIPTS", "Tiền đã thu và phân bổ", "Mỗi dòng nguồn là một dòng phân bổ phiếu thu vào đợt (dòng đảo là số âm), theo ngày tiền về",
             "pay.receipt.view", "vw_CollectionReceipt",
         [
@@ -175,7 +183,7 @@ internal static class StudioCatalogue
             Dim("ReceiptDate", "Ngày tiền về", StudioType.Date), MonthOf("ReceiptMonth", "Tháng tiền về", "ReceiptDate"),
             Measure("Amount", "Số tiền phân bổ"),
             Rows("Số dòng phân bổ"),
-        ]),
+        ]) { DefaultDateColumn = "ReceiptDate" },
         new("LEADS", "Lead", "Mỗi dòng nguồn là một lead chưa xóa (không có tên, số điện thoại, email); lead chưa gắn dự án chỉ người được xem mọi dự án thấy",
             "crm.lead.view", "vw_Lead",
         [
@@ -183,10 +191,14 @@ internal static class StudioCatalogue
             Dim("SourceChannel", "Nguồn", StudioType.Text) with { Catalogue = LeadSource },   // tenant catalogue (ADR-082): codes are open
             Dim("Status", "Trạng thái", StudioType.Text, values: LeadStatus),
             Dim("LostReasonCode", "Lý do mất", StudioType.Text) with { Catalogue = LostReason },   // ADR-088 (lead LOST; tenant codes are open)
+            Dim("UnqualifiedReasonCode", "Lý do loại", StudioType.Text) with { Catalogue = UnqualifiedReason },   // ADR-096
+            Measure("ReopenCount", "Số lần mở lại", StudioType.Number),
+            new StudioColumn("ReopenedMoreThanTwice", "Mở lại trên 2 lần (1/0)", StudioType.Number, "CASE WHEN v.ReopenCount > 2 THEN 1 ELSE 0 END", true,
+                [StudioAgg.Sum, StudioAgg.Avg]),
             Dim("AgencyPartnerId", "Đại lý", StudioType.Id),
             Dim("CreatedDate", "Ngày tạo", StudioType.Date), MonthOf("CreatedMonth", "Tháng tạo", "CreatedDate"),
             Rows("Số lead"),
-        ]),
+        ]) { DefaultDateColumn = "CreatedDate" },
 
         // ------------------------------------------------------------------ slice 2 (ADR-078)
         new("CS_TICKETS", "Ticket chăm sóc khách hàng", "Mỗi dòng nguồn là một ticket CSKH chưa xóa (không có tên khách, nội dung); vi phạm SLA = quá hạn phản hồi hoặc xử lý (ticket còn mở so với hiện tại); ticket chưa gắn dự án chỉ người được xem mọi dự án thấy",
@@ -205,21 +217,22 @@ internal static class StudioCatalogue
             Dim("ClosedDate", "Ngày đóng", StudioType.Date),
             Measure("ResolutionHours", "Số giờ xử lý", StudioType.Number), Measure("CustomerRating", "Điểm khách đánh giá (1–5)", StudioType.Number),
             Rows("Số ticket"),
-        ]),
-        new("RECEIVABLE_AGING", "Tuổi nợ phải thu", "Mỗi dòng nguồn là một đợt còn dư nợ của lịch thanh toán hiện hành, tính tuổi từ ngày đến hạn đến hôm nay (giờ Việt Nam): chưa đến hạn, 0–30, 31–60, 61–90, trên 90 ngày",
+        ]) { DefaultDateColumn = "CreatedDate" },
+        new("RECEIVABLE_AGING", "Tuổi nợ phải thu", "Mỗi dòng nguồn là một đợt còn dư nợ của lịch thanh toán hiện hành, tính tuổi từ ngày đến hạn đến hôm nay (giờ Việt Nam) – ân hạn không dời mốc tuổi nợ; nhóm tuổi nợ theo cài đặt của doanh nghiệp (mặc định chưa đến hạn, 0–30, 31–60, 61–90, 91–180, trên 180 ngày)",
             "col.schedule.view", "vw_ReceivableAging",
         [
             Project, LegalEntity, Dim("TransactionId", "Giao dịch", StudioType.Id),
             Dim("Component", "Thành phần", StudioType.Text, values: Component),
             Dim("Status", "Trạng thái đợt", StudioType.Text, values: ["NOT_DUE", "DUE", "PARTIALLY_PAID", "OVERDUE"]),
-            Dim("AgingBucket", "Nhóm tuổi nợ", StudioType.Text, values: ["NOT_DUE", "D0_30", "D31_60", "D61_90", "D90_PLUS", "NO_DUE_DATE"]),
-            Flag("IsPastGrace", "Quá cả thời gian ân hạn (1/0)"),
+            // Bucket SQL / codes come from the tenant's thresholds at resolve time (StudioAging, ADR-096); this is the recommended default.
+            StudioAging.Column(StudioAging.DefaultThresholds),
+            Flag("IsPastGrace", "Quá cả thời gian ân hạn (1/0)"), Flag("IsInGrace", "Quá hạn nhưng còn trong ân hạn (1/0)"),
             Dim("DueDate", "Ngày đến hạn", StudioType.Date),
             Measure("DaysPastDue", "Số ngày quá hạn", StudioType.Number),
             Measure("AmountDue", "Số phải thu"), Measure("AmountPaid", "Số đã thu"), Measure("OutstandingAmount", "Dư nợ"),
             Rows("Số đợt"),
-        ]),
-        new("PURCHASE_ORDERS", "Đơn mua hàng và cam kết", "Mỗi dòng nguồn là một dòng đơn mua (giá trước VAT); cam kết = đơn đã phát hành, chưa hủy; cam kết còn mở = phần chưa giao của đơn đang hiệu lực",
+        ]) { DefaultDateColumn = "DueDate" },
+        new("PURCHASE_ORDERS", "Đơn mua hàng và cam kết", "Mỗi dòng nguồn là một dòng đơn mua (giá trước VAT); cam kết = đơn đã phát hành, chưa hủy; cam kết còn mở = giá trị đặt trừ phần đã thực hiện (đã nhận hàng hoặc có hóa đơn đã chấp nhận, lấy số lớn hơn) của đơn đang hiệu lực",
             "pur.request.view", "vw_PurchaseOrderLine",
         [
             Project, LegalEntity, Dim("OrderId", "Đơn mua", StudioType.Id), Dim("SupplierId", "Nhà cung cấp (mã)", StudioType.Id),
@@ -228,16 +241,19 @@ internal static class StudioCatalogue
             Dim("CostCode", "Mã chi phí", StudioType.Text),
             Flag("IsCommitted", "Đã cam kết (1/0)"),
             Dim("OrderDate", "Ngày đặt hàng", StudioType.Date), Dim("ExpectedDate", "Ngày giao dự kiến", StudioType.Date),
-            Measure("OrderedAmount", "Giá trị đặt"), Measure("ReceivedAmount", "Giá trị đã nhận"), Measure("OpenCommitmentAmount", "Cam kết còn mở"),
+            Measure("OrderedAmount", "Giá trị đặt"), Measure("ReceivedAmount", "Giá trị đã nhận"),
+            Measure("InvoicedAmount", "Hóa đơn đã chấp nhận (phân bổ theo dòng)"), Measure("RealizedAmount", "Đã thực hiện (nhận hàng / hóa đơn)"),
+            Measure("OpenCommitmentAmount", "Cam kết còn mở"),
             Rows("Số dòng đơn"),
-        ]),
-        new("BUDGET_COMMITMENT", "Ngân sách so với cam kết theo mã chi phí", "Dòng ngân sách của phiên bản đã duyệt và dòng đơn mua đã phát hành (không gồm nháp, hủy) theo mã chi phí; còn lại = ngân sách − cam kết",
+        ]) { DefaultDateColumn = "OrderDate" },
+        new("BUDGET_COMMITMENT", "Ngân sách so với cam kết theo mã chi phí", "Dòng ngân sách của phiên bản đã duyệt và dòng đơn mua đã phát hành (không gồm nháp, hủy) theo mã chi phí; cam kết còn mở = phần chưa thực hiện của đơn (không cộng hai lần với thực chi); còn lại = ngân sách − thực chi − cam kết còn mở",
             "bud.budget.view", "vw_BudgetCommitment",
         [
             Project, LegalEntity,
             Dim("CostCode", "Mã chi phí", StudioType.Text),
             Dim("SourceType", "Loại dòng", StudioType.Text, values: ["BUDGET", "COMMITMENT"]),
-            Measure("BudgetAmount", "Ngân sách"), Measure("CommittedAmount", "Đã cam kết"), Measure("ReceivedAmount", "Đã nhận hàng"),
+            Measure("BudgetAmount", "Ngân sách"), Measure("CommittedAmount", "Cam kết còn mở"), Measure("ReceivedAmount", "Đã nhận hàng"),
+            Measure("ActualAmount", "Thực chi (đã nhận hàng / có hóa đơn)"),
             Measure("RemainingAmount", "Ngân sách còn lại"),
             Rows("Số dòng"),
         ]),
@@ -252,7 +268,7 @@ internal static class StudioCatalogue
             Measure("AttemptNo", "Lần bàn giao", StudioType.Number),
             Flag("HandedOverCount", "Đã bàn giao (1/0)"), Flag("LateCount", "Bàn giao trễ so với dự kiến (1/0)"),
             Rows("Số lần bàn giao"),
-        ]),
+        ]) { DefaultDateColumn = "PlannedDate" },
         new("MARKETING_FUNNEL", "Chiến dịch marketing và phễu lead", "Dòng lead gắn chiến dịch (không gồm lead trùng) và dòng chi phí đã ghi nhận, theo dự án của chiến dịch; chi phí trên lead = chi phí ÷ số lead (chỉ số tính toán)",
             "mkt.campaign.view", "vw_CampaignFunnel",
         [
@@ -265,18 +281,22 @@ internal static class StudioCatalogue
             Flag("LeadCount", "Lead (1/0)"), Flag("QualifiedCount", "Lead đạt (1/0)"), Flag("ConvertedCount", "Lead chuyển đổi (1/0)"),
             Measure("CostAmount", "Chi phí"),
             Rows("Số dòng"),
-        ]),
-        new("AGENCY_SALES", "Bán hàng qua đại lý", "Mỗi dòng nguồn là một giao dịch kênh đại lý chưa xóa: đại lý, trạng thái hiện tại, đã cọc / đã ký theo trạng thái hiện tại",
+        ]) { DefaultDateColumn = "ActivityDate" },
+        new("AGENCY_SALES", "Bán hàng qua đại lý", "Doanh số kênh đại lý theo SỰ KIỆN trong kỳ (không theo trạng thái hiện tại): mỗi dòng nguồn là một lần giao dịch đạt mốc cọc / ký HĐMB (+1) hoặc một lần hủy / thanh lý giao dịch đã đạt mốc (−1, ghi vào kỳ hủy). Doanh số thuần = gộp − hủy; kỳ đã chốt không đổi khi khách hủy sau đó",
             "sal.transaction.view", "vw_AgencyTransaction",
         [
             Project, LegalEntity, Dim("SubdivisionId", "Phân khu", StudioType.Id),
             Dim("AgencyPartnerId", "Đại lý (mã)", StudioType.Id), Dim("PartnerName", "Đại lý", StudioType.Text),
-            Dim("Status", "Trạng thái giao dịch", StudioType.Text, values: TransactionStatus),
+            Dim("EventType", "Sự kiện", StudioType.Text, values: ["DEPOSITED", "CONTRACT_SIGNED", "CANCELLED"]),
+            Dim("EventDate", "Ngày sự kiện", StudioType.Date), MonthOf("EventMonth", "Tháng sự kiện", "EventDate"),
+            Dim("Status", "Trạng thái giao dịch hiện tại", StudioType.Text, values: TransactionStatus),
             Flag("IsActive", "Đang hiệu lực (1/0)"),
             Dim("CreatedDate", "Ngày tạo giao dịch", StudioType.Date),
-            Flag("DepositedCount", "Đã cọc (1/0)"), Flag("SignedCount", "Đã ký HĐ (1/0)"),
-            Rows("Số giao dịch"),
-        ]),
+            Flag("DepositedCount", "Cọc thuần (+1 / −1)"), Flag("SignedCount", "Ký HĐ thuần (+1 / −1)"),
+            Flag("DepositGross", "Cọc gộp"), Flag("DepositCancelled", "Hủy sau cọc"),
+            Flag("SignGross", "Ký HĐ gộp"), Flag("SignCancelled", "Hủy / thanh lý sau ký"),
+            Rows("Số sự kiện"),
+        ]) { DefaultDateColumn = "EventDate" },
         new("PROMOTIONS", "Khuyến mãi đã áp dụng", "Mỗi dòng nguồn là một khuyến mãi được giữ / xác nhận / trả trên báo giá của giao dịch (ADR-083)",
             "prop.salespolicy.view", "vw_PromotionUsage",
         [
@@ -288,7 +308,7 @@ internal static class StudioCatalogue
             Measure("DiscountAmount", "Chiết khấu"), Measure("BenefitAmount", "Giá trị ưu đãi ngoài giá"),
             Flag("ConfirmedCount", "Đã xác nhận (1/0)"), Flag("CountsInQuota", "Đang tính vào suất (1/0)"),
             Rows("Số dòng"),
-        ]),
+        ]) { DefaultDateColumn = "ReservedDate" },
 
         // ------------------------------------------------------------------ ADR-084
         new("COMMISSION_LINES", "Dòng hoa hồng đại lý", "Mỗi dòng nguồn là một dòng hoa hồng (ADR-076): đại lý, dự án, căn, giai đoạn, trạng thái, số tiền chưa gồm VAT, ngày đủ điều kiện, kỳ thưởng, bảng kê; dòng thưởng / điều chỉnh tay chưa gắn dự án chỉ người được xem mọi dự án thấy. Không tính thuế, không ghi sổ",
@@ -305,7 +325,7 @@ internal static class StudioCatalogue
             Dim("StatementNo", "Bảng kê", StudioType.Text),
             Measure("Amount", "Hoa hồng (chưa VAT)"), Measure("BaseAmount", "Cơ sở tính"),
             Rows("Số dòng hoa hồng"),
-        ]),
+        ]) { DefaultDateColumn = "EarnedDate" },
     ];
 
     public static StudioDataset? Find(string? code) =>

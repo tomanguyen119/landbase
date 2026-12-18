@@ -40,11 +40,20 @@ internal static class ContractEndpoints
             T? Parse<T>(string k) where T : struct, IParsable<T> =>
                 Text(k) is not { } t ? null : T.TryParse(t, System.Globalization.CultureInfo.InvariantCulture, out var x) ? x
                     : throw ValidationException.For(char.ToLowerInvariant(k[0]) + k[1..], "Giá trị không hợp lệ.");
+            // ADR-096: optional handwriting blanks (handover minutes) and amount-in-words variants frozen with the template version.
+            var words = Text("numberWordsZero") is null && Text("numberWordsThousand") is null && Text("numberWordsFour") is null ? null
+                : new LandBase.SharedKernel.VietnameseNumberWordsOptions(Text("numberWordsZero") ?? "linh", Text("numberWordsThousand") ?? "nghìn",
+                    Text("numberWordsFour") ?? "tư");
             var r = await svc.UploadMergeTemplateAsync(new MergeTemplateRequest(Parse<long>("legalEntityId"), Text("templateCode"), Text("templateName"),
-                Text("documentType"), Text("contractKind"), Parse<long>("projectId"), Parse<DateOnly>("effectiveFrom"), Parse<DateOnly>("effectiveTo")),
+                Text("documentType"), Text("contractKind"), Parse<long>("projectId"), Parse<DateOnly>("effectiveFrom"), Parse<DateOnly>("effectiveTo"),
+                Parse<bool>("allowHandwriting"), words),
                 new TemplateFile(f.FileName, f.Length, f.OpenReadStream()), http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/ctr/templates/{r.Id}", r);
         }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(TemplateService.MaxTemplateBytes + 1024 * 1024));
+        // ADR-096 (BQ-179): tenant default of the amount-in-words variants.
+        ctr.MapGet("/settings/number-words", async (HttpContext http, NumberWordsSettings svc) => Envelope.Ok(http, await svc.GetAsync(http.RequestAborted)));
+        ctr.MapPut("/settings/number-words", async (LandBase.SharedKernel.VietnameseNumberWordsOptions body, HttpContext http, NumberWordsSettings svc) =>
+            Envelope.Ok(http, await svc.SaveAsync(body, http.RequestAborted)));
         ctr.MapGet("/document-fields", async (string? documentType, HttpContext http, DocumentGenerationService svc) =>
             Envelope.Ok(http, await svc.FieldReferenceAsync(documentType, http.RequestAborted)));
         // The preview may print personal data: never cached, never kept by the idempotency store (no-store).

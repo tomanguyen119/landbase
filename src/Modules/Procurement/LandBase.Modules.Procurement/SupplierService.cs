@@ -10,15 +10,19 @@ public sealed record SupplierRequest(long? LegalEntityId, string? SupplierCode, 
     string? ContactPhone, string? Email, string? Note, string? RowVersion = null);
 public sealed record SupplierStatusRequest(string? RowVersion, string? Reason = null);
 public sealed record SupplierDto(long Id, long LegalEntityId, string SupplierCode, string SupplierName, string? TaxCode, string? Address, string? ContactName,
-    string? ContactPhone, string? Email, string? Note, string Status, string? StatusReason, DateTime CreatedAt, string RowVersion);
+    string? ContactPhone, string? Email, string? Note, string Status, string? StatusReason, DateTime CreatedAt, string RowVersion,
+    string? BankName = null, string? BankAccountNoMasked = null, string? BankAccountName = null, DateTime? BankChangedAt = null);
 
-/// <summary>Suppliers of a legal entity (ADR-031). A BLOCKED supplier gets no new order issued; bank details are a later slice (BQ-140).</summary>
+/// <summary>Suppliers of a legal entity (ADR-031). A BLOCKED supplier gets no new order issued; bank details change only through
+/// <see cref="SupplierBankChangeService"/> (ADR-096, request + another person's approval).</summary>
 public sealed class SupplierService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IAuditLog audit) : RepositoryBase(db)
 {
     public const string Entity = "pur.Supplier";
     private const string Select = """
         SELECT Id, LegalEntityId, SupplierCode, SupplierName, TaxCode, Address, ContactName, ContactPhone, Email, Note, Status, StatusReason, CreatedAt,
-               CONVERT(varchar(20), CAST(RowVersion AS bigint)) AS RowVersion
+               CONVERT(varchar(20), CAST(RowVersion AS bigint)) AS RowVersion, BankName,
+               CASE WHEN BankAccountNo IS NULL THEN NULL ELSE REPLICATE('*', CASE WHEN LEN(BankAccountNo) > 4 THEN LEN(BankAccountNo) - 4 ELSE 0 END)
+                    + RIGHT(BankAccountNo, 4) END AS BankAccountNoMasked, BankAccountName, BankChangedAt
         FROM pur.Supplier
         """;
 

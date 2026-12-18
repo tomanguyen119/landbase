@@ -75,14 +75,15 @@ export const useDeleteReport = () =>
 export const downloadReportCsv = (id: number, fileName: string) => downloadReport(id, fileName, 'csv');
 
 /** Downloads the CSV / XLSX export (an authenticated GET, so not a plain link); retries once after a token refresh. */
-export async function downloadReport(id: number, fileName: string, format: 'csv' | 'xlsx', retried = false): Promise<void> {
+/** withCodes (ADR-096, BQ-178): each labelled column is exported as code + label, for files re-imported elsewhere. */
+export async function downloadReport(id: number, fileName: string, format: 'csv' | 'xlsx', retried = false, withCodes = false): Promise<void> {
   const headers: Record<string, string> = { 'X-LandBase-Client': 'web', 'Accept-Language': 'vi' };
   const token = useAuthStore.getState().accessToken;
   if (token) headers.Authorization = `Bearer ${token}`;
   const le = useLegalEntityStore.getState().current;
   if (le) headers['X-Legal-Entity-Id'] = le;
-  const res = await fetch(`${API_BASE}/rpt/studio/reports/${id}/export.${format}`, { headers, credentials: 'same-origin' });
-  if (res.status === 401 && !retried && (await refreshAccessToken())) return downloadReport(id, fileName, format, true);
+  const res = await fetch(`${API_BASE}/rpt/studio/reports/${id}/export.${format}${withCodes ? '?withCodes=true' : ''}`, { headers, credentials: 'same-origin' });
+  if (res.status === 401 && !retried && (await refreshAccessToken())) return downloadReport(id, fileName, format, true, withCodes);
   if (!res.ok) {
     const env = (await res.json().catch(() => null)) as ApiEnvelope<unknown> | null;
     throw new HttpError(res.status, env?.error?.code ?? `HTTP_${res.status}`, env?.error?.message ?? res.statusText, env?.error?.details, env?.traceId);
@@ -201,3 +202,21 @@ export const useRunSchedule = (id: number) =>
 export type Colleague = { id: number; userName: string; fullName: string };
 export const useColleagues = (q: string) => useQuery({ queryKey: ['core', 'user-directory', q], enabled: q.trim().length >= 2,
   queryFn: ({ signal }) => http.get<Colleague[]>('/core/user-directory', { q: q.trim() }, signal) });
+
+/** Receivable aging buckets of the tenant (ADR-096, BQ-171): days past the due date; thresholds rising, edited with core.rule.manage. */
+export type AgingSetting = { thresholds: number[]; buckets: string[]; isDefault: boolean };
+export const useAgingSetting = () =>
+  useQuery({ queryKey: ['rpt', 'settings', 'aging'], queryFn: ({ signal }) => http.get<AgingSetting>('/rpt/settings/aging', undefined, signal) });
+export const useSaveAgingSetting = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { thresholds: number[] }) => http.put<AgingSetting>('/rpt/settings/aging', v),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['rpt'] }),
+  });
+};
+/** "30, 60, 90" → [30, 60, 90]; null when not a rising list of 1–8 thresholds of 1–3650 days (as the server). */
+export function parseThresholds(text: string): number[] | null {
+  const xs = text.split(/[,;\s]+/).filter(Boolean).map(Number);
+  if (xs.length === 0 || xs.length > 8 || xs.some((x) => !Number.isInteger(x) || x < 1 || x > 3650)) return null;
+  return xs.every((x, i) => i === 0 || x > xs[i - 1]!) ? xs : null;
+}

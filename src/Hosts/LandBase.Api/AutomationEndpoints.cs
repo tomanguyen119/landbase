@@ -32,6 +32,10 @@ internal static class AutomationEndpoints
             Envelope.Ok(http, await svc.ResumeAsync(id, http.RequestAborted)));
         g.MapPost("/rules/{id:long}/dry-run", async (long id, int? days, HttpContext http, AutomationRuleService svc) =>
             Envelope.Ok(http, await svc.DryRunAsync(id, days ?? 30, http.RequestAborted)));
+        // ADR-096 (BQ-174): tenant quiet hours / hourly message cap, inside hard bounds.
+        g.MapGet("/settings/sending", async (HttpContext http, AutomationSendingSettingsService svc) => Envelope.Ok(http, await svc.GetAsync(http.RequestAborted)));
+        g.MapPut("/settings/sending", async (AutomationSendingSettingsService.Request body, HttpContext http, AutomationSendingSettingsService svc) =>
+            Envelope.Ok(http, await svc.SaveAsync(body, http.RequestAborted)));
         g.MapGet("/executions", async (long? ruleId, string? status, int? take, HttpContext http, AutomationRuleService svc) =>
             Envelope.Ok(http, await svc.ExecutionsAsync(ruleId, status, take ?? 100, http.RequestAborted)));
     }

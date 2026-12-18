@@ -87,32 +87,32 @@ public sealed class CustomFieldTests(SqlFixture db)
         var p3 = await PropertyAsync("A-1202", apt, 70m, null);
 
         // ------------------------------------------------------------------ definitions: permission, validation, immutable code
-        var huong = new { entityType = "PROPERTY", fieldCode = "huong_ban_cong", label = "Hướng ban công", dataType = "SELECT", groupName = "Phong thủy",
+        var huong = new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "huong_ban_cong", label = "Hướng ban công", dataType = "SELECT", groupName = "Phong thủy",
             options = new[] { new { code = "DONG_NAM", label = "Đông Nam" }, new { code = "TAY_BAC", label = "Tây Bắc" } } };
         Assert.Equal("FORBIDDEN", (await pm.Post(Defs, huong)).ErrorCode);
         var fHuong = await TenantScenario.Ok(admin.Post(Defs, huong), Created);
         Assert.Equal("HUONG_BAN_CONG", fHuong.Data.GetProperty("fieldCode").GetString());
         Assert.Equal("CF_CODE_EXISTS", (await admin.Post(Defs, huong)).ErrorCode);
-        Assert.Equal("CF_PII_NOT_ALLOWED", (await admin.Post(Defs, new { entityType = "CUSTOMER", fieldCode = "SO_CCCD_PHU", label = "Số CCCD phụ",
+        Assert.Equal("CF_PII_NOT_ALLOWED", (await admin.Post(Defs, new { entityType = "CUSTOMER", processingPurpose = "Kiểm thử", fieldCode = "SO_CCCD_PHU", label = "Số CCCD phụ",
             dataType = "TEXT" })).ErrorCode);
-        Assert.Equal("CF_PII_NOT_ALLOWED", (await admin.Post(Defs, new { entityType = "CUSTOMER", fieldCode = "NH_KHACH", label = "Số tài khoản ngân hàng",
+        Assert.Equal("CF_PII_NOT_ALLOWED", (await admin.Post(Defs, new { entityType = "CUSTOMER", processingPurpose = "Kiểm thử", fieldCode = "NH_KHACH", label = "Số tài khoản ngân hàng",
             dataType = "TEXT" })).ErrorCode);
-        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "MA_LO", label = "Mã lô",
+        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "MA_LO", label = "Mã lô",
             dataType = "TEXT", validationPreset = "(a+)+$" })).ErrorCode);   // no free regex
-        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "INVOICE", fieldCode = "X", label = "X", dataType = "TEXT" })).ErrorCode);
-        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "1BAD", label = "X", dataType = "TEXT" })).ErrorCode);
-        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "KHONG_LUA_CHON", label = "X",
+        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "INVOICE", processingPurpose = "Kiểm thử", fieldCode = "X", label = "X", dataType = "TEXT" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "1BAD", label = "X", dataType = "TEXT" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "KHONG_LUA_CHON", label = "X",
             dataType = "SELECT" })).ErrorCode);
-        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "CUSTOMER", fieldCode = "THEO_DU_AN", label = "X", dataType = "TEXT",
+        Assert.Equal("VALIDATION_ERROR", (await admin.Post(Defs, new { entityType = "CUSTOMER", processingPurpose = "Kiểm thử", fieldCode = "THEO_DU_AN", label = "X", dataType = "TEXT",
             scopeProjectIds = new[] { project } })).ErrorCode);   // customers have no project scope
 
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "DIEN_TICH_SAN_VUON", label = "Diện tích sân vườn (m²)",
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "DIEN_TICH_SAN_VUON", label = "Diện tích sân vườn (m²)",
             dataType = "NUMBER", decimals = 1, minValue = 0, maxValue = 500 }), Created);
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "EMAIL_BQL", label = "E-mail ban quản lý", dataType = "TEXT",
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "EMAIL_BQL", label = "E-mail ban quản lý", dataType = "TEXT",
             validationPreset = "EMAIL" }), Created);
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "GIA_SAN_NOI_BO", label = "Giá sàn nội bộ", dataType = "MONEY",
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "GIA_SAN_NOI_BO", label = "Giá sàn nội bộ", dataType = "MONEY",
             isSensitive = true }), Created);
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "CO_HO_BOI", label = "Có hồ bơi riêng", dataType = "BOOLEAN",
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "CO_HO_BOI", label = "Có hồ bơi riêng", dataType = "BOOLEAN",
             scopePropertyTypeIds = new[] { villa } }), Created);
         var immutable = await admin.Put($"{Defs}/{fHuong.Id}", new { fieldCode = "HUONG_KHAC", label = "Hướng", dataType = "SELECT",
             options = new[] { new { code = "DONG_NAM", label = "Đông Nam" } }, rowVersion = Rv(fHuong) });
@@ -214,7 +214,7 @@ public sealed class CustomFieldTests(SqlFixture db)
             rowVersion = email.GetProperty("rowVersion").GetString() }), Ok);
 
         // ------------------------------------------------------------------ required fields, deactivation, reorder
-        var req = await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", fieldCode = "NGAY_KHAO_SAT", label = "Ngày khảo sát",
+        var req = await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldCode = "NGAY_KHAO_SAT", label = "Ngày khảo sát",
             dataType = "DATE", isRequired = true, scopePropertyTypeIds = new[] { apt } }), Created);
         var missing = await pm.Put(Values("PROPERTY", p1), new { values = new { DIEN_TICH_SAN_VUON = 14 } });
         Assert.Equal("VALIDATION_ERROR", missing.ErrorCode);
@@ -230,12 +230,12 @@ public sealed class CustomFieldTests(SqlFixture db)
 
         var all = (await TenantScenario.Ok(admin.Get($"{Defs}?entityType=PROPERTY&includeInactive=true"), Ok)).Data.EnumerateArray()
             .Select(d => d.GetProperty("id").GetInt64()).Reverse().ToArray();
-        var reordered = await TenantScenario.Ok(admin.Post($"{Defs}/reorder", new { entityType = "PROPERTY", fieldIds = all }), Ok);
+        var reordered = await TenantScenario.Ok(admin.Post($"{Defs}/reorder", new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldIds = all }), Ok);
         Assert.Equal(all, reordered.Data.EnumerateArray().Select(d => d.GetProperty("id").GetInt64()).ToArray());
-        Assert.Equal("FORBIDDEN", (await pm.Post($"{Defs}/reorder", new { entityType = "PROPERTY", fieldIds = all })).ErrorCode);
+        Assert.Equal("FORBIDDEN", (await pm.Post($"{Defs}/reorder", new { entityType = "PROPERTY", processingPurpose = "Kiểm thử", fieldIds = all })).ErrorCode);
 
         // Project entity: same framework through the project module's adapter.
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROJECT", fieldCode = "CHU_DAU_TU_THU_CAP", label = "Chủ đầu tư thứ cấp",
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROJECT", processingPurpose = "Kiểm thử", fieldCode = "CHU_DAU_TU_THU_CAP", label = "Chủ đầu tư thứ cấp",
             dataType = "TEXT", maxLength = 200 }), Created);
         var pv = await TenantScenario.Ok(pm.Put(Values("PROJECT", project), new { values = new { CHU_DAU_TU_THU_CAP = "Công ty ABC" } }), Ok);
         Assert.Equal("Công ty ABC", Field(pv, "CHU_DAU_TU_THU_CAP").GetProperty("value").GetString());
@@ -285,7 +285,7 @@ public sealed class CustomFieldTests(SqlFixture db)
         var rule = await TenantScenario.Ok(maker.Post("/api/v1/core/rules/versions", new { ruleCode = "CRM_CONSENT_PURPOSES",
             scopeLegalEntityId = t.LegalEntityId, value = new { policyVersion = "2026.1", purposes = new object[]
                 { new { code = "CONTRACT", name = "Hợp đồng", requiredFor = new[] { "CUSTOMER_CREATE" } } } },
-            legalReference = "Nghị định 13/2023/NĐ-CP (test)", effectiveFrom = today }), Created);
+            legalReference = "Luật BVDLCN 91/2025/QH15, Nghị định 356/2025/NĐ-CP (test)", effectiveFrom = today }), Created);
         await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{rule.Id}/submit"), Ok);
         await TenantScenario.Ok(approver.Post($"/api/v1/core/rules/versions/{rule.Id}/approve"), Ok);
         async Task<long> CustomerAsync(string name, string phone) =>
@@ -295,13 +295,13 @@ public sealed class CustomFieldTests(SqlFixture db)
         var c1 = await CustomerAsync("Trần Văn Một", "0912000001");
         var c2 = await CustomerAsync("Lê Thị Hai", "0912000002");
 
-        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", fieldCode = "NGHE_NGHIEP", label = "Nghề nghiệp", dataType = "SELECT",
+        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", processingPurpose = "Kiểm thử", fieldCode = "NGHE_NGHIEP", label = "Nghề nghiệp", dataType = "SELECT",
             options = new[] { new { code = "BAC_SI", label = "Bác sĩ" }, new { code = "KINH_DOANH", label = "Kinh doanh" } } }), Created);
-        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", fieldCode = "THU_NHAP_DU_KIEN", label = "Thu nhập dự kiến / tháng",
+        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", processingPurpose = "Kiểm thử", fieldCode = "THU_NHAP_DU_KIEN", label = "Thu nhập dự kiến / tháng",
             dataType = "MONEY", minValue = 0 }), Created);
-        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", fieldCode = "NGUON_VON", label = "Nguồn vốn", dataType = "MULTI_SELECT",
+        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", processingPurpose = "Kiểm thử", fieldCode = "NGUON_VON", label = "Nguồn vốn", dataType = "MULTI_SELECT",
             options = new[] { new { code = "TU_CO", label = "Tự có" }, new { code = "VAY_NH", label = "Vay ngân hàng" } } }), Created);
-        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", fieldCode = "NV_CHAM_SOC", label = "Nhân viên chăm sóc", dataType = "USER" }),
+        await TenantScenario.Ok(t.Admin.Post(Defs, new { entityType = "CUSTOMER", processingPurpose = "Kiểm thử", fieldCode = "NV_CHAM_SOC", label = "Nhân viên chăm sóc", dataType = "USER" }),
             Created);
 
         Assert.Equal("VALIDATION_ERROR", (await sales.Put(Values("CUSTOMER", c1), new { values = new { THU_NHAP_DU_KIEN = -1 } })).ErrorCode);

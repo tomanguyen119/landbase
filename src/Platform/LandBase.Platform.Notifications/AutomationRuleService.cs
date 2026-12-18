@@ -447,3 +447,40 @@ internal sealed class OutboxRow
 
     public OutboxEnvelope ToEnvelope() => new(EventId, EventType, EventVersion, TenantId, LegalEntityId, PayloadJson, CorrelationId, OccurredAt);
 }
+
+/// <summary>
+/// Tenant sending limits of automated customer messages (ADR-096, BQ-174): quiet hours and the hourly cap, always inside the hard bounds of
+/// <see cref="AutomationSendingSettings"/>. View: automation.rule.view; change: automation.rule.activate (the approver role – changing when
+/// customers may be messaged is as sensitive as activating a rule). Audited by the setting store.
+/// </summary>
+public sealed class AutomationSendingSettingsService(IPermissionChecker permissions, ITenantSettings settings)
+{
+    public sealed record Dto(int QuietFromHour, int QuietUntilHour, int MaxMessagesPerHour, bool AllowServiceInQuietHours, bool IsDefault,
+        int QuietFromMin, int QuietFromMax, int QuietUntilMin, int QuietUntilMax, int MaxPerHourMin, int MaxPerHourMax);
+
+    public sealed record Request(int? QuietFromHour, int? QuietUntilHour, int? MaxMessagesPerHour, bool? AllowServiceInQuietHours);
+
+    public async Task<Dto> GetAsync(CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.AutomationRuleView);
+        var json = await settings.GetAsync(TenantSettingKeys.AutomationSending, ct);
+        return ToDto(AutomationSendingSettings.Read(json), json is null);
+    }
+
+    public async Task<Dto> SaveAsync(Request r, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.AutomationRuleActivate);
+        var d = AutomationSendingSettings.Default;
+        var s = new AutomationSendingSettings(r.QuietFromHour ?? d.QuietFromHour, r.QuietUntilHour ?? d.QuietUntilHour,
+            r.MaxMessagesPerHour ?? d.MaxMessagesPerHour, r.AllowServiceInQuietHours ?? d.AllowServiceInQuietHours);
+        if (s.Problems() is { Count: > 0 } errors) throw ValidationException.For("settings", string.Join(" ", errors));
+        await settings.SetAsync(TenantSettingKeys.AutomationSending,
+            System.Text.Json.JsonSerializer.Serialize(s, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)), ct);
+        return ToDto(s, false);
+    }
+
+    private static Dto ToDto(AutomationSendingSettings s, bool isDefault) => new(s.QuietFromHour, s.QuietUntilHour, s.MaxMessagesPerHour,
+        s.AllowServiceInQuietHours, isDefault, AutomationSendingSettings.QuietFromMin, AutomationSendingSettings.QuietFromMax,
+        AutomationSendingSettings.QuietUntilMin, AutomationSendingSettings.QuietUntilMax, AutomationSendingSettings.MaxPerHourMin,
+        AutomationSendingSettings.MaxPerHourMax);
+}

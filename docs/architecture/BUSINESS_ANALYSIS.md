@@ -149,7 +149,7 @@ Chiến dịch, kênh (Facebook, Zalo, Google, website, sự kiện, đại lý)
   quyền sở hữu – người nước ngoài), địa chỉ thường trú/liên hệ, người đồng sở hữu, người đại diện, người được ủy quyền.
 - Lead → Opportunity → Customer; **chống trùng** theo SĐT chuẩn hóa / CCCD / email (quy tắc ưu tiên – BQ-30, đây là
   nguồn tranh chấp hoa hồng giữa sàn); chấm điểm lead; lịch chăm sóc; lịch sử tương tác.
-- **Đồng ý xử lý dữ liệu cá nhân** (Nghị định 13/2023/NĐ-CP và Luật Bảo vệ dữ liệu cá nhân 2025 – BQ-31): lưu bằng
+- **Đồng ý xử lý dữ liệu cá nhân** (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, hiệu lực 01/01/2026, thay Nghị định 13/2023/NĐ-CP; xử phạt theo Nghị định 330/2026/NĐ-CP – BQ-31, ADR-096): lưu bằng
   chứng đồng ý, mục đích, rút đồng ý.
 
 ### 3.9. Sales Management (M09) – ❌

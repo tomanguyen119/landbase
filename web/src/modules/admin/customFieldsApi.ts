@@ -14,6 +14,8 @@ export type DefinitionDraft = {
   fieldCode: string; label: string; dataType: CustomFieldType; isRequired: boolean; isSensitive: boolean; isActive: boolean; decimals: string;
   minValue: string; maxValue: string; maxLength: string; validationPreset: string; defaultValue: string; helpText: string; groupName: string;
   scopeProjectIds: string; scopePropertyTypeIds: string; options: OptionDraft[];
+  /** ADR-096 (BQ-172): purpose of processing (required), lock after the contract is signed. The classification follows isSensitive. */
+  processingPurpose: string; lockAfterSign: boolean;
 };
 
 export const useCustomFieldMeta = () =>
@@ -50,6 +52,7 @@ export function emptyDraft(): DefinitionDraft {
   return {
     fieldCode: '', label: '', dataType: 'TEXT', isRequired: false, isSensitive: false, isActive: true, decimals: '', minValue: '', maxValue: '', maxLength: '',
     validationPreset: '', defaultValue: '', helpText: '', groupName: '', scopeProjectIds: '', scopePropertyTypeIds: '', options: [],
+    processingPurpose: '', lockAfterSign: true,
   };
 }
 
@@ -60,6 +63,7 @@ export function toDraft(d: CustomFieldDefinition): DefinitionDraft {
     defaultValue: defaultText(d.defaultValue), helpText: d.helpText ?? '', groupName: d.groupName ?? '',
     scopeProjectIds: d.scopeProjectIds.join(', '), scopePropertyTypeIds: d.scopePropertyTypeIds.join(', '),
     options: d.options.map((o) => ({ code: o.code, label: o.label, isActive: o.isActive, usageCount: o.usageCount, isNew: false })),
+    processingPurpose: d.processingPurpose ?? '', lockAfterSign: d.lockAfterSign ?? true,
   };
 }
 
@@ -88,6 +92,7 @@ export function toBody(entityType: CustomFieldEntityType, d: DefinitionDraft, ro
     defaultValue, helpText: d.helpText.trim() || null, groupName: d.groupName.trim() || null,
     scopeProjectIds: ids(d.scopeProjectIds), scopePropertyTypeIds: ids(d.scopePropertyTypeIds),
     options: hasOptions ? d.options.map((o) => ({ code: o.code.trim().toUpperCase(), label: o.label.trim(), isActive: o.isActive })) : null,
+    dataClassification: d.isSensitive ? 'NHAY_CAM' : 'THONG_THUONG', processingPurpose: d.processingPurpose.trim() || null, lockAfterSign: d.lockAfterSign,
     rowVersion,
   };
 }

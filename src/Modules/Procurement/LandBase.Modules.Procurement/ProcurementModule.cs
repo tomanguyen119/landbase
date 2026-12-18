@@ -14,6 +14,10 @@ public static class ProcurementModule
     [
         new(ProcurementPermissions.SupplierView, Code, "Xem nhà cung cấp"),
         new(ProcurementPermissions.SupplierManage, Code, "Thêm / sửa / chặn nhà cung cấp", PermissionRisk.Sensitive),
+        new(ProcurementPermissions.SupplierBankRequest, Code, "Đề nghị đổi tài khoản ngân hàng của nhà cung cấp (chờ người khác duyệt)", PermissionRisk.Sensitive),
+        new(ProcurementPermissions.SupplierBankApprove, Code,
+            "Duyệt đổi tài khoản ngân hàng nhà cung cấp (không phải người đề nghị, không phải người tạo tài khoản cổng của nhà cung cấp đó)",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(ProcurementPermissions.RequestView, Code, "Xem đề nghị mua, đơn mua hàng, phiếu nhận hàng của dự án"),
         new(ProcurementPermissions.RequestCreate, Code, "Lập, trình, hủy đề nghị mua", PermissionRisk.Sensitive),
         new(ProcurementPermissions.RequestApprove, Code, "Duyệt đề nghị mua (không phải người lập)", PermissionRisk.Critical, HumanOnly: true),
@@ -34,6 +38,7 @@ public static class ProcurementModule
     public static IServiceCollection AddProcurementModule(this IServiceCollection services)
     {
         services.AddScoped<SupplierService>();
+        services.AddScoped<SupplierBankChangeService>();
         services.AddScoped<PurchaseService>();
         services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, GoodsReceiptPostingSource>();
         services.AddScoped<IAiTool, OrderListTool>();

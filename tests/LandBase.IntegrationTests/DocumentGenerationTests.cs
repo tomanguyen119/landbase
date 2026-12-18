@@ -94,7 +94,7 @@ public sealed partial class SalesTests
         var unknownList = unknown.Body.GetProperty("error").GetProperty("details").GetProperty("fields").EnumerateArray().Select(x => x.GetString()).ToList();
         Assert.Contains("buyer.salary", unknownList);
         Assert.Contains("#rows", unknownList);
-        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/custom-fields/definitions", new { entityType = "CONTRACT", fieldCode = "HOA_HONG_NOI_BO",
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/custom-fields/definitions", new { entityType = "CONTRACT", processingPurpose = "Kiểm thử", fieldCode = "HOA_HONG_NOI_BO",
             label = "Hoa hồng nội bộ", dataType = "MONEY", isSensitive = true }), Created);
         var sensitive = await UploadTemplate(legal, "TTDC-S", "mau.docx", MergeDocx([.. body, "{{cf.HOA_HONG_NOI_BO}}"]));
         Assert.Equal("DOCGEN_SENSITIVE_FIELD", sensitive.ErrorCode);
@@ -238,6 +238,24 @@ public sealed partial class SalesTests
         Assert.Contains("Căn A-1201 – Nguyễn Văn An", noticeText);
         Assert.Contains($"Thời hạn: {VnDate(installment.GetProperty("dueDate").GetString())}", noticeText);   // date known ⇒ the date (ADR-089)
         Assert.Equal(before, await Statuses());
+
+        // ------------------------------------------------------------------ ADR-096: sales staff generate payment notices only
+        var noticeRole = await RoleAsync(t, "SALES_NOTICE", "prj.project.view", "sal.transaction.view", "col.schedule.view", "doc.document.view",
+            "doc.paymentnotice.generate");
+        var seller = await UserWithRoleAsync(t, "noticeseller", noticeRole);
+        var sn = await TenantScenario.Ok(seller.Post("/api/v1/ctr/documents/generate", new { documentType = "PAYMENT_NOTICE",
+            recordId = installment.GetProperty("id").GetInt64() }), Created);
+        Assert.Equal("GENERATED", sn.Data.GetProperty("fileKind").GetString());
+        Assert.Equal("FORBIDDEN", (await seller.Post("/api/v1/ctr/documents/generate", new { documentType = "DEPOSIT_AGREEMENT", recordId = tx })).ErrorCode);
+
+        // ------------------------------------------------------------------ ADR-096: amount-in-words variants (tenant default; grammar fixed)
+        var words = await TenantScenario.Ok(legal.Get("/api/v1/ctr/settings/number-words"), Ok);
+        Assert.True(words.Data.GetProperty("isDefault").GetBoolean());
+        Assert.Equal("Một triệu không trăm hai mươi tư nghìn một trăm linh năm đồng", words.Data.GetProperty("sample").GetString());
+        Assert.Equal("FORBIDDEN", (await clerk.Put("/api/v1/ctr/settings/number-words", new { zero = "lẻ", thousand = "ngàn", fourAfterTens = "bốn" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await legal.Put("/api/v1/ctr/settings/number-words", new { zero = "le", thousand = "ngàn", fourAfterTens = "bốn" })).ErrorCode);
+        var south = await TenantScenario.Ok(legal.Put("/api/v1/ctr/settings/number-words", new { zero = "lẻ", thousand = "ngàn", fourAfterTens = "bốn" }), Ok);
+        Assert.Equal("Một triệu không trăm hai mươi bốn ngàn một trăm lẻ năm đồng", south.Data.GetProperty("sample").GetString());
 
         // ------------------------------------------------------------------ another tenant sees nothing
         var other = await TenantScenario.CreateAsync(db, Api);

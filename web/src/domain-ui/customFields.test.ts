@@ -47,4 +47,8 @@ describe('custom field drafts', () => {
       { code: '', value: 'ignored', min: '', max: '' },
     ])).toEqual({ 'cf.HUONG': 'DONG_NAM', 'cf.DIEN_TICH.min': '10', 'cf.DIEN_TICH.max': '20' });
   });
+
+  it('asks for records without a value ("Chưa nhập") instead of a value', () => {
+    expect(filterParams([{ code: 'NGAN_HANG', value: 'VCB', min: '', max: '', empty: true }])).toEqual({ 'cf.NGAN_HANG.empty': 'true' });
+  });
 });

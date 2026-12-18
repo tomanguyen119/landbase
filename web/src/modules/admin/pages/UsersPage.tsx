@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { toScope, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useResetPassword, useRoles, useUsers, type User } from '../api';
+import { toScope, usePortalAccountReview, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useResetPassword, useRoles, useUsers, type User } from '../api';
 import { inputCls, th } from './shared';
 
 /** Users of the tenant (M20): create internal users, lock / unlock, assign roles with a scope. Critical roles go through approval. */
@@ -71,6 +71,7 @@ export function UsersPage() {
         </form>
       </Dialog>
       {sel && <AssignmentsDialog user={sel} onClose={() => setSel(null)} />}
+      <PortalReviewCard />
     </>
   );
 }
@@ -112,5 +113,41 @@ function AssignmentsDialog({ user, onClose }: { user: User; onClose: () => void 
         <Button variant="primary" type="submit" disabled={!f.roleId || (!f.all && f.le.length === 0)} loading={assign.isPending}>{t('admin.assign')}</Button>
       </form>
     </Dialog>
+  );
+}
+
+/** ADR-096 (BQ-181): periodic review of portal accounts – idle accounts first, with who opened them; lock the ones no longer needed above. */
+function PortalReviewCard() {
+  const { t } = useTranslation();
+  const can = useCan('core.user.view');
+  const [type, setType] = useState('');
+  const [open, setOpen] = useState(false);
+  const q = usePortalAccountReview(can && open, type || undefined);
+  if (!can) return null;
+  return (
+    <Card title={t('admin.portalReview.title')} className="mt-4">
+      <p className="mb-2 text-xs text-ink-muted">{t('admin.portalReview.hint')}</p>
+      <div className="mb-2 flex gap-2">
+        <select className={inputCls} aria-label={t('admin.type')} value={type} onChange={(e) => setType(e.target.value)}>
+          <option value="">{t('admin.portalReview.allTypes')}</option>
+          {['CUSTOMER', 'AGENCY', 'VENDOR'].map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+        {!open && <Button onClick={() => setOpen(true)}>{t('admin.portalReview.load')}</Button>}
+      </div>
+      {open && (q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
+        <table className="w-full text-sm">
+          <thead><tr className={th}><th>{t('auth.username')}</th><th>{t('admin.name')}</th><th>{t('admin.type')}</th><th>{t('admin.portalReview.owner')}</th>
+            <th>{t('admin.portalReview.createdBy')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.portalReview.idleDays')}</th></tr></thead>
+          <tbody>{q.data.map((u) => (
+            <tr key={u.id} className="border-t border-line">
+              <td className="font-mono">{u.userName}</td><td>{u.fullName}</td><td>{u.userType}</td><td>#{u.partnerId ?? u.customerId ?? '–'}</td>
+              <td>{u.createdByName ?? (u.createdBy ? `#${u.createdBy}` : '–')} · {formatDate(u.createdAt)}</td>
+              <td>{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : t('admin.portalReview.never')}</td>
+              <td>{u.isLocked ? t('admin.locked') : u.daysSinceLastLogin ?? '–'}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ))}
+    </Card>
   );
 }

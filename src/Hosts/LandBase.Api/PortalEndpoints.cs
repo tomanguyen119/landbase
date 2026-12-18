@@ -22,6 +22,9 @@ internal static class PortalEndpoints
 {
     public static void Map(WebApplication app)
     {
+        // ADR-096 (BQ-181): periodic review of portal accounts (creator, last sign-in) – core.user.view.
+        app.MapGet("/api/v1/core/portal-users/review", async (string? userType, HttpContext http, UserAdministration users) =>
+            Envelope.Ok(http, await users.PortalAccountReviewAsync(userType, http.RequestAborted)));
         app.MapPost("/api/v1/core/portal-users", async (CreatePortalUserRequest body, HttpContext http, UserAdministration users, ICustomerDirectory customers,
             IAgencyDirectory agencies, ISupplierDirectory suppliers, ICurrentUser me, IServiceScopeFactory scopes) =>
         {

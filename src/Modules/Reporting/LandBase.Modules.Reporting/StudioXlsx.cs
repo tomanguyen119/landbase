@@ -19,9 +19,9 @@ internal static class StudioXlsx
     // Cell style indexes (order of CellFormats below).
     internal const uint Default = 0, Header = 1, Money = 2, Number = 3, Date = 4, Percent = 5, QuotedText = 6, Integer = 7;
 
-    public static byte[] Write(string title, StudioResultDto result)
+    public static byte[] Write(string title, StudioResultDto result, bool withCodes = false)
     {
-        var (headers, rows) = StudioService.Tabulate(result);
+        var (headers, rows) = StudioService.Tabulate(result, withCodes);
         using var stream = new MemoryStream();
         using (var doc = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook))
         {

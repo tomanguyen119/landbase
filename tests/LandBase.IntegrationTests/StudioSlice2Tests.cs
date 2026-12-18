@@ -111,6 +111,16 @@ public sealed class StudioSlice2Tests(SqlFixture db)
                 INSERT sal.[Transaction] (TenantId, LegalEntityId, TransactionNo, ProjectId, SubdivisionId, PropertyId, PrimaryCustomerId, SalesChannel,
                     AgencyPartnerId, SalesUserId, Status, IsActive, StatusChangedAt)
                     SELECT @t, @le, 'GD4', @p2, @sub2, id, @cust, 'AGENCY', @agy, @maker, 'CONTRACT_SIGNED', 1, SYSUTCDATETIME() FROM @props WHERE n = 4;
+                SET @tx4 = SCOPE_IDENTITY();
+                SELECT @tx3 = Id FROM sal.[Transaction] WHERE TransactionNo = 'GD3';
+                -- ADR-096: agency sales count status events; GD5 was deposited then cancelled (-1 in the cancel period)
+                INSERT sal.[Transaction] (TenantId, LegalEntityId, TransactionNo, ProjectId, SubdivisionId, PropertyId, PrimaryCustomerId, SalesChannel,
+                    AgencyPartnerId, SalesUserId, Status, IsActive, CloseReason, StatusChangedAt)
+                    SELECT @t, @le, 'GD5', @p2, @sub2, id, @cust, 'AGENCY', @agy, @maker, 'CANCELLED', 0, N'Khách hủy', SYSUTCDATETIME() FROM @props WHERE n = 4;
+                DECLARE @tx5 bigint = SCOPE_IDENTITY();
+                INSERT sal.TransactionStatusHistory (TenantId, TransactionId, FromStatus, ToStatus)
+                VALUES (@t, @tx3, 'BOOKED', 'DEPOSITED'), (@t, @tx4, 'BOOKED', 'DEPOSITED'), (@t, @tx4, 'DEPOSITED', 'CONTRACT_SIGNED'),
+                       (@t, @tx5, 'BOOKED', 'DEPOSITED'), (@t, @tx5, 'DEPOSITED', 'CANCELLED');
 
                 -- installments: P1 not due / 10 / 45 / 100 days past due; P2 70 days past due
                 INSERT col.PaymentSchedule (TenantId, LegalEntityId, ScheduleNo, TransactionId, ProjectId, SubdivisionId, SalesUserId, ScheduleKind, TotalAmount)
@@ -207,9 +217,9 @@ public sealed class StudioSlice2Tests(SqlFixture db)
 
         // ------------------------------------------------------------------ receivable aging buckets (today in Vietnam time)
         var aging = new { dataset = "RECEIVABLE_AGING", dimensions = new[] { "AgingBucket" }, measures = new[] { new { column = "OutstandingAmount", agg = "sum" } } };
-        Assert.Equal(new Dictionary<string, decimal?> { ["D0_30"] = 200, ["D31_60"] = 300, ["D61_90"] = 500, ["D90_PLUS"] = 400, ["NOT_DUE"] = 100 },
+        Assert.Equal(new Dictionary<string, decimal?> { ["D0_30"] = 200, ["D31_60"] = 300, ["D61_90"] = 500, ["D91_180"] = 400, ["NOT_DUE"] = 100 },
             Map(await Query(analyst, aging)));
-        Assert.Equal(new Dictionary<string, decimal?> { ["D0_30"] = 200, ["D31_60"] = 300, ["D90_PLUS"] = 400, ["NOT_DUE"] = 100 },
+        Assert.Equal(new Dictionary<string, decimal?> { ["D0_30"] = 200, ["D31_60"] = 300, ["D91_180"] = 400, ["NOT_DUE"] = 100 },
             Map(await Query(scoped, aging)));
 
         // ------------------------------------------------------------------ purchase orders and commitments
@@ -259,7 +269,11 @@ public sealed class StudioSlice2Tests(SqlFixture db)
         var agency = new { dataset = "AGENCY_SALES", dimensions = new[] { "PartnerName" },
             measures = new[] { new { column = "Id", agg = "count" }, new { column = "DepositedCount", agg = "sum" }, new { column = "SignedCount", agg = "sum" } } };
         var a = await Query(analyst, agency);
-        Assert.Equal((2m, 2m, 1m), (Map(a)["Đại lý Ánh Dương"]!.Value, Map(a, 2)["Đại lý Ánh Dương"]!.Value, Map(a, 3)["Đại lý Ánh Dương"]!.Value));
+        // 5 events (GD3 deposit, GD4 deposit + signing, GD5 deposit + cancel): net 2 deposits (the cancel is -1), 1 signing
+        Assert.Equal((5m, 2m, 1m), (Map(a)["Đại lý Ánh Dương"]!.Value, Map(a, 2)["Đại lý Ánh Dương"]!.Value, Map(a, 3)["Đại lý Ánh Dương"]!.Value));
+        var cancels = await Query(analyst, new { dataset = "AGENCY_SALES", dimensions = new[] { "EventType" },
+            measures = new[] { new { column = "DepositedCount", agg = "sum" } } });
+        Assert.Equal(-1m, Map(cancels)["CANCELLED"]);
         Assert.Equal(1m, Map(await Query(scoped, agency))["Đại lý Ánh Dương"]);
         // block / tower names come with the result (ids alone mean nothing on screen); a scoped user only gets the names of their project's blocks
         var bySub = new { dataset = "AGENCY_SALES", dimensions = new[] { "SubdivisionId" }, measures = new[] { new { column = "Id", agg = "count" } } };
@@ -269,7 +283,7 @@ public sealed class StudioSlice2Tests(SqlFixture db)
             .Select(p => p.Value.GetString()));
         var top = await Query(analyst, new { dataset = "RECEIVABLE_AGING", dimensions = new[] { "AgingBucket" },
             measures = new[] { new { column = "OutstandingAmount", agg = "sum" } }, top = new { key = "sum_OutstandingAmount", n = 2 } });
-        Assert.Equal(["D61_90", "D90_PLUS"], top.Data.GetProperty("rows").EnumerateArray().Select(r => r[0].GetString()));
+        Assert.Equal(["D61_90", "D91_180"], top.Data.GetProperty("rows").EnumerateArray().Select(r => r[0].GetString()));
         Assert.False(top.Data.GetProperty("truncated").GetBoolean());
 
         // ------------------------------------------------------------------ handover items: no data yet, but the scoped query runs

@@ -10,6 +10,8 @@ internal static class DashboardEndpoints
         var g = app.MapGroup("/api/v1/rpt/dashboards");
         g.MapGet("", async (HttpContext http, DynamicDashboardService svc) => Envelope.Ok(http, await svc.ListAsync(http.RequestAborted)));
         g.MapGet("/templates", (HttpContext http, DynamicDashboardService svc) => Envelope.Ok(http, svc.Templates()));
+        // ADR-096: roles and departments a dashboard can be shared with (people come from /core/user-directory).
+        g.MapGet("/share-targets", async (HttpContext http, DynamicDashboardService svc) => Envelope.Ok(http, await svc.ShareTargetsAsync(http.RequestAborted)));
         g.MapGet("/home", async (HttpContext http, DynamicDashboardService svc) =>
             Envelope.Ok(http, new { dashboardId = await svc.HomeAsync(http.RequestAborted) }));
         g.MapPut("/home", async (DashboardHomeRequest body, HttpContext http, DynamicDashboardService svc) =>
@@ -43,9 +45,9 @@ internal static class DashboardEndpoints
                 long? legalEntityId, HttpContext http, DynamicDashboardService svc) =>
             Envelope.Ok(http, await svc.DataAsync(id, widgetId, new DashboardFilter(from, to, projectId, legalEntityId), http.RequestAborted)));
         g.MapGet("/{id:long}/widgets/{widgetId:long}/export.csv", async (long id, long widgetId, DateOnly? from, DateOnly? to, long? projectId,
-            long? legalEntityId, HttpContext http, DynamicDashboardService svc) =>
+            long? legalEntityId, bool? withCodes, HttpContext http, DynamicDashboardService svc) =>
         {
-            var f = await svc.ExportCsvAsync(id, widgetId, new DashboardFilter(from, to, projectId, legalEntityId), http.RequestAborted);
+            var f = await svc.ExportCsvAsync(id, widgetId, new DashboardFilter(from, to, projectId, legalEntityId), http.RequestAborted, withCodes == true);
             return Results.File(f.Content, "text/csv; charset=utf-8", f.FileName);
         });
     }

@@ -23,6 +23,8 @@ internal sealed class ContractCustomFieldAccess(ContractService contracts, IPerm
         var canEdit = permissions.Has(ContractPermissions.ContractCreate)
                       && (await access.ForPermissionAsync(ContractPermissions.ContractCreate, ct)).Allows(c.ProjectId);
         if (forEdit && !canEdit) throw new NotFoundException("Hợp đồng", entityId);
-        return new CustomFieldEntityContext(ContractService.Entity, c.LegalEntityId, c.ProjectId, null, canEdit);
+        // ADR-096 (BQ-172): once signed, fields merged into the contract text (LockAfterSign) are locked; internal-tracking ones stay editable.
+        var signed = c.Status is "SIGNED" or "LIQUIDATED" or "TERMINATED";
+        return new CustomFieldEntityContext(ContractService.Entity, c.LegalEntityId, c.ProjectId, null, canEdit, signed);
     }
 }

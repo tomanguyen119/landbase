@@ -13,6 +13,7 @@ import { useLabels } from '../dashboards/widgets';
 import { useCatalogue } from '../../../platform/catalogue/catalogue';
 import { ScheduleDialog } from './ReportScheduleDialog';
 import { StudioChart } from './StudioChart';
+import { AgingSettingCard } from './AgingSettingCard';
 
 const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
@@ -44,6 +45,7 @@ export function ReportStudioPage() {
   const [opened, setOpened] = useState<SavedReport | null>(null);
   const [saving, setSaving] = useState(false);
   const [exportError, setExportError] = useState<unknown>(null);
+  const [withCodes, setWithCodes] = useState(false);
   const [scheduling, setScheduling] = useState<SavedReport | null>(null);
 
   const list = datasets.data ?? [];
@@ -277,15 +279,19 @@ export function ReportStudioPage() {
                 <EmptyState>{t('reportStudio.noSaved')}</EmptyState>
               ) : (
                 <ul className="flex flex-col gap-2 text-sm">
+                  {canExport && (
+                    <li><label className="flex items-center gap-1 text-xs text-ink-muted">
+                      <input type="checkbox" checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} />{t('reportStudio.exportWithCodes')}</label></li>
+                  )}
                   {saved.data.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
                       <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => open(r)}>{r.name}</button>
                       <span className="text-xs text-ink-muted">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
                         {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
                       <span className="ml-auto flex gap-1">
-                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'csv').catch(setExportError); }}>
+                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'csv', false, withCodes).catch(setExportError); }}>
                           {t('reportStudio.exportCsv')}</Button>}
-                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'xlsx').catch(setExportError); }}>
+                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'xlsx', false, withCodes).catch(setExportError); }}>
                           {t('reportStudio.exportXlsx')}</Button>}
                         {r.isOwner && manage && canExport && <Button onClick={() => setScheduling(r)}>{t('reportStudio.schedule.open')}</Button>}
                         {r.isOwner && manage && <Button onClick={() => {
@@ -336,6 +342,7 @@ export function ReportStudioPage() {
       {saving && query && (
         <SaveDialog current={opened?.isOwner ? opened : null} query={full()!} onClose={() => setSaving(false)} onSaved={(r) => { setOpened(r); setSaving(false); }} />
       )}
+      <AgingSettingCard />
     </>
   );
 }

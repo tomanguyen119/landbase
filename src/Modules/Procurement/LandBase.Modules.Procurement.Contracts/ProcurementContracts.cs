@@ -5,6 +5,10 @@ public static class ProcurementPermissions
 {
     public const string SupplierView = "pur.supplier.view";
     public const string SupplierManage = "pur.supplier.manage";
+    /// <summary>ADR-096: propose new bank details of a supplier (they apply only once another person approves).</summary>
+    public const string SupplierBankRequest = "pur.supplier.bank.request";
+    /// <summary>ADR-096: approve / reject a supplier bank change – never the requester nor anyone who created a portal account of that supplier.</summary>
+    public const string SupplierBankApprove = "pur.supplier.bank.approve";
     /// <summary>See purchase requests, orders and receipts of the projects in scope.</summary>
     public const string RequestView = "pur.request.view";
     public const string RequestCreate = "pur.request.create";

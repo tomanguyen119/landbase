@@ -18,6 +18,8 @@ export const CATALOGUES = {
   customerSegment: 'CRM_CUSTOMER_SEGMENT',
   /** ADR-088: why a lead / opportunity was lost (2 levels). */
   lostReason: 'CRM_LOST_REASON',
+  /** ADR-096 (BQ-180): why a lead is unqualified (mandatory when closing as UNQUALIFIED). */
+  unqualifiedReason: 'CRM_LEAD_UNQUALIFIED_REASON',
   /** ADR-088: customer tags (colour chips). */
   customerTag: 'CRM_CUSTOMER_TAG',
   ticketCategory: 'CS_TICKET_CATEGORY',

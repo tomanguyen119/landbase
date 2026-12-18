@@ -5,7 +5,9 @@ import { useIdempotentMutation } from '../../platform/http/idempotency';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Supplier = { id: number; legalEntityId: number; supplierCode: string; supplierName: string; taxCode: string | null; address: string | null; contactName: string | null;
-  contactPhone: string | null; email: string | null; note: string | null; status: string; statusReason: string | null; rowVersion: string };
+  contactPhone: string | null; email: string | null; note: string | null; status: string; statusReason: string | null; rowVersion: string;
+  /** ADR-096 (BQ-181): approved bank details; the number is always masked here. */
+  bankName?: string | null; bankAccountNoMasked?: string | null; bankAccountName?: string | null; bankChangedAt?: string | null };
 export type Item = { id: number; seq: number; description: string; unit: string; quantity: number; unitPrice: number; amount: number; receivedQuantity: number; costCode?: string | null };
 export type PurchaseRequest = { id: number; requestNo: string; projectId: number; title: string; purpose: string | null; neededBy: string | null;
   estimatedAmount: number; orderedAmount: number; status: string; createdBy: number | null; statusReason: string | null; rowVersion: string; lines: Item[] };
@@ -48,6 +50,19 @@ function usePurMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['pur'] }) });
 }
+/** Bank detail changes of a supplier (ADR-096): proposed by one person, approved by another who did not create the supplier's portal account. */
+export type SupplierBankChange = { id: number; supplierId: number; bankName: string; bankAccountNo: string; bankAccountName: string; reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'; createdBy: number | null; createdAt: string; reviewedBy: number | null; reviewedAt: string | null;
+  reviewReason: string | null };
+export function useSupplierBankChanges(supplierId: number) {
+  const le = useLegalEntityStore((s) => s.current);
+  return useQuery({ queryKey: ['pur', 'suppliers', 'bank-changes', supplierId, le],
+    queryFn: ({ signal }) => http.get<SupplierBankChange[]>(`/pur/suppliers/${supplierId}/bank-changes`, undefined, signal) });
+}
+export const useRequestBankChange = () => usePurMutation((v: { supplierId: number; bankName: string; bankAccountNo: string; bankAccountName: string; reason: string }) =>
+  http.post<SupplierBankChange>(`/pur/suppliers/${v.supplierId}/bank-changes`, v));
+export const useReviewBankChange = () => usePurMutation((v: { id: number; action: 'approve' | 'reject'; reason?: string }) =>
+  http.post<SupplierBankChange>(`/pur/supplier-bank-changes/${v.id}/${v.action}`, v.action === 'reject' ? { reason: v.reason } : {}));
 export const useCreateSupplier = () => usePurMutation((v: Partial<Supplier>) => http.post<Supplier>('/pur/suppliers', v));
 export const useSupplierStatus = () =>
   usePurMutation((v: { id: number; action: 'block' | 'unblock'; rowVersion: string; reason?: string }) =>
