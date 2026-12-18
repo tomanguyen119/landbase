@@ -98,6 +98,13 @@ public sealed class PromotionLedger(IDbSession db, IClock clock) : RepositoryBas
             WHERE QuotationId = @quotationId AND Status = 'RESERVED';
             """, new { quotationId, reason = Short(reason), userId, now = clock.UtcNow });
 
+    /// <summary>The accepted quotation is replaced by another one of the same deal (ADR-090): its reservations, confirmed or not, are given back.</summary>
+    public Task ReleaseReplacedQuotationAsync(long quotationId, string reason, long? userId) =>
+        ExecAsync("""
+            UPDATE sal.PromotionReservation SET Status = 'RELEASED', ReleasedAt = @now, ReleaseReason = @reason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @userId
+            WHERE QuotationId = @quotationId AND Status IN ('RESERVED','CONFIRMED');
+            """, new { quotationId, reason = Short(reason), userId, now = clock.UtcNow });
+
     /// <summary>The transaction is closed (cancelled, swapped out, released, expired): every reservation, confirmed or not, is given back.</summary>
     public Task ReleaseTransactionAsync(long transactionId, string reason, long? userId) =>
         ExecAsync("""

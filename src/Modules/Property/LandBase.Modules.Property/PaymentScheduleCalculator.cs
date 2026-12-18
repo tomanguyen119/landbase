@@ -34,6 +34,36 @@ public static class DueTerms
         _ => "",
     };
 
+    /// <summary>Catalogue (ADR-082) of the tenant's due-term phrases, one item per trigger (BQ-185); placeholders {days}, {date}, {milestone}.</summary>
+    public const string CatalogueType = "PROP_DUE_TERM_TEMPLATE";
+
+    /// <summary>The built-in phrase of each trigger as a template – the seeds of <see cref="CatalogueType"/>.</summary>
+    public static readonly IReadOnlyDictionary<string, string> DefaultTemplates = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["ON_SIGNING"] = "Ngay khi ký Hợp đồng",
+        ["DAYS_AFTER_SIGNING"] = "Trong vòng {days} ngày kể từ ngày ký Hợp đồng",
+        ["FIXED_DATE"] = "Trước ngày {date}",
+        ["MILESTONE"] = "Khi hoàn thành {milestone}",
+        ["ON_HANDOVER"] = "Khi Bên Mua nhận bàn giao căn hộ theo thông báo của Bên Bán",
+        ["ON_CERTIFICATE"] = "Khi Bên Bán thông báo đủ điều kiện cấp Giấy chứng nhận",
+    };
+
+    /// <summary>
+    /// The suggestion in the tenant's words (BQ-185): <paramref name="template"/> is the tenant's phrase for the trigger; blank or unchanged from
+    /// the built-in one ⇒ exactly <see cref="Suggest"/>. {days} = the number of days, {date} = dd/MM/yyyy, {milestone} = the milestone name.
+    /// </summary>
+    public static string Render(string? template, string triggerType, int? daysOffset, DateOnly? fixedDate, string? milestoneName)
+    {
+        if (string.IsNullOrWhiteSpace(template) || (DefaultTemplates.TryGetValue(triggerType, out var d) && template.Trim() == d))
+            return Suggest(triggerType, daysOffset, fixedDate, milestoneName);
+        var text = template.Trim()
+            .Replace("{days}", (daysOffset ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{date}", fixedDate is { } fd ? fd.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) : "ngày cố định",
+                StringComparison.Ordinal)
+            .Replace("{milestone}", string.IsNullOrWhiteSpace(milestoneName) ? "mốc tiến độ" : milestoneName.Trim(), StringComparison.Ordinal);
+        return text.Length > MaxLength ? text[..MaxLength] : text;
+    }
+
     /// <summary>The stored wording of a line, or the suggestion for a line stored before ADR-089.</summary>
     public static string Of(PlanLine l) => string.IsNullOrWhiteSpace(l.DueTermText) ? Suggest(l.TriggerType, l.DaysOffset, l.FixedDate, l.MilestoneCode) : l.DueTermText;
 }

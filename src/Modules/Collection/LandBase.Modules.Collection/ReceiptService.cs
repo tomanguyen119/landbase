@@ -122,7 +122,7 @@ public sealed class ReceiptService(IDbSession db, ICurrentUser me, IPermissionCh
                 SELECT i.Id, i.SourceDepositId, i.AmountDue - i.AmountPaid - i.AmountWaived AS Outstanding
                 FROM col.Installment i JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
                 WHERE s.TransactionId = @TransactionId AND s.IsCurrent = 1 AND s.Status = 'ACTIVE' AND s.IsDeleted = 0 AND i.IsDeleted = 0
-                  AND i.Component = 'DEPOSIT' AND i.Status NOT IN ('PAID','WAIVED','CANCELLED');
+                  AND i.Component = 'DEPOSIT' AND i.Status NOT IN ('PAID','WAIVED','CANCELLED','SUPERSEDED');
                 """, new { v.TransactionId })).ToList();
             var collected = new List<DepositCollectionResult>();
             decimal allocated = 0;
@@ -284,7 +284,7 @@ public sealed class ReceiptService(IDbSession db, ICurrentUser me, IPermissionCh
             SELECT i.Id, i.SeqNo, i.Component, i.DueDate, i.Status, i.AmountDue - i.AmountPaid - i.AmountWaived AS Outstanding
             FROM col.Installment i JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
             WHERE s.TransactionId = @transactionId AND s.IsCurrent = 1 AND s.Status = 'ACTIVE' AND s.IsDeleted = 0 AND i.IsDeleted = 0
-              AND i.Status NOT IN ('PAID','WAIVED','CANCELLED') AND (@withDeposits = 1 OR i.Component <> 'DEPOSIT');
+              AND i.Status NOT IN ('PAID','WAIVED','CANCELLED','SUPERSEDED') AND (@withDeposits = 1 OR i.Component <> 'DEPOSIT');
             """, new { transactionId, withDeposits })).ToList();
 
     public async Task<ReceiptDto> CancelAsync(long id, ReceiptActionRequest r, CancellationToken ct = default)

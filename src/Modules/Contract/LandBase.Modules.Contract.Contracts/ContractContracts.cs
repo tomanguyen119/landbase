@@ -23,6 +23,10 @@ public static class ContractPermissions
     public const string ContractSignRecord = "ctr.contract.sign.record";
     /// <summary>Verify the signed copy against the approved version and make the contract effective – not the recorder; a person, never AI.</summary>
     public const string ContractSignVerify = "ctr.contract.sign.verify";
+    /// <summary>Request a payment method change of a deal after its quotation was accepted (ADR-090): preview, submit, withdraw.</summary>
+    public const string PaymentMethodChangeRequest = "ctr.paymentmethod.change.request";
+    /// <summary>Approve a payment method change (workflow PAYMENT_METHOD_CHANGE) – a person, never AI; not the requester or the deal's sales person.</summary>
+    public const string PaymentMethodChangeApprove = "ctr.paymentmethod.change.approve";
 }
 
 /// <summary>Rule codes of M11 (02 §2.1). No default value.</summary>

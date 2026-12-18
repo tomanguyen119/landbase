@@ -441,14 +441,16 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         throw new RuleNotConfiguredException("SAL_FOREIGN_OWNERSHIP", today);
     }
 
-    internal async Task<TxRow> LoadAsync(long id, string permission, CancellationToken ct, bool forUpdate = false)
+    /// <param name="permission">The permission whose project scope must allow the deal; null = no scope check (the calling module checked its own).</param>
+    internal async Task<TxRow> LoadAsync(long id, string? permission, CancellationToken ct, bool forUpdate = false)
     {
         var t = await FirstAsync<TxRow>($"""
             SELECT Id, TransactionNo, LegalEntityId, ProjectId, SubdivisionId, PropertyId, PrimaryCustomerId, SalesChannel, AgencyPartnerId, SalesUserId,
                    OpportunityId, Status, IsActive, StatusChangedAt, PriceListLineId, AcceptedQuotationId, CloseReason, CreatedAt, RowVersion
             FROM sal.[Transaction] {(forUpdate ? "WITH (UPDLOCK, ROWLOCK)" : "")} WHERE Id = @id AND IsDeleted = 0;
             """, new { id });
-        if (t is null || !(await access.ForPermissionAsync(permission, ct)).Allows(t.ProjectId)) throw new NotFoundException("Giao dịch", id);
+        if (t is null || (permission is not null && !(await access.ForPermissionAsync(permission, ct)).Allows(t.ProjectId)))
+            throw new NotFoundException("Giao dịch", id);
         return t;
     }
 

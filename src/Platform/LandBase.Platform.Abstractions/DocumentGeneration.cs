@@ -15,9 +15,11 @@ public static class GeneratedDocumentTypes
     public const string HandoverMinutes = "HANDOVER_MINUTES";
     /// <summary>Thông báo phạt chậm thanh toán – from a penalty notice (col.PenaltyNotice).</summary>
     public const string LatePenaltyNotice = "LATE_PENALTY_NOTICE";
+    /// <summary>Phụ lục đổi phương thức thanh toán – from an approved payment method change after signing (ctr.PaymentMethodChange, ADR-090).</summary>
+    public const string PaymentMethodAmendment = "PAYMENT_METHOD_AMENDMENT";
 
     public static readonly IReadOnlyList<string> All =
-        [SaleContract, DepositAgreement, PaymentNotice, HandoverNotice, HandoverMinutes, LatePenaltyNotice];
+        [SaleContract, DepositAgreement, PaymentNotice, HandoverNotice, HandoverMinutes, LatePenaltyNotice, PaymentMethodAmendment];
 }
 
 /// <summary>Merge fields of one repeating block row / of the document. Values are typed (string, decimal, int, DateOnly, DateTime, bool) –

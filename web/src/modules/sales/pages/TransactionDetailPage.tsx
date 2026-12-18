@@ -285,7 +285,7 @@ export function TransactionDetailPage() {
       {canViewDeposits && deposits.data && deposits.data.items.length > 0 && (
         <GeneratedDocumentsCard documentType="DEPOSIT_AGREEMENT" recordId={tx.id} className="mt-4" />
       )}
-      <Slot name="sales.transaction.detail" props={{ transactionId: tx.id, isActive: tx.isActive, status: tx.status }} />
+      <Slot name="sales.transaction.detail" props={{ transactionId: tx.id, isActive: tx.isActive, status: tx.status, projectId: tx.projectId }} />
       <ChangeRequestsCard tx={tx} />
       {dialog === 'quote' && <QuotationDialog tx={tx} onClose={() => setDialog(null)} />}
       {dialog === 'deposit' && <DepositDialog tx={tx} onClose={() => setDialog(null)} />}

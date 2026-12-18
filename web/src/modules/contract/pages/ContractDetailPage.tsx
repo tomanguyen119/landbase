@@ -13,6 +13,7 @@ import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
+import { PaymentMethodChangeCard } from './PaymentMethodChange';
 
 /**
  * A sale contract (ADR-020): values from the accepted quotation, versions (file + hashed data snapshot), the latest checks, and the steps the
@@ -121,13 +122,15 @@ export function ContractDetailPage() {
         <ul className="text-sm">
           {c.versions.map((v) => (
             <li key={v.versionNo} className="border-t border-line py-1 first:border-t-0">
-              v{v.versionNo} · {formatDateTime(v.createdAt)} · {t('ctr.version.file')} #{v.documentId} (v{v.documentVersionNo}) · {v.snapshot.templateCode} v
+              v{v.versionNo}{v.versionKind === 'PAYMENT_METHOD_AMENDMENT' && ` · ${t('paymentMethodChange.amendmentVersion')}`} · {formatDateTime(v.createdAt)} · {t('ctr.version.file')} #{v.documentId} (v{v.documentVersionNo}) · {v.snapshot.templateCode} v
               {v.snapshot.templateVersionNo}{v.changeNote && ` · ${v.changeNote}`}
               <div className="font-mono text-xs text-ink-muted" title="SHA-256">{v.contentSha256}</div>
             </li>
           ))}
         </ul>
       </Card>
+      <PaymentMethodChangeCard transactionId={c.transactionId} projectId={c.projectId} isActive={c.status !== 'CANCELLED'}
+        status={c.status === 'SIGNED' ? 'CONTRACT_SIGNED' : c.status === 'CANCELLED' ? undefined : 'CONTRACT_DRAFTING'} />
       <CustomFieldsSection entityType="CONTRACT" entityId={c.id} className="mt-4" />
       <GeneratedDocumentsCard documentType="SALE_CONTRACT" recordId={c.id} className="mt-4" />
       {dialog === 'version' && <VersionDialog c={c} onClose={() => setDialog(null)} />}

@@ -4,7 +4,7 @@ import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
-export type ProjectOption = { id: number; projectCode: string; projectName: string };
+export type ProjectOption = { id: number; projectCode: string; projectName: string; legalEntityId?: number };
 export type SubdivisionOption = { id: number; subdivisionCode: string; subdivisionName: string; salesGateLevel: string };
 
 export type Property = {
@@ -388,4 +388,32 @@ export const useScheduleCheck = () =>
   useMutation({
     mutationFn: (v: { id: number; netPriceExVat: number; vat: number; maintenanceFee: number; depositsPaid: number; signDate: string | null }) =>
       http.post<SchedulePreview>(`/prop/payment-plan-templates/${v.id}/cap-check`, v),
+  });
+
+// ------------------------------------------------------------------------------------------------ BQ-185 / BQ-186 (ADR-090)
+export type DueTermTemplate = { triggerType: string; template: string; defaultTemplate: string; isDefault: boolean; catalogueItemId: number | null;
+  rowVersion: string | null; sortOrder: number };
+export type PaymentMethodSettings = { requirePenaltyPolicy: boolean; ruleVersionNo: number | null; ruleEffectiveFrom: string | null;
+  dueTermTemplates: DueTermTemplate[] };
+export const SETTINGS_RULE_CODE = 'PROP_PAYMENT_METHOD_SETTINGS';
+
+export function usePaymentMethodSettings(projectId: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'payment-method-settings', le, projectId],
+    queryFn: ({ signal }) => http.get<PaymentMethodSettings>('/prop/payment-plan-templates/settings', { projectId: projectId ?? undefined }, signal),
+    enabled: projectId !== null,
+  });
+}
+/** A due-term phrase of the business (catalogue PROP_DUE_TERM_TEMPLATE, ADR-082): relabelled only. */
+export const useSaveDueTermTemplate = () =>
+  usePropMutation((v: { id: number; label: string; sortOrder: number; rowVersion: string }) =>
+    http.put<{ id: number }>(`/core/catalogues/items/${v.id}`, { label: v.label, sortOrder: v.sortOrder, rowVersion: v.rowVersion }));
+/** Proposes PROP_PAYMENT_METHOD_SETTINGS for the legal entity and sends it for approval (maker–checker: someone else approves). */
+export const useProposePaymentMethodSettings = () =>
+  usePropMutation(async (v: { legalEntityId: number; requirePenaltyPolicy: boolean; effectiveFrom: string; changeNote: string }) => {
+    const created = await http.post<{ id: number }>('/core/rules/versions', { ruleCode: SETTINGS_RULE_CODE, scopeLegalEntityId: v.legalEntityId,
+      value: { requirePenaltyPolicy: v.requirePenaltyPolicy }, effectiveFrom: v.effectiveFrom, changeNote: v.changeNote });
+    await http.post(`/core/rules/versions/${created.id}/submit`);
+    return created;
   });

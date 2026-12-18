@@ -30,6 +30,7 @@ public static class DocumentFieldCatalogue
         [GeneratedDocumentTypes.HandoverNotice] = ("Thông báo bàn giao", "Căn bàn giao"),
         [GeneratedDocumentTypes.HandoverMinutes] = ("Biên bản bàn giao", "Căn bàn giao"),
         [GeneratedDocumentTypes.LatePenaltyNotice] = ("Thông báo phạt chậm thanh toán", "Thông báo phạt"),
+        [GeneratedDocumentTypes.PaymentMethodAmendment] = ("Phụ lục đổi phương thức thanh toán", "Đề nghị đổi phương thức thanh toán"),
     };
 
     /// <summary>Custom-field prefixes → entity type.</summary>
@@ -101,6 +102,11 @@ public static class DocumentFieldCatalogue
             D("penalty.periodTo", "Tính đến ngày"), M("penalty.totalAmount", "Tổng tiền phạt")])],
             [new("penaltyLines", "Chi tiết tiền phạt theo đợt", [N("seqNo", "Đợt"), T("installmentName", "Tên đợt"), D("periodFrom", "Từ ngày"),
                 D("periodTo", "Đến ngày"), N("days", "Số ngày chậm"), M("overdueAmount", "Số tiền chậm trả"), M("amount", "Tiền phạt")])]),
+        // ADR-090: the installments block is the amended (current) schedule – money already collected stays on its installments.
+        [GeneratedDocumentTypes.PaymentMethodAmendment] = ([new("change", "Đổi phương thức thanh toán", [T("change.number", "Số đề nghị"),
+            T("change.reason", "Lý do"), D("change.effectiveDate", "Ngày hiệu lực của phụ lục"), T("change.fromMethod", "Phương thức cũ"),
+            T("change.toMethod", "Phương thức mới"), M("change.paidAmount", "Số tiền đã thanh toán (giữ nguyên)"),
+            N("change.contractVersionNo", "Phiên bản hợp đồng của phụ lục")])], []),
     };
 
     private static MergeGroupDto Handover() => new("handover", "Bàn giao", [T("handover.planNo", "Số kế hoạch bàn giao"), T("handover.planName", "Tên đợt bàn giao"),

@@ -9,7 +9,9 @@ import { useCan } from '../../../platform/permissions/useCan';
 import {
   BASIS_TYPES, PLAN_TYPES, TRIGGER_TYPES, useDueTermSuggestion, usePaymentPlan, usePaymentPlanAction, usePaymentPlans, usePenaltyPolicyOptions,
   useProjectOptions, useSavePaymentPlan, useScheduleCheck, type CapCheck, type PaymentPlan, type PlanLine,
+  type DueTermTemplate, usePaymentMethodSettings, useProposePaymentMethodSettings, useSaveDueTermTemplate,
 } from '../api';
+import { DUE_TERM_PLACEHOLDERS, unknownPlaceholders } from '../dueTerms';
 import { StatusBadge } from './SalesPoliciesPage';
 
 const select = 'rounded-md border border-line-strong bg-surface px-1.5 py-1 text-sm';
@@ -546,7 +548,68 @@ export function PaymentPlansPage() {
           <div className="lg:col-span-3">{id === null ? <EmptyState>{t('plan.choose')}</EmptyState> : <PlanDetail key={id} id={id} onVersion={(v) => go({ id: v })} />}</div>
         </div>
       )}
+      {projectId !== null && <SettingsPanel projectId={projectId} legalEntityId={projects.data?.find((p) => p.id === projectId)?.legalEntityId ?? null} />}
       {creating && projectId !== null && <PlanForm projectId={projectId} plan={null} onClose={() => setCreating(false)} />}
     </>
+  );
+}
+
+/**
+ * Settings of each business (ADR-090): whether a payment method must carry a late-penalty policy (BQ-186, rule PROP_PAYMENT_METHOD_SETTINGS –
+ * proposed here, approved by someone else) and the due-term phrases suggested per trigger (BQ-185, catalogue PROP_DUE_TERM_TEMPLATE).
+ */
+function SettingsPanel({ projectId, legalEntityId }: { projectId: number; legalEntityId: number | null }) {
+  const { t } = useTranslation();
+  const settings = usePaymentMethodSettings(projectId);
+  const canRules = useCan('core.rule.manage');
+  const canCatalogue = useCan('core.catalogue.manage');
+  const propose = useProposePaymentMethodSettings();
+  if (settings.isPending) return <Loading />;
+  if (settings.isError) return <ErrorState error={settings.error} />;
+  const s = settings.data;
+  return (
+    <Card className="mt-4" title={t('plan.settings.title')}>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span>{t('plan.settings.requirePenalty')}: <strong>{s.requirePenaltyPolicy ? t('plan.settings.yes') : t('plan.settings.no')}</strong></span>
+        {s.ruleVersionNo !== null && <span className="text-xs text-ink-muted">{t('plan.settings.ruleVersion', { no: s.ruleVersionNo })}</span>}
+        {canRules && legalEntityId !== null && (
+          <Button loading={propose.isPending} onClick={() => propose.mutate({ legalEntityId, requirePenaltyPolicy: !s.requirePenaltyPolicy, effectiveFrom: today(),
+            changeNote: t('plan.settings.changeNote') })}>
+            {s.requirePenaltyPolicy ? t('plan.settings.proposeOff') : t('plan.settings.proposeOn')}
+          </Button>
+        )}
+      </div>
+      {propose.isSuccess && <p className="mt-1 text-xs text-success">{t('plan.settings.proposed')}</p>}
+      {propose.isError && <ErrorState error={propose.error} />}
+      <p className="mt-3 text-sm font-semibold">{t('plan.settings.dueTerms')}</p>
+      <p className="text-xs text-ink-muted">{t('plan.settings.dueTermsHint', { placeholders: DUE_TERM_PLACEHOLDERS.join(', ') })}</p>
+      <ul className="mt-2 flex flex-col gap-2">
+        {s.dueTermTemplates.map((d) => <DueTermRow key={d.triggerType} d={d} canEdit={canCatalogue} />)}
+      </ul>
+    </Card>
+  );
+}
+
+function DueTermRow({ d, canEdit }: { d: DueTermTemplate; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const save = useSaveDueTermTemplate();
+  const [text, setText] = useState(d.template);
+  const unknown = unknownPlaceholders(text);
+  return (
+    <li className="text-sm">
+      <span className="text-xs text-ink-muted">{t(`plan.triggers.${d.triggerType}`, { defaultValue: d.triggerType })}{d.isDefault && ` · ${t('plan.settings.default')}`}</span>
+      <div className="flex gap-2">
+        <input className={cell} aria-label={d.triggerType} value={text} maxLength={255} disabled={!canEdit} onChange={(e) => setText(e.target.value)} />
+        {canEdit && d.catalogueItemId !== null && d.rowVersion !== null && (
+          <>
+            <Button disabled={!text.trim() || text === d.template} loading={save.isPending}
+              onClick={() => save.mutate({ id: d.catalogueItemId!, label: text.trim(), sortOrder: d.sortOrder, rowVersion: d.rowVersion! })}>{t('app.save')}</Button>
+            {!d.isDefault && <Button onClick={() => setText(d.defaultTemplate)}>{t('plan.settings.reset')}</Button>}
+          </>
+        )}
+      </div>
+      {unknown.length > 0 && <p className="text-xs text-warning">{t('plan.settings.unknownPlaceholders', { list: unknown.join(', ') })}</p>}
+      {save.isError && <ErrorState error={save.error} />}
+    </li>
   );
 }

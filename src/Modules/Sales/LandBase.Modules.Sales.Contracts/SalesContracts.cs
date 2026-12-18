@@ -189,3 +189,66 @@ public interface ISalesDocumentData
     /// <summary>Policies with result APPLIED on the quotation, in apply order.</summary>
     Task<IReadOnlyList<SalesAppliedPolicy>> AppliedPoliciesAsync(long quotationId, CancellationToken ct = default);
 }
+
+/// <summary>One installment of a recomputed quotation schedule (ADR-090).</summary>
+public sealed record SalesRequoteInstallment(short SeqNo, string LineName, string TriggerType, string Component, decimal PrincipalExVat, decimal Vat,
+    decimal AmountDue, DateOnly? DueDate, string? DueTermText);
+
+/// <summary>A sales policy as evaluated for the recomputed quotation (ADR-090): what applied, what did not and why.</summary>
+public sealed record SalesRequotePolicy(string PolicyCode, int VersionNo, string Description, string Effect, string Result, decimal Amount, string? Detail);
+
+/// <summary>
+/// The accepted quotation of a deal recomputed with another payment method (ADR-090) by the same calculator and policy evaluation as a new
+/// quotation (03 §2.4): same property, customer, channel, expected signing date and manual values; the active price line must be the one of the
+/// accepted quotation (same price basis). <see cref="Fingerprint"/> identifies the result – approval refuses a recomputation that differs.
+/// </summary>
+public sealed record SalesRequote(long TransactionId, string TransactionNo, string TransactionStatus, long FromQuotationId, string FromQuotationNo,
+    long FromPlanId, decimal FromTotalPrice, string FromScheduleJson, long ToPlanId, decimal PriceExVat, decimal DiscountTotal, decimal NetPriceExVat,
+    decimal LandValueDeductible, decimal VatAmount, decimal MaintenanceFee, decimal TotalPrice, IReadOnlyList<SalesRequoteInstallment> Schedule,
+    IReadOnlyList<SalesRequotePolicy> Policies, bool RequiresDiscountApproval, string? ApproverRole, string Fingerprint, string? AcceptedChannel);
+
+/// <summary>M09 side of a payment method change (ADR-090). No permission check: M11 checks its own permission and the project scope.</summary>
+public interface ISalesPaymentMethodChange
+{
+    /// <summary>Recomputes the accepted quotation with <paramref name="toPlanId"/>. Throws SAL_NO_ACCEPTED_QUOTATION, SAL_QUOTATION_STALE_PRICE (the
+    /// price list changed), SAL_PAYMENT_PLAN_NOT_AVAILABLE, COL_CAP_EXCEEDED, SAL_DISCOUNT_EXCEEDS_LIMIT, RULE_NOT_CONFIGURED. Nothing is stored.</summary>
+    Task<SalesRequote> RequoteAsync(long transactionId, long toPlanId, CancellationToken ct = default);
+
+    /// <summary>
+    /// In the caller's database transaction: recomputes again (a result other than <paramref name="fingerprint"/> ⇒ SAL_QUOTATION_STALE_PRICE),
+    /// the accepted quotation becomes SUPERSEDED and a new quotation with the new method is created as accepted on the deal (created by the
+    /// requester, approved by the approver when the discount needs approval, accepted through <paramref name="consentChannel"/>); promotion
+    /// reservations follow the new quotation. Returns the new quotation id.
+    /// </summary>
+    Task<long> ReplaceAcceptedQuotationAsync(long transactionId, long fromQuotationId, long toPlanId, string fingerprint, string changeNo,
+        long requestedBy, long approvedBy, string consentChannel, long? evidenceDocumentId, CancellationToken ct = default);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- repricing seam (ADR-090 → ADR-091)
+
+/// <summary>What a payment method change asks to be repriced: the deal, its unit, the quotation accepted now and the new method (with the
+/// method version the requester saw, so a newer version is noticed). <paramref name="AsOf"/> = the business date of the calculation.</summary>
+public sealed record RepriceInput(long TransactionId, long PropertyId, long FromQuotationId, long ToPlanId, int? ToPlanVersionNo, DateOnly AsOf);
+
+/// <summary>One price line of the before / after comparison (list price, discount, net, VAT, maintenance fee, total …).</summary>
+public sealed record RepricePriceLine(string Code, string Label, decimal Before, decimal After);
+
+/// <summary>
+/// The reprice of a payment method change. <see cref="Requote"/> carries the new price, schedule and policy evaluation; <see cref="PriceLines"/>
+/// and <see cref="Explanation"/> say what changed and how it was computed. <see cref="RepricerCode"/> names the implementation;
+/// <see cref="FormulaCode"/> / <see cref="FormulaVersionNo"/> the configured formula that was used – both null for the default implementation,
+/// which uses the quotation calculator. The change request stores all of it so an old result stays traceable.
+/// </summary>
+public sealed record RepriceResult(SalesRequote Requote, IReadOnlyList<RepricePriceLine> PriceLines, string Explanation, string RepricerCode,
+    string? FormulaCode, int? FormulaVersionNo);
+
+/// <summary>
+/// Narrow pricing seam of a payment method change (ADR-090). The default implementation (<c>SALES_QUOTATION_DEFAULT</c>) reproduces exactly what
+/// a new quotation with the new method computes today – same price list line, same calculator, same sales-policy evaluation – and adds no pricing
+/// rule. A tenant-configurable formula (ADR-091) plugs in by registering another implementation; it must return the formula code and version it
+/// used. Nothing is stored and nothing is posted to accounting.
+/// </summary>
+public interface IPaymentMethodRepricer
+{
+    Task<RepriceResult> RepriceAsync(RepriceInput input, CancellationToken ct = default);
+}

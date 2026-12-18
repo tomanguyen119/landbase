@@ -423,7 +423,23 @@
     "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này.",
     "PROP_PAYMENT_PLAN_PENALTY_INVALID": "Chính sách phạt chậm thanh toán không dùng được cho phương thức này (khác pháp nhân, khác dự án hoặc không tồn tại).",
     "PROP_PAYMENT_PLAN_PENALTY_NOT_APPROVED": "Chính sách phạt chậm thanh toán chưa được duyệt hoặc chưa/không còn hiệu lực.",
-    "COL_PENALTY_POLICY_NOT_USABLE": "Chính sách phạt của phương thức thanh toán không thuộc pháp nhân/dự án của hợp đồng."
+    "COL_PENALTY_POLICY_NOT_USABLE": "Chính sách phạt của phương thức thanh toán không thuộc pháp nhân/dự án của hợp đồng.",
+    "PMC_PENDING_EXISTS": "Giao dịch đã có một đề nghị đổi phương thức thanh toán đang chờ duyệt.",
+    "PMC_CONTRACT_NOT_DRAFT": "Hợp đồng đang rà soát / chờ duyệt / đã duyệt: trả về nháp hoặc hủy rồi mới đổi phương thức thanh toán.",
+    "PMC_CONTRACT_NOT_SIGNED": "Không tìm thấy hợp đồng đã ký có hiệu lực của giao dịch.",
+    "PMC_TRANSACTION_NOT_ELIGIBLE": "Chỉ đổi phương thức thanh toán cho giao dịch đang mở có báo giá đã chấp nhận.",
+    "PMC_PRICE_CHANGED_AFTER_SIGNING": "Phương thức mới làm đổi giá trị hợp đồng đã ký: chưa hỗ trợ đổi giá bằng phụ lục.",
+    "PMC_OPEN_OTHER_CHARGES": "Lịch hiện tại còn khoản phải thu khác (lãi chậm trả, phí cấp sổ…): xử lý trước khi đổi phương thức.",
+    "PMC_CREDIT_NOT_ALLOCATABLE": "Tiền đã thu của một khoản lớn hơn khoản tương ứng của phương thức mới: không tự phân bổ được.",
+    "PMC_SCHEDULE_MISMATCH": "Lịch mới cộng tiền đã thu không bằng giá trị hợp đồng – kiểm tra lại lịch hiện tại.",
+    "PMC_STALE": "Dữ liệu đã thay đổi sau khi trình: kết quả tính lại khác – từ chối rồi lập đề nghị mới.",
+    "PROP_PAYMENT_PLAN_PENALTY_REQUIRED": "Doanh nghiệp yêu cầu phương thức thanh toán phải có chính sách phạt chậm thanh toán: chọn chính sách phạt trước khi trình / duyệt.",
+    "COL_SCHEDULE_NOT_CONTRACT": "Giao dịch chưa có lịch thanh toán theo hợp đồng đang hiệu lực.",
+    "SAL_NO_ACCEPTED_QUOTATION": "Giao dịch chưa có báo giá được chấp nhận.",
+    "SAL_QUOTATION_STALE_PRICE": "Giá / chính sách / bảng giá đã thay đổi: tính lại không còn trên cùng cơ sở giá.",
+    "COL_CAP_EXCEEDED": "Lịch thanh toán vượt trần thu tiền theo quy định (COL_PAYMENT_CAPS).",
+    "PMC_REPRICER_NOT_APPLICABLE": "Giá mới được tính bằng công thức cấu hình: chưa hỗ trợ lập báo giá thay thế từ kết quả này.",
+    "PMC_DOCUMENT_NOT_READY": "Chỉ in phụ lục cho đề nghị đổi phương thức sau ký đã được duyệt."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -830,7 +846,23 @@
     "penaltyPolicy": "Chính sách phạt chậm thanh toán",
     "noPenaltyPolicy": "— Không gắn chính sách phạt —",
     "penaltyPolicyHint": "Chỉ chọn chính sách đã duyệt của cùng pháp nhân, cùng dự án hoặc áp dụng toàn pháp nhân. Hệ thống không có mức phạt mặc định; chính sách được chốt vào hợp đồng khi ký.",
-    "portalTitle": "Phương thức thanh toán và phạt chậm thanh toán"
+    "portalTitle": "Phương thức thanh toán và phạt chậm thanh toán",
+    "settings": {
+      "title": "Thiết lập phương thức thanh toán của doanh nghiệp",
+      "requirePenalty": "Bắt buộc gắn chính sách phạt chậm thanh toán",
+      "yes": "Có",
+      "no": "Không",
+      "ruleVersion": "Theo quy tắc PROP_PAYMENT_METHOD_SETTINGS phiên bản {{no}}",
+      "proposeOn": "Đề xuất bắt buộc",
+      "proposeOff": "Đề xuất bỏ bắt buộc",
+      "changeNote": "Đề xuất từ màn hình phương thức thanh toán",
+      "proposed": "Đã gửi duyệt – có hiệu lực khi người khác duyệt quy tắc.",
+      "dueTerms": "Câu chữ gợi ý điều kiện đến hạn",
+      "dueTermsHint": "Dùng {{placeholders}} để chèn số ngày, ngày cố định, tên mốc tiến độ. Chỉ là gợi ý khi lập phương thức mới; phương thức đã lưu không đổi theo.",
+      "default": "mặc định",
+      "reset": "Về câu mặc định",
+      "unknownPlaceholders": "Không nhận ra {{list}} – sẽ in nguyên văn."
+    }
   },
   "crm": {
     "createdAt": "Ngày tạo",
@@ -4455,7 +4487,8 @@
       "PAYMENT_NOTICE": "Phiếu báo thanh toán",
       "HANDOVER_NOTICE": "Thông báo bàn giao",
       "HANDOVER_MINUTES": "Biên bản bàn giao",
-      "LATE_PENALTY_NOTICE": "Thông báo phạt chậm thanh toán"
+      "LATE_PENALTY_NOTICE": "Thông báo phạt chậm thanh toán",
+      "PAYMENT_METHOD_AMENDMENT": "Phụ lục đổi phương thức thanh toán"
     },
     "kind": {
       "Text": "Chữ",
@@ -4511,7 +4544,45 @@
       "DEPOSIT_AGREEMENT": "ID giao dịch đã đặt cọc.",
       "PAYMENT_NOTICE": "ID đợt thanh toán trong lịch thanh toán.",
       "HANDOVER": "ID căn bàn giao (trên trang căn bàn giao).",
-      "LATE_PENALTY_NOTICE": "ID thông báo phạt chậm thanh toán."
+      "LATE_PENALTY_NOTICE": "ID thông báo phạt chậm thanh toán.",
+      "PAYMENT_METHOD_AMENDMENT": "ID đề nghị đổi phương thức thanh toán (sau ký, đã duyệt)."
+    }
+  },
+  "paymentMethodChange": {
+    "title": "Đổi phương thức thanh toán",
+    "action": "Đổi phương thức thanh toán",
+    "empty": "Chưa có đề nghị đổi phương thức thanh toán.",
+    "toPlan": "Phương thức mới",
+    "pickPlan": "Chọn phương thức thanh toán mới",
+    "preview": "Tính lại và so sánh",
+    "before": "Hiện tại",
+    "after": "Sau khi đổi",
+    "method": "Phương thức",
+    "amount": "Số tiền",
+    "paid": "Đã thu",
+    "paidAmount": "Đã thu (giữ nguyên)",
+    "discountApproval": "cần cấp duyệt chiết khấu {{role}}",
+    "reason": "Lý do (tối thiểu 5 ký tự)",
+    "consentChannel": "Khách hàng đồng ý qua",
+    "consent": {
+      "IN_PERSON": "Trực tiếp",
+      "PORTAL": "Cổng khách hàng",
+      "EMAIL": "Email",
+      "ZALO": "Zalo"
+    },
+    "submit": "Trình duyệt",
+    "withdraw": "Rút đề nghị",
+    "withdrawReason": "Lý do rút đề nghị (tối thiểu 5 ký tự)",
+    "effectiveDate": "Hiệu lực",
+    "amendmentVersion": "Phụ lục đổi phương thức thanh toán",
+    "phase": {
+      "BEFORE_SIGNING": "Trước khi ký (thay báo giá)",
+      "AFTER_SIGNING": "Sau khi ký (phụ lục)"
+    },
+    "reprice": {
+      "title": "Cách tính lại giá",
+      "default": "Máy tính báo giá hiện hành (không dùng công thức cấu hình)",
+      "formula": "Công thức {{code}} phiên bản {{version}}"
     }
   }
 }

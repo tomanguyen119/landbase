@@ -3,6 +3,7 @@ using LandBase.Modules.Sales.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace LandBase.Modules.Sales;
 
@@ -71,6 +72,8 @@ public static class SalesModule
         services.AddScoped<AgencyPortalSales>();
         services.AddScoped<IAiTool, TransactionListTool>();
         services.AddScoped<QuotationService>();
+        services.AddScoped<ISalesPaymentMethodChange>(sp => sp.GetRequiredService<QuotationService>());   // ADR-090
+        services.TryAddScoped<IPaymentMethodRepricer, DefaultPaymentMethodRepricer>();                    // ADR-090 seam, replaceable by ADR-091
         services.AddScoped<DepositService>();
         services.AddScoped<HoldExpirer>();
         services.AddScoped<CancellationService>();

@@ -48,7 +48,8 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
     private static readonly string[] Assessed = ["DRAFT", "APPROVED", "ISSUED", "WAIVE_PENDING", "WAIVED"];
 
     private sealed record InstallmentRow(long Id, long LegalEntityId, long ProjectId, long TransactionId, long? ContractId, short SeqNo, string InstallmentName,
-        string Component, DateOnly? DueDate, short GraceDays, decimal AmountDue, decimal AmountWaived, long ScheduleId);
+        string Component, DateOnly? DueDate, short GraceDays, decimal AmountDue, decimal AmountWaived, long ScheduleId, long PolicyScheduleId,
+        DateOnly? SupersededOn);
     private sealed record PaymentRow(long InstallmentId, DateOnly Date, decimal Amount);
     private sealed record AssessedRow(long InstallmentId, decimal Amount, DateOnly LastTo);
 
@@ -74,9 +75,9 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
     {
         var installments = (await QueryAsync<InstallmentRow>("""
             SELECT i.Id, i.LegalEntityId, i.ProjectId, i.TransactionId, s.ContractId, i.SeqNo, i.InstallmentName, i.Component, i.DueDate, i.GraceDays,
-                   i.AmountDue, i.AmountWaived, i.ScheduleId
+                   i.AmountDue, i.AmountWaived, i.ScheduleId, ISNULL(i.PenaltyScheduleId, i.ScheduleId) AS PolicyScheduleId, i.SupersededOn
             FROM col.Installment i JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
-            WHERE i.TransactionId = @transactionId AND i.IsDeleted = 0 AND s.IsDeleted = 0 AND s.IsCurrent = 1
+            WHERE i.TransactionId = @transactionId AND i.IsDeleted = 0 AND s.IsDeleted = 0 AND (s.IsCurrent = 1 OR i.Status = 'SUPERSEDED')
               AND i.Status NOT IN ('CANCELLED', 'WAIVED') AND i.Component <> 'LATE_INTEREST'
             ORDER BY CASE WHEN i.DueDate IS NULL THEN 1 ELSE 0 END, i.DueDate, i.SeqNo;
             """, new { transactionId })).ToList();
@@ -99,11 +100,16 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
             WHERE LegalEntityId = @le AND Status = 'APPROVED' AND IsDeleted = 0 AND (ProjectId IS NULL OR ProjectId = @project);
             """, new { le = installments[0].LegalEntityId, project = installments[0].ProjectId })).ToList();
         // ADR-089: the policy copied from the payment method when the contract was signed is what the contract agreed – it applies to every
-        // installment of that schedule whatever later versions say; without it the general resolution below (project, then legal entity) applies.
-        var signedPolicy = trial is not null ? null : await FirstAsync<PenaltyPolicyDto>($"""
-            {PenaltyPolicyService.Select}
-            WHERE IsDeleted = 0 AND Id = (SELECT PenaltyPolicyId FROM col.PaymentSchedule WHERE Id = @scheduleId);
-            """, new { scheduleId = installments[0].ScheduleId });
+        // installment of that schedule whatever later versions say (BQ-184: also once retired or expired); without it the general resolution
+        // below (project, then legal entity) applies. ADR-090: after an amendment each installment keeps the policy of the schedule it was
+        // created on (PolicyScheduleId) – the new policy applies to the amendment's installments only, from its effective date.
+        var signedPolicies = new Dictionary<long, PenaltyPolicyDto?>();
+        if (trial is null)
+            foreach (var scheduleId in installments.Select(i => i.PolicyScheduleId).Distinct())
+                signedPolicies[scheduleId] = await FirstAsync<PenaltyPolicyDto>($"""
+                    {PenaltyPolicyService.Select}
+                    WHERE IsDeleted = 0 AND Id = (SELECT PenaltyPolicyId FROM col.PaymentSchedule WHERE Id = @scheduleId);
+                    """, new { scheduleId });
 
         var contractValues = new Dictionary<long, decimal?>();
         async Task<decimal?> ContractValueAsync(long? contractId)
@@ -128,15 +134,18 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
                     a?.Segments ?? []);
             if (i.DueDate is not { } due) { lines.Add(Line("NO_DUE_DATE")); continue; }
             var firstDay = due.AddDays(1);
-            var policy = trial ?? signedPolicy ?? policies
+            var policy = trial ?? signedPolicies.GetValueOrDefault(i.PolicyScheduleId) ?? policies
                 .Where(p => p.EffectiveFrom <= firstDay && (p.EffectiveTo is null || p.EffectiveTo >= firstDay))
                 .OrderByDescending(p => p.ProjectId is not null).ThenByDescending(p => p.VersionNo).FirstOrDefault();
             if (policy is null) { lines.Add(Line("NO_POLICY")); continue; }
             if (!policy.Components.Split(',').Contains(i.Component)) { lines.Add(Line("COMPONENT_EXCLUDED", policy)); continue; }
             var terms = new PenaltyTerms(policy.RateType, policy.RatePct, policy.FixedAmountPerDay,
                 policy.GraceSource == "INSTALLMENT" ? i.GraceDays : policy.GraceDays, policy.StartRule, policy.CapBasis, policy.CapPct);
-            var accrual = PenaltyCalculator.Accrue(terms, due, principal, payments[i.Id].Select(p => new PenaltyPayment(p.Date, p.Amount)), asOf);
-            if (accrual.AccrualStart is null) { lines.Add(Line(asOf <= accrual.GraceEnd ? "IN_GRACE" : "NOT_OVERDUE", policy, accrual)); continue; }
+            // ADR-090: a superseded installment accrues until the day before the amendment took effect – its unpaid part is owed (and, if late,
+            // penalised under the new terms) through the amendment's installments from then on. What accrued before stays.
+            var until = i.SupersededOn is { } so && so.AddDays(-1) < asOf ? so.AddDays(-1) : asOf;
+            var accrual = PenaltyCalculator.Accrue(terms, due, principal, payments[i.Id].Select(p => new PenaltyPayment(p.Date, p.Amount)), until);
+            if (accrual.AccrualStart is null) { lines.Add(Line(until <= accrual.GraceEnd ? "IN_GRACE" : "NOT_OVERDUE", policy, accrual)); continue; }
 
             var exact = PenaltyCalculator.RoundDown(accrual.Uncapped);
             decimal cumulative;
@@ -175,7 +184,7 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
         if (r.ProjectId is { } pid && !scope.Allows(pid)) throw new NotFoundException("Dự án", pid);
         var txIds = r.TransactionId is { } one ? [one] : (await QueryAsync<long>("""
             SELECT DISTINCT i.TransactionId FROM col.Installment i JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
-            WHERE i.ProjectId = @ProjectId AND i.IsDeleted = 0 AND s.IsCurrent = 1 AND s.IsDeleted = 0 AND i.DueDate < @periodTo
+            WHERE i.ProjectId = @ProjectId AND i.IsDeleted = 0 AND (s.IsCurrent = 1 OR i.Status = 'SUPERSEDED') AND s.IsDeleted = 0 AND i.DueDate < @periodTo
               AND i.Status NOT IN ('CANCELLED', 'WAIVED') AND i.Component <> 'LATE_INTEREST';
             """, new { r.ProjectId, periodTo })).ToList();
         var created = new List<long>();

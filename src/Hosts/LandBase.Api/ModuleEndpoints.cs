@@ -191,6 +191,9 @@ internal static class PropertyEndpoints
         g.MapGet("/payment-plan-templates/due-term-suggestion", async (long projectId, string? triggerType, int? daysOffset, DateOnly? fixedDate,
                 string? milestoneCode, HttpContext http, PaymentPlanService svc) =>
             Envelope.Ok(http, new { text = await svc.SuggestDueTermAsync(projectId, triggerType, daysOffset, fixedDate, milestoneCode, http.RequestAborted) }));
+        // BQ-185 / BQ-186 (ADR-090): due-term phrases of the tenant and whether a penalty policy is required (read-only; edited in catalogues / rules).
+        g.MapGet("/payment-plan-templates/settings", async (long projectId, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.SettingsAsync(projectId, http.RequestAborted)));
         g.MapGet("/payment-plan-templates/{id:long}", async (long id, HttpContext http, PaymentPlanService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         g.MapPost("/payment-plan-templates", async (PaymentPlanRequest body, HttpContext http, PaymentPlanService svc) =>

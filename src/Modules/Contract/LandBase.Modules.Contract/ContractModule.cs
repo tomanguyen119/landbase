@@ -27,6 +27,11 @@ public static class ContractModule
         new(ContractPermissions.ContractSignRecord, Code, "Ghi nhận ngày ký và bản hợp đồng đã ký (ký tay)", PermissionRisk.Sensitive),
         new(ContractPermissions.ContractSignVerify, Code, "Xác nhận bản ký khớp phiên bản đã duyệt – hợp đồng có hiệu lực, lập lịch thanh toán theo HĐ",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        // ADR-090 payment method change after the quotation was accepted
+        new(ContractPermissions.PaymentMethodChangeRequest, Code, "Đề nghị đổi phương thức thanh toán của giao dịch (tính lại, so sánh, trình duyệt, rút)",
+            PermissionRisk.Sensitive),
+        new(ContractPermissions.PaymentMethodChangeApprove, Code, "Duyệt đổi phương thức thanh toán (thay báo giá / phụ lục hợp đồng)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
     ];
 
     public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
@@ -43,6 +48,7 @@ public static class ContractModule
         registry.AddWorkflowDocumentType(TemplateWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(ContractWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(DocTemplateWorkflowHandler.Registration);   // ADR-085 merge templates
+        registry.AddWorkflowDocumentType(PaymentMethodChangeWorkflowHandler.Registration);   // ADR-090
     }
 
     public static IServiceCollection AddContractModule(this IServiceCollection services)
@@ -51,6 +57,8 @@ public static class ContractModule
         services.AddScoped<TemplateService>();
         services.AddScoped<ContractChecker>();
         services.AddScoped<ContractService>();
+        services.AddScoped<PaymentMethodChangeService>();   // ADR-090
+        services.AddScoped<IWorkflowDocumentHandler, PaymentMethodChangeWorkflowHandler>();
         services.AddScoped<ICustomFieldEntityAccess, ContractCustomFieldAccess>();
         services.AddScoped<IContractDirectory, ContractDirectory>();
         services.AddScoped<IWorkflowDocumentHandler, TemplateWorkflowHandler>();
