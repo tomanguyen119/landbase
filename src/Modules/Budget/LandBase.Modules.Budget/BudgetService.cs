@@ -16,12 +16,17 @@ public sealed record BudgetDto(long Id, long LegalEntityId, string BudgetNo, lon
     string Status, long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, string? StatusReason,
     string RowVersion, IReadOnlyList<BudgetLineDto> Lines);
 public sealed record BudgetComparison(long ProjectId, long? BudgetId, short? VersionNo, decimal BudgetAmount, decimal CommittedAmount, decimal ReceivedAmount,
-    decimal RemainingAmount, decimal? CommittedPercent, int OrderCount, bool OverBudget);
+    decimal RemainingAmount, decimal? CommittedPercent, int OrderCount, bool OverBudget, IReadOnlyList<CostCodeComparison> Lines);
+
+/// <summary>One cost code: approved budget line vs issued order lines with that code (ADR-040). InBudget = false: ordered under a code the approved
+/// budget does not have; CostCode null: order lines without a code.</summary>
+public sealed record CostCodeComparison(string? CostCode, string? Description, decimal BudgetAmount, decimal CommittedAmount, decimal ReceivedAmount,
+    decimal RemainingAmount, bool InBudget, bool OverBudget);
 
 /// <summary>
 /// Budget versions of a project (M18 slice 1, ADR-032). Lines carry company-declared cost codes (no default list, BQ-142). A version is approved
 /// through workflow BUDGET, never by its author; approving it supersedes the version in force. One open (draft / pending) version per project.
-/// The comparison is project-level: approved budget versus issued purchase orders (before VAT) – mapping orders to cost codes is BQ-141.
+/// The comparison is project-level and per cost code (order lines carry the code, ADR-040): approved budget versus issued purchase orders (before VAT).
 /// </summary>
 public sealed class BudgetService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
     IProcurementCommitments commitments, IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
@@ -148,9 +153,21 @@ public sealed class BudgetService(IDbSession db, ICurrentUser me, IPermissionChe
             "SELECT Id, VersionNo, TotalAmount FROM bud.Budget WHERE ProjectId = @projectId AND Status = 'APPROVED' AND IsDeleted = 0;", new { projectId });
         var c = await commitments.ForProjectAsync(projectId, ct);
         var budget = approved == default ? 0m : approved.TotalAmount;
+        var budgetLines = approved == default ? [] : (await QueryAsync<(string CostCode, string Description, decimal Amount)>(
+            "SELECT CostCode, Description, Amount FROM bud.BudgetLine WHERE BudgetId = @Id ORDER BY Seq;", new { approved.Id })).ToList();
+        var byCode = (await commitments.ByCostCodeAsync(projectId, ct)).ToList();
+        var lines = budgetLines.Select(b =>
+        {
+            var k = byCode.FirstOrDefault(x => string.Equals(x.CostCode, b.CostCode, StringComparison.OrdinalIgnoreCase));
+            var (cm, rc) = (k?.CommittedAmount ?? 0m, k?.ReceivedAmount ?? 0m);
+            return new CostCodeComparison(b.CostCode, b.Description, b.Amount, cm, rc, b.Amount - cm, true, cm > b.Amount);
+        }).Concat(byCode.Where(k => !budgetLines.Any(b => string.Equals(b.CostCode, k.CostCode, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(k => k.CostCode is null).ThenBy(k => k.CostCode)
+            .Select(k => new CostCodeComparison(k.CostCode, null, 0m, k.CommittedAmount, k.ReceivedAmount, -k.CommittedAmount, false, k.CommittedAmount > 0)))
+            .ToList();
         return new BudgetComparison(projectId, approved == default ? null : approved.Id, approved == default ? null : approved.VersionNo, budget,
             c.CommittedAmount, c.ReceivedAmount, budget - c.CommittedAmount, budget > 0 ? Math.Round(c.CommittedAmount * 100m / budget, 2) : null, c.OrderCount,
-            c.CommittedAmount > budget);
+            c.CommittedAmount > budget, lines);
     }
 
     private const string Select = """

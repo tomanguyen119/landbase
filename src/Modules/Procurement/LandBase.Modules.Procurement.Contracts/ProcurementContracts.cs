@@ -21,10 +21,14 @@ public static class ProcurementPermissions
 /// <summary>Committed purchase value of a project: issued orders (not draft / cancelled), before VAT, and what has been received so far.</summary>
 public sealed record ProjectCommitment(long ProjectId, decimal CommittedAmount, decimal ReceivedAmount, int OrderCount);
 
+/// <summary>Issued order lines of a project grouped by cost code (null = lines without a cost code), before VAT.</summary>
+public sealed record CostCodeCommitment(string? CostCode, decimal CommittedAmount, decimal ReceivedAmount);
+
 /// <summary>Read side of M15 for other modules (no permission check: the caller checks its own permission).</summary>
 public interface IProcurementCommitments
 {
     Task<ProjectCommitment> ForProjectAsync(long projectId, CancellationToken ct = default);
+    Task<IReadOnlyList<CostCodeCommitment>> ByCostCodeAsync(long projectId, CancellationToken ct = default);
     /// <summary>Whether the order belongs to the legal entity and goods have been received against it (an asset may refer to it).</summary>
     Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default);
 }

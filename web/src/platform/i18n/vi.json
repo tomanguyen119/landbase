@@ -1945,7 +1945,8 @@
     "receivedDate": "Ngày nhận",
     "receive": "Ghi nhận nhận hàng",
     "receipts": "Phiếu nhận hàng",
-    "lines": "dòng"
+    "lines": "dòng",
+    "costCode": "Mã chi phí"
   },
   "bud": {
     "title": "Ngân sách dự án",
@@ -1957,7 +1958,7 @@
     "received": "Đã nhận hàng",
     "remaining": "Còn lại",
     "overBudget": "Cam kết mua hàng đã vượt ngân sách đã duyệt.",
-    "comparisonNote": "Cam kết = tổng tiền hàng (trước thuế) các đơn mua đã phát hành, theo dự án. Đối chiếu theo mã chi phí chưa hỗ trợ (BQ-141).",
+    "comparisonNote": "So sánh ngân sách đã duyệt với đơn mua đã phát hành (tiền hàng trước thuế), theo tổng dự án và theo mã chi phí trên từng dòng đơn mua.",
     "versions": "Các phiên bản",
     "noBudgets": "Dự án chưa có ngân sách.",
     "budgetNo": "Số",
@@ -1987,7 +1988,9 @@
       "APPROVED": "Đang hiệu lực",
       "SUPERSEDED": "Đã thay thế",
       "CANCELLED": "Đã hủy"
-    }
+    },
+    "noCostCode": "(chưa gắn mã)",
+    "notInBudget": "không có trong ngân sách"
   },
   "ast": {
     "title": "Sổ tài sản",

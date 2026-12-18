@@ -740,3 +740,11 @@ Không công cụ nào đặt lịch, ký biên bản, đánh dấu đã bàn gi
 không kết luận được phép bán. `sal.transaction_list` (sal.transaction.view; Untrusted – tên khách; Confidential; lọc "của tôi"). Gắn vào SALES (cả hai), LEGAL (kho căn),
 CRM (giao dịch). Không công cụ giữ chỗ / báo giá / cọc / hủy.
 **Hệ quả.** Chỉ thêm mã; đảo ngược được.
+
+## ADR-040 – Ngân sách theo mã chi phí (Phase 3 sprint 33; trả lời BQ-141)
+**Quyết định của doanh nghiệp (18/12/2026).** Theo dõi ngân sách theo mã chi phí.
+**Quyết định kỹ thuật.** Dòng đề nghị mua và dòng đơn mua có `CostCode` tùy chọn (cùng định dạng mã, viết hoa). So sánh ngân sách trả thêm danh sách theo mã:
+mỗi dòng ngân sách đã duyệt ↔ tổng dòng đơn mua đã phát hành cùng mã (trước thuế), số đã nhận, còn lại, vượt; mã có trên đơn mà ngân sách không có ⇒ `inBudget=false`;
+dòng không gắn mã ⇒ nhóm "(chưa gắn mã)". **Không chặn** đơn mua khi mã không có trong ngân sách / vượt mã (chỉ cảnh báo) – có chặn hay không vẫn là câu hỏi mở (BQ-153).
+Công cụ AI `bud.budget_comparison` trả cả danh sách theo mã.
+**Hệ quả.** Thêm 2 cột nullable (baseline chưa phát hành); đảo ngược được.

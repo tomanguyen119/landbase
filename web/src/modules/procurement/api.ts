@@ -5,7 +5,7 @@ import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStor
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Supplier = { id: number; supplierCode: string; supplierName: string; taxCode: string | null; address: string | null; contactName: string | null;
   contactPhone: string | null; email: string | null; note: string | null; status: string; statusReason: string | null; rowVersion: string };
-export type Item = { id: number; seq: number; description: string; unit: string; quantity: number; unitPrice: number; amount: number; receivedQuantity: number };
+export type Item = { id: number; seq: number; description: string; unit: string; quantity: number; unitPrice: number; amount: number; receivedQuantity: number; costCode?: string | null };
 export type PurchaseRequest = { id: number; requestNo: string; projectId: number; title: string; purpose: string | null; neededBy: string | null;
   estimatedAmount: number; orderedAmount: number; status: string; createdBy: number | null; statusReason: string | null; rowVersion: string; lines: Item[] };
 export type Receipt = { id: number; receiptNo: string; receivedDate: string; note: string | null; lines: { orderLineId: number; quantity: number }[] };
@@ -14,7 +14,7 @@ export type Order = { id: number; orderNo: string; supplierId: number; supplierN
   createdBy: number | null; issuedAt: string | null; statusReason: string | null; rowVersion: string; lines: Item[]; receipts: Receipt[] };
 export type OrderListItem = { id: number; orderNo: string; supplierName: string; requestNo: string; orderDate: string; totalAmount: number; status: string };
 export type ProjectOption = { id: number; projectCode: string; projectName: string };
-export type ItemInput = { description: string; unit: string; quantity: string; unitPrice: string };
+export type ItemInput = { description: string; unit: string; quantity: string; unitPrice: string; costCode?: string };
 
 const useLe = () => useLegalEntityStore((s) => s.current);
 
@@ -72,7 +72,8 @@ const num = (s: string) => Number(s.replace(/\s/g, '').replace(/\./g, '').replac
 /** Item rows as sent to the server (empty rows dropped); amounts are rounded to the đồng like the server. */
 export function toItems(rows: ItemInput[]) {
   return rows.filter((r) => r.description.trim() && num(r.quantity) > 0)
-    .map((r) => ({ description: r.description.trim(), unit: r.unit.trim() || '-', quantity: num(r.quantity), unitPrice: Math.round(num(r.unitPrice)) }));
+    .map((r) => ({ description: r.description.trim(), unit: r.unit.trim() || '-', quantity: num(r.quantity), unitPrice: Math.round(num(r.unitPrice)),
+      ...(r.costCode?.trim() ? { costCode: r.costCode.trim().toUpperCase() } : {}) }));
 }
 export const itemsTotal = (rows: ItemInput[]) => toItems(rows).reduce((s, x) => s + Math.round(x.quantity * x.unitPrice), 0);
 

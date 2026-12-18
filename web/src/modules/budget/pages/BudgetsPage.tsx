@@ -41,6 +41,19 @@ export function BudgetsPage() {
                   <dd className={`text-lg font-semibold tabular-nums ${cmp.data.overBudget ? 'text-danger' : ''}`}>{formatVnd(cmp.data.remainingAmount)}</dd></div>
               </dl>
             )}
+            {cmp.data && cmp.data.lines.length > 0 && (
+              <table className="mt-3 w-full text-sm">
+                <thead><tr className="text-left text-ink-muted"><th>{t('bud.costCode')}</th><th className="text-right">{t('bud.approvedBudget')}</th>
+                  <th className="text-right">{t('bud.committed')}</th><th className="text-right">{t('bud.received')}</th><th className="text-right">{t('bud.remaining')}</th></tr></thead>
+                <tbody>{cmp.data.lines.map((l) => (
+                  <tr key={l.costCode ?? '-'} className="border-t border-line">
+                    <td>{l.costCode ?? t('bud.noCostCode')}{l.description ? ` – ${l.description}` : ''}{!l.inBudget && l.costCode && <span className="ml-1 text-xs text-warning">{t('bud.notInBudget')}</span>}</td>
+                    <td className="text-right tabular-nums">{formatVnd(l.budgetAmount)}</td><td className="text-right tabular-nums">{formatVnd(l.committedAmount)}</td>
+                    <td className="text-right tabular-nums">{formatVnd(l.receivedAmount)}</td>
+                    <td className={`text-right tabular-nums ${l.overBudget ? 'text-danger' : ''}`}>{formatVnd(l.remainingAmount)}</td></tr>
+                ))}</tbody>
+              </table>
+            )}
             {cmp.data?.overBudget && <p className="mt-2 text-sm text-danger">{t('bud.overBudget')}</p>}
             <p className="mt-2 text-xs text-ink-muted">{t('bud.comparisonNote')}</p>
           </Card>

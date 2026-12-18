@@ -6,7 +6,10 @@ export type BudgetLine = { id: number; seq: number; costCode: string; descriptio
 export type Budget = { id: number; budgetNo: string; projectId: number; versionNo: number; title: string; note: string | null; totalAmount: number; status: string;
   createdBy: number | null; approvedAt: string | null; statusReason: string | null; rowVersion: string; lines: BudgetLine[] };
 export type Comparison = { projectId: number; budgetId: number | null; versionNo: number | null; budgetAmount: number; committedAmount: number;
-  receivedAmount: number; remainingAmount: number; committedPercent: number | null; orderCount: number; overBudget: boolean };
+  receivedAmount: number; remainingAmount: number; committedPercent: number | null; orderCount: number; overBudget: boolean;
+  lines: CostCodeLine[] };
+export type CostCodeLine = { costCode: string | null; description: string | null; budgetAmount: number; committedAmount: number; receivedAmount: number;
+  remainingAmount: number; inBudget: boolean; overBudget: boolean };
 export type ProjectOption = { id: number; projectCode: string; projectName: string };
 export type LineInput = { costCode: string; description: string; amount: string };
 export type BudgetAction = 'submit' | 'cancel';

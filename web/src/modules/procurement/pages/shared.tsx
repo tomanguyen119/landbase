@@ -20,7 +20,7 @@ export function ItemsEditor({ rows, onChange, t }: { rows: ItemInput[]; onChange
   const set = (i: number, p: Partial<ItemInput>) => onChange(rows.map((r, n) => (n === i ? { ...r, ...p } : r)));
   return (
     <table className="w-full text-sm">
-      <thead><tr className="text-left text-ink-muted"><th>{t('pur.item')}</th><th>{t('pur.unit')}</th><th>{t('pur.qty')}</th><th>{t('pur.unitPrice')}</th></tr></thead>
+      <thead><tr className="text-left text-ink-muted"><th>{t('pur.item')}</th><th>{t('pur.unit')}</th><th>{t('pur.qty')}</th><th>{t('pur.unitPrice')}</th><th>{t('pur.costCode')}</th></tr></thead>
       <tbody>
         {rows.map((r, i) => (
           <tr key={i}>
@@ -28,6 +28,7 @@ export function ItemsEditor({ rows, onChange, t }: { rows: ItemInput[]; onChange
             <td><input className={`${inputCls} w-20`} aria-label={t('pur.unit')} value={r.unit} onChange={(e) => set(i, { unit: e.target.value })} /></td>
             <td><input className={`${inputCls} w-24 text-right`} inputMode="decimal" aria-label={t('pur.qty')} value={r.quantity} onChange={(e) => set(i, { quantity: e.target.value })} /></td>
             <td><input className={`${inputCls} w-36 text-right`} inputMode="numeric" aria-label={t('pur.unitPrice')} value={r.unitPrice} onChange={(e) => set(i, { unitPrice: e.target.value })} /></td>
+            <td><input className={`${inputCls} w-28`} aria-label={t('pur.costCode')} value={r.costCode ?? ''} onChange={(e) => set(i, { costCode: e.target.value })} /></td>
           </tr>
         ))}
       </tbody>

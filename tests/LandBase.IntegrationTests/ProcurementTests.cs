@@ -48,7 +48,7 @@ public sealed partial class SalesTests
         // ------------------------------------------------------------------ order within the estimate; issued by the head, not the buyer
         var over = new[] { new { description = "Thép D16", unit = "tấn", quantity = 12m, unitPrice = 15_000_000m } };
         Assert.Equal("PUR_OVER_ESTIMATE", (await buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, lines = over })).ErrorCode);
-        var steel = new[] { new { description = "Thép D16", unit = "tấn", quantity = 10m, unitPrice = 14_800_000m } };
+        var steel = new[] { new { description = "Thép D16", unit = "tấn", quantity = 10m, unitPrice = 14_800_000m, costCode = "xd.mong" } };
         var po = await TenantScenario.Ok(buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, vatAmount = 14_800_000m, lines = steel,
             terms = "Giao tại công trường" }), Created);
         Assert.Equal((148_000_000m, 162_800_000m, "DRAFT"),
@@ -103,6 +103,13 @@ public sealed partial class SalesTests
         Assert.Equal((150_000_000m, 148_000_000m, 2_000_000m, false),
             (cmp.Data.GetProperty("budgetAmount").GetDecimal(), cmp.Data.GetProperty("committedAmount").GetDecimal(),
              cmp.Data.GetProperty("remainingAmount").GetDecimal(), cmp.Data.GetProperty("overBudget").GetBoolean()));
+        // Per cost code (ADR-040): the order line's code (upper-cased) is matched to the budget line.
+        var mong = cmp.Data.GetProperty("lines")[0];
+        Assert.Equal(("XD.MONG", 120_000_000m, 148_000_000m, true, true),
+            (mong.GetProperty("costCode").GetString(), mong.GetProperty("budgetAmount").GetDecimal(), mong.GetProperty("committedAmount").GetDecimal(),
+             mong.GetProperty("inBudget").GetBoolean(), mong.GetProperty("overBudget").GetBoolean()));
+        Assert.Equal((0m, false), (cmp.Data.GetProperty("lines")[1].GetProperty("committedAmount").GetDecimal(),
+            cmp.Data.GetProperty("lines")[1].GetProperty("overBudget").GetBoolean()));
         var v2 = await TenantScenario.Ok(planner.Post("/api/v1/bud/budgets", new { projectId = project, title = "Điều chỉnh",
             lines = new[] { new { costCode = "XD.MONG", description = "Phần móng", amount = 140_000_000m } } }), Created);
         Assert.Equal(2, v2.Data.GetProperty("versionNo").GetInt32());

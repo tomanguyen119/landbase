@@ -138,6 +138,7 @@
 | BQ-150 | Danh mục mục đích sử dụng đất, hình thức giao / thuê, thời hạn; hồ sơ nào đủ để coi thửa đất "đã xác minh" (GCN, quyết định giao / cho thuê, hợp đồng chuyển nhượng, trích lục)? Theo dõi nghĩa vụ tài chính đất (tiền sử dụng đất, tiền thuê) ở đâu? | Mã mục đích do doanh nghiệp nhập; xác minh = người thứ hai đối chiếu với tài liệu GCN đính kèm; chưa theo dõi nghĩa vụ tài chính | Pháp chế | Cao |
 | BQ-151 | Phương án đầu tư: hệ thống có tự tính tổng mức đầu tư / dòng tiền / IRR / NPV theo mẫu chuẩn không, suất chiết khấu nào? | Không – số liệu nhập từ báo cáo khả thi | Ban đầu tư / Tài chính | Trung bình |
 | BQ-152 | Có chặn trình / duyệt phương án khi thửa đất còn chưa xác minh hoặc đang tranh chấp không? Hạn mức duyệt theo tổng mức đầu tư (HĐQT / ĐHĐCĐ theo điều lệ)? | Không chặn, hiển thị tình trạng; ngưỡng duyệt cấu hình bằng bước workflow | Pháp chế / HĐQT | Cao |
+| BQ-153 | Ngân sách theo mã chi phí: khi đơn mua dùng mã không có trong ngân sách đã duyệt hoặc vượt số còn lại của mã – chặn phát hành, yêu cầu duyệt bổ sung, hay chỉ cảnh báo? | Chỉ cảnh báo (ADR-040) | Ban dự án, KTT | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 
@@ -189,3 +190,11 @@
 | BQ-61 | Hạch toán chi phí sửa chữa/bảo hành: dự phòng bảo hành, trừ tiền giữ lại nhà thầu, chi phí trong kỳ | Theo bên chịu chi phí trên DefectAction | KTT | Cao |
 | BQ-62 | Giá trị pháp lý của biên bản bàn giao ký điện tử với khách cá nhân; khi nào bắt buộc ký tay | Hỗ trợ cả hai; mặc định ký tay + scan | Pháp chế | Cao |
 | BQ-71 | Bên đã chuyển nhượng HĐ còn được xem lịch sử thanh toán/giao dịch trên cổng khách hàng không, trong bao lâu? | Không; chỉ bên hiện hành | Pháp chế, DPO | Cao |
+
+
+## Quyết định đã nhận (18/12/2026)
+- **BQ-141** – ngân sách theo dõi theo mã chi phí (ADR-040).
+- **Hạch toán** – tự động lập bút toán từ nghiệp vụ, **cho phép điều chỉnh** trước khi ghi sổ (ADR-041).
+- **BQ-144** – có tính khấu hao tài sản (ADR-042).
+- **Đền bù giải phóng mặt bằng** – chưa cần, ngoài phạm vi.
+- **Cổng khách hàng và cổng đại lý** – có, là hai cổng riêng.

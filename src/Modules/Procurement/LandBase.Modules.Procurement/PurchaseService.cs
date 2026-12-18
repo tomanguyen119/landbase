@@ -7,7 +7,8 @@ using Microsoft.Data.SqlClient;
 
 namespace LandBase.Modules.Procurement;
 
-public sealed record ItemRequest(string? Description, string? Unit, decimal? Quantity, decimal? UnitPrice);
+/// <param name="CostCode">Optional budget cost code of the project (ADR-040); not validated against the budget, shown as unbudgeted in the comparison.</param>
+public sealed record ItemRequest(string? Description, string? Unit, decimal? Quantity, decimal? UnitPrice, string? CostCode = null);
 public sealed record PurchaseRequestInput(long? ProjectId, string? Title, string? Purpose, DateOnly? NeededBy, IReadOnlyList<ItemRequest>? Lines, string? RowVersion = null);
 public sealed record PurchaseActionRequest(string? RowVersion, string? Reason = null);
 public sealed record OrderInput(long? RequestId, long? SupplierId, DateOnly? OrderDate, DateOnly? ExpectedDate, decimal? VatAmount, string? Terms,
@@ -15,7 +16,8 @@ public sealed record OrderInput(long? RequestId, long? SupplierId, DateOnly? Ord
 public sealed record ReceiptLineInput(long? OrderLineId, decimal? Quantity);
 public sealed record ReceiptInput(DateOnly? ReceivedDate, string? Note, long? DocumentId, IReadOnlyList<ReceiptLineInput>? Lines);
 
-public sealed record ItemDto(long Id, short Seq, string Description, string Unit, decimal Quantity, decimal UnitPrice, decimal Amount, decimal ReceivedQuantity);
+public sealed record ItemDto(long Id, short Seq, string Description, string Unit, decimal Quantity, decimal UnitPrice, decimal Amount, decimal ReceivedQuantity,
+    string? CostCode);
 public sealed record PurchaseRequestDto(long Id, long LegalEntityId, string RequestNo, long ProjectId, string Title, string? Purpose, DateOnly? NeededBy,
     decimal EstimatedAmount, decimal OrderedAmount, string Status, long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy,
     DateTime? ApprovedAt, string? StatusReason, string RowVersion, IReadOnlyList<ItemDto> Lines);
@@ -187,7 +189,7 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
         if (r is null || !(await access.ForPermissionAsync(permission, ct)).Allows(r.ProjectId)) throw new NotFoundException("Đề nghị mua", id);
         var lines = (await QueryAsync<ItemDto>("""
             SELECT Id, Seq, Description, Unit, Quantity, EstimatedUnitPrice AS UnitPrice, ROUND(Quantity * EstimatedUnitPrice, 0) AS Amount,
-                   CAST(0 AS decimal(19,6)) AS ReceivedQuantity
+                   CAST(0 AS decimal(19,6)) AS ReceivedQuantity, CostCode
             FROM pur.PurchaseRequestLine WHERE RequestId = @id ORDER BY Seq;
             """, new { id })).ToList();
         return r.ToDto(lines);
@@ -385,7 +387,7 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
             """, new { id });
         if (o is null || !(await access.ForPermissionAsync(permission, ct)).Allows(o.ProjectId)) throw new NotFoundException("Đơn mua hàng", id);
         var lines = (await QueryAsync<ItemDto>("""
-            SELECT Id, Seq, Description, Unit, Quantity, UnitPrice, ROUND(Quantity * UnitPrice, 0) AS Amount, ReceivedQuantity
+            SELECT Id, Seq, Description, Unit, Quantity, UnitPrice, ROUND(Quantity * UnitPrice, 0) AS Amount, ReceivedQuantity, CostCode
             FROM pur.PurchaseOrderLine WHERE OrderId = @id ORDER BY Seq;
             """, new { id })).ToList();
         var receiptRows = (await QueryAsync<(long Id, string ReceiptNo, DateOnly ReceivedDate, string? Note, long? DocumentId, long? CreatedBy, DateTime CreatedAt,
@@ -421,7 +423,7 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
 
     // ---------------------------------------------------------------- items
 
-    private sealed record Item(string Description, string Unit, decimal Quantity, decimal UnitPrice)
+    private sealed record Item(string Description, string Unit, decimal Quantity, decimal UnitPrice, string? CostCode)
     {
         public decimal Amount => Math.Round(Quantity * UnitPrice, 0, MidpointRounding.AwayFromZero);
     }
@@ -436,7 +438,8 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
             var price = Math.Round(Input.Required(l.UnitPrice, $"lines[{i}].unitPrice"), 0);
             if (qty <= 0) throw ValidationException.For($"lines[{i}].quantity", "Số lượng phải > 0.");
             if (price < 0) throw ValidationException.For($"lines[{i}].unitPrice", "Đơn giá không âm.");
-            return new Item(Input.Text(l.Description, $"lines[{i}].description", 500), Input.Text(l.Unit, $"lines[{i}].unit", 50), Math.Round(qty, 6), price);
+            return new Item(Input.Text(l.Description, $"lines[{i}].description", 500), Input.Text(l.Unit, $"lines[{i}].unit", 50), Math.Round(qty, 6), price,
+                string.IsNullOrWhiteSpace(l.CostCode) ? null : Input.Code(l.CostCode, $"lines[{i}].costCode"));
         }).ToList();
     }
 
@@ -445,9 +448,9 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
         short seq = 0;
         foreach (var l in lines)
             await ExecAsync($"""
-                INSERT INTO {table} (TenantId, {parentColumn}, Seq, Description, Unit, Quantity, {priceColumn}, CreatedBy)
-                VALUES (@TenantId, @parentId, @seq, @Description, @Unit, @Quantity, @UnitPrice, @UserId);
-                """, new { me.TenantId, parentId, seq = ++seq, l.Description, l.Unit, l.Quantity, l.UnitPrice, me.UserId });
+                INSERT INTO {table} (TenantId, {parentColumn}, Seq, Description, Unit, Quantity, {priceColumn}, CostCode, CreatedBy)
+                VALUES (@TenantId, @parentId, @seq, @Description, @Unit, @Quantity, @UnitPrice, @CostCode, @UserId);
+                """, new { me.TenantId, parentId, seq = ++seq, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.CostCode, me.UserId });
     }
 }
 
@@ -508,6 +511,14 @@ internal sealed class ProcurementCommitments(IDbSession db) : RepositoryBase(db)
             """, new { projectId });
         return r ?? new ProjectCommitment(projectId, 0, 0, 0);
     }
+
+    public async Task<IReadOnlyList<CostCodeCommitment>> ByCostCodeAsync(long projectId, CancellationToken ct = default) =>
+        (await QueryAsync<CostCodeCommitment>("""
+            SELECT l.CostCode, SUM(ROUND(l.Quantity * l.UnitPrice, 0)) AS CommittedAmount, SUM(ROUND(l.ReceivedQuantity * l.UnitPrice, 0)) AS ReceivedAmount
+            FROM pur.PurchaseOrder o JOIN pur.PurchaseOrderLine l ON l.OrderId = o.Id
+            WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED')
+            GROUP BY l.CostCode;
+            """, new { projectId })).ToList();
 
     public async Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default) =>
         await ScalarAsync<int>("""

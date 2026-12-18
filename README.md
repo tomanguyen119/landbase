@@ -39,6 +39,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | AI lát 4 – sprint 30 (ADR-037): 11 tác tử miền (điều hành, kinh doanh, CRM, thu tiền, CSKH, pháp lý, quỹ đất, dự án, mua sắm, tài chính, bàn giao) + **bộ định tuyến rule-first** không tốn token; tác tử chỉ dùng công cụ của mình (chặn trong mã); web hiện tác tử trả lời | Xong |
 | 3 | AI lát 5 – sprint 31 (ADR-038): công cụ ĐỌC `hdo.item_list`, `hdo.defect_list` cho tác tử bàn giao (trạng thái do người ghi nhận, không kết luận điều kiện) | Xong |
 | 3 | AI lát 6 – sprint 32 (ADR-039): công cụ ĐỌC `prop.inventory_list` (không giá), `sal.transaction_list` cho tác tử kinh doanh / CRM / pháp lý | Xong |
+| 3 | Sprint 33 (ADR-040): **ngân sách theo mã chi phí** – dòng đề nghị / đơn mua gắn mã, so sánh theo từng mã (vượt, ngoài ngân sách, chưa gắn mã); web | Xong |
 
 ## Cấu trúc mã
 ```

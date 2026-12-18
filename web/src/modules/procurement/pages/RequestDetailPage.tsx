@@ -24,7 +24,7 @@ export function RequestDetailPage() {
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const r = q.data;
-  const orderRows = rows ?? r.lines.map((l) => ({ description: l.description, unit: l.unit, quantity: String(l.quantity), unitPrice: String(l.unitPrice) }));
+  const orderRows = rows ?? r.lines.map((l) => ({ description: l.description, unit: l.unit, quantity: String(l.quantity), unitPrice: String(l.unitPrice), costCode: l.costCode ?? '' }));
   return (
     <>
       <PageHeader title={`${r.requestNo} · ${r.title}`} actions={

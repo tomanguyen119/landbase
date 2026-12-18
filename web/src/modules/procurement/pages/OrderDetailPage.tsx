@@ -52,10 +52,10 @@ export function OrderDetailPage() {
           receive.mutate({ id: o.id, receivedDate: date, lines }, { onSuccess: () => setQty({}) });
         }}>
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-ink-muted"><th>{t('pur.item')}</th><th>{t('pur.unit')}</th><th className="text-right">{t('pur.qty')}</th>
+            <thead><tr className="text-left text-ink-muted"><th>{t('pur.item')}</th><th>{t('pur.costCode')}</th><th>{t('pur.unit')}</th><th className="text-right">{t('pur.qty')}</th>
               <th className="text-right">{t('pur.received')}</th><th className="text-right">{t('pur.amount')}</th>{receivable && <th>{t('pur.receiveNow')}</th>}</tr></thead>
             <tbody>{o.lines.map((l) => (
-              <tr key={l.id} className="border-t border-line"><td>{l.description}</td><td>{l.unit}</td><td className="text-right">{l.quantity.toLocaleString('vi-VN')}</td>
+              <tr key={l.id} className="border-t border-line"><td>{l.description}</td><td>{l.costCode ?? '—'}</td><td>{l.unit}</td><td className="text-right">{l.quantity.toLocaleString('vi-VN')}</td>
                 <td className="text-right">{l.receivedQuantity.toLocaleString('vi-VN')}</td><td className="text-right tabular-nums">{formatVnd(l.amount)}</td>
                 {receivable && <td><input className={`${inputCls} w-24 text-right`} inputMode="decimal" aria-label={t('pur.receiveNow')} disabled={l.receivedQuantity >= l.quantity}
                   value={qty[l.id] ?? ''} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} /></td>}</tr>

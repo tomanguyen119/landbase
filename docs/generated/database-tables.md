@@ -2629,6 +2629,7 @@ Dòng hàng hóa / dịch vụ đề nghị mua với đơn giá dự toán; ch�
 | Unit | nvarchar(50) |  |  |  |
 | Quantity | decimal(19,6) |  |  |  |
 | EstimatedUnitPrice | decimal(19,4) |  |  |  |
+| CostCode | nvarchar(50) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2686,6 +2687,7 @@ Dòng đơn mua: số lượng, đơn giá (trước thuế); số đã nhận c
 | Quantity | decimal(19,6) |  |  |  |
 | UnitPrice | decimal(19,4) |  |  |  |
 | ReceivedQuantity | decimal(19,6) |  | 0 |  |
+| CostCode | nvarchar(50) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
