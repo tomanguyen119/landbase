@@ -27,6 +27,10 @@ const get = <T,>(path: string) => ({ signal }: { signal: AbortSignal }) => http.
 export const useMyDeals = () => useQuery({ queryKey: ['portal', 'deals'], queryFn: get<PortalDeal[]>('/transactions') });
 export const useMyInstallments = () => useQuery({ queryKey: ['portal', 'installments'], queryFn: get<PortalInstallment[]>('/installments') });
 export const useMyReceipts = () => useQuery({ queryKey: ['portal', 'receipts'], queryFn: get<PortalReceipt[]>('/receipts') });
+/** Issued late-payment penalty notices (ADR-082): information only; nothing is charged through the portal. */
+export type PortalPenaltyNotice = { id: number; noticeNo: string; transactionId: number; transactionNo: string | null; periodTo: string;
+  totalAmount: number; status: string; issuedAt: string | null };
+export const useMyPenaltyNotices = () => useQuery({ queryKey: ['portal', 'penalties'], queryFn: get<PortalPenaltyNotice[]>('/penalty-notices') });
 export const useMyHandovers = () => useQuery({ queryKey: ['portal', 'handovers'], queryFn: get<PortalHandover[]>('/handovers') });
 export const useMyTickets = () => useQuery({ queryKey: ['portal', 'tickets'], queryFn: get<PortalTicket[]>('/tickets') });
 export const useMyTicket = (id: number) => useQuery({ queryKey: ['portal', 'ticket', id], queryFn: get<PortalTicket>(`/tickets/${id}`) });

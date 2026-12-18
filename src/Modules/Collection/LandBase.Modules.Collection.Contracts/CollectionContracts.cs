@@ -18,6 +18,18 @@ public static class CollectionPermissions
     public const string ReceiptAllocate = "col.receipt.allocate";
     /// <summary>Reverse an allocation line (negative line, reason) – never one's own allocation. A person, never AI.</summary>
     public const string AllocationReverse = "col.allocation.reverse";
+    /// <summary>Late-payment penalties (ADR-082): see policies, notices and the "try it" calculation.</summary>
+    public const string PenaltyView = "col.penalty.view";
+    /// <summary>Draft and submit a penalty policy version (no effect until approved).</summary>
+    public const string PenaltyPolicyManage = "col.penalty.policy.manage";
+    /// <summary>Approve (workflow LATE_PENALTY_POLICY) or retire a penalty policy – a person, never AI; not the author.</summary>
+    public const string PenaltyPolicyApprove = "col.penalty.policy.approve";
+    /// <summary>Prepare penalty notices for a period, issue approved ones, cancel drafts, ask for a waiver.</summary>
+    public const string PenaltyNoticeManage = "col.penalty.notice.manage";
+    /// <summary>Approve a penalty notice prepared by someone else – a person, never AI.</summary>
+    public const string PenaltyNoticeApprove = "col.penalty.notice.approve";
+    /// <summary>Approve or reject a waiver asked for by someone else – a person, never AI.</summary>
+    public const string PenaltyWaiveApprove = "col.penalty.waive.approve";
 }
 
 /// <summary>Business rules owned by M12.</summary>

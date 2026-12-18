@@ -13,6 +13,10 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<IWorkflowDocumentHandler>(sp => sp.GetRequiredService<BusinessRuleWorkflow>());
         services.AddScoped<RuleDefinitionRegistrar>();
         services.AddScoped<RuleQueries>();
+        // Tenant catalogues (ADR-082).
+        services.AddScoped<CatalogueService>();
+        services.AddScoped<ICatalogue>(sp => sp.GetRequiredService<CatalogueService>());
+        services.AddScoped<CatalogueTypeRegistrar>();
         return services;
     }
 }

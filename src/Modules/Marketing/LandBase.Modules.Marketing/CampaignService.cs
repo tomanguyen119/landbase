@@ -29,7 +29,8 @@ public sealed record CampaignDto(long Id, string CampaignCode, string CampaignNa
 /// voided, never edited, and nothing is posted to the ledger (BQ-130). Cost per lead / per conversion are computed from these records only.
 /// </summary>
 public sealed class CampaignService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IDocumentDirectory documents, ILeadStatistics leads, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IDocumentDirectory documents, ILeadStatistics leads, IAuditLog audit, IClock clock,
+    ICatalogue catalogue) : RepositoryBase(db)
 {
     public const string Entity = "mkt.Campaign";
     public static readonly string[] Statuses = ["DRAFT", "ACTIVE", "PAUSED", "ENDED", "CANCELLED"];
@@ -52,6 +53,7 @@ public sealed class CampaignService(IDbSession db, ICurrentUser me, IPermissionC
         else le = me.LegalEntityIds.Count == 1 ? me.LegalEntityIds[0] : throw ValidationException.For("legalEntityId", "Chọn dự án hoặc pháp nhân.");
         var code = Input.Code(r.CampaignCode, "campaignCode");
         var v = Validate(r, null);
+        await catalogue.RequireAsync(CrmCatalogues.LeadSource, v.Channel, "channel", ct: ct);   // ADR-082: shared with lead source
         var id = await Db.InTransactionAsync(async () =>
         {
             long newId;
@@ -87,6 +89,7 @@ public sealed class CampaignService(IDbSession db, ICurrentUser me, IPermissionC
         var c = await LoadAsync(id, MarketingPermissions.CampaignManage, ct);
         if (c.Status is "ENDED" or "CANCELLED") throw new BusinessRuleException("MKT_CAMPAIGN_CLOSED", "Chiến dịch đã kết thúc hoặc đã hủy.");
         var v = Validate(r, c);
+        if (v.Channel != c.Channel) await catalogue.RequireAsync(CrmCatalogues.LeadSource, v.Channel, "channel", ct: ct);
         if (c.Status != "DRAFT" && (v.Channel != c.Channel || v.Start != c.StartDate))
             throw new BusinessRuleException("MKT_CAMPAIGN_LOCKED", "Kênh và ngày bắt đầu chỉ sửa khi chiến dịch còn nháp.");
         await Db.InTransactionAsync(async () =>
@@ -240,7 +243,7 @@ public sealed class CampaignService(IDbSession db, ICurrentUser me, IPermissionC
         var size = Math.Clamp(pageSize, 1, 200);
         var prm = new
         {
-            projectId, status = Input.OptionalOneOf(status, "status", Statuses), channel = Input.OptionalOneOf(channel, "channel", Channels),
+            projectId, status = Input.OptionalOneOf(status, "status", Statuses), channel = string.IsNullOrWhiteSpace(channel) ? null : Input.Code(channel, "channel"),
             q = string.IsNullOrWhiteSpace(q) ? null : $"%{q.Trim()}%", all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(),
             skip = (page - 1) * size, size,
         };
@@ -265,7 +268,7 @@ public sealed class CampaignService(IDbSession db, ICurrentUser me, IPermissionC
     private (string Name, string Channel, string? Utm, DateOnly Start, DateOnly? End, decimal? Budget, long Owner, string? Note) Validate(CampaignRequest r, Row? current)
     {
         var name = Input.Text(r.CampaignName, "campaignName", 255);
-        var channel = Input.OneOf(r.Channel, "channel", Channels);
+        var channel = Input.Code(r.Channel, "channel");
         var utm = string.IsNullOrWhiteSpace(r.UtmCampaign) ? null : Input.Code(r.UtmCampaign, "utmCampaign");
         var start = Input.Required(r.StartDate, "startDate");
         if (r.EndDate is { } end && end < start) throw ValidationException.For("endDate", "Ngày kết thúc không được trước ngày bắt đầu.");

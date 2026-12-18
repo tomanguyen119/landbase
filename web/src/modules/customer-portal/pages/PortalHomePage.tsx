@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
-import { outstandingByDeal, useMyDeals, useMyHandovers, useMyInstallments, useMyReceipts } from '../api';
+import { outstandingByDeal, useMyDeals, useMyHandovers, useMyInstallments, useMyPenaltyNotices, useMyReceipts } from '../api';
 
 /** Customer portal home (ADR-043): my units and deals, what is due, the money the developer confirmed, handover appointments. Read only. */
 export function PortalHomePage() {
@@ -10,6 +10,7 @@ export function PortalHomePage() {
   const inst = useMyInstallments();
   const receipts = useMyReceipts();
   const handovers = useMyHandovers();
+  const penalties = useMyPenaltyNotices();
   if (deals.isPending) return <Loading />;
   if (deals.isError) return <ErrorState error={deals.error} onRetry={() => void deals.refetch()} />;
   const owed = outstandingByDeal(inst.data ?? []);
@@ -80,6 +81,25 @@ export function PortalHomePage() {
             </table>
           )}
         </Card>
+
+        {!!penalties.data?.length && (
+          <Card title={t('latePenalty.portalTitle')}>
+            <p className="mb-2 text-xs text-ink-muted">{t('latePenalty.portalHint')}</p>
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-ink-muted">
+                <th>{t('latePenalty.noticeNo')}</th><th>{t('portal.dealNo')}</th><th>{t('latePenalty.periodTo')}</th><th className="text-right">{t('latePenalty.amount')}</th>
+              </tr></thead>
+              <tbody>
+                {penalties.data.map((n) => (
+                  <tr key={n.id} className="border-t border-line">
+                    <td className="font-mono">{n.noticeNo}</td><td className="font-mono">{n.transactionNo ?? '–'}</td><td>{formatDate(n.periodTo)}</td>
+                    <td className="text-right">{formatVnd(n.totalAmount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
 
         <Card title={t('portal.handovers')}>
           {handovers.isError ? <ErrorState error={handovers.error} /> : !handovers.data?.length ? <EmptyState>{t('portal.noHandovers')}</EmptyState> : (

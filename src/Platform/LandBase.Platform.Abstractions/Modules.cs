@@ -9,6 +9,9 @@ public interface IModuleRegistry
     IReadOnlyCollection<PermissionDefinition> Permissions { get; }
     void AddWorkflowDocumentType(WorkflowDocumentType documentType);
     IReadOnlyCollection<WorkflowDocumentType> WorkflowDocumentTypes { get; }
+    /// <summary>Tenant-editable business list owned by the module (ADR-082).</summary>
+    void AddCatalogueType(CatalogueTypeDefinition type);
+    IReadOnlyCollection<CatalogueTypeDefinition> CatalogueTypes { get; }
 }
 
 public sealed class ModuleRegistry : IModuleRegistry
@@ -18,6 +21,26 @@ public sealed class ModuleRegistry : IModuleRegistry
     private readonly Dictionary<string, PermissionDefinition> _permissions = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, WorkflowDocumentType> _documentTypes = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<string, CatalogueTypeDefinition> _catalogues = new(StringComparer.Ordinal);
+
+    public IReadOnlyCollection<CatalogueTypeDefinition> CatalogueTypes => _catalogues.Values;
+
+    public void AddCatalogueType(CatalogueTypeDefinition type)
+    {
+        if (!CatalogueTypeDefinition.IsValidCode(type.TypeCode))
+            throw new InvalidOperationException($"Catalogue type '{type.TypeCode}' must be UPPER_SNAKE_CASE.");
+        var codes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in type.Seeds)
+        {
+            if (!CatalogueTypeDefinition.IsValidCode(s.Code) || !codes.Add(s.Code))
+                throw new InvalidOperationException($"Catalogue type {type.TypeCode}: seed code '{s.Code}' is invalid or repeated.");
+            if (s.ParentCode is not null && (!type.AllowChildren || !type.Seeds.Any(x => x.Code == s.ParentCode && x.ParentCode is null)))
+                throw new InvalidOperationException($"Catalogue type {type.TypeCode}: seed '{s.Code}' has an unknown parent.");
+        }
+        if (!_catalogues.TryAdd(type.TypeCode, type))
+            throw new InvalidOperationException($"Catalogue type {type.TypeCode} is registered twice.");
+    }
 
     public IReadOnlyCollection<BusinessRuleDefinition> RuleDefinitions => _rules.Values;
     public IReadOnlyCollection<WorkflowDocumentType> WorkflowDocumentTypes => _documentTypes.Values;

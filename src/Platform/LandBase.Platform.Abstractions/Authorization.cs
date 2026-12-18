@@ -107,6 +107,8 @@ public static class PlatformPermissions
     public const string RuleView = "core.rule.view";
     public const string RuleManage = "core.rule.manage";
     public const string RuleApprove = "core.rule.approve";
+    /// <summary>Tenant business lists (ADR-082): add / relabel / reorder / deactivate / delete unused catalogue items.</summary>
+    public const string CatalogueManage = "core.catalogue.manage";
     public const string SecurityPolicyManage = "sec.policy.manage";
     public const string WorkflowDefinitionView = "wf.definition.view";
     public const string WorkflowDefinitionManage = "wf.definition.manage";
@@ -149,6 +151,8 @@ public static class PlatformPermissions
         new(RuleView, "PL", "Xem Business Rule Registry"),
         new(RuleManage, "PL", "Lập/sửa phiên bản quy tắc (DRAFT)", PermissionRisk.Sensitive),
         new(RuleApprove, "PL", "Duyệt/ngưng phiên bản quy tắc", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(CatalogueManage, "PL", "Quản lý danh mục động của doanh nghiệp (thêm, đổi nhãn, sắp xếp, ngưng dùng, xóa mục chưa dùng; mã không đổi)",
+            PermissionRisk.Sensitive),
         new(SecurityPolicyManage, "PL", "Chính sách bảo mật", PermissionRisk.Critical, RequiresStepUp: true),
         new(SigningAuthorityView, "PL", "Xem thẩm quyền ký của pháp nhân"),
         new(SigningAuthorityManage, "PL", "Lập / duyệt (người thứ hai) / thu hồi thẩm quyền ký (giấy ủy quyền)", PermissionRisk.Critical, RequiresStepUp: true,
@@ -191,6 +195,8 @@ public static class PlatformPermissions
         AiAdminManage, AiDataPolicyManage, AiUsageView,
         // Partner API keys (ADR-069); what a key may do still comes from role assignments (critical ones approved by a second administrator).
         ApiClientManage,
+        // Business lists (ADR-082): labels and order only – the codes the system logic depends on are not catalogues.
+        CatalogueManage,
     };
 }
 

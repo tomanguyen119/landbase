@@ -48,7 +48,8 @@ public sealed record DuplicateCandidateDto(long Id, string EntityType, long Left
 /// (BQ-30), duplicates are flagged for a person.
 /// </summary>
 public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IProjectAccess access,
-    IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock, IMarketingDirectory marketing)
+    IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock, IMarketingDirectory marketing,
+    ICatalogue catalogue)
     : RepositoryBase(db)
 {
     public const string Entity = "crm.Lead";
@@ -81,7 +82,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var p = new
         {
             projectId = q.ProjectId, status = q.Status?.Trim().ToUpperInvariant() is { Length: > 0 } s ? s : null,
-            source = Input.OptionalOneOf(q.SourceChannel, "sourceChannel", SourceChannels), campaignId = q.CampaignId, assigned = q.AssignedUserId, search = Like(q.Search), phoneHash,
+            source = Input.OptionalCode(q.SourceChannel, "sourceChannel"), campaignId = q.CampaignId, assigned = q.AssignedUserId, search = Like(q.Search), phoneHash,
             all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), now = clock.UtcNow, skip = (page - 1) * size, size,
         };
         const string where = """
@@ -133,7 +134,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var phone = string.IsNullOrWhiteSpace(r.Phone) ? null : PiiValues.Contact(pii, me.TenantId, "PHONE", r.Phone, "phone");
         var email = string.IsNullOrWhiteSpace(r.Email) ? null : PiiValues.Contact(pii, me.TenantId, "EMAIL", r.Email, "email");
         if (phone is null && email is null) throw ValidationException.For("phone", "Cần số điện thoại hoặc email.");
-        var source = Input.OneOf(r.SourceChannel, "sourceChannel", SourceChannels);
+        var source = await catalogue.RequireAsync(CrmCatalogues.LeadSource, r.SourceChannel, "sourceChannel", ct: ct);   // ADR-082
         var extSource = Input.OptionalCode(r.ExternalSource, "externalSource");
         var extRef = Input.Optional(r.ExternalRef, "externalRef", 200);
         if ((extSource is null) != (extRef is null)) throw ValidationException.For("externalRef", "externalSource và externalRef đi cùng nhau.");
@@ -370,10 +371,10 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
     public async Task<ActivityDto> CreateActivityAsync(ActivityRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(CrmPermissions.ActivityManage);
-        var type = Input.OneOf(r.ActivityType, "activityType", ActivityTypes);
         var subject = Input.Text(r.Subject, "subject", 255);
         var content = Input.Optional(r.Content, "content", 4000);
-        var outcome = Input.OptionalCode(r.OutcomeCode, "outcomeCode");
+        var type = await catalogue.RequireAsync(CrmCatalogues.ActivityType, r.ActivityType, "activityType", ct: ct);   // ADR-082
+        var outcome = string.IsNullOrWhiteSpace(r.OutcomeCode) ? null : await catalogue.RequireAsync(CrmCatalogues.ActivityOutcome, r.OutcomeCode, "outcomeCode", ct: ct);
         long le;
         LeadRow? lead = null;
         if (r.LeadId is { } leadId)
@@ -412,7 +413,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         if (a.LeadId is { } leadId) await LoadAsync(leadId, CrmPermissions.LeadView, ct);
         else if (a.CustomerId is { } customerId) await customers.LoadAsync(customerId);
         if (a.DoneAt is not null) throw new BusinessRuleException("INVALID_TRANSITION", "Hoạt động đã hoàn thành.");
-        var outcome = Input.OptionalCode(outcomeCode, "outcomeCode");
+        var outcome = string.IsNullOrWhiteSpace(outcomeCode) ? null : await catalogue.RequireAsync(CrmCatalogues.ActivityOutcome, outcomeCode, "outcomeCode", ct: ct);
         await Db.InTransactionAsync(async () =>
         {
             await ExecAsync("""

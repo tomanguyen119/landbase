@@ -45,7 +45,7 @@ public sealed record RevealResult(IReadOnlyList<RevealedValue> Items, DateTime R
 /// <see cref="RevealAsync"/> (permission by kind, step-up for identity data, audit, 20 per hour). Duplicates are flagged, never merged here.
 /// </summary>
 public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IBusinessRules rules,
-    IAuditLog audit, IOutbox outbox, IClock clock) : RepositoryBase(db)
+    IAuditLog audit, IOutbox outbox, IClock clock, ICatalogue catalogue) : RepositoryBase(db)
 {
     public const string Entity = "crm.Customer";
     public const int RevealPerHour = 20;
@@ -140,6 +140,8 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
         var policy = await ConsentPolicy.RequireAsync(rules, le, clock.BusinessToday, ct);
         var consents = (r.Consents ?? []).Select((x, i) => ParseConsent(policy, x, $"consents[{i}]")).ToList();
         policy.RequireGranted(consentAction, consents.Where(c => c.Granted).Select(c => c.Purpose));
+        var segment = string.IsNullOrWhiteSpace(r.SegmentCode) ? null
+            : await catalogue.RequireAsync(CrmCatalogues.CustomerSegment, r.SegmentCode, "segmentCode", ct: ct);   // ADR-082
 
         await CheckDuplicatesAsync(identities.Select(i => (i.Type, i.Value.Hash)), contacts, r.ConfirmNotDuplicate == true, null);
         var no = await ScalarAsync<long>("SELECT NEXT VALUE FOR crm.CustomerNo;");
@@ -155,7 +157,7 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
                 """, new { me.TenantId, code, type, name, normalized = Pii.NormalizeName(name),
                     dobEnc = r.DateOfBirth is { } d ? PiiValues.DateOfBirth(pii, d) : null, gender, nationality,
                     foreigner = r.IsForeigner ?? (nationality is not null && nationality != "VN"), tax = Input.Optional(r.TaxCode, "taxCode", 20),
-                    me.UserId, segment = Input.OptionalCode(r.SegmentCode, "segmentCode"), source = Input.OptionalCode(r.SourceChannel, "sourceChannel") });
+                    me.UserId, segment, source = Input.OptionalCode(r.SourceChannel, "sourceChannel") });
             await LinkEntityAsync(id, le, linkReason);
             foreach (var i in identities) await InsertIdentityAsync(id, i);
             foreach (var c in contacts) await InsertContactAsync(id, c);
@@ -187,6 +189,11 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
         var status = Input.OneOf(r.Status ?? before.Status, "status", ["ACTIVE", "INACTIVE"]);
         if (r.DateOfBirth is { } dob && (dob > clock.BusinessToday || dob.Year < 1900)) throw ValidationException.For("dateOfBirth", "Ngày sinh không hợp lệ.");
         var nationality = r.NationalityCode is null ? before.NationalityCode : NationalityOf(r.NationalityCode);
+        // ADR-082: a new segment must be an active catalogue item; an unchanged (possibly deactivated) one stays.
+        var segment = r.SegmentCode is null ? before.SegmentCode
+            : string.IsNullOrWhiteSpace(r.SegmentCode) ? null
+            : string.Equals(r.SegmentCode.Trim(), before.SegmentCode, StringComparison.OrdinalIgnoreCase) ? before.SegmentCode
+            : await catalogue.RequireAsync(CrmCatalogues.CustomerSegment, r.SegmentCode, "segmentCode", ct: ct);
         await Db.InTransactionAsync(async () =>
         {
             var n = await ExecAsync("""
@@ -197,7 +204,7 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
                 """, new { name, normalized = Pii.NormalizeName(name), dobEnc = r.DateOfBirth is { } d ? PiiValues.DateOfBirth(pii, d) : null,
                     gender = r.Gender is null ? before.Gender : Input.OptionalOneOf(r.Gender, "gender", Genders), nationality,
                     foreigner = r.IsForeigner ?? before.IsForeigner, tax = r.TaxCode is null ? before.TaxCode : Input.Optional(r.TaxCode, "taxCode", 20),
-                    segment = r.SegmentCode is null ? before.SegmentCode : Input.OptionalCode(r.SegmentCode, "segmentCode"), status, me.UserId, id, rowVersion });
+                    segment, status, me.UserId, id, rowVersion });
             if (n == 0) throw new ConcurrencyConflictException();
             await audit.WriteAsync("UPDATE", Entity, id, before: new { before.FullName, before.Status, before.SegmentCode },
                 after: new { name, status, dateOfBirthChanged = r.DateOfBirth is not null }, ct: ct);

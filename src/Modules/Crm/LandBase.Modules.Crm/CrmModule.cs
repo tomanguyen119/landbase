@@ -47,6 +47,29 @@ public static class CrmModule
             Description: "Số phút tối đa từ khi nhận lead đến lần liên hệ đầu tiên. Chưa cấu hình thì lead không có hạn SLA (không chặn).",
             ValueSchemaJson: """{"type":"object","required":["firstContactSlaMinutes"],"properties":{"firstContactSlaMinutes":{"type":"integer","minimum":1,"maximum":10080}}}""",
             AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code, BlockingWhenMissing: false));
+        foreach (var c in Catalogues()) registry.AddCatalogueType(c);
+    }
+
+    /// <summary>Tenant-editable lists (ADR-082): none of these codes drives a status machine; seeds are the values the system shipped with.</summary>
+    public static IEnumerable<CatalogueTypeDefinition> Catalogues()
+    {
+        static IReadOnlyList<CatalogueSeedItem> Seeds(params (string Code, string Label)[] items) =>
+            items.Select((x, i) => new CatalogueSeedItem(x.Code, x.Label, (i + 1) * 10)).ToList();
+        yield return new(CrmCatalogues.LeadSource, Code, "Nguồn khách tiềm năng / kênh marketing",
+            "Nguồn của lead và kênh của chiến dịch marketing (dùng chung để lead nhận kênh của chiến dịch). Chỉ dùng để thống kê.",
+            AllowCustomItems: true, AllowChildren: false, AllowColor: true, Seeds(("WEBSITE", "Website"), ("FACEBOOK", "Facebook"), ("ZALO", "Zalo"),
+                ("GOOGLE", "Google"), ("TIKTOK", "TikTok"), ("EVENT", "Sự kiện"), ("REFERRAL", "Giới thiệu"), ("AGENCY", "Đại lý"),
+                ("WALK_IN", "Khách đến trực tiếp"), ("HOTLINE", "Tổng đài"), ("IMPORT", "Nhập file"), ("OTHER", "Khác")));
+        yield return new(CrmCatalogues.ActivityType, Code, "Loại hoạt động chăm sóc",
+            "Loại hoạt động ghi cho lead / khách hàng. Hoạt động hoàn thành đầu tiên của lead mới là lần liên hệ đầu, bất kể loại.",
+            AllowCustomItems: true, AllowChildren: false, AllowColor: true, Seeds(("CALL", "Gọi điện"), ("MEETING", "Gặp mặt"),
+                ("SITE_VISIT", "Đi xem dự án"), ("ZALO", "Zalo"), ("EMAIL", "Email"), ("SMS", "SMS"), ("NOTE", "Ghi chú"), ("TASK", "Việc cần làm")));
+        yield return new(CrmCatalogues.ActivityOutcome, Code, "Kết quả hoạt động chăm sóc",
+            "Kết quả ghi khi hoàn thành hoạt động (không bắt buộc). Doanh nghiệp tự khai báo.", AllowCustomItems: true, AllowChildren: false,
+            AllowColor: true, []);
+        yield return new(CrmCatalogues.CustomerSegment, Code, "Phân khúc khách hàng",
+            "Phân khúc gắn trên hồ sơ khách hàng; chính sách bán hàng có thể nêu mã phân khúc làm điều kiện (mã không đổi nên chính sách vẫn đúng).",
+            AllowCustomItems: true, AllowChildren: false, AllowColor: true, []);
     }
 
     public static IServiceCollection AddCrmModule(this IServiceCollection services)

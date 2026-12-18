@@ -5,6 +5,7 @@ import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-s
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { useAiContext } from '../../../platform/ai-context/aiContextStore';
 import { CsStatus, inputCls, Overdue } from './shared';
 import { AiDraftButton, AiDraftNotices, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
@@ -16,6 +17,7 @@ export function TicketDetailPage() {
   const id = Number(useParams().id);
   const q = useTicket(id);
   useAiContext(q.data ? { type: 'cs.Ticket', id, label: `${q.data.ticketNo} – ${q.data.subject}` } : null);
+  const categories = useCatalogue(CATALOGUES.ticketCategory, !!q.data?.subCategoryCode);
   const manage = useCan('cs.ticket.manage');
   const me = useAuthStore((s) => s.me);
   const step = useTicketStep();
@@ -52,7 +54,7 @@ export function TicketDetailPage() {
         </span>
       )}>
         <span className="flex items-center gap-2 text-sm"><CsStatus status={x.status} t={t} />
-          {t(`cs.categoryValue.${x.category}`)} · {t(`cs.priorityValue.${x.priority}`)} · {x.customerName ?? `#${x.customerId}`}
+          {t(`cs.categoryValue.${x.category}`)}{x.subCategoryCode && ` / ${catalogueLabel(categories.data, x.subCategoryCode)}`} · {t(`cs.priorityValue.${x.priority}`)} · {x.customerName ?? `#${x.customerId}`}
           <Overdue show={x.responseOverdue} label={t('cs.responseOverdue')} /><Overdue show={x.resolutionOverdue} label={t('cs.resolutionOverdueLabel')} /></span>
       </PageHeader>
       {[step, assign, close, comment, draft].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}

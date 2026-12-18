@@ -87,7 +87,7 @@ public sealed class StudioTests(SqlFixture db)
         await Bad(query with { measures = new[] { new { column = "Id", agg = "max" } } });
         await Bad(query with { measures = new[] { new { column = "SourceChannel", agg = "count" } } });
         await Bad(query with { filters = new object[] { new { column = "SourceChannel", op = "like", value = "F%" } } });
-        await Bad(query with { filters = new object[] { new { column = "SourceChannel", op = "eq", value = "RADIO" } } });
+        await Bad(query with { filters = new object[] { new { column = "Status", op = "eq", value = "RADIO" } } });   // lead source is a tenant catalogue (ADR-082): any code; status stays fixed
         await Bad(query with { filters = new object[] { new { column = "ProjectId", op = "contains", value = "1" } } });
         await Bad(query with { filters = new object[] { new { column = "CreatedDate", op = "between", value = new[] { "2026-01-01" } } } });
         await Bad(query with { sort = new[] { new { key = "Status", dir = "asc" } } });

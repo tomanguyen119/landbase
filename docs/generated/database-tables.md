@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 148 bảng · 791 khóa ngoại · 546 unique/index · 617 CHECK · 138 bảng có RLS
+**Tổng quan:** 153 bảng · 818 khóa ngoại · 566 unique/index · 647 CHECK · 142 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -368,6 +368,53 @@ Bằng chứng: phiên bản quy tắc nào đã áp cho chứng từ nào. RLS:
 | ResultJson | nvarchar(max) |  |  | JSON |
 | EvaluatedBy | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `core.CatalogueType` <sub>sys</sub>
+Loại danh mục động do module sở hữu đăng ký trong mã (nguồn lead, loại hoạt động, nhóm con ticket…) – không gồm danh mục quyết định logic hệ thống (ADR-082). RLS: không (danh mục toàn cục).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TypeCode | nvarchar(50) |  |  |  |
+| OwnerModule | nvarchar(50) |  |  |  |
+| Name | nvarchar(255) |  |  |  |
+| Description | nvarchar(1000) | ✓ |  |  |
+| AllowCustomItems | bit |  | 1 |  |
+| AllowChildren | bit |  | 0 |  |
+| AllowColor | bit |  | 0 |  |
+| SystemItemsLocked | bit |  | 0 |  |
+| RegisteredAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (TypeCode)
+
+### `core.CatalogueItem` <sub>ten</sub>
+Mục danh mục của tenant: mã bất biến, nhãn tiếng Việt, thứ tự, đang dùng / ngưng dùng (ẩn khi nhập mới, giữ lịch sử), tối đa 2 cấp, màu tùy chọn. Mục hệ thống không xóa; mục đã dùng không xóa. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TypeId | bigint |  |  | → `core.CatalogueType` |
+| ItemCode | nvarchar(50) |  |  |  |
+| Label | nvarchar(255) |  |  |  |
+| SortOrder | int |  | 0 |  |
+| ParentItemId | bigint | ✓ |  | → `core.CatalogueItem` |
+| ColorHex | nvarchar(7) | ✓ |  |  |
+| IsActive | bit |  | 1 |  |
+| IsSystem | bit |  | 0 |  |
+| FirstUsedAt | datetime2(3) | ✓ |  |  |
+| DeactivatedAt | datetime2(3) | ✓ |  |  |
+| DeactivatedBy | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, TypeId, ItemCode)
+
+**Check:** `ParentItemId IS NULL OR ParentItemId <> Id`; `SortOrder BETWEEN 0 AND 100000`; `ColorHex IS NULL OR ColorHex LIKE '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'`; `IsActive = 1 OR DeactivatedAt IS NOT NULL`
 
 ### `core.OutboxMessage` <sub>line</sub>
 Hộp thư đi: sự kiện tích hợp ghi cùng transaction nghiệp vụ (ADR-003). RLS: tenant.
@@ -1888,7 +1935,7 @@ Khách tiềm năng; nhập idempotent theo (ExternalSource, ExternalRef); SĐT/
 | EmailMasked | nvarchar(255) | ✓ |  |  |
 | FirstContactDueAt | datetime2(3) | ✓ |  |  |
 | FirstContactedAt | datetime2(3) | ✓ |  |  |
-| SourceChannel | nvarchar(30) |  |  | WEBSITE · FACEBOOK · ZALO · GOOGLE · TIKTOK · EVENT · REFERRAL · AGENCY · WALK_IN · HOTLINE · IMPORT · OTHER |
+| SourceChannel | nvarchar(50) |  |  |  |
 | CampaignId | bigint | ✓ |  | → `mkt.Campaign` |
 | AgencyPartnerId | bigint | ✓ |  |  |
 | UtmJson | nvarchar(max) | ✓ |  | JSON |
@@ -1955,7 +2002,7 @@ Hoạt động chăm sóc (gọi, gặp, xem nhà, ghi chú…) gắn với khá
 | CustomerId | bigint | ✓ |  | → `crm.Customer` |
 | LeadId | bigint | ✓ |  | → `crm.Lead` |
 | OpportunityId | bigint | ✓ |  | → `crm.Opportunity` |
-| ActivityType | nvarchar(30) |  |  | CALL · MEETING · SITE_VISIT · ZALO · EMAIL · SMS · NOTE · TASK |
+| ActivityType | nvarchar(50) |  |  |  |
 | Subject | nvarchar(255) |  |  |  |
 | Content | nvarchar(max) | ✓ |  |  |
 | DueAt | datetime2(3) | ✓ |  |  |
@@ -2578,7 +2625,7 @@ Chiến dịch marketing; ngân sách kế hoạch chỉ để theo dõi. Lead c
 | CampaignCode | nvarchar(50) |  |  |  |
 | CampaignName | nvarchar(255) |  |  |  |
 | ProjectId | bigint | ✓ |  | → `prj.Project` |
-| Channel | nvarchar(30) |  |  | WEBSITE · FACEBOOK · ZALO · GOOGLE · TIKTOK · EVENT · REFERRAL · AGENCY · WALK_IN · HOTLINE · IMPORT · OTHER |
+| Channel | nvarchar(50) |  |  |  |
 | UtmCampaign | nvarchar(50) | ✓ |  |  |
 | StartDate | date |  |  |  |
 | EndDate | date | ✓ |  |  |
@@ -2638,6 +2685,7 @@ Yêu cầu / khiếu nại của khách hàng. Chỉ đóng khi khách xác nh�
 | ProjectId | bigint | ✓ |  | → `prj.Project` |
 | PropertyId | bigint | ✓ |  | → `prop.Property` |
 | Category | nvarchar(30) |  |  | INQUIRY · PAYMENT · CONTRACT · DOCUMENT · HANDOVER · WARRANTY · COMPLAINT · MAINTENANCE · OTHER |
+| SubCategoryCode | nvarchar(50) | ✓ |  |  |
 | Priority | nvarchar(30) |  | 'NORMAL' | LOW · NORMAL · HIGH · URGENT |
 | Channel | nvarchar(30) |  |  | HOTLINE · EMAIL · ZALO · WALK_IN · PORTAL · STAFF · OTHER |
 | Subject | nvarchar(255) |  |  |  |
@@ -3907,6 +3955,114 @@ Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo b
 **Unique:** (ReversalOfId) WHERE ReversalOfId IS NOT NULL
 
 **Check:** `Amount <> 0`; `(ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0)`; `(Method = 'REVERSAL' AND ReversalOfId IS NOT NULL) OR (Method <> 'REVERSAL' AND ReversalOfId IS NULL)`; `Method <> 'REVERSAL' OR Note IS NOT NULL`; `Method <> 'RULE' OR RuleVersionId IS NOT NULL`
+
+### `col.PenaltyPolicy` <sub>biz</sub>
+Chính sách phạt chậm thanh toán theo pháp nhân / dự án, có phiên bản và hiệu lực; duyệt qua workflow LATE_PENALTY_POLICY, người lập ≠ người duyệt. Cơ sở: gốc quá hạn của đợt; không tính lãi chồng lãi. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| PolicyName | nvarchar(200) |  |  |  |
+| VersionNo | int |  |  |  |
+| RateType | nvarchar(30) |  |  | PCT_PER_DAY · PCT_PER_YEAR_ACT365 · FIXED_PER_DAY |
+| RatePct | decimal(9,4) | ✓ |  |  |
+| FixedAmountPerDay | decimal(19,4) | ✓ |  |  |
+| GraceDays | smallint |  | 0 |  |
+| GraceSource | nvarchar(30) |  | 'POLICY' | POLICY · INSTALLMENT |
+| StartRule | nvarchar(30) |  |  | AFTER_DUE · AFTER_GRACE |
+| CapBasis | nvarchar(30) |  | 'NONE' | NONE · PCT_OF_OVERDUE · PCT_OF_CONTRACT_VALUE |
+| CapPct | decimal(9,4) | ✓ |  |  |
+| Components | nvarchar(200) |  | 'PRINCIPAL' |  |
+| ContractTemplateCode | nvarchar(50) | ✓ |  |  |
+| ClauseReference | nvarchar(500) | ✓ |  |  |
+| LegalReference | nvarchar(500) | ✓ |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · REJECTED · RETIRED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, ProjectId, VersionNo)
+
+**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `GraceDays BETWEEN 0 AND 365`; `(RateType = 'FIXED_PER_DAY' AND FixedAmountPerDay > 0 AND RatePct IS NULL) OR (RateType <> 'FIXED_PER_DAY' AND RatePct > 0 AND FixedAmountPerDay IS NULL)`; `(CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)`; `Components NOT LIKE '%LATE_INTEREST%'`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
+
+### `col.PenaltyNotice` <sub>biz</sub>
+Thông báo phạt chậm thanh toán của một giao dịch cho một kỳ (đến ngày PeriodTo), lập khi người dùng chạy Lập thông báo phạt: NHÁP → DUYỆT (người khác) → PHÁT HÀNH cho khách; miễn phạt có lý do và người duyệt khác. Không đổi công nợ, không bút toán. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| NoticeNo | nvarchar(50) |  |  |  |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PeriodTo | date |  |  |  |
+| TotalAmount | decimal(19,4) |  |  |  |
+| LineCount | int |  |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · APPROVED · ISSUED · WAIVE_PENDING · WAIVED · CANCELLED |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| IssuedBy | bigint | ✓ |  | → `core.AppUser` |
+| IssuedAt | datetime2(3) | ✓ |  |  |
+| WaiveFromStatus | nvarchar(50) | ✓ |  |  |
+| WaiveRequestedBy | bigint | ✓ |  | → `core.AppUser` |
+| WaiveRequestedAt | datetime2(3) | ✓ |  |  |
+| WaiveReason | nvarchar(1000) | ✓ |  |  |
+| WaiveApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| WaiveApprovedAt | datetime2(3) | ✓ |  |  |
+| CancelReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, NoticeNo)
+
+**Check:** `TotalAmount > 0`; `LineCount > 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('APPROVED','ISSUED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'ISSUED' OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)`; `Status <> 'WAIVE_PENDING' OR (WaiveRequestedBy IS NOT NULL AND WaiveReason IS NOT NULL AND WaiveFromStatus IS NOT NULL)`; `Status <> 'WAIVED' OR (WaiveApprovedBy IS NOT NULL AND WaiveApprovedAt IS NOT NULL AND WaiveReason IS NOT NULL)`; `WaiveApprovedBy IS NULL OR WaiveApprovedBy <> WaiveRequestedBy`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`
+
+### `col.PenaltyNoticeLine` <sub>line</sub>
+Dòng thông báo phạt: một đợt, kỳ tính (từ – đến), số ngày, gốc quá hạn cuối kỳ, lũy kế (đã áp trần), đã lập trước, số phạt kỳ này, chi tiết tính theo đoạn số dư. Bất biến. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| NoticeId | bigint |  |  | → `col.PenaltyNotice` |
+| InstallmentId | bigint |  |  | → `col.Installment` |
+| PolicyId | bigint |  |  | → `col.PenaltyPolicy` |
+| PeriodFrom | date |  |  |  |
+| PeriodTo | date |  |  |  |
+| AccrualDays | int |  |  |  |
+| OverdueAtPeriodEnd | decimal(19,4) |  |  |  |
+| CumulativeAmount | decimal(19,4) |  |  |  |
+| PreviouslyAssessed | decimal(19,4) |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| CapApplied | bit |  | 0 |  |
+| DetailJson | nvarchar(max) |  |  | JSON |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (NoticeId, InstallmentId)
+
+**Check:** `Amount > 0`; `PeriodTo >= PeriodFrom`; `AccrualDays >= 0`; `PreviouslyAssessed >= 0`; `CumulativeAmount = PreviouslyAssessed + Amount`
 
 ## `rpt` – BI Report Studio (lát cắt 1): báo cáo tự thiết kế lưu lại trên bộ dữ liệu khai báo trong mã (view rpt.vw_*), chỉ đọc (ADR-073) (đợt E9)
 

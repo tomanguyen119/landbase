@@ -15,3 +15,10 @@ public static class CustomerServiceRules
     /// <summary>First-response and resolution hours per priority (legal entity / project scope); not configured → no deadline.</summary>
     public const string TicketSla = "CS_TICKET_SLA";
 }
+
+/// <summary>Tenant catalogues owned by M13 (ADR-082).</summary>
+public static class CustomerServiceCatalogues
+{
+    /// <summary>Two levels: the nine system categories (fixed codes – COMPLAINT drives the unit's open-complaint counter) and tenant sub-categories.</summary>
+    public const string TicketCategory = "CS_TICKET_CATEGORY";
+}

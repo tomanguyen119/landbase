@@ -25,6 +25,13 @@ public static class CustomerServiceModule
             Description: "Số giờ tối đa để phản hồi lần đầu và để giải quyết, theo mức ưu tiên (LOW / NORMAL / HIGH / URGENT). Hạn được tính khi tạo " +
                          "ticket và không đổi. Chưa cấu hình (hoặc thiếu mức ưu tiên) thì ticket không có hạn (không chặn) – BQ-132.",
             ValueSchemaJson: TicketService.SlaSchema, AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code, BlockingWhenMissing: false));
+        // ADR-082: the nine categories are fixed (COMPLAINT keeps the unit's complaint counter; reports group by them) – tenants relabel / reorder them
+        // and add their own sub-categories under each.
+        string[] labels = ["Hỏi thông tin", "Thanh toán", "Hợp đồng", "Hồ sơ, giấy tờ", "Bàn giao", "Bảo hành", "Khiếu nại", "Bảo trì", "Khác"];
+        registry.AddCatalogueType(new CatalogueTypeDefinition(CustomerServiceCatalogues.TicketCategory, Code, "Nhóm / nhóm con yêu cầu chăm sóc khách hàng",
+            "Cấp 1 là 9 nhóm của hệ thống (mã cố định, chỉ đổi nhãn / thứ tự); cấp 2 là nhóm con do doanh nghiệp khai báo, chọn khi ghi nhận ticket.",
+            AllowCustomItems: false, AllowChildren: true, AllowColor: true,
+            TicketService.Categories.Select((c, i) => new CatalogueSeedItem(c, labels[i], (i + 1) * 10)).ToList(), SystemItemsLocked: true));
     }
 
     public static IServiceCollection AddCustomerServiceModule(this IServiceCollection services)

@@ -5,7 +5,9 @@ import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeade
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { ACTIVITY_TYPES, CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useConvertLead, useCreateActivity, useLead, useLeadStatus, type Lead } from '../api';
+import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
+import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
+import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useConvertLead, useCreateActivity, useLead, useLeadStatus, type Lead } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
 
 function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: () => void }) {
@@ -95,17 +97,20 @@ function ActivityForm({ leadId }: { leadId: number }) {
   const [type, setType] = useState('CALL');
   const [subject, setSubject] = useState('');
   const [done, setDone] = useState(true);
+  const [outcome, setOutcome] = useState('');
   return (
     <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => {
       e.preventDefault();
-      m.mutate({ leadId, activityType: type, subject: subject.trim(), done }, { onSuccess: () => setSubject('') });
+      m.mutate({ leadId, activityType: type, subject: subject.trim(), done, outcomeCode: done && outcome ? outcome : undefined },
+        { onSuccess: () => { setSubject(''); setOutcome(''); } });
     }}>
-      <Select label={t('crm.activity.type')} value={type} onChange={setType} options={ACTIVITY_TYPES} t={t} prefix="crm.activityType" />
+      <CatalogueSelect typeCode={CATALOGUES.activityType} label={t('crm.activity.type')} value={type} onChange={setType} required />
       <label className="flex flex-col gap-1 text-sm font-medium">
         {t('crm.activity.subject')}
         <input className={`${inputCls} w-72`} value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
       </label>
       <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />{t('crm.activity.done')}</label>
+      {done && <CatalogueSelect typeCode={CATALOGUES.activityOutcome} label={t('catalogues.outcome')} value={outcome} onChange={setOutcome} allowEmpty="—" />}
       <Button type="submit" loading={m.isPending} disabled={!subject.trim()}>{t('crm.activity.add')}</Button>
       {m.isError && <div className="w-full"><ErrorState error={m.error} /></div>}
     </form>
@@ -122,6 +127,8 @@ export function LeadDetailPage() {
   const canConvert = useCan('crm.lead.convert');
   const canActivity = useCan('crm.activity.manage');
   const assign = useAssignLead(id);
+  const sources = useCatalogue(CATALOGUES.leadSource);
+  const activityTypes = useCatalogue(CATALOGUES.activityType);
   const [to, setTo] = useState<string | null>(null);
   const [converting, setConverting] = useState(false);
   if (q.isPending) return <Loading />;
@@ -138,7 +145,7 @@ export function LeadDetailPage() {
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             <dt className="text-ink-muted">{t('crm.customer.phone')}</dt><dd className="font-mono">{l.phoneMasked ?? '—'}</dd>
             <dt className="text-ink-muted">{t('crm.customer.email')}</dt><dd className="font-mono">{l.emailMasked ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.source')}</dt><dd>{t(`crm.source.${l.sourceChannel}`, { defaultValue: l.sourceChannel })}</dd>
+            <dt className="text-ink-muted">{t('crm.lead.source')}</dt><dd>{catalogueLabel(sources.data, l.sourceChannel)}</dd>
             <dt className="text-ink-muted">{t('crm.lead.firstContactDue')}</dt>
             <dd className={cx(l.isOverdue && 'font-medium text-danger')}>{l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : t('crm.lead.noSla')}</dd>
             <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd>{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
@@ -167,7 +174,7 @@ export function LeadDetailPage() {
             <ul className="flex flex-col gap-2 text-sm">
               {l.activities.map((a) => (
                 <li key={a.id} className="flex flex-wrap gap-3 border-b border-line pb-1">
-                  <span className="w-28 text-ink-muted">{t(`crm.activityType.${a.activityType}`)}</span>
+                  <span className="w-28 text-ink-muted">{catalogueLabel(activityTypes.data, a.activityType)}</span>
                   <span className="flex-1">{a.subject}</span>
                   <span className="text-ink-muted">{a.doneAt ? formatDateTime(a.doneAt) : t('crm.activity.pending')}</span>
                 </li>
