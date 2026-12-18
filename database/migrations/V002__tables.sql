@@ -2330,13 +2330,51 @@ CREATE TABLE [sal].[QuotationPolicyLine] (
     [Capped] bit NOT NULL CONSTRAINT [DF_sal_QuotationPolicyLine_Capped] DEFAULT (0),
     [Manual] bit NOT NULL CONSTRAINT [DF_sal_QuotationPolicyLine_Manual] DEFAULT (0),
     [Description] nvarchar(500) NOT NULL,
+    [Detail] nvarchar(1000) NULL,
+    [StackGroup] nvarchar(50) NULL,
+    [BenefitKind] nvarchar(50) NULL,
+    [BenefitJson] nvarchar(max) NULL,
+    [InstallmentSeqNo] smallint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_QuotationPolicyLine_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
     [UpdatedBy] bigint NULL,
     [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_sal_QuotationPolicyLine_BenefitJson_json] CHECK ([BenefitJson] IS NULL OR ISJSON([BenefitJson]) = 1),
     CONSTRAINT [CK_sal_QuotationPolicyLine_1] CHECK (Amount >= 0),
     CONSTRAINT [CK_sal_QuotationPolicyLine_2] CHECK (Result = 'APPLIED' OR Amount = 0)
+);
+GO
+IF OBJECT_ID(N'sal.PromotionReservation', N'U') IS NULL
+CREATE TABLE [sal].[PromotionReservation] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_sal_PromotionReservation] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [SalesPolicyId] bigint NOT NULL,
+    [PolicyCode] nvarchar(50) NOT NULL,
+    [QuotationId] bigint NOT NULL,
+    [TransactionId] bigint NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [Effect] nvarchar(50) NOT NULL,
+    [BenefitKind] nvarchar(50) NULL,
+    [Amount] decimal(19,4) NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_sal_PromotionReservation_Status] DEFAULT ('RESERVED'),
+    [ExpiresAt] datetime2(3) NULL,
+    [ConfirmedAt] datetime2(3) NULL,
+    [ReleasedAt] datetime2(3) NULL,
+    [ReleaseReason] nvarchar(500) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_PromotionReservation_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_sal_PromotionReservation_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_sal_PromotionReservation_Status] CHECK ([Status] IN (N'RESERVED', N'CONFIRMED', N'RELEASED')),
+    CONSTRAINT [CK_sal_PromotionReservation_1] CHECK (Amount >= 0),
+    CONSTRAINT [CK_sal_PromotionReservation_2] CHECK (Status <> 'RELEASED' OR (ReleasedAt IS NOT NULL AND ReleaseReason IS NOT NULL)),
+    CONSTRAINT [CK_sal_PromotionReservation_3] CHECK (Status <> 'CONFIRMED' OR ConfirmedAt IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'sal.Deposit', N'U') IS NULL

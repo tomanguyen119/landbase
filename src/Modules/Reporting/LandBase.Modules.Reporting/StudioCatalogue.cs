@@ -255,6 +255,18 @@ internal static class StudioCatalogue
             Flag("DepositedCount", "Đã cọc (1/0)"), Flag("SignedCount", "Đã ký HĐ (1/0)"),
             Rows("Số giao dịch"),
         ]),
+        new("PROMOTIONS", "Khuyến mãi đã áp dụng", "Mỗi dòng nguồn là một khuyến mãi được giữ / xác nhận / trả trên báo giá của giao dịch (ADR-083)",
+            "prop.salespolicy.view", "vw_PromotionUsage",
+        [
+            Project, LegalEntity, Dim("PolicyCode", "Chính sách", StudioType.Text), Dim("TransactionId", "Giao dịch", StudioType.Id),
+            Dim("Effect", "Loại tác động", StudioType.Text, values: ["PRICE_REDUCTION", "NON_PRICE_BENEFIT"]),
+            Dim("BenefitKind", "Loại ưu đãi", StudioType.Text, values: ["", "GIFT", "INTEREST_SUPPORT", "MANAGEMENT_FEE_WAIVER", "OTHER"]),
+            Dim("Status", "Trạng thái suất", StudioType.Text, values: ["RESERVED", "CONFIRMED", "RELEASED"]),
+            Dim("ReservedDate", "Ngày giữ suất", StudioType.Date), MonthOf("ReservedMonth", "Tháng giữ suất", "ReservedDate"),
+            Measure("DiscountAmount", "Chiết khấu"), Measure("BenefitAmount", "Giá trị ưu đãi ngoài giá"),
+            Flag("ConfirmedCount", "Đã xác nhận (1/0)"), Flag("CountsInQuota", "Đang tính vào suất (1/0)"),
+            Rows("Số dòng"),
+        ]),
     ];
 
     public static StudioDataset? Find(string? code) =>

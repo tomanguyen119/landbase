@@ -44,6 +44,8 @@ public interface IProjectDirectory
     Task<IReadOnlyList<SubdivisionInfo>> ListSubdivisionsAsync(long projectId, CancellationToken ct = default);
     /// <summary>The project of a (not deleted, visible) phase, or null.</summary>
     Task<long?> GetPhaseProjectIdAsync(long phaseId, CancellationToken ct = default);
+    /// <summary>The code of a (not deleted, visible) phase – the sales wave fact of promotions (ADR-083) – or null.</summary>
+    Task<string?> GetPhaseCodeAsync(long phaseId, CancellationToken ct = default);
 }
 
 /// <summary>Sales gate levels in order (02 §4).</summary>

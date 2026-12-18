@@ -63,6 +63,9 @@ public static class SalesModule
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
     {
         services.AddScoped<IAutomationTriggerSource, SalesAutomationTriggers>();   // ADR-081 automation triggers
+        services.AddScoped<PromotionLedger>();
+        services.AddScoped<PromotionFacts>();
+        services.AddScoped<PromotionService>();
         services.AddScoped<TransactionService>();
         services.AddScoped<CustomerPortalSales>();
         services.AddScoped<AgencyPortalSales>();
@@ -85,6 +88,7 @@ public static class SalesModule
     /// <summary>Worker only: hold expiry (needs M06's status service, registered by AddPropertyJobs).</summary>
     public static IServiceCollection AddSalesJobs(this IServiceCollection services)
     {
+        services.AddScoped<PromotionLedger>();
         services.AddScoped<HoldExpirer>();
         // Read side used by the agency commission job (ADR-076); IDbSession only.
         services.AddScoped<IAgencySalesFeed, AgencySalesFeed>();

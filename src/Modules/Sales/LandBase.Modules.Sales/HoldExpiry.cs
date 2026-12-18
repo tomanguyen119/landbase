@@ -15,8 +15,8 @@ namespace LandBase.Modules.Sales;
 /// Unit swaps (ADR-018): holds of the source or target of a swap waiting for approval do not expire (the approval decides); a draft swap whose
 /// source or target hold expires is dropped (CANCELLED) and, when the source expired, the target hold is released.
 /// </summary>
-public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, IOutbox outbox, IAuditLog audit, IDataContextAccessor ctx, IClock clock)
-    : RepositoryBase(db)
+public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, IOutbox outbox, IAuditLog audit, IDataContextAccessor ctx, IClock clock,
+    PromotionLedger promotions) : RepositoryBase(db)
 {
     public const string Reason = "Hết thời hạn giữ chỗ";
 
@@ -45,6 +45,7 @@ public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, 
                 INSERT INTO sal.TransactionStatusHistory (TenantId, TransactionId, FromStatus, ToStatus, Reason, ChangedBy, SourceType, SourceId)
                 VALUES (@TenantId, @Id, 'HOLD', 'EXPIRED', @Reason, @UserId, 'Hold', @holdId);
                 """, new { t.Id, now, Reason, c.UserId, c.TenantId, holdId });
+            await promotions.ReleaseTransactionAsync(t.Id, Reason, c.UserId);
             await statuses.ChangeAsync(new StatusChangeCommand(t.PropertyId, StatusDimensions.Sales, "AVAILABLE", "sal", TriggerKinds.Job, SourceType: "Hold",
                 SourceId: holdId, Reason: Reason, TransactionId: t.Id), ct);
             await outbox.EnqueueAsync(new TransactionStatusChanged(c.TenantId!.Value, h.LegalEntityId, t.Id, t.TransactionNo, t.ProjectId, t.PropertyId, "HOLD",
@@ -93,6 +94,7 @@ public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, 
                 INSERT INTO sal.TransactionStatusHistory (TenantId, TransactionId, FromStatus, ToStatus, Reason, ChangedBy, SourceType, SourceId)
                 VALUES (@TenantId, @Id, 'HOLD', 'RELEASED', @why, @UserId, @SourceType, @SwapId);
                 """, new { t.Id, now, why, c.UserId, c.TenantId, SourceType = SwapService.Entity, SwapId = w.Id });
+            await promotions.ReleaseTransactionAsync(t.Id, why, c.UserId);
             await statuses.ChangeAsync(new StatusChangeCommand(t.PropertyId, StatusDimensions.Sales, "AVAILABLE", "sal", TriggerKinds.Job, SourceType: "UnitSwap",
                 SourceId: w.Id, Reason: why, TransactionId: t.Id), ct);
             await outbox.EnqueueAsync(new TransactionStatusChanged(c.TenantId!.Value, w.LegalEntityId, t.Id, t.TransactionNo, t.ProjectId, t.PropertyId, "HOLD",

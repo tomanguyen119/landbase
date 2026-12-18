@@ -23,7 +23,7 @@ public sealed record DepositDto(long Id, string DepositNo, long LegalEntityId, l
 /// PaidAmount / PAID come only from collections: M12 gets the deposit schedule here and sal.usp_SyncDepositPaid writes the amount (ADR-019).
 /// </summary>
 public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, TransactionService transactions,
-    IPaymentSchedules schedules, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IPaymentSchedules schedules, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions) : RepositoryBase(db)
 {
     public const string Entity = "sal.Deposit";
 
@@ -74,6 +74,7 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
                         """, new { hold.Id, now, me.UserId }) == 0)
                     throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ đã hết hạn.");
                 await transactions.MoveTransactionAsync(txId, "HOLD", "BOOKED", note, "Deposit", newId, now);
+                await promotions.ConfirmTransactionAsync(txId, me.UserId);
                 await schedules.CreateDepositScheduleAsync(new DepositScheduleRequest(txId, t.LegalEntityId, t.ProjectId, t.SubdivisionId, t.SalesUserId, newId,
                     no, amount, due), ct);
                 await transactions.ChangePropertyAsync(t.PropertyId, "BOOKED", txId, "Deposit", newId, note, ct);

@@ -36,6 +36,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/properties', label: 'nav.properties', icon: List, perms: ['prop.property.view'], keywords: 'san pham can' },
       { to: '/app/price-lists', label: 'nav.priceLists', icon: ReceiptText, perms: ['prop.pricelist.view'], keywords: 'bang gia' },
       { to: '/app/sales-policies', label: 'nav.salesPolicies', icon: BadgePercent, perms: ['prop.salespolicy.view'], keywords: 'chinh sach chiet khau uu dai' },
+      { to: '/app/promotions', label: 'nav.promotions', icon: BadgePercent, perms: ['prop.salespolicy.view'], keywords: 'khuyen mai mo phong suat ngan sach qua tang ho tro lai' },
       { to: '/app/payment-plans', label: 'nav.paymentPlans', icon: CalendarClock, perms: ['prop.paymentplan.view'], keywords: 'lich thanh toan tien do' },
     ],
   },

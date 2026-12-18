@@ -17,8 +17,23 @@ namespace LandBase.Modules.Property;
 /// Pure reads – nothing is written; the caller stores the result and the rule versions used.
 /// </summary>
 internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects, IBusinessRules rules) : RepositoryBase(db), IQuotationPricing,
-    IPropertySalesDirectory, IPropertyCounters
+    IPropertySalesDirectory, IPropertyCounters, IPromotionCatalog
 {
+    public async Task<IReadOnlyList<PromotionInfo>> CurrentAsync(long projectId, CancellationToken ct = default)
+    {
+        var rows = (await QueryAsync<(long Id, string PolicyCode, string PolicyName, string PolicyType, int VersionNo, string Status, DateOnly EffectiveFrom,
+            DateOnly? EffectiveTo, string? StackGroup, string CalculationJson)>("""
+            SELECT Id, PolicyCode, PolicyName, PolicyType, VersionNo, Status, EffectiveFrom, EffectiveTo, StackGroup, CalculationJson FROM prop.SalesPolicy
+            WHERE ProjectId = @projectId AND IsDeleted = 0 AND Status IN ('APPROVED','RETIRED');
+            """, new { projectId })).GroupBy(x => x.PolicyCode).Select(g => g.MaxBy(x => x.VersionNo)).OrderBy(x => x.PolicyCode, StringComparer.Ordinal);
+        return rows.Select(x =>
+        {
+            var calc = SalesPolicyDsl.ParseCalculation(x.CalculationJson);
+            return new PromotionInfo(x.Id, x.PolicyCode, x.PolicyName, x.PolicyType, x.VersionNo, x.Status, x.EffectiveFrom, x.EffectiveTo, x.StackGroup,
+                calc.Effect, calc.Quota);
+        }).ToList();
+    }
+
     public const string EngineVersion = "Q1.0";
 
     public async Task<long?> ActivePriceLineIdAsync(long propertyId, CancellationToken ct = default) =>
@@ -28,7 +43,7 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
     {
         var p = await FirstAsync<PropRow>("""
             SELECT p.Id, p.LegalEntityId, p.ProjectId, p.SubdivisionId, p.PropertyTypeId, p.FloorNo, p.Direction, p.PriceAreaBasis, p.NetAreaM2,
-                   p.GrossAreaM2, p.LandAreaM2, p.FloorAreaM2, t.TypeCode, t.Category
+                   p.GrossAreaM2, p.LandAreaM2, p.FloorAreaM2, t.TypeCode, t.Category, p.PropertyCode, p.PhaseId
             FROM prop.Property p JOIN prop.PropertyType t ON t.Id = p.PropertyTypeId WHERE p.Id = @PropertyId AND p.IsDeleted = 0;
             """, new { r.PropertyId }) ?? throw new NotFoundException("Sản phẩm", r.PropertyId);
         var line = await ActiveLineAsync(p.Id)
@@ -46,7 +61,8 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         var facts = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var (k, v) in r.Facts)
         {
-            if (k.StartsWith("property.", StringComparison.Ordinal) || k.StartsWith("plan.", StringComparison.Ordinal) || k is "date.quote" or "quotation.hasPolicy")
+            if (k.StartsWith("property.", StringComparison.Ordinal) || k.StartsWith("plan.", StringComparison.Ordinal)
+                || k.StartsWith("priceList.", StringComparison.Ordinal) || k is "date.quote" or "quotation.hasPolicy")
                 throw new InvalidOperationException($"Fact {k} is computed by the calculator.");
             if (!SalesPolicyDsl.Facts.ContainsKey(k)) throw new InvalidOperationException($"Unknown fact {k}.");
             facts[k] = v;
@@ -60,6 +76,10 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         facts["property.grossAreaM2"] = p.GrossAreaM2;
         facts["property.landAreaM2"] = p.LandAreaM2;
         facts["property.areaM2"] = PriceCalculator.AreaOf(priced);
+        facts["property.code"] = p.PropertyCode;
+        facts["property.floorNumber"] = FloorNumber(p.FloorNo);
+        facts["property.phaseCode"] = p.PhaseId is { } phaseId ? await projects.GetPhaseCodeAsync(phaseId, ct) : null;
+        facts["priceList.code"] = line.PriceListCode;
         var path = new List<string>();
         for (long? sid = p.SubdivisionId; sid is { } s && path.Count < 10;)
         {
@@ -89,16 +109,47 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         var fund = PriceCalculator.ParseMaintenance((await Rule(RulePricer.MaintenanceRuleCode, typeScope)).ValueJson);
         var caps = PaymentScheduleCalculator.ParseCaps((await Rule(PaymentPlanService.CapsRuleCode, new RuleScope(p.LegalEntityId, p.ProjectId))).ValueJson);
 
-        var policyRows = (await QueryAsync<PolicyRow>("""
-            SELECT Id, PolicyCode, PolicyName, VersionNo, EffectiveFrom, EffectiveTo, Priority, Stackable, StackGroup, ConditionJson, CalculationJson, MaxValuePct
+        var stackingRule = await rules.ResolveAsync(PromotionStackingRule.Code, new RuleScope(p.LegalEntityId, p.ProjectId), r.QuoteDate, ct);
+        PromotionStacking? stacking = null;
+        if (stackingRule is not null)
+        {
+            stacking = PromotionStackingRule.Parse(stackingRule.ValueJson);
+            if (used.All(u => u.VersionId != stackingRule.VersionId)) used.Add(stackingRule);
+        }
+
+        const string policySelect = """
+            SELECT Id, ProjectId, PolicyCode, PolicyName, VersionNo, EffectiveFrom, EffectiveTo, Priority, Stackable, StackGroup, ConditionJson, CalculationJson,
+                   MaxValuePct, Status
             FROM prop.SalesPolicy
+            """;
+        var policyRows = (await QueryAsync<PolicyRow>($"""
+            {policySelect}
             WHERE ProjectId = @ProjectId AND IsDeleted = 0 AND Status = 'APPROVED' AND EffectiveFrom <= @QuoteDate
               AND (EffectiveTo IS NULL OR EffectiveTo >= @QuoteDate);
             """, new { p.ProjectId, r.QuoteDate })).GroupBy(x => x.PolicyCode).Select(g => g.MaxBy(x => x.VersionNo)!).ToList();
+        // Simulator (ADR-083): draft / pending versions tried in place of the approved version of the same code. Never for a stored quotation.
+        var drafts = (r.DraftPolicyIds ?? []).Distinct().ToArray();
+        if (drafts.Length > 0)
+        {
+            var draftRows = (await QueryAsync<PolicyRow>($"{policySelect} WHERE Id IN @drafts AND IsDeleted = 0;", new { drafts })).ToList();
+            if (draftRows.Count != drafts.Length || draftRows.Any(d => d.ProjectId != p.ProjectId || d.Status is not ("DRAFT" or "PENDING_APPROVAL"))
+                || draftRows.GroupBy(d => d.PolicyCode).Any(g => g.Count() > 1))
+                throw ValidationException.For("draftPolicyIds", "Chỉ chọn phiên bản nháp/chờ duyệt của cùng dự án, mỗi mã một phiên bản.");
+            policyRows = policyRows.Where(x => draftRows.All(d => d.PolicyCode != x.PolicyCode)).Concat(draftRows).ToList();
+        }
         var candidates = policyRows.Select(x => new PolicyCandidate(x.Id, x.PolicyCode, x.VersionNo, x.Priority, x.Stackable, x.StackGroup,
             x.EffectiveFrom, x.EffectiveTo, SalesPolicyDsl.ParseCondition(x.ConditionJson), SalesPolicyDsl.ParseCalculation(x.CalculationJson),
             x.MaxValuePct)).ToList();
-        var evaluation = PolicyEvaluator.Evaluate(candidates, new PolicyEvaluationInput(line.PriceExVat, r.QuoteDate, facts, r.ManualValues, rounding));
+
+        var planLines = (await QueryAsync<PlanLine>("""
+            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays
+            FROM prop.PaymentPlanTemplateLine WHERE TemplateId = @Id ORDER BY SeqNo;
+            """, new { plan.Id })).ToList();
+        PaymentScheduleCalculator.Validate(planLines);
+        facts["plan.pctDueWithinDays"] = DueCurveOf(planLines, r.ExpectedSignDate ?? r.QuoteDate, rounding);
+        var shares = planLines.Where(l => l.BasisType == "PCT_OF_PRICE_EX_VAT").ToDictionary(l => l.SeqNo, l => l.Pct!.Value);
+        var evaluation = PolicyEvaluator.Evaluate(candidates, new PolicyEvaluationInput(line.PriceExVat, r.QuoteDate, facts, r.ManualValues, rounding,
+            stacking, r.Usage, shares));
         facts["quotation.hasPolicy"] = evaluation.Applied.Select(a => a.PolicyCode).ToArray();
         if (evaluation.NetPriceExVat <= 0)
             throw new BusinessRuleException("SAL_DISCOUNT_EXCEEDS_LIMIT", "Chiết khấu làm giá sau chiết khấu bằng 0.");
@@ -106,11 +157,6 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         var land = vat.LandDeductionMethod == PriceCalculator.LandDeductionNone ? 0m : Math.Min(line.LandValueDeductible, evaluation.NetPriceExVat);
         var price = PriceCalculator.Calculate(new PriceLineInput(p.Id, null, evaluation.NetPriceExVat, land, null, null), priced, vat, fund, rounding);
 
-        var planLines = (await QueryAsync<PlanLine>("""
-            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays
-            FROM prop.PaymentPlanTemplateLine WHERE TemplateId = @Id ORDER BY SeqNo;
-            """, new { plan.Id })).ToList();
-        PaymentScheduleCalculator.Validate(planLines);
         var items = PaymentScheduleCalculator.Generate(planLines, price.PriceExVat, price.VatAmount, price.MaintenanceFee, 0m, r.ExpectedSignDate, rounding);
         var check = PaymentScheduleCalculator.CheckCaps(items, caps, price.PriceExVat, price.VatAmount, 0m);
 
@@ -119,11 +165,47 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             line.PriceExVat, evaluation.DiscountTotal, evaluation.DiscountPctOfList, evaluation.HasManualDiscount, price.PriceExVat, price.LandValueDeductible,
             price.VatAmount, price.MaintenanceFee, price.TotalPrice,
             evaluation.Lines.Select(l => new QuotePolicyLine(l.PolicyId, l.PolicyCode, names.GetValueOrDefault(l.PolicyId, l.PolicyCode), l.VersionNo,
-                l.ApplyOrder, l.Effect, l.Result, l.BaseAmount, l.Amount, l.Capped, l.Manual)).ToList(),
+                l.ApplyOrder, l.Effect, l.Result, l.BaseAmount, l.Amount, l.Capped, l.Manual, l.Detail, l.StackGroup, l.Benefit, l.Quota,
+                l.InstallmentSeqNo)).ToList(),
             items.Select(i => new QuoteInstallment(i.SeqNo, i.LineName, i.TriggerType, i.Component, i.MilestoneCode, i.PrincipalExVat, i.Vat, i.AmountDue,
                 i.DueDate)).ToList(),
             check.Basis, check.BasisAmount, check.Limits.Select(l => new QuoteCapLimit(l.Code, l.Amount, l.Limit, l.Pct, l.MaxPct, l.Passed)).ToList(),
-            used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList(), facts, EngineVersion);
+            used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList(), facts, EngineVersion, evaluation.NonPriceBenefitTotal,
+            evaluation.MaxTotalDiscountPct, evaluation.ExceedsMaxTotal, evaluation.ExceedsMaxTotal ? stacking?.ExceedApproverRole : null);
+    }
+
+    /// <summary>"12", "12A" → 12; "G", "B1" → null (a floor range needs a numeric floor).</summary>
+    internal static decimal? FloorNumber(string? floorNo)
+    {
+        if (string.IsNullOrWhiteSpace(floorNo)) return null;
+        var digits = new string(floorNo.Trim().TakeWhile(char.IsDigit).ToArray());
+        return digits.Length is > 0 and <= 4 ? decimal.Parse(digits, System.Globalization.CultureInfo.InvariantCulture) : null;
+    }
+
+    /// <summary>
+    /// Cumulative % of the principal ex VAT falling due N days after signing (fact plan.pctDueWithinDays): the template's schedule on a sample price
+    /// (1 tỷ, VAT 0), ON_SIGNING = day 0, DAYS_AFTER_SIGNING = its offset, FIXED_DATE = days from the (expected) signing date; milestone, handover
+    /// and certificate installments have no date and never count.
+    /// </summary>
+    internal static DueCurve DueCurveOf(IReadOnlyList<PlanLine> lines, DateOnly signDate, RoundingRule rounding)
+    {
+        const decimal sample = 1_000_000_000m;
+        var items = PaymentScheduleCalculator.Generate(lines, sample, 0m, 0m, 0m, signDate, rounding);
+        var byLine = lines.ToDictionary(l => l.SeqNo);
+        var points = new List<DuePoint>();
+        foreach (var i in items.Where(i => i.Component == "PRINCIPAL"))
+        {
+            var l = byLine[i.SeqNo];
+            int? day = l.TriggerType switch
+            {
+                "ON_SIGNING" => 0,
+                "DAYS_AFTER_SIGNING" => l.DaysOffset,
+                "FIXED_DATE" => Math.Max(0, l.FixedDate!.Value.DayNumber - signDate.DayNumber),
+                _ => null,
+            };
+            if (day is { } d) points.Add(new DuePoint(d, Math.Round(i.PrincipalExVat / sample * 100m, 4, MidpointRounding.AwayFromZero)));
+        }
+        return new DueCurve(points.OrderBy(x => x.Day).ToList());
     }
 
     // ------------------------------------------------------------------ IPropertySalesDirectory
@@ -175,20 +257,21 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
 
     private Task<LineRow?> ActiveLineAsync(long propertyId) =>
         FirstAsync<LineRow>("""
-            SELECT TOP (1) l.Id, l.PriceListVersionId, l.PriceExVat, l.LandValueDeductible FROM prop.PriceListLine l
+            SELECT TOP (1) l.Id, l.PriceListVersionId, l.PriceExVat, l.LandValueDeductible, pl.PriceListCode FROM prop.PriceListLine l
             JOIN prop.PriceListVersion v ON v.Id = l.PriceListVersionId AND v.Status = 'ACTIVE' AND v.IsDeleted = 0
             JOIN prop.PriceList pl ON pl.Id = v.PriceListId AND pl.IsDeleted = 0 AND pl.Status = 'ACTIVE'
             WHERE l.PropertyId = @propertyId ORDER BY v.ActivatedAt DESC, l.Id DESC;
             """, new { propertyId });
 
     private sealed record PropRow(long Id, long LegalEntityId, long ProjectId, long SubdivisionId, long PropertyTypeId, string? FloorNo, string? Direction,
-        string PriceAreaBasis, decimal? NetAreaM2, decimal? GrossAreaM2, decimal? LandAreaM2, decimal? FloorAreaM2, string TypeCode, string Category);
+        string PriceAreaBasis, decimal? NetAreaM2, decimal? GrossAreaM2, decimal? LandAreaM2, decimal? FloorAreaM2, string TypeCode, string Category,
+        string PropertyCode, long? PhaseId);
 
-    private sealed record LineRow(long Id, long PriceListVersionId, decimal PriceExVat, decimal LandValueDeductible);
+    private sealed record LineRow(long Id, long PriceListVersionId, decimal PriceExVat, decimal LandValueDeductible, string PriceListCode);
 
     private sealed record PlanRow(long Id, long ProjectId, string PlanCode, string PlanType, int VersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo,
         string Status);
 
-    private sealed record PolicyRow(long Id, string PolicyCode, string PolicyName, int VersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo, int Priority,
-        bool Stackable, string? StackGroup, string ConditionJson, string CalculationJson, decimal? MaxValuePct);
+    private sealed record PolicyRow(long Id, long ProjectId, string PolicyCode, string PolicyName, int VersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo,
+        int Priority, bool Stackable, string? StackGroup, string ConditionJson, string CalculationJson, decimal? MaxValuePct, string Status);
 }

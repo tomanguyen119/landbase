@@ -38,6 +38,9 @@ public interface IAgencyDirectory
     Task<AgencySaleCheck> CheckSaleAsync(long partnerId, long propertyId, DateOnly onDate, CancellationToken ct = default);
     Task<IReadOnlyDictionary<long, string>> NamesAsync(IReadOnlyCollection<long> partnerIds, CancellationToken ct = default);
 
+    /// <summary>Partner codes by id – the agency.partnerCode fact of sales promotions (ADR-083).</summary>
+    Task<IReadOnlyDictionary<long, string>> CodesAsync(IReadOnlyCollection<long> partnerIds, CancellationToken ct = default);
+
     /// <summary>Status of the partner (DRAFT, ACTIVE, SUSPENDED, TERMINATED) or null when unknown.</summary>
     Task<string?> PartnerStatusAsync(long partnerId, CancellationToken ct = default);
 }

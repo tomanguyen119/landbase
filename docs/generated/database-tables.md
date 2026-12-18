@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 162 bảng · 865 khóa ngoại · 599 unique/index · 698 CHECK · 151 bảng có RLS
+**Tổng quan:** 163 bảng · 875 khóa ngoại · 606 unique/index · 703 CHECK · 152 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2435,6 +2435,11 @@ Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do b�
 | Capped | bit |  | 0 |  |
 | Manual | bit |  | 0 |  |
 | Description | nvarchar(500) |  |  |  |
+| Detail | nvarchar(1000) | ✓ |  |  |
+| StackGroup | nvarchar(50) | ✓ |  |  |
+| BenefitKind | nvarchar(50) | ✓ |  |  |
+| BenefitJson | nvarchar(max) | ✓ |  | JSON |
+| InstallmentSeqNo | smallint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2444,6 +2449,40 @@ Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do b�
 **Unique:** (QuotationId, SalesPolicyId)
 
 **Check:** `Amount >= 0`; `Result = 'APPLIED' OR Amount = 0`
+
+### `sal.PromotionReservation` <sub>biz</sub>
+Suất / ngân sách khuyến mãi (ADR-083): giữ khi phát hành báo giá của giao dịch, xác nhận khi đặt cọc, trả khi hủy / hết hạn / bị thay. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| SalesPolicyId | bigint |  |  | → `prop.SalesPolicy` |
+| PolicyCode | nvarchar(50) |  |  |  |
+| QuotationId | bigint |  |  | → `sal.Quotation` |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| Effect | nvarchar(50) |  |  |  |
+| BenefitKind | nvarchar(50) | ✓ |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| Status | nvarchar(30) |  | 'RESERVED' | RESERVED · CONFIRMED · RELEASED |
+| ExpiresAt | datetime2(3) | ✓ |  |  |
+| ConfirmedAt | datetime2(3) | ✓ |  |  |
+| ReleasedAt | datetime2(3) | ✓ |  |  |
+| ReleaseReason | nvarchar(500) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (QuotationId, SalesPolicyId) WHERE Status <> 'RELEASED' AND IsDeleted = 0
+
+**Check:** `Amount >= 0`; `Status <> 'RELEASED' OR (ReleasedAt IS NOT NULL AND ReleaseReason IS NOT NULL)`; `Status <> 'CONFIRMED' OR ConfirmedAt IS NOT NULL`
 
 ### `sal.Deposit` <sub>biz</sub>
 Đặt cọc theo báo giá đã chấp nhận; tiền thực nhận chỉ đi qua thu tiền M12 (lát sau) – không nhập tay số đã thu. RLS: tenant + pháp nhân.

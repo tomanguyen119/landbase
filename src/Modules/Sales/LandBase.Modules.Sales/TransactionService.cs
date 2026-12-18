@@ -47,7 +47,7 @@ public sealed record TimelineItem(long Id, string? FromStatus, string ToStatus, 
 /// </summary>
 public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, IPropertyStatusService statuses, ICustomerDirectory customers, IBusinessRules rules, IOutbox outbox, IAuditLog audit,
-    IPaymentSchedules schedules, IAgencyDirectory agencies, IClock clock) : RepositoryBase(db)
+    IPaymentSchedules schedules, IAgencyDirectory agencies, IClock clock, PromotionLedger promotions) : RepositoryBase(db)
 {
     public const string Entity = "sal.Transaction";
     public const string HoldEntity = "sal.Hold";
@@ -478,6 +478,8 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
                 """, new { txId, from, to, reason, now, me.UserId }) == 0)
             throw new ConflictException("Giao dịch đã thay đổi trạng thái. Tải lại rồi thử lại.", "SAL_TRANSACTION_STALE");
         await HistoryAsync(txId, from, to, reason, sourceType, sourceId);
+        // Promotions (ADR-083): a closed deal gives back its quota / budget, confirmed or not.
+        await promotions.ReleaseTransactionAsync(txId, $"Giao dịch {to}: {reason}", me.IsAuthenticated ? me.UserId : null);
     }
 
     internal Task ChangePropertyAsync(long propertyId, string to, long txId, string sourceType, long sourceId, string? reason, CancellationToken ct) =>

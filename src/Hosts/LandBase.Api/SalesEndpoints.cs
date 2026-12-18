@@ -52,6 +52,12 @@ internal static class SalesEndpoints
         g.MapPost("/quotations/{id:long}/cancel", async (long id, QuotationActionRequest body, HttpContext http, QuotationService svc) =>
             Envelope.Ok(http, await svc.CancelAsync(id, body, http.RequestAborted)));
 
+        // Promotions (ADR-083): read-only simulator and quota usage.
+        g.MapPost("/promotions/simulate", async (PromotionSimulationRequest body, HttpContext http, PromotionService svc) =>
+            Envelope.Ok(http, await svc.SimulateAsync(body, http.RequestAborted)));
+        g.MapGet("/promotions/usage", async (long projectId, DateOnly? from, DateOnly? to, HttpContext http, PromotionService svc) =>
+            Envelope.Ok(http, await svc.UsageAsync(projectId, from, to, http.RequestAborted)));
+
         g.MapGet("/deposits", async (long? transactionId, string? status, int? page, int? pageSize, HttpContext http, DepositService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new DepositListQuery(transactionId, status, page ?? 1, pageSize ?? 20), http.RequestAborted)));
         g.MapGet("/deposits/{id:long}", async (long id, HttpContext http, DepositService svc) =>

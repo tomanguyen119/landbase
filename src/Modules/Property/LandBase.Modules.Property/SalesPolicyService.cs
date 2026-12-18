@@ -199,7 +199,7 @@ public sealed class SalesPolicyService(IDbSession db, ICurrentUser me, IPermissi
         {
             var p = await FirstAsync<PropFacts>("""
                 SELECT p.Id, p.ProjectId, p.SubdivisionId, p.FloorNo, p.Direction, p.PriceAreaBasis, p.NetAreaM2, p.GrossAreaM2, p.LandAreaM2, p.FloorAreaM2,
-                       t.TypeCode, t.Category
+                       t.TypeCode, t.Category, p.PropertyCode
                 FROM prop.Property p JOIN prop.PropertyType t ON t.Id = p.PropertyTypeId WHERE p.Id = @propertyId AND p.IsDeleted = 0;
                 """, new { propertyId });
             if (p is null || !(await access.ForPermissionAsync(PropertyPermissions.SalesPolicyView, ct)).Allows(p.ProjectId))
@@ -214,6 +214,8 @@ public sealed class SalesPolicyService(IDbSession db, ICurrentUser me, IPermissi
             facts["property.grossAreaM2"] = p.GrossAreaM2;
             facts["property.landAreaM2"] = p.LandAreaM2;
             facts["property.areaM2"] = PriceCalculator.AreaOf(new PricedProperty(p.Id, 0, p.PriceAreaBasis, p.NetAreaM2, p.GrossAreaM2, p.LandAreaM2, p.FloorAreaM2));
+            facts["property.code"] = p.PropertyCode;
+            facts["property.floorNumber"] = QuotationPricing.FloorNumber(p.FloorNo);
             var path = new List<string>();
             for (long? sid = p.SubdivisionId; sid is { } s && path.Count < 10;)
             {
@@ -258,9 +260,12 @@ public sealed class SalesPolicyService(IDbSession db, ICurrentUser me, IPermissi
         var candidates = rows.Select(x => new PolicyCandidate(x.Id, x.PolicyCode, x.VersionNo, x.Priority, x.Stackable, x.StackGroup, x.EffectiveFrom,
             x.EffectiveTo, SalesPolicyDsl.ParseCondition(x.ConditionJson), SalesPolicyDsl.ParseCalculation(x.CalculationJson), x.MaxValuePct)).ToList();
         var rounding = PriceCalculator.ParseRounding((await rules.RequireAsync(RulePricer.RoundingRuleCode, new RuleScope(project.LegalEntityId), date, ct)).ValueJson);
-        var result = PolicyEvaluator.Evaluate(candidates, new PolicyEvaluationInput(listPrice.Value, date, facts, r.ManualValues, rounding));
+        var stackingRule = await rules.ResolveAsync(PromotionStackingRule.Code, new RuleScope(project.LegalEntityId, projectId), date, ct);
+        var stacking = stackingRule is null ? null : PromotionStackingRule.Parse(stackingRule.ValueJson);
+        var result = PolicyEvaluator.Evaluate(candidates, new PolicyEvaluationInput(listPrice.Value, date, facts, r.ManualValues, rounding, stacking));
         return new PolicyPreviewDto(listPrice.Value, date, facts, result,
-            "Xem thử theo thứ tự ưu tiên đã cấu hình; không phải báo giá, không giữ giá, không cấp chiết khấu (BQ-15).");
+            "Xem thử theo thứ tự ưu tiên đã cấu hình; không phải báo giá, không giữ giá, không cấp chiết khấu, chưa kiểm tra suất/ngân sách (BQ-15). " +
+            "Mô phỏng đầy đủ (nhiều căn, khách hàng, phương thức thanh toán, suất): /sal/promotions/simulate.");
     }
 
     private static object? FactValue(string name, JsonElement v)
@@ -355,7 +360,7 @@ public sealed class SalesPolicyService(IDbSession db, ICurrentUser me, IPermissi
     }
 
     private sealed record PropFacts(long Id, long ProjectId, long SubdivisionId, string? FloorNo, string? Direction, string PriceAreaBasis, decimal? NetAreaM2,
-        decimal? GrossAreaM2, decimal? LandAreaM2, decimal? FloorAreaM2, string TypeCode, string Category);
+        decimal? GrossAreaM2, decimal? LandAreaM2, decimal? FloorAreaM2, string TypeCode, string Category, string PropertyCode);
 
     internal sealed record Row(long Id, long LegalEntityId, long ProjectId, string PolicyCode, string PolicyName, string PolicyType, int VersionNo,
         DateOnly EffectiveFrom, DateOnly? EffectiveTo, int Priority, bool Stackable, string? StackGroup, string ConditionJson, string CalculationJson,

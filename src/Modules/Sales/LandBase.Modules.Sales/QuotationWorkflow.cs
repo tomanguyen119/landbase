@@ -10,7 +10,7 @@ namespace LandBase.Modules.Sales;
 /// definition's variant) – approves the discount. Approved: ISSUED (approver ≠ creator ≠ submitter; ApprovedBy ≠ CreatedBy is also a CHECK);
 /// rejected: REJECTED; returned or withdrawn by the submitter: DRAFT (recalculated again at the next issue). The amounts never change here.
 /// </summary>
-public sealed class QuotationWorkflowHandler(IDbSession db, IAuditLog audit, IClock clock) : RepositoryBase(db), IWorkflowDocumentHandler
+public sealed class QuotationWorkflowHandler(IDbSession db, IAuditLog audit, IClock clock, PromotionLedger promotions) : RepositoryBase(db), IWorkflowDocumentHandler
 {
     public const string Type = "QUOTATION_DISCOUNT";
 
@@ -49,6 +49,8 @@ public sealed class QuotationWorkflowHandler(IDbSession db, IAuditLog audit, ICl
                 WHERE Id = @DocumentId AND Status = 'PENDING_APPROVAL' AND IsDeleted = 0;
                 """, new { status, o.ActorUserId, o.DocumentId }) == 0)
             throw new BusinessRuleException("INVALID_TRANSITION", "Báo giá không ở trạng thái chờ duyệt.");
+        // Rejected, returned or withdrawn: the quota reserved at submission is given back (taken again at the next issue – ADR-083).
+        await promotions.ReleaseQuotationAsync(o.DocumentId, $"Duyệt chiết khấu: {action}", o.ActorUserId);
         await audit.WriteAsync(action, QuotationService.Entity, o.DocumentId, before: new { Status = "PENDING_APPROVAL" },
             after: new { Status = status, o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: le, ct: ct);
     }
