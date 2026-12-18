@@ -4,6 +4,8 @@ using LandBase.Modules.Collection;
 using LandBase.Modules.Crm.Contracts;
 using LandBase.Modules.CustomerService;
 using LandBase.Modules.Handover;
+using LandBase.Modules.Procurement;
+using LandBase.Modules.Procurement.Contracts;
 using LandBase.Modules.Sales;
 using LandBase.Platform.Identity;
 using LandBase.SharedKernel;
@@ -20,7 +22,7 @@ internal static class PortalEndpoints
     public static void Map(WebApplication app)
     {
         app.MapPost("/api/v1/core/portal-users", async (CreatePortalUserRequest body, HttpContext http, UserAdministration users, ICustomerDirectory customers,
-            IAgencyDirectory agencies) =>
+            IAgencyDirectory agencies, ISupplierDirectory suppliers) =>
         {
             var les = (body.LegalEntityIds ?? []).Distinct().ToList();
             if (string.Equals(body.UserType, "CUSTOMER", StringComparison.OrdinalIgnoreCase) && body.CustomerId is { } customerId)
@@ -30,6 +32,13 @@ internal static class PortalEndpoints
             if (string.Equals(body.UserType, "AGENCY", StringComparison.OrdinalIgnoreCase) && body.PartnerId is { } partnerId
                 && await agencies.PartnerStatusAsync(partnerId, http.RequestAborted) != "ACTIVE")
                 throw ValidationException.For("partnerId", "Đối tác đại lý không tồn tại hoặc chưa hoạt động.");
+            if (string.Equals(body.UserType, "VENDOR", StringComparison.OrdinalIgnoreCase) && body.PartnerId is { } supplierId)
+            {
+                var s = await suppliers.GetAsync(supplierId, http.RequestAborted);
+                if (s is null || s.Status != "ACTIVE") throw ValidationException.For("partnerId", "Nhà cung cấp không tồn tại hoặc đang bị chặn.");
+                if (les.Count != 1 || les[0] != s.LegalEntityId)
+                    throw ValidationException.For("legalEntityIds", "Tài khoản nhà cung cấp chỉ gắn với pháp nhân của nhà cung cấp đó.");
+            }
             var id = await users.CreatePortalUserAsync(body with { LegalEntityIds = les }, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/core/users/{id}", new { id });
         });
@@ -54,5 +63,10 @@ internal static class PortalEndpoints
         a.MapGet("/contracts", async (HttpContext http, AgencyPortal s) => Envelope.Ok(http, await s.ContractsAsync(http.RequestAborted)));
         a.MapGet("/units", async (HttpContext http, AgencyPortal s) => Envelope.Ok(http, await s.UnitsAsync(http.RequestAborted)));
         a.MapGet("/transactions", async (HttpContext http, AgencyPortalSales s) => Envelope.Ok(http, await s.TransactionsAsync(http.RequestAborted)));
+
+        // Vendor portal (ADR-046): VENDOR users only, filtered by the supplier on the account.
+        var v = app.MapGroup("/api/v1/vendor/me");
+        v.MapGet("/orders", async (HttpContext http, VendorPortal s) => Envelope.Ok(http, await s.OrdersAsync(http.RequestAborted)));
+        v.MapGet("/orders/{id:long}", async (long id, HttpContext http, VendorPortal s) => Envelope.Ok(http, await s.OrderAsync(id, http.RequestAborted)));
     }
 }

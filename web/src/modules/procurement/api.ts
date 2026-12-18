@@ -3,7 +3,7 @@ import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
-export type Supplier = { id: number; supplierCode: string; supplierName: string; taxCode: string | null; address: string | null; contactName: string | null;
+export type Supplier = { id: number; legalEntityId: number; supplierCode: string; supplierName: string; taxCode: string | null; address: string | null; contactName: string | null;
   contactPhone: string | null; email: string | null; note: string | null; status: string; statusReason: string | null; rowVersion: string };
 export type Item = { id: number; seq: number; description: string; unit: string; quantity: number; unitPrice: number; amount: number; receivedQuantity: number; costCode?: string | null };
 export type PurchaseRequest = { id: number; requestNo: string; projectId: number; title: string; purpose: string | null; neededBy: string | null;

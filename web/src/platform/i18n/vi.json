@@ -2337,5 +2337,25 @@
     "sla": "SLA (giờ)",
     "remove": "Bỏ",
     "addStep": "Thêm bước"
+  },
+  "vendorPortal": {
+    "title": "Cổng nhà cung cấp",
+    "orders": "Đơn mua hàng",
+    "noOrders": "Chưa có đơn mua nào được phát hành cho quý công ty.",
+    "orderNo": "Số đơn",
+    "orderDate": "Ngày đơn",
+    "expectedDate": "Ngày giao dự kiến",
+    "total": "Tổng tiền",
+    "vat": "Thuế GTGT",
+    "terms": "Điều khoản",
+    "lines": "Hạng mục",
+    "item": "Hạng mục",
+    "unit": "ĐVT",
+    "quantity": "Số lượng",
+    "unitPrice": "Đơn giá",
+    "received": "Đã nhận",
+    "remaining": "Còn lại",
+    "receipts": "Phiếu nhận hàng",
+    "noReceipts": "Chưa có phiếu nhận hàng."
   }
 }

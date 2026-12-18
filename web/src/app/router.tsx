@@ -8,7 +8,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { RequireAuth } from './RequireAuth';
 import { RouteError } from './RouteError';
 
-/** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. The customer (/portal, ADR-043) and agency (/agency, ADR-044) portals have their own shells. */
+/** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. The customer (/portal, ADR-043) agency (/agency, ADR-044) and vendor (/vendor, ADR-046) portals have their own shells. */
 // Cross-module panels are plugged in here, never imported by the modules themselves (08 §8.1).
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/collection/pages/PaymentScheduleCard')).PaymentScheduleCard })));
@@ -44,6 +44,20 @@ export const router = createBrowserRouter([
         children: [
           { index: true, lazy: async () => ({ Component: (await import('../modules/agency-portal/pages/AgencyHomePage')).AgencyHomePage }) },
           { path: 'deals', lazy: async () => ({ Component: (await import('../modules/agency-portal/pages/AgencyDealsPage')).AgencyDealsPage }) },
+        ],
+      },
+    ],
+  },
+  {
+    path: '/vendor',
+    element: <RequireAuth userType="VENDOR" />,
+    errorElement: <RouteError />,
+    children: [
+      {
+        lazy: async () => ({ Component: (await import('../shells/vendor/VendorShell')).VendorShell }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorOrdersPage')).VendorOrdersPage }) },
+          { path: 'orders/:id', lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorOrderPage')).VendorOrderPage }) },
         ],
       },
     ],

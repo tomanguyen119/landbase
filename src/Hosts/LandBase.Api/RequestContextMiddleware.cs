@@ -54,7 +54,7 @@ internal sealed class RequestContextMiddleware(RequestDelegate next)
         var isRead = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);
         var header = http.Request.Headers[LegalEntityContext.HeaderName].ToString();
         // Portal users (ADR-043) see every legal entity they are linked to: their queries are already narrowed to their own customer / partner.
-        var portal = principal.UserType is "CUSTOMER" or "AGENCY";
+        var portal = principal.UserType is "CUSTOMER" or "AGENCY" or "VENDOR";
         var leCtx = portal && string.IsNullOrWhiteSpace(header) ? memberships.Select(m => m.LegalEntityId).Order().ToList()
             : LegalEntityContext.Resolve(header, isRead, memberships, () =>
         {

@@ -85,6 +85,9 @@ public static class PortalAccess
     public static long Customer(ICurrentUser me) => me.UserType == "CUSTOMER" && me.CustomerId is { } id ? id
         : throw new LandBase.SharedKernel.AccessDeniedException("PORTAL_CUSTOMER_ONLY", "Chỉ dành cho tài khoản khách hàng.");
 
+    public static long Vendor(ICurrentUser me) => me.UserType == "VENDOR" && me.PartnerId is { } id ? id
+        : throw new LandBase.SharedKernel.AccessDeniedException("PORTAL_VENDOR_ONLY", "Chỉ dành cho tài khoản nhà cung cấp.");
+
     public static long Agency(ICurrentUser me) => me.UserType == "AGENCY" && me.PartnerId is { } id ? id
         : throw new LandBase.SharedKernel.AccessDeniedException("PORTAL_AGENCY_ONLY", "Chỉ dành cho tài khoản đại lý.");
 }

@@ -7,7 +7,7 @@ namespace LandBase.Platform.Identity;
 
 public sealed record CreateUserRequest(string UserName, string Email, string FullName, string? Phone, string InitialPassword,
     IReadOnlyList<long> LegalEntityIds, long? DefaultLegalEntityId);
-/// <summary>An external portal account (ADR-043): CUSTOMER with the customer, or AGENCY with the partner it acts for. The caller (host) has
+/// <summary>An external portal account (ADR-043/046): CUSTOMER with the customer, AGENCY with the agency partner, VENDOR with the supplier. The caller (host) has
 /// checked that the customer / partner is known to every legal entity listed.</summary>
 public sealed record CreatePortalUserRequest(string? UserType, long? CustomerId, long? PartnerId, string UserName, string Email, string FullName,
     string? Phone, string InitialPassword, IReadOnlyList<long> LegalEntityIds);
@@ -39,7 +39,9 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
             throw ValidationException.For("customerId", "Tài khoản khách hàng phải gắn đúng một khách hàng.");
         if (type == "AGENCY" && (req.PartnerId is null || req.CustomerId is not null))
             throw ValidationException.For("partnerId", "Tài khoản đại lý phải gắn đúng một đối tác.");
-        if (type is not ("CUSTOMER" or "AGENCY")) throw ValidationException.For("userType", "Chỉ tạo được tài khoản CUSTOMER hoặc AGENCY.");
+        if (type == "VENDOR" && (req.PartnerId is null || req.CustomerId is not null))
+            throw ValidationException.For("partnerId", "Tài khoản nhà cung cấp phải gắn đúng một nhà cung cấp.");
+        if (type is not ("CUSTOMER" or "AGENCY" or "VENDOR")) throw ValidationException.For("userType", "Chỉ tạo được tài khoản CUSTOMER, AGENCY hoặc VENDOR.");
         if (req.LegalEntityIds.Count == 0) throw ValidationException.For("legalEntityIds", "Chọn ít nhất một pháp nhân.");
         return CreateCoreAsync(new CreateUserRequest(req.UserName, req.Email, req.FullName, req.Phone, req.InitialPassword, req.LegalEntityIds,
             req.LegalEntityIds[0]), type, req.CustomerId, req.PartnerId, ct);

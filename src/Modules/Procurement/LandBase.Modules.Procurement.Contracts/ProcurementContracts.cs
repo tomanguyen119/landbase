@@ -32,3 +32,11 @@ public interface IProcurementCommitments
     /// <summary>Whether the order belongs to the legal entity and goods have been received against it (an asset may refer to it).</summary>
     Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default);
 }
+
+/// <summary>Legal entity and status of a supplier, for opening a vendor portal account (ADR-046). No permission check.</summary>
+public sealed record SupplierInfo(long Id, long LegalEntityId, string SupplierName, string Status);
+
+public interface ISupplierDirectory
+{
+    Task<SupplierInfo?> GetAsync(long supplierId, CancellationToken ct = default);
+}

@@ -818,3 +818,15 @@ phạm vi toàn doanh nghiệp hoặc pháp nhân – vai trò trọng yếu v�
 quy tắc nghiệp vụ (xem định nghĩa + JSON Schema, lập phiên bản nháp với căn cứ, gửi duyệt / duyệt / từ chối / ngừng – máy chủ kiểm tra giá trị và người duyệt ≠ người lập);
 quy trình phê duyệt (xem, tạo định nghĩa nhiều bước theo vai trò, ngừng dùng). Menu theo quyền (chỉ UX; máy chủ kiểm tra mọi request).
 **Hệ quả.** Chỉ thêm frontend; đảo ngược được.
+
+## ADR-046 – Cổng nhà cung cấp lát 1 (Phase 3 sprint 39)
+**Bối cảnh.** `core.AppUser.UserType` có `VENDOR` từ thiết kế ban đầu nhưng chưa có cổng; nhà cung cấp phải hỏi qua điện thoại/email về đơn mua và hàng đã nhận.
+**Quyết định.**
+- Tài khoản VENDOR gắn `PartnerId` = Id nhà cung cấp (`pur.Supplier`, thuộc **một** pháp nhân). Mở tài khoản qua `POST /api/v1/core/portal-users` (quyền
+  `core.user.manage`, step-up): nhà cung cấp phải tồn tại, **đang hợp tác (ACTIVE)** và danh sách pháp nhân phải đúng bằng pháp nhân của nhà cung cấp; người mở
+  phải thấy được nhà cung cấp trong ngữ cảnh pháp nhân của mình (RLS), không bỏ qua RLS.
+- Middleware: `/api/v1/vendor*` chỉ cho VENDOR; VENDOR gọi API nội bộ bị từ chối `USER_TYPE_FORBIDDEN` (và ngược lại).
+- Nội dung (chỉ xem): đơn mua **đã phát hành** cho chính nhà cung cấp (nháp / chờ duyệt không hiện), từng dòng với số lượng đã nhận, các phiếu nhận hàng.
+  Nhà cung cấp **không** xác nhận đơn, gửi hóa đơn, đề nghị thanh toán trên cổng (BQ-157).
+- Web: khung `/vendor` riêng (danh sách đơn, chi tiết đơn); nút "Mở tài khoản cổng" trên màn hình nhà cung cấp.
+**Hệ quả.** Không đổi bảng; thêm `ISupplierDirectory` (Contracts mua sắm) để Host kiểm tra; đảo ngược được.

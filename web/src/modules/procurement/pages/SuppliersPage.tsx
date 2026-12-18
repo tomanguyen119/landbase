@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateSupplier, useSupplierStatus, useSuppliers } from '../api';
@@ -35,7 +36,8 @@ export function SuppliersPage() {
                       if (block && !reason?.trim()) return;
                       status.mutate({ id: s.id, action: block ? 'block' : 'unblock', rowVersion: s.rowVersion, reason });
                     }}>{t(s.status === 'ACTIVE' ? 'pur.block' : 'pur.unblock')}</Button>
-                  )}</td>
+                  )}
+                  {s.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'VENDOR', partnerId: s.id }} legalEntityIds={[s.legalEntityId]} defaultName={s.supplierName} />}</td>
                 </tr>
               ))}
             </tbody>

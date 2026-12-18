@@ -5,11 +5,14 @@ import { Button, Dialog, ErrorState, Field } from '../design-system';
 import { http } from '../platform/http/client';
 import { useCan } from '../platform/permissions/useCan';
 
-export type PortalAccountRequest = { userType: 'CUSTOMER' | 'AGENCY'; customerId?: number; partnerId?: number; userName: string; email: string;
+export type PortalAccountRequest = { userType: 'CUSTOMER' | 'AGENCY' | 'VENDOR'; customerId?: number; partnerId?: number; userName: string; email: string;
   fullName: string; phone?: string; initialPassword: string; legalEntityIds: number[] };
 
-/** Builds the request for POST /core/portal-users (ADR-043/044): exactly one owner, trimmed text, no duplicate legal entities. */
-export function toPortalAccountRequest(owner: { userType: 'CUSTOMER'; customerId: number } | { userType: 'AGENCY'; partnerId: number },
+/** Who the account belongs to: a customer, an agency partner or a supplier (ADR-046; the supplier's id goes in partnerId). */
+export type PortalOwner = { userType: 'CUSTOMER'; customerId: number } | { userType: 'AGENCY' | 'VENDOR'; partnerId: number };
+
+/** Builds the request for POST /core/portal-users (ADR-043/044/046): exactly one owner, trimmed text, no duplicate legal entities. */
+export function toPortalAccountRequest(owner: PortalOwner,
   form: { userName: string; email: string; fullName: string; initialPassword: string }, legalEntityIds: number[]): PortalAccountRequest {
   return { ...owner, userName: form.userName.trim(), email: form.email.trim(), fullName: form.fullName.trim(), initialPassword: form.initialPassword,
     legalEntityIds: [...new Set(legalEntityIds)] };
@@ -20,7 +23,7 @@ export function toPortalAccountRequest(owner: { userType: 'CUSTOMER'; customerId
  * change the initial password at first sign-in; the server checks that the customer / partner belongs to the legal entities given.
  */
 export function PortalAccountButton({ owner, legalEntityIds, defaultName }: {
-  owner: { userType: 'CUSTOMER'; customerId: number } | { userType: 'AGENCY'; partnerId: number }; legalEntityIds: number[]; defaultName: string;
+  owner: PortalOwner; legalEntityIds: number[]; defaultName: string;
 }) {
   const { t } = useTranslation();
   const can = useCan('core.user.manage');

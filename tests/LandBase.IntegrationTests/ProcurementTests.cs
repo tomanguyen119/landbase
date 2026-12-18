@@ -82,6 +82,22 @@ public sealed partial class SalesTests
         Assert.Equal("CLOSED", St(req));
         var orders = await TenantScenario.Ok(buyer.Get($"/api/v1/pur/orders?requestId={req.Id}"), Ok);
         Assert.Equal(1, orders.Data.GetProperty("total").GetInt64());
+        // ------------------------------------------------------------------ vendor portal (ADR-046): issued orders of the supplier only
+        var vendorUser = new { userType = "VENDOR", partnerId = sup.Id, userName = "ncc.thep", email = "ncc.thep@example.test", fullName = "NCC Thép",
+            initialPassword = TenantScenario.Password, legalEntityIds = new[] { t.LegalEntityId } };
+        // suppliers belong to a legal entity (row-level security): the account is opened by a user administrator of that legal entity
+        var userAdmin = await UserWithRoleAsync(t, "useradm", await RoleAsync(t, "USER_ADMIN", "core.user.view", "core.user.manage"));
+        await userAdmin.StepUp(TenantScenario.NewPassword);
+        Assert.Equal("VALIDATION_ERROR", (await userAdmin.Post("/api/v1/core/portal-users", vendorUser with { partnerId = 999_999_999L })).ErrorCode);
+        await TenantScenario.Ok(userAdmin.Post("/api/v1/core/portal-users", vendorUser), Created);
+        var ncc = await t.SignInAsync(Api, "ncc.thep");
+        var vOrders = (await TenantScenario.Ok(ncc.Get("/api/v1/vendor/me/orders"), Ok)).Data;
+        Assert.Equal(po.Id, Assert.Single(vOrders.EnumerateArray()).GetProperty("id").GetInt64());
+        var vDetail = (await TenantScenario.Ok(ncc.Get($"/api/v1/vendor/me/orders/{po.Id}"), Ok)).Data;
+        Assert.Equal(10m, vDetail.GetProperty("lines")[0].GetProperty("receivedQuantity").GetDecimal());
+        Assert.Equal(2, vDetail.GetProperty("receipts").GetArrayLength());
+        Assert.Equal("USER_TYPE_FORBIDDEN", (await ncc.Get($"/api/v1/pur/orders/{po.Id}")).ErrorCode);
+        Assert.Equal("USER_TYPE_FORBIDDEN", (await buyer.Get("/api/v1/vendor/me/orders")).ErrorCode);
         // ------------------------------------------------------------------ M18 (ADR-032): budget versions approved in workflow BUDGET; v2 supersedes v1;
         // the comparison shows the issued order against the approved budget.
         var budRole = await RoleAsync(t, "BUD_PLANNER", "prj.project.view", "bud.budget.view", "bud.budget.manage");
