@@ -7,7 +7,8 @@ import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useAiContext } from '../../../platform/ai-context/aiContextStore';
 import { CsStatus, inputCls, Overdue } from './shared';
-import { CHANNELS, isOpen, stepNeedsText, ticketSteps, useAssignTicket, useCloseTicket, useComment, useTicket, useTicketStep } from '../api';
+import { AiDraftButton, AiDraftNotices, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
+import { CHANNELS, isOpen, stepNeedsText, ticketSteps, useAiDraftReply, useAssignTicket, useCloseTicket, useComment, useTicket, useTicketStep } from '../api';
 
 /** One ticket: details and deadlines, the service flow, replies / internal notes, closing with the customer's confirmation. */
 export function TicketDetailPage() {
@@ -23,6 +24,12 @@ export function TicketDetailPage() {
   const comment = useComment();
   const [text, setText] = useState('');
   const [internal, setInternal] = useState(true);
+  // AI draft (ADR-072): goes into the reply box as a customer reply; the person edits and sends it with the normal reply.
+  const aiAvailable = useAiDraftAvailable();
+  const canView = useCan('cs.ticket.view');
+  const canDraft = aiAvailable && canView;
+  const draft = useAiDraftReply();
+  const [fromAi, setFromAi] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState({ channel: 'HOTLINE', rating: '', feedback: '' });
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -48,7 +55,7 @@ export function TicketDetailPage() {
           {t(`cs.categoryValue.${x.category}`)} · {t(`cs.priorityValue.${x.priority}`)} · {x.customerName ?? `#${x.customerId}`}
           <Overdue show={x.responseOverdue} label={t('cs.responseOverdue')} /><Overdue show={x.resolutionOverdue} label={t('cs.resolutionOverdueLabel')} /></span>
       </PageHeader>
-      {[step, assign, close, comment].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
+      {[step, assign, close, comment, draft].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('cs.info')}>
           <p className="mb-3 whitespace-pre-wrap text-sm">{x.description}</p>
@@ -104,10 +111,19 @@ export function TicketDetailPage() {
         {manage && isOpen(x.status) && (
           <form className="mt-3 flex flex-col gap-2" onSubmit={(e) => {
             e.preventDefault();
-            comment.mutate({ id: x.id, content: text, isInternal: internal }, { onSuccess: () => setText('') });
+            comment.mutate({ id: x.id, content: text, isInternal: internal }, { onSuccess: () => { setText(''); setFromAi(null); } });
           }}>
-            <textarea aria-label={t('cs.comment')} required maxLength={4000} className={`${inputCls} min-h-16`} value={text} onChange={(e) => setText(e.target.value)} />
+            {fromAi && <label htmlFor="cs-reply" className="text-sm font-medium text-warning">{t('aiDraft.label')}</label>}
+            {fromAi && <AiDraftNotices notices={fromAi} />}
+            <textarea id="cs-reply" aria-label={t('cs.comment')} required maxLength={4000}
+              className={`${inputCls} min-h-16 ${fromAi ? 'min-h-40 border-warning' : ''}`} value={text} onChange={(e) => setText(e.target.value)} />
             <div className="flex items-center gap-3">
+              {canDraft && (
+                <AiDraftButton label={t('aiDraft.ticketReply')} loading={draft.isPending} onClick={() => {
+                  if (text.trim() && !window.confirm(t('aiDraft.replaceConfirm'))) return;
+                  draft.mutate(x.id, { onSuccess: (r) => { setText(r.draft); setInternal(false); setFromAi(r.notices); } });
+                }} />
+              )}
               <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />{t('cs.internal')}</label>
               <Button type="submit" loading={comment.isPending}>{t('cs.addComment')}</Button>
             </div>

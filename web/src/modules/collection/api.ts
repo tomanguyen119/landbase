@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 import { useIdempotentMutation } from '../../platform/http/idempotency';
+import type { AiDraftReply } from '../../domain-ui/AiDraft';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -101,3 +102,10 @@ export const useSendReminders = () => {
   return useMutation({ mutationFn: (v: SendReminders) => http.post<SendRemindersResult>('/col/reminders/send', v),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['col', 'reminders'] }) });
 };
+
+/** "Soạn tin nhắc nợ" (ADR-072): AI drafts a reminder text for one installment to copy into the reminder / SMS flow; nothing is sent or changed. */
+export type ReminderDraft = AiDraftReply & {
+  installmentId: number; contractNo: string | null; transactionNo: string | null; installmentName: string; dueDate: string; amountOutstanding: number;
+};
+export const useAiDraftReminder = () =>
+  useMutation({ mutationFn: (installmentId: number) => http.post<ReminderDraft>(`/col/installments/${installmentId}/ai-draft-reminder`) });

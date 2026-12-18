@@ -478,6 +478,9 @@ internal static class AiEndpoints
         ai.MapPost("/chat", async (ChatBody b, HttpContext http, ChatService chat) =>
             Envelope.Ok(http, await chat.SendAsync(new ChatRequest(b.ConversationId, b.Message,
                 b.Context is null ? null : new AiEntityRef(b.Context.Type, b.Context.Id), b.Channel), http.TraceIdentifier, http.RequestAborted)));
+        // Whether AI drafts (ADR-072) can run for the caller now: screens hide the "draft" buttons otherwise. No reason is given.
+        ai.MapGet("/drafts/availability", async (HttpContext http, IAiDrafter drafter) =>
+            Envelope.Ok(http, new { available = await drafter.IsAvailableAsync(DataClass.Confidential, http.RequestAborted) }));
         ai.MapGet("/conversations", async (HttpContext http, ChatService chat) => Envelope.Ok(http, await chat.ListConversationsAsync()));
         ai.MapGet("/conversations/{id:long}/messages", async (long id, HttpContext http, ChatService chat) =>
             Envelope.Ok(http, await chat.MessagesAsync(id)));

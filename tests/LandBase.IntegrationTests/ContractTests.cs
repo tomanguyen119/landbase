@@ -357,6 +357,9 @@ public sealed partial class SalesTests
         // ------------------------------------------------------------------ construction milestone dates a MILESTONE installment (Sprint 27, ConstructionTests.cs)
         await MilestoneFlowAsync(arrange);
 
+        // ------------------------------------------------------------------ AI drafts: ticket reply, payment reminder (ADR-072, AiDraftTests.cs)
+        await AiDraftFlowAsync(arrange);
+
         // ------------------------------------------------------------------ Idempotency-Key on a money document (ADR-053)
         var receiptBody = new { transactionId = tx, receiptChannel = "BANK_TRANSFER", receivedDate = Today, amount = 1_000_000m, bankReference = "FT26IDEM" };
         cashier.IdempotencyKey = "receipt-" + Guid.NewGuid().ToString("N");

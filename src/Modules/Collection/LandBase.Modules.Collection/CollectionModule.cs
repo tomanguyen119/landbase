@@ -48,6 +48,7 @@ public static class CollectionModule
         services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, ReceiptPostingSource>();
         services.AddScoped<InstallmentQueries>();
         services.AddScoped<PaymentReminderService>();
+        services.AddScoped<ReminderDraftService>();
         services.AddScoped<CustomerPortalCollection>();
         services.AddScoped<IAiTool, InstallmentAgingTool>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();

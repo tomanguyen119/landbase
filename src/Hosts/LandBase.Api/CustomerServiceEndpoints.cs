@@ -31,6 +31,12 @@ internal static class CustomerServiceEndpoints
                 Envelope.Ok(http, await act(svc, id, body, http.RequestAborted)));
         cs.MapPost("/tickets/{id:long}/close", async (long id, TicketCloseRequest body, HttpContext http, TicketService svc) =>
             Envelope.Ok(http, await svc.CloseAsync(id, body, http.RequestAborted)));
+        // AI draft of a reply (ADR-072): text only; the person edits it and sends it with /comments. no-store: never kept for idempotent replay.
+        cs.MapPost("/tickets/{id:long}/ai-draft-reply", async (long id, HttpContext http, TicketDraftService svc) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Envelope.Ok(http, await svc.DraftReplyAsync(id, http.RequestAborted));
+        });
         cs.MapPost("/tickets/{id:long}/comments", async (long id, TicketCommentRequest body, HttpContext http, TicketService svc) =>
             Envelope.Ok(http, await svc.CommentAsync(id, body, http.RequestAborted)));
     }

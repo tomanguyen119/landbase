@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import { Button, Dialog, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import { useCan } from '../../../platform/permissions/useCan';
+import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
-import { OPEN_INSTALLMENT_STATUSES, useInstallments } from '../api';
+import { OPEN_INSTALLMENT_STATUSES, useAiDraftReminder, useInstallments, type ReminderDraft } from '../api';
 import { ColStatus, inputCls } from './shared';
 
 /**
  * Receivables by installment (ADR-021): open installments of current schedules in the user's projects, oldest due first, with days past due.
- * Read only – late interest and reminders are not computed yet (BQ-18, BQ-68).
+ * Read only – late interest is not computed (BQ-18). "Soạn tin nhắc nợ" (ADR-072) asks AI for a reminder text to copy; nothing is sent.
  */
 export function ReceivablesPage() {
   const { t } = useTranslation();
@@ -16,6 +18,17 @@ export function ReceivablesPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [page, setPage] = useState(1);
   const q = useInstallments({ status: status || undefined, overdueOnly: overdueOnly || undefined, page, pageSize: 50 });
+  const aiAvailable = useAiDraftAvailable();
+  const canView = useCan('col.schedule.view');
+  const canDraft = aiAvailable && canView;
+  const draft = useAiDraftReminder();
+  const [result, setResult] = useState<ReminderDraft | null>(null);
+  const [text, setText] = useState('');
+  const [copied, setCopied] = useState(false);
+  const ask = (id: number) => {
+    setCopied(false);
+    draft.mutate(id, { onSuccess: (r) => { setResult(r); setText(r.draft); } });
+  };
   return (
     <>
       <PageHeader title={t('col.receivable.title')} />
@@ -48,6 +61,7 @@ export function ReceivablesPage() {
                     <th className="px-3 py-2 text-right font-medium">{t('col.installment.paid')}</th>
                     <th className="px-3 py-2 text-right font-medium">{t('col.installment.outstanding')}</th>
                     <th className="px-3 py-2 font-medium">{t('col.statusLabel')}</th>
+                    {canDraft && <th className="px-3 py-2"><span className="sr-only">{t('aiDraft.reminder')}</span></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -66,12 +80,35 @@ export function ReceivablesPage() {
                       <td className="px-3 py-2 text-right">{formatVnd(i.amountPaid)}</td>
                       <td className="px-3 py-2 text-right font-medium">{formatVnd(i.outstanding)}</td>
                       <td className="px-3 py-2"><ColStatus status={i.status} t={t} /></td>
+                      {canDraft && (
+                        <td className="px-3 py-2">
+                          {i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+          {draft.isError && <div className="mt-3"><ErrorState error={draft.error} /></div>}
+          <Dialog open={result !== null} title={t('aiDraft.reminderTitle', { name: result?.installmentName ?? '', no: result?.contractNo ?? result?.transactionNo ?? '' })}
+            onClose={() => setResult(null)}>
+            {result && (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm text-ink-muted">
+                  {formatVnd(result.amountOutstanding)} · {formatDate(result.dueDate)} · {t('aiDraft.reminderHint')}
+                </p>
+                <AiDraftTextarea id="col-reminder-draft" value={text} onChange={setText} notices={result.notices} />
+                <div className="flex justify-end gap-2">
+                  <Button onClick={() => setResult(null)}>{t('aiDraft.close')}</Button>
+                  <Button variant="primary" disabled={!text.trim()} onClick={() => {
+                    void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+                  }}>{copied ? t('aiDraft.copied') : t('aiDraft.copy')}</Button>
+                </div>
+              </div>
+            )}
+          </Dialog>
           <div className="mt-3 flex items-center justify-between text-sm text-ink-muted">
             <span>{t('col.total', { value: formatNumber(q.data.total) })}</span>
             <span className="flex gap-2">

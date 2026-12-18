@@ -30,6 +30,7 @@ public static class CustomerServiceModule
     public static IServiceCollection AddCustomerServiceModule(this IServiceCollection services)
     {
         services.AddScoped<TicketService>();
+        services.AddScoped<TicketDraftService>();
         services.AddScoped<IAiTool, TicketListTool>();
         services.AddScoped<IAiContextEntityResolver, TicketContextResolver>();
         return services;

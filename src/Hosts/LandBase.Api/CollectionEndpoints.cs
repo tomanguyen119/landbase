@@ -32,6 +32,12 @@ internal static class CollectionEndpoints
             Envelope.Ok(http, await svc.CandidatesAsync(daysAhead, http.RequestAborted)));
         col.MapPost("/reminders/send", async (SendRemindersRequest body, HttpContext http, PaymentReminderService svc) =>
             Envelope.Ok(http, await svc.SendAsync(body, http.RequestAborted)));
+        // AI draft of a reminder for one installment (ADR-072): text only, nothing sent; no-store (never kept for idempotent replay).
+        col.MapPost("/installments/{id:long}/ai-draft-reminder", async (long id, HttpContext http, ReminderDraftService svc) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Envelope.Ok(http, await svc.DraftAsync(id, http.RequestAborted));
+        });
         col.MapGet("/schedules", async (long transactionId, HttpContext http, PaymentScheduleService svc) =>
             Envelope.Ok(http, await svc.ForTransactionAsync(transactionId, http.RequestAborted)));
         col.MapGet("/installments", async (long? projectId, string? status, bool? overdueOnly, DateOnly? dueTo, int? page, int? pageSize, HttpContext http,

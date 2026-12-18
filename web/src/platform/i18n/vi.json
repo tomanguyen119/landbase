@@ -354,7 +354,9 @@
     "RPT_REPORT_NOT_OWNER": "Chỉ người tạo báo cáo được sửa hoặc xóa báo cáo.",
     "API_CLIENT_ALREADY_REVOKED": "Khoá API đã bị thu hồi.",
     "API_KEY_ROUTE_FORBIDDEN": "Khoá API không được dùng cho chức năng này.",
-    "AUTH_AMBIGUOUS_CREDENTIALS": "Chỉ dùng một loại xác thực: Authorization hoặc X-Api-Key."
+    "AUTH_AMBIGUOUS_CREDENTIALS": "Chỉ dùng một loại xác thực: Authorization hoặc X-Api-Key.",
+    "COL_INSTALLMENT_NOT_OPEN": "Đợt thanh toán đã thanh toán đủ, miễn hoặc hủy; không cần nhắc.",
+    "COL_INSTALLMENT_NO_DUE_DATE": "Đợt thanh toán chưa có ngày đến hạn; chưa soạn được tin nhắc."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -3106,5 +3108,16 @@
     "rolesHint": "Vai trò được gán trong phạm vi các pháp nhân của khoá. Vai trò có quyền trọng yếu chờ quản trị thứ hai duyệt. Quyền cần xác thực lại hoặc chỉ dành cho người (duyệt, phê duyệt) không bao giờ có hiệu lực với khoá.",
     "unassign": "Gỡ",
     "unassignConfirm": "Gỡ vai trò {{role}} khỏi khoá này?"
+  },
+  "aiDraft": {
+    "label": "Bản nháp do AI gợi ý – kiểm tra trước khi gửi",
+    "ticketReply": "Soạn trả lời",
+    "replaceConfirm": "Thay nội dung đang soạn bằng bản nháp do AI gợi ý?",
+    "reminder": "Soạn tin nhắc nợ",
+    "reminderTitle": "Tin nhắc nợ: {{name}} – {{no}}",
+    "reminderHint": "Sao chép vào màn hình Nhắc thanh toán hoặc tin SMS; AI không gửi tin.",
+    "close": "Đóng",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép"
   }
 }

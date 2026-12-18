@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import type { AiDraftReply } from '../../domain-ui/AiDraft';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type TicketActivity = {
@@ -56,6 +57,9 @@ export const useCloseTicket = () =>
     http.post<Ticket>(`/cs/tickets/${v.id}/close`, v));
 export const useComment = () =>
   useCsMutation((v: { id: number; content: string; isInternal: boolean }) => http.post<Ticket>(`/cs/tickets/${v.id}/comments`, v));
+/** "Soạn trả lời" (ADR-072): AI drafts a reply; nothing on the ticket changes, nothing is sent (no cache invalidation needed). */
+export const useAiDraftReply = () =>
+  useMutation({ mutationFn: (id: number) => http.post<AiDraftReply & { ticketId: number; ticketNo: string }>(`/cs/tickets/${id}/ai-draft-reply`) });
 
 /** Steps a ticket offers on screen (assign and close have their own forms). Text is required for wait-customer, resolve, reopen, cancel. */
 export function ticketSteps(status: string): StepAction[] {
