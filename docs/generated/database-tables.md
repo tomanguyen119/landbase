@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 163 bảng · 875 khóa ngoại · 606 unique/index · 703 CHECK · 152 bảng có RLS
+**Tổng quan:** 164 bảng · 883 khóa ngoại · 613 unique/index · 719 CHECK · 153 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2751,6 +2751,13 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 | ActivatedBy | bigint | ✓ |  | → `core.AppUser` |
 | ActivatedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| PayeeType | nvarchar(30) | ✓ |  | DOANH_NGHIEP · CA_NHAN · NHAN_VIEN |
+| EmployeeCode | nvarchar(50) | ✓ |  |  |
+| IdentityDocumentId | bigint | ✓ |  | → `doc.Document` |
+| PitCommitmentDocumentId | bigint | ✓ |  | → `doc.Document` |
+| PitCommitmentYear | smallint | ✓ |  |  |
+| TaxProfileUpdatedBy | bigint | ✓ |  |  |
+| TaxProfileUpdatedAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2760,7 +2767,7 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 
 **Unique:** (TenantId, PartnerCode); (TenantId, TaxCode) WHERE IsDeleted = 0
 
-**Check:** `ActivatedBy IS NULL OR ActivatedBy <> CreatedBy`; `Status = 'DRAFT' OR ActivatedBy IS NOT NULL`; `Status NOT IN ('SUSPENDED','TERMINATED') OR StatusReason IS NOT NULL`
+**Check:** `ActivatedBy IS NULL OR ActivatedBy <> CreatedBy`; `Status = 'DRAFT' OR ActivatedBy IS NOT NULL`; `Status NOT IN ('SUSPENDED','TERMINATED') OR StatusReason IS NOT NULL`; `PayeeType IS NULL OR PayeeType <> 'CA_NHAN' OR IdentityDocumentId IS NOT NULL`; `PayeeType IS NULL OR PayeeType <> 'NHAN_VIEN' OR EmployeeCode IS NOT NULL`; `(PitCommitmentDocumentId IS NULL AND PitCommitmentYear IS NULL) OR (PitCommitmentDocumentId IS NOT NULL AND PitCommitmentYear BETWEEN 2000 AND 2100)`
 
 ### `agy.AgencyContract` <sub>biz</sub>
 Hợp đồng phân phối một dự án với một đại lý; duyệt bởi người khác người lập (step-up). Điều khoản hoa hồng chép từ HĐ đã ký, hệ thống chưa tính hoa hồng (BQ-33). RLS: tenant + pháp nhân.
@@ -2888,6 +2895,28 @@ Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): 
 | AgencyRespondedBy | bigint | ✓ |  |  |
 | AgencyRespondedAt | datetime2(3) | ✓ |  |  |
 | CancelReason | nvarchar(1000) | ✓ |  |  |
+| PayeeType | nvarchar(30) | ✓ |  | DOANH_NGHIEP · CA_NHAN · NHAN_VIEN |
+| InvoiceNo | nvarchar(20) | ✓ |  |  |
+| InvoiceSeries | nvarchar(20) | ✓ |  |  |
+| InvoiceDate | date | ✓ |  |  |
+| InvoiceLookupCode | nvarchar(100) | ✓ |  |  |
+| InvoiceAmountExVat | decimal(19,4) | ✓ |  |  |
+| InvoiceVatAmount | decimal(19,4) | ✓ |  |  |
+| ExpectedVatAmount | decimal(19,4) | ✓ |  |  |
+| InvoiceWarningsJson | nvarchar(max) | ✓ |  | JSON |
+| InvoiceRecordedBy | bigint | ✓ |  |  |
+| InvoiceRecordedAt | datetime2(3) | ✓ |  |  |
+| PitBase | decimal(19,4) | ✓ |  |  |
+| PitRatePct | decimal(9,4) | ✓ |  |  |
+| PitThreshold | decimal(19,4) | ✓ |  |  |
+| PitWithheld | decimal(19,4) | ✓ |  |  |
+| PitExemptReason | nvarchar(30) | ✓ |  | COMMITMENT · BELOW_THRESHOLD |
+| TaxEvidenceJson | nvarchar(max) | ✓ |  | JSON |
+| PaymentMethod | nvarchar(30) | ✓ |  | BANK_TRANSFER · CASH |
+| NetPaid | decimal(19,4) | ✓ |  |  |
+| CashOverThreshold | bit |  | 0 |  |
+| ExportedAt | datetime2(3) | ✓ |  |  |
+| ExportedBy | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2897,7 +2926,7 @@ Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): 
 
 **Unique:** (TenantId, StatementNo); (LegalEntityId, PartnerId, PeriodFrom, PeriodTo) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
 
-**Check:** `PeriodTo >= PeriodFrom`; `LineCount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL`
+**Check:** `PeriodTo >= PeriodFrom`; `LineCount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL`; `Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)`; `Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL`
 
 ### `agy.CommissionLine` <sub>biz</sub>
 Dòng hoa hồng (chưa gồm VAT): theo giao dịch × giai đoạn (PENDING → EARNED → IN_STATEMENT → PAID, hoặc REVERSED), điều chỉnh khi tính lại, thưởng theo kỳ, thu hồi (âm), điều chỉnh tay có lý do. Bằng chứng tính (phiên bản chính sách, cơ sở, tỷ lệ/bậc, dữ liệu đầu vào) trong EvidenceJson. Khóa LineKey làm tính lại lũy đẳng. RLS: tenant + pháp nhân.
@@ -2937,6 +2966,40 @@ Dòng hoa hồng (chưa gồm VAT): theo giao dịch × giai đoạn (PENDING �
 **Unique:** (TenantId, LineKey)
 
 **Check:** `Status NOT IN ('EARNED','IN_STATEMENT','PAID') OR EarnedOn IS NOT NULL`; `Status NOT IN ('IN_STATEMENT','PAID') OR StatementId IS NOT NULL`; `Status <> 'REVERSED' OR (ReversedAt IS NOT NULL AND ReverseReason IS NOT NULL)`; `LineType <> 'MANUAL' OR (Reason IS NOT NULL AND StatementId IS NOT NULL)`; `LineType <> 'CLAWBACK' OR Amount < 0`; `LineType <> 'STAGE' OR (TransactionId IS NOT NULL AND StageKey IS NOT NULL)`
+
+### `agy.CommissionAccountingEvent` <sub>biz</sub>
+Sự kiện hạch toán hoa hồng (ADR-080) = nguồn bút toán nháp của hạch toán tự động (ADR-041): bảng kê đã duyệt (theo căn / VAT / TNCN), đã chi, phân bổ khi bàn giao hoặc hủy, thu hồi. Tài khoản do kế toán khai báo ở gl.PostingRule; bảng không sửa, không xóa. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| EventKey | nvarchar(200) |  |  |  |
+| SourceType | nvarchar(30) |  |  | COMMISSION_STATEMENT · COMMISSION_PAYMENT · COMMISSION_RECOGNITION · COMMISSION_REVERSAL |
+| Variant | nvarchar(50) |  |  |  |
+| StatementId | bigint | ✓ |  | → `agy.CommissionStatement` |
+| PartnerId | bigint |  |  | → `agy.AgencyPartner` |
+| TransactionId | bigint | ✓ |  |  |
+| TransactionNo | nvarchar(50) | ✓ |  |  |
+| ProjectId | bigint | ✓ |  |  |
+| PropertyId | bigint | ✓ |  |  |
+| EventDate | date |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| CostMethod | nvarchar(30) |  |  | DEFER_TO_REVENUE · EXPENSE_IMMEDIATELY |
+| SourceNo | nvarchar(50) |  |  |  |
+| Description | nvarchar(500) |  |  |  |
+| EvidenceJson | nvarchar(max) |  |  | JSON |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, EventKey)
+
+**Check:** `Amount > 0`
 
 ## `mkt` – Marketing (lát cắt 1): chiến dịch theo pháp nhân / dự án, chi phí ghi nhận (số quản trị, không phải bút toán), lead gắn chiến dịch, chỉ số lead / chi phí trên lead (ADR-026) (đợt E4)
 
@@ -3127,7 +3190,7 @@ Bút toán: người lập soạn và trình, người thứ hai (có quyền gh
 | EntryDate | date |  |  |  |
 | PeriodId | bigint |  |  | → `gl.FiscalPeriod` |
 | Description | nvarchar(1000) |  |  |  |
-| SourceType | nvarchar(30) |  | 'MANUAL' | MANUAL · REVERSAL · RECEIPT · GOODS_RECEIPT · DEPRECIATION |
+| SourceType | nvarchar(30) |  | 'MANUAL' | MANUAL · REVERSAL · RECEIPT · GOODS_RECEIPT · DEPRECIATION · COMMISSION_STATEMENT · COMMISSION_PAYMENT · COMMISSION_RECOGNITION · COMMISSION_REVERSAL |
 | SourceId | bigint | ✓ |  |  |
 | SourceNo | nvarchar(50) | ✓ |  |  |
 | ReversalOfEntryId | bigint | ✓ |  | → `gl.JournalEntry` |
@@ -3158,7 +3221,7 @@ Quy tắc định khoản tự động do kế toán khai báo (ADR-041): loại
 | Id | bigint identity | | | PK |
 | TenantId | bigint |  |  | → `core.Tenant` |
 | LegalEntityId | bigint |  |  | → `core.LegalEntity` |
-| SourceType | nvarchar(30) |  |  | RECEIPT · GOODS_RECEIPT · DEPRECIATION |
+| SourceType | nvarchar(30) |  |  | RECEIPT · GOODS_RECEIPT · DEPRECIATION · COMMISSION_STATEMENT · COMMISSION_PAYMENT · COMMISSION_RECOGNITION · COMMISSION_REVERSAL |
 | Variant | nvarchar(50) | ✓ |  |  |
 | DebitAccountId | bigint |  |  | → `gl.Account` |
 | CreditAccountId | bigint |  |  | → `gl.Account` |

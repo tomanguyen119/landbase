@@ -223,6 +223,7 @@ public sealed partial class SalesTests
         stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/adjustments", new { amount = 500_000m, transactionId = 1,
             reason = "Bù chênh lệch làm tròn theo biên bản đối chiếu", rowVersion = Rv(stm) }), Ok);
         Assert.Equal(30_000_000m, stm.Data.GetProperty("totalAmount").GetDecimal());
+        await PayeeAsync(adm, c.PartnerA, new { payeeType = "DOANH_NGHIEP" });   // ADR-080: payee tax profile required before submission
         stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/submit", new { rowVersion = Rv(stm) }), Ok);
         Assert.Equal("SUBMITTED", Status(stm));
 
@@ -254,12 +255,16 @@ public sealed partial class SalesTests
         stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/submit", new { rowVersion = Rv(stm) }), Ok);
         await TenantScenario.Ok(fa.Post($"/api/v1/agency/me/commission/statements/{stm.Id}/confirm", new { note = "Đồng ý" }), Ok);
         Assert.Equal("INVALID_TRANSITION", (await adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm),
-            paymentReference = "UNC-001", paidDate = Today })).ErrorCode);   // not approved yet
+            paymentReference = "UNC-001", paidDate = Today, paymentMethod = "BANK_TRANSFER" })).ErrorCode);   // not approved yet
         await TenantScenario.Ok(ActAsync(head, "AGENCY_COMMISSION_STATEMENT", stm.Id, "APPROVE", "Khớp đối chiếu"), Ok);
         stm = await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{stm.Id}"), Ok);
         Assert.Equal(("APPROVED", "CONFIRMED"), (Status(stm), stm.Data.GetProperty("agencyResponse").GetString()));
+        // ADR-080: a DOANH_NGHIEP statement is paid only once the agency's VAT invoice is recorded (expected rate approved by the chief accountant)
+        await ApproveRuleAsync(c.A.Maker, c.A.Approver, t, "COMMISSION_VAT_EXPECTED_RATE", new { ratePct = 10, toleranceVnd = 0 });
+        stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/invoice", new { invoiceNo = "00000123", invoiceSeries = "1C26TAA",
+            invoiceDate = Today, amountExVat = 30_000_000m, vatAmount = 3_000_000m, rowVersion = Rv(stm) }), Ok);
         stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm), paymentReference = "UNC-001",
-            paidDate = Today }), Ok);
+            paidDate = Today, paymentMethod = "BANK_TRANSFER" }), Ok);
         Assert.Equal("PAID", Status(stm));
         Assert.All(stm.Data.GetProperty("lines").EnumerateArray(), l => Assert.Equal("PAID", l.GetProperty("status").GetString()));
 

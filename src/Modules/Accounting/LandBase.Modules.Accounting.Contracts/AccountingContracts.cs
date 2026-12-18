@@ -24,7 +24,12 @@ public static class PostingSourceTypes
     public const string Receipt = "RECEIPT";
     public const string GoodsReceipt = "GOODS_RECEIPT";
     public const string Depreciation = "DEPRECIATION";
-    public static readonly string[] All = [Receipt, GoodsReceipt, Depreciation];
+    // Agency commission (ADR-080): accounts come only from the rules accountants declare – the variants name the economic event, never an account.
+    public const string CommissionStatement = "COMMISSION_STATEMENT";
+    public const string CommissionPayment = "COMMISSION_PAYMENT";
+    public const string CommissionRecognition = "COMMISSION_RECOGNITION";
+    public const string CommissionReversal = "COMMISSION_REVERSAL";
+    public static readonly string[] All = [Receipt, GoodsReceipt, Depreciation, CommissionStatement, CommissionPayment, CommissionRecognition, CommissionReversal];
 }
 
 /// <summary>A final source document (confirmed receipt, goods receipt, depreciation run line …) that can be journalised once.</summary>
@@ -37,4 +42,14 @@ public interface IPostingSource
 {
     string SourceType { get; }
     Task<IReadOnlyList<PostingCandidate>> ListAsync(long legalEntityId, DateOnly from, DateOnly to, CancellationToken ct = default);
+}
+
+/// <summary>Where a source document stands in the ledger: its live journal entry (if any) and whether an active posting rule covers it.</summary>
+public sealed record PostingSourceState(string SourceType, long SourceId, string? Variant, string? EntryNo, string? EntryStatus, bool RuleConfigured);
+
+/// <summary>Read side of the ledger for source modules (ADR-080): no permission check – the caller shows the state on its own document only.</summary>
+public interface IPostingSourceStatus
+{
+    Task<IReadOnlyList<PostingSourceState>> StatesAsync(long legalEntityId, IReadOnlyCollection<(string SourceType, string Variant, long SourceId)> sources,
+        CancellationToken ct = default);
 }

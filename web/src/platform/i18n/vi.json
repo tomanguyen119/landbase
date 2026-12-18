@@ -399,7 +399,15 @@
     "CATALOGUE_CHILDREN_NOT_ALLOWED": "Danh mục này chỉ có một cấp.",
     "COL_PENALTY_SELF_APPROVAL": "Người duyệt phải khác người lập / người đề nghị.",
     "COL_PENALTY_POLICY_OVERLAP": "Đã có phiên bản chính sách được duyệt trùng thời gian hiệu lực.",
-    "SAL_PROMOTION_QUOTA_EXHAUSTED": "Chương trình khuyến mãi đã hết suất hoặc ngân sách. Tính lại báo giá để xem các ưu đãi còn áp dụng được."
+    "SAL_PROMOTION_QUOTA_EXHAUSTED": "Chương trình khuyến mãi đã hết suất hoặc ngân sách. Tính lại báo giá để xem các ưu đãi còn áp dụng được.",
+    "AGY_PAYEE_PROFILE_REQUIRED": "Khai báo hồ sơ thuế người nhận (doanh nghiệp / cá nhân / nhân viên) trên đối tác trước.",
+    "AGY_COMMISSION_INVOICE_REQUIRED": "Nhập hóa đơn GTGT của đại lý trước khi ghi đã chi.",
+    "AGY_COMMISSION_INVOICE_NOT_APPLICABLE": "Chỉ người nhận là doanh nghiệp xuất hóa đơn GTGT.",
+    "AGY_COMMISSION_EMPLOYEE_EXPORT_ONLY": "Hoa hồng nhân viên chi qua HROnline – xuất bảng kê, không ghi đã chi tại đây.",
+    "AGY_COMMISSION_EXPORT_NOT_APPLICABLE": "Chỉ xuất HROnline cho bảng kê của nhân viên.",
+    "AGY_COMMISSION_PIT_NOT_COMPUTED": "Chưa tính thuế TNCN khấu trừ – trả lại bảng kê và trình lại.",
+    "AGY_COMMISSION_COST_RULE_UNSUPPORTED": "Phương án ghi nhận chi phí hoa hồng chưa được hỗ trợ.",
+    "AGY_COMMISSION_TAX_LOCKED": "Loại người nhận và thuế TNCN của bảng kê đã trình không đổi."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2091,7 +2099,11 @@
       "GOODS_RECEIPT": "Phiếu nhận hàng",
       "DEPRECIATION": "Khấu hao",
       "MANUAL": "Thủ công",
-      "REVERSAL": "Đảo"
+      "REVERSAL": "Đảo",
+      "COMMISSION_STATEMENT": "Hoa hồng – bảng kê duyệt",
+      "COMMISSION_PAYMENT": "Hoa hồng – đã chi",
+      "COMMISSION_RECOGNITION": "Hoa hồng – phân bổ chi phí",
+      "COMMISSION_REVERSAL": "Hoa hồng – thu hồi / giảm"
     },
     "ruleStatus": {
       "ACTIVE": "Đang dùng",
@@ -3588,7 +3600,8 @@
     "tab": {
       "policies": "Chính sách",
       "lines": "Dòng hoa hồng",
-      "statements": "Bảng kê"
+      "statements": "Bảng kê",
+      "reports": "Thuế & hạch toán"
     },
     "all": "Tất cả",
     "allPartners": "Tất cả đại lý",
@@ -3805,6 +3818,131 @@
       "note": "Ghi chú (bắt buộc khi khiếu nại, tối thiểu 5 ký tự)",
       "confirm": "Xác nhận bảng kê",
       "dispute": "Khiếu nại"
+    },
+    "tax": {
+      "title": "Thuế và hạch toán",
+      "profile": "Hồ sơ thuế",
+      "profileTitle": "Hồ sơ thuế người nhận hoa hồng",
+      "taxCode": "MST",
+      "payee": "Người nhận",
+      "payeeMissing": "chưa khai báo hồ sơ thuế",
+      "payeeType": {
+        "DOANH_NGHIEP": "Doanh nghiệp (hóa đơn GTGT)",
+        "CA_NHAN": "Cá nhân (khấu trừ TNCN)",
+        "NHAN_VIEN": "Nhân viên (chi qua HROnline)"
+      },
+      "payeeHint": {
+        "DOANH_NGHIEP": "Mặc định theo Luật KDBĐS 2023: đại lý / công ty môi giới xuất hóa đơn GTGT; chủ đầu tư không khấu trừ TNCN.",
+        "CA_NHAN": "Cá nhân không có HĐLĐ: khấu trừ TNCN theo tỷ lệ và ngưỡng đã được KTT duyệt; có cam kết hợp lệ của năm chi thì không khấu trừ.",
+        "NHAN_VIEN": "Hoa hồng của nhân viên có HĐLĐ là thu nhập tiền lương: chỉ tính, duyệt rồi xuất sang HROnline – không chi tại đây."
+      },
+      "individualWarning": "Luật Kinh doanh bất động sản 2023: kinh doanh dịch vụ môi giới bất động sản phải thành lập doanh nghiệp; cá nhân môi giới hành nghề trong doanh nghiệp môi giới. Chỉ dùng loại Cá nhân cho khoản chi không phải dịch vụ môi giới chuyên nghiệp (ví dụ thưởng giới thiệu) – Pháp chế / KTT xác nhận.",
+      "acknowledge": "Tôi đã đọc cảnh báo pháp lý trên",
+      "employeeCode": "Mã nhân viên (HROnline)",
+      "identityDoc": "Giấy tờ tùy thân / đăng ký thuế (tệp)",
+      "commitmentDoc": "Cam kết TNCN (mẫu 08/CK-TNCN)",
+      "commitmentYear": "Năm của cam kết",
+      "noDoc": "chưa có tệp",
+      "piiHint": "Tệp lưu ở mức bảo mật PII; không nhập số CCCD vào ô nào.",
+      "saved": "Đã lưu hồ sơ thuế.",
+      "err": {
+        "payeeType": "Chọn loại người nhận.",
+        "employeeCode": "Nhập mã nhân viên (chữ in hoa, số, _ - .).",
+        "identityDoc": "Tải lên giấy tờ của cá nhân.",
+        "acknowledge": "Xác nhận đã đọc cảnh báo pháp lý.",
+        "commitment": "Cam kết cần cả tệp và năm."
+      },
+      "allConfigured": "Tham số thuế và phương án ghi nhận chi phí hoa hồng đã được duyệt.",
+      "notConfigured": "Chưa cấu hình thuế:",
+      "notConfiguredHint": "Kế toán trưởng khai báo và duyệt ở Quy tắc nghiệp vụ. Khi chưa duyệt, các bước phụ thuộc bị chặn – hệ thống không tự dùng giá trị mặc định.",
+      "rule": {
+        "COMMISSION_VAT_EXPECTED_RATE": "thuế suất GTGT dự kiến",
+        "COMMISSION_PIT_WITHHOLD_RATE": "tỷ lệ khấu trừ TNCN",
+        "COMMISSION_PIT_WITHHOLD_THRESHOLD": "ngưỡng khấu trừ TNCN",
+        "PAYMENT_NON_CASH_THRESHOLD": "ngưỡng thanh toán không dùng tiền mặt",
+        "COMMISSION_COST_RECOGNITION": "phương án ghi nhận chi phí"
+      },
+      "invoice": "Hóa đơn GTGT của đại lý",
+      "noInvoice": "Chưa có hóa đơn – chưa ghi đã chi được.",
+      "invoiceNo": "Số hóa đơn",
+      "invoiceSeries": "Ký hiệu",
+      "invoiceDate": "Ngày hóa đơn",
+      "lookupCode": "Mã tra cứu",
+      "amountExVat": "Tiền trước thuế (đúng hóa đơn)",
+      "vatAmount": "Thuế GTGT (đúng hóa đơn)",
+      "expectedVat": "dự kiến",
+      "invoiceHint": "Nhập đúng số trên hóa đơn; chênh lệch với bảng kê chỉ cảnh báo, hệ thống không tự sửa.",
+      "recordInvoice": "Ghi nhận hóa đơn",
+      "warning": {
+        "INVOICE_AMOUNT_MISMATCH": "Tiền trước thuế trên hóa đơn khác tổng bảng kê.",
+        "INVOICE_VAT_MISMATCH": "Thuế GTGT trên hóa đơn khác thuế dự kiến (vượt dung sai)."
+      },
+      "pit": "Khấu trừ thuế TNCN",
+      "pitAtSubmit": "Tính khi trình bảng kê theo tham số đã duyệt.",
+      "pitBase": "Thu nhập chịu thuế",
+      "pitRate": "Tỷ lệ",
+      "threshold": "ngưỡng",
+      "pitWithheld": "Thuế TNCN khấu trừ",
+      "exempt": {
+        "COMMITMENT": "có cam kết, không khấu trừ",
+        "BELOW_THRESHOLD": "dưới ngưỡng, không khấu trừ"
+      },
+      "employeeHint": "Hoa hồng nhân viên: xuất sang HROnline để tính thuế và chi cùng kỳ lương (định dạng chờ tài liệu HROnline).",
+      "exportHr": "Xuất HROnline (CSV)",
+      "exportedAt": "Đã xuất",
+      "netPayable": "Số thực trả",
+      "netPaid": "Thực chi",
+      "paymentMethod": "Hình thức chi",
+      "method": {
+        "BANK_TRANSFER": "Chuyển khoản",
+        "CASH": "Tiền mặt"
+      },
+      "cashFlag": "Cảnh báo: chi tiền mặt từ ngưỡng thanh toán không dùng tiền mặt – có thể mất quyền khấu trừ GTGT / không được tính vào chi phí được trừ.",
+      "accounting": "Hạch toán (bút toán nháp do kế toán lập theo quy tắc định khoản)",
+      "accountingStatus": {
+        "NOT_APPROVED": "Chưa duyệt – chưa có sự kiện hạch toán.",
+        "HRONLINE": "Hoa hồng nhân viên hạch toán theo lương ở HROnline.",
+        "PAYEE_PROFILE_MISSING": "Chưa có hồ sơ thuế người nhận.",
+        "WAITING_INVOICE": "Chờ hóa đơn của đại lý.",
+        "COST_RECOGNITION_NOT_CONFIGURED": "Chưa duyệt phương án ghi nhận chi phí hoa hồng – chưa lập sự kiện hạch toán.",
+        "NO_EVENT": "Không có sự kiện hạch toán."
+      },
+      "event": "Sự kiện",
+      "variant": "Biến thể",
+      "date": "Ngày",
+      "posting": "Bút toán",
+      "source": {
+        "COMMISSION_STATEMENT": "Bảng kê duyệt",
+        "COMMISSION_PAYMENT": "Đã chi",
+        "COMMISSION_RECOGNITION": "Phân bổ chi phí",
+        "COMMISSION_REVERSAL": "Thu hồi / giảm"
+      },
+      "postingStatus": {
+        "NO_POSTING_RULE": "Chờ quy tắc định khoản",
+        "READY": "Chờ lập bút toán nháp",
+        "DRAFTED": "Đã lập nháp",
+        "POSTED": "Đã ghi sổ"
+      },
+      "reports": "Thuế & hạch toán hoa hồng",
+      "reportsHint": "Sự kiện hạch toán là nguồn của trang Hạch toán tự động; tài khoản do kế toán khai báo, không có gì tự ghi sổ.",
+      "sync": "Cập nhật sự kiện hạch toán",
+      "syncDone": "Đã lập {{created}} sự kiện, {{recognised}} phân bổ.",
+      "pitRegister": "Sổ khấu trừ thuế TNCN",
+      "deferred": "Hoa hồng treo chờ phân bổ theo căn",
+      "recognised": "Hoa hồng đã phân bổ trong kỳ",
+      "exportCsv": "Xuất CSV",
+      "empty": "Không có dữ liệu.",
+      "paidDate": "Ngày chi",
+      "reason": "Ghi chú",
+      "deferredAmt": "Đã treo",
+      "reversedAmt": "Đã thu hồi",
+      "recognisedAmt": "Đã phân bổ",
+      "balance": "Còn treo",
+      "unallocated": "Không gắn căn (thưởng / điều chỉnh)",
+      "recognition": {
+        "HANDOVER": "Bàn giao căn",
+        "CANCELLED": "Giao dịch hủy"
+      }
     }
   },
   "automations": {

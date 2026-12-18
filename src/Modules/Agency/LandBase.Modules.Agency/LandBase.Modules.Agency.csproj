@@ -5,6 +5,7 @@
     <ProjectReference Include="..\..\Property\LandBase.Modules.Property.Contracts\LandBase.Modules.Property.Contracts.csproj" />
     <ProjectReference Include="..\..\Sales\LandBase.Modules.Sales.Contracts\LandBase.Modules.Sales.Contracts.csproj" />
     <ProjectReference Include="..\..\Collection\LandBase.Modules.Collection.Contracts\LandBase.Modules.Collection.Contracts.csproj" />
+    <ProjectReference Include="..\..\Accounting\LandBase.Modules.Accounting.Contracts\LandBase.Modules.Accounting.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
   </ItemGroup>
   <ItemGroup>

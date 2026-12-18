@@ -30,6 +30,7 @@ public static class AccountingModule
     public static IServiceCollection AddAccountingModule(this IServiceCollection services)
     {
         services.AddScoped<LedgerService>();
+        services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSourceStatus, PostingSourceStatus>();   // ADR-080
         services.AddScoped<IAiTool, TrialBalanceTool>();
         return services;
     }

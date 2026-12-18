@@ -44,3 +44,22 @@ public interface IAgencyDirectory
     /// <summary>Status of the partner (DRAFT, ACTIVE, SUSPENDED, TERMINATED) or null when unknown.</summary>
     Task<string?> PartnerStatusAsync(long partnerId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Business rules of the commission tax & accounting mechanism (ADR-080, BQ-24). Definitions only: the chief accountant enters and approves every value
+/// (versioned, effective dates); without an approved version the dependent step is refused with RULE_NOT_CONFIGURED – nothing is guessed.
+/// </summary>
+public static class CommissionTaxRules
+{
+    /// <summary>Expected VAT rate on agency invoices – only to compare with the invoice (the invoice amounts are recorded as issued).</summary>
+    public const string VatExpectedRate = "COMMISSION_VAT_EXPECTED_RATE";
+    /// <summary>PIT withholding rate on commission paid to individuals without a labour contract.</summary>
+    public const string PitWithholdRate = "COMMISSION_PIT_WITHHOLD_RATE";
+    /// <summary>Per-payment amount from which PIT is withheld.</summary>
+    public const string PitWithholdThreshold = "COMMISSION_PIT_WITHHOLD_THRESHOLD";
+    /// <summary>Amount from which a payment must be made without cash (VAT credit / deductible expense).</summary>
+    public const string PaymentNonCashThreshold = "PAYMENT_NON_CASH_THRESHOLD";
+    /// <summary>Cost recognition of commission per legal entity: DEFER_TO_REVENUE (prepaid, recognised with the unit's revenue) or EXPENSE_IMMEDIATELY.</summary>
+    public const string CostRecognition = "COMMISSION_COST_RECOGNITION";
+    public static readonly string[] All = [VatExpectedRate, PitWithholdRate, PitWithholdThreshold, PaymentNonCashThreshold, CostRecognition];
+}

@@ -8,6 +8,7 @@ import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AgyStatus, businessToday, inputCls } from './shared';
+import { PayeeProfileDialog } from './CommissionTax';
 import {
   BASES, CONTRACT_STATUSES, type Partner, useContracts, useCreateContract, useProjectOptions, useCreatePartner, usePartnerAction, usePartners,
 } from '../api';
@@ -25,6 +26,7 @@ export function AgencyPage() {
   const contracts = useContracts({ status: status || undefined });
   const act = usePartnerAction();
   const [dialog, setDialog] = useState<'partner' | 'contract' | null>(null);
+  const [taxOf, setTaxOf] = useState<number | null>(null);
   const step = (p: Partner, action: 'activate' | 'suspend' | 'terminate') => {
     const reason = action === 'activate' ? undefined : window.prompt(t('agy.reasonAsk')) ?? '';
     if (action !== 'activate' && !reason?.trim()) return;
@@ -58,6 +60,7 @@ export function AgencyPage() {
                     {activate && (p.status === 'DRAFT' || p.status === 'SUSPENDED') && <Button onClick={() => step(p, 'activate')}>{t('agy.partner.activate')}</Button>}
                     {activate && p.status === 'ACTIVE' && <Button onClick={() => step(p, 'suspend')}>{t('agy.partner.suspend')}</Button>}
                     {activate && (p.status === 'ACTIVE' || p.status === 'SUSPENDED') && <Button onClick={() => step(p, 'terminate')}>{t('agy.partner.terminate')}</Button>}
+                    <Button onClick={() => setTaxOf(p.id)}>{t('commission.tax.profile')}</Button>
                     {p.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'AGENCY', partnerId: p.id }} legalEntityIds={workingLes} defaultName={p.partnerName} />}
                   </td>
                 </tr>
@@ -91,6 +94,7 @@ export function AgencyPage() {
       </Card>
       {dialog === 'partner' && <PartnerDialog onClose={() => setDialog(null)} />}
       {dialog === 'contract' && <ContractDialog partners={partners.data?.items ?? []} onClose={() => setDialog(null)} />}
+      {taxOf !== null && <PayeeProfileDialog partnerId={taxOf} onClose={() => setTaxOf(null)} />}
     </>
   );
 }

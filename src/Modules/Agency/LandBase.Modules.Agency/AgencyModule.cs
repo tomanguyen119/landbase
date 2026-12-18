@@ -1,4 +1,5 @@
 using LandBase.Modules.Agency.Commission;
+using LandBase.Modules.Accounting.Contracts;
 using LandBase.Modules.Agency.Contracts;
 using LandBase.Platform.Data;
 using LandBase.Platform.Abstractions;
@@ -35,6 +36,7 @@ public static class AgencyModule
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
+        foreach (var r in CommissionTax.RuleDefinitions()) registry.AddRuleDefinition(r);   // ADR-080: definitions only, no value
         registry.AddWorkflowDocumentType(ContractWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(CommissionPolicyWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(CommissionStatementWorkflowHandler.Registration);
@@ -53,6 +55,15 @@ public static class AgencyModule
         services.AddScoped<CommissionPolicyService>();
         services.AddScoped<CommissionStatementService>();
         services.AddScoped<AgencyCommissionPortal>();
+        // ADR-080: commission tax & accounting mechanism (parameters are approved business rules; accounts come from the posting rules (gl))
+        services.AddScoped<PayeeTaxProfileService>();
+        services.AddScoped<CommissionTaxParameters>();
+        services.AddScoped<CommissionAccounting>();
+        services.AddScoped<CommissionRecognition>();
+        services.AddScoped<CommissionAccountingService>();
+        foreach (var type in new[] { PostingSourceTypes.CommissionStatement, PostingSourceTypes.CommissionPayment, PostingSourceTypes.CommissionRecognition,
+                     PostingSourceTypes.CommissionReversal })
+            services.AddScoped<IPostingSource>(sp => new CommissionPostingSource(sp.GetRequiredService<IDbSession>(), type));
         services.AddScoped<IWorkflowDocumentHandler, CommissionPolicyWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, CommissionStatementWorkflowHandler>();
         return services;
@@ -64,8 +75,10 @@ public static class AgencyModule
         services.AddScoped<AgencyDealSource>();
         services.AddScoped<IAgencyDealSource>(sp => sp.GetRequiredService<AgencyDealSource>());
         services.AddScoped<CommissionEngine>();
+        services.AddScoped<CommissionRecognition>();
         services.AddScheduledJob<CommissionRecalcJob>(CommissionRecalcJob.JobId, "7 * * * *",
-            "Tính lại hoa hồng đại lý theo chính sách đã duyệt (mỗi giờ; lũy đẳng; không chi tiền, không ghi sổ)");
+            "Tính lại hoa hồng đại lý theo chính sách đã duyệt, rồi lập sự kiện phân bổ hoa hồng treo của căn đã bàn giao / giao dịch đã hủy (mỗi giờ; lũy đẳng; " +
+            "không chi tiền, không ghi sổ)");
         return services;
     }
 }

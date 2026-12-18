@@ -94,7 +94,8 @@ export function journalActions(j: Pick<Journal, 'status' | 'createdBy' | 'submit
 export const needsReason = (a: JournalAction) => a === 'return' || a === 'cancel';
 
 // ---------------------------------------------------------------- automatic journal drafts (ADR-041)
-export const POSTING_SOURCES = ['RECEIPT', 'GOODS_RECEIPT', 'DEPRECIATION'] as const;
+export const POSTING_SOURCES = ['RECEIPT', 'GOODS_RECEIPT', 'DEPRECIATION', 'COMMISSION_STATEMENT', 'COMMISSION_PAYMENT', 'COMMISSION_RECOGNITION',
+  'COMMISSION_REVERSAL'] as const;
 export type PostingRule = { id: number; legalEntityId: number; sourceType: string; variant: string | null; debitAccountId: number; debitAccountCode: string;
   creditAccountId: number; creditAccountCode: string; description: string | null; status: string; createdAt: string; rowVersion: string };
 export type AutoEntryResult = { legalEntityId: number; periodCode: string; created: number; alreadyJournalised: number; entryIds: number[];
