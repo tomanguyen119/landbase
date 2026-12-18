@@ -188,6 +188,24 @@ public sealed record QuoteRuleVersion(string RuleCode, long VersionId, int Versi
 /// policies and payment plan template and the approved TAX_VAT / MAINTENANCE_FUND / PRICE_ROUNDING / COL_PAYMENT_CAPS rules – never taken
 /// from a client or an AI. Identities: NetPriceExVat = PriceExVat − DiscountTotal; TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee.
 /// </summary>
+/// <summary>
+/// The configured price formula that priced a quotation (ADR-092): the formula of group PRICE_BY_PAYMENT_METHOD named by the payment method returns
+/// the price after discount ex VAT (<see cref="Value"/>), in place of list price − sales policies (<see cref="PolicyNetPriceExVat"/>, offered to the
+/// formula as QUOTE.POLICY_NET_PRICE_EX_VAT). <see cref="SystemValues"/>, <see cref="AsOf"/> and the entity ids reproduce the evaluation so the
+/// caller can store its snapshot; <see cref="Inputs"/> / <see cref="Trace"/> show how it was computed.
+/// </summary>
+public sealed record QuotePriceFormula(string Code, long VersionId, int VersionNo, DateOnly AsOf, decimal Value, decimal PolicyNetPriceExVat,
+    long LegalEntityId, long ProjectId, long PropertyId, long PaymentPlanTemplateId, IReadOnlyDictionary<string, object?> SystemValues,
+    IReadOnlyDictionary<string, FormulaInputValue> Inputs, IReadOnlyList<FormulaTraceStep> Trace)
+{
+    public const string SourceQuotation = "sal.Quotation";
+
+    /// <summary>The engine request that reproduces this evaluation, storing a snapshot for the given document.</summary>
+    public FormulaEvaluationRequest Request(string? sourceType = null, long? sourceId = null) => new(Code, AsOf, new Dictionary<string, object?>(),
+        LegalEntityId, ProjectId, new Dictionary<string, long> { ["PROPERTY"] = PropertyId, ["PAYMENT_PLAN"] = PaymentPlanTemplateId }, sourceType,
+        sourceId, SystemValues);
+}
+
 public sealed record QuotePricing(long PropertyId, long ProjectId, long LegalEntityId, long PriceListLineId, long PriceListVersionId,
     long PaymentPlanTemplateId, string PlanCode, string PlanType, int PlanVersionNo, decimal PriceExVat, decimal DiscountTotal, decimal DiscountPctOfList,
     bool HasManualDiscount, decimal NetPriceExVat, decimal LandValueDeductible, decimal VatAmount, decimal MaintenanceFee, decimal TotalPrice,
@@ -198,6 +216,8 @@ public sealed record QuotePricing(long PropertyId, long ProjectId, long LegalEnt
     public bool CapsPassed => Caps.All(c => c.Passed);
     /// <summary>The payment method's name (ADR-089).</summary>
     public string? PlanName { get; init; }
+    /// <summary>The price formula of the payment method that set <see cref="NetPriceExVat"/> (ADR-092); null = list price − sales policies.</summary>
+    public QuotePriceFormula? PriceFormula { get; init; }
 }
 
 /// <summary>The current version of a promotion (sales policy) of a project, with its quota (ADR-083 reporting).</summary>
@@ -243,8 +263,9 @@ public sealed record ContractSchedule(IReadOnlyList<ContractInstallment> Items, 
 /// A payment method version as shown on a quotation, a contract or the customer portal (ADR-089): name, type, version and the late-penalty terms it
 /// references (null = the method references none). Read-only.
 /// </summary>
+/// <param name="PriceFormulaCode">The price formula of the method (ADR-092), null = priced by the quotation calculator alone.</param>
 public sealed record PaymentMethodSummary(long Id, string PlanCode, string PlanName, string PlanType, int VersionNo, string Status,
-    PaymentPenaltyTerms? Penalty);
+    PaymentPenaltyTerms? Penalty, string? PriceFormulaCode = null);
 
 /// <summary>The late-penalty terms of a policy version (col.PenaltyPolicy), for display.</summary>
 public sealed record PaymentPenaltyTerms(long PolicyId, string PolicyName, int VersionNo, string Status, string RateType, decimal? RatePct,

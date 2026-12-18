@@ -3,6 +3,7 @@ import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 import { useIdempotentMutation } from '../../platform/http/idempotency';
 import type { GeneratedDocumentType } from '../../domain-ui/documentGeneration';
+import type { FormulaTraceStepView } from '../../domain-ui/FormulaPriceNote';
 import type { PenaltyTermsView } from '../../domain-ui/PaymentMethodSummary';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
@@ -178,13 +179,15 @@ export type PmcPreview = { phase: 'BEFORE_SIGNING' | 'AFTER_SIGNING'; transactio
   reprice: PmcReprice };
 /** How the new price was computed (ADR-090 pricing seam): repricer, configured formula + version (null = quotation calculator). */
 export type PmcReprice = { repricerCode: string; formulaCode: string | null; formulaVersionNo: number | null; explanation: string;
-  priceLines: { code: string; label: string; before: number; after: number }[] };
+  priceLines: { code: string; label: string; before: number; after: number }[]; formulaTrace?: FormulaTraceStepView[] | null };
 export type PaymentMethodChange = { id: number; changeNo: string; transactionId: number; projectId: number; contractId: number | null;
   phase: 'BEFORE_SIGNING' | 'AFTER_SIGNING'; fromPlanId: number; toPlanId: number; fromTotalPrice: number; toTotalPrice: number; paidAmount: number;
-  reason: string; consentChannel: string; approvalVariant: string; status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  reason: string; consentChannel: string; approvalVariant: string; status: 'PENDING_APPROVAL' | 'APPROVED' | 'SIGNED' | 'REJECTED' | 'WITHDRAWN';
   submittedBy: number; submittedAt: string; approvedBy: number | null; approvedAt: string | null; effectiveDate: string | null;
   newQuotationId: number | null; newScheduleId: number | null; contractVersionNo: number | null; closeReason: string | null; rowVersion: string;
-  preview: PmcPreview; repricerCode: string; formulaCode: string | null; formulaVersionNo: number | null };
+  preview: PmcPreview; repricerCode: string; formulaCode: string | null; formulaVersionNo: number | null;
+  /** ADR-092: the evaluation snapshot of the price formula, and the signing of an amendment after signing (BQ-192: effective on that date). */
+  formulaSnapshotId?: number | null; signedDate?: string | null; signedBy?: number | null; signedAt?: string | null };
 export type PlanChoice = { id: number; planCode: string; planName: string; versionNo: number; status: string };
 export const CONSENT_CHANNELS = ['IN_PERSON', 'PORTAL', 'EMAIL', 'ZALO'] as const;
 
@@ -206,6 +209,14 @@ export const usePaymentMethodChangePreview = () =>
 export const useCreatePaymentMethodChange = () =>
   useIdempotentMutation((v: { transactionId: number; toPlanId: number; reason: string; consentChannel: string }, idempotencyKey) =>
     http.post<PaymentMethodChange>('/ctr/payment-method-changes', v, { idempotencyKey }), [['ctr'], ['sal'], ['col'], ['wf']]);
+/** ADR-092 (BQ-192): records the signing date written on an approved amendment after signing; it applies from that date. */
+export const useSignPaymentMethodChange = () =>
+  useIdempotentMutation((v: { id: number; rowVersion: string; signedDate: string }, idempotencyKey) =>
+    http.post<PaymentMethodChange>(`/ctr/payment-method-changes/${v.id}/sign`, { rowVersion: v.rowVersion, signedDate: v.signedDate }, { idempotencyKey }),
+    [['ctr'], ['sal'], ['col']]);
+/** An approved change after signing waiting for the customer's signature (nothing applied yet). */
+export const awaitingSignature = (x: Pick<PaymentMethodChange, 'status' | 'phase' | 'signedDate'>) =>
+  x.status === 'APPROVED' && x.phase === 'AFTER_SIGNING' && !x.signedDate;
 export const useWithdrawPaymentMethodChange = () =>
   useCtrMutation((v: { id: number; rowVersion: string; reason: string }) =>
     http.post<PaymentMethodChange>(`/ctr/payment-method-changes/${v.id}/withdraw`, { rowVersion: v.rowVersion, reason: v.reason }));

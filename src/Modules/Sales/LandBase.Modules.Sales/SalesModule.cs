@@ -73,7 +73,8 @@ public static class SalesModule
         services.AddScoped<IAiTool, TransactionListTool>();
         services.AddScoped<QuotationService>();
         services.AddScoped<ISalesPaymentMethodChange>(sp => sp.GetRequiredService<QuotationService>());   // ADR-090
-        services.TryAddScoped<IPaymentMethodRepricer, DefaultPaymentMethodRepricer>();                    // ADR-090 seam, replaceable by ADR-091
+        services.AddScoped<DefaultPaymentMethodRepricer>();
+        services.TryAddScoped<IPaymentMethodRepricer, FormulaPaymentMethodRepricer>();   // ADR-090 seam: the method's price formula (ADR-092), else the default
         services.AddScoped<DepositService>();
         services.AddScoped<HoldExpirer>();
         services.AddScoped<CancellationService>();

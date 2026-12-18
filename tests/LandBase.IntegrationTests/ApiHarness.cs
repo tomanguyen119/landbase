@@ -195,6 +195,16 @@ public sealed class ApiUser(HttpClient http)
 /// </summary>
 public sealed class TenantScenario
 {
+    /// <summary>One minute ago, but never before the start of today in Vietnam (UTC+7): rules approved "today" must already be in force at
+    /// this instant, even when a test runs in the first minute after midnight Vietnam time.</summary>
+    public static DateTime RecentInstantToday()
+    {
+        var now = DateTime.UtcNow;
+        var startOfVietnamDay = now.AddHours(7).Date.AddHours(-7);
+        var instant = now.AddMinutes(-1);
+        return instant < startOfVietnamDay ? startOfVietnamDay : instant;
+    }
+
     public const string Password = "Initial-pass-2027";
     public const string NewPassword = "Changed-pass-2027";
     public required string Code { get; init; }

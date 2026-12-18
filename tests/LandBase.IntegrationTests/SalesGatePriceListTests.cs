@@ -217,7 +217,7 @@ public sealed class SalesGatePriceListTests(SqlFixture db)
         // Pricing rules (no rule ⇒ no price).
         var pl = (await TenantScenario.Ok(pm.Post("/api/v1/prop/price-lists", new { projectId = project, priceListCode = "BG1",
             priceListName = "Bảng giá đợt 1" }), Created)).Id;
-        var version = await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-lists/{pl}/versions", new { effectiveFrom = DateTime.UtcNow.AddMinutes(-1) }), Created);
+        var version = await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-lists/{pl}/versions", new { effectiveFrom = TenantScenario.RecentInstantToday() }), Created);
         var vid = version.Id;
         var lines = new
         {

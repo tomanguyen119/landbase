@@ -106,7 +106,10 @@ public static class DocumentFieldCatalogue
         [GeneratedDocumentTypes.PaymentMethodAmendment] = ([new("change", "Đổi phương thức thanh toán", [T("change.number", "Số đề nghị"),
             T("change.reason", "Lý do"), D("change.effectiveDate", "Ngày hiệu lực của phụ lục"), T("change.fromMethod", "Phương thức cũ"),
             T("change.toMethod", "Phương thức mới"), M("change.paidAmount", "Số tiền đã thanh toán (giữ nguyên)"),
-            N("change.contractVersionNo", "Phiên bản hợp đồng của phụ lục")])], []),
+            N("change.contractVersionNo", "Phiên bản hợp đồng của phụ lục"),
+            // ADR-092: the price before / after (a method may change the price after signing) and the formula used
+            M("change.oldTotalPrice", "Tổng giá trị trước phụ lục (gồm VAT, phí bảo trì)"), M("change.newTotalPrice", "Tổng giá trị theo phụ lục (gồm VAT, phí bảo trì)"),
+            M("change.priceDifference", "Chênh lệch giá trị (mới − cũ)"), T("change.priceFormula", "Công thức giá đã dùng (mã và phiên bản)")])], []),
     };
 
     private static MergeGroupDto Handover() => new("handover", "Bàn giao", [T("handover.planNo", "Số kế hoạch bàn giao"), T("handover.planName", "Tên đợt bàn giao"),

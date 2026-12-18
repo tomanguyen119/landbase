@@ -161,7 +161,7 @@ public sealed partial class SalesTests(SqlFixture db)
             beforeCertificateMaxPct = 95, depositCountsInFirst = true, maintenanceFeeExcluded = true, basis = "PRICE_EX_VAT" });
         var pl = (await TenantScenario.Ok(pm.Post("/api/v1/prop/price-lists", new { projectId = project, priceListCode = "BG1",
             priceListName = "Bảng giá đợt 1" }), Created)).Id;
-        var vid = (await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-lists/{pl}/versions", new { effectiveFrom = DateTime.UtcNow.AddMinutes(-1) }), Created)).Id;
+        var vid = (await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-lists/{pl}/versions", new { effectiveFrom = TenantScenario.RecentInstantToday() }), Created)).Id;
         var priced = await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-list-versions/{vid}/lines", new
         {
             lines = units.Select(p => new { propertyId = p, unitPriceExVat = 50_000_000m, landValueDeductible = 500_000_000m }).ToArray(),

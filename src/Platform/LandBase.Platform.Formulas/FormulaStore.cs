@@ -176,7 +176,8 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
     /// </summary>
     internal async Task<EvalOutcome> RunAsync(IReadOnlyList<(VersionRow? Row, CompiledFormula Compiled)> candidates, DateOnly asOf, long? legalEntityId,
         long? projectId, IReadOnlyDictionary<string, object?> inputs, IReadOnlyDictionary<string, long>? entityRefs, TypeEnvironment env,
-        IReadOnlyList<VariableRow> variables, Action<IReadOnlyCollection<VariableRow>>? checkAccess, CancellationToken ct, bool evaluateEvenIfNotApplicable = false)
+        IReadOnlyList<VariableRow> variables, Action<IReadOnlyCollection<VariableRow>>? checkAccess, CancellationToken ct, bool evaluateEvenIfNotApplicable = false,
+        IReadOnlyDictionary<string, object?>? systemValues = null)
     {
         // Nested formulas: breadth-first over references (cycles are left to the interpreter, which reports the path).
         var nested = new Dictionary<string, CompiledFormula?>(StringComparer.Ordinal);
@@ -198,7 +199,7 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
         var byCode = variables.ToDictionary(v => v.VariableCode, StringComparer.Ordinal);
         var usedRows = used.Where(byCode.ContainsKey).Select(c => byCode[c]).ToList();
         checkAccess?.Invoke(usedRows);
-        var values = await ResolveValuesAsync(usedRows, inputs, entityRefs, ct);
+        var values = await ResolveValuesAsync(usedRows, inputs, entityRefs, systemValues, ct);
 
         var interpreter = new Interpreter(values.ToDictionary(kv => kv.Key, kv => kv.Value.Value, StringComparer.Ordinal), asOf,
             code => nested.GetValueOrDefault(code) ?? candidates.Select(c => c.Compiled).FirstOrDefault(c => c.Code == code));
@@ -228,13 +229,16 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
         });
 
     private async Task<Dictionary<string, FormulaInputValue>> ResolveValuesAsync(IReadOnlyList<VariableRow> used, IReadOnlyDictionary<string, object?> inputs,
-        IReadOnlyDictionary<string, long>? entityRefs, CancellationToken ct)
+        IReadOnlyDictionary<string, long>? entityRefs, IReadOnlyDictionary<string, object?>? systemValues, CancellationToken ct)
     {
         var result = new Dictionary<string, FormulaInputValue>(StringComparer.Ordinal);
         var errors = new Dictionary<string, string[]>();
-        // System fields per entity, one call per source and entity.
+        // System fields: values the calling module computed (ADR-092) first, then per entity, one call per source and entity.
         var system = new Dictionary<string, object?>(StringComparer.Ordinal);
-        var wanted = used.Where(v => v.SourceType == "SYSTEM" && !inputs.ContainsKey(v.VariableCode) && v.SystemFieldKey is not null).ToList();
+        foreach (var (k, v) in systemValues ?? new Dictionary<string, object?>())
+            if (used.Any(u => u.SourceType == "SYSTEM" && u.SystemFieldKey == k)) system[k] = v;
+        var wanted = used.Where(v => v.SourceType == "SYSTEM" && !inputs.ContainsKey(v.VariableCode) && v.SystemFieldKey is not null
+                                     && !system.ContainsKey(v.SystemFieldKey)).ToList();
         foreach (var group in wanted.GroupBy(v => v.SystemFieldKey!.Split('.')[0]))
         {
             if (entityRefs is null || !entityRefs.TryGetValue(group.Key, out var entityId)) continue;

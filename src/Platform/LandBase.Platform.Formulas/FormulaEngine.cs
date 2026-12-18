@@ -22,7 +22,8 @@ internal sealed class FormulaEngine(IDbSession db, IDataContextAccessor ctx, For
         var (env, vars) = await store.EnvironmentAsync(activeOnly: false);
         var candidates = rows.Select(v => ((VersionRow?)v, FormulaStore.CompileOrThrow(v, env))).ToList();
         var inputs = (r.Inputs ?? new Dictionary<string, object?>()).ToDictionary(kv => kv.Key.Trim().ToUpperInvariant(), kv => kv.Value, StringComparer.Ordinal);
-        var outcome = await store.RunAsync(candidates, r.AsOf, r.LegalEntityId, r.ProjectId, inputs, r.EntityRefs, env, vars, null, ct);
+        var outcome = await store.RunAsync(candidates, r.AsOf, r.LegalEntityId, r.ProjectId, inputs, r.EntityRefs, env, vars, null, ct,
+            systemValues: r.SystemValues);
         long? snapshotId = null;
         if (!string.IsNullOrWhiteSpace(r.SourceType) && r.SourceId is { } sourceId)
             snapshotId = await Db.InTransactionAsync(() => SaveSnapshotAsync(outcome, r.AsOf, r.LegalEntityId, r.ProjectId, r.SourceType.Trim(), sourceId), ct: ct);

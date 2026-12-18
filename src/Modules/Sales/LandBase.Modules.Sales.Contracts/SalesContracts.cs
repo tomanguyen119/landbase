@@ -205,7 +205,16 @@ public sealed record SalesRequotePolicy(string PolicyCode, int VersionNo, string
 public sealed record SalesRequote(long TransactionId, string TransactionNo, string TransactionStatus, long FromQuotationId, string FromQuotationNo,
     long FromPlanId, decimal FromTotalPrice, string FromScheduleJson, long ToPlanId, decimal PriceExVat, decimal DiscountTotal, decimal NetPriceExVat,
     decimal LandValueDeductible, decimal VatAmount, decimal MaintenanceFee, decimal TotalPrice, IReadOnlyList<SalesRequoteInstallment> Schedule,
-    IReadOnlyList<SalesRequotePolicy> Policies, bool RequiresDiscountApproval, string? ApproverRole, string Fingerprint, string? AcceptedChannel);
+    IReadOnlyList<SalesRequotePolicy> Policies, bool RequiresDiscountApproval, string? ApproverRole, string Fingerprint, string? AcceptedChannel)
+{
+    /// <summary>The price formula of the new method that set <see cref="NetPriceExVat"/> (ADR-092); null = list price − sales policies.</summary>
+    public SalesPriceFormula? PriceFormula { get; init; }
+}
+
+/// <summary>The configured price formula used by a recomputed quotation (ADR-092): code, version, result (price after discount ex VAT), the price
+/// the sales policies alone gave, and the step trace of the evaluation (nothing stored yet).</summary>
+public sealed record SalesPriceFormula(string Code, long VersionId, int VersionNo, decimal NetPriceExVat, decimal PolicyNetPriceExVat,
+    IReadOnlyList<FormulaTraceStep> Trace);
 
 /// <summary>M09 side of a payment method change (ADR-090). No permission check: M11 checks its own permission and the project scope.</summary>
 public interface ISalesPaymentMethodChange
@@ -227,8 +236,11 @@ public interface ISalesPaymentMethodChange
 // ---------------------------------------------------------------------------------------------------------------- repricing seam (ADR-090 → ADR-091)
 
 /// <summary>What a payment method change asks to be repriced: the deal, its unit, the quotation accepted now and the new method (with the
-/// method version the requester saw, so a newer version is noticed). <paramref name="AsOf"/> = the business date of the calculation.</summary>
-public sealed record RepriceInput(long TransactionId, long PropertyId, long FromQuotationId, long ToPlanId, int? ToPlanVersionNo, DateOnly AsOf);
+/// method version the requester saw, so a newer version is noticed). <paramref name="AsOf"/> = the business date of the calculation.
+/// <paramref name="SourceType"/> / <paramref name="SourceId"/> (ADR-092): the document the result is stored on – a configured formula then stores
+/// its evaluation snapshot for it.</summary>
+public sealed record RepriceInput(long TransactionId, long PropertyId, long FromQuotationId, long ToPlanId, int? ToPlanVersionNo, DateOnly AsOf,
+    string? SourceType = null, long? SourceId = null);
 
 /// <summary>One price line of the before / after comparison (list price, discount, net, VAT, maintenance fee, total …).</summary>
 public sealed record RepricePriceLine(string Code, string Label, decimal Before, decimal After);
@@ -239,8 +251,10 @@ public sealed record RepricePriceLine(string Code, string Label, decimal Before,
 /// <see cref="FormulaCode"/> / <see cref="FormulaVersionNo"/> the configured formula that was used – both null for the default implementation,
 /// which uses the quotation calculator. The change request stores all of it so an old result stays traceable.
 /// </summary>
+/// <param name="FormulaSnapshotId">The stored evaluation (core.FormulaEvaluation) when a source document was given (ADR-092).</param>
+/// <param name="FormulaTrace">The step trace of the formula evaluation (ADR-092), for the preview.</param>
 public sealed record RepriceResult(SalesRequote Requote, IReadOnlyList<RepricePriceLine> PriceLines, string Explanation, string RepricerCode,
-    string? FormulaCode, int? FormulaVersionNo);
+    string? FormulaCode, int? FormulaVersionNo, long? FormulaSnapshotId = null, IReadOnlyList<FormulaTraceStep>? FormulaTrace = null);
 
 /// <summary>
 /// Narrow pricing seam of a payment method change (ADR-090). The default implementation (<c>SALES_QUOTATION_DEFAULT</c>) reproduces exactly what

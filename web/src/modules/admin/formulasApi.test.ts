@@ -51,9 +51,9 @@ describe('formula builder helpers', () => {
     expect(formatValue(null, 'DECIMAL')).toBe('—');
   });
 
-  it('builds a version body with nulls for empty optional fields', () => {
+  it('builds a version body with nulls for empty optional fields (default rounding: up, ADR-092)', () => {
     const d = { ...emptyVersionDraft('2027-01-01'), expression: 'A * B', resultDecimals: '-3', scopeLegalEntityId: 'x' };
     expect(versionBody(d, 'rv')).toEqual({ expression: 'A * B', conditionExpression: null, effectiveFrom: '2027-01-01', effectiveTo: null,
-      resultDecimals: -3, roundingMode: 'HALF_UP', scopeLegalEntityId: null, scopeProjectId: null, legalBasis: null, changeNote: null, rowVersion: 'rv' });
+      resultDecimals: -3, roundingMode: 'UP', scopeLegalEntityId: null, scopeProjectId: null, legalBasis: null, changeNote: null, rowVersion: 'rv' });
   });
 });

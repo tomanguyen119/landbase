@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, EmptyState, ErrorState, Loading } from '../../../design-system';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { FormulaPriceNote } from '../../../domain-ui/FormulaPriceNote';
 import { GenerateDocumentButton } from '../../../domain-ui/GeneratedDocuments';
 import {
-  CONSENT_CHANNELS, type PaymentMethodChange, type PmcPreview, type PmcSide, useApprovedPlans, useCreatePaymentMethodChange,
-  usePaymentMethodChangePreview, usePaymentMethodChanges, useWithdrawPaymentMethodChange,
+  CONSENT_CHANNELS, type PaymentMethodChange, type PmcPreview, type PmcSide, awaitingSignature, useApprovedPlans, useCreatePaymentMethodChange,
+  usePaymentMethodChangePreview, usePaymentMethodChanges, useSignPaymentMethodChange, useWithdrawPaymentMethodChange,
 } from '../api';
 import { canChangePaymentMethod, pairInstallments } from '../logic';
 import { CtrStatus, inputCls } from './shared';
@@ -14,6 +15,8 @@ import { CtrStatus, inputCls } from './shared';
 /**
  * ADR-090: "Đổi phương thức thanh toán" of a deal – the server recomputes (same calculator and policies, same price basis), shows before / after,
  * and a person other than the requester approves from the approval inbox (workflow PAYMENT_METHOD_CHANGE). Nothing is computed here.
+ * ADR-092: the new price may come from the method's price formula (shown with its steps); after signing the approved amendment is printed,
+ * signed by the customer and applies from the signing date recorded here (BQ-192) – until then the old schedule stays in force.
  */
 export function PaymentMethodChangeCard({ transactionId, projectId, isActive, status }: { transactionId: number; projectId?: number; isActive: boolean;
   status?: string }) {
@@ -21,11 +24,12 @@ export function PaymentMethodChangeCard({ transactionId, projectId, isActive, st
   const canRequest = useCan('ctr.paymentmethod.change.request');
   const canViewContract = useCan('ctr.contract.view');
   const canApprove = useCan('ctr.paymentmethod.change.approve');
+  const canSign = useCan('ctr.contract.sign.record');
   const canSee = canViewContract || canRequest || canApprove;
   const list = usePaymentMethodChanges(transactionId, canSee);
   const [dialog, setDialog] = useState(false);
   if (!canSee) return null;
-  const pending = (list.data ?? []).some((x) => x.status === 'PENDING_APPROVAL');
+  const pending = (list.data ?? []).some((x) => x.status === 'PENDING_APPROVAL' || awaitingSignature(x));
   return (
     <Card className="mt-4" title={t('paymentMethodChange.title')}
       actions={canRequest && projectId !== undefined && canChangePaymentMethod(status, isActive, pending)
@@ -33,16 +37,19 @@ export function PaymentMethodChangeCard({ transactionId, projectId, isActive, st
       {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? (
         <EmptyState>{t('paymentMethodChange.empty')}</EmptyState>
       ) : (
-        <ul className="flex flex-col gap-2 text-sm">{list.data.map((x) => <ChangeRow key={x.id} x={x} canWithdraw={canRequest} />)}</ul>
+        <ul className="flex flex-col gap-2 text-sm">{list.data.map((x) => <ChangeRow key={x.id} x={x} canWithdraw={canRequest} canSign={canSign} />)}</ul>
       )}
       {dialog && projectId !== undefined && <ChangeDialog transactionId={transactionId} projectId={projectId} onClose={() => setDialog(false)} />}
     </Card>
   );
 }
 
-function ChangeRow({ x, canWithdraw }: { x: PaymentMethodChange; canWithdraw: boolean }) {
+function ChangeRow({ x, canWithdraw, canSign }: { x: PaymentMethodChange; canWithdraw: boolean; canSign: boolean }) {
   const { t } = useTranslation();
   const withdraw = useWithdrawPaymentMethodChange();
+  const sign = useSignPaymentMethodChange();
+  const [signing, setSigning] = useState(false);
+  const unsigned = awaitingSignature(x);
   return (
     <li className="rounded-md border border-line p-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -52,17 +59,49 @@ function ChangeRow({ x, canWithdraw }: { x: PaymentMethodChange; canWithdraw: bo
         <span>{x.preview.from.planName} → {x.preview.to.planName}</span>
         <span className="text-ink-muted">{formatDateTime(x.submittedAt)}</span>
         {x.effectiveDate && <span>{t('paymentMethodChange.effectiveDate')}: {formatDate(x.effectiveDate)}</span>}
-        {x.status === 'APPROVED' && x.phase === 'AFTER_SIGNING' && <GenerateDocumentButton documentType="PAYMENT_METHOD_AMENDMENT" recordId={x.id} />}
-        {x.status === 'PENDING_APPROVAL' && canWithdraw && (
+        {unsigned && <span className="text-warning">{t('paymentMethodChange.awaitingSignature')}</span>}
+        {(x.status === 'APPROVED' || x.status === 'SIGNED') && x.phase === 'AFTER_SIGNING'
+          && <GenerateDocumentButton documentType="PAYMENT_METHOD_AMENDMENT" recordId={x.id} />}
+        {unsigned && canSign && <Button variant="primary" onClick={() => setSigning(true)}>{t('paymentMethodChange.recordSigned')}</Button>}
+        {(x.status === 'PENDING_APPROVAL' || unsigned) && canWithdraw && (
           <Button loading={withdraw.isPending} onClick={() => {
-            const reason = window.prompt(t('paymentMethodChange.withdrawReason'));
+            const reason = window.prompt(t(unsigned ? 'paymentMethodChange.cancelUnsignedReason' : 'paymentMethodChange.withdrawReason'));
             if (reason && reason.trim().length >= 5) withdraw.mutate({ id: x.id, rowVersion: x.rowVersion, reason: reason.trim() });
-          }}>{t('paymentMethodChange.withdraw')}</Button>
+          }}>{t(unsigned ? 'paymentMethodChange.cancelUnsigned' : 'paymentMethodChange.withdraw')}</Button>
         )}
       </div>
+      {x.formulaCode && (
+        <FormulaPriceNote code={x.formulaCode} versionNo={x.formulaVersionNo} snapshotId={x.formulaSnapshotId ?? null}
+          trace={x.preview.reprice?.formulaTrace ?? null} />
+      )}
       <p className="text-xs text-ink-muted">{x.reason}{x.closeReason ? ` · ${x.closeReason}` : ''}</p>
       {withdraw.isError && <ErrorState error={withdraw.error} />}
+      {signing && <SignDialog x={x} pending={sign.isPending} error={sign.error}
+        onClose={() => { setSigning(false); sign.reset(); }}
+        onOk={(signedDate) => sign.mutate({ id: x.id, rowVersion: x.rowVersion, signedDate }, { onSuccess: () => setSigning(false) })} />}
     </li>
+  );
+}
+
+/** BQ-192: the signing date written on the amendment – not in the future, not before the contract was signed (checked by the server). */
+function SignDialog({ x, pending, error, onClose, onOk }: { x: PaymentMethodChange; pending: boolean; error: unknown; onClose: () => void;
+  onOk: (signedDate: string) => void }) {
+  const { t } = useTranslation();
+  const [date, setDate] = useState('');
+  return (
+    <Dialog open title={t('paymentMethodChange.recordSignedTitle', { no: x.changeNo })} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-muted">{t('paymentMethodChange.recordSignedHint')}</p>
+        <label className="flex flex-col gap-1 text-sm">{t('paymentMethodChange.signedDate')}
+          <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        {error != null && <ErrorState error={error} />}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{t('app.cancel')}</Button>
+          <Button variant="primary" disabled={!date} loading={pending} onClick={() => onOk(date)}>{t('paymentMethodChange.recordSigned')}</Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 
@@ -153,11 +192,9 @@ function Comparison({ p }: { p: PmcPreview }) {
       {p.reprice && (
         <div className="text-xs">
           <p className="font-semibold">{t('paymentMethodChange.reprice.title')}</p>
-          <p className="text-ink-muted">
-            {p.reprice.formulaCode
-              ? t('paymentMethodChange.reprice.formula', { code: p.reprice.formulaCode, version: p.reprice.formulaVersionNo ?? '' })
-              : t('paymentMethodChange.reprice.default')}
-          </p>
+          {p.reprice.formulaCode
+            ? <FormulaPriceNote code={p.reprice.formulaCode} versionNo={p.reprice.formulaVersionNo} trace={p.reprice.formulaTrace ?? null} />
+            : <p className="text-ink-muted">{t('paymentMethodChange.reprice.default')}</p>}
           <table className="w-full">
             <tbody>
               {p.reprice.priceLines.filter((l) => l.before !== 0 || l.after !== 0).map((l) => (

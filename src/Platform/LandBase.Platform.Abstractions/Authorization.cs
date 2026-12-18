@@ -149,11 +149,12 @@ public static class PlatformPermissions
     public const string AutomationRuleActivate = "automation.rule.activate";
     /// <summary>Dynamic formula engine (ADR-091): view formulas, variables, versions and evaluation snapshots.</summary>
     public const string FormulaView = "core.formula.view";
-    /// <summary>Create / edit variables, formulas and draft versions, submit, roll back to a new draft. High risk: changes prices and taxes.</summary>
+    /// <summary>Create / edit variables, formulas and draft versions, confirm a draft (ADR-092: applies at once, no approval), roll back to a new
+    /// draft. High risk: changes prices and taxes (step-up).</summary>
     public const string FormulaManage = "core.formula.manage";
     /// <summary>Syntax check, simulator, version comparison, edge-case checks, snapshot replay (reads only).</summary>
     public const string FormulaSimulate = "core.formula.simulate";
-    /// <summary>Approve (workflow FORMULA_VERSION, never the author or submitter) or end a formula version.</summary>
+    /// <summary>End ("hết hiệu lực") an approved formula version. Since ADR-092 versions are confirmed by core.formula.manage, not approved.</summary>
     public const string FormulaApprove = "core.formula.approve";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
@@ -211,10 +212,10 @@ public static class PlatformPermissions
         new(AutomationRuleActivate, "PL", "Kích hoạt (người thứ hai, khác người soạn / trình), từ chối, chạy lại quy tắc tự động hoá",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(FormulaView, "PL", "Xem công thức tính, từ điển biến, phiên bản và ảnh chụp các lần tính"),
-        new(FormulaManage, "PL", "Khai báo biến, lập / sửa phiên bản công thức nháp, trình duyệt, khôi phục thành bản nháp mới (ảnh hưởng giá, thuế, tiền đất)",
+        new(FormulaManage, "PL", "Khai báo biến, lập / sửa phiên bản công thức nháp, xác nhận áp dụng (không qua duyệt), khôi phục thành bản nháp mới (ảnh hưởng giá, thuế, tiền đất)",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(FormulaSimulate, "PL", "Kiểm tra cú pháp, tính thử, so sánh phiên bản, kiểm tra trường hợp biên (không lưu kết quả)"),
-        new(FormulaApprove, "PL", "Duyệt (workflow FORMULA_VERSION, khác người lập / trình) hoặc cho hết hiệu lực phiên bản công thức",
+        new(FormulaApprove, "PL", "Cho hết hiệu lực phiên bản công thức đã xác nhận",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 

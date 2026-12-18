@@ -204,6 +204,27 @@ public sealed class FormulaEngineTests
         Assert.Equal(-1m, FormulaRounding.Round(-0.5m, 0, "HALF_UP"));
     }
 
+    [Fact]
+    public void Default_rounding_of_a_money_result_is_up_toward_plus_infinity_and_away_from_zero_for_negatives()
+    {
+        // owner's decision 18/12/2026 (ADR-092): VND money is rounded up when the version declares digits but no mode
+        var c = new Ctx();
+        var r = FormulaCompiler.Compile("T", 1, 1, "1234567.01", null, FType.Decimal, -3, null, c.Env);
+        Assert.Equal("UP", r.Formula!.RoundingMode);
+        Assert.Equal(1_235_000m, c.Interpreter().Run(r.Formula));
+        Assert.Equal(1_234_001m, c.Interpreter().Run(FormulaCompiler.Compile("T", 1, 1, "1234000.0001", null, FType.Decimal, 0, " ", c.Env).Formula!));
+        Assert.Equal(-1_235_000m, c.Interpreter().Run(FormulaCompiler.Compile("T", 1, 1, "-1234000.5", null, FType.Decimal, -3, null, c.Env).Formula!));
+        Assert.Equal(1_234_000m, FormulaRounding.Round(1_234_000m, -3, FormulaRounding.DefaultMode));   // exact amounts stay as they are
+        // explicit functions are unchanged: ROUND half-up, ROUNDUP away from zero, ROUNDDOWN toward zero
+        Assert.Equal(1_234_000m, c.Run("ROUND(1234499, -3)"));
+        Assert.Equal(1_235_000m, c.Run("ROUNDUP(1234001, -3)"));
+        Assert.Equal(-1_235_000m, c.Run("ROUNDUP(-1234001, -3)"));
+        Assert.Equal(1_234_000m, c.Run("ROUNDDOWN(1234999, -3)"));
+        Assert.Equal(-1_234_000m, c.Run("ROUNDDOWN(-1234999, -3)"));
+        // no digits declared ⇒ no hidden rounding
+        Assert.Equal(1m / 3m, c.Interpreter().Run(FormulaCompiler.Compile("T", 1, 1, "1 / 3", null, FType.Decimal, null, null, c.Env).Formula!));
+    }
+
     // ------------------------------------------------------------------------------------------------------------ types & static errors
 
     [Fact]

@@ -775,7 +775,7 @@ CREATE TABLE [core].[FormulaVersion] (
     [EffectiveFrom] date NOT NULL,
     [EffectiveTo] date NULL,
     [ResultDecimals] smallint NULL,
-    [RoundingMode] nvarchar(30) NOT NULL CONSTRAINT [DF_core_FormulaVersion_RoundingMode] DEFAULT ('HALF_UP'),
+    [RoundingMode] nvarchar(30) NOT NULL CONSTRAINT [DF_core_FormulaVersion_RoundingMode] DEFAULT ('UP'),
     [LegalBasis] nvarchar(1000) NULL,
     [ChangeNote] nvarchar(1000) NULL,
     [VariablesJson] nvarchar(max) NULL,
@@ -802,10 +802,8 @@ CREATE TABLE [core].[FormulaVersion] (
     CONSTRAINT [CK_core_FormulaVersion_1] CHECK (VersionNo > 0),
     CONSTRAINT [CK_core_FormulaVersion_2] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
     CONSTRAINT [CK_core_FormulaVersion_3] CHECK (ResultDecimals IS NULL OR ResultDecimals BETWEEN -12 AND 10),
-    CONSTRAINT [CK_core_FormulaVersion_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_core_FormulaVersion_5] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
-    CONSTRAINT [CK_core_FormulaVersion_6] CHECK (Status NOT IN ('APPROVED','EXPIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
-    CONSTRAINT [CK_core_FormulaVersion_7] CHECK (Status <> 'EXPIRED' OR ExpiredAt IS NOT NULL)
+    CONSTRAINT [CK_core_FormulaVersion_4] CHECK (Status NOT IN ('APPROVED','EXPIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_core_FormulaVersion_5] CHECK (Status <> 'EXPIRED' OR ExpiredAt IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'core.FormulaEvaluation', N'U') IS NULL
@@ -1855,6 +1853,7 @@ CREATE TABLE [prop].[PaymentPlanTemplate] (
     [Description] nvarchar(2000) NULL,
     [CapCheckJson] nvarchar(max) NULL,
     [PenaltyPolicyId] bigint NULL,
+    [PriceFormulaCode] nvarchar(50) NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prop_PaymentPlanTemplate_Status] DEFAULT ('DRAFT'),
     [SubmittedBy] bigint NULL,
     [SubmittedAt] datetime2(3) NULL,
@@ -2434,6 +2433,10 @@ CREATE TABLE [sal].[Quotation] (
     [AcceptanceEvidenceDocumentId] bigint NULL,
     [CancelReason] nvarchar(1000) NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_sal_Quotation_Status] DEFAULT ('DRAFT'),
+    [PriceFormulaCode] nvarchar(50) NULL,
+    [PriceFormulaVersionId] bigint NULL,
+    [PriceFormulaVersionNo] int NULL,
+    [PriceFormulaSnapshotId] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_Quotation_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2457,10 +2460,11 @@ CREATE TABLE [sal].[Quotation] (
     CONSTRAINT [CK_sal_Quotation_9] CHECK (TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee),
     CONSTRAINT [CK_sal_Quotation_10] CHECK (DiscountPctOfList >= 0 AND DiscountPctOfList <= 100),
     CONSTRAINT [CK_sal_Quotation_11] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_sal_Quotation_12] CHECK (RequiresApproval = 0 OR ApproverRole IS NOT NULL),
-    CONSTRAINT [CK_sal_Quotation_13] CHECK (Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)),
-    CONSTRAINT [CK_sal_Quotation_14] CHECK (Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL),
-    CONSTRAINT [CK_sal_Quotation_15] CHECK (Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL)
+    CONSTRAINT [CK_sal_Quotation_12] CHECK ((PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)),
+    CONSTRAINT [CK_sal_Quotation_13] CHECK (RequiresApproval = 0 OR ApproverRole IS NOT NULL),
+    CONSTRAINT [CK_sal_Quotation_14] CHECK (Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)),
+    CONSTRAINT [CK_sal_Quotation_15] CHECK (Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL),
+    CONSTRAINT [CK_sal_Quotation_16] CHECK (Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'sal.QuotationPolicyLine', N'U') IS NULL
@@ -2855,6 +2859,7 @@ CREATE TABLE [ctr].[PaymentMethodChange] (
     [FormulaCode] nvarchar(50) NULL,
     [FormulaVersionNo] int NULL,
     [RepriceJson] nvarchar(max) NOT NULL,
+    [FormulaSnapshotId] bigint NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_Status] DEFAULT ('PENDING_APPROVAL'),
     [SubmittedBy] bigint NOT NULL,
     [SubmittedAt] datetime2(3) NOT NULL,
@@ -2866,6 +2871,9 @@ CREATE TABLE [ctr].[PaymentMethodChange] (
     [ContractVersionNo] int NULL,
     [DocumentId] bigint NULL,
     [CloseReason] nvarchar(1000) NULL,
+    [SignedDate] date NULL,
+    [SignedBy] bigint NULL,
+    [SignedAt] datetime2(3) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2874,7 +2882,7 @@ CREATE TABLE [ctr].[PaymentMethodChange] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_ctr_PaymentMethodChange_Phase] CHECK ([Phase] IN (N'BEFORE_SIGNING', N'AFTER_SIGNING')),
     CONSTRAINT [CK_ctr_PaymentMethodChange_ConsentChannel] CHECK ([ConsentChannel] IN (N'IN_PERSON', N'PORTAL', N'EMAIL', N'ZALO')),
-    CONSTRAINT [CK_ctr_PaymentMethodChange_Status] CHECK ([Status] IN (N'PENDING_APPROVAL', N'APPROVED', N'REJECTED', N'WITHDRAWN')),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_Status] CHECK ([Status] IN (N'PENDING_APPROVAL', N'APPROVED', N'SIGNED', N'REJECTED', N'WITHDRAWN')),
     CONSTRAINT [CK_ctr_PaymentMethodChange_PreviewJson_json] CHECK (ISJSON([PreviewJson]) = 1),
     CONSTRAINT [CK_ctr_PaymentMethodChange_RepriceJson_json] CHECK (ISJSON([RepriceJson]) = 1),
     CONSTRAINT [CK_ctr_PaymentMethodChange_1] CHECK (FromPlanId <> ToPlanId),
@@ -2884,9 +2892,12 @@ CREATE TABLE [ctr].[PaymentMethodChange] (
     CONSTRAINT [CK_ctr_PaymentMethodChange_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
     CONSTRAINT [CK_ctr_PaymentMethodChange_6] CHECK (ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy),
     CONSTRAINT [CK_ctr_PaymentMethodChange_7] CHECK (Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL),
-    CONSTRAINT [CK_ctr_PaymentMethodChange_8] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND EffectiveDate IS NOT NULL)),
-    CONSTRAINT [CK_ctr_PaymentMethodChange_9] CHECK (Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL),
-    CONSTRAINT [CK_ctr_PaymentMethodChange_10] CHECK (FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL)
+    CONSTRAINT [CK_ctr_PaymentMethodChange_8] CHECK (Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_9] CHECK (Status <> 'APPROVED' OR Phase = 'AFTER_SIGNING' OR EffectiveDate IS NOT NULL),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_10] CHECK (Status <> 'SIGNED' OR (Phase = 'AFTER_SIGNING' AND SignedDate IS NOT NULL AND SignedBy IS NOT NULL AND SignedAt IS NOT NULL AND EffectiveDate = SignedDate)),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_11] CHECK (SignedDate IS NULL OR Status = 'SIGNED'),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_12] CHECK (Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_13] CHECK (FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'agy.AgencyPartner', N'U') IS NULL

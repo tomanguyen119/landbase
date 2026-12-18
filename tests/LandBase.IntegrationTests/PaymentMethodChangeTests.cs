@@ -268,16 +268,41 @@ public sealed partial class SalesTests
         var req3 = await TenantScenario.Ok(clerk.Post("/api/v1/ctr/payment-method-changes", new { transactionId = tx, toPlanId = stdId,
             reason = "Khách xin quay lại thanh toán theo tiến độ chuẩn", consentChannel = "EMAIL", documentId = amendDoc }), Created);
         await TenantScenario.Ok(ActAsync(pmcApprover, "PAYMENT_METHOD_CHANGE", req3.Id, "APPROVE"), Ok);
-        var done3 = await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/payment-method-changes/{req3.Id}"), Ok);
-        Assert.Equal(("APPROVED", Today), (Status(done3), done3.Data.GetProperty("effectiveDate").GetString()));
+        var approved3 = await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/payment-method-changes/{req3.Id}"), Ok);
+        // ADR-092 (BQ-192): approved = awaiting signature; nothing applies yet – the old schedule stays in force
+        Assert.Equal(("APPROVED", JsonValueKind.Null, JsonValueKind.Null), (Status(approved3), approved3.Data.GetProperty("effectiveDate").ValueKind,
+            approved3.Data.GetProperty("newScheduleId").ValueKind));
+        Assert.Equal(sched1.GetProperty("id").GetInt64(), (await TenantScenario.Ok(clerk.Get($"/api/v1/col/schedules?transactionId={tx}"), Ok)).Data[0]
+            .GetProperty("id").GetInt64());
+        Assert.Equal("PMC_AWAITING_SIGNATURE", (await clerk.Post("/api/v1/ctr/payment-method-changes", new { transactionId = tx, toPlanId = stdId,
+            reason = "Lần nữa", consentChannel = "EMAIL" })).ErrorCode);
 
-        // the amendment prints from an approved PAYMENT_METHOD_AMENDMENT template; the installments block is the amended schedule
+        // the amendment prints from an approved PAYMENT_METHOD_AMENDMENT template: once approved, the draft for the customer to sign shows the new
+        // schedule; once signed, the amended schedule in force
         var dk = await DocGenKitAsync(t);
         var amendTpl = await ApprovedMergeTemplateAsync(dk, "PAYMENT_METHOD_AMENDMENT", "PLDPT",
             ["PHỤ LỤC {{change.number}} – HĐ {{contract.number}}", "Từ {{change.fromMethod}} sang {{change.toMethod}}, hiệu lực {{change.effectiveDate}}",
              "Đã thanh toán: {{change.paidAmount}}"], [["{{#installments}}{{seqNo}}", "{{amountDue}}{{/installments}}"]]);
         Assert.Equal("PMC_DOCUMENT_NOT_READY", (await dk.Clerk.Post("/api/v1/ctr/documents/generate",
             new { documentType = "PAYMENT_METHOD_AMENDMENT", recordId = req.Id })).ErrorCode);   // before signing: no amendment to print
+        var draftAmend = await GenerateDocAsync(dk, "PAYMENT_METHOD_AMENDMENT", req3.Id, amendTpl);
+        Assert.Contains(draftAmend.Text.Split('\n'), l => l.StartsWith("Từ ", StringComparison.Ordinal) && l.TrimEnd().EndsWith("hiệu lực", StringComparison.Ordinal));   // no date before signing
+        Assert.NotEmpty(draftAmend.Rows);
+
+        // the signing date written on the amendment: not in the future, not before the contract's signing date
+        Assert.Equal("FORBIDDEN", (await pmcApprover.Post($"/api/v1/ctr/payment-method-changes/{req3.Id}/sign",
+            new { signedDate = Today, rowVersion = Rv(approved3) })).ErrorCode);
+        Assert.Equal("PMC_SIGNED_DATE_IN_FUTURE", (await clerk.Post($"/api/v1/ctr/payment-method-changes/{req3.Id}/sign",
+            new { signedDate = BusinessToday.AddDays(1).ToString("yyyy-MM-dd"), rowVersion = Rv(approved3) })).ErrorCode);
+        Assert.Equal("PMC_SIGNED_BEFORE_CONTRACT", (await clerk.Post($"/api/v1/ctr/payment-method-changes/{req3.Id}/sign",
+            new { signedDate = BusinessToday.AddDays(-1).ToString("yyyy-MM-dd"), rowVersion = Rv(approved3) })).ErrorCode);
+        var done3 = await TenantScenario.Ok(clerk.Post($"/api/v1/ctr/payment-method-changes/{req3.Id}/sign",
+            new { signedDate = Today, rowVersion = Rv(approved3) }), Ok);
+        Assert.Equal(("SIGNED", Today, Today), (Status(done3), done3.Data.GetProperty("effectiveDate").GetString(),
+            done3.Data.GetProperty("signedDate").GetString()));
+        Assert.Equal("INVALID_TRANSITION", (await clerk.Post($"/api/v1/ctr/payment-method-changes/{req3.Id}/sign",
+            new { signedDate = Today, rowVersion = Rv(done3) })).ErrorCode);
+
         var amendText = await GenerateDocAsync(dk, "PAYMENT_METHOD_AMENDMENT", req3.Id, amendTpl);
         var amendLines = amendText.Text.Split('\n');
         Assert.Contains(amendLines, l => l.StartsWith($"PHỤ LỤC {done3.Data.GetProperty("changeNo").GetString()} – HĐ ", StringComparison.Ordinal));
@@ -358,7 +383,7 @@ public sealed partial class SalesTests
                 @PlanId = @stdId, @ExVat = 1, @Land = 0, @Vat = 0, @Fee = 0, @IncVat = 1, @ExpectedSignDate = NULL, @UserId = 1;
             """, new { id, signedVersion, next = signedVersion + 1, stdId }));   // a signed contract: nothing moves
         var e3 = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => rt.ExecuteAsync(
-            "UPDATE ctr.PaymentMethodChange SET Status = 'REJECTED', CloseReason = N'x' WHERE Id = @Id;", new { req3.Id }));
+            "UPDATE ctr.PaymentMethodChange SET ContractVersionNo = 99 WHERE Id = @Id;", new { req3.Id }));   // a signed amendment is final
         Assert.Contains("CTR_PAYMENT_METHOD_CHANGE_TRANSITION", e3.Message);
         Assert.Equal(journalsBefore, await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], cn => cn.QuerySingleAsync<string>(
             "SELECT CONCAT(COUNT(*), ':', CHECKSUM_AGG(CHECKSUM(Id, Status))) FROM gl.JournalEntry;")));
