@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Procurement.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,7 @@ public static class ProcurementModule
     {
         services.AddScoped<SupplierService>();
         services.AddScoped<PurchaseService>();
+        services.AddScoped<IAiTool, OrderListTool>();
         services.AddScoped<IProcurementCommitments, ProcurementCommitments>();
         services.AddScoped<IWorkflowDocumentHandler, RequestWorkflowHandler>();
         return services;

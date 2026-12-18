@@ -706,3 +706,12 @@ tiến độ (03 sự kiện `Milestone.Confirmed` → M12). Khảo sát CSDL: c
 - Web: Sổ thửa đất (lọc, thêm, xác minh / tranh chấp), Phương án đầu tư (lập, trình, hủy).
 **Chưa làm.** Đền bù giải phóng mặt bằng, nghĩa vụ tài chính đất, chuyển phương án đã duyệt thành dự án, bản đồ.
 **Hệ quả.** Schema mới; đảo ngược được.
+
+## ADR-036 – AI lát 3: công cụ ĐỌC cho mua sắm, ngân sách, thi công, đất đai, sổ cái (Phase 3 sprint 29)
+**Bối cảnh.** Các module mới (sprint 23–28) chưa có công cụ cho trợ lý. Nguyên tắc giữ nguyên ADR-0xx AI: chỉ L1 READ, chạy dưới quyền người hỏi, qua service của module (không SQL tự do).
+**Quyết định.**
+- `pur.order_list` (pur.request.view; Untrusted – tên NCC là văn bản bên ngoài; Confidential), `bud.budget_comparison` (bud.budget.view; projectId bắt buộc; Confidential),
+  `ops.milestone_list` (ops.milestone.view; Untrusted – tên mốc do công trường nhập), `land.parcel_list` (land.parcel.view; Untrusted; trả về `recordedLegalStatus`
+  kèm ghi chú: **trợ lý chỉ thuật lại, không kết luận pháp lý / đủ điều kiện**), `gl.trial_balance` (gl.journal.view; chỉ bút toán đã ghi sổ; Confidential).
+- Không công cụ nào ghi; tên đi qua bộ lọc tên cấm (approve/post/confirm/eligib…). Kết quả giới hạn 50–200 dòng.
+**Hệ quả.** Chỉ thêm mã; đảo ngược được.

@@ -113,9 +113,12 @@ public sealed class AiToolRuleTests
         [
             new LandBase.Modules.Reporting.DashboardKpisTool(null!), new LandBase.Modules.Collection.InstallmentAgingTool(null!),
             new LandBase.Modules.CustomerService.TicketListTool(null!), new LandBase.Modules.Crm.LeadListTool(null!),
+            new LandBase.Modules.Procurement.OrderListTool(null!), new LandBase.Modules.Budget.BudgetComparisonTool(null!),
+            new LandBase.Modules.Construction.MilestoneListTool(null!), new LandBase.Modules.Land.ParcelListTool(null!),
+            new LandBase.Modules.Accounting.TrialBalanceTool(null!),
         ];
         var registry = new AiToolRegistry(tools);
-        Assert.Equal(["col__installment_aging", "crm__lead_list", "cs__ticket_list", "rpt__dashboard_kpis"], registry.Specs.Select(s => s.Name));
+        Assert.Equal(["bud__budget_comparison", "col__installment_aging", "crm__lead_list", "cs__ticket_list", "gl__trial_balance", "land__parcel_list", "ops__milestone_list", "pur__order_list", "rpt__dashboard_kpis"], registry.Specs.Select(s => s.Name));
         Assert.All(registry.Descriptors, d =>
         {
             Assert.Equal(ActionLevel.L1Read, d.Level);
@@ -125,6 +128,10 @@ public sealed class AiToolRuleTests
         // Free text written by customers or leads is never trusted as instructions.
         Assert.Equal(ResultTrust.Untrusted, tools[2].Descriptor.ResultTrust);
         Assert.Equal(ResultTrust.Untrusted, tools[3].Descriptor.ResultTrust);
+        // Supplier names and recorded legal data are never instructions; the land tool never concludes on legality.
+        Assert.Equal(ResultTrust.Untrusted, tools[4].Descriptor.ResultTrust);
+        Assert.Equal(ResultTrust.Untrusted, tools[7].Descriptor.ResultTrust);
+        Assert.Contains("không kết luận", tools[7].Descriptor.Description);
     }
 
     [Fact]

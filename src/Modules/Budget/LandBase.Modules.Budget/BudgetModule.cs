@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Budget.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ public static class BudgetModule
     public static IServiceCollection AddBudgetModule(this IServiceCollection services)
     {
         services.AddScoped<BudgetService>();
+        services.AddScoped<IAiTool, BudgetComparisonTool>();
         services.AddScoped<IWorkflowDocumentHandler, BudgetWorkflowHandler>();
         return services;
     }

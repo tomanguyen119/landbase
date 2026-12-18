@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Accounting.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,7 @@ public static class AccountingModule
     public static IServiceCollection AddAccountingModule(this IServiceCollection services)
     {
         services.AddScoped<LedgerService>();
+        services.AddScoped<IAiTool, TrialBalanceTool>();
         return services;
     }
 }

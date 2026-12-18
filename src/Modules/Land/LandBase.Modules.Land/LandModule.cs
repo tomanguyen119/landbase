@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Land.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,7 @@ public static class LandModule
     public static IServiceCollection AddLandModule(this IServiceCollection services)
     {
         services.AddScoped<ParcelService>();
+        services.AddScoped<IAiTool, ParcelListTool>();
         services.AddScoped<InvestmentService>();
         services.AddScoped<IWorkflowDocumentHandler, CaseWorkflowHandler>();
         return services;

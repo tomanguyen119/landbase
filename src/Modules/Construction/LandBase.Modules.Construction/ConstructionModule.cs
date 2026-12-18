@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Construction.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,7 @@ public static class ConstructionModule
     public static IServiceCollection AddConstructionModule(this IServiceCollection services)
     {
         services.AddScoped<MilestoneService>();
+        services.AddScoped<IAiTool, MilestoneListTool>();
         return services;
     }
 }
