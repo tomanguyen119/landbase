@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, useRuleDefinitions, useRuleStep, useRuleVersions } from '../api';
+import { parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, usePreviewRule, useRuleCoverage, useRuleDefinitions, useRuleStep, useRuleVersions } from '../api';
 import { inputCls, th } from './shared';
 
 /**
@@ -42,13 +42,14 @@ export function RulesPage() {
             </ul>
           )}
         </Card>
-        {!def ? <Card><EmptyState>{t('admin.pickRule')}</EmptyState></Card> : (
+        {!def ? <CoverageCard onPick={setCode} /> : (
           <div className="grid gap-4">
             <Card title={`${def.ruleCode} · ${def.name}`}>
               <p className="text-sm">{def.description}</p>
               <p className="mt-1 text-xs text-ink-muted">{t('admin.scopes')}: {def.allowedScopes} · {def.ownerModule}{def.blockingWhenMissing && ` · ${t('admin.blocking')}`}</p>
               <details className="mt-2 text-xs"><summary>{t('admin.schema')}</summary><pre className="whitespace-pre-wrap break-all">{def.valueSchemaJson}</pre></details>
             </Card>
+            <PreviewCard ruleCode={def.ruleCode} />
             <Card title={t('admin.versions')}>
               {versions.isPending ? <Loading /> : versions.isError ? <ErrorState error={versions.error} /> : versions.data.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
                 <table className="w-full text-sm">
@@ -107,5 +108,58 @@ export function RulesPage() {
         )}
       </div>
     </>
+  );
+}
+
+/** Blocking rules with no approved, effective version: the operation that needs them stops with RULE_NOT_CONFIGURED (go-live checklist). */
+function CoverageCard({ onPick }: { onPick: (code: string) => void }) {
+  const { t } = useTranslation();
+  const les = useLegalEntities();
+  const [le, setLe] = useState('');
+  const gaps = useRuleCoverage(le ? Number(le) : undefined);
+  return (
+    <Card title={t('admin.coverage')}>
+      <p className="mb-2 text-sm text-ink-muted">{t('admin.coverageHint')}</p>
+      <select className={`${inputCls} mb-2`} aria-label={t('admin.scope')} value={le} onChange={(e) => setLe(e.target.value)}>
+        <option value="">{t('admin.tenant')}</option>
+        {les.data?.map((l) => <option key={l.id} value={l.id}>{l.legalEntityCode} – {l.legalName}</option>)}
+      </select>
+      {gaps.isPending ? <Loading /> : gaps.isError ? <ErrorState error={gaps.error} /> : gaps.data.length === 0
+        ? <p className="text-sm text-success">{t('admin.coverageOk')}</p> : (
+          <ul className="grid gap-1 text-sm">{gaps.data.map((d) => (
+            <li key={d.ruleCode}><button className="text-left hover:underline" onClick={() => onPick(d.ruleCode)}>
+              <span className="font-mono text-xs text-danger-fg">{d.ruleCode}</span> · {d.name}</button></li>
+          ))}</ul>
+        )}
+      <p className="mt-3 text-xs text-ink-muted">{t('admin.pickRule')}</p>
+    </Card>
+  );
+}
+
+/** Which version would apply for a legal entity on a date, and why (writes no evaluation evidence). */
+function PreviewCard({ ruleCode }: { ruleCode: string }) {
+  const { t } = useTranslation();
+  const les = useLegalEntities();
+  const preview = usePreviewRule();
+  const [f, setF] = useState({ le: '', date: new Date().toISOString().slice(0, 10) });
+  return (
+    <Card title={t('admin.preview')}>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); preview.mutate({ ruleCode, legalEntityId: f.le ? Number(f.le) : null, businessDate: f.date }); }}>
+        <select className={inputCls} aria-label={t('admin.scope')} value={f.le} onChange={(e) => setF({ ...f, le: e.target.value })}>
+          <option value="">{t('admin.tenant')}</option>
+          {les.data?.map((l) => <option key={l.id} value={l.id}>{l.legalEntityCode} – {l.legalName}</option>)}
+        </select>
+        <input type="date" className={inputCls} aria-label={t('admin.effective')} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
+        <Button type="submit" loading={preview.isPending}>{t('admin.previewRun')}</Button>
+      </form>
+      {preview.isError && <ErrorState error={preview.error} />}
+      {preview.data && preview.data.ruleCode === ruleCode && (
+        <div className="mt-2 text-sm">
+          <p>{t('admin.previewResult', { no: preview.data.versionNo })} – {preview.data.reason}</p>
+          <code className="break-all text-xs">{preview.data.valueJson}</code>
+          {preview.data.legalReference && <p className="text-xs text-ink-muted">{preview.data.legalReference}</p>}
+        </div>
+      )}
+    </Card>
   );
 }

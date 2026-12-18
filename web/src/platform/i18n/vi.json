@@ -2369,7 +2369,13 @@
     "addStep": "Thêm bước",
     "resetPassword": "Đặt lại mật khẩu",
     "resetPasswordAsk": "Mật khẩu tạm cho {{user}} (người dùng phải đổi khi đăng nhập; mọi phiên hiện tại kết thúc):",
-    "resetPasswordDone": "Đã đặt mật khẩu tạm – trao cho người dùng qua kênh an toàn."
+    "resetPasswordDone": "Đã đặt mật khẩu tạm – trao cho người dùng qua kênh an toàn.",
+    "coverage": "Quy tắc bắt buộc chưa cấu hình",
+    "coverageHint": "Các quy tắc chặn nghiệp vụ khi thiếu (lỗi RULE_NOT_CONFIGURED) chưa có phiên bản đã duyệt, còn hiệu lực hôm nay cho phạm vi chọn.",
+    "coverageOk": "Mọi quy tắc bắt buộc đã có phiên bản hiệu lực.",
+    "preview": "Xem trước phiên bản áp dụng",
+    "previewRun": "Xem trước",
+    "previewResult": "Áp dụng phiên bản #{{no}}"
   },
   "vendorPortal": {
     "title": "Cổng nhà cung cấp",

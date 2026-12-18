@@ -33,6 +33,12 @@ export const useAssignments = (userId: number | null) =>
 export const useRuleDefinitions = () => useQuery(q<RuleDefinition[]>(['ruleDefs'], '/core/rules/definitions'));
 export const useRuleVersions = (ruleCode: string | null) =>
   useQuery({ ...q<RuleVersion[]>(['ruleVersions', ruleCode], '/core/rules/versions', { ruleCode: ruleCode ?? undefined }), enabled: !!ruleCode });
+export const useRuleCoverage = (legalEntityId: number | undefined) =>
+  useQuery(q<RuleDefinition[]>(['ruleCoverage', legalEntityId], '/core/rules/coverage', { legalEntityId }));
+export type RulePreview = { ruleCode: string; versionId: number; versionNo: number; valueJson: string; specificity: number; reason: string;
+  effectiveFrom: string; effectiveTo: string | null; legalReference: string | null };
+export const usePreviewRule = () => useMutation({ mutationFn: (v: { ruleCode: string; legalEntityId: number | null; businessDate: string }) =>
+  http.post<RulePreview>('/core/rules/evaluate-preview', v) });
 export const useWfDefinitions = () => useQuery(q<WfDefinition[]>(['wfDefs'], '/wf/definitions', { includeInactive: true }));
 export const useWfDocumentTypes = () => useQuery(q<WfDocumentType[]>(['wfTypes'], '/wf/document-types'));
 
