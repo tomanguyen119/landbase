@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Rules\LandBase.Platform.Rules.csproj" />
+    <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Formulas\LandBase.Platform.Formulas.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Notifications\LandBase.Platform.Notifications.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Integration\LandBase.Platform.Integration.csproj" />
     <ProjectReference Include="..\..\src\Platform\LandBase.Platform.Identity\LandBase.Platform.Identity.csproj" />

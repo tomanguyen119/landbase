@@ -83,6 +83,7 @@ public static class PropertyModule
     public static IServiceCollection AddPropertyModule(this IServiceCollection services)
     {
         services.AddScoped<IAutomationTriggerSource, PropertyAutomationTriggers>();   // ADR-081 automation triggers
+        services.AddScoped<IFormulaFieldSource, PropertyFormulaFields>();   // ADR-091 system fields for formula variables
         services.AddScoped<IPropertyStatusService, PropertyStatusService>();
         services.AddScoped<IProjectDeletionGuard, ProjectHasPropertiesGuard>();
         services.AddScoped<PropertyService>();

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 166 bảng · 897 khóa ngoại · 624 unique/index · 735 CHECK · 155 bảng có RLS
+**Tổng quan:** 170 bảng · 915 khóa ngoại · 637 unique/index · 755 CHECK · 159 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -769,6 +769,129 @@ Giá trị trường tùy chỉnh: một dòng cho mỗi đối tượng + trư�
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (FieldId, EntityId)
+
+### `core.FormulaVariable` <sub>ten</sub>
+Từ điển biến của công thức (ADR-091): mã và kiểu bất biến, đơn vị, nguồn (nhập tay / trường hệ thống trong danh mục khai báo bằng mã – không SQL tự do), giá trị mặc định, bắt buộc, quyền truy cập. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| VariableCode | nvarchar(50) |  |  |  |
+| Name | nvarchar(200) |  |  |  |
+| Description | nvarchar(1000) | ✓ |  |  |
+| DataType | nvarchar(30) |  |  | DECIMAL · INTEGER · DATE · BOOLEAN · STRING |
+| Unit | nvarchar(50) | ✓ |  |  |
+| SourceType | nvarchar(30) |  | 'INPUT' | INPUT · SYSTEM |
+| SystemFieldKey | nvarchar(100) | ✓ |  |  |
+| DefaultValue | nvarchar(500) | ✓ |  |  |
+| AllowedValuesJson | nvarchar(max) | ✓ |  | JSON |
+| IsRequired | bit |  | 0 |  |
+| AccessPermission | nvarchar(150) | ✓ |  |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, VariableCode)
+
+**Check:** `(SourceType = 'INPUT' AND SystemFieldKey IS NULL) OR (SourceType = 'SYSTEM' AND SystemFieldKey IS NOT NULL)`
+
+### `core.Formula` <sub>ten</sub>
+Công thức tính do doanh nghiệp cấu hình (ADR-091): mã bất biến, nhóm nghiệp vụ, kiểu kết quả bất biến; nội dung nằm ở các phiên bản. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| FormulaCode | nvarchar(50) |  |  |  |
+| Name | nvarchar(200) |  |  |  |
+| GroupCode | nvarchar(50) |  |  |  |
+| Description | nvarchar(1000) | ✓ |  |  |
+| ResultType | nvarchar(30) |  |  | DECIMAL · INTEGER · DATE · BOOLEAN · STRING |
+| Unit | nvarchar(50) | ✓ |  |  |
+| LatestVersionNo | int |  | 0 |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, FormulaCode)
+
+**Check:** `LatestVersionNo >= 0`
+
+### `core.FormulaVersion` <sub>ten</sub>
+Phiên bản công thức: biểu thức, điều kiện áp dụng, phạm vi (pháp nhân / dự án tùy chọn), hiệu lực, làm tròn, căn cứ pháp lý. NHÁP → CHỜ DUYỆT → ĐÃ DUYỆT → HẾT HIỆU LỰC; người duyệt ≠ người lập / trình; rời nháp thì bất biến (trigger). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| FormulaId | bigint |  |  | → `core.Formula` |
+| VersionNo | int |  |  |  |
+| Expression | nvarchar(4000) |  |  |  |
+| ConditionExpression | nvarchar(2000) | ✓ |  |  |
+| ScopeLegalEntityId | bigint | ✓ |  | → `core.LegalEntity` |
+| ScopeProjectId | bigint | ✓ |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| ResultDecimals | smallint | ✓ |  |  |
+| RoundingMode | nvarchar(30) |  | 'HALF_UP' | HALF_UP · HALF_EVEN · DOWN · UP |
+| LegalBasis | nvarchar(1000) | ✓ |  |  |
+| ChangeNote | nvarchar(1000) | ✓ |  |  |
+| VariablesJson | nvarchar(max) | ✓ |  | JSON |
+| ReferencesJson | nvarchar(max) | ✓ |  | JSON |
+| SourceVersionId | bigint | ✓ |  | → `core.FormulaVersion` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING · APPROVED · EXPIRED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| ExpiredBy | bigint | ✓ |  | → `core.AppUser` |
+| ExpiredAt | datetime2(3) | ✓ |  |  |
+| ReturnNote | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (FormulaId, VersionNo)
+
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ResultDecimals IS NULL OR ResultDecimals BETWEEN -12 AND 10`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','EXPIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'EXPIRED' OR ExpiredAt IS NOT NULL`
+
+### `core.FormulaEvaluation` <sub>log</sub>
+Ảnh chụp một lần tính dùng cho chứng từ (ADR-091): mã, phiên bản, nguyên văn biểu thức / điều kiện, công thức lồng, đầu vào (giá trị + nguồn), kết quả, từng bước tính. Không sửa, không xóa – cập nhật công thức không đổi kết quả đã dùng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| FormulaId | bigint |  |  | → `core.Formula` |
+| VersionId | bigint |  |  | → `core.FormulaVersion` |
+| FormulaCode | nvarchar(50) |  |  |  |
+| VersionNo | int |  |  |  |
+| ExpressionText | nvarchar(4000) |  |  |  |
+| ConditionText | nvarchar(2000) | ✓ |  |  |
+| AsOfDate | date |  |  |  |
+| ScopeLegalEntityId | bigint | ✓ |  |  |
+| ScopeProjectId | bigint | ✓ |  |  |
+| ResultType | nvarchar(20) |  |  |  |
+| ResultValue | nvarchar(500) | ✓ |  |  |
+| InputsJson | nvarchar(max) |  |  | JSON |
+| DependenciesJson | nvarchar(max) | ✓ |  | JSON |
+| TraceJson | nvarchar(max) |  |  | JSON |
+| SourceType | nvarchar(100) |  |  |  |
+| SourceId | bigint |  |  |  |
+| EvaluatedBy | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ## `wf` – Nền tảng: workflow phê duyệt (định nghĩa có phiên bản, nhiệm vụ, ủy quyền) (đợt F)
 

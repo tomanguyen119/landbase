@@ -151,6 +151,7 @@ export const router = createBrowserRouter([
           { path: 'admin/rules', lazy: async () => ({ Component: (await import('../modules/admin/pages/RulesPage')).RulesPage }) },
           { path: 'admin/custom-fields', lazy: async () => ({ Component: (await import('../modules/admin/pages/CustomFieldsPage')).CustomFieldsPage }) },
           { path: 'admin/catalogues', lazy: async () => ({ Component: (await import('../modules/admin/pages/CataloguesPage')).CataloguesPage }) },
+          { path: 'admin/formulas', lazy: async () => ({ Component: (await import('../modules/admin/pages/FormulasPage')).FormulasPage }) },
           { path: 'hr/org', lazy: async () => ({ Component: (await import('../modules/hr/pages/OrgChartPage')).OrgChartPage }) },
           { path: 'admin/workflows', lazy: async () => ({ Component: (await import('../modules/admin/pages/WorkflowsPage')).WorkflowsPage }) },
           { path: 'admin/ai', lazy: async () => ({ Component: (await import('../modules/admin/pages/AiAdminPage')).AiAdminPage }) },

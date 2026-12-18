@@ -25,6 +25,7 @@ using LandBase.Platform.AI.Infrastructure;
 using LandBase.Platform.Authorization;
 using LandBase.Platform.Data;
 using LandBase.Platform.Documents;
+using LandBase.Platform.Formulas;
 using LandBase.Platform.Identity;
 using LandBase.Platform.Integration;
 using LandBase.Platform.Notifications;
@@ -53,6 +54,7 @@ builder.Services.AddSingleton<IModuleRegistry>(LandBaseModules.Build());
 builder.Services.AddLandBaseIdentity(authOptions);
 builder.Services.AddLandBaseAuthorization();
 builder.Services.AddLandBaseRules();
+builder.Services.AddLandBaseFormulas();   // ADR-091 dynamic formula engine
 builder.Services.AddLandBaseOutbox();
 builder.Services.AddLandBaseWorkflow();
 builder.Services.AddLandBaseNotifications();
@@ -180,6 +182,7 @@ DashboardEndpoints.Map(app);   // ADR-077 dynamic dashboards
 PortalEndpoints.Map(app);
 CatalogueEndpoints.Map(app);   // ADR-082 tenant catalogues
 PenaltyEndpoints.Map(app);     // ADR-082 late-payment penalties
+FormulaEndpoints.Map(app);     // ADR-091 dynamic formula engine
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())
