@@ -315,7 +315,9 @@
     "IDEMPOTENCY_IN_PROGRESS": "Yêu cầu trước đang được xử lý. Hãy chờ giây lát rồi tải lại trang để kiểm tra kết quả.",
     "AUTH_RESET_TOKEN_INVALID": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
     "DOC_MALWARE_DETECTED": "Tệp chứa mã độc và đã bị từ chối.",
-    "DOC_SCAN_UNAVAILABLE": "Không kiểm tra được virus cho tệp lúc này; vui lòng thử lại sau."
+    "DOC_SCAN_UNAVAILABLE": "Không kiểm tra được virus cho tệp lúc này; vui lòng thử lại sau.",
+    "MFA_ENROLLMENT_REQUIRED": "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật xác thực hai bước trước khi tiếp tục.",
+    "MFA_REQUIRED_BY_ROLE": "Vai trò của bạn bắt buộc xác thực hai bước; không thể tắt."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2457,7 +2459,8 @@
     "rule": "Quy tắc",
     "version": "Phiên bản",
     "result": "Kết quả",
-    "context": "Ngữ cảnh"
+    "context": "Ngữ cảnh",
+    "requiresMfa": "Bắt buộc 2FA"
   },
   "vendorPortal": {
     "title": "Cổng nhà cung cấp",
@@ -2501,7 +2504,8 @@
     "recoveryHint": "Lưu các mã này ở nơi an toàn (không lưu cùng điện thoại). Mỗi mã dùng đăng nhập được một lần khi không có ứng dụng xác thực.",
     "recoverySaved": "Tôi đã lưu các mã",
     "recoveryLeft": "Còn {{n}} mã khôi phục chưa dùng.",
-    "recoveryNew": "Tạo mã khôi phục mới"
+    "recoveryNew": "Tạo mã khôi phục mới",
+    "requiredByRole": "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật ngay bên dưới để tiếp tục sử dụng hệ thống."
   },
   "notify": {
     "title": "Thông báo",

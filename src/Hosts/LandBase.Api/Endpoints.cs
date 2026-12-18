@@ -86,7 +86,8 @@ internal static class AuthEndpoints
         auth.MapGet("/mfa", async (HttpContext http, AuthService svc, ICurrentUser me) =>
         {
             var (enabled, left) = await svc.MfaStatusAsync(Principal(me), http.RequestAborted);
-            return Envelope.Ok(http, new { enabled, recoveryCodesLeft = left });
+            var required = await svc.MfaRequiredByRoleAsync(me.TenantId, me.UserId);
+            return Envelope.Ok(http, new { enabled, recoveryCodesLeft = left, required });
         });
         auth.MapPost("/mfa/setup", async (StepUpBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
             Envelope.Ok(http, await svc.MfaSetupAsync(Principal(me), body.Password ?? "", http.RequestAborted))).RequireRateLimiting("auth");
@@ -132,6 +133,7 @@ internal static class CoreEndpoints
 {
     public sealed record LockBody(bool Locked);
     public sealed record ResetPasswordBody(string TemporaryPassword);
+    public sealed record RoleMfaBody(bool RequiresMfa);
 
     public static void Map(WebApplication app)
     {
@@ -171,6 +173,12 @@ internal static class CoreEndpoints
 
         core.MapGet("/permissions", (HttpContext http, AccessAdministration a) => Envelope.Ok(http, a.ListPermissions()));
         core.MapGet("/roles", async (HttpContext http, AccessAdministration a) => Envelope.Ok(http, await a.ListRolesAsync()));
+        // ADR-058: mark a role as "requires two-step sign-in" (core.role.manage, which needs a fresh step-up).
+        core.MapPut("/roles/{id:long}/mfa-requirement", async (long id, RoleMfaBody body, HttpContext http, AccessAdministration a) =>
+        {
+            await a.SetRoleMfaRequirementAsync(id, body.RequiresMfa, http.RequestAborted);
+            return Envelope.Ok(http, new { id, body.RequiresMfa });
+        });
         core.MapPost("/roles", async (CreateRoleRequest body, HttpContext http, AccessAdministration a) =>
         {
             var id = await a.CreateRoleAsync(body, http.RequestAborted);

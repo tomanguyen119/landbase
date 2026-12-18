@@ -89,6 +89,11 @@ async function send<T>(path: string, opts: RequestOptions, retried: { auth?: boo
     if (e.code === 'STEP_UP_REQUIRED' && !retried.stepUp && stepUpHandler && (await stepUpHandler())) {
       return send<T>(path, opts, { ...retried, stepUp: true });
     }
+    // ADR-058: the user's role requires two-step sign-in and it is not on yet – send them to the security page of their shell.
+    if (e.code === 'MFA_ENROLLMENT_REQUIRED' && typeof window !== 'undefined') {
+      const target = securityPath(window.location.pathname);
+      if (target) window.location.assign(target);
+    }
     throw e;
   }
   return env.data as T;
@@ -103,3 +108,11 @@ export const http = {
   del: <T>(path: string, o: Omit<RequestOptions, 'method'> = {}) => send<T>(path, { ...o, method: 'DELETE' }),
   raw: send,
 };
+
+/** Security page of the shell the user is in, or null when already there / outside a shell. */
+export function securityPath(pathname: string): string | null {
+  const shell = /^\/(app|portal|agency|vendor)(\/|$)/.exec(pathname)?.[1];
+  if (!shell) return null;
+  const target = `/${shell}/security`;
+  return pathname === target ? null : target;
+}

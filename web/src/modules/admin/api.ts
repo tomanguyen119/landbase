@@ -8,7 +8,7 @@ export type User = { id: number; userName: string; email: string; fullName: stri
   status: string; mustChangePassword: boolean; lastLoginAt: string | null };
 export type Permission = { permissionCode: string; moduleCode: string; risk: string; requiresStepUp: boolean; allowedUserTypes: string; humanOnly: boolean;
   description: string | null };
-export type Role = { id: number; roleCode: string; roleName: string; description: string | null; permissions: string[] };
+export type Role = { id: number; roleCode: string; roleName: string; description: string | null; permissions: string[]; requiresMfa: boolean };
 export type RoleAssignment = { id: number; userId: number; roleId: number; roleCode: string; scopeJson: string; validFrom: string | null;
   validTo: string | null; status: string; approvedBy: number | null; approvedAt: string | null };
 export type RuleDefinition = { ruleCode: string; category: string; name: string; description: string; valueSchemaJson: string; allowedScopes: string;
@@ -63,6 +63,8 @@ export const useResetMfa = () => useAdminMutation((id: number) => http.post(`/co
 export const useLockUser = () => useAdminMutation((v: { id: number; locked: boolean }) => http.post(`/core/users/${v.id}/lock`, { locked: v.locked }));
 export const useCreateRole = () => useAdminMutation((v: { code: string; name: string; description?: string; permissions: string[] }) =>
   http.post<{ id: number }>('/core/roles', v));
+export const useRoleMfa = () => useAdminMutation((v: { id: number; requiresMfa: boolean }) =>
+  http.put<{ id: number }>(`/core/roles/${v.id}/mfa-requirement`, { requiresMfa: v.requiresMfa }));
 export const useAssignRole = () => useAdminMutation((v: { userId: number; roleId: number; scope: Scope; validFrom?: string }) =>
   http.post<{ id: number; status: string }>(`/core/users/${v.userId}/role-assignments`, { roleId: v.roleId, scope: v.scope, validFrom: v.validFrom || undefined }));
 export const useCreateRuleVersion = () => useAdminMutation((v: { ruleCode: string; scopeLegalEntityId: number | null; value: unknown;

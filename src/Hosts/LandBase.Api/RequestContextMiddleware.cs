@@ -40,6 +40,8 @@ internal sealed class RequestContextMiddleware(RequestDelegate next)
         GateUserType(path, isAccountRoute, principal.UserType);
         if (principal.MustChangePassword && !isAccountRoute)
             throw new AccessDeniedException("PASSWORD_CHANGE_REQUIRED", "Bạn phải đổi mật khẩu trước khi tiếp tục.");
+        if (principal.MfaEnrollmentRequired && !isAccountRoute)
+            throw new AccessDeniedException("MFA_ENROLLMENT_REQUIRED", "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật xác thực hai bước trước khi tiếp tục.");
 
         List<UserLegalEntity> memberships;
         await using (var db = sessions.Open(new DataContext { TenantId = principal.TenantId, UserId = principal.UserId, CorrelationId = "authz" }))

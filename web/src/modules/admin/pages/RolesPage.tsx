@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
-import { groupPermissions, useCreateRole, usePermissions, useRoles } from '../api';
+import { groupPermissions, useCreateRole, usePermissions, useRoleMfa, useRoles } from '../api';
 import { th } from './shared';
 
 /** Roles = named sets of permissions (05 §3). Critical permissions are marked; assigning them needs a second administrator. */
@@ -12,20 +12,26 @@ export function RolesPage() {
   const perms = usePermissions();
   const can = useCan('core.role.manage');
   const create = useCreateRole();
+  const mfa = useRoleMfa();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ code: '', name: '', description: '', permissions: [] as string[] });
   const toggle = (p: string, on: boolean) => setF({ ...f, permissions: on ? [...f.permissions, p] : f.permissions.filter((x) => x !== p) });
   return (
     <>
       <PageHeader title={t('admin.rolesTitle')} actions={can && <Button variant="primary" onClick={() => { create.reset(); setOpen(true); }}>{t('admin.create')}</Button>} />
+      {mfa.isError && <div className="mb-3"><ErrorState error={mfa.error} /></div>}
       <Card>
         {roles.isPending ? <Loading /> : roles.isError ? <ErrorState error={roles.error} onRetry={() => void roles.refetch()} /> : (
           <table className="w-full text-sm">
-            <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.name')}</th><th>{t('admin.permissions')}</th></tr></thead>
+            <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.name')}</th><th>{t('admin.permissions')}</th><th>{t('admin.requiresMfa')}</th></tr></thead>
             <tbody>{roles.data.map((r) => (
               <tr key={r.id} className="border-t border-line align-top">
                 <td className="font-mono">{r.roleCode}</td><td>{r.roleName}</td>
                 <td className="text-xs text-ink-muted">{r.permissions.join(', ')}</td>
+                <td>
+                  <input type="checkbox" aria-label={`${t('admin.requiresMfa')} ${r.roleCode}`} checked={r.requiresMfa} disabled={!can || mfa.isPending}
+                    onChange={(e) => mfa.mutate({ id: r.id, requiresMfa: e.target.checked })} />
+                </td>
               </tr>))}</tbody>
           </table>
         )}

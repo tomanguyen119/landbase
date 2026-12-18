@@ -242,6 +242,39 @@ public sealed class ApiTests(SqlFixture db)
     }
 
     [SkippableFact]
+    public async Task A_role_marked_as_requiring_two_step_sign_in_blocks_its_holders_until_they_enrol()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var a = await t.SignInAsync(Api, "maker");
+        var other = await t.SignInAsync(Api, "approver");
+        Assert.Equal(HttpStatusCode.OK, (await a.Get("/api/v1/core/rules/definitions")).Status);
+        Assert.False((await a.Get("/api/v1/auth/mfa")).Data.GetProperty("required").GetBoolean());
+
+        // Only a role manager may mark a role; the maker cannot.
+        Assert.Equal(HttpStatusCode.Forbidden, (await a.Put($"/api/v1/core/roles/{t.MakerRoleId}/mfa-requirement", new { requiresMfa = true })).Status);
+        await TenantScenario.Ok(t.Admin.Put($"/api/v1/core/roles/{t.MakerRoleId}/mfa-requirement", new { requiresMfa = true }), HttpStatusCode.OK);
+        var roles = await t.Admin.Get("/api/v1/core/roles");
+        Assert.Contains(roles.Data.EnumerateArray(), r => r.GetProperty("id").GetInt64() == t.MakerRoleId && r.GetProperty("requiresMfa").GetBoolean());
+
+        // Holders are stopped on their very next request, except for account routes; holders of other roles are not affected.
+        Assert.Equal("MFA_ENROLLMENT_REQUIRED", (await a.Get("/api/v1/core/rules/definitions")).ErrorCode);
+        Assert.True((await a.Get("/api/v1/auth/mfa")).Data.GetProperty("required").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await other.Get("/api/v1/core/rules/definitions")).Status);
+
+        var setup = await a.Post("/api/v1/auth/mfa/setup", new { password = TenantScenario.NewPassword });
+        var secret = FromBase32(setup.Data.GetProperty("secret").GetString()!);
+        Assert.Equal(HttpStatusCode.OK, (await a.Post("/api/v1/auth/mfa/enable", new { code = Now(secret) })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await a.Get("/api/v1/core/rules/definitions")).Status);
+        // While the role requires it, it cannot be turned off.
+        var next = LandBase.Platform.Identity.Totp.Code(secret, LandBase.Platform.Identity.Totp.StepAt(DateTime.UtcNow) + 1);
+        Assert.Equal("MFA_REQUIRED_BY_ROLE", (await a.Post("/api/v1/auth/mfa/disable", new { password = TenantScenario.NewPassword, code = next })).ErrorCode);
+
+        await TenantScenario.Ok(t.Admin.Put($"/api/v1/core/roles/{t.MakerRoleId}/mfa-requirement", new { requiresMfa = false }), HttpStatusCode.OK);
+        Assert.False((await a.Get("/api/v1/auth/mfa")).Data.GetProperty("required").GetBoolean());
+    }
+
+    [SkippableFact]
     public async Task Two_step_sign_in_needs_a_fresh_code_and_can_be_reset_by_an_administrator()
     {
         Skip.IfNot(db.Available, Skip_);

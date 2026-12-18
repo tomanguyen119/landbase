@@ -16,7 +16,7 @@ public sealed record IssuedTokens(string AccessToken, DateTime AccessTokenExpire
 
 /// <summary>The validated identity behind an access token (read from the database on every request).</summary>
 public sealed record SessionPrincipal(long TenantId, long UserId, long SessionId, string UserType, bool IsTenantAdmin, bool MustChangePassword,
-    DateTime? StepUpUntil, long? CustomerId = null, long? PartnerId = null);
+    DateTime? StepUpUntil, long? CustomerId = null, long? PartnerId = null, bool MfaEnrollmentRequired = false);
 
 /// <summary>
 /// Login, refresh-token rotation with reuse detection, logout, step-up and password change (05 §1 L1, 06 §3.1).
@@ -196,7 +196,9 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         if (row is not { } s || s.UserId != userId || s.Status != "ACTIVE" || s.RefreshExpiresAt <= now || s.SessionStamp != stamp) return null;
         var u = await lookup.Connection.QueryFirstOrDefaultAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @userId", new { userId });
         if (u is null || u.TenantId != tenantId || u.SecurityStamp != stamp || !UsableUser(u, now)) return null;
-        return new SessionPrincipal(u.TenantId, u.Id, sessionId, u.UserType, u.IsTenantAdmin, u.MustChangePassword, s.StepUpUntil, u.CustomerId, u.PartnerId);
+        var mfaRequired = !u.MfaEnabled && await MfaRequiredByRoleAsync(u.TenantId, u.Id);
+        return new SessionPrincipal(u.TenantId, u.Id, sessionId, u.UserType, u.IsTenantAdmin, u.MustChangePassword, s.StepUpUntil, u.CustomerId, u.PartnerId,
+            mfaRequired);
     }
 
     /// <summary>Re-authentication for sensitive permissions (05 §5.3). Wrong passwords count towards the lockout.</summary>
@@ -338,6 +340,22 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         }, ct: ct);
     }
 
+    /// <summary>
+    /// Whether one of the user's active role assignments is for a role marked "requires two-step sign-in" (ADR-058). Which roles is the
+    /// tenant administrator's decision (BQ-158); nothing is required by default.
+    /// </summary>
+    public async Task<bool> MfaRequiredByRoleAsync(long tenantId, long userId)
+    {
+        await using var db = sessions.Open(new DataContext { TenantId = tenantId, UserId = userId, CorrelationId = "auth" });
+        return await db.Connection.ExecuteScalarAsync<bool>("""
+            SELECT CAST(CASE WHEN EXISTS (
+                SELECT 1 FROM core.RoleAssignment ra JOIN core.Role r ON r.Id = ra.RoleId
+                WHERE ra.UserId = @userId AND ra.Status = 'ACTIVE' AND ra.IsDeleted = 0 AND r.IsDeleted = 0 AND r.RequiresMfa = 1
+                  AND (ra.ValidFrom IS NULL OR ra.ValidFrom <= CAST(SYSUTCDATETIME() AS date))
+                  AND (ra.ValidTo IS NULL OR ra.ValidTo >= CAST(SYSUTCDATETIME() AS date))) THEN 1 ELSE 0 END AS bit);
+            """, new { userId });
+    }
+
     private const string MfaPurpose = "core.mfa.totp";
     private byte[] MfaSecret(UserRow u) => Convert.FromBase64String(protector.Decrypt(u.MfaSecretEnc!, MfaPurpose));
 
@@ -444,6 +462,8 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         var u = await db.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { p.UserId });
         await CheckPasswordAsync(db, u, password, "MFA_DISABLE_FAILED", ct);
         if (!u.MfaEnabled) throw new ConflictException("Xác thực hai bước chưa bật.", "MFA_NOT_ENABLED");
+        if (await MfaRequiredByRoleAsync(p.TenantId, p.UserId))
+            throw new BusinessRuleException("MFA_REQUIRED_BY_ROLE", "Vai trò của bạn bắt buộc xác thực hai bước; không thể tắt.");
         if (Totp.Verify(MfaSecret(u), code, now, u.MfaLastStep) is null)
         {
             await RegisterFailureAsync(db, u, "MFA_FAILED", ct);

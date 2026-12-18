@@ -10,7 +10,7 @@ public sealed record LegalEntityDto(long Id, string LegalEntityCode, string Lega
 /// <summary>A legal entity the signed-in user belongs to (06 §3.2 GET /core/me/legal-entities – the context switcher).</summary>
 public sealed record MyLegalEntityDto(long Id, string LegalEntityCode, string LegalName, string? ShortName, bool IsDefault);
 public sealed record CreateRoleRequest(string Code, string Name, string? Description, IReadOnlyList<string> Permissions);
-public sealed record RoleDto(long Id, string RoleCode, string RoleName, string? Description, IReadOnlyList<string> Permissions);
+public sealed record RoleDto(long Id, string RoleCode, string RoleName, string? Description, IReadOnlyList<string> Permissions, bool RequiresMfa = false);
 public sealed record PermissionDto(string PermissionCode, string ModuleCode, string Risk, bool RequiresStepUp, string AllowedUserTypes, bool HumanOnly,
     string? Description);
 public sealed record AssignRoleRequest(long RoleId, string ScopeJson, DateOnly? ValidFrom, DateOnly? ValidTo);
@@ -80,14 +80,29 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
     public async Task<IReadOnlyList<RoleDto>> ListRolesAsync()
     {
         permissions.Ensure(PlatformPermissions.RoleView);
-        var rows = await QueryAsync<(long Id, string RoleCode, string RoleName, string? Description, string? PermissionCode)>("""
-            SELECT r.Id, r.RoleCode, r.RoleName, r.Description, p.PermissionCode
+        var rows = await QueryAsync<(long Id, string RoleCode, string RoleName, string? Description, bool RequiresMfa, string? PermissionCode)>("""
+            SELECT r.Id, r.RoleCode, r.RoleName, r.Description, r.RequiresMfa, p.PermissionCode
             FROM core.Role r LEFT JOIN core.RolePermission rp ON rp.RoleId = r.Id LEFT JOIN core.Permission p ON p.Id = rp.PermissionId
             WHERE r.IsDeleted = 0 ORDER BY r.RoleCode, p.PermissionCode;
             """);
-        return rows.GroupBy(r => (r.Id, r.RoleCode, r.RoleName, r.Description))
+        return rows.GroupBy(r => (r.Id, r.RoleCode, r.RoleName, r.Description, r.RequiresMfa))
             .Select(g => new RoleDto(g.Key.Id, g.Key.RoleCode, g.Key.RoleName, g.Key.Description,
-                g.Where(x => x.PermissionCode is not null).Select(x => x.PermissionCode!).ToList())).ToList();
+                g.Where(x => x.PermissionCode is not null).Select(x => x.PermissionCode!).ToList(), g.Key.RequiresMfa)).ToList();
+    }
+
+    /// <summary>ADR-058: whether holders of the role must use two-step sign-in. Audited; takes effect on their next request.</summary>
+    public async Task SetRoleMfaRequirementAsync(long id, bool requiresMfa, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.RoleManage);
+        await Db.InTransactionAsync(async () =>
+        {
+            var before = await FirstAsync<bool?>("SELECT RequiresMfa FROM core.Role WITH (UPDLOCK) WHERE Id = @id AND IsDeleted = 0", new { id })
+                ?? throw new NotFoundException("Vai trò", id);
+            if (before == requiresMfa) return;
+            await ExecAsync("UPDATE core.Role SET RequiresMfa = @requiresMfa, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @id;",
+                new { id, requiresMfa, me.UserId });
+            await audit.WriteAsync("MFA_REQUIREMENT_CHANGED", "core.Role", id, new { RequiresMfa = before }, new { RequiresMfa = requiresMfa }, null, ct);
+        }, ct: ct);
     }
 
     public async Task<long> CreateRoleAsync(CreateRoleRequest req, CancellationToken ct = default)

@@ -160,6 +160,7 @@ CREATE TABLE [core].[Role] (
     [RoleName] nvarchar(255) NOT NULL,
     [Description] nvarchar(500) NULL,
     [IsSystem] bit NOT NULL CONSTRAINT [DF_core_Role_IsSystem] DEFAULT (0),
+    [RequiresMfa] bit NOT NULL CONSTRAINT [DF_core_Role_RequiresMfa] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_Role_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,

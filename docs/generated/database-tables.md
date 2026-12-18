@@ -174,6 +174,7 @@ Vai trò. RLS: tenant.
 | RoleName | nvarchar(255) |  |  |  |
 | Description | nvarchar(500) | ✓ |  |  |
 | IsSystem | bit |  | 0 |  |
+| RequiresMfa | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

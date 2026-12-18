@@ -948,3 +948,15 @@ dồn thư cũ), tối đa 500/lần. Mỗi dòng được "giữ chỗ" bằng 
 sạch ⇒ `ScanStatus = CLEAN`. Chưa cấu hình ⇒ giữ hành vi cũ `NOT_SCANNED` (hiển thị rõ, không bao giờ báo sạch). Không đổi schema (enum đã có CLEAN).
 
 **Hệ quả.** Chưa quét lại định kỳ các tệp đã lưu khi cơ sở chữ ký cập nhật; tệp cũ NOT_SCANNED vẫn giữ nguyên trạng thái. Đảo ngược được (bỏ cấu hình).
+
+## ADR-058 – Bắt buộc xác thực hai bước theo vai trò (Phase 3 sprint 60)
+
+**Bối cảnh.** BQ-158 chưa trả lời *vai trò nào* phải dùng 2FA. Không tự giả định quy tắc ⇒ cung cấp công cụ, mặc định không bắt buộc ai.
+
+**Quyết định.** Cột mới `core.Role.RequiresMfa` (mặc định 0; baseline V002 sinh lại, không tạo bảng). `PUT /core/roles/{id}/mfa-requirement`
+(quyền `core.role.manage` – CRITICAL, cần xác thực lại; audit `MFA_REQUIREMENT_CHANGED`). Mỗi request, khi người dùng chưa bật 2FA mà đang giữ
+một phân quyền ACTIVE (trong hiệu lực) của vai trò bắt buộc ⇒ mọi API ngoài `/auth/*` và `/security/*` trả 403 `MFA_ENROLLMENT_REQUIRED` (giống
+cơ chế bắt đổi mật khẩu); có hiệu lực ngay request kế tiếp. Không cho tự tắt 2FA khi vai trò còn bắt buộc (`MFA_REQUIRED_BY_ROLE`). `GET /auth/mfa`
+trả thêm `required`. Web: nhận lỗi đó ⇒ chuyển tới trang Bảo mật của đúng cổng (không lặp); trang Vai trò có ô "Bắt buộc 2FA".
+
+**Hệ quả.** Thêm một truy vấn nhỏ mỗi request với người chưa bật 2FA. Quản trị viên đặt lại 2FA ⇒ người dùng bị yêu cầu bật lại ngay. Đảo ngược được (bỏ cột).

@@ -92,7 +92,7 @@ export const modules = [
         cols: ['UserId id >core.AppUser', 'LegalEntityId id >core.LegalEntity', 'IsDefault bit=0'], uniques: [['UserId', 'LegalEntityId']] },
 
       { name: 'Role', kind: 'ten', desc: 'Vai trò',
-        cols: ['RoleCode code', 'RoleName name', 'Description str500?', 'IsSystem bit=0'], uniques: [['TenantId', 'RoleCode']] },
+        cols: ['RoleCode code', 'RoleName name', 'Description str500?', 'IsSystem bit=0', 'RequiresMfa bit=0'], uniques: [['TenantId', 'RoleCode']] },
 
       { name: 'Permission', kind: 'sys', desc: 'Danh mục quyền {schema}.{resource}.{action} – do module đăng ký (05 §7)',
         cols: ['PermissionCode str150', 'ModuleCode code', 'Risk enum(NORMAL,SENSITIVE,CRITICAL)=\'NORMAL\'', 'RequiresStepUp bit=0',

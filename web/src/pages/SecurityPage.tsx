@@ -13,7 +13,7 @@ export const groupSecret = (s: string) => s.replace(/(.{4})/g, '$1 ').trim();
 export function SecurityPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const status = useQuery({ queryKey: ['auth', 'mfa'], queryFn: ({ signal }) => http.get<{ enabled: boolean; recoveryCodesLeft: number }>('/auth/mfa', undefined, signal) });
+  const status = useQuery({ queryKey: ['auth', 'mfa'], queryFn: ({ signal }) => http.get<{ enabled: boolean; recoveryCodesLeft: number; required?: boolean }>('/auth/mfa', undefined, signal) });
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [setup, setSetup] = useState<MfaSetup | null>(null);
@@ -37,6 +37,9 @@ export function SecurityPage() {
     <>
       <PageHeader title={t('auth.security')} />
       <Card title={t('mfa.title')}>
+        {status.data?.required && !on && (
+          <p role="alert" className="mb-2 rounded-md border border-warning bg-surface-2 p-2 text-sm">{t('mfa.requiredByRole')}</p>
+        )}
         <p className="text-sm">{on ? t('mfa.on') : t('mfa.off')}</p>
         {done && <p role="status" className="mt-2 rounded bg-success-soft p-2 text-sm">{done}</p>}
         {codes && (
