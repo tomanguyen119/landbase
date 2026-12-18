@@ -17,12 +17,13 @@ export function PropertyStatusStrip({ statuses, compact }: { statuses: PropertyS
         const Icon = dimensionIcon[d];
         const name = data?.dimensions.find((x) => x.code === d)?.name ?? d;
         return (
-          <div key={d} className="flex items-center justify-between gap-2 rounded-md border border-line px-3 py-2">
+          <div key={d} className={compact ? 'flex items-center justify-between gap-2 rounded-md border border-line px-3 py-2'
+            : 'flex min-w-0 flex-col items-start gap-1.5 rounded-md border border-line px-3 py-2'}>
             <dt className="flex items-center gap-2 text-sm text-ink-muted">
               <Icon className="h-4 w-4 shrink-0" aria-hidden />
               {name}
             </dt>
-            <dd>
+            <dd className="max-w-full">
               <StatusBadge dimension={d} code={statusOf(statuses, d)} />
             </dd>
           </div>

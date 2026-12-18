@@ -106,6 +106,17 @@ public sealed partial class SalesTests
         await userAdmin.StepUp(TenantScenario.NewPassword);
         Assert.Equal("VALIDATION_ERROR", (await userAdmin.Post("/api/v1/core/portal-users", vendorUser with { partnerId = 999_999_999L })).ErrorCode);
         await TenantScenario.Ok(userAdmin.Post("/api/v1/core/portal-users", vendorUser), Created);
+        // the tenant administrator administers every legal entity of the tenant without being a member of one: the supplier is looked up in the
+        // legal entity of the request (row-level security of that legal entity), never across legal entities or tenants
+        var le2 = (await t.Admin.Post("/api/v1/core/legal-entities", new { code = "LE2P", legalName = "Công ty dự án 2", entityType = "PROJECT_COMPANY" })).Id;
+        var adminVendor = vendorUser with { userName = "ncc.thep2", email = "ncc.thep2@example.test" };
+        Assert.Equal("VALIDATION_ERROR", (await t.Admin.Post("/api/v1/core/portal-users", adminVendor with { legalEntityIds = new[] { le2 } })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await t.Admin.Post("/api/v1/core/portal-users", adminVendor with { partnerId = 999_999_999L })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await t.Admin.Post("/api/v1/core/portal-users", adminVendor with { legalEntityIds = new[] { t.LegalEntityId, le2 } })).ErrorCode);
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/portal-users", adminVendor), Created);
+        // a user administrator who is not tenant administrator links only suppliers of its working legal entity
+        Assert.Equal("VALIDATION_ERROR", (await userAdmin.Post("/api/v1/core/portal-users", adminVendor with { userName = "ncc.thep3",
+            email = "ncc.thep3@example.test", legalEntityIds = new[] { le2 } })).ErrorCode);
         var ncc = await t.SignInAsync(Api, "ncc.thep");
         var vOrders = (await TenantScenario.Ok(ncc.Get("/api/v1/vendor/me/orders"), Ok)).Data;
         Assert.Equal(po.Id, Assert.Single(vOrders.EnumerateArray()).GetProperty("id").GetInt64());

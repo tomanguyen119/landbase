@@ -27,6 +27,20 @@ internal sealed record ConsentPolicy(string PolicyVersion, IReadOnlyList<Consent
         return new ConsentPolicy(version, purposes, rule);
     }
 
+    /// <summary>Code → name of the approved purposes, or null when the rule has no approved version (display only, never a decision).</summary>
+    public static async Task<IReadOnlyDictionary<string, string>?> TryNamesAsync(IBusinessRules rules, long legalEntityId, DateOnly date, CancellationToken ct)
+    {
+        var rule = await rules.ResolveAsync(CrmRules.ConsentPurposes, new RuleScope(legalEntityId), date, ct);
+        if (rule is null) return null;
+        using var doc = JsonDocument.Parse(rule.ValueJson);
+        var names = new Dictionary<string, string>();
+        if (doc.RootElement.TryGetProperty("purposes", out var purposes) && purposes.ValueKind == JsonValueKind.Array)
+            foreach (var p in purposes.EnumerateArray())
+                if (p.TryGetProperty("code", out var c) && c.GetString() is { } code && p.TryGetProperty("name", out var n) && n.GetString() is { Length: > 0 } name)
+                    names[code] = name;
+        return names;
+    }
+
     public ConsentPurpose Purpose(string code, string field) =>
         Purposes.FirstOrDefault(p => p.Code == code)
         ?? throw ValidationException.For(field, $"Mục đích '{code}' không có trong {CrmRules.ConsentPurposes} đã duyệt.");

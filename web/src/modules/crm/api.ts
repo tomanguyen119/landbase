@@ -18,7 +18,7 @@ export type Customer = {
   rowVersion: string;
 };
 export type Consent = {
-  id: number; purposeCode: string; policyVersion: string; granted: boolean; channel: string; evidenceDocumentId: number | null; grantedAt: string;
+  id: number; purposeCode: string; purposeName?: string | null; policyVersion: string; granted: boolean; channel: string; evidenceDocumentId: number | null; grantedAt: string;
   withdrawnAt: string | null; withdrawnChannel: string | null;
 };
 export type ConsentInput = { purposeCode: string; policyVersion: string; granted: boolean; channel: string };

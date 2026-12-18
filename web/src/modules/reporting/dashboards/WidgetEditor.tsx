@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../../design-system';
+import { Button, cx, dialogOverlayCls } from '../../../design-system';
 import { filterValue, type Agg, type Dataset, type FilterOp, type Measure, type SavedReport, type StudioQuery } from '../studio';
 import { WIDGET_TYPES, type DashFilter, type Visual, type WidgetInput, type WidgetType } from './api';
 import { PreviewWidget } from './widgets';
@@ -92,7 +92,7 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
   const dateCols = ds?.columns.filter((c) => c.type === 'DATE' && !c.customEntity) ?? [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/40 p-4">
+    <div className={cx(dialogOverlayCls, 'items-start')}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={initial ? t('dashboards.editWidget') : t('dashboards.addWidget')}
         className="w-full max-w-5xl rounded-lg border border-line bg-surface shadow-xl">
         <header className="flex items-center justify-between border-b border-line px-4 py-2.5">

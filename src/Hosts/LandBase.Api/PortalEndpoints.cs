@@ -7,6 +7,7 @@ using LandBase.Modules.Handover;
 using LandBase.Modules.Procurement;
 using LandBase.Modules.Procurement.Contracts;
 using LandBase.Modules.Sales;
+using LandBase.Platform.Abstractions;
 using LandBase.Platform.Identity;
 using LandBase.SharedKernel;
 
@@ -22,7 +23,7 @@ internal static class PortalEndpoints
     public static void Map(WebApplication app)
     {
         app.MapPost("/api/v1/core/portal-users", async (CreatePortalUserRequest body, HttpContext http, UserAdministration users, ICustomerDirectory customers,
-            IAgencyDirectory agencies, ISupplierDirectory suppliers) =>
+            IAgencyDirectory agencies, ISupplierDirectory suppliers, ICurrentUser me, IServiceScopeFactory scopes) =>
         {
             var les = (body.LegalEntityIds ?? []).Distinct().ToList();
             if (string.Equals(body.UserType, "CUSTOMER", StringComparison.OrdinalIgnoreCase) && body.CustomerId is { } customerId)
@@ -34,9 +35,10 @@ internal static class PortalEndpoints
                 throw ValidationException.For("partnerId", "Đối tác đại lý không tồn tại hoặc chưa hoạt động.");
             if (string.Equals(body.UserType, "VENDOR", StringComparison.OrdinalIgnoreCase) && body.PartnerId is { } supplierId)
             {
-                var s = await suppliers.GetAsync(supplierId, http.RequestAborted);
+                if (les.Count != 1) throw ValidationException.For("legalEntityIds", "Tài khoản nhà cung cấp chỉ gắn với pháp nhân của nhà cung cấp đó.");
+                var s = await SupplierInLegalEntityAsync(les[0], supplierId, suppliers, me, scopes, http);
                 if (s is null || s.Status != "ACTIVE") throw ValidationException.For("partnerId", "Nhà cung cấp không tồn tại hoặc đang bị chặn.");
-                if (les.Count != 1 || les[0] != s.LegalEntityId)
+                if (les[0] != s.LegalEntityId)
                     throw ValidationException.For("legalEntityIds", "Tài khoản nhà cung cấp chỉ gắn với pháp nhân của nhà cung cấp đó.");
             }
             var id = await users.CreatePortalUserAsync(body with { LegalEntityIds = les }, http.RequestAborted);
@@ -104,5 +106,20 @@ internal static class PortalEndpoints
             var r = await s.SubmitInvoiceAsync(input, f is null ? null : new VendorInvoiceFile(f.FileName, f.Length, f.OpenReadStream()), http.RequestAborted);
             return Envelope.Created(http, "/api/v1/vendor/me/invoices", r);
         }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(docOptions.MaxFileBytes + 1024 * 1024));
+    }
+
+    /// <summary>
+    /// Suppliers are legal-entity data (RLS). A user administrator links a supplier of its working legal entity; the tenant administrator administers
+    /// every legal entity of the tenant without being a member of one, so the supplier is read in a data context of exactly the legal entity of the
+    /// request (tenant RLS still applies; never several legal entities, never the system bypass).
+    /// </summary>
+    private static async Task<SupplierInfo?> SupplierInLegalEntityAsync(long legalEntityId, long supplierId, ISupplierDirectory suppliers, ICurrentUser me,
+        IServiceScopeFactory scopes, HttpContext http)
+    {
+        if (!me.IsTenantAdmin || me.LegalEntityIds.Contains(legalEntityId)) return await suppliers.GetAsync(supplierId, http.RequestAborted);
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ScopedDataContextAccessor>()
+            .Set(DataContext.ForUser(me.TenantId, me.UserId, [legalEntityId], http.TraceIdentifier));
+        return await scope.ServiceProvider.GetRequiredService<ISupplierDirectory>().GetAsync(supplierId, http.RequestAborted);
     }
 }

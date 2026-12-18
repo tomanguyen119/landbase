@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
-import { CmStatus, LineTable } from '../../../domain-ui/CommissionLines';
+import { CmStatus, LineTable, unitLabel } from '../../../domain-ui/CommissionLines';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import { businessToday, inputCls } from './shared';
@@ -71,7 +71,8 @@ function PoliciesTab() {
             {q.data.map((p) => (
               <tr key={p.id} className="border-t border-line">
                 <td><button type="button" className="font-mono text-primary hover:underline" onClick={() => setOpen(p)}>{p.policyCode}</button></td>
-                <td>{p.policyName}</td><td>v{p.versionNo}</td><td>{formatDate(p.effectiveFrom)} – {p.effectiveTo ? formatDate(p.effectiveTo) : '…'}</td>
+                <td>{p.policyName}</td><td>v{p.versionNo}</td><td className="whitespace-nowrap">{p.effectiveTo ? `${formatDate(p.effectiveFrom)} – ${formatDate(p.effectiveTo)}`
+                  : t('commission.policy.openEnded', { from: formatDate(p.effectiveFrom) })}</td>
                 <td>{p.priority}</td><td><CmStatus status={p.status} t={t} /></td>
                 <td className="flex gap-1 py-1">
                   {manage && p.status === 'DRAFT' && <Button onClick={() => act.mutate({ id: p.id, action: 'submit', rowVersion: p.rowVersion })}>{t('commission.submit')}</Button>}
@@ -250,7 +251,7 @@ function StatementDialog({ id, onClose }: { id: number; onClose: () => void }) {
               <tbody>
                 {s.units.map((u, i) => (
                   <tr key={i} className="border-t border-line">
-                    <td className="font-mono">{u.transactionNo ?? t('commission.statement.noUnit')}</td><td>{u.propertyId ? `#${u.propertyId}` : '–'}</td>
+                    <td className="font-mono">{u.transactionNo ?? t('commission.statement.noUnit')}</td><td className="whitespace-nowrap">{unitLabel(u)}</td>
                     <td>{u.lines}</td><td className="text-right">{formatVnd(u.amount)}</td>
                   </tr>
                 ))}

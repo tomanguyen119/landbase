@@ -159,8 +159,12 @@ internal static class CoreEndpoints
 
         core.MapGet("/users", async (HttpContext http, UserAdministration u) => Envelope.Ok(http, await u.ListAsync()));
         // Colleague lookup (name only) for any internal user, e.g. to choose the delegate of one's approvals.
-        core.MapGet("/user-directory", async (string? q, HttpContext http, UserDirectory d) =>
-            Envelope.Ok(http, (await d.SearchInternalAsync(q, http.RequestAborted)).Select(u => new { u.Id, u.UserName, u.FullName })));
+        // ?ids=1,2 returns the names of saved choices (internal users only, at most 50).
+        core.MapGet("/user-directory", async (string? q, string? ids, HttpContext http, UserDirectory d) =>
+            Envelope.Ok(http, (ids is null ? await d.SearchInternalAsync(q, http.RequestAborted)
+                    : await d.NamesInternalAsync(ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(x => long.TryParse(x, out var v) ? v : 0).ToArray(), http.RequestAborted))
+                .Select(u => new { u.Id, u.UserName, u.FullName })));
         core.MapPost("/users", async (CreateUserRequest body, HttpContext http, UserAdministration u) =>
         {
             var id = await u.CreateAsync(body, http.RequestAborted);
