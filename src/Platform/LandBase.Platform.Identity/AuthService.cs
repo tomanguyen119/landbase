@@ -201,6 +201,39 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
             mfaRequired);
     }
 
+    private static readonly byte[] DummyKeyHash = new byte[32];
+
+    /// <summary>
+    /// ADR-069: the identity behind a partner API key (X-Api-Key). Null when the key is malformed, unknown, revoked or expired, or its service account
+    /// is locked, inactive or deleted, or the tenant is not active. The principal is the client's SYSTEM service account: no session (SessionId 0), never
+    /// a step-up (so step-up permissions stay closed) and no two-step sign-in requirement. LastUsedAt is written at most once every 5 minutes.
+    /// </summary>
+    public async Task<SessionPrincipal?> ValidateApiKeyAsync(string? presented, CancellationToken ct = default)
+    {
+        if (ApiKeyFormat.Parse(presented) is not { } k) return null;
+        var now = clock.UtcNow;
+        await using var lookup = sessions.Open(new DataContext());
+        var row = await lookup.Connection.QueryFirstOrDefaultAsync<(long Id, long TenantId, long ServiceUserId, byte[] KeyHash, string Status, DateTime? ExpiresAt,
+            DateTime? LastUsedAt, string UserType, bool IsLocked, string UserStatus, bool UserDeleted, DateTime? LockoutEndAt, string TenantStatus)?>("""
+            SELECT ac.Id, ac.TenantId, ac.ServiceUserId, ac.KeyHash, ac.Status, ac.ExpiresAt, ac.LastUsedAt,
+                   u.UserType, u.IsLocked, u.Status AS UserStatus, u.IsDeleted AS UserDeleted, u.LockoutEndAt, t.Status AS TenantStatus
+            FROM core.ApiClient ac
+            JOIN core.AppUser u ON u.Id = ac.ServiceUserId AND u.TenantId = ac.TenantId
+            JOIN core.Tenant t ON t.Id = ac.TenantId
+            WHERE ac.KeyPrefix = @Prefix AND ac.IsDeleted = 0;
+            """, new { k.Prefix });
+        var match = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(ApiKeyFormat.Hash(k.Secret), row?.KeyHash ?? DummyKeyHash);
+        if (row is not { } r || !match) return null;
+        if (r.Status != "ACTIVE" || r.ExpiresAt <= now || r.UserType != "SYSTEM" || r.IsLocked || r.UserStatus != "ACTIVE" || r.UserDeleted
+            || r.LockoutEndAt > now || r.TenantStatus != "ACTIVE")
+            return null;
+        if (r.LastUsedAt is null || r.LastUsedAt < now.AddMinutes(-5))
+            await lookup.Connection.ExecuteAsync("""
+                UPDATE core.ApiClient SET LastUsedAt = @now WHERE Id = @Id AND (LastUsedAt IS NULL OR LastUsedAt < @threshold);
+                """, new { r.Id, now, threshold = now.AddMinutes(-5) });
+        return new SessionPrincipal(r.TenantId, r.ServiceUserId, 0, "SYSTEM", false, false, null);
+    }
+
     /// <summary>Re-authentication for sensitive permissions (05 §5.3). Wrong passwords count towards the lockout.</summary>
     public async Task<DateTime> StepUpAsync(SessionPrincipal p, string password, CancellationToken ct = default)
     {

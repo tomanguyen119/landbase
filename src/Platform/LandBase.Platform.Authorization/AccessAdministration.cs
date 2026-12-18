@@ -221,7 +221,9 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
         return await Db.InTransactionAsync(async () =>
         {
             var userType = await users.GetUserTypeAsync(userId, ct) ?? throw new NotFoundException("Người dùng", userId);
-            if (userType != "INTERNAL") throw ValidationException.For("userId", "Chỉ gán vai trò nội bộ cho người dùng nội bộ.");
+            // SYSTEM = the service account of a partner API key (ADR-069): it gets roles like a person, but human-only and step-up permissions
+            // stay closed to it (PermissionChecker), so a key can never approve anything.
+            if (userType is not ("INTERNAL" or "SYSTEM")) throw ValidationException.For("userId", "Chỉ gán vai trò nội bộ cho người dùng nội bộ hoặc tài khoản dịch vụ của khoá API.");
             var role = await FirstAsync<(long Id, string RoleCode)?>("SELECT Id, RoleCode FROM core.Role WHERE Id = @RoleId AND IsDeleted = 0",
                 new { req.RoleId }) ?? throw new NotFoundException("Vai trò", req.RoleId);
             if (scope.LegalEntityIds is { } les)

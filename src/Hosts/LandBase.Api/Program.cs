@@ -44,6 +44,8 @@ var docOptions = builder.Configuration.GetSection(DocumentOptions.Section).Get<D
 var piiOptions = builder.Configuration.GetSection(PiiOptions.Section).Get<PiiOptions>() ?? new PiiOptions();
 var authPerMinute = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 10);
 var publicSharePerMinute = builder.Configuration.GetValue("RateLimit:PublicSharePerMinute", 30);
+// Partner API keys (ADR-069): requests per minute per key (partitioned by the key prefix); requests without X-Api-Key are not limited here.
+var apiKeyPerMinute = builder.Configuration.GetValue("ApiKeys:PermitPerMinute", 600);
 
 builder.Services.AddLandBaseData(dbOptions);
 builder.Services.AddSingleton<IClock, SystemClock>();
@@ -106,6 +108,11 @@ builder.Services.AddRateLimiter(o =>
     // Anonymous document share links (ADR-070): per client IP, so guessing tokens or hammering a link is throttled.
     o.AddPolicy("public-share", http => RateLimitPartition.GetFixedWindowLimiter("share:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = publicSharePerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+        http.Request.Headers.TryGetValue(ApiKeyFormat.HeaderName, out var key)
+            ? RateLimitPartition.GetFixedWindowLimiter("key:" + (ApiKeyFormat.PrefixOf(key.ToString()) ?? "malformed"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = apiKeyPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter("none"));
     o.OnRejected = async (ctx, ct) =>
     {
         ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;

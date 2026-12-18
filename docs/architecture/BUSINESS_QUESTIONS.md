@@ -204,6 +204,7 @@
 | BQ-165 | **Dữ liệu cá nhân nhân viên** (CCCD, ngày sinh, địa chỉ, tài khoản ngân hàng): có lưu không, ai được xem, lưu bao lâu (Nghị định 13/2023)? | Không lưu (ADR-074) | Nhân sự + Pháp chế | Cao |
 | BQ-166 | **Duyệt theo trưởng phòng / quản lý trực tiếp**: khi trưởng phòng tự trình hoặc phòng không có trưởng, có chuyển lên trưởng phòng cấp trên không; người thuộc nhiều phòng / pháp nhân thì lấy phòng nào; nhân viên nghỉ việc có tự khoá tài khoản và chuyển việc duyệt đang chờ không? | Không chuyển lên cấp trên (WF_NO_APPROVER); mỗi người một phòng; nghỉ việc không tự khoá – quản trị dùng chức năng chuyển người duyệt (ADR-068, ADR-074) | Nhân sự + Ban điều hành | Trung bình |
 | BQ-167 | **Báo cáo tự thiết kế (BI)**: lead chưa gắn dự án có hiện cho người có phạm vi theo pháp nhân / danh sách dự án không (CRM đang hiện, bảng điều hành thì không); có cần chia sẻ báo cáo cho người / vai trò cụ thể không; xuất CSV có cần xác thực lại hoặc chỉ cấp quản lý trở lên? | Theo quy tắc bảng điều hành (không hiện); chia sẻ = mọi người có quyền xem bộ dữ liệu; xuất CSV cần quyền riêng rpt.report.export, có ghi audit (ADR-073) | Ban điều hành + CNTT | Trung bình |
+| BQ-168 | **Khoá API đối tác**: có giới hạn theo IP nguồn không; thời hạn tối đa / mặc định của khoá và nhắc trước khi hết hạn; khi thu hồi khoá có gỡ luôn vai trò của tài khoản dịch vụ không? | Không giới hạn IP; thời hạn tuỳ chọn; thu hồi = khoá bị vô hiệu + tài khoản dịch vụ bị khoá, vai trò giữ nguyên (ADR-069) | CNTT + Bảo mật | Trung bình |
 
 
 ## Quyết định đã nhận (18/12/2026)

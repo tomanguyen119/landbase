@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 142 bảng · 763 khóa ngoại · 529 unique/index · 595 CHECK · 133 bảng có RLS
+**Tổng quan:** 143 bảng · 767 khóa ngoại · 531 unique/index · 596 CHECK · 133 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -92,6 +92,31 @@ Phiên đăng nhập: refresh token xoay vòng (lưu băm), phát hiện dùng l
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (RefreshTokenHash)
+
+### `core.ApiClient` <sub>ten</sub>
+Khoá API cho hệ thống đối tác: gắn với một tài khoản dịch vụ (UserType SYSTEM), chỉ lưu băm SHA-256 của phần bí mật. RLS: miễn trừ – Khoá API được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (ADR-069).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ServiceUserId | bigint |  |  | → `core.AppUser` |
+| ClientName | nvarchar(150) |  |  |  |
+| KeyPrefix | nvarchar(20) |  |  |  |
+| KeyHash | varbinary(32) |  |  |  |
+| ExpiresAt | datetime2(3) | ✓ |  |  |
+| LastUsedAt | datetime2(3) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · REVOKED |
+| RevokedAt | datetime2(3) | ✓ |  |  |
+| RevokedBy | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (KeyPrefix); (ServiceUserId)
 
 ### `core.LegalEntity` <sub>ten</sub>
 Pháp nhân (thay core.Company của ConBase). RLS: tenant.

@@ -14,6 +14,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddSingleton<AuthService>();
         services.AddSingleton<TenantBootstrapper>();
         services.AddScoped<UserAdministration>();
+        services.AddScoped<ApiClientAdministration>();
         return services.AddLandBaseUserDirectory();
     }
 

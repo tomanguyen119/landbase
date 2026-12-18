@@ -11,6 +11,7 @@ namespace LandBase.Api;
 /// <summary>
 /// Builds the request's security context after JWT validation (05 §1 L1–L3):
 /// 1. the token's session is checked in the database (revoked / expired / security stamp changed / user locked ⇒ 401);
+///    or, instead of a token, a partner API key in X-Api-Key (ADR-069) is checked (unknown / revoked / expired / account locked ⇒ 401);
 /// 2. user-type gate: internal API only for INTERNAL users, portal routes only for their user type (USER_TYPE_FORBIDDEN);
 /// 3. a user who must change the password can only reach /auth and /security (PASSWORD_CHANGE_REQUIRED);
 /// 4. working legal entities from X-Legal-Entity-Id ∩ memberships (LEGAL_ENTITY_FORBIDDEN / LEGAL_ENTITY_REQUIRED);
@@ -26,17 +27,29 @@ internal sealed class RequestContextMiddleware(RequestDelegate next)
         if (endpoint is null) { await next(http); return; }
         var anonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
 
-        if (http.User.Identity?.IsAuthenticated != true)
+        var path = http.Request.Path.Value ?? "";
+        var isAccountRoute = path.StartsWith("/api/v1/auth", StringComparison.OrdinalIgnoreCase)
+                             || path.StartsWith("/api/v1/security", StringComparison.OrdinalIgnoreCase);
+        SessionPrincipal principal;
+        if (http.Request.Headers.ContainsKey(ApiKeyFormat.HeaderName))
+        {
+            // Partner API key (ADR-069). Exactly one credential per request: a bearer token and a key together is refused (400).
+            if (http.Request.Headers.ContainsKey("Authorization"))
+                throw new PayloadRejectedException("AUTH_AMBIGUOUS_CREDENTIALS", "Chỉ dùng một loại xác thực: Authorization hoặc X-Api-Key, không dùng cả hai.",
+                    StatusCodes.Status400BadRequest);
+            principal = await auth.ValidateApiKeyAsync(http.Request.Headers[ApiKeyFormat.HeaderName].ToString(), http.RequestAborted)
+                        ?? throw new UnauthorizedException("Khoá API không hợp lệ, đã bị thu hồi hoặc đã hết hạn.");
+            // Keys reach the internal API only: never sign-in / account / security routes, never the external portals.
+            if (isAccountRoute || PortalUserType(path) is not null)
+                throw new AccessDeniedException("API_KEY_ROUTE_FORBIDDEN", "Khoá API không được dùng cho chức năng này.");
+        }
+        else if (http.User.Identity?.IsAuthenticated != true)
         {
             if (!anonymous) throw new UnauthorizedException();
             await next(http);
             return;
         }
-
-        var principal = await ValidateAsync(http, auth) ?? throw new UnauthorizedException();
-        var path = http.Request.Path.Value ?? "";
-        var isAccountRoute = path.StartsWith("/api/v1/auth", StringComparison.OrdinalIgnoreCase)
-                             || path.StartsWith("/api/v1/security", StringComparison.OrdinalIgnoreCase);
+        else principal = await ValidateAsync(http, auth) ?? throw new UnauthorizedException();
         GateUserType(path, isAccountRoute, principal.UserType);
         if (principal.MustChangePassword && !isAccountRoute)
             throw new AccessDeniedException("PASSWORD_CHANGE_REQUIRED", "Bạn phải đổi mật khẩu trước khi tiếp tục.");
@@ -85,13 +98,18 @@ internal sealed class RequestContextMiddleware(RequestDelegate next)
         return await auth.ValidateSessionAsync(tenantId.Value, userId.Value, sessionId.Value, stamp, http.RequestAborted);
     }
 
+    private static string? PortalUserType(string path) =>
+        path.StartsWith("/api/v1/agency", StringComparison.OrdinalIgnoreCase) ? "AGENCY"
+        : path.StartsWith("/api/v1/customer", StringComparison.OrdinalIgnoreCase) ? "CUSTOMER"
+        : path.StartsWith("/api/v1/vendor", StringComparison.OrdinalIgnoreCase) ? "VENDOR"
+        : null;
+
     private static void GateUserType(string path, bool isAccountRoute, string userType)
     {
         if (isAccountRoute) return;
-        var required = path.StartsWith("/api/v1/agency", StringComparison.OrdinalIgnoreCase) ? "AGENCY"
-            : path.StartsWith("/api/v1/customer", StringComparison.OrdinalIgnoreCase) ? "CUSTOMER"
-            : path.StartsWith("/api/v1/vendor", StringComparison.OrdinalIgnoreCase) ? "VENDOR"
-            : "INTERNAL";
+        var required = PortalUserType(path) ?? "INTERNAL";
+        // SYSTEM principals only come from partner API keys (sign-in refuses SYSTEM accounts): internal routes, permissions as granted (ADR-069).
+        if (userType == "SYSTEM" && required == "INTERNAL") return;
         if (userType != required) throw new AccessDeniedException("USER_TYPE_FORBIDDEN", "Loại tài khoản của bạn không được dùng chức năng này.");
     }
 }

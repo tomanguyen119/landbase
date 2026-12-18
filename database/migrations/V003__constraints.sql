@@ -21,6 +21,13 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_UserSession_1' A
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_UserSession_1' AND object_id = OBJECT_ID(N'core.UserSession')) CREATE NONCLUSTERED INDEX [IX_core_UserSession_1] ON [core].[UserSession] ([PreviousTokenHash]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_UserSession_2' AND object_id = OBJECT_ID(N'core.UserSession')) CREATE NONCLUSTERED INDEX [IX_core_UserSession_2] ON [core].[UserSession] ([UserId], [Status]);
 GO
+IF OBJECT_ID(N'core.FK_core_ApiClient_TenantId', N'F') IS NULL ALTER TABLE [core].[ApiClient] ADD CONSTRAINT [FK_core_ApiClient_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_ApiClient_ServiceUserId', N'F') IS NULL ALTER TABLE [core].[ApiClient] ADD CONSTRAINT [FK_core_ApiClient_ServiceUserId] FOREIGN KEY ([ServiceUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_ApiClient_CreatedBy', N'F') IS NULL ALTER TABLE [core].[ApiClient] ADD CONSTRAINT [FK_core_ApiClient_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_ApiClient_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[ApiClient] ADD CONSTRAINT [FK_core_ApiClient_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_ApiClient_1' AND object_id = OBJECT_ID(N'core.ApiClient')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_ApiClient_1] ON [core].[ApiClient] ([KeyPrefix]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_ApiClient_2' AND object_id = OBJECT_ID(N'core.ApiClient')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_ApiClient_2] ON [core].[ApiClient] ([ServiceUserId]) WHERE IsDeleted = 0;
+GO
 IF OBJECT_ID(N'core.FK_core_LegalEntity_TenantId', N'F') IS NULL ALTER TABLE [core].[LegalEntity] ADD CONSTRAINT [FK_core_LegalEntity_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'core.FK_core_LegalEntity_CreatedBy', N'F') IS NULL ALTER TABLE [core].[LegalEntity] ADD CONSTRAINT [FK_core_LegalEntity_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'core.FK_core_LegalEntity_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[LegalEntity] ADD CONSTRAINT [FK_core_LegalEntity_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);

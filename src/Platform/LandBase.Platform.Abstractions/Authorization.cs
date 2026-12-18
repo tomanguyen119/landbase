@@ -129,6 +129,8 @@ public static class PlatformPermissions
     public const string AiUsageView = "ai.usage.view";
     /// <summary>SMS / Zalo OA connection status, send log and a test message (ADR-064).</summary>
     public const string MessagingManage = "core.messaging.manage";
+    /// <summary>Partner API keys (ADR-069): create, list, revoke. Human-only with a fresh step-up, so a key can never manage keys.</summary>
+    public const string ApiClientManage = "core.apiclient.manage";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -169,6 +171,8 @@ public static class PlatformPermissions
             HumanOnly: true),
         new(AiUsageView, "PL", "Xem chi phí và nhật ký sử dụng AI", PermissionRisk.Sensitive),
         new(MessagingManage, "PL", "Xem kết nối SMS / Zalo OA, nhật ký gửi, gửi tin thử", PermissionRisk.Sensitive, HumanOnly: true),
+        new(ApiClientManage, "PL", "Tạo / thu hồi khoá API cho hệ thống đối tác (tài khoản dịch vụ)", PermissionRisk.Critical, RequiresStepUp: true,
+            HumanOnly: true),
     ];
 
     /// <summary>
@@ -185,6 +189,8 @@ public static class PlatformPermissions
         RoleAssignmentApprove,
         // AI platform configuration (not the data policy approval: that is a legal/CTO decision – BQ-45).
         AiAdminManage, AiDataPolicyManage, AiUsageView,
+        // Partner API keys (ADR-069); what a key may do still comes from role assignments (critical ones approved by a second administrator).
+        ApiClientManage,
     };
 }
 

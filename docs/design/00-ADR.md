@@ -1229,3 +1229,19 @@ nhật ký audit), leo thang lên trưởng phòng cấp trên, đồng bộ t�
 **Không làm.** Nguồn / chỉ tiêu do tenant khai báo, phiên bản chỉ tiêu, lineage `QueryLog` (07 §7); bộ dữ liệu ticket CSKH (chưa có view `rpt` cho `cs.Ticket` – thêm ở lát sau); đếm phân biệt (`COUNT DISTINCT`), min/max, công thức tỷ lệ; xuất Excel / PDF; lịch gửi báo cáo định kỳ; dashboard tự thiết kế; trường nhạy cảm (`rpt.sensitive.view`) – các view hiện tại không có cột nhạy cảm; chia sẻ theo người / nhóm cụ thể; kết nối báo cáo riêng `EXECUTE AS landbase_report_reader` (05 §4.5) – vẫn dùng kết nối runtime như bảng điều hành.
 
 **Hệ quả.** Thêm bộ dữ liệu = thêm một view `rpt` + một mục danh mục trong mã (qua review). Định nghĩa đã lưu tham chiếu cột theo khóa; đổi tên / bỏ cột khỏi danh mục làm báo cáo cũ lỗi 400 khi chạy – cần chuyển đổi khi đổi danh mục. Đảo ngược được (bảng chỉ chứa định nghĩa).
+
+
+## ADR-069 – Khoá API cho hệ thống đối tác (Phase 3)
+
+**Quyết định.**
+- Bảng `core.ApiClient` (không RLS – tra cứu trước khi biết tenant, chỉ Platform.Identity truy vấn; có dòng `sec.RlsExemption`): tên hệ thống đối tác, tiền tố khoá (duy nhất toàn hệ thống), băm SHA-256 của phần bí mật, hạn dùng tuỳ chọn, lần dùng gần nhất, trạng thái ACTIVE/REVOKED.
+- Mỗi khoá có **một tài khoản dịch vụ riêng** (`core.AppUser`, `UserType = SYSTEM`, không mật khẩu – đăng nhập vẫn từ chối SYSTEM, không phải đổi mật khẩu, không hiện trong danh sách người dùng) thuộc các pháp nhân chọn khi tạo. Quyền của khoá = vai trò gán cho tài khoản dịch vụ qua `/core/users/{serviceUserId}/role-assignments` (cho phép gán vai trò cho SYSTEM; vai trò có quyền trọng yếu vẫn chờ quản trị thứ hai duyệt).
+- Khoá không bao giờ duyệt: quyền HumanOnly bị từ chối với SYSTEM, khoá không có step-up nên mọi quyền cần xác thực lại trả STEP_UP_REQUIRED; tài khoản dịch vụ không nhận nhiệm vụ duyệt.
+- Định dạng `lck_<12 ký tự hex>_<32 byte ngẫu nhiên base64url>`, hiện **một lần** khi tạo (câu trả lời `Cache-Control: no-store` nên không lưu vào bảng chống gửi trùng). Chỉ lưu băm; so sánh thời gian hằng (`FixedTimeEquals`) sau khi tìm theo tiền tố. Không ghi khoá vào audit.
+- Xác thực: header `X-Api-Key`. Khoá sai định dạng / không tồn tại / đã thu hồi / hết hạn / tài khoản dịch vụ bị khoá, ngừng / tenant ngừng ⇒ 401 UNAUTHORIZED (cùng envelope). Gửi **cả** `Authorization` và `X-Api-Key` ⇒ 400 `AUTH_AMBIGUOUS_CREDENTIALS`. Khoá chỉ vào API nội bộ: `/api/v1/auth`, `/api/v1/security` và cổng `/agency`, `/customer`, `/vendor` ⇒ 403 `API_KEY_ROUTE_FORBIDDEN`. Pháp nhân làm việc theo `X-Legal-Entity-Id` ∩ pháp nhân của tài khoản dịch vụ như người dùng. POST vẫn bắt buộc Idempotency-Key. `LastUsedAt` cập nhật tối đa 5 phút/lần.
+- Giới hạn tần suất theo từng khoá (phân vùng theo tiền tố): `ApiKeys:PermitPerMinute` (mặc định 600/phút) ⇒ 429 `RATE_LIMITED`; yêu cầu không có `X-Api-Key` không bị ảnh hưởng.
+- Quản lý: quyền `core.apiclient.manage` (trọng yếu, cần xác thực lại, chỉ người thật, mặc định có ở quản trị tenant). `GET /api/v1/core/api-clients`, `POST /api/v1/core/api-clients` {clientName, legalEntityIds, expiresAt?} → trả khoá một lần, `POST /api/v1/core/api-clients/{id}/revoke` (thu hồi khoá và khoá luôn tài khoản dịch vụ). Có audit CREATE / REVOKE (không chứa khoá).
+- Đổi khoá = tạo khoá mới (tài khoản dịch vụ mới, gán lại vai trò) rồi thu hồi khoá cũ.
+- Web: trang "Khoá API đối tác" (`/app/admin/api-keys`, nhóm Quản trị): danh sách, tạo (tên, pháp nhân, ngày hết hạn) hiện khoá một lần kèm nút sao chép và cảnh báo, thu hồi có xác nhận, gán / gỡ vai trò cho tài khoản dịch vụ trong phạm vi pháp nhân của khoá.
+
+**Không làm.** Đổi khoá tại chỗ (giữ nguyên tài khoản dịch vụ); giới hạn IP nguồn cho khoá; phạm vi khoá theo từng endpoint ngoài vai trò; webhook gửi ra đối tác; khoá cho cổng khách hàng / đại lý / nhà cung cấp; tự động nhắc khoá sắp hết hạn.

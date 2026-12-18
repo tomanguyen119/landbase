@@ -24,6 +24,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Database:ConnectionString", db.RuntimeConnectionString);
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("RateLimit:AuthPerMinute", "100000");
+        builder.UseSetting("ApiKeys:PermitPerMinute", "100000");
         builder.UseSetting("Documents:UrlSigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("Documents:LocalRoot", StorageRoot);
         builder.UseSetting("Documents:MaxFileBytes", MaxFileBytes.ToString());
@@ -84,6 +85,8 @@ public sealed class ApiUser(HttpClient http)
     public string? LegalEntityHeader { get; set; }
     /// <summary>Sent as Idempotency-Key on every request while set.</summary>
     public string? IdempotencyKey { get; set; }
+    /// <summary>Extra request headers (e.g. X-Api-Key for a partner system, ADR-069).</summary>
+    public Dictionary<string, string> Headers { get; } = new();
 
     public sealed record Result(HttpStatusCode Status, JsonElement Body)
     {
@@ -126,6 +129,7 @@ public sealed class ApiUser(HttpClient http)
         if (RefreshCookie is not null) req.Headers.Add("Cookie", $"{AuthCookie}={RefreshCookie}");
         if (LegalEntityHeader is not null) req.Headers.Add("X-Legal-Entity-Id", LegalEntityHeader);
         if (IdempotencyKey is not null) req.Headers.Add("Idempotency-Key", IdempotencyKey);
+        foreach (var (k, v) in Headers) req.Headers.Add(k, v);
         if (rawJson is not null) req.Content = new StringContent(rawJson, System.Text.Encoding.UTF8, "application/json");
         else if (body is not null) req.Content = JsonContent.Create(body);
         using var res = await http.SendAsync(req);

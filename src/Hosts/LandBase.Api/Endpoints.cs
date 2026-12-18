@@ -212,6 +212,19 @@ internal static class CoreEndpoints
             await a.RevokeAssignmentAsync(id, aid, http.RequestAborted);
             return Envelope.Ok(http, new { id = aid, revoked = true });
         });
+        // Partner API keys (ADR-069): the key is in the create answer only. Roles of the service account use /users/{serviceUserId}/role-assignments.
+        core.MapGet("/api-clients", async (HttpContext http, ApiClientAdministration a) => Envelope.Ok(http, await a.ListAsync()));
+        core.MapPost("/api-clients", async (CreateApiClientRequest body, HttpContext http, ApiClientAdministration a) =>
+        {
+            var r = await a.CreateAsync(body, http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            return Envelope.Created(http, $"/api/v1/core/api-clients/{r.Id}", r);
+        });
+        core.MapPost("/api-clients/{id:long}/revoke", async (long id, HttpContext http, ApiClientAdministration a) =>
+        {
+            await a.RevokeAsync(id, http.RequestAborted);
+            return Envelope.Ok(http, new { id, status = "REVOKED" });
+        });
         core.MapGet("/signing-authorities", async (long? userId, string? status, HttpContext http, SigningAuthorityService a) =>
             Envelope.Ok(http, await a.ListAsync(userId, status, http.RequestAborted)));
         core.MapGet("/signing-authorities/{id:long}", async (long id, HttpContext http, SigningAuthorityService a) =>
