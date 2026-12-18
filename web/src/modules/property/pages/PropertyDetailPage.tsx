@@ -10,6 +10,7 @@ import { formatArea, formatDateTime, formatVnd } from '../../../platform/format'
 import { useCan } from '../../../platform/permissions/useCan';
 import { manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property } from '../api';
 import { PropertyForm } from './PropertyForm';
+import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 
 function LockAction({ p }: { p: Property }) {
   const { t } = useTranslation();
@@ -250,6 +251,7 @@ export function PropertyDetailPage() {
           <PropertyStatusStrip statuses={p.statuses} />
         </Card>
         {canSeePrice && <PriceCard id={p.id} />}
+        <CustomFieldsSection entityType="PROPERTY" entityId={p.id} className="lg:col-span-3" />
         <Card title={t('property.history')} className="lg:col-span-3">
           {history.isPending ? (
             <Loading />

@@ -1,3 +1,4 @@
+using LandBase.Platform.Abstractions;
 using LandBase.Modules.Crm;
 
 namespace LandBase.Api;
@@ -13,7 +14,8 @@ internal static class CrmEndpoints
 
         g.MapGet("/customers", async (string? search, string? phone, string? idNumber, string? customerType, string? status, int? page, int? pageSize,
                 HttpContext http, CustomerService svc) =>
-            Envelope.Ok(http, await svc.ListAsync(new CustomerListQuery(search, phone, idNumber, customerType, status, page ?? 1, pageSize ?? 50),
+            Envelope.Ok(http, await svc.ListAsync(new CustomerListQuery(search, phone, idNumber, customerType, status, page ?? 1, pageSize ?? 50,
+                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString())))),
                 http.RequestAborted)));
         g.MapGet("/customers/{id:long}", async (long id, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));

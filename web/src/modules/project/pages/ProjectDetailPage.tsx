@@ -7,6 +7,7 @@ import { formatArea, formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { PHASE_STATUSES, useMembers, useProject, useSavePhase, useSubdivisionTree, type Phase, type Subdivision } from '../api';
 import { ProjectForm, SubdivisionForm } from './ProjectForms';
+import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 
 type RowActions = { onEdit?: (s: Subdivision) => void; gateLink: boolean };
 
@@ -197,6 +198,7 @@ export function ProjectDetailPage() {
           )}
         </Card>
       </div>
+      <CustomFieldsSection entityType="PROJECT" entityId={p.id} className="mt-4" />
       {editing && <ProjectForm project={p} onClose={() => setEditing(false)} />}
       {phase !== null && <PhaseForm projectId={p.id} phase={phase === 'new' ? null : phase} onClose={() => setPhase(null)} />}
       {sub !== null && (

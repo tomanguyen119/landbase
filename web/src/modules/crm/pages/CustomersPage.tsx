@@ -7,6 +7,8 @@ import { formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CONSENT_CHANNELS, useCreateCustomer, useCustomers } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
+import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
+import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 
 const ID_TYPES = ['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER'] as const;
 
@@ -92,7 +94,8 @@ export function CustomersPage() {
   const [search, setSearch] = useState('');
   const [phone, setPhone] = useState('');
   const [page, setPage] = useState(1);
-  const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: 50 });
+  const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
+  const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: 50, ...filterParams(cf) });
   return (
     <>
       <PageHeader
@@ -112,6 +115,7 @@ export function CustomersPage() {
         <input type="search" aria-label={t('crm.customer.phoneExact')} placeholder={t('crm.customer.phoneExact')} className={`${inputCls} w-56`} value={phone}
           onChange={(e) => { setPhone(e.target.value); setPage(1); }} />
       </div>
+      <CustomFieldFilterBar entityType="CUSTOMER" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (

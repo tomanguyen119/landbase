@@ -80,6 +80,7 @@ public static class PropertyModule
         services.AddScoped<IPropertyStatusService, PropertyStatusService>();
         services.AddScoped<IProjectDeletionGuard, ProjectHasPropertiesGuard>();
         services.AddScoped<PropertyService>();
+        services.AddScoped<ICustomFieldEntityAccess, PropertyCustomFieldAccess>();
         services.AddScoped<IAiTool, InventoryListTool>();
         services.AddScoped<PriceListService>();
         services.AddScoped<PriceListActivator>();

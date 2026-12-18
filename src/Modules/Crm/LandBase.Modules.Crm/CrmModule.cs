@@ -54,6 +54,8 @@ public static class CrmModule
         services.AddScoped<IMessageAutomationRunner, BirthdayAutomation>();
         services.AddScoped<CustomerService>();
         services.AddScoped<LeadService>();
+        services.AddScoped<ICustomFieldEntityAccess, CustomerCustomFieldAccess>();
+        services.AddScoped<ICustomFieldEntityAccess, LeadCustomFieldAccess>();
         services.AddScoped<IAiTool, LeadListTool>();
         services.AddScoped<ICustomerDirectory, CustomerDirectory>();
         services.AddScoped<ILeadStatistics, LeadStatistics>();

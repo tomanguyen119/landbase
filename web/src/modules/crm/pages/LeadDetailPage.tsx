@@ -7,6 +7,7 @@ import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { ACTIVITY_TYPES, CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useConvertLead, useCreateActivity, useLead, useLeadStatus, type Lead } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
+import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 
 function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -176,6 +177,7 @@ export function LeadDetailPage() {
           )}
           {canActivity && open && <ActivityForm leadId={l.id} />}
         </Card>
+        <CustomFieldsSection entityType="LEAD" entityId={l.id} className="lg:col-span-2" />
       </div>
       {to && <StatusDialog lead={l} to={to} onClose={() => setTo(null)} />}
       {converting && <ConvertDialog lead={l} onClose={() => setConverting(false)} />}

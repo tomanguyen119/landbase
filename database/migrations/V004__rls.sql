@@ -84,7 +84,16 @@ CREATE SECURITY POLICY sec.[rls_core]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[MessageAutomationSent] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[IdempotencyRecord] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldDefinition],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldDefinition] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldDefinition] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldOption],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldOption] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldOption] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldValue],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldValue] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CustomFieldValue] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_wf' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_wf];

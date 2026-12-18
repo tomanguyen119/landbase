@@ -8,6 +8,8 @@ import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { formatArea, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions, useProperties } from '../api';
+import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
+import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { PropertyForm } from './PropertyForm';
 
 const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
@@ -22,7 +24,9 @@ export function PropertyListPage() {
   const canManage = useCan('prop.property.manage');
   const [creating, setCreating] = useState(false);
   const { data: catalog } = useStatusCatalog();
-  const q = useProperties({ projectId: projectId || undefined, salesStatus: salesStatus || undefined, search: search.trim() || undefined, page, pageSize: 50 });
+  const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
+  const q = useProperties({ projectId: projectId || undefined, salesStatus: salesStatus || undefined, search: search.trim() || undefined, page, pageSize: 50,
+    ...filterParams(cf) });
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
 
   return (
@@ -57,6 +61,7 @@ export function PropertyListPage() {
         </select>
         <input type="search" className={select} aria-label={t('property.code')} placeholder={t('property.code')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       </div>
+      <CustomFieldFilterBar entityType="PROPERTY" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (

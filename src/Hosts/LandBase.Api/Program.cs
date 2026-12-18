@@ -146,6 +146,7 @@ AuthEndpoints.Map(app);
 CoreEndpoints.Map(app);
 MessagingEndpoints.Map(app);
 RuleEndpoints.Map(app);
+CustomFieldEndpoints.Map(app);
 WorkflowEndpoints.Map(app);
 NotificationEndpoints.Map(app);
 DocumentEndpoints.Map(app, docOptions);

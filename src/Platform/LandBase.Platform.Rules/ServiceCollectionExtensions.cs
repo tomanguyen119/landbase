@@ -13,6 +13,10 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<IWorkflowDocumentHandler>(sp => sp.GetRequiredService<BusinessRuleWorkflow>());
         services.AddScoped<RuleDefinitionRegistrar>();
         services.AddScoped<RuleQueries>();
+        // Custom fields (ADR-079): modules register their ICustomFieldEntityAccess adapters.
+        services.AddScoped<CustomFields.CustomFieldAdministration>();
+        services.AddScoped<CustomFields.CustomFieldValueService>();
+        services.AddScoped<ICustomFieldQuery, CustomFields.CustomFieldQuery>();
         return services;
     }
 }

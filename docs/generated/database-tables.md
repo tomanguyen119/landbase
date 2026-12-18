@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 143 bảng · 767 khóa ngoại · 531 unique/index · 596 CHECK · 133 bảng có RLS
+**Tổng quan:** 146 bảng · 778 khóa ngoại · 538 unique/index · 602 CHECK · 136 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -551,6 +551,85 @@ Khóa Idempotency-Key của API, ghi cùng transaction với thay đổi nghiệ
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (TenantId, UserId, IdemKey)
+
+### `core.CustomFieldDefinition` <sub>ten</sub>
+Trường dữ liệu tùy chỉnh do doanh nghiệp khai báo theo loại đối tượng (ADR-079): mã bất biến, kiểu không đổi khi đã có giá trị, không xóa (ngừng dùng). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| EntityType | nvarchar(50) |  |  |  |
+| FieldCode | nvarchar(50) |  |  |  |
+| Label | nvarchar(200) |  |  |  |
+| DataType | nvarchar(30) |  |  | TEXT · LONG_TEXT · NUMBER · MONEY · DATE · BOOLEAN · SELECT · MULTI_SELECT · USER |
+| IsRequired | bit |  | 0 |  |
+| Decimals | smallint | ✓ |  |  |
+| MinValue | decimal(19,6) | ✓ |  |  |
+| MaxValue | decimal(19,6) | ✓ |  |  |
+| MaxLength | int | ✓ |  |  |
+| ValidationPreset | nvarchar(50) | ✓ |  |  |
+| DefaultValueJson | nvarchar(1000) | ✓ |  |  |
+| HelpText | nvarchar(500) | ✓ |  |  |
+| GroupName | nvarchar(100) | ✓ |  |  |
+| DisplayOrder | int |  | 0 |  |
+| ScopeProjectIdsJson | nvarchar(max) | ✓ |  | JSON |
+| ScopePropertyTypeIdsJson | nvarchar(max) | ✓ |  | JSON |
+| IsSensitive | bit |  | 0 |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, EntityType, FieldCode)
+
+**Check:** `Decimals IS NULL OR Decimals BETWEEN 0 AND 6`; `MaxLength IS NULL OR MaxLength BETWEEN 1 AND 4000`; `MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue`
+
+### `core.CustomFieldOption` <sub>line</sub>
+Lựa chọn của trường SELECT / MULTI_SELECT: mã bất biến, ngừng dùng thay vì xóa khi đã có giá trị. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| FieldId | bigint |  |  | → `core.CustomFieldDefinition` |
+| OptionCode | nvarchar(50) |  |  |  |
+| Label | nvarchar(200) |  |  |  |
+| DisplayOrder | int |  | 0 |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (FieldId, OptionCode)
+
+### `core.CustomFieldValue` <sub>line</sub>
+Giá trị trường tùy chỉnh: một dòng cho mỗi đối tượng + trường, cột theo kiểu để lọc / báo cáo; chỉ ghi qua dịch vụ nền tảng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| EntityType | nvarchar(50) |  |  |  |
+| EntityId | bigint |  |  |  |
+| FieldId | bigint |  |  | → `core.CustomFieldDefinition` |
+| ValueText | nvarchar(4000) | ✓ |  |  |
+| ValueNumber | decimal(19,6) | ✓ |  |  |
+| ValueDate | date | ✓ |  |  |
+| ValueBool | bit | ✓ |  |  |
+| ValueUserId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (FieldId, EntityId)
 
 ## `wf` – Nền tảng: workflow phê duyệt (định nghĩa có phiên bản, nhiệm vụ, ủy quyền) (đợt F)
 
