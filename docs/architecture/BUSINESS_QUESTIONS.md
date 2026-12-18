@@ -199,6 +199,7 @@
 | BQ-62 | Giá trị pháp lý của biên bản bàn giao ký điện tử với khách cá nhân; khi nào bắt buộc ký tay | Hỗ trợ cả hai; mặc định ký tay + scan | Pháp chế | Cao |
 | BQ-71 | Bên đã chuyển nhượng HĐ còn được xem lịch sử thanh toán/giao dịch trên cổng khách hàng không, trong bao lâu? | Không; chỉ bên hiện hành | Pháp chế, DPO | Cao |
 | BQ-162 | **Cổng nhà cung cấp – phản hồi đơn mua và hoá đơn**: nhà cung cấp có được sửa phản hồi đã gửi không; từ chối đơn có tự huỷ đơn không; hoá đơn bị từ chối có được nộp lại cùng số không; được nộp hoá đơn ở các trạng thái đơn nào; có đối chiếu số tiền khai báo với đơn / phiếu nhận (khớp 3 bên) không? | Phản hồi là cuối cùng, chỉ khi đơn ở trạng thái ĐÃ PHÁT HÀNH; từ chối không huỷ đơn (người mua quyết định); số hoá đơn bị từ chối được nộp lại; nộp hoá đơn khi đơn ISSUED / PARTIALLY_RECEIVED / RECEIVED / CLOSED; **không** đối chiếu số tiền (ADR-075) | Mua sắm + Kế toán | Trung bình |
+| BQ-163 | **Link chia sẻ tài liệu ra ngoài**: link có tự thu hồi khi người tạo bị khoá / mất quyền chia sẻ không; tài liệu loại PII có được chia sẻ ra ngoài không; thời hạn tối đa (7 ngày) và số lượt tải tối đa (1000) có phù hợp? | Link giữ hiệu lực tới khi hết hạn hoặc bị thu hồi; tài liệu LEGAL_CONFIDENTIAL bị chặn; tối đa 7 ngày (cấu hình được), 1000 lượt tải (ADR-070) | Pháp chế + CNTT | Trung bình |
 
 
 ## Quyết định đã nhận (18/12/2026)

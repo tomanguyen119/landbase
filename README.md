@@ -78,6 +78,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 69 (ADR-067): **sửa vai trò** – đổi tên, mô tả, quyền; không thêm quyền trọng yếu vào vai trò đang được gán (tránh bỏ qua duyệt hai người); ghi audit | Xong |
 | 3 | Sprint 69 (ADR-068): **chuyển người duyệt khi bị kẹt** – quản trị viên chuyển nhiệm vụ đang chờ sang người có quyền duyệt, bắt buộc lý do, không tự nhận; lịch sử REASSIGN + audit | Xong |
 | 3 | Sprint 70 (ADR-071): **thông báo thời gian thực** – chuông nhận sự kiện qua Server-Sent Events (`/me/notifications/stream`, token trong header), chỉ hàng đã commit của chính người dùng, nhịp tim 25 s, tối đa 5 luồng/người, kiểm tra lại phiên; tự nối lại có backoff, quay về poll 60 s khi lỗi | Xong |
+| 3 | Phase 3 (ADR-070): **kho tệp S3-compatible** (AWS S3 / MinIO / Viettel / VNPT / CMC, chọn bằng cấu hình, khóa chỉ từ kho bí mật) và **link chia sẻ tài liệu ra ngoài** – một phiên bản, có hạn (mặc định tối đa 7 ngày), giới hạn lượt tải, token hiện một lần chỉ lưu SHA-256, không cho tài liệu mật / chưa quét sạch, endpoint công khai giới hạn tần suất, nhật ký truy cập, thu hồi, audit | Xong |
 | 3 | ADR-075: **cổng nhà cung cấp lát 2** – nhà cung cấp xác nhận (ngày giao cam kết) / từ chối (có lý do) đơn đã phát hành một lần; gửi hóa đơn kèm tệp PDF/XML (quét virus, chặn trùng số); mua hàng xem xét chứng từ (quyền `pur.invoice.review`) – không ghi sổ, không công nợ, không thanh toán (BQ-140) | Xong |
 
 ## Cấu trúc mã
