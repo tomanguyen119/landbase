@@ -77,7 +77,8 @@ public sealed record PhaseRequest(string? PhaseCode, string? PhaseName, int? Sor
 public sealed record SubdivisionRequest(string? SubdivisionCode, string? SubdivisionName, string? SubdivisionType, long? ParentSubdivisionId,
     long? PhaseId, short? FloorsAbove, short? FloorsBelow, decimal? LandAreaM2, int? SortOrder, string? Status, string? RowVersion = null);
 public sealed record MemberRequest(long UserId, string? ProjectRole, DateOnly? ValidFrom, DateOnly? ValidTo);
-public sealed record ProjectListQuery(string? Status, string? ProjectType, string? ProvinceCode, string? Search, int Page = 1, int PageSize = 50);
+public sealed record ProjectListQuery(string? Status, string? ProjectType, string? ProvinceCode, string? Search, int Page = 1, int PageSize = 50,
+    IReadOnlyList<CustomFieldFilter>? CustomFields = null);
 
 public sealed record PhaseDto(long Id, long ProjectId, string PhaseCode, string PhaseName, int SortOrder, DateOnly? PlannedStart, DateOnly? PlannedEnd,
     string Status, string RowVersion);
@@ -103,7 +104,7 @@ public sealed record MemberDto(long Id, long ProjectId, long UserId, string Proj
 /// The sales gate level of a subdivision is never written here (02 §4 – V105 denies it to the runtime login).
 /// </summary>
 public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IUserDirectory users,
-    IAuditLog audit, IEnumerable<IProjectDeletionGuard> deletionGuards, IGrantScopes grantScopes) : RepositoryBase(db)
+    IAuditLog audit, IEnumerable<IProjectDeletionGuard> deletionGuards, IGrantScopes grantScopes, ICustomFieldQuery customFields) : RepositoryBase(db)
 {
     public const string EntityName = "prj.Project";
     private const string ProjectColumns = """
@@ -129,9 +130,12 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
         {
             q.Status, q.ProjectType, q.ProvinceCode, Search = Like(q.Search), All = scope.All, Ids = scope.ProjectIds.DefaultIfEmpty(0).ToArray(),
             Skip = (page - 1) * size, Take = size,
+            // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
+            cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Project, cf, ct) : null,
         };
         const string where = """
             WHERE IsDeleted = 0 AND (@All = 1 OR Id IN @Ids)
+              AND (@cfIds IS NULL OR Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
               AND (@Status IS NULL OR Status = @Status) AND (@ProjectType IS NULL OR ProjectType = @ProjectType)
               AND (@ProvinceCode IS NULL OR ProvinceCode = @ProvinceCode)
               AND (@Search IS NULL OR ProjectCode LIKE @Search OR ProjectName LIKE @Search OR ShortName LIKE @Search)

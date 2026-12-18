@@ -18,7 +18,8 @@ public sealed record ContractRunChecksRequest(string? RowVersion, bool SubmitFor
 public sealed record ContractLegalReviewRequest(string? RowVersion, string? Decision, string? Note);
 public sealed record ContractRecordSignedRequest(string? RowVersion, DateOnly? SignedDate, long? SignedDocumentId);
 public sealed record ContractActionRequest(string? RowVersion, string? Reason);
-public sealed record ContractListQuery(long? TransactionId = null, long? ProjectId = null, string? Status = null, int Page = 1, int PageSize = 50);
+public sealed record ContractListQuery(long? TransactionId = null, long? ProjectId = null, string? Status = null, int Page = 1, int PageSize = 50,
+    IReadOnlyList<CustomFieldFilter>? CustomFields = null);
 
 public sealed record ContractVersionDto(int VersionNo, long DocumentId, int DocumentVersionNo, string ContentSha256, string? ChangeNote, long? CreatedBy,
     DateTime CreatedAt, ContractSnapshot Snapshot);
@@ -45,7 +46,7 @@ public sealed record ContractDto(long Id, string ContractNo, long LegalEntityId,
 /// </summary>
 public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, ISalesContracting sales,
     ISalesTransactionDirectory transactions, IPaymentSchedules schedules, ContractChecker checker, TemplateService templates, IUserDirectory users, IWorkflowEngine workflow, IOutbox outbox,
-    IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IAuditLog audit, IClock clock, ICustomFieldQuery customFields) : RepositoryBase(db)
 {
     public const string Entity = "ctr.Contract";
 
@@ -344,9 +345,12 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         {
             q.TransactionId, q.ProjectId, status = Input.OptionalOneOf(q.Status, "status", ContractStatus.Statuses), all = scope.All,
             projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), skip = (page - 1) * size, size,
+            // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
+            cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Contract, cf, ct) : null,
         };
         const string where = """
             WHERE IsDeleted = 0 AND (@all = 1 OR ProjectId IN @projectIds) AND (@TransactionId IS NULL OR TransactionId = @TransactionId)
+              AND (@cfIds IS NULL OR Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
               AND (@ProjectId IS NULL OR ProjectId = @ProjectId) AND (@status IS NULL OR Status = @status)
             """;
         var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) FROM ctr.Contract {where};", p);

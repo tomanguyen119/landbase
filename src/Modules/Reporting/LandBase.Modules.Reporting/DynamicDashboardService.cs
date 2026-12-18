@@ -26,7 +26,13 @@ public sealed record DynamicDashboardDto(long Id, string Name, string? Descripti
     bool IsHome, string? TemplateCode, long? SourceDashboardId, DateTime CreatedAt, DateTime? UpdatedAt, string RowVersion,
     IReadOnlyList<DashboardWidgetDto> Widgets);
 public sealed record DashboardWidgetDataDto(StudioResultDto Result, DashboardVisual Visual, IReadOnlyList<string> AppliedFilters,
-    IReadOnlyList<string> IgnoredFilters);
+    IReadOnlyList<string> IgnoredFilters, DashboardComparisonDto? Comparison = null);
+/// <summary>
+/// KPI vs the previous period of the same length (ADR-084). Status: OK; NO_DATE_RANGE (the dashboard has no from AND to); NOT_APPLICABLE (the
+/// widget's dataset has no date column for the range). ChangePercent is null when the previous value is 0 or missing.
+/// </summary>
+public sealed record DashboardComparisonDto(string Status, DateOnly? From = null, DateOnly? To = null, DateOnly? PreviousFrom = null,
+    DateOnly? PreviousTo = null, decimal? Current = null, decimal? Previous = null, decimal? ChangePercent = null);
 public sealed record DashboardTemplateDto(string Code, string Name, string Description, int WidgetCount, int AvailableWidgetCount,
     IReadOnlyList<string> Datasets);
 
@@ -280,13 +286,13 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
             catch (NotFoundException) { throw ValidationException.For($"{field}.savedReportId", "Báo cáo đã lưu không tồn tại hoặc bạn không xem được."); }
             if (visibility == "SHARED" && report.Visibility != "SHARED")
                 throw ValidationException.For($"{field}.savedReportId", "Dashboard chia sẻ chỉ dùng báo cáo đã chia sẻ.");
-            ds = StudioCompiler.Dataset(report.Dataset);
+            ds = await studio.ResolveDatasetAsync(report.Dataset, ct);
             plan = StudioCompiler.Compile(ds, ToRequest(ds.Code, JsonSerializer.Serialize(report.Definition, Json)));
         }
         else
         {
             if (w.Query is null) throw ValidationException.For($"{field}.query", "Chọn báo cáo đã lưu hoặc nhập truy vấn.");
-            ds = StudioCompiler.Dataset(w.Query.Dataset);
+            ds = await studio.ResolveDatasetAsync(w.Query.Dataset, ct);
             permissions.Ensure(ds.Permission);
             try { plan = StudioCompiler.Compile(ds, w.Query); }
             catch (ValidationException e) { throw Prefix(e, $"{field}.query"); }
@@ -319,10 +325,10 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
         if (savedReportId is { } id)
         {
             var report = await studio.GetAsync(id, ct);   // the viewer must see the report (owner or SHARED, dataset permission)
-            var ds = StudioCompiler.Dataset(report.Dataset);
+            var ds = await studio.ResolveDatasetAsync(report.Dataset, ct);
             return (ds, ToRequest(ds.Code, JsonSerializer.Serialize(report.Definition, Json)));
         }
-        var inline = StudioCompiler.Dataset(datasetCode);
+        var inline = await studio.ResolveDatasetAsync(datasetCode, ct);
         return (inline, ToRequest(inline.Code, definitionJson!));
     }
 
@@ -333,7 +339,40 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
         if (f.From is { } a && f.To is { } b && a > b) throw ValidationException.For("from", "Từ ngày phải trước đến ngày.");
         var (filters, applied, ignored) = Merge(ds, visual, request.Filters ?? [], f);
         var result = await studio.QueryAsync(request with { Filters = filters }, ct);
-        return new DashboardWidgetDataDto(result, visual, applied, ignored);
+        DashboardComparisonDto? comparison = null;
+        if (visual.ComparePrevious)
+        {
+            if (f is not { From: { } from, To: { } to }) comparison = new DashboardComparisonDto("NO_DATE_RANGE");
+            else if (DashboardVisuals.DateColumn(ds, visual) is null) comparison = new DashboardComparisonDto("NOT_APPLICABLE");
+            else
+            {
+                // Same query, same viewer scope, on the range of the same length just before (ADR-084).
+                var (prevFrom, prevTo) = PreviousPeriod(from, to);
+                var (prevFilters, _, _) = Merge(ds, visual, request.Filters ?? [], f with { From = prevFrom, To = prevTo });
+                var previous = await studio.QueryAsync(request with { Filters = prevFilters }, ct);
+                var current = KpiValue(result, visual);
+                var before = KpiValue(previous, visual);
+                comparison = new DashboardComparisonDto("OK", from, to, prevFrom, prevTo, current, before,
+                    current is { } cur && before is { } prev && prev != 0 ? Math.Round((cur - prev) / Math.Abs(prev) * 100m, 2) : null);
+            }
+        }
+        return new DashboardWidgetDataDto(result, visual, applied, ignored, comparison);
+    }
+
+    /// <summary>The period of the same number of days ending the day before <paramref name="from"/>.</summary>
+    internal static (DateOnly From, DateOnly To) PreviousPeriod(DateOnly from, DateOnly to)
+    {
+        var days = to.DayNumber - from.DayNumber + 1;
+        var prevTo = from.AddDays(-1);
+        return (prevTo.AddDays(1 - days), prevTo);
+    }
+
+    private static decimal? KpiValue(StudioResultDto r, DashboardVisual v)
+    {
+        var key = v.Measures.FirstOrDefault();
+        var i = r.Columns.ToList().FindIndex(c => c.Key == key);
+        if (i < 0 || r.Rows.Count == 0) return null;
+        return r.Rows[0][i] is { } x ? Convert.ToDecimal(x, CultureInfo.InvariantCulture) : null;
     }
 
     internal static (List<StudioFilter> Filters, List<string> Applied, List<string> Ignored) Merge(StudioDataset ds, DashboardVisual visual,

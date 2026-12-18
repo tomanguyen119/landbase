@@ -354,9 +354,9 @@ public sealed class StudioSlice2Tests(SqlFixture db)
             Assert.Empty(sheet.Descendants<CellFormula>());
             var cells = sheet.Descendants<Cell>().ToDictionary(c => c.CellReference!.Value!, c => c.CellValue?.Text ?? c.InnerText);
             Assert.Equal(["Nguồn", "2026-Q1", "2026-Q2", "2026-Q3", "Tổng"], new[] { "A1", "B1", "C1", "D1", "E1" }.Select(k => cells[k]));
-            Assert.Equal(["FACEBOOK", "1", "1", "2"], new[] { "A2", "B2", "C2", "E2" }.Select(k => cells[k]));
+            Assert.Equal(["Facebook", "1", "1", "2"], new[] { "A2", "B2", "C2", "E2" }.Select(k => cells[k]));
             Assert.False(cells.ContainsKey("D2"));   // no FACEBOOK lead in Q3
-            Assert.Equal(["OTHER", "1", "1"], new[] { "A3", "C3", "E3" }.Select(k => cells[k]));
+            Assert.Equal(["Khác", "1", "1"], new[] { "A3", "C3", "E3" }.Select(k => cells[k]));
             Assert.Equal(["Tổng cộng", "1", "4", "1", "6"], new[] { "A5", "B5", "C5", "D5", "E5" }.Select(k => cells[k]));
         }
         var (csvStatus, csv, _) = await analyst.GetRaw($"/api/v1/rpt/studio/reports/{saved.Id}/export.csv");

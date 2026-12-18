@@ -7,14 +7,15 @@ namespace LandBase.Modules.Reporting;
 /// The visualisation config of a dashboard widget (ADR-077), normalised and checked against the compiled query of its source: every key it names
 /// must be a dimension / measure of that query, and the shape must suit the chart type. Unknown properties are refused (no free-form JSON stored).
 /// </summary>
+/// <param name="ComparePrevious">KPI only (ADR-084): also compute the value for the previous period of the same length as the dashboard date range.</param>
 public sealed record DashboardVisual(string? X, string? Series, IReadOnlyList<string> Measures, string Orientation, bool Stacked, bool Area,
-    bool Donut, string GoodWhen, string? DateColumn);
+    bool Donut, string GoodWhen, string? DateColumn, bool ComparePrevious = false);
 
 internal static class DashboardVisuals
 {
     public static readonly string[] Types = ["KPI", "BAR", "LINE", "PIE", "TABLE"];
     private const int MaxJson = 4000;
-    private static readonly string[] Known = ["x", "series", "measures", "orientation", "stacked", "area", "donut", "goodWhen", "dateColumn"];
+    private static readonly string[] Known = ["x", "series", "measures", "orientation", "stacked", "area", "donut", "goodWhen", "dateColumn", "comparePrevious"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static bool IsTime(StudioResultColumnDto c) => c.Type is StudioType.Date or StudioType.Month;
@@ -86,6 +87,14 @@ internal static class DashboardVisuals
         var stacked = Bool("stacked");
         var area = Bool("area");
         var donut = Bool("donut");
+        var compare = Bool("comparePrevious");
+        if (compare)
+        {
+            if (type != "KPI") throw ValidationException.For($"{field}.comparePrevious", "So kỳ trước chỉ dùng cho thẻ KPI.");
+            if (dims.Count != 0) throw ValidationException.For($"{field}.comparePrevious", "So kỳ trước cần thẻ KPI không có chiều (một con số).");
+            if (dateColumn is null && ds.Columns.All(c => c.Type != StudioType.Date || c.CustomEntity is not null))
+                throw ValidationException.For($"{field}.comparePrevious", "Bộ dữ liệu không có cột ngày – không so được với kỳ trước.");
+        }
 
         switch (type)
         {
@@ -125,7 +134,7 @@ internal static class DashboardVisuals
         }
 
         return new DashboardVisual(x?.Key, series?.Key, measures, type == "BAR" ? orientation : "VERTICAL", type is "BAR" or "LINE" && stacked,
-            type == "LINE" && area, type == "PIE" && donut, goodWhen, dateColumn);
+            type == "LINE" && area, type == "PIE" && donut, goodWhen, dateColumn, compare);
     }
 
     public static string Serialize(DashboardVisual v) => JsonSerializer.Serialize(v, Json);
@@ -134,7 +143,7 @@ internal static class DashboardVisuals
 
     /// <summary>The dataset column the dashboard date range applies to: the configured one, else the first DATE column (null = not applicable).</summary>
     public static string? DateColumn(StudioDataset ds, DashboardVisual v) =>
-        v.DateColumn ?? ds.Columns.FirstOrDefault(c => c.Type == StudioType.Date)?.Key;
+        v.DateColumn ?? ds.Columns.FirstOrDefault(c => c.Type == StudioType.Date && c.CustomEntity is null)?.Key;   // never a custom field by default (ADR-084)
 
     /// <summary>Which dashboard-level filters apply to a widget over <paramref name="ds"/>: DATE (a date column), PROJECT, LEGAL_ENTITY.</summary>
     public static IReadOnlyList<string> Applicable(StudioDataset ds, DashboardVisual v)
