@@ -23,6 +23,7 @@ public static class ReportingModule
     public static IServiceCollection AddReportingModule(this IServiceCollection services)
     {
         services.AddScoped<DashboardService>();
+        services.AddScoped<CashFlowService>();
         services.AddScoped<IAiTool, DashboardKpisTool>();
         return services;
     }

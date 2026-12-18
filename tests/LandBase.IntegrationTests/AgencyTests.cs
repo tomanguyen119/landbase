@@ -129,6 +129,12 @@ public sealed partial class SalesTests
         var full = await TenantScenario.Ok(exec.Get($"/api/v1/rpt/dashboard?projectId={project}"), Ok);
         var all = full.Data.GetProperty("kpis").EnumerateArray().ToDictionary(x => x.GetProperty("code").GetString()!, x => x.GetProperty("value"));
         Assert.Equal(2m, all["SAL_HOLDS_CREATED"].GetDecimal());
+        // Sprint 45 (ADR-052): cash-flow outlook shows inflow (col.schedule.view) and hides outflow without pur.request.view
+        var cf = await TenantScenario.Ok(exec.Get($"/api/v1/rpt/cash-flow?projectId={project}&months=24"), Ok);
+        Assert.True(cf.Data.GetProperty("inflowVisible").GetBoolean());
+        Assert.False(cf.Data.GetProperty("outflowVisible").GetBoolean());
+        Assert.All(cf.Data.GetProperty("months").EnumerateArray(), m => Assert.Equal(System.Text.Json.JsonValueKind.Null, m.GetProperty("committedOutflow").ValueKind));
+        Assert.Equal("FORBIDDEN", (await sales.Get("/api/v1/rpt/cash-flow")).ErrorCode);
         Assert.Equal("FORBIDDEN", (await sales.Get("/api/v1/rpt/dashboard")).ErrorCode);
         Assert.Equal("VALIDATION_ERROR", (await viewer.Get("/api/v1/rpt/dashboard?from=2026-12-10&to=2026-12-01")).ErrorCode);
 

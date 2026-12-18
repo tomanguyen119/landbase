@@ -879,3 +879,11 @@ mức dữ liệu tối đa, một mô hình dự phòng khi lỗi tạm thời/
 (kích thước, trạng thái quét "Chưa quét" – **không bao giờ hiện là sạch** khi chưa nối máy quét), tải phiên bản mới (`doc.document.upload`), tải lên tài liệu mới, tải xuống
 qua **link ký hạn ngắn** (máy chủ cấp và ghi audit; trang mở link trong tab mới, phản hồi có CSP sandbox, no-store).
 **Hệ quả.** Chỉ thêm frontend; đảo ngược được.
+
+## ADR-052 – Dòng tiền dự kiến (Phase 3 sprint 45, M18)
+**Bối cảnh.** Ban điều hành cần nhìn thu/chi sắp tới theo tháng; dữ liệu đã có ở lịch thu (đợt thanh toán) và đơn mua hàng, nhưng chưa có điều khoản thanh toán nhà cung cấp.
+**Quyết định.** View `rpt.vw_PurchaseCommitment` (V128): mỗi dòng đơn mua ISSUED / PARTIALLY_RECEIVED, giá trị còn lại = (SL − SL đã nhận) × đơn giá, chưa VAT, ngày = ngày giao dự kiến
+(không có thì ngày đặt). `GET /api/v1/rpt/cash-flow?projectId&months` (1–36, `rpt.dashboard.view`): **thu** = số còn phải thu của đợt chưa tất toán theo ngày đến hạn – chỉ khi có
+`col.schedule.view`; **chi** = cam kết đơn mua – chỉ khi có `pur.request.view`; mỗi nguồn theo phạm vi dự án của đúng quyền đó, nguồn không được xem trả **null** (ẩn, không phải 0).
+Quá hạn (trước tháng hiện tại, còn mở) tách riêng. Không áp tỷ lệ thu hồi, không giả định điều khoản trả – câu hỏi ghi ở BQ-159. Trang web "Dòng tiền dự kiến" (`/app/cash-flow`) có lũy kế và chú thích nguồn.
+**Hệ quả.** Chỉ đọc, không ghi dữ liệu; số chi là cam kết mua hàng chứ không phải lịch trả tiền – khi có điều khoản (BQ-159) sẽ thay nguồn chi.

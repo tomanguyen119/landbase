@@ -92,6 +92,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/gl/trial-balance', label: 'nav.trialBalance', icon: Scale, perms: ['gl.journal.view'], keywords: 'can doi thu phat sinh so du' },
       { to: '/app/gl/auto-posting', label: 'nav.autoPosting', icon: Workflow, perms: ['gl.journal.view'], keywords: 'hach toan tu dong dinh khoan quy tac' },
       { to: '/app/gl/accounts', label: 'nav.accounts', icon: Calculator, perms: ['gl.account.view'], keywords: 'he thong tai khoan ky ke toan khoa so' },
+      { to: '/app/cash-flow', label: 'nav.cashFlow', icon: Wallet, perms: ['rpt.dashboard.view'], keywords: 'dong tien du kien thu chi' },
       { to: '/app/bud/budgets', label: 'nav.budgets', icon: PiggyBank, perms: ['bud.budget.view'], keywords: 'ngan sach du an chi phi cam ket' },
       { to: '/app/ast/assets', label: 'nav.assets', icon: Package, perms: ['ast.asset.view'], keywords: 'tai san thiet bi dieu chuyen thanh ly' },
       { to: '/app/ast/depreciation', label: 'nav.depreciation', icon: TrendingDown, perms: ['ast.asset.view'], keywords: 'khau hao tai san hao mon' },

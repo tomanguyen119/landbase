@@ -24,3 +24,19 @@ export function formatKpi(k: Kpi): string {
   if (k.unit === 'PERCENT') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(k.value)} %`;
   return new Intl.NumberFormat('vi-VN').format(k.value);
 }
+
+export type CashFlowMonth = { month: string; expectedInflow: number | null; committedOutflow: number | null; net: number | null };
+export type CashFlow = { asOf: string; projectId: number | null; overdueInflow: number | null; overdueOutflow: number | null; months: CashFlowMonth[];
+  inflowVisible: boolean; outflowVisible: boolean };
+
+export function useCashFlow(params: { projectId?: number; months: number }) {
+  const le = useLegalEntityStore((s) => s.current);
+  return useQuery({ queryKey: ['rpt', 'cash-flow', le, params],
+    queryFn: ({ signal }) => http.get<CashFlow>('/rpt/cash-flow', params, signal) });
+}
+
+/** Running balance of net flows (starting from zero, overdue amounts excluded); null as soon as one side is hidden. */
+export function cumulativeNet(months: CashFlowMonth[]): (number | null)[] {
+  let acc: number | null = 0;
+  return months.map((m) => (acc = acc === null || m.net === null ? null : acc + m.net));
+}

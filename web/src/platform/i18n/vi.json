@@ -94,7 +94,8 @@
     "adminAi": "Trí tuệ nhân tạo (AI)",
     "crmDuplicates": "Nghi trùng",
     "checklistTemplates": "Mẫu checklist kiểm tra",
-    "documents": "Tài liệu"
+    "documents": "Tài liệu",
+    "cashFlow": "Dòng tiền dự kiến"
   },
   "project": {
     "list": "Dự án",
@@ -2603,5 +2604,22 @@
       "LEGAL_CONFIDENTIAL": "Mật pháp lý",
       "PII": "Dữ liệu cá nhân"
     }
+  },
+  "cashFlow": {
+    "title": "Dòng tiền dự kiến",
+    "project": "Dự án",
+    "allProjects": "Tất cả dự án trong phạm vi",
+    "horizon": "Kỳ xem",
+    "monthsN": "{{n}} tháng",
+    "inflowHidden": "Không hiển thị dòng thu: cần quyền xem lịch thu (col.schedule.view) cho dự án này.",
+    "outflowHidden": "Không hiển thị dòng chi: cần quyền xem mua sắm (pur.request.view) cho dự án này.",
+    "nothing": "Không có nguồn dữ liệu nào bạn được phép xem.",
+    "month": "Tháng",
+    "inflow": "Thu dự kiến",
+    "outflow": "Chi đã cam kết",
+    "net": "Chênh lệch",
+    "cumulative": "Lũy kế",
+    "overdue": "Quá hạn (trước tháng này, chưa thu/chưa nhận)",
+    "note": "Tính đến {{asOf}}. Thu = số còn phải thu của các đợt thanh toán theo ngày đến hạn (chưa áp tỷ lệ thu hồi). Chi = giá trị đơn mua hàng chưa nhận (chưa VAT) theo ngày giao dự kiến — không phải lịch thanh toán nhà cung cấp (BQ-159). Không gồm số dư tiền, lương, thuế hay chi phí khác."
   }
 }
