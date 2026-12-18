@@ -198,6 +198,7 @@
 | BQ-61 | Hạch toán chi phí sửa chữa/bảo hành: dự phòng bảo hành, trừ tiền giữ lại nhà thầu, chi phí trong kỳ | Theo bên chịu chi phí trên DefectAction | KTT | Cao |
 | BQ-62 | Giá trị pháp lý của biên bản bàn giao ký điện tử với khách cá nhân; khi nào bắt buộc ký tay | Hỗ trợ cả hai; mặc định ký tay + scan | Pháp chế | Cao |
 | BQ-71 | Bên đã chuyển nhượng HĐ còn được xem lịch sử thanh toán/giao dịch trên cổng khách hàng không, trong bao lâu? | Không; chỉ bên hiện hành | Pháp chế, DPO | Cao |
+| BQ-162 | **Cổng nhà cung cấp – phản hồi đơn mua và hoá đơn**: nhà cung cấp có được sửa phản hồi đã gửi không; từ chối đơn có tự huỷ đơn không; hoá đơn bị từ chối có được nộp lại cùng số không; được nộp hoá đơn ở các trạng thái đơn nào; có đối chiếu số tiền khai báo với đơn / phiếu nhận (khớp 3 bên) không? | Phản hồi là cuối cùng, chỉ khi đơn ở trạng thái ĐÃ PHÁT HÀNH; từ chối không huỷ đơn (người mua quyết định); số hoá đơn bị từ chối được nộp lại; nộp hoá đơn khi đơn ISSUED / PARTIALLY_RECEIVED / RECEIVED / CLOSED; **không** đối chiếu số tiền (ADR-075) | Mua sắm + Kế toán | Trung bình |
 
 
 ## Quyết định đã nhận (18/12/2026)

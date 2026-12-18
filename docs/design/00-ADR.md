@@ -1109,3 +1109,37 @@ lại kế tiếp (sự kiện sau, tải an toàn 5 phút, hoặc poll). Phiên
 
 **Không làm.** SignalR / WebSocket; backplane nhiều máy chủ; đẩy sự kiện "đã đọc" giữa các thẻ; thông báo đẩy của trình duyệt (Web Push) hay ứng dụng di động;
 luồng cho cổng khách hàng / đại lý / nhà cung cấp (chuông chỉ có ở khung nội bộ).
+
+
+## ADR-075 – Cổng nhà cung cấp lát 2: xác nhận / từ chối đơn mua, gửi hóa đơn (Phase 3)
+**Bối cảnh.** Lát 1 (ADR-046) chỉ cho nhà cung cấp xem đơn đã phát hành và phiếu nhận hàng; xác nhận đơn và gửi hóa đơn vẫn qua điện thoại/e-mail (BQ-157).
+**Quyết định.**
+- **Phản hồi đơn** – bảng mới `pur.VendorOrderResponse` (không thêm cột vào `pur.PurchaseOrder` để không đổi RowVersion của đơn mà người mua đang thao tác).
+  Nhà cung cấp chỉ phản hồi đơn **của chính mình** đang **ISSUED** (đã phát hành, chưa nhận hàng): XÁC NHẬN (ngày giao cam kết tùy chọn, không trước hôm nay;
+  ghi chú) hoặc TỪ CHỐI (lý do bắt buộc, ≥ 5 ký tự). **Mỗi đơn một phản hồi, không sửa** (unique OrderId, DENY UPDATE/DELETE); muốn đổi thì liên hệ
+  bộ phận mua hàng ngoài cổng (`PUR_VENDOR_ALREADY_RESPONDED`, 409). Phản hồi **không** đổi số tiền, dòng, trạng thái đơn, không tạo phiếu nhận hàng;
+  từ chối không tự hủy đơn – người mua quyết định hủy / đóng. Thông báo trong ứng dụng (`INotificationSink`, nhóm `PURCHASE_VENDOR`) cho người lập và
+  người phát hành đơn. Trigger CSDL: phản hồi chỉ cho đơn ISSUED cùng nhà cung cấp, cùng pháp nhân.
+- **Hóa đơn nhà cung cấp** – bảng mới `pur.SupplierInvoice`: số hóa đơn, ngày (không sau hôm nay), tiền trước thuế / thuế GTGT / tổng **do nhà cung cấp kê khai**
+  (đồng chẵn, tổng = trước thuế + thuế; không so với giá trị đơn), tệp PDF hoặc XML lưu ở `doc.Document` (nhóm FINANCE, INTERNAL) qua cổng mới
+  `IDocumentIntake` – cùng kiểm tra chữ ký tệp và quét virus (ADR-057) như tải tài liệu thường, nhưng không đòi quyền tài liệu (module mua sắm đã kiểm tra
+  tài khoản VENDOR + đơn của mình). XML chỉ nhận qua intake, phải bắt đầu bằng khai báo XML và **không có DOCTYPE/ENTITY**; tải về vẫn qua liên kết ký
+  ngắn hạn, `attachment` + CSP sandbox. Chỉ gửi cho đơn đã phát hành, chưa hủy (ISSUED, PARTIALLY_RECEIVED, RECEIVED, CLOSED).
+  **Trùng số hóa đơn của cùng nhà cung cấp bị từ chối** (`PUR_INVOICE_DUPLICATE`, 409; unique lọc `Status <> 'REJECTED'`): hóa đơn đã bị từ chối được gửi lại
+  cùng số; nhà cung cấp khác được dùng cùng số. Nhà cung cấp chỉ thấy hóa đơn của mình.
+- **Xem xét nội bộ** – quyền mới `pur.invoice.review` (Sensitive, theo phạm vi dự án): SUBMITTED → ACCEPTED (chứng từ đủ) hoặc REJECTED (lý do bắt buộc,
+  nhà cung cấp thấy lý do); xem xét một lần (trigger CSDL), có rowVersion và audit. Chi tiết đơn nội bộ (`GET /api/v1/pur/orders/{id}/vendor-activity`,
+  quyền `pur.request.view`) hiện phản hồi và các hóa đơn kèm nút xem xét; mở tệp hóa đơn cần `doc.document.view`. Những gì nhà cung cấp kê khai không sửa
+  được (DENY UPDATE cột).
+- API cổng: `POST /api/v1/vendor/me/orders/{id}/confirm|decline`, `GET|POST /api/v1/vendor/me/invoices` (multipart). Đơn của nhà cung cấp khác / đơn nháp ⇒ 404.
+  VENDOR gọi API nội bộ vẫn bị `USER_TYPE_FORBIDDEN`.
+- Web: khung `/vendor` thêm cột phản hồi ở danh sách đơn, thẻ xác nhận / từ chối và danh sách hóa đơn ở chi tiết đơn, trang "Hóa đơn", trang "Gửi hóa đơn"
+  (chọn đơn, số tiền, tệp PDF/XML). Màn hình chi tiết đơn nội bộ thêm thẻ "Nhà cung cấp phản hồi & hóa đơn".
+**Không làm.**
+- **Không ghi sổ, không tạo công nợ phải trả, không thanh toán, không đối chiếu 3 bên** (đơn – nhận hàng – hóa đơn): "chấp nhận" chỉ là chứng từ đủ.
+  Hạch toán hóa đơn đầu vào, công nợ NCC, tạm ứng / thanh toán theo tiến độ, giữ lại bảo hành là câu hỏi mở **BQ-140**.
+- Không đọc/kiểm tra nội dung hóa đơn điện tử XML (MST, ký số, tra cứu cơ quan thuế), không so số tiền kê khai với đơn / phiếu nhận hàng.
+- Không sửa / rút phản hồi hoặc hóa đơn trên cổng; không xem công nợ, lịch thanh toán; nhà cung cấp chưa tải lại tệp hóa đơn đã gửi.
+- Không thông báo cho nhà cung cấp (cổng chưa có chuông thông báo) – nhà cung cấp xem tình trạng trong danh sách hóa đơn.
+**Hệ quả.** Thêm 2 bảng (sinh lại baseline V002–V004) + V131 (quyền, trigger); thêm `IDocumentIntake` vào Platform.Abstractions; thêm quyền
+`pur.invoice.review`. Đảo ngược được (tắt route, bỏ bảng).
