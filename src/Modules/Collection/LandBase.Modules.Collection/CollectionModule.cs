@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Collection.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -43,6 +44,7 @@ public static class CollectionModule
         services.AddScoped<IPaymentSchedules>(sp => sp.GetRequiredService<PaymentScheduleService>());
         services.AddScoped<ReceiptService>();
         services.AddScoped<InstallmentQueries>();
+        services.AddScoped<IAiTool, InstallmentAgingTool>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();
         return services;
     }

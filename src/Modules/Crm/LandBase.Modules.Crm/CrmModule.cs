@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Crm.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,6 +51,7 @@ public static class CrmModule
     {
         services.AddScoped<CustomerService>();
         services.AddScoped<LeadService>();
+        services.AddScoped<IAiTool, LeadListTool>();
         services.AddScoped<ICustomerDirectory, CustomerDirectory>();
         services.AddScoped<ILeadStatistics, LeadStatistics>();
         return services;

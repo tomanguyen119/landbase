@@ -27,6 +27,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E9 lát 1 – sprint 18 (ADR-025): M01 bảng điều hành – schema `rpt` chỉ view, 21 KPI (bảng hàng, bán hàng, CRM, thu tiền, bàn giao) theo định nghĩa, ẩn KPI khi thiếu quyền nguồn, phạm vi dự án; web: thẻ KPI trên Trang chủ | Xong |
 | 3 | E4 lát 2 – sprint 19 (ADR-026): M07 marketing – chiến dịch theo pháp nhân/dự án, ghi chi phí theo hóa đơn (số quản trị, chỉ hủy), lead gắn chiến dịch khi tạo (trong pháp nhân/dự án), chi phí/lead, chi phí/chuyển đổi, % ngân sách; web: danh sách + chi tiết chiến dịch, chọn chiến dịch khi tạo lead | Xong |
 | 3 | E7 lát 1 – sprint 20 (ADR-027): M13 CSKH – ticket yêu cầu/khiếu nại của khách (kênh, loại, ưu tiên, căn), phân công, SLA phản hồi/xử lý theo quy tắc `CS_TICKET_SLA` cố định khi tạo, chờ khách, giải quyết, mở lại, chỉ đóng khi khách xác nhận, hủy có lý do; khiếu nại về căn cập nhật bộ đếm `OpenComplaintCount`; web: danh sách + chi tiết ticket | Xong |
+| 3 | AI lát 2 – sprint 21 (ADR-028): công cụ ĐỌC của module cho trợ lý – `rpt.dashboard_kpis`, `col.installment_aging`, `cs.ticket_list`, `crm.lead_list` + ngữ cảnh màn hình ticket; chạy theo quyền và phạm vi của người hỏi, không công cụ nào ghi dữ liệu | Xong |
 
 ## Cấu trúc mã
 ```

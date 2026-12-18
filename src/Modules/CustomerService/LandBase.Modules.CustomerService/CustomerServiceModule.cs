@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.CustomerService.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,8 @@ public static class CustomerServiceModule
     public static IServiceCollection AddCustomerServiceModule(this IServiceCollection services)
     {
         services.AddScoped<TicketService>();
+        services.AddScoped<IAiTool, TicketListTool>();
+        services.AddScoped<IAiContextEntityResolver, TicketContextResolver>();
         return services;
     }
 }

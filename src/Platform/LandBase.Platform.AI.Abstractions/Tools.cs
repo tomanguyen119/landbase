@@ -69,3 +69,32 @@ public static partial class AiToolRules
     /// <summary>Provider-safe tool name (Anthropic: ^[a-zA-Z0-9_-]{1,64}$): "doc.search_documents" → "doc__search_documents".</summary>
     public static string WireName(string code) => code.Replace(".", "__");
 }
+
+/// <summary>Input helpers for tools written in business modules (strict: wrong types are refused, strings are trimmed and bounded).</summary>
+public static class AiToolInput
+{
+    public static JsonElement Schema(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    public static string? Str(JsonElement input, string name, int maxLength = 200)
+    {
+        if (input.ValueKind != JsonValueKind.Object || !input.TryGetProperty(name, out var v) || v.ValueKind == JsonValueKind.Null) return null;
+        if (v.ValueKind != JsonValueKind.String) throw new ArgumentException($"{name} must be a string.");
+        var s = v.GetString()!.Trim();
+        if (s.Length > maxLength) throw new ArgumentException($"{name} is too long.");
+        return s.Length == 0 ? null : s;
+    }
+
+    public static long? Long(JsonElement input, string name)
+    {
+        if (input.ValueKind != JsonValueKind.Object || !input.TryGetProperty(name, out var v) || v.ValueKind == JsonValueKind.Null) return null;
+        if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt64(out var n) || n <= 0) throw new ArgumentException($"{name} must be a positive integer.");
+        return n;
+    }
+
+    public static bool? Bool(JsonElement input, string name) =>
+        input.ValueKind == JsonValueKind.Object && input.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? v.GetBoolean() : null;
+
+    public static DateOnly? Date(JsonElement input, string name) =>
+        Str(input, name, 10) is { } s ? DateOnly.ParseExact(s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null;
+}

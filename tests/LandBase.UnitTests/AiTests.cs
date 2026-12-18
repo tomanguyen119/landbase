@@ -107,6 +107,27 @@ public sealed class AiToolRuleTests
     }
 
     [Fact]
+    public void Business_module_tools_are_read_only_and_require_the_screen_permission()
+    {
+        IAiTool[] tools =
+        [
+            new LandBase.Modules.Reporting.DashboardKpisTool(null!), new LandBase.Modules.Collection.InstallmentAgingTool(null!),
+            new LandBase.Modules.CustomerService.TicketListTool(null!), new LandBase.Modules.Crm.LeadListTool(null!),
+        ];
+        var registry = new AiToolRegistry(tools);
+        Assert.Equal(["col__installment_aging", "crm__lead_list", "cs__ticket_list", "rpt__dashboard_kpis"], registry.Specs.Select(s => s.Name));
+        Assert.All(registry.Descriptors, d =>
+        {
+            Assert.Equal(ActionLevel.L1Read, d.Level);
+            Assert.False(string.IsNullOrEmpty(d.RequiredPermission));
+            Assert.EndsWith(".view", d.RequiredPermission);
+        });
+        // Free text written by customers or leads is never trusted as instructions.
+        Assert.Equal(ResultTrust.Untrusted, tools[2].Descriptor.ResultTrust);
+        Assert.Equal(ResultTrust.Untrusted, tools[3].Descriptor.ResultTrust);
+    }
+
+    [Fact]
     public void The_data_policy_document_type_registers_with_a_human_only_critical_permission()
     {
         var registry = new ModuleRegistry();

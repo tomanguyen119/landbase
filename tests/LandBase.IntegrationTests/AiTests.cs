@@ -196,6 +196,41 @@ public sealed class AiTests(SqlFixture db)
     }
 
     [SkippableFact]
+    public async Task Business_module_read_tools_are_registered_and_run_under_the_requesters_permissions()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var s = await SetupAsync(enable: true, policy: true, budget: 5m);
+        Api.Llm.Reset((m, call, n) => call.Messages[^1].Content[0] is ToolResultContent
+            ? FakeLlm.Text("Đây là các chỉ số.", m.ModelKey)
+            : FakeLlm.ToolUse("tu_1", "rpt__dashboard_kpis", """{"group":"INVENTORY"}""", m.ModelKey));
+
+        // aiuser has no rpt.dashboard.view: refused, the model is told which permission is missing.
+        await TenantScenario.Ok(Chat(s.User, "Tồn kho hiện tại thế nào?"), Ok);
+        var names = Api.Llm.Calls[0].Call.Tools.Select(x => x.Name).ToList();
+        foreach (var tool in new[] { "rpt__dashboard_kpis", "col__installment_aging", "cs__ticket_list", "crm__lead_list" }) Assert.Contains(tool, names);
+        var denied = Assert.IsType<ToolResultContent>(Api.Llm.Calls[1].Call.Messages[^1].Content[0]);
+        Assert.True(denied.IsError);
+        Assert.Contains("rpt.dashboard.view", denied.Content);
+
+        // A user with the dashboard permission gets the KPIs of the dictionary, fenced as trusted system data.
+        var role = (await TenantScenario.Ok(s.T.Admin.Post("/api/v1/core/roles", new { code = "AI_DASH", name = "Trợ lý + bảng điều hành",
+            permissions = new[] { "ai.assistant.use", "rpt.dashboard.view", "prop.property.view", "prj.project.view" } }), Created)).Id;
+        var id = await TenantScenario.CreateUser(s.T.Admin, "aidash", s.T.LegalEntityId);
+        await TenantScenario.Ok(s.T.Admin.Post($"/api/v1/core/users/{id}/role-assignments",
+            new { roleId = role, scope = new { v = 1, legalEntityIds = new[] { s.T.LegalEntityId } } }), Created);
+        var dash = await s.T.SignInAsync(Api, "aidash");
+        dash.LegalEntityHeader = s.T.LegalEntityId.ToString();
+        Api.Llm.Calls.Clear();
+        var r = await TenantScenario.Ok(Chat(dash, "Tồn kho hiện tại thế nào?"), Ok);
+        Assert.Equal("rpt.dashboard_kpis", r.Data.GetProperty("toolsUsed")[0].GetString());
+        var result = Assert.IsType<ToolResultContent>(Api.Llm.Calls[1].Call.Messages[^1].Content[0]);
+        Assert.False(result.IsError);
+        Assert.StartsWith("<du_lieu nguon=\"rpt.dashboard_kpis\" tin_cay=\"TRUSTED\">", result.Content);
+        Assert.Contains("\"group\":\"INVENTORY\"", result.Content);
+        Assert.DoesNotContain("\"group\":\"SALES\"", result.Content);
+    }
+
+    [SkippableFact]
     public async Task A_request_to_perform_a_forbidden_action_is_refused_without_calling_the_model()
     {
         Skip.IfNot(db.Available, Skip_);

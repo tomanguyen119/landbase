@@ -595,3 +595,20 @@ trigger INSERT. Đảo ngược được: schema mới, thay đổi CRM chỉ th
 **Chưa làm.** Cổng khách hàng tạo/ theo dõi ticket (`cs.portal.*`), ticket WARRANTY sinh `hdo.WarrantyRequest` (chờ chính sách bảo hành, BQ-55),
 thông báo cho khách, giờ hành chính trong SLA, quy trình khiếu nại pháp lý (BQ-134), AI phân loại / gợi ý trả lời (chỉ SUGGEST).
 **Hệ quả.** Không đổi hành vi module khác ngoài bộ đếm khiếu nại của căn. Đảo ngược được: schema mới + một thủ tục.
+
+## ADR-028 – AI lát 2: công cụ ĐỌC của module nghiệp vụ, chạy theo quyền người hỏi (Phase 3 sprint 21)
+**Bối cảnh.** Lát AI 1 (ADR sprint 5) chỉ có công cụ nền tảng (phê duyệt chờ, quy tắc, tài liệu, thông báo, màn hình hiện tại). Danh mục 09 §8
+cần công cụ đọc dữ liệu nghiệp vụ để trợ lý trả lời câu hỏi điều hành, công nợ, CSKH, CRM.
+**Quyết định.**
+- Công cụ do **module sở hữu** (`IAiTool` trong project module, đăng ký trong `Add…Module`), chỉ phụ thuộc `Platform.AI.Abstractions`; helper đầu vào
+  `AiToolInput` công khai (kiểu sai → từ chối). Module không tham chiếu Platform.AI (gateway, lưu trữ).
+- Bốn công cụ, tất cả `QUERY` / L1, đi qua **đúng service của màn hình** (quyền, phạm vi dự án, RLS, che PII như người dùng):
+  `rpt.dashboard_kpis` (`rpt.dashboard.view`, TRUSTED, INTERNAL – kèm định nghĩa KPI, ẩn KPI không đủ quyền),
+  `col.installment_aging` (`col.schedule.view`, TRUSTED, CONFIDENTIAL), `cs.ticket_list` (`cs.ticket.view`, UNTRUSTED vì nội dung do khách viết,
+  CONFIDENTIAL), `crm.lead_list` (`crm.lead.view`, UNTRUSTED, CONFIDENTIAL, chỉ số điện thoại che).
+- Ngữ cảnh màn hình: `cs.Ticket` có resolver (chỉ trao đổi không nội bộ, 10 dòng gần nhất).
+- Không công cụ nào ghi: không phân công, không đóng ticket, không ghi thu, không tính lãi phạt, không gộp/chuyển đổi lead – quy tắc tên cấm và
+  giới hạn QUERY/L2 của `AiToolRules` vẫn kiểm tra khi khởi động. Kết quả CONFIDENTIAL chỉ gửi mô hình khi chính sách dữ liệu đã duyệt cho phép.
+**Chưa làm.** Agent chuyên biệt (09 §9) với prompt riêng, công cụ SUGGEST/DRAFT (L2–L3, cần BQ về trách nhiệm nội dung), `prop.get_property`,
+`sal.transaction_get`, tóm tắt hợp đồng.
+**Hệ quả.** Không đổi CSDL, không đổi hành vi màn hình. Đảo ngược được: bỏ đăng ký công cụ.
