@@ -903,3 +903,12 @@ mỗi phiên form, giữ qua các lần gửi lại, đổi sau khi thành công
 nghiệp vụ, không cùng transaction – bù bằng bản ghi giữ chỗ trước, nên vẫn không thể thực hiện hai lần; (d) thời hạn 24 h cho mọi loại (06 đề xuất 7 ngày cho chứng từ tiền);
 (e) job `idempotency-cleanup` (Worker, mỗi giờ) xóa bản ghi hết hạn theo lô.
 **Hệ quả.** Client cũ/tích hợp chưa gửi khóa vẫn chạy như trước.
+
+## ADR-054 – Mã khôi phục cho xác thực hai bước (Phase 3 sprint 49)
+**Bối cảnh.** ADR-047: mất điện thoại thì chỉ quản trị viên đặt lại được 2FA – người dùng bị chặn ngoài giờ, quản trị viên thành điểm nghẽn.
+**Quyết định.** Bật 2FA trả về **10 mã khôi phục một lần** (10 ký tự, bảng chữ không gây nhầm, hiển thị `XXXXX-XXXXX`, sinh bằng CSPRNG); chỉ lưu **băm SHA-256 gắn với người dùng**
+trong cột mới `core.AppUser.MfaRecoveryJson` (không tạo bảng mới; baseline V002 sinh lại – chưa phát hành). Đăng nhập: ô mã nhận mã 6 số **hoặc** mã khôi phục; mã khôi phục bị
+xóa khỏi danh sách bằng UPDATE có điều kiện giá trị cũ **trong cùng transaction với phiên mới** ⇒ dùng đúng một lần kể cả gửi đồng thời; dùng sai tính vào khóa tài khoản như
+mật khẩu sai; audit `MFA_RECOVERY_CODE_USED` (số mã còn lại, không ghi mã). `POST /auth/mfa/recovery-codes` (mật khẩu + mã 6 số) tạo bộ mới, bộ cũ hết hiệu lực;
+phản hồi `no-store`. `GET /auth/mfa` trả số mã còn lại. Tắt 2FA / quản trị viên đặt lại ⇒ xóa mã. Web: trang Bảo mật hiện mã một lần sau khi bật/tạo mới.
+**Hệ quả.** Chưa bắt buộc 2FA theo vai trò và chưa có "ghi nhớ thiết bị" (BQ-158). Đảo ngược được (bỏ cột).

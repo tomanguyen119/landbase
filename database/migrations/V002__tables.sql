@@ -41,6 +41,7 @@ CREATE TABLE [core].[AppUser] (
     [MfaEnabled] bit NOT NULL CONSTRAINT [DF_core_AppUser_MfaEnabled] DEFAULT (0),
     [MfaEnabledAt] datetime2(3) NULL,
     [MfaLastStep] bigint NULL,
+    [MfaRecoveryJson] nvarchar(max) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AppUser_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -49,6 +50,7 @@ CREATE TABLE [core].[AppUser] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_core_AppUser_UserType] CHECK ([UserType] IN (N'INTERNAL', N'AGENCY', N'CUSTOMER', N'VENDOR', N'SYSTEM')),
     CONSTRAINT [CK_core_AppUser_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE')),
+    CONSTRAINT [CK_core_AppUser_MfaRecoveryJson_json] CHECK ([MfaRecoveryJson] IS NULL OR ISJSON([MfaRecoveryJson]) = 1),
     CONSTRAINT [CK_core_AppUser_1] CHECK (UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL),
     CONSTRAINT [CK_core_AppUser_2] CHECK (UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL),
     CONSTRAINT [CK_core_AppUser_3] CHECK (MfaEnabled = 0 OR MfaSecretEnc IS NOT NULL)

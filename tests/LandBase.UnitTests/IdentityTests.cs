@@ -73,6 +73,18 @@ public sealed class IdentityTests
     }
 
     [Fact]
+    public void Recovery_codes_are_unambiguous_normalised_and_hashed_per_user()
+    {
+        var code = Totp.NewRecoveryCode();
+        Assert.Matches("^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$", code);
+        var n = Totp.NormaliseRecoveryCode(" " + code.ToLowerInvariant().Replace("-", " ") + " ");
+        Assert.Equal(code.Replace("-", ""), n);
+        Assert.Null(Totp.NormaliseRecoveryCode("123456"));       // an authenticator code is not a recovery code
+        Assert.Null(Totp.NormaliseRecoveryCode("1234567890"));
+        Assert.NotEqual(Totp.HashRecoveryCode(1, n!), Totp.HashRecoveryCode(2, n!));
+    }
+
+    [Fact]
     public void Totp_accepts_one_step_of_drift_and_never_a_used_step()
     {
         var secret = Totp.NewSecret();

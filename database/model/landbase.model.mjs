@@ -60,7 +60,7 @@ export const modules = [
                "UserType enum(INTERNAL,AGENCY,CUSTOMER,VENDOR,SYSTEM)='INTERNAL'", 'PartnerId id?', 'CustomerId id?',
                'IsTenantAdmin bit=0', 'IsLocked bit=0', 'FailedLoginCount int=0', 'LockoutEndAt dt?', 'LastLoginAt dt?',
                'MustChangePassword bit=0', 'PasswordChangedAt dt?', 'SecurityStamp guid=newid()', "Status enum(ACTIVE,INACTIVE)='ACTIVE'",
-               'MfaSecretEnc bin128?', 'MfaEnabled bit=0', 'MfaEnabledAt dt?', 'MfaLastStep id?'],
+               'MfaSecretEnc bin128?', 'MfaEnabled bit=0', 'MfaEnabledAt dt?', 'MfaLastStep id?', 'MfaRecoveryJson json?'],
         uniques: [['TenantId', 'UserName'], ['TenantId', 'NormalizedEmail']],
         checks: ["UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL", "UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL",
                  'MfaEnabled = 0 OR MfaSecretEnc IS NOT NULL'] },

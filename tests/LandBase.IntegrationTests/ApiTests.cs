@@ -206,8 +206,21 @@ public sealed class ApiTests(SqlFixture db)
         var secret = FromBase32(setup.Data.GetProperty("secret").GetString()!);
         Assert.Equal(HttpStatusCode.OK, (await Anonymous().Login(t.Code, "maker", TenantScenario.NewPassword)).Status);   // not active until confirmed
         Assert.Equal("VALIDATION_ERROR", (await a.Post("/api/v1/auth/mfa/enable", new { code = "000000" == Now(secret) ? "111111" : "000000" })).ErrorCode);
-        Assert.Equal(HttpStatusCode.OK, (await a.Post("/api/v1/auth/mfa/enable", new { code = Now(secret) })).Status);
-        Assert.True((await a.Get("/api/v1/auth/mfa")).Data.GetProperty("enabled").GetBoolean());
+        var enabled = await a.Post("/api/v1/auth/mfa/enable", new { code = Now(secret) });
+        Assert.Equal(HttpStatusCode.OK, enabled.Status);
+        var recovery = enabled.Data.GetProperty("recoveryCodes").EnumerateArray().Select(x => x.GetString()!).ToList();
+        Assert.Equal(10, recovery.Distinct().Count());
+        var status = (await a.Get("/api/v1/auth/mfa")).Data;
+        Assert.Equal((true, 10), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("recoveryCodesLeft").GetInt32()));
+        Assert.Equal(0, await RecoveryCodeInClearAsync(recovery[0]));   // only hashes are stored
+
+        // lost phone, self-service: a recovery code signs in once (any case, with or without the dash)
+        var rec = Anonymous();
+        Assert.Equal(HttpStatusCode.OK, (await rec.Post("/api/v1/auth/login",
+            new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = recovery[0].Replace("-", "").ToLowerInvariant() })).Status);
+        Assert.Equal("AUTH_MFA_FAILED", (await Anonymous().Post("/api/v1/auth/login",
+            new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = recovery[0] })).ErrorCode);
+        Assert.Equal(9, (await a.Get("/api/v1/auth/mfa")).Data.GetProperty("recoveryCodesLeft").GetInt32());
 
         var u = Anonymous();
         Assert.Equal("AUTH_MFA_REQUIRED", (await u.Login(t.Code, "maker", TenantScenario.NewPassword)).ErrorCode);
@@ -217,8 +230,14 @@ public sealed class ApiTests(SqlFixture db)
         Assert.Equal("AUTH_MFA_FAILED", (await u.Post("/api/v1/auth/login",
             new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = Now(secret) })).ErrorCode);
         var next = LandBase.Platform.Identity.Totp.Code(secret, LandBase.Platform.Identity.Totp.StepAt(DateTime.UtcNow) + 1);
-        Assert.Equal(HttpStatusCode.OK, (await u.Post("/api/v1/auth/login",
-            new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = next })).Status);
+        // new recovery codes need the password and a fresh code (the next step is accepted); the old ones stop working
+        var regen = await a.Post("/api/v1/auth/mfa/recovery-codes", new { password = TenantScenario.NewPassword, code = next });
+        Assert.Equal(HttpStatusCode.OK, regen.Status);
+        Assert.Equal("AUTH_MFA_FAILED", (await Anonymous().Post("/api/v1/auth/login",
+            new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = recovery[1] })).ErrorCode);
+        var fresh = regen.Data.GetProperty("recoveryCodes")[0].GetString();
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().Post("/api/v1/auth/login",
+            new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = fresh })).Status);
 
         // lost phone: an administrator resets it (ends the user's sessions); the user cannot reset their own
         var adminId = (await t.Admin.Get("/api/v1/auth/me")).Data.GetProperty("userId").GetInt64();
@@ -245,6 +264,12 @@ public sealed class ApiTests(SqlFixture db)
         Assert.Contains(found.Data.EnumerateArray(), x => x.GetProperty("userName").GetString() == "maker");
         Assert.False(found.Data.EnumerateArray().First().TryGetProperty("email", out _));
         Assert.Equal(0, (await t.Admin.Get("/api/v1/core/user-directory?q=m")).Data.GetArrayLength());
+    }
+
+    private async Task<int> RecoveryCodeInClearAsync(string code)
+    {
+        await using var conn = new Microsoft.Data.SqlClient.SqlConnection(db.AdminDbConnectionString);
+        return await Dapper.SqlMapper.ExecuteScalarAsync<int>(conn, "SELECT COUNT(*) FROM core.AppUser WHERE MfaRecoveryJson LIKE @p", new { p = "%" + code.Replace("-", "") + "%" });
     }
 
     private static string Now(byte[] secret) => LandBase.Platform.Identity.Totp.Code(secret, LandBase.Platform.Identity.Totp.StepAt(DateTime.UtcNow));

@@ -30,14 +30,14 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
 
     private sealed record UserRow(long Id, long TenantId, string UserName, string? PasswordHash, string UserType, bool IsTenantAdmin, bool IsLocked,
         int FailedLoginCount, DateTime? LockoutEndAt, bool MustChangePassword, Guid SecurityStamp, string Status, bool IsDeleted, long? CustomerId, long? PartnerId,
-        bool MfaEnabled, byte[]? MfaSecretEnc, long? MfaLastStep, string Email);
+        bool MfaEnabled, byte[]? MfaSecretEnc, long? MfaLastStep, string Email, string? MfaRecoveryJson);
 
     private sealed record SessionRow(long Id, long UserId, byte[] RefreshTokenHash, byte[]? PreviousTokenHash, DateTime RefreshExpiresAt, string Status,
         Guid SecurityStamp, DateTime? StepUpUntil);
 
     private const string UserColumns = """
         u.Id, u.TenantId, u.UserName, u.PasswordHash, u.UserType, u.IsTenantAdmin, u.IsLocked, u.FailedLoginCount, u.LockoutEndAt,
-        u.MustChangePassword, u.SecurityStamp, u.Status, u.IsDeleted, u.CustomerId, u.PartnerId, u.MfaEnabled, u.MfaSecretEnc, u.MfaLastStep, u.Email
+        u.MustChangePassword, u.SecurityStamp, u.Status, u.IsDeleted, u.CustomerId, u.PartnerId, u.MfaEnabled, u.MfaSecretEnc, u.MfaLastStep, u.Email, u.MfaRecoveryJson
         """;
 
     public async Task<IssuedTokens> LoginAsync(LoginRequest req, CancellationToken ct = default)
@@ -70,13 +70,21 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         if (user.IsLocked || user.Status != "ACTIVE") throw Locked();
 
         long? mfaStep = null;
+        (string Old, string New)? recovery = null;
         if (user.MfaEnabled)
         {
             // The password was right; without the second factor nothing is issued. A wrong code counts towards the lockout like a wrong password.
             if (string.IsNullOrWhiteSpace(req.OtpCode))
                 throw new AuthenticationFailedException("AUTH_MFA_REQUIRED", "Nhập mã 6 số từ ứng dụng xác thực.");
-            mfaStep = Totp.Verify(MfaSecret(user), req.OtpCode, now, user.MfaLastStep);
-            if (mfaStep is null)
+            if (Totp.NormaliseRecoveryCode(req.OtpCode) is { } rc)
+            {
+                // A one-time recovery code (ADR-054): removed from the list in the same transaction as the session, so it works once.
+                var codes = RecoveryCodes(user.MfaRecoveryJson);
+                var hash = Totp.HashRecoveryCode(user.Id, rc);
+                if (codes.Remove(hash)) recovery = (user.MfaRecoveryJson!, System.Text.Json.JsonSerializer.Serialize(codes));
+            }
+            else mfaStep = Totp.Verify(MfaSecret(user), req.OtpCode, now, user.MfaLastStep);
+            if (mfaStep is null && recovery is null)
             {
                 await RegisterFailureAsync(db, user, "MFA_FAILED", ct);
                 throw new AuthenticationFailedException("AUTH_MFA_FAILED", "Mã xác thực không đúng hoặc đã được dùng.");
@@ -96,6 +104,13 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
                     "UPDATE core.AppUser SET MfaLastStep = @step WHERE Id = @Id AND (MfaLastStep IS NULL OR MfaLastStep < @step);",
                     new { user.Id, step }, db.Transaction) == 0)
                 throw new AuthenticationFailedException("AUTH_MFA_FAILED", "Mã xác thực không đúng hoặc đã được dùng."); // used concurrently
+            if (recovery is { } r)
+            {
+                if (await db.Connection.ExecuteAsync("UPDATE core.AppUser SET MfaRecoveryJson = @New WHERE Id = @Id AND MfaRecoveryJson = @Old;",
+                        new { user.Id, r.New, r.Old }, db.Transaction) == 0)
+                    throw new AuthenticationFailedException("AUTH_MFA_FAILED", "Mã xác thực không đúng hoặc đã được dùng.");
+                await Audit(db, "MFA_RECOVERY_CODE_USED", user.Id, new { remaining = System.Text.Json.JsonSerializer.Deserialize<List<string>>(r.New)!.Count });
+            }
             var id = await db.Connection.ExecuteScalarAsync<long>("""
                 INSERT core.UserSession (TenantId, UserId, RefreshTokenHash, RefreshExpiresAt, Status, SecurityStamp, IpAddress, UserAgent, CreatedBy)
                 OUTPUT inserted.Id
@@ -272,7 +287,7 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
     }
 
     /// <summary>Confirms the authenticator with a current code; from then on every sign-in needs a code.</summary>
-    public async Task MfaEnableAsync(SessionPrincipal p, string code, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> MfaEnableAsync(SessionPrincipal p, string code, CancellationToken ct = default)
     {
         var now = clock.UtcNow;
         await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
@@ -285,15 +300,59 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
             await RegisterFailureAsync(db, u, "MFA_FAILED", ct);
             throw ValidationException.For("code", "Mã xác thực không đúng.");
         }
+        var (codes, json) = NewRecoveryCodes(p.UserId);
         await db.InTransactionAsync(async () =>
         {
             await db.Connection.ExecuteAsync("""
-                UPDATE core.AppUser SET MfaEnabled = 1, MfaEnabledAt = @now, MfaLastStep = @step, UpdatedAt = @now, UpdatedBy = @UserId
+                UPDATE core.AppUser SET MfaEnabled = 1, MfaEnabledAt = @now, MfaLastStep = @step, MfaRecoveryJson = @json, UpdatedAt = @now, UpdatedBy = @UserId
                 WHERE Id = @UserId AND MfaEnabled = 0;
-                """, new { now, step, p.UserId }, db.Transaction);
+                """, new { now, step, json, p.UserId }, db.Transaction);
             await Audit(db, "MFA_ENABLED", p.UserId, null);
         }, ct: ct);
+        return codes;
     }
+
+    /// <summary>Replaces the recovery codes (password + a current authenticator code); the old ones stop working. Shown once.</summary>
+    public async Task<IReadOnlyList<string>> MfaRegenerateRecoveryCodesAsync(SessionPrincipal p, string password, string code, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        var u = await db.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { p.UserId });
+        await CheckPasswordAsync(db, u, password, "MFA_RECOVERY_FAILED", ct);
+        if (!u.MfaEnabled) throw new ConflictException("Xác thực hai bước chưa bật.", "MFA_NOT_ENABLED");
+        var step = Totp.Verify(MfaSecret(u), code, now, u.MfaLastStep);
+        if (step is null)
+        {
+            await RegisterFailureAsync(db, u, "MFA_FAILED", ct);
+            throw ValidationException.For("code", "Mã xác thực không đúng.");
+        }
+        var (codes, json) = NewRecoveryCodes(p.UserId);
+        await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("UPDATE core.AppUser SET MfaRecoveryJson = @json, MfaLastStep = @step, UpdatedAt = @now, UpdatedBy = @UserId WHERE Id = @UserId;",
+                new { json, step, now, p.UserId }, db.Transaction);
+            await Audit(db, "MFA_RECOVERY_CODES_REGENERATED", p.UserId, null);
+        }, ct: ct);
+        return codes;
+    }
+
+    /// <summary>How many unused recovery codes the signed-in user has (0 when two-step sign-in is off).</summary>
+    public async Task<(bool Enabled, int RecoveryCodesLeft)> MfaStatusAsync(SessionPrincipal p, CancellationToken ct = default)
+    {
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        var (enabled, json) = await db.Connection.QueryFirstAsync<(bool, string?)>("SELECT MfaEnabled, MfaRecoveryJson FROM core.AppUser WHERE Id = @UserId", new { p.UserId });
+        return (enabled, enabled ? RecoveryCodes(json).Count : 0);
+    }
+
+    private const int RecoveryCodeCount = 10;
+    private static (IReadOnlyList<string> Codes, string Json) NewRecoveryCodes(long userId)
+    {
+        var codes = Enumerable.Range(0, RecoveryCodeCount).Select(_ => Totp.NewRecoveryCode()).ToList();
+        var hashes = codes.Select(c => Totp.HashRecoveryCode(userId, Totp.NormaliseRecoveryCode(c)!)).ToList();
+        return (codes, System.Text.Json.JsonSerializer.Serialize(hashes));
+    }
+    private static List<string> RecoveryCodes(string? json) =>
+        string.IsNullOrEmpty(json) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [];
 
     /// <summary>Turns two-step sign-in off: needs the password and a current code. (A lost device is reset by a user administrator.)</summary>
     public async Task MfaDisableAsync(SessionPrincipal p, string password, string code, CancellationToken ct = default)
@@ -311,7 +370,7 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         await db.InTransactionAsync(async () =>
         {
             await db.Connection.ExecuteAsync("""
-                UPDATE core.AppUser SET MfaEnabled = 0, MfaSecretEnc = NULL, MfaEnabledAt = NULL, MfaLastStep = NULL, UpdatedAt = @now, UpdatedBy = @UserId
+                UPDATE core.AppUser SET MfaEnabled = 0, MfaSecretEnc = NULL, MfaEnabledAt = NULL, MfaLastStep = NULL, MfaRecoveryJson = NULL, UpdatedAt = @now, UpdatedBy = @UserId
                 WHERE Id = @UserId;
                 """, new { now, p.UserId }, db.Transaction);
             await Audit(db, "MFA_DISABLED", p.UserId, null);

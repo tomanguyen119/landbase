@@ -13,16 +13,19 @@ export const groupSecret = (s: string) => s.replace(/(.{4})/g, '$1 ').trim();
 export function SecurityPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const status = useQuery({ queryKey: ['auth', 'mfa'], queryFn: ({ signal }) => http.get<{ enabled: boolean }>('/auth/mfa', undefined, signal) });
+  const status = useQuery({ queryKey: ['auth', 'mfa'], queryFn: ({ signal }) => http.get<{ enabled: boolean; recoveryCodesLeft: number }>('/auth/mfa', undefined, signal) });
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['auth', 'mfa'] });
   const start = useMutation({ mutationFn: () => http.post<MfaSetup>('/auth/mfa/setup', { password }),
     onSuccess: (s) => { setSetup(s); setPassword(''); setDone(null); } });
-  const enable = useMutation({ mutationFn: () => http.post('/auth/mfa/enable', { code }),
-    onSuccess: () => { setSetup(null); setCode(''); setDone(t('mfa.enabled')); void refresh(); } });
+  const enable = useMutation({ mutationFn: () => http.post<{ recoveryCodes: string[] }>('/auth/mfa/enable', { code }),
+    onSuccess: (r) => { setSetup(null); setCode(''); setCodes(r.recoveryCodes); setDone(t('mfa.enabled')); void refresh(); } });
+  const regenerate = useMutation({ mutationFn: () => http.post<{ recoveryCodes: string[] }>('/auth/mfa/recovery-codes', { password, code }),
+    onSuccess: (r) => { setPassword(''); setCode(''); setCodes(r.recoveryCodes); setDone(null); void refresh(); } });
   const disable = useMutation({ mutationFn: () => http.post('/auth/mfa/disable', { password, code }),
     onSuccess: () => { setPassword(''); setCode(''); setDone(t('mfa.disabled')); void refresh(); } });
   const digits = (v: string) => setCode(v.replace(/\D/g, '').slice(0, 6));
@@ -36,6 +39,14 @@ export function SecurityPage() {
       <Card title={t('mfa.title')}>
         <p className="text-sm">{on ? t('mfa.on') : t('mfa.off')}</p>
         {done && <p role="status" className="mt-2 rounded bg-success-soft p-2 text-sm">{done}</p>}
+        {codes && (
+          <div className="mt-3 rounded border border-warning/40 bg-warning-soft p-3 text-sm">
+            <p className="font-medium">{t('mfa.recoveryTitle')}</p>
+            <p className="text-ink-muted">{t('mfa.recoveryHint')}</p>
+            <ul className="mt-2 grid grid-cols-2 gap-1 font-mono">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
+            <Button className="mt-2" onClick={() => setCodes(null)}>{t('mfa.recoverySaved')}</Button>
+          </div>
+        )}
         {!on && !setup && (
           <form className="mt-3 grid max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
             <p className="text-sm text-ink-muted">{t('mfa.startHint')}</p>
@@ -54,13 +65,18 @@ export function SecurityPage() {
             <Button variant="primary" type="submit" loading={enable.isPending}>{t('mfa.confirm')}</Button>
           </form>
         )}
+        {on && <p className="mt-2 text-sm">{t('mfa.recoveryLeft', { n: status.data.recoveryCodesLeft })}</p>}
         {on && (
           <form className="mt-3 grid max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); disable.mutate(); }}>
             <p className="text-sm text-ink-muted">{t('mfa.disableHint')} {t('mfa.lost')}</p>
             <Field label={t('auth.passwordLabel')} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             <Field label={t('auth.otpLabel')} inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => digits(e.target.value)} />
             {disable.isError && <ErrorState error={disable.error} />}
-            <Button type="submit" loading={disable.isPending}>{t('mfa.disable')}</Button>
+            {regenerate.isError && <ErrorState error={regenerate.error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" loading={disable.isPending}>{t('mfa.disable')}</Button>
+              <Button type="button" loading={regenerate.isPending} disabled={!password || code.length !== 6} onClick={() => regenerate.mutate()}>{t('mfa.recoveryNew')}</Button>
+            </div>
           </form>
         )}
       </Card>

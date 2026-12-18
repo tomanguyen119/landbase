@@ -70,13 +70,24 @@ internal static class AuthEndpoints
 
         // Two-step sign-in with an authenticator app (TOTP, ADR-047): setup needs the password, enabling needs a current code.
         auth.MapGet("/mfa", async (HttpContext http, AuthService svc, ICurrentUser me) =>
-            Envelope.Ok(http, new { enabled = await svc.MfaEnabledAsync(Principal(me), http.RequestAborted) }));
+        {
+            var (enabled, left) = await svc.MfaStatusAsync(Principal(me), http.RequestAborted);
+            return Envelope.Ok(http, new { enabled, recoveryCodesLeft = left });
+        });
         auth.MapPost("/mfa/setup", async (StepUpBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
             Envelope.Ok(http, await svc.MfaSetupAsync(Principal(me), body.Password ?? "", http.RequestAborted))).RequireRateLimiting("auth");
         auth.MapPost("/mfa/enable", async (MfaCodeBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
         {
-            await svc.MfaEnableAsync(Principal(me), body.Code ?? "", http.RequestAborted);
-            return Envelope.Ok(http, new { enabled = true });
+            var codes = await svc.MfaEnableAsync(Principal(me), body.Code ?? "", http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            return Envelope.Ok(http, new { enabled = true, recoveryCodes = codes });
+        }).RequireRateLimiting("auth");
+        // New one-time recovery codes; the old ones stop working (ADR-054). Shown once, never cached.
+        auth.MapPost("/mfa/recovery-codes", async (MfaDisableBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+        {
+            var codes = await svc.MfaRegenerateRecoveryCodesAsync(Principal(me), body.Password ?? "", body.Code ?? "", http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            return Envelope.Ok(http, new { recoveryCodes = codes });
         }).RequireRateLimiting("auth");
         auth.MapPost("/mfa/disable", async (MfaDisableBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
         {

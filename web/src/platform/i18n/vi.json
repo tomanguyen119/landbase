@@ -26,7 +26,7 @@
     "stepUpTitle": "Xác thực lại",
     "stepUpHint": "Thao tác này cần xác nhận lại mật khẩu của bạn.",
     "otpLabel": "Mã xác thực",
-    "otpHint": "Mã 6 số trong ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…)",
+    "otpHint": "Mã 6 số trong ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…), hoặc một mã khôi phục dạng XXXXX-XXXXX nếu mất điện thoại.",
     "security": "Bảo mật tài khoản"
   },
   "shell": {
@@ -2412,11 +2412,16 @@
     "disableHint": "Cần mật khẩu và mã hiện tại.",
     "enabled": "Đã bật xác thực hai bước.",
     "disabled": "Đã tắt xác thực hai bước.",
-    "lost": "Mất điện thoại? Liên hệ quản trị viên để đặt lại.",
+    "lost": "Mất điện thoại: đăng nhập bằng một mã khôi phục, hoặc nhờ quản trị viên đặt lại xác thực hai bước.",
     "reset": "Đặt lại 2FA",
     "resetConfirm": "Đặt lại xác thực hai bước của người dùng này? Mọi phiên đăng nhập của họ sẽ kết thúc.",
     "mfaCol": "2FA",
-    "secretKey": "Mã bí mật"
+    "secretKey": "Mã bí mật",
+    "recoveryTitle": "Mã khôi phục – chỉ hiện một lần",
+    "recoveryHint": "Lưu các mã này ở nơi an toàn (không lưu cùng điện thoại). Mỗi mã dùng đăng nhập được một lần khi không có ứng dụng xác thực.",
+    "recoverySaved": "Tôi đã lưu các mã",
+    "recoveryLeft": "Còn {{n}} mã khôi phục chưa dùng.",
+    "recoveryNew": "Tạo mã khôi phục mới"
   },
   "notify": {
     "title": "Thông báo",

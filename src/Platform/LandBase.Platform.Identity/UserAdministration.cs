@@ -141,7 +141,7 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
         await Db.InTransactionAsync(async () =>
         {
             var n = await ExecAsync("""
-                UPDATE core.AppUser SET MfaEnabled = 0, MfaSecretEnc = NULL, MfaEnabledAt = NULL, MfaLastStep = NULL, SecurityStamp = NEWID(),
+                UPDATE core.AppUser SET MfaEnabled = 0, MfaSecretEnc = NULL, MfaEnabledAt = NULL, MfaLastStep = NULL, MfaRecoveryJson = NULL, SecurityStamp = NEWID(),
                        UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                 WHERE Id = @TargetUserId AND TenantId = @TenantId AND IsDeleted = 0 AND UserType <> 'SYSTEM';
                 UPDATE core.UserSession SET Status = 'REVOKED', RevokedAt = SYSUTCDATETIME(), RevokeReason = 'MFA_RESET'

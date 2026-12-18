@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 564 CHECK · 122 bảng có RLS
+**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 565 CHECK · 122 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -48,6 +48,7 @@ Người dùng (nội bộ, đại lý, khách hàng, nhà cung cấp, danh tín
 | MfaEnabled | bit |  | 0 |  |
 | MfaEnabledAt | datetime2(3) | ✓ |  |  |
 | MfaLastStep | bigint | ✓ |  |  |
+| MfaRecoveryJson | nvarchar(max) | ✓ |  | JSON |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

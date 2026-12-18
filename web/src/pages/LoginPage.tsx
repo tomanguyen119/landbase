@@ -42,8 +42,8 @@ export function LoginPage() {
         <Field label={t('auth.username')} autoComplete="username" required value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} />
         <Field label={t('auth.passwordLabel')} type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         {needOtp && (
-          <Field label={t('auth.otpLabel')} title={t('auth.otpHint')} placeholder="123456" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus
-            value={form.otpCode} onChange={(e) => setForm({ ...form, otpCode: e.target.value.replace(/\D/g, '') })} />
+          <Field label={t('auth.otpLabel')} title={t('auth.otpHint')} placeholder="123456" autoComplete="one-time-code" maxLength={11} required autoFocus
+            value={form.otpCode} onChange={(e) => setForm({ ...form, otpCode: e.target.value.replace(/[^0-9A-Za-z-]/g, '') })} />
         )}
         {needOtp && <p className="-mt-2 text-xs text-ink-muted">{t('auth.otpHint')}</p>}
         {error !== null && <ErrorState error={error} />}

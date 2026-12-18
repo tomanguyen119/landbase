@@ -57,4 +57,26 @@ public static class Totp
     public static string Uri(string issuer, string account, byte[] secret) =>
         $"otpauth://totp/{System.Uri.EscapeDataString(issuer)}:{System.Uri.EscapeDataString(account)}?secret={Base32(secret)}" +
         $"&issuer={System.Uri.EscapeDataString(issuer)}&algorithm=SHA1&digits=6&period={StepSeconds}";
+
+    /// <summary>One-time recovery codes (ADR-054): 10 characters from an unambiguous alphabet, shown as XXXXX-XXXXX.</summary>
+    public static string NewRecoveryCode()
+    {
+        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        var b = RandomNumberGenerator.GetBytes(10);
+        var c = new char[10];
+        for (var i = 0; i < 10; i++) c[i] = alphabet[b[i] % alphabet.Length];   // 256 % 32 == 0: no bias
+        return $"{new string(c, 0, 5)}-{new string(c, 5, 5)}";
+    }
+
+    /// <summary>Normalised recovery code (upper case, no separators) or null when the input cannot be one.</summary>
+    public static string? NormaliseRecoveryCode(string? input)
+    {
+        if (input is null) return null;
+        var s = new string(input.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        return s.Length == 10 && !s.All(char.IsAsciiDigit) ? s : null;
+    }
+
+    /// <summary>Stored form of a recovery code: SHA-256 bound to the user, base64.</summary>
+    public static string HashRecoveryCode(long userId, string normalised) =>
+        Convert.ToBase64String(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"landbase-mfa-recovery:{userId}:{normalised}")));
 }
