@@ -16,11 +16,14 @@ public sealed record TemplateListQuery(string? ContractKind = null, string? Stat
 public sealed record TemplateDto(long Id, long LegalEntityId, string TemplateCode, string TemplateName, string? ContractKind, long? ProjectId, int VersionNo,
     long DocumentId, int DocumentVersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo, string Status, long? CreatedBy, DateTime CreatedAt,
     long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, string? CloseReason, string RowVersion,
-    string? DocumentType = null, MergeFieldsDto? MergeFields = null, bool ContainsPii = false);
+    string? DocumentType = null, MergeFieldsDto? MergeFields = null, bool ContainsPii = false, bool AllowHandwriting = false,
+    VietnameseNumberWordsOptions? NumberWords = null);
 
 /// <summary>A merge template upload (ADR-085): the .docx goes with the form; <c>contractKind</c> only for SALE_CONTRACT.</summary>
+/// <param name="AllowHandwriting">ADR-096: handover minutes may be printed with blanks ("……") to fill in by hand when figures are missing.</param>
+/// <param name="NumberWords">ADR-096: amount-in-words variants of this template (null = the tenant's setting).</param>
 public sealed record MergeTemplateRequest(long? LegalEntityId, string? TemplateCode, string? TemplateName, string? DocumentType, string? ContractKind,
-    long? ProjectId, DateOnly? EffectiveFrom, DateOnly? EffectiveTo);
+    long? ProjectId, DateOnly? EffectiveFrom, DateOnly? EffectiveTo, bool? AllowHandwriting = null, VietnameseNumberWordsOptions? NumberWords = null);
 public sealed record TemplateFile(string FileName, long Length, Stream Content);
 /// <summary>Fields and blocks found in a merge template and checked against the catalogue at upload.</summary>
 public sealed record MergeFieldsDto(IReadOnlyList<string> Fields, IReadOnlyDictionary<string, IReadOnlyList<string>> Blocks);
@@ -57,7 +60,7 @@ public sealed class TemplateService(IDbSession db, ICurrentUser me, IPermissionC
         try
         {
             var id = await Db.InTransactionAsync(() => InsertAsync(le, code, name, kind, r.ProjectId, doc.Id, doc.CurrentVersionNo, from, r.EffectiveTo,
-                null, null, false, ct), ct: ct);
+                null, null, false, false, null, ct), ct: ct);
             return await GetAsync(id, ct);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
@@ -112,6 +115,10 @@ public sealed class TemplateService(IDbSession db, ICurrentUser me, IPermissionC
                 $"Mẫu có trường không có trong danh mục của loại tài liệu này: {string.Join(", ", unknown)}.",
                 new Dictionary<string, string[]> { ["fields"] = unknown.ToArray() });
         var fieldsJson = JsonSerializer.Serialize(new MergeFieldsDto(inspection.Fields, inspection.Blocks), Json);
+        if (r.NumberWords is { IsValid: false })
+            throw ValidationException.For("numberWords", "Cách đọc số: linh/lẻ, nghìn/ngàn, tư/bốn.");
+        var numberWordsJson = r.NumberWords is null ? null : JsonSerializer.Serialize(r.NumberWords, Json);
+        var handwriting = r.AllowHandwriting ?? false;
         try
         {
             var id = await Db.InTransactionAsync(async () =>
@@ -119,7 +126,8 @@ public sealed class TemplateService(IDbSession db, ICurrentUser me, IPermissionC
                 using var content = new MemoryStream(bytes, writable: false);
                 var doc = await intake.IntakeAsync(new DocumentIntakeRequest(le, $"Mẫu {code} – {name}", "TEMPLATE", fileName, bytes.Length, content,
                     [".docx"]), ct);
-                return await InsertAsync(le, code, name, kind, r.ProjectId, doc.Id, doc.VersionNo, from, r.EffectiveTo, type, fieldsJson, pii, ct);
+                return await InsertAsync(le, code, name, kind, r.ProjectId, doc.Id, doc.VersionNo, from, r.EffectiveTo, type, fieldsJson, pii, handwriting,
+                    numberWordsJson, ct);
             }, ct: ct);
             return await GetAsync(id, ct);
         }
@@ -178,7 +186,8 @@ public sealed class TemplateService(IDbSession db, ICurrentUser me, IPermissionC
 
     /// <summary>Next version of the code (same legal entity, contract kind and document type as the earlier versions) as DRAFT.</summary>
     private async Task<long> InsertAsync(long le, string code, string name, string? kind, long? projectId, long documentId, int documentVersionNo,
-        DateOnly from, DateOnly? effectiveTo, string? documentType, string? fieldsJson, bool containsPii, CancellationToken ct)
+        DateOnly from, DateOnly? effectiveTo, string? documentType, string? fieldsJson, bool containsPii, bool allowHandwriting, string? numberWordsJson,
+        CancellationToken ct)
     {
         var version = await ScalarAsync<int>("""
             SELECT ISNULL(MAX(VersionNo), 0) + 1 FROM ctr.ContractTemplate WITH (UPDLOCK, HOLDLOCK) WHERE TenantId = @TenantId AND TemplateCode = @code;
@@ -191,14 +200,14 @@ public sealed class TemplateService(IDbSession db, ICurrentUser me, IPermissionC
             throw new BusinessRuleException("CTR_TEMPLATE_CODE_MISMATCH", "Mã mẫu đã dùng cho pháp nhân / loại hợp đồng / loại tài liệu khác.");
         var newId = await ScalarAsync<long>("""
             INSERT INTO ctr.ContractTemplate (TenantId, LegalEntityId, TemplateCode, TemplateName, ContractKind, ProjectId, VersionNo, DocumentId,
-                DocumentVersionNo, EffectiveFrom, EffectiveTo, Status, DocumentType, MergeFieldsJson, ContainsPii, CreatedBy)
+                DocumentVersionNo, EffectiveFrom, EffectiveTo, Status, DocumentType, MergeFieldsJson, ContainsPii, AllowHandwriting, NumberWordsJson, CreatedBy)
             OUTPUT INSERTED.Id
             VALUES (@TenantId, @le, @code, @name, @kind, @projectId, @version, @documentId, @documentVersionNo, @from, @effectiveTo, 'DRAFT', @documentType,
-                @fieldsJson, @containsPii, @UserId);
+                @fieldsJson, @containsPii, @allowHandwriting, @numberWordsJson, @UserId);
             """, new { me.TenantId, le, code, name, kind, projectId, version, documentId, documentVersionNo, from, effectiveTo, documentType, fieldsJson,
-            containsPii, me.UserId });
+            containsPii, allowHandwriting, numberWordsJson, me.UserId });
         await audit.WriteAsync("CREATE", Entity, newId, after: new { code, version, kind, documentType, projectId, documentId, documentVersionNo, from,
-            effectiveTo, containsPii, mergeFields = fieldsJson }, legalEntityId: le, ct: ct);
+            effectiveTo, containsPii, mergeFields = fieldsJson, allowHandwriting, numberWords = numberWordsJson }, legalEntityId: le, ct: ct);
         return newId;
     }
 
@@ -293,21 +302,23 @@ public sealed class TemplateService(IDbSession db, ICurrentUser me, IPermissionC
     internal const string Select = """
         SELECT Id, LegalEntityId, TemplateCode, TemplateName, ContractKind, ProjectId, VersionNo, DocumentId, DocumentVersionNo, EffectiveFrom, EffectiveTo,
                Status, CreatedBy, CreatedAt, SubmittedBy, SubmittedAt, ApprovedBy, ApprovedAt, CloseReason, RowVersion, DocumentType, MergeFieldsJson,
-               ContainsPii
+               ContainsPii, AllowHandwriting, NumberWordsJson
         FROM ctr.ContractTemplate
         """;
 
     internal sealed record Row(long Id, long LegalEntityId, string TemplateCode, string TemplateName, string? ContractKind, long? ProjectId, int VersionNo,
         long DocumentId, int DocumentVersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo, string Status, long? CreatedBy, DateTime CreatedAt,
         long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, string? CloseReason, byte[] RowVersion, string? DocumentType,
-        string? MergeFieldsJson, bool ContainsPii)
+        string? MergeFieldsJson, bool ContainsPii, bool AllowHandwriting, string? NumberWordsJson)
     {
         public MergeFieldsDto? MergeFields => MergeFieldsJson is null ? null : JsonSerializer.Deserialize<MergeFieldsDto>(MergeFieldsJson, Json);
+        public VietnameseNumberWordsOptions? NumberWords => NumberWordsJson is null ? null
+            : JsonSerializer.Deserialize<VietnameseNumberWordsOptions>(NumberWordsJson, Json) is { IsValid: true } o ? o : null;
     }
 
     internal static TemplateDto Map(Row x) => new(x.Id, x.LegalEntityId, x.TemplateCode, x.TemplateName, x.ContractKind, x.ProjectId, x.VersionNo, x.DocumentId,
         x.DocumentVersionNo, x.EffectiveFrom, x.EffectiveTo, x.Status, x.CreatedBy, x.CreatedAt, x.SubmittedBy, x.SubmittedAt, x.ApprovedBy, x.ApprovedAt,
-        x.CloseReason, Convert.ToBase64String(x.RowVersion), x.DocumentType, x.MergeFields, x.ContainsPii);
+        x.CloseReason, Convert.ToBase64String(x.RowVersion), x.DocumentType, x.MergeFields, x.ContainsPii, x.AllowHandwriting, x.NumberWords);
 }
 
 /// <summary>End of a template approval: APPROVED (not by the author) / REJECTED / back to DRAFT. Shared by CONTRACT_TEMPLATE and DOC_TEMPLATE.</summary>

@@ -139,9 +139,9 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
             // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Project, cf, ct) : null,
         };
-        const string where = """
+        var where = $"""
             WHERE IsDeleted = 0 AND (@All = 1 OR Id IN @Ids)
-              AND (@cfIds IS NULL OR Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
+              AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("Id", "@cfIds")})
               AND (@Status IS NULL OR Status = @Status) AND (@ProjectType IS NULL OR ProjectType = @ProjectType)
               AND (@ProvinceCode IS NULL OR ProvinceCode = @ProvinceCode)
               AND (@Search IS NULL OR ProjectCode LIKE @Search OR ProjectName LIKE @Search OR ShortName LIKE @Search)

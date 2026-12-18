@@ -476,3 +476,18 @@ public sealed class OrgReportingLines(IDbSession db) : RepositoryBase(db), IOrgR
               AND NOT EXISTS (SELECT 1 FROM hr.EmployeeProfile h WHERE h.UserId = d.HeadUserId AND h.IsDeleted = 0 AND h.Status = 'LEFT');
             """, new { userId });
 }
+
+/// <summary>Departments for targeted sharing (ADR-096): the user's department (ACTIVE profile) and the tenant's active departments.</summary>
+public sealed class DepartmentDirectory(IDbSession db) : RepositoryBase(db), IDepartmentDirectory
+{
+    public async Task<IReadOnlyList<long>> DepartmentIdsOfAsync(long userId, CancellationToken ct = default) =>
+        (await QueryAsync<long>("""
+            SELECT e.DepartmentId FROM hr.EmployeeProfile e JOIN hr.Department d ON d.Id = e.DepartmentId AND d.IsDeleted = 0
+            WHERE e.UserId = @userId AND e.Status = 'ACTIVE' AND e.IsDeleted = 0;
+            """, new { userId })).ToList();
+
+    public async Task<IReadOnlyList<AudienceOption>> ActiveDepartmentsAsync(CancellationToken ct = default) =>
+        (await QueryAsync<AudienceOption>("""
+            SELECT Id, DepartmentCode AS Code, DepartmentName AS Name FROM hr.Department WHERE IsDeleted = 0 AND IsActive = 1 ORDER BY DepartmentName;
+            """)).ToList();
+}

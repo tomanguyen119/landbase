@@ -102,3 +102,15 @@ public sealed class AgencySalesFeed(IDbSession db) : RepositoryBase(db), IAgency
             ORDER BY t.Id;
             """, new { partnerId })).ToList();
 }
+
+/// <summary>ADR-096: the deposited deal of a CRM opportunity (DEPOSITED or later, not cancelled / released / expired / terminated / swapped out).</summary>
+public sealed class OpportunityDealCheck(IDbSession db) : RepositoryBase(db), LandBase.Modules.Crm.Contracts.IOpportunityDealCheck
+{
+    public Task<long?> DepositedDealAsync(long opportunityId, long? transactionId, CancellationToken ct = default) =>
+        FirstAsync<long?>("""
+            SELECT TOP (1) Id FROM sal.[Transaction]
+            WHERE IsDeleted = 0 AND (OpportunityId = @opportunityId OR Id = @transactionId)
+              AND Status IN ('DEPOSITED', 'CONTRACT_DRAFTING', 'CONTRACT_SIGNED', 'HANDED_OVER', 'CERTIFIED', 'COMPLETED')
+            ORDER BY CASE WHEN Id = @transactionId THEN 0 ELSE 1 END, Id DESC;
+            """, new { opportunityId, transactionId });
+}

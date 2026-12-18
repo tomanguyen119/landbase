@@ -356,9 +356,9 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Contract, cf, ct) : null,
         };
-        const string where = """
+        var where = $"""
             WHERE IsDeleted = 0 AND (@all = 1 OR ProjectId IN @projectIds) AND (@TransactionId IS NULL OR TransactionId = @TransactionId)
-              AND (@cfIds IS NULL OR Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
+              AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("Id", "@cfIds")})
               AND (@ProjectId IS NULL OR ProjectId = @ProjectId) AND (@status IS NULL OR Status = @status)
             """;
         var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) FROM ctr.Contract {where};", p);

@@ -80,6 +80,16 @@ public static class CrmModule
         yield return new(CrmCatalogues.CustomerTag, Code, "Thẻ khách hàng",
             "Thẻ gắn trên hồ sơ khách hàng để phân nhóm và lọc danh sách (một khách nhiều thẻ, có màu). Doanh nghiệp tự khai báo.",
             AllowCustomItems: true, AllowChildren: false, AllowColor: true, []);
+        // ADR-096 (BQ-180): mandatory reason when a lead is marked unqualified – the expert's 7 reasons; tenants may add more.
+        yield return new(CrmCatalogues.LeadUnqualifiedReason, Code, "Lý do lead không đạt",
+            "Bắt buộc khi đánh dấu lead không đạt (không đủ điều kiện). Dùng để thống kê chất lượng nguồn lead.",
+            AllowCustomItems: true, AllowChildren: false, AllowColor: false, Seeds(("WRONG_NUMBER", "Sai số / không liên lạc được"),
+                ("NO_NEED", "Không có nhu cầu"), ("NO_BUDGET", "Không đủ tài chính"), ("BROKER_COMPETITOR", "Môi giới / đối thủ"),
+                ("DUPLICATE", "Trùng"), ("OUT_OF_AREA", "Ngoài khu vực"), ("OTHER", "Khác")));
+        // ADR-096 (BQ-174): lead tags – set by users or by the SET_FIELD automation action (whitelist). Tenants declare them.
+        yield return new(CrmCatalogues.LeadTag, Code, "Thẻ lead",
+            "Thẻ gắn trên lead để phân nhóm (có thể do quy tắc tự động hoá gắn). Doanh nghiệp tự khai báo.",
+            AllowCustomItems: true, AllowChildren: false, AllowColor: true, []);
     }
 
     public static IServiceCollection AddCrmModule(this IServiceCollection services)
@@ -97,6 +107,7 @@ public static class CrmModule
         services.AddScoped<IAutomationTriggerSource, CrmAutomationTriggers>();
         services.AddScoped<IAutomationCustomerChannel, AutomationCustomerChannel>();
         services.AddScoped<IAutomationTaskWriter, AutomationTaskWriter>();
+        services.AddScoped<IAutomationFieldWriter, AutomationFieldWriter>();
         return services;
     }
 }

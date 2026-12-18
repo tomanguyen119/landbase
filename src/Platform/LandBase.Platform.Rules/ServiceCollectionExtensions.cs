@@ -29,6 +29,8 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<IAdministrativeUnits>(sp => sp.GetRequiredService<AdminUnits.AdminUnitService>());
         // National legal limits with effective dates (ADR-095).
         services.AddScoped<ILegalLimits, LegalLimitService>();
+        // Per-tenant feature settings (ADR-096).
+        services.AddScoped<ITenantSettings, TenantSettingStore>();
         return services;
     }
 }

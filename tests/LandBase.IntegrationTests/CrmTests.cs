@@ -37,7 +37,7 @@ public sealed class CrmTests(SqlFixture db)
     private static async Task ApproveRuleAsync(ApiUser maker, ApiUser approver, long le, string ruleCode, object value)
     {
         var v = await TenantScenario.Ok(maker.Post("/api/v1/core/rules/versions", new { ruleCode, scopeLegalEntityId = le, value,
-            legalReference = "Nghị định 13/2023/NĐ-CP – quyết định nội bộ (test)", effectiveFrom = Today }), Created);
+            legalReference = "Luật BVDLCN 91/2025/QH15, Nghị định 356/2025/NĐ-CP – quyết định nội bộ (test)", effectiveFrom = Today }), Created);
         await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{v.Id}/submit"), Ok);
         await TenantScenario.Ok(approver.Post($"/api/v1/core/rules/versions/{v.Id}/approve"), Ok);
     }
@@ -316,6 +316,9 @@ public sealed class CrmTests(SqlFixture db)
         var oppOpen = await TenantScenario.Ok(officer.Post($"/api/v1/crm/opportunities/{oppId}/reopen", new { reason = "Khách quay lại", rowVersion = OppRv(oppLost) }), Ok);
         Assert.Equal("NEW", oppOpen.Data.GetProperty("stage").GetString());
         Assert.Equal(System.Text.Json.JsonValueKind.Null, oppOpen.Data.GetProperty("lostReasonCode").ValueKind);
+        // ADR-096: won only with a deposited deal.
+        Assert.Equal("CRM_WON_REQUIRES_DEPOSIT", (await sales.Post($"/api/v1/crm/opportunities/{oppId}/close-won", new { rowVersion = OppRv(oppOpen) })).ErrorCode);
+        await DealSeed.DepositedForOpportunityAsync(db, t.Code, t.LegalEntityId, oppId);
         Assert.Equal("CONCURRENCY_CONFLICT", (await sales.Post($"/api/v1/crm/opportunities/{oppId}/close-won", new { rowVersion = OppRv(oppLost) })).ErrorCode);
         Assert.Equal("WON", (await TenantScenario.Ok(sales.Post($"/api/v1/crm/opportunities/{oppId}/close-won", new { rowVersion = OppRv(oppOpen) }), Ok))
             .Data.GetProperty("stage").GetString());
@@ -337,8 +340,9 @@ public sealed class CrmTests(SqlFixture db)
         Assert.Equal("VALIDATION_ERROR", (await sales.Post($"/api/v1/crm/leads/{lead3.Id}/status", new { status = "LOST", reason = "Không còn nhu cầu", rowVersion = Rv(lead3) })).ErrorCode);
         var lost = await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead3.Id}/status", new { status = "LOST", reason = "Không còn nhu cầu",
             lostReasonCode = "OTHER", rowVersion = Rv(lead3) }), Ok);
+        Assert.Equal("VALIDATION_ERROR", (await sales.Post($"/api/v1/crm/leads/{lead3.Id}/status", new { status = "CONTACTING", rowVersion = Rv(lost) })).ErrorCode);
         Assert.Equal("CONTACTING", (await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead3.Id}/status",
-            new { status = "CONTACTING", rowVersion = Rv(lost) }), Ok)).Data.GetProperty("status").GetString());
+            new { status = "CONTACTING", reason = "Khách gọi lại", rowVersion = Rv(lost) }), Ok)).Data.GetProperty("status").GetString());
 
         // Leads of LE1 are invisible from LE2 (row-level security).
         Assert.Equal(HttpStatusCode.NotFound, (await sales2.Get($"/api/v1/crm/leads/{leadId}")).Status);

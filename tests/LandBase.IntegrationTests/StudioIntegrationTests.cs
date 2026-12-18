@@ -81,13 +81,13 @@ public sealed class StudioIntegrationTests(SqlFixture db)
 
         // Definitions: SELECT, MONEY, USER and a SENSITIVE money field on leads; a text field on projects.
         var admin = t.Admin;
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", fieldCode = "MUC_QUAN_TAM", label = "Mức quan tâm", dataType = "SELECT",
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", processingPurpose = "Kiểm thử", fieldCode = "MUC_QUAN_TAM", label = "Mức quan tâm", dataType = "SELECT",
             options = new[] { new { code = "CAO", label = "Cao" }, new { code = "THAP", label = "Thấp" } } }), Created);
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", fieldCode = "NGAN_SACH", label = "Ngân sách dự kiến", dataType = "MONEY" }), Created);
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", fieldCode = "NGUOI_GIOI_THIEU", label = "Người giới thiệu", dataType = "USER" }), Created);
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", fieldCode = "THU_NHAP", label = "Thu nhập tháng", dataType = "MONEY",
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", processingPurpose = "Kiểm thử", fieldCode = "NGAN_SACH", label = "Ngân sách dự kiến", dataType = "MONEY" }), Created);
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", processingPurpose = "Kiểm thử", fieldCode = "NGUOI_GIOI_THIEU", label = "Người giới thiệu", dataType = "USER" }), Created);
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "LEAD", processingPurpose = "Kiểm thử", fieldCode = "THU_NHAP", label = "Thu nhập tháng", dataType = "MONEY",
             isSensitive = true }), Created);
-        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROJECT", fieldCode = "CHU_DAU_TU_PHU", label = "Chủ đầu tư thứ cấp", dataType = "TEXT" }), Created);
+        await TenantScenario.Ok(admin.Post(Defs, new { entityType = "PROJECT", processingPurpose = "Kiểm thử", fieldCode = "CHU_DAU_TU_PHU", label = "Chủ đầu tư thứ cấp", dataType = "TEXT" }), Created);
 
         // Leads: p1 FACEBOOK ×2 (CAO 2 bn / THAP 1 bn), p2 FACEBOOK (CAO 5 bn).
         var leads = new List<long>();

@@ -29,30 +29,35 @@ export function CustomFieldFilterBar({ entityType, filters, onChange }: {
               <option value="">{t('customFields.filterField')}</option>
               {fields.map((d) => <option key={d.id} value={d.fieldCode}>{d.label}</option>)}
             </select>
-            {def && (def.dataType === 'SELECT' || def.dataType === 'MULTI_SELECT') && (
+            {def && !f.empty && (def.dataType === 'SELECT' || def.dataType === 'MULTI_SELECT') && (
               <select className={select} aria-label={def.label} value={f.value} onChange={(e) => update(i, { value: e.target.value })}>
                 <option value="">—</option>
                 {def.options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
               </select>
             )}
-            {def && def.dataType === 'BOOLEAN' && (
+            {def && !f.empty && def.dataType === 'BOOLEAN' && (
               <select className={select} aria-label={def.label} value={f.value} onChange={(e) => update(i, { value: e.target.value })}>
                 <option value="">—</option>
                 <option value="true">{t('customFields.yes')}</option>
                 <option value="false">{t('customFields.no')}</option>
               </select>
             )}
-            {def && def.dataType === 'TEXT' && (
+            {def && !f.empty && def.dataType === 'TEXT' && (
               <input className={select} aria-label={def.label} placeholder={t('customFields.contains')} value={f.value}
                 onChange={(e) => update(i, { value: e.target.value })} />
             )}
-            {def && isRangeType(def.dataType) && (
+            {def && !f.empty && isRangeType(def.dataType) && (
               <>
                 <input className={`${select} w-32`} type={def.dataType === 'DATE' ? 'date' : 'text'} inputMode="decimal" aria-label={t('customFields.from')}
                   placeholder={t('customFields.from')} value={f.min} onChange={(e) => update(i, { min: e.target.value })} />
                 <input className={`${select} w-32`} type={def.dataType === 'DATE' ? 'date' : 'text'} inputMode="decimal" aria-label={t('customFields.to')}
                   placeholder={t('customFields.to')} value={f.max} onChange={(e) => update(i, { max: e.target.value })} />
               </>
+            )}
+            {def && (
+              <label className="flex items-center gap-1 text-sm">
+                <input type="checkbox" checked={!!f.empty} onChange={(e) => update(i, { empty: e.target.checked, value: '', min: '', max: '' })} />
+                {t('customFields.emptyFilter')}</label>
             )}
             <Button variant="ghost" aria-label={t('customFields.removeFilter')} onClick={() => onChange(filters.filter((_, j) => j !== i))}>
               <X className="h-4 w-4" aria-hidden />

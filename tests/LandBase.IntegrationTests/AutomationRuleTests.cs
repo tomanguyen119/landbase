@@ -40,7 +40,7 @@ public sealed class AutomationRuleTests(SqlFixture db)
     private static async Task ApproveRuleAsync(ApiUser maker, ApiUser approver, long le, string ruleCode, object value)
     {
         var v = await TenantScenario.Ok(maker.Post("/api/v1/core/rules/versions", new { ruleCode, scopeLegalEntityId = le, value,
-            legalReference = "Nghị định 13/2023/NĐ-CP – quyết định nội bộ (test)", effectiveFrom = Today }), Created);
+            legalReference = "Luật BVDLCN 91/2025/QH15, Nghị định 356/2025/NĐ-CP – quyết định nội bộ (test)", effectiveFrom = Today }), Created);
         await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{v.Id}/submit"), Ok);
         await TenantScenario.Ok(approver.Post($"/api/v1/core/rules/versions/{v.Id}/approve"), Ok);
     }
@@ -125,7 +125,7 @@ public sealed class AutomationRuleTests(SqlFixture db)
                      "HOLD_EXPIRING", "DEPOSIT_PAID", "CONTRACT_SIGNED", "INSTALLMENT_DUE_SOON", "INSTALLMENT_OVERDUE", "RECEIPT_CONFIRMED", "TICKET_CREATED",
                      "TICKET_SLA_NEAR_BREACH", "HANDOVER_APPOINTMENT_UPCOMING", "PROPERTY_STATUS_CHANGED" })
             Assert.Contains(code, codes);
-        Assert.Equal(new[] { "CREATE_TASK", "NOTIFY", "SEND_MESSAGE" }, catalog.Data.GetProperty("actionTypes").EnumerateArray().Select(x => x.GetString()!).Order());
+        Assert.Equal(new[] { "CREATE_TASK", "NOTIFY", "SEND_MESSAGE", "SET_FIELD" }, catalog.Data.GetProperty("actionTypes").EnumerateArray().Select(x => x.GetString()!).Order());
 
         object Rule(string name, string trigger, object? condition, object[] actions, int? maxPerHour = null, int? offset = null) =>
             new { legalEntityId = le, name, triggerCode = trigger, triggerOffset = offset, condition, actions, maxPerHour };
@@ -470,6 +470,7 @@ public sealed class AutomationRuleTests(SqlFixture db)
         var wonOpp = await OpportunityAsync("Khách Lê Thị Thắng", "0902 333 444");
         await TenantScenario.Ok(sales.Post($"/api/v1/crm/opportunities/{lostOpp.Id}/close-lost",
             new { lostReasonCode = "PRICE", note = "Khách Trần Văn Mất chê giá", rowVersion = lostOpp.RowVersion }), Ok);
+        await DealSeed.DepositedForOpportunityAsync(db, t.Code, t.LegalEntityId, wonOpp.Id);   // ADR-096: won needs a deposited deal
         await TenantScenario.Ok(sales.Post($"/api/v1/crm/opportunities/{wonOpp.Id}/close-won", new { rowVersion = wonOpp.RowVersion }), Ok);
 
         await RunEngineAsync(tenantId);

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 176 bảng · 947 khóa ngoại · 669 unique/index · 805 CHECK · 162 bảng có RLS
+**Tổng quan:** 180 bảng · 964 khóa ngoại · 676 unique/index · 819 CHECK · 166 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -716,6 +716,9 @@ Trường dữ liệu tùy chỉnh do doanh nghiệp khai báo theo loại đố
 | ScopePropertyTypeIdsJson | nvarchar(max) | ✓ |  | JSON |
 | IsSensitive | bit |  | 0 |  |
 | IsActive | bit |  | 1 |  |
+| DataClassification | nvarchar(30) |  | 'THONG_THUONG' | THONG_THUONG · NHAY_CAM |
+| ProcessingPurpose | nvarchar(500) | ✓ |  |  |
+| LockAfterSign | bit |  | 1 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -725,7 +728,25 @@ Trường dữ liệu tùy chỉnh do doanh nghiệp khai báo theo loại đố
 
 **Unique:** (TenantId, EntityType, FieldCode)
 
-**Check:** `Decimals IS NULL OR Decimals BETWEEN 0 AND 6`; `MaxLength IS NULL OR MaxLength BETWEEN 1 AND 4000`; `MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue`
+**Check:** `Decimals IS NULL OR Decimals BETWEEN 0 AND 6`; `MaxLength IS NULL OR MaxLength BETWEEN 1 AND 4000`; `MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue`; `(IsSensitive = 1 AND DataClassification = 'NHAY_CAM') OR (IsSensitive = 0 AND DataClassification = 'THONG_THUONG')`
+
+### `core.TenantSetting` <sub>ten</sub>
+Cài đặt theo doanh nghiệp của một tính năng (khoá + JSON do dịch vụ sở hữu kiểm tra): nhóm tuổi nợ, giờ im lặng / giới hạn gửi tin tự động, cách đọc số bằng chữ. Mọi thay đổi ghi audit. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| SettingKey | nvarchar(50) |  |  |  |
+| ValueJson | nvarchar(max) |  |  | JSON |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, SettingKey)
 
 ### `core.CustomFieldOption` <sub>line</sub>
 Lựa chọn của trường SELECT / MULTI_SELECT: mã bất biến, ngừng dùng thay vì xóa khi đã có giá trị. RLS: tenant.
@@ -2384,6 +2405,9 @@ Khách tiềm năng; nhập idempotent theo (ExternalSource, ExternalRef); SĐT/
 | ExternalRef | nvarchar(200) | ✓ |  |  |
 | Note | nvarchar(2000) | ✓ |  |  |
 | LostReasonCode | nvarchar(50) | ✓ |  |  |
+| UnqualifiedReasonCode | nvarchar(50) | ✓ |  |  |
+| ReopenCount | int |  | 0 |  |
+| Priority | nvarchar(30) | ✓ |  | LOW · NORMAL · HIGH · URGENT |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2393,7 +2417,7 @@ Khách tiềm năng; nhập idempotent theo (ExternalSource, ExternalRef); SĐT/
 
 **Unique:** (TenantId, LeadCode); (TenantId, ExternalSource, ExternalRef) WHERE ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL
 
-**Check:** `(PhoneEnc IS NULL AND PhoneHash IS NULL AND PhoneMasked IS NULL) OR (PhoneEnc IS NOT NULL AND PhoneHash IS NOT NULL AND PhoneMasked IS NOT NULL)`; `(EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)`; `Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL`; `Status <> 'CONVERTED' OR CustomerId IS NOT NULL`; `Status <> 'UNQUALIFIED' OR StatusReason IS NOT NULL`; `Status <> 'LOST' OR StatusReason IS NOT NULL OR LostReasonCode IS NOT NULL`; `DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id`; `(ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)`; `LostReasonCode IS NULL OR Status = 'LOST'`
+**Check:** `(PhoneEnc IS NULL AND PhoneHash IS NULL AND PhoneMasked IS NULL) OR (PhoneEnc IS NOT NULL AND PhoneHash IS NOT NULL AND PhoneMasked IS NOT NULL)`; `(EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)`; `Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL`; `Status <> 'CONVERTED' OR CustomerId IS NOT NULL`; `Status = 'UNQUALIFIED' OR UnqualifiedReasonCode IS NULL`; `ReopenCount >= 0`; `Status <> 'UNQUALIFIED' OR StatusReason IS NOT NULL OR UnqualifiedReasonCode IS NOT NULL`; `Status <> 'LOST' OR StatusReason IS NOT NULL OR LostReasonCode IS NOT NULL`; `DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id`; `(ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)`; `LostReasonCode IS NULL OR Status = 'LOST'`
 
 ### `crm.Opportunity` <sub>biz</sub>
 Cơ hội bán hàng của khách tại một dự án. RLS: tenant + pháp nhân.
@@ -2428,6 +2452,24 @@ Cơ hội bán hàng của khách tại một dự án. RLS: tenant + pháp nhâ
 **Unique:** (TenantId, OpportunityCode)
 
 **Check:** `ExpectedValue IS NULL OR ExpectedValue >= 0`; `Stage <> 'LOST' OR LostReasonCode IS NOT NULL`; `Stage = 'LOST' OR LostReasonCode IS NULL`; `Stage NOT IN ('WON','LOST') OR (ClosedAt IS NOT NULL AND StageBeforeClose IS NOT NULL)`; `Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL)`
+
+### `crm.LeadTag` <sub>ten</sub>
+Thẻ gắn trên lead (ADR-096): mã thuộc danh mục CRM_LEAD_TAG của tenant; gắn bởi người dùng hoặc hành động "đặt trường" của quy tắc tự động hoá (danh sách trắng). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LeadId | bigint |  |  | → `crm.Lead` |
+| TagCode | nvarchar(50) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (LeadId, TagCode) WHERE IsDeleted = 0
 
 ### `crm.CustomerTag` <sub>ten</sub>
 Thẻ gắn trên khách hàng (ADR-088): mã thuộc danh mục CRM_CUSTOMER_TAG của tenant; gỡ thẻ = xóa mềm, gắn lại = dòng mới. RLS: tenant.
@@ -2904,6 +2946,8 @@ Mẫu hợp đồng / mẫu tài liệu (tệp do pháp chế soạn, lưu ở d
 | DocumentType | nvarchar(30) | ✓ |  | SALE_CONTRACT · DEPOSIT_AGREEMENT · PAYMENT_NOTICE · HANDOVER_NOTICE · HANDOVER_MINUTES · LATE_PENALTY_NOTICE · PAYMENT_METHOD_AMENDMENT |
 | MergeFieldsJson | nvarchar(max) | ✓ |  | JSON |
 | ContainsPii | bit |  | 0 |  |
+| AllowHandwriting | bit |  | 0 |  |
+| NumberWordsJson | nvarchar(max) | ✓ |  | JSON |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2937,6 +2981,7 @@ Một lần tạo tài liệu từ mẫu trộn trường (ADR-085): hồ sơ ng
 | DataSha256 | varbinary(32) |  |  |  |
 | FileSha256 | varbinary(32) |  |  |  |
 | ContainsPii | bit |  | 0 |  |
+| FileKind | nvarchar(30) |  | 'GENERATED' | GENERATED · DRAFT_GENERATED |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2946,7 +2991,7 @@ Một lần tạo tài liệu từ mẫu trộn trường (ADR-085): hồ sơ ng
 
 **Unique:** (DocumentId, DocumentVersionNo)
 
-**Check:** `TemplateVersionNo >= 1`; `DocumentVersionNo >= 1`; `DATALENGTH(DataSha256) = 32`; `DATALENGTH(FileSha256) = 32`
+**Check:** `TemplateVersionNo >= 1`; `DocumentVersionNo >= 1`; `DATALENGTH(DataSha256) = 32`; `DATALENGTH(FileSha256) = 32`; `DocumentType <> 'SALE_CONTRACT' OR FileKind = 'DRAFT_GENERATED'`
 
 ### `ctr.Contract` <sub>biz</sub>
 Hợp đồng bán (SALE) của một giao dịch: giá trị chép từ báo giá đã chấp nhận (bất biến), phiên bản nội dung có SHA-256; người lập ≠ người rà soát pháp lý ≠ người duyệt; người ghi nhận ký ≠ người xác nhận. RLS: tenant + pháp nhân.
@@ -3673,6 +3718,10 @@ Nhà cung cấp của pháp nhân. BLOCKED thì không phát hành đơn mới. 
 | Note | nvarchar(1000) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · BLOCKED |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| BankName | nvarchar(200) | ✓ |  |  |
+| BankAccountNo | nvarchar(50) | ✓ |  |  |
+| BankAccountName | nvarchar(200) | ✓ |  |  |
+| BankChangedAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3683,6 +3732,34 @@ Nhà cung cấp của pháp nhân. BLOCKED thì không phát hành đơn mới. 
 **Unique:** (TenantId, LegalEntityId, SupplierCode); (TenantId, LegalEntityId, TaxCode) WHERE TaxCode IS NOT NULL AND IsDeleted = 0
 
 **Check:** `Status <> 'BLOCKED' OR StatusReason IS NOT NULL`
+
+### `pur.SupplierBankChange` <sub>biz</sub>
+Đề nghị đổi tài khoản ngân hàng nhận tiền của nhà cung cấp (ADR-096, BQ-181): người thứ hai duyệt; người duyệt không được là người đề nghị và không được là người đã tạo tài khoản cổng của chính nhà cung cấp đó (tách người cấp truy cập với người duyệt thông tin thanh toán). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| SupplierId | bigint |  |  | → `pur.Supplier` |
+| BankName | nvarchar(200) |  |  |  |
+| BankAccountNo | nvarchar(50) |  |  |  |
+| BankAccountName | nvarchar(200) |  |  |  |
+| Reason | nvarchar(1000) |  |  |  |
+| Status | nvarchar(30) |  | 'PENDING' | PENDING · APPROVED · REJECTED |
+| ReviewedBy | bigint | ✓ |  | → `core.AppUser` |
+| ReviewedAt | datetime2(3) | ✓ |  |  |
+| ReviewReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (SupplierId) WHERE Status = 'PENDING' AND IsDeleted = 0
+
+**Check:** `Status = 'PENDING' OR (ReviewedBy IS NOT NULL AND ReviewedAt IS NOT NULL)`; `Status <> 'REJECTED' OR ReviewReason IS NOT NULL`; `ReviewedBy IS NULL OR ReviewedBy <> CreatedBy`
 
 ### `pur.PurchaseRequest` <sub>biz</sub>
 Đề nghị mua theo dự án: lập – trình workflow PURCHASE_REQUEST – duyệt (không phải người lập). Đơn mua chỉ lập từ đề nghị đã duyệt, trong số tiền dự toán. RLS: tenant + pháp nhân.
@@ -4892,7 +4969,7 @@ Dashboard động do người dùng tự dựng: lưới widget trên bộ dữ 
 | DashboardName | nvarchar(200) |  |  |  |
 | Description | nvarchar(1000) | ✓ |  |  |
 | OwnerUserId | bigint |  |  | → `core.AppUser` |
-| Visibility | nvarchar(30) |  | 'PRIVATE' | PRIVATE · SHARED |
+| Visibility | nvarchar(30) |  | 'PRIVATE' | PRIVATE · SHARED_TARGETED · SHARED_ALL |
 | TemplateCode | nvarchar(50) | ✓ |  |  |
 | SourceDashboardId | bigint | ✓ |  | → `rpt.Dashboard` |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
@@ -4932,6 +5009,24 @@ Widget của dashboard động: nguồn là báo cáo đã lưu HOẶC định n
 **Unique:** (DashboardId, SortOrder)
 
 **Check:** `(SavedReportId IS NOT NULL AND DatasetCode IS NULL AND DefinitionJson IS NULL) OR (SavedReportId IS NULL AND DatasetCode IS NOT NULL AND DefinitionJson IS NOT NULL)`; `GridX BETWEEN 0 AND 11`; `GridW BETWEEN 1 AND 12`; `GridX + GridW <= 12`; `GridY BETWEEN 0 AND 500`; `GridH BETWEEN 1 AND 12`; `SortOrder >= 0`
+
+### `rpt.DashboardShare` <sub>line</sub>
+Người / vai trò / phòng ban được xem một dashboard chia sẻ có chọn lọc (SHARED_TARGETED, ADR-096). Lưu thay cả bộ cùng dashboard; dữ liệu widget vẫn theo quyền người xem. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DashboardId | bigint |  |  | → `rpt.Dashboard` |
+| TargetType | nvarchar(30) |  |  | USER · ROLE · DEPARTMENT |
+| TargetId | bigint |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (DashboardId, TargetType, TargetId)
 
 ### `rpt.DashboardHome` <sub>line</sub>
 Dashboard động người dùng chọn làm trang chủ (một dòng mỗi người dùng). RLS: tenant.

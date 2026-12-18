@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using System.Text.Json;
 using LandBase.Modules.Crm.Contracts;
 using LandBase.Platform.Abstractions;
@@ -192,5 +193,62 @@ internal sealed class AutomationTaskWriter(IDbSession db, IAuditLog audit) : Rep
             await audit.WriteAsync("CREATE", "crm.Activity", activityId, after: new { type = "TASK", source = "AUTOMATION", r.LeadId, r.CustomerId, r.OwnerUserId },
                 legalEntityId: r.LegalEntityId, ct: ct);
         return id;
+    }
+}
+
+/// <summary>
+/// SET_FIELD of an automation rule (ADR-096): only the whitelist – lead priority, a lead tag (active item of CRM_LEAD_TAG) or a system note
+/// (crm.Activity NOTE, source SYSTEM, done at once). Nothing else of the lead (status, owner, customer, money) is ever written.
+/// </summary>
+internal sealed class AutomationFieldWriter(IDbSession db, IAuditLog audit, ICatalogue catalogue) : RepositoryBase(db), IAutomationFieldWriter
+{
+    public async Task<string?> SetAsync(AutomationFieldWrite w, CancellationToken ct = default)
+    {
+        var lead = await FirstAsync<(long Id, long? AssignedUserId, long CreatedBy, string? Priority)?>("""
+            SELECT Id, AssignedUserId, CreatedBy, Priority FROM crm.Lead WHERE Id = @LeadId AND LegalEntityId = @LegalEntityId AND IsDeleted = 0;
+            """, new { w.LeadId, w.LegalEntityId });
+        if (lead is not { } l) return null;
+        switch (w.Field)
+        {
+            case AutomationSettableFields.LeadPriority:
+                if (!AutomationSettableFields.Priorities.Contains(w.Value)) throw ValidationException.For("value", "Mức ưu tiên không hợp lệ.");
+                if (l.Priority == w.Value) return $"crm.Lead:{l.Id}";
+                await ExecAsync("UPDATE crm.Lead SET Priority = @Value, UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id;", new { w.Value, l.Id });
+                await audit.WriteAsync("SET_PRIORITY", LeadService.Entity, l.Id, before: new { l.Priority }, after: new { Priority = w.Value, source = "AUTOMATION" },
+                    legalEntityId: w.LegalEntityId, ct: ct);
+                return $"crm.Lead:{l.Id}";
+            case AutomationSettableFields.LeadTag:
+            {
+                var code = await catalogue.RequireAsync(CrmCatalogues.LeadTag, w.Value, "value", ct: ct);
+                int n;
+                try
+                {
+                    n = await ExecAsync("""
+                        INSERT INTO crm.LeadTag (TenantId, LeadId, TagCode, CreatedBy)
+                        SELECT CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @Id, @code, @CreatedBy
+                        WHERE NOT EXISTS (SELECT 1 FROM crm.LeadTag WITH (UPDLOCK, HOLDLOCK) WHERE LeadId = @Id AND TagCode = @code AND IsDeleted = 0);
+                        """, new { l.Id, code, CreatedBy = w.OwnerUserId ?? l.AssignedUserId ?? l.CreatedBy });
+                }
+                catch (SqlException e) when (e.Number is 2601 or 2627) { n = 0; }
+                if (n > 0) await audit.WriteAsync("TAG_ADD", LeadService.Entity, l.Id, after: new { tagCode = code, source = "AUTOMATION" },
+                    legalEntityId: w.LegalEntityId, ct: ct);
+                return $"crm.Lead:{l.Id}";
+            }
+            case AutomationSettableFields.SystemNote:
+            {
+                var owner = l.AssignedUserId ?? w.OwnerUserId ?? l.CreatedBy;
+                var text = w.Value.Length > 1000 ? w.Value[..1000] : w.Value;
+                var id = await ScalarAsync<long>("""
+                    INSERT crm.Activity (TenantId, LegalEntityId, LeadId, ActivityType, Subject, Content, DoneAt, OwnerUserId, Source)
+                    OUTPUT inserted.Id
+                    VALUES (CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @LegalEntityId, @Id, 'NOTE', @subject, @text, SYSUTCDATETIME(), @owner, 'SYSTEM');
+                    """, new { w.LegalEntityId, l.Id, subject = text.Length > 255 ? text[..255] : text, text, owner });
+                await audit.WriteAsync("CREATE", "crm.Activity", id, after: new { type = "NOTE", source = "AUTOMATION", LeadId = l.Id },
+                    legalEntityId: w.LegalEntityId, ct: ct);
+                return $"crm.Activity:{id}";
+            }
+            default:
+                throw new BusinessRuleException("AUTOMATION_FIELD_NOT_ALLOWED", "Trường không được phép đặt tự động.");
+        }
     }
 }

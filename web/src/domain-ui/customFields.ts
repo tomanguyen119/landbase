@@ -22,6 +22,8 @@ export type CustomFieldDefinition = {
   minValue: number | null; maxValue: number | null; maxLength: number | null; validationPreset: string | null; defaultValue: CustomFieldValue;
   helpText: string | null; groupName: string | null; displayOrder: number; scopeProjectIds: number[]; scopePropertyTypeIds: number[];
   isSensitive: boolean; isActive: boolean; valueCount: number; options: CustomFieldOption[]; rowVersion: string;
+  /** ADR-096 (BQ-172): THONG_THUONG / NHAY_CAM, why the data is processed, locked once the contract is signed. */
+  dataClassification?: 'THONG_THUONG' | 'NHAY_CAM'; processingPurpose?: string | null; lockAfterSign?: boolean;
 };
 
 const useLe = () => useLegalEntityStore((s) => s.current);
@@ -134,13 +136,15 @@ export function groupFields<T extends { groupName: string | null }>(fields: T[])
 
 // ---------------------------------------------------------------------------------------------------- list filters
 
-export type CustomFieldFilterState = { code: string; value: string; min: string; max: string };
+/** empty (ADR-096, BQ-172): records where the field has no value ("Chưa nhập"); it excludes a value / range on the same field. */
+export type CustomFieldFilterState = { code: string; value: string; min: string; max: string; empty?: boolean };
 
-/** Filter rows → query parameters cf.CODE / cf.CODE.min / cf.CODE.max (empty parts omitted). */
+/** Filter rows → query parameters cf.CODE / cf.CODE.min / cf.CODE.max / cf.CODE.empty (empty parts omitted). */
 export function filterParams(filters: CustomFieldFilterState[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of filters) {
     if (!f.code) continue;
+    if (f.empty) { out[`cf.${f.code}.empty`] = 'true'; continue; }
     if (f.value.trim()) out[`cf.${f.code}`] = f.value.trim();
     if (f.min.trim()) out[`cf.${f.code}.min`] = f.min.trim();
     if (f.max.trim()) out[`cf.${f.code}.max`] = f.max.trim();

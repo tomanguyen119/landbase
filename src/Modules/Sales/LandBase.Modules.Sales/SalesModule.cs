@@ -80,6 +80,7 @@ public static class SalesModule
         services.AddScoped<CancellationService>();
         services.AddScoped<SwapService>();
         services.AddScoped<ISalesTransactionDirectory, SalesTransactionDirectory>();
+        services.AddScoped<LandBase.Modules.Crm.Contracts.IOpportunityDealCheck, OpportunityDealCheck>();
         services.AddScoped<IAgencySalesFeed, AgencySalesFeed>();
         services.AddScoped<IDepositCollection, DepositCollection>();
         services.AddScoped<ISalesContracting, SalesContracting>();

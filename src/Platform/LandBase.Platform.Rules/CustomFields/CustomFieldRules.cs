@@ -6,6 +6,15 @@ using LandBase.SharedKernel;
 
 namespace LandBase.Platform.Rules.CustomFields;
 
+/// <summary>Data classification of a custom field (ADR-096): normal personal / business data or sensitive (masked, special permission).</summary>
+public static class CustomFieldClassifications
+{
+    public const string Normal = "THONG_THUONG";
+    public const string Sensitive = "NHAY_CAM";
+    public static readonly IReadOnlyList<string> All = [Normal, Sensitive];
+    public static string Of(bool sensitive) => sensitive ? Sensitive : Normal;
+}
+
 public static class CustomFieldTypes
 {
     public const string Text = "TEXT";
@@ -58,6 +67,17 @@ public static class CustomFieldRules
         "CCCD", "CMND", "CMT", "CANCUOC", "HOCHIEU", "PASSPORT", "SODINHDANH", "MADINHDANH", "NATIONALID", "IDNUMBER", "IDCARD",
         "SOTAIKHOAN", "STK", "TAIKHOANNGANHANG", "BANKACCOUNT", "ACCOUNTNUMBER", "ACCOUNTNO", "IBAN", "SWIFT", "SOTHE", "CARDNUMBER", "CVV",
         "MATKHAU", "PASSWORD", "MASOTHUECANHAN",
+        // ADR-096 (BQ-172): personal tax code, social / health insurance, driving licence …
+        "MSTCANHAN", "MSTCN", "MSTNGUOIMUA", "THUETNCN", "PERSONALTAXCODE", "PERSONALTAXID",
+        "BHXH", "BAOHIEMXAHOI", "SOCIALINSURANCE", "BHYT", "BAOHIEMYTE", "HEALTHINSURANCE",
+        "GPLX", "BANGLAI", "GIAYPHEPLAIXE", "DRIVINGLICENSE", "DRIVERLICENSE", "DRIVINGLICENCE",
+        // … and the sensitive categories (health, religion, political opinion, criminal record, biometrics, sexual orientation, location)
+        "SUCKHOE", "BENHAN", "BENHLY", "TIENSUBENH", "HEALTH", "MEDICAL",
+        "TONGIAO", "RELIGION", "CHINHKIEN", "QUANDIEMCHINHTRI", "POLITICAL",
+        "TIENAN", "TIENSU", "CRIMINAL",
+        "SINHTRAC", "VANTAY", "MONGMAT", "KHUONMAT", "BIOMETRIC", "FINGERPRINT", "FACEID",
+        "XUHUONGTINHDUC", "TINHDUC", "SEXUAL",
+        "DINHVI", "VITRICANHAN", "VITRIHIENTAI", "TOADOGPS", "GEOLOCATION",
     ];
 
     public static string Fold(string text)

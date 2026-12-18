@@ -6,7 +6,7 @@ import { Button, Dialog, ErrorState, Field, Loading, PageHeader } from '../../..
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useDatasets, useSavedReports } from '../studio';
-import { toInput, useDashboard, useDeleteDashboard, useDuplicateDashboard, useSetHome, useUpdateDashboard, type DashboardDetail,
+import { DASHBOARD_VISIBILITIES, toInput, useShareTargets, useDashboard, useDeleteDashboard, useDuplicateDashboard, useSetHome, useUpdateDashboard, type DashboardDetail,
   type WidgetInput } from '../dashboards/api';
 import { DashboardGrid } from '../dashboards/DashboardGrid';
 import { DashboardView } from '../dashboards/DashboardView';
@@ -79,6 +79,11 @@ function DashboardEditor({ dashboard, onDone }: { dashboard: DashboardDetail; on
   const [name, setName] = useState(dashboard.name);
   const [description, setDescription] = useState(dashboard.description ?? '');
   const [visibility, setVisibility] = useState(dashboard.visibility);
+  const [shares, setShares] = useState(() => (dashboard.shares ?? []).map((s) => ({ targetType: s.targetType, targetId: s.targetId })));
+  const targets = useShareTargets(visibility === 'SHARED_TARGETED');
+  const toggleShare = (targetType: 'ROLE' | 'DEPARTMENT', targetId: number) => setShares((ss) =>
+    ss.some((s) => s.targetType === targetType && s.targetId === targetId) ? ss.filter((s) => !(s.targetType === targetType && s.targetId === targetId))
+      : [...ss, { targetType, targetId }]);
   const [items, setItems] = useState<Item[]>(() => dashboard.widgets.map((w) => ({ key: String(w.id), input: toInput(w) })));
   const [editor, setEditor] = useState<{ key: string | null } | null>(null);
   const [f, setF] = useState<FilterState>(initialFilter);
@@ -102,7 +107,7 @@ function DashboardEditor({ dashboard, onDone }: { dashboard: DashboardDetail; on
     setEditor(null);
   };
   const submit = () => save.mutateAsync({ id: dashboard.id, rowVersion: dashboard.rowVersion, name, description: description || null, visibility,
-    widgets: items.map((i) => i.input) }).then(onDone).catch(() => undefined);
+    shares: visibility === 'SHARED_TARGETED' ? shares : [], widgets: items.map((i) => i.input) }).then(onDone).catch(() => undefined);
 
   return (
     <>
@@ -141,10 +146,30 @@ function DashboardEditor({ dashboard, onDone }: { dashboard: DashboardDetail; on
           <Field label={t('dashboards.description')} value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} />
           <fieldset className="text-sm">
             <legend className="mb-1 font-medium">{t('dashboards.sharing')}</legend>
-            {(['PRIVATE', 'SHARED'] as const).map((v) => (
+            {DASHBOARD_VISIBILITIES.map((v) => (
               <label key={v} className="flex items-center gap-1"><input type="radio" checked={visibility === v} onChange={() => setVisibility(v)} />
                 {t(`dashboards.visibility.${v}`)}</label>
             ))}
+            {visibility === 'SHARED_TARGETED' && (
+              <div className="mt-2 flex max-h-48 flex-col gap-1 overflow-auto rounded border border-line p-2">
+                {shares.filter((s) => s.targetType === 'USER').length > 0 && (
+                  <p className="text-xs text-ink-muted">{t('dashboards.shareUsersKept', { n: shares.filter((s) => s.targetType === 'USER').length })}</p>
+                )}
+                <span className="text-xs font-medium">{t('dashboards.shareRoles')}</span>
+                {(targets.data?.roles ?? []).map((r) => (
+                  <label key={`r${r.id}`} className="flex items-center gap-1">
+                    <input type="checkbox" checked={shares.some((s) => s.targetType === 'ROLE' && s.targetId === r.id)} onChange={() => toggleShare('ROLE', r.id)} />
+                    {r.name}</label>
+                ))}
+                {(targets.data?.departments.length ?? 0) > 0 && <span className="text-xs font-medium">{t('dashboards.shareDepartments')}</span>}
+                {(targets.data?.departments ?? []).map((d) => (
+                  <label key={`d${d.id}`} className="flex items-center gap-1">
+                    <input type="checkbox" checked={shares.some((s) => s.targetType === 'DEPARTMENT' && s.targetId === d.id)}
+                      onChange={() => toggleShare('DEPARTMENT', d.id)} />
+                    {d.name}</label>
+                ))}
+              </div>
+            )}
             <p className="mt-1 text-xs text-ink-muted">{t('dashboards.sharedHint')}</p>
           </fieldset>
           <div className="flex justify-end"><Button variant="primary" onClick={() => setShowSettings(false)}>{t('dashboards.done')}</Button></div>

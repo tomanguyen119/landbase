@@ -34,6 +34,12 @@ public sealed class UserDirectory(IDbSession db, IDataContextAccessor ctx) : Rep
         await ScalarAsync<int>("SELECT COUNT(*) FROM core.AppUser WHERE TenantId = @TenantId AND CustomerId = @customerId;",
             new { ctx.Current.TenantId, customerId }) > 0;
 
+    public async Task<IReadOnlyList<long>> PortalAccountCreatorsAsync(string userType, long partnerId, CancellationToken ct = default) =>
+        (await QueryAsync<long>("""
+            SELECT DISTINCT CreatedBy FROM core.AppUser
+            WHERE TenantId = @TenantId AND UserType = @userType AND PartnerId = @partnerId AND CreatedBy IS NOT NULL;
+            """, new { ctx.Current.TenantId, userType, partnerId })).ToList();
+
     public async Task<IReadOnlyList<long>> ListTenantAdminsAsync(CancellationToken ct = default) =>
         (await QueryAsync<long>("""
             SELECT Id FROM core.AppUser

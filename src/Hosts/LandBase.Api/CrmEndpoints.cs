@@ -46,6 +46,8 @@ internal static class CrmEndpoints
             http.Response.Headers.Pragma = "no-cache";
             return Envelope.Ok(http, result);
         });
+        // ADR-096: suggested automation consent purposes (switched off) for the DPO's CRM_CONSENT_PURPOSES value.
+        g.MapGet("/consent-purposes/template", (HttpContext http, CustomerService svc) => Envelope.Ok(http, svc.ConsentPurposeTemplate()));
         g.MapGet("/customers/{id:long}/consents", async (long id, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.ListConsentsAsync(id, http.RequestAborted)));
         g.MapGet("/customers/{id:long}/consent-purposes", async (long id, HttpContext http, CustomerService svc) =>

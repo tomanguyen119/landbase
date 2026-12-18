@@ -72,12 +72,12 @@ public sealed class AutomationRuleTests
     [InlineData("TRANSFER_MONEY")]
     [InlineData("SET_PROPERTY_STATUS")]
     [InlineData("DELETE")]
-    [InlineData("SET_FIELD")]
+    [InlineData("SET_STATUS")]
     public void Only_safe_actions_exist(string type)
     {
         var e = Assert.Throws<BusinessRuleException>(() => AutomationActions.Parse(J($$"""[{"type":"{{type}}"}]"""), WithCustomer));
         Assert.Equal("AUTOMATION_ACTION_NOT_ALLOWED", e.Code);
-        Assert.Equal(["SEND_MESSAGE", "NOTIFY", "CREATE_TASK"], AutomationActionTypes.All);
+        Assert.Equal(["SEND_MESSAGE", "NOTIFY", "CREATE_TASK", "SET_FIELD"], AutomationActionTypes.All);   // SET_FIELD: whitelist only (ADR-096)
     }
 
     [Fact]

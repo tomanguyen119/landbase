@@ -11,6 +11,9 @@ public sealed record CreateUserRequest(string UserName, string Email, string Ful
 /// checked that the customer / partner is known to every legal entity listed.</summary>
 public sealed record CreatePortalUserRequest(string? UserType, long? CustomerId, long? PartnerId, string UserName, string Email, string FullName,
     string? Phone, string InitialPassword, IReadOnlyList<long> LegalEntityIds);
+/// <summary>ADR-096 (BQ-181): periodic review of external portal accounts – who, for whom, created by whom, last sign-in.</summary>
+public sealed record PortalAccountReviewItem(long Id, string UserName, string FullName, string UserType, long? PartnerId, long? CustomerId, string Status,
+    bool IsLocked, DateTime CreatedAt, long? CreatedBy, string? CreatedByName, DateTime? LastLoginAt, int? DaysSinceLastLogin);
 public sealed record UserDto(long Id, string UserName, string Email, string FullName, string UserType, bool IsTenantAdmin, bool IsLocked, string Status,
     bool MustChangePassword, DateTime? LastLoginAt, bool MfaEnabled = false);
 
@@ -31,6 +34,26 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
     }
 
     public Task<long> CreateAsync(CreateUserRequest req, CancellationToken ct = default) => CreateCoreAsync(req, "INTERNAL", null, null, ct);
+
+    /// <summary>
+    /// ADR-096 (BQ-181): every external portal account (customer, agency, vendor) with its creator and last sign-in, for the periodic access review
+    /// (core.user.view). Accounts never used or idle the longest come first. Reading it changes nothing; locking stays a separate, audited action.
+    /// </summary>
+    public async Task<IReadOnlyList<PortalAccountReviewItem>> PortalAccountReviewAsync(string? userType, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.UserView);
+        var type = string.IsNullOrWhiteSpace(userType) ? null : userType.Trim().ToUpperInvariant();
+        if (type is not (null or "CUSTOMER" or "AGENCY" or "VENDOR")) throw ValidationException.For("userType", "CUSTOMER, AGENCY hoặc VENDOR.");
+        return (await QueryAsync<PortalAccountReviewItem>("""
+            SELECT u.Id, u.UserName, u.FullName, u.UserType, u.PartnerId, u.CustomerId, u.Status, u.IsLocked, u.CreatedAt, u.CreatedBy,
+                   c.FullName AS CreatedByName, u.LastLoginAt,
+                   CASE WHEN u.LastLoginAt IS NULL THEN NULL ELSE DATEDIFF(DAY, u.LastLoginAt, SYSUTCDATETIME()) END AS DaysSinceLastLogin
+            FROM core.AppUser u
+            LEFT JOIN core.AppUser c ON c.Id = u.CreatedBy AND c.TenantId = u.TenantId
+            WHERE u.TenantId = @TenantId AND u.IsDeleted = 0 AND u.UserType IN ('CUSTOMER', 'AGENCY', 'VENDOR') AND (@type IS NULL OR u.UserType = @type)
+            ORDER BY CASE WHEN u.LastLoginAt IS NULL THEN 0 ELSE 1 END, u.LastLoginAt, u.Id;
+            """, new { me.TenantId, type })).ToList();
+    }
 
     public Task<long> CreatePortalUserAsync(CreatePortalUserRequest req, CancellationToken ct = default)
     {

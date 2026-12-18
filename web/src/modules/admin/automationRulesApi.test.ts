@@ -10,7 +10,7 @@ const lead: Trigger = {
     { key: 'has_phone', label: 'Có SĐT', type: 'BOOL', values: null }],
   hasCustomer: false, hasOwner: true, canCreateTask: true, offsetUnit: null, offsetMin: 0, offsetMax: 0,
 };
-const property: Trigger = { ...lead, code: 'PROPERTY_STATUS_CHANGED', module: 'PROPERTY', hasOwner: false, canCreateTask: false };
+const property: Trigger = { ...lead, code: 'PROPERTY_STATUS_CHANGED', module: 'PROPERTY', entityType: 'prop.Property', hasOwner: false, canCreateTask: false };
 const catalog: Pick<Catalog, 'operators'> = { operators: { STRING: ['EQ', 'CONTAINS'], ENUM: ['EQ', 'IN'], NUMBER: ['GT'], DATE: ['EQ'], BOOL: ['EQ'], ID: ['EQ'] } };
 
 describe('automation rule builder helpers', () => {
@@ -35,10 +35,10 @@ describe('automation rule builder helpers', () => {
   });
 
   it('offers only the actions an event supports – never approval, price, ledger, money or status changes', () => {
-    expect(allowedActions(lead)).toEqual(['NOTIFY', 'CREATE_TASK']);
-    expect(allowedActions({ ...lead, hasCustomer: true })).toEqual(['NOTIFY', 'SEND_MESSAGE', 'CREATE_TASK']);
+    expect(allowedActions(lead)).toEqual(['NOTIFY', 'CREATE_TASK', 'SET_FIELD']);
+    expect(allowedActions({ ...lead, hasCustomer: true })).toEqual(['NOTIFY', 'SEND_MESSAGE', 'CREATE_TASK', 'SET_FIELD']);
     expect(allowedActions(property)).toEqual(['NOTIFY']);
-    expect(Object.keys(vi.automations.action).filter((k) => k !== '-').sort()).toEqual(['CREATE_TASK', 'NOTIFY', 'SEND_MESSAGE']);
+    expect(Object.keys(vi.automations.action).filter((k) => k !== '-').sort()).toEqual(['CREATE_TASK', 'NOTIFY', 'SEND_MESSAGE', 'SET_FIELD']);
   });
 
   it('hides activate from whoever wrote or submitted the version (four eyes)', () => {

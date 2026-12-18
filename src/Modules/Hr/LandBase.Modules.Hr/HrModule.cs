@@ -28,6 +28,7 @@ public static class HrModule
         services.AddScoped<OrgService>();
         // Replaces the platform's empty default whichever is registered first.
         services.Replace(ServiceDescriptor.Scoped<IOrgReportingLines, OrgReportingLines>());
+        services.Replace(ServiceDescriptor.Scoped<IDepartmentDirectory, DepartmentDirectory>());   // ADR-096 targeted dashboard sharing
         return services;
     }
 }

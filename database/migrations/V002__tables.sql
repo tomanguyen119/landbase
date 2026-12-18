@@ -663,6 +663,9 @@ CREATE TABLE [core].[CustomFieldDefinition] (
     [ScopePropertyTypeIdsJson] nvarchar(max) NULL,
     [IsSensitive] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_IsSensitive] DEFAULT (0),
     [IsActive] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_IsActive] DEFAULT (1),
+    [DataClassification] nvarchar(30) NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_DataClassification] DEFAULT ('THONG_THUONG'),
+    [ProcessingPurpose] nvarchar(500) NULL,
+    [LockAfterSign] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_LockAfterSign] DEFAULT (1),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -670,11 +673,28 @@ CREATE TABLE [core].[CustomFieldDefinition] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_core_CustomFieldDefinition_DataType] CHECK ([DataType] IN (N'TEXT', N'LONG_TEXT', N'NUMBER', N'MONEY', N'DATE', N'BOOLEAN', N'SELECT', N'MULTI_SELECT', N'USER')),
+    CONSTRAINT [CK_core_CustomFieldDefinition_DataClassification] CHECK ([DataClassification] IN (N'THONG_THUONG', N'NHAY_CAM')),
     CONSTRAINT [CK_core_CustomFieldDefinition_ScopeProjectIdsJson_json] CHECK ([ScopeProjectIdsJson] IS NULL OR ISJSON([ScopeProjectIdsJson]) = 1),
     CONSTRAINT [CK_core_CustomFieldDefinition_ScopePropertyTypeIdsJson_json] CHECK ([ScopePropertyTypeIdsJson] IS NULL OR ISJSON([ScopePropertyTypeIdsJson]) = 1),
     CONSTRAINT [CK_core_CustomFieldDefinition_1] CHECK (Decimals IS NULL OR Decimals BETWEEN 0 AND 6),
     CONSTRAINT [CK_core_CustomFieldDefinition_2] CHECK (MaxLength IS NULL OR MaxLength BETWEEN 1 AND 4000),
-    CONSTRAINT [CK_core_CustomFieldDefinition_3] CHECK (MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue)
+    CONSTRAINT [CK_core_CustomFieldDefinition_3] CHECK (MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue),
+    CONSTRAINT [CK_core_CustomFieldDefinition_4] CHECK ((IsSensitive = 1 AND DataClassification = 'NHAY_CAM') OR (IsSensitive = 0 AND DataClassification = 'THONG_THUONG'))
+);
+GO
+IF OBJECT_ID(N'core.TenantSetting', N'U') IS NULL
+CREATE TABLE [core].[TenantSetting] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_TenantSetting] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [SettingKey] nvarchar(50) NOT NULL,
+    [ValueJson] nvarchar(max) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_TenantSetting_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_TenantSetting_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_TenantSetting_ValueJson_json] CHECK (ISJSON([ValueJson]) = 1)
 );
 GO
 IF OBJECT_ID(N'core.CustomFieldOption', N'U') IS NULL
@@ -2274,6 +2294,9 @@ CREATE TABLE [crm].[Lead] (
     [ExternalRef] nvarchar(200) NULL,
     [Note] nvarchar(2000) NULL,
     [LostReasonCode] nvarchar(50) NULL,
+    [UnqualifiedReasonCode] nvarchar(50) NULL,
+    [ReopenCount] int NOT NULL CONSTRAINT [DF_crm_Lead_ReopenCount] DEFAULT (0),
+    [Priority] nvarchar(30) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Lead_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2281,17 +2304,20 @@ CREATE TABLE [crm].[Lead] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_Lead_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_crm_Lead_Status] CHECK ([Status] IN (N'NEW', N'CONTACTING', N'QUALIFIED', N'UNQUALIFIED', N'CONVERTED', N'DUPLICATE', N'LOST')),
+    CONSTRAINT [CK_crm_Lead_Priority] CHECK ([Priority] IN (N'LOW', N'NORMAL', N'HIGH', N'URGENT')),
     CONSTRAINT [CK_crm_Lead_UtmJson_json] CHECK ([UtmJson] IS NULL OR ISJSON([UtmJson]) = 1),
     CONSTRAINT [CK_crm_Lead_InterestJson_json] CHECK ([InterestJson] IS NULL OR ISJSON([InterestJson]) = 1),
     CONSTRAINT [CK_crm_Lead_1] CHECK ((PhoneEnc IS NULL AND PhoneHash IS NULL AND PhoneMasked IS NULL) OR (PhoneEnc IS NOT NULL AND PhoneHash IS NOT NULL AND PhoneMasked IS NOT NULL)),
     CONSTRAINT [CK_crm_Lead_2] CHECK ((EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)),
     CONSTRAINT [CK_crm_Lead_3] CHECK (Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL),
     CONSTRAINT [CK_crm_Lead_4] CHECK (Status <> 'CONVERTED' OR CustomerId IS NOT NULL),
-    CONSTRAINT [CK_crm_Lead_5] CHECK (Status <> 'UNQUALIFIED' OR StatusReason IS NOT NULL),
-    CONSTRAINT [CK_crm_Lead_6] CHECK (Status <> 'LOST' OR StatusReason IS NOT NULL OR LostReasonCode IS NOT NULL),
-    CONSTRAINT [CK_crm_Lead_7] CHECK (DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id),
-    CONSTRAINT [CK_crm_Lead_8] CHECK ((ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)),
-    CONSTRAINT [CK_crm_Lead_9] CHECK (LostReasonCode IS NULL OR Status = 'LOST')
+    CONSTRAINT [CK_crm_Lead_5] CHECK (Status = 'UNQUALIFIED' OR UnqualifiedReasonCode IS NULL),
+    CONSTRAINT [CK_crm_Lead_6] CHECK (ReopenCount >= 0),
+    CONSTRAINT [CK_crm_Lead_7] CHECK (Status <> 'UNQUALIFIED' OR StatusReason IS NOT NULL OR UnqualifiedReasonCode IS NOT NULL),
+    CONSTRAINT [CK_crm_Lead_8] CHECK (Status <> 'LOST' OR StatusReason IS NOT NULL OR LostReasonCode IS NOT NULL),
+    CONSTRAINT [CK_crm_Lead_9] CHECK (DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id),
+    CONSTRAINT [CK_crm_Lead_10] CHECK ((ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)),
+    CONSTRAINT [CK_crm_Lead_11] CHECK (LostReasonCode IS NULL OR Status = 'LOST')
 );
 GO
 IF OBJECT_ID(N'crm.Opportunity', N'U') IS NULL
@@ -2326,6 +2352,20 @@ CREATE TABLE [crm].[Opportunity] (
     CONSTRAINT [CK_crm_Opportunity_3] CHECK (Stage = 'LOST' OR LostReasonCode IS NULL),
     CONSTRAINT [CK_crm_Opportunity_4] CHECK (Stage NOT IN ('WON','LOST') OR (ClosedAt IS NOT NULL AND StageBeforeClose IS NOT NULL)),
     CONSTRAINT [CK_crm_Opportunity_5] CHECK (Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL))
+);
+GO
+IF OBJECT_ID(N'crm.LeadTag', N'U') IS NULL
+CREATE TABLE [crm].[LeadTag] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_LeadTag] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LeadId] bigint NOT NULL,
+    [TagCode] nvarchar(50) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_LeadTag_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_LeadTag_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
 );
 GO
 IF OBJECT_ID(N'crm.CustomerTag', N'U') IS NULL
@@ -2792,6 +2832,8 @@ CREATE TABLE [ctr].[ContractTemplate] (
     [DocumentType] nvarchar(30) NULL,
     [MergeFieldsJson] nvarchar(max) NULL,
     [ContainsPii] bit NOT NULL CONSTRAINT [DF_ctr_ContractTemplate_ContainsPii] DEFAULT (0),
+    [AllowHandwriting] bit NOT NULL CONSTRAINT [DF_ctr_ContractTemplate_AllowHandwriting] DEFAULT (0),
+    [NumberWordsJson] nvarchar(max) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_ContractTemplate_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2802,6 +2844,7 @@ CREATE TABLE [ctr].[ContractTemplate] (
     CONSTRAINT [CK_ctr_ContractTemplate_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'REJECTED', N'RETIRED', N'CANCELLED')),
     CONSTRAINT [CK_ctr_ContractTemplate_DocumentType] CHECK ([DocumentType] IN (N'SALE_CONTRACT', N'DEPOSIT_AGREEMENT', N'PAYMENT_NOTICE', N'HANDOVER_NOTICE', N'HANDOVER_MINUTES', N'LATE_PENALTY_NOTICE', N'PAYMENT_METHOD_AMENDMENT')),
     CONSTRAINT [CK_ctr_ContractTemplate_MergeFieldsJson_json] CHECK ([MergeFieldsJson] IS NULL OR ISJSON([MergeFieldsJson]) = 1),
+    CONSTRAINT [CK_ctr_ContractTemplate_NumberWordsJson_json] CHECK ([NumberWordsJson] IS NULL OR ISJSON([NumberWordsJson]) = 1),
     CONSTRAINT [CK_ctr_ContractTemplate_1] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_ctr_ContractTemplate_2] CHECK (DocumentVersionNo >= 1),
     CONSTRAINT [CK_ctr_ContractTemplate_3] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
@@ -2832,6 +2875,7 @@ CREATE TABLE [ctr].[GeneratedDocument] (
     [DataSha256] varbinary(32) NOT NULL,
     [FileSha256] varbinary(32) NOT NULL,
     [ContainsPii] bit NOT NULL CONSTRAINT [DF_ctr_GeneratedDocument_ContainsPii] DEFAULT (0),
+    [FileKind] nvarchar(30) NOT NULL CONSTRAINT [DF_ctr_GeneratedDocument_FileKind] DEFAULT ('GENERATED'),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_GeneratedDocument_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2839,10 +2883,12 @@ CREATE TABLE [ctr].[GeneratedDocument] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_ctr_GeneratedDocument_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_ctr_GeneratedDocument_DocumentType] CHECK ([DocumentType] IN (N'SALE_CONTRACT', N'DEPOSIT_AGREEMENT', N'PAYMENT_NOTICE', N'HANDOVER_NOTICE', N'HANDOVER_MINUTES', N'LATE_PENALTY_NOTICE', N'PAYMENT_METHOD_AMENDMENT')),
+    CONSTRAINT [CK_ctr_GeneratedDocument_FileKind] CHECK ([FileKind] IN (N'GENERATED', N'DRAFT_GENERATED')),
     CONSTRAINT [CK_ctr_GeneratedDocument_1] CHECK (TemplateVersionNo >= 1),
     CONSTRAINT [CK_ctr_GeneratedDocument_2] CHECK (DocumentVersionNo >= 1),
     CONSTRAINT [CK_ctr_GeneratedDocument_3] CHECK (DATALENGTH(DataSha256) = 32),
-    CONSTRAINT [CK_ctr_GeneratedDocument_4] CHECK (DATALENGTH(FileSha256) = 32)
+    CONSTRAINT [CK_ctr_GeneratedDocument_4] CHECK (DATALENGTH(FileSha256) = 32),
+    CONSTRAINT [CK_ctr_GeneratedDocument_5] CHECK (DocumentType <> 'SALE_CONTRACT' OR FileKind = 'DRAFT_GENERATED')
 );
 GO
 IF OBJECT_ID(N'ctr.Contract', N'U') IS NULL
@@ -3597,6 +3643,10 @@ CREATE TABLE [pur].[Supplier] (
     [Note] nvarchar(1000) NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_Supplier_Status] DEFAULT ('ACTIVE'),
     [StatusReason] nvarchar(1000) NULL,
+    [BankName] nvarchar(200) NULL,
+    [BankAccountNo] nvarchar(50) NULL,
+    [BankAccountName] nvarchar(200) NULL,
+    [BankChangedAt] datetime2(3) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_Supplier_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3605,6 +3655,32 @@ CREATE TABLE [pur].[Supplier] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_pur_Supplier_Status] CHECK ([Status] IN (N'ACTIVE', N'BLOCKED')),
     CONSTRAINT [CK_pur_Supplier_1] CHECK (Status <> 'BLOCKED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'pur.SupplierBankChange', N'U') IS NULL
+CREATE TABLE [pur].[SupplierBankChange] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_SupplierBankChange] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [SupplierId] bigint NOT NULL,
+    [BankName] nvarchar(200) NOT NULL,
+    [BankAccountNo] nvarchar(50) NOT NULL,
+    [BankAccountName] nvarchar(200) NOT NULL,
+    [Reason] nvarchar(1000) NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_SupplierBankChange_Status] DEFAULT ('PENDING'),
+    [ReviewedBy] bigint NULL,
+    [ReviewedAt] datetime2(3) NULL,
+    [ReviewReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_SupplierBankChange_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_SupplierBankChange_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_SupplierBankChange_Status] CHECK ([Status] IN (N'PENDING', N'APPROVED', N'REJECTED')),
+    CONSTRAINT [CK_pur_SupplierBankChange_1] CHECK (Status = 'PENDING' OR (ReviewedBy IS NOT NULL AND ReviewedAt IS NOT NULL)),
+    CONSTRAINT [CK_pur_SupplierBankChange_2] CHECK (Status <> 'REJECTED' OR ReviewReason IS NOT NULL),
+    CONSTRAINT [CK_pur_SupplierBankChange_3] CHECK (ReviewedBy IS NULL OR ReviewedBy <> CreatedBy)
 );
 GO
 IF OBJECT_ID(N'pur.PurchaseRequest', N'U') IS NULL
@@ -4781,7 +4857,7 @@ CREATE TABLE [rpt].[Dashboard] (
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_rpt_Dashboard_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_rpt_Dashboard_Visibility] CHECK ([Visibility] IN (N'PRIVATE', N'SHARED'))
+    CONSTRAINT [CK_rpt_Dashboard_Visibility] CHECK ([Visibility] IN (N'PRIVATE', N'SHARED_TARGETED', N'SHARED_ALL'))
 );
 GO
 IF OBJECT_ID(N'rpt.DashboardWidget', N'U') IS NULL
@@ -4815,6 +4891,21 @@ CREATE TABLE [rpt].[DashboardWidget] (
     CONSTRAINT [CK_rpt_DashboardWidget_5] CHECK (GridY BETWEEN 0 AND 500),
     CONSTRAINT [CK_rpt_DashboardWidget_6] CHECK (GridH BETWEEN 1 AND 12),
     CONSTRAINT [CK_rpt_DashboardWidget_7] CHECK (SortOrder >= 0)
+);
+GO
+IF OBJECT_ID(N'rpt.DashboardShare', N'U') IS NULL
+CREATE TABLE [rpt].[DashboardShare] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_DashboardShare] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DashboardId] bigint NOT NULL,
+    [TargetType] nvarchar(30) NOT NULL,
+    [TargetId] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_DashboardShare_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_rpt_DashboardShare_TargetType] CHECK ([TargetType] IN (N'USER', N'ROLE', N'DEPARTMENT'))
 );
 GO
 IF OBJECT_ID(N'rpt.DashboardHome', N'U') IS NULL

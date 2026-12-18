@@ -80,6 +80,10 @@ public sealed class CustomFieldValueService(IDbSession db, ICurrentUser me, IPer
             CustomFieldRules.StoredValue after;
             try { after = CustomFieldRules.Parse(f.Spec, json, before); }
             catch (ValidationException e) { errors[f.Def.FieldCode] = [e.Message]; continue; }
+            // ADR-096 (BQ-172): a field merged into the contract text is locked once the contract is signed – change it through an amendment.
+            if (ctx.Signed && f.Def.LockAfterSign && after != before)
+                throw new BusinessRuleException("CF_LOCKED_AFTER_SIGN",
+                    $"Hợp đồng đã ký: trường '{f.Def.Label}' bị khoá sau khi ký (đã dùng trong văn bản hợp đồng). Muốn sửa phải lập phụ lục.");
             if (after.UserId is { } uid && uid != before.UserId
                 && (await users.GetUsersAsync([uid], ct)).FirstOrDefault() is not { UserType: "INTERNAL", IsActive: true })
             {

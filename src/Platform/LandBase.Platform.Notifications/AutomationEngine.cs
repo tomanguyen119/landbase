@@ -26,7 +26,7 @@ public sealed record AutomationEngineSummary(int Events, int Facts, int Started,
 /// row is claimed before the action). Only the catalogue's actions exist: message, in-app notification, CRM follow-up task.
 /// </summary>
 public sealed class AutomationEngine(IDbSession db, AutomationCatalog catalog, IServiceScopeFactory scopes, IDataContextAccessor ctx, IClock clock,
-    ILogger<AutomationEngine> logger) : RepositoryBase(db)
+    ILogger<AutomationEngine> logger, ITenantSettings? tenantSettings = null) : RepositoryBase(db)
 {
     public const string InboxHandler = "automation-engine";
     /// <summary>Correlation of everything an action writes: "aut:{ruleId}:{depth}". Events carrying it have that chain depth.</summary>
@@ -51,9 +51,13 @@ public sealed class AutomationEngine(IDbSession db, AutomationCatalog catalog, I
 
     private sealed class Counter { public int Events, Facts, Started, Executed, Skipped, Failed; }
 
+    private AutomationSendingSettings sending = AutomationSendingSettings.Default;
+
     public async Task<AutomationEngineSummary> RunAsync(CancellationToken ct = default)
     {
         var now = clock.UtcNow;
+        // ADR-096: the tenant's quiet hours and hourly message cap (within the hard bounds); default 21:00–07:00, 60 messages / hour.
+        sending = AutomationSendingSettings.Read(tenantSettings is null ? null : await tenantSettings.GetAsync(TenantSettingKeys.AutomationSending, ct));
         var c = new Counter();
         var rules = (await QueryAsync<ActiveRule>("""
             SELECT r.Id AS RuleId, v.Id AS VersionId, r.LegalEntityId, r.ProjectId, v.TriggerCode, v.TriggerOffset, v.ConditionJson, v.ActionsJson, v.MaxPerHour,
@@ -183,19 +187,38 @@ public sealed class AutomationEngine(IDbSession db, AutomationCatalog catalog, I
         {
             var a = actions[i];
             var runAt = now.AddMinutes(a.DelayMinutes);
-            if (a.Type == AutomationActionTypes.SendMessage) runAt = OutsideQuietHours(runAt);
+            if (a.Type == AutomationActionTypes.SendMessage) runAt = await SendSlotAsync(runAt, a, now);
             var id = await RecordAsync(rule, fact, target, (short)(i + 1), a.Type, "PENDING", runAt > now ? "Chờ đến giờ chạy." : null, runAt, factJson);
             if (id is { } rowId && runAt <= now) await ExecuteAsync(rowId, rule, trigger, a, fact, c, ct);
         }
     }
 
     /// <summary>Messages to customers only between 07:00 and 21:00 Vietnam time; later ones wait for 07:00.</summary>
-    public static DateTime OutsideQuietHours(DateTime utc)
+    public static DateTime OutsideQuietHours(DateTime utc) => OutsideQuietHours(utc, QuietFromHour, QuietUntilHour);
+
+    /// <summary>Messages to customers only between <paramref name="untilHour"/> and <paramref name="fromHour"/> Vietnam time (tenant setting).</summary>
+    public static DateTime OutsideQuietHours(DateTime utc, int fromHour, int untilHour)
     {
         var local = utc.AddHours(7);
-        if (local.Hour >= QuietUntilHour && local.Hour < QuietFromHour) return utc;
-        var day = local.Hour >= QuietFromHour ? local.Date.AddDays(1) : local.Date;
-        return day.AddHours(QuietUntilHour).AddHours(-7);
+        if (local.Hour >= untilHour && local.Hour < fromHour) return utc;
+        var day = local.Hour >= fromHour ? local.Date.AddDays(1) : local.Date;
+        return day.AddHours(untilHour).AddHours(-7);
+    }
+
+    /// <summary>
+    /// When a message may go out: after the quiet hours (MARKETING always; SERVICE unless the tenant allows it) and under the tenant's hourly cap –
+    /// a message over the cap waits 15 minutes and is checked again (it is never dropped).
+    /// </summary>
+    private async Task<DateTime> SendSlotAsync(DateTime runAt, AutomationAction a, DateTime now)
+    {
+        if (a.Purpose == "MARKETING" || !sending.AllowServiceInQuietHours)
+            runAt = OutsideQuietHours(runAt, sending.QuietFromHour, sending.QuietUntilHour);
+        if (runAt > now) return runAt;
+        var sent = await ScalarAsync<int>("""
+            SELECT COUNT(*) FROM core.AutomationExecution
+            WHERE ActionType = 'SEND_MESSAGE' AND Status = 'DONE' AND ExecutedAt >= @from;
+            """, new { from = now.AddHours(-1) });
+        return sent >= sending.MaxMessagesPerHour ? now.AddMinutes(15) : runAt;
     }
 
     private static string FactJson(AutomationTrigger trigger, AutomationFact f) => JsonSerializer.Serialize(new
@@ -289,10 +312,10 @@ public sealed class AutomationEngine(IDbSession db, AutomationCatalog catalog, I
                 continue;
             }
             var action = actions[row.ActionNo - 1];
-            if (action.Type == AutomationActionTypes.SendMessage && OutsideQuietHours(now) > now)
+            if (action.Type == AutomationActionTypes.SendMessage && await SendSlotAsync(now, action, now) is var slot && slot > now)
             {
                 await ExecAsync("UPDATE core.AutomationExecution SET RunAt = @at, UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id AND Status = 'PENDING';",
-                    new { row.Id, at = OutsideQuietHours(now) });
+                    new { row.Id, at = slot });
                 continue;
             }
             await ExecuteAsync(row.Id, rule, hit.Trigger, action, current with { ChainDepth = original.ChainDepth, SourceCorrelation = original.SourceCorrelation },
@@ -329,6 +352,7 @@ public sealed class AutomationEngine(IDbSession db, AutomationCatalog catalog, I
                 AutomationActionTypes.SendMessage => await SendMessageAsync(scope.ServiceProvider, rowId, trigger, action, fact, ct),
                 AutomationActionTypes.Notify => await NotifyAsync(scope.ServiceProvider, trigger, action, fact, ct),
                 AutomationActionTypes.CreateTask => await CreateTaskAsync(scope.ServiceProvider, trigger, action, fact, ct),
+                AutomationActionTypes.SetField => await SetFieldAsync(scope.ServiceProvider, trigger, action, fact, ct),
                 _ => ("FAILED", "Hành động không có trong danh mục.", null),
             };
         }
@@ -411,6 +435,19 @@ public sealed class AutomationEngine(IDbSession db, AutomationCatalog catalog, I
         return id is { } activityId ? ("DONE", "Đã tạo việc cần làm.", $"crm.Activity:{activityId}") : ("FAILED", "Không có lead / khách hàng để gắn việc.", null);
     }
 
+    private static async Task<(string, string, string?)> SetFieldAsync(IServiceProvider sp, AutomationTrigger trigger, AutomationAction a, AutomationFact fact,
+        CancellationToken ct)
+    {
+        if (a.Field is null || !AutomationSettableFields.All.Contains(a.Field)) return ("FAILED", "Trường không có trong danh sách cho phép.", null);
+        var leadId = fact.LeadId ?? (fact.EntityType == "crm.Lead" ? fact.EntityId : null);
+        if (leadId is not { } lead) return ("FAILED", "Bản ghi không gắn với lead.", null);
+        var writer = sp.GetService<IAutomationFieldWriter>();
+        if (writer is null) return ("FAILED", "Phân hệ CRM chưa được cài trên máy chủ.", null);
+        var value = a.Field == AutomationSettableFields.SystemNote ? AutomationActions.Render(a.Value!, trigger, fact.Fields) : a.Value!;
+        var result = await writer.SetAsync(new AutomationFieldWrite(fact.LegalEntityId, lead, fact.OwnerUserId, a.Field, value), ct);
+        return result is null ? ("FAILED", "Lead không còn hoặc không thuộc pháp nhân.", null) : ("DONE", $"Đã đặt {a.Field}.", result);
+    }
+
     private static string? Cut(string? s, int n) => s is null ? null : s.Length > n ? s[..n] : s;
 }
 
@@ -476,6 +513,7 @@ public static class AutomationRuleServiceCollectionExtensions
     {
         services.AddScoped<AutomationCatalog>();
         services.AddScoped<AutomationRuleService>();
+        services.AddScoped<AutomationSendingSettingsService>();
         services.AddScoped<AutomationEngine>();
         services.AddScoped<AutomationRuleJob>();
         if (schedulerEnabled) services.AddHostedService<AutomationRuleHostedService>();

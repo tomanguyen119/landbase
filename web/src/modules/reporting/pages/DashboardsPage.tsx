@@ -30,7 +30,7 @@ export function DashboardsPage() {
         <div className="flex items-center gap-1.5 font-medium">
           {d.name}
           {d.isHome && <Home className="h-3.5 w-3.5 text-ink-muted" aria-label={t('dashboards.isHome')} />}
-          {d.visibility === 'SHARED' && <Share2 className="h-3.5 w-3.5 text-ink-muted" aria-label={t('dashboards.visibility.SHARED')} />}
+          {d.visibility !== 'PRIVATE' && <Share2 className="h-3.5 w-3.5 text-ink-muted" aria-label={t(`dashboards.visibility.${d.visibility}`)} />}
         </div>
         {d.description && <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">{d.description}</p>}
         <p className="mt-1 text-[11px] text-ink-subtle">

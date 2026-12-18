@@ -15,7 +15,8 @@ public sealed record LeadRequest(long? LegalEntityId, long? ProjectId, string? F
 public sealed record LeadUpdateRequest(string? FullName, JsonElement? Interest, string? Note, string? RowVersion);
 public sealed record LeadAssignRequest(long? AssignedUserId, string? RowVersion);
 /// <param name="LostReasonCode">Required for LOST (catalogue CRM_LOST_REASON, ADR-088); <paramref name="Reason"/> is then an optional note.</param>
-public sealed record LeadStatusRequest(string? Status, string? Reason, string? RowVersion, string? LostReasonCode = null);
+/// <param name="UnqualifiedReasonCode">Required for UNQUALIFIED (catalogue CRM_LEAD_UNQUALIFIED_REASON, ADR-096).</param>
+public sealed record LeadStatusRequest(string? Status, string? Reason, string? RowVersion, string? LostReasonCode = null, string? UnqualifiedReasonCode = null);
 /// <summary>Close as lost (ADR-088): a reason from CRM_LOST_REASON (top-level or detail item) and an optional note.</summary>
 public sealed record LeadCloseLostRequest(string? LostReasonCode, string? Note, string? RowVersion);
 public sealed record LeadReopenRequest(string? Reason, string? RowVersion);
@@ -38,7 +39,7 @@ public sealed record LeadDto(long Id, string LeadCode, long LegalEntityId, long?
     string? EmailMasked, string SourceChannel, JsonElement? Interest, JsonElement? Utm, string? Note, string Status, string? StatusReason,
     long? DuplicateOfLeadId, long? AssignedUserId, DateTime? AssignedAt, DateTime? FirstContactDueAt, DateTime? FirstContactedAt, bool IsOverdue,
     string? ExternalSource, string? ExternalRef, DateTime CreatedAt, string RowVersion, IReadOnlyList<ActivityDto> Activities, long? CampaignId = null,
-    string? LostReasonCode = null);
+    string? LostReasonCode = null, string? UnqualifiedReasonCode = null, int ReopenCount = 0, string? Priority = null);
 public sealed record LeadConvertResult(long LeadId, long CustomerId, long? OpportunityId);
 public sealed record OpportunityDto(long Id, string OpportunityCode, long CustomerId, long ProjectId, long? LeadId, long OwnerUserId, string Stage,
     decimal? ExpectedValue, DateOnly? ExpectedCloseDate, DateTime CreatedAt, string? LostReasonCode = null, string? CloseNote = null,
@@ -57,7 +58,7 @@ public sealed record DuplicateCandidateDto(long Id, string EntityType, long Left
 /// </summary>
 public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IProjectAccess access,
     IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock, IMarketingDirectory marketing,
-    ICatalogue catalogue, ICustomFieldQuery customFields)
+    ICatalogue catalogue, ICustomFieldQuery customFields, IOpportunityDealCheck? deals = null)
     : RepositoryBase(db)
 {
     public const string Entity = "crm.Lead";
@@ -95,11 +96,11 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
             // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Lead, cf, ct) : null,
         };
-        const string where = """
+        var where = $"""
             FROM crm.Lead l
             WHERE l.IsDeleted = 0 AND (l.ProjectId IS NULL OR @all = 1 OR l.ProjectId IN @projectIds)
               AND (@projectId IS NULL OR l.ProjectId = @projectId) AND (@status IS NULL OR l.Status = @status)
-              AND (@cfIds IS NULL OR l.Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
+              AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("l.Id", "@cfIds")})
               AND (@source IS NULL OR l.SourceChannel = @source) AND (@campaignId IS NULL OR l.CampaignId = @campaignId) AND (@assigned IS NULL OR l.AssignedUserId = @assigned)
               AND (@search IS NULL OR l.FullName LIKE @search OR l.LeadCode LIKE @search) AND (@phoneHash IS NULL OR l.PhoneHash = @phoneHash)
             """;
@@ -267,20 +268,30 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         if (!ManualTransitions.TryGetValue(l.Status, out var allowed) || !allowed.Contains(to))
             throw new BusinessRuleException("INVALID_TRANSITION", $"Không chuyển lead từ {l.Status} sang {to}.");
         var reason = Input.Optional(r.Reason, "reason", 1000);
-        if (to == "UNQUALIFIED" && reason is null) throw ValidationException.For("reason", "Bắt buộc khi loại lead.");
         // ADR-088: lost needs a reason from the tenant's CRM_LOST_REASON (the free text is an optional note); reopening a lost lead is its own
         // permission and is audited as REOPEN. The lost reason is cleared on reopen (kept in the audit trail).
-        var reopen = l.Status == "LOST";
-        if (reopen) await EnsureInScopeAsync(CrmPermissions.LeadReopen, l.ProjectId, ct);
+        // ADR-096 (BQ-180): unqualified needs a reason from CRM_LEAD_UNQUALIFIED_REASON; reopening a lost or unqualified lead needs the reopen
+        // permission (team lead / floor director) and a written reason, and is counted (leads reopened more than twice show in the report).
+        var reopen = l.Status is "LOST" or "UNQUALIFIED";
+        if (reopen)
+        {
+            await EnsureInScopeAsync(CrmPermissions.LeadReopen, l.ProjectId, ct);
+            if (reason is null) throw ValidationException.For("reason", "Bắt buộc nêu lý do mở lại lead.");
+        }
         var lostReason = to == "LOST" ? await RequireLostReasonAsync(r.LostReasonCode, ct) : null;
+        var unqualifiedReason = to == "UNQUALIFIED"
+            ? await catalogue.RequireAsync(CrmCatalogues.LeadUnqualifiedReason, r.UnqualifiedReasonCode, "unqualifiedReasonCode", ct: ct) : null;
         await Db.InTransactionAsync(async () =>
         {
             await UpdateOrConflictAsync("""
-                UPDATE crm.Lead SET Status = @to, StatusReason = @reason, LostReasonCode = @lostReason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                UPDATE crm.Lead SET Status = @to, StatusReason = @reason, LostReasonCode = @lostReason, UnqualifiedReasonCode = @unqualifiedReason,
+                    ReopenCount = ReopenCount + @reopened, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                 WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
-                """, new { to, reason, lostReason, me.UserId, id, rowVersion });
-            await audit.WriteAsync(reopen ? "REOPEN" : to == "LOST" ? "CLOSE_LOST" : "STATUS_CHANGE", Entity, id,
-                before: new { l.Status, l.StatusReason, l.LostReasonCode }, after: new { status = to, reason, lostReasonCode = lostReason },
+                """, new { to, reason, lostReason, unqualifiedReason, reopened = reopen ? 1 : 0, me.UserId, id, rowVersion });
+            await audit.WriteAsync(reopen ? "REOPEN" : to == "LOST" ? "CLOSE_LOST" : to == "UNQUALIFIED" ? "CLOSE_UNQUALIFIED" : "STATUS_CHANGE", Entity, id,
+                before: new { l.Status, l.StatusReason, l.LostReasonCode, l.UnqualifiedReasonCode, l.ReopenCount },
+                after: new { status = to, reason, lostReasonCode = lostReason, unqualifiedReasonCode = unqualifiedReason,
+                    reopenCount = l.ReopenCount + (reopen ? 1 : 0) },
                 legalEntityId: l.LegalEntityId, ct: ct);
             await outbox.EnqueueAsync(new LeadStatusChanged(me.TenantId, l.LegalEntityId, id, l.Status, to), ct);
         }, ct: ct);
@@ -291,12 +302,13 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
     public Task<LeadDto> CloseLostAsync(long id, LeadCloseLostRequest r, CancellationToken ct = default) =>
         ChangeStatusAsync(id, new LeadStatusRequest("LOST", r.Note, r.RowVersion, r.LostReasonCode), ct);
 
-    /// <summary>Reopen a LOST lead: back to CONTACTING (crm.lead.reopen, audited, Lead.StatusChanged as for any status change).</summary>
+    /// <summary>Reopen a LOST or UNQUALIFIED lead: back to CONTACTING (crm.lead.reopen, reason required, counted, audited, Lead.StatusChanged).</summary>
     public async Task<LeadDto> ReopenAsync(long id, LeadReopenRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(CrmPermissions.LeadReopen);
         var l = await LoadAsync(id, CrmPermissions.LeadView, ct);
-        if (l.Status != "LOST") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ mở lại được lead đã mất (LOST).");
+        if (l.Status is not ("LOST" or "UNQUALIFIED"))
+            throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ mở lại được lead đã mất (LOST) hoặc không đạt (UNQUALIFIED).");
         return await ChangeStatusAsync(id, new LeadStatusRequest("CONTACTING", r.Reason, r.RowVersion), ct);
     }
 
@@ -493,13 +505,22 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         if (!OpenStages.Contains(o.Stage)) throw new BusinessRuleException("INVALID_TRANSITION", $"Cơ hội đã đóng ({o.Stage}).");
         var note = Input.Optional(r.Note, "note", 1000);
         var lostReason = to == "LOST" ? await RequireLostReasonAsync(r.LostReasonCode, ct) : null;
+        // ADR-096 (BQ-180): "won" only with a deposited deal (DEPOSITED or later) – a verbal promise is not a win. The deal is linked.
+        long? deal = null;
+        if (to == "WON")
+        {
+            deal = deals is null ? null : await deals.DepositedDealAsync(id, o.TransactionId, ct);
+            if (deal is null)
+                throw new BusinessRuleException("CRM_WON_REQUIRES_DEPOSIT", "Chỉ đóng thắng khi cơ hội đã có giao dịch đặt cọc (đã cọc trở lên).");
+        }
         await Db.InTransactionAsync(async () =>
         {
             var n = await ExecAsync("""
                 UPDATE crm.Opportunity SET Stage = @to, StageBeforeClose = Stage, LostReasonCode = @lostReason, CloseNote = @note,
+                    TransactionId = COALESCE(@deal, TransactionId),
                     ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                 WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0 AND Stage IN @OpenStages;
-                """, new { to, lostReason, note, me.UserId, id, rowVersion, OpenStages });
+                """, new { to, lostReason, note, deal, me.UserId, id, rowVersion, OpenStages });
             if (n == 0) throw new ConcurrencyConflictException();
             await audit.WriteAsync(to == "WON" ? "CLOSE_WON" : "CLOSE_LOST", "crm.Opportunity", id, before: new { o.Stage },
                 after: new { stage = to, lostReasonCode = lostReason, note }, legalEntityId: o.LegalEntityId, ct: ct);
@@ -534,7 +555,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
 
     private const string OpportunityColumns = """
         Id, LegalEntityId, OpportunityCode, CustomerId, ProjectId, LeadId, OwnerUserId, Stage, ExpectedValue, ExpectedCloseDate, CreatedAt, LostReasonCode,
-        CloseNote, ClosedAt, ClosedBy, StageBeforeClose, RowVersion
+        CloseNote, ClosedAt, ClosedBy, StageBeforeClose, RowVersion, TransactionId
         """;
 
     private async Task<OpportunityRow> LoadOpportunityAsync(long id, string permission, CancellationToken ct)
@@ -579,6 +600,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         public long? ClosedBy { get; init; }
         public string? StageBeforeClose { get; init; }
         public byte[] RowVersion { get; init; } = [];
+        public long? TransactionId { get; init; }
 
         public OpportunityDto ToDto() => new(Id, OpportunityCode, CustomerId, ProjectId, LeadId, OwnerUserId, Stage, ExpectedValue,
             ExpectedCloseDate is { } d ? DateOnly.FromDateTime(d) : null, CreatedAt, LostReasonCode, CloseNote, ClosedAt, Convert.ToBase64String(RowVersion));
@@ -714,7 +736,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var l = await FirstAsync<LeadRow>("""
             SELECT Id, LeadCode, LegalEntityId, ProjectId, CustomerId, FullName, PhoneEnc, PhoneMasked, EmailEnc, EmailMasked, SourceChannel, InterestJson,
                    UtmJson, Note, Status, StatusReason, DuplicateOfLeadId, AssignedUserId, AssignedAt, FirstContactDueAt, FirstContactedAt, ExternalSource,
-                   ExternalRef, CreatedAt, RowVersion, CampaignId, LostReasonCode
+                   ExternalRef, CreatedAt, RowVersion, CampaignId, LostReasonCode, UnqualifiedReasonCode, ReopenCount, Priority
             FROM crm.Lead WHERE Id = @id AND IsDeleted = 0;
             """, new { id });
         if (l is null || l.ProjectId is { } pid && !(await access.ForPermissionAsync(permission, ct)).Allows(pid)) throw new NotFoundException("Lead", id);
@@ -754,11 +776,14 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         public byte[] RowVersion { get; init; } = [];
         public long? CampaignId { get; init; }
         public string? LostReasonCode { get; init; }
+        public string? UnqualifiedReasonCode { get; init; }
+        public int ReopenCount { get; init; }
+        public string? Priority { get; init; }
 
         public LeadDto ToDto(DateTime now, IReadOnlyList<ActivityDto> activities) => new(Id, LeadCode, LegalEntityId, ProjectId, CustomerId, FullName,
             PhoneMasked, EmailMasked, SourceChannel, Parse(InterestJson), Parse(UtmJson), Note, Status, StatusReason, DuplicateOfLeadId, AssignedUserId,
             AssignedAt, FirstContactDueAt, FirstContactedAt, Status == "NEW" && FirstContactedAt is null && FirstContactDueAt < now, ExternalSource,
-            ExternalRef, CreatedAt, Convert.ToBase64String(RowVersion), activities, CampaignId, LostReasonCode);
+            ExternalRef, CreatedAt, Convert.ToBase64String(RowVersion), activities, CampaignId, LostReasonCode, UnqualifiedReasonCode, ReopenCount, Priority);
 
         private static JsonElement? Parse(string? json) => json is null ? null : JsonDocument.Parse(json).RootElement.Clone();
     }

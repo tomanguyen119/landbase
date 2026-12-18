@@ -1,5 +1,6 @@
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace LandBase.Platform.Authorization;
 
@@ -20,6 +21,9 @@ public static class AuthorizationServiceCollectionExtensions
         services.AddScoped<ILegalEntityDirectory, LegalEntityDirectory>();
         services.AddScoped<SigningAuthorityService>();
         services.AddScoped<ISigningAuthorities>(sp => sp.GetRequiredService<SigningAuthorityService>());
+        // Targeted sharing (ADR-096): roles here, departments from HR when registered (it replaces the empty directory).
+        services.TryAddScoped<IDepartmentDirectory, NoDepartmentDirectory>();
+        services.AddScoped<IUserAudience, UserAudience>();
         return services;
     }
 }

@@ -15,7 +15,11 @@ namespace LandBase.Modules.Reporting;
 public sealed record StudioDatasetColumnDto(string Key, string Label, string Type, bool Dimension, IReadOnlyList<string> Aggregations,
     IReadOnlyList<string> FilterOps, IReadOnlyList<string>? Values, string? Catalogue = null, string? CustomEntity = null,
     IReadOnlyDictionary<string, string>? ValueLabels = null, bool UserRef = false);
-public sealed record StudioDatasetDto(string Code, string Name, string Description, string Permission, IReadOnlyList<StudioDatasetColumnDto> Columns);
+public sealed record StudioDatasetDto(string Code, string Name, string Description, string Permission, IReadOnlyList<StudioDatasetColumnDto> Columns,
+    string? DefaultDateColumn = null);
+/// <summary>Receivable aging thresholds of the tenant (ADR-096): bucket codes derived from them; IsDefault = never set by the tenant.</summary>
+public sealed record AgingSettingDto(IReadOnlyList<int> Thresholds, IReadOnlyList<string> Buckets, bool IsDefault);
+public sealed record AgingSettingRequest(IReadOnlyList<int>? Thresholds);
 /// <param name="Labels">Per dimension key: display labels of the codes / ids in the result (tenant catalogue labels, SELECT option labels, user
 /// names – ADR-084). Rows keep the codes, so filters and drill-downs still use them.</param>
 public sealed record StudioResultDto(string Dataset, IReadOnlyList<StudioResultColumnDto> Columns, IReadOnlyList<object?[]> Rows, int RowCount,
@@ -44,7 +48,7 @@ public sealed record ExportFile(string FileName, string ContentType, byte[] Cont
 /// are visible to everyone holding the dataset permission, and always run with the viewer's own scope. Read-only on business data.
 /// </summary>
 public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IUserDirectory users,
-    IAuditLog audit, ICatalogue catalogue, IProjectDirectory projects) : RepositoryBase(db)
+    IAuditLog audit, ICatalogue catalogue, IProjectDirectory projects, ITenantSettings settings) : RepositoryBase(db)
 {
     public const string Entity = "rpt.SavedReport";
     private static readonly string[] Visibilities = ["PRIVATE", "SHARED"];
@@ -60,7 +64,7 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
             list.Add(new StudioDatasetDto(ds.Code, ds.Name, ds.Description, ds.Permission, ds.Columns
                 .Select(c => new StudioDatasetColumnDto(c.Key, c.Label, c.Type, c.Dimension, c.Aggregations, StudioType.FilterOps(c.Type), c.Values,
                     c.Catalogue, c.CustomEntity, c.ValueLabels, c.UserRef))
-                .ToList()));
+                .ToList(), ds.DefaultDateColumn));
         }
         return list;
     }
@@ -71,6 +75,25 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
         var ds = await ResolveDatasetAsync(r.Dataset, ct);
         permissions.Ensure(ds.Permission);
         return await RunAsync(StudioCompiler.Compile(ds, r), ct);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ aging setting (ADR-096)
+
+    public async Task<AgingSettingDto> AgingSettingAsync(CancellationToken ct = default)
+    {
+        permissions.Ensure(ReportingPermissions.ReportView);
+        var json = await settings.GetAsync(TenantSettingKeys.AgingBuckets, ct);
+        var t = StudioAging.Read(json);
+        return new AgingSettingDto(t, StudioAging.Codes(t), json is null);
+    }
+
+    /// <summary>Tenant-wide aging thresholds (core.rule.manage: a tenant business setting; chief accountant to confirm – BQ-171). Audited.</summary>
+    public async Task<AgingSettingDto> SaveAgingSettingAsync(AgingSettingRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.RuleManage);
+        var t = StudioAging.Validate(r.Thresholds);
+        await settings.SetAsync(TenantSettingKeys.AgingBuckets, JsonSerializer.Serialize(new StudioAging.Setting(t), Json), ct);
+        return new AgingSettingDto(t, StudioAging.Codes(t), false);
     }
 
     // ------------------------------------------------------------------------------------------------------------------ custom fields (ADR-084)
@@ -86,6 +109,12 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
 
     private async Task<StudioDataset> WithCustomFieldsAsync(StudioDataset ds, CancellationToken ct)
     {
+        if (ds.Code == "RECEIVABLE_AGING")
+        {
+            // The tenant's aging thresholds (ADR-096) replace the default bucket column.
+            var column = StudioAging.Column(StudioAging.Read(await settings.GetAsync(TenantSettingKeys.AgingBuckets, ct)));
+            ds = ds with { Columns = ds.Columns.Select(c => c.Key == column.Key ? column : c).ToArray() };
+        }
         _fields ??= await LoadFieldsAsync();
         var extra = StudioCustomFields.Columns(ds, _fields, permissions.Has(ProjectPermissions.View));
         return extra.Count == 0 ? ds : ds with { Columns = [.. ds.Columns, .. extra] };
@@ -240,8 +269,37 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
     /// The table an export writes (CSV and XLSX share it): the result as returned, or for a pivot the crossed layout with a total column per
     /// measure and a final "Tổng cộng" row.
     /// </summary>
-    internal static (IReadOnlyList<StudioResultColumnDto> Headers, IReadOnlyList<object?[]> Rows) Tabulate(StudioResultDto result)
+    /// <param name="withCodes">"Xuất kèm mã" (ADR-096, BQ-178): every labelled column (catalogue codes, SELECT options, user ids) becomes two
+    /// columns – "… (mã)" with the stable code, then the label – so a file re-imported elsewhere (accounting, HROnline) keys on codes, not on labels
+    /// a tenant may rename. Default: labels only, for human readers.</param>
+    internal static (IReadOnlyList<StudioResultColumnDto> Headers, IReadOnlyList<object?[]> Rows) Tabulate(StudioResultDto result, bool withCodes = false)
     {
+        if (withCodes && result.Labels is { Count: > 0 } labelMaps)
+        {
+            var (h, rs) = Tabulate(result with { Labels = null });   // the codes, crossed for a pivot
+            var (_, labelled) = Tabulate(result);                       // the same layout with labels
+            var doubled = h.Select((c, i) => labelMaps.ContainsKey(c.Key) && c.Kind == "DIMENSION" ? i : -1).Where(i => i >= 0).ToHashSet();
+            if (doubled.Count > 0)
+            {
+                var headers2 = new List<StudioResultColumnDto>();
+                for (var i = 0; i < h.Count; i++)
+                {
+                    if (doubled.Contains(i)) headers2.Add(h[i] with { Key = h[i].Key + "#code", Label = h[i].Label + " (mã)", Type = StudioType.Text });
+                    headers2.Add(h[i]);
+                }
+                var rows2 = rs.Select((r, ri) =>
+                {
+                    var outRow = new List<object?>();
+                    for (var i = 0; i < r.Length; i++)
+                    {
+                        if (doubled.Contains(i)) outRow.Add(r[i]);
+                        outRow.Add(labelled[ri][i]);
+                    }
+                    return outRow.ToArray();
+                }).ToList();
+                return (headers2, rows2);
+            }
+        }
         // Codes become the tenant's labels in files (ADR-084); the code stays when no label is known.
         object? L(string key, object? v) =>
             v is not null && result.Labels?.GetValueOrDefault(key) is { } map && map.TryGetValue(Convert.ToString(v, CultureInfo.InvariantCulture)!, out var label)
@@ -356,9 +414,9 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
     }
 
     /// <summary>Runs the saved definition with the caller's own scope and returns it as CSV (UTF-8 with BOM, CRLF). Audited.</summary>
-    public async Task<CsvFile> ExportCsvAsync(long id, CancellationToken ct = default)
+    public async Task<CsvFile> ExportCsvAsync(long id, CancellationToken ct = default, bool withCodes = false)
     {
-        var f = await ExportAsync(id, "CSV", ct);
+        var f = await ExportAsync(id, "CSV", ct, withCodes);
         return new CsvFile(f.FileName, f.Content);
     }
 
@@ -366,30 +424,30 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
     /// Runs the saved definition with the caller's own scope and returns it as CSV or XLSX (ADR-073, ADR-078). Needs rpt.report.view,
     /// rpt.report.export and the dataset permission; audited (EXPORT, format, rows, truncated).
     /// </summary>
-    public async Task<ExportFile> ExportAsync(long id, string format, CancellationToken ct = default)
+    public async Task<ExportFile> ExportAsync(long id, string format, CancellationToken ct = default, bool withCodes = false)
     {
         permissions.Ensure(ReportingPermissions.ReportView);
         permissions.Ensure(ReportingPermissions.ReportExport);
         var row = await LoadAsync(id);
-        var file = await RenderAsync(row, format, ct);
+        var file = await RenderAsync(row, format, ct, withCodes);
         await Db.InTransactionAsync(() => audit.WriteAsync("EXPORT", Entity, id,
-            after: new { format, row.ReportName, Dataset = row.DatasetCode, rows = file.RowCount, file.Truncated }, ct: ct), ct: ct);
+            after: new { format, row.ReportName, Dataset = row.DatasetCode, rows = file.RowCount, file.Truncated, withCodes }, ct: ct), ct: ct);
         return file;
     }
 
     /// <summary>The saved report as a file for the current user (no audit, no permission check – the callers do both).</summary>
-    internal async Task<ExportFile> RenderAsync(Row row, string format, CancellationToken ct)
+    internal async Task<ExportFile> RenderAsync(Row row, string format, CancellationToken ct, bool withCodes = false)
     {
         var ds = await ResolveDatasetAsync(row.DatasetCode, ct);
         var result = await RunAsync(StudioCompiler.Compile(ds, ToRequest(ds.Code, Definition(row))), ct);
         return format == "XLSX"
-            ? new ExportFile($"{FileSafe(row.ReportName)}.xlsx", StudioXlsx.ContentType, StudioXlsx.Write(row.ReportName, result), result.RowCount, result.Truncated)
-            : new ExportFile($"{FileSafe(row.ReportName)}.csv", "text/csv; charset=utf-8", Csv(result), result.RowCount, result.Truncated);
+            ? new ExportFile($"{FileSafe(row.ReportName)}.xlsx", StudioXlsx.ContentType, StudioXlsx.Write(row.ReportName, result, withCodes), result.RowCount, result.Truncated)
+            : new ExportFile($"{FileSafe(row.ReportName)}.csv", "text/csv; charset=utf-8", Csv(result, withCodes), result.RowCount, result.Truncated);
     }
 
-    internal static byte[] Csv(StudioResultDto result)
+    internal static byte[] Csv(StudioResultDto result, bool withCodes = false)
     {
-        var (headers, rows) = Tabulate(result);
+        var (headers, rows) = Tabulate(result, withCodes);
         var sb = new StringBuilder();
         sb.Append(string.Join(",", headers.Select(c => Cell(c.Label)))).Append("\r\n");
         foreach (var r in rows)

@@ -131,6 +131,8 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
         </label>
         <Field label={t('customFields.group')} value={d.groupName} maxLength={100} onChange={(e) => set({ groupName: e.target.value })} />
         <Field label={t('customFields.helpText')} value={d.helpText} maxLength={500} onChange={(e) => set({ helpText: e.target.value })} />
+        <Field label={t('customFields.processingPurpose')} required value={d.processingPurpose} maxLength={500}
+          onChange={(e) => set({ processingPurpose: e.target.value })} />
         {numeric && (
           <div className="grid grid-cols-3 gap-2">
             <Field label={t('customFields.decimals')} inputMode="numeric" value={d.decimals} onChange={(e) => set({ decimals: e.target.value })} />
@@ -182,6 +184,10 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-1"><input type="checkbox" checked={d.isRequired} onChange={(e) => set({ isRequired: e.target.checked })} />{t('customFields.required')}</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={d.isSensitive} onChange={(e) => set({ isSensitive: e.target.checked })} />{t('customFields.sensitive')}</label>
+          {entityType === 'CONTRACT' && (
+            <label className="flex items-center gap-1"><input type="checkbox" checked={d.lockAfterSign} onChange={(e) => set({ lockAfterSign: e.target.checked })} />
+              {t('customFields.lockAfterSign')}</label>
+          )}
           <label className="flex items-center gap-1"><input type="checkbox" checked={d.isActive} onChange={(e) => set({ isActive: e.target.checked })} />{t('customFields.active')}</label>
         </div>
         <p className="text-xs text-ink-muted">{t('customFields.piiWarning')}</p>

@@ -34,15 +34,16 @@ internal static class ReportingEndpoints
             await svc.DeleteAsync(id, rowVersion ?? ProjectEndpoints.IfMatch(http), http.RequestAborted);
             return Envelope.Ok(http, new { id, deleted = true });
         });
-        studio.MapGet("/reports/{id:long}/export.csv", async (long id, HttpContext http, StudioService svc) =>
+        // withCodes=true (ADR-096): each labelled column is exported as code + label.
+        studio.MapGet("/reports/{id:long}/export.csv", async (long id, bool? withCodes, HttpContext http, StudioService svc) =>
         {
-            var f = await svc.ExportCsvAsync(id, http.RequestAborted);
+            var f = await svc.ExportCsvAsync(id, http.RequestAborted, withCodes == true);
             return Results.File(f.Content, "text/csv; charset=utf-8", f.FileName);
         });
         // Slice 2 (ADR-078): Excel export, scheduled e-mail delivery with a per-recipient log.
-        studio.MapGet("/reports/{id:long}/export.xlsx", async (long id, HttpContext http, StudioService svc) =>
+        studio.MapGet("/reports/{id:long}/export.xlsx", async (long id, bool? withCodes, HttpContext http, StudioService svc) =>
         {
-            var f = await svc.ExportAsync(id, "XLSX", http.RequestAborted);
+            var f = await svc.ExportAsync(id, "XLSX", http.RequestAborted, withCodes == true);
             return Results.File(f.Content, f.ContentType, f.FileName);
         });
         studio.MapGet("/reports/{id:long}/schedule", async (long id, HttpContext http, ReportScheduleService svc) =>
@@ -54,6 +55,10 @@ internal static class ReportingEndpoints
             await svc.DeleteAsync(id, http.RequestAborted);
             return Envelope.Ok(http, new { id, deleted = true });
         });
+        // Receivable aging buckets of the tenant (ADR-096, BQ-171).
+        app.MapGet("/api/v1/rpt/settings/aging", async (HttpContext http, StudioService svc) => Envelope.Ok(http, await svc.AgingSettingAsync(http.RequestAborted)));
+        app.MapPut("/api/v1/rpt/settings/aging", async (AgingSettingRequest body, HttpContext http, StudioService svc) =>
+            Envelope.Ok(http, await svc.SaveAgingSettingAsync(body, http.RequestAborted)));
         studio.MapPost("/reports/{id:long}/schedule/run", async (long id, HttpContext http, ReportScheduleService svc) =>
             Envelope.Ok(http, await svc.RunNowAsync(id, http.RequestAborted)));
     }

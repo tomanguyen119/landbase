@@ -501,7 +501,13 @@
     "FORMULA_RETIRE_IN_USE": "Công thức còn đang được dùng mà chưa có phiên bản kế tiếp đã xác nhận – xác nhận phiên bản mới trước khi cho hết hiệu lực.",
     "ADMIN_UNIT_IMPORT_OPERATOR_ONLY": "Danh mục đơn vị hành chính dùng chung – chỉ đơn vị vận hành hệ thống được nhập / cập nhật.",
     "ADMIN_UNIT_COUNT_CHECK_FAILED": "Số đơn vị hành chính sau khi ghi nhận không khớp tệp – chưa ghi nhận.",
-    "PROP_PRICE_FORMULA_ABOVE_MAX_DISCOUNT": "Tổng chiết khấu (gồm phần do công thức giá tính) vượt mức tối đa của chính sách cộng dồn khuyến mãi."
+    "PROP_PRICE_FORMULA_ABOVE_MAX_DISCOUNT": "Tổng chiết khấu (gồm phần do công thức giá tính) vượt mức tối đa của chính sách cộng dồn khuyến mãi.",
+    "CRM_WON_REQUIRES_DEPOSIT": "Chỉ chốt thắng khi cơ hội đã có giao dịch đặt cọc.",
+    "DOCGEN_REQUIRED_DATA_MISSING": "Thiếu số liệu bắt buộc để sinh biên bản (diện tích, chỉ số điện nước, ngày bàn giao); mẫu này không cho điền tay.",
+    "CF_LOCKED_AFTER_SIGN": "Trường này đã khoá vì hợp đồng đã ký.",
+    "AUTOMATION_FIELD_NOT_ALLOWED": "Tự động hoá chỉ được cập nhật mức ưu tiên, nhãn hoặc ghi chú của lead.",
+    "SOD_PORTAL_ACCOUNT_CREATOR": "Người đã tạo tài khoản cổng của nhà cung cấp không được duyệt thay đổi tài khoản ngân hàng của nhà cung cấp đó.",
+    "PUR_BANK_CHANGE_PENDING": "Nhà cung cấp đang có một đề nghị đổi tài khoản chờ duyệt."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -1109,7 +1115,17 @@
         "LOST": "Đánh dấu mất"
       },
       "campaign": "Chiến dịch (gắn khi tạo, không đổi sau)",
-      "noCampaign": "— Không thuộc chiến dịch —"
+      "noCampaign": "— Không thuộc chiến dịch —",
+      "unqualifiedReason": "Lý do không đạt",
+      "unqualifiedReasonPick": "— Chọn lý do —",
+      "reopenCount": "Số lần mở lại",
+      "priority": "Mức ưu tiên",
+      "priorities": {
+        "LOW": "Thấp",
+        "NORMAL": "Bình thường",
+        "HIGH": "Cao",
+        "URGENT": "Khẩn"
+      }
     },
     "activity": {
       "title": "Hoạt động",
@@ -1154,7 +1170,7 @@
       "reopen": "Mở lại",
       "reopenReason": "Lý do mở lại",
       "reopenLead": "Mở lại lead đã mất",
-      "reopenLeadHint": "Lead trở về trạng thái \"Đang liên hệ\"; lý do mất cũ được xóa khỏi lead nhưng vẫn lưu trong nhật ký.",
+      "reopenLeadHint": "Lead trở về trạng thái \"Đang liên hệ\" và được đếm số lần mở lại; lý do cũ được xóa khỏi lead nhưng vẫn lưu trong nhật ký. Bắt buộc nêu lý do.",
       "reopenNoPermission": "Cần quyền mở lại lead đã mất (crm.lead.reopen)."
     },
     "tags": {
@@ -2356,7 +2372,27 @@
     "costCode": "Mã chi phí",
     "paymentTermDays": "Thanh toán sau (ngày)",
     "paymentTermHint": "Số ngày sau khi giao hàng thì trả nhà cung cấp; để trống nếu chưa thỏa thuận (dòng tiền tính theo ngày giao).",
-    "paymentTermShow": "trả sau {{n}} ngày kể từ ngày giao"
+    "paymentTermShow": "trả sau {{n}} ngày kể từ ngày giao",
+    "bank": {
+      "open": "Tài khoản NH",
+      "title": "Tài khoản ngân hàng – {{name}}",
+      "current": "Đang dùng: {{bank}} · {{no}} · {{name}}",
+      "none": "Chưa có tài khoản ngân hàng đã duyệt.",
+      "noChanges": "Chưa có đề nghị thay đổi.",
+      "status": {
+        "PENDING": "Chờ duyệt",
+        "APPROVED": "Đã duyệt",
+        "REJECTED": "Từ chối"
+      },
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "bankName": "Ngân hàng",
+      "bankAccountNo": "Số tài khoản",
+      "bankAccountName": "Tên chủ tài khoản",
+      "reason": "Lý do / căn cứ (công văn của nhà cung cấp)",
+      "hint": "Thay đổi chỉ có hiệu lực khi người khác duyệt; người đã tạo tài khoản cổng của nhà cung cấp này không được duyệt.",
+      "request": "Gửi đề nghị thay đổi"
+    }
   },
   "bud": {
     "title": "Ngân sách dự án",
@@ -2733,7 +2769,17 @@
     "edit": "Sửa",
     "description": "Mô tả",
     "editRole": "Sửa vai trò",
-    "editRoleHint": "Mã vai trò không đổi. Bỏ quyền có hiệu lực ngay với người đang giữ vai trò; không thêm được quyền trọng yếu (★) khi vai trò đang được gán – hãy tạo vai trò mới."
+    "editRoleHint": "Mã vai trò không đổi. Bỏ quyền có hiệu lực ngay với người đang giữ vai trò; không thêm được quyền trọng yếu (★) khi vai trò đang được gán – hãy tạo vai trò mới.",
+    "portalReview": {
+      "title": "Rà soát tài khoản cổng",
+      "hint": "Rà soát định kỳ: tài khoản lâu không đăng nhập ở đầu danh sách, kèm người đã tạo. Khoá tài khoản không còn dùng ở bảng trên.",
+      "allTypes": "Mọi loại",
+      "load": "Xem danh sách",
+      "owner": "Đối tác / khách",
+      "createdBy": "Người tạo",
+      "idleDays": "Số ngày chưa đăng nhập",
+      "never": "Chưa từng"
+    }
   },
   "vendorPortal": {
     "title": "Cổng nhà cung cấp",
@@ -3415,7 +3461,16 @@
     "showTable": "Hiện bảng số liệu",
     "hideTable": "Ẩn bảng số liệu",
     "inactive": "ngừng dùng",
-    "emptyValue": "(trống)"
+    "emptyValue": "(trống)",
+    "exportWithCodes": "Xuất kèm mã (thêm cột mã cạnh cột tên, để nhập vào phần mềm khác)",
+    "aging": {
+      "title": "Nhóm tuổi nợ phải thu",
+      "hint": "Tuổi nợ tính từ ngày đến hạn của từng đợt. Nhập các mốc số ngày quá hạn tăng dần, ví dụ 30, 60, 90, 180 (mặc định – chờ kế toán trưởng xác nhận).",
+      "thresholds": "Mốc (ngày quá hạn)",
+      "invalid": "Các mốc phải là số nguyên tăng dần, từ 1 đến 3650 ngày, tối đa 8 mốc.",
+      "buckets": "Các nhóm: {{list}}",
+      "isDefault": "đang dùng mặc định"
+    }
   },
   "apiKeys": {
     "title": "Khoá API đối tác",
@@ -3476,7 +3531,9 @@
     "description": "Mô tả",
     "visibility": {
       "PRIVATE": "Riêng tư",
-      "SHARED": "Chia sẻ"
+      "SHARED": "Chia sẻ",
+      "SHARED_TARGETED": "Chia sẻ cho người / vai trò / phòng ban được chọn",
+      "SHARED_ALL": "Chia sẻ cho mọi người có quyền xem báo cáo"
     },
     "private": "riêng tư",
     "sharing": "Chia sẻ",
@@ -3695,7 +3752,10 @@
     "compare": {
       "NO_DATE_RANGE": "Chọn khoảng ngày (Từ – Đến) để so với kỳ trước",
       "NOT_APPLICABLE": "Không so sánh được với kỳ trước"
-    }
+    },
+    "shareRoles": "Vai trò",
+    "shareDepartments": "Phòng ban",
+    "shareUsersKept": "Đang chia sẻ riêng cho {{n}} người (giữ nguyên)."
   },
   "customFields": {
     "title": "Trường dữ liệu tuỳ chỉnh",
@@ -3782,7 +3842,10 @@
     "noUser": "Không tìm thấy người dùng phù hợp",
     "scopeAll": "Không chọn = áp dụng cho tất cả",
     "scopeCount": "Đã chọn {{n}}",
-    "scopeNone": "Không có mục nào để chọn"
+    "scopeNone": "Không có mục nào để chọn",
+    "processingPurpose": "Mục đích xử lý dữ liệu",
+    "lockAfterSign": "Khoá sau khi hợp đồng đã ký",
+    "emptyFilter": "Chưa nhập"
   },
   "commission": {
     "title": "Hoa hồng đại lý",
@@ -4253,7 +4316,8 @@
       "SEND_MESSAGE": "Gửi tin cho khách",
       "NOTIFY": "Thông báo trong ứng dụng",
       "CREATE_TASK": "Tạo việc cần làm",
-      "-": "—"
+      "-": "—",
+      "SET_FIELD": "Cập nhật trường (danh sách cho phép)"
     },
     "op": {
       "EQ": "bằng",
@@ -4296,6 +4360,24 @@
       "NORMAL": "Bình thường",
       "HIGH": "Cao",
       "URGENT": "Khẩn"
+    },
+    "setField": "Trường cập nhật",
+    "settable": {
+      "LEAD_PRIORITY": "Mức ưu tiên lead",
+      "LEAD_TAG": "Gắn nhãn lead",
+      "SYSTEM_NOTE": "Ghi chú hệ thống"
+    },
+    "tagCode": "Mã nhãn (danh mục nhãn lead)",
+    "noteText": "Nội dung ghi chú",
+    "setFieldHint": "Tự động hoá chỉ được ghi mức ưu tiên, nhãn và ghi chú của lead – không bao giờ đổi trạng thái, giá, người phụ trách hay số tiền.",
+    "sending": {
+      "title": "Giờ yên lặng và giới hạn gửi tin",
+      "hint": "Giờ Việt Nam. Tin quảng cáo không bao giờ gửi trong giờ yên lặng; tin vượt giới hạn mỗi giờ được hoãn sang lượt sau. Giới hạn cứng: bắt đầu 18–22 giờ, kết thúc 6–9 giờ, 1–1000 tin/giờ.",
+      "quietFromHour": "Bắt đầu yên lặng (giờ)",
+      "quietUntilHour": "Kết thúc yên lặng (giờ)",
+      "maxMessagesPerHour": "Tối đa tin / giờ",
+      "allowService": "Cho phép tin chăm sóc (không quảng cáo) trong giờ yên lặng",
+      "isDefault": "Đang dùng cấu hình mặc định."
     }
   },
   "catalogues": {
@@ -4619,7 +4701,8 @@
         "macro": "Không nhận tệp có macro (.docm, .dotm).",
         "notDocx": "Chỉ nhận tệp Word .docx.",
         "tooLarge": "Tệp vượt quá 5 MB."
-      }
+      },
+      "allowHandwriting": "Cho phép điền tay số liệu bàn giao còn thiếu (in \"……\")"
     },
     "fields": {
       "open": "Danh mục trường trộn",
@@ -4641,6 +4724,13 @@
       "HANDOVER": "ID căn bàn giao (trên trang căn bàn giao).",
       "LATE_PENALTY_NOTICE": "ID thông báo phạt chậm thanh toán.",
       "PAYMENT_METHOD_AMENDMENT": "ID đề nghị đổi phương thức thanh toán (sau ký, đã duyệt)."
+    },
+    "numberWords": {
+      "title": "Cách đọc số tiền bằng chữ",
+      "zero": "Số 0 hàng chục",
+      "thousand": "Hàng nghìn",
+      "fourAfterTens": "Số 4 sau hàng chục (24)",
+      "sample": "Ví dụ 1.024.105: {{text}}"
     }
   },
   "paymentMethodChange": {

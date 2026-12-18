@@ -18,7 +18,7 @@ public sealed record GenerateDocumentRequest(string? DocumentType, long? RecordI
 public sealed record PreviewDocumentRequest(long? RecordId);
 public sealed record GeneratedDocumentDto(long Id, string DocumentType, string SourceEntity, long SourceId, string SourceReference, long TemplateId,
     string TemplateCode, int TemplateVersionNo, long DocumentId, int DocumentVersionNo, string FileName, string DataSha256, string FileSha256,
-    bool ContainsPii, long? CreatedBy, DateTime CreatedAt);
+    bool ContainsPii, long? CreatedBy, DateTime CreatedAt, string FileKind = "GENERATED");
 public sealed record GeneratedFile(byte[] Content, string FileName, string ContentType);
 
 /// <summary>
@@ -31,9 +31,16 @@ public sealed record GeneratedFile(byte[] Content, string FileName, string Conte
 /// </summary>
 public sealed class DocumentGenerationService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IEnumerable<IDocumentMergeSource> sources,
     IDocxTemplateEngine engine, IDocumentContentReader contents, IDocumentIntake intake, IDocumentDirectory documents, DocumentDataComposer composer,
-    ICustomFieldMergeReader customFields, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    ICustomFieldMergeReader customFields, IAuditLog audit, IClock clock, ITenantSettings? tenantSettings = null) : RepositoryBase(db)
 {
     public const string Entity = "ctr.GeneratedDocument";
+    /// <summary>ADR-096: a generated sale contract is a draft for legal review – never the signed original.</summary>
+    public const string FileKindGenerated = "GENERATED", FileKindDraft = "DRAFT_GENERATED";
+    /// <summary>ADR-096: printed in place of a missing figure when the template allows filling in by hand.</summary>
+    public const string HandwritingBlank = "……";
+    /// <summary>ADR-096: figures a handover minutes cannot be printed without (unless the template allows handwriting).</summary>
+    public static readonly IReadOnlyList<string> HandoverMinutesRequired =
+        ["handover.areaM2", "handover.electricMeter", "handover.waterMeter", "handover.handoverDate"];
     public const string DocxContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     /// <summary>The field reference of a document type for the template screen (catalogue + active non-sensitive custom fields).</summary>
@@ -52,15 +59,21 @@ public sealed class DocumentGenerationService(IDbSession db, ICurrentUser me, IP
 
     public async Task<GeneratedDocumentDto> GenerateAsync(GenerateDocumentRequest r, CancellationToken ct = default)
     {
-        permissions.Ensure(PlatformPermissions.DocumentGenerate);
         var type = Input.OneOf(r.DocumentType, "documentType", GeneratedDocumentTypes.All.ToArray());
+        // ADR-096 (BQ-179): contract staff and legal generate every type; sales staff only payment notices (doc.paymentnotice.generate).
+        if (type == GeneratedDocumentTypes.PaymentNotice && !permissions.Has(PlatformPermissions.DocumentGenerate))
+            permissions.Ensure(PlatformPermissions.DocumentGeneratePaymentNotice);
+        else
+            permissions.Ensure(PlatformPermissions.DocumentGenerate);
         var rec = await LoadRecordAsync(type, Input.Required(r.RecordId, "recordId"), ct);
         var template = await UsableTemplateAsync(rec, r.TemplateId, ct);
         RequirePii(template);
         var (bytes, dataHash) = await RenderAsync(template, rec, ct);
         var fileSha = SHA256.HashData(bytes);
         var label = DocumentFieldCatalogue.Types[type].Label;
-        var fileName = $"{type}_{Safe(rec.Reference)}_{clock.BusinessToday:yyyyMMdd}.docx";
+        var fileKind = type == GeneratedDocumentTypes.SaleContract ? FileKindDraft : FileKindGenerated;
+        var fileName = $"{(fileKind == FileKindDraft ? "DU_THAO_" : "")}{type}_{Safe(rec.Reference)}_{clock.BusinessToday:yyyyMMdd}.docx";
+        if (fileKind == FileKindDraft) label = $"Dự thảo {char.ToLower(label[0])}{label[1..]}";
         var confidentiality = template.ContainsPii ? "PII" : "INTERNAL";
         var existing = await ScalarAsync<long?>("""
             SELECT TOP (1) DocumentId FROM ctr.GeneratedDocument
@@ -75,15 +88,16 @@ public sealed class DocumentGenerationService(IDbSession db, ICurrentUser me, IP
                 bytes.Length, content, [".docx"], confidentiality, existing), ct);
             var newId = await ScalarAsync<long>("""
                 INSERT INTO ctr.GeneratedDocument (TenantId, LegalEntityId, DocumentType, SourceEntity, SourceId, SourceReference, ProjectId, TemplateId,
-                    TemplateCode, TemplateVersionNo, DocumentId, DocumentVersionNo, FileName, DataSha256, FileSha256, ContainsPii, CreatedBy)
+                    TemplateCode, TemplateVersionNo, DocumentId, DocumentVersionNo, FileName, DataSha256, FileSha256, ContainsPii, FileKind, CreatedBy)
                 OUTPUT INSERTED.Id
                 VALUES (@TenantId, @LegalEntityId, @type, @AuditEntity, @RecordId, @Reference, @ProjectId, @TemplateId, @TemplateCode, @VersionNo, @DocumentId,
-                    @DocumentVersionNo, @FileName, @dataHash, @fileSha, @ContainsPii, @UserId);
+                    @DocumentVersionNo, @FileName, @dataHash, @fileSha, @ContainsPii, @fileKind, @UserId);
                 """, new { me.TenantId, rec.LegalEntityId, type, rec.AuditEntity, rec.RecordId, Reference = Trim(rec.Reference, 100), rec.ProjectId,
                 TemplateId = template.Id, template.TemplateCode, template.VersionNo, DocumentId = stored.Id, DocumentVersionNo = stored.VersionNo,
-                stored.FileName, dataHash, fileSha, template.ContainsPii, me.UserId });
+                stored.FileName, dataHash, fileSha, template.ContainsPii, fileKind, me.UserId });
             var after = new { documentType = type, templateId = template.Id, template.TemplateCode, templateVersionNo = template.VersionNo,
-                documentId = stored.Id, documentVersionNo = stored.VersionNo, dataSha256 = Hex(dataHash), fileSha256 = Hex(fileSha), template.ContainsPii };
+                documentId = stored.Id, documentVersionNo = stored.VersionNo, dataSha256 = Hex(dataHash), fileSha256 = Hex(fileSha), template.ContainsPii,
+                fileKind };
             await audit.WriteAsync("GENERATE_DOCUMENT", rec.AuditEntity, rec.RecordId, after: after, legalEntityId: rec.LegalEntityId, ct: ct);
             await audit.WriteAsync("CREATE", Entity, newId, after: after, legalEntityId: rec.LegalEntityId, ct: ct);
             return newId;
@@ -164,10 +178,24 @@ public sealed class DocumentGenerationService(IDbSession db, ICurrentUser me, IP
         var cfTypes = fields.Fields.Concat(fields.Blocks.Values.SelectMany(x => x))
             .Select(DocumentFieldCatalogue.CustomField).Where(x => x is not null).Select(x => x!.Value.EntityType).ToHashSet();
         var (values, blocks) = await composer.ComposeAsync(rec, t.ContainsPii, cfTypes, ct);
-        var data = DocumentFormatter.Format(rec.DocumentType, values, blocks, fields);
+        // ADR-096 (BQ-179): handover minutes need the actual figures; a template made for filling in by hand prints "……" instead.
+        if (rec.DocumentType == GeneratedDocumentTypes.HandoverMinutes)
+        {
+            var missing = HandoverMinutesRequired.Where(c => fields.Fields.Contains(c) && values.GetValueOrDefault(c) is null or "").ToList();
+            if (missing.Count > 0 && !t.AllowHandwriting)
+                throw new BusinessRuleException("DOCGEN_REQUIRED_DATA_MISSING",
+                    "Biên bản bàn giao còn thiếu số liệu thực tế (diện tích, chỉ số điện / nước, ngày bàn giao). Nhập đủ trong biên bản bàn giao, " +
+                    "hoặc dùng mẫu cho phép điền tay.", new Dictionary<string, string[]> { ["fields"] = missing.ToArray() });
+            foreach (var c in missing) values[c] = HandwritingBlank;
+        }
+        var words = t.NumberWords ?? await TenantNumberWordsAsync(ct);
+        var data = DocumentFormatter.Format(rec.DocumentType, values, blocks, fields, words);
         var template = await contents.ReadAsync(t.DocumentId, t.DocumentVersionNo, TemplateService.MaxTemplateBytes, ct);
         return (engine.Merge(template, data), DocumentFormatter.Hash(data));
     }
+
+    private async Task<VietnameseNumberWordsOptions> TenantNumberWordsAsync(CancellationToken ct) =>
+        NumberWordsSettings.Read(tenantSettings is null ? null : await tenantSettings.GetAsync(TenantSettingKeys.NumberWords, ct));
 
     private static string Category(string type) => type switch
     {
@@ -188,16 +216,17 @@ public sealed class DocumentGenerationService(IDbSession db, ICurrentUser me, IP
 
     private const string Select = """
         SELECT Id, DocumentType, SourceEntity, SourceId, SourceReference, TemplateId, TemplateCode, TemplateVersionNo, DocumentId, DocumentVersionNo, FileName,
-               DataSha256, FileSha256, ContainsPii, CreatedBy, CreatedAt
+               DataSha256, FileSha256, ContainsPii, CreatedBy, CreatedAt, FileKind
         FROM ctr.GeneratedDocument
         """;
 
     private sealed record Row(long Id, string DocumentType, string SourceEntity, long SourceId, string SourceReference, long TemplateId, string TemplateCode,
         int TemplateVersionNo, long DocumentId, int DocumentVersionNo, string FileName, byte[] DataSha256, byte[] FileSha256, bool ContainsPii, long? CreatedBy,
-        DateTime CreatedAt);
+        DateTime CreatedAt, string FileKind);
 
     private static GeneratedDocumentDto Map(Row x) => new(x.Id, x.DocumentType, x.SourceEntity, x.SourceId, x.SourceReference, x.TemplateId, x.TemplateCode,
-        x.TemplateVersionNo, x.DocumentId, x.DocumentVersionNo, x.FileName, Hex(x.DataSha256), Hex(x.FileSha256), x.ContainsPii, x.CreatedBy, x.CreatedAt);
+        x.TemplateVersionNo, x.DocumentId, x.DocumentVersionNo, x.FileName, Hex(x.DataSha256), Hex(x.FileSha256), x.ContainsPii, x.CreatedBy, x.CreatedAt,
+        x.FileKind);
 }
 
 /// <summary>
@@ -209,11 +238,12 @@ public static class DocumentFormatter
 {
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
-    public static DocxMergeData Format(string type, MergeValues values, IReadOnlyDictionary<string, IReadOnlyList<MergeValues>> blocks, MergeFieldsDto used)
+    public static DocxMergeData Format(string type, MergeValues values, IReadOnlyDictionary<string, IReadOnlyList<MergeValues>> blocks, MergeFieldsDto used,
+        VietnameseNumberWordsOptions? words = null)
     {
         var catalogue = DocumentFieldCatalogue.Fields(type);
         var outValues = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var code in used.Fields) outValues[code] = Text(code, values, catalogue);
+        foreach (var code in used.Fields) outValues[code] = Text(code, values, catalogue, words);
         var outBlocks = new SortedDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>>(StringComparer.Ordinal);
         foreach (var (block, codes) in used.Blocks)
         {
@@ -223,7 +253,7 @@ public static class DocumentFormatter
             {
                 var r = new SortedDictionary<string, string>(StringComparer.Ordinal);
                 foreach (var code in codes)
-                    r[code] = rowCatalogue.ContainsKey(code) || row.ContainsKey(code) ? Text(code, row, rowCatalogue) : Text(code, values, catalogue);
+                    r[code] = rowCatalogue.ContainsKey(code) || row.ContainsKey(code) ? Text(code, row, rowCatalogue, words) : Text(code, values, catalogue, words);
                 rows.Add(r);
             }
             outBlocks[block] = rows;
@@ -231,12 +261,14 @@ public static class DocumentFormatter
         return new DocxMergeData(outValues, outBlocks);
     }
 
-    public static string Text(string code, IReadOnlyDictionary<string, object?> values, IReadOnlyDictionary<string, MergeFieldDto> catalogue)
+    public static string Text(string code, IReadOnlyDictionary<string, object?> values, IReadOnlyDictionary<string, MergeFieldDto> catalogue,
+        VietnameseNumberWordsOptions? words = null)
     {
         if (code.EndsWith(DocumentFieldCatalogue.WordsSuffix, StringComparison.Ordinal))
         {
             var baseCode = code[..^DocumentFieldCatalogue.WordsSuffix.Length];
-            return values.GetValueOrDefault(baseCode) is { } v && ToDecimal(v) is { } d ? VietnameseNumberWords.ToVndWords(d) : "";
+            return values.GetValueOrDefault(baseCode) is { } v && ToDecimal(v) is { } d
+                ? VietnameseNumberWords.ToVndWords(d, words ?? VietnameseNumberWordsOptions.Default) : "";
         }
         var value = values.GetValueOrDefault(code);
         if (value is null) return "";
@@ -525,4 +557,42 @@ internal sealed class ContractDocumentSources(IDbSession db, IPermissionChecker 
         return new DocumentMergeRecord(GeneratedDocumentTypes.PaymentMethodAmendment, recordId, x.LegalEntityId, x.ProjectId, x.TransactionId,
             PaymentMethodChangeService.Entity, x.ChangeNo, values, blocks);
     }
+}
+
+/// <summary>
+/// Tenant default of the amount-in-words variants (ADR-096, BQ-179; tenant setting DOCGEN_NUMBER_WORDS). A template may fix its own. View:
+/// ctr.template.view; change: ctr.template.manage (legal). The grammar is fixed; only "linh/lẻ", "nghìn/ngàn", "tư/bốn" are choices.
+/// </summary>
+public sealed class NumberWordsSettings(IPermissionChecker permissions, ITenantSettings settings)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public sealed record Dto(VietnameseNumberWordsOptions Options, bool IsDefault, string Sample, IReadOnlyList<string> ZeroChoices,
+        IReadOnlyList<string> ThousandChoices, IReadOnlyList<string> FourChoices);
+
+    public static VietnameseNumberWordsOptions Read(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return VietnameseNumberWordsOptions.Default;
+        try { return JsonSerializer.Deserialize<VietnameseNumberWordsOptions>(json, Json) is { IsValid: true } o ? o : VietnameseNumberWordsOptions.Default; }
+        catch (JsonException) { return VietnameseNumberWordsOptions.Default; }
+    }
+
+    public async Task<Dto> GetAsync(CancellationToken ct = default)
+    {
+        permissions.Ensure(ContractPermissions.TemplateView);
+        var json = await settings.GetAsync(TenantSettingKeys.NumberWords, ct);
+        return ToDto(Read(json), json is null);
+    }
+
+    public async Task<Dto> SaveAsync(VietnameseNumberWordsOptions? r, CancellationToken ct = default)
+    {
+        permissions.Ensure(ContractPermissions.TemplateManage);
+        var o = r ?? VietnameseNumberWordsOptions.Default;
+        if (!o.IsValid) throw ValidationException.For("options", "Cách đọc số: linh/lẻ, nghìn/ngàn, tư/bốn.");
+        await settings.SetAsync(TenantSettingKeys.NumberWords, JsonSerializer.Serialize(o, Json), ct);
+        return ToDto(o, false);
+    }
+
+    private static Dto ToDto(VietnameseNumberWordsOptions o, bool isDefault) => new(o, isDefault, VietnameseNumberWords.ToVndWords(1_024_105m, o),
+        VietnameseNumberWordsOptions.ZeroChoices, VietnameseNumberWordsOptions.ThousandChoices, VietnameseNumberWordsOptions.FourChoices);
 }

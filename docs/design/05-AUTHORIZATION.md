@@ -832,6 +832,9 @@ còn lại doanh nghiệp tự gán qua vai trò (§8 là gợi ý).
 | `doc.document.generate` | Tạo tài liệu `.docx` từ mẫu đã duyệt cho hồ sơ mình được xem – không đổi trạng thái nghiệp vụ | S | | ✔ | 085 | Mẫu có trường PII cần thêm `crm.customer.pii.view` + step-up (`DOCGEN_PII_FORBIDDEN` / `STEP_UP_REQUIRED`) |
 | `crm.lead.reopen` | Mở lại lead đã mất (ghi audit) | N | | | 088 | Đóng mất lead dùng `crm.lead.update` |
 | `crm.opportunity.reopen` | Mở lại cơ hội đã đóng thắng / thua (bắt buộc lý do, ghi audit) | N | | | 088 | Đóng thắng / thua dùng `crm.opportunity.manage` |
+| `doc.paymentnotice.generate` | Chỉ tạo phiếu báo thanh toán `.docx` (nhân viên kinh doanh) | S | | ✔ | 096 | Hợp đồng, thoả thuận cọc, biên bản vẫn cần `doc.document.generate` |
+| `pur.supplier.bank.request` | Đề nghị đổi tài khoản ngân hàng nhà cung cấp | S | | | 096 | Chỉ có hiệu lực khi người khác duyệt |
+| `pur.supplier.bank.approve` | Duyệt / từ chối đổi tài khoản ngân hàng nhà cung cấp | C | ✔ | ✔ | 096 | Không phải người đề nghị (`SOD_VIOLATION`), không phải người đã tạo tài khoản cổng của nhà cung cấp đó (`SOD_PORTAL_ACCOUNT_CREATOR`) |
 
 **ADR không thêm quyền mới** (dùng lại quyền sẵn có):
 
@@ -844,7 +847,19 @@ còn lại doanh nghiệp tự gán qua vai trò (§8 là gợi ý).
 | 084 – Studio nâng cấp | `prj.project.view` để thấy cột trường tuỳ chỉnh; `agy.commission.view` cho `COMMISSION_LINES` |
 | 085 – Tạo tài liệu | Tải mẫu / xem thử: `ctr.template.manage`; danh mục trường trộn: `ctr.template.view`; danh sách tài liệu đã tạo: `doc.document.view` |
 | 088 – Lý do mất, thẻ khách | `crm.lead.update` (đóng mất lead), `crm.opportunity.manage` (đóng thắng / thua), `crm.customer.update` (gắn / gỡ thẻ), `core.catalogue.manage` (danh mục `CRM_LOST_REASON`, `CRM_CUSTOMER_TAG`) |
+| 096 – Theo khuyến nghị chuyên gia | Chia sẻ dashboard theo người / vai trò / phòng ban: `rpt.report.manage` (chủ dashboard); ngưỡng tuổi nợ: xem `rpt.report.view`, đổi `core.rule.manage`; giờ yên lặng / hạn mức tin tự động: xem `automation.rule.view`, đổi `automation.rule.activate`; cách đọc số bằng chữ: xem `ctr.template.view`, đổi `ctr.template.manage`; lý do lead không đạt: `crm.lead.update` + danh mục `CRM_LEAD_UNQUALIFIED_REASON` (`core.catalogue.manage`); rà soát tài khoản cổng: `core.user.view` |
 | Đồng ý dữ liệu (sau ADR-088) | `GET /crm/customers/{id}/consent-purposes` – danh sách mục đích của `CRM_CONSENT_PURPOSES` đã duyệt cho biểu mẫu ghi nhận: `crm.consent.view` |
+
+**Gán vai trò mẫu theo ADR-096 (chuyên gia kinh doanh BĐS khuyến nghị; vai trò do tenant tạo, đây là mẫu gợi ý – chờ tenant xác nhận):**
+
+| Vai trò mẫu | Quyền thêm |
+|---|---|
+| SALES_ADMIN (nhân viên hợp đồng), LEGAL | `doc.document.generate` (mọi loại tài liệu; hợp đồng mua bán sinh ra luôn là **bản dự thảo** `DRAFT_GENERATED`) |
+| SALES (nhân viên kinh doanh) | `doc.paymentnotice.generate` – chỉ phiếu báo thanh toán |
+| SALES_LEAD (trưởng nhóm), SALES_DIRECTOR (giám đốc sàn) | `crm.lead.reopen` (mở lại lead đã mất / không đạt – bắt buộc lý do, đếm số lần mở lại) |
+| CHIEF_ACCOUNTANT, CFO | `pur.supplier.bank.approve`; người tạo tài khoản cổng nhà cung cấp (thường SYSTEM_ADMIN / mua hàng) không được giữ quyền này cho chính nhà cung cấp đó |
+| PURCHASING | `pur.supplier.bank.request` |
+| INTERNAL_CONTROL, SYSTEM_ADMIN | `core.user.view` – rà soát định kỳ tài khoản cổng (`GET /core/portal-users/review`) |
 
 Cổng đại lý (ADR-076): `GET /agency/me/commission/*`, `POST .../statements/{id}/confirm|dispute` – chỉ người dùng `AGENCY`, phạm vi ngầm là
 `PartnerId` của tài khoản (không cần mã quyền riêng, giống ADR-044). Cổng khách hàng (ADR-082): `GET /customer/me/penalty-notices` – chỉ

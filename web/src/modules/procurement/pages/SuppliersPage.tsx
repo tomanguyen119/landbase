@@ -5,6 +5,8 @@ import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../..
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateSupplier, useSupplierStatus, useSuppliers } from '../api';
 import { inputCls, PurStatus } from './shared';
+import { SupplierBankDialog } from './SupplierBankChanges';
+import type { Supplier } from '../api';
 
 /** Suppliers of the legal entity; a blocked supplier gets no new order issued. */
 export function SuppliersPage() {
@@ -14,6 +16,10 @@ export function SuppliersPage() {
   const manage = useCan('pur.supplier.manage');
   const create = useCreateSupplier();
   const status = useSupplierStatus();
+  const canBankRequest = useCan('pur.supplier.bank.request');
+  const canBankApprove = useCan('pur.supplier.bank.approve');
+  const canBank = canBankRequest || canBankApprove;
+  const [bankOf, setBankOf] = useState<Supplier | null>(null);
   const [f, setF] = useState({ supplierCode: '', supplierName: '', taxCode: '', contactName: '', contactPhone: '', email: '' });
   return (
     <>
@@ -37,6 +43,7 @@ export function SuppliersPage() {
                       status.mutate({ id: s.id, action: block ? 'block' : 'unblock', rowVersion: s.rowVersion, reason });
                     }}>{t(s.status === 'ACTIVE' ? 'pur.block' : 'pur.unblock')}</Button>
                   )}
+                  {canBank && <Button variant="ghost" onClick={() => setBankOf(s)}>{t('pur.bank.open')}</Button>}
                   {s.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'VENDOR', partnerId: s.id }} legalEntityIds={[s.legalEntityId]} defaultName={s.supplierName} />}</td>
                 </tr>
               ))}
@@ -44,6 +51,7 @@ export function SuppliersPage() {
           </table>
         )}
       </Card>
+      {bankOf && <SupplierBankDialog supplier={bankOf} onClose={() => setBankOf(null)} />}
       {manage && (
         <Card title={t('pur.newSupplier')} className="mt-4">
           <form className="grid gap-2 sm:grid-cols-3" onSubmit={(e) => {

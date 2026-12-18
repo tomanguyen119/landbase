@@ -162,7 +162,7 @@ public sealed class CrmLostReasonTagTests(SqlFixture db)
         var rule = await TenantScenario.Ok(maker.Post("/api/v1/core/rules/versions", new { ruleCode = "CRM_CONSENT_PURPOSES",
             scopeLegalEntityId = t.LegalEntityId, value = new { policyVersion = "2026.1", purposes = new object[]
                 { new { code = "CONTRACT", name = "Hợp đồng", requiredFor = new[] { "CUSTOMER_CREATE" } } } },
-            legalReference = "Nghị định 13/2023/NĐ-CP (test)", effectiveFrom = DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd") }), Created);
+            legalReference = "Luật BVDLCN 91/2025/QH15, Nghị định 356/2025/NĐ-CP (test)", effectiveFrom = DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd") }), Created);
         await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{rule.Id}/submit"), Ok);
         await TenantScenario.Ok(approver.Post($"/api/v1/core/rules/versions/{rule.Id}/approve"), Ok);
         async Task<long> CustomerAsync(string name, string phone) =>

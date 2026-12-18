@@ -75,6 +75,61 @@ public interface IAutomationCustomerChannel
 
 public sealed record AutomationTaskRequest(long LegalEntityId, long? LeadId, long? CustomerId, long OwnerUserId, string Subject, string? Content, DateTime DueAt);
 
+/// <summary>
+/// SET_FIELD of an automation rule (ADR-096, BQ-174): only a whitelist of low-risk lead fields can be set – the lead priority, a lead tag (catalogue
+/// CRM_LEAD_TAG) or a system note (crm.Activity NOTE, source SYSTEM). Status, owner, price, money, contract and permission fields are never
+/// settable by a rule.
+/// </summary>
+public static class AutomationSettableFields
+{
+    public const string LeadPriority = "LEAD_PRIORITY";
+    public const string LeadTag = "LEAD_TAG";
+    public const string SystemNote = "SYSTEM_NOTE";
+    public static readonly IReadOnlyList<string> All = [LeadPriority, LeadTag, SystemNote];
+    public static readonly IReadOnlyList<string> Priorities = ["LOW", "NORMAL", "HIGH", "URGENT"];
+}
+
+public sealed record AutomationFieldWrite(long LegalEntityId, long LeadId, long? OwnerUserId, string Field, string Value);
+
+/// <summary>Writes a whitelisted field of a lead (implemented by CRM). Returns a reference of what was written, or null when the lead is gone.</summary>
+public interface IAutomationFieldWriter
+{
+    Task<string?> SetAsync(AutomationFieldWrite write, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Sending limits of automated customer messages per tenant (ADR-096, tenant setting AUTOMATION_SENDING) – always inside the hard bounds:
+/// quiet hours start between 18:00 and 22:00 and end between 06:00 and 09:00 (Vietnam time); at most 1–1000 messages per hour for the tenant.
+/// MARKETING messages always respect quiet hours; SERVICE ones may be allowed during quiet hours only when the tenant says so.
+/// </summary>
+public sealed record AutomationSendingSettings(int QuietFromHour = 21, int QuietUntilHour = 7, int MaxMessagesPerHour = 60,
+    bool AllowServiceInQuietHours = false)
+{
+    public static readonly AutomationSendingSettings Default = new();
+    public const int QuietFromMin = 18, QuietFromMax = 22, QuietUntilMin = 6, QuietUntilMax = 9, MaxPerHourMin = 1, MaxPerHourMax = 1000;
+
+    public IReadOnlyList<string> Problems()
+    {
+        var errors = new List<string>();
+        if (QuietFromHour is < QuietFromMin or > QuietFromMax) errors.Add($"Giờ bắt đầu giờ yên lặng từ {QuietFromMin}h đến {QuietFromMax}h.");
+        if (QuietUntilHour is < QuietUntilMin or > QuietUntilMax) errors.Add($"Giờ kết thúc giờ yên lặng từ {QuietUntilMin}h đến {QuietUntilMax}h.");
+        if (MaxMessagesPerHour is < MaxPerHourMin or > MaxPerHourMax) errors.Add($"Số tin tối đa mỗi giờ từ {MaxPerHourMin} đến {MaxPerHourMax}.");
+        return errors;
+    }
+
+    public static AutomationSendingSettings Read(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Default;
+        try
+        {
+            var s = System.Text.Json.JsonSerializer.Deserialize<AutomationSendingSettings>(json,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+            return s is null || s.Problems().Count > 0 ? Default : s;
+        }
+        catch (System.Text.Json.JsonException) { return Default; }
+    }
+}
+
 /// <summary>Follow-up task of the CREATE_TASK action (implemented by CRM as an open crm.Activity of type TASK, source SYSTEM).</summary>
 public interface IAutomationTaskWriter
 {

@@ -126,6 +126,8 @@ public static class PlatformPermissions
     public const string DocumentTemplateApprove = "doc.template.approve";
     /// <summary>Generate a document (.docx) from an approved template for a record the user can see (ADR-085). Changes no business status.</summary>
     public const string DocumentGenerate = "doc.document.generate";
+    /// <summary>ADR-096 (BQ-179): generate only payment notices (sales staff); contracts, deposit agreements and minutes need doc.document.generate.</summary>
+    public const string DocumentGeneratePaymentNotice = "doc.paymentnotice.generate";
     /// <summary>Owned by the CRM module (05 §6.3); files classified PII need it. Until CRM registers it, nobody can read or store PII files.</summary>
     public const string CustomerPiiView = "crm.customer.pii.view";
     public const string AiAssistantUse = "ai.assistant.use";
@@ -197,6 +199,8 @@ public static class PlatformPermissions
             RequiresStepUp: true, HumanOnly: true),
         new(DocumentGenerate, "PL", "Tạo tài liệu (.docx) từ mẫu đã duyệt cho hồ sơ mình được xem – không đổi trạng thái nghiệp vụ", PermissionRisk.Sensitive,
             HumanOnly: true),
+        new(DocumentGeneratePaymentNotice, "PL", "Chỉ tạo phiếu báo thanh toán (.docx) từ mẫu đã duyệt cho đợt thu mình được xem (nhân viên kinh doanh)",
+            PermissionRisk.Sensitive, HumanOnly: true),
         new(AiAssistantUse, "PL", "Dùng trợ lý AI (chỉ đọc và gợi ý, theo đúng quyền của người dùng)"),
         new(AiAdminManage, "PL", "Bật/tắt AI, cấu hình nhà cung cấp, mô hình, hồ sơ, ngân sách", PermissionRisk.Critical, RequiresStepUp: true),
         new(AiDataPolicyManage, "PL", "Lập chính sách dữ liệu gửi tới nhà cung cấp AI (bản nháp, trình duyệt)", PermissionRisk.Sensitive),
@@ -281,6 +285,9 @@ public interface IUserDirectory
 
     /// <summary>Active, unlocked internal tenant administrators of the current tenant.</summary>
     Task<IReadOnlyList<long>> ListTenantAdminsAsync(CancellationToken ct = default);
+
+    /// <summary>ADR-096 (BQ-181): who created portal accounts (any status, deleted ones too) of the partner – for segregation of duties.</summary>
+    Task<IReadOnlyList<long>> PortalAccountCreatorsAsync(string userType, long partnerId, CancellationToken ct = default);
 }
 
 /// <summary><see cref="IsActive"/>: status ACTIVE, not locked (lockout after failed logins does not count as inactive).</summary>

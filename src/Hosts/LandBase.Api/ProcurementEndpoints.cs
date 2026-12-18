@@ -12,6 +12,18 @@ internal static class ProcurementEndpoints
         pur.MapGet("/suppliers", async (string? q, string? status, HttpContext http, SupplierService svc) =>
             Envelope.Ok(http, await svc.ListAsync(q, status, http.RequestAborted)));
         pur.MapGet("/suppliers/{id:long}", async (long id, HttpContext http, SupplierService svc) => Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        // ADR-096 (BQ-181): supplier bank details – request, then another person approves (not the requester, not a portal account creator).
+        pur.MapGet("/suppliers/{id:long}/bank-changes", async (long id, HttpContext http, SupplierBankChangeService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(id, http.RequestAborted)));
+        pur.MapPost("/suppliers/{id:long}/bank-changes", async (long id, SupplierBankChangeRequest body, HttpContext http, SupplierBankChangeService svc) =>
+        {
+            var r = await svc.RequestAsync(id, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/pur/suppliers/{id}/bank-changes", r);
+        });
+        pur.MapPost("/supplier-bank-changes/{id:long}/approve", async (long id, HttpContext http, SupplierBankChangeService svc) =>
+            Envelope.Ok(http, await svc.ApproveAsync(id, http.RequestAborted)));
+        pur.MapPost("/supplier-bank-changes/{id:long}/reject", async (long id, SupplierBankReviewRequest body, HttpContext http, SupplierBankChangeService svc) =>
+            Envelope.Ok(http, await svc.RejectAsync(id, body, http.RequestAborted)));
         pur.MapPost("/suppliers", async (SupplierRequest body, HttpContext http, SupplierService svc) =>
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);

@@ -141,9 +141,9 @@ internal static class DashboardVisuals
     public static DashboardVisual Read(string json) =>
         JsonSerializer.Deserialize<DashboardVisual>(json, Json) ?? throw new InvalidOperationException("Widget without visual config.");
 
-    /// <summary>The dataset column the dashboard date range applies to: the configured one, else the first DATE column (null = not applicable).</summary>
-    public static string? DateColumn(StudioDataset ds, DashboardVisual v) =>
-        v.DateColumn ?? ds.Columns.FirstOrDefault(c => c.Type == StudioType.Date && c.CustomEntity is null)?.Key;   // never a custom field by default (ADR-084)
+    /// <summary>The dataset column the dashboard date range applies to: the widget's own choice, else the dataset's declared business date
+    /// (ADR-096 – never "the first DATE column"); null = not applicable.</summary>
+    public static string? DateColumn(StudioDataset ds, DashboardVisual v) => v.DateColumn ?? ds.DefaultDateColumn;
 
     /// <summary>Which dashboard-level filters apply to a widget over <paramref name="ds"/>: DATE (a date column), PROJECT, LEGAL_ENTITY.</summary>
     public static IReadOnlyList<string> Applicable(StudioDataset ds, DashboardVisual v)

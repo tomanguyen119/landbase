@@ -142,7 +142,9 @@ export function useDocumentFields(documentType: GeneratedDocumentType, enabled =
 }
 
 export type MergeTemplateInput = { legalEntityId: number; templateCode: string; templateName: string; documentType: GeneratedDocumentType;
-  contractKind?: string; effectiveFrom: string; effectiveTo?: string; file: File };
+  contractKind?: string; effectiveFrom: string; effectiveTo?: string; file: File;
+  /** ADR-096 (BQ-179): missing handover figures print "……" to be filled by hand instead of blocking the minutes. */
+  allowHandwriting?: boolean };
 export const useUploadMergeTemplate = () =>
   useCtrMutation((v: MergeTemplateInput) => {
     const form = new FormData();
@@ -154,8 +156,17 @@ export const useUploadMergeTemplate = () =>
     form.set('effectiveFrom', v.effectiveFrom);
     if (v.effectiveTo) form.set('effectiveTo', v.effectiveTo);
     form.set('file', v.file);
+    if (v.allowHandwriting) form.set('allowHandwriting', 'true');
     return http.upload<ContractTemplate>('/ctr/templates/merge', form);
   });
+
+/** How amounts are written in words (ADR-096, BQ-179): regional variants only; the server refuses anything else. */
+export type NumberWordsOptions = { zero: string; thousand: string; fourAfterTens: string };
+export type NumberWordsSetting = { options: NumberWordsOptions; isDefault: boolean; sample: string; zeroChoices: string[]; thousandChoices: string[];
+  fourChoices: string[] };
+export const useNumberWords = () =>
+  useQuery({ queryKey: ['ctr', 'settings', 'number-words'], queryFn: ({ signal }) => http.get<NumberWordsSetting>('/ctr/settings/number-words', undefined, signal) });
+export const useSaveNumberWords = () => useCtrMutation((v: NumberWordsOptions) => http.put<NumberWordsSetting>('/ctr/settings/number-words', v));
 
 /**
  * Preview of a merge template with the data of a chosen record: the merged .docx comes back as a file (never stored, never cached) and is

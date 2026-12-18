@@ -16,12 +16,17 @@ export type Catalog = { triggers: Trigger[]; operators: Record<FieldType, string
 
 export type Leaf = { field: string; operator: string; value?: unknown };
 export type Group = { op: 'AND' | 'OR'; items: (Leaf | Group)[] };
-export type ActionType = 'SEND_MESSAGE' | 'NOTIFY' | 'CREATE_TASK';
+export type ActionType = 'SEND_MESSAGE' | 'NOTIFY' | 'CREATE_TASK' | 'SET_FIELD';
+/** ADR-096 (BQ-174): the only fields an automation may write – never a status, price, owner or amount. */
+export type SettableField = 'LEAD_PRIORITY' | 'LEAD_TAG' | 'SYSTEM_NOTE';
+export const SETTABLE_FIELDS: SettableField[] = ['LEAD_PRIORITY', 'LEAD_TAG', 'SYSTEM_NOTE'];
+export const LEAD_PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const;
 export type Action = {
   type: ActionType; delayMinutes?: number;
   channel?: 'SMS' | 'ZALO'; purpose?: 'SERVICE' | 'MARKETING'; smsText?: string; templateId?: string;
   recipient?: 'OWNER' | 'OWNER_MANAGER' | 'USER' | 'ROLE'; userId?: number; roleCode?: string; title?: string; body?: string;
   assignee?: 'OWNER' | 'USER'; subject?: string; content?: string; dueInHours?: number;
+  field?: SettableField; value?: string;
 };
 
 export type RuleStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED';
@@ -140,11 +145,24 @@ export function unknownPlaceholders(text: string | undefined, trigger: Trigger, 
   return [...(text ?? '').matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1] ?? '').filter((k) => !known.has(k));
 }
 
-/** Actions an event allows: messages need a customer, tasks a lead / customer. */
+/** Actions an event allows: messages need a customer, tasks a lead / customer, SET_FIELD a lead event (ADR-096). */
 export function allowedActions(trigger: Trigger): ActionType[] {
-  return (['NOTIFY', 'SEND_MESSAGE', 'CREATE_TASK'] as const).filter((t) =>
-    t === 'NOTIFY' || (t === 'SEND_MESSAGE' ? trigger.hasCustomer : trigger.canCreateTask));
+  return (['NOTIFY', 'SEND_MESSAGE', 'CREATE_TASK', 'SET_FIELD'] as const).filter((t) =>
+    t === 'NOTIFY' || (t === 'SEND_MESSAGE' ? trigger.hasCustomer : t === 'SET_FIELD' ? trigger.entityType === 'crm.Lead' : trigger.canCreateTask));
 }
+
+/** Quiet hours and the hourly sending cap of the tenant (ADR-096, BQ-174); the server keeps them inside hard bounds. */
+export type SendingSettings = { quietFromHour: number; quietUntilHour: number; maxMessagesPerHour: number; allowServiceInQuietHours: boolean; isDefault: boolean;
+  bounds?: unknown };
+export const useSendingSettings = () =>
+  useQuery({ queryKey: ['automation', 'settings', 'sending'], queryFn: ({ signal }) => http.get<SendingSettings>('/automation/settings/sending', undefined, signal) });
+export const useSaveSendingSettings = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: Omit<SendingSettings, 'isDefault' | 'bounds'>) => http.put<SendingSettings>('/automation/settings/sending', v),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['automation', 'settings', 'sending'] }),
+  });
+};
 
 /** Who may press what: four-eyes is checked on the server; this only hides buttons that would fail. */
 export function availableCommands(rule: Rule, me: { userId: number; canManage: boolean; canActivate: boolean }): RuleCommand[] {

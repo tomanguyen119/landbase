@@ -25,6 +25,7 @@ public sealed class CustomFieldQuery(IDbSession db, IPermissionChecker permissio
             WHERE EntityType = @type AND FieldCode IN @codes AND IsDeleted = 0 AND IsActive = 1;
             """, new { type, codes })).ToDictionary(d => d.FieldCode, StringComparer.Ordinal);
         var parts = new List<string>();
+        var empties = new List<string>();
         var args = new Dapper.DynamicParameters();
         var i = 0;
         foreach (var f in filters)
@@ -37,6 +38,13 @@ public sealed class CustomFieldQuery(IDbSession db, IPermissionChecker permissio
             args.Add(p, d.Id);
             var conds = new List<string>();
             ValidationException Bad(string m) => ValidationException.For("cf." + code, $"{d.Label}: {m}");
+            if (f.Empty)
+            {
+                // "Chưa nhập" (ADR-096): the record holds no value of the field (a cleared value is a deleted row).
+                if (f.Value is not null || f.Min is not null || f.Max is not null) throw Bad("lọc \"chưa nhập\" không đi cùng giá trị.");
+                empties.Add($"SELECT v.EntityId FROM core.CustomFieldValue v WHERE v.FieldId = @{p}");
+                continue;
+            }
             decimal Num(string s) => decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var x) ? x : throw Bad("phải là số.");
             DateTime Day(string s) => DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var x)
                 ? x.ToDateTime(TimeOnly.MinValue) : throw Bad("phải là ngày yyyy-MM-dd.");
@@ -81,8 +89,9 @@ public sealed class CustomFieldQuery(IDbSession db, IPermissionChecker permissio
             if (conds.Count == 0) throw Bad("thiếu giá trị lọc.");
             parts.Add($"SELECT v.EntityId FROM core.CustomFieldValue v WHERE v.FieldId = @{p} AND {string.Join(" AND ", conds)}");
         }
-        var ids = (await QueryAsync<long>(string.Join("\nINTERSECT\n", parts) + ";", args)).ToList();
-        return JsonSerializer.Serialize(ids);
+        var ids = parts.Count == 0 ? null : (await QueryAsync<long>(string.Join("\nINTERSECT\n", parts) + ";", args)).ToList();
+        var outIds = empties.Count == 0 ? [] : (await QueryAsync<long>(string.Join("\nUNION\n", empties) + ";", args)).ToList();
+        return JsonSerializer.Serialize(new { @in = ids, @out = outIds });
     }
 
     private static string[] SplitCodes(string s) =>
