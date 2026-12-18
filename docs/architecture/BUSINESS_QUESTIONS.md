@@ -255,3 +255,4 @@
 - **BQ-188..196** – đã chốt 18/12/2026 (xem bảng).
 - **Công thức động (sửa ADR-091)** – công thức **không cần duyệt bốn mắt**: người có quyền chỉnh xong thì **xác nhận** và hệ thống **lưu lịch sử phiên bản** (ADR-092).
 - **Địa giới hành chính** – tỉnh/thành theo **chuẩn mới của Việt Nam** (sau sắp xếp 2025: cấp tỉnh và cấp xã, không còn cấp huyện) (ADR-093).
+- **Tư vấn chuyên gia kinh doanh BĐS (18/12/2026)** – chủ doanh nghiệp yêu cầu đi theo phương án hợp lý nhất cho BQ-170..181, 187, 197..204; khuyến nghị và căn cứ ở docs/design/12-REAL-ESTATE-EXPERT-REVIEW.md. Áp dụng: phương án khuyến nghị làm mặc định, mục có rủi ro pháp lý/kế toán làm **cấu hình theo doanh nghiệp** và vẫn chờ Pháp chế / Kế toán trưởng xác nhận (ADR-094..096). Căn cứ pháp lý trong báo cáo lấy từ nguồn thứ cấp, cần đối chiếu Công báo.
