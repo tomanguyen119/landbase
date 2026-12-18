@@ -24,11 +24,46 @@ export type Transaction = TransactionListItem & {
 export type TimelineItem = { id: number; fromStatus: string | null; toStatus: string; reason: string | null; changedBy: number | null; sourceType: string | null; sourceId: number | null; createdAt: string };
 
 export type Installment = { seqNo: number; lineName: string; triggerType: string; component: string; principalExVat: number; vat: number; amountDue: number; dueDate: string | null };
-export type QuotePolicyLine = { policyCode: string; policyName?: string; effect: string; result: string; amount: number; capped: boolean; manual: boolean; description?: string };
+/** Terms of a non-price promotion (ADR-083): GIFT = cost with a declared value; INTEREST_SUPPORT / MANAGEMENT_FEE_WAIVER = commitments, not payments. */
+export type PromotionBenefit = { kind: string; description: string | null; months: number | null; maxRatePct: number | null; maxLoanPctOfPrice: number | null };
+export type PromotionQuota = { maxUnits: number | null; maxAmount: number | null; perCustomerMaxUnits: number | null; perCustomerMaxAmount: number | null };
+export type QuotePolicyLine = {
+  policyCode: string; policyName?: string; effect: string; result: string; amount: number; baseAmount?: number | null; capped: boolean; manual: boolean;
+  description?: string; detail?: string | null; stackGroup?: string | null; benefit?: PromotionBenefit | null; benefitKind?: string | null;
+  quota?: PromotionQuota | null; installmentSeqNo?: number | null;
+};
 export type Pricing = {
   priceExVat: number; discountTotal: number; discountPctOfList: number; netPriceExVat: number; landValueDeductible: number; vatAmount: number;
   maintenanceFee: number; totalPrice: number; policies: QuotePolicyLine[]; schedule: Installment[]; capsPassed: boolean; planCode: string;
+  nonPriceBenefitTotal?: number; maxTotalDiscountPct?: number | null; exceedsMaxTotal?: boolean; exceedApproverRole?: string | null;
 };
+
+export type DiscountDecision = { requiresApproval: boolean; approverRole: string | null; exceedsLimit: boolean };
+export type PromotionSimulationInput = {
+  propertyIds: number[]; paymentPlanTemplateId: number; customerId?: number | null; channel: 'DIRECT' | 'AGENCY'; agencyPartnerId?: number | null;
+  draftPolicyIds?: number[]; quoteDate?: string | null; expectedSignDate?: string | null;
+};
+export type PromotionSimulation = {
+  quoteDate: string; listPriceExVat: number; discountTotal: number; netPriceExVat: number; totalPrice: number; nonPriceBenefitTotal: number;
+  warnings: string[]; note: string;
+  units: { propertyId: number; pricing: Pricing | null; discountApproval: DiscountDecision | null; errorCode: string | null; error: string | null }[];
+};
+export type PromotionUsageRow = {
+  policyCode: string; policyName: string | null; policyType: string | null; versionNo: number | null; status: string | null; effect: string | null;
+  quota: PromotionQuota | null; reservedUnits: number; confirmedUnits: number; releasedUnits: number; reservedAmount: number; confirmedAmount: number;
+  remainingUnits: number | null; remainingAmount: number | null;
+};
+
+/** Read-only simulator (ADR-083): nothing is stored, no quota is reserved. */
+export const useSimulatePromotions = () =>
+  useMutation({ mutationFn: (v: PromotionSimulationInput) => http.post<PromotionSimulation>('/sal/promotions/simulate', v) });
+export function usePromotionUsage(projectId: number | null, from?: string, to?: string) {
+  const le = useLe();
+  return useQuery({
+    queryKey: key('promotion-usage', le, projectId, from, to), enabled: projectId !== null,
+    queryFn: ({ signal }) => http.get<PromotionUsageRow[]>('/sal/promotions/usage', { projectId: projectId ?? undefined, from: from || undefined, to: to || undefined }, signal),
+  });
+}
 export type Preview = { pricing: Pricing; discountApproval: { requiresApproval: boolean; approverRole: string | null; exceedsLimit: boolean } | null; validityHours: number | null; warnings: string[] };
 export type Quotation = {
   id: number; quotationNo: string; transactionId: number | null; projectId: number; propertyId: number; propertyCode: string | null; customerId: number | null;
@@ -105,6 +140,23 @@ export function useAvailableProperties(search: string) {
     queryFn: ({ signal }) => http.get<Paged<PropertyOption>>('/prop/properties', { search, salesStatus: 'AVAILABLE', pageSize: 20 }, signal).then((r) => r.items),
     enabled: search.trim().length >= 1,
   });
+}
+
+/** Projects, units and draft policy versions for the promotion simulator (ADR-083); same endpoints as the property screens. */
+export function usePromotionProjects() {
+  const le = useLe();
+  return useQuery({ queryKey: key('promo-projects', le),
+    queryFn: ({ signal }) => http.get<Paged<{ id: number; projectCode: string; projectName: string }>>('/prj/projects', { pageSize: 200 }, signal).then((r) => r.items) });
+}
+export function usePromotionUnits(projectId: number) {
+  const le = useLe();
+  return useQuery({ queryKey: key('promo-units', le, projectId),
+    queryFn: ({ signal }) => http.get<Paged<{ id: number; propertyCode: string }>>('/prop/properties', { projectId, pageSize: 200 }, signal) });
+}
+export function usePromotionPolicies(projectId: number) {
+  const le = useLe();
+  return useQuery({ queryKey: key('promo-policies', le, projectId),
+    queryFn: ({ signal }) => http.get<{ id: number; policyCode: string; policyName: string; versionNo: number; status: string }[]>('/prop/sales-policies', { projectId }, signal) });
 }
 
 function useSalMutation<V, R>(fn: (v: V) => Promise<R>) {

@@ -20,6 +20,19 @@ internal static class SalesPolicies
     /// <summary>Approval levels of SAL_DISCOUNT_APPROVAL = variants of workflow QUOTATION_DISCOUNT; each tenant decides who approves at each level.</summary>
     public static readonly string[] ApprovalLevels = ["SALES_MANAGER", "SALES_DIRECTOR", "DEPUTY_GENERAL_DIRECTOR", "GENERAL_DIRECTOR", "BOARD"];
 
+    /// <summary>
+    /// A total promotion discount above PROP_PROMOTION_STACKING's maximum (REQUIRE_APPROVAL, ADR-083) needs at least the configured level, on top of
+    /// the SAL_DISCOUNT_APPROVAL tier – the same workflow QUOTATION_DISCOUNT, never a parallel approval.
+    /// </summary>
+    public static DiscountDecision RequireAtLeast(DiscountDecision d, string? role)
+    {
+        if (d.ExceedsLimit || role is null) return d;
+        var current = d.ApproverRole is null ? -1 : Array.IndexOf(ApprovalLevels, d.ApproverRole);
+        var needed = Array.IndexOf(ApprovalLevels, role);
+        if (needed < 0) return d with { ExceedsLimit = true };
+        return new DiscountDecision(true, ApprovalLevels[Math.Max(current, needed)], false);
+    }
+
     public static HoldPolicy ParseHold(string json) => Parse(SalesRules.HoldPolicy, json, r => new HoldPolicy(
         Int(r, "durationHours", 1, 720), Int(r, "maxActivePerSale", 1, 1000), OptInt(r, "maxActivePerAgency"), r.GetProperty("allowMoney").GetBoolean(),
         r.GetProperty("queueEnabled").GetBoolean(), OptInt(r, "extensionHours"), OptInt(r, "maxExtensions") ?? 0));

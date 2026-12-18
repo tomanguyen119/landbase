@@ -64,6 +64,11 @@ public static class PropertyModule
             "không; cơ sở tính (giá chưa VAT hoặc tổng). Pháp chế xác nhận theo luật hiện hành (BQ-16, BQ-17). Không có giá trị mặc định.",
             """{"type":"object","required":["firstPaymentMaxPct","beforeHandoverMaxPct","beforeCertificateMaxPct","depositCountsInFirst","maintenanceFeeExcluded","basis"],"properties":{"firstPaymentMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeHandoverMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeCertificateMaxPct":{"type":"number","minimum":0,"maximum":100},"depositCountsInFirst":{"type":"boolean"},"maintenanceFeeExcluded":{"type":"boolean"},"basis":{"enum":["PRICE_EX_VAT","TOTAL"]}}}""",
             "LEGAL_ENTITY,PROJECT", "M06"),
+        new(PromotionStackingRule.Code, "SALES", "Cộng dồn khuyến mãi",
+            "Tổng chiết khấu tối đa mỗi căn (% giá niêm yết chưa VAT); vượt thì CAP (cắt ở mức tối đa) hoặc REQUIRE_APPROVAL (báo giá cần cấp duyệt " +
+            "exceedApproverRole qua QUOTATION_DISCOUNT); các nhóm cộng dồn (StackGroup) được kết hợp với nhau. Không cấu hình: các nhóm khác nhau " +
+            "cộng dồn như trước (ADR-083).",
+            PromotionStackingRule.Schema, "LEGAL_ENTITY,PROJECT", "M06"),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -93,6 +98,7 @@ public static class PropertyModule
         services.AddScoped<IQuotationPricing>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IPropertySalesDirectory>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IPropertyCounters>(sp => sp.GetRequiredService<QuotationPricing>());
+        services.AddScoped<IPromotionCatalog>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IContractScheduling, ContractScheduling>();
         return services;
     }

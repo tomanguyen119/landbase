@@ -29,8 +29,11 @@ public sealed record QuotationDto(long Id, string QuotationNo, long LegalEntityI
     long? ApprovedBy, DateTime? ApprovedAt, DateTime? AcceptedAt, long? AcceptedBy, string? AcceptedChannel, long? AcceptanceEvidenceDocumentId,
     string? CancelReason, string Status, long? CreatedBy, DateTime CreatedAt, IReadOnlyList<QuotationPolicyLineDto> PolicyLines, string RowVersion);
 
+/// <param name="Detail">Why the policy was (not) applied, in words (ADR-083).</param>
+/// <param name="Benefit">Terms of a gift / interest support / fee waiver (ADR-083) – a commitment or a cost, never a deduction from the price.</param>
 public sealed record QuotationPolicyLineDto(long SalesPolicyId, string PolicyCode, int PolicyVersionNo, int ApplyOrder, string Effect, string Result,
-    decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string Description);
+    decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string Description, string? Detail = null, string? StackGroup = null,
+    string? BenefitKind = null, JsonElement? Benefit = null, short? InstallmentSeqNo = null);
 
 /// <summary>
 /// M09 quotations (03 §2.4, 06 §3.10). The price is computed by M06's calculator on every save and again at issue (a draft is never trusted):
@@ -41,7 +44,7 @@ public sealed record QuotationPolicyLineDto(long SalesPolicyId, string PolicyCod
 /// </summary>
 public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, ICustomerDirectory customers, TransactionService transactions, IBusinessRules rules, IWorkflowEngine workflow,
-    IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, PromotionFacts promotionFacts) : RepositoryBase(db)
 {
     public const string Entity = "sal.Quotation";
 
@@ -54,11 +57,13 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         DiscountDecision? decision = null;
         var discountRule = await rules.ResolveAsync(SalesRules.DiscountApproval, new RuleScope(priced.LegalEntityId, priced.ProjectId), ctx.Today, ct);
         if (discountRule is null) warnings.Add($"{SalesRules.DiscountApproval} chưa được duyệt: chưa lưu/phát hành được báo giá.");
-        else decision = SalesPolicies.ParseDiscount(discountRule.ValueJson).Decide(priced.DiscountPctOfList, priced.HasManualDiscount);
+        else decision = Decide(SalesPolicies.ParseDiscount(discountRule.ValueJson), priced);
         var validity = await rules.ResolveAsync(SalesRules.QuotationPolicy, new RuleScope(priced.LegalEntityId, priced.ProjectId), ctx.Today, ct);
         if (validity is null) warnings.Add($"{SalesRules.QuotationPolicy} chưa được duyệt: chưa xác định được thời hạn báo giá.");
         if (!priced.CapsPassed) warnings.Add("Lịch thanh toán vượt trần thu tiền (COL_PAYMENT_CAPS).");
         if (decision?.ExceedsLimit == true) warnings.Add("Chiết khấu vượt bậc cao nhất của SAL_DISCOUNT_APPROVAL.");
+        if (priced.ExceedsMaxTotal)
+            warnings.Add($"Tổng chiết khấu vượt mức tối đa {priced.MaxTotalDiscountPct:0.##}% của PROP_PROMOTION_STACKING: cần cấp duyệt {priced.ExceedApproverRole}.");
         return new QuotationPreview(priced, decision, validity is null ? null : SalesPolicies.ParseQuotationValidityHours(validity.ValueJson), warnings);
     }
 
@@ -93,10 +98,11 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
     {
         permissions.Ensure(SalesPermissions.QuotationView);
         var q = await LoadAsync(id, SalesPermissions.QuotationView, ct);
-        var lines = (await QueryAsync<QuotationPolicyLineDto>("""
-            SELECT SalesPolicyId, PolicyCode, PolicyVersionNo, CAST(ApplyOrder AS int) AS ApplyOrder, Effect, Result, BaseAmount, Amount, Capped, Manual, Description
+        var lines = (await QueryAsync<LineRow>("""
+            SELECT SalesPolicyId, PolicyCode, PolicyVersionNo, CAST(ApplyOrder AS int) AS ApplyOrder, Effect, Result, BaseAmount, Amount, Capped, Manual, Description,
+                   Detail, StackGroup, BenefitKind, BenefitJson, InstallmentSeqNo
             FROM sal.QuotationPolicyLine WHERE QuotationId = @id ORDER BY ApplyOrder, Id;
-            """, new { id })).ToList();
+            """, new { id })).Select(l => l.ToDto()).ToList();
         var code = (await properties.CodesAsync([q.PropertyId], ct)).GetValueOrDefault(q.PropertyId);
         var name = q.CustomerId is { } cid ? (await customers.NamesAsync([cid], ct)).GetValueOrDefault(cid) : null;
         return q.ToDto(code, name, lines, clock.UtcNow);
@@ -161,6 +167,8 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                 return true;
             }
             var validUntil = now.AddHours(computed.ValidityHours);
+            if (current.TransactionId is { } reserveTx && ctx.CustomerId is { } reserveCustomer)
+                await promotions.ReserveAsync(me.TenantId, current.LegalEntityId, id, reserveTx, reserveCustomer, computed.Pricing, validUntil, me.UserId);
             if (computed.Decision.RequiresApproval)
             {
                 await ExecAsync("""
@@ -239,6 +247,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                 UPDATE sal.Quotation SET Status = 'SUPERSEDED', UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                 WHERE TransactionId = @txId AND Id <> @id AND Status = 'ISSUED';
                 """, new { txId, id, me.UserId });
+            await promotions.PinAcceptedAsync(id, txId, me.UserId);
             await audit.WriteAsync("ACCEPT", Entity, id, before: new { q.Status }, after: new { Status = "ACCEPTED", channel, r.EvidenceDocumentId, txId },
                 legalEntityId: q.LegalEntityId, ct: ct);
             await outbox.EnqueueAsync(new QuotationAccepted(me.TenantId, q.LegalEntityId, id, q.QuotationNo, txId, q.PropertyId, q.TotalPrice, now), ct);
@@ -261,6 +270,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                     WHERE Id = @id AND Status = @Status AND RowVersion = @rv;
                     """, new { id, reason, me.UserId, q.Status, rv }) == 0)
                 throw new ConcurrencyConflictException();
+            await promotions.ReleaseQuotationAsync(id, $"Hủy báo giá: {reason}", me.UserId);
             await audit.WriteAsync("CANCEL", Entity, id, before: new { q.Status }, after: new { Status = "CANCELLED", reason }, legalEntityId: q.LegalEntityId, ct: ct);
         }, ct: ct);
         return await GetAsync(id, ct);
@@ -292,6 +302,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         long propertyId;
         long? customerId = r.CustomerId, salesUserId = null;
         string channel = "DIRECT";
+        long? agencyPartnerId = null;
         long legalEntityId;
         if (r.TransactionId is { } txId)
         {
@@ -306,6 +317,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             customerId = t.PrimaryCustomerId;
             salesUserId = t.SalesUserId;
             channel = t.SalesChannel;
+            agencyPartnerId = t.AgencyPartnerId;
             legalEntityId = t.LegalEntityId;
         }
         else
@@ -326,9 +338,12 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             facts["customer.segment"] = c.SegmentCode;
             facts["customer.isForeigner"] = c.IsForeigner;
         }
+        var info = await properties.GetAsync(propertyId, ct) ?? throw new NotFoundException("Sản phẩm", propertyId);
+        await promotionFacts.AddAsync(facts, info.ProjectId, customerId, r.TransactionId, agencyPartnerId, extraUnits: r.TransactionId is null ? 1 : 0, ct);
+        var usage = await promotions.UsageAsync(info.ProjectId, customerId, r.TransactionId);
         var input = JsonSerializer.Serialize(new QuotationInput(propertyId, planId, customerId, r.TransactionId, r.ExpectedSignDate,
             manual is null ? null : new Dictionary<string, decimal>(manual)), JsonOptions);
-        return new Ctx(new QuotePricingRequest(propertyId, planId, today, r.ExpectedSignDate, facts, manual), r.TransactionId, customerId, salesUserId,
+        return new Ctx(new QuotePricingRequest(propertyId, planId, today, r.ExpectedSignDate, facts, manual, usage), r.TransactionId, customerId, salesUserId,
             r.ExpectedSignDate, today, input);
     }
 
@@ -340,11 +355,18 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                 new Dictionary<string, string[]> { ["caps"] = priced.Caps.Where(c => !c.Passed).Select(c => c.Code).ToArray() });
         var scope = new RuleScope(priced.LegalEntityId, priced.ProjectId);
         var discountRule = await rules.RequireAsync(SalesRules.DiscountApproval, scope, ctx.Today, ct);
-        var decision = SalesPolicies.ParseDiscount(discountRule.ValueJson).Decide(priced.DiscountPctOfList, priced.HasManualDiscount);
+        var decision = Decide(SalesPolicies.ParseDiscount(discountRule.ValueJson), priced);
         if (decision.ExceedsLimit)
             throw new BusinessRuleException("SAL_DISCOUNT_EXCEEDS_LIMIT", $"Chiết khấu {priced.DiscountPctOfList:0.##}% vượt bậc cao nhất được phép duyệt.");
         var validityRule = await rules.RequireAsync(SalesRules.QuotationPolicy, scope, ctx.Today, ct);
         return new Computed(priced, decision, SalesPolicies.ParseQuotationValidityHours(validityRule.ValueJson), discountRule, validityRule, ctx.InputJson);
+    }
+
+    /// <summary>SAL_DISCOUNT_APPROVAL tier, raised to the PROP_PROMOTION_STACKING level when the promotions exceed its maximum (ADR-083).</summary>
+    private static DiscountDecision Decide(DiscountApproval approval, QuotePricing priced)
+    {
+        var d = approval.Decide(priced.DiscountPctOfList, priced.HasManualDiscount);
+        return priced.ExceedsMaxTotal ? SalesPolicies.RequireAtLeast(d, priced.ExceedApproverRole) : d;
     }
 
     private object Params(Computed c, object extra)
@@ -388,14 +410,16 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         foreach (var l in p.Policies)
             await ExecAsync("""
                 INSERT INTO sal.QuotationPolicyLine (TenantId, QuotationId, SalesPolicyId, PolicyCode, PolicyVersionNo, ApplyOrder, Effect, Result, BaseAmount,
-                    Amount, Capped, Manual, Description, CreatedBy)
+                    Amount, Capped, Manual, Description, Detail, StackGroup, BenefitKind, BenefitJson, InstallmentSeqNo, CreatedBy)
                 VALUES (@TenantId, @quotationId, @PolicyId, @PolicyCode, @VersionNo, @ApplyOrder, @Effect, @Result, @BaseAmount, @Amount, @Capped, @Manual,
-                    @Description, @UserId);
+                    @Description, @Detail, @StackGroup, @BenefitKind, @BenefitJson, @InstallmentSeqNo, @UserId);
                 """, new
             {
                 me.TenantId, quotationId, l.PolicyId, l.PolicyCode, l.VersionNo, ApplyOrder = (short)l.ApplyOrder, l.Effect, l.Result, l.BaseAmount,
                 Amount = l.Result == "APPLIED" ? l.Amount : 0m, l.Capped, l.Manual,
-                Description = l.PolicyName.Length > 500 ? l.PolicyName[..500] : l.PolicyName, me.UserId,
+                Description = l.PolicyName.Length > 500 ? l.PolicyName[..500] : l.PolicyName,
+                Detail = l.Detail is { Length: > 1000 } dt ? dt[..1000] : l.Detail, l.StackGroup, BenefitKind = l.Benefit?.Kind,
+                BenefitJson = l.Benefit is null ? null : PromotionLedger.BenefitJson(l.Benefit), l.InstallmentSeqNo, me.UserId,
             });
     }
 
@@ -422,6 +446,23 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         var q = await FirstAsync<QRow>($"{Select} WHERE Id = @id AND IsDeleted = 0;", new { id });
         if (q is null || !(await access.ForPermissionAsync(permission, ct)).Allows(q.ProjectId)) throw new NotFoundException("Báo giá", id);
         return q;
+    }
+
+    private sealed record LineRow(long SalesPolicyId, string PolicyCode, int PolicyVersionNo, int ApplyOrder, string Effect, string Result,
+        decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string Description, string? Detail, string? StackGroup, string? BenefitKind,
+        string? BenefitJson, short? InstallmentSeqNo)
+    {
+        public QuotationPolicyLineDto ToDto()
+        {
+            JsonElement? benefit = null;
+            if (BenefitJson is { Length: > 0 } b)
+            {
+                using var d = JsonDocument.Parse(b);
+                benefit = d.RootElement.Clone();
+            }
+            return new QuotationPolicyLineDto(SalesPolicyId, PolicyCode, PolicyVersionNo, ApplyOrder, Effect, Result, BaseAmount, Amount, Capped, Manual,
+                Description, Detail, StackGroup, BenefitKind, benefit, InstallmentSeqNo);
+        }
     }
 
     internal sealed record QRow(long Id, string QuotationNo, long LegalEntityId, long? TransactionId, long ProjectId, long PropertyId, long? CustomerId,

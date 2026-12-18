@@ -142,11 +142,32 @@ public sealed record PropertyStatusSnapshot(long Id, long LegalEntityId, long Pr
 
 /// <param name="Facts">Facts not taken from the property or the plan (customer.*, channel, date.sign…), by catalogue name (03 §5.2).</param>
 /// <param name="ManualValues">Values for MANUAL_BOUNDED policies, by policy code.</param>
+/// <param name="Usage">Quota / budget already used per policy code (ADR-083) – reserved or confirmed by M09; null = quotas not checked (preview).</param>
+/// <param name="DraftPolicyIds">Simulator only (ADR-083): DRAFT / PENDING versions tried in place of the approved version of the same code. Never for a
+/// stored quotation.</param>
 public sealed record QuotePricingRequest(long PropertyId, long PaymentPlanTemplateId, DateOnly QuoteDate, DateOnly? ExpectedSignDate,
-    IReadOnlyDictionary<string, object?> Facts, IReadOnlyDictionary<string, decimal>? ManualValues);
+    IReadOnlyDictionary<string, object?> Facts, IReadOnlyDictionary<string, decimal>? ManualValues,
+    IReadOnlyDictionary<string, PromotionUsage>? Usage = null, IReadOnlyCollection<long>? DraftPolicyIds = null);
 
+/// <summary>Quota / budget of a promotion (ADR-083), counted per (project, policy code) across versions. Units are distinct transactions.</summary>
+public sealed record PromotionQuota(int? MaxUnits, decimal? MaxAmount, int? PerCustomerMaxUnits, decimal? PerCustomerMaxAmount)
+{
+    public bool Any => MaxUnits is not null || MaxAmount is not null || PerCustomerMaxUnits is not null || PerCustomerMaxAmount is not null;
+}
+
+/// <summary>What is already used of a promotion: by everyone (Units, Amount) and by the customer of the quotation (Customer*).</summary>
+public sealed record PromotionUsage(int Units, decimal Amount, int CustomerUnits, decimal CustomerAmount);
+
+/// <summary>
+/// A non-price benefit's terms (ADR-083): GIFT (declared value, a cost – never deducted from the price), INTEREST_SUPPORT (a commitment to support the
+/// bank-loan interest for Months, up to MaxRatePct – not a payment), MANAGEMENT_FEE_WAIVER (management fee waived for Months – a commitment), OTHER.
+/// </summary>
+public sealed record PromotionBenefit(string Kind, string? Description, int? Months, decimal? MaxRatePct, decimal? MaxLoanPctOfPrice);
+
+/// <param name="Detail">Why the policy was (not) applied, in words (ADR-083): failed condition, blocking policy / group, quota, cap.</param>
 public sealed record QuotePolicyLine(long PolicyId, string PolicyCode, string PolicyName, int VersionNo, int ApplyOrder, string Effect, string Result,
-    decimal? BaseAmount, decimal Amount, bool Capped, bool Manual);
+    decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string? Detail = null, string? StackGroup = null, PromotionBenefit? Benefit = null,
+    PromotionQuota? Quota = null, short? InstallmentSeqNo = null);
 
 public sealed record QuoteInstallment(short SeqNo, string LineName, string TriggerType, string Component, string? MilestoneCode, decimal PrincipalExVat,
     decimal Vat, decimal AmountDue, DateOnly? DueDate);
@@ -164,9 +185,21 @@ public sealed record QuotePricing(long PropertyId, long ProjectId, long LegalEnt
     long PaymentPlanTemplateId, string PlanCode, string PlanType, int PlanVersionNo, decimal PriceExVat, decimal DiscountTotal, decimal DiscountPctOfList,
     bool HasManualDiscount, decimal NetPriceExVat, decimal LandValueDeductible, decimal VatAmount, decimal MaintenanceFee, decimal TotalPrice,
     IReadOnlyList<QuotePolicyLine> Policies, IReadOnlyList<QuoteInstallment> Schedule, string CapBasis, decimal CapBasisAmount,
-    IReadOnlyList<QuoteCapLimit> Caps, IReadOnlyList<QuoteRuleVersion> Rules, IReadOnlyDictionary<string, object?> Facts, string CalcEngineVersion)
+    IReadOnlyList<QuoteCapLimit> Caps, IReadOnlyList<QuoteRuleVersion> Rules, IReadOnlyDictionary<string, object?> Facts, string CalcEngineVersion,
+    decimal NonPriceBenefitTotal = 0m, decimal? MaxTotalDiscountPct = null, bool ExceedsMaxTotal = false, string? ExceedApproverRole = null)
 {
     public bool CapsPassed => Caps.All(c => c.Passed);
+}
+
+/// <summary>The current version of a promotion (sales policy) of a project, with its quota (ADR-083 reporting).</summary>
+public sealed record PromotionInfo(long Id, string PolicyCode, string PolicyName, string PolicyType, int VersionNo, string Status, DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo, string? StackGroup, string Effect, PromotionQuota? Quota);
+
+/// <summary>Read side of M06 sales policies for M09 reports (no permission check: the caller checks its own).</summary>
+public interface IPromotionCatalog
+{
+    /// <summary>Per policy code, the highest APPROVED or RETIRED version.</summary>
+    Task<IReadOnlyList<PromotionInfo>> CurrentAsync(long projectId, CancellationToken ct = default);
 }
 
 /// <summary>The deterministic quotation calculator of M06, used by M09 for preview, draft, issue and the stale-price check.</summary>

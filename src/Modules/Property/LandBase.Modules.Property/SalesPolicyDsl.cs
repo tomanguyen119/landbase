@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using LandBase.Modules.Property.Contracts;
 using LandBase.SharedKernel;
 
 namespace LandBase.Modules.Property;
@@ -28,11 +29,23 @@ public static class SalesPolicyDsl
         ["customer.isForeigner"] = FactKind.Bool, ["customer.isExistingBuyer"] = FactKind.Bool, ["customer.isEmployee"] = FactKind.Bool,
         ["channel"] = FactKind.Code, ["agency.partnerCode"] = FactKind.Code, ["date.quote"] = FactKind.Date, ["date.sign"] = FactKind.Date,
         ["deal.unitCount"] = FactKind.Number, ["deal.totalListPriceExVat"] = FactKind.Number, ["quotation.hasPolicy"] = FactKind.CodeArray,
+        // ADR-083 (promotions): specific units, numeric floor for ranges, sales wave = price-list code, booking date, payment speed.
+        ["property.code"] = FactKind.Code, ["property.floorNumber"] = FactKind.Number, ["priceList.code"] = FactKind.Code,
+        ["date.hold"] = FactKind.Date, ["plan.pctDueWithinDays"] = FactKind.Number,
     };
+
+    /// <summary>
+    /// Facts that take a parameter (ADR-083): <c>plan.pctDueWithinDays</c> needs <c>"days"</c> – the cumulative % of the price ex VAT falling due
+    /// within that many days of signing, read from the payment plan template (milestone / handover / certificate installments never count).
+    /// </summary>
+    public static readonly IReadOnlySet<string> DayParamFacts = new HashSet<string>(StringComparer.Ordinal) { "plan.pctDueWithinDays" };
+
+    public static readonly IReadOnlySet<string> BenefitKinds = new HashSet<string>(StringComparer.Ordinal)
+        { "GIFT", "INTEREST_SUPPORT", "MANAGEMENT_FEE_WAIVER", "OTHER" };
 
     public static readonly IReadOnlySet<string> Effects = new HashSet<string>(StringComparer.Ordinal) { "PRICE_REDUCTION", "NON_PRICE_BENEFIT", "PAYMENT_TERM" };
     public static readonly IReadOnlySet<string> CalcTypes = new HashSet<string>(StringComparer.Ordinal)
-        { "PCT_OF_BASE", "FIXED_AMOUNT", "PER_M2", "TIERED", "MANUAL_BOUNDED" };
+        { "PCT_OF_BASE", "FIXED_AMOUNT", "PER_M2", "TIERED", "MANUAL_BOUNDED", "PCT_OF_INSTALLMENT", "COMMITMENT" };
     public static readonly IReadOnlySet<string> Bases = new HashSet<string>(StringComparer.Ordinal) { "LIST_PRICE_EX_VAT", "RUNNING_PRICE_EX_VAT" };
 
     // ------------------------------------------------------------------ condition
@@ -67,6 +80,7 @@ public static class SalesPolicyDsl
         if (depth > MaxDepth) { errors.Add(path, $"Điều kiện lồng quá {MaxDepth} cấp."); return null; }
         var props = e.EnumerateObject().Where(p => !(allowVersion && p.Name == "v")).ToList();
         var names = props.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var leafNames = names.Where(n => n != "days").ToHashSet(StringComparer.Ordinal);
         if (names.SetEquals(["all"]) || names.SetEquals(["any"]))
         {
             var key = names.Single();
@@ -86,7 +100,7 @@ public static class SalesPolicyDsl
             var n = Node(e.GetProperty("not"), $"{path}.not", depth + 1, errors, ref leaves);
             return n is null ? null : new NotCondition(n);
         }
-        if (names.SetEquals(["fact", "op", "value"]) || names.SetEquals(["fact", "op"]))
+        if (leafNames.SetEquals(["fact", "op", "value"]) || leafNames.SetEquals(["fact", "op"]))
         {
             if (++leaves > MaxLeaves) { errors.Add(path, $"Tối đa {MaxLeaves} điều kiện lá."); return null; }
             return Leaf(e, path, errors);
@@ -105,6 +119,15 @@ public static class SalesPolicyDsl
             return null;
         }
         var fact = factEl.GetString()!;
+        int? days = null;
+        var hasDays = e.TryGetProperty("days", out var daysEl);
+        if (DayParamFacts.Contains(fact))
+        {
+            if (!hasDays || daysEl.ValueKind != JsonValueKind.Number || !daysEl.TryGetInt32(out var dv) || dv is < 0 or > 3650)
+                return Bad<PolicyCondition>(errors, $"{path}.days", "Dữ kiện này cần \"days\": số ngày kể từ ngày ký (0–3650).");
+            days = dv;
+        }
+        else if (hasDays) return Bad<PolicyCondition>(errors, $"{path}.days", "Chỉ dùng \"days\" với plan.pctDueWithinDays.");
         var op = opEl.ValueKind == JsonValueKind.String ? opEl.GetString()! : "";
         var has = e.TryGetProperty("value", out var v);
         object? value;
@@ -143,7 +166,7 @@ public static class SalesPolicyDsl
             default:
                 return Bad<PolicyCondition>(errors, $"{path}.op", "Toán tử không hợp lệ (eq, ne, in, nin, gt, gte, lt, lte, between, exists, containsAny, startsWith).");
         }
-        return value is null ? null : new LeafCondition(fact, kind, op, value);
+        return value is null ? null : new LeafCondition(fact, kind, op, value, days);
     }
 
     private static object? Scalar(JsonElement v, FactKind kind, string path, Errors errors, bool has)
@@ -204,7 +227,8 @@ public static class SalesPolicyDsl
     }
 
     private static readonly HashSet<string> CalcKeys = new(StringComparer.Ordinal)
-        { "v", "effect", "type", "base", "pct", "amount", "amountPerM2", "areaFact", "tierFact", "tiers", "min", "max", "cap", "description" };
+        { "v", "effect", "type", "base", "pct", "amount", "amountPerM2", "areaFact", "tierFact", "tiers", "min", "max", "cap", "description", "seqNo",
+          "benefit", "quota" };
 
     private static PolicyCalculation? Calculation(JsonElement r, Errors errors)
     {
@@ -213,13 +237,28 @@ public static class SalesPolicyDsl
         var effect = Str(r, "effect");
         if (effect is null || !Effects.Contains(effect)) { errors.Add("$.effect", "PRICE_REDUCTION, NON_PRICE_BENEFIT hoặc PAYMENT_TERM."); return null; }
         var type = Str(r, "type");
+        var quota = Quota(r, errors);
+        var benefit = Benefit(r, effect, type, errors);
         if (effect == "PAYMENT_TERM")
         {
             if (type is not null) errors.Add("$.type", "PAYMENT_TERM không tính tiền (bỏ trường type).");
-            return new PolicyCalculation(effect, null, null, null, null, null, null, null, [], null, null, null, null, null);
+            return new PolicyCalculation(effect, null, null, null, null, null, null, null, [], null, null, null, null, null, benefit, quota);
         }
-        if (type is null || !CalcTypes.Contains(type)) { errors.Add("$.type", "PCT_OF_BASE, FIXED_AMOUNT, PER_M2, TIERED hoặc MANUAL_BOUNDED."); return null; }
+        if (type is null || !CalcTypes.Contains(type))
+        {
+            errors.Add("$.type", "PCT_OF_BASE, FIXED_AMOUNT, PER_M2, TIERED, MANUAL_BOUNDED, PCT_OF_INSTALLMENT hoặc COMMITMENT.");
+            return null;
+        }
         if (type == "MANUAL_BOUNDED" && effect != "PRICE_REDUCTION") errors.Add("$.type", "MANUAL_BOUNDED chỉ dùng cho PRICE_REDUCTION.");
+        if (type == "PCT_OF_INSTALLMENT" && effect != "PRICE_REDUCTION") errors.Add("$.type", "PCT_OF_INSTALLMENT chỉ dùng cho PRICE_REDUCTION.");
+        if (type == "COMMITMENT" && effect != "NON_PRICE_BENEFIT") errors.Add("$.type", "COMMITMENT chỉ dùng cho NON_PRICE_BENEFIT (cam kết, không trả tiền).");
+        short? seqNo = null;
+        if (r.TryGetProperty("seqNo", out var seqEl))
+        {
+            if (type != "PCT_OF_INSTALLMENT") errors.Add("$.seqNo", "Chỉ dùng seqNo với PCT_OF_INSTALLMENT.");
+            else if (seqEl.ValueKind != JsonValueKind.Number || !seqEl.TryGetInt16(out var sq) || sq <= 0) errors.Add("$.seqNo", "Số thứ tự đợt > 0.");
+            else seqNo = sq;
+        }
         var basis = Str(r, "base");
         var pct = Num(r, "pct", "$.pct", errors);
         var amount = Num(r, "amount", "$.amount", errors);
@@ -267,8 +306,19 @@ public static class SalesPolicyDsl
                 Only("min", "max");
                 (min, max, manualUnit) = Bounds(r, errors);
                 break;
+            case "PCT_OF_INSTALLMENT":
+                // The value is pct of the principal ex VAT of installment seqNo (a PCT_OF_PRICE_EX_VAT line of the plan) at the running price.
+                Only("pct");
+                if (pct is not (> 0 and <= 100)) errors.Add("$.pct", "Tỷ lệ trong (0, 100].");
+                if (!r.TryGetProperty("seqNo", out _)) errors.Add("$.seqNo", "Bắt buộc: số thứ tự đợt của mẫu lịch.");
+                break;
+            case "COMMITMENT":
+                Only();
+                if (benefit is null) errors.Add("$.benefit", "COMMITMENT cần benefit (INTEREST_SUPPORT, MANAGEMENT_FEE_WAIVER hoặc OTHER).");
+                if (r.TryGetProperty("cap", out _)) errors.Add("$.cap", "Cam kết không có số tiền nên không có trần.");
+                break;
         }
-        if (type is "FIXED_AMOUNT" or "PER_M2" or "MANUAL_BOUNDED" && r.TryGetProperty("base", out _))
+        if (type is "FIXED_AMOUNT" or "PER_M2" or "MANUAL_BOUNDED" or "PCT_OF_INSTALLMENT" or "COMMITMENT" && r.TryGetProperty("base", out _))
             errors.Add("$.base", $"type {type} không dùng base.");
 
         decimal? capAmount = null, capPct = null;
@@ -285,7 +335,75 @@ public static class SalesPolicyDsl
                 if (capPct is not null and not (> 0 and <= 100)) errors.Add("$.cap.maxPctOfList", "Trong (0, 100].");
             }
         }
-        return new PolicyCalculation(effect, type, basis, pct, amount, perM2, areaFact, tierFact, tiers, min, max, capAmount, capPct, manualUnit);
+        return new PolicyCalculation(effect, type, basis, pct, amount, perM2, areaFact, tierFact, tiers, min, max, capAmount, capPct, manualUnit, benefit,
+            quota, seqNo);
+    }
+
+    /// <summary>{"maxUnits"?, "maxAmount"?, "perCustomerMaxUnits"?, "perCustomerMaxAmount"?} – at least one (ADR-083).</summary>
+    private static PromotionQuota? Quota(JsonElement r, Errors errors)
+    {
+        if (!r.TryGetProperty("quota", out var q)) return null;
+        if (q.ValueKind != JsonValueKind.Object) { errors.Add("$.quota", "Phải là đối tượng {maxUnits?, maxAmount?, perCustomerMaxUnits?, perCustomerMaxAmount?}."); return null; }
+        foreach (var p in q.EnumerateObject())
+            if (p.Name is not ("maxUnits" or "maxAmount" or "perCustomerMaxUnits" or "perCustomerMaxAmount")) errors.Add($"$.quota.{p.Name}", "Trường không được hỗ trợ.");
+        int? Int(string key)
+        {
+            if (!q.TryGetProperty(key, out var v)) return null;
+            if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) && i is >= 1 and <= 1_000_000) return i;
+            errors.Add($"$.quota.{key}", "Số nguyên từ 1 đến 1.000.000.");
+            return null;
+        }
+        var maxAmount = Num(q, "maxAmount", "$.quota.maxAmount", errors);
+        var perCustomerAmount = Num(q, "perCustomerMaxAmount", "$.quota.perCustomerMaxAmount", errors);
+        if (maxAmount is <= 0) errors.Add("$.quota.maxAmount", "> 0.");
+        if (perCustomerAmount is <= 0) errors.Add("$.quota.perCustomerMaxAmount", "> 0.");
+        var quota = new PromotionQuota(Int("maxUnits"), maxAmount, Int("perCustomerMaxUnits"), perCustomerAmount);
+        if (!quota.Any) errors.Add("$.quota", "Cần ít nhất một giới hạn.");
+        return quota;
+    }
+
+    /// <summary>{"kind", "description"?, "months"?, "maxRatePct"?, "maxLoanPctOfPrice"?} – only for NON_PRICE_BENEFIT (ADR-083).</summary>
+    private static PromotionBenefit? Benefit(JsonElement r, string? effect, string? type, Errors errors)
+    {
+        if (!r.TryGetProperty("benefit", out var b)) return null;
+        if (effect != "NON_PRICE_BENEFIT") { errors.Add("$.benefit", "benefit chỉ dùng cho NON_PRICE_BENEFIT."); return null; }
+        if (b.ValueKind != JsonValueKind.Object) { errors.Add("$.benefit", "Phải là đối tượng."); return null; }
+        foreach (var p in b.EnumerateObject())
+            if (p.Name is not ("kind" or "description" or "months" or "maxRatePct" or "maxLoanPctOfPrice")) errors.Add($"$.benefit.{p.Name}", "Trường không được hỗ trợ.");
+        var kind = Str(b, "kind");
+        if (kind is null || !BenefitKinds.Contains(kind)) { errors.Add("$.benefit.kind", "GIFT, INTEREST_SUPPORT, MANAGEMENT_FEE_WAIVER hoặc OTHER."); return null; }
+        var description = Str(b, "description");
+        if (description is { Length: > 500 }) errors.Add("$.benefit.description", "Tối đa 500 ký tự.");
+        int? months = null;
+        if (b.TryGetProperty("months", out var m))
+        {
+            if (m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out var mv) && mv is >= 1 and <= 600) months = mv;
+            else errors.Add("$.benefit.months", "Số tháng từ 1 đến 600.");
+        }
+        var rate = Num(b, "maxRatePct", "$.benefit.maxRatePct", errors);
+        var loan = Num(b, "maxLoanPctOfPrice", "$.benefit.maxLoanPctOfPrice", errors);
+        if (rate is not null and not (> 0 and <= 100)) errors.Add("$.benefit.maxRatePct", "Trong (0, 100].");
+        if (loan is not null and not (> 0 and <= 100)) errors.Add("$.benefit.maxLoanPctOfPrice", "Trong (0, 100].");
+        switch (kind)
+        {
+            case "GIFT":
+                if (string.IsNullOrWhiteSpace(description)) errors.Add("$.benefit.description", "Quà tặng cần mô tả.");
+                if (type == "COMMITMENT") errors.Add("$.type", "Quà tặng cần giá trị khai báo (FIXED_AMOUNT / PCT_OF_BASE …), không dùng COMMITMENT.");
+                if (months is not null || rate is not null || loan is not null) errors.Add("$.benefit", "Quà tặng không có months / maxRatePct / maxLoanPctOfPrice.");
+                break;
+            case "INTEREST_SUPPORT":
+                if (months is null) errors.Add("$.benefit.months", "Bắt buộc: số tháng hỗ trợ lãi suất.");
+                if (rate is null) errors.Add("$.benefit.maxRatePct", "Bắt buộc: lãi suất hỗ trợ tối đa (%/năm).");
+                break;
+            case "MANAGEMENT_FEE_WAIVER":
+                if (months is null) errors.Add("$.benefit.months", "Bắt buộc: số tháng miễn phí quản lý.");
+                if (rate is not null || loan is not null) errors.Add("$.benefit", "Miễn phí quản lý không có maxRatePct / maxLoanPctOfPrice.");
+                break;
+            default:
+                if (string.IsNullOrWhiteSpace(description)) errors.Add("$.benefit.description", "Cần mô tả ưu đãi.");
+                break;
+        }
+        return new PromotionBenefit(kind, description, months, rate, loan);
     }
 
     private static List<PolicyTier> Tiers(JsonElement r, Errors errors)

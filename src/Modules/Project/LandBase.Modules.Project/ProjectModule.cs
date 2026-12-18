@@ -29,6 +29,9 @@ internal sealed class ProjectDirectory(IDbSession db) : RepositoryBase(db), IPro
 
     public Task<long?> GetPhaseProjectIdAsync(long phaseId, CancellationToken ct = default) =>
         FirstAsync<long?>("SELECT ProjectId FROM prj.ProjectPhase WHERE Id = @phaseId AND IsDeleted = 0;", new { phaseId });
+
+    public Task<string?> GetPhaseCodeAsync(long phaseId, CancellationToken ct = default) =>
+        FirstAsync<string?>("SELECT PhaseCode FROM prj.ProjectPhase WHERE Id = @phaseId AND IsDeleted = 0;", new { phaseId });
 }
 
 /// <summary>

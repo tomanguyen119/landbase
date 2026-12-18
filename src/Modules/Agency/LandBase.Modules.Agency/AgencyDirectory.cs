@@ -42,4 +42,10 @@ public sealed class AgencyDirectory(IDbSession db, IPropertySalesDirectory prope
             ? new Dictionary<long, string>()
             : (await QueryAsync<(long Id, string Name)>("SELECT Id, PartnerName FROM agy.AgencyPartner WHERE Id IN @partnerIds;", new { partnerIds }))
                 .ToDictionary(x => x.Id, x => x.Name);
+
+    public async Task<IReadOnlyDictionary<long, string>> CodesAsync(IReadOnlyCollection<long> partnerIds, CancellationToken ct = default) =>
+        partnerIds.Count == 0
+            ? new Dictionary<long, string>()
+            : (await QueryAsync<(long Id, string Code)>("SELECT Id, PartnerCode FROM agy.AgencyPartner WHERE Id IN @partnerIds;", new { partnerIds }))
+                .ToDictionary(x => x.Id, x => x.Code);
 }

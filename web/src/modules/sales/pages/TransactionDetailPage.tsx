@@ -11,6 +11,7 @@ import {
   PARTY_ROLES, type PartyDraft, partiesProblem, useCustomerOptions, useSetParties,
 } from '../api';
 import { ChangeRequestsCard } from './ChangeRequests';
+import { PromotionLines } from './PromotionLines';
 import { SalStatus, businessDatePlus, inputCls, quotationActions } from './shared';
 
 /** A quotation is always computed by the server (M06 calculator); the preview is never what gets stored. */
@@ -49,6 +50,7 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
             {calc.data?.warnings.map((w) => <dd key={w} className="col-span-2 text-xs text-ink-muted">{w}</dd>)}
           </dl>
         )}
+        {p && <PromotionLines lines={p.policies} />}
         {create.isError && <ErrorState error={create.error} />}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t('app.cancel')}</Button>

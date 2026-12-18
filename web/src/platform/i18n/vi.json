@@ -117,7 +117,8 @@
     "reportStudio": "Báo cáo tự thiết kế",
     "adminApiKeys": "Khoá API đối tác",
     "dynamicDashboards": "Dashboard động",
-    "adminCustomFields": "Trường dữ liệu tuỳ chỉnh"
+    "adminCustomFields": "Trường dữ liệu tuỳ chỉnh",
+    "promotions": "Khuyến mãi & mô phỏng"
   },
   "project": {
     "list": "Dự án",
@@ -368,7 +369,8 @@
     "CF_CODE_IMMUTABLE": "Mã trường và loại đối tượng không đổi được.",
     "CF_TYPE_LOCKED": "Trường đã có dữ liệu: không đổi kiểu dữ liệu.",
     "CF_OPTION_IN_USE": "Lựa chọn đang được dùng: chỉ ngừng dùng, không xoá.",
-    "CF_PII_NOT_ALLOWED": "Không khai báo số giấy tờ tuỳ thân, tài khoản ngân hàng… thành trường tuỳ chỉnh (dùng trường mã hoá của CRM)."
+    "CF_PII_NOT_ALLOWED": "Không khai báo số giấy tờ tuỳ thân, tài khoản ngân hàng… thành trường tuỳ chỉnh (dùng trường mã hoá của CRM).",
+    "SAL_PROMOTION_QUOTA_EXHAUSTED": "Chương trình khuyến mãi đã hết suất hoặc ngân sách. Tính lại báo giá để xem các ưu đãi còn áp dụng được."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -3546,6 +3548,85 @@
       "min": "Không nhỏ hơn {{n}}.",
       "max": "Không lớn hơn {{n}}.",
       "maxLength": "Tối đa {{n}} ký tự."
+    }
+  },
+  "promotions": {
+    "title": "Khuyến mãi & mô phỏng",
+    "subtitle": "Mô phỏng chính sách bán hàng cho một hoặc nhiều căn và theo dõi suất/ngân sách đã dùng. Mô phỏng chỉ để xem, không lưu và không giữ suất.",
+    "project": "Dự án",
+    "pickProject": "Chọn dự án",
+    "pickProjectHint": "Chọn dự án để mô phỏng khuyến mãi.",
+    "tab": {
+      "simulate": "Mô phỏng",
+      "usage": "Suất & ngân sách đã dùng"
+    },
+    "inputs": "Thông tin mô phỏng",
+    "units_one": "Căn đã chọn: {{count}}/{{max}}",
+    "units_other": "Căn đã chọn: {{count}}/{{max}}",
+    "plan": "Phương án thanh toán",
+    "pickPlan": "Chọn phương án thanh toán",
+    "customerSearch": "Tìm khách hàng",
+    "customer": "Khách hàng",
+    "noCustomer": "Không chọn khách hàng (khách mới)",
+    "channel": "Kênh bán",
+    "channelDirect": "Bán trực tiếp",
+    "channelAgency": "Qua đại lý",
+    "partner": "Đại lý",
+    "pickPartner": "Chọn đại lý",
+    "quoteDate": "Ngày báo giá",
+    "signDate": "Ngày dự kiến ký HĐMB",
+    "drafts": "Thử cả phiên bản nháp/chờ duyệt",
+    "run": "Chạy mô phỏng",
+    "readOnly": "Chỉ xem: không tạo báo giá, không giữ suất, không ghi dữ liệu.",
+    "resultHint": "Kết quả tính trên giá chưa VAT, không tính trên kinh phí bảo trì.",
+    "total_one": "Kết quả cho {{count}} căn",
+    "total_other": "Kết quả cho {{count}} căn",
+    "benefits": "Quà tặng và cam kết (không trừ vào giá)",
+    "exceedsMax": "Tổng chiết khấu vượt mức tối đa {{pct}}% giá: cần {{role}} phê duyệt.",
+    "exceedsLimit": "Chiết khấu vượt hạn mức phê duyệt cao nhất.",
+    "schedule": "Lịch thanh toán dự kiến",
+    "usageTitle": "Suất và ngân sách theo chính sách",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "noUsage": "Chưa có suất nào được giữ hoặc xác nhận.",
+    "col": {
+      "policy": "Chính sách",
+      "reserved": "Đang giữ",
+      "confirmed": "Đã xác nhận",
+      "released": "Đã trả lại",
+      "reservedAmount": "Giá trị đang giữ",
+      "confirmedAmount": "Giá trị đã xác nhận",
+      "remaining": "Còn lại"
+    },
+    "usageNote": "Suất được giữ khi phát hành báo giá, xác nhận khi đặt cọc và trả lại khi báo giá bị hủy, từ chối hoặc hết hạn giữ chỗ.",
+    "noPolicies": "Không có chính sách nào được xét.",
+    "policy": "Chính sách",
+    "resultLabel": "Kết quả",
+    "base": "Cơ sở tính",
+    "amount": "Giá trị",
+    "why": "Giải thích",
+    "group": "Nhóm",
+    "result": {
+      "APPLIED": "Áp dụng",
+      "NOT_EFFECTIVE": "Chưa/hết hiệu lực",
+      "CONDITION_FALSE": "Không đủ điều kiện",
+      "SKIPPED_STACK": "Không cộng dồn",
+      "SKIPPED_GROUP": "Đã có ưu đãi cùng nhóm",
+      "SKIPPED_COMBINATION": "Nhóm không được kết hợp",
+      "NO_TIER": "Không thuộc bậc nào",
+      "FACT_MISSING": "Thiếu dữ kiện",
+      "MANUAL_NOT_ENTERED": "Chưa nhập giá trị",
+      "QUOTA_EXHAUSTED": "Hết suất",
+      "BUDGET_EXHAUSTED": "Hết ngân sách",
+      "CUSTOMER_LIMIT": "Vượt giới hạn mỗi khách",
+      "MAX_TOTAL_REACHED": "Đã đạt mức giảm tối đa",
+      "INSTALLMENT_NOT_FOUND": "Không có đợt thanh toán"
+    },
+    "benefit": {
+      "GIFT": "Quà tặng",
+      "INTEREST_SUPPORT": "Hỗ trợ lãi suất",
+      "MANAGEMENT_FEE_WAIVER": "Miễn phí quản lý",
+      "OTHER": "Ưu đãi khác"
     }
   }
 }

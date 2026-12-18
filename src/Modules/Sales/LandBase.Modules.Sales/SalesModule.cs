@@ -62,6 +62,9 @@ public static class SalesModule
 
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
     {
+        services.AddScoped<PromotionLedger>();
+        services.AddScoped<PromotionFacts>();
+        services.AddScoped<PromotionService>();
         services.AddScoped<TransactionService>();
         services.AddScoped<CustomerPortalSales>();
         services.AddScoped<AgencyPortalSales>();
@@ -83,6 +86,7 @@ public static class SalesModule
     /// <summary>Worker only: hold expiry (needs M06's status service, registered by AddPropertyJobs).</summary>
     public static IServiceCollection AddSalesJobs(this IServiceCollection services)
     {
+        services.AddScoped<PromotionLedger>();
         services.AddScoped<HoldExpirer>();
         services.AddScheduledJob<HoldExpiryJob>(HoldExpiryJob.JobId, "* * * * *", "Hết hạn giữ chỗ: trả căn về sẵn sàng bán, đóng giao dịch");
         return services;

@@ -97,6 +97,7 @@ export const router = createBrowserRouter([
           { path: 'documents', lazy: async () => ({ Component: (await import('../modules/documents/pages/DocumentsPage')).DocumentsPage }) },
           { path: 'delegations', lazy: async () => ({ Component: (await import('../modules/workflow/pages/DelegationsPage')).DelegationsPage }) },
           { path: 'sales-policies', lazy: async () => ({ Component: (await import('../modules/property/pages/SalesPoliciesPage')).SalesPoliciesPage }) },
+          { path: 'promotions', lazy: async () => ({ Component: (await import('../modules/sales/pages/PromotionsPage')).PromotionsPage }) },
           { path: 'payment-plans', lazy: async () => ({ Component: (await import('../modules/property/pages/PaymentPlansPage')).PaymentPlansPage }) },
           { path: 'customers', lazy: async () => ({ Component: (await import('../modules/crm/pages/CustomersPage')).CustomersPage }) },
           { path: 'customers/:id', lazy: async () => ({ Component: (await import('../modules/crm/pages/CustomerDetailPage')).CustomerDetailPage }) },
