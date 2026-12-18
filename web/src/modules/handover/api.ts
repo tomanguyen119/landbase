@@ -22,6 +22,7 @@ export type HandoverMinutes = {
   id: number; minutesNo: string; itemId: number; handoverDate: string; handoverAreaM2: number | null; electricMeterReading: number | null;
   waterMeterReading: number | null; keysCount: number | null; accessCardsCount: number | null; customerOpinion: string | null;
   developerOpinion: string | null; developerSignerUserId: number; signingAuthorityId: number | null; signatureMethod: string; signedDocumentId: number;
+  outstandingDefectIdsJson: string | null; remediationCommitment: string | null;
   status: 'SIGNED' | 'VOIDED'; voidReason: string | null; voidedBy: number | null; voidedAt: string | null; createdBy: number | null; createdAt: string;
 };
 export type HandoverItem = {
@@ -32,14 +33,32 @@ export type HandoverItem = {
   inspectionStartedAt: string | null; inspectionNote: string | null; actualHandoverAt: string | null; completedBy: number | null;
   reasonCode: string | null; reason: string | null; postponedUntil: string | null; createdBy: number | null; createdAt: string; rowVersion: string;
   latestCheck: EligibilityCheck | null; checks: EligibilityCheck[]; minutes: HandoverMinutes[];
+  inspections: InspectionSummary[]; defects: DefectSummary[];
   history: { fromStatus: string; toStatus: string; reason: string | null; sourceType: string | null; sourceId: number | null; createdAt: string }[];
 };
+export type InspectionSummary = {
+  id: number; inspectionNo: string; inspectionKind: string; status: string; outcome: string | null; startedAt: string; completedAt: string | null;
+  inspectorUserId: number;
+};
+export type DefectSummary = {
+  id: number; defectNo: string; categoryCode: string; severity: string; blocksHandover: boolean; status: string; description: string;
+  dueDate: string | null; responsibleUserId: number | null;
+};
+export type Defect = DefectSummary & {
+  propertyId: number; itemId: number | null; lastFixedBy: number | null; createdBy: number | null; isOverdue: boolean; rowVersion: string;
+  locationArea: string | null; closeNote: string | null;
+  actions: { seqNo: number; actionType: string; fromStatus: string | null; toStatus: string; note: string | null; performedBy: number; createdAt: string }[];
+  photos: { id: number; documentId: number; phase: string; createdAt: string }[];
+};
+export type DefectCategory = { id: number; categoryCode: string; categoryName: string; defaultSeverity: string; slaDays: number | null; isActive: boolean };
+export const SEVERITIES = ['MINOR', 'MAJOR', 'CRITICAL'] as const;
+export const OPEN_DEFECT = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'AWAITING_VERIFICATION', 'DONE', 'FAILED_VERIFICATION', 'ON_HOLD'];
 export type Requirement = { code: string; group: string; mode: 'AUTO' | 'MANUAL'; name: string; description: string };
 export type ProjectOption = { id: number; projectCode: string; projectName: string };
 
 export const PLAN_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
 export const ITEM_STATUSES = [
-  'PENDING_ELIGIBILITY', 'NOT_ELIGIBLE', 'ELIGIBLE', 'AWAITING_REGISTRATION', 'SCHEDULED', 'NOTIFIED', 'INSPECTING', 'MINUTES_DRAFTING', 'HANDED_OVER',
+  'PENDING_ELIGIBILITY', 'NOT_ELIGIBLE', 'ELIGIBLE', 'AWAITING_REGISTRATION', 'SCHEDULED', 'NOTIFIED', 'INSPECTING', 'MINUTES_DRAFTING', 'HANDED_OVER_WITH_DEFECTS', 'HANDED_OVER',
   'REFUSED', 'POSTPONED', 'APPOINTMENT_CANCELLED',
 ] as const;
 export const NOTICE_CHANNELS = ['PAPER', 'EMAIL', 'SMS', 'ZALO', 'PORTAL'] as const;
@@ -109,10 +128,28 @@ export type ItemStep =
   | { kind: 'minutes'; body: MinutesInput };
 export type MinutesInput = {
   handoverDate: string; handoverAreaM2?: number; electricMeterReading?: number; waterMeterReading?: number; keysCount?: number;
-  accessCardsCount?: number; customerOpinion?: string; developerOpinion?: string; developerSignerUserId: number; signedDocumentId: number;
+  accessCardsCount?: number; customerOpinion?: string; remediationCommitment?: string; developerOpinion?: string; developerSignerUserId: number; signedDocumentId: number;
 };
 export const useItemStep = () =>
   useHdoMutation((v: { id: number; rowVersion: string; step: ItemStep }) =>
     http.post<HandoverItem>(`/hdo/items/${v.id}/${v.step.kind}`, { ...v.step.body, rowVersion: v.rowVersion }));
 export const useVoidMinutes = () =>
   useHdoMutation((v: { minutesId: number; reason: string }) => http.post<HandoverItem>(`/hdo/minutes/${v.minutesId}/void`, { reason: v.reason }));
+
+export function useDefect(id: number | null) {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'defect', le, id], enabled: id !== null,
+    queryFn: ({ signal }) => http.get<Defect>(`/hdo/defects/${id}`, undefined, signal) });
+}
+export function useDefectCategories() {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'categories', le], staleTime: 300_000,
+    queryFn: ({ signal }) => http.get<DefectCategory[]>('/hdo/defect-categories', { activeOnly: true }, signal) });
+}
+export type DefectCreate = { itemId: number; categoryCode: string; severity: string; description: string; blocksHandover: boolean; locationArea?: string;
+  photoDocumentIds: number[] };
+export const useCreateDefect = () => useHdoMutation((v: DefectCreate) => http.post<Defect>('/hdo/defects', v));
+export type DefectAction = 'assign' | 'start' | 'fix' | 'verify' | 'close' | 'hold' | 'resume' | 'cancel';
+export const useDefectAction = () =>
+  useHdoMutation((v: { id: number; action: DefectAction; body: { rowVersion: string; note?: string; responsibleUserId?: number; pass?: boolean;
+    photoDocumentIds?: number[] } }) => http.post<Defect>(`/hdo/defects/${v.id}/${v.action}`, v.body));

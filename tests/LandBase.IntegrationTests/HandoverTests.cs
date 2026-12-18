@@ -10,6 +10,9 @@ namespace LandBase.IntegrationTests;
 /// FAIL with the shortfall of the due installment under the approved rule, stale when the money moves before confirmation, PASS once paid;
 /// invitation, appointment, notice and inspection never hand the unit over, nor do signed minutes; completion by someone other than the
 /// recorder re-checks on the handover date (refused while money is missing) and moves the unit, the deal and the ON_HANDOVER installment.
+/// Sprint 16 (ADR-023) inside the same visit: a checklist inspection with the customer raises a blocking defect (no minutes until it is fixed,
+/// verified by someone other than the fixer, closed) and a cosmetic one that the customer accepts in the minutes – the unit is HANDED_OVER_WITH_DEFECTS
+/// until that defect is closed too; a defect recorded after the minutes requires new minutes.
 /// </summary>
 public sealed partial class SalesTests
 {
@@ -22,14 +25,19 @@ public sealed partial class SalesTests
         var t = a.T;
         var tx = a.TransactionId;
         var managerRole = await RoleAsync(t, "HANDOVER_TEAM", "prj.project.view", "sal.transaction.view", "doc.document.view", "doc.document.upload",
-            "hdo.plan.view", "hdo.plan.manage", "hdo.eligibility.prepare", "hdo.appointment.manage", "hdo.inspection.perform", "hdo.minutes.sign");
+            "hdo.plan.view", "hdo.plan.manage", "hdo.eligibility.prepare", "hdo.appointment.manage", "hdo.inspection.perform", "hdo.minutes.sign",
+            "hdo.defect.view", "hdo.defect.manage", "hdo.config.manage");
         var headRole = await RoleAsync(t, "HANDOVER_HEAD", "prj.project.view", "doc.document.view", "doc.document.upload", "hdo.plan.view",
-            "hdo.plan.approve", "hdo.eligibility.prepare", "hdo.eligibility.confirm", "hdo.minutes.sign", "hdo.handover.complete");
+            "hdo.plan.approve", "hdo.eligibility.prepare", "hdo.eligibility.confirm", "hdo.minutes.sign", "hdo.handover.complete", "hdo.defect.view",
+            "hdo.defect.manage", "hdo.defect.verify");
+        var techRole = await RoleAsync(t, "HANDOVER_TECH", "prj.project.view", "doc.document.view", "doc.document.upload", "hdo.defect.view",
+            "hdo.defect.manage", "hdo.defect.verify");
         await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = "HDOPLAN", workflowName = "HDOPLAN", documentType = "HANDOVER_PLAN",
             variant = "STANDARD", priority = 0,
             steps = new[] { new { stepNo = 1, stepName = "Duyệt", approvalMode = "ANY", approverType = "ROLE", approverRoleId = headRole } } }), Created);
         var hm = await UserWithRoleAsync(t, "hdoteam", managerRole);
         var head = await UserWithRoleAsync(t, "hdohead", headRole);
+        var tech = await UserWithRoleAsync(t, "hdotech", techRole);
         async Task<long> UserId(ApiUser u) => (await u.Get("/api/v1/auth/me")).Data.GetProperty("userId").GetInt64();
         async Task<long> Upload(ApiUser u, string title, string category) =>
             (await TenantScenario.Ok(u.Upload("/api/v1/doc/documents", $"{title}.pdf", DocumentTests.Pdf(title),
@@ -80,9 +88,9 @@ public sealed partial class SalesTests
         var check = noRule.Data.GetProperty("latestCheck");
         Assert.Equal(("INCOMPLETE", "DRAFT"), (check.GetProperty("outcome").GetString(), check.GetProperty("status").GetString()));
         var r0 = Results(noRule);
-        Assert.Equal(8, r0.Count);
+        Assert.Equal(9, r0.Count);
         Assert.Equal(("NOT_CHECKED", "NOT_CHECKED"), (r0["FIN_DUE_PAID"], r0["FIN_REQUIRED_ITEMS"]));
-        Assert.All(new[] { "CTR_VALID", "DEAL_ACTIVE", "TECH_CONSTRUCTION_DONE", "CUSTOMER_INFO", "TECH_INTERNAL_QC", "DOC_HANDOVER_PACKAGE" },
+        Assert.All(new[] { "CTR_VALID", "DEAL_ACTIVE", "TECH_CONSTRUCTION_DONE", "TECH_NO_BLOCKING_DEFECT", "CUSTOMER_INFO", "TECH_INTERNAL_QC", "DOC_HANDOVER_PACKAGE" },
             k => Assert.Equal("PASS", r0[k]));
         Assert.Equal("FORBIDDEN", (await hm.Post($"/api/v1/hdo/eligibility-checks/{CheckId(noRule)}/confirm")).ErrorCode);
         var incomplete = await TenantScenario.Ok(head.Post($"/api/v1/hdo/eligibility-checks/{CheckId(noRule)}/confirm"), Ok);
@@ -147,8 +155,92 @@ public sealed partial class SalesTests
         Assert.Equal(("NOTIFIED", true), (Status(notified), notified.Data.GetProperty("isActive").GetBoolean()));
         Assert.Equal("NOTIFIED", Of(await Unit(), "handover"));
         var inspecting = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/start-inspection", new { rowVersion = Rv(notified) }), Ok);
-        var drafting = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/finish-inspection", new { rowVersion = Rv(inspecting),
-            note = "Trầy nhẹ cửa ban công – khách đồng ý nhận" }), Ok);
+
+        // ------------------------------------------------------------------ checklist inspection with the customer (ADR-023)
+        await TenantScenario.Ok(hm.Post("/api/v1/hdo/defect-categories", new { categoryCode = "DIEN", categoryName = "Hệ thống điện", defaultSeverity = "MAJOR",
+            slaDays = 7 }), Created);
+        await TenantScenario.Ok(hm.Post("/api/v1/hdo/defect-categories", new { categoryCode = "HOAN_THIEN", categoryName = "Hoàn thiện" }), Created);
+        Assert.Equal("HDO_CATEGORY_EXISTS", (await hm.Post("/api/v1/hdo/defect-categories", new { categoryCode = "DIEN", categoryName = "x" })).ErrorCode);
+        var tpl = await TenantScenario.Ok(hm.Post("/api/v1/hdo/checklist-templates", new { templateCode = "KT_CANHO", templateName = "Kiểm tra căn hộ",
+            purpose = "SITE_INSPECTION", items = new object[]
+            {
+                new { areaCode = "PHONG_KHACH", itemCode = "CUA_BAN_CONG", itemName = "Cửa ban công", resultType = "PASS_FAIL", photoRequired = "ON_FAIL",
+                    defaultCategoryCode = "HOAN_THIEN" },
+                new { areaCode = "DIEN", itemCode = "DIEN_AP", itemName = "Điện áp ổ cắm", resultType = "NUMBER", unit = "V", minValue = 210, maxValue = 240,
+                    photoRequired = "NEVER", defaultCategoryCode = "DIEN" },
+                new { areaCode = "KHAC", itemCode = "GHI_CHU", itemName = "Ghi chú khác", resultType = "TEXT", photoRequired = "NEVER", isMandatory = false },
+            } }), Created);
+        Assert.Equal(("DRAFT", 1), (Status(tpl), tpl.Data.GetProperty("versionNo").GetInt32()));
+        Assert.Equal("VALIDATION_ERROR", (await hm.Post($"/api/v1/hdo/items/{itemId}/inspections", new { templateId = tpl.Id,
+            inspectionKind = "WITH_CUSTOMER" })).ErrorCode);   // a draft template is not used
+        var active = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/checklist-templates/{tpl.Id}/activate", new { rowVersion = Rv(tpl) }), Ok);
+        Assert.Equal("ACTIVE", Status(active));
+        Assert.Equal("HDO_TEMPLATE_NOT_DRAFT", (await hm.Put($"/api/v1/hdo/checklist-templates/{tpl.Id}", new { rowVersion = Rv(active),
+            templateName = "Sửa", items = Array.Empty<object>() })).ErrorCode);
+        long ItemOf(string code) => active.Data.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("itemCode").GetString() == code)
+            .GetProperty("id").GetInt64();
+        Assert.Equal("INVALID_TRANSITION", (await hm.Post($"/api/v1/hdo/items/{itemId}/inspections", new { templateId = tpl.Id,
+            inspectionKind = "INTERNAL_PRE_HANDOVER" })).ErrorCode);   // the internal check is before the visit
+        var insp = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/inspections", new { templateId = tpl.Id, inspectionKind = "WITH_CUSTOMER" }),
+            Created);
+        Assert.StartsWith("KTHT", insp.Data.GetProperty("inspectionNo").GetString());
+        Assert.Equal("HDO_INSPECTION_OPEN", (await hm.Post($"/api/v1/hdo/items/{itemId}/finish-inspection", new { rowVersion = Rv(inspecting) })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await hm.Put($"/api/v1/hdo/inspections/{insp.Id}/results", new { rowVersion = Rv(insp),
+            results = new[] { new { templateItemId = ItemOf("DIEN_AP"), result = "PASS", numericValue = 180m } } })).ErrorCode);   // out of range is a FAIL
+        Assert.Equal("VALIDATION_ERROR", (await hm.Put($"/api/v1/hdo/inspections/{insp.Id}/results", new { rowVersion = Rv(insp),
+            results = new[] { new { templateItemId = ItemOf("CUA_BAN_CONG"), result = "FAIL", note = "Trầy" } } })).ErrorCode);   // photo required on FAIL
+        var doorPhoto = await Upload(hm, "Anh cua ban cong", "HANDOVER");
+        var withResults = await TenantScenario.Ok(hm.Put($"/api/v1/hdo/inspections/{insp.Id}/results", new { rowVersion = Rv(insp), results = new object[]
+        {
+            new { templateItemId = ItemOf("CUA_BAN_CONG"), result = "FAIL", photoDocumentIds = new[] { doorPhoto },
+                defect = new { description = "Trầy nhẹ cánh cửa ban công", blocksHandover = false } },
+            new { templateItemId = ItemOf("DIEN_AP"), result = "FAIL", numericValue = 180m,
+                defect = new { severity = "CRITICAL", description = "Điện áp ổ cắm phòng ngủ thấp", blocksHandover = true } },
+        } }), Ok);
+        var results = withResults.Data.GetProperty("results").EnumerateArray().ToDictionary(x => x.GetProperty("itemCode").GetString()!);
+        var cosmetic = results["CUA_BAN_CONG"].GetProperty("defectId").GetInt64();
+        var blocking = results["DIEN_AP"].GetProperty("defectId").GetInt64();
+        Assert.Equal("HDO_RESULT_HAS_DEFECT", (await hm.Put($"/api/v1/hdo/inspections/{insp.Id}/results", new { rowVersion = Rv(withResults),
+            results = new[] { new { templateItemId = ItemOf("DIEN_AP"), result = "PASS", numericValue = 220m } } })).ErrorCode);
+        var inspected = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/inspections/{insp.Id}/complete", new { rowVersion = Rv(withResults) }), Ok);
+        Assert.Equal(("COMPLETED", "FAIL"), (Status(inspected), inspected.Data.GetProperty("outcome").GetString()));   // GHI_CHU is optional
+        var bd = await TenantScenario.Ok(hm.Get($"/api/v1/hdo/defects/{blocking}"), Ok);
+        Assert.Equal(("NEW", "DIEN", true, BusinessToday.AddDays(7).ToString("yyyy-MM-dd")), (Status(bd), bd.Data.GetProperty("categoryCode").GetString(),
+            bd.Data.GetProperty("blocksHandover").GetBoolean(), bd.Data.GetProperty("dueDate").GetString()));
+        Assert.Equal(("HANDOVER_INSPECTION", "HOAN_THIEN"), ((await TenantScenario.Ok(hm.Get($"/api/v1/hdo/defects/{cosmetic}"), Ok)).Data.GetProperty("source")
+            .GetString(), (await TenantScenario.Ok(hm.Get($"/api/v1/hdo/defects/{cosmetic}"), Ok)).Data.GetProperty("categoryCode").GetString()));
+        Assert.Equal(2, (await TenantScenario.Ok(a.Pm.Get($"/api/v1/prop/properties/{a.PropertyId}"), Ok)).Data.GetProperty("openDefectCount").GetInt32());
+
+        // a blocking defect: no minutes – fixed by the technician (photo "after"), verified by someone else, closed on the customer's word
+        var current = await TenantScenario.Ok(hm.Get($"/api/v1/hdo/items/{itemId}"), Ok);
+        Assert.Equal("HDO_BLOCKING_DEFECTS", (await hm.Post($"/api/v1/hdo/items/{itemId}/finish-inspection", new { rowVersion = Rv(current) })).ErrorCode);
+        var techId = await UserId(tech);
+        async Task<ApiUser.Result> Step(ApiUser u, long defect, string action, object extra)
+        {
+            var d = await TenantScenario.Ok(u.Get($"/api/v1/hdo/defects/{defect}"), Ok);
+            var body = JsonSerializer.SerializeToElement(extra).EnumerateObject().ToDictionary(x => x.Name, x => (object?)x.Value);
+            body["rowVersion"] = Rv(d);
+            return await u.Post($"/api/v1/hdo/defects/{defect}/{action}", body);
+        }
+        await TenantScenario.Ok(Step(hm, blocking, "assign", new { responsibleUserId = await UserId(head) }), Ok);
+        await TenantScenario.Ok(Step(head, blocking, "start", new { }), Ok);
+        Assert.Equal("VALIDATION_ERROR", (await Step(head, blocking, "fix", new { note = "Đã thay dây" })).ErrorCode);   // photos "after" required
+        var after = await Upload(head, "Anh sau sua dien", "HANDOVER");
+        await TenantScenario.Ok(Step(head, blocking, "fix", new { note = "Thay aptomat, đo lại 225V", photoDocumentIds = new[] { after } }), Ok);
+        Assert.Equal("SOD_VIOLATION", (await Step(head, blocking, "verify", new { pass = true })).ErrorCode);   // the fixer never verifies
+        Assert.Equal("FORBIDDEN", (await Step(hm, blocking, "verify", new { pass = true })).ErrorCode);
+        Assert.Equal("FAILED_VERIFICATION", Status(await TenantScenario.Ok(Step(tech, blocking, "verify", new { pass = false, note = "Còn sụt áp" }), Ok)));
+        await TenantScenario.Ok(Step(head, blocking, "start", new { }), Ok);
+        await TenantScenario.Ok(Step(head, blocking, "fix", new { note = "Đi lại dây", photoDocumentIds = new[] { after } }), Ok);
+        Assert.Equal("DONE", Status(await TenantScenario.Ok(Step(tech, blocking, "verify", new { pass = true }), Ok)));
+        var closedBlocking = await TenantScenario.Ok(Step(tech, blocking, "close", new { note = "Khách đo lại và xác nhận" }), Ok);
+        Assert.Equal("CLOSED", Status(closedBlocking));
+        Assert.Equal(["CREATE", "ASSIGN", "START", "FIX", "VERIFY_FAIL", "START", "FIX", "VERIFY_PASS", "CLOSE"], closedBlocking.Data.GetProperty("actions")
+            .EnumerateArray().Select(x => x.GetProperty("actionType").GetString()).ToList());
+        Assert.Equal(1, (await TenantScenario.Ok(a.Pm.Get($"/api/v1/prop/properties/{a.PropertyId}"), Ok)).Data.GetProperty("openDefectCount").GetInt32());
+        current = await TenantScenario.Ok(hm.Get($"/api/v1/hdo/items/{itemId}"), Ok);
+        var drafting = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/finish-inspection", new { rowVersion = Rv(current),
+            note = "Trầy nhẹ cửa ban công – khách đồng ý nhận, CĐT khắc phục sau" }), Ok);
         Assert.Equal("MINUTES_DRAFTING", Status(drafting));
         Assert.Equal("STEP_UP_REQUIRED", (await hm.Post($"/api/v1/hdo/items/{itemId}/minutes", new { rowVersion = Rv(drafting) })).ErrorCode);
         Assert.Equal("HDO_MINUTES_REQUIRED", (await head.Post($"/api/v1/hdo/items/{itemId}/complete", new { rowVersion = Rv(drafting) })).ErrorCode);
@@ -158,13 +250,17 @@ public sealed partial class SalesTests
         var scan = await Upload(hm, "Bien ban ban giao A-1201 da ky", "HANDOVER");
         var director = await UserId(a.Director);
         object Minutes(ApiUser.Result r) => new { rowVersion = Rv(r), handoverDate = Today, handoverAreaM2 = 72.5m, electricMeterReading = 12m,
-            waterMeterReading = 3m, keysCount = 2, accessCardsCount = 2, customerOpinion = "Đồng ý nhận nhà", developerSignerUserId = director, signedDocumentId = scan };
+            waterMeterReading = 3m, keysCount = 2, accessCardsCount = 2, customerOpinion = "Đồng ý nhận nhà", developerSignerUserId = director, signedDocumentId = scan,
+            remediationCommitment = "Thay cánh cửa ban công trong 15 ngày" };
         Assert.Equal("HDO_SIGNER_NOT_AUTHORIZED", (await hm.Post($"/api/v1/hdo/items/{itemId}/minutes", Minutes(drafting))).ErrorCode);
         var authDoc = await Upload(a.SigAdmin1, "Giay uy quyen ky bien ban ban giao", "LEGAL");
         var sa = await TenantScenario.Ok(a.SigAdmin1.Post("/api/v1/core/signing-authorities", new { legalEntityId = t.LegalEntityId, userId = director,
             documentScope = "HANDOVER_MINUTES", authorizationDocNo = "UQ-BG-01/2026", documentId = authDoc, validFrom = Today }), Created);
         await TenantScenario.Ok(a.SigAdmin2.Post($"/api/v1/core/signing-authorities/{sa.Id}/approve"), Ok);
+        Assert.Equal("VALIDATION_ERROR", (await head.Post($"/api/v1/hdo/items/{itemId}/minutes", new { rowVersion = Rv(drafting), handoverDate = Today,
+            developerSignerUserId = director, signedDocumentId = scan })).ErrorCode);   // an open defect needs a remediation commitment
         var byHead = await TenantScenario.Ok(head.Post($"/api/v1/hdo/items/{itemId}/minutes", Minutes(drafting)), Ok);
+        Assert.Equal($"[{cosmetic}]", byHead.Data.GetProperty("minutes")[0].GetProperty("outstandingDefectIdsJson").GetString());
         var minutes = byHead.Data.GetProperty("minutes")[0];
         Assert.Equal(("SIGNED", "WET_SCANNED"), (minutes.GetProperty("status").GetString(), minutes.GetProperty("signatureMethod").GetString()));
         Assert.Equal(("MINUTES_DRAFTING", "MINUTES_DRAFTING"), (Status(byHead), Of(await Unit(), "handover")));   // signed minutes are not a handover
@@ -174,6 +270,13 @@ public sealed partial class SalesTests
             new { reason = "Ghi nhầm người lập biên bản" }), Ok);
         var recorded = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/minutes", Minutes(voided)), Ok);
         Assert.Equal(["SIGNED", "VOIDED"], recorded.Data.GetProperty("minutes").EnumerateArray().Select(x => x.GetProperty("status").GetString()).ToList());
+
+        // a defect recorded after the minutes: the customer has not signed for it – new minutes needed (here it was a mistake: cancelled by another person)
+        var late = await TenantScenario.Ok(hm.Post("/api/v1/hdo/defects", new { itemId, categoryCode = "HOAN_THIEN", description = "Ghi nhầm căn",
+            blocksHandover = false }), Created);
+        Assert.Equal("HDO_MINUTES_OUTDATED", (await head.Post($"/api/v1/hdo/items/{itemId}/complete", new { rowVersion = Rv(recorded) })).ErrorCode);
+        Assert.Equal("FORBIDDEN", (await Step(hm, late.Id, "cancel", new { note = "Ghi nhầm căn khác" })).ErrorCode);
+        Assert.Equal("CANCELLED", Status(await TenantScenario.Ok(Step(head, late.Id, "cancel", new { note = "Ghi nhầm căn khác" }), Ok)));
 
         // ------------------------------------------------------------------ completion re-checks on the handover date: missing money refuses it
         await TenantScenario.Ok(a.Controller.Post($"/api/v1/pay/allocations/{r3Manual}/reverse", new { reason = "Phiếu thu bị ngân hàng hoàn" }), Ok);
@@ -185,12 +288,31 @@ public sealed partial class SalesTests
         await TenantScenario.Ok(a.Collector.Post($"/api/v1/pay/receipts/{r3.Id}/allocations",
             new { lines = new[] { new { installmentId = a.DueInstallmentId, amount = a.DueAmount - 150_000_000m } }, note = "Ngân hàng ghi có lại" }), Ok);
         Assert.Equal("FORBIDDEN", (await hm.Post($"/api/v1/hdo/items/{itemId}/complete", new { rowVersion = Rv(recorded) })).ErrorCode);
-        var done = await TenantScenario.Ok(head.Post($"/api/v1/hdo/items/{itemId}/complete", new { rowVersion = Rv(recorded) }), Ok);
-        Assert.Equal(("HANDED_OVER", false), (Status(done), done.Data.GetProperty("isActive").GetBoolean()));
-        Assert.Equal(await UserId(head), done.Data.GetProperty("completedBy").GetInt64());
+        var withDefects = await TenantScenario.Ok(head.Post($"/api/v1/hdo/items/{itemId}/complete", new { rowVersion = Rv(recorded) }), Ok);
+        Assert.Equal(("HANDED_OVER_WITH_DEFECTS", true), (Status(withDefects), withDefects.Data.GetProperty("isActive").GetBoolean()));
+        Assert.Equal(await UserId(head), withDefects.Data.GetProperty("completedBy").GetInt64());
         unit = await Unit();
-        Assert.Equal(("HANDED_OVER", "HANDED_OVER", "NOT_STARTED", "CONTRACT_SIGNED"),
+        Assert.Equal(("HANDED_OVER_WITH_DEFECTS", "HANDED_OVER", "NOT_STARTED", "CONTRACT_SIGNED"),
             (Of(unit, "handover"), Of(unit, "occupancy"), Of(unit, "warranty"), Of(unit, "sales")));   // warranty is a later slice (BQ-55)
+        Assert.Equal("HDO_ITEM_CLOSED", (await hm.Post("/api/v1/hdo/defects", new { itemId, categoryCode = "DIEN", description = "Sau bàn giao" })).ErrorCode);
+        Assert.Equal("HDO_DEFECT_IN_MINUTES", (await Step(tech, cosmetic, "cancel", new { note = "Không sửa nữa" })).ErrorCode);
+
+        // the remaining defect is fixed and closed: the handover becomes HANDED_OVER, its date and completer unchanged
+        await TenantScenario.Ok(Step(hm, cosmetic, "assign", new { responsibleUserId = techId }), Ok);
+        await TenantScenario.Ok(Step(tech, cosmetic, "start", new { }), Ok);
+        await TenantScenario.Ok(Step(tech, cosmetic, "fix", new { note = "Thay cánh cửa", photoDocumentIds = new[] { after } }), Ok);
+        await TenantScenario.Ok(Step(head, cosmetic, "verify", new { pass = true }), Ok);
+        Assert.Equal("HANDED_OVER_WITH_DEFECTS", Status(await TenantScenario.Ok(hm.Get($"/api/v1/hdo/items/{itemId}"), Ok)));   // DONE is not closed yet
+        await TenantScenario.Ok(Step(head, cosmetic, "close", new { note = "Khách ký xác nhận đã khắc phục" }), Ok);
+        var done = await TenantScenario.Ok(hm.Get($"/api/v1/hdo/items/{itemId}"), Ok);
+        Assert.Equal(("HANDED_OVER", false), (Status(done), done.Data.GetProperty("isActive").GetBoolean()));
+        Assert.Equal((withDefects.Data.GetProperty("actualHandoverAt").GetString(), await UserId(head)),
+            (done.Data.GetProperty("actualHandoverAt").GetString(), done.Data.GetProperty("completedBy").GetInt64()));
+        unit = await Unit();
+        Assert.Equal(("HANDED_OVER", "HANDED_OVER"), (Of(unit, "handover"), Of(unit, "occupancy")));
+        Assert.Equal(0, (await TenantScenario.Ok(a.Pm.Get($"/api/v1/prop/properties/{a.PropertyId}"), Ok)).Data.GetProperty("openDefectCount").GetInt32());
+        Assert.Equal(3, done.Data.GetProperty("defects").GetArrayLength());
+        Assert.Equal(1, done.Data.GetProperty("inspections").GetArrayLength());
         Assert.Equal("HANDED_OVER", Status(await TenantScenario.Ok(a.Director.Get($"/api/v1/sal/transactions/{tx}"), Ok)));
         var onHandover = (await TenantScenario.Ok(a.Collector.Get($"/api/v1/col/schedules?transactionId={tx}"), Ok)).Data.EnumerateArray().First()
             .GetProperty("installments").EnumerateArray().Single(x => x.GetProperty("triggerType").GetString() == "ON_HANDOVER");
@@ -199,7 +321,7 @@ public sealed partial class SalesTests
             new { reason = "Hủy sau hoàn tất" })).ErrorCode);
         var history = done.Data.GetProperty("history").EnumerateArray().Select(x => x.GetProperty("toStatus").GetString()).ToList();
         Assert.Equal(["PENDING_ELIGIBILITY", "NOT_ELIGIBLE", "ELIGIBLE", "AWAITING_REGISTRATION", "SCHEDULED", "NOTIFIED", "INSPECTING", "MINUTES_DRAFTING",
-            "HANDED_OVER"], history);
+            "HANDED_OVER_WITH_DEFECTS", "HANDED_OVER"], history);
         var items = await TenantScenario.Ok(hm.Get($"/api/v1/hdo/items?planId={plan.Id}"), Ok);
         Assert.Equal(1, items.Data.GetProperty("total").GetInt64());
         Assert.Equal(1, (await TenantScenario.Ok(hm.Get($"/api/v1/hdo/plans/{plan.Id}"), Ok)).Data.GetProperty("handedOverCount").GetInt32());
@@ -222,6 +344,15 @@ public sealed partial class SalesTests
             await Throws(51115, "UPDATE hdo.HandoverMinutes SET Status = 'VOIDED', VoidReason = N'x', VoidedBy = 1 WHERE ItemId = @itemId AND Status = 'SIGNED'",
                 new { itemId });
             await Throws(51110, "UPDATE hdo.HandoverPlan SET Status = 'DRAFT' WHERE Id = @Id", new { plan.Id });
+            await Throws(230, "UPDATE hdo.Defect SET BlocksHandover = 0 WHERE Id = @blocking", new { blocking });
+            await Throws(51116, "UPDATE hdo.Defect SET Status = 'IN_PROGRESS' WHERE Id = @blocking", new { blocking });
+            await Throws(229, "UPDATE hdo.DefectAction SET Note = N'sửa' WHERE DefectId = @blocking", new { blocking });
+            await Throws(229, "DELETE FROM hdo.Photo WHERE EntityType = 'DEFECT' AND EntityId = @cosmetic", new { cosmetic });
+            await Throws(51117, "UPDATE hdo.InspectionResult SET Note = N'sửa' WHERE InspectionId = @Id", new { insp.Id });
+            await Throws(51117, "UPDATE hdo.Inspection SET Outcome = 'PASS' WHERE Id = @Id", new { insp.Id });
+            await Throws(51118, "UPDATE hdo.ChecklistTemplate SET TemplateName = N'sửa' WHERE Id = @Id", new { tpl.Id });
+            await Throws(51118, "UPDATE hdo.ChecklistTemplateItem SET ItemName = N'sửa' WHERE TemplateId = @Id", new { tpl.Id });
+            await Throws(230, "UPDATE prop.Property SET OpenDefectCount = 5 WHERE Id = @PropertyId", new { a.PropertyId });
         }
 
         await using var sys = new SqlConnection(db.SystemConnectionString);
@@ -229,7 +360,8 @@ public sealed partial class SalesTests
         await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
         var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @TenantId AND EventType LIKE 'Handover.%'",
             new { a.TenantId })).ToList();
-        Assert.Equal(["Handover.Completed", "Handover.EligibilityConfirmed", "Handover.EligibilityConfirmed"], events.Order().ToList());
+        Assert.Equal(["Handover.Completed", "Handover.DefectRecorded", "Handover.DefectRecorded", "Handover.DefectRecorded", "Handover.DefectsCleared",
+            "Handover.EligibilityConfirmed", "Handover.EligibilityConfirmed"], events.Order().ToList());
         var changes = (await sys.QueryAsync<string>("""
             SELECT JSON_VALUE(PayloadJson, '$.toStatus') FROM core.OutboxMessage WHERE TenantId = @TenantId AND EventType = 'Transaction.StatusChanged'
             """, new { a.TenantId })).ToList();

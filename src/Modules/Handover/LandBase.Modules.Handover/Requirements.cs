@@ -5,6 +5,7 @@ using LandBase.Modules.Handover.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Modules.Sales.Contracts;
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
 
 namespace LandBase.Modules.Handover;
 
@@ -26,6 +27,7 @@ public static class HandoverRequirements
     public const string FinRequired = "FIN_REQUIRED_ITEMS";
     public const string TechConstruction = "TECH_CONSTRUCTION_DONE";
     public const string TechInternalQc = "TECH_INTERNAL_QC";
+    public const string TechNoBlockingDefect = "TECH_NO_BLOCKING_DEFECT";
     public const string DocPackage = "DOC_HANDOVER_PACKAGE";
 
     public static readonly IReadOnlyList<RequirementDefinition> All =
@@ -40,6 +42,8 @@ public static class HandoverRequirements
         new(FinRequired, "FINANCIAL", "AUTO", "Đã thu đủ các khoản bắt buộc trước bàn giao",
             "Các loại khoản / đợt theo sự kiện mà quy tắc HDO_FINANCIAL_CONDITIONS yêu cầu thu đủ (ví dụ phí bảo trì, đợt khi bàn giao)."),
         new(TechConstruction, "TECHNICAL", "AUTO", "Căn đã nghiệm thu kỹ thuật", "Trạng thái thi công của căn là TECHNICALLY_ACCEPTED hoặc HANDOVER_READY."),
+        new(TechNoBlockingDefect, "TECHNICAL", "AUTO", "Không còn lỗi chặn bàn giao",
+            "Không có lỗi nào của căn được đánh dấu chặn bàn giao mà chưa đóng / hủy (ADR-023)."),
         new(TechInternalQc, "TECHNICAL", "MANUAL", "Kiểm tra nội bộ trước bàn giao đạt", "Biên bản kiểm tra nội bộ (QC) của căn – người lập ghi nhận kèm chứng từ."),
         new(DocPackage, "DOCUMENT", "MANUAL", "Bộ hồ sơ bàn giao đã chuẩn bị", "Hướng dẫn sử dụng, bản vẽ, danh mục trang thiết bị, chìa khóa / thẻ…"),
     ];
@@ -62,8 +66,8 @@ public static class HandoverRequirements
 }
 
 /// <summary>Computes the AUTO requirements of a handover item from the owning modules' read contracts (no AI, no direct writes).</summary>
-public sealed class RequirementEvaluator(IContractDirectory contracts, ISalesContracting sales, IPropertySalesDirectory properties,
-    ICollectionQuery collection, IBusinessRules rules)
+public sealed class RequirementEvaluator(IDbSession db, IContractDirectory contracts, ISalesContracting sales, IPropertySalesDirectory properties,
+    ICollectionQuery collection, IBusinessRules rules) : RepositoryBase(db)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -91,6 +95,14 @@ public sealed class RequirementEvaluator(IContractDirectory contracts, ISalesCon
         var techOk = unit?.ConstructionStatus is "TECHNICALLY_ACCEPTED" or "HANDOVER_READY";
         results.Add(Auto(HandoverRequirements.TechConstruction, techOk ? "PASS" : "FAIL",
             techOk ? "Căn đã nghiệm thu kỹ thuật." : $"Trạng thái thi công: {unit?.ConstructionStatus ?? "?"}.", new { unit?.ConstructionStatus }));
+
+        var blocking = (await QueryAsync<string>("""
+            SELECT DefectNo FROM hdo.Defect
+            WHERE PropertyId = @propertyId AND BlocksHandover = 1 AND Status NOT IN ('CLOSED', 'CANCELLED') AND IsDeleted = 0 ORDER BY Id;
+            """, new { propertyId })).ToList();
+        results.Add(Auto(HandoverRequirements.TechNoBlockingDefect, blocking.Count == 0 ? "PASS" : "FAIL",
+            blocking.Count == 0 ? "Không có lỗi chặn bàn giao đang mở." : $"Còn {blocking.Count} lỗi chặn bàn giao: {string.Join(", ", blocking)}.",
+            new { openBlockingDefects = blocking }));
 
         var rule = await rules.ResolveAsync(HandoverRules.FinancialConditions, new RuleScope(legalEntityId, projectId), checkDate, ct);
         var asOf = forcedAsOf ?? checkDate;

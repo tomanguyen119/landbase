@@ -105,6 +105,9 @@
 | BQ-117 | Đợt "thanh toán khi bàn giao" (ON_HANDOVER) đến hạn khi nào: đúng ngày bàn giao, hay sau N ngày, hay theo thông báo? Hiện: khi hoàn tất bàn giao, các đợt ON_HANDOVER còn mở chưa có hạn được gán hạn = ngày bàn giao (không tính lại đợt đã có hạn) | Ngày bàn giao | KTT, Pháp chế | Cao |
 | BQ-118 | Biên bản bàn giao ký điện tử (cùng BQ-62): khi nào chấp nhận, nhà cung cấp nào (BQ-40)? Hiện: chỉ `WET_SCANNED` – ký tay, tải bản scan; đại diện CĐT phải có thẩm quyền ký `HANDOVER_MINUTES` | Ký tay + scan | Pháp chế | Cao |
 | BQ-119 | Sau bàn giao: có cập nhật `ActualHandoverDate` / `HandoverAreaM2` của căn từ biên bản (ảnh hưởng chênh lệch diện tích – BQ-59) không; "bàn giao có tồn tại" (HANDED_OVER_WITH_DEFECTS, BQ-54) làm thế nào; bảo hành bắt đầu từ ngày nào (BQ-55)? Hiện: lát 1 chưa ghi hai cột này, chưa có lỗi tồn tại, chưa kích hoạt bảo hành – chỉ ghi số liệu trong biên bản và ảnh chụp dữ liệu | Chờ lát 2 bàn giao | KTT, Pháp chế, Ban QLDA | Cao |
+| BQ-120 | Đóng lỗi tồn tại cần khách xác nhận thế nào (ký biên bản nghiệm thu, OTP, cổng khách) và nếu khách không phản hồi sau N ngày có tự coi là chấp nhận không? Hiện: người có quyền nghiệm thu đóng với ghi chú/ảnh xác nhận; không có tự chấp nhận. | Lát 2 bàn giao | Ban QLDA, Pháp chế | Trung bình |
+| BQ-121 | Ai được hủy lỗi đã ghi nhận và khi nào (lỗi đã nằm trong biên bản bàn giao có tồn tại)? Hiện: người có quyền nghiệm thu, khác người ghi nhận, chỉ trước khi bắt đầu sửa; lỗi đã ghi vào biên bản không hủy được. | Lát 2 bàn giao | Ban QLDA | Thấp |
+| BQ-122 | Checklist kiểm tra bàn giao có cần duyệt trước khi kích hoạt (workflow) không, ai duyệt? Hiện: người có quyền `hdo.config.manage` kích hoạt bản nháp; phiên bản cũ tự ngưng. | Lát 2 bàn giao | Ban QLDA, QA | Thấp |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

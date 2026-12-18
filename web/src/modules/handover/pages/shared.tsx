@@ -15,6 +15,9 @@ const tone: Record<string, string> = {
   REFUSED: 'bg-danger-soft text-danger', POSTPONED: 'bg-surface-2 text-ink-muted', APPOINTMENT_CANCELLED: 'bg-surface-2 text-ink-muted',
   PASS: 'bg-success-soft text-success', FAIL: 'bg-danger-soft text-danger', INCOMPLETE: 'bg-warning-soft text-warning',
   NOT_CHECKED: 'bg-warning-soft text-warning', NOT_APPLICABLE: 'bg-surface-2 text-ink-muted', CONFIRMED: 'bg-success-soft text-success',
+  HANDED_OVER_WITH_DEFECTS: 'bg-warning-soft text-warning', NEW: 'bg-warning-soft text-warning', ASSIGNED: 'bg-info-soft text-info',
+  AWAITING_VERIFICATION: 'bg-warning-soft text-warning', DONE: 'bg-info-soft text-info', FAILED_VERIFICATION: 'bg-danger-soft text-danger',
+  ON_HOLD: 'bg-surface-2 text-ink-muted', CLOSED: 'bg-success-soft text-success', PASS_WITH_DEFECTS: 'bg-warning-soft text-warning',
   SUPERSEDED: 'bg-surface-2 text-ink-muted', SIGNED: 'bg-success-soft text-success', VOIDED: 'bg-surface-2 text-ink-muted',
 };
 

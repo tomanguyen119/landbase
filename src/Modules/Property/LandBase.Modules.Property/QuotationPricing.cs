@@ -17,7 +17,7 @@ namespace LandBase.Modules.Property;
 /// Pure reads – nothing is written; the caller stores the result and the rule versions used.
 /// </summary>
 internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects, IBusinessRules rules) : RepositoryBase(db), IQuotationPricing,
-    IPropertySalesDirectory
+    IPropertySalesDirectory, IPropertyCounters
 {
     public const string EngineVersion = "Q1.0";
 
@@ -141,6 +141,12 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         return (await QueryAsync<(long Id, string PropertyCode)>("SELECT Id, PropertyCode FROM prop.Property WHERE Id IN @ids;", new { ids }))
             .ToDictionary(x => x.Id, x => x.PropertyCode);
     }
+
+    public Task<int> AdjustOpenDefectsAsync(long propertyId, int delta, CancellationToken ct = default) =>
+        ScalarAsync<int>("""
+            DECLARE @u bigint = TRY_CAST(SESSION_CONTEXT(N'UserId') AS bigint);
+            EXEC prop.usp_AdjustOpenDefectCount @PropertyId = @propertyId, @Delta = @delta, @UserId = @u;
+            """, new { propertyId, delta });
 
     public Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default) =>
         FirstAsync<PropertyStatusSnapshot>("""

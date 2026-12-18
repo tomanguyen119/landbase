@@ -137,6 +137,7 @@ public static class PropertyStatusRules
             new(D.Handover, "ELIGIBLE", "POSTPONED", K.Command, Hdo, RequiresReason: true),
             new(D.Handover, "SCHEDULED", "POSTPONED", K.Command, Hdo, RequiresReason: true),
             new(D.Handover, "NOTIFIED", "POSTPONED", K.Command, Hdo, RequiresReason: true),
+            new(D.Handover, "INSPECTING", "POSTPONED", K.Command, Hdo, RequiresReason: true),
             new(D.Handover, "POSTPONED", "PENDING_ELIGIBILITY", K.Command, Hdo),
             // LEGAL: certificate dossier events of M05.
             new(D.Legal, "DOSSIER_INCOMPLETE", "DOSSIER_IN_PROGRESS", K.Event, ["lgl"]),

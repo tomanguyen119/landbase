@@ -499,3 +499,23 @@ chưa dùng.
 và chênh lệch diện tích (BQ-59, BQ-119), ký điện tử (BQ-62/118), cổng khách/nhà thầu, dashboard, AI `HANDOVER`, ghi nhận doanh thu (E5).
 **Hệ quả.** Một căn chỉ "đã bàn giao" khi có lệnh hoàn tất của người có quyền, sau kiểm tra 4 mắt theo quy tắc tài chính đã duyệt và biên
 bản đã ký – CSDL chặn cả khi gọi sai từ ứng dụng. Đảo ngược được: bảng mới, trigger `CREATE OR ALTER`, thay đổi ở module khác chỉ thêm hàm.
+
+## ADR-023 – M21 bàn giao lát 2: checklist kiểm tra theo phiên bản, lỗi tồn tại (punch list) 4 mắt có ảnh, bàn giao có tồn tại (Phase 3 sprint 16)
+**Bối cảnh.** Lát 1 (ADR-022) chỉ có "kiểm tra hiện trạng" dạng ghi chú; không có cách ghi lỗi, theo dõi khắc phục hay bàn giao khi còn lỗi
+nhẹ. Khảo sát CSDL trước khi tạo bảng: chưa có bảng Defect / Inspection / Checklist / Photo nào ở mọi schema → không trùng.
+**Quyết định.**
+- Bảng mới schema `hdo` (V115): `DefectCategory`, `ChecklistTemplate` (+`Item`; mã + phiên bản, một bản ACTIVE mỗi mã, chỉ sửa khi DRAFT),
+  `Inspection` (INTERNAL_PRE_HANDOVER / WITH_CUSTOMER, một phiên IN_PROGRESS mỗi lần bàn giao) + `InspectionResult`, `Defect`, `DefectAction`
+  (nhật ký, chỉ thêm), `Photo` (BEFORE / AFTER / EVIDENCE, chỉ thêm). Không xóa (DENY DELETE), cột bất biến bị DENY UPDATE theo cột.
+- Vòng đời lỗi NEW → ASSIGNED → IN_PROGRESS → AWAITING_VERIFICATION → DONE → CLOSED (+ FAILED_VERIFICATION, ON_HOLD, CANCELLED), trigger 51116.
+  Báo đã sửa bắt buộc ảnh AFTER; nghiệm thu bởi người **khác** người sửa cuối (CHECK + dịch vụ, quyền `hdo.defect.verify` HumanOnly); đóng
+  cần ghi chú/ảnh xác nhận; hủy bởi người khác người ghi nhận. Hạng mục, mức độ, "chặn bàn giao" cố định khi ghi nhận.
+- Lỗi chặn bàn giao (`BlocksHandover`) làm điều kiện AUTO mới `TECH_NO_BLOCKING_DEFECT` FAIL và chặn kết thúc kiểm tra / lập biên bản (51119).
+- Còn lỗi không chặn: biên bản chụp danh sách lỗi mở (`OutstandingDefectIdsJson`) và **bắt buộc** cam kết khắc phục; lệnh hoàn tất (vẫn
+  riêng, vẫn 4 mắt) đưa lần bàn giao sang `HANDED_OVER_WITH_DEFECTS` – coi là đã bàn giao cho căn/giao dịch theo giả định BQ-54. Khi lỗi cuối
+  đóng, hệ thống chuyển sang `HANDED_OVER` (sự kiện `Handover.DefectsCleared`). Lỗi mới phát sinh sau biên bản → `HDO_MINUTES_OUTDATED`.
+- Đếm `prop.Property.OpenDefectCount` qua thủ tục `prop.usp_AdjustOpenDefectCount` (contract `IPropertyCounters`), không ghi chéo module.
+**Chưa làm.** Chi phí sửa chữa (BQ-61), bảo hành / lỗi sau bàn giao (BQ-55), cổng nhà thầu / khách, hết hạn xác nhận của khách (BQ-120),
+duyệt checklist (BQ-122), AI phân loại ảnh lỗi (chỉ gợi ý, chưa bật).
+**Hệ quả.** Không bàn giao khi còn lỗi chặn; bàn giao có tồn tại luôn kèm danh sách và cam kết đã ký. Đảo ngược được: bảng mới, trigger
+`CREATE OR ALTER`, thủ tục mới; không đổi dữ liệu hiện có.

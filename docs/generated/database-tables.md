@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 92 bảng · 479 khóa ngoại · 330 unique/index · 420 CHECK · 85 bảng có RLS
+**Tổng quan:** 100 bảng · 523 khóa ngoại · 360 unique/index · 454 CHECK · 93 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2229,7 +2229,7 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 
 **Unique:** (ContractId, RunNo, CheckCode)
 
-## `hdo` – Bàn giao (lát cắt 1): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
+## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 
 ### `hdo.HandoverPlan` <sub>biz</sub>
 Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PLAN (người lập ≠ người duyệt). RLS: tenant + pháp nhân.
@@ -2399,6 +2399,8 @@ Biên bản bàn giao đã ký (lát 1: ký tay + bản scan). Đại diện CĐ
 | SignatureMethod | nvarchar(30) |  | 'WET_SCANNED' | WET_SCANNED |
 | SignedDocumentId | bigint |  |  | → `doc.Document` |
 | DataSnapshotJson | nvarchar(max) |  |  | JSON |
+| OutstandingDefectIdsJson | nvarchar(max) | ✓ |  | JSON |
+| RemediationCommitment | nvarchar(4000) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'SIGNED' | SIGNED · VOIDED |
 | VoidReason | nvarchar(1000) | ✓ |  |  |
 | VoidedBy | bigint | ✓ |  |  |
@@ -2412,7 +2414,218 @@ Biên bản bàn giao đã ký (lát 1: ký tay + bản scan). Đại diện CĐ
 
 **Unique:** (TenantId, MinutesNo); (ItemId) WHERE Status = 'SIGNED' AND IsDeleted = 0
 
-**Check:** `HandoverAreaM2 IS NULL OR HandoverAreaM2 > 0`; `KeysCount IS NULL OR KeysCount >= 0`; `AccessCardsCount IS NULL OR AccessCardsCount >= 0`; `Status <> 'VOIDED' OR (VoidReason IS NOT NULL AND VoidedBy IS NOT NULL)`
+**Check:** `HandoverAreaM2 IS NULL OR HandoverAreaM2 > 0`; `KeysCount IS NULL OR KeysCount >= 0`; `AccessCardsCount IS NULL OR AccessCardsCount >= 0`; `Status <> 'VOIDED' OR (VoidReason IS NOT NULL AND VoidedBy IS NOT NULL)`; `OutstandingDefectIdsJson IS NULL OR OutstandingDefectIdsJson = '[]' OR RemediationCommitment IS NOT NULL`
+
+### `hdo.DefectCategory` <sub>ten</sub>
+Danh mục loại lỗi (Điện, Nước, Hoàn thiện, Cửa…) – mức độ và hạn xử lý mặc định; tenant tự khai báo (lát 2, ADR-023). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CategoryCode | nvarchar(50) |  |  |  |
+| CategoryName | nvarchar(255) |  |  |  |
+| ParentCode | nvarchar(50) | ✓ |  |  |
+| DefaultSeverity | nvarchar(30) |  | 'MINOR' | MINOR · MAJOR · CRITICAL |
+| SlaDays | smallint | ✓ |  |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, CategoryCode)
+
+**Check:** `SlaDays IS NULL OR SlaDays BETWEEN 1 AND 365`; `ParentCode IS NULL OR ParentCode <> CategoryCode`
+
+### `hdo.ChecklistTemplate` <sub>ten</sub>
+Mẫu checklist kiểm tra hiện trạng (mã + phiên bản). DRAFT sửa được; ACTIVE bất biến (sửa = phiên bản mới); tối đa một phiên bản ACTIVE mỗi mã. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TemplateCode | nvarchar(50) |  |  |  |
+| VersionNo | int |  |  |  |
+| TemplateName | nvarchar(255) |  |  |  |
+| Purpose | nvarchar(30) |  |  | SITE_INSPECTION · PRE_HANDOVER_INTERNAL |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · ACTIVE · RETIRED |
+| ActivatedBy | bigint | ✓ |  | → `core.AppUser` |
+| ActivatedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, TemplateCode, VersionNo); (TenantId, TemplateCode) WHERE Status = 'ACTIVE' AND IsDeleted = 0
+
+**Check:** `VersionNo >= 1`; `Status = 'DRAFT' OR (ActivatedBy IS NOT NULL AND ActivatedAt IS NOT NULL)`
+
+### `hdo.ChecklistTemplateItem` <sub>line</sub>
+Một hạng mục kiểm tra của mẫu: tiêu chí, kiểu kết quả, ngưỡng, yêu cầu ảnh. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TemplateId | bigint |  |  | → `hdo.ChecklistTemplate` |
+| SeqNo | smallint |  |  |  |
+| AreaCode | nvarchar(50) |  |  |  |
+| ItemCode | nvarchar(50) |  |  |  |
+| ItemName | nvarchar(255) |  |  |  |
+| Criteria | nvarchar(2000) | ✓ |  |  |
+| ResultType | nvarchar(30) |  | 'PASS_FAIL' | PASS_FAIL · NUMBER · TEXT |
+| Unit | nvarchar(20) | ✓ |  |  |
+| MinValue | decimal(19,6) | ✓ |  |  |
+| MaxValue | decimal(19,6) | ✓ |  |  |
+| PhotoRequired | nvarchar(30) |  | 'ON_FAIL' | NEVER · ON_FAIL · ALWAYS |
+| DefaultCategoryCode | nvarchar(50) | ✓ |  |  |
+| IsMandatory | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TemplateId, SeqNo); (TemplateId, ItemCode)
+
+**Check:** `SeqNo >= 1`; `ResultType = 'NUMBER' OR (MinValue IS NULL AND MaxValue IS NULL)`; `MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue`
+
+### `hdo.Inspection` <sub>biz</sub>
+Một lần kiểm tra hiện trạng theo mẫu checklist (nội bộ trước bàn giao hoặc cùng khách). COMPLETED/CANCELLED bất biến. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| InspectionNo | nvarchar(50) |  |  |  |
+| ItemId | bigint |  |  | → `hdo.HandoverItem` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| TemplateId | bigint |  |  | → `hdo.ChecklistTemplate` |
+| InspectionKind | nvarchar(30) |  |  | INTERNAL_PRE_HANDOVER · WITH_CUSTOMER |
+| InspectorUserId | bigint |  |  | → `core.AppUser` |
+| CustomerPresent | bit |  | 0 |  |
+| StartedAt | datetime2(3) |  |  |  |
+| CompletedAt | datetime2(3) | ✓ |  |  |
+| Outcome | nvarchar(30) | ✓ |  | PASS · PASS_WITH_DEFECTS · FAIL |
+| Status | nvarchar(30) |  | 'IN_PROGRESS' | IN_PROGRESS · COMPLETED · CANCELLED |
+| Note | nvarchar(2000) | ✓ |  |  |
+| CancelReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, InspectionNo); (ItemId) WHERE Status = 'IN_PROGRESS' AND IsDeleted = 0
+
+**Check:** `Status <> 'COMPLETED' OR (CompletedAt IS NOT NULL AND Outcome IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `InspectionKind <> 'WITH_CUSTOMER' OR CustomerPresent = 1`
+
+### `hdo.InspectionResult` <sub>line</sub>
+Kết quả một hạng mục của lần kiểm tra; người kiểm tra và thời điểm do máy chủ ghi; chỉ sửa khi lần kiểm tra đang diễn ra. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| InspectionId | bigint |  |  | → `hdo.Inspection` |
+| TemplateItemId | bigint |  |  | → `hdo.ChecklistTemplateItem` |
+| Result | nvarchar(30) |  |  | PASS · FAIL · NOT_CHECKED · NOT_APPLICABLE |
+| NumericValue | decimal(19,6) | ✓ |  |  |
+| TextValue | nvarchar(1000) | ✓ |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| CheckedBy | bigint |  |  | → `core.AppUser` |
+| CheckedAt | datetime2(3) |  |  |  |
+| DefectId | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (InspectionId, TemplateItemId)
+
+**Check:** `Result <> 'FAIL' OR Note IS NOT NULL OR DefectId IS NOT NULL`; `Result <> 'NOT_APPLICABLE' OR Note IS NOT NULL`
+
+### `hdo.Defect` <sub>biz</sub>
+Lỗi / tồn tại phát hiện khi kiểm tra (punch list). BlocksHandover = 1 chặn lập biên bản và hoàn tất. Người nghiệm thu ≠ người sửa cuối. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| DefectNo | nvarchar(50) |  |  |  |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| ItemId | bigint | ✓ |  | → `hdo.HandoverItem` |
+| Source | nvarchar(30) |  |  | INTERNAL_INSPECTION · HANDOVER_INSPECTION · OTHER |
+| InspectionId | bigint | ✓ |  | → `hdo.Inspection` |
+| InspectionResultId | bigint | ✓ |  | → `hdo.InspectionResult` |
+| LocationArea | nvarchar(50) | ✓ |  |  |
+| LocationDetail | nvarchar(255) | ✓ |  |  |
+| CategoryCode | nvarchar(50) |  |  |  |
+| Description | nvarchar(2000) |  |  |  |
+| Severity | nvarchar(30) |  |  | MINOR · MAJOR · CRITICAL |
+| BlocksHandover | bit |  | 0 |  |
+| ResponsibleUserId | bigint | ✓ |  | → `core.AppUser` |
+| DueDate | date | ✓ |  |  |
+| Status | nvarchar(30) |  | 'NEW' | NEW · ASSIGNED · IN_PROGRESS · AWAITING_VERIFICATION · DONE · FAILED_VERIFICATION · ON_HOLD · CLOSED · CANCELLED |
+| LastFixedBy | bigint | ✓ |  | → `core.AppUser` |
+| VerifiedBy | bigint | ✓ |  | → `core.AppUser` |
+| VerifiedAt | datetime2(3) | ✓ |  |  |
+| ClosedAt | datetime2(3) | ✓ |  |  |
+| CloseNote | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, DefectNo)
+
+**Check:** `VerifiedBy IS NULL OR LastFixedBy IS NULL OR VerifiedBy <> LastFixedBy`; `Status NOT IN ('ASSIGNED','IN_PROGRESS','AWAITING_VERIFICATION','DONE','FAILED_VERIFICATION') OR ResponsibleUserId IS NOT NULL`; `Status NOT IN ('AWAITING_VERIFICATION','DONE') OR LastFixedBy IS NOT NULL`; `Status <> 'DONE' OR (VerifiedBy IS NOT NULL AND VerifiedAt IS NOT NULL)`; `Status NOT IN ('CLOSED','CANCELLED') OR (ClosedAt IS NOT NULL AND CloseNote IS NOT NULL)`
+
+### `hdo.DefectAction` <sub>log</sub>
+Nhật ký xử lý lỗi (phân công, bắt đầu, sửa, nghiệm thu, đóng…) – chỉ ghi thêm. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DefectId | bigint |  |  | → `hdo.Defect` |
+| SeqNo | smallint |  |  |  |
+| ActionType | nvarchar(30) |  |  | CREATE · ASSIGN · START · FIX · VERIFY_PASS · VERIFY_FAIL · HOLD · RESUME · CLOSE · CANCEL |
+| FromStatus | nvarchar(50) | ✓ |  |  |
+| ToStatus | nvarchar(50) |  |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| PerformedBy | bigint |  |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (DefectId, SeqNo)
+
+### `hdo.Photo` <sub>log</sub>
+Ảnh hiện trường gắn với kết quả kiểm tra, lỗi hoặc bước xử lý lỗi (tệp ở doc, bất biến) – chỉ ghi thêm. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| EntityType | nvarchar(30) |  |  | INSPECTION_RESULT · DEFECT · DEFECT_ACTION |
+| EntityId | bigint |  |  |  |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| Phase | nvarchar(30) |  |  | BEFORE · AFTER · EVIDENCE |
+| Caption | nvarchar(500) | ✓ |  |  |
+| CreatedBy | bigint |  |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ## `pay` – Tiền vào (lát cắt 1): phiếu thu lập – xác nhận hai người; số đã phân bổ chỉ đổi qua thủ tục CSDL (đợt E3)
 

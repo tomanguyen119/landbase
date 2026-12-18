@@ -89,6 +89,7 @@ public static class PropertyModule
         services.AddScoped<QuotationPricing>();
         services.AddScoped<IQuotationPricing>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IPropertySalesDirectory>(sp => sp.GetRequiredService<QuotationPricing>());
+        services.AddScoped<IPropertyCounters>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IContractScheduling, ContractScheduling>();
         return services;
     }

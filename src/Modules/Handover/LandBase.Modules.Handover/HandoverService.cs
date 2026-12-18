@@ -22,7 +22,7 @@ public sealed record NoticeRequest(string? RowVersion, string? Channel, DateTime
 public sealed record InspectionRequest(string? RowVersion, string? Note);
 public sealed record MinutesRequest(string? RowVersion, DateOnly? HandoverDate, decimal? HandoverAreaM2, decimal? ElectricMeterReading,
     decimal? WaterMeterReading, short? KeysCount, short? AccessCardsCount, string? CustomerOpinion, string? DeveloperOpinion, long? DeveloperSignerUserId,
-    long? SignedDocumentId);
+    long? SignedDocumentId, string? RemediationCommitment = null);
 public sealed record VoidMinutesRequest(string? Reason);
 
 public sealed record CheckResultDto(string RequirementCode, string GroupCode, string EvaluationMode, string Result, string? Message, string? EvidenceJson,
@@ -32,15 +32,23 @@ public sealed record EligibilityCheckDto(long Id, long ItemId, int CheckNo, Date
     IReadOnlyList<CheckResultDto> Results);
 public sealed record MinutesDto(long Id, string MinutesNo, long ItemId, DateOnly HandoverDate, decimal? HandoverAreaM2, decimal? ElectricMeterReading,
     decimal? WaterMeterReading, short? KeysCount, short? AccessCardsCount, string? CustomerOpinion, string? DeveloperOpinion, long DeveloperSignerUserId,
-    long? SigningAuthorityId, string SignatureMethod, long SignedDocumentId, string Status, string? VoidReason, long? VoidedBy, DateTime? VoidedAt,
-    long? CreatedBy, DateTime CreatedAt);
+    long? SigningAuthorityId, string SignatureMethod, long SignedDocumentId, string? OutstandingDefectIdsJson, string? RemediationCommitment, string Status,
+    string? VoidReason, long? VoidedBy, DateTime? VoidedAt, long? CreatedBy, DateTime CreatedAt);
+public sealed record InspectionSummaryDto(long Id, string InspectionNo, string InspectionKind, string Status, string? Outcome, DateTime StartedAt,
+    DateTime? CompletedAt, long InspectorUserId);
+public sealed record DefectSummaryDto(long Id, string DefectNo, string CategoryCode, string Severity, bool BlocksHandover, string Status,
+    string Description, DateOnly? DueDate, long? ResponsibleUserId);
 public sealed record ItemHistoryDto(string FromStatus, string ToStatus, string? Reason, string? SourceType, long? SourceId, DateTime CreatedAt);
 public sealed record HandoverItemDto(long Id, long PlanId, string PlanNo, long LegalEntityId, long ProjectId, long PropertyId, string? PropertyCode,
     long TransactionId, string? TransactionNo, long ContractId, string? ContractNo, long CustomerId, short AttemptNo, DateOnly? PlannedDate, string Status,
     bool IsActive, long? LatestEligibilityCheckId, DateTime? AppointmentAt, string? AppointmentLocation, string? NoticeChannel, DateTime? NoticeSentAt,
     long? NoticeDocumentId, DateTime? InspectionStartedAt, string? InspectionNote, DateTime? ActualHandoverAt, long? CompletedBy, string? ReasonCode,
     string? Reason, DateOnly? PostponedUntil, long? CreatedBy, DateTime CreatedAt, string RowVersion, EligibilityCheckDto? LatestCheck,
-    IReadOnlyList<EligibilityCheckDto> Checks, IReadOnlyList<MinutesDto> Minutes, IReadOnlyList<ItemHistoryDto> History);
+    IReadOnlyList<EligibilityCheckDto> Checks, IReadOnlyList<MinutesDto> Minutes, IReadOnlyList<ItemHistoryDto> History,
+    IReadOnlyList<InspectionSummaryDto> Inspections, IReadOnlyList<DefectSummaryDto> Defects);
+
+/// <summary>What the inspection and defect services need to know about a handover attempt.</summary>
+internal sealed record ItemRef(long Id, long LegalEntityId, long ProjectId, long PropertyId, long TransactionId, string Status, bool IsActive);
 
 /// <summary>
 /// Units of a handover plan (10 §7.2, ADR-022). The item follows its own state machine (DB trigger) and moves the property's HANDOVER
@@ -119,8 +127,16 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         var codes = await properties.CodesAsync([i.PropertyId], ct);
         var numbers = await TransactionNumbersAsync([i.TransactionId], ct);
         var contract = await contracts.GetAsync(i.ContractId, ct);
+        var inspections = (await QueryAsync<InspectionSummaryDto>("""
+            SELECT Id, InspectionNo, InspectionKind, Status, Outcome, StartedAt, CompletedAt, InspectorUserId FROM hdo.Inspection
+            WHERE ItemId = @id AND IsDeleted = 0 ORDER BY Id DESC;
+            """, new { id })).ToList();
+        var defects = (await QueryAsync<DefectSummaryDto>("""
+            SELECT Id, DefectNo, CategoryCode, Severity, BlocksHandover, Status, Description, DueDate, ResponsibleUserId FROM hdo.Defect
+            WHERE ItemId = @id AND IsDeleted = 0 ORDER BY Id;
+            """, new { id })).ToList();
         return Map(i, codes.GetValueOrDefault(i.PropertyId), numbers.GetValueOrDefault(i.TransactionId), contract?.ContractNo,
-            checks.FirstOrDefault(c => c.Id == i.LatestEligibilityCheckId), checks, minutes, history);
+            checks.FirstOrDefault(c => c.Id == i.LatestEligibilityCheckId), checks, minutes, history, inspections, defects);
     }
 
     public async Task<PagedResult<HandoverItemDto>> ListAsync(ItemListQuery q, CancellationToken ct = default)
@@ -144,7 +160,7 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         var codes = await properties.CodesAsync(rows.Select(x => x.PropertyId).Distinct().ToList(), ct);
         var numbers = await TransactionNumbersAsync(rows.Select(x => x.TransactionId).Distinct().ToList(), ct);
         return new PagedResult<HandoverItemDto>(rows.Select(x => Map(x, codes.GetValueOrDefault(x.PropertyId), numbers.GetValueOrDefault(x.TransactionId), null,
-            null, [], [], [])).ToList(), page, size, total);
+            null, [], [], [], [], [])).ToList(), page, size, total);
     }
 
     // ----------------------------------------------------------------------------------------------------------------- eligibility
@@ -274,9 +290,15 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         ActAsync(id, r.RowVersion, HandoverPermissions.InspectionPerform, ["NOTIFIED"], "INSPECTING", "Bắt đầu kiểm tra hiện trạng cùng khách hàng",
             "InspectionStartedAt = @now", new { now = clock.UtcNow }, ct);
 
+    /// <summary>
+    /// Ends the on-site inspection: the inspection with the customer (if one was opened) must be completed or cancelled first, and no defect
+    /// blocking the handover may be open – a blocking defect found with the customer means POSTPONED, not minutes (10 §8.7).
+    /// </summary>
     public async Task<HandoverItemDto> FinishInspectionAsync(long id, InspectionRequest r, CancellationToken ct = default)
     {
         var note = Input.Optional(r.Note, "note", 2000);
+        await EnsureNoOpenInspectionAsync(id);
+        await EnsureNoBlockingDefectAsync(id);
         return await ActAsync(id, r.RowVersion, HandoverPermissions.InspectionPerform, ["INSPECTING"], "MINUTES_DRAFTING", "Kết thúc kiểm tra – lập biên bản",
             "InspectionNote = @note", new { note }, ct);
     }
@@ -297,7 +319,8 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         var reason = Input.Reason(r.Reason);
         var code = r.ReasonCode is null ? null : Input.Code(r.ReasonCode, "reasonCode");
         if (r.PostponedUntil is { } u && u < clock.BusinessToday) throw ValidationException.For("postponedUntil", "Ngày hoãn đến không được ở quá khứ.");
-        return await ActAsync(id, r.RowVersion, HandoverPermissions.AppointmentManage, ["ELIGIBLE", "SCHEDULED", "NOTIFIED"], "POSTPONED", reason,
+        await EnsureNoOpenInspectionAsync(id);
+        return await ActAsync(id, r.RowVersion, HandoverPermissions.AppointmentManage, ["ELIGIBLE", "SCHEDULED", "NOTIFIED", "INSPECTING"], "POSTPONED", reason,
             "ReasonCode = @code, Reason = @reason, PostponedUntil = @until", new { code, reason, until = r.PostponedUntil }, ct);
     }
 
@@ -345,11 +368,20 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         var doc = await RequireDocumentAsync(Input.Required(r.SignedDocumentId, "signedDocumentId"), i.LegalEntityId, "signedDocumentId", ct);
         var customerOpinion = Input.Optional(r.CustomerOpinion, "customerOpinion", 4000);
         var developerOpinion = Input.Optional(r.DeveloperOpinion, "developerOpinion", 4000);
+        var remediation = Input.Optional(r.RemediationCommitment, "remediationCommitment", 4000);
+        await EnsureNoOpenInspectionAsync(id);
+        await EnsureNoBlockingDefectAsync(id);
+        // The defects still open are part of what the customer signs: listed in the minutes with the developer's remediation commitment (10 §8.5).
+        var outstanding = await OpenDefectsAsync(id);
+        if (outstanding.Count > 0 && remediation is null)
+            throw ValidationException.For("remediationCommitment", "Còn lỗi chưa khắc phục – ghi cam kết khắc phục (thời hạn, cách làm) vào biên bản.");
+        var outstandingJson = JsonSerializer.Serialize(outstanding.Select(x => x.Id).ToArray());
         var snapshot = JsonSerializer.Serialize(new
         {
             itemId = i.Id, i.PlanId, i.PropertyId, i.TransactionId, i.ContractId, i.CustomerId, i.AttemptNo, checkId = i.LatestEligibilityCheckId, handoverDate = date,
             r.HandoverAreaM2, r.ElectricMeterReading, r.WaterMeterReading, r.KeysCount, r.AccessCardsCount, signer, authority.AuthorityId,
             authority.AuthorizationDocNo, documentId = doc.Id, doc.CurrentVersionNo,
+            outstandingDefects = outstanding.Select(x => new { x.Id, x.DefectNo, x.CategoryCode, x.Severity, x.Status }), remediation,
         }, RequirementEvaluator.Json);
         await Db.InTransactionAsync(async () =>
         {
@@ -363,13 +395,15 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
             var minutesId = await ScalarAsync<long>("""
                 INSERT INTO hdo.HandoverMinutes (TenantId, LegalEntityId, MinutesNo, ItemId, HandoverDate, HandoverAreaM2, ElectricMeterReading, WaterMeterReading,
                     KeysCount, AccessCardsCount, CustomerOpinion, DeveloperOpinion, DeveloperSignerUserId, SigningAuthorityId, SignatureMethod, SignedDocumentId,
-                    DataSnapshotJson, Status, CreatedBy)
+                    DataSnapshotJson, OutstandingDefectIdsJson, RemediationCommitment, Status, CreatedBy)
                 OUTPUT INSERTED.Id
                 VALUES (@TenantId, @LegalEntityId, @no, @id, @date, @HandoverAreaM2, @ElectricMeterReading, @WaterMeterReading, @KeysCount, @AccessCardsCount,
-                    @customerOpinion, @developerOpinion, @signer, @AuthorityId, 'WET_SCANNED', @docId, @snapshot, 'SIGNED', @UserId);
+                    @customerOpinion, @developerOpinion, @signer, @AuthorityId, 'WET_SCANNED', @docId, @snapshot, @outstandingJson, @remediation, 'SIGNED', @UserId);
                 """, new { me.TenantId, i.LegalEntityId, no, id, date, r.HandoverAreaM2, r.ElectricMeterReading, r.WaterMeterReading, r.KeysCount,
-                r.AccessCardsCount, customerOpinion, developerOpinion, signer, authority.AuthorityId, docId = doc.Id, snapshot, me.UserId });
-            await audit.WriteAsync("RECORD_MINUTES", MinutesEntity, minutesId, after: new { no, itemId = id, date, signer, authority.AuthorityId, docId = doc.Id },
+                r.AccessCardsCount, customerOpinion, developerOpinion, signer, authority.AuthorityId, docId = doc.Id, snapshot, outstandingJson, remediation,
+                me.UserId });
+            await audit.WriteAsync("RECORD_MINUTES", MinutesEntity, minutesId, after: new { no, itemId = id, date, signer, authority.AuthorityId, docId = doc.Id,
+                    outstanding = outstanding.Count },
                 legalEntityId: i.LegalEntityId, ct: ct);
         }, ct: ct);
         return await GetAsync(id, ct);
@@ -404,7 +438,8 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
     /// Completes the handover (step-up, a person other than the recorder of the minutes). Requires signed minutes and a confirmed PASS check;
     /// every AUTO requirement is computed again on the handover date (financial ones against the approved rule) – any FAIL or NOT_CHECKED
     /// refuses with HDO_NOT_ELIGIBLE and the shortfall. Then, in one transaction: unit HANDED_OVER (HANDOVER and OCCUPANCY dimensions), deal
-    /// HANDED_OVER, ON_HANDOVER installments dated, outbox Handover.Completed. Warranty is not started here (BQ-55).
+    /// HANDED_OVER, ON_HANDOVER installments dated, outbox Handover.Completed. Warranty is not started here (BQ-55). Defects still open (all
+    /// listed in the minutes, none blocking) make it HANDED_OVER_WITH_DEFECTS until the last one is closed (ADR-023, BQ-54).
     /// </summary>
     public async Task<HandoverItemDto> CompleteAsync(long id, ItemActionRequest r, CancellationToken ct = default)
     {
@@ -412,8 +447,8 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         var rv = Input.RowVersion(r.RowVersion);
         var i = await LoadAsync(id, HandoverPermissions.HandoverComplete, ct);
         if (i.Status != "MINUTES_DRAFTING") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ hoàn tất khi đã lập biên bản bàn giao.");
-        var m = await FirstAsync<(long Id, DateOnly HandoverDate, long? CreatedBy)>("""
-            SELECT Id, HandoverDate, CreatedBy FROM hdo.HandoverMinutes WHERE ItemId = @id AND Status = 'SIGNED' AND IsDeleted = 0;
+        var m = await FirstAsync<(long Id, DateOnly HandoverDate, long? CreatedBy, string? Outstanding)>("""
+            SELECT Id, HandoverDate, CreatedBy, OutstandingDefectIdsJson FROM hdo.HandoverMinutes WHERE ItemId = @id AND Status = 'SIGNED' AND IsDeleted = 0;
             """, new { id });
         if (m == default) throw new BusinessRuleException("HDO_MINUTES_REQUIRED", "Chưa có biên bản bàn giao đã ký.");
         if (m.CreatedBy == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Người ghi nhận biên bản không tự hoàn tất bàn giao.");
@@ -430,18 +465,25 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
             if (auto.Shortfall > 0) details["shortfallAmount"] = [auto.Shortfall.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)];
             throw new BusinessRuleException("HDO_NOT_ELIGIBLE", $"Điều kiện bàn giao không còn đạt tại ngày {m.HandoverDate:dd/MM/yyyy}.", details);
         }
+        // Every defect still open must be one the customer signed for in the minutes; a defect recorded after them means new minutes.
+        var listed = m.Outstanding is null ? [] : JsonSerializer.Deserialize<long[]>(m.Outstanding) ?? [];
+        var open = await OpenDefectsAsync(id);
+        if (open.Any(x => !listed.Contains(x.Id)))
+            throw new BusinessRuleException("HDO_MINUTES_OUTDATED", "Có lỗi mới ghi nhận sau biên bản – hủy biên bản và lập lại (liệt kê đủ tồn tại).");
+        var to = open.Count > 0 ? "HANDED_OVER_WITH_DEFECTS" : "HANDED_OVER";
         var now = clock.UtcNow;
         var at = HandoverInstant(m.HandoverDate, now);
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
-                    UPDATE hdo.HandoverItem SET Status = 'HANDED_OVER', IsActive = 0, ActualHandoverAt = @at, CompletedBy = @UserId, ClosedAt = @now,
-                        UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                    UPDATE hdo.HandoverItem SET Status = @to, IsActive = CASE WHEN @to = 'HANDED_OVER' THEN 0 ELSE 1 END, ActualHandoverAt = @at,
+                        CompletedBy = @UserId, ClosedAt = CASE WHEN @to = 'HANDED_OVER' THEN @now END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'MINUTES_DRAFTING' AND RowVersion = @rv;
-                    """, new { at, me.UserId, now, id, rv }) == 0)
+                    """, new { to, at, me.UserId, now, id, rv }) == 0)
                 throw new ConcurrencyConflictException();
-            await HistoryAsync(id, i.Status, "HANDED_OVER", "Hoàn tất bàn giao", MinutesEntity, m.Id);
-            await PropertyAsync(i, StatusDimensions.Handover, "HANDED_OVER", TriggerKinds.Command, "Hoàn tất bàn giao", at, ct);
+            var label = open.Count > 0 ? $"Hoàn tất bàn giao – còn {open.Count} tồn tại cần khắc phục" : "Hoàn tất bàn giao";
+            await HistoryAsync(id, i.Status, to, label, MinutesEntity, m.Id);
+            await PropertyAsync(i, StatusDimensions.Handover, to, TriggerKinds.Command, label, at, ct);
             var unit = await properties.StatusesAsync(i.PropertyId, ct);
             if (unit?.OccupancyStatus == "NOT_IN_USE")
                 await PropertyAsync(i, StatusDimensions.Occupancy, "HANDED_OVER", TriggerKinds.Command, "Hoàn tất bàn giao", at, ct);
@@ -452,14 +494,61 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
                     JsonSerializer.Serialize(new { itemId = id, asOf = m.HandoverDate, minutesId = m.Id }, RequirementEvaluator.Json),
                     JsonSerializer.Serialize(new { outcome = "PASS", auto.Shortfall }, RequirementEvaluator.Json), ct);
             await outbox.EnqueueAsync(new HandoverCompleted(me.TenantId, i.LegalEntityId, id, i.PlanId, i.PropertyId, i.TransactionId, i.ContractId, m.Id,
-                m.HandoverDate, dated, now), ct);
-            await audit.WriteAsync("COMPLETE", Entity, id, before: new { i.Status }, after: new { Status = "HANDED_OVER", m.HandoverDate, minutesId = m.Id, dated },
+                m.HandoverDate, dated, now, to, open.Count), ct);
+            await audit.WriteAsync("COMPLETE", Entity, id, before: new { i.Status }, after: new { Status = to, m.HandoverDate, minutesId = m.Id, dated,
+                    outstanding = open.Count },
                 legalEntityId: i.LegalEntityId, ct: ct);
         }, ct: ct);
         return await GetAsync(id, ct);
     }
 
     public static IReadOnlyList<RequirementDefinition> Requirements() => HandoverRequirements.All;
+
+    // ----------------------------------------------------------------------------------------------------------------- for inspections and defects
+
+    internal async Task<ItemRef> ItemRefAsync(long id, string permission, CancellationToken ct)
+    {
+        var i = await LoadAsync(id, permission, ct);
+        return new ItemRef(i.Id, i.LegalEntityId, i.ProjectId, i.PropertyId, i.TransactionId, i.Status, i.IsActive);
+    }
+
+    /// <summary>
+    /// Called by the defect service in the transaction that closes or cancels a defect: a unit handed over with defects becomes HANDED_OVER
+    /// when none of its defects is open any more. The handover date and the person who completed it do not change.
+    /// </summary>
+    internal async Task ClearDefectsIfDoneAsync(long itemId, CancellationToken ct)
+    {
+        await ExecAsync("SELECT Id FROM hdo.HandoverItem WITH (UPDLOCK, HOLDLOCK) WHERE Id = @itemId;", new { itemId });
+        var i = await FirstAsync<Row>($"{Select} WHERE i.Id = @itemId;", new { itemId });
+        if (i is not { Status: "HANDED_OVER_WITH_DEFECTS" } || (await OpenDefectsAsync(itemId)).Count > 0) return;
+        var now = clock.UtcNow;
+        await MoveAsync(i, "HANDED_OVER", "IsActive = 0, ClosedAt = SYSUTCDATETIME()", "Đã khắc phục xong mọi tồn tại", null, null);
+        await PropertyAsync(i, StatusDimensions.Handover, "HANDED_OVER", TriggerKinds.Command, "Đã khắc phục xong mọi tồn tại", null, ct);
+        await outbox.EnqueueAsync(new HandoverDefectsCleared(me.TenantId, i.LegalEntityId, i.Id, i.PropertyId, now), ct);
+        await audit.WriteAsync("DEFECTS_CLEARED", Entity, i.Id, before: new { i.Status }, after: new { Status = "HANDED_OVER" }, legalEntityId: i.LegalEntityId,
+            ct: ct);
+    }
+
+    private async Task<List<(long Id, string DefectNo, string CategoryCode, string Severity, string Status)>> OpenDefectsAsync(long itemId) =>
+        (await QueryAsync<(long, string, string, string, string)>("""
+            SELECT Id, DefectNo, CategoryCode, Severity, Status FROM hdo.Defect
+            WHERE ItemId = @itemId AND Status NOT IN ('CLOSED', 'CANCELLED') AND IsDeleted = 0 ORDER BY Id;
+            """, new { itemId })).ToList();
+
+    private async Task EnsureNoBlockingDefectAsync(long itemId)
+    {
+        var blocking = await QueryAsync<string>("""
+            SELECT DefectNo FROM hdo.Defect WHERE ItemId = @itemId AND BlocksHandover = 1 AND Status NOT IN ('CLOSED', 'CANCELLED') AND IsDeleted = 0;
+            """, new { itemId });
+        if (blocking.Any())
+            throw new BusinessRuleException("HDO_BLOCKING_DEFECTS", $"Còn lỗi chặn bàn giao chưa khắc phục: {string.Join(", ", blocking)} – hoãn bàn giao.");
+    }
+
+    private async Task EnsureNoOpenInspectionAsync(long itemId)
+    {
+        if (await ScalarAsync<int>("SELECT COUNT(*) FROM hdo.Inspection WHERE ItemId = @itemId AND Status = 'IN_PROGRESS' AND IsDeleted = 0;", new { itemId }) > 0)
+            throw new BusinessRuleException("HDO_INSPECTION_OPEN", "Lần kiểm tra hiện trạng đang diễn ra – hoàn tất hoặc hủy trước.");
+    }
 
     // ----------------------------------------------------------------------------------------------------------------- helpers
 
@@ -587,11 +676,12 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
     }
 
     private static HandoverItemDto Map(Row i, string? propertyCode, string? transactionNo, string? contractNo, EligibilityCheckDto? latest,
-        IReadOnlyList<EligibilityCheckDto> checks, IReadOnlyList<MinutesDto> minutes, IReadOnlyList<ItemHistoryDto> history) =>
+        IReadOnlyList<EligibilityCheckDto> checks, IReadOnlyList<MinutesDto> minutes, IReadOnlyList<ItemHistoryDto> history,
+        IReadOnlyList<InspectionSummaryDto> inspections, IReadOnlyList<DefectSummaryDto> defects) =>
         new(i.Id, i.PlanId, i.PlanNo, i.LegalEntityId, i.ProjectId, i.PropertyId, propertyCode, i.TransactionId, transactionNo, i.ContractId, contractNo,
             i.CustomerId, i.AttemptNo, i.PlannedDate, i.Status, i.IsActive, i.LatestEligibilityCheckId, i.AppointmentAt, i.AppointmentLocation, i.NoticeChannel,
             i.NoticeSentAt, i.NoticeDocumentId, i.InspectionStartedAt, i.InspectionNote, i.ActualHandoverAt, i.CompletedBy, i.ReasonCode, i.Reason,
-            i.PostponedUntil, i.CreatedBy, i.CreatedAt, Convert.ToBase64String(i.RowVersion), latest, checks, minutes, history);
+            i.PostponedUntil, i.CreatedBy, i.CreatedAt, Convert.ToBase64String(i.RowVersion), latest, checks, minutes, history, inspections, defects);
 
     private const string Select = """
         SELECT i.Id, i.PlanId, p.PlanNo, i.LegalEntityId, i.ProjectId, i.PropertyId, i.TransactionId, i.ContractId, i.CustomerId, i.AttemptNo, i.PlannedDate,
@@ -603,8 +693,8 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
 
     private const string MinutesSelect = """
         SELECT Id, MinutesNo, ItemId, HandoverDate, HandoverAreaM2, ElectricMeterReading, WaterMeterReading, KeysCount, AccessCardsCount, CustomerOpinion,
-               DeveloperOpinion, DeveloperSignerUserId, SigningAuthorityId, SignatureMethod, SignedDocumentId, Status, VoidReason, VoidedBy, VoidedAt, CreatedBy,
-               CreatedAt
+               DeveloperOpinion, DeveloperSignerUserId, SigningAuthorityId, SignatureMethod, SignedDocumentId, OutstandingDefectIdsJson, RemediationCommitment, Status,
+               VoidReason, VoidedBy, VoidedAt, CreatedBy, CreatedAt
         FROM hdo.HandoverMinutes
         """;
 

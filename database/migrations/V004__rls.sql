@@ -326,7 +326,31 @@ CREATE SECURITY POLICY sec.[rls_hdo]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[EligibilityCheckResult] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverMinutes],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverMinutes] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverMinutes] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[HandoverMinutes] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[DefectCategory],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[DefectCategory] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[DefectCategory] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[ChecklistTemplate],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[ChecklistTemplate] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[ChecklistTemplate] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[ChecklistTemplateItem],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[ChecklistTemplateItem] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[ChecklistTemplateItem] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[Inspection],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[Inspection] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[Inspection] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[InspectionResult],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[InspectionResult] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[InspectionResult] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[Defect],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[Defect] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [hdo].[Defect] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[DefectAction],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[DefectAction] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[DefectAction] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[Photo],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[Photo] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hdo].[Photo] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_pay' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_pay];

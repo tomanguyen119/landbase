@@ -121,6 +121,15 @@ public interface IPropertySalesDirectory
     Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Derived counters of a property (10 §2.3) – not statuses. The open-defect counter is moved by M21 in the same transaction as the defect
+/// that opens or closes (prop.usp_AdjustOpenDefectCount; never below zero). Returns the new value.
+/// </summary>
+public interface IPropertyCounters
+{
+    Task<int> AdjustOpenDefectsAsync(long propertyId, int delta, CancellationToken ct = default);
+}
+
 public sealed record PropertyStatusSnapshot(long Id, long LegalEntityId, long ProjectId, long SubdivisionId, string PropertyCode, string SalesStatus,
     string ConstructionStatus, string HandoverStatus, string OccupancyStatus, string WarrantyStatus, int StatusVersion, long? ActiveTransactionId);
 

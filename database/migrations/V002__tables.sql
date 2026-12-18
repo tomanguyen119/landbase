@@ -2345,6 +2345,8 @@ CREATE TABLE [hdo].[HandoverMinutes] (
     [SignatureMethod] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_HandoverMinutes_SignatureMethod] DEFAULT ('WET_SCANNED'),
     [SignedDocumentId] bigint NOT NULL,
     [DataSnapshotJson] nvarchar(max) NOT NULL,
+    [OutstandingDefectIdsJson] nvarchar(max) NULL,
+    [RemediationCommitment] nvarchar(4000) NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_HandoverMinutes_Status] DEFAULT ('SIGNED'),
     [VoidReason] nvarchar(1000) NULL,
     [VoidedBy] bigint NULL,
@@ -2358,10 +2360,213 @@ CREATE TABLE [hdo].[HandoverMinutes] (
     CONSTRAINT [CK_hdo_HandoverMinutes_SignatureMethod] CHECK ([SignatureMethod] IN (N'WET_SCANNED')),
     CONSTRAINT [CK_hdo_HandoverMinutes_Status] CHECK ([Status] IN (N'SIGNED', N'VOIDED')),
     CONSTRAINT [CK_hdo_HandoverMinutes_DataSnapshotJson_json] CHECK (ISJSON([DataSnapshotJson]) = 1),
+    CONSTRAINT [CK_hdo_HandoverMinutes_OutstandingDefectIdsJson_json] CHECK ([OutstandingDefectIdsJson] IS NULL OR ISJSON([OutstandingDefectIdsJson]) = 1),
     CONSTRAINT [CK_hdo_HandoverMinutes_1] CHECK (HandoverAreaM2 IS NULL OR HandoverAreaM2 > 0),
     CONSTRAINT [CK_hdo_HandoverMinutes_2] CHECK (KeysCount IS NULL OR KeysCount >= 0),
     CONSTRAINT [CK_hdo_HandoverMinutes_3] CHECK (AccessCardsCount IS NULL OR AccessCardsCount >= 0),
-    CONSTRAINT [CK_hdo_HandoverMinutes_4] CHECK (Status <> 'VOIDED' OR (VoidReason IS NOT NULL AND VoidedBy IS NOT NULL))
+    CONSTRAINT [CK_hdo_HandoverMinutes_4] CHECK (Status <> 'VOIDED' OR (VoidReason IS NOT NULL AND VoidedBy IS NOT NULL)),
+    CONSTRAINT [CK_hdo_HandoverMinutes_5] CHECK (OutstandingDefectIdsJson IS NULL OR OutstandingDefectIdsJson = '[]' OR RemediationCommitment IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'hdo.DefectCategory', N'U') IS NULL
+CREATE TABLE [hdo].[DefectCategory] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_DefectCategory] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CategoryCode] nvarchar(50) NOT NULL,
+    [CategoryName] nvarchar(255) NOT NULL,
+    [ParentCode] nvarchar(50) NULL,
+    [DefaultSeverity] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_DefectCategory_DefaultSeverity] DEFAULT ('MINOR'),
+    [SlaDays] smallint NULL,
+    [IsActive] bit NOT NULL CONSTRAINT [DF_hdo_DefectCategory_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_DefectCategory_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_hdo_DefectCategory_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hdo_DefectCategory_DefaultSeverity] CHECK ([DefaultSeverity] IN (N'MINOR', N'MAJOR', N'CRITICAL')),
+    CONSTRAINT [CK_hdo_DefectCategory_1] CHECK (SlaDays IS NULL OR SlaDays BETWEEN 1 AND 365),
+    CONSTRAINT [CK_hdo_DefectCategory_2] CHECK (ParentCode IS NULL OR ParentCode <> CategoryCode)
+);
+GO
+IF OBJECT_ID(N'hdo.ChecklistTemplate', N'U') IS NULL
+CREATE TABLE [hdo].[ChecklistTemplate] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_ChecklistTemplate] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [TemplateCode] nvarchar(50) NOT NULL,
+    [VersionNo] int NOT NULL,
+    [TemplateName] nvarchar(255) NOT NULL,
+    [Purpose] nvarchar(30) NOT NULL,
+    [ProjectId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_ChecklistTemplate_Status] DEFAULT ('DRAFT'),
+    [ActivatedBy] bigint NULL,
+    [ActivatedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_ChecklistTemplate_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_hdo_ChecklistTemplate_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hdo_ChecklistTemplate_Purpose] CHECK ([Purpose] IN (N'SITE_INSPECTION', N'PRE_HANDOVER_INTERNAL')),
+    CONSTRAINT [CK_hdo_ChecklistTemplate_Status] CHECK ([Status] IN (N'DRAFT', N'ACTIVE', N'RETIRED')),
+    CONSTRAINT [CK_hdo_ChecklistTemplate_1] CHECK (VersionNo >= 1),
+    CONSTRAINT [CK_hdo_ChecklistTemplate_2] CHECK (Status = 'DRAFT' OR (ActivatedBy IS NOT NULL AND ActivatedAt IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'hdo.ChecklistTemplateItem', N'U') IS NULL
+CREATE TABLE [hdo].[ChecklistTemplateItem] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_ChecklistTemplateItem] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [TemplateId] bigint NOT NULL,
+    [SeqNo] smallint NOT NULL,
+    [AreaCode] nvarchar(50) NOT NULL,
+    [ItemCode] nvarchar(50) NOT NULL,
+    [ItemName] nvarchar(255) NOT NULL,
+    [Criteria] nvarchar(2000) NULL,
+    [ResultType] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_ChecklistTemplateItem_ResultType] DEFAULT ('PASS_FAIL'),
+    [Unit] nvarchar(20) NULL,
+    [MinValue] decimal(19,6) NULL,
+    [MaxValue] decimal(19,6) NULL,
+    [PhotoRequired] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_ChecklistTemplateItem_PhotoRequired] DEFAULT ('ON_FAIL'),
+    [DefaultCategoryCode] nvarchar(50) NULL,
+    [IsMandatory] bit NOT NULL CONSTRAINT [DF_hdo_ChecklistTemplateItem_IsMandatory] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_ChecklistTemplateItem_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hdo_ChecklistTemplateItem_ResultType] CHECK ([ResultType] IN (N'PASS_FAIL', N'NUMBER', N'TEXT')),
+    CONSTRAINT [CK_hdo_ChecklistTemplateItem_PhotoRequired] CHECK ([PhotoRequired] IN (N'NEVER', N'ON_FAIL', N'ALWAYS')),
+    CONSTRAINT [CK_hdo_ChecklistTemplateItem_1] CHECK (SeqNo >= 1),
+    CONSTRAINT [CK_hdo_ChecklistTemplateItem_2] CHECK (ResultType = 'NUMBER' OR (MinValue IS NULL AND MaxValue IS NULL)),
+    CONSTRAINT [CK_hdo_ChecklistTemplateItem_3] CHECK (MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue)
+);
+GO
+IF OBJECT_ID(N'hdo.Inspection', N'U') IS NULL
+CREATE TABLE [hdo].[Inspection] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_Inspection] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [InspectionNo] nvarchar(50) NOT NULL,
+    [ItemId] bigint NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [TemplateId] bigint NOT NULL,
+    [InspectionKind] nvarchar(30) NOT NULL,
+    [InspectorUserId] bigint NOT NULL,
+    [CustomerPresent] bit NOT NULL CONSTRAINT [DF_hdo_Inspection_CustomerPresent] DEFAULT (0),
+    [StartedAt] datetime2(3) NOT NULL,
+    [CompletedAt] datetime2(3) NULL,
+    [Outcome] nvarchar(30) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_Inspection_Status] DEFAULT ('IN_PROGRESS'),
+    [Note] nvarchar(2000) NULL,
+    [CancelReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_Inspection_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_hdo_Inspection_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hdo_Inspection_InspectionKind] CHECK ([InspectionKind] IN (N'INTERNAL_PRE_HANDOVER', N'WITH_CUSTOMER')),
+    CONSTRAINT [CK_hdo_Inspection_Outcome] CHECK ([Outcome] IN (N'PASS', N'PASS_WITH_DEFECTS', N'FAIL')),
+    CONSTRAINT [CK_hdo_Inspection_Status] CHECK ([Status] IN (N'IN_PROGRESS', N'COMPLETED', N'CANCELLED')),
+    CONSTRAINT [CK_hdo_Inspection_1] CHECK (Status <> 'COMPLETED' OR (CompletedAt IS NOT NULL AND Outcome IS NOT NULL)),
+    CONSTRAINT [CK_hdo_Inspection_2] CHECK (Status <> 'CANCELLED' OR CancelReason IS NOT NULL),
+    CONSTRAINT [CK_hdo_Inspection_3] CHECK (InspectionKind <> 'WITH_CUSTOMER' OR CustomerPresent = 1)
+);
+GO
+IF OBJECT_ID(N'hdo.InspectionResult', N'U') IS NULL
+CREATE TABLE [hdo].[InspectionResult] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_InspectionResult] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [InspectionId] bigint NOT NULL,
+    [TemplateItemId] bigint NOT NULL,
+    [Result] nvarchar(30) NOT NULL,
+    [NumericValue] decimal(19,6) NULL,
+    [TextValue] nvarchar(1000) NULL,
+    [Note] nvarchar(1000) NULL,
+    [CheckedBy] bigint NOT NULL,
+    [CheckedAt] datetime2(3) NOT NULL,
+    [DefectId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_InspectionResult_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hdo_InspectionResult_Result] CHECK ([Result] IN (N'PASS', N'FAIL', N'NOT_CHECKED', N'NOT_APPLICABLE')),
+    CONSTRAINT [CK_hdo_InspectionResult_1] CHECK (Result <> 'FAIL' OR Note IS NOT NULL OR DefectId IS NOT NULL),
+    CONSTRAINT [CK_hdo_InspectionResult_2] CHECK (Result <> 'NOT_APPLICABLE' OR Note IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'hdo.Defect', N'U') IS NULL
+CREATE TABLE [hdo].[Defect] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_Defect] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [DefectNo] nvarchar(50) NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [ItemId] bigint NULL,
+    [Source] nvarchar(30) NOT NULL,
+    [InspectionId] bigint NULL,
+    [InspectionResultId] bigint NULL,
+    [LocationArea] nvarchar(50) NULL,
+    [LocationDetail] nvarchar(255) NULL,
+    [CategoryCode] nvarchar(50) NOT NULL,
+    [Description] nvarchar(2000) NOT NULL,
+    [Severity] nvarchar(30) NOT NULL,
+    [BlocksHandover] bit NOT NULL CONSTRAINT [DF_hdo_Defect_BlocksHandover] DEFAULT (0),
+    [ResponsibleUserId] bigint NULL,
+    [DueDate] date NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_hdo_Defect_Status] DEFAULT ('NEW'),
+    [LastFixedBy] bigint NULL,
+    [VerifiedBy] bigint NULL,
+    [VerifiedAt] datetime2(3) NULL,
+    [ClosedAt] datetime2(3) NULL,
+    [CloseNote] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_Defect_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_hdo_Defect_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hdo_Defect_Source] CHECK ([Source] IN (N'INTERNAL_INSPECTION', N'HANDOVER_INSPECTION', N'OTHER')),
+    CONSTRAINT [CK_hdo_Defect_Severity] CHECK ([Severity] IN (N'MINOR', N'MAJOR', N'CRITICAL')),
+    CONSTRAINT [CK_hdo_Defect_Status] CHECK ([Status] IN (N'NEW', N'ASSIGNED', N'IN_PROGRESS', N'AWAITING_VERIFICATION', N'DONE', N'FAILED_VERIFICATION', N'ON_HOLD', N'CLOSED', N'CANCELLED')),
+    CONSTRAINT [CK_hdo_Defect_1] CHECK (VerifiedBy IS NULL OR LastFixedBy IS NULL OR VerifiedBy <> LastFixedBy),
+    CONSTRAINT [CK_hdo_Defect_2] CHECK (Status NOT IN ('ASSIGNED','IN_PROGRESS','AWAITING_VERIFICATION','DONE','FAILED_VERIFICATION') OR ResponsibleUserId IS NOT NULL),
+    CONSTRAINT [CK_hdo_Defect_3] CHECK (Status NOT IN ('AWAITING_VERIFICATION','DONE') OR LastFixedBy IS NOT NULL),
+    CONSTRAINT [CK_hdo_Defect_4] CHECK (Status <> 'DONE' OR (VerifiedBy IS NOT NULL AND VerifiedAt IS NOT NULL)),
+    CONSTRAINT [CK_hdo_Defect_5] CHECK (Status NOT IN ('CLOSED','CANCELLED') OR (ClosedAt IS NOT NULL AND CloseNote IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'hdo.DefectAction', N'U') IS NULL
+CREATE TABLE [hdo].[DefectAction] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_DefectAction] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DefectId] bigint NOT NULL,
+    [SeqNo] smallint NOT NULL,
+    [ActionType] nvarchar(30) NOT NULL,
+    [FromStatus] nvarchar(50) NULL,
+    [ToStatus] nvarchar(50) NOT NULL,
+    [Note] nvarchar(2000) NULL,
+    [PerformedBy] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_DefectAction_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_hdo_DefectAction_ActionType] CHECK ([ActionType] IN (N'CREATE', N'ASSIGN', N'START', N'FIX', N'VERIFY_PASS', N'VERIFY_FAIL', N'HOLD', N'RESUME', N'CLOSE', N'CANCEL'))
+);
+GO
+IF OBJECT_ID(N'hdo.Photo', N'U') IS NULL
+CREATE TABLE [hdo].[Photo] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_Photo] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [EntityType] nvarchar(30) NOT NULL,
+    [EntityId] bigint NOT NULL,
+    [DocumentId] bigint NOT NULL,
+    [Phase] nvarchar(30) NOT NULL,
+    [Caption] nvarchar(500) NULL,
+    [CreatedBy] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_Photo_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_hdo_Photo_EntityType] CHECK ([EntityType] IN (N'INSPECTION_RESULT', N'DEFECT', N'DEFECT_ACTION')),
+    CONSTRAINT [CK_hdo_Photo_Phase] CHECK ([Phase] IN (N'BEFORE', N'AFTER', N'EVIDENCE'))
 );
 GO
 IF OBJECT_ID(N'pay.ReceiptVoucher', N'U') IS NULL

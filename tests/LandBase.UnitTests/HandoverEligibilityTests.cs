@@ -105,7 +105,7 @@ public sealed class HandoverEligibilityTests
         var now = new DateTime(2026, 12, 17, 1, 0, 0, DateTimeKind.Utc);
         Assert.Equal(now, HandoverService.HandoverInstant(Today, now));
         Assert.Equal(new DateTime(2026, 12, 15, 3, 0, 0, DateTimeKind.Utc), HandoverService.HandoverInstant(Today.AddDays(-2), now));
-        Assert.Equal(8, HandoverRequirements.All.Count);
+        Assert.Equal(9, HandoverRequirements.All.Count);
         Assert.Equal(3, HandoverRequirements.All.Count(r => r.Mode == "MANUAL"));
     }
 }

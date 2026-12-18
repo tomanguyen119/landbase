@@ -838,6 +838,88 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_HandoverMinutes_D
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_HandoverMinutes_SigningAuthorityId' AND object_id = OBJECT_ID(N'hdo.HandoverMinutes')) CREATE NONCLUSTERED INDEX [IX_hdo_HandoverMinutes_SigningAuthorityId] ON [hdo].[HandoverMinutes] ([SigningAuthorityId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_HandoverMinutes_SignedDocumentId' AND object_id = OBJECT_ID(N'hdo.HandoverMinutes')) CREATE NONCLUSTERED INDEX [IX_hdo_HandoverMinutes_SignedDocumentId] ON [hdo].[HandoverMinutes] ([SignedDocumentId]);
 GO
+IF OBJECT_ID(N'hdo.FK_hdo_DefectCategory_TenantId', N'F') IS NULL ALTER TABLE [hdo].[DefectCategory] ADD CONSTRAINT [FK_hdo_DefectCategory_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_DefectCategory_CreatedBy', N'F') IS NULL ALTER TABLE [hdo].[DefectCategory] ADD CONSTRAINT [FK_hdo_DefectCategory_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_DefectCategory_UpdatedBy', N'F') IS NULL ALTER TABLE [hdo].[DefectCategory] ADD CONSTRAINT [FK_hdo_DefectCategory_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_DefectCategory_1' AND object_id = OBJECT_ID(N'hdo.DefectCategory')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_DefectCategory_1] ON [hdo].[DefectCategory] ([TenantId], [CategoryCode]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplate_TenantId', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplate] ADD CONSTRAINT [FK_hdo_ChecklistTemplate_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplate_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplate] ADD CONSTRAINT [FK_hdo_ChecklistTemplate_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplate_ActivatedBy', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplate] ADD CONSTRAINT [FK_hdo_ChecklistTemplate_ActivatedBy] FOREIGN KEY ([ActivatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplate_CreatedBy', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplate] ADD CONSTRAINT [FK_hdo_ChecklistTemplate_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplate_UpdatedBy', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplate] ADD CONSTRAINT [FK_hdo_ChecklistTemplate_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_ChecklistTemplate_1' AND object_id = OBJECT_ID(N'hdo.ChecklistTemplate')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_ChecklistTemplate_1] ON [hdo].[ChecklistTemplate] ([TenantId], [TemplateCode], [VersionNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_ChecklistTemplate_2' AND object_id = OBJECT_ID(N'hdo.ChecklistTemplate')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_ChecklistTemplate_2] ON [hdo].[ChecklistTemplate] ([TenantId], [TemplateCode]) WHERE Status = 'ACTIVE' AND IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_ChecklistTemplate_ProjectId' AND object_id = OBJECT_ID(N'hdo.ChecklistTemplate')) CREATE NONCLUSTERED INDEX [IX_hdo_ChecklistTemplate_ProjectId] ON [hdo].[ChecklistTemplate] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_ChecklistTemplate_ActivatedBy' AND object_id = OBJECT_ID(N'hdo.ChecklistTemplate')) CREATE NONCLUSTERED INDEX [IX_hdo_ChecklistTemplate_ActivatedBy] ON [hdo].[ChecklistTemplate] ([ActivatedBy]);
+GO
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplateItem_TenantId', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplateItem] ADD CONSTRAINT [FK_hdo_ChecklistTemplateItem_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplateItem_TemplateId', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplateItem] ADD CONSTRAINT [FK_hdo_ChecklistTemplateItem_TemplateId] FOREIGN KEY ([TemplateId]) REFERENCES [hdo].[ChecklistTemplate]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplateItem_CreatedBy', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplateItem] ADD CONSTRAINT [FK_hdo_ChecklistTemplateItem_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_ChecklistTemplateItem_UpdatedBy', N'F') IS NULL ALTER TABLE [hdo].[ChecklistTemplateItem] ADD CONSTRAINT [FK_hdo_ChecklistTemplateItem_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_ChecklistTemplateItem_1' AND object_id = OBJECT_ID(N'hdo.ChecklistTemplateItem')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_ChecklistTemplateItem_1] ON [hdo].[ChecklistTemplateItem] ([TemplateId], [SeqNo]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_ChecklistTemplateItem_2' AND object_id = OBJECT_ID(N'hdo.ChecklistTemplateItem')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_ChecklistTemplateItem_2] ON [hdo].[ChecklistTemplateItem] ([TemplateId], [ItemCode]);
+GO
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_TenantId', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_ItemId', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_ItemId] FOREIGN KEY ([ItemId]) REFERENCES [hdo].[HandoverItem]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_PropertyId', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_PropertyId] FOREIGN KEY ([PropertyId]) REFERENCES [prop].[Property]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_TemplateId', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_TemplateId] FOREIGN KEY ([TemplateId]) REFERENCES [hdo].[ChecklistTemplate]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_InspectorUserId', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_InspectorUserId] FOREIGN KEY ([InspectorUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_CreatedBy', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Inspection_UpdatedBy', N'F') IS NULL ALTER TABLE [hdo].[Inspection] ADD CONSTRAINT [FK_hdo_Inspection_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_Inspection_1' AND object_id = OBJECT_ID(N'hdo.Inspection')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_Inspection_1] ON [hdo].[Inspection] ([TenantId], [InspectionNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_Inspection_2' AND object_id = OBJECT_ID(N'hdo.Inspection')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_Inspection_2] ON [hdo].[Inspection] ([ItemId]) WHERE Status = 'IN_PROGRESS' AND IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Inspection_LegalEntityId' AND object_id = OBJECT_ID(N'hdo.Inspection')) CREATE NONCLUSTERED INDEX [IX_hdo_Inspection_LegalEntityId] ON [hdo].[Inspection] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Inspection_PropertyId' AND object_id = OBJECT_ID(N'hdo.Inspection')) CREATE NONCLUSTERED INDEX [IX_hdo_Inspection_PropertyId] ON [hdo].[Inspection] ([PropertyId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Inspection_TemplateId' AND object_id = OBJECT_ID(N'hdo.Inspection')) CREATE NONCLUSTERED INDEX [IX_hdo_Inspection_TemplateId] ON [hdo].[Inspection] ([TemplateId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Inspection_InspectorUserId' AND object_id = OBJECT_ID(N'hdo.Inspection')) CREATE NONCLUSTERED INDEX [IX_hdo_Inspection_InspectorUserId] ON [hdo].[Inspection] ([InspectorUserId]);
+GO
+IF OBJECT_ID(N'hdo.FK_hdo_InspectionResult_TenantId', N'F') IS NULL ALTER TABLE [hdo].[InspectionResult] ADD CONSTRAINT [FK_hdo_InspectionResult_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_InspectionResult_InspectionId', N'F') IS NULL ALTER TABLE [hdo].[InspectionResult] ADD CONSTRAINT [FK_hdo_InspectionResult_InspectionId] FOREIGN KEY ([InspectionId]) REFERENCES [hdo].[Inspection]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_InspectionResult_TemplateItemId', N'F') IS NULL ALTER TABLE [hdo].[InspectionResult] ADD CONSTRAINT [FK_hdo_InspectionResult_TemplateItemId] FOREIGN KEY ([TemplateItemId]) REFERENCES [hdo].[ChecklistTemplateItem]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_InspectionResult_CheckedBy', N'F') IS NULL ALTER TABLE [hdo].[InspectionResult] ADD CONSTRAINT [FK_hdo_InspectionResult_CheckedBy] FOREIGN KEY ([CheckedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_InspectionResult_CreatedBy', N'F') IS NULL ALTER TABLE [hdo].[InspectionResult] ADD CONSTRAINT [FK_hdo_InspectionResult_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_InspectionResult_UpdatedBy', N'F') IS NULL ALTER TABLE [hdo].[InspectionResult] ADD CONSTRAINT [FK_hdo_InspectionResult_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_InspectionResult_1' AND object_id = OBJECT_ID(N'hdo.InspectionResult')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_InspectionResult_1] ON [hdo].[InspectionResult] ([InspectionId], [TemplateItemId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_InspectionResult_TemplateItemId' AND object_id = OBJECT_ID(N'hdo.InspectionResult')) CREATE NONCLUSTERED INDEX [IX_hdo_InspectionResult_TemplateItemId] ON [hdo].[InspectionResult] ([TemplateItemId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_InspectionResult_CheckedBy' AND object_id = OBJECT_ID(N'hdo.InspectionResult')) CREATE NONCLUSTERED INDEX [IX_hdo_InspectionResult_CheckedBy] ON [hdo].[InspectionResult] ([CheckedBy]);
+GO
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_TenantId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_PropertyId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_PropertyId] FOREIGN KEY ([PropertyId]) REFERENCES [prop].[Property]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_ItemId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_ItemId] FOREIGN KEY ([ItemId]) REFERENCES [hdo].[HandoverItem]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_InspectionId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_InspectionId] FOREIGN KEY ([InspectionId]) REFERENCES [hdo].[Inspection]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_InspectionResultId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_InspectionResultId] FOREIGN KEY ([InspectionResultId]) REFERENCES [hdo].[InspectionResult]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_ResponsibleUserId', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_ResponsibleUserId] FOREIGN KEY ([ResponsibleUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_LastFixedBy', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_LastFixedBy] FOREIGN KEY ([LastFixedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_VerifiedBy', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_VerifiedBy] FOREIGN KEY ([VerifiedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_CreatedBy', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Defect_UpdatedBy', N'F') IS NULL ALTER TABLE [hdo].[Defect] ADD CONSTRAINT [FK_hdo_Defect_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_Defect_1' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_Defect_1] ON [hdo].[Defect] ([TenantId], [DefectNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_1' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_1] ON [hdo].[Defect] ([PropertyId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_2' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_2] ON [hdo].[Defect] ([ItemId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_3' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_3] ON [hdo].[Defect] ([ResponsibleUserId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_LegalEntityId' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_LegalEntityId] ON [hdo].[Defect] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_ProjectId' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_ProjectId] ON [hdo].[Defect] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_InspectionId' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_InspectionId] ON [hdo].[Defect] ([InspectionId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_InspectionResultId' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_InspectionResultId] ON [hdo].[Defect] ([InspectionResultId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_LastFixedBy' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_LastFixedBy] ON [hdo].[Defect] ([LastFixedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Defect_VerifiedBy' AND object_id = OBJECT_ID(N'hdo.Defect')) CREATE NONCLUSTERED INDEX [IX_hdo_Defect_VerifiedBy] ON [hdo].[Defect] ([VerifiedBy]);
+GO
+IF OBJECT_ID(N'hdo.FK_hdo_DefectAction_TenantId', N'F') IS NULL ALTER TABLE [hdo].[DefectAction] ADD CONSTRAINT [FK_hdo_DefectAction_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_DefectAction_DefectId', N'F') IS NULL ALTER TABLE [hdo].[DefectAction] ADD CONSTRAINT [FK_hdo_DefectAction_DefectId] FOREIGN KEY ([DefectId]) REFERENCES [hdo].[Defect]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_DefectAction_PerformedBy', N'F') IS NULL ALTER TABLE [hdo].[DefectAction] ADD CONSTRAINT [FK_hdo_DefectAction_PerformedBy] FOREIGN KEY ([PerformedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hdo_DefectAction_1' AND object_id = OBJECT_ID(N'hdo.DefectAction')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hdo_DefectAction_1] ON [hdo].[DefectAction] ([DefectId], [SeqNo]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_DefectAction_PerformedBy' AND object_id = OBJECT_ID(N'hdo.DefectAction')) CREATE NONCLUSTERED INDEX [IX_hdo_DefectAction_PerformedBy] ON [hdo].[DefectAction] ([PerformedBy]);
+GO
+IF OBJECT_ID(N'hdo.FK_hdo_Photo_TenantId', N'F') IS NULL ALTER TABLE [hdo].[Photo] ADD CONSTRAINT [FK_hdo_Photo_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Photo_DocumentId', N'F') IS NULL ALTER TABLE [hdo].[Photo] ADD CONSTRAINT [FK_hdo_Photo_DocumentId] FOREIGN KEY ([DocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'hdo.FK_hdo_Photo_CreatedBy', N'F') IS NULL ALTER TABLE [hdo].[Photo] ADD CONSTRAINT [FK_hdo_Photo_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Photo_1' AND object_id = OBJECT_ID(N'hdo.Photo')) CREATE NONCLUSTERED INDEX [IX_hdo_Photo_1] ON [hdo].[Photo] ([EntityType], [EntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hdo_Photo_DocumentId' AND object_id = OBJECT_ID(N'hdo.Photo')) CREATE NONCLUSTERED INDEX [IX_hdo_Photo_DocumentId] ON [hdo].[Photo] ([DocumentId]);
+GO
 IF OBJECT_ID(N'pay.FK_pay_ReceiptVoucher_TenantId', N'F') IS NULL ALTER TABLE [pay].[ReceiptVoucher] ADD CONSTRAINT [FK_pay_ReceiptVoucher_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'pay.FK_pay_ReceiptVoucher_LegalEntityId', N'F') IS NULL ALTER TABLE [pay].[ReceiptVoucher] ADD CONSTRAINT [FK_pay_ReceiptVoucher_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'pay.FK_pay_ReceiptVoucher_TransactionId', N'F') IS NULL ALTER TABLE [pay].[ReceiptVoucher] ADD CONSTRAINT [FK_pay_ReceiptVoucher_TransactionId] FOREIGN KEY ([TransactionId]) REFERENCES [sal].[Transaction]([Id]);

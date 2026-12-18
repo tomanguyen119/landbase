@@ -7,10 +7,11 @@ import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  type EligibilityCheck, type HandoverItem, type ItemStep, type ManualInput, NOTICE_CHANNELS, useConfirmCheck, useItem, useItemStep, usePrepareCheck,
+  type EligibilityCheck, type HandoverItem, type ItemStep, type ManualInput, NOTICE_CHANNELS, OPEN_DEFECT, useConfirmCheck, useItem, useItemStep, usePrepareCheck,
   useRequirements, useVoidMinutes,
 } from '../api';
 import { type ItemAction, groupResults, itemActions } from '../logic';
+import { DefectsCard } from './DefectsCard';
 import { HdoStatus, businessToday, inputCls } from './shared';
 
 type DialogKind = 'prepare' | 'schedule' | 'notify' | 'finishInspection' | 'minutes' | 'refuse' | 'postpone' | 'cancelAppointment' | null;
@@ -93,6 +94,7 @@ export function HandoverItemPage() {
           </dl>
         </Card>
       </div>
+      <DefectsCard item={i} />
       <Card className="mt-4" title={t('hdo.minutes.title')}>
         {i.minutes.length === 0 ? <p className="text-sm text-ink-muted">{t('hdo.minutes.none')}</p> : (
           <ul className="text-sm">
@@ -334,6 +336,8 @@ function MinutesDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
   const [keys, setKeys] = useState('');
   const [cards, setCards] = useState('');
   const [opinion, setOpinion] = useState('');
+  const [remediation, setRemediation] = useState('');
+  const openDefects = item.defects.filter((d) => OPEN_DEFECT.includes(d.status)).length;
   const [file, setFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<unknown>(null);
   const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
@@ -348,7 +352,7 @@ function MinutesDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
             confidentiality: 'INTERNAL' });
           send({ kind: 'minutes', body: { handoverDate: date, developerSignerUserId: Number(signer), signedDocumentId: doc.id, handoverAreaM2: num(area),
             electricMeterReading: num(electric), waterMeterReading: num(water), keysCount: num(keys), accessCardsCount: num(cards),
-            customerOpinion: opinion.trim() || undefined } });
+            customerOpinion: opinion.trim() || undefined, remediationCommitment: remediation.trim() || undefined } });
         } catch (err) {
           setUploadError(err);
         }
@@ -363,6 +367,10 @@ function MinutesDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
           <Field label={t('hdo.minutes.cards')} type="number" min={0} value={cards} onChange={(e) => setCards(e.target.value)} />
         </div>
         <Field label={t('hdo.minutes.customerOpinion')} value={opinion} onChange={(e) => setOpinion(e.target.value)} maxLength={4000} />
+        {openDefects > 0 && (
+          <Field label={t('hdo.minutes.remediation', { n: openDefects })} value={remediation} onChange={(e) => setRemediation(e.target.value)}
+            maxLength={4000} required />
+        )}
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{t('hdo.minutes.file')}</span>
           <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -370,7 +378,7 @@ function MinutesDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
         <p className="text-xs text-ink-muted">{t('hdo.minutes.hint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}
         {m.isError && <ErrorState error={m.error} />}
-        <Actions onClose={onClose} pending={m.isPending} disabled={!file || !signer} label={t('hdo.action.minutes')} />
+        <Actions onClose={onClose} pending={m.isPending} disabled={!file || !signer || (openDefects > 0 && !remediation.trim())} label={t('hdo.action.minutes')} />
       </form>
     </Dialog>
   );

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.Modules.Handover;
 
-/// <summary>M21 – registration (01 §3.1, ADR-022). Permissions as 05 §7 hdo.*; HDO_FINANCIAL_CONDITIONS has no default (BQ-53).</summary>
+/// <summary>M21 – registration (01 §3.1, ADR-022, ADR-023). Permissions as 05 §7 hdo.*; HDO_FINANCIAL_CONDITIONS has no default (BQ-53).</summary>
 public static class HandoverModule
 {
     public const string Code = "M21";
@@ -22,6 +22,11 @@ public static class HandoverModule
         new(HandoverPermissions.MinutesSign, Code, "Ghi nhận / hủy biên bản bàn giao đã ký", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(HandoverPermissions.HandoverComplete, Code, "Hoàn tất bàn giao (không phải người ghi nhận biên bản)", PermissionRisk.Critical, RequiresStepUp: true,
             HumanOnly: true),
+        new(HandoverPermissions.DefectView, Code, "Xem lỗi / tồn tại bàn giao của các căn trong phạm vi"),
+        new(HandoverPermissions.DefectManage, Code, "Ghi nhận, phân công, xử lý, sửa lỗi (kèm ảnh sau sửa), tạm hoãn lỗi", PermissionRisk.Sensitive),
+        new(HandoverPermissions.DefectVerify, Code, "Nghiệm thu lỗi đã sửa (không phải người sửa), đóng lỗi khi khách xác nhận, hủy lỗi ghi nhầm (không phải người ghi)",
+            PermissionRisk.Sensitive, HumanOnly: true),
+        new(HandoverPermissions.ConfigManage, Code, "Danh mục loại lỗi và mẫu checklist kiểm tra hiện trạng", PermissionRisk.Sensitive),
     ];
 
     public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
@@ -44,6 +49,9 @@ public static class HandoverModule
         services.AddScoped<PlanService>();
         services.AddScoped<RequirementEvaluator>();
         services.AddScoped<HandoverService>();
+        services.AddScoped<ConfigService>();
+        services.AddScoped<DefectService>();
+        services.AddScoped<InspectionService>();
         services.AddScoped<IWorkflowDocumentHandler, PlanWorkflowHandler>();
         return services;
     }

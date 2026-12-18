@@ -1271,7 +1271,14 @@
       "CONFIRMED": "Đã xác nhận",
       "SUPERSEDED": "Đã thay thế",
       "SIGNED": "Đã ký",
-      "VOIDED": "Đã hủy"
+      "VOIDED": "Đã hủy",
+      "ASSIGNED": "Đã giao xử lý",
+      "AWAITING_VERIFICATION": "Chờ nghiệm thu",
+      "DONE": "Đã nghiệm thu",
+      "FAILED_VERIFICATION": "Nghiệm thu không đạt",
+      "ON_HOLD": "Tạm dừng",
+      "CLOSED": "Đã đóng",
+      "PASS_WITH_DEFECTS": "Đạt, còn lỗi"
     },
     "plan": {
       "list": "Kế hoạch bàn giao",
@@ -1397,7 +1404,8 @@
       "keys": "Số chìa khóa",
       "cards": "Số thẻ ra vào",
       "customerOpinion": "Ý kiến khách hàng",
-      "hint": "Người ký phải có thẩm quyền ký biên bản bàn giao còn hiệu lực. Ghi nhận biên bản không làm căn thành đã bàn giao."
+      "hint": "Người ký phải có thẩm quyền ký biên bản bàn giao còn hiệu lực. Ghi nhận biên bản không làm căn thành đã bàn giao.",
+      "remediation": "Cam kết khắc phục {{n}} lỗi còn tồn tại"
     },
     "complete": {
       "hint": "Căn chỉ thành Đã bàn giao khi một người khác người ghi nhận biên bản bấm Hoàn tất; hệ thống kiểm tra lại mọi điều kiện tại ngày bàn giao.",
@@ -1406,6 +1414,49 @@
     "card": {
       "title": "Bàn giao",
       "none": "Căn chưa được đưa vào kế hoạch bàn giao nào."
+    },
+    "severity": {
+      "MINOR": "Nhẹ",
+      "MAJOR": "Nặng",
+      "CRITICAL": "Nghiêm trọng"
+    },
+    "inspection": {
+      "kind": {
+        "INTERNAL_PRE_HANDOVER": "Kiểm tra nội bộ",
+        "WITH_CUSTOMER": "Kiểm tra cùng khách"
+      }
+    },
+    "defect": {
+      "title": "Lỗi tồn tại",
+      "openCount": "{{n}} lỗi đang mở",
+      "none": "Chưa ghi nhận lỗi.",
+      "no": "Số",
+      "category": "Hạng mục",
+      "severity": "Mức độ",
+      "description": "Mô tả",
+      "due": "Hạn khắc phục",
+      "blocking": "chặn bàn giao",
+      "blocksHandover": "Lỗi chặn bàn giao (phải khắc phục trước khi lập biên bản)",
+      "add": "Ghi nhận lỗi",
+      "location": "Vị trí",
+      "photosBefore": "Ảnh hiện trạng",
+      "photosAfter": "Ảnh sau khắc phục (bắt buộc)",
+      "photosEvidence": "Ảnh/biên bản xác nhận của khách",
+      "photos": "Ảnh",
+      "note": "Ghi chú",
+      "assignee": "Người phụ trách (ID)",
+      "hint": "Hạng mục, mức độ và tính chặn bàn giao không sửa được sau khi ghi nhận; ghi sai thì người khác hủy. Người nghiệm thu phải khác người khắc phục.",
+      "act": {
+        "assign": "Giao xử lý",
+        "start": "Bắt đầu sửa",
+        "fix": "Báo đã sửa",
+        "verifyPass": "Nghiệm thu đạt",
+        "verifyFail": "Nghiệm thu không đạt",
+        "close": "Đóng lỗi",
+        "hold": "Tạm dừng",
+        "resume": "Tiếp tục",
+        "cancel": "Hủy lỗi"
+      }
     }
   }
 }
