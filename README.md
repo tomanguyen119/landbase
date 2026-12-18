@@ -70,6 +70,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 61: **số ngày thanh toán nhà cung cấp** trên đơn mua, dòng tiền chi tính theo ngày giao + số ngày (đề xuất BQ-159) | Xong |
 | 3 | Sprint 62: **bắt buộc Idempotency-Key** (428) cho POST tạo chứng từ có số / giao dịch tiền (06 §1.6, ADR-060; tắt được bằng cấu hình) | Xong |
 | 3 | Sprint 63: **gộp khách trùng thận trọng** – chỉ hồ sơ chưa có chứng từ / giấy tờ / tài khoản cổng, không chuyển dữ liệu, có nhật ký (ADR-061, BQ-160) | Xong |
+| 3 | Sprint 64: **người dùng tự tắt / bật email thông báo** (trang Bảo mật; email đặt lại mật khẩu luôn gửi – ADR-062) | Xong |
 
 ## Cấu trúc mã
 ```

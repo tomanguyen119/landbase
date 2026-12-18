@@ -203,7 +203,7 @@ public interface IUserDirectory
     /// <summary>Users of the current tenant (not deleted) among the ids, with their state; unknown ids are absent.</summary>
     Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(IReadOnlyCollection<long> userIds, CancellationToken ct = default);
 
-    /// <summary>E-mail addresses of active, unlocked users of the current tenant among the ids (for notification mail); others are absent.</summary>
+    /// <summary>E-mail addresses of active, unlocked users of the current tenant among the ids who accept notification mail; others are absent.</summary>
     Task<IReadOnlyDictionary<long, string>> GetActiveEmailsAsync(IReadOnlyCollection<long> userIds, CancellationToken ct = default);
 
     /// <summary>True when any user of the current tenant (any status, deleted ones too) is the portal account of the customer.</summary>

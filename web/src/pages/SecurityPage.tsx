@@ -83,6 +83,28 @@ export function SecurityPage() {
           </form>
         )}
       </Card>
+      <NotificationPreferences />
     </>
+  );
+}
+
+/** Own choice (ADR-062): notification e-mails on / off. Password-reset mail is always sent. */
+function NotificationPreferences() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const pref = useQuery({ queryKey: ['auth', 'preferences'], queryFn: ({ signal }) => http.get<{ notifyByEmail: boolean }>('/auth/preferences', undefined, signal) });
+  const save = useMutation({ mutationFn: (notifyByEmail: boolean) => http.put<{ notifyByEmail: boolean }>('/auth/preferences', { notifyByEmail }),
+    onSuccess: (d) => qc.setQueryData(['auth', 'preferences'], d) });
+  return (
+    <Card title={t('prefs.title')}>
+      {pref.isPending ? <Loading /> : pref.isError ? <ErrorState error={pref.error} onRetry={() => void pref.refetch()} /> : (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={pref.data.notifyByEmail} disabled={save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+          {t('prefs.notifyByEmail')}
+        </label>
+      )}
+      <p className="mt-1 text-xs text-ink-muted">{t('prefs.hint')}</p>
+      {save.isError && <ErrorState error={save.error} />}
+    </Card>
   );
 }

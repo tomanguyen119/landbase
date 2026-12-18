@@ -987,3 +987,11 @@ cặp nghi trùng → MERGED, audit MERGE. **Không chuyển, không xóa** kên
 giấy tờ / kênh liên hệ). Hồ sơ MERGED không sửa được và không còn được tính khi dò trùng. Web: nút "Giữ #…" trên trang Nghi trùng.
 
 **Hệ quả.** Gộp hồ sơ đã có chứng từ và chuyển đồng ý chờ BQ-160. Đảo ngược: không có thao tác "tách" trên giao diện (cần BQ); dữ liệu không mất.
+
+## ADR-062 – Người dùng tự tắt / bật email thông báo (Phase 3 sprint 64; bổ sung ADR-056)
+
+**Quyết định.** Cột `core.AppUser.NotifyByEmail` (mặc định bật). `GET/PUT /auth/preferences` – người dùng chỉ đổi được của chính mình. Job
+`notification-email` bỏ qua người đã tắt (thông báo vẫn hiện trong ứng dụng). Email bảo mật (đặt lại mật khẩu) luôn gửi. Web: thẻ "Thông báo" ở
+trang Bảo mật. Không làm đẩy thời gian thực (SSE / SignalR): chuông thông báo hỏi lại mỗi 60 giây; nhiều máy chủ API cần backplane (Redis – chưa chọn).
+
+**Hệ quả.** Thêm một cột (baseline chưa phát hành). Chưa có bật/tắt theo từng loại thông báo. Đảo ngược được.

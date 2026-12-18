@@ -105,6 +105,26 @@ public sealed class JobTests(SqlFixture db)
         Assert.Single(mine);
         Assert.Contains("Mới", mine[0].Subject);
         Assert.Contains("Nội dung", mine[0].Body);
+
+        // A user who turned notification e-mails off (ADR-062) gets none; the notification itself stays in the app.
+        await using (var conn = new SqlConnection(db.AdminDbConnectionString))
+            await conn.ExecuteAsync("""
+                EXEC sys.sp_set_session_context N'TenantId', @t;
+                UPDATE core.AppUser SET NotifyByEmail = 0 WHERE Id = @u;
+                INSERT core.Notification (TenantId, UserId, Category, Title, Body, CreatedAt)
+                VALUES (@t, @u, 'TEST', N'Tắt ' + @tag, NULL, DATEADD(minute, -1, @now));
+                """, new { t = db.Data.TenantA, u = db.Data.MakerA, tag, now = clock.UtcNow });
+        try
+        {
+            await runner.RunNowAsync(NotificationEmailJob.JobId);
+            Assert.DoesNotContain(Mail.To("maker@example.test"), m => m.Subject.Contains("Tắt " + tag));
+        }
+        finally
+        {
+            await using var conn = new SqlConnection(db.AdminDbConnectionString);
+            await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @t; UPDATE core.AppUser SET NotifyByEmail = 1 WHERE Id = @u;",
+                new { t = db.Data.TenantA, u = db.Data.MakerA });
+        }
     }
 
     [SkippableFact]

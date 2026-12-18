@@ -180,6 +180,12 @@ public sealed class ApiTests(SqlFixture db)
         var t = await TenantScenario.CreateAsync(db, Api);
         var a = await t.SignInAsync(Api, "maker");
         var address = "maker@example.test";
+
+        // Own preference for notification e-mails (ADR-062): on by default, the user turns it off and back on; never required for security mail.
+        Assert.True((await TenantScenario.Ok(a.Get("/api/v1/auth/preferences"), HttpStatusCode.OK)).Data.GetProperty("notifyByEmail").GetBoolean());
+        Assert.Equal("VALIDATION_ERROR", (await a.Put("/api/v1/auth/preferences", new { })).ErrorCode);
+        await TenantScenario.Ok(a.Put("/api/v1/auth/preferences", new { notifyByEmail = false }), HttpStatusCode.OK);
+        Assert.False((await TenantScenario.Ok(a.Get("/api/v1/auth/preferences"), HttpStatusCode.OK)).Data.GetProperty("notifyByEmail").GetBoolean());
         var anon = Anonymous();
 
         // Unknown user and wrong tenant get the same answer as a real one, and no mail.

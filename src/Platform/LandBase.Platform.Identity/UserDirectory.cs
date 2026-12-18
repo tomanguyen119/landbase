@@ -25,7 +25,8 @@ public sealed class UserDirectory(IDbSession db, IDataContextAccessor ctx) : Rep
         if (userIds.Count == 0) return new Dictionary<long, string>();
         return (await QueryAsync<(long Id, string Email)>("""
             SELECT Id, Email FROM core.AppUser
-            WHERE Id IN @Ids AND TenantId = @TenantId AND IsDeleted = 0 AND Status = 'ACTIVE' AND IsLocked = 0 AND UserType <> 'SYSTEM' AND Email <> '';
+            WHERE Id IN @Ids AND TenantId = @TenantId AND IsDeleted = 0 AND Status = 'ACTIVE' AND IsLocked = 0 AND UserType <> 'SYSTEM' AND Email <> ''
+              AND NotifyByEmail = 1;
             """, new { Ids = userIds.Distinct().ToArray(), ctx.Current.TenantId })).ToDictionary(r => r.Id, r => r.Email);
     }
 

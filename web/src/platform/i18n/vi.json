@@ -2748,5 +2748,10 @@
     "cumulative": "Lũy kế",
     "overdue": "Quá hạn (trước tháng này, chưa thu/chưa nhận)",
     "note": "Tính đến {{asOf}}. Thu = số còn phải thu của các đợt thanh toán theo ngày đến hạn (chưa áp tỷ lệ thu hồi). Chi = giá trị đơn mua hàng chưa nhận (chưa VAT) theo ngày giao dự kiến cộng số ngày thanh toán đã thỏa thuận trên đơn (nếu có); chưa tính tạm ứng và giữ lại bảo hành (BQ-159). Không gồm số dư tiền, lương, thuế hay chi phí khác."
+  },
+  "prefs": {
+    "title": "Thông báo",
+    "notifyByEmail": "Nhận thông báo qua email",
+    "hint": "Thông báo vẫn hiển thị trong ứng dụng. Email đặt lại mật khẩu luôn được gửi."
   }
 }

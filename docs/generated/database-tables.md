@@ -52,6 +52,7 @@ Người dùng (nội bộ, đại lý, khách hàng, nhà cung cấp, danh tín
 | PasswordResetHash | varbinary(32) | ✓ |  |  |
 | PasswordResetExpiresAt | datetime2(3) | ✓ |  |  |
 | PasswordResetSentAt | datetime2(3) | ✓ |  |  |
+| NotifyByEmail | bit |  | 1 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

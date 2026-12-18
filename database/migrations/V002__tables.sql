@@ -45,6 +45,7 @@ CREATE TABLE [core].[AppUser] (
     [PasswordResetHash] varbinary(32) NULL,
     [PasswordResetExpiresAt] datetime2(3) NULL,
     [PasswordResetSentAt] datetime2(3) NULL,
+    [NotifyByEmail] bit NOT NULL CONSTRAINT [DF_core_AppUser_NotifyByEmail] DEFAULT (1),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AppUser_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,

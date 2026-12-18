@@ -356,6 +356,21 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
             """, new { userId });
     }
 
+    /// <summary>Whether the signed-in user receives notification e-mails (ADR-062). Security mail (password reset) is always sent.</summary>
+    public async Task<bool> NotifyByEmailAsync(SessionPrincipal p, CancellationToken ct = default)
+    {
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        return await db.Connection.ExecuteScalarAsync<bool>("SELECT NotifyByEmail FROM core.AppUser WHERE Id = @UserId", new { p.UserId });
+    }
+
+    /// <summary>The user's own choice; only their own row, never someone else's.</summary>
+    public async Task SetNotifyByEmailAsync(SessionPrincipal p, bool value, CancellationToken ct = default)
+    {
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        await db.Connection.ExecuteAsync("UPDATE core.AppUser SET NotifyByEmail = @value, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @UserId;",
+            new { value, p.UserId });
+    }
+
     private const string MfaPurpose = "core.mfa.totp";
     private byte[] MfaSecret(UserRow u) => Convert.FromBase64String(protector.Decrypt(u.MfaSecretEnc!, MfaPurpose));
 

@@ -24,6 +24,7 @@ internal static class AuthEndpoints
     public const string RefreshCookie = "lb_rt";
     private const string CookiePath = "/api/v1/auth";
 
+    public sealed record PreferencesBody(bool? NotifyByEmail);
     public sealed record LoginBody(string TenantCode, string UserName, string Password, string? OtpCode = null);
     public sealed record ForgotPasswordBody(string? TenantCode, string? UserName);
     public sealed record ResetWithTokenBody(string? TenantCode, string? Token, string? NewPassword);
@@ -80,6 +81,16 @@ internal static class AuthEndpoints
         {
             var t = await svc.ChangePasswordAsync(Principal(me), body.CurrentPassword ?? "", body.NewPassword ?? "", http.RequestAborted);
             return Envelope.Ok(http, new TokenResponse(t.AccessToken, t.AccessTokenExpiresAt, false));
+        });
+
+        // Own preferences (ADR-062): notification e-mails on / off.
+        auth.MapGet("/preferences", async (HttpContext http, AuthService svc, ICurrentUser me) =>
+            Envelope.Ok(http, new { notifyByEmail = await svc.NotifyByEmailAsync(Principal(me), http.RequestAborted) }));
+        auth.MapPut("/preferences", async (PreferencesBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+        {
+            if (body.NotifyByEmail is not { } v) throw ValidationException.For("notifyByEmail", "Bắt buộc.");
+            await svc.SetNotifyByEmailAsync(Principal(me), v, http.RequestAborted);
+            return Envelope.Ok(http, new { notifyByEmail = v });
         });
 
         // Two-step sign-in with an authenticator app (TOTP, ADR-047): setup needs the password, enabling needs a current code.
