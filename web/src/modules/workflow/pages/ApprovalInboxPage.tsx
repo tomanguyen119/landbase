@@ -136,7 +136,7 @@ export function ApprovalInboxPage() {
             role="tab"
             aria-selected={box === b}
             type="button"
-            className={cx('rounded-md px-3 py-1.5 text-sm', box === b ? 'bg-primary text-white' : 'hover:bg-surface-2')}
+            className={cx('rounded-md px-3 py-1.5 text-sm', box === b ? 'bg-primary text-white dark:text-navy' : 'hover:bg-surface-2')}
             onClick={() => setParams({ box: b })}
           >
             {t(`approval.boxes.${b}`)}

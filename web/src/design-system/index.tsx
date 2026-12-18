@@ -9,7 +9,7 @@ const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean)
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; loading?: boolean };
 export function Button({ variant = 'secondary', loading, className, children, disabled, ...rest }: ButtonProps) {
   const styles = {
-    primary: 'bg-primary text-white hover:bg-primary-dark',
+    primary: 'bg-primary text-white dark:text-navy hover:bg-primary-dark',
     secondary: 'bg-surface text-ink border border-line-strong hover:bg-surface-2',
     ghost: 'text-ink-muted hover:bg-surface-2',
     danger: 'bg-danger text-white hover:opacity-90',
