@@ -35,6 +35,8 @@ export function TaxParamBanner() {
 export function StatementTaxBlock({ s }: { s: StatementWithTax }) {
   const { t } = useTranslation();
   const manage = useCan('agy.commission.statement.manage');
+  // ADR-095 (BQ-173): only payment accounting records the payment (not the statement's author / submitter / approver – the server checks)
+  const markPaid = useCan('agy.commission.statement.markpaid');
   const tax = s.tax;
   const invoice = useRecordInvoice();
   const paid = useMarkPaidWithMethod();
@@ -99,8 +101,13 @@ export function StatementTaxBlock({ s }: { s: StatementWithTax }) {
                 <dd className="col-span-2">{tax.pitRatePct}% · {t('commission.tax.threshold')} {formatVnd(tax.pitThreshold ?? 0)}</dd></>}
               <dt className="text-ink-muted">{t('commission.tax.pitWithheld')}</dt>
               <dd className="col-span-2 font-medium">{formatVnd(tax.pitWithheld)}{tax.pitExemptReason && ` – ${t(`commission.tax.exempt.${tax.pitExemptReason}`)}`}</dd>
+              {s.status !== 'PAID' && <dd className="col-span-3 text-xs text-ink-muted">{t('commission.tax.pitEstimateHint')}</dd>}
+              {s.status === 'PAID' && tax.pitEstimated != null && tax.pitEstimated !== tax.pitWithheld && (
+                <dd className="col-span-3 text-xs text-ink-muted">{t('commission.tax.pitEstimated', { amount: formatVnd(tax.pitEstimated) })}</dd>
+              )}
             </dl>
           )}
+          {tax.pitSplitWarning && <div className={warnCls}>{t('commission.tax.pitSplitWarning')}</div>}
         </div>
       )}
 
@@ -124,7 +131,7 @@ export function StatementTaxBlock({ s }: { s: StatementWithTax }) {
       {s.status === 'APPROVED' && tax.paymentBlockers.length > 0 && (
         <div className={warnCls}>{tax.paymentBlockers.map((b) => t(`errors.${b}`)).join(' ')}</div>
       )}
-      {manage && s.status === 'APPROVED' && payee !== 'NHAN_VIEN' && (
+      {markPaid && s.status === 'APPROVED' && payee !== 'NHAN_VIEN' && (
         <form className="grid grid-cols-4 items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           paid.mutate({ id: s.id, rowVersion: s.rowVersion, ...pay });

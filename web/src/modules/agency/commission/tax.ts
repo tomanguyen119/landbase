@@ -24,6 +24,8 @@ export type StatementTax = {
   invoiceLookupCode: string | null; invoiceAmountExVat: number | null; invoiceVatAmount: number | null; expectedVatAmount: number | null;
   invoiceWarnings: string[]; pitBase: number | null; pitRatePct: number | null; pitThreshold: number | null; pitWithheld: number | null;
   pitExemptReason: string | null; netPayable: number; paymentMethod: string | null; netPaid: number | null; cashOverThreshold: boolean;
+  /** ADR-095 (BQ-177): PIT computed at submission (estimate); the final one is fixed at the payment date. Split-payment warning. */
+  pitEstimated?: number | null; pitSplitWarning?: boolean;
   exportedAt: string | null; missingParameters: string[]; paymentBlockers: string[]; accountingStatus: string | null; accountingEvents: AccountingEvent[];
 };
 export type StatementWithTax = Statement & { tax?: StatementTax | null };

@@ -32,9 +32,17 @@ internal sealed record LoadedPolicy(CommissionPolicyRow Row, CommissionScope Sco
 /// clawback mode of the pinned policy: NONE keeps everything earned; REVERSE_UNEARNED reverses what is earned but not in a statement and claws back
 /// (negative line) what is in an unpaid statement; REVERSE_ALL also claws back what was paid. The negative line goes into the next statement.</item>
 /// </list>
+/// ADR-095 (BQ-173), per AGY_COMMISSION_SETTINGS (default = the expert's recommendation):
+/// <list type="bullet">
+/// <item>The period volume that sets the tier counts the partner's deals of every version of the same policy code (POLICY_CODE); each deal is still
+/// priced by the version pinned on it. A period's target bonus belongs to the highest version among the deals counted in it (no double bonus).</item>
+/// <item>A period already covered by an APPROVED / PAID statement of the partner is closed: its tiers and bonuses are not recalculated (no adjustment).</item>
+/// <item>A unit swap counts as one deal (the swapped-out transaction is out of the volume).</item>
+/// </list>
 /// Nothing here moves money or posts to the ledger.
 /// </summary>
-public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, IDataContextAccessor ctx, IAuditLog audit, IClock clock) : RepositoryBase(db)
+public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, IDataContextAccessor ctx, IAuditLog audit, IClock clock, IBusinessRules rules)
+    : RepositoryBase(db)
 {
     public const string Entity = "agy.CommissionLine";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -108,6 +116,19 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
             else assigned[f.TransactionId] = policy;
         }
 
+        // ADR-095: settings and the closed periods (last period end of an approved / paid statement) per legal entity.
+        var settings = new Dictionary<long, CommissionSettings>();
+        var closedTo = new Dictionary<long, DateOnly?>();
+        foreach (var le in assigned.Values.Select(p => p.Row.LegalEntityId).Distinct())
+        {
+            settings[le] = CommissionSettings.From(await rules.ResolveAsync(CommissionSettings.RuleCode, new RuleScope(le), today, ct));
+            closedTo[le] = await FirstAsync<DateOnly?>("""
+                SELECT MAX(PeriodTo) FROM agy.CommissionStatement
+                WHERE PartnerId = @partnerId AND LegalEntityId = @le AND Status IN ('APPROVED', 'PAID') AND IsDeleted = 0;
+                """, new { partnerId, le });
+        }
+        bool Closed(long le, DateOnly? periodEnd) => periodEnd is { } end && closedTo.GetValueOrDefault(le) is { } c && end <= c;
+
         bool InWindow(AgencyDealFacts f) => from is null || to is null
             || (clock.ToBusinessDate(f.PriceFixedAt!.Value) <= to && (f.ClosedAt is null || clock.ToBusinessDate(f.ClosedAt.Value) >= from));
 
@@ -115,14 +136,24 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
         foreach (var group in assigned.GroupBy(a => a.Value.Row.Id))
         {
             var policy = group.First().Value;
-            var groupDeals = group.Select(g => byId[g.Key]).Where(d => d.Facts.Status != "SWAPPED_OUT").ToList();
+            var le = policy.Row.LegalEntityId;
+            var byCode = settings[le].VolumeCountBy == CommissionSettings.ByCode;
+            var mine = group.Select(g => g.Key).ToHashSet();
+            // the volume: this version's deals, or (POLICY_CODE) the deals of every version of the code
+            var peers = byCode
+                ? assigned.Where(a => a.Value.Row.PolicyCode == policy.Row.PolicyCode && a.Value.Row.LegalEntityId == le).Select(a => a.Key).ToList()
+                : mine.ToList();
+            var groupDeals = peers.Select(k => byId[k]).Where(d => d.Facts.Status != "SWAPPED_OUT").ToList();
             var inputs = groupDeals.Select(d => new CommissionDeal(d.Facts.TransactionId, d.Facts.ProjectId, d.PropertyType, Price(d.Facts),
                 d.Facts.IsActive ? CountDate(policy, d) : null)).ToList();
             var calc = CommissionCalculator.Calculate(policy.Rules, policy.Stages, inputs, today);
             foreach (var res in calc.Deals)
             {
+                if (!mine.Contains(res.TransactionId)) continue;
                 var d = byId[res.TransactionId];
                 if (!InWindow(d.Facts)) continue;
+                var periodEnd = d.Facts.IsActive && CountDate(policy, d) is { } cd ? CommissionCalculator.PeriodOf(policy.Rules.Period, cd)?.End : null;
+                var periodClosed = Closed(le, periodEnd);
                 var chain = Chain(d.Facts.TransactionId).ToHashSet();
                 foreach (var stage in res.Stages)
                 {
@@ -132,7 +163,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
                                                  && Earned.Contains(l.Status)).Sum(l => l.Amount);
                     var target = stage.Amount - prior;
                     var evidence = Evidence(policy, d, res, stage, prior, trigger);
-                    await StageAsync(partnerId, policy, d.Facts, stage.Key, target, res.BaseAmount, trigger, evidence, lines, today, n);
+                    await StageAsync(partnerId, policy, d.Facts, stage.Key, target, res.BaseAmount, trigger, evidence, lines, today, n, periodClosed);
                 }
             }
 
@@ -140,7 +171,19 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
             foreach (var b in calc.Bonuses)
             {
                 if (from is not null && to is not null && (b.PeriodEnd < from || b.PeriodStart > to)) continue;
-                await BonusAsync(partnerId, policy, b, lines, today, n);
+                if (byCode)
+                {
+                    // one bonus per period for the code: owned by the highest version among the deals counted in the period
+                    var owner = calc.Deals.Where(x => x.PeriodKey == b.PeriodKey).Select(x => assigned[x.TransactionId])
+                        .MaxBy(p => p.Row.VersionNo)?.Row.Id ?? policy.Row.Id;
+                    if (owner != policy.Row.Id)
+                    {
+                        var stale = lines.FirstOrDefault(l => l.LineKey == $"B:{policy.Row.Id}:{b.PeriodKey}:{b.Index}" && l.Status == "PENDING");
+                        if (stale is not null) await ReverseAsync(stale, "Thưởng chỉ tiêu kỳ thuộc phiên bản chính sách mới hơn", n);
+                        continue;
+                    }
+                }
+                await BonusAsync(partnerId, policy, b, lines, today, n, Closed(le, b.PeriodEnd));
             }
         }
 
@@ -179,7 +222,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
     }
 
     private async Task StageAsync(long partnerId, LoadedPolicy policy, AgencyDealFacts f, string stageKey, decimal target, decimal baseAmount,
-        DateOnly? trigger, string evidence, List<LineRow> lines, DateOnly today, Counters n)
+        DateOnly? trigger, string evidence, List<LineRow> lines, DateOnly today, Counters n, bool periodClosed = false)
     {
         var key = $"S:{f.TransactionId}:{stageKey}";
         var line = lines.FirstOrDefault(l => l.LineKey == key);
@@ -209,6 +252,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
             return;
         }
         if (!f.IsActive) return;
+        if (periodClosed) return;   // ADR-095: the period is in an approved / paid statement – its tiers are not recalculated
         var earnedSum = lines.Where(l => l.TransactionId == f.TransactionId && l.StageKey == stageKey && l.LineType is "STAGE" or "ADJUSTMENT"
                                          && Earned.Contains(l.Status)).Sum(l => l.Amount);
         var delta = target - earnedSum;
@@ -218,7 +262,8 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
             null, $"A:{f.TransactionId}:{stageKey}:{no}", delta, baseAmount, "EARNED", today, evidence, "Tính lại: số đã ghi nhận khác số theo chính sách"), lines, n);
     }
 
-    private async Task BonusAsync(long partnerId, LoadedPolicy policy, CommissionBonusResult b, List<LineRow> lines, DateOnly today, Counters n)
+    private async Task BonusAsync(long partnerId, LoadedPolicy policy, CommissionBonusResult b, List<LineRow> lines, DateOnly today, Counters n,
+        bool periodClosed = false)
     {
         var key = $"B:{policy.Row.Id}:{b.PeriodKey}:{b.Index}";
         var ev = JsonSerializer.Serialize(new { policy = new { policy.Row.Id, policy.Row.PolicyCode, policy.Row.VersionNo }, bonus = b }, Json);
@@ -244,7 +289,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
             n.Updated++;
             return;
         }
-        if (!ended) return;
+        if (!ended || periodClosed) return;   // ADR-095: no recalculation of a closed period
         var prefix = $"BA:{policy.Row.Id}:{b.PeriodKey}:{b.Index}:";
         var earnedSum = lines.Where(l => (l.LineKey == key || l.LineKey.StartsWith(prefix, StringComparison.Ordinal)) && Earned.Contains(l.Status)).Sum(l => l.Amount);
         var delta = b.Amount - earnedSum;

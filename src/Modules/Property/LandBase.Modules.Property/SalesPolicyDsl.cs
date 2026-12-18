@@ -32,7 +32,13 @@ public static class SalesPolicyDsl
         // ADR-083 (promotions): specific units, numeric floor for ranges, sales wave = price-list code, booking date, payment speed.
         ["property.code"] = FactKind.Code, ["property.floorNumber"] = FactKind.Number, ["priceList.code"] = FactKind.Code,
         ["date.hold"] = FactKind.Date, ["plan.pctDueWithinDays"] = FactKind.Number,
+        // ADR-095 (BQ-176): "đặt cọc sớm" = the date the deposit was paid in full; before that it is provisional (the quote date) and the line is
+        // marked conditional – the collection team checks it once the deposit is paid.
+        ["date.deposit"] = FactKind.Date,
     };
+
+    /// <summary>Facts whose value can be provisional (not known yet when quoting): a policy using one is applied as a conditional offer.</summary>
+    public static string ProvisionalMarker(string fact) => fact + "#provisional";
 
     /// <summary>
     /// Facts that take a parameter (ADR-083): <c>plan.pctDueWithinDays</c> needs <c>"days"</c> – the cumulative % of the price ex VAT falling due
@@ -228,7 +234,7 @@ public static class SalesPolicyDsl
 
     private static readonly HashSet<string> CalcKeys = new(StringComparer.Ordinal)
         { "v", "effect", "type", "base", "pct", "amount", "amountPerM2", "areaFact", "tierFact", "tiers", "min", "max", "cap", "description", "seqNo",
-          "benefit", "quota" };
+          "benefit", "quota", "displaySeqNo", "conditional", "conditionNote" };
 
     private static PolicyCalculation? Calculation(JsonElement r, Errors errors)
     {
@@ -335,8 +341,26 @@ public static class SalesPolicyDsl
                 if (capPct is not null and not (> 0 and <= 100)) errors.Add("$.cap.maxPctOfList", "Trong (0, 100].");
             }
         }
+        // ADR-095 (BQ-176): show / allocate the reduction against one installment (display only – the reduction stays on the total price), and
+        // the "conditional offer" flag (e.g. "pay installment 2 on time"): the contract must allow the offer to be withdrawn on breach.
+        short? displaySeqNo = null;
+        if (r.TryGetProperty("displaySeqNo", out var ds))
+        {
+            if (effect != "PRICE_REDUCTION") errors.Add("$.displaySeqNo", "Chỉ dùng cho PRICE_REDUCTION.");
+            else if (ds.ValueKind != JsonValueKind.Number || !ds.TryGetInt16(out var dsv) || dsv <= 0) errors.Add("$.displaySeqNo", "Số thứ tự đợt > 0.");
+            else displaySeqNo = dsv;
+        }
+        var conditional = false;
+        if (r.TryGetProperty("conditional", out var cf))
+        {
+            if (cf.ValueKind is JsonValueKind.True or JsonValueKind.False) conditional = cf.GetBoolean();
+            else errors.Add("$.conditional", "true / false.");
+        }
+        var conditionNote = Str(r, "conditionNote");
+        if (conditionNote is { Length: > 500 }) errors.Add("$.conditionNote", "Tối đa 500 ký tự.");
+        if (conditionNote is not null && !conditional) errors.Add("$.conditionNote", "Chỉ dùng khi conditional = true.");
         return new PolicyCalculation(effect, type, basis, pct, amount, perM2, areaFact, tierFact, tiers, min, max, capAmount, capPct, manualUnit, benefit,
-            quota, seqNo);
+            quota, seqNo, displaySeqNo, conditional, conditionNote);
     }
 
     /// <summary>{"maxUnits"?, "maxAmount"?, "perCustomerMaxUnits"?, "perCustomerMaxAmount"?} – at least one (ADR-083).</summary>

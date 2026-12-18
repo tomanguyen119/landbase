@@ -62,6 +62,7 @@ public sealed partial class SalesTests
         // a project policy exists too (the general resolution would prefer it) – the signed contract keeps the method's one
         var penalty = await PenaltyKitAsync(t);
         var since = BusinessToday.AddDays(-30).ToString("yyyy-MM-dd");
+        await AllowDepositPenaltyAsync(maker, approver, t);
         var generalPolicy = await PenaltyPolicyAsync(penalty, project, 0.05m, since, components: "DEPOSIT,PRINCIPAL");
         var methodPolicy = await PenaltyPolicyAsync(penalty, null, 0.02m, since, components: "DEPOSIT,PRINCIPAL");
         var methodId = await ApprovedMethodVersionAsync(pm, director, planId, methodPolicy);

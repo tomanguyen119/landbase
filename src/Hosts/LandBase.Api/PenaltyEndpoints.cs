@@ -22,6 +22,8 @@ internal static class PenaltyEndpoints
         g.MapPost("/policies/{id:long}/retire", async (long id, HttpContext http, PenaltyPolicyService svc) =>
             Envelope.Ok(http, await svc.RetireAsync(id, http.RequestAborted)));
 
+        g.MapGet("/limits", async (long? projectId, HttpContext http, PenaltyPolicyService svc) =>   // ADR-095 legal limits + business settings
+            Envelope.Ok(http, await svc.LimitsAsync(projectId, http.RequestAborted)));
         g.MapGet("/preview", async (long transactionId, DateOnly? asOf, long? policyId, HttpContext http, PenaltyNoticeService svc) =>
             Envelope.Ok(http, await svc.PreviewAsync(transactionId, asOf, policyId, http.RequestAborted)));
 

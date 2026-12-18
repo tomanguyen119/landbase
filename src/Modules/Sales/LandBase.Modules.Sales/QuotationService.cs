@@ -56,7 +56,8 @@ public sealed record QuotationDto(long Id, string QuotationNo, long LegalEntityI
 /// <param name="Benefit">Terms of a gift / interest support / fee waiver (ADR-083) – a commitment or a cost, never a deduction from the price.</param>
 public sealed record QuotationPolicyLineDto(long SalesPolicyId, string PolicyCode, int PolicyVersionNo, int ApplyOrder, string Effect, string Result,
     decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string Description, string? Detail = null, string? StackGroup = null,
-    string? BenefitKind = null, JsonElement? Benefit = null, short? InstallmentSeqNo = null);
+    string? BenefitKind = null, JsonElement? Benefit = null, short? InstallmentSeqNo = null, short? DisplaySeqNo = null, bool IsConditional = false,
+    string? ConditionNote = null);
 
 /// <summary>
 /// M09 quotations (03 §2.4, 06 §3.10). The price is computed by M06's calculator on every save and again at issue (a draft is never trusted):
@@ -127,7 +128,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         var q = await LoadAsync(id, SalesPermissions.QuotationView, ct);
         var lines = (await QueryAsync<LineRow>("""
             SELECT SalesPolicyId, PolicyCode, PolicyVersionNo, CAST(ApplyOrder AS int) AS ApplyOrder, Effect, Result, BaseAmount, Amount, Capped, Manual, Description,
-                   Detail, StackGroup, BenefitKind, BenefitJson, InstallmentSeqNo
+                   Detail, StackGroup, BenefitKind, BenefitJson, InstallmentSeqNo, DisplaySeqNo, IsConditional, ConditionNote
             FROM sal.QuotationPolicyLine WHERE QuotationId = @id ORDER BY ApplyOrder, Id;
             """, new { id })).Select(l => l.ToDto()).ToList();
         var code = (await properties.CodesAsync([q.PropertyId], ct)).GetValueOrDefault(q.PropertyId);
@@ -628,16 +629,20 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         foreach (var l in p.Policies)
             await ExecAsync("""
                 INSERT INTO sal.QuotationPolicyLine (TenantId, QuotationId, SalesPolicyId, PolicyCode, PolicyVersionNo, ApplyOrder, Effect, Result, BaseAmount,
-                    Amount, Capped, Manual, Description, Detail, StackGroup, BenefitKind, BenefitJson, InstallmentSeqNo, CreatedBy)
+                    Amount, Capped, Manual, Description, Detail, StackGroup, BenefitKind, BenefitJson, InstallmentSeqNo, DisplaySeqNo,
+                    IsConditional, ConditionNote, CreatedBy)
                 VALUES (@TenantId, @quotationId, @PolicyId, @PolicyCode, @VersionNo, @ApplyOrder, @Effect, @Result, @BaseAmount, @Amount, @Capped, @Manual,
-                    @Description, @Detail, @StackGroup, @BenefitKind, @BenefitJson, @InstallmentSeqNo, @UserId);
+                    @Description, @Detail, @StackGroup, @BenefitKind, @BenefitJson, @InstallmentSeqNo, @DisplaySeqNo, @IsConditional,
+                    @ConditionNote, @UserId);
                 """, new
             {
                 me.TenantId, quotationId, l.PolicyId, l.PolicyCode, l.VersionNo, ApplyOrder = (short)l.ApplyOrder, l.Effect, l.Result, l.BaseAmount,
                 Amount = l.Result == "APPLIED" ? l.Amount : 0m, l.Capped, l.Manual,
                 Description = l.PolicyName.Length > 500 ? l.PolicyName[..500] : l.PolicyName,
                 Detail = l.Detail is { Length: > 1000 } dt ? dt[..1000] : l.Detail, l.StackGroup, BenefitKind = l.Benefit?.Kind,
-                BenefitJson = l.Benefit is null ? null : PromotionLedger.BenefitJson(l.Benefit), l.InstallmentSeqNo, me.UserId,
+                BenefitJson = l.Benefit is null ? null : PromotionLedger.BenefitJson(l.Benefit), l.InstallmentSeqNo,
+                DisplaySeqNo = l.Result == "APPLIED" ? l.DisplaySeqNo : null, IsConditional = l.Result == "APPLIED" && l.Conditional,
+                ConditionNote = l.Result == "APPLIED" && l.Conditional ? l.ConditionNote : null, me.UserId,
             });
     }
 
@@ -669,7 +674,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
 
     private sealed record LineRow(long SalesPolicyId, string PolicyCode, int PolicyVersionNo, int ApplyOrder, string Effect, string Result,
         decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string Description, string? Detail, string? StackGroup, string? BenefitKind,
-        string? BenefitJson, short? InstallmentSeqNo)
+        string? BenefitJson, short? InstallmentSeqNo, short? DisplaySeqNo, bool IsConditional, string? ConditionNote)
     {
         public QuotationPolicyLineDto ToDto()
         {
@@ -680,7 +685,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                 benefit = d.RootElement.Clone();
             }
             return new QuotationPolicyLineDto(SalesPolicyId, PolicyCode, PolicyVersionNo, ApplyOrder, Effect, Result, BaseAmount, Amount, Capped, Manual,
-                Description, Detail, StackGroup, BenefitKind, benefit, InstallmentSeqNo);
+                Description, Detail, StackGroup, BenefitKind, benefit, InstallmentSeqNo, DisplaySeqNo, IsConditional, ConditionNote);
         }
     }
 

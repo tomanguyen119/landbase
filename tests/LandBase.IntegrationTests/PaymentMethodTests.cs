@@ -35,6 +35,11 @@ public sealed partial class SalesTests
     }
 
     /// <summary>A penalty policy version drafted by the officer; approved by the lead unless <paramref name="approve"/> is false.</summary>
+    /// <summary>ADR-095 (BQ-175): late interest on the deposit is off by default; legal counsel turns it on for a contract that has the clause.</summary>
+    private static Task AllowDepositPenaltyAsync(ApiUser maker, ApiUser approver, TenantScenario t) =>
+        ApproveRuleAsync(maker, approver, t, "COL_LATE_PENALTY_SETTINGS", new { basis = "INSTALLMENT_INC_VAT", allowDepositComponent = true,
+            allowMaintenanceFeeComponent = false, rounding = "DOWN" });
+
     private static async Task<long> PenaltyPolicyAsync(PenaltyKit k, long? projectId, decimal ratePct, string effectiveFrom, bool approve = true,
         string components = "PRINCIPAL")
     {

@@ -37,6 +37,9 @@ export type QuotePolicyLine = {
   policyCode: string; policyName?: string; effect: string; result: string; amount: number; baseAmount?: number | null; capped: boolean; manual: boolean;
   description?: string; detail?: string | null; stackGroup?: string | null; benefit?: PromotionBenefit | null; benefitKind?: string | null;
   quota?: PromotionQuota | null; installmentSeqNo?: number | null;
+  /** ADR-095 (BQ-176): installment the reduction is shown against (display only – it still reduces the total price); conditional offer and its note
+   * (`conditional` from the calculator, `isConditional` once stored on the quotation). */
+  displaySeqNo?: number | null; conditional?: boolean; isConditional?: boolean; conditionNote?: string | null;
 };
 export type Pricing = {
   priceExVat: number; discountTotal: number; discountPctOfList: number; netPriceExVat: number; landValueDeductible: number; vatAmount: number;

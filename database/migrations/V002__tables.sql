@@ -879,6 +879,21 @@ CREATE TABLE [core].[AdminUnit] (
     CONSTRAINT [CK_core_AdminUnit_3] CHECK (EffectiveTo IS NULL OR ClosedByReleaseId IS NOT NULL)
 );
 GO
+IF OBJECT_ID(N'core.LegalLimit', N'U') IS NULL
+CREATE TABLE [core].[LegalLimit] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_LegalLimit] PRIMARY KEY CLUSTERED,
+    [LimitCode] nvarchar(50) NOT NULL,
+    [LimitName] nvarchar(200) NOT NULL,
+    [ValuePct] decimal(9,4) NOT NULL,
+    [EffectiveFrom] date NOT NULL,
+    [EffectiveTo] date NULL,
+    [LegalReference] nvarchar(500) NOT NULL,
+    [Note] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_LegalLimit_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_LegalLimit_1] CHECK (ValuePct >= 0),
+    CONSTRAINT [CK_core_LegalLimit_2] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom)
+);
+GO
 IF OBJECT_ID(N'core.AdminUnitImport', N'U') IS NULL
 CREATE TABLE [core].[AdminUnitImport] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AdminUnitImport] PRIMARY KEY CLUSTERED,
@@ -2600,6 +2615,9 @@ CREATE TABLE [sal].[QuotationPolicyLine] (
     [BenefitKind] nvarchar(50) NULL,
     [BenefitJson] nvarchar(max) NULL,
     [InstallmentSeqNo] smallint NULL,
+    [DisplaySeqNo] smallint NULL,
+    [IsConditional] bit NOT NULL CONSTRAINT [DF_sal_QuotationPolicyLine_IsConditional] DEFAULT (0),
+    [ConditionNote] nvarchar(500) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_QuotationPolicyLine_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3201,6 +3219,8 @@ CREATE TABLE [agy].[CommissionStatement] (
     [CashOverThreshold] bit NOT NULL CONSTRAINT [DF_agy_CommissionStatement_CashOverThreshold] DEFAULT (0),
     [ExportedAt] datetime2(3) NULL,
     [ExportedBy] bigint NULL,
+    [PitEstimated] decimal(19,4) NULL,
+    [PitSplitWarning] bit NOT NULL CONSTRAINT [DF_agy_CommissionStatement_PitSplitWarning] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_CommissionStatement_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3220,11 +3240,12 @@ CREATE TABLE [agy].[CommissionStatement] (
     CONSTRAINT [CK_agy_CommissionStatement_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
     CONSTRAINT [CK_agy_CommissionStatement_5] CHECK (Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_agy_CommissionStatement_6] CHECK (Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)),
-    CONSTRAINT [CK_agy_CommissionStatement_7] CHECK (Status <> 'CANCELLED' OR CancelReason IS NOT NULL),
-    CONSTRAINT [CK_agy_CommissionStatement_8] CHECK (AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL),
-    CONSTRAINT [CK_agy_CommissionStatement_9] CHECK (Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)),
-    CONSTRAINT [CK_agy_CommissionStatement_10] CHECK (Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)),
-    CONSTRAINT [CK_agy_CommissionStatement_11] CHECK (Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL)
+    CONSTRAINT [CK_agy_CommissionStatement_7] CHECK (PaidRecordedBy IS NULL OR ((CreatedBy IS NULL OR PaidRecordedBy <> CreatedBy) AND (SubmittedBy IS NULL OR PaidRecordedBy <> SubmittedBy) AND (ApprovedBy IS NULL OR PaidRecordedBy <> ApprovedBy))),
+    CONSTRAINT [CK_agy_CommissionStatement_8] CHECK (Status <> 'CANCELLED' OR CancelReason IS NOT NULL),
+    CONSTRAINT [CK_agy_CommissionStatement_9] CHECK (AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL),
+    CONSTRAINT [CK_agy_CommissionStatement_10] CHECK (Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)),
+    CONSTRAINT [CK_agy_CommissionStatement_11] CHECK (Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)),
+    CONSTRAINT [CK_agy_CommissionStatement_12] CHECK (Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'agy.CommissionLine', N'U') IS NULL
@@ -3289,6 +3310,9 @@ CREATE TABLE [agy].[CommissionAccountingEvent] (
     [SourceNo] nvarchar(50) NOT NULL,
     [Description] nvarchar(500) NOT NULL,
     [EvidenceJson] nvarchar(max) NOT NULL,
+    [CounterTransactionId] bigint NULL,
+    [CounterTransactionNo] nvarchar(50) NULL,
+    [CounterPropertyId] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_CommissionAccountingEvent_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3298,7 +3322,8 @@ CREATE TABLE [agy].[CommissionAccountingEvent] (
     CONSTRAINT [CK_agy_CommissionAccountingEvent_SourceType] CHECK ([SourceType] IN (N'COMMISSION_STATEMENT', N'COMMISSION_PAYMENT', N'COMMISSION_RECOGNITION', N'COMMISSION_REVERSAL')),
     CONSTRAINT [CK_agy_CommissionAccountingEvent_CostMethod] CHECK ([CostMethod] IN (N'DEFER_TO_REVENUE', N'EXPENSE_IMMEDIATELY')),
     CONSTRAINT [CK_agy_CommissionAccountingEvent_EvidenceJson_json] CHECK (ISJSON([EvidenceJson]) = 1),
-    CONSTRAINT [CK_agy_CommissionAccountingEvent_1] CHECK (Amount > 0)
+    CONSTRAINT [CK_agy_CommissionAccountingEvent_1] CHECK (Amount > 0),
+    CONSTRAINT [CK_agy_CommissionAccountingEvent_2] CHECK (Variant <> 'SWAP_TRANSFER' OR CounterTransactionId IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'mkt.Campaign', N'U') IS NULL
@@ -4598,6 +4623,7 @@ CREATE TABLE [col].[PenaltyPolicy] (
     [RateType] nvarchar(30) NOT NULL,
     [RatePct] decimal(9,4) NULL,
     [FixedAmountPerDay] decimal(19,4) NULL,
+    [ContractPenaltyPct] decimal(9,4) NULL,
     [GraceDays] smallint NOT NULL CONSTRAINT [DF_col_PenaltyPolicy_GraceDays] DEFAULT (0),
     [GraceSource] nvarchar(30) NOT NULL CONSTRAINT [DF_col_PenaltyPolicy_GraceSource] DEFAULT ('POLICY'),
     [StartRule] nvarchar(30) NOT NULL,
@@ -4621,7 +4647,7 @@ CREATE TABLE [col].[PenaltyPolicy] (
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_col_PenaltyPolicy_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_col_PenaltyPolicy_RateType] CHECK ([RateType] IN (N'PCT_PER_DAY', N'PCT_PER_YEAR_ACT365', N'FIXED_PER_DAY')),
+    CONSTRAINT [CK_col_PenaltyPolicy_RateType] CHECK ([RateType] IN (N'PCT_PER_DAY', N'PCT_PER_YEAR_ACT365', N'FIXED_PER_DAY', N'NONE')),
     CONSTRAINT [CK_col_PenaltyPolicy_GraceSource] CHECK ([GraceSource] IN (N'POLICY', N'INSTALLMENT')),
     CONSTRAINT [CK_col_PenaltyPolicy_StartRule] CHECK ([StartRule] IN (N'AFTER_DUE', N'AFTER_GRACE')),
     CONSTRAINT [CK_col_PenaltyPolicy_CapBasis] CHECK ([CapBasis] IN (N'NONE', N'PCT_OF_OVERDUE', N'PCT_OF_CONTRACT_VALUE')),
@@ -4629,11 +4655,12 @@ CREATE TABLE [col].[PenaltyPolicy] (
     CONSTRAINT [CK_col_PenaltyPolicy_1] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_col_PenaltyPolicy_2] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
     CONSTRAINT [CK_col_PenaltyPolicy_3] CHECK (GraceDays BETWEEN 0 AND 365),
-    CONSTRAINT [CK_col_PenaltyPolicy_4] CHECK ((RateType = 'FIXED_PER_DAY' AND FixedAmountPerDay > 0 AND RatePct IS NULL) OR (RateType <> 'FIXED_PER_DAY' AND RatePct > 0 AND FixedAmountPerDay IS NULL)),
-    CONSTRAINT [CK_col_PenaltyPolicy_5] CHECK ((CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)),
-    CONSTRAINT [CK_col_PenaltyPolicy_6] CHECK (Components NOT LIKE '%LATE_INTEREST%'),
-    CONSTRAINT [CK_col_PenaltyPolicy_7] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_col_PenaltyPolicy_8] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL))
+    CONSTRAINT [CK_col_PenaltyPolicy_4] CHECK ((RateType = 'FIXED_PER_DAY' AND FixedAmountPerDay > 0 AND RatePct IS NULL) OR (RateType = 'NONE' AND RatePct IS NULL AND FixedAmountPerDay IS NULL AND ContractPenaltyPct IS NOT NULL) OR (RateType NOT IN ('FIXED_PER_DAY','NONE') AND RatePct > 0 AND FixedAmountPerDay IS NULL)),
+    CONSTRAINT [CK_col_PenaltyPolicy_5] CHECK (ContractPenaltyPct IS NULL OR (ContractPenaltyPct > 0 AND ContractPenaltyPct <= 100)),
+    CONSTRAINT [CK_col_PenaltyPolicy_6] CHECK ((CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)),
+    CONSTRAINT [CK_col_PenaltyPolicy_7] CHECK (Components NOT LIKE '%LATE_INTEREST%'),
+    CONSTRAINT [CK_col_PenaltyPolicy_8] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_col_PenaltyPolicy_9] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL))
 );
 GO
 IF OBJECT_ID(N'col.PenaltyNotice', N'U') IS NULL
@@ -4659,6 +4686,8 @@ CREATE TABLE [col].[PenaltyNotice] (
     [WaiveApprovedBy] bigint NULL,
     [WaiveApprovedAt] datetime2(3) NULL,
     [CancelReason] nvarchar(1000) NULL,
+    [WaiveRequestAmount] decimal(19,4) NULL,
+    [WaivedAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_col_PenaltyNotice_WaivedAmount] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_PenaltyNotice_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4674,7 +4703,10 @@ CREATE TABLE [col].[PenaltyNotice] (
     CONSTRAINT [CK_col_PenaltyNotice_6] CHECK (Status <> 'WAIVE_PENDING' OR (WaiveRequestedBy IS NOT NULL AND WaiveReason IS NOT NULL AND WaiveFromStatus IS NOT NULL)),
     CONSTRAINT [CK_col_PenaltyNotice_7] CHECK (Status <> 'WAIVED' OR (WaiveApprovedBy IS NOT NULL AND WaiveApprovedAt IS NOT NULL AND WaiveReason IS NOT NULL)),
     CONSTRAINT [CK_col_PenaltyNotice_8] CHECK (WaiveApprovedBy IS NULL OR WaiveApprovedBy <> WaiveRequestedBy),
-    CONSTRAINT [CK_col_PenaltyNotice_9] CHECK (Status <> 'CANCELLED' OR CancelReason IS NOT NULL)
+    CONSTRAINT [CK_col_PenaltyNotice_9] CHECK (Status <> 'CANCELLED' OR CancelReason IS NOT NULL),
+    CONSTRAINT [CK_col_PenaltyNotice_10] CHECK (WaivedAmount >= 0 AND WaivedAmount <= TotalAmount),
+    CONSTRAINT [CK_col_PenaltyNotice_11] CHECK (Status <> 'WAIVED' OR WaivedAmount = TotalAmount),
+    CONSTRAINT [CK_col_PenaltyNotice_12] CHECK (Status <> 'WAIVE_PENDING' OR (WaiveRequestAmount > 0 AND WaivedAmount + WaiveRequestAmount <= TotalAmount))
 );
 GO
 IF OBJECT_ID(N'col.PenaltyNoticeLine', N'U') IS NULL

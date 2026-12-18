@@ -22,6 +22,7 @@ public sealed partial class SalesTests
         await ApproveRuleAsync(maker, approver, t, "SAL_DEPOSIT_POLICY", new { basis = "NET_PRICE_EX_VAT", maxPctOfPrice = 10, daysToPay = 7,
             daysToSignContract = 30, requireVerifiedIdentity = false });
         await SetGateAsync(tenantId, t.LegalEntityId, tower, "DEPOSIT");
+        await AllowDepositPenaltyAsync(maker, approver, t);
         var accounting = await RoleAsync(t, "ACCOUNTING", "prj.project.view", "sal.transaction.view", "col.schedule.view", "pay.receipt.view",
             "pay.receipt.create", "pay.receipt.confirm");
         var accountant = await UserWithRoleAsync(t, "accountant", accounting);
@@ -149,6 +150,15 @@ public sealed partial class SalesTests
         Assert.Equal("FORBIDDEN", (await officer.Post($"/api/v1/col/penalties/notices/{noticeId}/waive-approve")).ErrorCode);
         var rejected = await TenantScenario.Ok(lead1.Post($"/api/v1/col/penalties/notices/{noticeId}/waive-reject", new { reason = "Chưa đủ hồ sơ hỗ trợ" }), Ok);
         Assert.Equal("ISSUED", rejected.Data.GetProperty("status").GetString());
+        // ADR-095 (BQ-175): a partial waiver – an amount with a reason, approved by someone else; the notice stays issued for the rest
+        Assert.Equal("VALIDATION_ERROR", (await officer.Post($"/api/v1/col/penalties/notices/{noticeId}/waive-request",
+            new { reason = "Hỗ trợ một phần", amount = expected + 1 })).ErrorCode);   // more than the notice
+        var partReq = await TenantScenario.Ok(officer.Post($"/api/v1/col/penalties/notices/{noticeId}/waive-request",
+            new { reason = "Hỗ trợ một phần theo tờ trình", amount = 100_000m }), Ok);
+        Assert.Equal(("WAIVE_PENDING", 100_000m), (partReq.Data.GetProperty("status").GetString(), partReq.Data.GetProperty("waiveRequestAmount").GetDecimal()));
+        var part = await TenantScenario.Ok(lead1.Post($"/api/v1/col/penalties/notices/{noticeId}/waive-approve"), Ok);
+        Assert.Equal(("ISSUED", 100_000m, expected - 100_000m), (part.Data.GetProperty("status").GetString(), part.Data.GetProperty("waivedAmount").GetDecimal(),
+            part.Data.GetProperty("outstandingAmount").GetDecimal()));
         await TenantScenario.Ok(officer.Post($"/api/v1/col/penalties/notices/{noticeId}/waive-request", new { reason = "Đã bổ sung hồ sơ hỗ trợ" }), Ok);
         var waived = await TenantScenario.Ok(lead1.Post($"/api/v1/col/penalties/notices/{noticeId}/waive-approve"), Ok);
         Assert.Equal("WAIVED", waived.Data.GetProperty("status").GetString());

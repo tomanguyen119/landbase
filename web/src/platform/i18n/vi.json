@@ -493,7 +493,9 @@
     "ADMIN_UNIT_IMPORT_HAS_ERRORS": "Tệp nhập còn lỗi – sửa tệp và tải lại trước khi xác nhận.",
     "ADMIN_UNIT_IMPORT_STALE": "Danh mục đã có phiên bản mới hơn sau khi xem trước – hãy tải tệp lên lại.",
     "ADMIN_UNIT_EFFECTIVE_DATE_NOT_AFTER": "Ngày hiệu lực phải sau ngày hiệu lực của phiên bản danh mục hiện hành.",
-    "ADMIN_UNIT_IMPORT_NO_CHANGE": "Tệp không có thay đổi nào so với danh mục hiện hành."
+    "ADMIN_UNIT_IMPORT_NO_CHANGE": "Tệp không có thay đổi nào so với danh mục hiện hành.",
+    "COL_LATE_INTEREST_ABOVE_LEGAL_CAP": "Lãi chậm trả vượt trần luật định (quy đổi theo năm) – giảm lãi suất của chính sách.",
+    "COL_PENALTY_COMPONENT_NOT_ALLOWED": "Doanh nghiệp chưa cho tính lãi chậm trả trên tiền cọc / kinh phí bảo trì (thiết lập COL_LATE_PENALTY_SETTINGS)."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -4127,7 +4129,10 @@
       "recognition": {
         "HANDOVER": "Bàn giao căn",
         "CANCELLED": "Giao dịch hủy"
-      }
+      },
+      "pitEstimateHint": "Số dự kiến lúc trình – thuế TNCN được chốt theo tham số hiệu lực tại ngày chi thực tế.",
+      "pitEstimated": "Dự kiến lúc trình: {{amount}}",
+      "pitSplitWarning": "Cảnh báo: cùng cá nhân có nhiều lần chi dưới ngưỡng trong tháng, cộng lại đạt ngưỡng khấu trừ – kế toán trưởng xem xét (hệ thống không tự khấu trừ)."
     }
   },
   "automations": {
@@ -4342,7 +4347,8 @@
     "rateType": {
       "PCT_PER_DAY": "% mỗi ngày",
       "PCT_PER_YEAR_ACT365": "% mỗi năm (thực tế/365)",
-      "FIXED_PER_DAY": "Số tiền cố định mỗi ngày"
+      "FIXED_PER_DAY": "Số tiền cố định mỗi ngày",
+      "NONE": "Không tính lãi chậm trả (chỉ phạt hợp đồng)"
     },
     "ratePct": "Tỷ lệ (%)",
     "fixedAmountPerDay": "Số tiền mỗi ngày (đ)",
@@ -4374,7 +4380,8 @@
     "rate": {
       "PCT_PER_DAY": "{{pct}}%/ngày trên nợ gốc quá hạn",
       "PCT_PER_YEAR_ACT365": "{{pct}}%/năm (thực tế/365) trên nợ gốc quá hạn",
-      "fixed": "{{amount}}/ngày"
+      "fixed": "{{amount}}/ngày",
+      "none": "Không tính lãi chậm trả"
     },
     "component": {
       "DEPOSIT": "Tiền cọc",
@@ -4459,7 +4466,27 @@
     "methodPenalty": "Phạt chậm thanh toán",
     "methodNoPenalty": "Phương thức chưa gắn chính sách phạt – hệ thống dùng chính sách đã duyệt của dự án (nếu có).",
     "methodGrace": "ân hạn {{days}} ngày",
-    "methodCap": "tối đa {{pct}}{{basis}}"
+    "methodCap": "tối đa {{pct}}{{basis}}",
+    "contractPenaltyPct": "Phạt vi phạm hợp đồng (% trên số quá hạn)",
+    "contractPenaltyShort": "phạt HĐ {{pct}}%",
+    "contractPenaltyHint": "Tách riêng với lãi chậm trả; tính một lần trên số tiền còn quá hạn khi hết ân hạn. Giới hạn tham chiếu: {{pct}}% (Luật Thương mại) – pháp chế xác nhận theo hợp đồng.",
+    "legalCapHint": "Lãi chậm trả thỏa thuận không vượt {{pct}}%/năm ({{ref}}).",
+    "settingsHint": "Cơ sở tính: {{basis}}; làm tròn: {{rounding}}.",
+    "annualized": "Quy đổi ≈ {{pct}}%/năm",
+    "overLegalCap": "Vượt trần lãi chậm trả {{pct}}%/năm theo luật – hệ thống không cho lưu.",
+    "componentBlockedHint": "Tiền cọc / kinh phí bảo trì không tính lãi chậm trả theo thiết lập của doanh nghiệp (COL_LATE_PENALTY_SETTINGS).",
+    "basis": {
+      "INSTALLMENT_INC_VAT": "số tiền đợt gồm VAT",
+      "INSTALLMENT_EX_VAT": "số tiền đợt chưa VAT"
+    },
+    "rounding": {
+      "DOWN": "làm tròn xuống đến đồng",
+      "HALF_UP": "làm tròn đến đồng",
+      "UP": "làm tròn lên đến đồng"
+    },
+    "waiveAmountAsk": "Số tiền đề nghị miễn (tối đa {{amount}}):",
+    "waivedPart": "Đã miễn {{amount}}",
+    "waiveRequested": "Đề nghị miễn {{amount}}"
   },
   "promotions": {
     "title": "Khuyến mãi & mô phỏng",
@@ -4538,7 +4565,9 @@
       "INTEREST_SUPPORT": "Hỗ trợ lãi suất",
       "MANAGEMENT_FEE_WAIVER": "Miễn phí quản lý",
       "OTHER": "Ưu đãi khác"
-    }
+    },
+    "conditional": "Ưu đãi có điều kiện",
+    "displaySeqNo": "Trình bày trừ vào đợt {{seq}} (chỉ để hiển thị – vẫn giảm trên tổng giá bán)"
   },
   "docgen": {
     "type": {
