@@ -163,12 +163,37 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         var discountTotal = evaluation.DiscountTotal;
         var discountPct = evaluation.DiscountPctOfList;
         QuotePriceFormula? priceFormula = null;
+        decimal? approvalPct = null;
+        var exceedsMaxTotal = evaluation.ExceedsMaxTotal;
+        var exceedRole = evaluation.ExceedsMaxTotal ? stacking?.ExceedApproverRole : null;
         if (plan.PriceFormulaCode is { } formulaCode)
         {
-            priceFormula = await PriceFormulaAsync(formulaCode, r.QuoteDate, p.LegalEntityId, p.ProjectId, p.Id, plan.Id, line.PriceExVat, line.LandValueDeductible, evaluation, ct);
+            // ADR-094 (BQ-198 / BQ-199): the business's settings for formula prices (not configured = recommended defaults).
+            var settingsRule = await rules.ResolveAsync(PriceFormulaSettings.Code, new RuleScope(p.LegalEntityId, p.ProjectId), r.QuoteDate, ct);
+            var settings = settingsRule is null ? PriceFormulaSettings.Default : PriceFormulaSettings.Parse(settingsRule.ValueJson);
+            if (settingsRule is not null && used.All(u => u.VersionId != settingsRule.VersionId)) used.Add(settingsRule);
+            priceFormula = await PriceFormulaAsync(formulaCode, r.QuoteDate, p.LegalEntityId, p.ProjectId, p.Id, plan.Id, r.TransactionId, line.PriceExVat,
+                line.LandValueDeductible, evaluation, settings, ct);
             net = priceFormula.Value;
             discountTotal = line.PriceExVat - net;
             discountPct = Math.Round(discountTotal / line.PriceExVat * 100m, 4, MidpointRounding.AwayFromZero);
+            // BQ-199: the individual approval limit sees the policy discount only (a published payment-method price is not an exception) …
+            approvalPct = settings.CountInDiscountApprovalLimit ? discountPct : Math.Min(evaluation.DiscountPctOfList, discountPct);
+            // … but the total discount incl. the formula counts against the maximum total discount of the project (floor of the price).
+            if (settings.CountInTotalDiscountCap && stacking?.MaxTotalDiscountPct is { } maxTotal && discountPct > maxTotal)
+            {
+                if (stacking.OnExceed != PromotionStacking.RequireApproval || stacking.ExceedApproverRole is null)
+                    throw new BusinessRuleException("PROP_PRICE_FORMULA_ABOVE_MAX_DISCOUNT",
+                        $"Giá theo công thức {priceFormula.Code} v{priceFormula.VersionNo} giảm {discountPct:0.##}% so với giá niêm yết, vượt tổng chiết khấu tối đa " +
+                        $"{maxTotal:0.##}% của dự án ({PromotionStackingRule.Code}).",
+                        new Dictionary<string, string[]>
+                        {
+                            ["formulaCode"] = [priceFormula.Code], ["discountPct"] = [discountPct.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                            ["maxTotalDiscountPct"] = [maxTotal.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                        });
+                exceedsMaxTotal = true;
+                exceedRole = stacking.ExceedApproverRole;
+            }
         }
         var land = vat.LandDeductionMethod == PriceCalculator.LandDeductionNone ? 0m : Math.Min(line.LandValueDeductible, net);
         var price = PriceCalculator.Calculate(new PriceLineInput(p.Id, null, net, land, null, null), priced, vat, fund, rounding);
@@ -187,8 +212,8 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
                 i.DueDate, i.DueTermText)).ToList(),
             check.Basis, check.BasisAmount, check.Limits.Select(l => new QuoteCapLimit(l.Code, l.Amount, l.Limit, l.Pct, l.MaxPct, l.Passed)).ToList(),
             used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList(), facts, EngineVersion, evaluation.NonPriceBenefitTotal,
-            evaluation.MaxTotalDiscountPct, evaluation.ExceedsMaxTotal, evaluation.ExceedsMaxTotal ? stacking?.ExceedApproverRole : null)
-        { PlanName = plan.PlanName, PriceFormula = priceFormula };
+            evaluation.MaxTotalDiscountPct ?? stacking?.MaxTotalDiscountPct, exceedsMaxTotal, exceedsMaxTotal ? exceedRole : null)
+        { PlanName = plan.PlanName, PriceFormula = priceFormula, ApprovalDiscountPctOfList = approvalPct };
     }
 
     /// <summary>System values of the quotation being priced offered to a price formula (ADR-092, declared in <see cref="PropertyFormulaFields"/>).</summary>
@@ -202,7 +227,7 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
     /// PROP_PRICE_FORMULA_OUT_OF_RANGE); engine errors (FORMULA_NOT_CONFIGURED, FORMULA_INPUT_MISSING, FORMULA_DIVIDE_BY_ZERO …) propagate.
     /// </summary>
     private async Task<QuotePriceFormula> PriceFormulaAsync(string code, DateOnly asOf, long legalEntityId, long projectId, long propertyId, long planId,
-        decimal listPrice, decimal landValue, PolicyEvaluationResult evaluation, CancellationToken ct)
+        long? transactionId, decimal listPrice, decimal landValue, PolicyEvaluationResult evaluation, PriceFormulaSettings settings, CancellationToken ct)
     {
         var system = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -210,20 +235,28 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             [QuoteLandValue] = landValue,
         };
         var request = new FormulaEvaluationRequest(code, asOf, new Dictionary<string, object?>(), legalEntityId, projectId,
-            new Dictionary<string, long> { [PropertyFormulaFields.Property] = propertyId, [PropertyFormulaFields.PaymentPlan] = planId }, null, null, system);
+            QuotePriceFormula.EntityRefs(propertyId, planId, transactionId), null, null, system);
         var result = await formulas.EvaluateAsync(request, ct);
         if (result.Value is not decimal value)
             throw new BusinessRuleException("FORMULA_RESULT_TYPE_MISMATCH", $"Công thức giá {result.FormulaCode} không trả về số tiền.");
-        if (value <= 0 || value > listPrice)
+        // ADR-094 (BQ-198): above the list price only when the business allows it, up to its ceiling.
+        var ceiling = settings.AllowAboveListPrice && settings.MaxAboveListPct is { } above ? listPrice * (1m + above / 100m) : listPrice;
+        if (value <= 0 || value > ceiling)
             throw new BusinessRuleException("PROP_PRICE_FORMULA_OUT_OF_RANGE",
-                $"Công thức giá {result.FormulaCode} v{result.VersionNo} trả về {value:#,##0.####} – giá sau chiết khấu phải lớn hơn 0 và không vượt giá niêm yết {listPrice:#,##0}.",
+                $"Công thức giá {result.FormulaCode} v{result.VersionNo} trả về {value:#,##0.####} – giá sau chiết khấu phải lớn hơn 0 và không vượt "
+                + (ceiling == listPrice ? $"giá niêm yết {listPrice:#,##0}." : $"{ceiling:#,##0} (giá niêm yết + {settings.MaxAboveListPct:0.##}% theo {PriceFormulaSettings.Code})."),
                 new Dictionary<string, string[]>
                 {
                     ["formulaCode"] = [result.FormulaCode], ["value"] = [value.ToString(System.Globalization.CultureInfo.InvariantCulture)],
                     ["listPriceExVat"] = [listPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)],
                 });
         return new QuotePriceFormula(result.FormulaCode, result.VersionId, result.VersionNo, asOf, value, evaluation.NetPriceExVat, legalEntityId, projectId,
-            propertyId, planId, system, result.Inputs, result.Trace);
+            propertyId, planId, system, result.Inputs, result.Trace)
+        {
+            TransactionId = transactionId,
+            AboveListPct = value > listPrice ? Math.Round((value - listPrice) / listPrice * 100m, 4, MidpointRounding.AwayFromZero) : null,
+            SurchargeAccounting = value > listPrice ? settings.SurchargeAccounting : null,
+        };
     }
 
     /// <summary>"12", "12A" → 12; "G", "B1" → null (a floor range needs a numeric floor).</summary>

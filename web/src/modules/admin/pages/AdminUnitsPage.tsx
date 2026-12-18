@@ -4,7 +4,7 @@ import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeade
 import { filterUnits, useCommunes, useProvinces } from '../../../platform/admin-units/adminUnits';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { exportUnits, useImport, useImportAction, useImportRows, useImports, usePreviewImport, useReleases, type AdminUnitImport } from '../adminUnitsApi';
+import { type AdminUnitImport, type CountCheck, exportUnits, useImport, useImportAction, useImportRows, useImports, usePreviewImport, useReleases } from '../adminUnitsApi';
 import { inputCls, th } from './shared';
 
 /**
@@ -84,7 +84,8 @@ export function AdminUnitsPage() {
               <tr key={r.id} className="border-t border-line align-top">
                 <td>{formatDate(r.effectiveFrom)}</td>
                 <td>{r.sourceDocument}{r.note && <div className="text-xs text-ink-muted">{r.note}</div>}</td>
-                <td className="text-right tabular-nums">{r.provinceCount} / {r.communeCount}<div className="text-xs text-ink-muted">{t('adminUnit.changed', { count: r.changedUnitCount })}</div></td>
+                <td className="text-right tabular-nums">{r.provinceCount} / {r.communeCount}<div className="text-xs text-ink-muted">{t('adminUnit.changed', { count: r.changedUnitCount })}</div>
+                  {r.countCheck && <div className={r.countCheck.passed ? 'text-xs text-success' : 'text-xs text-danger'}>{t(r.countCheck.passed ? 'adminUnit.countCheck.passed' : 'adminUnit.countCheck.failed')}</div>}</td>
                 <td>{t(`adminUnit.via.${r.loadedVia}`)}</td>
                 <td className="break-all text-xs text-ink-muted">{r.sourceUrl}{r.sourceCommit && <div className="font-mono">{r.sourceCommit}</div>}</td>
               </tr>
@@ -162,6 +163,27 @@ function UploadDialog({ onClose, onPreviewed }: { onClose: () => void; onPreview
 
 const KINDS = ['', 'ADDED', 'CHANGED', 'CLOSED', 'UNCHANGED'] as const;
 
+/** ADR-094 (BQ-204): the count checks of the file – totals against the decision, by type against the list in force. */
+function CountChecks({ c }: { c: CountCheck }) {
+  const { t } = useTranslation();
+  const ok = (v: boolean | null) => v === null ? '—' : v ? '✓' : '✗';
+  return (
+    <div className="text-xs">
+      <p className={c.passed ? 'font-medium text-success' : 'font-medium text-danger'}>{t(c.passed ? 'adminUnit.countCheck.passed' : 'adminUnit.countCheck.failed')}</p>
+      <p>{t('adminUnit.countCheck.provinces', { count: c.provinceCount, expected: c.expectedProvinceCount, current: c.currentProvinceCount })} {ok(c.provinceCountOk)}</p>
+      <p>{t('adminUnit.countCheck.communes', { count: c.communeCount, expected: c.expectedCommuneCount ?? '—', current: c.currentCommuneCount })} {ok(c.communeCountOk)}</p>
+      <table className="mt-1">
+        <thead><tr className="text-left text-ink-muted"><th className="pr-3">{t('adminUnit.countCheck.type')}</th><th className="pr-3 text-right">{t('adminUnit.countCheck.inFile')}</th>
+          <th className="text-right">{t('adminUnit.countCheck.inForce')}</th></tr></thead>
+        <tbody>{c.byType.map((x) => (
+          <tr key={x.unitType}><td className="pr-3">{x.unitType}</td><td className="pr-3 text-right tabular-nums">{x.count}</td>
+            <td className="text-right tabular-nums">{x.currentCount}</td></tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
 function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const { t } = useTranslation();
   const imp = useImport(id);
@@ -184,6 +206,7 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
             <dt className="text-ink-muted">{t('adminUnit.summary')}</dt><dd><Summary i={i} /></dd>
             <dt className="text-ink-muted">SHA-256</dt><dd className="col-span-3 break-all font-mono text-xs">{i.fileSha256}</dd>
           </dl>
+          {i.countCheck && <CountChecks c={i.countCheck} />}
           {i.errorCount > 0 ? (
             <div>
               <p className="mb-2 font-medium text-danger">{t('adminUnit.errorsTitle', { count: i.errorCount })}</p>

@@ -8,7 +8,7 @@ internal sealed class LegalEntityDirectory(IDbSession db) : RepositoryBase(db), 
 {
     public Task<LegalEntityInfo?> GetAsync(long legalEntityId, CancellationToken ct = default) =>
         FirstAsync<LegalEntityInfo>("""
-            SELECT Id, LegalEntityCode, LegalName, ShortName, TaxCode, EnterpriseRegNo, RegisteredAddress, LegalRepName, LegalRepTitle
+            SELECT Id, LegalEntityCode, LegalName, ShortName, TaxCode, EnterpriseRegNo, RegisteredAddress, LegalRepName, LegalRepTitle, HasForeignInvestment
             FROM core.LegalEntity WHERE Id = @legalEntityId AND IsDeleted = 0;
             """, new { legalEntityId });
 }

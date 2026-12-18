@@ -57,6 +57,7 @@ public static class CollectionModule
     {
         services.AddScoped<IAutomationTriggerSource, CollectionAutomationTriggers>();   // ADR-081 automation triggers
         services.AddScoped<IDocumentMergeSource, CollectionDocumentSources>();   // ADR-085 document generation
+        services.AddScoped<IFormulaFieldSource, CollectionFormulaFields>();   // ADR-094 money collected to date for price formulas
         services.AddScoped<IMessageAutomationRunner, PaymentDueAutomation>();
         services.AddScoped<PaymentScheduleService>();
         services.AddScoped<IPaymentSchedules>(sp => sp.GetRequiredService<PaymentScheduleService>());

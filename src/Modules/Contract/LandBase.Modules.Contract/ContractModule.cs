@@ -39,7 +39,15 @@ public static class ContractModule
         new(ContractRules.DepositOffset, "SALES", "Cách trừ tiền cọc vào lịch thanh toán hợp đồng",
             "Tiền cọc đã nộp được trừ vào các đợt gốc theo thứ tự (PRINCIPAL_IN_SEQUENCE). Pháp chế / kế toán xác nhận (BQ-65). Chưa cấu hình thì " +
             "không soạn / ký hợp đồng.", DepositOffsetSchema, "LEGAL_ENTITY,PROJECT", Code),
+        // ADR-094 (BQ-200): how far back the signing date of a payment method amendment may be recorded. Not configured = 30 days (expert's
+        // recommendation, awaiting the business's sign-off).
+        new(ContractRules.PaymentMethodChangeSettings, "SALES", "Thiết lập đổi phương thức thanh toán",
+            "maxBackdateDays: số ngày tối đa được ghi nhận ngày ký phụ lục đổi phương thức ở quá khứ (ký giấy trước, nhập sau). Vượt mức thì từ chối " +
+            "(PMC_SIGNED_DATE_TOO_OLD). Chưa cấu hình = 30 ngày.", PaymentMethodChangeSettingsSchema, "LEGAL_ENTITY,PROJECT", Code, BlockingWhenMissing: false),
     ];
+
+    public const string PaymentMethodChangeSettingsSchema =
+        """{"type":"object","required":["maxBackdateDays"],"properties":{"maxBackdateDays":{"type":"integer","minimum":0,"maximum":3650}}}""";
 
     public static void Register(IModuleRegistry registry)
     {

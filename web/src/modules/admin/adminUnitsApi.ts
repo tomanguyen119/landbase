@@ -5,6 +5,14 @@ import { http, type BlobResult } from '../../platform/http/client';
 export type AdminUnitRelease = {
   id: number; releaseCode: string; sourceDocument: string; effectiveFrom: string; sourceUrl: string | null; sourceCommit: string | null; note: string | null;
   provinceCount: number; communeCount: number; changedUnitCount: number; loadedVia: 'SEED' | 'IMPORT'; importId: number | null; loadedAt: string;
+  /** ADR-094 (BQ-204): the count checks of the import that produced it. */
+  countCheck?: CountCheck | null;
+};
+/** ADR-094 (BQ-204): counts of the file against the decision and the list in force, by type. */
+export type CountCheck = {
+  expectedProvinceCount: number; provinceCount: number; provinceCountOk: boolean; expectedCommuneCount: number | null; communeCount: number;
+  communeCountOk: boolean | null; currentProvinceCount: number; currentCommuneCount: number; passed: boolean;
+  byType: { level: 'PROVINCE' | 'COMMUNE'; unitType: string; count: number; currentCount: number }[];
 };
 export type ImportError = { line: number; code: string; message: string };
 export type AdminUnitImport = {
@@ -12,7 +20,7 @@ export type AdminUnitImport = {
   expectedCommuneCount: number | null; baseReleaseId: number | null; status: 'PREVIEWED' | 'COMMITTED' | 'DISCARDED'; totalRows: number;
   provinceCount: number; communeCount: number; errorCount: number; addedCount: number; changedCount: number; closedCount: number; unchangedCount: number;
   releaseId: number | null; createdBy: number | null; createdAt: string; committedBy: number | null; committedAt: string | null; discardedBy: number | null;
-  discardedAt: string | null; errors?: ImportError[] | null;
+  discardedAt: string | null; errors?: ImportError[] | null; countCheck?: CountCheck | null;
 };
 export type ImportRow = {
   lineNumber: number; unitLevel: 'PROVINCE' | 'COMMUNE'; unitCode: string; unitName: string; fullName: string; unitType: string; parentCode: string | null;

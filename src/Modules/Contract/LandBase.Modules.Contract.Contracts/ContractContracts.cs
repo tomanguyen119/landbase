@@ -34,6 +34,8 @@ public static class ContractRules
 {
     /// <summary>How deposits paid are offset in the contract schedule (BQ-65). Only PRINCIPAL_IN_SEQUENCE is implemented.</summary>
     public const string DepositOffset = "SAL_DEPOSIT_OFFSET";
+    /// <summary>ADR-094 (BQ-200): settings of payment method changes per legal entity / project – {"maxBackdateDays": int}. Not configured ⇒ 30.</summary>
+    public const string PaymentMethodChangeSettings = "CTR_PAYMENT_METHOD_CHANGE_SETTINGS";
 }
 
 /// <summary>Outbox event: a sale contract was signed and verified; the deal is CONTRACT_SIGNED and the contract schedule is active.</summary>

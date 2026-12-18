@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Dapper;
 
@@ -11,6 +12,12 @@ namespace LandBase.IntegrationTests;
 ///  • a payment method change before signing uses the formula and the replacement quotation keeps its snapshot;
 ///  • after signing the recalculated price becomes the contract price through the signed amendment (effective on its signing date): paid money
 ///    stays, the remainder is re-scheduled, no journal entry; a new total below the money collected is refused.
+/// ADR-094 (the real-estate expert's recommendations): the sales directors are told when a price formula is confirmed (BQ-199); the money
+/// collected is a formula field as of the calculation date (BQ-197); the legal ceilings are checked on the new price, the money collected
+/// included, the foreign-invested ceiling for a seller with foreign investment (BQ-187); an amendment is not signed more than 30 days back and
+/// money received after the approval re-splits the remainder at signing without a new approval (BQ-200 / BQ-201); a formula in use without a
+/// successor is not retired (BQ-202); a price above list only when the tenant allows it (BQ-198); the formula discount does not raise the
+/// individual approval tier but counts in the total discount cap (BQ-199).
 /// </summary>
 public sealed partial class SalesTests
 {
@@ -49,6 +56,7 @@ public sealed partial class SalesTests
             if (confirm) await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/versions/{v.Id}/confirm"), Ok);
             return confirm ? f.Id : v.Id;
         }
+        var directorId = await UserId(director);
         var fastV1 = await FormulaAsync("GIA_PT_NHANH", "GIA_NIEM_YET * (1 - CK_NHANH)", BusinessToday.AddDays(-30), confirm: false);
         await FormulaAsync("GIA_LOI", "GIA_NIEM_YET / (CK_NHANH - CK_NHANH)", BusinessToday.AddDays(-30));
         await FormulaAsync("GIA_THAP", "GIA_NIEM_YET * 0.01", BusinessToday.AddDays(-30));
@@ -109,6 +117,14 @@ public sealed partial class SalesTests
         var v2 = await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/{fastFormulaId}/versions",
             new { expression = "GIA_NIEM_YET * (1 - CK_NHANH * 2)", effectiveFrom = Today, resultDecimals = 0 }), Created);
         await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/versions/{v2.Id}/confirm"), Ok);
+        // ADR-094 (BQ-199): no four-eyes on a price formula – the sales directors (prop.paymentplan.approve) are told, its author is not
+        var fmlId = await UserId(fml);
+        var notes = (await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], cn => cn.QueryAsync<(long UserId, string Title)>(
+            "SELECT UserId, Title FROM core.Notification WHERE Category = 'FORMULA' AND EntityType = 'core.FormulaVersion' AND EntityId = @Id;",
+            new { v2.Id }))).ToList();
+        Assert.Contains(notes, n => n.UserId == directorId);
+        Assert.DoesNotContain(notes, n => n.UserId == fmlId);
+        Assert.All(notes, n => Assert.Contains("GIA_PT_NHANH v2", n.Title));
         var again = await TenantScenario.Ok(sales2.Get($"/api/v1/sal/quotations/{q2.Id}"), Ok);
         Assert.Equal((1, snap2, 3_586_250_000m), (again.Data.GetProperty("priceFormula").GetProperty("versionNo").GetInt32(),
             again.Data.GetProperty("priceFormula").GetProperty("snapshotId").GetInt64(), again.Data.GetProperty("netPriceExVat").GetDecimal()));
@@ -230,6 +246,31 @@ public sealed partial class SalesTests
         Assert.Equal("PMC_NEW_TOTAL_BELOW_COLLECTED", (await clerk.Post("/api/v1/ctr/payment-method-changes/preview", new { transactionId = tx2,
             toPlanId = tinyId })).ErrorCode);
 
+        // ------------------------------------------------------------------ ADR-094 (BQ-197): the money collected, as of the calculation date
+        await TenantScenario.Ok(fml.Post("/api/v1/core/formulas/variables", new { code = "DA_THU", name = "Khách đã thanh toán", dataType = "DECIMAL",
+            unit = "VND", sourceType = "SYSTEM", systemFieldKey = "TRANSACTION.COLLECTED_TO_DATE" }), Created);
+        var daThu = await TenantScenario.Ok(fml.Post("/api/v1/core/formulas", new { code = "DA_THU_KT", name = "Đã thu", groupCode = "FEES_CHARGES",
+            resultType = "DECIMAL", unit = "VND" }), Created);
+        var daThuV = await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/{daThu.Id}/versions", new { expression = "DA_THU",
+            effectiveFrom = BusinessToday.AddDays(-30).ToString("yyyy-MM-dd"), resultDecimals = 0 }), Created);
+        await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/versions/{daThuV.Id}/confirm"), Ok);
+        async Task<decimal> CollectedAsync(DateOnly asOf) => decimal.Parse((await TenantScenario.Ok(fml.Post("/api/v1/core/formulas/simulate", new
+        {
+            formulaCode = "DA_THU_KT", asOf = asOf.ToString("yyyy-MM-dd"), entityRefs = new Dictionary<string, long> { ["TRANSACTION"] = tx2 },
+        }), Ok)).Data.GetProperty("value").GetString()!, CultureInfo.InvariantCulture);
+        Assert.Equal(400_000_000m, await CollectedAsync(BusinessToday));
+        Assert.Equal(0m, await CollectedAsync(BusinessToday.AddDays(-1)));   // received today: nothing yet the day before
+
+        // ------------------------------------------------------------------ ADR-094 (BQ-187 / BQ-197): the legal ceilings on the new price, money collected included
+        await FormulaAsync("GIA_14", "GIA_NIEM_YET * 0.14", BusinessToday.AddDays(-30));
+        var cap14Id = await ApprovedPlanAsync(await TenantScenario.Ok(pm.Post("/api/v1/prop/payment-plan-templates", new { projectId = project,
+            planCode = "CAP14", planName = "Giá 14%", planType = "CUSTOM", effectiveFrom = Today, lines, priceFormulaCode = "GIA_14" }), Created));
+        var capped = await clerk.Post("/api/v1/ctr/payment-method-changes/preview", new { transactionId = tx2, toPlanId = cap14Id });
+        Assert.Equal("PMC_LEGAL_CAP_EXCEEDED", capped.ErrorCode);   // 400 m collected > 70 % of the new price ex VAT (528.5 m)
+        var capDetails = capped.Body.GetProperty("error").GetProperty("details");
+        Assert.Contains("BEFORE_HANDOVER", capDetails.GetProperty("caps").EnumerateArray().Select(x => x.GetString()));
+        Assert.Contains("COLLECTED", capDetails.GetProperty("installments").EnumerateArray().Select(x => x.GetString()));
+
         // ------------------------------------------------------------------ after signing: back to the standard method – the price goes up by amendment
         var pv2 = await TenantScenario.Ok(clerk.Post("/api/v1/ctr/payment-method-changes/preview", new { transactionId = tx2, toPlanId = stdId }), Ok);
         Assert.Equal(("AFTER_SIGNING", 400_000_000m, oldTotal), (pv2.Data.GetProperty("phase").GetString(), pv2.Data.GetProperty("paidAmount").GetDecimal(),
@@ -240,6 +281,10 @@ public sealed partial class SalesTests
         var newTotal = to.GetProperty("totalPrice").GetDecimal();
         Assert.True(newTotal > oldTotal);
         Assert.Equal("SALES_QUOTATION_DEFAULT", pv2.Data.GetProperty("reprice").GetProperty("repricerCode").GetString());
+        var legalCaps = pv2.Data.GetProperty("legalCaps");
+        Assert.True(legalCaps.GetProperty("passed").GetBoolean());
+        Assert.Equal(["BEFORE_HANDOVER", "BEFORE_CERTIFICATE"], legalCaps.GetProperty("limits").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
+        Assert.Empty(pv2.Data.GetProperty("overdueAtOnce").EnumerateArray());
         var req2 = await TenantScenario.Ok(clerk.Post("/api/v1/ctr/payment-method-changes", new { transactionId = tx2, toPlanId = stdId,
             reason = "Khách quay lại phương thức tiêu chuẩn", consentChannel = "EMAIL" }), Created);
         await TenantScenario.Ok(ActAsync(pmcApprover, "PAYMENT_METHOD_CHANGE", req2.Id, "APPROVE"), Ok);
@@ -255,23 +300,125 @@ public sealed partial class SalesTests
         var amendDoc = await GenerateDocAsync(dk, "PAYMENT_METHOD_AMENDMENT", req2.Id, amendTpl);
         Assert.Contains($"Giá cũ {Vnd(oldTotal)} – giá mới {Vnd(newTotal)} – chênh lệch {Vnd(newTotal - oldTotal)}", amendDoc.Text.Split('\n'));
 
+        // ADR-094 (BQ-200): the signing date may lie in the past, at most 30 days by default (CTR_PAYMENT_METHOD_CHANGE_SETTINGS)
+        Assert.Equal("PMC_SIGNED_DATE_TOO_OLD", (await clerk.Post($"/api/v1/ctr/payment-method-changes/{req2.Id}/sign", new
+            { signedDate = BusinessToday.AddDays(-31).ToString("yyyy-MM-dd"), rowVersion = Rv(approved2) })).ErrorCode);
+        var sp0 = await TenantScenario.Ok(clerk.Post($"/api/v1/ctr/payment-method-changes/{req2.Id}/sign-preview", new { signedDate = Today }), Ok);
+        Assert.False(sp0.Data.GetProperty("rescheduled").GetBoolean());
+        Assert.Empty(sp0.Data.GetProperty("overdueAtOnce").EnumerateArray());
+        // ADR-094 (BQ-201): money received between approval and signing, same price – the remainder is re-split at signing, no new approval
+        var r3 = await TenantScenario.Ok(cashier.Post("/api/v1/pay/receipts", new { transactionId = tx2, receiptChannel = "BANK_TRANSFER",
+            receivedDate = Today, amount = 50_000_000m, bankReference = "FT26PF3" }), Created);
+        await TenantScenario.Ok(accountant.Post($"/api/v1/pay/receipts/{r3.Id}/confirm"), Ok);
+        var sp1 = await TenantScenario.Ok(clerk.Post($"/api/v1/ctr/payment-method-changes/{req2.Id}/sign-preview", new { signedDate = Today }), Ok);
+        Assert.True(sp1.Data.GetProperty("rescheduled").GetBoolean());
+        Assert.Equal(450_000_000m, sp1.Data.GetProperty("preview").GetProperty("paidAmount").GetDecimal());
         var signed2 = await TenantScenario.Ok(clerk.Post($"/api/v1/ctr/payment-method-changes/{req2.Id}/sign", new { signedDate = Today,
             rowVersion = Rv(approved2) }), Ok);
         Assert.Equal(("SIGNED", Today), (Status(signed2), signed2.Data.GetProperty("effectiveDate").GetString()));
+        Assert.Equal(JsonValueKind.Object, signed2.Data.GetProperty("signedPreview").ValueKind);   // the schedule applied, kept next to the approved one
+        Assert.Equal(1, await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], cn => cn.QuerySingleAsync<int>(
+            "SELECT COUNT(*) FROM core.AuditLog WHERE EntityName = 'ctr.PaymentMethodChange' AND EntityId = @Id AND Action = 'RESCHEDULED_ON_SIGN';",
+            new { req2.Id })));
         var amended = await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/contracts/{id}"), Ok);
         Assert.Equal(("SIGNED", list, newIncVat), (Status(amended), amended.Data.GetProperty("contractValueExVat").GetDecimal(),
             amended.Data.GetProperty("contractValueIncVat").GetDecimal()));
         Assert.Equal(stdId, amended.Data.GetProperty("paymentMethod").GetProperty("id").GetInt64());
         var cur = (await TenantScenario.Ok(clerk.Get($"/api/v1/col/schedules?transactionId={tx2}"), Ok)).Data[0];
         var rows = cur.GetProperty("installments").EnumerateArray().ToList();
-        Assert.Equal(400_000_000m, rows.Sum(x => x.GetProperty("amountPaid").GetDecimal()));   // paid money stays where it was
-        Assert.Equal(newIncVat - 400_000_000m, rows.Sum(x => x.GetProperty("outstanding").GetDecimal()));   // only the new remainder is due
+        Assert.Equal(450_000_000m, rows.Sum(x => x.GetProperty("amountPaid").GetDecimal()));   // paid money stays where it was
+        Assert.Equal(newIncVat - 450_000_000m, rows.Sum(x => x.GetProperty("outstanding").GetDecimal()));   // only the new remainder is due
         Assert.Equal(journalsBefore, await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], cn => cn.QuerySingleAsync<string>(
             "SELECT CONCAT(COUNT(*), ':', CHECKSUM_AGG(CHECKSUM(Id, Status))) FROM gl.JournalEntry;")));   // no accounting entry
 
         // the issued formula-priced quotation is still the one accepted earlier, unchanged
         Assert.Equal(accepted2.Data.GetProperty("totalPrice").GetDecimal(),
             (await TenantScenario.Ok(sales2.Get($"/api/v1/sal/quotations/{q2.Id}"), Ok)).Data.GetProperty("totalPrice").GetDecimal());
+
+        // ------------------------------------------------------------------ ADR-094 (BQ-202): retiring a formula version
+        async Task<long> VersionIdAsync(string code, int no) =>
+            (await TenantScenario.Ok(fml.Get($"/api/v1/core/formulas/{await FormulaIdAsync(code)}"), Ok)).Data.GetProperty("versions").EnumerateArray()
+            .Single(x => x.GetProperty("versionNo").GetInt32() == no).GetProperty("id").GetInt64();
+        var thap1 = await VersionIdAsync("GIA_THAP", 1);
+        var inUse = await fml.Post($"/api/v1/core/formulas/versions/{thap1}/expire", new { reason = "Ngừng chính sách giá thấp" });
+        Assert.Equal("FORMULA_RETIRE_IN_USE", inUse.ErrorCode);   // the approved method TINY prices with it and nothing replaces it
+        Assert.Contains("TINY", inUse.Body.GetProperty("error").GetProperty("details").GetProperty("usageRefs")[0].GetString());
+        var thap2 = await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/{await FormulaIdAsync("GIA_THAP")}/versions", new
+            { expression = "GIA_NIEM_YET * 0.02", effectiveFrom = Today, resultDecimals = 0, scopeLegalEntityId = t.LegalEntityId, scopeProjectId = project }), Created);
+        await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/versions/{thap2.Id}/confirm"), Ok);
+        // the project's own version can go: the tenant-wide version 1 still prices TINY
+        var gone = await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/versions/{thap2.Id}/expire", new { reason = "Áp dụng lại giá chung" }), Ok);
+        Assert.Equal(("EXPIRED", "Áp dụng lại giá chung"), (Status(gone), gone.Data.GetProperty("expireReason").GetString()));
+        // an unused formula retired from a later date: confirmed until the day before; never back-dated
+        await FormulaAsync("GIA_KHONG_DUNG", "GIA_NIEM_YET", BusinessToday.AddDays(-30));
+        var unused = await VersionIdAsync("GIA_KHONG_DUNG", 1);
+        Assert.Equal("VALIDATION_ERROR", (await fml.Post($"/api/v1/core/formulas/versions/{unused}/expire", new { reason = "Lùi ngày",
+            retireFrom = BusinessToday.AddDays(-1).ToString("yyyy-MM-dd") })).ErrorCode);
+        var later = await TenantScenario.Ok(fml.Post($"/api/v1/core/formulas/versions/{unused}/expire", new { reason = "Hết chương trình",
+            retireFrom = BusinessToday.AddDays(5).ToString("yyyy-MM-dd") }), Ok);
+        Assert.Equal(("APPROVED", BusinessToday.AddDays(4).ToString("yyyy-MM-dd")), (Status(later), later.Data.GetProperty("effectiveTo").GetString()));
+        Assert.Contains(await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], cn => cn.QueryAsync<string>(
+            "SELECT Title FROM core.Notification WHERE Category = 'FORMULA' AND EntityId = @unused AND UserId = @directorId;", new { unused, directorId })),
+            x => x.Contains("kết thúc hiệu lực"));
+
+        // ------------------------------------------------------------------ ADR-094 (BQ-198): a price above list only when the tenant allows it, within its ceiling
+        await FormulaAsync("GIA_CAO", "GIA_NIEM_YET * 1.05", BusinessToday.AddDays(-30));
+        var highId = await ApprovedPlanAsync(await TenantScenario.Ok(pm.Post("/api/v1/prop/payment-plan-templates", new { projectId = project,
+            planCode = "HIGH", planName = "Trả chậm", planType = "CUSTOM", effectiveFrom = Today, lines, priceFormulaCode = "GIA_CAO" }), Created));
+        Assert.Equal("PROP_PRICE_FORMULA_OUT_OF_RANGE", (await sales.Post("/api/v1/sal/quotations/calculate", new { propertyId = p3,
+            paymentPlanTemplateId = highId })).ErrorCode);
+        await ApproveRuleAsync(maker, approver, t, "PROP_PRICE_FORMULA_SETTINGS", new { allowAboveListPrice = true, maxAboveListPct = 10,
+            surchargeAccounting = "Ghi nhận vào doanh thu bán hàng (kế toán trưởng xác nhận)" });
+        var high = await TenantScenario.Ok(sales.Post("/api/v1/sal/quotations/calculate", new { propertyId = p3, paymentPlanTemplateId = highId }), Ok);
+        Assert.Equal((3_963_750_000m, 5m), (high.Data.GetProperty("pricing").GetProperty("netPriceExVat").GetDecimal(),
+            high.Data.GetProperty("priceFormula").GetProperty("aboveListPct").GetDecimal()));
+        Assert.StartsWith("Ghi nhận", high.Data.GetProperty("priceFormula").GetProperty("surchargeAccounting").GetString());
+
+        // ------------------------------------------------------------------ ADR-094 (BQ-199): the formula discount and the approval tiers / total cap
+        async Task ProjectRuleAsync(string ruleCode, object value)
+        {
+            var v = await TenantScenario.Ok(maker.Post("/api/v1/core/rules/versions", new { ruleCode, scopeLegalEntityId = t.LegalEntityId,
+                scopeProjectId = project, value, legalReference = "Quyết định nội bộ (test)", effectiveFrom = Today }), Created);
+            await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{v.Id}/submit"), Ok);
+            await TenantScenario.Ok(approver.Post($"/api/v1/core/rules/versions/{v.Id}/approve"), Ok);
+        }
+        await ProjectRuleAsync("SAL_DISCOUNT_APPROVAL", new { tiers = new object[] { new { maxPct = 1, approverRole = "NONE" },
+            new { maxPct = 100, approverRole = "SALES_DIRECTOR" } } });
+        var tiered = await TenantScenario.Ok(sales.Post("/api/v1/sal/quotations/calculate", new { propertyId = p3, paymentPlanTemplateId = fastId }), Ok);
+        Assert.Equal((10m, 0m, false), (tiered.Data.GetProperty("pricing").GetProperty("discountPctOfList").GetDecimal(),
+            tiered.Data.GetProperty("pricing").GetProperty("approvalDiscountPctOfList").GetDecimal(),
+            tiered.Data.GetProperty("discountApproval").GetProperty("requiresApproval").GetBoolean()));
+        await ProjectRuleAsync("PROP_PROMOTION_STACKING", new { maxTotalDiscountPct = 8, onExceed = "CAP" });
+        Assert.Equal("PROP_PRICE_FORMULA_ABOVE_MAX_DISCOUNT", (await sales.Post("/api/v1/sal/quotations/calculate", new { propertyId = p3,
+            paymentPlanTemplateId = fastId })).ErrorCode);
+
+        // ------------------------------------------------------------------ ADR-094 (BQ-187): the ceiling for a seller with foreign investment
+        Assert.Equal(JsonValueKind.Object, (await TenantScenario.Ok(clerk.Post("/api/v1/ctr/payment-method-changes/preview", new { transactionId = tx1,
+            toPlanId = stdId }), Ok)).Data.GetProperty("legalCaps").ValueKind);   // 70 % before handover: within the domestic ceiling
+        await ProjectRuleAsync("COL_PAYMENT_CAPS", new { firstPaymentMaxPct = 30, beforeHandoverMaxPct = 70, beforeCertificateMaxPct = 95,
+            depositCountsInFirst = true, maintenanceFeeExcluded = true, basis = "PRICE_EX_VAT", foreignInvestedBeforeHandoverMaxPct = 50,
+            legalReference = "Luật Kinh doanh bất động sản 2023" });
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], cn => cn.ExecuteAsync(
+            "UPDATE core.LegalEntity SET HasForeignInvestment = 1 WHERE Id = @LegalEntityId;", new { t.LegalEntityId }));
+        var foreign = await clerk.Post("/api/v1/ctr/payment-method-changes/preview", new { transactionId = tx1, toPlanId = stdId });
+        Assert.Equal("PMC_LEGAL_CAP_EXCEEDED", foreign.ErrorCode);
+        Assert.Contains("50", foreign.Body.GetProperty("error").GetProperty("details").GetProperty("maxPct")[0].GetString());
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], cn => cn.ExecuteAsync(
+            "UPDATE core.LegalEntity SET HasForeignInvestment = 0 WHERE Id = @LegalEntityId;", new { t.LegalEntityId }));
+
+        // ------------------------------------------------------------------ ADR-094 (V158): the database keeps what was signed / retired
+        await using (var rt = new Microsoft.Data.SqlClient.SqlConnection(db.RuntimeConnectionString))
+        {
+            await rt.OpenAsync();
+            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+                new { tenantId, le = t.LegalEntityId.ToString() });
+            var e1 = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => rt.ExecuteAsync(
+                "UPDATE ctr.PaymentMethodChange SET SignedPreviewJson = N'{}' WHERE Id = @Id;", new { req2.Id }));
+            Assert.Contains("CTR_PAYMENT_METHOD_CHANGE_TRANSITION", e1.Message);
+            var e2 = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => rt.ExecuteAsync(
+                "UPDATE core.FormulaVersion SET ExpireReason = N'Sửa lý do' WHERE Id = @Id;", new { thap2.Id }));
+            Assert.Contains("FORMULA_VERSION_IMMUTABLE", e2.Message);
+        }
 
         async Task<long> FormulaIdAsync(string code) =>
             (await TenantScenario.Ok(fml.Get($"/api/v1/core/formulas?search={code}"), Ok)).Data.EnumerateArray()

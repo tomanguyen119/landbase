@@ -69,8 +69,18 @@ public static class DueTerms
 }
 
 /// <summary>COL_PAYMENT_CAPS (02 §2.1, ⚠BQ-16/17): the legal ceilings of what may be collected before signing/handover/certificate.</summary>
+/// <param name="DepositMaxPct">ADR-094 (BQ-187): ceiling of the deposit (% of the price), optional – checked on a payment method change.</param>
+/// <param name="ForeignInvestedBeforeHandoverMaxPct">ADR-094: the before-handover ceiling when the seller (legal entity) has foreign investment,
+/// optional – without it the general ceiling applies.</param>
+/// <param name="LegalReference">ADR-094: the legal basis of the ceilings (free text shown in errors); the rule version's own reference otherwise.</param>
 public sealed record PaymentCapRule(decimal FirstPaymentMaxPct, decimal BeforeHandoverMaxPct, decimal BeforeCertificateMaxPct, bool DepositCountsInFirst,
-    bool MaintenanceFeeExcluded, string Basis);
+    bool MaintenanceFeeExcluded, string Basis, decimal? DepositMaxPct = null, decimal? ForeignInvestedBeforeHandoverMaxPct = null,
+    string? LegalReference = null)
+{
+    /// <summary>The before-handover ceiling for the seller (ADR-094: the foreign-invested ceiling when the rule has one).</summary>
+    public decimal BeforeHandoverFor(bool foreignInvested) =>
+        foreignInvested && ForeignInvestedBeforeHandoverMaxPct is { } f ? f : BeforeHandoverMaxPct;
+}
 
 public sealed record CapLimit(string Code, decimal Amount, decimal Limit, decimal Pct, decimal MaxPct, bool Passed);
 
@@ -238,10 +248,15 @@ public static class PaymentScheduleCalculator
         {
             using var doc = JsonDocument.Parse(valueJson);
             var r = doc.RootElement;
+            decimal? Opt(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : null;
+            var reference = r.TryGetProperty("legalReference", out var lr) && lr.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(lr.GetString())
+                ? lr.GetString()!.Trim() : null;
             var rule = new PaymentCapRule(r.GetProperty("firstPaymentMaxPct").GetDecimal(), r.GetProperty("beforeHandoverMaxPct").GetDecimal(),
                 r.GetProperty("beforeCertificateMaxPct").GetDecimal(), r.GetProperty("depositCountsInFirst").GetBoolean(),
-                r.GetProperty("maintenanceFeeExcluded").GetBoolean(), r.GetProperty("basis").GetString()!);
+                r.GetProperty("maintenanceFeeExcluded").GetBoolean(), r.GetProperty("basis").GetString()!, Opt("depositMaxPct"),
+                Opt("foreignInvestedBeforeHandoverMaxPct"), reference);
             if (rule.Basis is not ("PRICE_EX_VAT" or "TOTAL")) throw new FormatException();
+            if (rule.DepositMaxPct is < 0 or > 100 || rule.ForeignInvestedBeforeHandoverMaxPct is < 0 or > 100) throw new FormatException();
             return rule;
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)

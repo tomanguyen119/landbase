@@ -17,7 +17,11 @@ public sealed record FormulaVersionView(long Id, long FormulaId, string FormulaC
     string? ConditionExpression, long? ScopeLegalEntityId, long? ScopeProjectId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, int? ResultDecimals,
     string RoundingMode, string? LegalBasis, string? ChangeNote, IReadOnlyList<string> Variables, IReadOnlyList<string> References, long? SourceVersionId,
     string Status, long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, long? ExpiredBy,
-    DateTime? ExpiredAt, string? ReturnNote, string RowVersion);
+    DateTime? ExpiredAt, string? ReturnNote, string RowVersion)
+{
+    /// <summary>ADR-094 (BQ-202): why the version was retired ("cho hết hiệu lực").</summary>
+    public string? ExpireReason { get; init; }
+}
 
 public sealed record FormulaDetailView(long Id, string Code, string Name, string GroupCode, string? Description, string ResultType, string? Unit, bool IsActive,
     int LatestVersionNo, string RowVersion, IReadOnlyList<FormulaVersionView> Versions);
@@ -97,7 +101,7 @@ public sealed class FormulaQueries(IDbSession db, IDataContextAccessor ctx, IPer
     internal static FormulaVersionView View(VersionRow v) => new(v.Id, v.FormulaId, v.FormulaCode, v.GroupCode, v.ResultType, v.VersionNo, v.Expression,
         v.ConditionExpression, v.ScopeLegalEntityId, v.ScopeProjectId, v.EffectiveFrom, v.EffectiveTo, v.ResultDecimals, v.RoundingMode, v.LegalBasis,
         v.ChangeNote, Codes(v.VariablesJson), Codes(v.ReferencesJson), v.SourceVersionId, v.Status, v.CreatedBy, v.CreatedAt, v.SubmittedBy, v.SubmittedAt,
-        v.ApprovedBy, v.ApprovedAt, v.ExpiredBy, v.ExpiredAt, v.ReturnNote, Convert.ToBase64String(v.RowVersion));
+        v.ApprovedBy, v.ApprovedAt, v.ExpiredBy, v.ExpiredAt, v.ReturnNote, Convert.ToBase64String(v.RowVersion)) { ExpireReason = v.ExpireReason };
 
     private static IReadOnlyList<string> Codes(string? json) => string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<string>>(json) ?? [];
 

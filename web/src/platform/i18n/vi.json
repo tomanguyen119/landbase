@@ -495,7 +495,13 @@
     "ADMIN_UNIT_EFFECTIVE_DATE_NOT_AFTER": "Ngày hiệu lực phải sau ngày hiệu lực của phiên bản danh mục hiện hành.",
     "ADMIN_UNIT_IMPORT_NO_CHANGE": "Tệp không có thay đổi nào so với danh mục hiện hành.",
     "COL_LATE_INTEREST_ABOVE_LEGAL_CAP": "Lãi chậm trả vượt trần luật định (quy đổi theo năm) – giảm lãi suất của chính sách.",
-    "COL_PENALTY_COMPONENT_NOT_ALLOWED": "Doanh nghiệp chưa cho tính lãi chậm trả trên tiền cọc / kinh phí bảo trì (thiết lập COL_LATE_PENALTY_SETTINGS)."
+    "COL_PENALTY_COMPONENT_NOT_ALLOWED": "Doanh nghiệp chưa cho tính lãi chậm trả trên tiền cọc / kinh phí bảo trì (thiết lập COL_LATE_PENALTY_SETTINGS).",
+    "PMC_LEGAL_CAP_EXCEEDED": "Phương thức mới vượt trần thu tiền theo luật trên giá trị hợp đồng mới. Xem chi tiết từng mốc trong thông báo.",
+    "PMC_SIGNED_DATE_TOO_OLD": "Ngày ký phụ lục lùi quá số ngày doanh nghiệp cho phép.",
+    "FORMULA_RETIRE_IN_USE": "Công thức còn đang được dùng mà chưa có phiên bản kế tiếp đã xác nhận – xác nhận phiên bản mới trước khi cho hết hiệu lực.",
+    "ADMIN_UNIT_IMPORT_OPERATOR_ONLY": "Danh mục đơn vị hành chính dùng chung – chỉ đơn vị vận hành hệ thống được nhập / cập nhật.",
+    "ADMIN_UNIT_COUNT_CHECK_FAILED": "Số đơn vị hành chính sau khi ghi nhận không khớp tệp – chưa ghi nhận.",
+    "PROP_PRICE_FORMULA_ABOVE_MAX_DISCOUNT": "Tổng chiết khấu (gồm phần do công thức giá tính) vượt mức tối đa của chính sách cộng dồn khuyến mãi."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -4679,7 +4685,20 @@
     "recordSignedHint": "Nhập ngày ký ghi trên phụ lục. Phụ lục có hiệu lực từ ngày này: lịch thanh toán mới, chính sách phạt của phương thức mới và giá hợp đồng mới áp dụng từ ngày ký. Ngày ký không được sau hôm nay và không trước ngày ký hợp đồng.",
     "signedDate": "Ngày ký ghi trên phụ lục",
     "cancelUnsigned": "Hủy phụ lục chưa ký",
-    "cancelUnsignedReason": "Lý do hủy phụ lục chưa ký (ví dụ: khách không ký)"
+    "cancelUnsignedReason": "Lý do hủy phụ lục chưa ký (ví dụ: khách không ký)",
+    "signCheck": "Kiểm tra",
+    "rescheduledOnSign": "Khách đã thanh toán thêm sau khi duyệt: phần còn lại sẽ được xếp lại theo phương thức mới khi ghi nhận ký (giá không đổi, không cần duyệt lại).",
+    "overdueAtOnce": "Các đợt đến hạn ngay khi ghi nhận (vẫn áp dụng thời gian ân hạn):",
+    "overdueLine": "Đợt {{seq}} – {{name}}: hạn {{due}}, {{amount}}, quá hạn {{days}} ngày (ân hạn {{grace}} ngày)",
+    "legalCaps": {
+      "title": "Trần thu tiền theo luật ({{rule}} v{{no}}) trên giá mới",
+      "foreign": "bên bán có vốn đầu tư nước ngoài",
+      "reference": "Căn cứ: {{ref}}",
+      "DEPOSIT": "Tiền cọc",
+      "FIRST": "Đợt đầu (gồm cọc)",
+      "BEFORE_HANDOVER": "Tổng thu trước bàn giao",
+      "BEFORE_CERTIFICATE": "Tổng thu trước khi cấp giấy chứng nhận"
+    }
   },
   "formula": {
     "title": "Công thức tính động",
@@ -4823,7 +4842,12 @@
     "priceBy": "Giá tính theo công thức {{code}} v{{version}}",
     "showSteps": "Xem các bước tính",
     "snapshotOf": "Kết quả tính đã lưu #{{id}} – ngày tính {{date}}",
-    "roundingHint": "Không chọn cách làm tròn: làm tròn lên (mặc định cho tiền VND)."
+    "roundingHint": "Không chọn cách làm tròn: làm tròn lên (mặc định cho tiền VND).",
+    "retireTitle": "Cho hết hiệu lực phiên bản {{no}}",
+    "retireHint": "Phiên bản thôi áp dụng từ ngày chọn (hôm nay hoặc sau, không lùi ngày). Không cho hết hiệu lực khi công thức còn được phương thức thanh toán đã duyệt hoặc công thức khác dùng mà chưa có phiên bản kế tiếp. Chứng từ đã tính không bị ảnh hưởng.",
+    "retireReason": "Lý do",
+    "retireFrom": "Thôi áp dụng từ ngày",
+    "expireReasonShown": "Lý do hết hiệu lực: {{reason}}"
   },
   "adminUnit": {
     "province": "Tỉnh / Thành phố",
@@ -4916,6 +4940,15 @@
     "before": "Trước đây",
     "discard": "Huỷ phiên nhập",
     "commit": "Xác nhận áp dụng",
-    "commitAsk": "Áp dụng danh mục mới có hiệu lực từ {{date}}? Dữ liệu cũ được giữ làm lịch sử."
+    "commitAsk": "Áp dụng danh mục mới có hiệu lực từ {{date}}? Dữ liệu cũ được giữ làm lịch sử.",
+    "countCheck": {
+      "passed": "Kiểm tra số lượng: khớp",
+      "failed": "Kiểm tra số lượng: không khớp",
+      "provinces": "Cấp tỉnh: {{count}} (quyết định {{expected}}, đang hiệu lực {{current}})",
+      "communes": "Cấp xã: {{count}} (quyết định {{expected}}, đang hiệu lực {{current}})",
+      "type": "Loại",
+      "inFile": "Trong tệp",
+      "inForce": "Đang hiệu lực"
+    }
   }
 }

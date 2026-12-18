@@ -7,7 +7,8 @@ import { FormulaPriceNote } from '../../../domain-ui/FormulaPriceNote';
 import { GenerateDocumentButton } from '../../../domain-ui/GeneratedDocuments';
 import {
   CONSENT_CHANNELS, type PaymentMethodChange, type PmcPreview, type PmcSide, awaitingSignature, useApprovedPlans, useCreatePaymentMethodChange,
-  usePaymentMethodChangePreview, usePaymentMethodChanges, useSignPaymentMethodChange, useWithdrawPaymentMethodChange,
+  usePaymentMethodChangePreview, usePaymentMethodChangeSignPreview, usePaymentMethodChanges, useSignPaymentMethodChange, useWithdrawPaymentMethodChange,
+  type PmcCapCheck, type PmcOverdueInstallment,
 } from '../api';
 import { canChangePaymentMethod, pairInstallments } from '../logic';
 import { CtrStatus, inputCls } from './shared';
@@ -83,11 +84,15 @@ function ChangeRow({ x, canWithdraw, canSign }: { x: PaymentMethodChange; canWit
   );
 }
 
-/** BQ-192: the signing date written on the amendment – not in the future, not before the contract was signed (checked by the server). */
+/** BQ-192: the signing date written on the amendment – not in the future, not before the contract was signed, at most the tenant's limit in the
+ *  past (ADR-094 BQ-200, default 30 days); all checked by the server. "Kiểm tra" asks the server what signing on that date does: installments
+ *  overdue at once, and the re-split of the remainder when money arrived after the approval (BQ-201, no new approval while the price is unchanged). */
 function SignDialog({ x, pending, error, onClose, onOk }: { x: PaymentMethodChange; pending: boolean; error: unknown; onClose: () => void;
   onOk: (signedDate: string) => void }) {
   const { t } = useTranslation();
   const [date, setDate] = useState('');
+  const check = usePaymentMethodChangeSignPreview();
+  const checked = check.data && check.data.signedDate === date ? check.data : null;
   return (
     <Dialog open title={t('paymentMethodChange.recordSignedTitle', { no: x.changeNo })} onClose={onClose}>
       <div className="flex flex-col gap-3">
@@ -95,13 +100,62 @@ function SignDialog({ x, pending, error, onClose, onOk }: { x: PaymentMethodChan
         <label className="flex flex-col gap-1 text-sm">{t('paymentMethodChange.signedDate')}
           <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
+        {check.isError && <ErrorState error={check.error} />}
+        {checked && (
+          <div className="flex flex-col gap-1 rounded-md border border-line p-2 text-xs">
+            {checked.rescheduled && <p className="text-warning">{t('paymentMethodChange.rescheduledOnSign')}</p>}
+            <OverdueList items={checked.overdueAtOnce} />
+            {checked.warnings.map((w) => <p key={w} className="text-warning">{w}</p>)}
+            {checked.preview.legalCaps && <LegalCaps caps={checked.preview.legalCaps} />}
+          </div>
+        )}
         {error != null && <ErrorState error={error} />}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t('app.cancel')}</Button>
+          <Button disabled={!date} loading={check.isPending} onClick={() => check.mutate({ id: x.id, signedDate: date })}>
+            {t('paymentMethodChange.signCheck')}</Button>
           <Button variant="primary" disabled={!date} loading={pending} onClick={() => onOk(date)}>{t('paymentMethodChange.recordSigned')}</Button>
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** ADR-094 (BQ-200): installments already due on the signing date. */
+function OverdueList({ items }: { items: PmcOverdueInstallment[] | null | undefined }) {
+  const { t } = useTranslation();
+  if (!items || items.length === 0) return null;
+  return (
+    <div>
+      <p className="font-semibold text-warning">{t('paymentMethodChange.overdueAtOnce')}</p>
+      <ul className="list-disc pl-4">
+        {items.map((o) => <li key={o.seqNo}>{t('paymentMethodChange.overdueLine', { seq: o.seqNo, name: o.name, due: formatDate(o.dueDate),
+          amount: formatVnd(o.amountDue), days: o.daysOverdue, grace: o.graceDays })}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+/** ADR-094 (BQ-187 / BQ-197): the legal ceilings on the new price – stage, % reached, ceiling, legal reference. */
+function LegalCaps({ caps }: { caps: PmcCapCheck }) {
+  const { t } = useTranslation();
+  return (
+    <div className="text-xs">
+      <p className="font-semibold">{t('paymentMethodChange.legalCaps.title', { rule: caps.ruleCode, no: caps.ruleVersionNo })}
+        {caps.foreignInvestedSeller && ` · ${t('paymentMethodChange.legalCaps.foreign')}`}</p>
+      <table className="w-full">
+        <tbody>
+          {caps.limits.map((l) => (
+            <tr key={l.code} className="border-t border-line">
+              <td>{t(`paymentMethodChange.legalCaps.${l.code}`)}</td>
+              <td className="text-right">{formatVnd(l.amount)}</td>
+              <td className={l.passed ? 'text-right' : 'text-right text-danger-fg'}>{l.pct.toLocaleString('vi-VN')}% / {l.maxPct.toLocaleString('vi-VN')}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {caps.legalReference && <p className="text-ink-muted">{t('paymentMethodChange.legalCaps.reference', { ref: caps.legalReference })}</p>}
+    </div>
   );
 }
 
@@ -207,6 +261,8 @@ function Comparison({ p }: { p: PmcPreview }) {
           <p className="text-ink-muted">{p.reprice.explanation}</p>
         </div>
       )}
+      {p.legalCaps && <LegalCaps caps={p.legalCaps} />}
+      <div className="text-xs"><OverdueList items={p.overdueAtOnce} /></div>
       {p.warnings.map((w) => <p key={w} className="text-xs text-warning">{w}</p>)}
     </div>
   );

@@ -13,6 +13,10 @@ public sealed record VariableRequest(string? Code, string? Name, string? Descrip
 
 public sealed record FormulaRequest(string? Code, string? Name, string? GroupCode, string? Description, string? ResultType, string? Unit, string? RowVersion);
 
+/// <summary>ADR-094 (BQ-202): "cho hết hiệu lực" – reason required; <paramref name="RetireFrom"/> = first day the version no longer applies
+/// (default today, never in the past).</summary>
+public sealed record RetireVersionRequest(string? Reason, DateOnly? RetireFrom);
+
 public sealed record VersionRequest(string? Expression, string? ConditionExpression, long? ScopeLegalEntityId, long? ScopeProjectId, DateOnly? EffectiveFrom,
     DateOnly? EffectiveTo, int? ResultDecimals, string? RoundingMode, string? LegalBasis, string? ChangeNote, string? RowVersion);
 
@@ -22,7 +26,7 @@ public sealed record VersionRequest(string? Expression, string? ConditionExpress
 /// audited. A version leaves DRAFT only when it compiles against the active dictionary and creates no reference cycle.
 /// </summary>
 public sealed class FormulaAdministration(IDbSession db, IDataContextAccessor ctx, IPermissionChecker permissions, IAuditLog audit, IWorkflowEngine workflow,
-    IModuleRegistry registry, IClock clock, FormulaStore store, FormulaQueries queries) : RepositoryBase(db)
+    IModuleRegistry registry, IClock clock, FormulaStore store, FormulaQueries queries, IEnumerable<IFormulaUsageSource> usageSources) : RepositoryBase(db)
 {
     public const string DocumentType = "FORMULA_VERSION";
 
@@ -366,27 +370,118 @@ public sealed class FormulaAdministration(IDbSession db, IDataContextAccessor ct
             await audit.WriteAsync("CONFIRM", "core.FormulaVersion", v.Id, new { v.Status },
                 new { Status = "APPROVED", ConfirmedBy = userId, v.EffectiveFrom, v.EffectiveTo, v.Expression, v.ConditionExpression },
                 v.ScopeLegalEntityId, ct);
+            await NotifyChangeAsync("CONFIRMED", v, userId, null, null, ct);   // ADR-094 BQ-199: e.g. the sales directors for a price formula
         }, IsolationLevel.ReadCommitted, ct);
         return await queries.VersionAsync(versionId);
     }
 
-    /// <summary>APPROVED → EXPIRED (stops applying from now; snapshots that used it are unchanged). Holder of core.formula.approve
-    /// ("cho hết hiệu lực").</summary>
-    public async Task<FormulaVersionView> ExpireAsync(long versionId, CancellationToken ct = default)
+    /// <summary>
+    /// "Cho hết hiệu lực" (ADR-094, BQ-202): holder of core.formula.manage (step-up), with a reason, never back-dated. RetireFrom = today (or not
+    /// later than the version's start) → APPROVED → EXPIRED at once; a later RetireFrom shortens EffectiveTo to the day before (the version stays
+    /// confirmed until then). Refused with FORMULA_RETIRE_IN_USE while the formula is still used from RetireFrom on (an approved payment method
+    /// naming it as price formula, another confirmed formula referencing it) and no other confirmed version of the same formula covers that use
+    /// on RetireFrom. Snapshots and issued documents that used the version are unchanged.
+    /// </summary>
+    public async Task<FormulaVersionView> ExpireAsync(long versionId, RetireVersionRequest? r, CancellationToken ct = default)
     {
-        permissions.Ensure(PlatformPermissions.FormulaApprove);
+        permissions.Ensure(PlatformPermissions.FormulaManage);
         var (_, userId) = Actor();
-        var v = await queries.VersionAsync(versionId);
+        var reason = (r?.Reason ?? "").Trim();
+        if (reason.Length == 0) throw ValidationException.For("reason", "Nhập lý do cho hết hiệu lực.");
+        if (reason.Length > 1000) throw ValidationException.For("reason", "Lý do tối đa 1000 ký tự.");
+        var today = clock.BusinessToday;
+        var from = r?.RetireFrom ?? today;
+        if (from < today)
+            throw ValidationException.For("retireFrom", $"Không cho hết hiệu lực lùi ngày: ngày bắt đầu không áp dụng phải từ hôm nay ({today:dd/MM/yyyy}) trở đi.");
         await Db.InTransactionAsync(async () =>
         {
-            if (await ExecAsync("""
-                    UPDATE core.FormulaVersion SET Status = 'EXPIRED', ExpiredBy = @userId, ExpiredAt = SYSUTCDATETIME(), UpdatedBy = @userId, UpdatedAt = SYSUTCDATETIME()
+            var v = await store.VersionAsync(versionId, lockRow: true) ?? throw new NotFoundException("Phiên bản công thức", versionId);
+            EnsureVisible(v);
+            if (v.Status != "APPROVED") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ cho hết hiệu lực được phiên bản đã xác nhận.");
+            if (v.EffectiveTo is { } to && from > to)
+                throw ValidationException.For("retireFrom", $"Phiên bản đã kết thúc hiệu lực ngày {to:dd/MM/yyyy}.");
+
+            await Db.Connection.ExecuteAsync("""
+                DECLARE @r int;
+                EXEC @r = sys.sp_getapplock @Resource = @Res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+                IF @r < 0 THROW 51002, 'FORMULA_LOCK_TIMEOUT', 1;
+                """, new { Res = $"formula:{ctx.Current.TenantId}:{v.FormulaId}" }, Db.Transaction);
+            var uncovered = await UncoveredUsagesAsync(v, from, ct);
+            if (uncovered.Count > 0)
+                throw new BusinessRuleException("FORMULA_RETIRE_IN_USE",
+                    $"Công thức {v.FormulaCode} còn đang được dùng từ {from:dd/MM/yyyy} mà chưa có phiên bản kế tiếp đã xác nhận áp dụng thay: " +
+                    string.Join("; ", uncovered.Select(u => u.Description)) +
+                    ". Hãy xác nhận phiên bản mới (hoặc ngừng áp dụng các nơi đang dùng) trước khi cho hết hiệu lực.",
+                    new Dictionary<string, string[]>
+                    {
+                        ["formulaCode"] = [v.FormulaCode], ["retireFrom"] = [from.ToString("yyyy-MM-dd")],
+                        ["usages"] = uncovered.Select(u => u.Description).ToArray(),
+                        ["usageRefs"] = uncovered.Select(u => $"{u.Kind}:{u.Reference}").ToArray(),
+                    });
+
+            var expireNow = from <= today || from <= v.EffectiveFrom;
+            var changed = expireNow
+                ? await ExecAsync("""
+                    UPDATE core.FormulaVersion SET Status = 'EXPIRED', ExpiredBy = @userId, ExpiredAt = SYSUTCDATETIME(), ExpireReason = @reason,
+                        UpdatedBy = @userId, UpdatedAt = SYSUTCDATETIME()
                     WHERE Id = @versionId AND Status = 'APPROVED' AND IsDeleted = 0;
-                    """, new { versionId, userId }) == 0)
-                throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ cho hết hiệu lực được phiên bản đã duyệt.");
-            await audit.WriteAsync("EXPIRE", "core.FormulaVersion", versionId, new { v.Status }, new { Status = "EXPIRED" }, v.ScopeLegalEntityId, ct);
+                    """, new { versionId, userId, reason })
+                : await ExecAsync("""
+                    UPDATE core.FormulaVersion SET EffectiveTo = @to, ExpireReason = @reason, UpdatedBy = @userId, UpdatedAt = SYSUTCDATETIME()
+                    WHERE Id = @versionId AND Status = 'APPROVED' AND IsDeleted = 0;
+                    """, new { versionId, userId, reason, to = from.AddDays(-1) });
+            if (changed == 0) throw new ConcurrencyConflictException();
+            await audit.WriteAsync("EXPIRE", "core.FormulaVersion", versionId, new { v.Status, v.EffectiveTo },
+                expireNow
+                    ? new { Status = "EXPIRED", EffectiveTo = v.EffectiveTo, RetireFrom = from, Reason = reason }
+                    : new { Status = "APPROVED", EffectiveTo = (DateOnly?)from.AddDays(-1), RetireFrom = from, Reason = reason },
+                v.ScopeLegalEntityId, ct);
+            await NotifyChangeAsync("RETIRED", v, userId, reason, from, ct);
         }, IsolationLevel.ReadCommitted, ct);
         return await queries.VersionAsync(versionId);
+    }
+
+    /// <summary>Uses of the formula from <paramref name="from"/> on within the version's scope that no other confirmed version covers that day.</summary>
+    private async Task<List<FormulaUsage>> UncoveredUsagesAsync(VersionRow v, DateOnly from, CancellationToken ct)
+    {
+        var usages = new List<FormulaUsage>();
+        foreach (var source in usageSources)
+            usages.AddRange(await source.UsagesAsync(v.FormulaCode, v.ScopeLegalEntityId, v.ScopeProjectId, from, ct));
+        usages.AddRange((await QueryAsync<(string FormulaCode, string Name, int VersionNo, long? ScopeLegalEntityId, long? ScopeProjectId)>("""
+            SELECT f.FormulaCode, f.Name, v.VersionNo, v.ScopeLegalEntityId, v.ScopeProjectId
+            FROM core.FormulaVersion v JOIN core.Formula f ON f.Id = v.FormulaId
+            WHERE v.Status = 'APPROVED' AND v.IsDeleted = 0 AND f.Id <> @FormulaId AND v.ReferencesJson IS NOT NULL
+              AND (v.EffectiveTo IS NULL OR v.EffectiveTo >= @from)
+              AND (@le IS NULL OR v.ScopeLegalEntityId IS NULL OR v.ScopeLegalEntityId = @le)
+              AND (@prj IS NULL OR v.ScopeProjectId IS NULL OR v.ScopeProjectId = @prj)
+              AND EXISTS (SELECT 1 FROM OPENJSON(v.ReferencesJson) j WHERE j.value = @code)
+            ORDER BY f.FormulaCode, v.VersionNo;
+            """, new { v.FormulaId, from, le = v.ScopeLegalEntityId, prj = v.ScopeProjectId, code = v.FormulaCode }))
+            .Select(x => new FormulaUsage("FORMULA", $"{x.FormulaCode} v{x.VersionNo}", $"Công thức {x.Name} ({x.FormulaCode} v{x.VersionNo}) tham chiếu",
+                x.ScopeLegalEntityId, x.ScopeProjectId)));
+        if (usages.Count == 0) return usages;
+        var successors = await QueryAsync<(long? ScopeLegalEntityId, long? ScopeProjectId)>("""
+            SELECT ScopeLegalEntityId, ScopeProjectId FROM core.FormulaVersion
+            WHERE FormulaId = @FormulaId AND Id <> @Id AND Status = 'APPROVED' AND IsDeleted = 0
+              AND EffectiveFrom <= @from AND (EffectiveTo IS NULL OR EffectiveTo >= @from);
+            """, new { v.FormulaId, v.Id, from });
+        return usages.Where(u =>
+        {
+            // the use as far as this version is concerned: within the version's scope
+            var le = v.ScopeLegalEntityId ?? u.LegalEntityId;
+            var prj = v.ScopeProjectId ?? u.ProjectId;
+            return !successors.Any(s => (s.ScopeLegalEntityId is null || s.ScopeLegalEntityId == le) && (s.ScopeProjectId is null || s.ScopeProjectId == prj));
+        }).ToList();
+    }
+
+    private async Task NotifyChangeAsync(string action, VersionRow v, long userId, string? reason, DateOnly? retireFrom, CancellationToken ct)
+    {
+        var sources = usageSources.ToList();
+        if (sources.Count == 0) return;
+        var name = await ScalarAsync<string>("SELECT Name FROM core.Formula WHERE Id = @FormulaId", new { v.FormulaId });
+        var change = new FormulaVersionChange(action, v.FormulaCode, name, v.GroupCode, v.Id, v.VersionNo, v.ScopeLegalEntityId, v.ScopeProjectId,
+            v.EffectiveFrom, v.EffectiveTo, userId, reason, retireFrom);
+        foreach (var source in sources) await source.OnVersionChangedAsync(change, ct);
     }
 
     // ------------------------------------------------------------------------------------------------------------------ samples

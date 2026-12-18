@@ -64,3 +64,21 @@ public static class AdminUnitLevels
         return new AdminAddressCheck(problem is null ? "VALID" : "INVALID", province, commune, problem);
     }
 }
+
+/// <summary>
+/// How the system is installed (ADR-094, BQ-203), configuration section "Deployment". SINGLE_CUSTOMER (default): one customer's own install – its
+/// administrators (core.adminunit.import) maintain the national administrative-unit list. MULTI_TENANT_SAAS: the list is shared by every customer,
+/// so only the operator tenant (<see cref="OperatorTenantCode"/>) may import it; other tenants only read it.
+/// </summary>
+public sealed record DeploymentOptions
+{
+    public const string Section = "Deployment";
+    public const string SingleCustomer = "SINGLE_CUSTOMER";
+    public const string MultiTenantSaas = "MULTI_TENANT_SAAS";
+
+    public string Mode { get; init; } = SingleCustomer;
+    /// <summary>MULTI_TENANT_SAAS: the TenantCode (core.Tenant) of the operator. Empty = nobody may import.</summary>
+    public string? OperatorTenantCode { get; init; }
+
+    public bool IsMultiTenantSaas => string.Equals(Mode?.Trim(), MultiTenantSaas, StringComparison.OrdinalIgnoreCase);
+}

@@ -43,4 +43,13 @@ internal sealed class ContractScheduling(IDbSession db, IBusinessRules rules) : 
             check.Basis, check.BasisAmount, check.Limits.Select(l => new QuoteCapLimit(l.Code, l.Amount, l.Limit, l.Pct, l.MaxPct, l.Passed)).ToList(),
             used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList(), plan.PlanName, plan.PenaltyPolicyId);
     }
+
+    public async Task<PaymentLegalCaps> LegalCapsAsync(long legalEntityId, long projectId, DateOnly asOf, CancellationToken ct = default)
+    {
+        var rule = await rules.RequireAsync(PaymentPlanService.CapsRuleCode, new RuleScope(legalEntityId, projectId), asOf, ct);
+        var c = PaymentScheduleCalculator.ParseCaps(rule.ValueJson);
+        return new PaymentLegalCaps(rule.RuleCode, rule.VersionId, rule.VersionNo, rule.EffectiveFrom, c.Basis, c.FirstPaymentMaxPct, c.BeforeHandoverMaxPct,
+            c.BeforeCertificateMaxPct, c.DepositCountsInFirst, c.MaintenanceFeeExcluded, c.DepositMaxPct, c.ForeignInvestedBeforeHandoverMaxPct,
+            c.LegalReference ?? rule.LegalReference);
+    }
 }

@@ -21,7 +21,7 @@ internal sealed record VersionRow(long Id, long FormulaId, string FormulaCode, s
     string? ConditionExpression, long? ScopeLegalEntityId, long? ScopeProjectId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, short? ResultDecimals,
     string RoundingMode, string? LegalBasis, string? ChangeNote, string? VariablesJson, string? ReferencesJson, long? SourceVersionId, string Status,
     long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, long? ExpiredBy,
-    DateTime? ExpiredAt, string? ReturnNote, byte[] RowVersion);
+    DateTime? ExpiredAt, string? ReturnNote, byte[] RowVersion, string? ExpireReason = null);
 
 /// <summary>A run of the engine: the version used, value, inputs with origin, nested formulas and the step trace.</summary>
 internal sealed record EvalOutcome(CompiledFormula Root, VersionRow? RootRow, bool Applies, object? Value, IReadOnlyDictionary<string, FormulaInputValue> Inputs,
@@ -70,7 +70,7 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
         SELECT v.Id, v.FormulaId, f.FormulaCode, f.GroupCode, f.ResultType, v.VersionNo, v.Expression, v.ConditionExpression, v.ScopeLegalEntityId,
                v.ScopeProjectId, v.EffectiveFrom, v.EffectiveTo, v.ResultDecimals, v.RoundingMode, v.LegalBasis, v.ChangeNote, v.VariablesJson,
                v.ReferencesJson, v.SourceVersionId, v.Status, v.CreatedBy, v.CreatedAt, v.SubmittedBy, v.SubmittedAt, v.ApprovedBy, v.ApprovedAt,
-               v.ExpiredBy, v.ExpiredAt, v.ReturnNote, v.RowVersion
+               v.ExpiredBy, v.ExpiredAt, v.ReturnNote, v.RowVersion, v.ExpireReason
         FROM core.FormulaVersion v JOIN core.Formula f ON f.Id = v.FormulaId
         """;
 
@@ -199,7 +199,7 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
         var byCode = variables.ToDictionary(v => v.VariableCode, StringComparer.Ordinal);
         var usedRows = used.Where(byCode.ContainsKey).Select(c => byCode[c]).ToList();
         checkAccess?.Invoke(usedRows);
-        var values = await ResolveValuesAsync(usedRows, inputs, entityRefs, systemValues, ct);
+        var values = await ResolveValuesAsync(usedRows, inputs, entityRefs, systemValues, asOf, ct);
 
         var interpreter = new Interpreter(values.ToDictionary(kv => kv.Key, kv => kv.Value.Value, StringComparer.Ordinal), asOf,
             code => nested.GetValueOrDefault(code) ?? candidates.Select(c => c.Compiled).FirstOrDefault(c => c.Code == code));
@@ -229,7 +229,7 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
         });
 
     private async Task<Dictionary<string, FormulaInputValue>> ResolveValuesAsync(IReadOnlyList<VariableRow> used, IReadOnlyDictionary<string, object?> inputs,
-        IReadOnlyDictionary<string, long>? entityRefs, IReadOnlyDictionary<string, object?>? systemValues, CancellationToken ct)
+        IReadOnlyDictionary<string, long>? entityRefs, IReadOnlyDictionary<string, object?>? systemValues, DateOnly asOf, CancellationToken ct)
     {
         var result = new Dictionary<string, FormulaInputValue>(StringComparer.Ordinal);
         var errors = new Dictionary<string, string[]>();
@@ -246,7 +246,8 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
             foreach (var source in fieldSources.Where(s => s.Fields.Any(f => keys.Contains(f.Key))))
             {
                 var mine = keys.Where(k => source.Fields.Any(f => f.Key == k)).ToList();
-                foreach (var (k, val) in await source.ResolveAsync(group.Key, entityId, mine, ct)) system[k] = val;
+                // ADR-094 (BQ-204): values as of the calculation date (names of administrative units, money collected to date …).
+                foreach (var (k, val) in await source.ResolveAsync(group.Key, entityId, mine, asOf, ct)) system[k] = val;
             }
         }
         foreach (var v in used)

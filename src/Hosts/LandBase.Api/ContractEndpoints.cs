@@ -106,5 +106,9 @@ internal static class ContractEndpoints
         ctr.MapPost("/payment-method-changes/{id:long}/sign", async (long id, PaymentMethodChangeSignRequest body, HttpContext http,
                 PaymentMethodChangeService svc) =>
             Envelope.Ok(http, await svc.SignAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
+        // ADR-094 (BQ-200 / BQ-201): what signing on that date would apply – installments overdue at once, schedule split again. Nothing written.
+        ctr.MapPost("/payment-method-changes/{id:long}/sign-preview", async (long id, PaymentMethodChangeSignRequest body, HttpContext http,
+                PaymentMethodChangeService svc) =>
+            Envelope.Ok(http, await svc.SignPreviewAsync(id, body, http.RequestAborted)));
     }
 }

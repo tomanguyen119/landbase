@@ -211,8 +211,13 @@ public sealed class FormulaEngineTests(SqlFixture db)
         Assert.Equal(("DRAFT", 3, vat1.Id), (Status(rb), rb.Data.GetProperty("versionNo").GetInt32(), rb.Data.GetProperty("sourceVersionId").GetInt64()));
         Assert.Equal(vat1.Data.GetProperty("expression").GetString(), rb.Data.GetProperty("expression").GetString());
 
-        Assert.Equal("FORBIDDEN", (await author.Post($"/api/v1/core/formulas/versions/{vat2.Id}/expire")).ErrorCode);
-        Assert.Equal("EXPIRED", Status(await TenantScenario.Ok(approver1.Post($"/api/v1/core/formulas/versions/{vat2.Id}/expire"), Ok)));
+        // ADR-094 (BQ-202): core.formula.manage + reason, never back-dated
+        Assert.Equal("FORBIDDEN", (await viewer.Post($"/api/v1/core/formulas/versions/{vat2.Id}/expire", new { reason = "x" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await author.Post($"/api/v1/core/formulas/versions/{vat2.Id}/expire", new { reason = " " })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await author.Post($"/api/v1/core/formulas/versions/{vat2.Id}/expire",
+            new { reason = "Thuế suất thay đổi", retireFrom = D(Today.AddDays(-1)) })).ErrorCode);
+        var expired = await TenantScenario.Ok(approver1.Post($"/api/v1/core/formulas/versions/{vat2.Id}/expire", new { reason = "Thuế suất thay đổi" }), Ok);
+        Assert.Equal(("EXPIRED", "Thuế suất thay đổi"), (Status(expired), expired.Data.GetProperty("expireReason").GetString()));
         Assert.Equal("FORMULA_NOT_CONFIGURED", (await Assert.ThrowsAsync<BusinessRuleException>(() =>
             EngineAsync(tenantId, authorId, le, new("VAT_TEST", Today, Inputs(1, 1, 1))))).Code);
 

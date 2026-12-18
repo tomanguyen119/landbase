@@ -10,6 +10,8 @@ namespace LandBase.IntegrationTests;
 /// read-only to the runtime login; project / parcel codes are validated against it (commune inside province), old invalid codes are tolerated on
 /// read; the formula engine reads the project's locality; the official list is imported through validation → preview → commit (new versions,
 /// nothing deleted) or discard.
+/// ADR-094: the import is checked by counts (34 provinces, communes by type) kept with the release (BQ-204); the project's locality fields of a
+/// formula are those in force on its calculation date (BQ-204); in a multi-tenant SaaS install only the operator tenant imports (BQ-203).
 /// </summary>
 [Collection(SqlCollection.Name)]
 public sealed class AdminUnitTests(SqlFixture db)
@@ -197,6 +199,7 @@ public sealed class AdminUnitTests(SqlFixture db)
             Fields(eff, provinces: "33")), Created);
         var codes = bad.Data.GetProperty("errors").EnumerateArray().Select(e => e.GetProperty("code").GetString()).ToHashSet();
         Assert.Superset(new HashSet<string?> { "DUPLICATE_CODE", "PARENT_NOT_FOUND", "PROVINCE_COUNT_MISMATCH" }, codes);
+        Assert.False(bad.Data.GetProperty("countCheck").GetProperty("provinceCountOk").GetBoolean());
         Assert.Equal("ADMIN_UNIT_IMPORT_HAS_ERRORS", (await importer.Post($"/api/v1/core/admin-units/imports/{bad.Id}/commit")).ErrorCode);
         Assert.Equal("DISCARDED", Str(await TenantScenario.Ok(importer.Post($"/api/v1/core/admin-units/imports/{bad.Id}/discard"), Ok), "status"));
         Assert.Equal("INVALID_TRANSITION", (await importer.Post($"/api/v1/core/admin-units/imports/{bad.Id}/commit")).ErrorCode);
@@ -208,6 +211,15 @@ public sealed class AdminUnitTests(SqlFixture db)
         var pv = await TenantScenario.Ok(importer.Upload("/api/v1/core/admin-units/imports", "danh-muc-moi.csv", good, Fields(eff)), Created);
         Assert.Equal(("PREVIEWED", 0, 1, 1, 1), (Str(pv, "status"), pv.Data.GetProperty("errorCount").GetInt32(), pv.Data.GetProperty("addedCount").GetInt32(),
             pv.Data.GetProperty("changedCount").GetInt32(), pv.Data.GetProperty("closedCount").GetInt32()));
+        // ADR-094 (BQ-204): the count checks of the file against the decision and the list in force
+        var cc = pv.Data.GetProperty("countCheck");
+        Assert.Equal((34, true, 3321, true, 34, true), (cc.GetProperty("provinceCount").GetInt32(), cc.GetProperty("provinceCountOk").GetBoolean(),
+            cc.GetProperty("communeCount").GetInt32(), cc.GetProperty("communeCountOk").GetBoolean(), cc.GetProperty("currentProvinceCount").GetInt32(),
+            cc.GetProperty("passed").GetBoolean()));
+        var byType = cc.GetProperty("byType").EnumerateArray().ToDictionary(x => x.GetProperty("unitType").GetString()!, x => x.GetProperty("count").GetInt32());
+        Assert.Equal(34, byType["TINH"] + byType["THANH_PHO_TRUNG_UONG"]);
+        Assert.Equal(3321, byType["XA"] + byType["PHUONG"] + byType["DAC_KHU"]);
+        Assert.Equal(13, byType["DAC_KHU"]);
         var rows = (await TenantScenario.Ok(importer.Get($"/api/v1/core/admin-units/imports/{pv.Id}/rows"), Ok)).Data.GetProperty("items").EnumerateArray()
             .ToDictionary(r => r.GetProperty("unitCode").GetString()!, r => r.GetProperty("changeKind").GetString());
         Assert.Equal(new Dictionary<string, string?> { ["99999"] = "ADDED", ["25920"] = "CHANGED", ["25942"] = "CLOSED" }, rows);
@@ -232,6 +244,34 @@ public sealed class AdminUnitTests(SqlFixture db)
         var release = (await TenantScenario.Ok(importer.Get("/api/v1/core/admin-units/releases"), Ok)).Data.EnumerateArray().First();
         Assert.Equal(("IMPORT", 3, asOfNew), (release.GetProperty("loadedVia").GetString(), release.GetProperty("changedUnitCount").GetInt32(),
             release.GetProperty("effectiveFrom").GetString()));
+        Assert.Equal((34, 3321), (release.GetProperty("countCheck").GetProperty("provinceCount").GetInt32(),
+            release.GetProperty("countCheck").GetProperty("communeCount").GetInt32()));   // kept with the release
+
+        // ADR-094 (BQ-204): a formula reads the locality as in force on its calculation date
+        var pm = await UserAsync(t, "aupm2", await RoleAsync(t, "AU_PM2", "prj.project.view", "prj.project.create", "core.formula.view",
+            "core.formula.manage", "core.formula.simulate"));
+        var proj = await TenantScenario.Ok(pm.Post("/api/v1/prj/projects", ProjectBody("AU2", "79", "25920")), Created);
+        await TenantScenario.Ok(pm.Post("/api/v1/core/formulas/variables", new { code = "COMMUNE_NAME", name = "Tên xã của dự án", dataType = "STRING",
+            sourceType = "SYSTEM", systemFieldKey = "PROJECT.COMMUNE_NAME" }), Created);
+        async Task<string> CommuneOn(string asOf) => (await TenantScenario.Ok(pm.Post("/api/v1/core/formulas/simulate", new
+        {
+            draft = new { expression = "COMMUNE_NAME", resultType = "STRING" }, asOf, entityRefs = new Dictionary<string, long> { ["PROJECT"] = proj.Id },
+        }), Ok)).Data.GetProperty("value").GetString()!;
+        Assert.Equal(("Tân Hiệp", "Tân Hiệp Mới"), (await CommuneOn(asOfOld), await CommuneOn(asOfNew)));
+
+        // ADR-094 (BQ-203): a multi-tenant SaaS install – only the operator tenant imports; everybody still reads the list
+        using (var saas = Api.WithWebHostBuilder(b => { b.UseSetting("Deployment:Mode", "MULTI_TENANT_SAAS"); b.UseSetting("Deployment:OperatorTenantCode", "VANHANH-" + t.Code); }))
+        {
+            var u = new ApiUser(saas.CreateClient()) { AccessToken = importer.AccessToken, LegalEntityHeader = importer.LegalEntityHeader };
+            Assert.Equal("ADMIN_UNIT_IMPORT_OPERATOR_ONLY", (await u.Get("/api/v1/core/admin-units/imports")).ErrorCode);
+            Assert.Equal("ADMIN_UNIT_IMPORT_OPERATOR_ONLY", (await u.Upload("/api/v1/core/admin-units/imports", "x.csv", good, Fields(eff.AddDays(2)))).ErrorCode);
+            Assert.Equal(Ok, (await u.Get("/api/v1/core/admin-units/releases")).Status);
+        }
+        using (var ops = Api.WithWebHostBuilder(b => { b.UseSetting("Deployment:Mode", "MULTI_TENANT_SAAS"); b.UseSetting("Deployment:OperatorTenantCode", t.Code); }))
+        {
+            var u = new ApiUser(ops.CreateClient()) { AccessToken = importer.AccessToken, LegalEntityHeader = importer.LegalEntityHeader };
+            Assert.Equal(Ok, (await u.Get("/api/v1/core/admin-units/imports")).Status);
+        }
         Assert.Equal("INVALID_TRANSITION", (await importer.Post($"/api/v1/core/admin-units/imports/{pv.Id}/commit")).ErrorCode);
         await using (var admin = new SqlConnection(db.SystemConnectionString))
         {

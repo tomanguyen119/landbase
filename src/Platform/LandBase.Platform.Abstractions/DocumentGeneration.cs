@@ -65,8 +65,10 @@ public interface IDocxTemplateEngine
 }
 
 /// <summary>Facts of a legal entity printed on documents (the developer / seller party).</summary>
+/// <param name="HasForeignInvestment">ADR-094 (BQ-187): the seller is an economic organisation with foreign investment – its before-handover
+/// collection ceiling may differ (COL_PAYMENT_CAPS.foreignInvestedBeforeHandoverMaxPct).</param>
 public sealed record LegalEntityInfo(long Id, string LegalEntityCode, string LegalName, string? ShortName, string? TaxCode, string? EnterpriseRegNo,
-    string? RegisteredAddress, string? LegalRepName, string? LegalRepTitle);
+    string? RegisteredAddress, string? LegalRepName, string? LegalRepTitle, bool HasForeignInvestment = false);
 
 /// <summary>Read side of core.LegalEntity for modules (no permission check; RLS limits it to the tenant).</summary>
 public interface ILegalEntityDirectory

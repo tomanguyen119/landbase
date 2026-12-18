@@ -73,6 +73,14 @@ public interface IFormulaFieldSource
     /// <summary>Values of the requested keys (all of this source's entity type) for one entity; an unknown entity returns an empty map.</summary>
     Task<IReadOnlyDictionary<string, object?>> ResolveAsync(string entityType, long entityId, IReadOnlyCollection<string> keys,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// ADR-094 (BQ-204): values as of the formula's calculation date (<see cref="FormulaEvaluationRequest.AsOf"/>) – the engine always calls this
+    /// overload. A source whose values do not depend on the date keeps the default (today's values); a source with dated data (the name of an
+    /// administrative unit, money collected to date) overrides it.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, object?>> ResolveAsync(string entityType, long entityId, IReadOnlyCollection<string> keys, DateOnly asOf,
+        CancellationToken ct = default) => ResolveAsync(entityType, entityId, keys, ct);
 }
 
 /// <summary>A formula as other modules may reference it (ADR-092): code, name, group, result type and whether it is active.</summary>
@@ -92,4 +100,28 @@ public interface IFormulaDirectory
 
     /// <summary>Active formulas of the group visible to the scope, by code.</summary>
     Task<IReadOnlyList<FormulaReference>> ListAsync(string groupCode, long legalEntityId, long? projectId, DateOnly asOf, CancellationToken ct = default);
+}
+
+/// <summary>A place where a formula is in use (ADR-094, BQ-202), e.g. an approved payment method naming it as its price formula.</summary>
+public sealed record FormulaUsage(string Kind, string Reference, string Description, long? LegalEntityId, long? ProjectId);
+
+/// <summary>A formula version just confirmed or retired (ADR-094), told to the modules inside the same transaction.</summary>
+/// <param name="Action">CONFIRMED or RETIRED.</param>
+/// <param name="RetireFrom">RETIRED: the first day the version no longer applies.</param>
+public sealed record FormulaVersionChange(string Action, string FormulaCode, string FormulaName, string GroupCode, long VersionId, int VersionNo,
+    long? ScopeLegalEntityId, long? ScopeProjectId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, long ActorUserId, string? Reason, DateOnly? RetireFrom);
+
+/// <summary>
+/// Implemented by a module that references formulas by code (ADR-094): where a formula is in use – retiring a version without a successor
+/// covering those uses is refused (FORMULA_RETIRE_IN_USE) – and what to do when a version is confirmed or retired (e.g. notify the sales
+/// director of a new price formula). The platform never reads the module's tables.
+/// </summary>
+public interface IFormulaUsageSource
+{
+    /// <summary>Uses of the formula still active on or after <paramref name="from"/> within the scope (null = the whole tenant / legal entity).</summary>
+    Task<IReadOnlyList<FormulaUsage>> UsagesAsync(string formulaCode, long? scopeLegalEntityId, long? scopeProjectId, DateOnly from,
+        CancellationToken ct = default);
+
+    /// <summary>Called in the transaction of the confirmation / retirement.</summary>
+    Task OnVersionChangedAsync(FormulaVersionChange change, CancellationToken ct = default);
 }

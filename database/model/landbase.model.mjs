@@ -257,7 +257,9 @@ export const modules = [
                'ScopeProjectId id?', 'EffectiveFrom date', 'EffectiveTo date?', 'ResultDecimals smallint?', "RoundingMode enum(HALF_UP,HALF_EVEN,DOWN,UP)='UP'",
                'LegalBasis str1000?', 'ChangeNote str1000?', 'VariablesJson json?', 'ReferencesJson json?', 'SourceVersionId id? >core.FormulaVersion',
                "Status enum(DRAFT,PENDING,APPROVED,EXPIRED)='DRAFT'", 'SubmittedBy id? >core.AppUser', 'SubmittedAt dt?', 'ApprovedBy id? >core.AppUser',
-               'ApprovedAt dt?', 'ExpiredBy id? >core.AppUser', 'ExpiredAt dt?', 'ReturnNote str1000?'],
+               'ApprovedAt dt?', 'ExpiredBy id? >core.AppUser', 'ExpiredAt dt?', 'ReturnNote str1000?',
+               // ADR-094 (BQ-202): lý do kết thúc hiệu lực (bắt buộc; không hồi tố)
+               'ExpireReason str1000?'],
         uniques: [{ cols: ['FormulaId', 'VersionNo'], where: null }],
         indexes: [['FormulaId', 'Status', 'EffectiveFrom']],
         checks: ['VersionNo > 0', 'EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom', 'ResultDecimals IS NULL OR ResultDecimals BETWEEN -12 AND 10',
@@ -273,7 +275,9 @@ export const modules = [
       { name: 'AdminUnitRelease', kind: 'sys', desc: 'Một lần nạp danh mục đơn vị hành chính (gieo bằng migration hoặc nhập tệp): văn bản nguồn, ngày hiệu lực, nguồn dữ liệu (URL, commit), số đơn vị – truy vết nguồn gốc dữ liệu',
         cols: ['ReleaseCode str50', 'SourceDocument str200', 'EffectiveFrom date', 'SourceUrl str500?', 'SourceCommit str64?', 'Note str2000?',
                'ProvinceCount int', 'CommuneCount int', 'ChangedUnitCount int', "LoadedVia enum(SEED,IMPORT)", 'ImportTenantId id?', 'ImportId id?',
-               'ImportedBy id?', 'LoadedAt dt=sysutcdatetime()'],
+               'ImportedBy id?', 'LoadedAt dt=sysutcdatetime()',
+               // ADR-094 (BQ-204): kết quả kiểm tra số đếm của đợt nạp (tổng tỉnh, tổng xã theo loại) – chép từ lần nhập khi ghi nhận
+               'CountCheckJson json?'],
         uniques: [['ReleaseCode']],
         checks: ['ProvinceCount >= 0', 'CommuneCount >= 0', 'ChangedUnitCount >= 0',
                  "LoadedVia = 'SEED' OR (ImportTenantId IS NOT NULL AND ImportId IS NOT NULL AND ImportedBy IS NOT NULL)"] },
@@ -298,7 +302,9 @@ export const modules = [
                'ExpectedCommuneCount int?', 'BaseReleaseId id? >core.AdminUnitRelease', "Status enum(PREVIEWED,COMMITTED,DISCARDED)='PREVIEWED'",
                'TotalRows int', 'ProvinceCount int', 'CommuneCount int', 'ErrorCount int', 'AddedCount int', 'ChangedCount int', 'ClosedCount int',
                'UnchangedCount int', 'ErrorsJson json?', 'CommittedBy id? >core.AppUser', 'CommittedAt dt?', 'ReleaseId id? >core.AdminUnitRelease',
-               'DiscardedBy id? >core.AppUser', 'DiscardedAt dt?'],
+               'DiscardedBy id? >core.AppUser', 'DiscardedAt dt?',
+               // ADR-094 (BQ-204): kiểm tra số đếm sau khi áp tệp (34 tỉnh, tổng xã theo loại, so với danh mục đang hiệu lực)
+               'CountCheckJson json?'],
         indexes: [['TenantId', 'Status']],
         checks: ['ExpectedProvinceCount > 0', "Status <> 'COMMITTED' OR (ErrorCount = 0 AND CommittedBy IS NOT NULL AND CommittedAt IS NOT NULL AND ReleaseId IS NOT NULL)",
                  "Status <> 'DISCARDED' OR (DiscardedBy IS NOT NULL AND DiscardedAt IS NOT NULL)"] },
@@ -768,9 +774,10 @@ export const modules = [
                'PriceFormulaCode code?', 'PriceFormulaVersionId id?', 'PriceFormulaVersionNo int?', 'PriceFormulaSnapshotId id?'],
         uniques: [['TenantId', 'QuotationNo'], { cols: ['TransactionId'], where: "Status = 'ACCEPTED' AND IsDeleted = 0" }],
         indexes: [['TransactionId', 'Status'], ['PropertyId']],
-        checks: ['PriceExVat > 0', 'DiscountTotal >= 0', 'NetPriceExVat = PriceExVat - DiscountTotal', 'NetPriceExVat > 0', 'LandValueDeductible >= 0',
+        // ADR-094 (BQ-198): chiết khấu âm (phụ thu trên giá niêm yết) chỉ khi giá do công thức của phương thức thanh toán và doanh nghiệp bật PROP_PRICE_FORMULA_SETTINGS
+        checks: ['PriceExVat > 0', 'DiscountTotal >= 0 OR PriceFormulaCode IS NOT NULL', 'NetPriceExVat = PriceExVat - DiscountTotal', 'NetPriceExVat > 0', 'LandValueDeductible >= 0',
                  'LandValueDeductible <= NetPriceExVat', 'VatAmount >= 0', 'MaintenanceFee >= 0', 'TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee',
-                 'DiscountPctOfList >= 0 AND DiscountPctOfList <= 100', 'ApprovedBy IS NULL OR ApprovedBy <> CreatedBy',
+                 'DiscountPctOfList <= 100 AND (DiscountPctOfList >= 0 OR PriceFormulaCode IS NOT NULL)', 'ApprovedBy IS NULL OR ApprovedBy <> CreatedBy',
                  '(PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)',
                  "RequiresApproval = 0 OR ApproverRole IS NOT NULL",
                  "Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)",
@@ -893,7 +900,9 @@ export const modules = [
                'ApprovedBy id? >core.AppUser', 'ApprovedAt dt?', 'EffectiveDate date?', 'NewQuotationId id? >sal.Quotation', 'NewScheduleId id?',
                'ContractVersionNo int?', 'DocumentId id? >doc.Document', 'CloseReason str1000?',
                // ADR-092 (BQ-192): phụ lục sau ký có hiệu lực từ ngày ký ghi trên phụ lục – người dùng ghi nhận; ĐÃ DUYỆT → ĐÃ KÝ
-               'SignedDate date?', 'SignedBy id? >core.AppUser', 'SignedAt dt?'],
+               'SignedDate date?', 'SignedBy id? >core.AppUser', 'SignedAt dt?',
+               // ADR-094 (BQ-201): bản áp dụng khi ghi nhận ký nếu tiền đã thu đổi sau khi duyệt mà giá không đổi (lịch chia lại; bản duyệt giữ ở PreviewJson)
+               'SignedPreviewJson json?'],
         uniques: [['TenantId', 'ChangeNo'], { cols: ['TransactionId'], where: "Status = 'PENDING_APPROVAL' AND IsDeleted = 0" }],
         indexes: [['Status'], ['ContractId']],
         checks: ['FromPlanId <> ToPlanId', 'FromTotalPrice > 0', 'ToTotalPrice > 0', 'PaidAmount >= 0', 'ApprovedBy IS NULL OR ApprovedBy <> CreatedBy',
