@@ -12,7 +12,10 @@ public sealed record RecalcRequest(long? PartnerId, DateOnly? From, DateOnly? To
 public sealed record StatementGenerateRequest(long? PartnerId, long? LegalEntityId, DateOnly? PeriodFrom, DateOnly? PeriodTo);
 public sealed record StatementAdjustRequest(decimal? Amount, string? Reason, long? TransactionId, string? RowVersion);
 public sealed record StatementActionRequest(string? RowVersion, string? Reason = null);
-public sealed record StatementPaidRequest(string? RowVersion, string? PaymentReference, DateOnly? PaidDate);
+public sealed record StatementPaidRequest(string? RowVersion, string? PaymentReference, DateOnly? PaidDate, string? PaymentMethod = null);
+/// <summary>The agency's VAT invoice typed exactly as issued (ADR-080); never corrected by the system.</summary>
+public sealed record StatementInvoiceRequest(string? InvoiceNo, string? InvoiceSeries, DateOnly? InvoiceDate, string? LookupCode, decimal? AmountExVat,
+    decimal? VatAmount, string? RowVersion);
 public sealed record AgencyResponseRequest(string? Note);
 
 public sealed record CommissionLineDto(long Id, long LegalEntityId, long PartnerId, string PartnerName, long? PolicyId, string? PolicyCode, int? PolicyVersionNo,
@@ -24,7 +27,17 @@ public sealed record StatementUnitTotal(long? PropertyId, long? TransactionId, s
 public sealed record CommissionStatementDto(long Id, string StatementNo, long LegalEntityId, long PartnerId, string PartnerName, DateOnly PeriodFrom,
     DateOnly PeriodTo, decimal TotalAmount, int LineCount, string Status, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt,
     string? PaymentReference, DateOnly? PaidDate, string? AgencyResponse, string? AgencyResponseNote, DateTime? AgencyRespondedAt, string? CancelReason,
-    long? CreatedBy, DateTime CreatedAt, string RowVersion, IReadOnlyList<CommissionLineDto> Lines, IReadOnlyList<StatementUnitTotal> Units);
+    long? CreatedBy, DateTime CreatedAt, string RowVersion, IReadOnlyList<CommissionLineDto> Lines, IReadOnlyList<StatementUnitTotal> Units,
+    StatementTaxDto? Tax = null);
+/// <summary>
+/// Tax and accounting block of a statement (ADR-080). <c>MissingParameters</c>: rule codes this payee type needs that have no approved version today
+/// ("chưa cấu hình thuế"); <c>PaymentBlockers</c>: why "mark paid" is refused now; <c>AccountingStatus</c>: why no accounting event exists yet.
+/// </summary>
+public sealed record StatementTaxDto(string? PayeeType, string? PartnerPayeeType, string? InvoiceNo, string? InvoiceSeries, DateOnly? InvoiceDate,
+    string? InvoiceLookupCode, decimal? InvoiceAmountExVat, decimal? InvoiceVatAmount, decimal? ExpectedVatAmount, IReadOnlyList<string> InvoiceWarnings,
+    decimal? PitBase, decimal? PitRatePct, decimal? PitThreshold, decimal? PitWithheld, string? PitExemptReason, decimal NetPayable, string? PaymentMethod,
+    decimal? NetPaid, bool CashOverThreshold, DateTime? ExportedAt, IReadOnlyList<string> MissingParameters, IReadOnlyList<string> PaymentBlockers,
+    string? AccountingStatus, IReadOnlyList<CommissionAccountingEventDto> AccountingEvents);
 
 /// <summary>
 /// Commission lines and statements of M10 (ADR-076). A statement collects the EARNED lines of one partner and legal entity up to the end of the period
@@ -32,8 +45,9 @@ public sealed record CommissionStatementDto(long Id, string StatementNo, long Le
 /// (approver ≠ author / submitter) and marked PAID by a person who enters the payment reference and date – the system never moves money and never posts.
 /// All amounts are before VAT; tax on commission and the accounting treatment are open (BQ-24, BQ-33).
 /// </summary>
-public sealed class CommissionStatementService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IWorkflowEngine workflow,
-    IAuditLog audit, IClock clock, CommissionEngine engine) : RepositoryBase(db)
+public sealed partial class CommissionStatementService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
+    IWorkflowEngine workflow, IAuditLog audit, IClock clock, CommissionEngine engine, IBusinessRules rules, CommissionAccounting accounting,
+    CommissionAccountingService accountingQueries) : RepositoryBase(db)
 {
     public const string Entity = "agy.CommissionStatement";
     public static readonly string[] Statuses = ["DRAFT", "SUBMITTED", "APPROVED", "PAID", "CANCELLED"];
@@ -85,7 +99,8 @@ public sealed class CommissionStatementService(IDbSession db, ICurrentUser me, I
     public async Task<CommissionStatementDto> GetAsync(long id, CancellationToken ct = default)
     {
         permissions.Ensure(AgencyPermissions.CommissionView);
-        return await DetailAsync(await LoadAsync(id));
+        var s = await LoadAsync(id);
+        return await DetailAsync(s) with { Tax = await TaxAsync(s, ct) };
     }
 
     public async Task<CommissionStatementDto> GenerateAsync(StatementGenerateRequest r, CancellationToken ct = default)
@@ -195,14 +210,20 @@ public sealed class CommissionStatementService(IDbSession db, ICurrentUser me, I
         var rv = Input.RowVersion(r.RowVersion);
         var s = await LoadAsync(id);
         if (s.Status != "DRAFT") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ trình bảng kê nháp.");
+        var pit = await PitAsync(s, ct);   // payee profile required; PIT from approved parameters only (RULE_NOT_CONFIGURED otherwise)
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
                     UPDATE agy.CommissionStatement SET Status = 'SUBMITTED', SubmittedBy = @UserId, SubmittedAt = SYSUTCDATETIME(), AgencyResponse = NULL,
-                        AgencyResponseNote = NULL, AgencyRespondedBy = NULL, AgencyRespondedAt = NULL, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                        AgencyResponseNote = NULL, AgencyRespondedBy = NULL, AgencyRespondedAt = NULL, PayeeType = @PayeeType, PitBase = @Base,
+                        PitRatePct = @RatePct, PitThreshold = @Threshold, PitWithheld = @Withheld, PitExemptReason = @ExemptReason,
+                        TaxEvidenceJson = @Evidence, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'DRAFT' AND RowVersion = @rv;
-                    """, new { me.UserId, id, rv }) == 0)
+                    """, new { me.UserId, pit.PayeeType, pit.Base, pit.RatePct, pit.Threshold, pit.Withheld, pit.ExemptReason, pit.Evidence, id, rv }) == 0)
                 throw new ConcurrencyConflictException();
+            foreach (var rule in pit.Rules)
+                await rules.RecordEvaluationAsync(rule, Entity, id, JsonSerializer.Serialize(new { s.TotalAmount, pit.PayeeType }),
+                    JsonSerializer.Serialize(new { pit.Withheld, pit.ExemptReason }), ct);
             await workflow.SubmitAsync(new WorkflowSubmission(CommissionStatementWorkflowHandler.Type, id,
                 $"Bảng kê hoa hồng {s.StatementNo} – {s.PartnerName} ({s.PeriodFrom:dd/MM/yyyy}–{s.PeriodTo:dd/MM/yyyy})", s.StatementNo, s.TotalAmount, s.LegalEntityId,
                 ExcludedApproverIds: new[] { s.CreatedBy ?? me.UserId, me.UserId }.Distinct().ToList()), ct);
@@ -245,21 +266,37 @@ public sealed class CommissionStatementService(IDbSession db, ICurrentUser me, I
         var reference = Input.Text(r.PaymentReference, "paymentReference", 100);
         var paidDate = Input.Required(r.PaidDate, "paidDate");
         if (paidDate > clock.BusinessToday) throw ValidationException.For("paidDate", "Ngày chi không sau hôm nay.");
+        var method = Input.OneOf(r.PaymentMethod, "paymentMethod", PaymentMethods);
         var s = await LoadAsync(id);
         if (s.Status != "APPROVED") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ ghi đã chi cho bảng kê đã duyệt.");
+        var tax = await TaxRowAsync(id);
+        EnsurePayable(tax);
+        var net = s.TotalAmount + (tax.InvoiceVatAmount ?? 0) - (tax.PitWithheld ?? 0);
+        ResolvedRule? cashRule = null;
+        var cashFlag = false;
+        if (method == "CASH")
+        {
+            cashRule = await rules.RequireAsync(CommissionTaxRules.PaymentNonCashThreshold, new RuleScope(s.LegalEntityId), paidDate, ct);
+            cashFlag = CommissionTax.Threshold(cashRule).Reached(Math.Abs(net));
+        }
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
                     UPDATE agy.CommissionStatement SET Status = 'PAID', PaymentReference = @reference, PaidDate = @paidDate, PaidRecordedBy = @UserId,
-                        PaidRecordedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                        PaidRecordedAt = SYSUTCDATETIME(), PaymentMethod = @method, NetPaid = @net, CashOverThreshold = @cashFlag,
+                        UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'APPROVED' AND RowVersion = @rv;
-                    """, new { reference, paidDate, me.UserId, id, rv }) == 0)
+                    """, new { reference, paidDate, method, net, cashFlag, me.UserId, id, rv }) == 0)
                 throw new ConcurrencyConflictException();
             await ExecAsync("""
                 UPDATE agy.CommissionLine SET Status = 'PAID', UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE StatementId = @id AND Status = 'IN_STATEMENT';
                 """, new { me.UserId, id });
-            await audit.WriteAsync("MARK_PAID", Entity, id, before: new { s.Status }, after: new { Status = "PAID", reference, paidDate, s.TotalAmount },
-                legalEntityId: s.LegalEntityId, ct: ct);
+            if (cashRule is not null)
+                await rules.RecordEvaluationAsync(cashRule, Entity, id, JsonSerializer.Serialize(new { method, net, paidDate }),
+                    JsonSerializer.Serialize(new { cashOverThreshold = cashFlag }), ct);
+            await audit.WriteAsync("MARK_PAID", Entity, id, before: new { s.Status }, after: new { Status = "PAID", reference, paidDate, s.TotalAmount, method, net,
+                cashOverThreshold = cashFlag }, legalEntityId: s.LegalEntityId, ct: ct);
+            await accounting.SyncStatementAsync(id, ct);
         }, ct: ct);
         return await GetAsync(id, ct);
     }
@@ -314,7 +351,8 @@ public sealed class CommissionStatementService(IDbSession db, ICurrentUser me, I
 }
 
 /// <summary>Workflow AGENCY_COMMISSION_STATEMENT: approved → APPROVED (approver ≠ author ≠ submitter; not while the agency disputes it); otherwise → DRAFT.</summary>
-public sealed class CommissionStatementWorkflowHandler(IDbSession db, IAuditLog audit, IClock clock) : RepositoryBase(db), IWorkflowDocumentHandler
+public sealed class CommissionStatementWorkflowHandler(IDbSession db, IAuditLog audit, IClock clock, CommissionAccounting accounting) : RepositoryBase(db),
+    IWorkflowDocumentHandler
 {
     public const string Type = "AGENCY_COMMISSION_STATEMENT";
     public static WorkflowDocumentType Registration => new(Type, "Duyệt bảng kê hoa hồng đại lý", AgencyModule.Code, AgencyPermissions.CommissionStatementApprove, []);
@@ -328,6 +366,7 @@ public sealed class CommissionStatementWorkflowHandler(IDbSession db, IAuditLog 
         if (s.AgencyResponse == "DISPUTED")
             throw new BusinessRuleException("AGY_COMMISSION_STATEMENT_DISPUTED", "Đại lý đang khiếu nại bảng kê – trả lại để điều chỉnh trước khi duyệt.");
         await SetAsync(o, s, "APPROVED", "APPROVE", true, ct);
+        await accounting.SyncStatementAsync(s.Id, ct);   // ADR-080: accounting events (nothing posted; none without an approved cost method)
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LockAsync(o.DocumentId), "DRAFT", "REJECT", false, ct);

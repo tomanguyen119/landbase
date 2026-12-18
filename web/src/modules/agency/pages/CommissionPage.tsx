@@ -10,12 +10,14 @@ import { businessToday, inputCls } from './shared';
 import { usePartners } from '../api';
 import {
   LINE_STATUSES, LINE_TYPES, POLICY_STATUSES, STATEMENT_STATUSES, type Line, type Policy, type Statement, sumByStatus, useAdjust, useGenerateStatement,
-  useLines, useMarkPaid, useNewVersion, usePolicies, usePolicyAction, useRecalculate, useRemoveAdjustment, useStatement, useStatementAction,
+  useLines, useNewVersion, usePolicies, usePolicyAction, useRecalculate, useRemoveAdjustment, useStatement, useStatementAction,
   useStatements,
 } from '../commission/api';
 import { PolicyEditor } from './PolicyEditor';
+import { ReportsTab, StatementTaxBlock, TaxParamBanner } from './CommissionTax';
+import type { StatementWithTax } from '../commission/tax';
 
-const TABS = ['policies', 'lines', 'statements'] as const;
+const TABS = ['policies', 'lines', 'statements', 'reports'] as const;
 
 /** Agency commission (ADR-076): versioned policies approved four-eyes, commission lines with evidence, statements per partner and period. */
 export function CommissionPage() {
@@ -26,6 +28,7 @@ export function CommissionPage() {
     <>
       <PageHeader title={t('commission.title')} />
       <p className="mb-3 text-sm text-ink-muted">{t('commission.hint')}</p>
+      <TaxParamBanner />
       <div className="mb-3 flex gap-1 border-b border-line">
         {TABS.map((x) => (
           <button key={x} type="button" onClick={() => setSp({ tab: x })}
@@ -37,6 +40,7 @@ export function CommissionPage() {
       {tab === 'policies' && <PoliciesTab />}
       {tab === 'lines' && <LinesTab />}
       {tab === 'statements' && <StatementsTab />}
+      {tab === 'reports' && <ReportsTab />}
     </>
   );
 }
@@ -223,11 +227,9 @@ function StatementDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const act = useStatementAction();
   const adjust = useAdjust();
   const remove = useRemoveAdjustment();
-  const paid = useMarkPaid();
   const [adj, setAdj] = useState({ amount: '', reason: '', transactionId: '' });
-  const [pay, setPay] = useState({ paymentReference: '', paidDate: businessToday() });
   const s: Statement | undefined = q.data;
-  const err = act.error ?? adjust.error ?? remove.error ?? paid.error;
+  const err = act.error ?? adjust.error ?? remove.error;
   return (
     <Dialog open title={s ? `${s.statementNo} – ${s.partnerName}` : t('commission.statement.title')} onClose={onClose}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : s && (
@@ -273,18 +275,7 @@ function StatementDialog({ id, onClose }: { id: number; onClose: () => void }) {
               <Button type="submit" loading={adjust.isPending}>{t('commission.statement.adjust')}</Button>
             </form>
           )}
-          {manage && s.status === 'APPROVED' && (
-            <form className="grid grid-cols-3 items-end gap-2 rounded border border-line p-2" onSubmit={(e) => {
-              e.preventDefault();
-              paid.mutate({ id: s.id, rowVersion: s.rowVersion, ...pay });
-            }}>
-              <Field label={t('commission.statement.paidRef')} required value={pay.paymentReference} onChange={(e) => setPay({ ...pay, paymentReference: e.target.value })} />
-              <Field label={t('commission.statement.paidDate')} type="date" required max={businessToday()} value={pay.paidDate}
-                onChange={(e) => setPay({ ...pay, paidDate: e.target.value })} />
-              <Button type="submit" variant="primary" loading={paid.isPending}>{t('commission.statement.markPaid')}</Button>
-              <p className="col-span-3 text-xs text-ink-muted">{t('commission.statement.paidHint')}</p>
-            </form>
-          )}
+          <StatementTaxBlock key={s.rowVersion} s={s as StatementWithTax} />
           {err && <ErrorState error={err} />}
           <div className="flex justify-end gap-2">
             {manage && s.status === 'DRAFT' && <Button variant="primary" loading={act.isPending}

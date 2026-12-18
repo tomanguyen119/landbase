@@ -2651,6 +2651,13 @@ CREATE TABLE [agy].[AgencyPartner] (
     [ActivatedBy] bigint NULL,
     [ActivatedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [PayeeType] nvarchar(30) NULL,
+    [EmployeeCode] nvarchar(50) NULL,
+    [IdentityDocumentId] bigint NULL,
+    [PitCommitmentDocumentId] bigint NULL,
+    [PitCommitmentYear] smallint NULL,
+    [TaxProfileUpdatedBy] bigint NULL,
+    [TaxProfileUpdatedAt] datetime2(3) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_AgencyPartner_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2658,9 +2665,13 @@ CREATE TABLE [agy].[AgencyPartner] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_agy_AgencyPartner_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_agy_AgencyPartner_Status] CHECK ([Status] IN (N'DRAFT', N'ACTIVE', N'SUSPENDED', N'TERMINATED')),
+    CONSTRAINT [CK_agy_AgencyPartner_PayeeType] CHECK ([PayeeType] IN (N'DOANH_NGHIEP', N'CA_NHAN', N'NHAN_VIEN')),
     CONSTRAINT [CK_agy_AgencyPartner_1] CHECK (ActivatedBy IS NULL OR ActivatedBy <> CreatedBy),
     CONSTRAINT [CK_agy_AgencyPartner_2] CHECK (Status = 'DRAFT' OR ActivatedBy IS NOT NULL),
-    CONSTRAINT [CK_agy_AgencyPartner_3] CHECK (Status NOT IN ('SUSPENDED','TERMINATED') OR StatusReason IS NOT NULL)
+    CONSTRAINT [CK_agy_AgencyPartner_3] CHECK (Status NOT IN ('SUSPENDED','TERMINATED') OR StatusReason IS NOT NULL),
+    CONSTRAINT [CK_agy_AgencyPartner_4] CHECK (PayeeType IS NULL OR PayeeType <> 'CA_NHAN' OR IdentityDocumentId IS NOT NULL),
+    CONSTRAINT [CK_agy_AgencyPartner_5] CHECK (PayeeType IS NULL OR PayeeType <> 'NHAN_VIEN' OR EmployeeCode IS NOT NULL),
+    CONSTRAINT [CK_agy_AgencyPartner_6] CHECK ((PitCommitmentDocumentId IS NULL AND PitCommitmentYear IS NULL) OR (PitCommitmentDocumentId IS NOT NULL AND PitCommitmentYear BETWEEN 2000 AND 2100))
 );
 GO
 IF OBJECT_ID(N'agy.AgencyContract', N'U') IS NULL
@@ -2792,6 +2803,28 @@ CREATE TABLE [agy].[CommissionStatement] (
     [AgencyRespondedBy] bigint NULL,
     [AgencyRespondedAt] datetime2(3) NULL,
     [CancelReason] nvarchar(1000) NULL,
+    [PayeeType] nvarchar(30) NULL,
+    [InvoiceNo] nvarchar(20) NULL,
+    [InvoiceSeries] nvarchar(20) NULL,
+    [InvoiceDate] date NULL,
+    [InvoiceLookupCode] nvarchar(100) NULL,
+    [InvoiceAmountExVat] decimal(19,4) NULL,
+    [InvoiceVatAmount] decimal(19,4) NULL,
+    [ExpectedVatAmount] decimal(19,4) NULL,
+    [InvoiceWarningsJson] nvarchar(max) NULL,
+    [InvoiceRecordedBy] bigint NULL,
+    [InvoiceRecordedAt] datetime2(3) NULL,
+    [PitBase] decimal(19,4) NULL,
+    [PitRatePct] decimal(9,4) NULL,
+    [PitThreshold] decimal(19,4) NULL,
+    [PitWithheld] decimal(19,4) NULL,
+    [PitExemptReason] nvarchar(30) NULL,
+    [TaxEvidenceJson] nvarchar(max) NULL,
+    [PaymentMethod] nvarchar(30) NULL,
+    [NetPaid] decimal(19,4) NULL,
+    [CashOverThreshold] bit NOT NULL CONSTRAINT [DF_agy_CommissionStatement_CashOverThreshold] DEFAULT (0),
+    [ExportedAt] datetime2(3) NULL,
+    [ExportedBy] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_CommissionStatement_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2800,6 +2833,11 @@ CREATE TABLE [agy].[CommissionStatement] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_agy_CommissionStatement_Status] CHECK ([Status] IN (N'DRAFT', N'SUBMITTED', N'APPROVED', N'PAID', N'CANCELLED')),
     CONSTRAINT [CK_agy_CommissionStatement_AgencyResponse] CHECK ([AgencyResponse] IN (N'CONFIRMED', N'DISPUTED')),
+    CONSTRAINT [CK_agy_CommissionStatement_PayeeType] CHECK ([PayeeType] IN (N'DOANH_NGHIEP', N'CA_NHAN', N'NHAN_VIEN')),
+    CONSTRAINT [CK_agy_CommissionStatement_PitExemptReason] CHECK ([PitExemptReason] IN (N'COMMITMENT', N'BELOW_THRESHOLD')),
+    CONSTRAINT [CK_agy_CommissionStatement_PaymentMethod] CHECK ([PaymentMethod] IN (N'BANK_TRANSFER', N'CASH')),
+    CONSTRAINT [CK_agy_CommissionStatement_InvoiceWarningsJson_json] CHECK ([InvoiceWarningsJson] IS NULL OR ISJSON([InvoiceWarningsJson]) = 1),
+    CONSTRAINT [CK_agy_CommissionStatement_TaxEvidenceJson_json] CHECK ([TaxEvidenceJson] IS NULL OR ISJSON([TaxEvidenceJson]) = 1),
     CONSTRAINT [CK_agy_CommissionStatement_1] CHECK (PeriodTo >= PeriodFrom),
     CONSTRAINT [CK_agy_CommissionStatement_2] CHECK (LineCount >= 0),
     CONSTRAINT [CK_agy_CommissionStatement_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
@@ -2807,7 +2845,10 @@ CREATE TABLE [agy].[CommissionStatement] (
     CONSTRAINT [CK_agy_CommissionStatement_5] CHECK (Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_agy_CommissionStatement_6] CHECK (Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)),
     CONSTRAINT [CK_agy_CommissionStatement_7] CHECK (Status <> 'CANCELLED' OR CancelReason IS NOT NULL),
-    CONSTRAINT [CK_agy_CommissionStatement_8] CHECK (AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL)
+    CONSTRAINT [CK_agy_CommissionStatement_8] CHECK (AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL),
+    CONSTRAINT [CK_agy_CommissionStatement_9] CHECK (Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)),
+    CONSTRAINT [CK_agy_CommissionStatement_10] CHECK (Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)),
+    CONSTRAINT [CK_agy_CommissionStatement_11] CHECK (Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'agy.CommissionLine', N'U') IS NULL
@@ -2850,6 +2891,38 @@ CREATE TABLE [agy].[CommissionLine] (
     CONSTRAINT [CK_agy_CommissionLine_4] CHECK (LineType <> 'MANUAL' OR (Reason IS NOT NULL AND StatementId IS NOT NULL)),
     CONSTRAINT [CK_agy_CommissionLine_5] CHECK (LineType <> 'CLAWBACK' OR Amount < 0),
     CONSTRAINT [CK_agy_CommissionLine_6] CHECK (LineType <> 'STAGE' OR (TransactionId IS NOT NULL AND StageKey IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'agy.CommissionAccountingEvent', N'U') IS NULL
+CREATE TABLE [agy].[CommissionAccountingEvent] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_agy_CommissionAccountingEvent] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [EventKey] nvarchar(200) NOT NULL,
+    [SourceType] nvarchar(30) NOT NULL,
+    [Variant] nvarchar(50) NOT NULL,
+    [StatementId] bigint NULL,
+    [PartnerId] bigint NOT NULL,
+    [TransactionId] bigint NULL,
+    [TransactionNo] nvarchar(50) NULL,
+    [ProjectId] bigint NULL,
+    [PropertyId] bigint NULL,
+    [EventDate] date NOT NULL,
+    [Amount] decimal(19,4) NOT NULL,
+    [CostMethod] nvarchar(30) NOT NULL,
+    [SourceNo] nvarchar(50) NOT NULL,
+    [Description] nvarchar(500) NOT NULL,
+    [EvidenceJson] nvarchar(max) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_CommissionAccountingEvent_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_agy_CommissionAccountingEvent_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_agy_CommissionAccountingEvent_SourceType] CHECK ([SourceType] IN (N'COMMISSION_STATEMENT', N'COMMISSION_PAYMENT', N'COMMISSION_RECOGNITION', N'COMMISSION_REVERSAL')),
+    CONSTRAINT [CK_agy_CommissionAccountingEvent_CostMethod] CHECK ([CostMethod] IN (N'DEFER_TO_REVENUE', N'EXPENSE_IMMEDIATELY')),
+    CONSTRAINT [CK_agy_CommissionAccountingEvent_EvidenceJson_json] CHECK (ISJSON([EvidenceJson]) = 1),
+    CONSTRAINT [CK_agy_CommissionAccountingEvent_1] CHECK (Amount > 0)
 );
 GO
 IF OBJECT_ID(N'mkt.Campaign', N'U') IS NULL
@@ -3048,7 +3121,7 @@ CREATE TABLE [gl].[JournalEntry] (
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_gl_JournalEntry_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_gl_JournalEntry_SourceType] CHECK ([SourceType] IN (N'MANUAL', N'REVERSAL', N'RECEIPT', N'GOODS_RECEIPT', N'DEPRECIATION')),
+    CONSTRAINT [CK_gl_JournalEntry_SourceType] CHECK ([SourceType] IN (N'MANUAL', N'REVERSAL', N'RECEIPT', N'GOODS_RECEIPT', N'DEPRECIATION', N'COMMISSION_STATEMENT', N'COMMISSION_PAYMENT', N'COMMISSION_RECOGNITION', N'COMMISSION_REVERSAL')),
     CONSTRAINT [CK_gl_JournalEntry_Status] CHECK ([Status] IN (N'DRAFT', N'SUBMITTED', N'POSTED', N'CANCELLED')),
     CONSTRAINT [CK_gl_JournalEntry_1] CHECK (TotalDebit >= 0),
     CONSTRAINT [CK_gl_JournalEntry_2] CHECK (TotalCredit >= 0),
@@ -3075,7 +3148,7 @@ CREATE TABLE [gl].[PostingRule] (
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_gl_PostingRule_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_gl_PostingRule_SourceType] CHECK ([SourceType] IN (N'RECEIPT', N'GOODS_RECEIPT', N'DEPRECIATION')),
+    CONSTRAINT [CK_gl_PostingRule_SourceType] CHECK ([SourceType] IN (N'RECEIPT', N'GOODS_RECEIPT', N'DEPRECIATION', N'COMMISSION_STATEMENT', N'COMMISSION_PAYMENT', N'COMMISSION_RECOGNITION', N'COMMISSION_REVERSAL')),
     CONSTRAINT [CK_gl_PostingRule_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE')),
     CONSTRAINT [CK_gl_PostingRule_1] CHECK (DebitAccountId <> CreditAccountId)
 );

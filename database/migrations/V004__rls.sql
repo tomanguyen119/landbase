@@ -379,7 +379,10 @@ CREATE SECURITY POLICY sec.[rls_agy]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionStatement] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionLine],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionLine] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionLine] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionLine] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionAccountingEvent],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionAccountingEvent] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [agy].[CommissionAccountingEvent] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_mkt' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_mkt];

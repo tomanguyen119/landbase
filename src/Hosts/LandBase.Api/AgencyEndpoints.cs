@@ -92,6 +92,37 @@ internal static class AgencyEndpoints
             Envelope.Ok(http, await s.CancelAsync(id, body, http.RequestAborted)));
         cm.MapPost("/statements/{id:long}/mark-paid", async (long id, StatementPaidRequest body, HttpContext http, CommissionStatementService s) =>
             Envelope.Ok(http, await s.MarkPaidAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
+        // ADR-080: tax & accounting mechanism – payee tax profile, parameters status, invoice, HROnline export, accounting events, reports.
+        agy.MapGet("/partners/{id:long}/tax-profile", async (long id, HttpContext http, PayeeTaxProfileService s) =>
+            Envelope.Ok(http, await s.GetAsync(id, http.RequestAborted)));
+        agy.MapPut("/partners/{id:long}/tax-profile", async (long id, PayeeTaxProfileRequest body, HttpContext http, PayeeTaxProfileService s) =>
+            Envelope.Ok(http, await s.UpdateAsync(id, body, http.RequestAborted)));
+        cm.MapGet("/tax-parameters", async (long? legalEntityId, DateOnly? onDate, HttpContext http, CommissionTaxParameters s) =>
+            Envelope.Ok(http, await s.StatusAsync(legalEntityId, onDate, http.RequestAborted)));
+        cm.MapPost("/statements/{id:long}/invoice", async (long id, StatementInvoiceRequest body, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.RecordInvoiceAsync(id, body, http.RequestAborted)));
+        cm.MapGet("/statements/{id:long}/export-hronline", async (long id, HttpContext http, CommissionStatementService s) =>
+        {
+            var f = await s.ExportHrOnlineAsync(id, http.RequestAborted);
+            return Results.File(f.Content, "text/csv; charset=utf-8", f.FileName);
+        });
+        cm.MapPost("/accounting/sync", async (AccountingSyncRequest body, HttpContext http, CommissionAccountingService s) =>
+            Envelope.Ok(http, await s.SyncAsync(body, http.RequestAborted)));
+        cm.MapGet("/accounting/events", async (long? legalEntityId, long? statementId, long? transactionId, string? sourceType, DateOnly? from, DateOnly? to,
+                HttpContext http, CommissionAccountingService s) =>
+            Envelope.Ok(http, await s.ListEventsAsync(legalEntityId, statementId, transactionId, sourceType, from, to, http.RequestAborted)));
+        cm.MapGet("/reports/pit", async (long? legalEntityId, DateOnly? from, DateOnly? to, HttpContext http, CommissionAccountingService s) =>
+            Envelope.Ok(http, await s.PitRegisterAsync(legalEntityId, from, to, http.RequestAborted)));
+        cm.MapGet("/reports/deferred", async (long? legalEntityId, long? projectId, DateOnly? asOf, HttpContext http, CommissionAccountingService s) =>
+            Envelope.Ok(http, await s.DeferredAsync(legalEntityId, projectId, asOf, http.RequestAborted)));
+        cm.MapGet("/reports/recognised", async (long? legalEntityId, DateOnly? from, DateOnly? to, HttpContext http, CommissionAccountingService s) =>
+            Envelope.Ok(http, await s.RecognisedAsync(legalEntityId, from, to, http.RequestAborted)));
+        cm.MapGet("/reports/{report}/export", async (string report, long? legalEntityId, DateOnly? from, DateOnly? to, long? projectId, HttpContext http,
+            CommissionAccountingService s) =>
+        {
+            var f = await s.ExportAsync(report, legalEntityId, from, to, projectId, http.RequestAborted);
+            return Results.File(f.Content, "text/csv; charset=utf-8", f.FileName);
+        });
         agy.MapPost("/allocations/{id:long}/revoke", async (long id, RevokeRequest body, HttpContext http, DistributionService svc) =>
             Envelope.Ok(http, await svc.RevokeAsync(id, body, http.RequestAborted)));
     }
