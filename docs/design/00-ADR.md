@@ -678,3 +678,18 @@ chính, thuế, hợp nhất.
   Hạch toán thanh lý chưa làm (BQ-146).
 - Web: sổ tài sản (lọc, đăng ký), chi tiết (điều chuyển, đề nghị / rút thanh lý, nhật ký).
 **Hệ quả.** M15 thêm một phương thức đọc. Đảo ngược được.
+
+## ADR-034 – M14 thi công lát 1: mốc tiến độ báo cáo / xác nhận hai người, đợt thu theo tiến độ đến hạn (Phase 3 sprint 27)
+**Bối cảnh.** Mẫu lịch thanh toán (M06) đã có dòng `MILESTONE` + `MilestoneCode` nhưng `col.Installment` chưa lưu mã mốc và chưa có nơi xác nhận
+tiến độ (03 sự kiện `Milestone.Confirmed` → M12). Khảo sát CSDL: chưa có bảng thi công → schema `ops` mới; thêm cột null `col.Installment.MilestoneCode`
+(bổ sung, không đổi dữ liệu cũ).
+**Quyết định.**
+- `ops.Milestone` của dự án (tùy chọn phân khu): lập kế hoạch (mã khớp mã mốc của mẫu lịch) → **báo cáo đạt** (ngày đạt ≤ hôm nay + biên bản là
+  tài liệu của pháp nhân, BQ-147) → **xác nhận** bởi người khác người báo cáo (`ops.milestone.confirm`: Critical, step-up, HumanOnly; trigger 51190)
+  hoặc trả lại có lý do. Đã xác nhận thì cố định.
+- Xác nhận, trong cùng giao dịch, gọi `IPaymentSchedules.SetMilestoneDueDatesAsync`: các đợt MILESTONE cùng mã, còn mở, chưa có hạn, của lịch HĐ hiện hành
+  thuộc dự án (đúng phân khu nếu mốc có phân khu, BQ-149) nhận **hạn = ngày xác nhận** (không lùi về ngày đạt, BQ-148), trạng thái tính lại; phát `Milestone.Confirmed`.
+- M11 truyền `MilestoneCode` của dòng lịch vào lịch HĐ khi ký.
+- Web: Mốc tiến độ thi công (chọn dự án, thêm mốc, báo cáo / xác nhận / trả lại / hủy).
+**Chưa làm.** Hợp đồng thầu, khối lượng, nghiệm thu thanh toán nhà thầu (acp), thông báo khách hàng, nhật ký công trường.
+**Hệ quả.** Đảo ngược được (cột null, schema mới).

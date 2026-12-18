@@ -284,7 +284,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             await sales.MarkSignedAsync(c.TransactionId, id, c.ContractNo, ct);
             scheduleId = await schedules.ReplaceWithContractScheduleAsync(new ContractScheduleReplacement(c.TransactionId, id, c.ContractNo, c.LegalEntityId,
                 c.ProjectId, c.SubdivisionId, c.SalesUserId, schedule.Items.Select(i => new ContractScheduleLine(i.SeqNo, i.LineName, i.TriggerType, i.Component,
-                    i.DueDate, i.GraceDays, i.AmountDue, i.PrincipalExVat, i.Vat)).ToList()), ct);
+                    i.DueDate, i.GraceDays, i.AmountDue, i.PrincipalExVat, i.Vat, i.MilestoneCode)).ToList()), ct);
             await outbox.EnqueueAsync(new ContractSigned(me.TenantId, c.LegalEntityId, id, c.ContractNo, c.TransactionId, c.PropertyId, c.ContractValueIncVat,
                 signed, scheduleId, now), ct);
             await audit.WriteAsync("VERIFY_SIGNED", Entity, id, before: new { c.Status }, after: new { Status = "SIGNED", SignedDate = signed, scheduleId, run },

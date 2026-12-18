@@ -350,7 +350,11 @@ public sealed partial class SalesTests
         Assert.Equal(2, changes.Count(x => x == "CONTRACT_DRAFTING"));
 
         // ------------------------------------------------------------------ handover of the contracted unit (Sprint 15, HandoverTests.cs)
-        await HandoverFlowAsync(new HandoverArrange(t, tenantId, pm, director, maker, approver, cashier, accountant, collector, controller, auth1, auth2, p1,
-            tx, id, dueId, dueAmount, r1.Id, r2.Id));
+        var arrange = new HandoverArrange(t, tenantId, pm, director, maker, approver, cashier, accountant, collector, controller, auth1, auth2, p1,
+            tx, id, dueId, dueAmount, r1.Id, r2.Id);
+        await HandoverFlowAsync(arrange);
+
+        // ------------------------------------------------------------------ construction milestone dates a MILESTONE installment (Sprint 27, ConstructionTests.cs)
+        await MilestoneFlowAsync(arrange);
     }
 }

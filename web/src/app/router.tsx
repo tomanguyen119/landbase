@@ -70,6 +70,7 @@ export const router = createBrowserRouter([
           { path: 'bud/budgets/:id', lazy: async () => ({ Component: (await import('../modules/budget/pages/BudgetDetailPage')).BudgetDetailPage }) },
           { path: 'ast/assets', lazy: async () => ({ Component: (await import('../modules/asset/pages/AssetsPage')).AssetsPage }) },
           { path: 'ast/assets/:id', lazy: async () => ({ Component: (await import('../modules/asset/pages/AssetDetailPage')).AssetDetailPage }) },
+          { path: 'ops/milestones', lazy: async () => ({ Component: (await import('../modules/construction/pages/MilestonesPage')).MilestonesPage }) },
           { path: 'agency-contracts/:id', lazy: async () => ({ Component: (await import('../modules/agency/pages/AgencyContractPage')).AgencyContractPage }) },
           { path: 'handover-plans', lazy: async () => ({ Component: (await import('../modules/handover/pages/HandoverPlansPage')).HandoverPlansPage }) },
           { path: 'handover-plans/:id', lazy: async () => ({ Component: (await import('../modules/handover/pages/HandoverPlanDetailPage')).HandoverPlanDetailPage }) },

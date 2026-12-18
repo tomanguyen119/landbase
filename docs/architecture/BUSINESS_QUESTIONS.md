@@ -132,6 +132,9 @@
 | BQ-144 | Khấu hao tài sản: phương pháp (đường thẳng / số dư giảm dần / sản lượng), thời gian sử dụng theo khung quy định hiện hành, bắt đầu từ ngày nào, hạch toán vào tài khoản nào, BĐS đầu tư? | Chưa tính khấu hao | Kế toán trưởng | Cao |
 | BQ-145 | Tiêu chuẩn ghi nhận TSCĐ (ngưỡng nguyên giá), công cụ dụng cụ phân bổ; điều chỉnh nguyên giá (nâng cấp, đánh giá lại) cần chứng từ / duyệt gì? | Nguyên giá ghi khi đăng ký, không sửa; không phân biệt TSCĐ / CCDC | Kế toán trưởng | Cao |
 | BQ-146 | Thanh lý: hội đồng thanh lý, biên bản, hạch toán thu nhập / chi phí thanh lý, hóa đơn bán tài sản; kiểm kê định kỳ tài sản? | Chỉ duyệt qua workflow, ghi lý do và giá trị thu hồi dự kiến | Tài chính / Hành chính | Trung bình |
+| BQ-147 | Căn cứ pháp lý xác nhận mốc tiến độ thu tiền theo tiến độ (biên bản nghiệm thu có chữ ký nhà thầu / tư vấn giám sát / chủ đầu tư; xác nhận của cơ quan quản lý cho mốc móng?) – loại tài liệu bắt buộc? | Bắt buộc một tài liệu biên bản của pháp nhân; người thứ hai xác nhận | Pháp chế / Ban QLDA | Cao |
+| BQ-148 | Đợt thu theo tiến độ đến hạn khi nào: ngày xác nhận, hay sau thông báo cho khách N ngày (theo HĐMB)? Thông báo khách hàng bằng kênh nào? | Đến hạn từ ngày xác nhận (không lùi về ngày đạt), chưa gửi thông báo | Pháp chế / Thu tiền | Cao |
+| BQ-149 | Mốc theo phân khu: áp cho căn thuộc phân khu con (tầng / block) của tòa? Mốc toàn dự án và mốc theo tòa trùng mã xử lý thế nào? | Mốc toàn dự án hoặc khớp đúng phân khu của lịch thanh toán | Ban QLDA | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

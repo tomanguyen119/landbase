@@ -147,6 +147,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Asset.Cont
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Asset", "src\Modules\Asset\LandBase.Modules.Asset\LandBase.Modules.Asset.csproj", "{1B478888-A188-48B9-AA62-8D9262539494}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Construction", "Construction", "{9BB1F00E-FC2C-4AD9-AC4D-1661560FF9C4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Construction.Contracts", "src\Modules\Construction\LandBase.Modules.Construction.Contracts\LandBase.Modules.Construction.Contracts.csproj", "{467F04DC-D693-453E-8EE2-F3E71A46E94D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LandBase.Modules.Construction", "src\Modules\Construction\LandBase.Modules.Construction\LandBase.Modules.Construction.csproj", "{CBC2F4F7-6E2B-474D-B05E-41FC470A3D80}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -364,6 +370,14 @@ Global
 		{1B478888-A188-48B9-AA62-8D9262539494}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1B478888-A188-48B9-AA62-8D9262539494}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1B478888-A188-48B9-AA62-8D9262539494}.Release|Any CPU.Build.0 = Release|Any CPU
+		{467F04DC-D693-453E-8EE2-F3E71A46E94D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{467F04DC-D693-453E-8EE2-F3E71A46E94D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{467F04DC-D693-453E-8EE2-F3E71A46E94D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{467F04DC-D693-453E-8EE2-F3E71A46E94D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CBC2F4F7-6E2B-474D-B05E-41FC470A3D80}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CBC2F4F7-6E2B-474D-B05E-41FC470A3D80}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CBC2F4F7-6E2B-474D-B05E-41FC470A3D80}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CBC2F4F7-6E2B-474D-B05E-41FC470A3D80}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{3ED166B1-E733-4771-96EA-3E64A02E9394} = {36A2690E-0BE3-41F6-83B8-F7718FCCD421}
@@ -430,5 +444,8 @@ Global
 		{776D64A2-6C09-42C7-A297-782697A172FC} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
 		{F91E4D6B-8DA5-4E2B-BCC8-525A53348296} = {776D64A2-6C09-42C7-A297-782697A172FC}
 		{1B478888-A188-48B9-AA62-8D9262539494} = {776D64A2-6C09-42C7-A297-782697A172FC}
+		{9BB1F00E-FC2C-4AD9-AC4D-1661560FF9C4} = {A01E6372-55C1-4F53-824A-8D3F658200F8}
+		{467F04DC-D693-453E-8EE2-F3E71A46E94D} = {9BB1F00E-FC2C-4AD9-AC4D-1661560FF9C4}
+		{CBC2F4F7-6E2B-474D-B05E-41FC470A3D80} = {9BB1F00E-FC2C-4AD9-AC4D-1661560FF9C4}
 	EndGlobalSection
 EndGlobal

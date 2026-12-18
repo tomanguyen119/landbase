@@ -72,6 +72,33 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
         return rows.Count;
     }
 
+    public async Task<int> SetMilestoneDueDatesAsync(long projectId, long? subdivisionId, string milestoneCode, DateOnly dueDate, CancellationToken ct = default)
+    {
+        if (Db.Transaction is null) throw new InvalidOperationException("Due dates are set inside the caller's transaction.");
+        var today = clock.BusinessToday;
+        var rows = (await QueryAsync<(long Id, long LegalEntityId)>("""
+            SELECT i.Id, i.LegalEntityId FROM col.Installment i WITH (UPDLOCK, ROWLOCK) JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
+            WHERE s.ProjectId = @projectId AND (@subdivisionId IS NULL OR s.SubdivisionId = @subdivisionId) AND s.ScheduleKind = 'CONTRACT'
+              AND s.IsCurrent = 1 AND s.Status = 'ACTIVE' AND s.IsDeleted = 0 AND i.IsDeleted = 0
+              AND i.TriggerType = 'MILESTONE' AND i.MilestoneCode = @milestoneCode AND i.DueDate IS NULL
+              AND i.Status IN ('NOT_DUE','DUE','PARTIALLY_PAID','OVERDUE');
+            """, new { projectId, subdivisionId, milestoneCode })).ToList();
+        if (rows.Count == 0) return 0;
+        await ExecAsync("""
+            UPDATE col.Installment SET DueDate = @dueDate,
+                Status = CASE WHEN AmountPaid > 0 THEN 'PARTIALLY_PAID'
+                              WHEN @dueDate > @today THEN 'NOT_DUE'
+                              WHEN @today > DATEADD(DAY, GraceDays, @dueDate) THEN 'OVERDUE'
+                              ELSE 'DUE' END,
+                UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+            WHERE Id IN @ids;
+            """, new { dueDate, today, me.UserId, ids = rows.Select(r => r.Id).ToList() });
+        foreach (var r in rows)
+            await audit.WriteAsync("DUE_DATE_SET", "col.Installment", r.Id, after: new { DueDate = dueDate, reason = "MILESTONE", milestoneCode },
+                legalEntityId: r.LegalEntityId, ct: ct);
+        return rows.Count;
+    }
+
     public async Task CloseForTransactionAsync(long transactionId, string reason, CancellationToken ct = default)
     {
         if (Db.Transaction is null) throw new InvalidOperationException("A schedule is closed inside the caller's transaction.");
@@ -138,11 +165,11 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
             var status = l.DueDate is not { } due ? "NOT_DUE" : due.AddDays(l.GraceDays) < today ? "OVERDUE" : due <= today ? "DUE" : "NOT_DUE";
             await ExecAsync("""
                 INSERT INTO col.Installment (TenantId, LegalEntityId, ScheduleId, TransactionId, ProjectId, SeqNo, InstallmentName, Component, TriggerType,
-                    DueDate, GraceDays, AmountDue, PrincipalExVat, VatAmount, Status, CreatedBy)
-                VALUES (@TenantId, @LegalEntityId, @id, @TransactionId, @ProjectId, @SeqNo, @Name, @Component, @TriggerType, @DueDate, @GraceDays, @AmountDue,
-                    @PrincipalExVat, @VatAmount, @status, @UserId);
-                """, new { me.TenantId, r.LegalEntityId, id, r.TransactionId, r.ProjectId, l.SeqNo, l.Name, l.Component, l.TriggerType, l.DueDate, l.GraceDays,
-                l.AmountDue, l.PrincipalExVat, l.VatAmount, status, me.UserId });
+                    MilestoneCode, DueDate, GraceDays, AmountDue, PrincipalExVat, VatAmount, Status, CreatedBy)
+                VALUES (@TenantId, @LegalEntityId, @id, @TransactionId, @ProjectId, @SeqNo, @Name, @Component, @TriggerType, @MilestoneCode, @DueDate, @GraceDays,
+                    @AmountDue, @PrincipalExVat, @VatAmount, @status, @UserId);
+                """, new { me.TenantId, r.LegalEntityId, id, r.TransactionId, r.ProjectId, l.SeqNo, l.Name, l.Component, l.TriggerType, l.MilestoneCode, l.DueDate,
+                l.GraceDays, l.AmountDue, l.PrincipalExVat, l.VatAmount, status, me.UserId });
         }
         if (old != default)
             await ExecAsync("EXEC col.usp_MoveDepositInstallments @FromScheduleId = @from, @ToScheduleId = @id, @UserId = @UserId, @Reason = @reason;",

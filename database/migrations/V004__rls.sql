@@ -407,6 +407,14 @@ CREATE SECURITY POLICY sec.[rls_ast]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ast].[AssetMovement] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_ops' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_ops];
+GO
+CREATE SECURITY POLICY sec.[rls_ops]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
 GO
 CREATE SECURITY POLICY sec.[rls_hdo]

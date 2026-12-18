@@ -74,7 +74,8 @@
     "purchaseRequests": "Đề nghị & đơn mua",
     "suppliers": "Nhà cung cấp",
     "budgets": "Ngân sách dự án",
-    "assets": "Sổ tài sản"
+    "assets": "Sổ tài sản",
+    "milestones": "Mốc tiến độ thi công"
   },
   "project": {
     "list": "Dự án",
@@ -2029,6 +2030,38 @@
       "ACTIVE": "Đang sử dụng",
       "PENDING_DISPOSAL": "Chờ duyệt thanh lý",
       "DISPOSED": "Đã thanh lý"
+    }
+  },
+  "ops": {
+    "title": "Mốc tiến độ thi công",
+    "project": "Dự án",
+    "chooseProject": "Chọn dự án để xem mốc tiến độ",
+    "none": "Chưa có mốc tiến độ.",
+    "code": "Mã mốc",
+    "name": "Tên mốc",
+    "planned": "Kế hoạch",
+    "reached": "Ngày đạt",
+    "dated": "Đợt thu đến hạn",
+    "evidence": "Biên bản",
+    "reason": "Lý do",
+    "new": "Thêm mốc kế hoạch",
+    "add": "Thêm",
+    "reachedAsk": "Ngày đạt (yyyy-mm-dd):",
+    "evidenceAsk": "Mã tài liệu biên bản nghiệm thu (đã tải lên mục Tài liệu):",
+    "confirmAsk": "Xác nhận mốc {{code}}? Các đợt thu theo mốc này của hợp đồng sẽ đến hạn từ hôm nay.",
+    "reasonAsk": "Lý do (tối thiểu 5 ký tự):",
+    "note": "Mã mốc khớp mã mốc trong mẫu lịch thanh toán. Người báo cáo không tự xác nhận; đợt thu đến hạn từ ngày xác nhận (BQ-148).",
+    "act": {
+      "report": "Báo cáo đạt",
+      "confirm": "Xác nhận",
+      "send-back": "Trả lại",
+      "cancel": "Hủy"
+    },
+    "status": {
+      "PLANNED": "Kế hoạch",
+      "REPORTED": "Chờ xác nhận",
+      "CONFIRMED": "Đã xác nhận",
+      "CANCELLED": "Đã hủy"
     }
   }
 }

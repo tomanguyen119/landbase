@@ -2758,6 +2758,39 @@ CREATE TABLE [ast].[AssetMovement] (
     CONSTRAINT [CK_ast_AssetMovement_MovementType] CHECK ([MovementType] IN (N'REGISTER', N'TRANSFER', N'DISPOSAL_REQUEST', N'DISPOSAL_REJECT', N'DISPOSE'))
 );
 GO
+IF OBJECT_ID(N'ops.Milestone', N'U') IS NULL
+CREATE TABLE [ops].[Milestone] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ops_Milestone] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [SubdivisionId] bigint NULL,
+    [MilestoneCode] nvarchar(50) NOT NULL,
+    [MilestoneName] nvarchar(255) NOT NULL,
+    [PlannedDate] date NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ops_Milestone_Status] DEFAULT ('PLANNED'),
+    [ReachedDate] date NULL,
+    [EvidenceDocumentId] bigint NULL,
+    [ReportedBy] bigint NULL,
+    [ReportedAt] datetime2(3) NULL,
+    [ConfirmedBy] bigint NULL,
+    [ConfirmedAt] datetime2(3) NULL,
+    [InstallmentsDated] int NOT NULL CONSTRAINT [DF_ops_Milestone_InstallmentsDated] DEFAULT (0),
+    [Note] nvarchar(1000) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ops_Milestone_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ops_Milestone_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ops_Milestone_Status] CHECK ([Status] IN (N'PLANNED', N'REPORTED', N'CONFIRMED', N'CANCELLED')),
+    CONSTRAINT [CK_ops_Milestone_1] CHECK (Status NOT IN ('REPORTED','CONFIRMED') OR (ReachedDate IS NOT NULL AND EvidenceDocumentId IS NOT NULL AND ReportedBy IS NOT NULL AND ReportedAt IS NOT NULL)),
+    CONSTRAINT [CK_ops_Milestone_2] CHECK (Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL AND ConfirmedBy <> ReportedBy)),
+    CONSTRAINT [CK_ops_Milestone_3] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL),
+    CONSTRAINT [CK_ops_Milestone_4] CHECK (InstallmentsDated >= 0)
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,
@@ -3229,6 +3262,7 @@ CREATE TABLE [col].[Installment] (
     [InstallmentName] nvarchar(255) NOT NULL,
     [Component] nvarchar(30) NOT NULL,
     [TriggerType] nvarchar(30) NOT NULL,
+    [MilestoneCode] nvarchar(50) NULL,
     [SourceDepositId] bigint NULL,
     [DueDate] date NULL,
     [GraceDays] smallint NOT NULL CONSTRAINT [DF_col_Installment_GraceDays] DEFAULT (0),

@@ -831,6 +831,21 @@ export const modules = [
     ],
   },
   {
+    schema: 'ops', code: 'M14', title: 'Thi công (lát cắt 1): mốc tiến độ thi công của dự án / phân khu, công trường báo cáo kèm biên bản, người thứ hai xác nhận; đợt thu theo tiến độ đến hạn (ADR-034)', wave: 'E7',
+    tables: [
+      { name: 'Milestone', kind: 'biz', desc: 'Mốc tiến độ thi công (mã khớp MilestoneCode của mẫu lịch thanh toán). PLANNED → REPORTED (ngày đạt + biên bản) → CONFIRMED bởi người khác người báo cáo; xác nhận đặt hạn các đợt thu MILESTONE (BQ-148)',
+        cols: ['ProjectId id >prj.Project', 'SubdivisionId id? >prj.Subdivision', 'MilestoneCode code', 'MilestoneName name', 'PlannedDate date?',
+               "Status enum(PLANNED,REPORTED,CONFIRMED,CANCELLED)='PLANNED'", 'ReachedDate date?', 'EvidenceDocumentId id? >doc.Document',
+               'ReportedBy id? >core.AppUser', 'ReportedAt dt?', 'ConfirmedBy id? >core.AppUser', 'ConfirmedAt dt?', 'InstallmentsDated int=0',
+               'Note str1000?', 'StatusReason str1000?'],
+        uniques: [{ cols: ['ProjectId', 'SubdivisionId', 'MilestoneCode'], where: "Status <> 'CANCELLED' AND IsDeleted = 0" }],
+        indexes: [['ProjectId', 'Status']],
+        checks: ["Status NOT IN ('REPORTED','CONFIRMED') OR (ReachedDate IS NOT NULL AND EvidenceDocumentId IS NOT NULL AND ReportedBy IS NOT NULL AND ReportedAt IS NOT NULL)",
+                 "Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL AND ConfirmedBy <> ReportedBy)",
+                 "Status <> 'CANCELLED' OR StatusReason IS NOT NULL", 'InstallmentsDated >= 0'] },
+    ],
+  },
+  {
     schema: 'hdo', code: 'M21', title: 'Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022)', wave: 'E7',
     tables: [
       { name: 'HandoverPlan', kind: 'biz', desc: 'Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PLAN (người lập ≠ người duyệt)',
@@ -966,7 +981,7 @@ export const modules = [
       { name: 'Installment', kind: 'biz', desc: 'Đợt phải thu. Số đã thu (AmountPaid) chỉ đổi qua col.usp_AllocateReceipt; đợt DEPOSIT sinh từ sal.Deposit',
         cols: ['ScheduleId id >col.PaymentSchedule', 'TransactionId id >sal.Transaction', 'ProjectId id >prj.Project', 'SeqNo smallint', 'InstallmentName str255',
                'Component enum(DEPOSIT,PRINCIPAL,MAINTENANCE_FEE,CERTIFICATE_FEE,LATE_INTEREST,OTHER)',
-               'TriggerType enum(ON_SIGNING,DAYS_AFTER_SIGNING,FIXED_DATE,MILESTONE,ON_HANDOVER,ON_CERTIFICATE,ON_DEPOSIT,MANUAL)',
+               'TriggerType enum(ON_SIGNING,DAYS_AFTER_SIGNING,FIXED_DATE,MILESTONE,ON_HANDOVER,ON_CERTIFICATE,ON_DEPOSIT,MANUAL)', 'MilestoneCode code?',
                'SourceDepositId id? >sal.Deposit', 'DueDate date?', 'GraceDays smallint=0', 'AmountDue money', 'PrincipalExVat money=0', 'VatAmount money=0',
                'AmountPaid money=0', 'AmountWaived money=0', "Status enum(NOT_DUE,DUE,PARTIALLY_PAID,PAID,OVERDUE,WAIVED,CANCELLED)='NOT_DUE'",
                'PaidAt dt?'],

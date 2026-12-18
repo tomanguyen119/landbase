@@ -1,4 +1,4 @@
-import { Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -72,6 +72,7 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/pur/requests', label: 'nav.purchaseRequests', icon: ShoppingCart, perms: ['pur.request.view'], keywords: 'mua sam de nghi mua don mua hang po nhan hang' },
       { to: '/app/pur/suppliers', label: 'nav.suppliers', icon: Truck, perms: ['pur.supplier.view'], keywords: 'nha cung cap ncc' },
+      { to: '/app/ops/milestones', label: 'nav.milestones', icon: HardHat, perms: ['ops.milestone.view'], keywords: 'thi cong tien do moc nghiem thu xong mong' },
     ],
   },
   {

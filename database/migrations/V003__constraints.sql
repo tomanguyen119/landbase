@@ -1016,6 +1016,23 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_ToC
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_FromProjectId' AND object_id = OBJECT_ID(N'ast.AssetMovement')) CREATE NONCLUSTERED INDEX [IX_ast_AssetMovement_FromProjectId] ON [ast].[AssetMovement] ([FromProjectId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_ToProjectId' AND object_id = OBJECT_ID(N'ast.AssetMovement')) CREATE NONCLUSTERED INDEX [IX_ast_AssetMovement_ToProjectId] ON [ast].[AssetMovement] ([ToProjectId]);
 GO
+IF OBJECT_ID(N'ops.FK_ops_Milestone_TenantId', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_LegalEntityId', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_ProjectId', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_SubdivisionId', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_SubdivisionId] FOREIGN KEY ([SubdivisionId]) REFERENCES [prj].[Subdivision]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_EvidenceDocumentId', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_EvidenceDocumentId] FOREIGN KEY ([EvidenceDocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_ReportedBy', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_ReportedBy] FOREIGN KEY ([ReportedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_ConfirmedBy', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_ConfirmedBy] FOREIGN KEY ([ConfirmedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_CreatedBy', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ops.FK_ops_Milestone_UpdatedBy', N'F') IS NULL ALTER TABLE [ops].[Milestone] ADD CONSTRAINT [FK_ops_Milestone_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ops_Milestone_1' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ops_Milestone_1] ON [ops].[Milestone] ([ProjectId], [SubdivisionId], [MilestoneCode]) WHERE Status <> 'CANCELLED' AND IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_1' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_1] ON [ops].[Milestone] ([ProjectId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_LegalEntityId' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_LegalEntityId] ON [ops].[Milestone] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_SubdivisionId' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_SubdivisionId] ON [ops].[Milestone] ([SubdivisionId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_EvidenceDocumentId' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_EvidenceDocumentId] ON [ops].[Milestone] ([EvidenceDocumentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_ReportedBy' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_ReportedBy] ON [ops].[Milestone] ([ReportedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_ConfirmedBy' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_ConfirmedBy] ON [ops].[Milestone] ([ConfirmedBy]);
+GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
