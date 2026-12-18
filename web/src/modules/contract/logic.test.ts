@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDraftContract, checkSummary, contractActions, legalNoteRequired, templateActions } from './logic';
+import { canChangePaymentMethod, canDraftContract, checkSummary, contractActions, legalNoteRequired, pairInstallments, templateActions } from './logic';
 import type { ContractCheck } from './api';
 
 const all = { create: true, check: true, legalReview: true, signRecord: true, signVerify: true };
@@ -52,5 +52,19 @@ describe('templates and deals', () => {
     expect(canDraftContract('DEPOSITED', true)).toBe(true);
     expect(canDraftContract('BOOKED', true)).toBe(false);
     expect(canDraftContract('DEPOSITED', false)).toBe(false);
+  });
+});
+
+describe('payment method change (ADR-090)', () => {
+  it('is offered on an open deal without a pending request', () => {
+    expect(canChangePaymentMethod('DEPOSITED', true, false)).toBe(true);
+    expect(canChangePaymentMethod('CONTRACT_SIGNED', true, false)).toBe(true);
+    expect(canChangePaymentMethod('CONTRACT_SIGNED', true, true)).toBe(false);
+    expect(canChangePaymentMethod('CANCELLED', false, false)).toBe(false);
+    expect(canChangePaymentMethod(undefined, true, false)).toBe(false);
+  });
+  it('pairs the installments before and after', () => {
+    expect(pairInstallments([1, 2], [3])).toEqual([[1, 3], [2, undefined]]);
+    expect(pairInstallments([], [5, 6])).toEqual([[undefined, 5], [undefined, 6]]);
   });
 });

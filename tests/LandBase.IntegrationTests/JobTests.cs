@@ -84,6 +84,12 @@ public sealed class JobTests(SqlFixture db)
             new { t = db.Data.TenantA, eventId });
     }
 
+    private static async Task DrainNotificationEmailsAsync(ScheduledJobRunner runner)
+    {
+        for (var i = 0; i < 50; i++)
+            if (await runner.RunNowAsync(NotificationEmailJob.JobId) is var r && r.Contains("sent=0 skipped=0")) return;
+    }
+
     [SkippableFact]
     public async Task Committed_notifications_are_e_mailed_once_and_old_ones_are_not()
     {
@@ -99,7 +105,8 @@ public sealed class JobTests(SqlFixture db)
                        (@t, @u, 'TEST', N'Cũ ' + @tag, NULL, DATEADD(hour, -30, @now));
                 """, new { t = db.Data.TenantA, u = db.Data.MakerA, tag, now = clock.UtcNow });
         var runner = sp.GetRequiredService<ScheduledJobRunner>();
-        await runner.RunNowAsync(NotificationEmailJob.JobId);
+        // The job sends at most 500 per run, oldest first; other tests may have left a backlog in the shared database, so drain it.
+        await DrainNotificationEmailsAsync(runner);
         await runner.RunNowAsync(NotificationEmailJob.JobId);
         var mine = Mail.To("maker@example.test").Where(m => m.Subject.Contains(tag)).ToList();
         Assert.Single(mine);
@@ -116,7 +123,7 @@ public sealed class JobTests(SqlFixture db)
                 """, new { t = db.Data.TenantA, u = db.Data.MakerA, tag, now = clock.UtcNow });
         try
         {
-            await runner.RunNowAsync(NotificationEmailJob.JobId);
+            await DrainNotificationEmailsAsync(runner);
             Assert.DoesNotContain(Mail.To("maker@example.test"), m => m.Subject.Contains("Tắt " + tag));
         }
         finally

@@ -30,6 +30,13 @@ public sealed record PaymentPlanDto(long Id, long LegalEntityId, long ProjectId,
     public PaymentPenaltyTerms? Penalty { get; init; }
 }
 
+/// <summary>A due-term phrase of the tenant (BQ-185): <see cref="IsDefault"/> = the built-in wording is used.</summary>
+public sealed record DueTermTemplateDto(string TriggerType, string Template, string DefaultTemplate, bool IsDefault, long? CatalogueItemId,
+    string? RowVersion, int SortOrder = 0);
+/// <summary>Payment method settings in force for a project (BQ-185 / BQ-186).</summary>
+public sealed record PaymentMethodSettingsDto(bool RequirePenaltyPolicy, int? RuleVersionNo, DateOnly? RuleEffectiveFrom,
+    IReadOnlyList<DueTermTemplateDto> DueTermTemplates);
+
 public sealed record SchedulePreviewDto(decimal NetPriceExVat, decimal Vat, decimal MaintenanceFee, decimal DepositsPaid, DateOnly SignDate,
     IReadOnlyList<ScheduleItem> Items, CapCheckResult Caps, int CapRuleVersionNo);
 
@@ -43,11 +50,15 @@ public sealed record SchedulePreviewDto(decimal NetPriceExVat, decimal Vat, deci
 /// version are frozen with the version. The check is repeated on the real numbers of each contract in E2 (03 §2.6.2).
 /// </summary>
 public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IBusinessRules rules, IWorkflowEngine workflow, IAuditLog audit, IClock clock, IPenaltyPolicyDirectory penalties, IMilestoneDirectory milestones)
-    : RepositoryBase(db)
+    IBusinessRules rules, IWorkflowEngine workflow, IAuditLog audit, IClock clock, IPenaltyPolicyDirectory penalties, IMilestoneDirectory milestones,
+    ICatalogue catalogue) : RepositoryBase(db)
 {
     public const string Entity = "prop.PaymentPlanTemplate";
     public const string CapsRuleCode = "COL_PAYMENT_CAPS";
+    /// <summary>BQ-186: per tenant (legal entity / project) settings of payment methods – {"requirePenaltyPolicy": bool}. Not configured ⇒ not required.</summary>
+    public const string SettingsRuleCode = "PROP_PAYMENT_METHOD_SETTINGS";
+    public const string SettingsSchema =
+        """{"type":"object","required":["requirePenaltyPolicy"],"properties":{"requirePenaltyPolicy":{"type":"boolean"}}}""";
     public const decimal SampleNetPrice = 1_000_000_000m;
     public static readonly string[] PlanTypes = ["STANDARD", "FAST", "BANK_LOAN", "CUSTOM"];
 
@@ -77,7 +88,46 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         var trigger = Input.OneOf(triggerType, "triggerType", [.. PaymentScheduleCalculator.Triggers]);
         var code = string.IsNullOrWhiteSpace(milestoneCode) ? null : milestoneCode.Trim().ToUpperInvariant();
         var name = code is null ? null : (await milestones.NamesAsync(projectId, [code], ct)).GetValueOrDefault(code) ?? code;
-        return DueTerms.Suggest(trigger, daysOffset, fixedDate, name);
+        return DueTerms.Render((await DueTermTemplatesAsync(ct)).GetValueOrDefault(trigger), trigger, daysOffset, fixedDate, name);
+    }
+
+    /// <summary>The payment method settings in force for a project (BQ-185 / BQ-186), read-only.</summary>
+    public async Task<PaymentMethodSettingsDto> SettingsAsync(long projectId, CancellationToken ct = default)
+    {
+        permissions.Ensure(PropertyPermissions.PaymentPlanView);
+        var p = await ProjectAsync(projectId, PropertyPermissions.PaymentPlanView, ct);
+        var rule = await rules.ResolveAsync(SettingsRuleCode, new RuleScope(p.LegalEntityId, projectId), clock.BusinessToday, ct);
+        var templates = await catalogue.ItemsAsync(DueTerms.CatalogueType, ct: ct);
+        return new PaymentMethodSettingsDto(rule is not null && RequiresPenalty(rule.ValueJson), rule?.VersionNo, rule?.EffectiveFrom,
+            DueTerms.DefaultTemplates.Select(d =>
+            {
+                var item = templates.FirstOrDefault(i => i.Code == d.Key);
+                return new DueTermTemplateDto(d.Key, item?.Label ?? d.Value, d.Value, item is null || item.Label.Trim() == d.Value, item?.Id, item?.RowVersion, item?.SortOrder ?? 0);
+            }).ToList());
+    }
+
+    /// <summary>The tenant's due-term phrases (catalogue PROP_DUE_TERM_TEMPLATE, BQ-185) by trigger.</summary>
+    private async Task<IReadOnlyDictionary<string, string>> DueTermTemplatesAsync(CancellationToken ct) =>
+        (await catalogue.ItemsAsync(DueTerms.CatalogueType, ct: ct)).GroupBy(i => i.Code).ToDictionary(g => g.Key, g => g.First().Label, StringComparer.Ordinal);
+
+    internal static bool RequiresPenalty(string valueJson)
+    {
+        using var d = JsonDocument.Parse(valueJson);
+        return d.RootElement.TryGetProperty("requirePenaltyPolicy", out var v) && v.ValueKind == JsonValueKind.True;
+    }
+
+    /// <summary>
+    /// BQ-186: when PROP_PAYMENT_METHOD_SETTINGS of the legal entity / project says so, a payment method without a late-penalty policy is not
+    /// submitted or approved (PROP_PAYMENT_PLAN_PENALTY_REQUIRED). Not configured ⇒ not required. The rule is recorded when it decided.
+    /// </summary>
+    internal static async Task RequirePenaltyIfConfiguredAsync(IBusinessRules rules, string entity, long planId, long? penaltyPolicyId, long legalEntityId,
+        long projectId, DateOnly day, CancellationToken ct)
+    {
+        if (penaltyPolicyId is not null) return;
+        var rule = await rules.ResolveAsync(SettingsRuleCode, new RuleScope(legalEntityId, projectId), day, ct);
+        if (rule is null || !RequiresPenalty(rule.ValueJson)) return;
+        throw new BusinessRuleException("PROP_PAYMENT_PLAN_PENALTY_REQUIRED",
+            "Doanh nghiệp yêu cầu phương thức thanh toán phải có chính sách phạt chậm thanh toán (PROP_PAYMENT_METHOD_SETTINGS): chọn chính sách phạt trước khi trình / duyệt.");
     }
 
     internal static async Task<PaymentPenaltyTerms?> PenaltyTermsAsync(IPenaltyPolicyDirectory penalties, long? policyId, CancellationToken ct) =>
@@ -172,6 +222,7 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         var lines = await LinesAsync(id);
         PaymentScheduleCalculator.Validate(lines);
         var penalty = await PenaltyPolicyAsync(t.PenaltyPolicyId, t.LegalEntityId, t.ProjectId, Max(clock.BusinessToday, t.EffectiveFrom), ct);
+        await RequirePenaltyIfConfiguredAsync(rules, Entity, id, t.PenaltyPolicyId, t.LegalEntityId, t.ProjectId, Max(clock.BusinessToday, t.EffectiveFrom), ct);
         var (preview, capRule, roundingRule) = await ScheduleAsync(t, lines, new SchedulePreviewRequest(SampleNetPrice, 0, 0, 0, t.EffectiveFrom), ct);
         var context = JsonSerializer.Serialize(new { t.PlanCode, t.VersionNo, sample = new { netPriceExVat = SampleNetPrice, vat = 0, maintenanceFee = 0, deposits = 0 } });
         var capJson = JsonSerializer.Serialize(new
@@ -293,8 +344,10 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
     {
         var codes = lines.Where(l => l.DueTermText is null && l.MilestoneCode is not null).Select(l => l.MilestoneCode!).Distinct().ToList();
         var names = codes.Count == 0 ? new Dictionary<string, string>() : await milestones.NamesAsync(projectId, codes, ct);
+        var templates = lines.Any(l => l.DueTermText is null) ? await DueTermTemplatesAsync(ct) : new Dictionary<string, string>();
         return lines.Select(l => l.DueTermText is not null ? l
-            : l with { DueTermText = DueTerms.Suggest(l.TriggerType, l.DaysOffset, l.FixedDate, l.MilestoneCode is { } c ? names.GetValueOrDefault(c) ?? c : null) })
+            : l with { DueTermText = DueTerms.Render(templates.GetValueOrDefault(l.TriggerType), l.TriggerType, l.DaysOffset, l.FixedDate,
+                l.MilestoneCode is { } c ? names.GetValueOrDefault(c) ?? c : null) })
             .ToList();
     }
 

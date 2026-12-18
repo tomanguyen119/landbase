@@ -171,7 +171,7 @@ public sealed class DocumentGenerationService(IDbSession db, ICurrentUser me, IP
 
     private static string Category(string type) => type switch
     {
-        GeneratedDocumentTypes.SaleContract or GeneratedDocumentTypes.DepositAgreement => "CONTRACT",
+        GeneratedDocumentTypes.SaleContract or GeneratedDocumentTypes.DepositAgreement or GeneratedDocumentTypes.PaymentMethodAmendment => "CONTRACT",
         GeneratedDocumentTypes.HandoverNotice or GeneratedDocumentTypes.HandoverMinutes => "HANDOVER",
         _ => "FINANCE",
     };
@@ -450,7 +450,8 @@ public static class DueTermWording
 internal sealed class ContractDocumentSources(IDbSession db, IPermissionChecker permissions, IProjectAccess access, ISalesContracting sales)
     : RepositoryBase(db), IDocumentMergeSource
 {
-    public IReadOnlyCollection<string> DocumentTypes => [GeneratedDocumentTypes.SaleContract, GeneratedDocumentTypes.DepositAgreement];
+    public IReadOnlyCollection<string> DocumentTypes =>
+        [GeneratedDocumentTypes.SaleContract, GeneratedDocumentTypes.DepositAgreement, GeneratedDocumentTypes.PaymentMethodAmendment];
 
     public async Task<DocumentMergeRecord> LoadAsync(string documentType, long recordId, CancellationToken ct = default)
     {
@@ -465,6 +466,7 @@ internal sealed class ContractDocumentSources(IDbSession db, IPermissionChecker 
             return new DocumentMergeRecord(documentType, recordId, c.LegalEntityId, c.ProjectId, c.TransactionId, ContractService.Entity, c.ContractNo,
                 new MergeValues { ["contract.kindCode"] = c.ContractKind }, new Dictionary<string, IReadOnlyList<MergeValues>>());
         }
+        if (documentType == GeneratedDocumentTypes.PaymentMethodAmendment) return await AmendmentAsync(recordId, ct);
         if (documentType != GeneratedDocumentTypes.DepositAgreement) throw new NotFoundException("Hồ sơ", recordId);
         permissions.Ensure(SalesPermissions.TransactionView);
         var deal = await sales.GetDealAsync(recordId, ct);
@@ -472,5 +474,33 @@ internal sealed class ContractDocumentSources(IDbSession db, IPermissionChecker 
             throw new NotFoundException("Giao dịch", recordId);
         return new DocumentMergeRecord(documentType, recordId, deal.LegalEntityId, deal.ProjectId, deal.TransactionId, "sal.Transaction", deal.TransactionNo,
             new MergeValues(), new Dictionary<string, IReadOnlyList<MergeValues>>());
+    }
+
+    /// <summary>An approved payment method change after signing (ADR-090). The schedule printed is the deal's current (amended) one.</summary>
+    private async Task<DocumentMergeRecord> AmendmentAsync(long recordId, CancellationToken ct)
+    {
+        permissions.Ensure(ContractPermissions.ContractView);
+        var x = await FirstAsync<(long LegalEntityId, long ProjectId, long TransactionId, string ChangeNo, string Phase, string Status, string Reason,
+            DateTime? EffectiveDate, decimal PaidAmount, int? ContractVersionNo, string PreviewJson)>("""
+            SELECT LegalEntityId, ProjectId, TransactionId, ChangeNo, Phase, Status, Reason, CAST(EffectiveDate AS datetime2) AS EffectiveDate, PaidAmount,
+                   ContractVersionNo, PreviewJson
+            FROM ctr.PaymentMethodChange WHERE Id = @recordId AND IsDeleted = 0;
+            """, new { recordId });
+        if (x == default || !(await access.ForPermissionAsync(ContractPermissions.ContractView, ct)).Allows(x.ProjectId))
+            throw new NotFoundException("Đề nghị đổi phương thức thanh toán", recordId);
+        if (x.Phase != "AFTER_SIGNING" || x.Status != "APPROVED")
+            throw new BusinessRuleException("PMC_DOCUMENT_NOT_READY", "Chỉ in phụ lục cho đề nghị đổi phương thức sau ký đã được duyệt.");
+        using var preview = System.Text.Json.JsonDocument.Parse(x.PreviewJson);
+        string? Plan(string side) => preview.RootElement.TryGetProperty(side, out var s) && s.TryGetProperty("planName", out var n)
+            && n.ValueKind == System.Text.Json.JsonValueKind.String ? n.GetString() : null;
+        var values = new MergeValues
+        {
+            ["change.number"] = x.ChangeNo, ["change.reason"] = x.Reason,
+            ["change.effectiveDate"] = x.EffectiveDate is { } e ? DateOnly.FromDateTime(e) : null,
+            ["change.fromMethod"] = Plan("from"), ["change.toMethod"] = Plan("to"), ["change.paidAmount"] = x.PaidAmount,
+            ["change.contractVersionNo"] = x.ContractVersionNo,
+        };
+        return new DocumentMergeRecord(GeneratedDocumentTypes.PaymentMethodAmendment, recordId, x.LegalEntityId, x.ProjectId, x.TransactionId,
+            PaymentMethodChangeService.Entity, x.ChangeNo, values, new Dictionary<string, IReadOnlyList<MergeValues>>());
     }
 }

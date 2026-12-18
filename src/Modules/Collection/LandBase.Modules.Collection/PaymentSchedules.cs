@@ -10,12 +10,13 @@ namespace LandBase.Modules.Collection;
 
 public sealed record InstallmentDto(long Id, short SeqNo, string InstallmentName, string Component, string TriggerType, long? SourceDepositId,
     DateOnly? DueDate, short GraceDays, decimal AmountDue, decimal AmountPaid, decimal AmountWaived, decimal Outstanding, string Status, DateTime? PaidAt,
-    string? DueTermText);
+    string? DueTermText, DateOnly? SupersededOn = null);
 /// <param name="PaymentMethodName">Payment method of the signed contract (ADR-089), copied at signing.</param>
 /// <param name="PenaltyPolicyId">Late-penalty policy version copied from the payment method at signing (ADR-089); null = the general policy applies.</param>
 public sealed record ScheduleDto(long Id, string ScheduleNo, long TransactionId, long ProjectId, string ScheduleKind, int VersionNo, bool IsCurrent,
     decimal TotalAmount, decimal TotalPaid, string Status, string? CloseReason, DateTime CreatedAt, IReadOnlyList<InstallmentDto> Installments,
-    long? PaymentPlanTemplateId = null, string? PaymentMethodName = null, long? PenaltyPolicyId = null, int? PenaltyPolicyVersionNo = null);
+    long? PaymentPlanTemplateId = null, string? PaymentMethodName = null, long? PenaltyPolicyId = null, int? PenaltyPolicyVersionNo = null,
+    long? AmendedFromScheduleId = null, DateOnly? AmendmentEffectiveDate = null);
 
 /// <summary>
 /// Payment schedules of M12 (03 §3.7–3.8, ADR-019). Slice 1 has deposit schedules only: created by M09 with the deposit (one installment,
@@ -147,16 +148,7 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
         var lines = r.Lines.Where(l => l.AmountDue > 0).ToList();
         if (lines.Any(l => l.DueTermText is { Length: > 500 })) throw ValidationException.For("lines", "Điều kiện đến hạn tối đa 500 ký tự.");
         // ADR-089: the penalty policy of the signed payment method is copied with its version (same legal entity; entity-wide or this project).
-        int? penaltyVersion = null;
-        if (r.PenaltyPolicyId is { } pid)
-        {
-            var p = await FirstAsync<(long LegalEntityId, long? ProjectId, int VersionNo)>(
-                "SELECT LegalEntityId, ProjectId, VersionNo FROM col.PenaltyPolicy WHERE Id = @pid AND IsDeleted = 0;", new { pid });
-            if (p == default || p.LegalEntityId != r.LegalEntityId || p.ProjectId is { } pp && pp != r.ProjectId)
-                throw new BusinessRuleException("COL_PENALTY_POLICY_NOT_USABLE",
-                    "Chính sách phạt của phương thức thanh toán không thuộc pháp nhân / dự án của hợp đồng.");
-            penaltyVersion = p.VersionNo;
-        }
+        var penaltyVersion = await PenaltyVersionAsync(r.PenaltyPolicyId, r.LegalEntityId, r.ProjectId);
         var methodName = r.PaymentMethodName is { Length: > 255 } mn ? mn[..255] : r.PaymentMethodName;
         var total = lines.Sum(l => l.AmountDue) + depositPaid;
         if (total <= 0) throw ValidationException.For("lines", "Lịch thanh toán theo hợp đồng không có số tiền.");
@@ -176,18 +168,7 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
                 'ACTIVE', @PaymentPlanTemplateId, @methodName, @PenaltyPolicyId, @penaltyVersion, @UserId);
             """, new { me.TenantId, r.LegalEntityId, no, r.TransactionId, r.ProjectId, r.SubdivisionId, r.SalesUserId, r.ContractId,
             version = old == default ? 1 : old.VersionNo + 1, total, r.PaymentPlanTemplateId, methodName, r.PenaltyPolicyId, penaltyVersion, me.UserId });
-        var today = clock.BusinessToday;
-        foreach (var l in lines)
-        {
-            var status = l.DueDate is not { } due ? "NOT_DUE" : due.AddDays(l.GraceDays) < today ? "OVERDUE" : due <= today ? "DUE" : "NOT_DUE";
-            await ExecAsync("""
-                INSERT INTO col.Installment (TenantId, LegalEntityId, ScheduleId, TransactionId, ProjectId, SeqNo, InstallmentName, Component, TriggerType,
-                    MilestoneCode, DueDate, GraceDays, AmountDue, PrincipalExVat, VatAmount, Status, DueTermText, CreatedBy)
-                VALUES (@TenantId, @LegalEntityId, @id, @TransactionId, @ProjectId, @SeqNo, @Name, @Component, @TriggerType, @MilestoneCode, @DueDate, @GraceDays,
-                    @AmountDue, @PrincipalExVat, @VatAmount, @status, @DueTermText, @UserId);
-                """, new { me.TenantId, r.LegalEntityId, id, r.TransactionId, r.ProjectId, l.SeqNo, l.Name, l.Component, l.TriggerType, l.MilestoneCode, l.DueDate,
-                l.GraceDays, l.AmountDue, l.PrincipalExVat, l.VatAmount, status, l.DueTermText, me.UserId });
-        }
+        await InsertLinesAsync(id, r.LegalEntityId, r.TransactionId, r.ProjectId, lines);
         if (old != default)
             await ExecAsync("EXEC col.usp_MoveDepositInstallments @FromScheduleId = @from, @ToScheduleId = @id, @UserId = @UserId, @Reason = @reason;",
                 new { from = old.Id, id, me.UserId, reason });
@@ -197,6 +178,87 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
         return id;
     }
 
+    public async Task<long> AmendContractScheduleAsync(ContractScheduleAmendment r, CancellationToken ct = default)
+    {
+        if (Db.Transaction is null) throw new InvalidOperationException("A schedule is amended inside the caller's transaction.");
+        var old = await FirstAsync<(long Id, string ScheduleKind, int VersionNo, string Status, long? ContractId, long SubdivisionId, long SalesUserId)>("""
+            SELECT Id, ScheduleKind, VersionNo, Status, ContractId, SubdivisionId, SalesUserId FROM col.PaymentSchedule WITH (UPDLOCK, ROWLOCK)
+            WHERE TransactionId = @TransactionId AND IsCurrent = 1 AND IsDeleted = 0;
+            """, new { r.TransactionId });
+        if (old == default || old.ScheduleKind != "CONTRACT" || old.Status != "ACTIVE" || old.ContractId != r.ContractId)
+            throw new BusinessRuleException("COL_SCHEDULE_NOT_CONTRACT", "Giao dịch chưa có lịch thanh toán theo hợp đồng đang hiệu lực.");
+        if (r.Lines.Any(l => l.AmountDue < 0)) throw ValidationException.For("lines", "Số tiền một đợt không được âm.");
+        var lines = r.Lines.Where(l => l.AmountDue > 0).ToList();
+        if (lines.Any(l => l.DueTermText is { Length: > 500 })) throw ValidationException.For("lines", "Điều kiện đến hạn tối đa 500 ký tự.");
+        var money = await FirstAsync<(decimal Credit, short MaxSeq)>("""
+            SELECT ISNULL(SUM(AmountPaid + AmountWaived), 0) AS Credit, CAST(ISNULL(MAX(SeqNo), 0) AS smallint) AS MaxSeq
+            FROM col.Installment WHERE ScheduleId = @Id AND IsDeleted = 0 AND (AmountPaid > 0 OR AmountWaived > 0);
+            """, new { old.Id });
+        if (lines.Any(l => l.SeqNo <= money.MaxSeq) || lines.Select(l => l.SeqNo).Distinct().Count() != lines.Count)
+            throw ValidationException.For("lines", "Các đợt mới phải đánh số sau các đợt đã có tiền.");
+        var penaltyVersion = await PenaltyVersionAsync(r.PenaltyPolicyId, r.LegalEntityId, r.ProjectId);
+        var methodName = r.PaymentMethodName is { Length: > 255 } mn ? mn[..255] : r.PaymentMethodName;
+        var total = lines.Sum(l => l.AmountDue) + money.Credit;
+        if (total <= 0) throw ValidationException.For("lines", "Lịch thanh toán theo phụ lục không có số tiền.");
+        var reason = $"Thay bằng lịch theo phụ lục đổi phương thức thanh toán {r.ChangeNo} (hiệu lực {r.EffectiveDate:dd/MM/yyyy})";
+        await ExecAsync("""
+            UPDATE col.PaymentSchedule SET Status = 'SUPERSEDED', IsCurrent = 0, CloseReason = @reason, ClosedAt = SYSUTCDATETIME(),
+                UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+            WHERE Id = @Id;
+            """, new { old.Id, reason, me.UserId });
+        var no = $"LT{await ScalarAsync<long>("SELECT NEXT VALUE FOR col.ScheduleNo;"):00000000}";
+        var id = await ScalarAsync<long>("""
+            INSERT INTO col.PaymentSchedule (TenantId, LegalEntityId, ScheduleNo, TransactionId, ProjectId, SubdivisionId, SalesUserId, ContractId, ScheduleKind,
+                VersionNo, IsCurrent, TotalAmount, Status, PaymentPlanTemplateId, PaymentMethodName, PenaltyPolicyId, PenaltyPolicyVersionNo,
+                AmendedFromScheduleId, AmendmentEffectiveDate, CreatedBy)
+            OUTPUT INSERTED.Id
+            VALUES (@TenantId, @LegalEntityId, @no, @TransactionId, @ProjectId, @SubdivisionId, @SalesUserId, @ContractId, 'CONTRACT', @version, 1, @total,
+                'ACTIVE', @PaymentPlanTemplateId, @methodName, @PenaltyPolicyId, @penaltyVersion, @from, @EffectiveDate, @UserId);
+            """, new { me.TenantId, r.LegalEntityId, no, r.TransactionId, r.ProjectId, old.SubdivisionId, old.SalesUserId, r.ContractId,
+            version = old.VersionNo + 1, total, r.PaymentPlanTemplateId, methodName, r.PenaltyPolicyId, penaltyVersion, from = old.Id, r.EffectiveDate,
+            me.UserId });
+        await InsertLinesAsync(id, r.LegalEntityId, r.TransactionId, r.ProjectId, lines);
+        await ExecAsync("EXEC col.usp_SupersedeForAmendment @FromScheduleId = @from, @ToScheduleId = @id, @EffectiveDate = @EffectiveDate, @UserId = @UserId;",
+            new { from = old.Id, id, r.EffectiveDate, me.UserId });
+        await audit.WriteAsync("AMEND", Entity, id, after: new { no, r.TransactionId, kind = "CONTRACT", r.ContractId, r.ChangeNo, r.EffectiveDate, total,
+            carriedMoney = money.Credit, lines = lines.Count, supersededScheduleId = old.Id, r.PaymentPlanTemplateId, r.PenaltyPolicyId, penaltyVersion },
+            legalEntityId: r.LegalEntityId, ct: ct);
+        return id;
+    }
+
+    /// <summary>
+    /// ADR-089: the penalty policy of the payment method is copied with its version – same legal entity, entity-wide or this project. Its status
+    /// and dates are deliberately not checked: a policy retired or expired before drafting / signing does not block (BQ-183), and once signed the
+    /// copied version applies for good (BQ-184).
+    /// </summary>
+    private async Task<int?> PenaltyVersionAsync(long? penaltyPolicyId, long legalEntityId, long projectId)
+    {
+        if (penaltyPolicyId is not { } pid) return null;
+        var p = await FirstAsync<(long LegalEntityId, long? ProjectId, int VersionNo)>(
+            "SELECT LegalEntityId, ProjectId, VersionNo FROM col.PenaltyPolicy WHERE Id = @pid AND IsDeleted = 0;", new { pid });
+        if (p == default || p.LegalEntityId != legalEntityId || p.ProjectId is { } pp && pp != projectId)
+            throw new BusinessRuleException("COL_PENALTY_POLICY_NOT_USABLE",
+                "Chính sách phạt của phương thức thanh toán không thuộc pháp nhân / dự án của hợp đồng.");
+        return p.VersionNo;
+    }
+
+    private async Task InsertLinesAsync(long scheduleId, long legalEntityId, long transactionId, long projectId, IEnumerable<ContractScheduleLine> lines)
+    {
+        var today = clock.BusinessToday;
+        foreach (var l in lines)
+        {
+            var status = l.DueDate is not { } due ? "NOT_DUE" : due.AddDays(l.GraceDays) < today ? "OVERDUE" : due <= today ? "DUE" : "NOT_DUE";
+            await ExecAsync("""
+                INSERT INTO col.Installment (TenantId, LegalEntityId, ScheduleId, TransactionId, ProjectId, SeqNo, InstallmentName, Component, TriggerType,
+                    MilestoneCode, DueDate, GraceDays, AmountDue, PrincipalExVat, VatAmount, Status, DueTermText, CreatedBy)
+                VALUES (@TenantId, @legalEntityId, @scheduleId, @transactionId, @projectId, @SeqNo, @Name, @Component, @TriggerType, @MilestoneCode, @DueDate,
+                    @GraceDays, @AmountDue, @PrincipalExVat, @VatAmount, @status, @DueTermText, @UserId);
+                """, new { me.TenantId, legalEntityId, scheduleId, transactionId, projectId, l.SeqNo, l.Name, l.Component, l.TriggerType, l.MilestoneCode,
+                l.DueDate, l.GraceDays, l.AmountDue, l.PrincipalExVat, l.VatAmount, status, l.DueTermText, me.UserId });
+        }
+    }
+
+
     /// <summary>Schedules of a transaction (current first), with installments.</summary>
     public async Task<IReadOnlyList<ScheduleDto>> ForTransactionAsync(long transactionId, CancellationToken ct = default)
     {
@@ -204,13 +266,14 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
         var scope = await access.ForPermissionAsync(CollectionPermissions.ScheduleView, ct);
         var rows = (await QueryAsync<ScheduleRow>("""
             SELECT Id, ScheduleNo, TransactionId, ProjectId, ScheduleKind, VersionNo, IsCurrent, TotalAmount, Status, CloseReason, CreatedAt,
-                   PaymentPlanTemplateId, PaymentMethodName, PenaltyPolicyId, PenaltyPolicyVersionNo
+                   PaymentPlanTemplateId, PaymentMethodName, PenaltyPolicyId, PenaltyPolicyVersionNo, AmendedFromScheduleId, AmendmentEffectiveDate
             FROM col.PaymentSchedule WHERE TransactionId = @transactionId AND IsDeleted = 0 ORDER BY IsCurrent DESC, Id DESC;
             """, new { transactionId })).Where(x => scope.Allows(x.ProjectId)).ToList();
         if (rows.Count == 0) return [];
         var lines = (await QueryAsync<InstallmentDto>("""
             SELECT Id, SeqNo, InstallmentName, Component, TriggerType, SourceDepositId, DueDate, GraceDays, AmountDue, AmountPaid, AmountWaived,
-                   AmountDue - AmountPaid - AmountWaived AS Outstanding, Status, PaidAt, DueTermText
+                   CASE WHEN Status = 'SUPERSEDED' THEN CAST(0 AS decimal(19,4)) ELSE AmountDue - AmountPaid - AmountWaived END AS Outstanding,
+                   Status, PaidAt, DueTermText, SupersededOn
             FROM col.Installment WHERE ScheduleId IN @ids AND IsDeleted = 0 ORDER BY SeqNo;
             """, new { ids = rows.Select(x => x.Id).ToArray() })).ToList();
         var bySchedule = (await QueryAsync<(long ScheduleId, long Id)>("SELECT ScheduleId, Id FROM col.Installment WHERE ScheduleId IN @ids;",
@@ -221,13 +284,13 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
             var items = lines.Where(l => mine.Contains(l.Id)).ToList();
             return new ScheduleDto(x.Id, x.ScheduleNo, x.TransactionId, x.ProjectId, x.ScheduleKind, x.VersionNo, x.IsCurrent, x.TotalAmount,
                 items.Sum(i => i.AmountPaid), x.Status, x.CloseReason, x.CreatedAt, items, x.PaymentPlanTemplateId, x.PaymentMethodName, x.PenaltyPolicyId,
-                x.PenaltyPolicyVersionNo);
+                x.PenaltyPolicyVersionNo, x.AmendedFromScheduleId, x.AmendmentEffectiveDate);
         }).ToList();
     }
 
     private sealed record ScheduleRow(long Id, string ScheduleNo, long TransactionId, long ProjectId, string ScheduleKind, int VersionNo, bool IsCurrent,
         decimal TotalAmount, string Status, string? CloseReason, DateTime CreatedAt, long? PaymentPlanTemplateId, string? PaymentMethodName,
-        long? PenaltyPolicyId, int? PenaltyPolicyVersionNo);
+        long? PenaltyPolicyId, int? PenaltyPolicyVersionNo, long? AmendedFromScheduleId, DateOnly? AmendmentEffectiveDate);
 }
 
 /// <summary>

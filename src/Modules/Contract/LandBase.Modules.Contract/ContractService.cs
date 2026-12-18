@@ -21,8 +21,9 @@ public sealed record ContractActionRequest(string? RowVersion, string? Reason);
 public sealed record ContractListQuery(long? TransactionId = null, long? ProjectId = null, string? Status = null, int Page = 1, int PageSize = 50,
     IReadOnlyList<CustomFieldFilter>? CustomFields = null);
 
+/// <param name="VersionKind">CONTENT, or PAYMENT_METHOD_AMENDMENT for the amendment of a signed contract (ADR-090).</param>
 public sealed record ContractVersionDto(int VersionNo, long DocumentId, int DocumentVersionNo, string ContentSha256, string? ChangeNote, long? CreatedBy,
-    DateTime CreatedAt, ContractSnapshot Snapshot);
+    DateTime CreatedAt, ContractSnapshot Snapshot, string VersionKind = "CONTENT", long? PaymentMethodChangeId = null);
 public sealed record ContractCheckDto(int RunNo, int VersionNo, string CheckCode, string Result, string Message, string? DetailJson, DateOnly AsOfDate,
     DateTime CreatedAt);
 public sealed record ContractDto(long Id, string ContractNo, long LegalEntityId, string ContractKind, long TransactionId, string? TransactionNo,
@@ -329,16 +330,17 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         permissions.Ensure(ContractPermissions.ContractView);
         var c = await LoadAsync(id, ContractPermissions.ContractView, ct);
         var versions = (await QueryAsync<VersionRow>("""
-            SELECT VersionNo, DocumentId, DocumentVersionNo, ContentSha256, ChangeNote, CreatedBy, CreatedAt, SnapshotJson
+            SELECT VersionNo, DocumentId, DocumentVersionNo, ContentSha256, ChangeNote, CreatedBy, CreatedAt, SnapshotJson, VersionKind, PaymentMethodChangeId
             FROM ctr.ContractVersion WHERE ContractId = @id ORDER BY VersionNo DESC;
             """, new { id })).Select(v => new ContractVersionDto(v.VersionNo, v.DocumentId, v.DocumentVersionNo, Convert.ToHexString(v.ContentSha256).ToLowerInvariant(),
-            v.ChangeNote, v.CreatedBy, v.CreatedAt, ContractSnapshot.FromJson(v.SnapshotJson))).ToList();
+            v.ChangeNote, v.CreatedBy, v.CreatedAt, ContractSnapshot.FromJson(v.SnapshotJson), v.VersionKind, v.PaymentMethodChangeId)).ToList();
         var checks = (await QueryAsync<ContractCheckDto>("""
             SELECT RunNo, VersionNo, CheckCode, Result, Message, DetailJson, AsOfDate, CreatedAt FROM ctr.ContractCheck
             WHERE ContractId = @id AND RunNo = @LastCheckRunNo ORDER BY Id;
             """, new { id, c.LastCheckRunNo })).ToList();
         var txNo = (await sales.GetDealAsync(c.TransactionId, ct))?.TransactionNo;
-        return Map(c, txNo, versions, checks) with { PaymentMethod = await methods.GetAsync(c.PaymentPlanTemplateId, ct) };
+        var planInForce = await AmendedPlanAsync(id) ?? c.PaymentPlanTemplateId;
+        return Map(c, txNo, versions, checks) with { PaymentMethod = await methods.GetAsync(planInForce, ct) };
     }
 
     public async Task<PagedResult<ContractDto>> ListAsync(ContractListQuery q, CancellationToken ct = default)
@@ -364,6 +366,84 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         var numbers = await transactions.NumbersAsync(rows.Select(x => x.TransactionId).ToList(), ct);
         return new PagedResult<ContractDto>(rows.Select(x => Map(x, numbers.GetValueOrDefault(x.TransactionId), [], [])).ToList(), page, size, total);
     }
+
+    // ------------------------------------------------------------------------------------------------------------------ payment method change (ADR-090)
+
+    /// <summary>The live (not cancelled) contract of a deal, if any. No permission check: the caller checked its own.</summary>
+    internal Task<Row?> ActiveContractAsync(long transactionId) =>
+        FirstAsync<Row>($"{Select} WHERE TransactionId = @transactionId AND Status <> 'CANCELLED' AND IsDeleted = 0;", new { transactionId });
+
+    /// <summary>
+    /// An approved payment method change before signing, in the caller's transaction: the DRAFT contract takes the new accepted quotation (values
+    /// and method) and a new version whose snapshot is rebuilt from the deal – same template, file (unless another is given) and signer; the
+    /// expected signing date moves to today when it has passed. Returns the new version number.
+    /// </summary>
+    internal async Task<int> ApplyPaymentMethodChangeAsync(long contractId, string changeNo, long? documentId, CancellationToken ct)
+    {
+        var c = await FirstAsync<Row>($"{Select} WITH (UPDLOCK, ROWLOCK) WHERE Id = @contractId AND IsDeleted = 0;", new { contractId })
+                ?? throw new NotFoundException("Hợp đồng", contractId);
+        if (c.Status != "DRAFT")
+            throw new BusinessRuleException("PMC_CONTRACT_NOT_DRAFT", "Hợp đồng đang rà soát / chờ duyệt / đã duyệt: trả về nháp hoặc hủy rồi mới đổi phương thức thanh toán.");
+        var deal = await sales.GetDealAsync(c.TransactionId, ct) ?? throw new NotFoundException("Giao dịch", c.TransactionId);
+        var q = deal.AcceptedQuotation ?? throw new BusinessRuleException("SAL_NO_ACCEPTED_QUOTATION", "Giao dịch chưa có báo giá được chấp nhận.");
+        var current = await VersionSnapshotAsync(contractId, c.CurrentVersionNo);
+        var draft = await PrepareAsync(deal, c.TemplateId, documentId ?? current.DocumentId, c.SignerUserId, Max(c.ExpectedSignDate, clock.BusinessToday), ct);
+        var version = c.CurrentVersionNo + 1;
+        // The value columns stay denied to the runtime login (V112); V154's procedure updates a DRAFT contract at the expected version only.
+        if (await ScalarAsync<int>("""
+                EXEC ctr.usp_ApplyPaymentMethodChangeValues @ContractId = @contractId, @CurrentVersionNo = @CurrentVersionNo, @NewVersionNo = @version,
+                    @QuotationId = @QuotationId, @PlanId = @PlanId, @ExVat = @ExVat, @Land = @Land, @Vat = @Vat, @Fee = @Fee, @IncVat = @IncVat,
+                    @ExpectedSignDate = @ExpectedSignDate, @UserId = @UserId;
+                """, new
+            {
+                QuotationId = q.Id, PlanId = q.PaymentPlanTemplateId, ExVat = q.NetPriceExVat, Land = q.LandValueDeductible, Vat = q.VatAmount,
+                Fee = q.MaintenanceFee, IncVat = q.NetPriceExVat + q.VatAmount, version, draft.Snapshot.ExpectedSignDate, me.UserId, contractId,
+                c.CurrentVersionNo,
+            }) == 0)
+            throw new ConcurrencyConflictException();
+        await InsertVersionAsync(contractId, c.LegalEntityId, version, draft, $"Đổi phương thức thanh toán theo đề nghị {changeNo}");
+        await audit.WriteAsync("PAYMENT_METHOD_CHANGE", Entity, contractId,
+            before: new { c.QuotationId, c.PaymentPlanTemplateId, c.ContractValueIncVat, c.MaintenanceFee, c.CurrentVersionNo },
+            after: new { QuotationId = q.Id, q.PaymentPlanTemplateId, ContractValueIncVat = q.NetPriceExVat + q.VatAmount, q.MaintenanceFee, CurrentVersionNo = version, changeNo },
+            legalEntityId: c.LegalEntityId, ct: ct);
+        return version;
+    }
+
+    /// <summary>
+    /// The amendment (phụ lục) of a signed contract recorded as its own version, in the caller's transaction: the snapshot of the signed version
+    /// with the new method, its schedule, rules, penalty policy and the money already collected; the file is the amendment's (or the signed
+    /// version's while none is uploaded). The signed version stays the contract's current version. Returns the amendment's version number.
+    /// </summary>
+    internal async Task<int> InsertAmendmentVersionAsync(Row c, long changeId, string changeNo, long? documentId, long toPlanId, ContractSchedule schedule,
+        IReadOnlyList<ContractInstallment> items, decimal collected, CancellationToken ct)
+    {
+        var signed = await VersionSnapshotAsync(c.Id, c.CurrentVersionNo);
+        var doc = await templates.RequireDocumentAsync(documentId ?? signed.DocumentId, c.LegalEntityId, "documentId", ct);
+        var snapshot = signed with
+        {
+            DocumentId = doc.Id, DocumentVersionNo = doc.CurrentVersionNo, PaymentPlanTemplateId = toPlanId, DepositsPaid = collected, Schedule = items,
+            Rules = schedule.Rules, PaymentMethodName = schedule.PaymentMethodName, PenaltyPolicyId = schedule.PenaltyPolicyId,
+        };
+        var json = snapshot.ToJson();
+        var version = await ScalarAsync<int>("SELECT ISNULL(MAX(VersionNo), 0) + 1 FROM ctr.ContractVersion WITH (UPDLOCK, HOLDLOCK) WHERE ContractId = @Id;",
+            new { c.Id });
+        await ExecAsync("""
+            INSERT INTO ctr.ContractVersion (TenantId, LegalEntityId, ContractId, VersionNo, DocumentId, DocumentVersionNo, SnapshotJson, ContentSha256, ChangeNote,
+                VersionKind, PaymentMethodChangeId, CreatedBy)
+            VALUES (@TenantId, @LegalEntityId, @Id, @version, @DocumentId, @DocumentVersionNo, @json, @hash, @note, 'PAYMENT_METHOD_AMENDMENT', @changeId, @UserId);
+            """, new { me.TenantId, c.LegalEntityId, c.Id, version, snapshot.DocumentId, snapshot.DocumentVersionNo, json, hash = ContractSnapshot.Hash(json),
+            note = $"Phụ lục đổi phương thức thanh toán {changeNo}", changeId, me.UserId });
+        await audit.WriteAsync("PAYMENT_METHOD_AMENDMENT", Entity, c.Id, before: new { c.PaymentPlanTemplateId },
+            after: new { PaymentPlanTemplateId = toPlanId, amendmentVersionNo = version, changeNo, collected }, legalEntityId: c.LegalEntityId, ct: ct);
+        return version;
+    }
+
+    /// <summary>The method in force: that of the latest approved amendment after signing, else the contract's.</summary>
+    private Task<long?> AmendedPlanAsync(long contractId) =>
+        ScalarAsync<long?>("""
+            SELECT TOP (1) ToPlanId FROM ctr.PaymentMethodChange
+            WHERE ContractId = @contractId AND Phase = 'AFTER_SIGNING' AND Status = 'APPROVED' AND IsDeleted = 0 ORDER BY ApprovedAt DESC, Id DESC;
+            """, new { contractId });
 
     // ------------------------------------------------------------------------------------------------------------------ helpers
 
@@ -462,7 +542,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         DateTime? SignedVerifiedAt, string? CancelReason, DateTime? CancelledAt, long? CreatedBy, DateTime CreatedAt, byte[] RowVersion);
 
     private sealed record VersionRow(int VersionNo, long DocumentId, int DocumentVersionNo, byte[] ContentSha256, string? ChangeNote, long? CreatedBy,
-        DateTime CreatedAt, string SnapshotJson);
+        DateTime CreatedAt, string SnapshotJson, string VersionKind, long? PaymentMethodChangeId);
 
     private static ContractDto Map(Row x, string? txNo, IReadOnlyList<ContractVersionDto> versions, IReadOnlyList<ContractCheckDto> checks) =>
         new(x.Id, x.ContractNo, x.LegalEntityId, x.ContractKind, x.TransactionId, txNo, x.ProjectId, x.SubdivisionId, x.PropertyId, x.SalesUserId, x.TemplateId,

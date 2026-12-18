@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 166 bảng · 897 khóa ngoại · 624 unique/index · 735 CHECK · 155 bảng có RLS
+**Tổng quan:** 167 bảng · 915 khóa ngoại · 641 unique/index · 754 CHECK · 156 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2634,7 +2634,7 @@ Mẫu hợp đồng / mẫu tài liệu (tệp do pháp chế soạn, lưu ở d
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | CloseReason | nvarchar(1000) | ✓ |  |  |
-| DocumentType | nvarchar(30) | ✓ |  | SALE_CONTRACT · DEPOSIT_AGREEMENT · PAYMENT_NOTICE · HANDOVER_NOTICE · HANDOVER_MINUTES · LATE_PENALTY_NOTICE |
+| DocumentType | nvarchar(30) | ✓ |  | SALE_CONTRACT · DEPOSIT_AGREEMENT · PAYMENT_NOTICE · HANDOVER_NOTICE · HANDOVER_MINUTES · LATE_PENALTY_NOTICE · PAYMENT_METHOD_AMENDMENT |
 | MergeFieldsJson | nvarchar(max) | ✓ |  | JSON |
 | ContainsPii | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
@@ -2656,7 +2656,7 @@ Một lần tạo tài liệu từ mẫu trộn trường (ADR-085): hồ sơ ng
 | Id | bigint identity | | | PK |
 | TenantId | bigint |  |  | → `core.Tenant` |
 | LegalEntityId | bigint |  |  | → `core.LegalEntity` |
-| DocumentType | nvarchar(30) |  |  | SALE_CONTRACT · DEPOSIT_AGREEMENT · PAYMENT_NOTICE · HANDOVER_NOTICE · HANDOVER_MINUTES · LATE_PENALTY_NOTICE |
+| DocumentType | nvarchar(30) |  |  | SALE_CONTRACT · DEPOSIT_AGREEMENT · PAYMENT_NOTICE · HANDOVER_NOTICE · HANDOVER_MINUTES · LATE_PENALTY_NOTICE · PAYMENT_METHOD_AMENDMENT |
 | SourceEntity | nvarchar(100) |  |  |  |
 | SourceId | bigint |  |  |  |
 | SourceReference | nvarchar(100) |  |  |  |
@@ -2754,6 +2754,8 @@ Phiên bản nội dung HĐ (tệp ở doc + ảnh chụp dữ liệu), SHA-256 
 | SnapshotJson | nvarchar(max) |  |  | JSON |
 | ContentSha256 | varbinary(32) |  |  |  |
 | ChangeNote | nvarchar(1000) | ✓ |  |  |
+| VersionKind | nvarchar(30) |  | 'CONTENT' | CONTENT · PAYMENT_METHOD_AMENDMENT |
+| PaymentMethodChangeId | bigint | ✓ |  | → `ctr.PaymentMethodChange` |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2763,7 +2765,7 @@ Phiên bản nội dung HĐ (tệp ở doc + ảnh chụp dữ liệu), SHA-256 
 
 **Unique:** (ContractId, VersionNo)
 
-**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `DATALENGTH(ContentSha256) = 32`
+**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `DATALENGTH(ContentSha256) = 32`; `(VersionKind = 'CONTENT' AND PaymentMethodChangeId IS NULL) OR (VersionKind = 'PAYMENT_METHOD_AMENDMENT' AND PaymentMethodChangeId IS NOT NULL)`
 
 ### `ctr.ContractCheck` <sub>biz</sub>
 Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (chỉ ghi thêm). FAIL chặn rà soát/duyệt/ký. RLS: tenant + pháp nhân.
@@ -2791,6 +2793,57 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (ContractId, RunNo, CheckCode)
+
+### `ctr.PaymentMethodChange` <sub>biz</sub>
+Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp nhận báo giá (ADR-090): tính lại lịch bằng máy tính báo giá / lịch HĐ, so sánh trước–sau, duyệt qua workflow PAYMENT_METHOD_CHANGE (người lập ≠ người duyệt). Trước ký: thay báo giá chấp nhận + phiên bản mới của HĐ nháp. Sau ký: phụ lục – chỉ phần chưa thu được xếp lại, tiền đã thu giữ nguyên. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ChangeNo | nvarchar(50) |  |  |  |
+| TransactionId | bigint |  |  | → `sal.Transaction` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| ContractId | bigint | ✓ |  | → `ctr.Contract` |
+| Phase | nvarchar(30) |  |  | BEFORE_SIGNING · AFTER_SIGNING |
+| FromQuotationId | bigint |  |  | → `sal.Quotation` |
+| FromPlanId | bigint |  |  | → `prop.PaymentPlanTemplate` |
+| ToPlanId | bigint |  |  | → `prop.PaymentPlanTemplate` |
+| FromTotalPrice | decimal(19,4) |  |  |  |
+| ToTotalPrice | decimal(19,4) |  |  |  |
+| PaidAmount | decimal(19,4) |  | 0 |  |
+| Reason | nvarchar(2000) |  |  |  |
+| PreviewJson | nvarchar(max) |  |  | JSON |
+| Fingerprint | nvarchar(100) |  |  |  |
+| ApprovalVariant | nvarchar(50) |  |  |  |
+| ConsentChannel | nvarchar(30) |  |  | IN_PERSON · PORTAL · EMAIL · ZALO |
+| EvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| RepricerCode | nvarchar(50) |  | 'SALES_QUOTATION_DEFAULT' |  |
+| FormulaCode | nvarchar(50) | ✓ |  |  |
+| FormulaVersionNo | int | ✓ |  |  |
+| RepriceJson | nvarchar(max) |  |  | JSON |
+| Status | nvarchar(30) |  | 'PENDING_APPROVAL' | PENDING_APPROVAL · APPROVED · REJECTED · WITHDRAWN |
+| SubmittedBy | bigint |  |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) |  |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| EffectiveDate | date | ✓ |  |  |
+| NewQuotationId | bigint | ✓ |  | → `sal.Quotation` |
+| NewScheduleId | bigint | ✓ |  |  |
+| ContractVersionNo | int | ✓ |  |  |
+| DocumentId | bigint | ✓ |  | → `doc.Document` |
+| CloseReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ChangeNo); (TransactionId) WHERE Status = 'PENDING_APPROVAL' AND IsDeleted = 0
+
+**Check:** `FromPlanId <> ToPlanId`; `FromTotalPrice > 0`; `ToTotalPrice > 0`; `PaidAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND EffectiveDate IS NOT NULL)`; `Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL`; `FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL`
 
 ## `agy` – Đại lý phân phối (lát cắt 1): đối tác đại lý kích hoạt 4 mắt, hợp đồng phân phối theo dự án có duyệt (điều khoản hoa hồng ghi theo HĐ đã ký, chưa tính), phân giỏ hàng cho đại lý (ADR-024); hoa hồng cấu hình được: chính sách có duyệt, dòng hoa hồng, bảng kê (ADR-076) (đợt E4)
 
@@ -4332,6 +4385,8 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 | PaymentMethodName | nvarchar(255) | ✓ |  |  |
 | PenaltyPolicyId | bigint | ✓ |  | → `col.PenaltyPolicy` |
 | PenaltyPolicyVersionNo | int | ✓ |  |  |
+| AmendedFromScheduleId | bigint | ✓ |  | → `col.PaymentSchedule` |
+| AmendmentEffectiveDate | date | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4341,7 +4396,7 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 
 **Unique:** (TenantId, ScheduleNo); (TransactionId) WHERE IsCurrent = 1 AND IsDeleted = 0
 
-**Check:** `TotalAmount > 0`; `VersionNo >= 1`; `Status NOT IN ('CLOSED','SUPERSEDED') OR (IsCurrent = 0 AND CloseReason IS NOT NULL)`; `(PenaltyPolicyId IS NULL AND PenaltyPolicyVersionNo IS NULL) OR (PenaltyPolicyId IS NOT NULL AND PenaltyPolicyVersionNo >= 1)`; `ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL`
+**Check:** `TotalAmount > 0`; `VersionNo >= 1`; `Status NOT IN ('CLOSED','SUPERSEDED') OR (IsCurrent = 0 AND CloseReason IS NOT NULL)`; `(PenaltyPolicyId IS NULL AND PenaltyPolicyVersionNo IS NULL) OR (PenaltyPolicyId IS NOT NULL AND PenaltyPolicyVersionNo >= 1)`; `ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL`; `(AmendedFromScheduleId IS NULL AND AmendmentEffectiveDate IS NULL) OR (AmendedFromScheduleId IS NOT NULL AND AmendmentEffectiveDate IS NOT NULL)`
 
 ### `col.Installment` <sub>biz</sub>
 Đợt phải thu. Số đã thu (AmountPaid) chỉ đổi qua col.usp_AllocateReceipt; đợt DEPOSIT sinh từ sal.Deposit. RLS: tenant + pháp nhân.
@@ -4367,10 +4422,12 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 | VatAmount | decimal(19,4) |  | 0 |  |
 | AmountPaid | decimal(19,4) |  | 0 |  |
 | AmountWaived | decimal(19,4) |  | 0 |  |
-| Status | nvarchar(30) |  | 'NOT_DUE' | NOT_DUE · DUE · PARTIALLY_PAID · PAID · OVERDUE · WAIVED · CANCELLED |
+| Status | nvarchar(30) |  | 'NOT_DUE' | NOT_DUE · DUE · PARTIALLY_PAID · PAID · OVERDUE · WAIVED · CANCELLED · SUPERSEDED |
 | PaidAt | datetime2(3) | ✓ |  |  |
 | ReminderSentAt | datetime2(3) | ✓ |  |  |
 | DueTermText | nvarchar(500) | ✓ |  |  |
+| SupersededOn | date | ✓ |  |  |
+| PenaltyScheduleId | bigint | ✓ |  | → `col.PaymentSchedule` |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4380,7 +4437,7 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 
 **Unique:** (ScheduleId, SeqNo)
 
-**Check:** `AmountDue > 0`; `AmountPaid >= 0`; `AmountWaived >= 0`; `AmountPaid + AmountWaived <= AmountDue`; `GraceDays >= 0`; `Component <> 'DEPOSIT' OR (SourceDepositId IS NOT NULL AND TriggerType = 'ON_DEPOSIT')`; `Status <> 'PAID' OR AmountPaid + AmountWaived = AmountDue`
+**Check:** `AmountDue > 0`; `AmountPaid >= 0`; `AmountWaived >= 0`; `AmountPaid + AmountWaived <= AmountDue`; `GraceDays >= 0`; `Component <> 'DEPOSIT' OR (SourceDepositId IS NOT NULL AND TriggerType = 'ON_DEPOSIT')`; `Status <> 'PAID' OR AmountPaid + AmountWaived = AmountDue`; `Status <> 'SUPERSEDED' OR SupersededOn IS NOT NULL`
 
 ### `col.InstallmentAllocation` <sub>biz</sub>
 Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo bằng dòng âm ReversalOfId, mỗi dòng đảo một lần). Cách phân bổ: đợt cọc duy nhất, theo quy tắc COL_ALLOCATION_ORDER (phiên bản ghi lại), tay. Chỉ ghi qua col.usp_AllocateReceipt / col.usp_ReverseAllocation. RLS: tenant + pháp nhân.

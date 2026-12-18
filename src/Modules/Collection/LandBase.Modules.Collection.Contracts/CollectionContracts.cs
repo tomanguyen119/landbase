@@ -61,6 +61,15 @@ public interface IPaymentSchedules
     Task<long> ReplaceWithContractScheduleAsync(ContractScheduleReplacement request, CancellationToken ct = default);
 
     /// <summary>
+    /// An approved payment method change after signing (ADR-090, amendment): the current CONTRACT schedule is SUPERSEDED and a new version holds the
+    /// given lines (the unpaid remainder re-scheduled by the new method, numbered after the installments that carry money). The open installments
+    /// of the old schedule become SUPERSEDED on the effective date (kept, not deleted); the installments that carry money move to the new schedule
+    /// with their allocations – no amount paid or allocated changes. The new method and penalty policy are copied like at signing. Refuses
+    /// (COL_SCHEDULE_NOT_CONTRACT) when the current schedule is not the active contract schedule of that contract. Returns the new schedule id.
+    /// </summary>
+    Task<long> AmendContractScheduleAsync(ContractScheduleAmendment request, CancellationToken ct = default);
+
+    /// <summary>
     /// The handover happened (M21, ADR-022): open ON_HANDOVER installments of the current contract schedule get the handover date as due date
     /// (no offset in slice 1 – BQ-117) and their status is recomputed for the business date. Returns the number of installments dated.
     /// </summary>
@@ -91,7 +100,9 @@ public sealed record CollectedMoney(long TransactionId, DateTime At, decimal Amo
 public sealed record CollectionInstallmentInfo(long Id, short SeqNo, string Name, string Component, string TriggerType, DateOnly? DueDate,
     decimal AmountDue, decimal AmountPaid, decimal AmountWaived, string Status, string? DueTermText = null)
 {
-    public decimal Outstanding => Status is "CANCELLED" or "WAIVED" ? 0m : Math.Max(0m, AmountDue - AmountPaid - AmountWaived);
+    public decimal Outstanding => Status is "CANCELLED" or "WAIVED" or "SUPERSEDED" ? 0m : Math.Max(0m, AmountDue - AmountPaid - AmountWaived);
+    /// <summary>Money on the installment (paid or waived): it stays where it is when the schedule is amended (ADR-090).</summary>
+    public bool CarriesMoney => AmountPaid > 0 || AmountWaived > 0;
 }
 
 public sealed record CollectionScheduleInfo(long Id, string ScheduleNo, string ScheduleKind, string Status, IReadOnlyList<CollectionInstallmentInfo> Installments);
@@ -107,6 +118,13 @@ public sealed record ContractScheduleLine(short SeqNo, string Name, string Trigg
 public sealed record ContractScheduleReplacement(long TransactionId, long ContractId, string ContractNo, long LegalEntityId, long ProjectId,
     long SubdivisionId, long SalesUserId, IReadOnlyList<ContractScheduleLine> Lines, long? PaymentPlanTemplateId = null, string? PaymentMethodName = null,
     long? PenaltyPolicyId = null);
+
+/// <summary>
+/// Amendment of a signed contract's schedule by an approved payment method change (ADR-090). <paramref name="Lines"/> carry the remainder after the
+/// money already on the schedule; their SeqNo follow the highest SeqNo of the installments that carry money.
+/// </summary>
+public sealed record ContractScheduleAmendment(long TransactionId, long ContractId, string ContractNo, string ChangeNo, long LegalEntityId, long ProjectId,
+    DateOnly EffectiveDate, IReadOnlyList<ContractScheduleLine> Lines, long PaymentPlanTemplateId, string? PaymentMethodName, long? PenaltyPolicyId);
 
 /// <summary>A late-penalty policy version (ADR-082) as other modules see it (ADR-089: referenced by a payment method).</summary>
 public sealed record PenaltyPolicyInfo(long Id, long LegalEntityId, long? ProjectId, string PolicyName, int VersionNo, string Status, string RateType,

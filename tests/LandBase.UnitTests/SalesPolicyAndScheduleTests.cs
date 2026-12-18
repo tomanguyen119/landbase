@@ -225,6 +225,27 @@ public sealed class DueTermTests
     public void Each_trigger_has_a_suggested_due_term(string trigger, int? days, string? fixedDate, string? milestone, string expected) =>
         Assert.Equal(expected, DueTerms.Suggest(trigger, days, fixedDate is null ? null : DateOnly.Parse(fixedDate), milestone));
 
+    /// <summary>BQ-185 (ADR-090): the tenant's phrase with placeholders; blank or unchanged from the built-in phrase = the built-in suggestion.</summary>
+    [Theory]
+    [InlineData(null, "DAYS_AFTER_SIGNING", 15, null, null, "Trong vòng 15 ngày kể từ ngày ký Hợp đồng")]
+    [InlineData("Trong vòng {days} ngày kể từ ngày ký Hợp đồng", "DAYS_AFTER_SIGNING", 15, null, null, "Trong vòng 15 ngày kể từ ngày ký Hợp đồng")]
+    [InlineData("Trước ngày {date}", "FIXED_DATE", null, null, null, "Trước ngày cố định")]
+    [InlineData("Chậm nhất {days} ngày sau khi ký HĐMB", "DAYS_AFTER_SIGNING", 30, null, null, "Chậm nhất 30 ngày sau khi ký HĐMB")]
+    [InlineData("Hạn chót: {date}", "FIXED_DATE", null, "2027-06-30", null, "Hạn chót: 30/06/2027")]
+    [InlineData("Khi {milestone} được nghiệm thu", "MILESTONE", null, null, "Cất nóc", "Khi Cất nóc được nghiệm thu")]
+    [InlineData("Khi {milestone} được nghiệm thu", "MILESTONE", null, null, null, "Khi mốc tiến độ được nghiệm thu")]
+    [InlineData("Khi nhận nhà", "ON_HANDOVER", null, null, null, "Khi nhận nhà")]
+    public void Due_term_follows_the_tenant_template(string? template, string trigger, int? days, string? fixedDate, string? milestone, string expected) =>
+        Assert.Equal(expected, DueTerms.Render(template, trigger, days, fixedDate is null ? null : DateOnly.Parse(fixedDate), milestone));
+
+    [Fact]
+    public void Built_in_templates_render_exactly_the_built_in_suggestions()
+    {
+        foreach (var (trigger, template) in DueTerms.DefaultTemplates)
+            Assert.Equal(DueTerms.Suggest(trigger, 7, new DateOnly(2027, 1, 2), "Móng"), DueTerms.Render(template, trigger, 7, new DateOnly(2027, 1, 2), "Móng"));
+        Assert.Equal(PaymentScheduleCalculator.Triggers.OrderBy(x => x), DueTerms.DefaultTemplates.Keys.OrderBy(x => x));
+    }
+
     [Fact]
     public void Schedule_items_carry_the_stored_wording_or_the_suggestion_for_old_lines()
     {

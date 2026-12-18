@@ -85,5 +85,22 @@ internal static class ContractEndpoints
             Envelope.Ok(http, await svc.VerifySignedAsync(id, body, http.RequestAborted)));
         ctr.MapPost("/contracts/{id:long}/cancel", async (long id, ContractActionRequest body, HttpContext http, ContractService svc) =>
             Envelope.Ok(http, await svc.CancelAsync(id, body, http.RequestAborted)));
+
+        // ADR-090: payment method change after the quotation was accepted (approval through the workflow inbox, PAYMENT_METHOD_CHANGE).
+        ctr.MapGet("/payment-method-changes", async (long? transactionId, HttpContext http, PaymentMethodChangeService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(transactionId, http.RequestAborted)));
+        ctr.MapGet("/payment-method-changes/{id:long}", async (long id, HttpContext http, PaymentMethodChangeService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        // Nothing is stored: the recomputation and the before / after comparison.
+        ctr.MapPost("/payment-method-changes/preview", async (PaymentMethodChangePreviewRequest body, HttpContext http, PaymentMethodChangeService svc) =>
+            Envelope.Ok(http, await svc.PreviewAsync(body, http.RequestAborted)));
+        ctr.MapPost("/payment-method-changes", async (PaymentMethodChangeCreateRequest body, HttpContext http, PaymentMethodChangeService svc) =>
+        {
+            var r = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/ctr/payment-method-changes/{r.Id}", r);
+        }).RequireIdempotencyKey();
+        ctr.MapPost("/payment-method-changes/{id:long}/withdraw", async (long id, PaymentMethodChangeActionRequest body, HttpContext http,
+                PaymentMethodChangeService svc) =>
+            Envelope.Ok(http, await svc.WithdrawAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
     }
 }

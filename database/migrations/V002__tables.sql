@@ -2538,7 +2538,7 @@ CREATE TABLE [ctr].[ContractTemplate] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_ctr_ContractTemplate_ContractKind] CHECK ([ContractKind] IN (N'SALE_APARTMENT', N'SALE_HOUSE', N'LAND_USE_TRANSFER', N'DEPOSIT_AGREEMENT', N'APPENDIX', N'LIQUIDATION')),
     CONSTRAINT [CK_ctr_ContractTemplate_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'REJECTED', N'RETIRED', N'CANCELLED')),
-    CONSTRAINT [CK_ctr_ContractTemplate_DocumentType] CHECK ([DocumentType] IN (N'SALE_CONTRACT', N'DEPOSIT_AGREEMENT', N'PAYMENT_NOTICE', N'HANDOVER_NOTICE', N'HANDOVER_MINUTES', N'LATE_PENALTY_NOTICE')),
+    CONSTRAINT [CK_ctr_ContractTemplate_DocumentType] CHECK ([DocumentType] IN (N'SALE_CONTRACT', N'DEPOSIT_AGREEMENT', N'PAYMENT_NOTICE', N'HANDOVER_NOTICE', N'HANDOVER_MINUTES', N'LATE_PENALTY_NOTICE', N'PAYMENT_METHOD_AMENDMENT')),
     CONSTRAINT [CK_ctr_ContractTemplate_MergeFieldsJson_json] CHECK ([MergeFieldsJson] IS NULL OR ISJSON([MergeFieldsJson]) = 1),
     CONSTRAINT [CK_ctr_ContractTemplate_1] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_ctr_ContractTemplate_2] CHECK (DocumentVersionNo >= 1),
@@ -2576,7 +2576,7 @@ CREATE TABLE [ctr].[GeneratedDocument] (
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_ctr_GeneratedDocument_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_ctr_GeneratedDocument_DocumentType] CHECK ([DocumentType] IN (N'SALE_CONTRACT', N'DEPOSIT_AGREEMENT', N'PAYMENT_NOTICE', N'HANDOVER_NOTICE', N'HANDOVER_MINUTES', N'LATE_PENALTY_NOTICE')),
+    CONSTRAINT [CK_ctr_GeneratedDocument_DocumentType] CHECK ([DocumentType] IN (N'SALE_CONTRACT', N'DEPOSIT_AGREEMENT', N'PAYMENT_NOTICE', N'HANDOVER_NOTICE', N'HANDOVER_MINUTES', N'LATE_PENALTY_NOTICE', N'PAYMENT_METHOD_AMENDMENT')),
     CONSTRAINT [CK_ctr_GeneratedDocument_1] CHECK (TemplateVersionNo >= 1),
     CONSTRAINT [CK_ctr_GeneratedDocument_2] CHECK (DocumentVersionNo >= 1),
     CONSTRAINT [CK_ctr_GeneratedDocument_3] CHECK (DATALENGTH(DataSha256) = 32),
@@ -2664,16 +2664,20 @@ CREATE TABLE [ctr].[ContractVersion] (
     [SnapshotJson] nvarchar(max) NOT NULL,
     [ContentSha256] varbinary(32) NOT NULL,
     [ChangeNote] nvarchar(1000) NULL,
+    [VersionKind] nvarchar(30) NOT NULL CONSTRAINT [DF_ctr_ContractVersion_VersionKind] DEFAULT ('CONTENT'),
+    [PaymentMethodChangeId] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_ContractVersion_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_ctr_ContractVersion_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ctr_ContractVersion_VersionKind] CHECK ([VersionKind] IN (N'CONTENT', N'PAYMENT_METHOD_AMENDMENT')),
     CONSTRAINT [CK_ctr_ContractVersion_SnapshotJson_json] CHECK (ISJSON([SnapshotJson]) = 1),
     CONSTRAINT [CK_ctr_ContractVersion_1] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_ctr_ContractVersion_2] CHECK (DocumentVersionNo >= 1),
-    CONSTRAINT [CK_ctr_ContractVersion_3] CHECK (DATALENGTH(ContentSha256) = 32)
+    CONSTRAINT [CK_ctr_ContractVersion_3] CHECK (DATALENGTH(ContentSha256) = 32),
+    CONSTRAINT [CK_ctr_ContractVersion_4] CHECK ((VersionKind = 'CONTENT' AND PaymentMethodChangeId IS NULL) OR (VersionKind = 'PAYMENT_METHOD_AMENDMENT' AND PaymentMethodChangeId IS NOT NULL))
 );
 GO
 IF OBJECT_ID(N'ctr.ContractCheck', N'U') IS NULL
@@ -2700,6 +2704,66 @@ CREATE TABLE [ctr].[ContractCheck] (
     CONSTRAINT [CK_ctr_ContractCheck_Result] CHECK ([Result] IN (N'PASS', N'WARN', N'FAIL')),
     CONSTRAINT [CK_ctr_ContractCheck_CheckedByType] CHECK ([CheckedByType] IN (N'SYSTEM', N'USER', N'AI_AGENT')),
     CONSTRAINT [CK_ctr_ContractCheck_DetailJson_json] CHECK ([DetailJson] IS NULL OR ISJSON([DetailJson]) = 1)
+);
+GO
+IF OBJECT_ID(N'ctr.PaymentMethodChange', N'U') IS NULL
+CREATE TABLE [ctr].[PaymentMethodChange] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ctr_PaymentMethodChange] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ChangeNo] nvarchar(50) NOT NULL,
+    [TransactionId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [ContractId] bigint NULL,
+    [Phase] nvarchar(30) NOT NULL,
+    [FromQuotationId] bigint NOT NULL,
+    [FromPlanId] bigint NOT NULL,
+    [ToPlanId] bigint NOT NULL,
+    [FromTotalPrice] decimal(19,4) NOT NULL,
+    [ToTotalPrice] decimal(19,4) NOT NULL,
+    [PaidAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_PaidAmount] DEFAULT (0),
+    [Reason] nvarchar(2000) NOT NULL,
+    [PreviewJson] nvarchar(max) NOT NULL,
+    [Fingerprint] nvarchar(100) NOT NULL,
+    [ApprovalVariant] nvarchar(50) NOT NULL,
+    [ConsentChannel] nvarchar(30) NOT NULL,
+    [EvidenceDocumentId] bigint NULL,
+    [RepricerCode] nvarchar(50) NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_RepricerCode] DEFAULT ('SALES_QUOTATION_DEFAULT'),
+    [FormulaCode] nvarchar(50) NULL,
+    [FormulaVersionNo] int NULL,
+    [RepriceJson] nvarchar(max) NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_Status] DEFAULT ('PENDING_APPROVAL'),
+    [SubmittedBy] bigint NOT NULL,
+    [SubmittedAt] datetime2(3) NOT NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [EffectiveDate] date NULL,
+    [NewQuotationId] bigint NULL,
+    [NewScheduleId] bigint NULL,
+    [ContractVersionNo] int NULL,
+    [DocumentId] bigint NULL,
+    [CloseReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ctr_PaymentMethodChange_Phase] CHECK ([Phase] IN (N'BEFORE_SIGNING', N'AFTER_SIGNING')),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_ConsentChannel] CHECK ([ConsentChannel] IN (N'IN_PERSON', N'PORTAL', N'EMAIL', N'ZALO')),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_Status] CHECK ([Status] IN (N'PENDING_APPROVAL', N'APPROVED', N'REJECTED', N'WITHDRAWN')),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_PreviewJson_json] CHECK (ISJSON([PreviewJson]) = 1),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_RepriceJson_json] CHECK (ISJSON([RepriceJson]) = 1),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_1] CHECK (FromPlanId <> ToPlanId),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_2] CHECK (FromTotalPrice > 0),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_3] CHECK (ToTotalPrice > 0),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_4] CHECK (PaidAmount >= 0),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_6] CHECK (ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_7] CHECK (Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_8] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND EffectiveDate IS NOT NULL)),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_9] CHECK (Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_10] CHECK (FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'agy.AgencyPartner', N'U') IS NULL
@@ -4182,6 +4246,8 @@ CREATE TABLE [col].[PaymentSchedule] (
     [PaymentMethodName] nvarchar(255) NULL,
     [PenaltyPolicyId] bigint NULL,
     [PenaltyPolicyVersionNo] int NULL,
+    [AmendedFromScheduleId] bigint NULL,
+    [AmendmentEffectiveDate] date NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_PaymentSchedule_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4194,7 +4260,8 @@ CREATE TABLE [col].[PaymentSchedule] (
     CONSTRAINT [CK_col_PaymentSchedule_2] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_col_PaymentSchedule_3] CHECK (Status NOT IN ('CLOSED','SUPERSEDED') OR (IsCurrent = 0 AND CloseReason IS NOT NULL)),
     CONSTRAINT [CK_col_PaymentSchedule_4] CHECK ((PenaltyPolicyId IS NULL AND PenaltyPolicyVersionNo IS NULL) OR (PenaltyPolicyId IS NOT NULL AND PenaltyPolicyVersionNo >= 1)),
-    CONSTRAINT [CK_col_PaymentSchedule_5] CHECK (ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL)
+    CONSTRAINT [CK_col_PaymentSchedule_5] CHECK (ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL),
+    CONSTRAINT [CK_col_PaymentSchedule_6] CHECK ((AmendedFromScheduleId IS NULL AND AmendmentEffectiveDate IS NULL) OR (AmendedFromScheduleId IS NOT NULL AND AmendmentEffectiveDate IS NOT NULL))
 );
 GO
 IF OBJECT_ID(N'col.Installment', N'U') IS NULL
@@ -4222,6 +4289,8 @@ CREATE TABLE [col].[Installment] (
     [PaidAt] datetime2(3) NULL,
     [ReminderSentAt] datetime2(3) NULL,
     [DueTermText] nvarchar(500) NULL,
+    [SupersededOn] date NULL,
+    [PenaltyScheduleId] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_Installment_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4230,14 +4299,15 @@ CREATE TABLE [col].[Installment] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_col_Installment_Component] CHECK ([Component] IN (N'DEPOSIT', N'PRINCIPAL', N'MAINTENANCE_FEE', N'CERTIFICATE_FEE', N'LATE_INTEREST', N'OTHER')),
     CONSTRAINT [CK_col_Installment_TriggerType] CHECK ([TriggerType] IN (N'ON_SIGNING', N'DAYS_AFTER_SIGNING', N'FIXED_DATE', N'MILESTONE', N'ON_HANDOVER', N'ON_CERTIFICATE', N'ON_DEPOSIT', N'MANUAL')),
-    CONSTRAINT [CK_col_Installment_Status] CHECK ([Status] IN (N'NOT_DUE', N'DUE', N'PARTIALLY_PAID', N'PAID', N'OVERDUE', N'WAIVED', N'CANCELLED')),
+    CONSTRAINT [CK_col_Installment_Status] CHECK ([Status] IN (N'NOT_DUE', N'DUE', N'PARTIALLY_PAID', N'PAID', N'OVERDUE', N'WAIVED', N'CANCELLED', N'SUPERSEDED')),
     CONSTRAINT [CK_col_Installment_1] CHECK (AmountDue > 0),
     CONSTRAINT [CK_col_Installment_2] CHECK (AmountPaid >= 0),
     CONSTRAINT [CK_col_Installment_3] CHECK (AmountWaived >= 0),
     CONSTRAINT [CK_col_Installment_4] CHECK (AmountPaid + AmountWaived <= AmountDue),
     CONSTRAINT [CK_col_Installment_5] CHECK (GraceDays >= 0),
     CONSTRAINT [CK_col_Installment_6] CHECK (Component <> 'DEPOSIT' OR (SourceDepositId IS NOT NULL AND TriggerType = 'ON_DEPOSIT')),
-    CONSTRAINT [CK_col_Installment_7] CHECK (Status <> 'PAID' OR AmountPaid + AmountWaived = AmountDue)
+    CONSTRAINT [CK_col_Installment_7] CHECK (Status <> 'PAID' OR AmountPaid + AmountWaived = AmountDue),
+    CONSTRAINT [CK_col_Installment_8] CHECK (Status <> 'SUPERSEDED' OR SupersededOn IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'col.InstallmentAllocation', N'U') IS NULL

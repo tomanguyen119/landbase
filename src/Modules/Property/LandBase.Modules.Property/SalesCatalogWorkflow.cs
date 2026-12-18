@@ -78,7 +78,7 @@ public sealed class SalesPolicyWorkflowHandler(IDbSession db, IOutbox outbox, IA
 /// <summary>Workflow PAYMENT_PLAN_TEMPLATE (03 §4): a person holding prop.paymentplan.approve approves a payment method version. The late-penalty
 /// policy it references must still be approved and effective (ADR-089) – checked again here, not only at submit.</summary>
 public sealed class PaymentPlanWorkflowHandler(IDbSession db, IOutbox outbox, IAuditLog audit, IDataContextAccessor ctx, IPenaltyPolicyDirectory penalties,
-    IClock clock) : SalesCatalogWorkflowHandler(db, outbox, audit, ctx)
+    IClock clock, IBusinessRules rules) : SalesCatalogWorkflowHandler(db, outbox, audit, ctx)
 {
     public const string Type = "PAYMENT_PLAN_TEMPLATE";
     public static WorkflowDocumentType Registration => new(Type, "Phương thức thanh toán", PropertyModule.Code, PropertyPermissions.PaymentPlanApprove, []);
@@ -93,6 +93,7 @@ public sealed class PaymentPlanWorkflowHandler(IDbSession db, IOutbox outbox, IA
         var policyId = await FirstAsync<long?>("SELECT PenaltyPolicyId FROM prop.PaymentPlanTemplate WHERE Id = @id;", new { id });
         var day = clock.BusinessToday > effectiveFrom ? clock.BusinessToday : effectiveFrom;
         await PaymentPlanService.CheckPenaltyPolicyAsync(penalties, policyId, legalEntityId, projectId, day, ct);
+        await PaymentPlanService.RequirePenaltyIfConfiguredAsync(rules, PaymentPlanService.Entity, id, policyId, legalEntityId, projectId, day, ct);   // BQ-186
     }
 }
 

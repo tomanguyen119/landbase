@@ -30,6 +30,8 @@ export type ContractSnapshot = {
 export type ContractVersion = {
   versionNo: number; documentId: number; documentVersionNo: number; contentSha256: string; changeNote: string | null; createdBy: number | null;
   createdAt: string; snapshot: ContractSnapshot;
+  /** ADR-090: CONTENT, or the amendment of a signed contract recorded as its own version. */
+  versionKind?: 'CONTENT' | 'PAYMENT_METHOD_AMENDMENT'; paymentMethodChangeId?: number | null;
 };
 export type ContractCheck = {
   runNo: number; versionNo: number; checkCode: string; result: 'PASS' | 'WARN' | 'FAIL'; message: string; detailJson: string | null; asOfDate: string;
@@ -163,3 +165,47 @@ export async function previewTemplate(templateId: number, recordId: number): Pro
   const { blob, fileName } = await http.postBlob(`/ctr/templates/${templateId}/preview`, { recordId });
   return { blob, fileName: fileName ?? `preview-${templateId}.docx` };
 }
+
+// ------------------------------------------------------------------------------------------------ ADR-090 payment method change
+
+export type PmcInstallment = { seqNo: number; name: string; component: string; dueDate: string | null; dueTermText: string | null; amountDue: number;
+  amountPaid: number; status: string | null };
+export type PmcSide = { planId: number; planName: string | null; totalPrice: number; netPriceExVat: number; vatAmount: number; maintenanceFee: number;
+  discountTotal: number; installments: PmcInstallment[] };
+export type PmcPreview = { phase: 'BEFORE_SIGNING' | 'AFTER_SIGNING'; transactionId: number; transactionNo: string; contractId: number | null;
+  contractNo: string | null; contractStatus: string | null; from: PmcSide; to: PmcSide; paidAmount: number; effectiveDate: string;
+  requiresDiscountApproval: boolean; approverRole: string | null; approvalVariant: string; warnings: string[]; fingerprint: string;
+  reprice: PmcReprice };
+/** How the new price was computed (ADR-090 pricing seam): repricer, configured formula + version (null = quotation calculator). */
+export type PmcReprice = { repricerCode: string; formulaCode: string | null; formulaVersionNo: number | null; explanation: string;
+  priceLines: { code: string; label: string; before: number; after: number }[] };
+export type PaymentMethodChange = { id: number; changeNo: string; transactionId: number; projectId: number; contractId: number | null;
+  phase: 'BEFORE_SIGNING' | 'AFTER_SIGNING'; fromPlanId: number; toPlanId: number; fromTotalPrice: number; toTotalPrice: number; paidAmount: number;
+  reason: string; consentChannel: string; approvalVariant: string; status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  submittedBy: number; submittedAt: string; approvedBy: number | null; approvedAt: string | null; effectiveDate: string | null;
+  newQuotationId: number | null; newScheduleId: number | null; contractVersionNo: number | null; closeReason: string | null; rowVersion: string;
+  preview: PmcPreview; repricerCode: string; formulaCode: string | null; formulaVersionNo: number | null };
+export type PlanChoice = { id: number; planCode: string; planName: string; versionNo: number; status: string };
+export const CONSENT_CHANNELS = ['IN_PERSON', 'PORTAL', 'EMAIL', 'ZALO'] as const;
+
+export function usePaymentMethodChanges(transactionId: number, enabled = true) {
+  const le = useLe();
+  return useQuery({ queryKey: ['ctr', 'payment-method-changes', le, transactionId],
+    queryFn: ({ signal }) => http.get<PaymentMethodChange[]>('/ctr/payment-method-changes', { transactionId }, signal), enabled });
+}
+/** The approved payment methods of the project the deal may move to. */
+export function useApprovedPlans(projectId: number | undefined, enabled = true) {
+  const le = useLe();
+  return useQuery({ queryKey: ['ctr', 'plans', le, projectId],
+    queryFn: ({ signal }) => http.get<PlanChoice[]>('/prop/payment-plan-templates', { projectId, status: 'APPROVED' }, signal),
+    enabled: enabled && projectId !== undefined, staleTime: 60_000 });
+}
+/** Nothing is stored: the recomputation and the before / after comparison. */
+export const usePaymentMethodChangePreview = () =>
+  useMutation({ mutationFn: (v: { transactionId: number; toPlanId: number }) => http.post<PmcPreview>('/ctr/payment-method-changes/preview', v) });
+export const useCreatePaymentMethodChange = () =>
+  useIdempotentMutation((v: { transactionId: number; toPlanId: number; reason: string; consentChannel: string }, idempotencyKey) =>
+    http.post<PaymentMethodChange>('/ctr/payment-method-changes', v, { idempotencyKey }), [['ctr'], ['sal'], ['col'], ['wf']]);
+export const useWithdrawPaymentMethodChange = () =>
+  useCtrMutation((v: { id: number; rowVersion: string; reason: string }) =>
+    http.post<PaymentMethodChange>(`/ctr/payment-method-changes/${v.id}/withdraw`, { rowVersion: v.rowVersion, reason: v.reason }));

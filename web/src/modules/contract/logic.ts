@@ -44,3 +44,13 @@ export function templateActions(status: string, canManage: boolean): ('submit' |
 
 /** A contract can be drafted from the deal page once the deposit is fully paid. */
 export const canDraftContract = (txStatus: string | undefined, isActive: boolean) => isActive && txStatus === 'DEPOSITED';
+
+/** ADR-090: deal statuses in which a payment method change may be asked (an accepted quotation exists; the server checks the rest). */
+export function canChangePaymentMethod(status: string | undefined, isActive: boolean, hasPending: boolean) {
+  return isActive && !hasPending && ['HOLD', 'BOOKED', 'DEPOSITED', 'CONTRACT_DRAFTING', 'CONTRACT_SIGNED'].includes(status ?? '');
+}
+
+/** Installments side by side for the before / after comparison: one row per position, the longer schedule decides the length. */
+export function pairInstallments<T>(before: readonly T[], after: readonly T[]): [T | undefined, T | undefined][] {
+  return Array.from({ length: Math.max(before.length, after.length) }, (_, i) => [before[i], after[i]]);
+}

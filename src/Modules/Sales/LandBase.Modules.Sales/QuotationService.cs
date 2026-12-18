@@ -53,7 +53,7 @@ public sealed record QuotationPolicyLineDto(long SalesPolicyId, string PolicyCod
 public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, ICustomerDirectory customers, TransactionService transactions, IBusinessRules rules, IWorkflowEngine workflow,
     IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, PromotionFacts promotionFacts, IPaymentMethodDirectory methods)
-    : RepositoryBase(db)
+    : RepositoryBase(db), ISalesPaymentMethodChange
 {
     public const string Entity = "sal.Quotation";
 
@@ -286,6 +286,150 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         return await GetAsync(id, ct);
     }
 
+    // ------------------------------------------------------------------------------------------------------------------ payment method change (ADR-090)
+
+    public async Task<SalesRequote> RequoteAsync(long transactionId, long toPlanId, CancellationToken ct = default) =>
+        (await RequoteCoreAsync(transactionId, toPlanId, ct)).Requote;
+
+    public async Task<long> ReplaceAcceptedQuotationAsync(long transactionId, long fromQuotationId, long toPlanId, string fingerprint, string changeNo,
+        long requestedBy, long approvedBy, string consentChannel, long? evidenceDocumentId, CancellationToken ct = default)
+    {
+        if (Db.Transaction is null) throw new InvalidOperationException("The accepted quotation is replaced inside the caller's transaction.");
+        if (requestedBy == approvedBy) throw new AccessDeniedException("WF_SELF_APPROVAL", "Người đề nghị không tự duyệt được.");
+        var channel = Input.OneOf(consentChannel, "consentChannel", SalesStatus.AcceptChannels);
+        var t = await transactions.LoadAsync(transactionId, null, ct, forUpdate: true);
+        if (t.AcceptedQuotationId != fromQuotationId)
+            throw new ConflictException("Báo giá được chấp nhận của giao dịch đã thay đổi. Tải lại rồi thử lại.", "SAL_TRANSACTION_STALE");
+        if (!SalesStatus.PreContract.Contains(t.Status) && t.Status != "CONTRACT_DRAFTING")
+            throw new BusinessRuleException("SAL_TRANSACTION_NOT_ACTIVE", "Hợp đồng đã ký: đổi phương thức thanh toán bằng phụ lục, không thay báo giá.");
+        var core = await RequoteCoreAsync(transactionId, toPlanId, ct);
+        if (core.Requote.Fingerprint != fingerprint)
+            throw new SalesConflictException("SAL_QUOTATION_STALE_PRICE",
+                "Kết quả tính lại đã khác lúc đề nghị (giá, chính sách hoặc quy định đã đổi): từ chối đề nghị này rồi lập đề nghị mới.");
+        var c = core.Computed;
+        var old = core.From;
+        var now = clock.UtcNow;
+        if (await ExecAsync("""
+                UPDATE sal.Quotation SET Status = 'SUPERSEDED', UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @approvedBy
+                WHERE Id = @fromQuotationId AND Status = 'ACCEPTED';
+                """, new { fromQuotationId, approvedBy }) == 0)
+            throw new ConcurrencyConflictException();
+        var no = $"BG{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.QuotationNo;"):00000000}";
+        var id = await ScalarAsync<long>("""
+            INSERT INTO sal.Quotation (TenantId, LegalEntityId, QuotationNo, TransactionId, ProjectId, PropertyId, CustomerId, PriceListLineId,
+                PaymentPlanTemplateId, PriceExVat, DiscountTotal, DiscountPctOfList, NetPriceExVat, LandValueDeductible, VatAmount, MaintenanceFee, TotalPrice,
+                ExpectedSignDate, InputJson, ScheduleJson, CapCheckJson, RuleVersionsJson, CalcEngineVersion, CalculatedAt, ValidUntil, RequiresApproval,
+                ApproverRole, Status, CreatedBy)
+            OUTPUT INSERTED.Id
+            VALUES (@TenantId, @LegalEntityId, @no, @TransactionId, @ProjectId, @PropertyId, @CustomerId, @PriceListLineId, @PaymentPlanTemplateId, @PriceExVat,
+                @DiscountTotal, @DiscountPctOfList, @NetPriceExVat, @LandValueDeductible, @VatAmount, @MaintenanceFee, @TotalPrice, @ExpectedSignDate,
+                @InputJson, @ScheduleJson, @CapCheckJson, @RuleVersionsJson, @CalcEngineVersion, @now, @ValidUntil, @RequiresApproval, @ApproverRole,
+                'DRAFT', @requestedBy);
+            """, Params(c, new { me.TenantId, no, TransactionId = transactionId, core.Ctx.CustomerId, core.Ctx.ExpectedSignDate, requestedBy }));
+        await InsertLinesAsync(id, c.Pricing);
+        await ExecAsync("""
+            UPDATE sal.Quotation SET Status = 'ISSUED', IssuedBy = @requestedBy, IssuedAt = @now,
+                ApprovedBy = CASE WHEN RequiresApproval = 1 THEN @approvedBy END, ApprovedAt = CASE WHEN RequiresApproval = 1 THEN @now END,
+                UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @approvedBy
+            WHERE Id = @id AND Status = 'DRAFT';
+            UPDATE sal.Quotation SET Status = 'ACCEPTED', AcceptedAt = @now, AcceptedBy = @requestedBy, AcceptedChannel = @channel,
+                AcceptanceEvidenceDocumentId = @evidenceDocumentId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @approvedBy
+            WHERE Id = @id AND Status = 'ISSUED';
+            """, new { id, requestedBy, approvedBy, now, channel, evidenceDocumentId });
+        if (await ExecAsync("""
+                UPDATE sal.[Transaction] SET AcceptedQuotationId = @id, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @approvedBy
+                WHERE Id = @transactionId AND AcceptedQuotationId = @fromQuotationId;
+                """, new { id, transactionId, fromQuotationId, approvedBy }) == 0)
+            throw new ConflictException("Giao dịch đã thay đổi. Tải lại rồi thử lại.", "SAL_TRANSACTION_STALE");
+        // Promotions follow the new quotation: the old one gives back its reservations (confirmed ones too – the deal keeps one unit through the new
+        // quotation), the new one reserves (quota re-checked), is pinned, and is confirmed again once the deal is past HOLD.
+        await promotions.ReleaseReplacedQuotationAsync(fromQuotationId, $"Đổi phương thức thanh toán {changeNo}", approvedBy);
+        await promotions.ReserveAsync(me.TenantId, t.LegalEntityId, id, transactionId, t.PrimaryCustomerId, c.Pricing, c.ValidUntil(now), approvedBy);
+        await promotions.PinAcceptedAsync(id, transactionId, approvedBy);
+        if (t.Status != "HOLD") await promotions.ConfirmTransactionAsync(transactionId, approvedBy);
+        await RecordRulesAsync(id, c, ct);
+        await audit.WriteAsync("ACCEPT", Entity, id, before: new { replaces = old.QuotationNo, fromPlanId = old.PaymentPlanTemplateId, old.TotalPrice },
+            after: new { Status = "ACCEPTED", no, channel, evidenceDocumentId, changeNo, toPlanId, c.Pricing.TotalPrice, requestedBy, approvedBy },
+            legalEntityId: t.LegalEntityId, ct: ct);
+        await audit.WriteAsync("SUPERSEDE", Entity, fromQuotationId, before: new { Status = "ACCEPTED" }, after: new { Status = "SUPERSEDED", by = no, changeNo },
+            legalEntityId: t.LegalEntityId, ct: ct);
+        await outbox.EnqueueAsync(new QuotationAccepted(me.TenantId, t.LegalEntityId, id, no, transactionId, t.PropertyId, c.Pricing.TotalPrice, now), ct);
+        return id;
+    }
+
+    /// <summary>The default repricer of a payment method change (ADR-090): the quotation calculator and sales-policy evaluation, nothing else.</summary>
+    internal async Task<RepriceResult> RepriceDefaultAsync(RepriceInput input, CancellationToken ct)
+    {
+        var core = await RequoteCoreAsync(input.TransactionId, input.ToPlanId, ct);
+        var from = core.From;
+        if (from.Id != input.FromQuotationId || from.PropertyId != input.PropertyId)
+            throw new ConflictException("Báo giá được chấp nhận của giao dịch đã thay đổi. Tải lại rồi thử lại.", "SAL_TRANSACTION_STALE");
+        if (input.ToPlanVersionNo is { } v && (await methods.GetAsync(input.ToPlanId, ct))?.VersionNo != v)
+            throw new SalesConflictException("SAL_PAYMENT_PLAN_NOT_AVAILABLE", "Phương thức thanh toán đã có phiên bản khác: tải lại rồi chọn lại.");
+        var r = core.Requote;
+        var lines = new List<RepricePriceLine>
+        {
+            new("PRICE_EX_VAT", "Giá bán chưa VAT (bảng giá)", from.PriceExVat, r.PriceExVat),
+            new("DISCOUNT_TOTAL", "Tổng chiết khấu", from.DiscountTotal, r.DiscountTotal),
+            new("NET_PRICE_EX_VAT", "Giá sau chiết khấu chưa VAT", from.NetPriceExVat, r.NetPriceExVat),
+            new("LAND_VALUE_DEDUCTIBLE", "Giá trị đất được trừ", from.LandValueDeductible, r.LandValueDeductible),
+            new("VAT_AMOUNT", "Thuế GTGT", from.VatAmount, r.VatAmount),
+            new("MAINTENANCE_FEE", "Phí bảo trì", from.MaintenanceFee, r.MaintenanceFee),
+            new("TOTAL_PRICE", "Tổng giá trị", from.TotalPrice, r.TotalPrice),
+        };
+        var applied = r.Policies.Where(x => x.Result == "APPLIED").Select(x => $"{x.PolicyCode} v{x.VersionNo}").ToList();
+        var explanation = $"Tính lại bằng máy tính báo giá hiện hành trên cùng dòng bảng giá #{from.PriceListLineId}, đánh giá lại chính sách bán hàng "
+            + $"theo phương thức mới ({(applied.Count == 0 ? "không chính sách nào áp dụng" : "áp dụng: " + string.Join(", ", applied))}); "
+            + "không dùng công thức cấu hình riêng.";
+        return new RepriceResult(r, lines, explanation, DefaultPaymentMethodRepricer.Code, null, null);
+    }
+
+    private sealed record RequoteCore(SalesRequote Requote, Computed Computed, Ctx Ctx, QRow From);
+
+    private async Task<RequoteCore> RequoteCoreAsync(long transactionId, long toPlanId, CancellationToken ct)
+    {
+        var t = await transactions.LoadAsync(transactionId, null, ct);
+        var fromId = t.AcceptedQuotationId ?? throw new BusinessRuleException("SAL_NO_ACCEPTED_QUOTATION", "Giao dịch chưa có báo giá được chấp nhận.");
+        var from = await FirstAsync<QRow>($"{Select} WHERE Id = @fromId AND IsDeleted = 0;", new { fromId })
+                   ?? throw new NotFoundException("Báo giá", fromId);
+        if (from.PaymentPlanTemplateId == toPlanId) throw ValidationException.For("toPlanId", "Trùng phương thức thanh toán hiện tại.");
+        var input = JsonSerializer.Deserialize<QuotationInput>(from.InputJson, JsonOptions)!;
+        var today = clock.BusinessToday;
+        // The expected signing date of the accepted quotation; once it has passed, today (the contract is not signed yet or is signed already –
+        // the contract module schedules a signed contract from its own signing date).
+        DateOnly? expected = from.ExpectedSignDate is { } e && e < today ? today : from.ExpectedSignDate;
+        var ctx = await ContextAsync(new QuotationInput(null, toPlanId, null, transactionId, expected, input.ManualValues), forDraft: true, ct, forChange: true);
+        if (await pricing.ActivePriceLineIdAsync(from.PropertyId, ct) != from.PriceListLineId)
+            throw new SalesConflictException("SAL_QUOTATION_STALE_PRICE",
+                "Bảng giá của căn đã đổi sau khi khách chấp nhận báo giá: không tính lại được trên cùng cơ sở giá.");
+        var c = await ComputeAsync(ctx, ct);
+        if (c.Pricing.PriceListLineId != from.PriceListLineId)
+            throw new SalesConflictException("SAL_QUOTATION_STALE_PRICE", "Bảng giá của căn đã đổi: không tính lại được trên cùng cơ sở giá.");
+        var p = c.Pricing;
+        var schedule = p.Schedule.Select(s => new SalesRequoteInstallment(s.SeqNo, s.LineName, s.TriggerType, s.Component, s.PrincipalExVat, s.Vat,
+            s.AmountDue, s.DueDate, s.DueTermText)).ToList();
+        var policies = p.Policies.Select(l => new SalesRequotePolicy(l.PolicyCode, l.VersionNo, l.PolicyName, l.Effect, l.Result,
+            l.Result == "APPLIED" ? l.Amount : 0m, l.Detail)).ToList();
+        var requote = new SalesRequote(t.Id, t.TransactionNo, t.Status, from.Id, from.QuotationNo, from.PaymentPlanTemplateId, from.TotalPrice,
+            from.ScheduleJson, toPlanId, p.PriceExVat, p.DiscountTotal, p.NetPriceExVat, p.LandValueDeductible, p.VatAmount, p.MaintenanceFee, p.TotalPrice,
+            schedule, policies, c.Decision.RequiresApproval, c.Decision.ApproverRole, Fingerprint(c), from.AcceptedChannel);
+        return new RequoteCore(requote, c, ctx, from);
+    }
+
+    /// <summary>What approval must find again: amounts of the price and of every installment, rule / policy / plan versions, the discount tier.
+    /// Due dates are left out – they follow the day of approval.</summary>
+    private static string Fingerprint(Computed c)
+    {
+        var p = c.Pricing;
+        var text = JsonSerializer.Serialize(new
+        {
+            p.PriceListLineId, p.PriceExVat, p.DiscountTotal, p.NetPriceExVat, p.LandValueDeductible, p.VatAmount, p.MaintenanceFee, p.TotalPrice,
+            schedule = p.Schedule.Select(s => new { s.SeqNo, s.Component, s.TriggerType, s.PrincipalExVat, s.Vat, s.AmountDue }),
+            rules = RuleVersionsJson(c), c.Decision.RequiresApproval, c.Decision.ApproverRole,
+        }, JsonOptions);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+    }
+
     // ------------------------------------------------------------------------------------------------------------------ helpers
 
     private sealed record Ctx(QuotePricingRequest Request, long? TransactionId, long? CustomerId, long? SalesUserId, DateOnly? ExpectedSignDate,
@@ -302,12 +446,12 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
     /// release others' holds – a team lead), property and customer are those of the transaction. Without one: a reference quotation on an
     /// AVAILABLE property (03 §2.4 step 1), the customer optional.
     /// </summary>
-    private async Task<Ctx> ContextAsync(QuotationInput r, bool forDraft, CancellationToken ct)
+    private async Task<Ctx> ContextAsync(QuotationInput r, bool forDraft, CancellationToken ct, bool forChange = false)
     {
         var planId = r.PaymentPlanTemplateId ?? throw ValidationException.For("paymentPlanTemplateId", "Bắt buộc.");
         var manual = Input.ManualValues(r.ManualValues);
         var today = clock.BusinessToday;
-        if (r.ExpectedSignDate is { } sd && (sd < today || sd > today.AddYears(2)))
+        if (!forChange && r.ExpectedSignDate is { } sd && (sd < today || sd > today.AddYears(2)))
             throw ValidationException.For("expectedSignDate", "Ngày ký dự kiến từ hôm nay đến tối đa 2 năm.");
         long propertyId;
         long? customerId = r.CustomerId, salesUserId = null;
@@ -316,10 +460,11 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         long legalEntityId;
         if (r.TransactionId is { } txId)
         {
-            var t = await transactions.LoadAsync(txId, SalesPermissions.QuotationCreate, ct);
-            if (!SalesStatus.PreContract.Contains(t.Status))
+            // A payment method change (ADR-090) is checked by M11 (its own permission and project scope) and also runs once the contract exists.
+            var t = await transactions.LoadAsync(txId, forChange ? null : SalesPermissions.QuotationCreate, ct);
+            if (!SalesStatus.PreContract.Contains(t.Status) && !(forChange && t.Status is "CONTRACT_DRAFTING" or "CONTRACT_SIGNED"))
                 throw new BusinessRuleException("SAL_TRANSACTION_NOT_ACTIVE", "Giao dịch không còn ở giai đoạn giữ chỗ / đặt cọc.");
-            if (t.SalesUserId != me.UserId && !permissions.Has(SalesPermissions.HoldRelease))
+            if (!forChange && t.SalesUserId != me.UserId && !permissions.Has(SalesPermissions.HoldRelease))
                 throw new AccessDeniedException("SAL_NOT_TRANSACTION_OWNER", "Chỉ Sale phụ trách giao dịch (hoặc trưởng nhóm) lập báo giá cho giao dịch.");
             if (r.PropertyId is { } rp && rp != t.PropertyId) throw ValidationException.For("propertyId", "Không khớp với sản phẩm của giao dịch.");
             if (customerId is { } rc && rc != t.PrimaryCustomerId) throw ValidationException.For("customerId", "Không khớp với khách hàng của giao dịch.");
@@ -497,4 +642,12 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             return d.RootElement.Clone();
         }
     }
+}
+
+/// <summary>Default <see cref="IPaymentMethodRepricer"/> (ADR-090): exactly the quotation calculator and policy evaluation. Replaceable (ADR-091).</summary>
+internal sealed class DefaultPaymentMethodRepricer(QuotationService quotations) : IPaymentMethodRepricer
+{
+    public const string Code = "SALES_QUOTATION_DEFAULT";
+
+    public Task<RepriceResult> RepriceAsync(RepriceInput input, CancellationToken ct = default) => quotations.RepriceDefaultAsync(input, ct);
 }

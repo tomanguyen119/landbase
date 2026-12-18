@@ -1,0 +1,176 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, Card, Dialog, EmptyState, ErrorState, Loading } from '../../../design-system';
+import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
+import { GenerateDocumentButton } from '../../../domain-ui/GeneratedDocuments';
+import {
+  CONSENT_CHANNELS, type PaymentMethodChange, type PmcPreview, type PmcSide, useApprovedPlans, useCreatePaymentMethodChange,
+  usePaymentMethodChangePreview, usePaymentMethodChanges, useWithdrawPaymentMethodChange,
+} from '../api';
+import { canChangePaymentMethod, pairInstallments } from '../logic';
+import { CtrStatus, inputCls } from './shared';
+
+/**
+ * ADR-090: "Đổi phương thức thanh toán" of a deal – the server recomputes (same calculator and policies, same price basis), shows before / after,
+ * and a person other than the requester approves from the approval inbox (workflow PAYMENT_METHOD_CHANGE). Nothing is computed here.
+ */
+export function PaymentMethodChangeCard({ transactionId, projectId, isActive, status }: { transactionId: number; projectId?: number; isActive: boolean;
+  status?: string }) {
+  const { t } = useTranslation();
+  const canRequest = useCan('ctr.paymentmethod.change.request');
+  const canViewContract = useCan('ctr.contract.view');
+  const canApprove = useCan('ctr.paymentmethod.change.approve');
+  const canSee = canViewContract || canRequest || canApprove;
+  const list = usePaymentMethodChanges(transactionId, canSee);
+  const [dialog, setDialog] = useState(false);
+  if (!canSee) return null;
+  const pending = (list.data ?? []).some((x) => x.status === 'PENDING_APPROVAL');
+  return (
+    <Card className="mt-4" title={t('paymentMethodChange.title')}
+      actions={canRequest && projectId !== undefined && canChangePaymentMethod(status, isActive, pending)
+        && <Button variant="primary" onClick={() => setDialog(true)}>{t('paymentMethodChange.action')}</Button>}>
+      {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? (
+        <EmptyState>{t('paymentMethodChange.empty')}</EmptyState>
+      ) : (
+        <ul className="flex flex-col gap-2 text-sm">{list.data.map((x) => <ChangeRow key={x.id} x={x} canWithdraw={canRequest} />)}</ul>
+      )}
+      {dialog && projectId !== undefined && <ChangeDialog transactionId={transactionId} projectId={projectId} onClose={() => setDialog(false)} />}
+    </Card>
+  );
+}
+
+function ChangeRow({ x, canWithdraw }: { x: PaymentMethodChange; canWithdraw: boolean }) {
+  const { t } = useTranslation();
+  const withdraw = useWithdrawPaymentMethodChange();
+  return (
+    <li className="rounded-md border border-line p-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono">{x.changeNo}</span>
+        <CtrStatus status={x.status} t={t} />
+        <span>{t(`paymentMethodChange.phase.${x.phase}`)}</span>
+        <span>{x.preview.from.planName} → {x.preview.to.planName}</span>
+        <span className="text-ink-muted">{formatDateTime(x.submittedAt)}</span>
+        {x.effectiveDate && <span>{t('paymentMethodChange.effectiveDate')}: {formatDate(x.effectiveDate)}</span>}
+        {x.status === 'APPROVED' && x.phase === 'AFTER_SIGNING' && <GenerateDocumentButton documentType="PAYMENT_METHOD_AMENDMENT" recordId={x.id} />}
+        {x.status === 'PENDING_APPROVAL' && canWithdraw && (
+          <Button loading={withdraw.isPending} onClick={() => {
+            const reason = window.prompt(t('paymentMethodChange.withdrawReason'));
+            if (reason && reason.trim().length >= 5) withdraw.mutate({ id: x.id, rowVersion: x.rowVersion, reason: reason.trim() });
+          }}>{t('paymentMethodChange.withdraw')}</Button>
+        )}
+      </div>
+      <p className="text-xs text-ink-muted">{x.reason}{x.closeReason ? ` · ${x.closeReason}` : ''}</p>
+      {withdraw.isError && <ErrorState error={withdraw.error} />}
+    </li>
+  );
+}
+
+function ChangeDialog({ transactionId, projectId, onClose }: { transactionId: number; projectId: number; onClose: () => void }) {
+  const { t } = useTranslation();
+  const plans = useApprovedPlans(projectId);
+  const preview = usePaymentMethodChangePreview();
+  const create = useCreatePaymentMethodChange();
+  const [planId, setPlanId] = useState<number | null>(null);
+  const [reason, setReason] = useState('');
+  const [consent, setConsent] = useState<string>('IN_PERSON');
+  const p = preview.data;
+  return (
+    <Dialog open title={t('paymentMethodChange.action')} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <select aria-label={t('paymentMethodChange.toPlan')} className={inputCls} value={planId ?? ''}
+          onChange={(e) => { setPlanId(Number(e.target.value) || null); preview.reset(); }}>
+          <option value="">{t('paymentMethodChange.pickPlan')}</option>
+          {(plans.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.planCode} – {x.planName} (v{x.versionNo})</option>)}
+        </select>
+        <Button disabled={!planId} loading={preview.isPending} onClick={() => planId && preview.mutate({ transactionId, toPlanId: planId })}>
+          {t('paymentMethodChange.preview')}
+        </Button>
+        {preview.isError && <ErrorState error={preview.error} />}
+        {p && <Comparison p={p} />}
+        {p && (
+          <>
+            <label className="flex flex-col gap-1 text-sm">{t('paymentMethodChange.reason')}
+              <textarea className={inputCls} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">{t('paymentMethodChange.consentChannel')}
+              <select className={inputCls} value={consent} onChange={(e) => setConsent(e.target.value)}>
+                {CONSENT_CHANNELS.map((c) => <option key={c} value={c}>{t(`paymentMethodChange.consent.${c}`)}</option>)}
+              </select>
+            </label>
+          </>
+        )}
+        {create.isError && <ErrorState error={create.error} />}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{t('app.cancel')}</Button>
+          <Button variant="primary" disabled={!p || !planId || reason.trim().length < 5} loading={create.isPending}
+            onClick={() => planId && create.mutate({ transactionId, toPlanId: planId, reason: reason.trim(), consentChannel: consent }, { onSuccess: onClose })}>
+            {t('paymentMethodChange.submit')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Before / after: totals, then the installments side by side (money already on an installment stays where it is). */
+function Comparison({ p }: { p: PmcPreview }) {
+  const { t } = useTranslation();
+  const side = (s: PmcSide) => (
+    <dl className="grid grid-cols-2 gap-x-2 text-xs">
+      <dt>{t('paymentMethodChange.method')}</dt><dd className="text-right">{s.planName}</dd>
+      <dt>{t('sal.price.net')}</dt><dd className="text-right">{formatVnd(s.netPriceExVat)}</dd>
+      <dt>{t('sal.price.vat')}</dt><dd className="text-right">{formatVnd(s.vatAmount)}</dd>
+      <dt className="font-semibold">{t('sal.price.total')}</dt><dd className="text-right font-semibold">{formatVnd(s.totalPrice)}</dd>
+    </dl>
+  );
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line p-2">
+      <p className="text-sm">
+        {t(`paymentMethodChange.phase.${p.phase}`)} · {t('paymentMethodChange.paidAmount')}: {formatVnd(p.paidAmount)}
+        {p.requiresDiscountApproval && ` · ${t('paymentMethodChange.discountApproval', { role: p.approverRole ?? '' })}`}
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div><p className="text-xs font-semibold">{t('paymentMethodChange.before')}</p>{side(p.from)}</div>
+        <div><p className="text-xs font-semibold">{t('paymentMethodChange.after')}</p>{side(p.to)}</div>
+      </div>
+      <table className="w-full text-xs">
+        <thead><tr className="text-left text-ink-muted">
+          <th>{t('paymentMethodChange.before')}</th><th className="text-right">{t('paymentMethodChange.amount')}</th>
+          <th>{t('paymentMethodChange.after')}</th><th className="text-right">{t('paymentMethodChange.amount')}</th>
+        </tr></thead>
+        <tbody>
+          {pairInstallments(p.from.installments, p.to.installments).map(([a, b], i) => (
+            <tr key={i} className="border-t border-line align-top">
+              <td>{a ? `${a.seqNo}. ${a.name}` : ''}{a?.dueTermText ? <span className="block text-ink-muted">{a.dueTermText}</span> : null}</td>
+              <td className="text-right">{a ? formatVnd(a.amountDue) : ''}{a && a.amountPaid > 0 ? <span className="block text-success">{t('paymentMethodChange.paid')} {formatVnd(a.amountPaid)}</span> : null}</td>
+              <td>{b ? `${b.seqNo}. ${b.name}` : ''}{b?.dueDate ? <span className="block text-ink-muted">{formatDate(b.dueDate)}</span> : b?.dueTermText ? <span className="block text-ink-muted">{b.dueTermText}</span> : null}</td>
+              <td className="text-right">{b ? formatVnd(b.amountDue) : ''}{b && b.amountPaid > 0 ? <span className="block text-success">{t('paymentMethodChange.paid')} {formatVnd(b.amountPaid)}</span> : null}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {p.reprice && (
+        <div className="text-xs">
+          <p className="font-semibold">{t('paymentMethodChange.reprice.title')}</p>
+          <p className="text-ink-muted">
+            {p.reprice.formulaCode
+              ? t('paymentMethodChange.reprice.formula', { code: p.reprice.formulaCode, version: p.reprice.formulaVersionNo ?? '' })
+              : t('paymentMethodChange.reprice.default')}
+          </p>
+          <table className="w-full">
+            <tbody>
+              {p.reprice.priceLines.filter((l) => l.before !== 0 || l.after !== 0).map((l) => (
+                <tr key={l.code} className="border-t border-line">
+                  <td>{l.label}</td><td className="text-right">{formatVnd(l.before)}</td><td className="text-right">{formatVnd(l.after)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-ink-muted">{p.reprice.explanation}</p>
+        </div>
+      )}
+      {p.warnings.map((w) => <p key={w} className="text-xs text-warning">{w}</p>)}
+    </div>
+  );
+}

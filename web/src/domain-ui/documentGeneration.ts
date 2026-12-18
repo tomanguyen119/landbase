@@ -3,9 +3,10 @@ import { http } from '../platform/http/client';
 import { useIdempotentMutation } from '../platform/http/idempotency';
 import { useLegalEntityStore } from '../platform/legal-entity/legalEntityStore';
 
-/** The six document types generated from approved .docx merge templates (ADR-085). */
+/** The document types generated from approved .docx merge templates (ADR-085). */
 export const GENERATED_DOCUMENT_TYPES = [
   'SALE_CONTRACT', 'DEPOSIT_AGREEMENT', 'PAYMENT_NOTICE', 'HANDOVER_NOTICE', 'HANDOVER_MINUTES', 'LATE_PENALTY_NOTICE',
+  'PAYMENT_METHOD_AMENDMENT',
 ] as const;
 export type GeneratedDocumentType = (typeof GENERATED_DOCUMENT_TYPES)[number];
 

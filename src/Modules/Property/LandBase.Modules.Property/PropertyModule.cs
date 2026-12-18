@@ -69,12 +69,30 @@ public static class PropertyModule
             "exceedApproverRole qua QUOTATION_DISCOUNT); các nhóm cộng dồn (StackGroup) được kết hợp với nhau. Không cấu hình: các nhóm khác nhau " +
             "cộng dồn như trước (ADR-083).",
             PromotionStackingRule.Schema, "LEGAL_ENTITY,PROJECT", "M06"),
+        // BQ-186 (ADR-090): each business decides whether a payment method must carry a late-penalty policy; not configured = not required.
+        new(PaymentPlanService.SettingsRuleCode, "SALES", "Thiết lập phương thức thanh toán",
+            "requirePenaltyPolicy = true: phương thức thanh toán phải gắn chính sách phạt chậm thanh toán mới được trình / duyệt " +
+            "(PROP_PAYMENT_PLAN_PENALTY_REQUIRED). Chưa cấu hình = không bắt buộc.",
+            PaymentPlanService.SettingsSchema, "LEGAL_ENTITY,PROJECT", "M06", BlockingWhenMissing: false),
+    ];
+
+    /// <summary>Tenant-editable lists (ADR-082).</summary>
+    public static IEnumerable<CatalogueTypeDefinition> Catalogues() =>
+    [
+        // BQ-185 (ADR-090): the due-term phrase suggested for each trigger, in the business's own words. One item per trigger (the code drives
+        // which phrase is used), relabelled only; placeholders {days}, {date}, {milestone}. An unchanged item = the built-in phrase.
+        new(DueTerms.CatalogueType, Code, "Câu chữ gợi ý điều kiện đến hạn",
+            "Câu gợi ý cho từng loại mốc đến hạn khi lập phương thức thanh toán. Dùng {days} (số ngày), {date} (ngày dd/MM/yyyy), {milestone} " +
+            "(tên mốc tiến độ). Chỉ là gợi ý: câu đã lưu trên phương thức không đổi theo.",
+            AllowCustomItems: false, AllowChildren: false, AllowColor: false,
+            DueTerms.DefaultTemplates.Select((d, i) => new CatalogueSeedItem(d.Key, d.Value, (i + 1) * 10)).ToList(), SystemItemsLocked: true),
     ];
 
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
         foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
+        foreach (var c in Catalogues()) registry.AddCatalogueType(c);
         registry.AddWorkflowDocumentType(PriceListWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(SalesPolicyWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(PaymentPlanWorkflowHandler.Registration);

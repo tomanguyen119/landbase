@@ -32,6 +32,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').r
 export const RECORD_HINT_KEY: Record<string, string> = {
   SALE_CONTRACT: 'docgen.record.SALE_CONTRACT', DEPOSIT_AGREEMENT: 'docgen.record.DEPOSIT_AGREEMENT', PAYMENT_NOTICE: 'docgen.record.PAYMENT_NOTICE',
   HANDOVER_NOTICE: 'docgen.record.HANDOVER', HANDOVER_MINUTES: 'docgen.record.HANDOVER', LATE_PENALTY_NOTICE: 'docgen.record.LATE_PENALTY_NOTICE',
+  PAYMENT_METHOD_AMENDMENT: 'docgen.record.PAYMENT_METHOD_AMENDMENT',
 };
 
 /** Client-side pre-check of the chosen file (the server checks again): .docx only, no macro-enabled formats, at most 5 MB. */

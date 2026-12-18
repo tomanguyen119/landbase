@@ -14,6 +14,9 @@ import { RouteError } from './RouteError';
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/collection/pages/PaymentScheduleCard')).PaymentScheduleCard })));
 registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await import('../modules/contract/pages/ContractCard')).ContractCard })));
+// ADR-090: change of payment method (before signing: new quotation; after signing: amendment)
+registerSlot('sales.transaction.detail',
+  lazy(async () => ({ default: (await import('../modules/contract/pages/PaymentMethodChange')).PaymentMethodChangeCard })));
 registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await import('../modules/handover/pages/HandoverCard')).HandoverCard })));
 
 export const router = createBrowserRouter([
