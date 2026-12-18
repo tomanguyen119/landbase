@@ -135,6 +135,42 @@ public sealed class AiToolRuleTests
     }
 
     [Fact]
+    public void The_router_picks_a_domain_agent_by_lexicon_and_falls_back_to_the_general_assistant()
+    {
+        IAiTool[] all =
+        [
+            new SearchDocumentsTool(null!), new MyPendingApprovalsTool(null!, null!), new RuleOverviewTool(null!, null!), new MyNotificationsTool(null!),
+            new LandBase.Modules.Reporting.DashboardKpisTool(null!), new LandBase.Modules.Collection.InstallmentAgingTool(null!),
+            new LandBase.Modules.CustomerService.TicketListTool(null!), new LandBase.Modules.Crm.LeadListTool(null!),
+            new LandBase.Modules.Procurement.OrderListTool(null!), new LandBase.Modules.Budget.BudgetComparisonTool(null!),
+            new LandBase.Modules.Construction.MilestoneListTool(null!), new LandBase.Modules.Land.ParcelListTool(null!),
+            new LandBase.Modules.Accounting.TrialBalanceTool(null!),
+        ];
+        var router = new AgentRouter(new AiToolRegistry(all));
+
+        var col = router.Route("Có bao nhiêu đợt QUÁ HẠN, công nợ thế nào?", null);
+        Assert.Equal("COLLECTION", col.AgentCode);
+        Assert.True(col.Allows("col__installment_aging"));
+        Assert.True(col.Allows("doc__search_documents"));
+        Assert.False(col.Allows("gl__trial_balance"));
+        Assert.Equal("PROJECT", router.Route("Ngân sách dự án còn bao nhiêu?", null).AgentCode);
+        Assert.Equal("FINANCE", router.Route("Cân đối thử sổ cái tháng này", null).AgentCode);
+        Assert.Equal("LAND", router.Route("Liệt kê các thửa đất", null).AgentCode);
+        // The open record's module counts only as a tie-breaker bonus; on its own it is not enough.
+        Assert.Equal("GENERAL", router.Route("Tóm tắt giúp tôi", new AiEntityRef("pur.order", 1)).AgentCode);
+        Assert.Equal("PROCUREMENT", router.Route("Đơn mua này nhận hàng chưa?", new AiEntityRef("pur.order", 1)).AgentCode);
+        var general = router.Route("Xin chào", null);
+        Assert.Equal("GENERAL", general.AgentCode);
+        Assert.Null(general.Instructions);
+        Assert.Equal(all.Length, general.Tools.Count);
+        // Ambiguous (two domains equally): no guessing.
+        Assert.Equal("GENERAL", router.Route("công nợ và ngân sách", null).AgentCode);
+        // Every agent tool exists, and every agent is read only.
+        Assert.All(AgentCatalog.All, a => Assert.All(a.ToolCodes, c => Assert.Contains(c, all.Select(t => t.Descriptor.Code))));
+        Assert.Equal(" dat coc da duyet ", AgentCatalog.Normalize("Đặt cọc — ĐÃ duyệt!"));
+    }
+
+    [Fact]
     public void The_data_policy_document_type_registers_with_a_human_only_critical_permission()
     {
         var registry = new ModuleRegistry();

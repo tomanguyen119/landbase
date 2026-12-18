@@ -31,7 +31,8 @@ export function AssistantPanel() {
       {
         onSuccess: (r) => {
           setConversationId(r.conversationId);
-          setTurns((x) => [...x, { role: 'assistant', text: r.answer, status: r.status, toolsUsed: r.toolsUsed, notices: r.notices }]);
+          setTurns((x) => [...x, { role: 'assistant', text: r.answer, status: r.status, toolsUsed: r.toolsUsed, notices: r.notices,
+            agentName: r.agent && r.agent !== 'GENERAL' ? r.agentName : undefined }]);
         },
         onError: (e) => setTurns((x) => [...x, { role: 'assistant', text: e instanceof Error ? e.message : t('ai.error'), status: 'ERROR' }]),
       },
@@ -71,6 +72,7 @@ export function AssistantPanel() {
             {turns.length === 0 && <p className="text-sm text-ink-subtle">{t('ai.hint')}</p>}
             {turns.map((m, i) => (
               <div key={i} className={cx('rounded-md px-3 py-2 text-sm', m.role === 'user' ? 'ml-8 bg-primary-soft' : 'mr-8 bg-surface-2')}>
+                {m.agentName && <div className="mb-1 text-xs font-medium text-ink-subtle">{t('ai.agent', { name: m.agentName })}</div>}
                 {isRefusal(m.status) && <div className="mb-1 text-xs font-medium text-danger">{t(`ai.status.${m.status}`)}</div>}
                 <div className="whitespace-pre-wrap">{m.text}</div>
                 {m.toolsUsed && m.toolsUsed.length > 0 && (

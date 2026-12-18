@@ -12,7 +12,7 @@ public sealed record ChatRequest(long? ConversationId, string Message, AiEntityR
 
 /// <param name="Status">ANSWERED | BLOCKED_FORBIDDEN_ACTION | MODEL_REFUSED | INCOMPLETE (output or tool-round limit reached).</param>
 public sealed record ChatReply(long ConversationId, long MessageId, string Answer, string Status, string ContextStatus, IReadOnlyList<string> ToolsUsed,
-    string? Model, bool FallbackUsed, IReadOnlyList<string> Notices);
+    string? Model, bool FallbackUsed, IReadOnlyList<string> Notices, string Agent = AgentCatalog.General, string AgentName = "Trợ lý chung");
 
 public sealed record ConversationDto(long Id, string Channel, string Title, string ContextStatus, string Status, DateTime CreatedAt, DateTime? UpdatedAt);
 public sealed record MessageDto(long Id, string Role, string? Content, bool ContentRedacted, string? Model, bool FallbackUsed, string? StopReason,
@@ -23,8 +23,8 @@ public sealed record MessageDto(long Id, string Role, string? Content, bool Cont
 /// platform – not the model – stores the conversation, and nothing the model produces is written to business tables. Limits per request:
 /// <see cref="MaxRounds"/> model rounds, <see cref="MaxToolCalls"/> tool calls.
 /// </summary>
-public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, AiGateway gateway, AiToolRegistry tools,
-    AiToolExecutor executor, AiStore store, IEnumerable<IAiContextEntityResolver> resolvers, IClock clock, IDataContextAccessor ctx) : RepositoryBase(db)
+public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, AiGateway gateway,
+    AiToolExecutor executor, AgentRouter router, AiStore store, IEnumerable<IAiContextEntityResolver> resolvers, IClock clock, IDataContextAccessor ctx) : RepositoryBase(db)
 {
     public const string ProfileCode = "ASSISTANT";
     public const string Feature = "ASSISTANT_CHAT";
@@ -101,6 +101,11 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
         if (AiGuardrails.LooksLikeInjection(text))
             await store.GuardrailAsync(conversation.Id, me.UserId, "PROMPT_INJECTION_SUSPECTED", "FLAG", AiStore.Cut(redacted, 200), traceId);
 
+        // Domain agent (09 §6.1, ADR-037): rule-first routing, no model call; the agent narrows the tools and adds its role section.
+        var route = router.Route(text, contextRef);
+        var systemPrompt = route.Instructions is null ? SystemPrompt
+            : SystemPrompt + $"\n\n# Vai trò chuyên trách: {route.AgentName}\n{route.Instructions}\nNếu câu hỏi nằm ngoài phạm vi này, hãy nói rõ và gợi ý người dùng hỏi trợ lý chung.";
+
         var lastUser = $"[Ngày hiện tại (giờ Việt Nam): {clock.BusinessToday:yyyy-MM-dd}]\n" +
                        (contextRef is null ? "" : $"[Người dùng đang mở bản ghi {contextRef.Type} #{contextRef.Id}; đọc bằng công cụ context__get_current_entity nếu cần]\n") +
                        "\n" + outbound;
@@ -117,7 +122,7 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
 
         for (var round = 0; round < MaxRounds; round++)
         {
-            var call = new LlmCall(SystemPrompt, tools.Specs, messages.ToList(), session.MaxOutputTokens, session.Effort, Feature, traceId);
+            var call = new LlmCall(systemPrompt, route.Tools, messages.ToList(), session.MaxOutputTokens, session.Effort, Feature, traceId);
             last = await gateway.CompleteAsync(new GatewayCall(session, dataClass, call, me.UserId, legalEntityId, conversation.Id), ct);
             fallbackUsed |= last.FallbackUsed;
             var r = last.Result;
@@ -146,6 +151,11 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
                     results.Add(new ToolResultContent(use.Id, "Đã đạt giới hạn số lần tra cứu cho câu hỏi này; hãy trả lời với dữ liệu đã có.", true));
                     continue;
                 }
+                if (!route.Allows(use.Name))
+                {
+                    results.Add(new ToolResultContent(use.Id, $"Công cụ {use.Name} không thuộc phạm vi {route.AgentName}.", true));
+                    continue;
+                }
                 var outcome = await executor.ExecuteAsync(use.Name, use.Input, toolContext, conversation.Id, ct);
                 toolsUsed.Add(outcome.ToolCode);
                 results.Add(await ToSendableAsync(outcome, use.Id, session, maxSendable, conversation.Id, traceId));
@@ -163,9 +173,10 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
         var (answerRedacted, answerPii) = AiGuardrails.RedactPii(answer);
         var answerLogged = answerPolicy.ContentLogging switch { "FULL" => answer, "REDACTED" => answerRedacted, _ => null };
         var messageId = await SaveMessageAsync(conversation.Id, "ASSISTANT", answerLogged, answerPii && answerLogged == answerRedacted, contextHash,
-            last?.ModelKey, last?.Result.StopReason, fallbackUsed, null, traceId);
+            last?.ModelKey, last?.Result.StopReason, fallbackUsed, null, traceId, route.AgentCode);
         await ExecAsync("UPDATE ai.Conversation SET UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id", new { conversation.Id, me.UserId });
-        return new ChatReply(conversation.Id, messageId, answer, status, contextStatus, toolsUsed.Distinct().ToList(), last?.ModelKey, fallbackUsed, notices);
+        return new ChatReply(conversation.Id, messageId, answer, status, contextStatus, toolsUsed.Distinct().ToList(), last?.ModelKey, fallbackUsed, notices,
+            route.AgentCode, route.AgentName);
     }
 
     public async Task<IReadOnlyList<ConversationDto>> ListConversationsAsync()
@@ -267,14 +278,14 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
     }
 
     private Task<long> SaveMessageAsync(long conversationId, string role, string? content, bool redacted, byte[]? contextHash, string? model,
-        string? stopReason, bool fallbackUsed, string? overrideStop, string traceId) => ScalarAsync<long>("""
+        string? stopReason, bool fallbackUsed, string? overrideStop, string traceId, string? agentCode = null) => ScalarAsync<long>("""
         INSERT ai.Message (TenantId, ConversationId, Role, Content, ContentRedacted, ContextHash, ModelProfileCode, Model, FallbackUsed, StopReason,
-                           GroundingStatus, TraceId)
+                           GroundingStatus, TraceId, AgentCode)
         OUTPUT inserted.Id
-        VALUES (@TenantId, @conversationId, @role, @content, @redacted, @contextHash, @profile, @model, @fallbackUsed, @stop, 'NOT_APPLICABLE', @traceId);
+        VALUES (@TenantId, @conversationId, @role, @content, @redacted, @contextHash, @profile, @model, @fallbackUsed, @stop, 'NOT_APPLICABLE', @traceId, @agentCode);
         """, new
     {
         TenantId = ctx.Current.TenantId, conversationId, role, content, redacted, contextHash, profile = role == "ASSISTANT" ? ProfileCode : null,
-        model, fallbackUsed, stop = AiStore.Cut(overrideStop ?? stopReason, 30), traceId,
+        model, fallbackUsed, stop = AiStore.Cut(overrideStop ?? stopReason, 30), traceId, agentCode,
     });
 }

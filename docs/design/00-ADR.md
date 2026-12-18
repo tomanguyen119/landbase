@@ -715,3 +715,16 @@ tiến độ (03 sự kiện `Milestone.Confirmed` → M12). Khảo sát CSDL: c
   kèm ghi chú: **trợ lý chỉ thuật lại, không kết luận pháp lý / đủ điều kiện**), `gl.trial_balance` (gl.journal.view; chỉ bút toán đã ghi sổ; Confidential).
 - Không công cụ nào ghi; tên đi qua bộ lọc tên cấm (approve/post/confirm/eligib…). Kết quả giới hạn 50–200 dòng.
 **Hệ quả.** Chỉ thêm mã; đảo ngược được.
+
+## ADR-037 – AI lát 4: danh mục tác tử miền và bộ định tuyến rule-first (Phase 3 sprint 30)
+**Bối cảnh.** 09 §6.1 / §9: câu hỏi cần đi tới tác tử đúng miền, mỗi tác tử chỉ thấy công cụ của mình. Chưa có model router (R3) và planner đa tác tử.
+**Quyết định.**
+- `AgentCatalog` (Platform.AI) – 11 tác tử: EXECUTIVE, SALES, CRM, COLLECTION, CUSTOMER_SERVICE, LEGAL, LAND, PROJECT, PROCUREMENT, FINANCE, HANDOVER;
+  mỗi tác tử = mục vai trò trong system prompt + tập công cụ ĐỌC (thêm 5 công cụ chung) + từ điển cụm từ không dấu + tiền tố module của bản ghi đang mở.
+- `AgentRouter`: R1/R2 tất định – điểm = số cụm khớp + 0,3 nếu bản ghi đang mở thuộc module; chọn khi top ≥ 0,75 và chênh ≥ 0,25; ngược lại **trợ lý chung**
+  với mọi công cụ (không gọi mô hình để định tuyến, không đoán; R3/R4 làm sau). Yêu cầu thao tác cấm vẫn bị chặn trước định tuyến.
+- Công cụ ngoài phạm vi tác tử bị từ chối trong mã (không dựa vào prompt). Mọi công cụ vẫn chạy AS_REQUESTER với quyền màn hình.
+- `ai.Message.AgentCode` ghi tác tử đã trả lời; API trả `agent`, `agentName`; web hiện "Trả lời bởi …".
+- Tác tử chỉ ĐỌC; không tác tử nào duyệt, ghi sổ, chuyển tiền, xác nhận pháp lý / bàn giao. HANDOVER chưa có công cụ đọc `hdo.*` riêng.
+**Chưa làm.** Router mô hình FAST (R3), hỏi lại khi mơ hồ (R4), planner DAG / ủy quyền, bộ đánh giá router ≥ 95%, AgentVersion trong CSDL.
+**Hệ quả.** Thêm một cột nullable (baseline chưa phát hành); đảo ngược được.

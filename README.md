@@ -35,8 +35,9 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E8 lát 2 – sprint 26 (ADR-033): M16 tài sản – sổ tài sản (nguyên giá không sửa sau đăng ký, chưa khấu hao – BQ-144/145), điều chuyển vị trí / người giữ / dự án có nhật ký chỉ thêm, thanh lý qua workflow `ASSET_DISPOSAL` (không tự duyệt); web: sổ tài sản, chi tiết | Xong |
 | 3 | E7 lát 2 – sprint 27 (ADR-034): M14 thi công – mốc tiến độ dự án / phân khu, công trường báo cáo kèm biên bản, **người thứ hai xác nhận** (step-up); xác nhận làm đến hạn các đợt thu `MILESTONE` cùng mã của lịch HĐ (hạn = ngày xác nhận, BQ-148), sự kiện `Milestone.Confirmed`; web: mốc tiến độ | Xong |
 | 3 | E6 lát 2 – sprint 28 (ADR-035): M03 đất đai & đầu tư – sổ thửa đất, **xác minh pháp lý bởi người thứ hai** với GCN đính kèm (sửa dữ liệu pháp lý ⇒ xác minh lại), tranh chấp có lý do; phương án đầu tư với số liệu từ báo cáo khả thi (không tự tính, BQ-151) duyệt qua workflow `INVESTMENT_CASE`; web: thửa đất, phương án | Xong |
-
 | 3 | AI lát 3 – sprint 29 (ADR-036): công cụ ĐỌC `pur.order_list`, `bud.budget_comparison`, `ops.milestone_list`, `land.parcel_list` (chỉ thuật lại tình trạng pháp lý do người ghi nhận), `gl.trial_balance` – theo quyền người hỏi | Xong |
+| 3 | AI lát 4 – sprint 30 (ADR-037): 11 tác tử miền (điều hành, kinh doanh, CRM, thu tiền, CSKH, pháp lý, quỹ đất, dự án, mua sắm, tài chính, bàn giao) + **bộ định tuyến rule-first** không tốn token; tác tử chỉ dùng công cụ của mình (chặn trong mã); web hiện tác tử trả lời | Xong |
+
 ## Cấu trúc mã
 ```
 src/BuildingBlocks/LandBase.SharedKernel      lỗi chuẩn, phân trang, đồng hồ (ngày nghiệp vụ giờ VN), làm tròn tiền

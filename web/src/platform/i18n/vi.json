@@ -1777,7 +1777,8 @@
     "status": {
       "BLOCKED_FORBIDDEN_ACTION": "Trợ lý không được phép thực hiện thao tác này",
       "MODEL_REFUSED": "Trợ lý từ chối trả lời"
-    }
+    },
+    "agent": "Trả lời bởi: {{name}}"
   },
   "gl": {
     "accountsTitle": "Hệ thống tài khoản & kỳ kế toán",

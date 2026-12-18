@@ -205,7 +205,8 @@ public sealed class AiTests(SqlFixture db)
             : FakeLlm.ToolUse("tu_1", "rpt__dashboard_kpis", """{"group":"INVENTORY"}""", m.ModelKey));
 
         // aiuser has no rpt.dashboard.view: refused, the model is told which permission is missing.
-        await TenantScenario.Ok(Chat(s.User, "Tồn kho hiện tại thế nào?"), Ok);
+        var general = await TenantScenario.Ok(Chat(s.User, "Cho tôi xem các số liệu hiện tại."), Ok);
+        Assert.Equal("GENERAL", general.Data.GetProperty("agent").GetString());
         var names = Api.Llm.Calls[0].Call.Tools.Select(x => x.Name).ToList();
         foreach (var tool in new[] { "rpt__dashboard_kpis", "col__installment_aging", "cs__ticket_list", "crm__lead_list", "pur__order_list", "bud__budget_comparison", "ops__milestone_list", "land__parcel_list", "gl__trial_balance" }) Assert.Contains(tool, names);
         var denied = Assert.IsType<ToolResultContent>(Api.Llm.Calls[1].Call.Messages[^1].Content[0]);
@@ -223,6 +224,12 @@ public sealed class AiTests(SqlFixture db)
         Api.Llm.Calls.Clear();
         var r = await TenantScenario.Ok(Chat(dash, "Tồn kho hiện tại thế nào?"), Ok);
         Assert.Equal("rpt.dashboard_kpis", r.Data.GetProperty("toolsUsed")[0].GetString());
+        // Routed to the sales agent by lexicon (ADR-037): it only sees its own and the common tools, and its role section.
+        Assert.Equal("SALES", r.Data.GetProperty("agent").GetString());
+        var salesTools = Api.Llm.Calls[0].Call.Tools.Select(x => x.Name).ToList();
+        Assert.Contains("rpt__dashboard_kpis", salesTools);
+        Assert.DoesNotContain("gl__trial_balance", salesTools);
+        Assert.Contains("Trợ lý kinh doanh", Api.Llm.Calls[0].Call.SystemPrompt);
         var result = Assert.IsType<ToolResultContent>(Api.Llm.Calls[1].Call.Messages[^1].Content[0]);
         Assert.False(result.IsError);
         Assert.StartsWith("<du_lieu nguon=\"rpt.dashboard_kpis\" tin_cay=\"TRUSTED\">", result.Content);

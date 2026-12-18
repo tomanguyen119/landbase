@@ -848,6 +848,7 @@ Tin nhắn; nội dung lưu theo DataPolicy.ContentLogging. RLS: tenant.
 | StopReason | nvarchar(30) | ✓ |  |  |
 | GroundingStatus | nvarchar(30) |  | 'NOT_APPLICABLE' | NOT_APPLICABLE · PASSED · FAILED |
 | TraceId | nvarchar(64) | ✓ |  |  |
+| AgentCode | nvarchar(50) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ### `ai.ToolExecution` <sub>log</sub>

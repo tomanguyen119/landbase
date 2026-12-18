@@ -260,7 +260,7 @@ export const modules = [
       { name: 'Message', kind: 'log', desc: 'Tin nhắn; nội dung lưu theo DataPolicy.ContentLogging',
         cols: ['ConversationId id >ai.Conversation', 'Role enum(USER,ASSISTANT)', 'Content text?', 'ContentRedacted bit=0', 'ContextHash bin32?',
                'ModelProfileCode code?', 'Model str100?', 'FallbackUsed bit=0', 'StopReason str30?',
-               "GroundingStatus enum(NOT_APPLICABLE,PASSED,FAILED)='NOT_APPLICABLE'", 'TraceId str64?'],
+               "GroundingStatus enum(NOT_APPLICABLE,PASSED,FAILED)='NOT_APPLICABLE'", 'TraceId str64?', 'AgentCode code?'],
         indexes: [['ConversationId']] },
       { name: 'ToolExecution', kind: 'log', desc: 'Mỗi lần AI gọi công cụ: dưới danh tính người hỏi, kết quả chính sách, băm đầu vào/kết quả',
         cols: ['ConversationId id? >ai.Conversation', 'ToolCode str100', 'OnBehalfOfUserId id >core.AppUser', 'LegalEntityId id?',

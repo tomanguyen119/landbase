@@ -19,6 +19,7 @@ public static class AiServiceCollectionExtensions
         services.AddScoped<ChatService>();
         services.AddScoped<AiToolRegistry>();
         services.AddScoped<AiToolExecutor>();
+        services.AddScoped<AgentRouter>();
         services.AddScoped<IWorkflowDocumentHandler, DataPolicyWorkflowHandler>();
 
         services.AddScoped<IAiTool, MyPendingApprovalsTool>();
