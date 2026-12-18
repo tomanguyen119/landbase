@@ -113,7 +113,8 @@
     "reminders": "Nhắc hạn thanh toán",
     "adminAutomations": "Tự động hoá tin nhắn",
     "search": "Tìm chức năng…",
-    "noMatch": "Không có chức năng phù hợp"
+    "noMatch": "Không có chức năng phù hợp",
+    "reportStudio": "Báo cáo tự thiết kế"
   },
   "project": {
     "list": "Dự án",
@@ -347,7 +348,9 @@
     "HR_EMPLOYEE_EXISTS": "Người dùng đã có hồ sơ nhân viên hoặc mã nhân viên đã tồn tại.",
     "HR_MANAGER_CYCLE": "Quản lý trực tiếp tạo vòng lặp trong chuỗi quản lý.",
     "HR_USER_INVALID": "Phải chọn người dùng nội bộ đang hoạt động.",
-    "WF_NO_APPROVER": "Không có người duyệt hợp lệ cho bước này (cần quyền duyệt trên pháp nhân và khác người trình)."
+    "WF_NO_APPROVER": "Không có người duyệt hợp lệ cho bước này (cần quyền duyệt trên pháp nhân và khác người trình).",
+    "RPT_REPORT_EXISTS": "Bạn đã có báo cáo cùng tên.",
+    "RPT_REPORT_NOT_OWNER": "Chỉ người tạo báo cáo được sửa hoặc xóa báo cáo."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -3008,6 +3011,68 @@
       "TENANT_ADMIN": "Quản trị tenant",
       "DEPARTMENT_HEAD": "Trưởng phòng của người trình",
       "DIRECT_MANAGER": "Quản lý trực tiếp của người trình"
+    }
+  },
+  "reportStudio": {
+    "title": "Báo cáo tự thiết kế",
+    "hint": "Chọn bộ dữ liệu, chiều và chỉ số để xem nhanh. Chỉ thấy dữ liệu trong pháp nhân đang làm việc và các dự án bạn được xem theo quyền của bộ dữ liệu.",
+    "noDataset": "Bạn chưa có quyền xem bộ dữ liệu nào.",
+    "design": "Thiết kế",
+    "dataset": "Bộ dữ liệu",
+    "dimensions": "Chiều (nhóm theo)",
+    "measures": "Chỉ số",
+    "filters": "Điều kiện lọc",
+    "filterColumn": "Cột lọc",
+    "filterOp": "Phép lọc",
+    "filterValue": "Giá trị lọc",
+    "filterValueTo": "Đến",
+    "inHint": "Nhiều giá trị, cách nhau dấu phẩy",
+    "addFilter": "Thêm điều kiện",
+    "remove": "Bỏ",
+    "sort": "Sắp xếp",
+    "sortDefault": "Theo chiều",
+    "sortDir": "Chiều sắp xếp",
+    "asc": "Tăng dần",
+    "desc": "Giảm dần",
+    "limit": "Số dòng tối đa",
+    "preview": "Xem trước",
+    "save": "Lưu báo cáo",
+    "update": "Cập nhật báo cáo",
+    "saved": "Báo cáo đã lưu",
+    "noSaved": "Chưa có báo cáo nào.",
+    "exportCsv": "Xuất CSV",
+    "delete": "Xóa",
+    "confirmDelete": "Xóa báo cáo \"{{name}}\"?",
+    "result": "Kết quả",
+    "noResult": "Chọn chiều / chỉ số rồi bấm Xem trước.",
+    "empty": "Không có dữ liệu.",
+    "rowCount": "{{n}} dòng",
+    "truncated": "đã cắt ở {{n}} dòng – thêm điều kiện lọc hoặc tăng số dòng tối đa (tối đa 5000)",
+    "chart": "Biểu đồ cột",
+    "chartFirst": "Biểu đồ chỉ vẽ {{n}} dòng đầu.",
+    "yes": "Có",
+    "no": "Không",
+    "name": "Tên báo cáo",
+    "description": "Mô tả",
+    "visibilityLabel": "Chia sẻ",
+    "sharedHint": "Chia sẻ: mọi người có quyền của bộ dữ liệu đều xem được, mỗi người thấy số liệu theo phạm vi của mình. Chỉ người tạo sửa hoặc xóa.",
+    "cancel": "Hủy",
+    "agg": {
+      "sum": "Tổng",
+      "avg": "Trung bình",
+      "count": "Số lượng"
+    },
+    "op": {
+      "eq": "bằng",
+      "in": "thuộc",
+      "between": "trong khoảng",
+      "gte": "từ",
+      "lte": "đến",
+      "contains": "chứa"
+    },
+    "visibility": {
+      "PRIVATE": "Riêng tôi",
+      "SHARED": "Chia sẻ"
     }
   }
 }

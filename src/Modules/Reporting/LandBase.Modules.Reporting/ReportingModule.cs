@@ -13,6 +13,10 @@ public static class ReportingModule
     public static IEnumerable<PermissionDefinition> Permissions() =>
     [
         new(ReportingPermissions.DashboardView, Code, "Xem bảng điều hành (mỗi chỉ tiêu cần thêm quyền xem nguồn dữ liệu của nó)"),
+        // M19 Report Studio slice 1 (ADR-073): every dataset also needs the permission of its source.
+        new(ReportingPermissions.ReportView, "M19", "Báo cáo tự thiết kế: chạy truy vấn, xem báo cáo đã lưu / được chia sẻ (mỗi bộ dữ liệu cần thêm quyền nguồn)"),
+        new(ReportingPermissions.ReportManage, "M19", "Báo cáo tự thiết kế: lưu, sửa, xóa báo cáo của mình", HumanOnly: true),
+        new(ReportingPermissions.ReportExport, "M19", "Xuất báo cáo tự thiết kế ra CSV (có ghi nhật ký)", PermissionRisk.Sensitive, HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -24,6 +28,7 @@ public static class ReportingModule
     {
         services.AddScoped<DashboardService>();
         services.AddScoped<CashFlowService>();
+        services.AddScoped<StudioService>();
         services.AddScoped<IAiTool, DashboardKpisTool>();
         return services;
     }

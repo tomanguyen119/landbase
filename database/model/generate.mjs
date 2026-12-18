@@ -85,7 +85,7 @@ const short = (t) => `${t.schema}_${t.name}`;
 const header = (title) => `-- =============================================================================\n-- LANDBASE – ${title}\n-- GENERATED from database/model/landbase.model.mjs – DO NOT EDIT BY HAND\n-- =============================================================================\nSET ANSI_NULLS ON;\nSET QUOTED_IDENTIFIER ON;\nGO\n`;
 
 let sqlSchemas = header('V001 schemas');
-for (const s of ['sec', 'rpt', ...new Set(modules.map((m) => m.schema))]) sqlSchemas += `IF SCHEMA_ID(N'${s}') IS NULL EXEC(N'CREATE SCHEMA [${s}]');\nGO\n`;
+for (const s of new Set(['sec', 'rpt', ...modules.map((m) => m.schema)])) sqlSchemas += `IF SCHEMA_ID(N'${s}') IS NULL EXEC(N'CREATE SCHEMA [${s}]');\nGO\n`;
 
 let sqlTables = header('V002 tables');
 let sqlCons = header('V003 foreign keys, unique keys, indexes');

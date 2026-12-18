@@ -13,5 +13,31 @@ internal static class ReportingEndpoints
         // Expected cash flow (ADR-052): outstanding installments vs purchase commitments not yet received, by month.
         rpt.MapGet("/cash-flow", async (long? projectId, int? months, HttpContext http, CashFlowService svc) =>
             Envelope.Ok(http, await svc.GetAsync(projectId, months, http.RequestAborted)));
+
+        // M19 Report Studio slice 1 (ADR-073): code-defined datasets, whitelisted query, saved reports, CSV export.
+        var studio = rpt.MapGroup("/studio");
+        studio.MapGet("/datasets", (HttpContext http, StudioService svc) => Envelope.Ok(http, svc.Datasets()));
+        studio.MapPost("/query", async (StudioQueryRequest body, HttpContext http, StudioService svc) =>
+            Envelope.Ok(http, await svc.QueryAsync(body, http.RequestAborted)));
+        studio.MapGet("/reports", async (HttpContext http, StudioService svc) => Envelope.Ok(http, await svc.ListAsync(http.RequestAborted)));
+        studio.MapGet("/reports/{id:long}", async (long id, HttpContext http, StudioService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        studio.MapPost("/reports", async (SavedReportRequest body, HttpContext http, StudioService svc) =>
+        {
+            var r = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/rpt/studio/reports/{r.Id}", r);
+        });
+        studio.MapPut("/reports/{id:long}", async (long id, SavedReportRequest body, HttpContext http, StudioService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
+        studio.MapDelete("/reports/{id:long}", async (long id, string? rowVersion, HttpContext http, StudioService svc) =>
+        {
+            await svc.DeleteAsync(id, rowVersion ?? ProjectEndpoints.IfMatch(http), http.RequestAborted);
+            return Envelope.Ok(http, new { id, deleted = true });
+        });
+        studio.MapGet("/reports/{id:long}/export.csv", async (long id, HttpContext http, StudioService svc) =>
+        {
+            var f = await svc.ExportCsvAsync(id, http.RequestAborted);
+            return Results.File(f.Content, "text/csv; charset=utf-8", f.FileName);
+        });
     }
 }
