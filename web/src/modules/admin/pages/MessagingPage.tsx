@@ -43,21 +43,21 @@ Messaging__Zalo__AppId=…   Messaging__Zalo__SecretKey=…   Messaging__Zalo__R
       </Card>
       <Card title={t('msg.test')}>
         <form className="grid max-w-lg gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <label className="text-sm">{t('msg.channelLabel')}
-            <select className={inputCls} value={channel} onChange={(e) => setChannel(e.target.value as 'SMS' | 'ZALO')}>
+          <label className="block text-sm">{t('msg.channelLabel')}
+            <select className={`mt-1 block w-full ${inputCls}`} value={channel} onChange={(e) => setChannel(e.target.value as 'SMS' | 'ZALO')}>
               <option value="SMS">{t('msg.channel.SMS')}</option><option value="ZALO">{t('msg.channel.ZALO')}</option>
             </select>
           </label>
           <Field label={t('msg.phone')} required inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
           {channel === 'SMS' ? (
-            <label className="text-sm">{t('msg.text')}
-              <textarea className={inputCls} required maxLength={612} rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+            <label className="block text-sm">{t('msg.text')}
+              <textarea className={`mt-1 block w-full ${inputCls}`} required maxLength={612} rows={3} value={text} onChange={(e) => setText(e.target.value)} />
             </label>
           ) : (
             <>
               <Field label={t('msg.templateId')} required value={templateId} onChange={(e) => setTemplateId(e.target.value)} />
-              <label className="text-sm">{t('msg.templateData')}
-                <textarea className={inputCls} rows={3} placeholder={'customer_name=Nguyễn Văn A\ndue_date=25/12/2026'} value={data} onChange={(e) => setData(e.target.value)} />
+              <label className="block text-sm">{t('msg.templateData')}
+                <textarea className={`mt-1 block w-full ${inputCls}`} rows={3} placeholder={'customer_name=Nguyễn Văn A\ndue_date=25/12/2026'} value={data} onChange={(e) => setData(e.target.value)} />
               </label>
             </>
           )}
