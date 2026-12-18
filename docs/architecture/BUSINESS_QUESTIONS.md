@@ -111,6 +111,9 @@
 | BQ-123 | Căn đã phân giỏ độc quyền cho đại lý: Sale nội bộ có được bán trực tiếp không, và khi đó đại lý có hưởng hoa hồng không? Hiện: độc quyền chỉ chặn đại lý khác; bán trực tiếp vẫn được. | Lát 1 đại lý | GĐKD | Cao |
 | BQ-124 | Thu hồi phân giỏ khi đại lý đang có giữ chỗ / đặt cọc trên căn đó: giao dịch giữ nguyên hay phải chuyển kênh? Hiện: thu hồi không ảnh hưởng giao dịch đã tạo, chỉ chặn giữ chỗ mới. | Lát 1 đại lý | GĐKD, Pháp chế | Trung bình |
 | BQ-125 | Hợp đồng phân phối hết hạn tự động (job) hay cần thao tác; gia hạn bằng phụ lục (phiên bản) hay HĐ mới? Hiện: hết hạn được kiểm theo ngày khi giữ chỗ; gia hạn = HĐ mới sau khi chấm dứt. | Lát 1 đại lý | GĐKD | Thấp |
+| BQ-126 | "Doanh số" trên bảng điều hành: giá trị HĐ ký trước VAT sau chiết khấu (hiện dùng), hay gồm VAT / theo ngày đặt cọc / ghi nhận doanh thu kế toán? | Giá trị HĐ mua bán chính ký trong kỳ, sau chiết khấu, chưa VAT, không gồm phí bảo trì; không phải doanh thu kế toán | KTT, Ban điều hành | Cao |
+| BQ-127 | "Tiền thực thu" lấy theo ngày tiền về (ReceivedDate) hay ngày hạch toán/xác nhận phiếu thu; có tính phí bảo trì thu hộ không? | Ngày tiền về; tách 2 chỉ số: không gồm và gồm phí bảo trì | KTT | Cao |
+| BQ-128 | Ngưỡng cảnh báo (đỏ/vàng) cho tỷ lệ quá hạn, tồn kho, giữ chỗ → cọc do ai đặt; có cần so sánh cùng kỳ / kế hoạch kinh doanh không? | Chưa hiển thị ngưỡng; chỉ số thực tế, không có kế hoạch | Ban điều hành | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

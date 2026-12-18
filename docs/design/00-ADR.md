@@ -538,3 +538,21 @@ phân phối/phân giỏ nào (`sal.Transaction.AgencyPartnerId`, `crm.*.AgencyP
 job tự chuyển EXPIRED (hiện kiểm theo ngày), M07 Marketing.
 **Hệ quả.** Không đại lý nào giữ được căn ngoài giỏ hay khi HĐ/đối tác chưa duyệt; CSDL chặn sửa điều khoản sau khi trình. Đảo ngược được:
 schema mới, thay đổi M09 chỉ thêm nhánh kênh đại lý (kênh trực tiếp không đổi).
+
+## ADR-025 – M01 bảng điều hành lát 1: schema `rpt` chỉ có view, KPI theo từ điển, ẩn theo quyền nguồn (Phase 3 sprint 18)
+**Bối cảnh.** Ban điều hành cần số liệu tổng hợp của bảng hàng, bán hàng, CRM, thu tiền, bàn giao. Khảo sát CSDL: chưa có schema/bảng báo cáo;
+không cần bảng mới – mọi số đều tính được từ dữ liệu nghiệp vụ hiện có. Module Reporting không được đọc schema của module khác (kiến trúc).
+**Quyết định.**
+- Migration V117 tạo schema `rpt` **chỉ gồm view** (`vw_Property`, `vw_TransactionEvent`, `vw_Contract`, `vw_Installment`, `vw_CollectionReceipt`,
+  `vw_Lead`, `vw_HandoverItem`, `vw_HandoverDefect`): lớp hợp đồng dữ liệu đọc-chỉ giữa module nghiệp vụ và báo cáo; không cột PII (tên, SĐT,
+  CCCD khách không có trong view); `landbase_runtime` chỉ có SELECT trên schema. Không bảng, không ghi, không dữ liệu tổng hợp sẵn.
+- 21 KPI khai báo một chỗ (`DashboardService` – mã, nhóm, định nghĩa, đơn vị, quyền nguồn, view, biểu thức). Mỗi KPI gắn **quyền của module
+  nguồn** (vd. `sal.transaction.view`, `col.schedule.view`): người không có quyền nguồn **không thấy** KPI (ẩn, đếm `hiddenCount`), không hiện 0.
+  Phạm vi dự án của từng quyền nguồn được áp vào truy vấn; tenant + pháp nhân lọc như mọi truy vấn khác.
+- Kỳ mặc định: đầu tháng đến hôm nay (giờ VN); chỉ số "tại thời điểm" (tồn kho, dư nợ) tính tại hôm nay, chỉ số "trong kỳ" theo ngày sự kiện.
+  Tỷ lệ là công thức trên 2 KPI khác, % làm tròn 2 số; mẫu số 0 → không có giá trị.
+- API `GET /api/v1/rpt/dashboard?projectId&from&to`, quyền `rpt.dashboard.view`; web: thẻ KPI theo nhóm trên Trang chủ, có chọn dự án/kỳ.
+- Định nghĩa doanh số, tiền thực thu, ngưỡng cảnh báo là câu hỏi nghiệp vụ (BQ-126..128); số hiện tại theo định nghĩa ghi trên thẻ, không phải
+  số liệu kế toán.
+**Chưa làm.** Báo cáo chi tiết / xuất Excel, so sánh kế hoạch, ngưỡng cảnh báo, biểu đồ xu hướng, ảnh chụp số liệu theo kỳ, AI tóm tắt.
+**Hệ quả.** Không thay đổi dữ liệu hay hành vi module khác; xóa schema `rpt` là đảo ngược hoàn toàn. Đổi cấu trúc bảng nguồn phải sửa view.

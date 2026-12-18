@@ -1548,5 +1548,27 @@
       "CANCELLED": "Đã hủy",
       "REVOKED": "Đã thu hồi"
     }
+  },
+  "rpt": {
+    "title": "Bảng điều hành",
+    "project": "Dự án",
+    "allProjects": "Tất cả dự án được phép xem",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "period": "Kỳ {{from}} → {{to}} · số dư tại {{asOf}} (mặc định từ đầu tháng đến hôm nay)",
+    "none": "Bạn chưa có quyền xem nguồn dữ liệu của chỉ số nào.",
+    "hidden": "{{count}} chỉ số bị ẩn vì bạn không có quyền xem nguồn dữ liệu.",
+    "group": {
+      "INVENTORY": "Bảng hàng",
+      "SALES": "Bán hàng & hợp đồng",
+      "CRM": "Khách hàng tiềm năng",
+      "COLLECTION": "Thu tiền & công nợ",
+      "HANDOVER": "Bàn giao"
+    },
+    "time": {
+      "AS_OF": "Tại thời điểm",
+      "PERIOD": "Trong kỳ",
+      "FORMULA": "Tỷ lệ trong kỳ"
+    }
   }
 }

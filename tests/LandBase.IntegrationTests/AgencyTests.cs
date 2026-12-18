@@ -94,6 +94,23 @@ public sealed partial class SalesTests
             reason = "Vi phạm quy chế bán hàng" }), Ok);
         Assert.Equal("AGY_PARTNER_NOT_ACTIVE", (await sales.Post("/api/v1/sal/holds", agencyHold with { propertyId = p2 })).ErrorCode);
 
+        // ------------------------------------------------------------------ Sprint 18 (ADR-025): the dashboard counts what happened, per permission
+        var viewerRole = await RoleAsync(t, "DASHBOARD_INV", "rpt.dashboard.view", "prop.property.view", "prj.project.view");
+        var viewer = await UserWithRoleAsync(t, "dashinv", viewerRole);
+        var dash = await TenantScenario.Ok(viewer.Get($"/api/v1/rpt/dashboard?projectId={project}"), Ok);
+        var kpis = dash.Data.GetProperty("kpis").EnumerateArray().ToDictionary(x => x.GetProperty("code").GetString()!, x => x.GetProperty("value").GetDecimal());
+        Assert.Equal((3m, 2m, 1m, 0m), (kpis["INV_UNITS_TOTAL"], kpis["INV_UNITS_IN_PROCESS"], kpis["INV_UNITS_AVAILABLE"], kpis["INV_UNITS_SOLD"]));
+        Assert.DoesNotContain("SAL_HOLDS_CREATED", kpis.Keys);   // no sal.transaction.view: hidden, not zero
+        Assert.True(dash.Data.GetProperty("hiddenCount").GetInt32() > 0);
+        var execRole = await RoleAsync(t, "DASHBOARD_ALL", "rpt.dashboard.view", "prop.property.view", "prj.project.view", "sal.transaction.view",
+            "ctr.contract.view", "crm.lead.view", "pay.receipt.view", "col.schedule.view", "hdo.plan.view", "hdo.defect.view");
+        var exec = await UserWithRoleAsync(t, "dashall", execRole);
+        var full = await TenantScenario.Ok(exec.Get($"/api/v1/rpt/dashboard?projectId={project}"), Ok);
+        var all = full.Data.GetProperty("kpis").EnumerateArray().ToDictionary(x => x.GetProperty("code").GetString()!, x => x.GetProperty("value"));
+        Assert.Equal(2m, all["SAL_HOLDS_CREATED"].GetDecimal());
+        Assert.Equal("FORBIDDEN", (await sales.Get("/api/v1/rpt/dashboard")).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await viewer.Get("/api/v1/rpt/dashboard?from=2026-12-10&to=2026-12-01")).ErrorCode);
+
         // ------------------------------------------------------------------ guards below the application
         await using var rt = new SqlConnection(db.RuntimeConnectionString);
         await rt.OpenAsync();
