@@ -1,4 +1,5 @@
 using LandBase.Modules.Agency;
+using LandBase.Modules.Agency.Commission;
 
 namespace LandBase.Api;
 
@@ -46,6 +47,51 @@ internal static class AgencyEndpoints
                 Envelope.Ok(http, await act(svc, id, body, http.RequestAborted)));
         agy.MapPost("/contracts/{id:long}/allocations", async (long id, AllocationRequest body, HttpContext http, DistributionService svc) =>
             Envelope.Ok(http, await svc.AllocateAsync(id, body, http.RequestAborted)));
+        // ADR-076: configurable commission – policies (versioned, approved), simulator, lines, recalculation, statements.
+        var cm = agy.MapGroup("/commission");
+        cm.MapGet("/policies", async (string? status, HttpContext http, CommissionPolicyService s) => Envelope.Ok(http, await s.ListAsync(status, http.RequestAborted)));
+        cm.MapGet("/policies/{id:long}", async (long id, HttpContext http, CommissionPolicyService s) => Envelope.Ok(http, await s.GetAsync(id, http.RequestAborted)));
+        cm.MapPost("/policies", async (CommissionPolicyRequest body, HttpContext http, CommissionPolicyService s) =>
+        {
+            var r = await s.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/agy/commission/policies/{r.Id}", r);
+        }).RequireIdempotencyKey();
+        cm.MapPut("/policies/{id:long}", async (long id, CommissionPolicyRequest body, HttpContext http, CommissionPolicyService s) =>
+            Envelope.Ok(http, await s.UpdateAsync(id, body, http.RequestAborted)));
+        cm.MapPost("/policies/{id:long}/versions", async (long id, HttpContext http, CommissionPolicyService s) =>
+        {
+            var r = await s.NewVersionAsync(id, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/agy/commission/policies/{r.Id}", r);
+        }).RequireIdempotencyKey();
+        cm.MapPost("/policies/{id:long}/submit", async (long id, CommissionPolicyActionRequest body, HttpContext http, CommissionPolicyService s) =>
+            Envelope.Ok(http, await s.SubmitAsync(id, body, http.RequestAborted)));
+        cm.MapPost("/policies/{id:long}/retire", async (long id, CommissionPolicyActionRequest body, HttpContext http, CommissionPolicyService s) =>
+            Envelope.Ok(http, await s.RetireAsync(id, body, http.RequestAborted)));
+        cm.MapPost("/policies/{id:long}/simulate", async (long id, SimulationRequest body, HttpContext http, CommissionPolicyService s) =>
+            Envelope.Ok(http, await s.SimulateAsync(id, body, http.RequestAborted)));
+        cm.MapGet("/lines", async (long? partnerId, long? transactionId, string? status, string? lineType, long? statementId, DateOnly? from, DateOnly? to,
+                int? page, int? pageSize, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.LinesAsync(partnerId, transactionId, status, lineType, statementId, from, to, page ?? 1, pageSize ?? 100, http.RequestAborted)));
+        cm.MapPost("/recalculate", async (RecalcRequest body, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.RecalculateAsync(body, http.RequestAborted)));
+        cm.MapGet("/statements", async (long? partnerId, string? status, int? page, int? pageSize, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.ListAsync(partnerId, status, page ?? 1, pageSize ?? 50, http.RequestAborted)));
+        cm.MapGet("/statements/{id:long}", async (long id, HttpContext http, CommissionStatementService s) => Envelope.Ok(http, await s.GetAsync(id, http.RequestAborted)));
+        cm.MapPost("/statements", async (StatementGenerateRequest body, HttpContext http, CommissionStatementService s) =>
+        {
+            var r = await s.GenerateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/agy/commission/statements/{r.Id}", r);
+        }).RequireIdempotencyKey();
+        cm.MapPost("/statements/{id:long}/adjustments", async (long id, StatementAdjustRequest body, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.AdjustAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
+        cm.MapPost("/statements/{id:long}/adjustments/{lineId:long}/remove", async (long id, long lineId, StatementActionRequest body, HttpContext http,
+            CommissionStatementService s) => Envelope.Ok(http, await s.RemoveAdjustmentAsync(id, lineId, body, http.RequestAborted)));
+        cm.MapPost("/statements/{id:long}/submit", async (long id, StatementActionRequest body, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.SubmitAsync(id, body, http.RequestAborted)));
+        cm.MapPost("/statements/{id:long}/cancel", async (long id, StatementActionRequest body, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.CancelAsync(id, body, http.RequestAborted)));
+        cm.MapPost("/statements/{id:long}/mark-paid", async (long id, StatementPaidRequest body, HttpContext http, CommissionStatementService s) =>
+            Envelope.Ok(http, await s.MarkPaidAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
         agy.MapPost("/allocations/{id:long}/revoke", async (long id, RevokeRequest body, HttpContext http, DistributionService svc) =>
             Envelope.Ok(http, await svc.RevokeAsync(id, body, http.RequestAborted)));
     }

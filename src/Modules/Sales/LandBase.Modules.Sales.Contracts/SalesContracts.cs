@@ -160,3 +160,21 @@ public interface ISalesContracting
     /// dimension does not change. Throws SAL_TRANSACTION_STALE when the deal is not CONTRACT_SIGNED.</summary>
     Task MarkHandedOverAsync(long transactionId, long handoverItemId, DateTime handedOverAt, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Facts of one AGENCY-channel deal for the agency commission engine (M10, ADR-076): price components of the accepted quotation (the contract copies
+/// them unchanged) and the first time the deal reached each milestone (from the transaction status history). Ids and amounts only, no customer data.
+/// </summary>
+/// <param name="PriceFixedAt">When the customer accepted the quotation (the price of the deal is fixed); null = no accepted quotation yet.</param>
+/// <param name="ClosedAt">When the deal ended (CANCELLED, TERMINATED, SWAPPED_OUT, EXPIRED, RELEASED).</param>
+public sealed record AgencyDealFacts(long TransactionId, string TransactionNo, long LegalEntityId, long ProjectId, long SubdivisionId, long PropertyId,
+    long AgencyPartnerId, string Status, bool IsActive, long? SwappedFromTransactionId, DateTime? PriceFixedAt, decimal? ListPriceExVat,
+    decimal? DiscountTotal, decimal? NetPriceExVat, decimal? LandValueDeductible, decimal? VatAmount, decimal? MaintenanceFee, decimal? TotalPrice,
+    DateTime? DepositPaidAt, DateTime? ContractSignedAt, DateTime? HandedOverAt, DateTime? ClosedAt);
+
+/// <summary>Read side of M09 for the agency commission engine (no permission check: M10 checks its own; row-level security applies).</summary>
+public interface IAgencySalesFeed
+{
+    /// <summary>Every AGENCY-channel transaction (of one partner when given) that ever had an accepted quotation.</summary>
+    Task<IReadOnlyList<AgencyDealFacts>> AgencyDealsAsync(long? partnerId, CancellationToken ct = default);
+}

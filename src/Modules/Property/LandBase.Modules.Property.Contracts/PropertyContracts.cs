@@ -111,6 +111,12 @@ public sealed record PropertyStatusChanged(long TenantId, long? LegalEntityId, l
 public sealed record PropertySaleInfo(long Id, long LegalEntityId, long ProjectId, long SubdivisionId, string PropertyCode, string SalesStatus,
     int StatusVersion, bool ForeignBuyerEligible, long? ActiveTransactionId);
 
+/// <summary>Property type codes (prop.PropertyType.TypeCode) of properties, for the agency commission scope and overrides (ADR-076). No permission check.</summary>
+public interface IPropertyTypeDirectory
+{
+    Task<IReadOnlyDictionary<long, string>> TypeCodesAsync(IReadOnlyCollection<long> propertyIds, CancellationToken ct = default);
+}
+
 /// <summary>Read side of properties for other modules (no permission check: the caller checks its own permission and project scope).</summary>
 public interface IPropertySalesDirectory
 {

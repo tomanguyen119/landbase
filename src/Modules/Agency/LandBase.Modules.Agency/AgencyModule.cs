@@ -1,4 +1,6 @@
+using LandBase.Modules.Agency.Commission;
 using LandBase.Modules.Agency.Contracts;
+using LandBase.Platform.Data;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,12 +22,22 @@ public static class AgencyModule
         new(AgencyPermissions.ContractApprove, Code, "Duyệt (workflow), tạm ngưng, tiếp tục, chấm dứt hợp đồng phân phối", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
         new(AgencyPermissions.AllocationManage, Code, "Phân giỏ căn / phân khu cho hợp đồng phân phối, thu hồi phân giỏ", PermissionRisk.Sensitive),
+        new(AgencyPermissions.CommissionView, Code, "Xem chính sách, dòng và bảng kê hoa hồng đại lý"),
+        new(AgencyPermissions.CommissionPolicyManage, Code, "Lập chính sách hoa hồng đại lý (nháp, phiên bản mới), thử chính sách, trình duyệt", PermissionRisk.Sensitive),
+        new(AgencyPermissions.CommissionPolicyApprove, Code, "Duyệt / ngừng áp dụng chính sách hoa hồng đại lý (không phải người lập)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
+        new(AgencyPermissions.CommissionStatementManage, Code, "Tính lại hoa hồng, lập / điều chỉnh / trình / hủy bảng kê, ghi đã chi (ngoài hệ thống)",
+            PermissionRisk.Sensitive),
+        new(AgencyPermissions.CommissionStatementApprove, Code, "Duyệt bảng kê hoa hồng đại lý (không phải người lập / trình)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
         registry.AddWorkflowDocumentType(ContractWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(CommissionPolicyWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(CommissionStatementWorkflowHandler.Registration);
     }
 
     public static IServiceCollection AddAgencyModule(this IServiceCollection services)
@@ -35,6 +47,25 @@ public static class AgencyModule
         services.AddScoped<AgencyPortal>();
         services.AddScoped<IAgencyDirectory, AgencyDirectory>();
         services.AddScoped<IWorkflowDocumentHandler, ContractWorkflowHandler>();
+        services.AddScoped<AgencyDealSource>();
+        services.AddScoped<IAgencyDealSource>(sp => sp.GetRequiredService<AgencyDealSource>());
+        services.AddScoped<CommissionEngine>();
+        services.AddScoped<CommissionPolicyService>();
+        services.AddScoped<CommissionStatementService>();
+        services.AddScoped<AgencyCommissionPortal>();
+        services.AddScoped<IWorkflowDocumentHandler, CommissionPolicyWorkflowHandler>();
+        services.AddScoped<IWorkflowDocumentHandler, CommissionStatementWorkflowHandler>();
+        return services;
+    }
+
+    /// <summary>Worker only: hourly commission recalculation (needs AddSalesJobs, AddPropertyJobs and AddCollectionJobs for the read sides).</summary>
+    public static IServiceCollection AddAgencyJobs(this IServiceCollection services)
+    {
+        services.AddScoped<AgencyDealSource>();
+        services.AddScoped<IAgencyDealSource>(sp => sp.GetRequiredService<AgencyDealSource>());
+        services.AddScoped<CommissionEngine>();
+        services.AddScheduledJob<CommissionRecalcJob>(CommissionRecalcJob.JobId, "7 * * * *",
+            "Tính lại hoa hồng đại lý theo chính sách đã duyệt (mỗi giờ; lũy đẳng; không chi tiền, không ghi sổ)");
         return services;
     }
 }

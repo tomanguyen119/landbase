@@ -20,4 +20,15 @@ public sealed class CollectionQuery(IDbSession db) : RepositoryBase(db), ICollec
             """, new { s.Id })).ToList();
         return new CollectionScheduleInfo(s.Id, s.ScheduleNo, s.ScheduleKind, s.Status, lines);
     }
+
+    public async Task<IReadOnlyList<CollectedMoney>> PrincipalCollectionsAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default)
+    {
+        if (transactionIds.Count == 0) return [];
+        return (await QueryAsync<CollectedMoney>("""
+            SELECT a.TransactionId, a.AllocatedAt AS At, a.Amount
+            FROM col.InstallmentAllocation a JOIN col.Installment i ON i.Id = a.InstallmentId
+            WHERE a.TransactionId IN @ids AND a.IsDeleted = 0 AND i.Component IN ('DEPOSIT', 'PRINCIPAL')
+            ORDER BY a.AllocatedAt, a.Id;
+            """, new { ids = transactionIds.Distinct().ToArray() })).ToList();
+    }
 }

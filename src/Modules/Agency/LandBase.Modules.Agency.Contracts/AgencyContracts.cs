@@ -15,6 +15,18 @@ public static class AgencyPermissions
     public const string ContractApprove = "agy.contract.approve";
     /// <summary>Allocate units / subdivisions to a distribution contract and revoke allocations.</summary>
     public const string AllocationManage = "agy.allocation.manage";
+
+    // Commission (ADR-076)
+    /// <summary>Draft commission policies (rule builder), new versions, submit for approval, run the simulator.</summary>
+    public const string CommissionPolicyManage = "agy.commission.policy.manage";
+    /// <summary>Approve (workflow AGENCY_COMMISSION_POLICY) and retire commission policies – a person other than the author, never AI.</summary>
+    public const string CommissionPolicyApprove = "agy.commission.policy.approve";
+    /// <summary>See commission policies, lines and statements.</summary>
+    public const string CommissionView = "agy.commission.view";
+    /// <summary>Recalculate, generate statements, manual adjustments with a reason, submit, cancel, record the payment made outside the system.</summary>
+    public const string CommissionStatementManage = "agy.commission.statement.manage";
+    /// <summary>Approve a commission statement (workflow AGENCY_COMMISSION_STATEMENT) – a person other than its author / submitter, never AI.</summary>
+    public const string CommissionStatementApprove = "agy.commission.statement.approve";
 }
 
 /// <summary>Whether an agency may sell a unit today: partner and contract ACTIVE and in force, the unit allocated to the contract.</summary>

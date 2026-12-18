@@ -60,6 +60,8 @@ public static class CollectionModule
     {
         services.AddScheduledJob<InstallmentStatusJob>(InstallmentStatusJob.JobId, "15 17 * * *",
             "Trạng thái đợt thanh toán theo ngày (00:15 giờ VN): chưa đến hạn → đến hạn → quá hạn (03 §3.8)");
+        // Read side used by the agency commission job (ADR-076); IDbSession only.
+        services.AddScoped<ICollectionQuery, CollectionQuery>();
         return services;
     }
 }

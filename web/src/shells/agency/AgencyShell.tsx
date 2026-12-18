@@ -16,6 +16,7 @@ export function AgencyShell() {
         <nav aria-label={t('shell.menu')} className="flex gap-1">
           <NavLink to="/agency" end className={link}>{t('agencyPortal.home')}</NavLink>
           <NavLink to="/agency/deals" className={link}>{t('agencyPortal.deals')}</NavLink>
+          <NavLink to="/agency/commission" className={link}>{t('agencyPortal.commission')}</NavLink>
           <NavLink to="/agency/security" className={link}>{t('auth.security')}</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2 text-sm">

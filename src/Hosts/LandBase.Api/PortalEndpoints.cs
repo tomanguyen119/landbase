@@ -63,6 +63,17 @@ internal static class PortalEndpoints
         a.MapGet("/contracts", async (HttpContext http, AgencyPortal s) => Envelope.Ok(http, await s.ContractsAsync(http.RequestAborted)));
         a.MapGet("/units", async (HttpContext http, AgencyPortal s) => Envelope.Ok(http, await s.UnitsAsync(http.RequestAborted)));
         a.MapGet("/transactions", async (HttpContext http, AgencyPortalSales s) => Envelope.Ok(http, await s.TransactionsAsync(http.RequestAborted)));
+        // ADR-076: own commission lines and submitted statements; confirm or dispute.
+        a.MapGet("/commission/lines", async (HttpContext http, LandBase.Modules.Agency.Commission.AgencyCommissionPortal s) =>
+            Envelope.Ok(http, await s.LinesAsync(http.RequestAborted)));
+        a.MapGet("/commission/statements", async (HttpContext http, LandBase.Modules.Agency.Commission.AgencyCommissionPortal s) =>
+            Envelope.Ok(http, await s.StatementsAsync(http.RequestAborted)));
+        a.MapGet("/commission/statements/{id:long}", async (long id, HttpContext http, LandBase.Modules.Agency.Commission.AgencyCommissionPortal s) =>
+            Envelope.Ok(http, await s.StatementAsync(id, http.RequestAborted)));
+        a.MapPost("/commission/statements/{id:long}/confirm", async (long id, LandBase.Modules.Agency.Commission.AgencyResponseRequest body, HttpContext http,
+            LandBase.Modules.Agency.Commission.AgencyCommissionPortal s) => Envelope.Ok(http, await s.ConfirmAsync(id, body, http.RequestAborted)));
+        a.MapPost("/commission/statements/{id:long}/dispute", async (long id, LandBase.Modules.Agency.Commission.AgencyResponseRequest body, HttpContext http,
+            LandBase.Modules.Agency.Commission.AgencyCommissionPortal s) => Envelope.Ok(http, await s.DisputeAsync(id, body, http.RequestAborted)));
 
         // Vendor portal (ADR-046): VENDOR users only, filtered by the supplier on the account.
         var v = app.MapGroup("/api/v1/vendor/me");

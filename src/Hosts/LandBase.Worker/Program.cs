@@ -1,4 +1,5 @@
 using Dapper;
+using LandBase.Modules.Agency;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Modules.Collection;
@@ -36,6 +37,7 @@ builder.Services.AddProjectDirectory();
 builder.Services.AddPropertyJobs();
 builder.Services.AddSalesJobs();
 builder.Services.AddCollectionJobs();
+builder.Services.AddAgencyJobs();
 if (runOnce is null)
     builder.Services.AddLandBaseJobServer(dbOptions.ConnectionString, builder.Configuration.GetValue("Jobs:WorkerCount", 4));
 else

@@ -48,6 +48,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/transactions', label: 'nav.transactions', icon: Handshake, perms: ['sal.transaction.view'], keywords: 'giao dich bao gia dat coc' },
       { to: '/app/campaigns', label: 'nav.campaigns', icon: Megaphone, perms: ['mkt.campaign.view'], keywords: 'marketing chien dich quang cao chi phi lead cpl' },
       { to: '/app/agency', label: 'nav.agency', icon: Handshake, perms: ['agy.partner.view', 'agy.contract.view'], keywords: 'dai ly phan phoi f1 hop dong phan gio' },
+      { to: '/app/agency-commission', label: 'nav.commission', icon: BadgePercent, perms: ['agy.commission.view'], keywords: 'hoa hong dai ly bang ke chinh sach thuong' },
     ],
   },
   {
