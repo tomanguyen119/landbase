@@ -6,6 +6,8 @@ import { applyTokens } from '../design-system/tokens';
 import { isHttpError } from '../platform/http/errors';
 import '../platform/i18n';
 import { syncThemeClass, useTheme } from '../platform/theme';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/sora';
 import './index.css';
 import { router } from './router';
 
