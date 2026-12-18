@@ -71,6 +71,7 @@ export const router = createBrowserRouter([
           { path: 'bud/budgets/:id', lazy: async () => ({ Component: (await import('../modules/budget/pages/BudgetDetailPage')).BudgetDetailPage }) },
           { path: 'ast/assets', lazy: async () => ({ Component: (await import('../modules/asset/pages/AssetsPage')).AssetsPage }) },
           { path: 'ast/assets/:id', lazy: async () => ({ Component: (await import('../modules/asset/pages/AssetDetailPage')).AssetDetailPage }) },
+          { path: 'ast/depreciation', lazy: async () => ({ Component: (await import('../modules/asset/pages/DepreciationPage')).DepreciationPage }) },
           { path: 'ops/milestones', lazy: async () => ({ Component: (await import('../modules/construction/pages/MilestonesPage')).MilestonesPage }) },
           { path: 'land/parcels', lazy: async () => ({ Component: (await import('../modules/land/pages/ParcelsPage')).ParcelsPage }) },
           { path: 'ivm/cases', lazy: async () => ({ Component: (await import('../modules/land/pages/CasesPage')).CasesPage }) },

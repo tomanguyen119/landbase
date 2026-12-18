@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 127 bảng · 696 khóa ngoại · 479 unique/index · 555 CHECK · 120 bảng có RLS
+**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 563 CHECK · 122 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2847,6 +2847,9 @@ Tài sản của pháp nhân. Nguyên giá ghi khi đăng ký, không sửa (BQ-
 | DisposalRequestedBy | bigint | ✓ |  | → `core.AppUser` |
 | DisposedBy | bigint | ✓ |  | → `core.AppUser` |
 | DisposedAt | datetime2(3) | ✓ |  |  |
+| UsefulLifeMonths | smallint | ✓ |  |  |
+| DepreciationStartDate | date | ✓ |  |  |
+| ResidualValue | decimal(19,4) |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2856,7 +2859,60 @@ Tài sản của pháp nhân. Nguyên giá ghi khi đăng ký, không sửa (BQ-
 
 **Unique:** (TenantId, LegalEntityId, AssetCode)
 
-**Check:** `AcquisitionCost >= 0`; `DisposalValue IS NULL OR DisposalValue >= 0`; `Status = 'ACTIVE' OR (DisposalReason IS NOT NULL AND DisposalRequestedBy IS NOT NULL)`; `Status <> 'DISPOSED' OR (DisposedBy IS NOT NULL AND DisposedAt IS NOT NULL)`
+**Check:** `AcquisitionCost >= 0`; `DisposalValue IS NULL OR DisposalValue >= 0`; `Status = 'ACTIVE' OR (DisposalReason IS NOT NULL AND DisposalRequestedBy IS NOT NULL)`; `Status <> 'DISPOSED' OR (DisposedBy IS NOT NULL AND DisposedAt IS NOT NULL)`; `UsefulLifeMonths IS NULL OR UsefulLifeMonths BETWEEN 1 AND 1200`; `ResidualValue >= 0 AND ResidualValue <= AcquisitionCost`; `(UsefulLifeMonths IS NULL AND DepreciationStartDate IS NULL) OR (UsefulLifeMonths IS NOT NULL AND DepreciationStartDate IS NOT NULL)`
+
+### `ast.DepreciationRun` <sub>biz</sub>
+Kỳ khấu hao tháng của pháp nhân (đường thẳng, ADR-042): người lập tính nháp (tính lại được), người thứ hai xác nhận. Dòng của kỳ đã xác nhận là nguồn hạch toán tự động DEPRECIATION. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| RunNo | nvarchar(50) |  |  |  |
+| PeriodCode | nvarchar(50) |  |  |  |
+| PeriodEndDate | date |  |  |  |
+| TotalAmount | decimal(19,4) |  | 0 |  |
+| AssetCount | int |  | 0 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · CONFIRMED · CANCELLED |
+| ConfirmedBy | bigint | ✓ |  | → `core.AppUser` |
+| ConfirmedAt | datetime2(3) | ✓ |  |  |
+| CancelReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, RunNo); (TenantId, LegalEntityId, PeriodCode) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
+
+**Check:** `Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`
+
+### `ast.DepreciationLine` <sub>line</sub>
+Khấu hao một tài sản trong kỳ: số tiền, lũy kế trước / sau (chỉ tính từ kỳ đã xác nhận). Chỉ đổi khi kỳ còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| RunId | bigint |  |  | → `ast.DepreciationRun` |
+| AssetId | bigint |  |  | → `ast.Asset` |
+| Category | nvarchar(50) |  |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| MonthIndex | smallint |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| AccumulatedBefore | decimal(19,4) |  |  |  |
+| AccumulatedAfter | decimal(19,4) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (RunId, AssetId)
+
+**Check:** `Amount > 0`; `AccumulatedAfter = AccumulatedBefore + Amount`
 
 ### `ast.AssetMovement` <sub>line</sub>
 Nhật ký tài sản: đăng ký, giao / điều chuyển (vị trí, người giữ, dự án), đề nghị – duyệt – từ chối thanh lý. Chỉ thêm, không sửa. RLS: tenant.

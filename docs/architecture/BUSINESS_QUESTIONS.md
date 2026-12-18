@@ -139,6 +139,7 @@
 | BQ-151 | Phương án đầu tư: hệ thống có tự tính tổng mức đầu tư / dòng tiền / IRR / NPV theo mẫu chuẩn không, suất chiết khấu nào? | Không – số liệu nhập từ báo cáo khả thi | Ban đầu tư / Tài chính | Trung bình |
 | BQ-152 | Có chặn trình / duyệt phương án khi thửa đất còn chưa xác minh hoặc đang tranh chấp không? Hạn mức duyệt theo tổng mức đầu tư (HĐQT / ĐHĐCĐ theo điều lệ)? | Không chặn, hiển thị tình trạng; ngưỡng duyệt cấu hình bằng bước workflow | Pháp chế / HĐQT | Cao |
 | BQ-153 | Ngân sách theo mã chi phí: khi đơn mua dùng mã không có trong ngân sách đã duyệt hoặc vượt số còn lại của mã – chặn phát hành, yêu cầu duyệt bổ sung, hay chỉ cảnh báo? | Chỉ cảnh báo (ADR-040) | Ban dự án, KTT | Trung bình |
+| BQ-154 | Khấu hao: tháng bắt đầu tính đủ tháng hay theo số ngày sử dụng; có dùng phương pháp số dư giảm dần / sản lượng cho nhóm nào; khung thời gian theo TT45 có kiểm tra không? | Đường thẳng, đủ tháng từ tháng bắt đầu; số tháng do kế toán nhập (ADR-042) | KTT | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

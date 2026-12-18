@@ -4,7 +4,7 @@ import { useParams } from 'react-router';
 import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { assetActions, parseVnd, useAsset, useDisposal, useProjectOptions, useTransfer } from '../api';
+import { assetActions, parseVnd, useAsset, useAssetDepreciation, useDisposal, useProjectOptions, useSetupDepreciation, useTransfer } from '../api';
 import { AstStatus, inputCls } from './shared';
 
 /** One asset: data, movement log, transfer (location / custodian / project), disposal request through workflow. */
@@ -18,6 +18,10 @@ export function AssetDetailPage() {
   const disposal = useDisposal();
   const [tf, setTf] = useState({ location: '', projectId: '', custodianUserId: '', note: '' });
   const [d, setD] = useState({ reason: '', value: '' });
+  const dep = useAssetDepreciation(id);
+  const setup = useSetupDepreciation();
+  const canDep = useCan('ast.depreciation.prepare');
+  const [ds, setDs] = useState({ life: '', start: '', residual: '' });
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const a = q.data;
@@ -80,6 +84,29 @@ export function AssetDetailPage() {
           </form>
         </Card>
       )}
+      <Card title={t('ast.depreciation')} className="mt-4">
+        {setup.isError && <div className="mb-2"><ErrorState error={setup.error} /></div>}
+        {dep.data && (
+          <dl className="grid gap-2 text-sm sm:grid-cols-4">
+            <div><dt className="text-ink-muted">{t('ast.usefulLife')}</dt><dd>{dep.data.usefulLifeMonths ? t('ast.months', { n: dep.data.usefulLifeMonths }) : t('ast.notSet')}</dd></div>
+            <div><dt className="text-ink-muted">{t('ast.monthly')}</dt><dd className="tabular-nums">{formatVnd(dep.data.monthlyAmount)}</dd></div>
+            <div><dt className="text-ink-muted">{t('ast.accumulated')}</dt><dd className="tabular-nums">{formatVnd(dep.data.accumulated)}</dd></div>
+            <div><dt className="text-ink-muted">{t('ast.netBookValue')}</dt><dd className="tabular-nums">{formatVnd(dep.data.netBookValue)}</dd></div>
+          </dl>
+        )}
+        {canDep && dep.data && !dep.data.setupLocked && a.status !== 'DISPOSED' && (
+          <form className="mt-3 flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => {
+            e.preventDefault();
+            setup.mutate({ id: a.id, rowVersion: a.rowVersion, usefulLifeMonths: Number(ds.life), depreciationStartDate: ds.start, residualValue: parseVnd(ds.residual) || 0 });
+          }}>
+            <label>{t('ast.usefulLife')}<input className={`${inputCls} ml-1 w-20`} inputMode="numeric" value={ds.life} onChange={(e) => setDs({ ...ds, life: e.target.value })} /></label>
+            <label>{t('ast.depStart')}<input type="date" className={`${inputCls} ml-1`} value={ds.start} onChange={(e) => setDs({ ...ds, start: e.target.value })} /></label>
+            <label>{t('ast.residual')}<input className={`${inputCls} ml-1 w-32`} inputMode="numeric" value={ds.residual} onChange={(e) => setDs({ ...ds, residual: e.target.value })} /></label>
+            <Button type="submit" loading={setup.isPending} disabled={!ds.life || !ds.start}>{t('ast.saveDep')}</Button>
+          </form>
+        )}
+        {dep.data?.setupLocked && <p className="mt-2 text-xs text-ink-muted">{t('ast.depLocked')}</p>}
+      </Card>
       <Card title={t('ast.movements')} className="mt-4">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-ink-muted"><th>{t('ast.movedOn')}</th><th>{t('ast.movementType')}</th><th>{t('ast.location')}</th><th>{t('ast.project')}</th>

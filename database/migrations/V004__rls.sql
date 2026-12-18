@@ -405,6 +405,12 @@ CREATE SECURITY POLICY sec.[rls_ast]
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ast].[Asset],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ast].[Asset] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ast].[Asset] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ast].[DepreciationRun],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ast].[DepreciationRun] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ast].[DepreciationRun] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ast].[DepreciationLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ast].[DepreciationLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ast].[DepreciationLine] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ast].[AssetMovement],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ast].[AssetMovement] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ast].[AssetMovement] AFTER UPDATE

@@ -79,7 +79,8 @@
     "parcels": "Sổ thửa đất",
     "investmentCases": "Phương án đầu tư",
     "landGroup": "Đất đai & đầu tư",
-    "autoPosting": "Hạch toán tự động"
+    "autoPosting": "Hạch toán tự động",
+    "depreciation": "Khấu hao"
   },
   "project": {
     "list": "Dự án",
@@ -2064,11 +2065,43 @@
       "DISPOSAL_REJECT": "Không thanh lý / rút",
       "DISPOSE": "Đã thanh lý"
     },
-    "status": {
-      "ACTIVE": "Đang sử dụng",
-      "PENDING_DISPOSAL": "Chờ duyệt thanh lý",
-      "DISPOSED": "Đã thanh lý"
-    }
+    "status": "Trạng thái",
+    "depTitle": "Khấu hao tài sản",
+    "depHint": "Đường thẳng theo tháng: (nguyên giá − giá trị thu hồi) / số tháng sử dụng, tháng đầu tính đủ tháng. Người lập tính kỳ nháp, người thứ hai xác nhận; kỳ đã xác nhận được lập bút toán nháp qua quy tắc định khoản.",
+    "prepareRun": "Tính khấu hao tháng",
+    "periodCode": "Tháng",
+    "calculate": "Tính / tính lại",
+    "runs": "Các kỳ khấu hao",
+    "noRuns": "Chưa có kỳ khấu hao.",
+    "runNo": "Số kỳ",
+    "assetCount": "Số tài sản",
+    "amount": "Số khấu hao",
+    "run": "Kỳ khấu hao",
+    "monthIndex": "Tháng thứ",
+    "accumulatedAfter": "Lũy kế sau",
+    "asset": "Tài sản",
+    "runStatus": {
+      "DRAFT": "Nháp",
+      "CONFIRMED": "Đã xác nhận",
+      "CANCELLED": "Đã hủy"
+    },
+    "runAct": {
+      "recalculate": "Tính lại",
+      "confirm": "Xác nhận",
+      "cancel": "Hủy"
+    },
+    "toJournal": "Lập bút toán khấu hao (Hạch toán tự động)",
+    "depreciation": "Khấu hao",
+    "usefulLife": "Số tháng sử dụng",
+    "months": "{{n}} tháng",
+    "notSet": "Chưa khai báo",
+    "monthly": "Khấu hao / tháng",
+    "accumulated": "Hao mòn lũy kế",
+    "netBookValue": "Giá trị còn lại",
+    "depStart": "Bắt đầu khấu hao",
+    "residual": "Giá trị thu hồi",
+    "saveDep": "Lưu khai báo",
+    "depLocked": "Tài sản đã được khấu hao – không đổi khai báo."
   },
   "ops": {
     "title": "Mốc tiến độ thi công",

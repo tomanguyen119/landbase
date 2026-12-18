@@ -765,3 +765,18 @@ Công cụ AI `bud.budget_comparison` trả cả danh sách theo mã.
 - Web: trang "Hạch toán tự động" (quy tắc, lập nháp theo kỳ, cảnh báo thiếu quy tắc); danh sách bút toán hiện chứng từ nguồn.
 **Chưa làm.** Chạy định kỳ tự động (job hằng ngày), quy tắc theo mã chi phí / dự án, hóa đơn & thuế GTGT, phân bổ doanh thu khi bàn giao.
 **Hệ quả.** Bảng mới + 3 cột; đảo ngược được.
+
+## ADR-042 – Khấu hao tài sản đường thẳng theo tháng (Phase 3 sprint 35; trả lời BQ-144)
+**Quyết định của doanh nghiệp (18/12/2026).** Có tính khấu hao.
+**Quyết định kỹ thuật.**
+- Khai báo trên tài sản: số tháng sử dụng (1–1200), ngày bắt đầu khấu hao (≥ ngày ghi tăng), giá trị thu hồi (0…nguyên giá). Khóa khi tài sản đã có khấu hao
+  đã xác nhận (service + trigger 51222).
+- Phương pháp: **đường thẳng theo tháng**, mức tháng = làm tròn((nguyên giá − giá trị thu hồi) / số tháng); tháng đầu là tháng chứa ngày bắt đầu, **tính đủ tháng**;
+  tháng cuối lấy phần còn lại; không tự "đuổi" tháng bị bỏ sót (tháng cuối tất toán). Tính theo ngày / phương pháp khác là BQ-154.
+- `ast.DepreciationRun` mỗi pháp nhân × tháng: người lập tính nháp (tính lại thay toàn bộ dòng), **người thứ hai xác nhận** (`ast.depreciation.confirm`: Critical,
+  step-up, chỉ người; trigger 51220); hủy nháp có lý do. Chỉ kỳ đã xác nhận tính vào lũy kế; xác nhận bị chặn nếu lũy kế đã đổi kể từ khi tính (`AST_RUN_STALE`).
+  Tài sản đã thanh lý trước tháng không tính; đang chờ thanh lý vẫn tính.
+- Dòng kỳ đã xác nhận là nguồn `DEPRECIATION` của hạch toán tự động (ADR-041): mỗi tài sản một bút toán nháp, biến thể = nhóm tài sản (vd MAY_MOC → TK 627 / 214
+  do kế toán khai báo), ngày cuối tháng, có dự án của tài sản.
+- Web: trang Khấu hao (tính / tính lại / xác nhận / hủy, chi tiết dòng), khai báo khấu hao và giá trị còn lại trên chi tiết tài sản.
+**Hệ quả.** 2 bảng mới + 3 cột; đảo ngược được.

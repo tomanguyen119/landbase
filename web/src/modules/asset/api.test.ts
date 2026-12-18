@@ -14,3 +14,12 @@ describe('asset helpers', () => {
     expect(parseVnd('')).toBeUndefined();
   });
 });
+
+describe('depreciation run actions', () => {
+  it('lets only someone other than the preparer confirm a draft', async () => {
+    const { runActions } = await import('./api');
+    expect(runActions({ status: 'DRAFT', createdBy: 5 }, 5, true, true)).toEqual(['recalculate', 'cancel']);
+    expect(runActions({ status: 'DRAFT', createdBy: 5 }, 6, false, true)).toEqual(['confirm']);
+    expect(runActions({ status: 'CONFIRMED', createdBy: 5 }, 6, true, true)).toEqual([]);
+  });
+});

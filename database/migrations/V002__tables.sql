@@ -2751,6 +2751,9 @@ CREATE TABLE [ast].[Asset] (
     [DisposalRequestedBy] bigint NULL,
     [DisposedBy] bigint NULL,
     [DisposedAt] datetime2(3) NULL,
+    [UsefulLifeMonths] smallint NULL,
+    [DepreciationStartDate] date NULL,
+    [ResidualValue] decimal(19,4) NOT NULL CONSTRAINT [DF_ast_Asset_ResidualValue] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ast_Asset_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2761,7 +2764,56 @@ CREATE TABLE [ast].[Asset] (
     CONSTRAINT [CK_ast_Asset_1] CHECK (AcquisitionCost >= 0),
     CONSTRAINT [CK_ast_Asset_2] CHECK (DisposalValue IS NULL OR DisposalValue >= 0),
     CONSTRAINT [CK_ast_Asset_3] CHECK (Status = 'ACTIVE' OR (DisposalReason IS NOT NULL AND DisposalRequestedBy IS NOT NULL)),
-    CONSTRAINT [CK_ast_Asset_4] CHECK (Status <> 'DISPOSED' OR (DisposedBy IS NOT NULL AND DisposedAt IS NOT NULL))
+    CONSTRAINT [CK_ast_Asset_4] CHECK (Status <> 'DISPOSED' OR (DisposedBy IS NOT NULL AND DisposedAt IS NOT NULL)),
+    CONSTRAINT [CK_ast_Asset_5] CHECK (UsefulLifeMonths IS NULL OR UsefulLifeMonths BETWEEN 1 AND 1200),
+    CONSTRAINT [CK_ast_Asset_6] CHECK (ResidualValue >= 0 AND ResidualValue <= AcquisitionCost),
+    CONSTRAINT [CK_ast_Asset_7] CHECK ((UsefulLifeMonths IS NULL AND DepreciationStartDate IS NULL) OR (UsefulLifeMonths IS NOT NULL AND DepreciationStartDate IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'ast.DepreciationRun', N'U') IS NULL
+CREATE TABLE [ast].[DepreciationRun] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ast_DepreciationRun] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [RunNo] nvarchar(50) NOT NULL,
+    [PeriodCode] nvarchar(50) NOT NULL,
+    [PeriodEndDate] date NOT NULL,
+    [TotalAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_ast_DepreciationRun_TotalAmount] DEFAULT (0),
+    [AssetCount] int NOT NULL CONSTRAINT [DF_ast_DepreciationRun_AssetCount] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ast_DepreciationRun_Status] DEFAULT ('DRAFT'),
+    [ConfirmedBy] bigint NULL,
+    [ConfirmedAt] datetime2(3) NULL,
+    [CancelReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ast_DepreciationRun_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ast_DepreciationRun_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ast_DepreciationRun_Status] CHECK ([Status] IN (N'DRAFT', N'CONFIRMED', N'CANCELLED')),
+    CONSTRAINT [CK_ast_DepreciationRun_1] CHECK (Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL)),
+    CONSTRAINT [CK_ast_DepreciationRun_2] CHECK (Status <> 'CANCELLED' OR CancelReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'ast.DepreciationLine', N'U') IS NULL
+CREATE TABLE [ast].[DepreciationLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ast_DepreciationLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [RunId] bigint NOT NULL,
+    [AssetId] bigint NOT NULL,
+    [Category] nvarchar(50) NOT NULL,
+    [ProjectId] bigint NULL,
+    [MonthIndex] smallint NOT NULL,
+    [Amount] decimal(19,4) NOT NULL,
+    [AccumulatedBefore] decimal(19,4) NOT NULL,
+    [AccumulatedAfter] decimal(19,4) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ast_DepreciationLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ast_DepreciationLine_1] CHECK (Amount > 0),
+    CONSTRAINT [CK_ast_DepreciationLine_2] CHECK (AccumulatedAfter = AccumulatedBefore + Amount)
 );
 GO
 IF OBJECT_ID(N'ast.AssetMovement', N'U') IS NULL

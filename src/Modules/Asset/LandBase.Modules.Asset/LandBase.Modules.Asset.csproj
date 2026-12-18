@@ -3,6 +3,7 @@
     <ProjectReference Include="..\LandBase.Modules.Asset.Contracts\LandBase.Modules.Asset.Contracts.csproj" />
     <ProjectReference Include="..\..\Project\LandBase.Modules.Project.Contracts\LandBase.Modules.Project.Contracts.csproj" />
     <ProjectReference Include="..\..\Procurement\LandBase.Modules.Procurement.Contracts\LandBase.Modules.Procurement.Contracts.csproj" />
+    <ProjectReference Include="..\..\Accounting\LandBase.Modules.Accounting.Contracts\LandBase.Modules.Accounting.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
   </ItemGroup>
   <ItemGroup>

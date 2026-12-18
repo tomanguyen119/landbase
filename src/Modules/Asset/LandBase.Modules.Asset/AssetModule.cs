@@ -14,6 +14,8 @@ public static class AssetModule
         new(AssetPermissions.AssetView, Code, "Xem sổ tài sản và nhật ký điều chuyển"),
         new(AssetPermissions.AssetManage, Code, "Đăng ký tài sản, điều chuyển / giao người giữ, đề nghị thanh lý", PermissionRisk.Sensitive),
         new(AssetPermissions.DisposalApprove, Code, "Duyệt thanh lý tài sản (không phải người đề nghị)", PermissionRisk.Critical, HumanOnly: true),
+        new(AssetPermissions.DepreciationPrepare, Code, "Khai báo khấu hao tài sản, lập / tính lại kỳ khấu hao", PermissionRisk.Sensitive),
+        new(AssetPermissions.DepreciationConfirm, Code, "Xác nhận kỳ khấu hao do người khác lập", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -25,6 +27,8 @@ public static class AssetModule
     public static IServiceCollection AddAssetModule(this IServiceCollection services)
     {
         services.AddScoped<AssetService>();
+        services.AddScoped<DepreciationService>();
+        services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, DepreciationPostingSource>();
         services.AddScoped<IWorkflowDocumentHandler, DisposalWorkflowHandler>();
         return services;
     }
