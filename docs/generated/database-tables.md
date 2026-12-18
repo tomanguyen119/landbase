@@ -49,6 +49,9 @@ Người dùng (nội bộ, đại lý, khách hàng, nhà cung cấp, danh tín
 | MfaEnabledAt | datetime2(3) | ✓ |  |  |
 | MfaLastStep | bigint | ✓ |  |  |
 | MfaRecoveryJson | nvarchar(max) | ✓ |  | JSON |
+| PasswordResetHash | varbinary(32) | ✓ |  |  |
+| PasswordResetExpiresAt | datetime2(3) | ✓ |  |  |
+| PasswordResetSentAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

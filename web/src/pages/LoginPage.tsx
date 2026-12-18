@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, ErrorState, Field } from '../design-system';
 import { isAppRoute } from '../platform/auth/home';
 import { isHttpError } from '../platform/http/errors';
@@ -50,6 +50,7 @@ export function LoginPage() {
         <Button variant="primary" type="submit" loading={busy}>
           {t('auth.submit')}
         </Button>
+        <Link to="/auth/forgot-password" className="text-center text-sm text-primary hover:underline">{t('auth.forgot.link')}</Link>
       </form>
     </main>
   );

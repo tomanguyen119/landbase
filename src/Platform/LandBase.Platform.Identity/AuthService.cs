@@ -24,7 +24,7 @@ public sealed record SessionPrincipal(long TenantId, long UserId, long SessionId
 /// only code that reads them, and every write that belongs to a tenant (audit) runs under that tenant's data context.
 /// </summary>
 public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, PasswordService passwords, TokenService tokens, IClock clock,
-    ILogger<AuthService> logger, IPiiProtector protector)
+    ILogger<AuthService> logger, IPiiProtector protector, IEmailQueue email)
 {
     private const string InvalidCredentials = "Tên đăng nhập hoặc mật khẩu không đúng.";
 
@@ -254,6 +254,88 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         }, ct: ct);
         var (access, accessExpires) = tokens.CreateAccessToken(p.TenantId, p.UserId, p.SessionId, stamp, now);
         return new IssuedTokens(access, accessExpires, null, expires, p.TenantId, p.UserId, p.SessionId, false);
+    }
+
+    /// <summary>
+    /// Self-service password reset, step 1 (ADR-055). Always answers the same way, whether or not the account exists, so it cannot be used
+    /// to find accounts; the mail goes out from a background queue so timing does not tell either. The link carries a random token whose
+    /// SHA-256 alone is stored; it expires after AuthOptions.PasswordResetMinutes, works once and a new request replaces the old one.
+    /// At most one mail per account per minute.
+    /// </summary>
+    public async Task ForgotPasswordAsync(string tenantCode, string userName, string? ip, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        if (string.IsNullOrWhiteSpace(options.PublicWebUrl) || string.IsNullOrWhiteSpace(tenantCode) || string.IsNullOrWhiteSpace(userName)) return;
+        UserRow? user;
+        DateTime? lastSent;
+        await using (var lookup = sessions.Open(new DataContext()))
+        {
+            user = await lookup.Connection.QueryFirstOrDefaultAsync<UserRow>($"""
+                SELECT {UserColumns} FROM core.Tenant t JOIN core.AppUser u ON u.TenantId = t.Id
+                WHERE t.TenantCode = @tenantCode AND t.Status = 'ACTIVE' AND u.UserName = @userName AND u.IsDeleted = 0;
+                """, new { tenantCode, userName });
+            lastSent = user is null ? null : await lookup.Connection.ExecuteScalarAsync<DateTime?>(
+                "SELECT PasswordResetSentAt FROM core.AppUser WHERE Id = @Id", new { user.Id });
+        }
+        // Accounts that cannot sign in with a password (system identities, disabled or administratively locked) get nothing.
+        if (user is null || user.UserType == "SYSTEM" || user.IsLocked || user.Status != "ACTIVE" || string.IsNullOrWhiteSpace(user.Email)) return;
+        if (lastSent > now.AddMinutes(-1)) return;
+
+        var token = TokenService.NewRefreshToken();
+        await using var db = sessions.Open(new DataContext { TenantId = user.TenantId, UserId = user.Id, CorrelationId = "auth" });
+        await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.AppUser SET PasswordResetHash = @Hash, PasswordResetExpiresAt = @Expires, PasswordResetSentAt = @now WHERE Id = @Id;
+                """, new { user.Id, Hash = TokenService.HashRefreshToken(token), Expires = now.AddMinutes(options.PasswordResetMinutes), now }, db.Transaction);
+            await Audit(db, "PASSWORD_RESET_REQUESTED", user.Id, new { ip });
+        }, ct: ct);
+        var link = $"{options.PublicWebUrl.TrimEnd('/')}/auth/reset-password?tenant={Uri.EscapeDataString(tenantCode)}&token={token}";
+        email.Enqueue(new EmailMessage(user.Email, "LANDBASE – Đặt lại mật khẩu",
+            $"Xin chào {user.UserName},\n\nCó yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Mở liên kết sau trong {options.PasswordResetMinutes} phút " +
+            $"để đặt mật khẩu mới (chỉ dùng được một lần):\n\n{link}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này; mật khẩu hiện tại vẫn giữ nguyên.\n"));
+    }
+
+    /// <summary>
+    /// Self-service password reset, step 2: a valid, unexpired token sets the new password (policy applies), clears the token, the
+    /// temporary lockout and the must-change flag, rotates the security stamp and revokes every session. Two-step sign-in stays on.
+    /// </summary>
+    public async Task ResetPasswordWithTokenAsync(string tenantCode, string token, string newPassword, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        var invalid = new AuthenticationFailedException("AUTH_RESET_TOKEN_INVALID", "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 100) throw invalid;
+        var hash = TokenService.HashRefreshToken(token);
+        UserRow? user;
+        await using (var lookup = sessions.Open(new DataContext()))
+        {
+            user = await lookup.Connection.QueryFirstOrDefaultAsync<UserRow>($"""
+                SELECT {UserColumns} FROM core.Tenant t JOIN core.AppUser u ON u.TenantId = t.Id
+                WHERE t.TenantCode = @tenantCode AND t.Status = 'ACTIVE' AND u.PasswordResetHash = @hash AND u.PasswordResetExpiresAt > @now
+                  AND u.IsDeleted = 0;
+                """, new { tenantCode, hash, now });
+        }
+        if (user is null || user.UserType == "SYSTEM" || user.IsLocked || user.Status != "ACTIVE") throw invalid;
+        passwords.EnsurePolicy(newPassword, user.UserName);
+        if (passwords.Verify(user.PasswordHash, newPassword).Ok) throw ValidationException.For("newPassword", "Mật khẩu mới phải khác mật khẩu cũ.");
+
+        await using var db = sessions.Open(new DataContext { TenantId = user.TenantId, UserId = user.Id, CorrelationId = "auth" });
+        await db.InTransactionAsync(async () =>
+        {
+            // The token is consumed by the statement that checks it, so two concurrent uses cannot both succeed.
+            if (await db.Connection.ExecuteAsync("""
+                    UPDATE core.AppUser SET PasswordHash = @NewHash, PasswordChangedAt = @now, MustChangePassword = 0, SecurityStamp = NEWID(),
+                           FailedLoginCount = 0, LockoutEndAt = NULL, PasswordResetHash = NULL, PasswordResetExpiresAt = NULL,
+                           UpdatedAt = @now, UpdatedBy = @Id
+                    WHERE Id = @Id AND PasswordResetHash = @hash AND PasswordResetExpiresAt > @now;
+                    """, new { user.Id, NewHash = passwords.Hash(newPassword), now, hash }, db.Transaction) == 0)
+                throw invalid;
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.UserSession SET Status = 'REVOKED', RevokedAt = @now, RevokeReason = 'PASSWORD_RESET'
+                WHERE UserId = @Id AND Status = 'ACTIVE';
+                """, new { user.Id, now }, db.Transaction);
+            await Audit(db, "PASSWORD_RESET_BY_EMAIL", user.Id, null);
+        }, ct: ct);
     }
 
     private const string MfaPurpose = "core.mfa.totp";

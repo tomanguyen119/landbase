@@ -17,6 +17,10 @@ public sealed class AuthOptions
     public int LockoutMinutes { get; set; } = 15;
     public int StepUpMinutes { get; set; } = 5;
     public int MinPasswordLength { get; set; } = 12;
+    /// <summary>Lifetime of a self-service password reset link (minutes).</summary>
+    public int PasswordResetMinutes { get; set; } = 30;
+    /// <summary>Base URL of the web app for the reset link (e.g. https://erp.example.vn). Empty: self-service reset is off.</summary>
+    public string PublicWebUrl { get; set; } = "";
 
     public byte[] SigningKeyBytes()
     {

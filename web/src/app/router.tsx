@@ -5,6 +5,7 @@ import { ChangePasswordPage } from '../pages/ChangePasswordPage';
 import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { ForgotPasswordPage, ResetPasswordPage } from '../pages/PasswordResetPages';
 import { RequireAuth } from './RequireAuth';
 import { RouteError } from './RouteError';
 
@@ -19,6 +20,8 @@ export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app" replace /> },
   { path: '/auth/login', element: <LoginPage /> },
   { path: '/auth/change-password', element: <ChangePasswordPage /> },
+  { path: '/auth/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/auth/reset-password', element: <ResetPasswordPage /> },
   {
     path: '/portal',
     element: <RequireAuth userType="CUSTOMER" />,

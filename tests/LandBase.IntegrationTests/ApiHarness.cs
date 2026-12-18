@@ -32,10 +32,16 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Pii:ActiveKeyId", "t1");
         builder.UseSetting("Pii:HashKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("AiSecrets:test_key", "not-a-real-key");
-        builder.ConfigureTestServices(s => s.AddSingleton<ILlmProvider>(Llm));
+        builder.UseSetting("Auth:PublicWebUrl", "https://erp.example.test");
+        builder.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<ILlmProvider>(Llm);
+            s.AddSingleton<LandBase.Platform.Abstractions.IEmailQueue>(Mail); // captured, never sent
+        });
     }
 
     public FakeLlm Llm { get; } = new();
+    public CapturedMail Mail { get; } = new();
 
     /// <summary>Small limit so the size check is testable without 50 MB uploads.</summary>
     public const long MaxFileBytes = 1024 * 1024;
@@ -278,4 +284,12 @@ public sealed class FakeLlm : ILlmProvider
         BadRequestFailure => LlmErrorClass.InvalidRequest,
         _ => LlmErrorClass.Unknown,
     };
+}
+
+/// <summary>Test stand-in for the e-mail queue: keeps the messages so tests can read reset links.</summary>
+public sealed class CapturedMail : LandBase.Platform.Abstractions.IEmailQueue
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<LandBase.Platform.Abstractions.EmailMessage> sent = new();
+    public void Enqueue(LandBase.Platform.Abstractions.EmailMessage message) => sent.Enqueue(message);
+    public IReadOnlyList<LandBase.Platform.Abstractions.EmailMessage> To(string address) => sent.Where(m => m.To == address).ToList();
 }

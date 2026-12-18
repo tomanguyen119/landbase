@@ -912,3 +912,20 @@ xóa khỏi danh sách bằng UPDATE có điều kiện giá trị cũ **trong c
 mật khẩu sai; audit `MFA_RECOVERY_CODE_USED` (số mã còn lại, không ghi mã). `POST /auth/mfa/recovery-codes` (mật khẩu + mã 6 số) tạo bộ mới, bộ cũ hết hiệu lực;
 phản hồi `no-store`. `GET /auth/mfa` trả số mã còn lại. Tắt 2FA / quản trị viên đặt lại ⇒ xóa mã. Web: trang Bảo mật hiện mã một lần sau khi bật/tạo mới.
 **Hệ quả.** Chưa bắt buộc 2FA theo vai trò và chưa có "ghi nhớ thiết bị" (BQ-158). Đảo ngược được (bỏ cột).
+
+## ADR-055 – Tự đặt lại mật khẩu qua email (Phase 3 sprint 57)
+
+**Bối cảnh.** Người dùng quên mật khẩu phải nhờ quản trị viên đặt mật khẩu tạm. Chưa có nhà cung cấp email cụ thể.
+
+**Quyết định.** (1) Kênh email chung `IEmailSender` với adapter **SMTP chuẩn** (`Email__Host`, `Email__Port`, `Email__From`, `Email__UserName`;
+`Email__Password` chỉ từ kho bí mật, không trong code). Không cấu hình ⇒ `DisabledEmailSender` (không gửi, ghi cảnh báo không kèm nội dung).
+Thư đi qua hàng đợi nền trong tiến trình (`IEmailQueue`) để thời gian phản hồi không lộ việc tài khoản có tồn tại. (2) `POST /auth/password/forgot`
+{tenantCode, userName}: luôn trả cùng một câu trả lời; nếu tài khoản dùng được (không SYSTEM, không bị khóa quản trị, ACTIVE, có email) thì sinh token
+ngẫu nhiên 256 bit, **chỉ lưu SHA-256** vào cột mới `core.AppUser.PasswordResetHash/ExpiresAt/SentAt` (không tạo bảng mới; baseline V002 sinh lại),
+hết hạn `Auth:PasswordResetMinutes` (30), yêu cầu mới thay token cũ, tối đa 1 thư/phút/tài khoản, giới hạn tần suất `auth`. Link dựng từ
+`Auth:PublicWebUrl` (trống ⇒ tắt tính năng). (3) `POST /auth/password/reset` {tenantCode, token, newPassword}: kiểm tra chính sách mật khẩu, tiêu thụ token
+bằng UPDATE có điều kiện (dùng một lần, chống dùng đồng thời), đổi SecurityStamp, xóa khóa tạm thời và cờ phải đổi mật khẩu, **thu hồi mọi phiên**;
+2FA vẫn giữ nguyên (đặt lại mật khẩu không bỏ qua bước 2). Audit `PASSWORD_RESET_REQUESTED`, `PASSWORD_RESET_BY_EMAIL`. Web: "Quên mật khẩu?" trên
+trang đăng nhập, `/auth/forgot-password`, `/auth/reset-password`.
+
+**Hệ quả.** Hàng đợi trong bộ nhớ: thư chưa gửi mất khi khởi động lại (người dùng gửi lại yêu cầu). Chưa có SMS/Zalo. Đảo ngược được (bỏ 3 cột).

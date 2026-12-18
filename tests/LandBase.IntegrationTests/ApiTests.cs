@@ -174,6 +174,54 @@ public sealed class ApiTests(SqlFixture db)
     }
 
     [SkippableFact]
+    public async Task Forgotten_password_is_reset_by_a_one_time_e_mail_link_without_revealing_accounts()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var a = await t.SignInAsync(Api, "maker");
+        var address = "maker@example.test";
+        var anon = Anonymous();
+
+        // Unknown user and wrong tenant get the same answer as a real one, and no mail.
+        var unknown = await anon.Post("/api/v1/auth/password/forgot", new { tenantCode = t.Code, userName = "nobody" });
+        var wrongTenant = await anon.Post("/api/v1/auth/password/forgot", new { tenantCode = "NOPE", userName = "maker" });
+        var real = await anon.Post("/api/v1/auth/password/forgot", new { tenantCode = t.Code, userName = "maker" });
+        Assert.All(new[] { unknown, wrongTenant, real }, x => Assert.Equal(HttpStatusCode.OK, x.Status));
+        Assert.Equal(unknown.Data.ToString(), real.Data.ToString());
+        var mails = Api.Mail.To(address);
+        Assert.Single(mails);
+        // A second request within a minute sends nothing new.
+        await anon.Post("/api/v1/auth/password/forgot", new { tenantCode = t.Code, userName = "maker" });
+        Assert.Single(Api.Mail.To(address));
+
+        var link = System.Text.RegularExpressions.Regex.Match(mails[0].Body, @"https://erp\.example\.test/auth/reset-password\?tenant=([^&]+)&token=(\S+)");
+        Assert.True(link.Success, mails[0].Body);
+        var token = link.Groups[2].Value;
+
+        Assert.Equal("AUTH_RESET_TOKEN_INVALID", (await anon.Post("/api/v1/auth/password/reset",
+            new { tenantCode = t.Code, token = token + "x", newPassword = "Reset-pass-2027!" })).ErrorCode);
+        Assert.Equal("AUTH_RESET_TOKEN_INVALID", (await anon.Post("/api/v1/auth/password/reset",
+            new { tenantCode = "NOPE", token, newPassword = "Reset-pass-2027!" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await anon.Post("/api/v1/auth/password/reset", new { tenantCode = t.Code, token, newPassword = "short" })).ErrorCode);
+        // A failed attempt does not burn the token.
+        Assert.Equal(HttpStatusCode.OK, (await anon.Post("/api/v1/auth/password/reset",
+            new { tenantCode = t.Code, token, newPassword = "Reset-pass-2027!" })).Status);
+
+        // Every existing session is gone, the old password no longer works, the new one does, the link works once.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await a.Get("/api/v1/auth/me")).Status);
+        Assert.Equal("AUTH_INVALID_CREDENTIALS", (await Anonymous().Login(t.Code, "maker", TenantScenario.NewPassword)).ErrorCode);
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().Login(t.Code, "maker", "Reset-pass-2027!")).Status);
+        Assert.Equal("AUTH_RESET_TOKEN_INVALID", (await anon.Post("/api/v1/auth/password/reset",
+            new { tenantCode = t.Code, token, newPassword = "Another-pass-2027!" })).ErrorCode);
+
+        // A locked account gets no link.
+        Assert.Equal(HttpStatusCode.OK, (await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/lock", new { locked = true })).Status);
+        var before = Api.Mail.To(address).Count;
+        await anon.Post("/api/v1/auth/password/forgot", new { tenantCode = t.Code, userName = "maker" });
+        Assert.Equal(before, Api.Mail.To(address).Count);
+    }
+
+    [SkippableFact]
     public async Task Logout_password_change_and_locking_invalidate_access_tokens_immediately()
     {
         Skip.IfNot(db.Available, Skip_);

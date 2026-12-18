@@ -25,6 +25,8 @@ internal static class AuthEndpoints
     private const string CookiePath = "/api/v1/auth";
 
     public sealed record LoginBody(string TenantCode, string UserName, string Password, string? OtpCode = null);
+    public sealed record ForgotPasswordBody(string? TenantCode, string? UserName);
+    public sealed record ResetWithTokenBody(string? TenantCode, string? Token, string? NewPassword);
     public sealed record MfaCodeBody(string Code);
     public sealed record MfaDisableBody(string Password, string Code);
     public sealed record TokenResponse(string AccessToken, DateTime ExpiresAt, bool MustChangePassword);
@@ -49,6 +51,18 @@ internal static class AuthEndpoints
             var t = await svc.RefreshAsync(http.Request.Cookies[RefreshCookie] ?? "", http.RequestAborted);
             SetRefreshCookie(http, t);
             return Envelope.Ok(http, new TokenResponse(t.AccessToken, t.AccessTokenExpiresAt, t.MustChangePassword));
+        }).AllowAnonymous().RequireRateLimiting("auth");
+
+        // Self-service password reset (ADR-055): same answer whether or not the account exists.
+        auth.MapPost("/password/forgot", async (ForgotPasswordBody body, HttpContext http, AuthService svc) =>
+        {
+            await svc.ForgotPasswordAsync(body.TenantCode ?? "", body.UserName ?? "", http.Connection.RemoteIpAddress?.ToString(), http.RequestAborted);
+            return Envelope.Ok(http, new { accepted = true });
+        }).AllowAnonymous().RequireRateLimiting("auth");
+        auth.MapPost("/password/reset", async (ResetWithTokenBody body, HttpContext http, AuthService svc) =>
+        {
+            await svc.ResetPasswordWithTokenAsync(body.TenantCode ?? "", body.Token ?? "", body.NewPassword ?? "", http.RequestAborted);
+            return Envelope.Ok(http, new { reset = true });
         }).AllowAnonymous().RequireRateLimiting("auth");
 
         auth.MapPost("/logout", async (HttpContext http, AuthService svc) =>

@@ -52,6 +52,8 @@ builder.Services.AddLandBaseRules();
 builder.Services.AddLandBaseOutbox();
 builder.Services.AddLandBaseWorkflow();
 builder.Services.AddLandBaseNotifications();
+// SMTP: Email__Host, Email__From, Email__UserName; Email__Password only from the secret store. Without a host nothing is sent.
+builder.Services.AddLandBaseEmail(builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions());
 builder.Services.AddLandBaseDocuments(docOptions);
 builder.Services.AddLandBasePii(piiOptions);
 // AI (slice 1, read/suggest). API keys only from the secret store: AiSecrets__{name} (the database holds the name, never the key).
