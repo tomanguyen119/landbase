@@ -728,3 +728,9 @@ tiến độ (03 sự kiện `Milestone.Confirmed` → M12). Khảo sát CSDL: c
 - Tác tử chỉ ĐỌC; không tác tử nào duyệt, ghi sổ, chuyển tiền, xác nhận pháp lý / bàn giao. HANDOVER chưa có công cụ đọc `hdo.*` riêng.
 **Chưa làm.** Router mô hình FAST (R3), hỏi lại khi mơ hồ (R4), planner DAG / ủy quyền, bộ đánh giá router ≥ 95%, AgentVersion trong CSDL.
 **Hệ quả.** Thêm một cột nullable (baseline chưa phát hành); đảo ngược được.
+
+## ADR-038 – AI lát 5: công cụ ĐỌC bàn giao cho tác tử HANDOVER (Phase 3 sprint 31)
+**Quyết định.** `hdo.item_list` (hdo.plan.view; Trusted; Confidential) – căn trong kế hoạch, lịch hẹn, trạng thái **do người ghi nhận**, kèm ghi chú trợ lý không
+kết luận điều kiện bàn giao; `hdo.defect_list` (hdo.defect.view; **Untrusted** – mô tả lỗi do người / khách viết; mặc định chỉ lỗi đang mở). Gắn vào tác tử HANDOVER.
+Không công cụ nào đặt lịch, ký biên bản, đánh dấu đã bàn giao hay đóng lỗi; không mặc định điều kiện thanh toán 100% (yêu cầu thay đổi bàn giao).
+**Hệ quả.** Chỉ thêm mã; đảo ngược được.

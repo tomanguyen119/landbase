@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Handover.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,8 @@ public static class HandoverModule
         services.AddScoped<HandoverService>();
         services.AddScoped<ConfigService>();
         services.AddScoped<DefectService>();
+        services.AddScoped<IAiTool, HandoverItemListTool>();
+        services.AddScoped<IAiTool, DefectListTool>();
         services.AddScoped<InspectionService>();
         services.AddScoped<IWorkflowDocumentHandler, PlanWorkflowHandler>();
         return services;

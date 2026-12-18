@@ -51,7 +51,7 @@ public static class AgentCatalog
             ["gl.trial_balance", "col.installment_aging", "bud.budget_comparison"],
             ["ke toan", "so cai", "but toan", "can doi", "tai khoan", "dong tien", "cfo", "phat sinh no"], ["gl."]),
         new("HANDOVER", "Trợ lý bàn giao", "Bàn giao & bảo hành: hướng dẫn quy trình và tài liệu. Không đánh dấu đã bàn giao; không mặc định phải thanh toán 100% mới bàn giao.",
-            ["ops.milestone_list"],
+            ["hdo.item_list", "hdo.defect_list", "ops.milestone_list"],
             ["ban giao", "nghiem thu can", "bien ban", "bao hanh", "hen ban giao", "loi ton tai", "snagging"], ["hdo."]),
     ];
 

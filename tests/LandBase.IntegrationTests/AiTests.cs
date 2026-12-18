@@ -208,7 +208,7 @@ public sealed class AiTests(SqlFixture db)
         var general = await TenantScenario.Ok(Chat(s.User, "Cho tôi xem các số liệu hiện tại."), Ok);
         Assert.Equal("GENERAL", general.Data.GetProperty("agent").GetString());
         var names = Api.Llm.Calls[0].Call.Tools.Select(x => x.Name).ToList();
-        foreach (var tool in new[] { "rpt__dashboard_kpis", "col__installment_aging", "cs__ticket_list", "crm__lead_list", "pur__order_list", "bud__budget_comparison", "ops__milestone_list", "land__parcel_list", "gl__trial_balance" }) Assert.Contains(tool, names);
+        foreach (var tool in new[] { "rpt__dashboard_kpis", "col__installment_aging", "cs__ticket_list", "crm__lead_list", "pur__order_list", "bud__budget_comparison", "ops__milestone_list", "land__parcel_list", "gl__trial_balance", "hdo__item_list", "hdo__defect_list" }) Assert.Contains(tool, names);
         var denied = Assert.IsType<ToolResultContent>(Api.Llm.Calls[1].Call.Messages[^1].Content[0]);
         Assert.True(denied.IsError);
         Assert.Contains("rpt.dashboard.view", denied.Content);

@@ -37,6 +37,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E6 lát 2 – sprint 28 (ADR-035): M03 đất đai & đầu tư – sổ thửa đất, **xác minh pháp lý bởi người thứ hai** với GCN đính kèm (sửa dữ liệu pháp lý ⇒ xác minh lại), tranh chấp có lý do; phương án đầu tư với số liệu từ báo cáo khả thi (không tự tính, BQ-151) duyệt qua workflow `INVESTMENT_CASE`; web: thửa đất, phương án | Xong |
 | 3 | AI lát 3 – sprint 29 (ADR-036): công cụ ĐỌC `pur.order_list`, `bud.budget_comparison`, `ops.milestone_list`, `land.parcel_list` (chỉ thuật lại tình trạng pháp lý do người ghi nhận), `gl.trial_balance` – theo quyền người hỏi | Xong |
 | 3 | AI lát 4 – sprint 30 (ADR-037): 11 tác tử miền (điều hành, kinh doanh, CRM, thu tiền, CSKH, pháp lý, quỹ đất, dự án, mua sắm, tài chính, bàn giao) + **bộ định tuyến rule-first** không tốn token; tác tử chỉ dùng công cụ của mình (chặn trong mã); web hiện tác tử trả lời | Xong |
+| 3 | AI lát 5 – sprint 31 (ADR-038): công cụ ĐỌC `hdo.item_list`, `hdo.defect_list` cho tác tử bàn giao (trạng thái do người ghi nhận, không kết luận điều kiện) | Xong |
 
 ## Cấu trúc mã
 ```
