@@ -93,7 +93,8 @@
     "delegations": "Ủy quyền duyệt",
     "adminAi": "Trí tuệ nhân tạo (AI)",
     "crmDuplicates": "Nghi trùng",
-    "checklistTemplates": "Mẫu checklist kiểm tra"
+    "checklistTemplates": "Mẫu checklist kiểm tra",
+    "documents": "Tài liệu"
   },
   "project": {
     "list": "Dự án",
@@ -2561,5 +2562,46 @@
     "addItem": "Thêm hạng mục",
     "saveDraft": "Lưu nháp",
     "cancel": "Hủy"
+  },
+  "docLib": {
+    "title": "Thư viện tài liệu",
+    "category": "Loại",
+    "allCategories": "Mọi loại",
+    "search": "Tìm theo tiêu đề",
+    "none": "Chưa có tài liệu.",
+    "docTitle": "Tiêu đề",
+    "class": "Mức mật",
+    "version": "Phiên bản",
+    "created": "Tạo lúc",
+    "versions": "Phiên bản",
+    "download": "Tải xuống",
+    "scanNote": "Chưa kết nối máy quét virus: tệp hiển thị \"Chưa quét\", không bao giờ được báo là sạch.",
+    "file": "Tệp",
+    "size": "Dung lượng",
+    "scan": "Quét virus",
+    "note": "Ghi chú thay đổi",
+    "newVersion": "Tải phiên bản mới",
+    "upload": "Tải tài liệu lên",
+    "uploadBtn": "Tải lên",
+    "scanStatus": {
+      "NOT_SCANNED": "Chưa quét",
+      "CLEAN": "Sạch"
+    },
+    "cat": {
+      "LEGAL": "Pháp lý",
+      "CONTRACT": "Hợp đồng",
+      "IDENTITY": "Giấy tờ tùy thân",
+      "PROPERTY": "Sản phẩm",
+      "HANDOVER": "Bàn giao",
+      "TEMPLATE": "Biểu mẫu",
+      "FINANCE": "Tài chính",
+      "EVIDENCE": "Chứng từ / bằng chứng",
+      "OTHER": "Khác"
+    },
+    "cls": {
+      "INTERNAL": "Nội bộ",
+      "LEGAL_CONFIDENTIAL": "Mật pháp lý",
+      "PII": "Dữ liệu cá nhân"
+    }
   }
 }

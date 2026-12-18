@@ -872,3 +872,10 @@ mức dữ liệu tối đa, một mô hình dự phòng khi lỗi tạm thời/
 - "Mẫu checklist kiểm tra" (`hdo.config.manage`): danh sách theo trạng thái, xem hạng mục, lập/sửa nháp (khu vực, mã, tên, tiêu chí, kiểu kết quả, ngưỡng số, ảnh, loại lỗi
   mặc định, bắt buộc), kích hoạt (thay bản đang dùng cùng mã), ngừng dùng.
 **Hệ quả.** Không đổi API/bảng; đảo ngược được.
+
+## ADR-051 – Thư viện tài liệu trên web (Phase 3 sprint 44)
+**Bối cảnh.** Module Tài liệu (sprint 4) cho tải lên từ các màn hình nghiệp vụ nhưng web chưa có nơi xem danh sách, phiên bản và **tải xuống**.
+**Quyết định.** Trang "Tài liệu" (`doc.document.view`) gọi API sẵn có: lọc theo loại / tìm theo tiêu đề (chỉ các mức mật người dùng được đọc – máy chủ lọc), xem phiên bản
+(kích thước, trạng thái quét "Chưa quét" – **không bao giờ hiện là sạch** khi chưa nối máy quét), tải phiên bản mới (`doc.document.upload`), tải lên tài liệu mới, tải xuống
+qua **link ký hạn ngắn** (máy chủ cấp và ghi audit; trang mở link trong tab mới, phản hồi có CSP sandbox, no-store).
+**Hệ quả.** Chỉ thêm frontend; đảo ngược được.
