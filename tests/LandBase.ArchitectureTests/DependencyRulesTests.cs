@@ -84,6 +84,18 @@ public sealed class DependencyRulesTests
     }
 
     [Fact]
+    public void Rls_exempt_share_links_are_queried_only_by_Platform_Documents()
+    {
+        // ADR-070: doc.ShareLink is looked up by token hash before the tenant is known (no RLS); only Platform.Documents may touch it.
+        var offenders = Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}LandBase.Platform.Documents{Path.DirectorySeparatorChar}"))
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"(FROM|JOIN|UPDATE|INTO)\s+doc\.ShareLink\b", RegexOptions.IgnoreCase))
+            .Select(f => Path.GetRelativePath(Root, f)).ToList();
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
     public void A_module_queries_only_its_own_schema()
     {
         // 01 §3.1: a module's SQL stays in its schema; other modules are reached through their Contracts. Platform tables (core, doc, wf…) are

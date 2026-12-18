@@ -5,6 +5,7 @@ import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { DOC_CATEGORIES, fileSize, openDocument, useDocument, useDocuments, useNewVersion } from '../api';
+import { ShareLinksDialog } from './ShareLinksDialog';
 
 const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 
@@ -12,6 +13,8 @@ const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 export function DocumentsPage() {
   const { t } = useTranslation();
   const canUpload = useCan('doc.document.upload');
+  const canShare = useCan('doc.document.share');
+  const [sharing, setSharing] = useState(false);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -63,7 +66,9 @@ export function DocumentsPage() {
         </Card>
 
         {sel && doc.data && (
-          <Card title={doc.data.title}>
+          <Card title={doc.data.title} actions={canShare && (doc.data.confidentiality === 'LEGAL_CONFIDENTIAL'
+            ? <span className="text-xs text-ink-muted">{t('docShare.confidential')}</span>
+            : <Button onClick={() => setSharing(true)}>{t('docShare.open')}</Button>)}>
             <p className="mb-2 text-xs text-ink-muted">{t('docLib.scanNote')}</p>
             <table className="w-full text-sm">
               <thead><tr className="text-left text-ink-muted"><th>{t('docLib.version')}</th><th>{t('docLib.file')}</th><th>{t('docLib.size')}</th><th>{t('docLib.scan')}</th>
@@ -86,6 +91,7 @@ export function DocumentsPage() {
               </form>
             )}
             {newVersion.isError && <ErrorState error={newVersion.error} />}
+            {canShare && sharing && <ShareLinksDialog key={doc.data.id} doc={doc.data} open onClose={() => setSharing(false)} />}
           </Card>
         )}
 

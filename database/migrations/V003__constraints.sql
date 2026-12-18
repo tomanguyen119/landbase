@@ -218,6 +218,22 @@ IF OBJECT_ID(N'doc.FK_doc_DocumentVersion_UploadedBy', N'F') IS NULL ALTER TABLE
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_doc_DocumentVersion_1' AND object_id = OBJECT_ID(N'doc.DocumentVersion')) CREATE UNIQUE NONCLUSTERED INDEX [UX_doc_DocumentVersion_1] ON [doc].[DocumentVersion] ([DocumentId], [VersionNo]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_DocumentVersion_UploadedBy' AND object_id = OBJECT_ID(N'doc.DocumentVersion')) CREATE NONCLUSTERED INDEX [IX_doc_DocumentVersion_UploadedBy] ON [doc].[DocumentVersion] ([UploadedBy]);
 GO
+IF OBJECT_ID(N'doc.FK_doc_ShareLink_TenantId', N'F') IS NULL ALTER TABLE [doc].[ShareLink] ADD CONSTRAINT [FK_doc_ShareLink_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_ShareLink_LegalEntityId', N'F') IS NULL ALTER TABLE [doc].[ShareLink] ADD CONSTRAINT [FK_doc_ShareLink_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_ShareLink_DocumentId', N'F') IS NULL ALTER TABLE [doc].[ShareLink] ADD CONSTRAINT [FK_doc_ShareLink_DocumentId] FOREIGN KEY ([DocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_ShareLink_RevokedBy', N'F') IS NULL ALTER TABLE [doc].[ShareLink] ADD CONSTRAINT [FK_doc_ShareLink_RevokedBy] FOREIGN KEY ([RevokedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_ShareLink_CreatedBy', N'F') IS NULL ALTER TABLE [doc].[ShareLink] ADD CONSTRAINT [FK_doc_ShareLink_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_ShareLink_UpdatedBy', N'F') IS NULL ALTER TABLE [doc].[ShareLink] ADD CONSTRAINT [FK_doc_ShareLink_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_doc_ShareLink_1' AND object_id = OBJECT_ID(N'doc.ShareLink')) CREATE UNIQUE NONCLUSTERED INDEX [UX_doc_ShareLink_1] ON [doc].[ShareLink] ([TokenHash]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_ShareLink_1' AND object_id = OBJECT_ID(N'doc.ShareLink')) CREATE NONCLUSTERED INDEX [IX_doc_ShareLink_1] ON [doc].[ShareLink] ([TenantId], [DocumentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_ShareLink_LegalEntityId' AND object_id = OBJECT_ID(N'doc.ShareLink')) CREATE NONCLUSTERED INDEX [IX_doc_ShareLink_LegalEntityId] ON [doc].[ShareLink] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_ShareLink_DocumentId' AND object_id = OBJECT_ID(N'doc.ShareLink')) CREATE NONCLUSTERED INDEX [IX_doc_ShareLink_DocumentId] ON [doc].[ShareLink] ([DocumentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_ShareLink_RevokedBy' AND object_id = OBJECT_ID(N'doc.ShareLink')) CREATE NONCLUSTERED INDEX [IX_doc_ShareLink_RevokedBy] ON [doc].[ShareLink] ([RevokedBy]);
+GO
+IF OBJECT_ID(N'doc.FK_doc_ShareLinkAccess_TenantId', N'F') IS NULL ALTER TABLE [doc].[ShareLinkAccess] ADD CONSTRAINT [FK_doc_ShareLinkAccess_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'doc.FK_doc_ShareLinkAccess_ShareLinkId', N'F') IS NULL ALTER TABLE [doc].[ShareLinkAccess] ADD CONSTRAINT [FK_doc_ShareLinkAccess_ShareLinkId] FOREIGN KEY ([ShareLinkId]) REFERENCES [doc].[ShareLink]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_doc_ShareLinkAccess_ShareLinkId' AND object_id = OBJECT_ID(N'doc.ShareLinkAccess')) CREATE NONCLUSTERED INDEX [IX_doc_ShareLinkAccess_ShareLinkId] ON [doc].[ShareLinkAccess] ([ShareLinkId]);
+GO
 IF OBJECT_ID(N'ai.FK_ai_Setting_TenantId', N'F') IS NULL ALTER TABLE [ai].[Setting] ADD CONSTRAINT [FK_ai_Setting_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'ai.FK_ai_Setting_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[Setting] ADD CONSTRAINT [FK_ai_Setting_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'ai.FK_ai_Setting_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[Setting] ADD CONSTRAINT [FK_ai_Setting_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);

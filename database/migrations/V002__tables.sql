@@ -668,6 +668,46 @@ CREATE TABLE [doc].[DocumentVersion] (
     CONSTRAINT [CK_doc_DocumentVersion_2] CHECK (VersionNo > 0)
 );
 GO
+IF OBJECT_ID(N'doc.ShareLink', N'U') IS NULL
+CREATE TABLE [doc].[ShareLink] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_doc_ShareLink] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [DocumentId] bigint NOT NULL,
+    [VersionNo] int NOT NULL,
+    [TokenHash] varbinary(32) NOT NULL,
+    [ExpiresAt] datetime2(3) NOT NULL,
+    [MaxDownloads] int NULL,
+    [DownloadCount] int NOT NULL CONSTRAINT [DF_doc_ShareLink_DownloadCount] DEFAULT (0),
+    [Note] nvarchar(500) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_doc_ShareLink_Status] DEFAULT ('ACTIVE'),
+    [RevokedAt] datetime2(3) NULL,
+    [RevokedBy] bigint NULL,
+    [LastAccessAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_doc_ShareLink_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_doc_ShareLink_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_doc_ShareLink_Status] CHECK ([Status] IN (N'ACTIVE', N'REVOKED')),
+    CONSTRAINT [CK_doc_ShareLink_1] CHECK (VersionNo > 0),
+    CONSTRAINT [CK_doc_ShareLink_2] CHECK (DownloadCount >= 0),
+    CONSTRAINT [CK_doc_ShareLink_3] CHECK (MaxDownloads IS NULL OR MaxDownloads > 0)
+);
+GO
+IF OBJECT_ID(N'doc.ShareLinkAccess', N'U') IS NULL
+CREATE TABLE [doc].[ShareLinkAccess] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_doc_ShareLinkAccess] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ShareLinkId] bigint NOT NULL,
+    [Result] nvarchar(30) NOT NULL,
+    [IpAddress] nvarchar(64) NULL,
+    [UserAgent] nvarchar(300) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_doc_ShareLinkAccess_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_doc_ShareLinkAccess_Result] CHECK ([Result] IN (N'SERVED', N'EXPIRED', N'REVOKED', N'LIMIT_REACHED', N'UNAVAILABLE'))
+);
+GO
 IF OBJECT_ID(N'ai.Setting', N'U') IS NULL
 CREATE TABLE [ai].[Setting] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_Setting] PRIMARY KEY CLUSTERED,

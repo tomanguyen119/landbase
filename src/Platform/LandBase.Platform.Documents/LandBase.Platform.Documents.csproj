@@ -5,4 +5,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.UnitTests" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" Version="4.0.104.12" />
+  </ItemGroup>
 </Project>

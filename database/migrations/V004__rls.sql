@@ -118,7 +118,10 @@ CREATE SECURITY POLICY sec.[rls_doc]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [doc].[Document] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[DocumentVersion] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[ShareLinkAccess],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[ShareLinkAccess] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [doc].[ShareLinkAccess] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_ai' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_ai];
@@ -535,4 +538,5 @@ GO
 DELETE FROM sec.RlsExemption;
 INSERT sec.RlsExemption (TableName, Reason) VALUES (N'core.AppUser', N'Đăng nhập phải tìm người dùng trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3)');
 INSERT sec.RlsExemption (TableName, Reason) VALUES (N'core.UserSession', N'Refresh token được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3)');
+INSERT sec.RlsExemption (TableName, Reason) VALUES (N'doc.ShareLink', N'Link chia sẻ ra ngoài được tra cứu bằng băm token trước khi biết tenant (người nhận không đăng nhập); chỉ Platform.Documents truy vấn, luôn lọc TenantId (ADR-070)');
 GO

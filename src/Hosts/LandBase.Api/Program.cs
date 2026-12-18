@@ -42,6 +42,7 @@ var docOptions = builder.Configuration.GetSection(DocumentOptions.Section).Get<D
 // Personal-data keys (05 §5): Pii__Keys__{id}, Pii__ActiveKeyId, Pii__HashKey – secret store only.
 var piiOptions = builder.Configuration.GetSection(PiiOptions.Section).Get<PiiOptions>() ?? new PiiOptions();
 var authPerMinute = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 10);
+var publicSharePerMinute = builder.Configuration.GetValue("RateLimit:PublicSharePerMinute", 30);
 
 builder.Services.AddLandBaseData(dbOptions);
 builder.Services.AddSingleton<IClock, SystemClock>();
@@ -100,6 +101,9 @@ builder.Services.AddRateLimiter(o =>
 {
     o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Anonymous document share links (ADR-070): per client IP, so guessing tokens or hammering a link is throttled.
+    o.AddPolicy("public-share", http => RateLimitPartition.GetFixedWindowLimiter("share:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = publicSharePerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.OnRejected = async (ctx, ct) =>
     {
         ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
