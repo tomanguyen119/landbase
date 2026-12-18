@@ -44,6 +44,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 35 (ADR-042): **khấu hao tài sản** – khai báo số tháng / ngày bắt đầu / giá trị thu hồi, kỳ khấu hao tháng đường thẳng lập nháp – người thứ hai xác nhận, nối hạch toán tự động theo nhóm tài sản; web | Xong |
 | 3 | Sprint 36 (ADR-043): **cổng khách hàng riêng** – CĐT mở tài khoản khách; khách xem căn/giao dịch, lịch thanh toán, khoản đã xác nhận, lịch bàn giao, gửi & theo dõi yêu cầu hỗ trợ; khung web /portal | Xong |
 | 3 | Sprint 37 (ADR-044): **cổng đại lý riêng** – CĐT mở tài khoản cho đối tác đang hoạt động; đại lý xem hợp đồng phân phối đã duyệt, giỏ hàng được phân kèm trạng thái bán, giao dịch qua đại lý; khung web /agency | Xong |
+| 3 | Sprint 38 (ADR-045): **màn hình quản trị hệ thống (M20)** – pháp nhân, người dùng (tạo/khóa/gán vai trò theo phạm vi), vai trò & quyền, quy tắc nghiệp vụ (lập–duyệt có căn cứ), quy trình phê duyệt | Xong |
 
 ## Cấu trúc mã
 ```
@@ -143,7 +144,7 @@ Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự gi
 
 ## Hạn chế đã biết (sẽ làm ở các sprint sau)
 - Chưa có MFA/passkey, quên mật khẩu. Cổng khách hàng / đại lý lát 1 chỉ xem (+ gửi yêu cầu hỗ trợ); tự giữ chỗ, đăng ký khách, thanh toán trực tuyến, tải hợp đồng
-  chờ BQ-155/156. Chưa có cổng nhà cung cấp (VENDOR) và trang quản trị người dùng nội bộ trên web (tạo qua API).
+  chờ BQ-155/156. Chưa có cổng nhà cung cấp (VENDOR).
 - Quyền và pháp nhân được đọc từ CSDL **mỗi request** (thu hồi có hiệu lực ngay) – chưa có cache Redis (05 §3.6).
 - Scope Resolver (lọc dữ liệu theo dự án/phân khu/kênh/chủ sở hữu, 05 §3.3–3.5) làm cùng module nghiệp vụ đầu tiên (E1) vì cần neo thực thể;
   hiện ScopeJson đã được kiểm tra hợp lệ khi gán và lưu.

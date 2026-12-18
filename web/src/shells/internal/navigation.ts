@@ -1,4 +1,4 @@
-import { TrendingDown, Workflow, Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -98,6 +98,16 @@ export const navigation: NavGroup[] = [
     label: 'nav.handoverGroup',
     items: [
       { to: '/app/handover-plans', label: 'nav.handoverPlans', icon: KeyRound, perms: ['hdo.plan.view'], keywords: 'ban giao nha can ho bien ban' },
+    ],
+  },
+  {
+    label: 'nav.adminGroup',
+    items: [
+      { to: '/app/admin/users', label: 'nav.adminUsers', icon: UserCog, perms: ['core.user.view'], keywords: 'nguoi dung tai khoan khoa quan tri' },
+      { to: '/app/admin/roles', label: 'nav.adminRoles', icon: ShieldHalf, perms: ['core.role.view'], keywords: 'vai tro quyen phan quyen' },
+      { to: '/app/admin/legal-entities', label: 'nav.adminLes', icon: Settings2, perms: ['core.legalentity.view'], keywords: 'phap nhan cong ty' },
+      { to: '/app/admin/rules', label: 'nav.adminRules', icon: SlidersHorizontal, perms: ['core.rule.view'], keywords: 'quy tac nghiep vu tham so cau hinh' },
+      { to: '/app/admin/workflows', label: 'nav.adminWorkflows', icon: GitBranch, perms: ['wf.definition.view'], keywords: 'quy trinh phe duyet workflow' },
     ],
   },
 ];

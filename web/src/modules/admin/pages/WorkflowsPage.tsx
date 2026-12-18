@@ -1,0 +1,103 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, Card, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { useCan } from '../../../platform/permissions/useCan';
+import { useCreateWf, useDeactivateWf, useLegalEntities, useRoles, useWfDefinitions, useWfDocumentTypes, type WfStep } from '../api';
+import { inputCls, th } from './shared';
+
+const newStep = (n: number): WfStep => ({ stepNo: n, stepName: `Bước ${n}`, approvalMode: 'ANY', approverType: 'ROLE', approverRoleId: null,
+  approverUserId: null, minAmount: null, slaHours: 24, allowDelegate: true });
+
+/** Approval workflows (ADR-011): which roles approve which document type, in order; a new definition replaces the active one of the same code. */
+export function WorkflowsPage() {
+  const { t } = useTranslation();
+  const defs = useWfDefinitions();
+  const types = useWfDocumentTypes();
+  const roles = useRoles();
+  const les = useLegalEntities();
+  const manage = useCan('wf.definition.manage');
+  const create = useCreateWf();
+  const deactivate = useDeactivateWf();
+  const empty = { workflowCode: '', workflowName: '', documentType: '', variant: '', legalEntityId: '', priority: 0, steps: [newStep(1)] };
+  const [f, setF] = useState(empty);
+  const setStep = (i: number, s: Partial<WfStep>) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) });
+  const roleName = (id: number | null) => roles.data?.find((r) => r.id === id)?.roleCode ?? id;
+  return (
+    <>
+      <PageHeader title={t('admin.workflows')} />
+      <div className="grid gap-4">
+        <Card>
+          {defs.isPending ? <Loading /> : defs.isError ? <ErrorState error={defs.error} onRetry={() => void defs.refetch()} /> : (
+            <table className="w-full text-sm">
+              <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.docType')}</th><th>{t('admin.steps')}</th><th>{t('admin.status')}</th><th /></tr></thead>
+              <tbody>{defs.data.map((d) => (
+                <tr key={d.id} className="border-t border-line align-top">
+                  <td><span className="font-mono">{d.workflowCode}</span> v{d.versionNo}<div className="text-xs text-ink-muted">{d.workflowName}</div></td>
+                  <td>{d.documentType}{d.variant && ` / ${d.variant}`}</td>
+                  <td className="text-xs">{d.steps.map((s) => `${s.stepNo}. ${s.stepName} (${s.approverType === 'ROLE' ? roleName(s.approverRoleId) : `#${s.approverUserId}`}, ${s.approvalMode})`).join(' → ')}</td>
+                  <td>{d.isActive ? t('admin.active') : t('admin.inactive')}</td>
+                  <td>{manage && d.isActive && <Button loading={deactivate.isPending} onClick={() => deactivate.mutate(d.id)}>{t('admin.deactivate')}</Button>}</td>
+                </tr>))}</tbody>
+            </table>
+          )}
+          {deactivate.isError && <ErrorState error={deactivate.error} />}
+        </Card>
+        {manage && (
+          <Card title={t('admin.newWorkflow')}>
+            <form className="grid gap-2 md:grid-cols-2" onSubmit={(e) => {
+              e.preventDefault();
+              create.mutate({ workflowCode: f.workflowCode, workflowName: f.workflowName, documentType: f.documentType, variant: f.variant || null,
+                legalEntityId: f.legalEntityId ? Number(f.legalEntityId) : null, minAmount: null, maxAmount: null, priority: f.priority,
+                steps: f.steps.map((s, i) => ({ ...s, stepNo: i + 1 })) }, { onSuccess: () => setF(empty) });
+            }}>
+              <Field label={t('admin.code')} required value={f.workflowCode} onChange={(e) => setF({ ...f, workflowCode: e.target.value })} />
+              <Field label={t('admin.name')} required value={f.workflowName} onChange={(e) => setF({ ...f, workflowName: e.target.value })} />
+              <label className="grid gap-1 text-sm">{t('admin.docType')}
+                <select className={inputCls} required value={f.documentType} onChange={(e) => setF({ ...f, documentType: e.target.value, variant: '' })}>
+                  <option value="" />
+                  {types.data?.map((d) => <option key={d.code} value={d.code}>{d.code} – {d.name}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">{t('admin.variant')}
+                <select className={inputCls} value={f.variant} onChange={(e) => setF({ ...f, variant: e.target.value })}>
+                  <option value="" />
+                  {types.data?.find((d) => d.code === f.documentType)?.variants?.map((v) => <option key={v}>{v}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">{t('admin.scope')}
+                <select className={inputCls} value={f.legalEntityId} onChange={(e) => setF({ ...f, legalEntityId: e.target.value })}>
+                  <option value="">{t('admin.tenant')}</option>
+                  {les.data?.map((l) => <option key={l.id} value={l.id}>{l.legalEntityCode}</option>)}
+                </select>
+              </label>
+              <Field label={t('admin.priority')} type="number" value={f.priority} onChange={(e) => setF({ ...f, priority: Number(e.target.value) })} />
+              <div className="grid gap-2 md:col-span-2">
+                {f.steps.map((s, i) => (
+                  <div key={i} className="grid grid-cols-2 gap-2 rounded border border-line p-2 md:grid-cols-5">
+                    <Field label={`${t('admin.step')} ${i + 1}`} required value={s.stepName} onChange={(e) => setStep(i, { stepName: e.target.value })} />
+                    <label className="grid gap-1 text-sm">{t('admin.role')}
+                      <select className={inputCls} required value={s.approverRoleId ?? ''} onChange={(e) => setStep(i, { approverRoleId: Number(e.target.value) || null })}>
+                        <option value="" />
+                        {roles.data?.map((r) => <option key={r.id} value={r.id}>{r.roleCode}</option>)}
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-sm">{t('admin.mode')}
+                      <select className={inputCls} value={s.approvalMode} onChange={(e) => setStep(i, { approvalMode: e.target.value })}>
+                        <option>ANY</option><option>ALL</option>
+                      </select>
+                    </label>
+                    <Field label={t('admin.sla')} type="number" min={1} value={s.slaHours ?? ''} onChange={(e) => setStep(i, { slaHours: Number(e.target.value) || null })} />
+                    {f.steps.length > 1 && <Button type="button" onClick={() => setF({ ...f, steps: f.steps.filter((_, j) => j !== i) })}>{t('admin.remove')}</Button>}
+                  </div>
+                ))}
+                <Button type="button" onClick={() => setF({ ...f, steps: [...f.steps, newStep(f.steps.length + 1)] })}>{t('admin.addStep')}</Button>
+              </div>
+              {create.isError && <div className="md:col-span-2"><ErrorState error={create.error} /></div>}
+              <Button variant="primary" type="submit" loading={create.isPending}>{t('admin.save')}</Button>
+            </form>
+          </Card>
+        )}
+      </div>
+    </>
+  );
+}

@@ -809,3 +809,12 @@ Công cụ AI `bud.budget_comparison` trả cả danh sách theo mã.
 - Đại lý **chưa** tự giữ chỗ / đăng ký khách / xem giá / hoa hồng trên cổng: giữ chỗ vẫn do nhân viên kinh doanh CĐT thực hiện (BQ-156).
 - Web: khung `/agency` riêng (hợp đồng & giỏ hàng, giao dịch qua đại lý); đăng nhập chung chuyển về đúng cổng theo loại tài khoản.
 **Hệ quả.** Không đổi bảng; thêm `IPropertySalesDirectory.UnitsAsync`; đảo ngược được.
+
+## ADR-045 – Màn hình quản trị hệ thống M20 trên web (Phase 3 sprint 38)
+**Bối cảnh.** API quản trị (pháp nhân, người dùng, vai trò, gán vai trò, quy tắc nghiệp vụ, quy trình duyệt) có từ sprint 2–3 nhưng chưa có màn hình: doanh nghiệp
+không tự cấu hình được trên web.
+**Quyết định.** Module web `admin` gọi đúng các API sẵn có, không thêm API/bảng: danh sách + tạo pháp nhân; người dùng nội bộ (tạo, khóa/mở khóa, gán vai trò theo
+phạm vi toàn doanh nghiệp hoặc pháp nhân – vai trò trọng yếu vẫn chờ quản trị viên thứ hai); vai trò (chọn quyền theo module, đánh dấu quyền trọng yếu);
+quy tắc nghiệp vụ (xem định nghĩa + JSON Schema, lập phiên bản nháp với căn cứ, gửi duyệt / duyệt / từ chối / ngừng – máy chủ kiểm tra giá trị và người duyệt ≠ người lập);
+quy trình phê duyệt (xem, tạo định nghĩa nhiều bước theo vai trò, ngừng dùng). Menu theo quyền (chỉ UX; máy chủ kiểm tra mọi request).
+**Hệ quả.** Chỉ thêm frontend; đảo ngược được.

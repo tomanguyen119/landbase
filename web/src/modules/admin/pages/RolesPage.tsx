@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { useCan } from '../../../platform/permissions/useCan';
+import { groupPermissions, useCreateRole, usePermissions, useRoles } from '../api';
+import { th } from './shared';
+
+/** Roles = named sets of permissions (05 §3). Critical permissions are marked; assigning them needs a second administrator. */
+export function RolesPage() {
+  const { t } = useTranslation();
+  const roles = useRoles();
+  const perms = usePermissions();
+  const can = useCan('core.role.manage');
+  const create = useCreateRole();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ code: '', name: '', description: '', permissions: [] as string[] });
+  const toggle = (p: string, on: boolean) => setF({ ...f, permissions: on ? [...f.permissions, p] : f.permissions.filter((x) => x !== p) });
+  return (
+    <>
+      <PageHeader title={t('admin.rolesTitle')} actions={can && <Button variant="primary" onClick={() => { create.reset(); setOpen(true); }}>{t('admin.create')}</Button>} />
+      <Card>
+        {roles.isPending ? <Loading /> : roles.isError ? <ErrorState error={roles.error} onRetry={() => void roles.refetch()} /> : (
+          <table className="w-full text-sm">
+            <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.name')}</th><th>{t('admin.permissions')}</th></tr></thead>
+            <tbody>{roles.data.map((r) => (
+              <tr key={r.id} className="border-t border-line align-top">
+                <td className="font-mono">{r.roleCode}</td><td>{r.roleName}</td>
+                <td className="text-xs text-ink-muted">{r.permissions.join(', ')}</td>
+              </tr>))}</tbody>
+          </table>
+        )}
+      </Card>
+      <Dialog open={open} title={t('admin.newRole')} onClose={() => setOpen(false)}>
+        <form className="grid gap-2" onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate({ ...f, description: f.description || undefined }, { onSuccess: () => { setOpen(false); setF({ code: '', name: '', description: '', permissions: [] }); } });
+        }}>
+          <Field label={t('admin.code')} required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
+          <Field label={t('admin.name')} required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <div className="max-h-72 overflow-y-auto rounded border border-line p-2 text-xs">
+            {perms.isPending ? <Loading /> : groupPermissions(perms.data ?? []).map(([m, list]) => (
+              <fieldset key={m} className="mb-2"><legend className="font-semibold">{m}</legend>
+                {list.map((p) => (
+                  <label key={p.permissionCode} className="flex items-center gap-1" title={p.description ?? ''}>
+                    <input type="checkbox" checked={f.permissions.includes(p.permissionCode)} onChange={(e) => toggle(p.permissionCode, e.target.checked)} />
+                    <span className="font-mono">{p.permissionCode}</span>{p.risk === 'CRITICAL' && <span className="text-danger">★</span>}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
+          {create.isError && <ErrorState error={create.error} />}
+          <Button variant="primary" type="submit" loading={create.isPending}>{t('admin.save')}</Button>
+        </form>
+      </Dialog>
+    </>
+  );
+}
