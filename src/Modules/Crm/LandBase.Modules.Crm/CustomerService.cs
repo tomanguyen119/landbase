@@ -23,7 +23,8 @@ public sealed record AddContactRequest(string? Channel, string? Value, string? A
 public sealed record RevealItem(string? Kind, long? Id);
 public sealed record RevealRequest(IReadOnlyList<RevealItem>? Items, string? Reason);
 public sealed record WithdrawConsentRequest(string? Channel);
-public sealed record CustomerListQuery(string? Search, string? Phone, string? IdNumber, string? CustomerType, string? Status, int Page = 1, int PageSize = 50);
+public sealed record CustomerListQuery(string? Search, string? Phone, string? IdNumber, string? CustomerType, string? Status, int Page = 1, int PageSize = 50,
+    IReadOnlyList<CustomFieldFilter>? CustomFields = null);
 
 public sealed record CustomerListItem(long Id, string CustomerCode, string CustomerType, string FullName, string? PhoneMasked, string? IdNumberMasked,
     string? SegmentCode, string Status, DateTime CreatedAt);
@@ -45,7 +46,7 @@ public sealed record RevealResult(IReadOnlyList<RevealedValue> Items, DateTime R
 /// <see cref="RevealAsync"/> (permission by kind, step-up for identity data, audit, 20 per hour). Duplicates are flagged, never merged here.
 /// </summary>
 public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IBusinessRules rules,
-    IAuditLog audit, IOutbox outbox, IClock clock) : RepositoryBase(db)
+    IAuditLog audit, IOutbox outbox, IClock clock, ICustomFieldQuery customFields) : RepositoryBase(db)
 {
     public const string Entity = "crm.Customer";
     public const int RevealPerHour = 20;
@@ -74,10 +75,13 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             les = me.LegalEntityIds, search = Like(q.Search is null ? null : Pii.NormalizeName(q.Search)), phoneHash, idHash,
             type = Input.OptionalOneOf(q.CustomerType, "customerType", CustomerTypes), status = q.Status?.Trim().ToUpperInvariant() is { Length: > 0 } s ? s : null,
             skip = (page - 1) * size, size,
+            // Custom field filter (ADR-079): ids from the platform service, intersected with this module's visibility.
+            cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Customer, cf, ct) : null,
         };
         const string where = $"""
             FROM crm.Customer c
             WHERE c.IsDeleted = 0 AND {VisibleSql}
+              AND (@cfIds IS NULL OR c.Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
               AND (@search IS NULL OR c.FullNameNormalized LIKE @search)
               AND (@type IS NULL OR c.CustomerType = @type) AND (@status IS NULL OR c.Status = @status)
               AND (@phoneHash IS NULL OR EXISTS (SELECT 1 FROM crm.CustomerContactPoint cp WHERE cp.CustomerId = c.Id AND cp.Channel IN ('PHONE','ZALO')

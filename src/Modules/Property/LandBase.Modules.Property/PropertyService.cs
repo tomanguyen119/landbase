@@ -29,7 +29,7 @@ public sealed record PropertyDto(long Id, long LegalEntityId, long ProjectId, lo
 
 public sealed record PropertyListQuery(long? ProjectId, long? SubdivisionId, long? PropertyTypeId, string? Direction, short? Bedrooms,
     string? FloorNo, decimal? NetAreaFrom, decimal? NetAreaTo, string? Search, IReadOnlyDictionary<string, string[]> StatusFilters,
-    bool? HasOpenDefects, string? Sort, int Page = 1, int PageSize = 50);
+    bool? HasOpenDefects, string? Sort, int Page = 1, int PageSize = 50, IReadOnlyList<CustomFieldFilter>? CustomFields = null);
 
 public sealed record StatusCommandRequest(string? Dimension, string? ToStatus, string? Reason, string? ReasonCode, string? RowVersion);
 public sealed record LockRequest(string? Reason, string? RowVersion);
@@ -57,7 +57,7 @@ public sealed record StatusCatalogDto(IReadOnlyList<StatusDimensionDto> Dimensio
 /// <see cref="IPropertyStatusService"/>. Data scope: the project of the property must be within the permission's scope (else 404).
 /// </summary>
 public sealed class PropertyService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
-    IProjectDirectory projects, IPropertyStatusService statuses, IAuditLog audit) : RepositoryBase(db)
+    IProjectDirectory projects, IPropertyStatusService statuses, IAuditLog audit, ICustomFieldQuery customFields) : RepositoryBase(db)
 {
     public const string EntityName = "prop.Property";
 
@@ -179,6 +179,12 @@ public sealed class PropertyService(IDbSession db, ICurrentUser me, IPermissionC
             args.Add(column, values);
         }
         if (q.HasOpenDefects is { } hasDefects) where.Add(hasDefects ? "p.OpenDefectCount > 0" : "p.OpenDefectCount = 0");
+        if (q.CustomFields is { Count: > 0 } cf)
+        {
+            // Custom field filter (ADR-079): ids from the platform service, intersected here with this module's own scope.
+            where.Add("p.Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@CfIds))");
+            args.Add("CfIds", await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Property, cf, ct));
+        }
         var order = q.Sort is { Length: > 0 } sort
             ? (SortColumns.TryGetValue(sort.TrimStart('-'), out var col) ? $"{col} {(sort.StartsWith('-') ? "DESC" : "ASC")}, p.Id"
                 : throw ValidationException.For("sort", "Trường sắp xếp không hợp lệ."))

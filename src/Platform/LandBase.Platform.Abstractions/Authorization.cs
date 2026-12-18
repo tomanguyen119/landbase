@@ -131,6 +131,10 @@ public static class PlatformPermissions
     public const string MessagingManage = "core.messaging.manage";
     /// <summary>Partner API keys (ADR-069): create, list, revoke. Human-only with a fresh step-up, so a key can never manage keys.</summary>
     public const string ApiClientManage = "core.apiclient.manage";
+    /// <summary>Custom field definitions (ADR-079): add / change / deactivate fields and options per entity type.</summary>
+    public const string CustomFieldManage = "core.customfield.manage";
+    /// <summary>See and edit values of custom fields marked sensitive (on top of the entity's own permissions).</summary>
+    public const string CustomFieldSensitiveView = "core.customfield.sensitive.view";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -173,6 +177,8 @@ public static class PlatformPermissions
         new(MessagingManage, "PL", "Xem kết nối SMS / Zalo OA, nhật ký gửi, gửi tin thử", PermissionRisk.Sensitive, HumanOnly: true),
         new(ApiClientManage, "PL", "Tạo / thu hồi khoá API cho hệ thống đối tác (tài khoản dịch vụ)", PermissionRisk.Critical, RequiresStepUp: true,
             HumanOnly: true),
+        new(CustomFieldManage, "PL", "Khai báo trường dữ liệu tùy chỉnh (thêm / sửa / ngừng dùng trường và lựa chọn)", PermissionRisk.Sensitive),
+        new(CustomFieldSensitiveView, "PL", "Xem / sửa giá trị trường tùy chỉnh đánh dấu nhạy cảm", PermissionRisk.Sensitive),
     ];
 
     /// <summary>
@@ -191,6 +197,8 @@ public static class PlatformPermissions
         AiAdminManage, AiDataPolicyManage, AiUsageView,
         // Partner API keys (ADR-069); what a key may do still comes from role assignments (critical ones approved by a second administrator).
         ApiClientManage,
+        // Custom field definitions (ADR-079): configuration, not data – values still need the entity's own permissions.
+        CustomFieldManage,
     };
 }
 

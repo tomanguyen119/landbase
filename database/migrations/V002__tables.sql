@@ -509,6 +509,77 @@ CREATE TABLE [core].[IdempotencyRecord] (
     CONSTRAINT [CK_core_IdempotencyRecord_ResponseJson_json] CHECK ([ResponseJson] IS NULL OR ISJSON([ResponseJson]) = 1)
 );
 GO
+IF OBJECT_ID(N'core.CustomFieldDefinition', N'U') IS NULL
+CREATE TABLE [core].[CustomFieldDefinition] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_CustomFieldDefinition] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [EntityType] nvarchar(50) NOT NULL,
+    [FieldCode] nvarchar(50) NOT NULL,
+    [Label] nvarchar(200) NOT NULL,
+    [DataType] nvarchar(30) NOT NULL,
+    [IsRequired] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_IsRequired] DEFAULT (0),
+    [Decimals] smallint NULL,
+    [MinValue] decimal(19,6) NULL,
+    [MaxValue] decimal(19,6) NULL,
+    [MaxLength] int NULL,
+    [ValidationPreset] nvarchar(50) NULL,
+    [DefaultValueJson] nvarchar(1000) NULL,
+    [HelpText] nvarchar(500) NULL,
+    [GroupName] nvarchar(100) NULL,
+    [DisplayOrder] int NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_DisplayOrder] DEFAULT (0),
+    [ScopeProjectIdsJson] nvarchar(max) NULL,
+    [ScopePropertyTypeIdsJson] nvarchar(max) NULL,
+    [IsSensitive] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_IsSensitive] DEFAULT (0),
+    [IsActive] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_CustomFieldDefinition_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_CustomFieldDefinition_DataType] CHECK ([DataType] IN (N'TEXT', N'LONG_TEXT', N'NUMBER', N'MONEY', N'DATE', N'BOOLEAN', N'SELECT', N'MULTI_SELECT', N'USER')),
+    CONSTRAINT [CK_core_CustomFieldDefinition_ScopeProjectIdsJson_json] CHECK ([ScopeProjectIdsJson] IS NULL OR ISJSON([ScopeProjectIdsJson]) = 1),
+    CONSTRAINT [CK_core_CustomFieldDefinition_ScopePropertyTypeIdsJson_json] CHECK ([ScopePropertyTypeIdsJson] IS NULL OR ISJSON([ScopePropertyTypeIdsJson]) = 1),
+    CONSTRAINT [CK_core_CustomFieldDefinition_1] CHECK (Decimals IS NULL OR Decimals BETWEEN 0 AND 6),
+    CONSTRAINT [CK_core_CustomFieldDefinition_2] CHECK (MaxLength IS NULL OR MaxLength BETWEEN 1 AND 4000),
+    CONSTRAINT [CK_core_CustomFieldDefinition_3] CHECK (MinValue IS NULL OR MaxValue IS NULL OR MaxValue >= MinValue)
+);
+GO
+IF OBJECT_ID(N'core.CustomFieldOption', N'U') IS NULL
+CREATE TABLE [core].[CustomFieldOption] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_CustomFieldOption] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [FieldId] bigint NOT NULL,
+    [OptionCode] nvarchar(50) NOT NULL,
+    [Label] nvarchar(200) NOT NULL,
+    [DisplayOrder] int NOT NULL CONSTRAINT [DF_core_CustomFieldOption_DisplayOrder] DEFAULT (0),
+    [IsActive] bit NOT NULL CONSTRAINT [DF_core_CustomFieldOption_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_CustomFieldOption_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL
+);
+GO
+IF OBJECT_ID(N'core.CustomFieldValue', N'U') IS NULL
+CREATE TABLE [core].[CustomFieldValue] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_CustomFieldValue] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [EntityType] nvarchar(50) NOT NULL,
+    [EntityId] bigint NOT NULL,
+    [FieldId] bigint NOT NULL,
+    [ValueText] nvarchar(4000) NULL,
+    [ValueNumber] decimal(19,6) NULL,
+    [ValueDate] date NULL,
+    [ValueBool] bit NULL,
+    [ValueUserId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_CustomFieldValue_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL
+);
+GO
 IF OBJECT_ID(N'wf.WorkflowDefinition', N'U') IS NULL
 CREATE TABLE [wf].[WorkflowDefinition] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowDefinition] PRIMARY KEY CLUSTERED,

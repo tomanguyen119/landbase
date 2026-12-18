@@ -234,6 +234,7 @@ internal static class PropertyEndpoints
             q["direction"].ToString() is { Length: > 0 } d ? d.ToUpperInvariant() : null, bedrooms is null ? null : (short)Math.Clamp(bedrooms.Value, 0, 99),
             q["floorNo"].ToString() is { Length: > 0 } f ? f : null, Dec(q["netAreaM2From"], "netAreaM2From"), Dec(q["netAreaM2To"], "netAreaM2To"),
             q["search"].ToString() is { Length: > 0 } s ? s : null, statuses, Bool(q["hasOpenDefects"], "hasOpenDefects"),
-            q["sort"].ToString() is { Length: > 0 } so ? so : null, (int)(Long(q["page"], "page") ?? 1), (int)(Long(q["pageSize"], "pageSize") ?? 50));
+            q["sort"].ToString() is { Length: > 0 } so ? so : null, (int)(Long(q["page"], "page") ?? 1), (int)(Long(q["pageSize"], "pageSize") ?? 50),
+            CustomFieldFilterParser.Parse(q.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString()))));
     }
 }

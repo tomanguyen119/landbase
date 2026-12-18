@@ -89,6 +89,7 @@ public static class ProjectModule
         services.AddScoped<IProjectAccess, ProjectAccessResolver>();
         services.AddScoped<IProjectDirectory, ProjectDirectory>();
         services.AddScoped<ProjectService>();
+        services.AddScoped<ICustomFieldEntityAccess, ProjectCustomFieldAccess>();
         services.AddScoped<ISubdivisionSalesGateWriter, SubdivisionSalesGateWriter>();
         return services;
     }

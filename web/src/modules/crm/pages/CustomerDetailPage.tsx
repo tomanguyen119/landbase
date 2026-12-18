@@ -11,6 +11,7 @@ import {
   type ContactPoint, type RevealKind,
 } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
+import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 
 const HIDE_AFTER_MS = 60_000;
 const WITHDRAW_CHANNELS = ['HOTLINE', 'EMAIL', 'PAPER', 'APP', 'OTHER'] as const;
@@ -307,6 +308,7 @@ export function CustomerDetailPage() {
         </Card>
         {canOpp && <div className="lg:col-span-2"><OpportunitiesCard customerId={id} /></div>}
         {canConsents && <div className="lg:col-span-2"><ConsentsCard customerId={id} /></div>}
+        <CustomFieldsSection entityType="CUSTOMER" entityId={id} className="lg:col-span-2" />
       </div>
       {target && (
         <RevealDialog customerId={id} target={target} onClose={() => setTarget(null)} onRevealed={(v) => setRevealed((s) => ({ ...s, ...v }))} />
