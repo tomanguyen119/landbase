@@ -130,6 +130,24 @@ export const useIssueQuotation = () => useSalMutation((v: { id: number; rowVersi
 export const useAcceptQuotation = () =>
   useSalMutation((v: { id: number; rowVersion: string; acceptanceChannel: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/accept`, v));
 export const useCancelQuotation = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/cancel`, v));
+export const PARTY_ROLES = ['BUYER', 'CO_BUYER', 'REPRESENTATIVE', 'AUTHORIZED_PERSON', 'GUARANTOR'] as const;
+export type PartyDraft = { customerId: number; customerName: string; partyRole: string; ownershipPct: number | null };
+/** Client check mirroring the server (SAL_PARTY_SHARE_INVALID): one BUYER = the transaction's customer; shares only for owners, summing to 100. */
+export function partiesProblem(parties: PartyDraft[], primaryCustomerId: number): string | null {
+  if (parties.length === 0 || parties.length > 10) return 'count';
+  const buyers = parties.filter((p) => p.partyRole === 'BUYER');
+  if (buyers.length !== 1 || buyers[0]!.customerId !== primaryCustomerId) return 'buyer';
+  if (new Set(parties.map((p) => `${p.customerId}:${p.partyRole}`)).size !== parties.length) return 'duplicate';
+  for (const p of parties) {
+    const owning = p.partyRole === 'BUYER' || p.partyRole === 'CO_BUYER';
+    if (owning !== (p.ownershipPct !== null) || (p.ownershipPct !== null && (p.ownershipPct <= 0 || p.ownershipPct > 100))) return 'share';
+  }
+  const sum = parties.reduce((a, p) => a + (p.ownershipPct ?? 0), 0);
+  return Math.abs(sum - 100) < 1e-9 ? null : 'sum';
+}
+export const useSetParties = () =>
+  useSalMutation((v: { id: number; rowVersion: string; parties: PartyDraft[] }) => http.put<Transaction>(`/sal/transactions/${v.id}/parties`,
+    { rowVersion: v.rowVersion, parties: v.parties.map((p) => ({ customerId: p.customerId, partyRole: p.partyRole, ownershipPct: p.ownershipPct })) }));
 export const useCreateDeposit = () =>
   useIdempotentMutation((v: { transactionId: number; amount: number; dueDate: string; signContractBy: string; note?: string }, idempotencyKey) =>
     http.post<Deposit>('/sal/deposits', v, { idempotencyKey }), [['sal']]);

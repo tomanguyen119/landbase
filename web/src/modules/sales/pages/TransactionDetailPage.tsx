@@ -8,6 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import {
   ACCEPT_CHANNELS, type Quotation, type Transaction, useAcceptQuotation, useCalculateQuotation, useCancelQuotation, useCreateDeposit, useCreateQuotation,
   useDeposits, useIssueQuotation, usePlanOptions, useQuotations, useTimeline, useTransaction,
+  PARTY_ROLES, type PartyDraft, partiesProblem, useCustomerOptions, useSetParties,
 } from '../api';
 import { ChangeRequestsCard } from './ChangeRequests';
 import { SalStatus, businessDatePlus, inputCls, quotationActions } from './shared';
@@ -131,6 +132,66 @@ function DepositDialog({ tx, onClose }: { tx: Transaction; onClose: () => void }
   );
 }
 
+/** Buyer, co-owners and other parties before the contract (06: PUT /sal/transactions/{id}/parties); history is kept by the server. */
+function PartiesDialog({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
+  const { t } = useTranslation();
+  const m = useSetParties();
+  const [rows, setRows] = useState<PartyDraft[]>(() => tx.parties.filter((p) => !p.validTo)
+    .map((p) => ({ customerId: p.customerId, customerName: p.customerName ?? `#${p.customerId}`, partyRole: p.partyRole, ownershipPct: p.ownershipPct })));
+  const [search, setSearch] = useState('');
+  const options = useCustomerOptions(search);
+  const problem = partiesProblem(rows, tx.primaryCustomerId);
+  const set = (i: number, patch: Partial<PartyDraft>) => setRows(rows.map((r, j) => {
+    if (j !== i) return r;
+    const next = { ...r, ...patch };
+    const owning = next.partyRole === 'BUYER' || next.partyRole === 'CO_BUYER';
+    return { ...next, ownershipPct: owning ? next.ownershipPct ?? 0 : null };
+  }));
+  return (
+    <Dialog open title={t('sal.parties.edit')} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate({ id: tx.id, rowVersion: tx.rowVersion, parties: rows }, { onSuccess: onClose }); }}>
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-ink-muted"><th>{t('sal.parties.customer')}</th><th>{t('sal.parties.role')}</th><th>{t('sal.parties.share')}</th><th /></tr></thead>
+          <tbody>{rows.map((r, i) => (
+            <tr key={`${r.customerId}-${i}`} className="border-t border-line">
+              <td>{r.customerName}</td>
+              <td>
+                <select className={inputCls} aria-label={t('sal.parties.role')} value={r.partyRole} disabled={r.partyRole === 'BUYER' && r.customerId === tx.primaryCustomerId}
+                  onChange={(e) => set(i, { partyRole: e.target.value })}>
+                  {PARTY_ROLES.map((x) => <option key={x} value={x}>{t(`sal.partyRole.${x}`, { defaultValue: x })}</option>)}
+                </select>
+              </td>
+              <td>{r.ownershipPct !== null && (
+                <input className={`${inputCls} w-20`} aria-label={t('sal.parties.share')} inputMode="decimal" value={r.ownershipPct}
+                  onChange={(e) => set(i, { ownershipPct: Number(e.target.value.replace(',', '.')) || 0 })} />
+              )}</td>
+              <td>{!(r.partyRole === 'BUYER' && r.customerId === tx.primaryCustomerId) && (
+                <Button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</Button>
+              )}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <div className="flex flex-col gap-1">
+          <input className={inputCls} placeholder={t('sal.parties.find')} aria-label={t('sal.parties.find')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          {options.data && options.data.length > 0 && (
+            <ul className="max-h-40 overflow-y-auto rounded border border-line text-sm">{options.data.map((c) => (
+              <li key={c.id}><button type="button" className="w-full px-2 py-1 text-left hover:bg-surface-2" onClick={() => {
+                setRows([...rows, { customerId: c.id, customerName: c.fullName, partyRole: 'CO_BUYER', ownershipPct: 0 }]); setSearch('');
+              }}>{c.customerCode} – {c.fullName}</button></li>
+            ))}</ul>
+          )}
+        </div>
+        {problem && <p className="text-sm text-warning-fg">{t(`sal.parties.problem.${problem}`)}</p>}
+        {m.isError && <ErrorState error={m.error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={problem !== null}>{t('app.save')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export function TransactionDetailPage() {
   const { t } = useTranslation();
   const id = Number(useParams().id);
@@ -143,7 +204,8 @@ export function TransactionDetailPage() {
   const canDeposit = useCan('sal.deposit.create');
   const quotations = useQuotations(id);
   const deposits = useDeposits(id);
-  const [dialog, setDialog] = useState<'quote' | 'deposit' | null>(null);
+  const canParties = useCan('sal.transaction.party.manage');
+  const [dialog, setDialog] = useState<'quote' | 'deposit' | 'parties' | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const tx = q.data;
@@ -161,6 +223,9 @@ export function TransactionDetailPage() {
               <li key={p.id}>{t(`sal.partyRole.${p.partyRole}`, { defaultValue: p.partyRole })}: {p.customerName ?? `#${p.customerId}`}{p.ownershipPct !== null && ` (${p.ownershipPct}%)`}</li>
             ))}
           </ul>
+          {canParties && tx.isActive && ['HOLD', 'BOOKED', 'DEPOSITED'].includes(tx.status) && (
+            <Button className="mt-2" onClick={() => setDialog('parties')}>{t('sal.parties.edit')}</Button>
+          )}
         </Card>
         <Card title={t('sal.transaction.timeline')}>
           {timeline.data ? (
@@ -209,6 +274,7 @@ export function TransactionDetailPage() {
       <ChangeRequestsCard tx={tx} />
       {dialog === 'quote' && <QuotationDialog tx={tx} onClose={() => setDialog(null)} />}
       {dialog === 'deposit' && <DepositDialog tx={tx} onClose={() => setDialog(null)} />}
+      {dialog === 'parties' && <PartiesDialog tx={tx} onClose={() => setDialog(null)} />}
     </>
   );
 }

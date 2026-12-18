@@ -56,6 +56,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 47: quy tắc nghiệp vụ – **danh sách quy tắc bắt buộc còn thiếu** theo pháp nhân (checklist go-live) và **xem trước phiên bản áp dụng** | Xong |
 | 3 | Sprint 48 (ADR-053): **Idempotency-Key** – gửi lại phiếu thu / giữ chỗ / báo giá / đặt cọc / bút toán / nhận hàng không tạo chứng từ thứ hai | Xong |
 | 3 | Sprint 49 (ADR-054): **mã khôi phục 2FA** – 10 mã dùng một lần (lưu băm), đăng nhập khi mất điện thoại, tạo bộ mới bằng mật khẩu + mã | Xong |
+| 3 | Sprint 50: giao dịch – **sửa bên mua / đồng sở hữu / người bảo lãnh** trước hợp đồng (một người mua chính, tổng tỷ lệ 100%, giữ lịch sử) | Xong |
 
 ## Cấu trúc mã
 ```

@@ -914,7 +914,9 @@
     "partyRole": {
       "BUYER": "Người mua",
       "CO_BUYER": "Đồng sở hữu",
-      "REPRESENTATIVE": "Người đại diện"
+      "REPRESENTATIVE": "Người đại diện",
+      "AUTHORIZED_PERSON": "Người được ủy quyền",
+      "GUARANTOR": "Người bảo lãnh"
     },
     "acceptChannel": {
       "IN_PERSON": "Trực tiếp",
@@ -1018,6 +1020,20 @@
       "toProperty": "Căn đích",
       "submitCreate": "Giữ căn đích và lập nháp",
       "hint": "Căn đích được giữ ngay cho cùng khách hàng. Lập báo giá cho căn đích, khách chấp nhận, rồi trình duyệt đổi căn. Chỉ đổi trong cùng dự án và khi chưa thu tiền."
+    },
+    "parties": {
+      "edit": "Sửa bên mua / đồng sở hữu",
+      "customer": "Khách hàng",
+      "role": "Vai trò",
+      "share": "Tỷ lệ sở hữu (%)",
+      "find": "Tìm khách hàng để thêm (từ 2 ký tự)…",
+      "problem": {
+        "count": "Cần từ 1 đến 10 bên.",
+        "buyer": "Phải có đúng một người mua chính là khách hàng của giao dịch.",
+        "duplicate": "Một khách hàng không lặp lại cùng vai trò.",
+        "share": "Tỷ lệ sở hữu chỉ cho người mua / đồng sở hữu, trên 0 đến 100.",
+        "sum": "Tổng tỷ lệ sở hữu phải bằng 100%."
+      }
     }
   },
   "col": {

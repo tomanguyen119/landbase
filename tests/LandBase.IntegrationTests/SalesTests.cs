@@ -340,6 +340,22 @@ public sealed partial class SalesTests(SqlFixture db)
         var timeline = await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{txId}/timeline"), Ok);
         Assert.True(timeline.Data.GetArrayLength() >= 2);
 
+        // co-ownership before the contract: one buyer (the deal's customer), shares of owners sum to 100; the previous set is kept as history
+        var txNow = await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{txId}"), Ok);
+        object Party(long c, string role, decimal? pct) => new { customerId = c, partyRole = role, ownershipPct = pct };
+        Assert.Equal("SAL_PARTY_SHARE_INVALID", (await sales.Put($"/api/v1/sal/transactions/{txId}/parties", new { rowVersion = Rv(txNow),
+            parties = new[] { Party(custA, "BUYER", 60m), Party(custB, "CO_BUYER", 30m) } })).ErrorCode);
+        Assert.Equal("SAL_PARTY_SHARE_INVALID", (await sales.Put($"/api/v1/sal/transactions/{txId}/parties", new { rowVersion = Rv(txNow),
+            parties = new[] { Party(custB, "BUYER", 100m) } })).ErrorCode);
+        var withCo = await TenantScenario.Ok(sales.Put($"/api/v1/sal/transactions/{txId}/parties", new { rowVersion = Rv(txNow),
+            parties = new[] { Party(custA, "BUYER", 60m), Party(custB, "CO_BUYER", 40m), Party(custB, "GUARANTOR", null) } }), Ok);
+        var current = withCo.Data.GetProperty("parties").EnumerateArray().Where(x => x.GetProperty("validTo").ValueKind == JsonValueKind.Null).ToList();
+        Assert.Equal(3, current.Count);
+        Assert.Equal(100m, current.Where(x => x.GetProperty("ownershipPct").ValueKind != JsonValueKind.Null).Sum(x => x.GetProperty("ownershipPct").GetDecimal()));
+        Assert.Contains(withCo.Data.GetProperty("parties").EnumerateArray(), x => x.GetProperty("validTo").ValueKind != JsonValueKind.Null);
+        Assert.Equal("CONCURRENCY_CONFLICT", (await sales.Put($"/api/v1/sal/transactions/{txId}/parties", new { rowVersion = Rv(txNow),
+            parties = new[] { Party(custA, "BUYER", 100m) } })).ErrorCode);
+
         // ------------------------------------------------------------------ guards below the application
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
