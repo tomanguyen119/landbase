@@ -40,6 +40,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         // Most scenarios post without a key; enforcement (ADR-060) is switched on and checked in ContractTests.
         builder.UseSetting("Idempotency:Enforce", "false");
         builder.UseSetting("Automation:Enabled", "false");
+        builder.UseSetting("ReportSchedules:Enabled", "false");   // ADR-078: tests trigger ReportScheduleJob explicitly
         // Notification stream (ADR-071): fast polling / session re-check so the streaming tests finish in seconds.
         builder.UseSetting("Realtime:PollSeconds", "1");
         builder.UseSetting("Realtime:SessionCheckSeconds", "1");

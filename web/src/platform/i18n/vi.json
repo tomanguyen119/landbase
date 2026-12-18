@@ -356,7 +356,9 @@
     "API_KEY_ROUTE_FORBIDDEN": "Khoá API không được dùng cho chức năng này.",
     "AUTH_AMBIGUOUS_CREDENTIALS": "Chỉ dùng một loại xác thực: Authorization hoặc X-Api-Key.",
     "COL_INSTALLMENT_NOT_OPEN": "Đợt thanh toán đã thanh toán đủ, miễn hoặc hủy; không cần nhắc.",
-    "COL_INSTALLMENT_NO_DUE_DATE": "Đợt thanh toán chưa có ngày đến hạn; chưa soạn được tin nhắc."
+    "COL_INSTALLMENT_NO_DUE_DATE": "Đợt thanh toán chưa có ngày đến hạn; chưa soạn được tin nhắc.",
+    "RPT_CALC_OVERFLOW": "Chỉ số tính toán vượt giới hạn số – kiểm tra lại công thức.",
+    "RPT_SCHEDULE_REQUIRED": "Báo cáo chưa có lịch gửi."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -3066,7 +3068,10 @@
     "agg": {
       "sum": "Tổng",
       "avg": "Trung bình",
-      "count": "Số lượng"
+      "count": "Số lượng",
+      "count_distinct": "Đếm khác nhau",
+      "min": "Nhỏ nhất",
+      "max": "Lớn nhất"
     },
     "op": {
       "eq": "bằng",
@@ -3079,6 +3084,104 @@
     "visibility": {
       "PRIVATE": "Riêng tôi",
       "SHARED": "Chia sẻ"
+    },
+    "exportXlsx": "Xuất Excel",
+    "bucketLabel": "Gộp ngày theo – {{name}}",
+    "bucket": {
+      "none": "Theo ngày gốc",
+      "day": "Ngày",
+      "week": "Tuần",
+      "month": "Tháng",
+      "quarter": "Quý",
+      "year": "Năm"
+    },
+    "top": "Chỉ lấy top",
+    "topN": "Số dòng top",
+    "topKey": "Xếp hạng theo",
+    "topHighest": "Cao nhất",
+    "topLowest": "Thấp nhất",
+    "pivot": "Xoay cột theo",
+    "pivotNone": "Không xoay",
+    "pivotTotal": "Tổng",
+    "pivotAll": "Tất cả",
+    "pivotGrandTotal": "Tổng cộng",
+    "calc": {
+      "title": "Chỉ số tính toán",
+      "needMeasure": "Chọn ít nhất một chỉ số để tạo chỉ số tính toán.",
+      "label": "Tên chỉ số",
+      "left": "Chỉ số thứ nhất",
+      "op": "Phép tính",
+      "right": "Chỉ số thứ hai hoặc hằng số",
+      "rightHint": "Chỉ số hoặc số",
+      "format": "Định dạng",
+      "add": "Thêm",
+      "formats": {
+        "NUMBER": "Số",
+        "MONEY": "Tiền",
+        "PERCENT": "Tỷ lệ %"
+      },
+      "hint": "Chia cho 0 cho kết quả trống. Định dạng Tỷ lệ % tự nhân 100 (ví dụ Đã thu ÷ Phải thu)."
+    },
+    "schedule": {
+      "open": "Lịch gửi",
+      "title": "Lịch gửi báo cáo – {{name}}",
+      "hint": "Báo cáo được gửi qua email theo giờ Việt Nam. Mỗi người nhận chỉ nhận số liệu trong quyền và phạm vi của chính họ; người không đủ quyền sẽ bị bỏ qua và ghi lý do.",
+      "frequency": "Tần suất",
+      "frequencies": {
+        "DAILY": "Hằng ngày",
+        "WEEKLY": "Hằng tuần",
+        "MONTHLY": "Hằng tháng"
+      },
+      "dayOfWeek": "Thứ",
+      "weekdays": {
+        "1": "Thứ Hai",
+        "2": "Thứ Ba",
+        "3": "Thứ Tư",
+        "4": "Thứ Năm",
+        "5": "Thứ Sáu",
+        "6": "Thứ Bảy",
+        "7": "Chủ nhật"
+      },
+      "dayOfMonth": "Ngày trong tháng",
+      "hour": "Giờ gửi",
+      "format": "Định dạng tệp",
+      "enabled": "Đang bật",
+      "recipients": "Người nhận",
+      "noRecipient": "Chưa có người nhận.",
+      "searchUser": "Tìm người dùng nội bộ (ít nhất 2 ký tự)",
+      "removeRecipient": "Bỏ {{name}}",
+      "next": "Lần gửi kế tiếp: {{at}}",
+      "last": "Lần gửi gần nhất: {{at}}",
+      "runResult": "Đã chạy: gửi {{sent}}, bỏ qua {{skipped}}, chưa gửi {{notSent}}, lỗi {{failed}}.",
+      "delete": "Xóa lịch",
+      "confirmDelete": "Xóa lịch gửi của báo cáo này?",
+      "runNow": "Gửi ngay",
+      "save": "Lưu lịch",
+      "log": "Nhật ký gửi",
+      "noLog": "Chưa có lần gửi nào.",
+      "runAt": "Thời điểm",
+      "recipient": "Người nhận",
+      "status": "Kết quả",
+      "reason": "Lý do",
+      "rows": "Số dòng",
+      "manual": "gửi tay",
+      "statuses": {
+        "SENT": "Đã gửi",
+        "SKIPPED": "Bỏ qua",
+        "NOT_SENT": "Chưa gửi",
+        "FAILED": "Lỗi"
+      },
+      "reasons": {
+        "EMAIL_NOT_CONFIGURED": "Chưa gửi – hệ thống chưa cấu hình email",
+        "NO_EMAIL": "Người nhận chưa có email hoặc tắt nhận email",
+        "NO_REPORT_PERMISSION": "Người nhận không có quyền xem báo cáo",
+        "NO_DATASET_PERMISSION": "Người nhận không có quyền của bộ dữ liệu",
+        "REPORT_NOT_VISIBLE": "Báo cáo riêng tư, người nhận không xem được",
+        "USER_NOT_FOUND": "Không tìm thấy người dùng",
+        "NOT_INTERNAL_USER": "Không phải người dùng nội bộ",
+        "USER_INACTIVE": "Người dùng đã ngừng hoạt động",
+        "SEND_FAILED": "Gửi email lỗi"
+      }
     }
   },
   "apiKeys": {

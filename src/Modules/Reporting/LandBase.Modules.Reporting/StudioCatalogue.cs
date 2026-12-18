@@ -4,6 +4,8 @@ namespace LandBase.Modules.Reporting;
 internal static class StudioType
 {
     public const string Text = "TEXT", Id = "ID", Date = "DATE", Month = "MONTH", Money = "MONEY", Number = "NUMBER", Bool = "BOOL";
+    /// <summary>Result-only types (ADR-078): date buckets and calculated percentages; never a filter column.</summary>
+    public const string Quarter = "QUARTER", Year = "YEAR", Percent = "PERCENT";
 
     public static IReadOnlyList<string> FilterOps(string type) => type switch
     {
@@ -15,11 +17,39 @@ internal static class StudioType
     };
 }
 
+/// <summary>Aggregations of the studio (ADR-073, ADR-078). Each column whitelists its own.</summary>
+internal static class StudioAgg
+{
+    public const string Count = "count", CountDistinct = "count_distinct", Sum = "sum", Avg = "avg", Min = "min", Max = "max";
+    public static readonly string[] All = [Count, CountDistinct, Sum, Avg, Min, Max];
+}
+
+/// <summary>Date buckets for a DATE column used as a dimension ("Column:bucket", ADR-078). View dates are already Vietnam business dates.</summary>
+internal static class StudioBucket
+{
+    public const string Day = "day", Week = "week", Month = "month", Quarter = "quarter", Year = "year";
+    public static readonly string[] All = [Day, Week, Month, Quarter, Year];
+
+    /// <summary>Constant SQL over a constant column expression (the week starts on Monday: 1900-01-01 was a Monday).</summary>
+    public static (string Sql, string Type, string Label) Apply(string bucket, string sql, string label) => bucket switch
+    {
+        Day => (sql, StudioType.Date, $"{label} (ngày)"),
+        Week => ($"DATEADD(DAY, -(DATEDIFF(DAY, CAST('19000101' AS date), {sql}) % 7), {sql})", StudioType.Date, $"{label} (tuần, từ thứ Hai)"),
+        Month => ($"CONVERT(char(7), {sql}, 126)", StudioType.Month, $"{label} (tháng)"),
+        Quarter => ($"CONCAT(YEAR({sql}), '-Q', DATEPART(QUARTER, {sql}))", StudioType.Quarter, $"{label} (quý)"),
+        _ => ($"CAST(YEAR({sql}) AS char(4))", StudioType.Year, $"{label} (năm)"),
+    };
+}
+
 /// <summary>
 /// One whitelisted column of a dataset. <see cref="Sql"/> is a constant expression over the view alias <c>v</c> – nothing from the request is
 /// ever spliced into SQL; the request only picks columns by key. <see cref="Aggregations"/> empty ⇒ the column is not a measure.
 /// </summary>
-internal sealed record StudioColumn(string Key, string Label, string Type, string Sql, bool Dimension, string[] Aggregations, string[]? Values = null);
+internal sealed record StudioColumn(string Key, string Label, string Type, string Sql, bool Dimension, string[] Aggregations, string[]? Values = null)
+{
+    /// <summary>DATE dimensions can be bucketed by day / week / month / quarter / year.</summary>
+    public bool Bucketable => Dimension && Type == StudioType.Date;
+}
 
 /// <summary>
 /// One dataset of the studio (ADR-073): one rpt view, its source permission (the same as the dashboard figure on that view) and the whitelisted
@@ -32,16 +62,21 @@ internal sealed record StudioDataset(string Code, string Name, string Descriptio
         key is null ? null : Columns.FirstOrDefault(c => string.Equals(c.Key, key.Trim(), StringComparison.OrdinalIgnoreCase));
 }
 
-/// <summary>The code-defined catalogue (no user SQL, no tenant-defined source in this slice).</summary>
+/// <summary>The code-defined catalogue (no user SQL, no tenant-defined source).</summary>
 internal static class StudioCatalogue
 {
-    private static readonly string[] Count = ["count"], Money = ["sum", "avg", "count"];
+    private static readonly string[] Count = [StudioAgg.Count],
+        Money = [StudioAgg.Sum, StudioAgg.Avg, StudioAgg.Min, StudioAgg.Max, StudioAgg.Count],
+        Distinct = [StudioAgg.CountDistinct],
+        DateAggs = [StudioAgg.Min, StudioAgg.Max];
 
     private static StudioColumn Dim(string key, string label, string type, string? sql = null, string[]? values = null) =>
-        new(key, label, type, sql ?? $"v.{key}", true, [], values);
+        new(key, label, type, sql ?? $"v.{key}", true, type switch { StudioType.Id => Distinct, StudioType.Date => DateAggs, _ => [] }, values);
     private static StudioColumn MonthOf(string key, string label, string dateColumn) =>
         new(key, label, StudioType.Month, $"CONVERT(char(7), v.{dateColumn}, 126)", true, []);
     private static StudioColumn Measure(string key, string label, string type = StudioType.Money) => new(key, label, type, $"v.{key}", false, Money);
+    /// <summary>A 0/1 flag: a dimension (filter / group) and a measure (sum = how many rows have it).</summary>
+    private static StudioColumn Flag(string key, string label) => new(key, label, StudioType.Number, $"v.{key}", true, [StudioAgg.Sum, StudioAgg.Avg]);
     private static StudioColumn Rows(string label) => new("Id", label, StudioType.Number, "v.Id", false, Count);
     private static StudioColumn Project => Dim("ProjectId", "Dự án", StudioType.Id);
     private static StudioColumn LegalEntity => Dim("LegalEntityId", "Pháp nhân", StudioType.Id);
@@ -54,9 +89,17 @@ internal static class StudioCatalogue
         "AWAITING_ACCEPTANCE", "TECHNICALLY_ACCEPTED", "HANDOVER_READY", "NOT_HANDOVER_READY"];
     private static readonly string[] HandoverStatus = ["NOT_PLANNED", "PENDING_ELIGIBILITY", "ELIGIBLE", "AWAITING_REGISTRATION", "SCHEDULED",
         "NOTIFIED", "INSPECTING", "MINUTES_DRAFTING", "HANDED_OVER_WITH_DEFECTS", "HANDED_OVER", "REFUSED", "POSTPONED", "APPOINTMENT_CANCELLED"];
+    private static readonly string[] HandoverItemStatus = ["PENDING_ELIGIBILITY", "NOT_ELIGIBLE", "ELIGIBLE", "AWAITING_REGISTRATION", "SCHEDULED",
+        "NOTIFIED", "INSPECTING", "MINUTES_DRAFTING", "HANDED_OVER_WITH_DEFECTS", "HANDED_OVER", "REFUSED", "POSTPONED", "APPOINTMENT_CANCELLED", "WITHDRAWN"];
     private static readonly string[] EventType = ["QUEUED", "HOLD_CREATED", "BOOKED", "DEPOSITED", "CONTRACT_DRAFTING", "CONTRACT_SIGNED",
         "HANDED_OVER", "CERTIFIED", "COMPLETED", "EXPIRED", "RELEASED", "CANCELLED", "CONTRACT_TERMINATED", "SWAPPED_OUT"];
+    private static readonly string[] TransactionStatus = ["QUEUED", "HOLD", "BOOKED", "DEPOSITED", "CONTRACT_DRAFTING", "CONTRACT_SIGNED",
+        "HANDED_OVER", "CERTIFIED", "COMPLETED", "EXPIRED", "RELEASED", "CANCELLED", "TERMINATED", "SWAPPED_OUT"];
     private static readonly string[] Component = ["DEPOSIT", "PRINCIPAL", "MAINTENANCE_FEE", "CERTIFICATE_FEE", "LATE_INTEREST", "OTHER"];
+    private static readonly string[] LeadChannel = ["WEBSITE", "FACEBOOK", "ZALO", "GOOGLE", "TIKTOK", "EVENT", "REFERRAL", "AGENCY", "WALK_IN", "HOTLINE",
+        "IMPORT", "OTHER"];
+    private static readonly string[] LeadStatus = ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"];
+    private static readonly string[] TicketChannel = ["HOTLINE", "EMAIL", "ZALO", "WALK_IN", "PORTAL", "STAFF", "OTHER"];
 
     public static readonly StudioDataset[] Datasets =
     [
@@ -76,6 +119,7 @@ internal static class StudioCatalogue
             Project, LegalEntity, Dim("SubdivisionId", "Phân khu", StudioType.Id),
             Dim("SalesChannel", "Kênh bán", StudioType.Text, values: ["DIRECT", "AGENCY"]),
             Dim("AgencyPartnerId", "Đại lý", StudioType.Id),
+            Dim("TransactionId", "Giao dịch", StudioType.Id),
             Dim("EventType", "Sự kiện", StudioType.Text, values: EventType),
             Dim("EventDate", "Ngày sự kiện", StudioType.Date), MonthOf("EventMonth", "Tháng sự kiện", "EventDate"),
             Rows("Số sự kiện"),
@@ -118,12 +162,100 @@ internal static class StudioCatalogue
             "crm.lead.view", "vw_Lead",
         [
             Project, LegalEntity,
-            Dim("SourceChannel", "Nguồn", StudioType.Text, values: ["WEBSITE", "FACEBOOK", "ZALO", "GOOGLE", "TIKTOK", "EVENT", "REFERRAL", "AGENCY",
-                "WALK_IN", "HOTLINE", "IMPORT", "OTHER"]),
-            Dim("Status", "Trạng thái", StudioType.Text, values: ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"]),
+            Dim("SourceChannel", "Nguồn", StudioType.Text, values: LeadChannel),
+            Dim("Status", "Trạng thái", StudioType.Text, values: LeadStatus),
             Dim("AgencyPartnerId", "Đại lý", StudioType.Id),
             Dim("CreatedDate", "Ngày tạo", StudioType.Date), MonthOf("CreatedMonth", "Tháng tạo", "CreatedDate"),
             Rows("Số lead"),
+        ]),
+
+        // ------------------------------------------------------------------ slice 2 (ADR-078)
+        new("CS_TICKETS", "Ticket chăm sóc khách hàng", "Mỗi dòng nguồn là một ticket CSKH chưa xóa (không có tên khách, nội dung); vi phạm SLA = quá hạn phản hồi hoặc xử lý (ticket còn mở so với hiện tại); ticket chưa gắn dự án chỉ người được xem mọi dự án thấy",
+            "cs.ticket.view", "vw_Ticket",
+        [
+            Project, LegalEntity,
+            Dim("Category", "Loại yêu cầu", StudioType.Text,
+                values: ["INQUIRY", "PAYMENT", "CONTRACT", "DOCUMENT", "HANDOVER", "WARRANTY", "COMPLAINT", "MAINTENANCE", "OTHER"]),
+            Dim("Priority", "Mức ưu tiên", StudioType.Text, values: ["LOW", "NORMAL", "HIGH", "URGENT"]),
+            Dim("Channel", "Kênh tiếp nhận", StudioType.Text, values: TicketChannel),
+            Dim("Status", "Trạng thái", StudioType.Text, values: ["NEW", "ASSIGNED", "IN_PROGRESS", "WAITING_CUSTOMER", "RESOLVED", "CLOSED", "CANCELLED"]),
+            Flag("IsOpen", "Đang mở (1/0)"),
+            Flag("SlaBreached", "Vi phạm SLA (1/0)"), Flag("ResponseBreached", "Quá hạn phản hồi (1/0)"), Flag("ResolutionBreached", "Quá hạn xử lý (1/0)"),
+            Dim("CreatedDate", "Ngày tạo", StudioType.Date), Dim("ResolvedDate", "Ngày xử lý xong", StudioType.Date),
+            Dim("ClosedDate", "Ngày đóng", StudioType.Date),
+            Measure("ResolutionHours", "Số giờ xử lý", StudioType.Number), Measure("CustomerRating", "Điểm khách đánh giá (1–5)", StudioType.Number),
+            Rows("Số ticket"),
+        ]),
+        new("RECEIVABLE_AGING", "Tuổi nợ phải thu", "Mỗi dòng nguồn là một đợt còn dư nợ của lịch thanh toán hiện hành, tính tuổi từ ngày đến hạn đến hôm nay (giờ Việt Nam): chưa đến hạn, 0–30, 31–60, 61–90, trên 90 ngày",
+            "col.schedule.view", "vw_ReceivableAging",
+        [
+            Project, LegalEntity, Dim("TransactionId", "Giao dịch", StudioType.Id),
+            Dim("Component", "Thành phần", StudioType.Text, values: Component),
+            Dim("Status", "Trạng thái đợt", StudioType.Text, values: ["NOT_DUE", "DUE", "PARTIALLY_PAID", "OVERDUE"]),
+            Dim("AgingBucket", "Nhóm tuổi nợ", StudioType.Text, values: ["NOT_DUE", "D0_30", "D31_60", "D61_90", "D90_PLUS", "NO_DUE_DATE"]),
+            Flag("IsPastGrace", "Quá cả thời gian ân hạn (1/0)"),
+            Dim("DueDate", "Ngày đến hạn", StudioType.Date),
+            Measure("DaysPastDue", "Số ngày quá hạn", StudioType.Number),
+            Measure("AmountDue", "Số phải thu"), Measure("AmountPaid", "Số đã thu"), Measure("OutstandingAmount", "Dư nợ"),
+            Rows("Số đợt"),
+        ]),
+        new("PURCHASE_ORDERS", "Đơn mua hàng và cam kết", "Mỗi dòng nguồn là một dòng đơn mua (giá trước VAT); cam kết = đơn đã phát hành, chưa hủy; cam kết còn mở = phần chưa giao của đơn đang hiệu lực",
+            "pur.request.view", "vw_PurchaseOrderLine",
+        [
+            Project, LegalEntity, Dim("OrderId", "Đơn mua", StudioType.Id), Dim("SupplierId", "Nhà cung cấp (mã)", StudioType.Id),
+            Dim("SupplierName", "Nhà cung cấp", StudioType.Text),
+            Dim("OrderStatus", "Trạng thái đơn", StudioType.Text, values: ["DRAFT", "ISSUED", "PARTIALLY_RECEIVED", "RECEIVED", "CLOSED", "CANCELLED"]),
+            Dim("CostCode", "Mã chi phí", StudioType.Text),
+            Flag("IsCommitted", "Đã cam kết (1/0)"),
+            Dim("OrderDate", "Ngày đặt hàng", StudioType.Date), Dim("ExpectedDate", "Ngày giao dự kiến", StudioType.Date),
+            Measure("OrderedAmount", "Giá trị đặt"), Measure("ReceivedAmount", "Giá trị đã nhận"), Measure("OpenCommitmentAmount", "Cam kết còn mở"),
+            Rows("Số dòng đơn"),
+        ]),
+        new("BUDGET_COMMITMENT", "Ngân sách so với cam kết theo mã chi phí", "Dòng ngân sách của phiên bản đã duyệt và dòng đơn mua đã phát hành (không gồm nháp, hủy) theo mã chi phí; còn lại = ngân sách − cam kết",
+            "bud.budget.view", "vw_BudgetCommitment",
+        [
+            Project, LegalEntity,
+            Dim("CostCode", "Mã chi phí", StudioType.Text),
+            Dim("SourceType", "Loại dòng", StudioType.Text, values: ["BUDGET", "COMMITMENT"]),
+            Measure("BudgetAmount", "Ngân sách"), Measure("CommittedAmount", "Đã cam kết"), Measure("ReceivedAmount", "Đã nhận hàng"),
+            Measure("RemainingAmount", "Ngân sách còn lại"),
+            Rows("Số dòng"),
+        ]),
+        new("HANDOVER_ITEMS", "Bàn giao căn", "Mỗi dòng nguồn là một lần bàn giao một căn: trạng thái, ngày dự kiến, ngày hẹn, ngày bàn giao thực tế (giờ Việt Nam)",
+            "hdo.plan.view", "vw_HandoverItem",
+        [
+            Project, LegalEntity,
+            Dim("Status", "Trạng thái", StudioType.Text, values: HandoverItemStatus),
+            Dim("IsActive", "Đang hiệu lực", StudioType.Bool),
+            Dim("PlannedDate", "Ngày dự kiến", StudioType.Date), Dim("AppointmentDate", "Ngày hẹn", StudioType.Date),
+            Dim("HandedOverDate", "Ngày bàn giao thực tế", StudioType.Date),
+            Measure("AttemptNo", "Lần bàn giao", StudioType.Number),
+            Flag("HandedOverCount", "Đã bàn giao (1/0)"), Flag("LateCount", "Bàn giao trễ so với dự kiến (1/0)"),
+            Rows("Số lần bàn giao"),
+        ]),
+        new("MARKETING_FUNNEL", "Chiến dịch marketing và phễu lead", "Dòng lead gắn chiến dịch (không gồm lead trùng) và dòng chi phí đã ghi nhận, theo dự án của chiến dịch; chi phí trên lead = chi phí ÷ số lead (chỉ số tính toán)",
+            "mkt.campaign.view", "vw_CampaignFunnel",
+        [
+            Project, LegalEntity, Dim("CampaignId", "Chiến dịch (mã)", StudioType.Id), Dim("CampaignName", "Chiến dịch", StudioType.Text),
+            Dim("Channel", "Kênh", StudioType.Text, values: LeadChannel),
+            Dim("CampaignStatus", "Trạng thái chiến dịch", StudioType.Text, values: ["DRAFT", "ACTIVE", "PAUSED", "ENDED", "CANCELLED"]),
+            Dim("RowType", "Loại dòng", StudioType.Text, values: ["LEAD", "COST"]),
+            Dim("LeadStatus", "Trạng thái lead", StudioType.Text, values: LeadStatus),
+            Dim("ActivityDate", "Ngày (tạo lead / chi phí)", StudioType.Date),
+            Flag("LeadCount", "Lead (1/0)"), Flag("QualifiedCount", "Lead đạt (1/0)"), Flag("ConvertedCount", "Lead chuyển đổi (1/0)"),
+            Measure("CostAmount", "Chi phí"),
+            Rows("Số dòng"),
+        ]),
+        new("AGENCY_SALES", "Bán hàng qua đại lý", "Mỗi dòng nguồn là một giao dịch kênh đại lý chưa xóa: đại lý, trạng thái hiện tại, đã cọc / đã ký theo trạng thái hiện tại",
+            "sal.transaction.view", "vw_AgencyTransaction",
+        [
+            Project, LegalEntity, Dim("SubdivisionId", "Phân khu", StudioType.Id),
+            Dim("AgencyPartnerId", "Đại lý (mã)", StudioType.Id), Dim("PartnerName", "Đại lý", StudioType.Text),
+            Dim("Status", "Trạng thái giao dịch", StudioType.Text, values: TransactionStatus),
+            Flag("IsActive", "Đang hiệu lực (1/0)"),
+            Dim("CreatedDate", "Ngày tạo giao dịch", StudioType.Date),
+            Flag("DepositedCount", "Đã cọc (1/0)"), Flag("SignedCount", "Đã ký HĐ (1/0)"),
+            Rows("Số giao dịch"),
         ]),
     ];
 

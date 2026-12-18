@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { barData, filterValue, measureKey, pruneSort, type StudioQuery, type StudioResult } from './studio';
+import { barData, buildExpression, calcRefs, dimKey, expressionLabel, filterValue, measureKey, parseDim, pruneSort, sortOptions, type StudioQuery,
+  type StudioResult } from './studio';
 
 describe('report studio helpers', () => {
   it('parses filter values by column type and operator', () => {
@@ -23,5 +24,32 @@ describe('report studio helpers', () => {
       rows: [['NEW', 4], ['LOST', 1]] };
     expect(barData(r, String)).toEqual([{ label: 'NEW', value: 4, share: 1 }, { label: 'LOST', value: 1, share: 0.25 }]);
     expect(barData({ ...r, columns: [...r.columns, r.columns[1]!] }, String)).toBeNull();
+  });
+  it('names bucketed date dimensions and parses them back', () => {
+    expect(dimKey('CreatedDate', 'quarter')).toBe('CreatedDate:quarter');
+    expect(dimKey('Status', null)).toBe('Status');
+    expect(parseDim('CreatedDate:month')).toEqual({ column: 'CreatedDate', bucket: 'month' });
+    expect(parseDim('CreatedDate:decade')).toEqual({ column: 'CreatedDate', bucket: null });
+  });
+  it('builds calculated expressions from the builder and refuses non-numbers', () => {
+    expect(buildExpression('sum_AmountPaid', '/', 'sum_AmountDue')).toBe('sum_AmountPaid / sum_AmountDue');
+    expect(buildExpression('sum_Amount', '*', '1,5')).toBe('sum_Amount * 1.5');
+    expect(buildExpression('sum_Amount', '-', '1; DROP')).toBeNull();
+    expect(buildExpression('', '+', '2')).toBeNull();
+    expect(calcRefs('sum_A / (count_Id + 2)')).toEqual(['sum_A', 'count_Id']);
+    expect(expressionLabel('sum_A / count_Id', (k) => (k === 'sum_A' ? 'Tổng A' : 'Số'))).toBe('Tổng A ÷ Số');
+  });
+  it('keeps calculated, top-N and pivot consistent with the selection', () => {
+    const q: StudioQuery = { dataset: 'LEADS', dimensions: ['CreatedDate:month', 'SourceChannel'], measures: [{ column: 'Id', agg: 'count' }],
+      filters: [], sort: [{ key: 'calc_1', dir: 'desc' }], limit: 100,
+      calculated: [{ label: 'Gấp đôi', expression: 'count_Id * 2', format: 'NUMBER' }, { label: 'Tỷ lệ', expression: 'count_Id / sum_Cost', format: 'PERCENT' }],
+      top: { key: 'calc_1', n: 5, dir: 'desc' }, pivot: null };
+    const p = pruneSort(q);
+    expect(p.calculated).toEqual([q.calculated![0]]);
+    expect(sortOptions(p)).toEqual(['CreatedDate:month', 'SourceChannel', 'count_Id', 'calc_1']);
+    expect(p.top).toEqual(q.top);
+    const piv = pruneSort({ ...q, pivot: { column: 'SourceChannel' } });
+    expect(piv.top).toBeNull();
+    expect(pruneSort({ ...q, dimensions: ['CreatedDate:month'], pivot: { column: 'SourceChannel' } }).pivot).toBeNull();
   });
 });

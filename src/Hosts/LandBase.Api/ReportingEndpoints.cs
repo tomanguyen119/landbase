@@ -39,5 +39,22 @@ internal static class ReportingEndpoints
             var f = await svc.ExportCsvAsync(id, http.RequestAborted);
             return Results.File(f.Content, "text/csv; charset=utf-8", f.FileName);
         });
+        // Slice 2 (ADR-078): Excel export, scheduled e-mail delivery with a per-recipient log.
+        studio.MapGet("/reports/{id:long}/export.xlsx", async (long id, HttpContext http, StudioService svc) =>
+        {
+            var f = await svc.ExportAsync(id, "XLSX", http.RequestAborted);
+            return Results.File(f.Content, f.ContentType, f.FileName);
+        });
+        studio.MapGet("/reports/{id:long}/schedule", async (long id, HttpContext http, ReportScheduleService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        studio.MapPut("/reports/{id:long}/schedule", async (long id, ReportScheduleRequest body, HttpContext http, ReportScheduleService svc) =>
+            Envelope.Ok(http, await svc.SaveAsync(id, body, http.RequestAborted)));
+        studio.MapDelete("/reports/{id:long}/schedule", async (long id, HttpContext http, ReportScheduleService svc) =>
+        {
+            await svc.DeleteAsync(id, http.RequestAborted);
+            return Envelope.Ok(http, new { id, deleted = true });
+        });
+        studio.MapPost("/reports/{id:long}/schedule/run", async (long id, HttpContext http, ReportScheduleService svc) =>
+            Envelope.Ok(http, await svc.RunNowAsync(id, http.RequestAborted)));
     }
 }

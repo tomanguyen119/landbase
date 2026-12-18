@@ -16,7 +16,7 @@ public static class ReportingModule
         // M19 Report Studio slice 1 (ADR-073): every dataset also needs the permission of its source.
         new(ReportingPermissions.ReportView, "M19", "Báo cáo tự thiết kế: chạy truy vấn, xem báo cáo đã lưu / được chia sẻ (mỗi bộ dữ liệu cần thêm quyền nguồn)"),
         new(ReportingPermissions.ReportManage, "M19", "Báo cáo tự thiết kế: lưu, sửa, xóa báo cáo của mình", HumanOnly: true),
-        new(ReportingPermissions.ReportExport, "M19", "Xuất báo cáo tự thiết kế ra CSV (có ghi nhật ký)", PermissionRisk.Sensitive, HumanOnly: true),
+        new(ReportingPermissions.ReportExport, "M19", "Xuất báo cáo tự thiết kế ra CSV / Excel và đặt lịch gửi định kỳ (có ghi nhật ký)", PermissionRisk.Sensitive, HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -29,7 +29,17 @@ public static class ReportingModule
         services.AddScoped<DashboardService>();
         services.AddScoped<CashFlowService>();
         services.AddScoped<StudioService>();
+        services.AddScoped<ReportScheduleService>();
+        services.AddScoped<ReportDeliverer>();
+        services.AddScoped<ReportScheduleJob>();
         services.AddScoped<IAiTool, DashboardKpisTool>();
+        return services;
+    }
+
+    /// <summary>API host: scheduled report delivery (ADR-078) every 5 minutes; ReportSchedules:Enabled=false turns it off (test harness).</summary>
+    public static IServiceCollection AddReportScheduleDelivery(this IServiceCollection services, bool enabled)
+    {
+        if (enabled) services.AddHostedService<ReportScheduleHostedService>();
         return services;
     }
 }

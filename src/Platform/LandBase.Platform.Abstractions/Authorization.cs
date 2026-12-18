@@ -254,3 +254,20 @@ public interface ISigningAuthorities
     Task<SigningAuthorityCheck> CheckAsync(long userId, long legalEntityId, string scope, decimal amount, long? projectId, DateOnly date,
         CancellationToken ct = default);
 }
+
+/// <summary>
+/// Background work on behalf of one internal user (scheduled report deliveries, ADR-078): the work runs in a new scope whose current user,
+/// permissions, project scopes and row-level security are exactly that user's (working legal entities as when the user opens the app without
+/// choosing: the default one, or all of them for a holder of core.legalentity.group_view). Implemented by the API host.
+/// </summary>
+public interface IUserScopeRunner
+{
+    /// <summary>Active tenants (for per-tenant system scopes of a scheduler).</summary>
+    Task<IReadOnlyList<long>> ActiveTenantsAsync(CancellationToken ct = default);
+
+    /// <summary>Runs <paramref name="work"/> as the user, or returns why it cannot (USER_NOT_FOUND, NOT_INTERNAL_USER, USER_INACTIVE).</summary>
+    Task<UserScopeOutcome<T>> RunAsUserAsync<T>(long tenantId, long userId, string correlationId, Func<IServiceProvider, Task<T>> work,
+        CancellationToken ct = default);
+}
+
+public sealed record UserScopeOutcome<T>(bool Ran, string? Reason, T? Value);
