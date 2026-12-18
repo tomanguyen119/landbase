@@ -852,6 +852,50 @@ IF OBJECT_ID(N'cs.FK_cs_TicketActivity_UpdatedBy', N'F') IS NULL ALTER TABLE [cs
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_TicketActivity_1' AND object_id = OBJECT_ID(N'cs.TicketActivity')) CREATE NONCLUSTERED INDEX [IX_cs_TicketActivity_1] ON [cs].[TicketActivity] ([TicketId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_TicketActivity_AssignedUserId' AND object_id = OBJECT_ID(N'cs.TicketActivity')) CREATE NONCLUSTERED INDEX [IX_cs_TicketActivity_AssignedUserId] ON [cs].[TicketActivity] ([AssignedUserId]);
 GO
+IF OBJECT_ID(N'gl.FK_gl_Account_TenantId', N'F') IS NULL ALTER TABLE [gl].[Account] ADD CONSTRAINT [FK_gl_Account_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_Account_LegalEntityId', N'F') IS NULL ALTER TABLE [gl].[Account] ADD CONSTRAINT [FK_gl_Account_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_Account_ParentAccountId', N'F') IS NULL ALTER TABLE [gl].[Account] ADD CONSTRAINT [FK_gl_Account_ParentAccountId] FOREIGN KEY ([ParentAccountId]) REFERENCES [gl].[Account]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_Account_CreatedBy', N'F') IS NULL ALTER TABLE [gl].[Account] ADD CONSTRAINT [FK_gl_Account_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_Account_UpdatedBy', N'F') IS NULL ALTER TABLE [gl].[Account] ADD CONSTRAINT [FK_gl_Account_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_gl_Account_1' AND object_id = OBJECT_ID(N'gl.Account')) CREATE UNIQUE NONCLUSTERED INDEX [UX_gl_Account_1] ON [gl].[Account] ([TenantId], [LegalEntityId], [AccountCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_Account_1' AND object_id = OBJECT_ID(N'gl.Account')) CREATE NONCLUSTERED INDEX [IX_gl_Account_1] ON [gl].[Account] ([ParentAccountId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_Account_LegalEntityId' AND object_id = OBJECT_ID(N'gl.Account')) CREATE NONCLUSTERED INDEX [IX_gl_Account_LegalEntityId] ON [gl].[Account] ([LegalEntityId]);
+GO
+IF OBJECT_ID(N'gl.FK_gl_FiscalPeriod_TenantId', N'F') IS NULL ALTER TABLE [gl].[FiscalPeriod] ADD CONSTRAINT [FK_gl_FiscalPeriod_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_FiscalPeriod_LegalEntityId', N'F') IS NULL ALTER TABLE [gl].[FiscalPeriod] ADD CONSTRAINT [FK_gl_FiscalPeriod_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_FiscalPeriod_LockedBy', N'F') IS NULL ALTER TABLE [gl].[FiscalPeriod] ADD CONSTRAINT [FK_gl_FiscalPeriod_LockedBy] FOREIGN KEY ([LockedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_FiscalPeriod_CreatedBy', N'F') IS NULL ALTER TABLE [gl].[FiscalPeriod] ADD CONSTRAINT [FK_gl_FiscalPeriod_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_FiscalPeriod_UpdatedBy', N'F') IS NULL ALTER TABLE [gl].[FiscalPeriod] ADD CONSTRAINT [FK_gl_FiscalPeriod_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_gl_FiscalPeriod_1' AND object_id = OBJECT_ID(N'gl.FiscalPeriod')) CREATE UNIQUE NONCLUSTERED INDEX [UX_gl_FiscalPeriod_1] ON [gl].[FiscalPeriod] ([TenantId], [LegalEntityId], [PeriodCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_FiscalPeriod_LegalEntityId' AND object_id = OBJECT_ID(N'gl.FiscalPeriod')) CREATE NONCLUSTERED INDEX [IX_gl_FiscalPeriod_LegalEntityId] ON [gl].[FiscalPeriod] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_FiscalPeriod_LockedBy' AND object_id = OBJECT_ID(N'gl.FiscalPeriod')) CREATE NONCLUSTERED INDEX [IX_gl_FiscalPeriod_LockedBy] ON [gl].[FiscalPeriod] ([LockedBy]);
+GO
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_TenantId', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_LegalEntityId', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_PeriodId', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_PeriodId] FOREIGN KEY ([PeriodId]) REFERENCES [gl].[FiscalPeriod]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_ReversalOfEntryId', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_ReversalOfEntryId] FOREIGN KEY ([ReversalOfEntryId]) REFERENCES [gl].[JournalEntry]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_SubmittedBy', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_SubmittedBy] FOREIGN KEY ([SubmittedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_PostedBy', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_PostedBy] FOREIGN KEY ([PostedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_CreatedBy', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalEntry_UpdatedBy', N'F') IS NULL ALTER TABLE [gl].[JournalEntry] ADD CONSTRAINT [FK_gl_JournalEntry_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_gl_JournalEntry_1' AND object_id = OBJECT_ID(N'gl.JournalEntry')) CREATE UNIQUE NONCLUSTERED INDEX [UX_gl_JournalEntry_1] ON [gl].[JournalEntry] ([TenantId], [EntryNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_gl_JournalEntry_2' AND object_id = OBJECT_ID(N'gl.JournalEntry')) CREATE UNIQUE NONCLUSTERED INDEX [UX_gl_JournalEntry_2] ON [gl].[JournalEntry] ([ReversalOfEntryId]) WHERE ReversalOfEntryId IS NOT NULL AND Status <> 'CANCELLED';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_JournalEntry_1' AND object_id = OBJECT_ID(N'gl.JournalEntry')) CREATE NONCLUSTERED INDEX [IX_gl_JournalEntry_1] ON [gl].[JournalEntry] ([TenantId], [LegalEntityId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_JournalEntry_2' AND object_id = OBJECT_ID(N'gl.JournalEntry')) CREATE NONCLUSTERED INDEX [IX_gl_JournalEntry_2] ON [gl].[JournalEntry] ([PeriodId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_JournalEntry_LegalEntityId' AND object_id = OBJECT_ID(N'gl.JournalEntry')) CREATE NONCLUSTERED INDEX [IX_gl_JournalEntry_LegalEntityId] ON [gl].[JournalEntry] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_JournalEntry_SubmittedBy' AND object_id = OBJECT_ID(N'gl.JournalEntry')) CREATE NONCLUSTERED INDEX [IX_gl_JournalEntry_SubmittedBy] ON [gl].[JournalEntry] ([SubmittedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_JournalEntry_PostedBy' AND object_id = OBJECT_ID(N'gl.JournalEntry')) CREATE NONCLUSTERED INDEX [IX_gl_JournalEntry_PostedBy] ON [gl].[JournalEntry] ([PostedBy]);
+GO
+IF OBJECT_ID(N'gl.FK_gl_JournalLine_TenantId', N'F') IS NULL ALTER TABLE [gl].[JournalLine] ADD CONSTRAINT [FK_gl_JournalLine_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalLine_EntryId', N'F') IS NULL ALTER TABLE [gl].[JournalLine] ADD CONSTRAINT [FK_gl_JournalLine_EntryId] FOREIGN KEY ([EntryId]) REFERENCES [gl].[JournalEntry]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalLine_AccountId', N'F') IS NULL ALTER TABLE [gl].[JournalLine] ADD CONSTRAINT [FK_gl_JournalLine_AccountId] FOREIGN KEY ([AccountId]) REFERENCES [gl].[Account]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalLine_ProjectId', N'F') IS NULL ALTER TABLE [gl].[JournalLine] ADD CONSTRAINT [FK_gl_JournalLine_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalLine_CreatedBy', N'F') IS NULL ALTER TABLE [gl].[JournalLine] ADD CONSTRAINT [FK_gl_JournalLine_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'gl.FK_gl_JournalLine_UpdatedBy', N'F') IS NULL ALTER TABLE [gl].[JournalLine] ADD CONSTRAINT [FK_gl_JournalLine_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_gl_JournalLine_1' AND object_id = OBJECT_ID(N'gl.JournalLine')) CREATE UNIQUE NONCLUSTERED INDEX [UX_gl_JournalLine_1] ON [gl].[JournalLine] ([EntryId], [LineNo]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_JournalLine_1' AND object_id = OBJECT_ID(N'gl.JournalLine')) CREATE NONCLUSTERED INDEX [IX_gl_JournalLine_1] ON [gl].[JournalLine] ([AccountId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_gl_JournalLine_2' AND object_id = OBJECT_ID(N'gl.JournalLine')) CREATE NONCLUSTERED INDEX [IX_gl_JournalLine_2] ON [gl].[JournalLine] ([ProjectId]);
+GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);

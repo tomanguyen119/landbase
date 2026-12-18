@@ -342,6 +342,23 @@ CREATE SECURITY POLICY sec.[rls_cs]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [cs].[TicketActivity] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_gl' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_gl];
+GO
+CREATE SECURITY POLICY sec.[rls_gl]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[Account],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[Account] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[Account] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[FiscalPeriod],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[FiscalPeriod] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[FiscalPeriod] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[JournalEntry],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[JournalEntry] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[JournalEntry] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [gl].[JournalLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [gl].[JournalLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [gl].[JournalLine] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
 GO
 CREATE SECURITY POLICY sec.[rls_hdo]

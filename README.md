@@ -29,6 +29,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E7 lát 1 – sprint 20 (ADR-027): M13 CSKH – ticket yêu cầu/khiếu nại của khách (kênh, loại, ưu tiên, căn), phân công, SLA phản hồi/xử lý theo quy tắc `CS_TICKET_SLA` cố định khi tạo, chờ khách, giải quyết, mở lại, chỉ đóng khi khách xác nhận, hủy có lý do; khiếu nại về căn cập nhật bộ đếm `OpenComplaintCount`; web: danh sách + chi tiết ticket | Xong |
 | 3 | AI lát 2 – sprint 21 (ADR-028): công cụ ĐỌC của module cho trợ lý – `rpt.dashboard_kpis`, `col.installment_aging`, `cs.ticket_list`, `crm.lead_list` + ngữ cảnh màn hình ticket; chạy theo quyền và phạm vi của người hỏi, không công cụ nào ghi dữ liệu | Xong |
 | 3 | Web sprint 22 (ADR-029): ngăn trợ lý AI trên thanh đầu (theo quyền `ai.assistant.use`), gửi kèm bản ghi đang xem (ticket), hiện nguồn dữ liệu và trạng thái bị chặn / từ chối | Xong |
+| 3 | E5 lát 1 – sprint 23 (ADR-030): M17 sổ cái – tài khoản do doanh nghiệp khai báo (không bộ mặc định, BQ-135), kỳ tháng, khóa kỳ (người, step-up), bút toán thủ công lập – trình – **người thứ hai ghi sổ**, trả lại có lý do, không sửa sau ghi sổ, sửa sai bằng bút toán đảo, cân đối thử; chưa hạch toán tự động (BQ-136); web: tài khoản & kỳ, bút toán, cân đối thử | Xong |
 
 ## Cấu trúc mã
 ```
@@ -55,7 +56,8 @@ src/Modules/Agency/LandBase.Modules.Agency[.Contracts]        M10 đại lý: đ
 src/Modules/Reporting/LandBase.Modules.Reporting[.Contracts]    M01 bảng điều hành: KPI từ view `rpt.*`, ẩn theo quyền nguồn
 src/Modules/Marketing/LandBase.Modules.Marketing[.Contracts]    M07 marketing: chiến dịch, chi phí ghi nhận; IMarketingDirectory cho M08 (gắn lead)
 src/Modules/CustomerService/LandBase.Modules.CustomerService[.Contracts]  M13 CSKH: ticket, SLA theo quy tắc, nhật ký xử lý, bộ đếm khiếu nại của căn
-src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop, /crm, /sal, /ctr, /pay, /col; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Modules/Accounting/LandBase.Modules.Accounting[.Contracts]  M17 sổ cái: tài khoản, kỳ, bút toán hai người, bút toán đảo, cân đối thử
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop, /crm, /sal, /ctr, /pay, /col, /gl; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
 src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần
 web/                                          SPA nội bộ (React 18 + TS + Vite + Tailwind + React Query + React Router): đăng nhập/step-up, shell theo quyền, dự án, bảng hàng, sản phẩm

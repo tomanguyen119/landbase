@@ -2393,6 +2393,107 @@ CREATE TABLE [cs].[TicketActivity] (
     CONSTRAINT [CK_cs_TicketActivity_ActionType] CHECK ([ActionType] IN (N'CREATE', N'COMMENT', N'ASSIGN', N'START', N'WAIT_CUSTOMER', N'RESOLVE', N'REOPEN', N'CLOSE', N'CANCEL'))
 );
 GO
+IF OBJECT_ID(N'gl.Account', N'U') IS NULL
+CREATE TABLE [gl].[Account] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_gl_Account] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [AccountCode] nvarchar(50) NOT NULL,
+    [AccountName] nvarchar(255) NOT NULL,
+    [ParentAccountId] bigint NULL,
+    [AccountType] nvarchar(30) NOT NULL,
+    [NormalBalance] nvarchar(30) NOT NULL,
+    [IsPosting] bit NOT NULL CONSTRAINT [DF_gl_Account_IsPosting] DEFAULT (1),
+    [RequiresProject] bit NOT NULL CONSTRAINT [DF_gl_Account_RequiresProject] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_gl_Account_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_gl_Account_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_gl_Account_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_gl_Account_AccountType] CHECK ([AccountType] IN (N'ASSET', N'LIABILITY', N'EQUITY', N'REVENUE', N'EXPENSE', N'OFF_BALANCE')),
+    CONSTRAINT [CK_gl_Account_NormalBalance] CHECK ([NormalBalance] IN (N'DEBIT', N'CREDIT')),
+    CONSTRAINT [CK_gl_Account_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE'))
+);
+GO
+IF OBJECT_ID(N'gl.FiscalPeriod', N'U') IS NULL
+CREATE TABLE [gl].[FiscalPeriod] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_gl_FiscalPeriod] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [PeriodCode] nvarchar(50) NOT NULL,
+    [StartDate] date NOT NULL,
+    [EndDate] date NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_gl_FiscalPeriod_Status] DEFAULT ('OPEN'),
+    [LockedBy] bigint NULL,
+    [LockedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_gl_FiscalPeriod_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_gl_FiscalPeriod_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_gl_FiscalPeriod_Status] CHECK ([Status] IN (N'OPEN', N'LOCKED')),
+    CONSTRAINT [CK_gl_FiscalPeriod_1] CHECK (EndDate >= StartDate),
+    CONSTRAINT [CK_gl_FiscalPeriod_2] CHECK (Status <> 'LOCKED' OR (LockedBy IS NOT NULL AND LockedAt IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'gl.JournalEntry', N'U') IS NULL
+CREATE TABLE [gl].[JournalEntry] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_gl_JournalEntry] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [EntryNo] nvarchar(50) NOT NULL,
+    [EntryDate] date NOT NULL,
+    [PeriodId] bigint NOT NULL,
+    [Description] nvarchar(1000) NOT NULL,
+    [SourceType] nvarchar(30) NOT NULL CONSTRAINT [DF_gl_JournalEntry_SourceType] DEFAULT ('MANUAL'),
+    [ReversalOfEntryId] bigint NULL,
+    [TotalDebit] decimal(19,4) NOT NULL CONSTRAINT [DF_gl_JournalEntry_TotalDebit] DEFAULT (0),
+    [TotalCredit] decimal(19,4) NOT NULL CONSTRAINT [DF_gl_JournalEntry_TotalCredit] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_gl_JournalEntry_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [PostedBy] bigint NULL,
+    [PostedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_gl_JournalEntry_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_gl_JournalEntry_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_gl_JournalEntry_SourceType] CHECK ([SourceType] IN (N'MANUAL', N'REVERSAL')),
+    CONSTRAINT [CK_gl_JournalEntry_Status] CHECK ([Status] IN (N'DRAFT', N'SUBMITTED', N'POSTED', N'CANCELLED')),
+    CONSTRAINT [CK_gl_JournalEntry_1] CHECK (TotalDebit >= 0),
+    CONSTRAINT [CK_gl_JournalEntry_2] CHECK (TotalCredit >= 0),
+    CONSTRAINT [CK_gl_JournalEntry_3] CHECK (Status <> 'POSTED' OR (PostedBy IS NOT NULL AND PostedAt IS NOT NULL AND TotalDebit = TotalCredit AND TotalDebit > 0)),
+    CONSTRAINT [CK_gl_JournalEntry_4] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL),
+    CONSTRAINT [CK_gl_JournalEntry_5] CHECK (SourceType <> 'REVERSAL' OR ReversalOfEntryId IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'gl.JournalLine', N'U') IS NULL
+CREATE TABLE [gl].[JournalLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_gl_JournalLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [EntryId] bigint NOT NULL,
+    [LineNo] smallint NOT NULL,
+    [AccountId] bigint NOT NULL,
+    [Debit] decimal(19,4) NOT NULL CONSTRAINT [DF_gl_JournalLine_Debit] DEFAULT (0),
+    [Credit] decimal(19,4) NOT NULL CONSTRAINT [DF_gl_JournalLine_Credit] DEFAULT (0),
+    [Description] nvarchar(500) NULL,
+    [ProjectId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_gl_JournalLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_gl_JournalLine_1] CHECK (Debit >= 0),
+    CONSTRAINT [CK_gl_JournalLine_2] CHECK (Credit >= 0),
+    CONSTRAINT [CK_gl_JournalLine_3] CHECK ((Debit > 0 AND Credit = 0) OR (Credit > 0 AND Debit = 0))
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,

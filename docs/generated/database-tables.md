@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 107 bảng · 571 khóa ngoại · 394 unique/index · 490 CHECK · 100 bảng có RLS
+**Tổng quan:** 111 bảng · 595 khóa ngoại · 410 unique/index · 506 CHECK · 104 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2443,6 +2443,115 @@ Nhật ký xử lý ticket: trao đổi (nội bộ / gửi khách) và mỗi l�
 | UpdatedAt | datetime2(3) | ✓ |  |  |
 | UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
 | RowVersion | rowversion |  |  |  |
+
+## `gl` – Sổ cái (lát cắt 1): hệ thống tài khoản do doanh nghiệp khai báo, kỳ kế toán, bút toán thủ công lập – ghi sổ hai người, bút toán đảo, cân đối thử (ADR-030) (đợt E5)
+
+### `gl.Account` <sub>biz</sub>
+Tài khoản kế toán của pháp nhân – do kế toán khai báo / nhập (không có bộ tài khoản mặc định, BQ-135). Chỉ tài khoản chi tiết (IsPosting) nhận bút toán. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| AccountCode | nvarchar(50) |  |  |  |
+| AccountName | nvarchar(255) |  |  |  |
+| ParentAccountId | bigint | ✓ |  | → `gl.Account` |
+| AccountType | nvarchar(30) |  |  | ASSET · LIABILITY · EQUITY · REVENUE · EXPENSE · OFF_BALANCE |
+| NormalBalance | nvarchar(30) |  |  | DEBIT · CREDIT |
+| IsPosting | bit |  | 1 |  |
+| RequiresProject | bit |  | 0 |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, AccountCode)
+
+### `gl.FiscalPeriod` <sub>biz</sub>
+Kỳ kế toán (tháng) của pháp nhân. Chỉ ghi sổ vào kỳ OPEN; khóa kỳ là thao tác của người, mở lại kỳ chưa hỗ trợ (BQ-137). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PeriodCode | nvarchar(50) |  |  |  |
+| StartDate | date |  |  |  |
+| EndDate | date |  |  |  |
+| Status | nvarchar(30) |  | 'OPEN' | OPEN · LOCKED |
+| LockedBy | bigint | ✓ |  | → `core.AppUser` |
+| LockedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, PeriodCode)
+
+**Check:** `EndDate >= StartDate`; `Status <> 'LOCKED' OR (LockedBy IS NOT NULL AND LockedAt IS NOT NULL)`
+
+### `gl.JournalEntry` <sub>biz</sub>
+Bút toán: người lập soạn và trình, người thứ hai (có quyền ghi sổ) ghi sổ. Bút toán đã ghi sổ không sửa / xóa – sai thì lập bút toán đảo. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| EntryNo | nvarchar(50) |  |  |  |
+| EntryDate | date |  |  |  |
+| PeriodId | bigint |  |  | → `gl.FiscalPeriod` |
+| Description | nvarchar(1000) |  |  |  |
+| SourceType | nvarchar(30) |  | 'MANUAL' | MANUAL · REVERSAL |
+| ReversalOfEntryId | bigint | ✓ |  | → `gl.JournalEntry` |
+| TotalDebit | decimal(19,4) |  | 0 |  |
+| TotalCredit | decimal(19,4) |  | 0 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · SUBMITTED · POSTED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| PostedBy | bigint | ✓ |  | → `core.AppUser` |
+| PostedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, EntryNo); (ReversalOfEntryId) WHERE ReversalOfEntryId IS NOT NULL AND Status <> 'CANCELLED'
+
+**Check:** `TotalDebit >= 0`; `TotalCredit >= 0`; `Status <> 'POSTED' OR (PostedBy IS NOT NULL AND PostedAt IS NOT NULL AND TotalDebit = TotalCredit AND TotalDebit > 0)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`; `SourceType <> 'REVERSAL' OR ReversalOfEntryId IS NOT NULL`
+
+### `gl.JournalLine` <sub>line</sub>
+Dòng bút toán: một tài khoản chi tiết, Nợ hoặc Có (một bên > 0). Chỉ sửa khi bút toán còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| EntryId | bigint |  |  | → `gl.JournalEntry` |
+| LineNo | smallint |  |  |  |
+| AccountId | bigint |  |  | → `gl.Account` |
+| Debit | decimal(19,4) |  | 0 |  |
+| Credit | decimal(19,4) |  | 0 |  |
+| Description | nvarchar(500) | ✓ |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (EntryId, LineNo)
+
+**Check:** `Debit >= 0`; `Credit >= 0`; `(Debit > 0 AND Credit = 0) OR (Credit > 0 AND Debit = 0)`
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

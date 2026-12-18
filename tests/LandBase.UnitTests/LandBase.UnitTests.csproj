@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\src\Modules\Agency\LandBase.Modules.Agency\LandBase.Modules.Agency.csproj" />
     <ProjectReference Include="..\..\src\Modules\Marketing\LandBase.Modules.Marketing\LandBase.Modules.Marketing.csproj" />
     <ProjectReference Include="..\..\src\Modules\CustomerService\LandBase.Modules.CustomerService\LandBase.Modules.CustomerService.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Accounting\LandBase.Modules.Accounting\LandBase.Modules.Accounting.csproj" />
     <ProjectReference Include="..\..\src\Modules\Reporting\LandBase.Modules.Reporting\LandBase.Modules.Reporting.csproj" />
   </ItemGroup>
 

@@ -120,6 +120,9 @@
 | BQ-132 | Thời hạn SLA phản hồi / xử lý ticket CSKH theo mức ưu tiên (và theo loại: khiếu nại, bảo hành) là bao nhiêu; tính giờ hành chính hay giờ lịch? | Cấu hình quy tắc CS_TICKET_SLA theo ưu tiên, giờ lịch; chưa cấu hình thì không có hạn | Trưởng CSKH | Cao |
 | BQ-133 | Ticket đã giải quyết mà khách không phản hồi sau bao lâu thì được đóng; ai được đóng khi chưa có xác nhận của khách? | Không tự đóng; chỉ đóng khi có xác nhận (ghi kênh xác nhận) | Trưởng CSKH, Pháp chế | Trung bình |
 | BQ-134 | Khiếu nại có yếu tố pháp lý (tranh chấp HĐ, khiếu nại tới cơ quan nhà nước): quy trình chuyển pháp chế, thời hạn trả lời theo Luật Khiếu nại / Luật BVQLNTD? | Ghi nhận như ticket COMPLAINT, chuyển pháp chế thủ công | Pháp chế | Cao |
+| BQ-135 | Chế độ kế toán áp dụng cho từng pháp nhân (TT200 / TT133 / chế độ riêng) và hệ thống tài khoản chi tiết cấp 2–3 cho BĐS (doanh thu chưa thực hiện, người mua trả tiền trước, chi phí dở dang theo dự án)? | Không có bộ tài khoản mặc định; kế toán khai báo / nhập | Kế toán trưởng | Cao |
+| BQ-136 | Quy tắc hạch toán tự động từ nghiệp vụ (phiếu thu cọc / theo HĐ, hoàn tiền, hoa hồng đại lý, bàn giao ghi nhận doanh thu, VAT đầu ra theo tiến độ): tài khoản Nợ/Có, thời điểm ghi nhận doanh thu theo VAS 14 / chuẩn mực? | Chưa hạch toán tự động; chỉ bút toán thủ công hai người | Kế toán trưởng + kiểm toán | Cao |
+| BQ-137 | Năm tài chính (khác năm dương lịch?), quy trình mở lại kỳ đã khóa (ai duyệt, ghi nhận lý do), điều chỉnh sau khóa sổ / sau kiểm toán? | Kỳ theo tháng dương lịch; khóa là cuối cùng | Kế toán trưởng / Giám đốc tài chính | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

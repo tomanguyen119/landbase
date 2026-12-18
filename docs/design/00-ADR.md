@@ -620,3 +620,22 @@ máy chủ kiểm tra lại quyền qua resolver. Câu trả lời hiển thị 
 riêng; luôn có dòng "chỉ để tham khảo". Ngăn chat không có nút thao tác nghiệp vụ nào.
 **Chưa làm.** Lịch sử hội thoại (API `/ai/conversations` đã có), ngữ cảnh cho căn / lead / giao dịch (cần resolver), phát trực tiếp (streaming).
 **Hệ quả.** Chỉ thêm giao diện; đảo ngược được.
+
+## ADR-030 – M17 sổ cái lát 1: tài khoản do doanh nghiệp khai báo, bút toán thủ công hai người, đảo bút toán, cân đối thử (Phase 3 sprint 23)
+**Bối cảnh.** E5 cần sổ cái làm đích cho mọi nghiệp vụ tài chính. Khảo sát CSDL: chưa có bảng kế toán nào → tạo schema `gl` mới. Chế độ kế toán, hệ
+thống tài khoản và quy tắc hạch toán là quyết định kế toán / pháp lý: không giả định (BQ-135, BQ-136).
+**Quyết định.**
+- `gl.Account`: tài khoản theo pháp nhân, cây (cấp trên là tài khoản tổng hợp), chỉ tài khoản chi tiết `IsPosting` nhận bút toán; loại, số dư thông
+  thường và tính chất chi tiết **cố định khi đã có bút toán** (trigger 51150). Không seed bộ tài khoản.
+- `gl.FiscalPeriod`: kỳ theo tháng dương lịch, không chồng lấn; **khóa kỳ** (HumanOnly, step-up) là cuối cùng, chặn khi còn bút toán chờ ghi sổ.
+- `gl.JournalEntry/JournalLine`: người lập soạn nháp (mỗi dòng Nợ **hoặc** Có, số nguyên VND), trình khi cân đối; **người thứ hai** có `gl.journal.post`
+  (Critical, step-up, HumanOnly – AI không bao giờ có) ghi sổ hoặc trả lại có lý do. Người lập / trình không tự ghi sổ (service + trigger 51154 kiểm
+  tra lại: kỳ mở, ngày trong kỳ, tổng khớp dòng, tài khoản chi tiết đang dùng cùng pháp nhân, dự án khi tài khoản yêu cầu). Bút toán đã ghi sổ / đã
+  hủy không đổi; dòng chỉ đổi khi nháp (51155). Sai thì **bút toán đảo** (đổi Nợ/Có, ngày ≥ ngày gốc, kỳ mở, một bút toán đảo còn hiệu lực cho mỗi
+  bút toán gốc) đi qua cùng luồng hai người.
+- Cân đối thử chỉ tính bút toán POSTED: đầu kỳ, phát sinh, cuối kỳ theo tài khoản; kiểm tra tổng Nợ = Có.
+- Quyền `gl.account.view/manage`, `gl.period.manage/lock`, `gl.journal.view/create/post`. Web: tài khoản & kỳ, danh sách + lập bút toán, chi tiết
+  (trình / trả lại / ghi sổ / hủy / đảo), bảng cân đối thử.
+**Chưa làm.** Hạch toán tự động từ M09/M11/M12/M10/M21 theo quy tắc đã duyệt (BQ-136), mở lại kỳ (BQ-137), ngoại tệ, kết chuyển cuối kỳ, báo cáo tài
+chính, thuế, hợp nhất.
+**Hệ quả.** Không đổi module khác. Đảo ngược được: schema mới.
