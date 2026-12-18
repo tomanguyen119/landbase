@@ -59,6 +59,10 @@ public static class CrmModule
         services.AddScoped<IAiTool, LeadListTool>();
         services.AddScoped<ICustomerDirectory, CustomerDirectory>();
         services.AddScoped<ILeadStatistics, LeadStatistics>();
+        // ADR-081: lead triggers, consent-checked customer messages and follow-up tasks for tenant-configured automation rules.
+        services.AddScoped<IAutomationTriggerSource, CrmAutomationTriggers>();
+        services.AddScoped<IAutomationCustomerChannel, AutomationCustomerChannel>();
+        services.AddScoped<IAutomationTaskWriter, AutomationTaskWriter>();
         return services;
     }
 }

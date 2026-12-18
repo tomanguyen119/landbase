@@ -199,6 +199,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 await rules.RecordEvaluationAsync(sla, Entity, newId, "{}", JsonSerializer.Serialize(new { firstContactDueAt = due }), ct);
             await audit.WriteAsync("CREATE", Entity, newId, after: new { name, r.ProjectId, source, r.CampaignId, phone = phone?.Masked, email = email?.Masked, extSource, extRef },
                 legalEntityId: le, ct: ct);
+            await outbox.EnqueueAsync(new LeadCreated(me.TenantId, le, newId, $"LD{no:00000000}", r.ProjectId, source, r.CampaignId), ct);
             return newId;
         }, ct: ct);
         return (await GetAsync(id, ct), true);
@@ -240,6 +241,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
                 """, new { assignee = userId, me.UserId, id, rowVersion });
             await audit.WriteAsync("ASSIGN", Entity, id, before: new { l.AssignedUserId }, after: new { assignedUserId = userId }, legalEntityId: l.LegalEntityId, ct: ct);
+            await outbox.EnqueueAsync(new LeadAssigned(me.TenantId, l.LegalEntityId, id, userId, l.AssignedUserId), ct);
         }, ct: ct);
         return await GetAsync(id, ct);
     }
@@ -261,6 +263,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 WHERE Id = @id AND RowVersion = @rowVersion AND IsDeleted = 0;
                 """, new { to, reason, me.UserId, id, rowVersion });
             await audit.WriteAsync("STATUS_CHANGE", Entity, id, before: new { l.Status }, after: new { status = to, reason }, legalEntityId: l.LegalEntityId, ct: ct);
+            await outbox.EnqueueAsync(new LeadStatusChanged(me.TenantId, l.LegalEntityId, id, l.Status, to), ct);
         }, ct: ct);
         return await GetAsync(id, ct);
     }
@@ -287,6 +290,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 WHERE EntityType = 'LEAD' AND Status = 'OPEN' AND LeftId = @left AND RightId = @right;
                 """, new { originalId, id, me.UserId, left = Math.Min(id, originalId), right = Math.Max(id, originalId) });
             await audit.WriteAsync("MARK_DUPLICATE", Entity, id, after: new { duplicateOfLeadId = originalId }, legalEntityId: l.LegalEntityId, ct: ct);
+            await outbox.EnqueueAsync(new LeadStatusChanged(me.TenantId, l.LegalEntityId, id, l.Status, "DUPLICATE"), ct);
         }, ct: ct);
         return await GetAsync(id, ct);
     }
@@ -529,12 +533,21 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
 
     // ------------------------------------------------------------------------------------------------------------------ helpers
 
-    private async Task FirstContactAsync(long leadId) =>
-        await ExecAsync("""
+    /// <summary>First contact: NEW → CONTACTING (published as Lead.StatusChanged, ADR-081).</summary>
+    private async Task FirstContactAsync(long leadId)
+    {
+        // crm.Lead has triggers: OUTPUT needs INTO.
+        var changed = (await QueryAsync<(string From, string To, long LegalEntityId)>("""
+            DECLARE @o TABLE (FromStatus nvarchar(50), ToStatus nvarchar(50), LegalEntityId bigint);
             UPDATE crm.Lead SET FirstContactedAt = ISNULL(FirstContactedAt, SYSUTCDATETIME()),
                 Status = CASE WHEN Status = 'NEW' THEN 'CONTACTING' ELSE Status END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+            OUTPUT deleted.Status, inserted.Status, inserted.LegalEntityId INTO @o
             WHERE Id = @leadId AND (Status = 'NEW' OR FirstContactedAt IS NULL) AND Status NOT IN ('CONVERTED', 'DUPLICATE');
-            """, new { leadId, me.UserId });
+            SELECT FromStatus, ToStatus, LegalEntityId FROM @o;
+            """, new { leadId, me.UserId })).ToList();
+        foreach (var c in changed.Where(c => c.From != c.To))
+            await outbox.EnqueueAsync(new LeadStatusChanged(me.TenantId, c.LegalEntityId, leadId, c.From, c.To));
+    }
 
     private IReadOnlyList<ContactInput> DefaultContacts(LeadRow l)
     {

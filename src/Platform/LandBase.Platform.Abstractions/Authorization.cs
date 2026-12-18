@@ -135,6 +135,12 @@ public static class PlatformPermissions
     public const string CustomFieldManage = "core.customfield.manage";
     /// <summary>See and edit values of custom fields marked sensitive (on top of the entity's own permissions).</summary>
     public const string CustomFieldSensitiveView = "core.customfield.sensitive.view";
+    /// <summary>Tenant-configured automation rules (ADR-081): view rules and the execution log.</summary>
+    public const string AutomationRuleView = "automation.rule.view";
+    /// <summary>Draft / edit / submit / pause rules and run a dry-run (never activates).</summary>
+    public const string AutomationRuleManage = "automation.rule.manage";
+    /// <summary>Activate (second person, never the author or submitter), reject or resume a rule.</summary>
+    public const string AutomationRuleActivate = "automation.rule.activate";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -179,6 +185,11 @@ public static class PlatformPermissions
             HumanOnly: true),
         new(CustomFieldManage, "PL", "Khai báo trường dữ liệu tùy chỉnh (thêm / sửa / ngừng dùng trường và lựa chọn)", PermissionRisk.Sensitive),
         new(CustomFieldSensitiveView, "PL", "Xem / sửa giá trị trường tùy chỉnh đánh dấu nhạy cảm", PermissionRisk.Sensitive),
+        new(AutomationRuleView, "PL", "Xem quy tắc tự động hoá và nhật ký thực thi"),
+        new(AutomationRuleManage, "PL", "Soạn / sửa / trình / tạm dừng quy tắc tự động hoá, chạy thử với dữ liệu gần đây (không kích hoạt)",
+            PermissionRisk.Sensitive, HumanOnly: true),
+        new(AutomationRuleActivate, "PL", "Kích hoạt (người thứ hai, khác người soạn / trình), từ chối, chạy lại quy tắc tự động hoá",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 
     /// <summary>

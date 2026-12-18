@@ -361,6 +361,9 @@ public sealed partial class SalesTests
         // ------------------------------------------------------------------ AI drafts: ticket reply, payment reminder (ADR-072, AiDraftTests.cs)
         await AiDraftFlowAsync(arrange);
 
+        // ------------------------------------------------------------------ automation rules on the chain's events (ADR-081, SalesAutomationTests.cs)
+        await AutomationEventFlowAsync(arrange);
+
         // ------------------------------------------------------------------ Idempotency-Key on a money document (ADR-053)
         var receiptBody = new { transactionId = tx, receiptChannel = "BANK_TRANSFER", receivedDate = Today, amount = 1_000_000m, bankReference = "FT26IDEM" };
         cashier.IdempotencyKey = "receipt-" + Guid.NewGuid().ToString("N");

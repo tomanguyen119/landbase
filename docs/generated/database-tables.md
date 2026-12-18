@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 154 bảng · 821 khóa ngoại · 568 unique/index · 653 CHECK · 144 bảng có RLS
+**Tổng quan:** 157 bảng · 838 khóa ngoại · 579 unique/index · 668 CHECK · 147 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -513,6 +513,98 @@ Mỗi đối tượng chỉ nhận một tin tự động cho mỗi lần (khóa
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 **Unique:** (TenantId, Code, TargetKey)
+
+### `core.AutomationRule` <sub>biz</sub>
+Quy tắc tự động hoá do doanh nghiệp cấu hình (ADR-081): "Khi [sự kiện] và [điều kiện] thì [hành động]" theo pháp nhân / dự án. Chỉ chạy phiên bản đã kích hoạt bởi người thứ hai. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| Name | nvarchar(200) |  |  |  |
+| Description | nvarchar(1000) | ✓ |  |  |
+| ProjectId | bigint | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · ACTIVE · PAUSED |
+| ActiveVersionId | bigint | ✓ |  |  |
+| LatestVersionNo | int |  | 0 |  |
+| PausedAt | datetime2(3) | ✓ |  |  |
+| PausedBy | bigint | ✓ |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `Status = 'DRAFT' OR ActiveVersionId IS NOT NULL`; `LatestVersionNo >= 0`
+
+### `core.AutomationRuleVersion` <sub>ten</sub>
+Phiên bản quy tắc tự động hoá: sự kiện kích hoạt (mã trong danh mục), điều kiện có cấu trúc, hành động an toàn; người lập / trình ≠ người kích hoạt; bản đã kích hoạt bất biến. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| RuleId | bigint |  |  | → `core.AutomationRule` |
+| VersionNo | int |  |  |  |
+| TriggerCode | nvarchar(50) |  |  |  |
+| TriggerOffset | int | ✓ |  |  |
+| ConditionJson | nvarchar(max) |  |  | JSON |
+| ActionsJson | nvarchar(max) |  |  | JSON |
+| MaxPerHour | int |  | 60 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · SUBMITTED · ACTIVE · SUPERSEDED · REJECTED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ActivatedBy | bigint | ✓ |  | → `core.AppUser` |
+| ActivatedAt | datetime2(3) | ✓ |  |  |
+| RejectedBy | bigint | ✓ |  | → `core.AppUser` |
+| RejectReason | nvarchar(1000) | ✓ |  |  |
+| ChangeNote | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (RuleId, VersionNo)
+
+**Check:** `VersionNo > 0`; `MaxPerHour BETWEEN 1 AND 1000`; `ActivatedBy IS NULL OR ActivatedBy <> CreatedBy`; `ActivatedBy IS NULL OR ActivatedBy <> SubmittedBy`; `Status NOT IN ('ACTIVE','SUPERSEDED') OR (ActivatedBy IS NOT NULL AND ActivatedAt IS NOT NULL)`
+
+### `core.AutomationExecution` <sub>line</sub>
+Nhật ký thực thi tự động hoá: một dòng cho mỗi (phiên bản quy tắc, sự kiện, đối tượng, hành động) – khoá duy nhất chống chạy trùng; hành động trễ chờ ở PENDING và được kiểm tra lại điều kiện khi đến giờ. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| RuleId | bigint |  |  | → `core.AutomationRule` |
+| VersionId | bigint |  |  | → `core.AutomationRuleVersion` |
+| LegalEntityId | bigint | ✓ |  |  |
+| TriggerCode | nvarchar(50) |  |  |  |
+| EventKey | nvarchar(150) |  |  |  |
+| TargetKey | nvarchar(100) |  |  |  |
+| ActionNo | smallint |  |  |  |
+| ActionType | nvarchar(30) |  |  |  |
+| Status | nvarchar(30) |  |  | PENDING · DONE · SKIPPED_CONDITION · SKIPPED_CONSENT · SKIPPED_RATE_LIMIT · SKIPPED_LOOP · FAILED · CANCELLED |
+| Reason | nvarchar(500) | ✓ |  |  |
+| RunAt | datetime2(3) |  |  |  |
+| ExecutedAt | datetime2(3) | ✓ |  |  |
+| EntityType | nvarchar(100) |  |  |  |
+| EntityId | bigint |  |  |  |
+| ChainDepth | smallint |  | 0 |  |
+| FactJson | nvarchar(max) |  |  | JSON |
+| ResultRef | nvarchar(100) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, VersionId, EventKey, TargetKey, ActionNo)
+
+**Check:** `ActionNo >= 0`; `ChainDepth >= 0`
 
 ### `core.IntegrationToken` <sub>sys</sub>
 Token truy cập nhà cung cấp tự làm mới (Zalo OA, ADR-064) – mã hóa; không có giá trị trong cấu hình sau lần đầu. RLS: không (danh mục toàn cục).
