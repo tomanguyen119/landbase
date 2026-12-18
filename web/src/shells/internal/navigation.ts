@@ -1,4 +1,4 @@
-import { HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -65,6 +65,13 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/campaigns', label: 'nav.campaigns', icon: Megaphone, perms: ['mkt.campaign.view'], keywords: 'marketing chien dich quang cao chi phi lead cpl' },
       { to: '/app/agency', label: 'nav.agency', icon: Handshake, perms: ['agy.partner.view', 'agy.contract.view'], keywords: 'dai ly phan phoi f1 hop dong phan gio' },
+    ],
+  },
+  {
+    label: 'nav.landGroup',
+    items: [
+      { to: '/app/land/parcels', label: 'nav.parcels', icon: MapIcon, perms: ['land.parcel.view'], keywords: 'dat dai thua dat gcn so do phap ly' },
+      { to: '/app/ivm/cases', label: 'nav.investmentCases', icon: Landmark, perms: ['ivm.case.view'], keywords: 'dau tu phuong an kha thi irr' },
     ],
   },
   {

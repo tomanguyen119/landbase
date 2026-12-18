@@ -846,6 +846,37 @@ export const modules = [
     ],
   },
   {
+    schema: 'land', code: 'M03', title: 'Đất đai (lát cắt 1): sổ thửa đất, giấy chứng nhận, xác minh pháp lý bởi người thứ hai (ADR-035)', wave: 'E6',
+    tables: [
+      { name: 'Parcel', kind: 'biz', desc: 'Thửa / khu đất của pháp nhân (đã có hoặc đang nghiên cứu). Thông tin pháp lý do người nhập; người khác xác minh với giấy tờ gốc (VERIFIED). AI không xác nhận tình trạng pháp lý',
+        cols: ['ParcelCode code', 'ParcelName name', 'ProjectId id? >prj.Project', 'Province name', 'District name?', 'Ward name?', 'Address str500?',
+               'MapSheetNo str50?', 'ParcelNo str50?', 'AreaM2 qty', 'LandUsePurpose code', 'UseTerm str100?', 'CertificateNo str100?',
+               'CertificateDocumentId id? >doc.Document', "LegalStatus enum(UNVERIFIED,VERIFIED,DISPUTED)='UNVERIFIED'", 'VerifiedBy id? >core.AppUser',
+               'VerifiedAt dt?', 'Note str2000?', 'StatusReason str1000?'],
+        uniques: [['TenantId', 'LegalEntityId', 'ParcelCode']],
+        indexes: [['ProjectId']],
+        checks: ['AreaM2 > 0', "LegalStatus <> 'VERIFIED' OR (VerifiedBy IS NOT NULL AND VerifiedAt IS NOT NULL AND CertificateDocumentId IS NOT NULL AND VerifiedBy <> CreatedBy)",
+                 "LegalStatus <> 'DISPUTED' OR StatusReason IS NOT NULL"] },
+    ],
+  },
+  {
+    schema: 'ivm', code: 'M03', title: 'Đầu tư (lát cắt 1): hồ sơ cơ hội / phương án đầu tư với số liệu do người lập nhập, duyệt qua workflow INVESTMENT_CASE (ADR-035)', wave: 'E6',
+    tables: [
+      { name: 'InvestmentCase', kind: 'biz', desc: 'Phương án đầu tư: tổng mức đầu tư, doanh thu, lợi nhuận, IRR, thời gian hoàn vốn do người lập nhập từ báo cáo khả thi (hệ thống không tự tính, BQ-151). Lập – trình – duyệt (không phải người lập)',
+        cols: ['CaseNo code', 'Title str255', 'ProjectId id? >prj.Project', 'TotalInvestment money', 'ExpectedRevenue money', 'ExpectedProfit money',
+               'IrrPct pct?', 'PaybackMonths smallint?', 'Assumptions str4000?', 'FeasibilityDocumentId id? >doc.Document',
+               "Status enum(DRAFT,PENDING_APPROVAL,APPROVED,CANCELLED)='DRAFT'", 'SubmittedBy id? >core.AppUser', 'SubmittedAt dt?',
+               'ApprovedBy id? >core.AppUser', 'ApprovedAt dt?', 'StatusReason str1000?'],
+        uniques: [['TenantId', 'CaseNo']],
+        indexes: [['TenantId', 'LegalEntityId', 'Status']],
+        checks: ['TotalInvestment > 0', 'ExpectedRevenue >= 0', 'PaybackMonths IS NULL OR PaybackMonths > 0',
+                 "Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)", "Status <> 'CANCELLED' OR StatusReason IS NOT NULL"] },
+      { name: 'CaseParcel', kind: 'line', desc: 'Thửa đất thuộc phương án đầu tư; chỉ đổi khi phương án còn nháp',
+        cols: ['CaseId id >ivm.InvestmentCase', 'ParcelId id >land.Parcel'],
+        uniques: [['CaseId', 'ParcelId']] },
+    ],
+  },
+  {
     schema: 'hdo', code: 'M21', title: 'Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022)', wave: 'E7',
     tables: [
       { name: 'HandoverPlan', kind: 'biz', desc: 'Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PLAN (người lập ≠ người duyệt)',

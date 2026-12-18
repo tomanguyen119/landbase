@@ -693,3 +693,16 @@ tiến độ (03 sự kiện `Milestone.Confirmed` → M12). Khảo sát CSDL: c
 - Web: Mốc tiến độ thi công (chọn dự án, thêm mốc, báo cáo / xác nhận / trả lại / hủy).
 **Chưa làm.** Hợp đồng thầu, khối lượng, nghiệm thu thanh toán nhà thầu (acp), thông báo khách hàng, nhật ký công trường.
 **Hệ quả.** Đảo ngược được (cột null, schema mới).
+
+## ADR-035 – M03 đất đai & đầu tư lát 1: sổ thửa đất xác minh hai người, phương án đầu tư duyệt workflow (Phase 3 sprint 28)
+**Bối cảnh.** E6. Khảo sát CSDL: chưa có bảng đất đai / đầu tư → schema `land`, `ivm` mới (một module `Land`).
+**Quyết định.**
+- `land.Parcel` theo pháp nhân: vị trí (tỉnh, huyện, xã, địa chỉ, tờ / thửa), diện tích, **mã mục đích sử dụng do doanh nghiệp nhập**, thời hạn, số GCN
+  và tài liệu GCN; gắn dự án tùy chọn (cùng pháp nhân). **Xác minh** (`land.parcel.verify`: Critical, step-up, HumanOnly) bởi người khác người nhập, bắt buộc có tài liệu GCN;
+  sửa dữ liệu pháp lý của thửa đã xác minh ⇒ về UNVERIFIED (service + trigger 51200). Đánh dấu tranh chấp có lý do. AI / hệ thống không kết luận pháp lý (BQ-150).
+- `ivm.InvestmentCase`: số liệu (tổng mức đầu tư, doanh thu, lợi nhuận, IRR, hoàn vốn) **nhập từ báo cáo khả thi**, không tự tính (BQ-151); thửa đất cùng pháp nhân;
+  trình cần ít nhất một thửa và tài liệu BCKT; **workflow INVESTMENT_CASE** (số tiền = tổng mức đầu tư), người lập không tự duyệt (handler + 51201);
+  thửa chưa xác minh / tranh chấp hiển thị, không chặn (BQ-152).
+- Web: Sổ thửa đất (lọc, thêm, xác minh / tranh chấp), Phương án đầu tư (lập, trình, hủy).
+**Chưa làm.** Đền bù giải phóng mặt bằng, nghĩa vụ tài chính đất, chuyển phương án đã duyệt thành dự án, bản đồ.
+**Hệ quả.** Schema mới; đảo ngược được.

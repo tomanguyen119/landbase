@@ -75,7 +75,10 @@
     "suppliers": "Nhà cung cấp",
     "budgets": "Ngân sách dự án",
     "assets": "Sổ tài sản",
-    "milestones": "Mốc tiến độ thi công"
+    "milestones": "Mốc tiến độ thi công",
+    "parcels": "Sổ thửa đất",
+    "investmentCases": "Phương án đầu tư",
+    "landGroup": "Đất đai & đầu tư"
   },
   "project": {
     "list": "Dự án",
@@ -2061,6 +2064,68 @@
       "PLANNED": "Kế hoạch",
       "REPORTED": "Chờ xác nhận",
       "CONFIRMED": "Đã xác nhận",
+      "CANCELLED": "Đã hủy"
+    }
+  },
+  "land": {
+    "title": "Sổ thửa đất",
+    "casesTitle": "Phương án đầu tư",
+    "legalStatus": "Tình trạng pháp lý",
+    "allStatuses": "Tất cả",
+    "search": "Tìm mã, tên, số GCN, địa chỉ",
+    "none": "Chưa có thửa đất.",
+    "parcelCode": "Mã thửa",
+    "parcelName": "Tên khu đất",
+    "province": "Tỉnh / TP",
+    "district": "Quận / huyện",
+    "location": "Vị trí",
+    "mapSheetNo": "Số tờ bản đồ",
+    "parcelNo": "Số thửa",
+    "sheet": "tờ",
+    "parcel": "thửa",
+    "areaM2": "Diện tích (m²)",
+    "landUsePurpose": "Mục đích SD (mã)",
+    "useTerm": "Thời hạn SD",
+    "certificateNo": "Số GCN",
+    "certificateDocumentId": "Mã tài liệu GCN",
+    "new": "Thêm thửa đất",
+    "save": "Lưu",
+    "verifyAsk": "Xác nhận đã đối chiếu thửa {{code}} với giấy tờ gốc?",
+    "reasonAsk": "Lý do (tối thiểu 5 ký tự):",
+    "note": "Xác minh do người khác người nhập, đối chiếu giấy tờ gốc; sửa thông tin pháp lý của thửa đã xác minh sẽ phải xác minh lại. Hệ thống / AI không kết luận tình trạng pháp lý (BQ-150).",
+    "act": {
+      "verify": "Xác minh",
+      "dispute": "Đánh dấu tranh chấp"
+    },
+    "status": {
+      "UNVERIFIED": "Chưa xác minh",
+      "VERIFIED": "Đã xác minh",
+      "DISPUTED": "Tranh chấp"
+    }
+  },
+  "ivm": {
+    "none": "Chưa có phương án đầu tư.",
+    "caseNo": "Số",
+    "title": "Tên phương án",
+    "total": "Tổng mức đầu tư (tỷ)",
+    "revenue": "Doanh thu (tỷ)",
+    "profit": "Lợi nhuận (tỷ)",
+    "irr": "IRR (%)",
+    "payback": "Hoàn vốn (tháng)",
+    "assumptions": "Giả định chính",
+    "feasibilityDocumentId": "Mã tài liệu BCKT",
+    "parcels": "Thửa đất của phương án",
+    "new": "Lập phương án",
+    "save": "Lưu nháp",
+    "note": "Số liệu nhập từ báo cáo khả thi, hệ thống không tự tính (BQ-151). Trình duyệt cần ít nhất một thửa và báo cáo khả thi; người lập không tự duyệt.",
+    "act": {
+      "submit": "Trình duyệt",
+      "cancel": "Hủy"
+    },
+    "status": {
+      "DRAFT": "Nháp",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "APPROVED": "Đã duyệt",
       "CANCELLED": "Đã hủy"
     }
   }

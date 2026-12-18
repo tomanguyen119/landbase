@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\LandBase.Modules.Land.Contracts\LandBase.Modules.Land.Contracts.csproj" />
+    <ProjectReference Include="..\..\Project\LandBase.Modules.Project.Contracts\LandBase.Modules.Project.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LandBase.UnitTests" />
+    <InternalsVisibleTo Include="LandBase.IntegrationTests" />
+  </ItemGroup>
+</Project>

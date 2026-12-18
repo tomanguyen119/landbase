@@ -1033,6 +1033,43 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_Evidenc
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_ReportedBy' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_ReportedBy] ON [ops].[Milestone] ([ReportedBy]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ops_Milestone_ConfirmedBy' AND object_id = OBJECT_ID(N'ops.Milestone')) CREATE NONCLUSTERED INDEX [IX_ops_Milestone_ConfirmedBy] ON [ops].[Milestone] ([ConfirmedBy]);
 GO
+IF OBJECT_ID(N'land.FK_land_Parcel_TenantId', N'F') IS NULL ALTER TABLE [land].[Parcel] ADD CONSTRAINT [FK_land_Parcel_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'land.FK_land_Parcel_LegalEntityId', N'F') IS NULL ALTER TABLE [land].[Parcel] ADD CONSTRAINT [FK_land_Parcel_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'land.FK_land_Parcel_ProjectId', N'F') IS NULL ALTER TABLE [land].[Parcel] ADD CONSTRAINT [FK_land_Parcel_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'land.FK_land_Parcel_CertificateDocumentId', N'F') IS NULL ALTER TABLE [land].[Parcel] ADD CONSTRAINT [FK_land_Parcel_CertificateDocumentId] FOREIGN KEY ([CertificateDocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'land.FK_land_Parcel_VerifiedBy', N'F') IS NULL ALTER TABLE [land].[Parcel] ADD CONSTRAINT [FK_land_Parcel_VerifiedBy] FOREIGN KEY ([VerifiedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'land.FK_land_Parcel_CreatedBy', N'F') IS NULL ALTER TABLE [land].[Parcel] ADD CONSTRAINT [FK_land_Parcel_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'land.FK_land_Parcel_UpdatedBy', N'F') IS NULL ALTER TABLE [land].[Parcel] ADD CONSTRAINT [FK_land_Parcel_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_land_Parcel_1' AND object_id = OBJECT_ID(N'land.Parcel')) CREATE UNIQUE NONCLUSTERED INDEX [UX_land_Parcel_1] ON [land].[Parcel] ([TenantId], [LegalEntityId], [ParcelCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_land_Parcel_1' AND object_id = OBJECT_ID(N'land.Parcel')) CREATE NONCLUSTERED INDEX [IX_land_Parcel_1] ON [land].[Parcel] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_land_Parcel_LegalEntityId' AND object_id = OBJECT_ID(N'land.Parcel')) CREATE NONCLUSTERED INDEX [IX_land_Parcel_LegalEntityId] ON [land].[Parcel] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_land_Parcel_CertificateDocumentId' AND object_id = OBJECT_ID(N'land.Parcel')) CREATE NONCLUSTERED INDEX [IX_land_Parcel_CertificateDocumentId] ON [land].[Parcel] ([CertificateDocumentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_land_Parcel_VerifiedBy' AND object_id = OBJECT_ID(N'land.Parcel')) CREATE NONCLUSTERED INDEX [IX_land_Parcel_VerifiedBy] ON [land].[Parcel] ([VerifiedBy]);
+GO
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_TenantId', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_LegalEntityId', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_ProjectId', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_FeasibilityDocumentId', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_FeasibilityDocumentId] FOREIGN KEY ([FeasibilityDocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_SubmittedBy', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_SubmittedBy] FOREIGN KEY ([SubmittedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_ApprovedBy', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_CreatedBy', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_InvestmentCase_UpdatedBy', N'F') IS NULL ALTER TABLE [ivm].[InvestmentCase] ADD CONSTRAINT [FK_ivm_InvestmentCase_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ivm_InvestmentCase_1' AND object_id = OBJECT_ID(N'ivm.InvestmentCase')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ivm_InvestmentCase_1] ON [ivm].[InvestmentCase] ([TenantId], [CaseNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_InvestmentCase_1' AND object_id = OBJECT_ID(N'ivm.InvestmentCase')) CREATE NONCLUSTERED INDEX [IX_ivm_InvestmentCase_1] ON [ivm].[InvestmentCase] ([TenantId], [LegalEntityId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_InvestmentCase_LegalEntityId' AND object_id = OBJECT_ID(N'ivm.InvestmentCase')) CREATE NONCLUSTERED INDEX [IX_ivm_InvestmentCase_LegalEntityId] ON [ivm].[InvestmentCase] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_InvestmentCase_ProjectId' AND object_id = OBJECT_ID(N'ivm.InvestmentCase')) CREATE NONCLUSTERED INDEX [IX_ivm_InvestmentCase_ProjectId] ON [ivm].[InvestmentCase] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_InvestmentCase_FeasibilityDocumentId' AND object_id = OBJECT_ID(N'ivm.InvestmentCase')) CREATE NONCLUSTERED INDEX [IX_ivm_InvestmentCase_FeasibilityDocumentId] ON [ivm].[InvestmentCase] ([FeasibilityDocumentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_InvestmentCase_SubmittedBy' AND object_id = OBJECT_ID(N'ivm.InvestmentCase')) CREATE NONCLUSTERED INDEX [IX_ivm_InvestmentCase_SubmittedBy] ON [ivm].[InvestmentCase] ([SubmittedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_InvestmentCase_ApprovedBy' AND object_id = OBJECT_ID(N'ivm.InvestmentCase')) CREATE NONCLUSTERED INDEX [IX_ivm_InvestmentCase_ApprovedBy] ON [ivm].[InvestmentCase] ([ApprovedBy]);
+GO
+IF OBJECT_ID(N'ivm.FK_ivm_CaseParcel_TenantId', N'F') IS NULL ALTER TABLE [ivm].[CaseParcel] ADD CONSTRAINT [FK_ivm_CaseParcel_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_CaseParcel_CaseId', N'F') IS NULL ALTER TABLE [ivm].[CaseParcel] ADD CONSTRAINT [FK_ivm_CaseParcel_CaseId] FOREIGN KEY ([CaseId]) REFERENCES [ivm].[InvestmentCase]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_CaseParcel_ParcelId', N'F') IS NULL ALTER TABLE [ivm].[CaseParcel] ADD CONSTRAINT [FK_ivm_CaseParcel_ParcelId] FOREIGN KEY ([ParcelId]) REFERENCES [land].[Parcel]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_CaseParcel_CreatedBy', N'F') IS NULL ALTER TABLE [ivm].[CaseParcel] ADD CONSTRAINT [FK_ivm_CaseParcel_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_CaseParcel_UpdatedBy', N'F') IS NULL ALTER TABLE [ivm].[CaseParcel] ADD CONSTRAINT [FK_ivm_CaseParcel_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ivm_CaseParcel_1' AND object_id = OBJECT_ID(N'ivm.CaseParcel')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ivm_CaseParcel_1] ON [ivm].[CaseParcel] ([CaseId], [ParcelId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_CaseParcel_ParcelId' AND object_id = OBJECT_ID(N'ivm.CaseParcel')) CREATE NONCLUSTERED INDEX [IX_ivm_CaseParcel_ParcelId] ON [ivm].[CaseParcel] ([ParcelId]);
+GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);

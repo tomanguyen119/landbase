@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 123 bảng · 670 khóa ngoại · 460 unique/index · 541 CHECK · 116 bảng có RLS
+**Tổng quan:** 126 bảng · 690 khóa ngoại · 474 unique/index · 551 CHECK · 119 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2886,6 +2886,100 @@ Mốc tiến độ thi công (mã khớp MilestoneCode của mẫu lịch thanh 
 **Unique:** (ProjectId, SubdivisionId, MilestoneCode) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
 
 **Check:** `Status NOT IN ('REPORTED','CONFIRMED') OR (ReachedDate IS NOT NULL AND EvidenceDocumentId IS NOT NULL AND ReportedBy IS NOT NULL AND ReportedAt IS NOT NULL)`; `Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL AND ConfirmedBy <> ReportedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`; `InstallmentsDated >= 0`
+
+## `land` – Đất đai (lát cắt 1): sổ thửa đất, giấy chứng nhận, xác minh pháp lý bởi người thứ hai (ADR-035) (đợt E6)
+
+### `land.Parcel` <sub>biz</sub>
+Thửa / khu đất của pháp nhân (đã có hoặc đang nghiên cứu). Thông tin pháp lý do người nhập; người khác xác minh với giấy tờ gốc (VERIFIED). AI không xác nhận tình trạng pháp lý. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ParcelCode | nvarchar(50) |  |  |  |
+| ParcelName | nvarchar(255) |  |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| Province | nvarchar(255) |  |  |  |
+| District | nvarchar(255) | ✓ |  |  |
+| Ward | nvarchar(255) | ✓ |  |  |
+| Address | nvarchar(500) | ✓ |  |  |
+| MapSheetNo | nvarchar(50) | ✓ |  |  |
+| ParcelNo | nvarchar(50) | ✓ |  |  |
+| AreaM2 | decimal(19,6) |  |  |  |
+| LandUsePurpose | nvarchar(50) |  |  |  |
+| UseTerm | nvarchar(100) | ✓ |  |  |
+| CertificateNo | nvarchar(100) | ✓ |  |  |
+| CertificateDocumentId | bigint | ✓ |  | → `doc.Document` |
+| LegalStatus | nvarchar(30) |  | 'UNVERIFIED' | UNVERIFIED · VERIFIED · DISPUTED |
+| VerifiedBy | bigint | ✓ |  | → `core.AppUser` |
+| VerifiedAt | datetime2(3) | ✓ |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, ParcelCode)
+
+**Check:** `AreaM2 > 0`; `LegalStatus <> 'VERIFIED' OR (VerifiedBy IS NOT NULL AND VerifiedAt IS NOT NULL AND CertificateDocumentId IS NOT NULL AND VerifiedBy <> CreatedBy)`; `LegalStatus <> 'DISPUTED' OR StatusReason IS NOT NULL`
+
+## `ivm` – Đầu tư (lát cắt 1): hồ sơ cơ hội / phương án đầu tư với số liệu do người lập nhập, duyệt qua workflow INVESTMENT_CASE (ADR-035) (đợt E6)
+
+### `ivm.InvestmentCase` <sub>biz</sub>
+Phương án đầu tư: tổng mức đầu tư, doanh thu, lợi nhuận, IRR, thời gian hoàn vốn do người lập nhập từ báo cáo khả thi (hệ thống không tự tính, BQ-151). Lập – trình – duyệt (không phải người lập). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| CaseNo | nvarchar(50) |  |  |  |
+| Title | nvarchar(255) |  |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| TotalInvestment | decimal(19,4) |  |  |  |
+| ExpectedRevenue | decimal(19,4) |  |  |  |
+| ExpectedProfit | decimal(19,4) |  |  |  |
+| IrrPct | decimal(9,4) | ✓ |  |  |
+| PaybackMonths | smallint | ✓ |  |  |
+| Assumptions | nvarchar(4000) | ✓ |  |  |
+| FeasibilityDocumentId | bigint | ✓ |  | → `doc.Document` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, CaseNo)
+
+**Check:** `TotalInvestment > 0`; `ExpectedRevenue >= 0`; `PaybackMonths IS NULL OR PaybackMonths > 0`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `ivm.CaseParcel` <sub>line</sub>
+Thửa đất thuộc phương án đầu tư; chỉ đổi khi phương án còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CaseId | bigint |  |  | → `ivm.InvestmentCase` |
+| ParcelId | bigint |  |  | → `land.Parcel` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (CaseId, ParcelId)
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

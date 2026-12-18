@@ -135,6 +135,9 @@
 | BQ-147 | Căn cứ pháp lý xác nhận mốc tiến độ thu tiền theo tiến độ (biên bản nghiệm thu có chữ ký nhà thầu / tư vấn giám sát / chủ đầu tư; xác nhận của cơ quan quản lý cho mốc móng?) – loại tài liệu bắt buộc? | Bắt buộc một tài liệu biên bản của pháp nhân; người thứ hai xác nhận | Pháp chế / Ban QLDA | Cao |
 | BQ-148 | Đợt thu theo tiến độ đến hạn khi nào: ngày xác nhận, hay sau thông báo cho khách N ngày (theo HĐMB)? Thông báo khách hàng bằng kênh nào? | Đến hạn từ ngày xác nhận (không lùi về ngày đạt), chưa gửi thông báo | Pháp chế / Thu tiền | Cao |
 | BQ-149 | Mốc theo phân khu: áp cho căn thuộc phân khu con (tầng / block) của tòa? Mốc toàn dự án và mốc theo tòa trùng mã xử lý thế nào? | Mốc toàn dự án hoặc khớp đúng phân khu của lịch thanh toán | Ban QLDA | Trung bình |
+| BQ-150 | Danh mục mục đích sử dụng đất, hình thức giao / thuê, thời hạn; hồ sơ nào đủ để coi thửa đất "đã xác minh" (GCN, quyết định giao / cho thuê, hợp đồng chuyển nhượng, trích lục)? Theo dõi nghĩa vụ tài chính đất (tiền sử dụng đất, tiền thuê) ở đâu? | Mã mục đích do doanh nghiệp nhập; xác minh = người thứ hai đối chiếu với tài liệu GCN đính kèm; chưa theo dõi nghĩa vụ tài chính | Pháp chế | Cao |
+| BQ-151 | Phương án đầu tư: hệ thống có tự tính tổng mức đầu tư / dòng tiền / IRR / NPV theo mẫu chuẩn không, suất chiết khấu nào? | Không – số liệu nhập từ báo cáo khả thi | Ban đầu tư / Tài chính | Trung bình |
+| BQ-152 | Có chặn trình / duyệt phương án khi thửa đất còn chưa xác minh hoặc đang tranh chấp không? Hạn mức duyệt theo tổng mức đầu tư (HĐQT / ĐHĐCĐ theo điều lệ)? | Không chặn, hiển thị tình trạng; ngưỡng duyệt cấu hình bằng bước workflow | Pháp chế / HĐQT | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

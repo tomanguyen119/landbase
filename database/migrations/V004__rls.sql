@@ -415,6 +415,25 @@ CREATE SECURITY POLICY sec.[rls_ops]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_land' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_land];
+GO
+CREATE SECURITY POLICY sec.[rls_land]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [land].[Parcel],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [land].[Parcel] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [land].[Parcel] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_ivm' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_ivm];
+GO
+CREATE SECURITY POLICY sec.[rls_ivm]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ivm].[InvestmentCase],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ivm].[InvestmentCase] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ivm].[InvestmentCase] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CaseParcel],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CaseParcel] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CaseParcel] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
 GO
 CREATE SECURITY POLICY sec.[rls_hdo]

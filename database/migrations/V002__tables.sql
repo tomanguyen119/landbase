@@ -2791,6 +2791,90 @@ CREATE TABLE [ops].[Milestone] (
     CONSTRAINT [CK_ops_Milestone_4] CHECK (InstallmentsDated >= 0)
 );
 GO
+IF OBJECT_ID(N'land.Parcel', N'U') IS NULL
+CREATE TABLE [land].[Parcel] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_land_Parcel] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ParcelCode] nvarchar(50) NOT NULL,
+    [ParcelName] nvarchar(255) NOT NULL,
+    [ProjectId] bigint NULL,
+    [Province] nvarchar(255) NOT NULL,
+    [District] nvarchar(255) NULL,
+    [Ward] nvarchar(255) NULL,
+    [Address] nvarchar(500) NULL,
+    [MapSheetNo] nvarchar(50) NULL,
+    [ParcelNo] nvarchar(50) NULL,
+    [AreaM2] decimal(19,6) NOT NULL,
+    [LandUsePurpose] nvarchar(50) NOT NULL,
+    [UseTerm] nvarchar(100) NULL,
+    [CertificateNo] nvarchar(100) NULL,
+    [CertificateDocumentId] bigint NULL,
+    [LegalStatus] nvarchar(30) NOT NULL CONSTRAINT [DF_land_Parcel_LegalStatus] DEFAULT ('UNVERIFIED'),
+    [VerifiedBy] bigint NULL,
+    [VerifiedAt] datetime2(3) NULL,
+    [Note] nvarchar(2000) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_land_Parcel_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_land_Parcel_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_land_Parcel_LegalStatus] CHECK ([LegalStatus] IN (N'UNVERIFIED', N'VERIFIED', N'DISPUTED')),
+    CONSTRAINT [CK_land_Parcel_1] CHECK (AreaM2 > 0),
+    CONSTRAINT [CK_land_Parcel_2] CHECK (LegalStatus <> 'VERIFIED' OR (VerifiedBy IS NOT NULL AND VerifiedAt IS NOT NULL AND CertificateDocumentId IS NOT NULL AND VerifiedBy <> CreatedBy)),
+    CONSTRAINT [CK_land_Parcel_3] CHECK (LegalStatus <> 'DISPUTED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'ivm.InvestmentCase', N'U') IS NULL
+CREATE TABLE [ivm].[InvestmentCase] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ivm_InvestmentCase] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [CaseNo] nvarchar(50) NOT NULL,
+    [Title] nvarchar(255) NOT NULL,
+    [ProjectId] bigint NULL,
+    [TotalInvestment] decimal(19,4) NOT NULL,
+    [ExpectedRevenue] decimal(19,4) NOT NULL,
+    [ExpectedProfit] decimal(19,4) NOT NULL,
+    [IrrPct] decimal(9,4) NULL,
+    [PaybackMonths] smallint NULL,
+    [Assumptions] nvarchar(4000) NULL,
+    [FeasibilityDocumentId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ivm_InvestmentCase_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'CANCELLED')),
+    CONSTRAINT [CK_ivm_InvestmentCase_1] CHECK (TotalInvestment > 0),
+    CONSTRAINT [CK_ivm_InvestmentCase_2] CHECK (ExpectedRevenue >= 0),
+    CONSTRAINT [CK_ivm_InvestmentCase_3] CHECK (PaybackMonths IS NULL OR PaybackMonths > 0),
+    CONSTRAINT [CK_ivm_InvestmentCase_4] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_ivm_InvestmentCase_5] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'ivm.CaseParcel', N'U') IS NULL
+CREATE TABLE [ivm].[CaseParcel] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ivm_CaseParcel] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CaseId] bigint NOT NULL,
+    [ParcelId] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ivm_CaseParcel_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,
