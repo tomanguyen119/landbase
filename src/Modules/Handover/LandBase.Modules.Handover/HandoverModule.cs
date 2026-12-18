@@ -47,6 +47,7 @@ public static class HandoverModule
 
     public static IServiceCollection AddHandoverModule(this IServiceCollection services)
     {
+        services.AddScoped<IMessageAutomationRunner, HandoverAppointmentAutomation>();
         services.AddScoped<PlanService>();
         services.AddScoped<RequirementEvaluator>();
         services.AddScoped<HandoverService>();

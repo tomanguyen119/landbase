@@ -418,6 +418,44 @@ CREATE TABLE [core].[MessageLog] (
     CONSTRAINT [CK_core_MessageLog_Status] CHECK ([Status] IN (N'SENT', N'FAILED'))
 );
 GO
+IF OBJECT_ID(N'core.MessageAutomation', N'U') IS NULL
+CREATE TABLE [core].[MessageAutomation] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_MessageAutomation] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [Code] nvarchar(30) NOT NULL,
+    [IsEnabled] bit NOT NULL CONSTRAINT [DF_core_MessageAutomation_IsEnabled] DEFAULT (0),
+    [Channel] nvarchar(30) NOT NULL,
+    [DaysBefore] smallint NOT NULL CONSTRAINT [DF_core_MessageAutomation_DaysBefore] DEFAULT (0),
+    [SendHour] smallint NOT NULL CONSTRAINT [DF_core_MessageAutomation_SendHour] DEFAULT (9),
+    [SmsText] nvarchar(1000) NULL,
+    [TemplateId] nvarchar(100) NULL,
+    [LastRunDate] date NULL,
+    [UpdatedByUser] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_MessageAutomation_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_MessageAutomation_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_MessageAutomation_Code] CHECK ([Code] IN (N'BIRTHDAY', N'PAYMENT_DUE', N'HANDOVER_APPOINTMENT')),
+    CONSTRAINT [CK_core_MessageAutomation_Channel] CHECK ([Channel] IN (N'SMS', N'ZALO')),
+    CONSTRAINT [CK_core_MessageAutomation_1] CHECK (DaysBefore BETWEEN 0 AND 60),
+    CONSTRAINT [CK_core_MessageAutomation_2] CHECK (SendHour BETWEEN 7 AND 20),
+    CONSTRAINT [CK_core_MessageAutomation_3] CHECK (IsEnabled = 0 OR (Channel = 'SMS' AND SmsText IS NOT NULL) OR (Channel = 'ZALO' AND TemplateId IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'core.MessageAutomationSent', N'U') IS NULL
+CREATE TABLE [core].[MessageAutomationSent] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_MessageAutomationSent] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [Code] nvarchar(50) NOT NULL,
+    [TargetKey] nvarchar(100) NOT NULL,
+    [Status] nvarchar(30) NOT NULL,
+    [Reason] nvarchar(100) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_MessageAutomationSent_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_MessageAutomationSent_Status] CHECK ([Status] IN (N'SENT', N'FAILED', N'SKIPPED'))
+);
+GO
 IF OBJECT_ID(N'core.IntegrationToken', N'U') IS NULL
 CREATE TABLE [core].[IntegrationToken] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_IntegrationToken] PRIMARY KEY CLUSTERED,

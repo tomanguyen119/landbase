@@ -46,7 +46,7 @@ internal sealed record ConsentPolicy(string PolicyVersion, IReadOnlyList<Consent
                 new Dictionary<string, string[]> { ["purposes"] = missing });
     }
 
-    public const string ValueSchema = """{"type":"object","required":["policyVersion","purposes"],"properties":{"policyVersion":{"type":"string","minLength":1,"maxLength":20},"purposes":{"type":"array","minItems":1,"items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","pattern":"^[A-Z0-9][A-Z0-9_.-]{0,49}$"},"name":{"type":"string","minLength":1},"requiredFor":{"type":"array","items":{"enum":["CUSTOMER_CREATE","LEAD_CONVERT","TRANSACTION_CREATE"]}}}}}}}""";
+    public const string ValueSchema = """{"type":"object","required":["policyVersion","purposes"],"properties":{"policyVersion":{"type":"string","minLength":1,"maxLength":20},"purposes":{"type":"array","minItems":1,"items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","pattern":"^[A-Z0-9][A-Z0-9_.-]{0,49}$"},"name":{"type":"string","minLength":1},"requiredFor":{"type":"array","items":{"enum":["CUSTOMER_CREATE","LEAD_CONVERT","TRANSACTION_CREATE","PAYMENT_REMINDER","BIRTHDAY_GREETING","HANDOVER_REMINDER"]}}}}}}}""";
 }
 
 internal sealed record ConsentPurpose(string Code, string Name, IReadOnlyList<string> RequiredFor);

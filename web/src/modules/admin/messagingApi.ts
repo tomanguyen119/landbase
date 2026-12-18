@@ -29,3 +29,32 @@ export function parseTemplateData(text: string): Record<string, string> {
   }
   return out;
 }
+
+/** Automated messages (ADR-066): one setting per code, off by default; the server sends once a day at SendHour (Vietnam time). */
+export type AutomationCode = 'BIRTHDAY' | 'PAYMENT_DUE' | 'HANDOVER_APPOINTMENT';
+export type Automation = {
+  code: AutomationCode; isEnabled: boolean; channel: 'SMS' | 'ZALO'; daysBefore: number; sendHour: number; smsText: string | null; templateId: string | null;
+  lastRunDate: string | null; sentTotal: number; failedTotal: number;
+};
+export type SaveAutomation = Pick<Automation, 'isEnabled' | 'channel' | 'daysBefore' | 'sendHour'> & { smsText?: string; templateId?: string };
+export type AutomationRun = { sent: number; failed: number; skipped: number };
+
+/** Placeholders each automation fills ({key} in SMS text; the same keys are the ZNS template parameters). */
+export const automationKeys: Record<AutomationCode, string[]> = {
+  BIRTHDAY: ['customer_name', 'birthday'],
+  PAYMENT_DUE: ['customer_name', 'transaction_no', 'installment_name', 'amount', 'due_date'],
+  HANDOVER_APPOINTMENT: ['customer_name', 'appointment_time', 'location'],
+};
+
+export const useAutomations = () =>
+  useQuery({ queryKey: ['core', 'automations'], queryFn: ({ signal }) => http.get<Automation[]>('/core/automations', undefined, signal) });
+export const useSaveAutomation = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ code, ...v }: SaveAutomation & { code: AutomationCode }) => http.put<Automation>(`/core/automations/${code}`, v),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['core', 'automations'] }) });
+};
+export const useRunAutomation = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (code: AutomationCode) => http.post<AutomationRun>(`/core/automations/${code}/run`),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['core', 'automations'] }); void qc.invalidateQueries({ queryKey: ['core', 'messaging', 'log'] }); } });
+};

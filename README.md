@@ -74,6 +74,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 65: **mọi POST nghiệp vụ bắt buộc Idempotency-Key** (428 nếu thiếu; web tự gắn khóa – ADR-063) | Xong |
 | 3 | Sprint 66: **SMS brandname (eSMS / SpeedSMS / cổng HTTP) và Zalo OA ZNS** – chỉ cần điền tham số; trang quản trị gửi thử + nhật ký (ADR-064) | Xong |
 | 3 | Sprint 67: **Nhắc hạn thanh toán qua SMS / Zalo** – chọn số ngày, kênh, nội dung; mỗi đợt nhắc một lần, chỉ khách đã đồng ý (ADR-065) | Xong |
+| 3 | Sprint 68: **Nhận diện LandCore** (logo, màu, tên), **menu 9 khu vực** thu gọn + tìm chức năng, **tự động hoá tin nhắn** sinh nhật / nhắc hạn thanh toán / nhắc lịch bàn giao (ADR-066) | Xong |
 
 ## Cấu trúc mã
 ```

@@ -128,6 +128,16 @@ IF OBJECT_ID(N'core.FK_core_MessageLog_SentBy', N'F') IS NULL ALTER TABLE [core]
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_MessageLog_1' AND object_id = OBJECT_ID(N'core.MessageLog')) CREATE NONCLUSTERED INDEX [IX_core_MessageLog_1] ON [core].[MessageLog] ([CreatedAt]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_MessageLog_SentBy' AND object_id = OBJECT_ID(N'core.MessageLog')) CREATE NONCLUSTERED INDEX [IX_core_MessageLog_SentBy] ON [core].[MessageLog] ([SentBy]);
 GO
+IF OBJECT_ID(N'core.FK_core_MessageAutomation_TenantId', N'F') IS NULL ALTER TABLE [core].[MessageAutomation] ADD CONSTRAINT [FK_core_MessageAutomation_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_MessageAutomation_UpdatedByUser', N'F') IS NULL ALTER TABLE [core].[MessageAutomation] ADD CONSTRAINT [FK_core_MessageAutomation_UpdatedByUser] FOREIGN KEY ([UpdatedByUser]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_MessageAutomation_CreatedBy', N'F') IS NULL ALTER TABLE [core].[MessageAutomation] ADD CONSTRAINT [FK_core_MessageAutomation_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_MessageAutomation_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[MessageAutomation] ADD CONSTRAINT [FK_core_MessageAutomation_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_MessageAutomation_1' AND object_id = OBJECT_ID(N'core.MessageAutomation')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_MessageAutomation_1] ON [core].[MessageAutomation] ([TenantId], [Code]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_MessageAutomation_UpdatedByUser' AND object_id = OBJECT_ID(N'core.MessageAutomation')) CREATE NONCLUSTERED INDEX [IX_core_MessageAutomation_UpdatedByUser] ON [core].[MessageAutomation] ([UpdatedByUser]);
+GO
+IF OBJECT_ID(N'core.FK_core_MessageAutomationSent_TenantId', N'F') IS NULL ALTER TABLE [core].[MessageAutomationSent] ADD CONSTRAINT [FK_core_MessageAutomationSent_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_MessageAutomationSent_1' AND object_id = OBJECT_ID(N'core.MessageAutomationSent')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_MessageAutomationSent_1] ON [core].[MessageAutomationSent] ([TenantId], [Code], [TargetKey]);
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_IntegrationToken_1' AND object_id = OBJECT_ID(N'core.IntegrationToken')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_IntegrationToken_1] ON [core].[IntegrationToken] ([Provider]);
 GO
 IF OBJECT_ID(N'core.FK_core_IdempotencyRecord_TenantId', N'F') IS NULL ALTER TABLE [core].[IdempotencyRecord] ADD CONSTRAINT [FK_core_IdempotencyRecord_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);

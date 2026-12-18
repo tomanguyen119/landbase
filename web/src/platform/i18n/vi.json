@@ -321,7 +321,9 @@
     "MFA_ENROLLMENT_REQUIRED": "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật xác thực hai bước trước khi tiếp tục.",
     "MFA_REQUIRED_BY_ROLE": "Vai trò của bạn bắt buộc xác thực hai bước; không thể tắt.",
     "IDEMPOTENCY_KEY_REQUIRED": "Thiếu khóa chống gửi trùng cho thao tác tạo chứng từ. Hãy tải lại trang rồi thử lại.",
-    "CRM_MERGE_NOT_ALLOWED": "Hồ sơ bị gộp đã có chứng từ, giấy tờ hoặc tài khoản cổng (hoặc thuộc pháp nhân bạn không quản lý) – không gộp được. Hãy giữ hồ sơ đó, hoặc đánh dấu \"Không trùng\"."
+    "CRM_MERGE_NOT_ALLOWED": "Hồ sơ bị gộp đã có chứng từ, giấy tờ hoặc tài khoản cổng (hoặc thuộc pháp nhân bạn không quản lý) – không gộp được. Hãy giữ hồ sơ đó, hoặc đánh dấu \"Không trùng\".",
+    "AUTOMATION_DISABLED": "Hãy bật tự động hoá này trước khi chạy.",
+    "AUTOMATION_NOT_AVAILABLE": "Máy chủ chưa cài phân hệ xử lý tự động hoá này."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2807,5 +2809,28 @@
     "dueDate": "Hạn",
     "amount": "Còn phải thu",
     "sentAt": "Đã nhắc lúc"
+  },
+  "auto": {
+    "title": "Tự động hoá tin nhắn SMS / Zalo",
+    "intro": "Hệ thống tự gửi tin cho khách mỗi ngày một lần vào giờ đã chọn. Mỗi khách chỉ nhận một tin cho mỗi dịp (mỗi năm sinh nhật, mỗi đợt thanh toán, mỗi lịch hẹn bàn giao) và chỉ khi khách đã đồng ý nhận tin theo chính sách đồng ý của doanh nghiệp. Tin nhắn không thay đổi công nợ hay trạng thái bàn giao.",
+    "code": {
+      "BIRTHDAY": "Chúc mừng sinh nhật khách hàng",
+      "PAYMENT_DUE": "Nhắc lịch thanh toán",
+      "HANDOVER_APPOINTMENT": "Nhắc lịch hẹn bàn giao nhà"
+    },
+    "enabled": "Bật tự động gửi",
+    "channel": "Kênh",
+    "daysBefore": "Gửi trước (ngày)",
+    "daysBeforeBirthday": "Gửi trước (ngày)",
+    "sendHour": "Giờ gửi",
+    "smsText": "Nội dung SMS (đúng mẫu brandname đã đăng ký)",
+    "templateId": "Mã mẫu ZNS đã được Zalo duyệt",
+    "keys": "Biến điền sẵn",
+    "stats": "Đã gửi {{sent}} · lỗi {{failed}}",
+    "lastRun": "chạy gần nhất",
+    "save": "Lưu",
+    "runNow": "Chạy ngay",
+    "runConfirm": "Gửi tin ngay cho các khách đến hạn hôm nay? Mỗi khách vẫn chỉ nhận một lần.",
+    "runResult": "Đã gửi {{sent}}, lỗi {{failed}}, bỏ qua {{skipped}}"
   }
 }

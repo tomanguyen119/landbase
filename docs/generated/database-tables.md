@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 132 bảng · 714 khóa ngoại · 494 unique/index · 569 CHECK · 124 bảng có RLS
+**Tổng quan:** 134 bảng · 719 khóa ngoại · 497 unique/index · 575 CHECK · 126 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -446,6 +446,48 @@ Tin SMS / Zalo OA đã gửi (ADR-064): không lưu nội dung, chỉ số che, 
 | SourceId | bigint | ✓ |  |  |
 | SentBy | bigint | ✓ |  | → `core.AppUser` |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `core.MessageAutomation` <sub>ten</sub>
+Tự động gửi tin SMS / Zalo theo lịch (ADR-066): sinh nhật, nhắc hạn thanh toán, nhắc lịch bàn giao. Tắt mặc định. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| Code | nvarchar(30) |  |  | BIRTHDAY · PAYMENT_DUE · HANDOVER_APPOINTMENT |
+| IsEnabled | bit |  | 0 |  |
+| Channel | nvarchar(30) |  |  | SMS · ZALO |
+| DaysBefore | smallint |  | 0 |  |
+| SendHour | smallint |  | 9 |  |
+| SmsText | nvarchar(1000) | ✓ |  |  |
+| TemplateId | nvarchar(100) | ✓ |  |  |
+| LastRunDate | date | ✓ |  |  |
+| UpdatedByUser | bigint | ✓ |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, Code)
+
+**Check:** `DaysBefore BETWEEN 0 AND 60`; `SendHour BETWEEN 7 AND 20`; `IsEnabled = 0 OR (Channel = 'SMS' AND SmsText IS NOT NULL) OR (Channel = 'ZALO' AND TemplateId IS NOT NULL)`
+
+### `core.MessageAutomationSent` <sub>log</sub>
+Mỗi đối tượng chỉ nhận một tin tự động cho mỗi lần (khóa: khách + năm sinh nhật, đợt thanh toán, lần bàn giao + giờ hẹn). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| Code | nvarchar(50) |  |  |  |
+| TargetKey | nvarchar(100) |  |  |  |
+| Status | nvarchar(30) |  |  | SENT · FAILED · SKIPPED |
+| Reason | nvarchar(100) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (TenantId, Code, TargetKey)
 
 ### `core.IntegrationToken` <sub>sys</sub>
 Token truy cập nhà cung cấp tự làm mới (Zalo OA, ADR-064) – mã hóa; không có giá trị trong cấu hình sau lần đầu. RLS: không (danh mục toàn cục).

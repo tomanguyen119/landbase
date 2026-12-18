@@ -36,5 +36,13 @@ internal static class MessagingEndpoints
             await audit.WriteAsync("MESSAGE_TEST", "core.MessageLog", null, after: new { body.Channel, result.Sent }, ct: http.RequestAborted);
             return Envelope.Ok(http, result);
         });
+
+        // Automated messages (ADR-066): settings per code, and a person-started run (each target still gets one message at most).
+        var a = app.MapGroup("/api/v1/core/automations");
+        a.MapGet("", async (HttpContext http, MessageAutomationService svc) => Envelope.Ok(http, await svc.ListAsync(http.RequestAborted)));
+        a.MapPut("/{code}", async (string code, SaveAutomationRequest body, HttpContext http, MessageAutomationService svc) =>
+            Envelope.Ok(http, await svc.SaveAsync(code, body, http.RequestAborted)));
+        a.MapPost("/{code}/run", async (string code, HttpContext http, MessageAutomationService svc) =>
+            Envelope.Ok(http, await svc.RunNowAsync(code, http.RequestAborted)));
     }
 }

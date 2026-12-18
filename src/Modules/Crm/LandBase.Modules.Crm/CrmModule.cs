@@ -51,6 +51,7 @@ public static class CrmModule
 
     public static IServiceCollection AddCrmModule(this IServiceCollection services)
     {
+        services.AddScoped<IMessageAutomationRunner, BirthdayAutomation>();
         services.AddScoped<CustomerService>();
         services.AddScoped<LeadService>();
         services.AddScoped<IAiTool, LeadListTool>();

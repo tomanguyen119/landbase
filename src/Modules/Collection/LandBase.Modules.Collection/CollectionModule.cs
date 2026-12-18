@@ -41,6 +41,7 @@ public static class CollectionModule
 
     public static IServiceCollection AddCollectionModule(this IServiceCollection services)
     {
+        services.AddScoped<IMessageAutomationRunner, PaymentDueAutomation>();
         services.AddScoped<PaymentScheduleService>();
         services.AddScoped<IPaymentSchedules>(sp => sp.GetRequiredService<PaymentScheduleService>());
         services.AddScoped<ReceiptService>();

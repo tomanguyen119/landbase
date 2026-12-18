@@ -1031,3 +1031,16 @@ nghiệp vụ nào: gửi cho khách cần căn cứ đồng ý xử lý dữ li
 - Mỗi tin ghi `core.MessageLog` (số che, không lưu nội dung); kết quả trả về số đã gửi / lỗi / bỏ qua kèm lý do.
 
 **Không làm.** Không tự động gửi theo lịch (cần quyết định doanh nghiệp về tần suất, giờ gửi và chi phí tin nhắn – BQ). Không nhắc lại lần hai cho cùng đợt.
+
+## ADR-066 – Tự động hoá tin nhắn SMS / Zalo: sinh nhật, nhắc hạn thanh toán, nhắc lịch bàn giao (Phase 3 sprint 68; yêu cầu doanh nghiệp 18/12/2026)
+
+**Quyết định.**
+- Bảng `core.MessageAutomation` (mỗi tenant một dòng cho mỗi mã `BIRTHDAY`, `PAYMENT_DUE`, `HANDOVER_APPOINTMENT`): bật/tắt (**tắt mặc định**), kênh SMS/ZALO, số ngày gửi trước, giờ gửi (7–20h giờ VN), nội dung SMS hoặc mã mẫu ZNS. Sửa cấu hình cần `core.messaging.manage`, ghi audit.
+- Bảng `core.MessageAutomationSent` khóa duy nhất `(TenantId, Code, TargetKey)`: **mỗi đối tượng một tin cho mỗi dịp** (khách + năm sinh nhật; đợt + ngày đến hạn; lần bàn giao + giờ hẹn). Ghi khóa **trước** khi gửi nên nhiều lần chạy / nhiều máy chủ không gửi trùng.
+- Mỗi phân hệ sở hữu dữ liệu tự cung cấp bộ chạy `IMessageAutomationRunner` (CRM: sinh nhật – giải mã ngày sinh chỉ trong CRM; Thu tiền: đợt đến hạn, đặt `ReminderSentAt`; Bàn giao: lịch hẹn SCHEDULED/NOTIFIED). Tất cả đi qua `IAutomationSender` → `IMessageGateway` (nhật ký `core.MessageLog`, số che, không lưu nội dung).
+- Đồng ý xử lý dữ liệu: hành động `BIRTHDAY_GREETING`, `PAYMENT_REMINDER`, `HANDOVER_REMINDER` được thêm vào lược đồ `CRM_CONSENT_PURPOSES.requiredFor` – doanh nghiệp khai mục đích nào bắt buộc (ví dụ MARKETING cho sinh nhật). Khách thiếu đồng ý / không có số → ghi SKIPPED.
+- **Lịch chạy trong API** (`MessageAutomationHostedService`, 10 phút một lần; `Automation:Enabled=false` để tắt): API đã có khóa dữ liệu cá nhân và cấu hình SMS/Zalo, Worker thì không (và không nạp các phân hệ nghiệp vụ). Tenant lấy từ `core.Tenant`, mỗi tenant chạy trong phạm vi hệ thống riêng; lệnh `UPDATE ... LastRunDate` chỉ một máy chủ thắng → một lần/ngày.
+- Người quản trị có nút **Chạy ngay** (vẫn tôn trọng một tin / dịp).
+- Tin nhắc **không** đổi công nợ, không đổi trạng thái bàn giao (ràng buộc M21: không coi gửi thông báo là đã bàn giao).
+
+**Không làm.** Chúc mừng ngày lễ / tin quảng cáo hàng loạt (cần BQ về đồng ý tiếp thị và chi phí); nhắc nhiều lần cho cùng đợt; gửi cho đồng sở hữu.

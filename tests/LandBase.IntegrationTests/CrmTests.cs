@@ -308,6 +308,39 @@ public sealed class CrmTests(SqlFixture db)
         // Leads of LE1 are invisible from LE2 (row-level security).
         Assert.Equal(HttpStatusCode.NotFound, (await sales2.Get($"/api/v1/crm/leads/{leadId}")).Status);
 
+        // ------------------------------------------------------------------ automated birthday greeting (ADR-066)
+        var msgRole = await RoleAsync(t, "MSG_AUTO", "core.messaging.manage");
+        var (ops, _) = await UserWithRoleAsync(t, "msgops", msgRole, t.LegalEntityId);
+        var vnToday = DateTime.UtcNow.AddHours(7);
+        var bday = await TenantScenario.Ok(sales.Post("/api/v1/crm/customers", new
+        {
+            customerType = "INDIVIDUAL", fullName = "Phạm Sinh Nhật", dateOfBirth = $"1990-{vnToday:MM-dd}", gender = "M", nationalityCode = "VN",
+            contactPoints = new object[] { new { channel = "PHONE", value = "0913 222 333", isPrimary = true } },
+            consents = new[] { Consent("CONTRACT"), Consent("MARKETING") },
+        }), Created);
+        Assert.Equal("FORBIDDEN", (await sales.Get("/api/v1/core/automations")).ErrorCode);
+        var autos = await TenantScenario.Ok(ops.Get("/api/v1/core/automations"), Ok);
+        Assert.Equal(3, autos.Data.GetArrayLength());                                          // off by default, one row per code
+        Assert.All(autos.Data.EnumerateArray(), a => Assert.False(a.GetProperty("isEnabled").GetBoolean()));
+        Assert.Equal("AUTOMATION_DISABLED", (await ops.Post("/api/v1/core/automations/BIRTHDAY/run")).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await ops.Put("/api/v1/core/automations/BIRTHDAY", new { isEnabled = true, channel = "SMS" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await ops.Put("/api/v1/core/automations/BIRTHDAY",
+            new { isEnabled = true, channel = "SMS", smsText = "x", sendHour = 23 })).ErrorCode);         // only 7–20h
+        await TenantScenario.Ok(ops.Put("/api/v1/core/automations/BIRTHDAY",
+            new { isEnabled = true, channel = "SMS", daysBefore = 0, sendHour = 9, smsText = "LandCore chuc mung sinh nhat {customer_name}!" }), Ok);
+        var run1 = await TenantScenario.Ok(ops.Post("/api/v1/core/automations/BIRTHDAY/run"), Ok);
+        Assert.True(run1.Data.GetProperty("sent").GetInt32() >= 1);
+        Assert.Contains(Api.Providers.Calls, c => c.Url.Contains("esms.vn") && c.Body.Contains("chuc mung sinh nhat Phạm Sinh Nhật"));
+        var run2 = await TenantScenario.Ok(ops.Post("/api/v1/core/automations/BIRTHDAY/run"), Ok);
+        Assert.Equal(0, run2.Data.GetProperty("sent").GetInt32());                                // once per customer and year
+        await using (var sys = await SystemAsync())
+        {
+            Assert.Equal(1, await sys.ExecuteScalarAsync<int>("""
+                SELECT COUNT(*) FROM core.MessageAutomationSent s JOIN core.Tenant t ON t.Id = s.TenantId
+                WHERE t.TenantCode = @Code AND s.Code = 'BIRTHDAY' AND s.TargetKey = @key AND s.Status = 'SENT'
+                """, new { t.Code, key = $"cust:{bday.Id}:{vnToday:yyyy}" }));
+        }
+
         // The outbox carries no personal data.
         await using (var sys = await SystemAsync())
         {

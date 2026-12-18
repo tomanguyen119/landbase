@@ -64,6 +64,10 @@ public static class ConsentActions
     public const string TransactionCreate = "TRANSACTION_CREATE";
     /// <summary>A payment-due reminder is sent to the customer by SMS / Zalo (M12, ADR-065).</summary>
     public const string PaymentReminder = "PAYMENT_REMINDER";
+    /// <summary>An automated birthday greeting by SMS / Zalo (ADR-066).</summary>
+    public const string BirthdayGreeting = "BIRTHDAY_GREETING";
+    /// <summary>An automated reminder of a handover appointment by SMS / Zalo (ADR-066).</summary>
+    public const string HandoverReminder = "HANDOVER_REMINDER";
 }
 
 /// <summary>Read side of CRM for other modules. Visibility follows CRM (BQ-37): a customer is known to a legal entity only through its link.</summary>

@@ -57,6 +57,8 @@ builder.Services.AddLandBaseEmail(builder.Configuration.GetSection(EmailOptions.
 builder.Services.AddLandBaseMessaging(builder.Configuration.GetSection(MessagingOptions.Section).Get<MessagingOptions>() ?? new MessagingOptions());
 builder.Services.AddLandBaseDocuments(docOptions);
 builder.Services.AddLandBasePii(piiOptions);
+builder.Services.AddLandBaseMessageAutomation();
+builder.Services.AddMessageAutomationScheduler(builder.Configuration.GetValue("Automation:Enabled", true));
 // AI (slice 1, read/suggest). API keys only from the secret store: AiSecrets__{name} (the database holds the name, never the key).
 builder.Services.AddLandBaseAi(builder.Configuration.GetSection("AiSecrets").GetChildren()
     .Where(c => c.Value is not null).ToDictionary(c => c.Key, c => c.Value!));

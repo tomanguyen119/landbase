@@ -38,6 +38,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Documents:ScanTimeoutSeconds", "5");
         // Most scenarios post without a key; enforcement (ADR-060) is switched on and checked in ContractTests.
         builder.UseSetting("Idempotency:Enforce", "false");
+        builder.UseSetting("Automation:Enabled", "false");
         // SMS / Zalo OA (ADR-064): dummy keys; every provider call goes to FakeProviders below, never to the Internet.
         builder.UseSetting("Messaging:Sms:Provider", "ESMS");
         builder.UseSetting("Messaging:Sms:ApiKey", "test-esms-key");
