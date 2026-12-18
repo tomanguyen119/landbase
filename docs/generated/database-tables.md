@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 165 bảng · 890 khóa ngoại · 619 unique/index · 729 CHECK · 154 bảng có RLS
+**Tổng quan:** 166 bảng · 895 khóa ngoại · 622 unique/index · 734 CHECK · 155 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2121,6 +2121,7 @@ Khách tiềm năng; nhập idempotent theo (ExternalSource, ExternalRef); SĐT/
 | ExternalSource | nvarchar(50) | ✓ |  |  |
 | ExternalRef | nvarchar(200) | ✓ |  |  |
 | Note | nvarchar(2000) | ✓ |  |  |
+| LostReasonCode | nvarchar(50) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2130,7 +2131,7 @@ Khách tiềm năng; nhập idempotent theo (ExternalSource, ExternalRef); SĐT/
 
 **Unique:** (TenantId, LeadCode); (TenantId, ExternalSource, ExternalRef) WHERE ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL
 
-**Check:** `(PhoneEnc IS NULL AND PhoneHash IS NULL AND PhoneMasked IS NULL) OR (PhoneEnc IS NOT NULL AND PhoneHash IS NOT NULL AND PhoneMasked IS NOT NULL)`; `(EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)`; `Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL`; `Status <> 'CONVERTED' OR CustomerId IS NOT NULL`; `Status NOT IN ('UNQUALIFIED','LOST') OR StatusReason IS NOT NULL`; `DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id`; `(ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)`
+**Check:** `(PhoneEnc IS NULL AND PhoneHash IS NULL AND PhoneMasked IS NULL) OR (PhoneEnc IS NOT NULL AND PhoneHash IS NOT NULL AND PhoneMasked IS NOT NULL)`; `(EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)`; `Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL`; `Status <> 'CONVERTED' OR CustomerId IS NOT NULL`; `Status <> 'UNQUALIFIED' OR StatusReason IS NOT NULL`; `Status <> 'LOST' OR StatusReason IS NOT NULL OR LostReasonCode IS NOT NULL`; `DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id`; `(ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)`; `LostReasonCode IS NULL OR Status = 'LOST'`
 
 ### `crm.Opportunity` <sub>biz</sub>
 Cơ hội bán hàng của khách tại một dự án. RLS: tenant + pháp nhân.
@@ -2151,6 +2152,10 @@ Cơ hội bán hàng của khách tại một dự án. RLS: tenant + pháp nhâ
 | ExpectedCloseDate | date | ✓ |  |  |
 | LostReasonCode | nvarchar(50) | ✓ |  |  |
 | TransactionId | bigint | ✓ |  |  |
+| StageBeforeClose | nvarchar(50) | ✓ |  |  |
+| CloseNote | nvarchar(1000) | ✓ |  |  |
+| ClosedAt | datetime2(3) | ✓ |  |  |
+| ClosedBy | bigint | ✓ |  | → `core.AppUser` |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2160,7 +2165,25 @@ Cơ hội bán hàng của khách tại một dự án. RLS: tenant + pháp nhâ
 
 **Unique:** (TenantId, OpportunityCode)
 
-**Check:** `ExpectedValue IS NULL OR ExpectedValue >= 0`; `Stage <> 'LOST' OR LostReasonCode IS NOT NULL`
+**Check:** `ExpectedValue IS NULL OR ExpectedValue >= 0`; `Stage <> 'LOST' OR LostReasonCode IS NOT NULL`; `Stage = 'LOST' OR LostReasonCode IS NULL`; `Stage NOT IN ('WON','LOST') OR (ClosedAt IS NOT NULL AND StageBeforeClose IS NOT NULL)`; `Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL)`
+
+### `crm.CustomerTag` <sub>ten</sub>
+Thẻ gắn trên khách hàng (ADR-088): mã thuộc danh mục CRM_CUSTOMER_TAG của tenant; gỡ thẻ = xóa mềm, gắn lại = dòng mới. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| TagCode | nvarchar(50) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (CustomerId, TagCode) WHERE IsDeleted = 0
 
 ### `crm.Activity` <sub>biz</sub>
 Hoạt động chăm sóc (gọi, gặp, xem nhà, ghi chú…) gắn với khách, lead hoặc cơ hội. RLS: tenant + pháp nhân.

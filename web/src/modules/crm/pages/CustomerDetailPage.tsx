@@ -8,10 +8,12 @@ import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   CONSENT_CHANNELS, useAddContact, useAddIdentity, useOpportunities, useConsents, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
-  type ContactPoint, type RevealKind,
+  OPEN_STAGES, useCloseOpportunity, useReopenOpportunity, type ContactPoint, type Opportunity, type RevealKind,
 } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { CATALOGUES, useCatalogue } from '../../../platform/catalogue/catalogue';
+import { CustomerTagEditor, LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 
 const HIDE_AFTER_MS = 60_000;
 const WITHDRAW_CHANNELS = ['HOTLINE', 'EMAIL', 'PAPER', 'APP', 'OTHER'] as const;
@@ -114,24 +116,64 @@ function AddIdentityForm({ customerId }: { customerId: number }) {
   );
 }
 
+/** ADR-088: close an open opportunity as won / lost (lost needs a catalogue reason), reopen a closed one (own permission, reason required). */
+function OpportunityActions({ o, onLost, onReopen }: { o: Opportunity; onLost: () => void; onReopen: () => void }) {
+  const { t } = useTranslation();
+  const canManage = useCan('crm.opportunity.manage');
+  const canReopen = useCan('crm.opportunity.reopen');
+  const close = useCloseOpportunity();
+  if (OPEN_STAGES.includes(o.stage)) {
+    if (!canManage) return null;
+    return (
+      <span className="flex flex-wrap justify-end gap-1">
+        <Button loading={close.isPending} onClick={() => close.mutate({ id: o.id, outcome: 'WON', rowVersion: o.rowVersion })}>{t('crm.opportunity.closeWon')}</Button>
+        <Button variant="danger" onClick={onLost}>{t('crm.opportunity.closeLost')}</Button>
+        {close.isError && <ErrorState error={close.error} />}
+      </span>
+    );
+  }
+  return canReopen ? <Button onClick={onReopen}>{t('crm.lost.reopen')}</Button> : null;
+}
+
 function OpportunitiesCard({ customerId }: { customerId: number }) {
   const { t } = useTranslation();
   const q = useOpportunities(customerId, true);
-  return (
+  const reasons = useCatalogue(CATALOGUES.lostReason);
+  const close = useCloseOpportunity();
+  const reopen = useReopenOpportunity();
+  const [losing, setLosing] = useState<Opportunity | null>(null);
+  const [reopening, setReopening] = useState<Opportunity | null>(null);
+  return (<>
     <Card title={t('crm.opportunity.title')}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
         <table className="w-full text-sm">
           <thead><tr className="text-left text-ink-muted"><th>{t('crm.opportunity.code')}</th><th>{t('crm.opportunity.stage')}</th>
-            <th className="text-right">{t('crm.opportunity.value')}</th><th>{t('crm.opportunity.close')}</th><th>{t('crm.createdAt')}</th></tr></thead>
+            <th className="text-right">{t('crm.opportunity.value')}</th><th>{t('crm.opportunity.close')}</th><th>{t('crm.createdAt')}</th><th /></tr></thead>
           <tbody>{q.data.map((o) => (
-            <tr key={o.id} className="border-t border-line"><td>{o.opportunityCode}</td><td>{t(`crm.opportunity.stages.${o.stage}`, { defaultValue: o.stage })}</td>
+            <tr key={o.id} className="border-t border-line align-top"><td>{o.opportunityCode}</td>
+              <td>
+                {t(`crm.opportunity.stages.${o.stage}`, { defaultValue: o.stage })}
+                {o.lostReasonCode && <div className="text-xs text-ink-muted">{lostReasonLabel(reasons.data, o.lostReasonCode)}</div>}
+                {o.closeNote && <div className="text-xs text-ink-muted">{o.closeNote}</div>}
+              </td>
               <td className="text-right">{o.expectedValue === null ? '—' : new Intl.NumberFormat('vi-VN').format(o.expectedValue)}</td>
-              <td>{o.expectedCloseDate ? formatDate(o.expectedCloseDate) : '—'}</td><td>{formatDate(o.createdAt)}</td></tr>
+              <td>{o.closedAt ? formatDate(o.closedAt) : o.expectedCloseDate ? formatDate(o.expectedCloseDate) : '—'}</td><td>{formatDate(o.createdAt)}</td>
+              <td className="text-right"><OpportunityActions o={o} onLost={() => setLosing(o)} onReopen={() => setReopening(o)} /></td></tr>
           ))}</tbody>
         </table>
       )}
     </Card>
-  );
+    {losing && (
+      <LostDialog title={`${t('crm.opportunity.closeLost')} · ${losing.opportunityCode}`} pending={close.isPending} error={close.isError ? close.error : null}
+        onClose={() => { close.reset(); setLosing(null); }}
+        onSubmit={(v) => close.mutate({ id: losing.id, outcome: 'LOST', ...v, rowVersion: losing.rowVersion }, { onSuccess: () => setLosing(null) })} />
+    )}
+    {reopening && (
+      <ReopenDialog title={`${t('crm.lost.reopen')} · ${reopening.opportunityCode}`} hint={t('crm.opportunity.reopenHint')} reasonRequired
+        pending={reopen.isPending} error={reopen.isError ? reopen.error : null} onClose={() => { reopen.reset(); setReopening(null); }}
+        onSubmit={(reason) => reopen.mutate({ id: reopening.id, reason: reason ?? '', rowVersion: reopening.rowVersion }, { onSuccess: () => setReopening(null) })} />
+    )}
+  </>);
 }
 
 function ConsentsCard({ customerId }: { customerId: number }) {
@@ -272,6 +314,10 @@ export function CustomerDetailPage() {
             <dt className="text-ink-muted">{t('crm.customer.nationality')}</dt><dd>{c.nationalityCode ?? '—'}{c.isForeigner && ` · ${t('crm.customer.foreigner')}`}</dd>
             <dt className="text-ink-muted">{t('crm.createdAt')}</dt><dd>{formatDate(c.createdAt)}</dd>
           </dl>
+          <div className="mt-3 border-t border-line pt-3">
+            <div className="mb-1 text-sm font-medium">{t('crm.tags.title')}</div>
+            <CustomerTagEditor customerId={c.id} codes={c.tags} />
+          </div>
         </Card>
         <Card title={t('crm.customer.identities')}>
           {c.identities.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (

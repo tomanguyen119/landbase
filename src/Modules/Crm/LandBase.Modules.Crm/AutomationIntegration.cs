@@ -24,6 +24,7 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
         new("assigned_user_id", "Nhân viên phụ trách", AutomationFieldTypes.Id),
         new("has_phone", "Có số điện thoại", AutomationFieldTypes.Bool),
         new("is_assigned", "Đã giao người phụ trách", AutomationFieldTypes.Bool),
+        new("lost_reason_code", "Lý do mất (mã danh mục)", AutomationFieldTypes.String),   // ADR-088
     ];
 
     public IReadOnlyList<AutomationTrigger> Triggers { get; } =
@@ -45,11 +46,11 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
     ];
 
     private sealed record LeadRow(long Id, string LeadCode, long LegalEntityId, long? ProjectId, long? CustomerId, string SourceChannel, string Status,
-        long? AssignedUserId, long? CampaignId, bool HasPhone, DateTime? FirstContactDueAt);
+        long? AssignedUserId, long? CampaignId, bool HasPhone, DateTime? FirstContactDueAt, string? LostReasonCode);
 
     private Task<LeadRow?> LoadAsync(long id) => FirstAsync<LeadRow>("""
         SELECT Id, LeadCode, LegalEntityId, ProjectId, CustomerId, SourceChannel, Status, AssignedUserId, CampaignId,
-               CAST(CASE WHEN PhoneHash IS NULL THEN 0 ELSE 1 END AS bit) AS HasPhone, FirstContactDueAt
+               CAST(CASE WHEN PhoneHash IS NULL THEN 0 ELSE 1 END AS bit) AS HasPhone, FirstContactDueAt, LostReasonCode
         FROM crm.Lead WHERE Id = @id AND IsDeleted = 0;
         """, new { id });
 
@@ -60,6 +61,7 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
             ["lead_code"] = l.LeadCode, ["source_channel"] = l.SourceChannel, ["status"] = l.Status, ["project_id"] = l.ProjectId,
             ["campaign_id"] = l.CampaignId, ["assigned_user_id"] = l.AssignedUserId, ["has_phone"] = l.HasPhone, ["is_assigned"] = l.AssignedUserId is not null,
             ["first_contact_due_date"] = l.FirstContactDueAt is { } d ? DateOnly.FromDateTime(d.AddHours(7)) : null,
+            ["lost_reason_code"] = l.LostReasonCode,
         };
         foreach (var (k, v) in extra ?? new Dictionary<string, object?>()) fields[k] = v;
         return new AutomationFact(trigger, key, LeadService.Entity, l.Id, l.LegalEntityId, l.ProjectId, l.CustomerId, l.AssignedUserId, l.Id, fields, at);
@@ -86,7 +88,7 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
         if (triggerCode != "LEAD_FIRST_CONTACT_OVERDUE") return [];
         var rows = await QueryAsync<LeadRow>("""
             SELECT TOP (500) Id, LeadCode, LegalEntityId, ProjectId, CustomerId, SourceChannel, Status, AssignedUserId, CampaignId,
-                   CAST(CASE WHEN PhoneHash IS NULL THEN 0 ELSE 1 END AS bit) AS HasPhone, FirstContactDueAt
+                   CAST(CASE WHEN PhoneHash IS NULL THEN 0 ELSE 1 END AS bit) AS HasPhone, FirstContactDueAt, LostReasonCode
             FROM crm.Lead
             WHERE IsDeleted = 0 AND Status = 'NEW' AND FirstContactedAt IS NULL AND FirstContactDueAt IS NOT NULL
               AND FirstContactDueAt <= DATEADD(HOUR, -@offset, @utcNow) AND FirstContactDueAt > DATEADD(DAY, -7, @utcNow)
