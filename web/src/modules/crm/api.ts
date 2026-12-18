@@ -102,6 +102,7 @@ function useCrmMutation<V, R>(fn: (v: V) => Promise<R>) {
 export const useCreateCustomer = () => useCrmMutation((v: CreateCustomer) => http.post<Customer>('/crm/customers', v));
 export const useAddContact = (id: number) =>
   useCrmMutation((v: ContactInput & { confirmNotDuplicate?: boolean }) => http.post<Customer>(`/crm/customers/${id}/contact-points`, v));
+export const useAddIdentity = (id: number) => useCrmMutation((v: IdentityInput) => http.post<Customer>(`/crm/customers/${id}/identities`, v));
 export const useDeactivateContact = (id: number) => useCrmMutation((cid: number) => http.del<Customer>(`/crm/customers/${id}/contact-points/${cid}`));
 export const useGrantConsent = (id: number) => useCrmMutation((v: ConsentInput) => http.post<Consent>(`/crm/customers/${id}/consents`, v));
 export const useWithdrawConsent = () => useCrmMutation((v: { id: number; channel: string }) => http.post<Consent>(`/crm/consents/${v.id}/withdraw`, { channel: v.channel }));
@@ -149,3 +150,10 @@ export const useMarkLeadDuplicate = () => useCrmMutation(async (v: { duplicateId
   const lead = await http.get<Lead>(`/crm/leads/${v.duplicateId}`);
   return http.post<Lead>(`/crm/leads/${v.duplicateId}/mark-duplicate`, { duplicateOfLeadId: v.originalId, rowVersion: lead.rowVersion });
 });
+
+export type Opportunity = { id: number; opportunityCode: string; customerId: number; projectId: number; leadId: number | null; ownerUserId: number; stage: string;
+  expectedValue: number | null; expectedCloseDate: string | null; createdAt: string };
+export function useOpportunities(customerId: number, enabled: boolean) {
+  return useQuery({ queryKey: ['crm', 'opportunities', customerId], enabled,
+    queryFn: ({ signal }) => http.get<Opportunity[]>('/crm/opportunities', { customerId }, signal) });
+}

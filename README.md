@@ -52,6 +52,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 43 (ADR-050): màn hình **nghi trùng CRM** (đánh dấu lead trùng / không trùng) và **mẫu checklist kiểm tra bàn giao** (lập nháp, kích hoạt phiên bản, ngừng) | Xong |
 | 3 | Sprint 44 (ADR-051): **thư viện tài liệu** – danh sách theo mức mật được phép, phiên bản, tải phiên bản mới, tải xuống qua link ký | Xong |
 | 3 | Sprint 45 (ADR-052): **dòng tiền dự kiến** – thu theo đợt còn phải thu, chi theo đơn mua chưa nhận, theo quyền từng nguồn, quá hạn tách riêng | Xong |
+| 3 | Sprint 46: hồ sơ khách hàng – **thêm giấy tờ tùy thân** (mã hóa, chống trùng) và **danh sách cơ hội bán hàng** của khách | Xong |
 
 ## Cấu trúc mã
 ```

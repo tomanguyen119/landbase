@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from '../../../platform/format';
 import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  CONSENT_CHANNELS, useAddContact, useConsents, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
+  CONSENT_CHANNELS, useAddContact, useAddIdentity, useOpportunities, useConsents, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
   type ContactPoint, type RevealKind,
 } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
@@ -87,6 +87,49 @@ function AddContactForm({ customerId }: { customerId: number }) {
         </div>
       )}
     </form>
+  );
+}
+
+function AddIdentityForm({ customerId }: { customerId: number }) {
+  const { t } = useTranslation();
+  const m = useAddIdentity(customerId);
+  const [f, setF] = useState({ idType: 'CCCD', idNumber: '', issuedDate: '', issuedPlace: '' });
+  return (
+    <form className="mt-3 flex flex-wrap items-end gap-2" autoComplete="off" onSubmit={(e) => {
+      e.preventDefault();
+      m.mutate({ idType: f.idType, idNumber: f.idNumber.trim(), issuedDate: f.issuedDate || null, issuedPlace: f.issuedPlace.trim() || null, isPrimary: false },
+        { onSuccess: () => setF({ idType: 'CCCD', idNumber: '', issuedDate: '', issuedPlace: '' }) });
+    }}>
+      <Select label={t('crm.customer.idType')} value={f.idType} onChange={(v) => setF({ ...f, idType: v })} options={['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER']} t={t} prefix="crm.idType" />
+      <label className="flex flex-col gap-1 text-sm font-medium">{t('crm.customer.idNumber')}
+        <input className={`${inputCls} w-48`} value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value })} required /></label>
+      <label className="flex flex-col gap-1 text-sm font-medium">{t('crm.customer.issued')}
+        <input type="date" className={inputCls} value={f.issuedDate} onChange={(e) => setF({ ...f, issuedDate: e.target.value })} /></label>
+      <label className="flex flex-col gap-1 text-sm font-medium">{t('crm.identity.place')}
+        <input className={`${inputCls} w-48`} value={f.issuedPlace} onChange={(e) => setF({ ...f, issuedPlace: e.target.value })} /></label>
+      <Button type="submit" loading={m.isPending} disabled={!f.idNumber.trim()}>{t('crm.identity.add')}</Button>
+      {m.isError && <div className="w-full"><ErrorState error={m.error} /></div>}
+    </form>
+  );
+}
+
+function OpportunitiesCard({ customerId }: { customerId: number }) {
+  const { t } = useTranslation();
+  const q = useOpportunities(customerId, true);
+  return (
+    <Card title={t('crm.opportunity.title')}>
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-ink-muted"><th>{t('crm.opportunity.code')}</th><th>{t('crm.opportunity.stage')}</th>
+            <th className="text-right">{t('crm.opportunity.value')}</th><th>{t('crm.opportunity.close')}</th><th>{t('crm.createdAt')}</th></tr></thead>
+          <tbody>{q.data.map((o) => (
+            <tr key={o.id} className="border-t border-line"><td>{o.opportunityCode}</td><td>{t(`crm.opportunity.stages.${o.stage}`, { defaultValue: o.stage })}</td>
+              <td className="text-right">{o.expectedValue === null ? '—' : new Intl.NumberFormat('vi-VN').format(o.expectedValue)}</td>
+              <td>{o.expectedCloseDate ? formatDate(o.expectedCloseDate) : '—'}</td><td>{formatDate(o.createdAt)}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+    </Card>
   );
 }
 
@@ -174,6 +217,7 @@ export function CustomerDetailPage() {
   const canContact = useCan('crm.customer.contact.view');
   const canPii = useCan('crm.customer.pii.view');
   const canConsents = useCan('crm.consent.view');
+  const canOpp = useCan('crm.opportunity.view');
   const deactivate = useDeactivateContact(id);
   const [target, setTarget] = useState<RevealTarget | null>(null);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
@@ -240,6 +284,7 @@ export function CustomerDetailPage() {
               ))}
             </ul>
           )}
+          {canUpdate && <AddIdentityForm customerId={id} />}
         </Card>
         <Card title={t('crm.customer.contacts')} className="lg:col-span-2">
           {c.contactPoints.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
@@ -260,6 +305,7 @@ export function CustomerDetailPage() {
           {deactivate.isError && <ErrorState error={deactivate.error} />}
           {canUpdate && <AddContactForm customerId={id} />}
         </Card>
+        {canOpp && <div className="lg:col-span-2"><OpportunitiesCard customerId={id} /></div>}
         {canConsents && <div className="lg:col-span-2"><ConsentsCard customerId={id} /></div>}
       </div>
       {target && (

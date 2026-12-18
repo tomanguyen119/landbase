@@ -259,6 +259,13 @@ public sealed class CrmTests(SqlFixture db)
         Assert.Equal("09******21", c.Data.GetProperty("contactPoints")[0].GetProperty("valueMasked").GetString());
         var opps = await TenantScenario.Ok(sales.Get($"/api/v1/crm/opportunities?customerId={newCustomer}"), Ok);
         Assert.Equal(3_500_000_000m, opps.Data[0].GetProperty("expectedValue").GetDecimal());
+        // an identity added later is masked, and another customer's number is refused
+        var withId = await TenantScenario.Ok(sales.Post($"/api/v1/crm/customers/{newCustomer}/identities",
+            new { idType = "PASSPORT", idNumber = "C1234567", issuedDate = "2022-01-10", issuedPlace = "Cục QLXNC", isPrimary = false }), Ok);
+        Assert.Contains(withId.Data.GetProperty("identities").EnumerateArray(), i => i.GetProperty("idType").GetString() == "PASSPORT"
+            && !i.GetProperty("idNumberMasked").GetString()!.Contains("1234567"));
+        Assert.Equal("CRM_DUPLICATE_SUSPECTED", (await sales.Post($"/api/v1/crm/customers/{newCustomer}/identities",
+            new { idType = "CCCD", idNumber = "079123456734" })).ErrorCode);
         var done = await TenantScenario.Ok(sales.Get($"/api/v1/crm/leads/{leadId}"), Ok);
         Assert.Equal(("CONVERTED", newCustomer), (done.Data.GetProperty("status").GetString(), done.Data.GetProperty("customerId").GetInt64()));
         Assert.Equal("INVALID_TRANSITION", (await sales.Post($"/api/v1/crm/leads/{leadId}/status", new { status = "LOST", reason = "x", rowVersion = Rv(done) })).ErrorCode);

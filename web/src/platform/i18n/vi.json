@@ -842,6 +842,27 @@
       "done": "Đã hoàn thành",
       "add": "Ghi hoạt động",
       "pending": "chưa làm"
+    },
+    "identity": {
+      "add": "Thêm giấy tờ",
+      "place": "Nơi cấp"
+    },
+    "opportunity": {
+      "title": "Cơ hội bán hàng",
+      "code": "Mã cơ hội",
+      "stage": "Giai đoạn",
+      "value": "Giá trị dự kiến",
+      "close": "Dự kiến chốt",
+      "stages": {
+        "NEW": "Mới",
+        "NEEDS_IDENTIFIED": "Đã xác định nhu cầu",
+        "SITE_VISIT": "Tham quan dự án",
+        "NEGOTIATION": "Đàm phán",
+        "HOLD": "Giữ chỗ",
+        "DEPOSIT": "Đặt cọc",
+        "WON": "Thành công",
+        "LOST": "Thất bại"
+      }
     }
   },
   "sal": {
