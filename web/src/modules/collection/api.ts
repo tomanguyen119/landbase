@@ -78,7 +78,8 @@ export const useReceiptAction = () =>
   useColMutation((v: { id: number; action: 'confirm' | 'cancel'; reason?: string }) =>
     http.post<Receipt>(`/pay/receipts/${v.id}/${v.action}`, v.action === 'cancel' ? { reason: v.reason } : {}));
 export const useAllocate = () =>
-  useColMutation((v: { id: number; lines: AllocationLine[]; note?: string }) =>
-    http.post<Receipt>(`/pay/receipts/${v.id}/allocations`, { lines: v.lines, note: v.note }));
+  useIdempotentMutation((v: { id: number; lines: AllocationLine[]; note?: string }, idempotencyKey) =>
+    http.post<Receipt>(`/pay/receipts/${v.id}/allocations`, { lines: v.lines, note: v.note }, { idempotencyKey }), [['col'], ['sal']]);
 export const useReverseAllocation = () =>
-  useColMutation((v: { allocationId: number; reason: string }) => http.post<Receipt>(`/pay/allocations/${v.allocationId}/reverse`, { reason: v.reason }));
+  useIdempotentMutation((v: { allocationId: number; reason: string }, idempotencyKey) =>
+    http.post<Receipt>(`/pay/allocations/${v.allocationId}/reverse`, { reason: v.reason }, { idempotencyKey }), [['col'], ['sal']]);

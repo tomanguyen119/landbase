@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import { useIdempotentMutation } from '../../platform/http/idempotency';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -91,7 +92,8 @@ export const useTemplateAction = () =>
 
 export type ContractInput = { transactionId: number; templateId: number; documentId: number; signerUserId: number; expectedSignDate: string;
   changeNote?: string };
-export const useCreateContract = () => useCtrMutation((v: ContractInput) => http.post<Contract>('/ctr/contracts', v));
+export const useCreateContract = () =>
+  useIdempotentMutation((v: ContractInput, idempotencyKey) => http.post<Contract>('/ctr/contracts', v, { idempotencyKey }), [['ctr'], ['sal'], ['col'], ['core'], ['wf']]);
 
 export type ContractStep =
   | { kind: 'versions'; body: { documentId?: number; templateId?: number; signerUserId?: number; expectedSignDate?: string; changeNote: string } }

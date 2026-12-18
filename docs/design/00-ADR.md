@@ -897,7 +897,7 @@ query, pháp nhân làm việc, thân yêu cầu) → **giữ chỗ khóa** bằ
 cùng khóa khác nội dung → 422 `IDEMPOTENCY_KEY_REUSED`; đang xử lý → 409 `IDEMPOTENCY_IN_PROGRESS`; lỗi nghiệp vụ / kiểm tra dữ liệu (4xx, xảy ra trước commit) → nhả khóa để thử lại; lỗi bất ngờ (hủy yêu cầu, lỗi CSDL, 5xx – có thể sau commit) → **giữ** khóa ở trạng thái đang xử lý tới khi hết hạn. Không áp dụng cho `/auth`, `/security`,
 `/ai/` (luồng SSE) và phản hồi `no-store` (dữ liệu cá nhân được hiện đầy đủ **không bao giờ** ghi vào bảng). Nếu tiến trình dừng giữa lúc nghiệp vụ đã commit và lúc lưu phản hồi,
 khóa ở trạng thái "đang xử lý" tới khi hết hạn – **không bao giờ thực hiện hai lần** (đánh đổi: người dùng phải tải lại để thấy kết quả). Web: `useIdempotentMutation` – một khóa
-mỗi phiên form, giữ qua các lần gửi lại, đổi sau khi thành công – dùng cho phiếu thu, giữ chỗ, báo giá, đặt cọc, bút toán thủ công, nhận hàng.
+mỗi phiên form, giữ qua các lần gửi lại, đổi sau khi thành công – dùng cho phiếu thu, phân bổ, đảo phân bổ, giữ chỗ, báo giá, đặt cọc, hủy giao dịch, đổi căn, lập HĐ từ giao dịch, bút toán thủ công, nhận hàng.
 **Khác 06 §1.6 (ghi nhận, chưa làm):** (a) header còn **tùy chọn** – chưa trả 428 `IDEMPOTENCY_KEY_REQUIRED` cho các POST bắt buộc (sẽ bật sau khi mọi client gửi khóa);
 (b) lỗi nghiệp vụ 4xx **không** được lưu để phát lại mà nhả khóa (nghiệp vụ đã rollback nên thử lại không tạo trùng); (c) bản ghi phản hồi lưu trong transaction riêng sau
 nghiệp vụ, không cùng transaction – bù bằng bản ghi giữ chỗ trước, nên vẫn không thể thực hiện hai lần; (d) thời hạn 24 h cho mọi loại (06 đề xuất 7 ngày cho chứng từ tiền);

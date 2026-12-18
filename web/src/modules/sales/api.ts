@@ -168,12 +168,14 @@ export function useSwaps(transactionId: number, enabled = true) {
 }
 
 export const useCreateCancellation = () =>
-  useSalMutation((v: { transactionId: number; cancelType: string; reason: string }) => http.post<Cancellation>('/sal/cancellations', v));
+  useIdempotentMutation((v: { transactionId: number; cancelType: string; reason: string }, idempotencyKey) =>
+    http.post<Cancellation>('/sal/cancellations', v, { idempotencyKey }), [['sal']]);
 export const useCancellationAction = () =>
   useSalMutation((v: { id: number; action: 'submit' | 'discard'; rowVersion: string; reason?: string }) =>
     http.post<Cancellation>(`/sal/cancellations/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
 export const useCreateSwap = () =>
-  useSalMutation((v: { fromTransactionId: number; toPropertyId: number; reason: string }) => http.post<UnitSwap>('/sal/swaps', v));
+  useIdempotentMutation((v: { fromTransactionId: number; toPropertyId: number; reason: string }, idempotencyKey) =>
+    http.post<UnitSwap>('/sal/swaps', v, { idempotencyKey }), [['sal']]);
 export const useSwapAction = () =>
   useSalMutation((v: { id: number; action: 'submit' | 'discard'; rowVersion: string; reason?: string }) =>
     http.post<UnitSwap>(`/sal/swaps/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
