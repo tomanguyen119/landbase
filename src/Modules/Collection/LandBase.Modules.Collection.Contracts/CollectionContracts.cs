@@ -66,7 +66,15 @@ public interface ICollectionQuery
 {
     /// <summary>Installments of the transaction's current schedule (empty when none). No permission check: the caller checks its own.</summary>
     Task<CollectionScheduleInfo?> CurrentScheduleAsync(long transactionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Money allocated to the DEPOSIT and PRINCIPAL installments of the transactions (any schedule version; reversals negative), oldest first – the
+    /// "customer paid X% of the contract value" stage of agency commission (ADR-076). No permission check.
+    /// </summary>
+    Task<IReadOnlyList<CollectedMoney>> PrincipalCollectionsAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default);
 }
+
+public sealed record CollectedMoney(long TransactionId, DateTime At, decimal Amount);
 
 public sealed record CollectionInstallmentInfo(long Id, short SeqNo, string Name, string Component, string TriggerType, DateOnly? DueDate,
     decimal AmountDue, decimal AmountPaid, decimal AmountWaived, string Status)

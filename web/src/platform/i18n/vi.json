@@ -117,7 +117,8 @@
     "reportStudio": "Báo cáo tự thiết kế",
     "adminApiKeys": "Khoá API đối tác",
     "dynamicDashboards": "Dashboard động",
-    "adminCustomFields": "Trường dữ liệu tuỳ chỉnh"
+    "adminCustomFields": "Trường dữ liệu tuỳ chỉnh",
+    "commission": "Hoa hồng đại lý"
   },
   "project": {
     "list": "Dự án",
@@ -368,7 +369,17 @@
     "CF_CODE_IMMUTABLE": "Mã trường và loại đối tượng không đổi được.",
     "CF_TYPE_LOCKED": "Trường đã có dữ liệu: không đổi kiểu dữ liệu.",
     "CF_OPTION_IN_USE": "Lựa chọn đang được dùng: chỉ ngừng dùng, không xoá.",
-    "CF_PII_NOT_ALLOWED": "Không khai báo số giấy tờ tuỳ thân, tài khoản ngân hàng… thành trường tuỳ chỉnh (dùng trường mã hoá của CRM)."
+    "CF_PII_NOT_ALLOWED": "Không khai báo số giấy tờ tuỳ thân, tài khoản ngân hàng… thành trường tuỳ chỉnh (dùng trường mã hoá của CRM).",
+    "AGY_COMMISSION_POLICY_EXISTS": "Mã chính sách hoa hồng đã tồn tại.",
+    "AGY_COMMISSION_POLICY_IMMUTABLE": "Chính sách đã gửi duyệt hoặc đang áp dụng không sửa được. Hãy tạo phiên bản mới.",
+    "AGY_COMMISSION_POLICY_CONFLICT": "Chính sách này đã có phiên bản nháp hoặc chờ duyệt.",
+    "AGY_COMMISSION_POLICY_AMBIGUOUS": "Có chính sách khác cùng độ ưu tiên áp dụng trùng phạm vi và thời gian. Hãy đổi độ ưu tiên hoặc phạm vi.",
+    "AGY_COMMISSION_NO_POLICY": "Không có chính sách hoa hồng áp dụng cho giao dịch.",
+    "AGY_COMMISSION_NOTHING_TO_STATE": "Không có dòng hoa hồng đủ điều kiện để lập bảng kê.",
+    "AGY_COMMISSION_STATEMENT_EXISTS": "Đã có bảng kê của đại lý cho kỳ này.",
+    "AGY_COMMISSION_STATEMENT_NOT_DRAFT": "Bảng kê không còn ở trạng thái nháp.",
+    "AGY_COMMISSION_STATEMENT_DISPUTED": "Đại lý đang khiếu nại bảng kê, chưa duyệt được.",
+    "AGY_COMMISSION_STATEMENT_CLOSED": "Bảng kê đã chi, không phản hồi được nữa."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2424,7 +2435,8 @@
       "DEPOSITED": "Đã nộp cọc",
       "CONTRACT_SIGNED": "Đã ký hợp đồng"
     },
-    "notAvailable": "Chưa / không mở bán"
+    "notAvailable": "Chưa / không mở bán",
+    "commission": "Hoa hồng"
   },
   "portalAccount": {
     "open": "Mở tài khoản cổng",
@@ -3546,6 +3558,233 @@
       "min": "Không nhỏ hơn {{n}}.",
       "max": "Không lớn hơn {{n}}.",
       "maxLength": "Tối đa {{n}} ký tự."
+    }
+  },
+  "commission": {
+    "title": "Hoa hồng đại lý",
+    "hint": "Chính sách hoa hồng có phiên bản, được người khác người lập duyệt. Hệ thống chỉ tính và quản lý bảng kê hoa hồng, không tự chuyển tiền và không tự ghi sổ kế toán. Mọi số tiền là số trước thuế GTGT.",
+    "exVat": "(trước thuế GTGT)",
+    "exVatNote": "Số tiền hoa hồng tính trước thuế GTGT. Thuế trên hoa hồng và hạch toán chưa được chốt nên chưa xử lý trên hệ thống.",
+    "tab": {
+      "policies": "Chính sách",
+      "lines": "Dòng hoa hồng",
+      "statements": "Bảng kê"
+    },
+    "all": "Tất cả",
+    "allPartners": "Tất cả đại lý",
+    "partner": "Đại lý",
+    "statusLabel": "Trạng thái",
+    "amount": "Số tiền",
+    "total": "Tổng cộng",
+    "submit": "Gửi duyệt",
+    "save": "Lưu nháp",
+    "remove": "Bỏ",
+    "any": "Bất kỳ",
+    "reasonAsk": "Nhập lý do:",
+    "recalc": "Tính lại",
+    "recalcDone": "Đã tính lại: thêm {{created}}, cập nhật {{updated}}, hủy {{reversed}} dòng.",
+    "status": {
+      "DRAFT": "Nháp",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "ACTIVE": "Đang áp dụng",
+      "RETIRED": "Ngừng áp dụng",
+      "PENDING": "Chờ đủ điều kiện",
+      "EARNED": "Đã đủ điều kiện",
+      "IN_STATEMENT": "Trong bảng kê",
+      "PAID": "Đã chi",
+      "REVERSED": "Đã hủy",
+      "SUBMITTED": "Đã gửi duyệt",
+      "APPROVED": "Đã duyệt",
+      "CANCELLED": "Đã hủy"
+    },
+    "lineType": {
+      "STAGE": "Theo giai đoạn",
+      "ADJUSTMENT": "Điều chỉnh tính lại",
+      "BONUS": "Thưởng chỉ tiêu",
+      "CLAWBACK": "Thu hồi",
+      "MANUAL": "Điều chỉnh tay"
+    },
+    "stageKey": {
+      "DEPOSIT_PAID": "Đã đặt cọc",
+      "CONTRACT_SIGNED": "Đã ký HĐMB",
+      "PAID_PCT": "Khách đã thanh toán",
+      "HANDOVER_COMPLETED": "Đã bàn giao"
+    },
+    "trigger": {
+      "DEPOSIT_PAID": "Khách đã nộp đủ cọc",
+      "CONTRACT_SIGNED": "Đã ký HĐMB",
+      "PAID_PCT": "Khách đã thanh toán đạt %",
+      "HANDOVER_COMPLETED": "Đã bàn giao"
+    },
+    "clawback": {
+      "NONE": "Không thu hồi",
+      "REVERSE_UNEARNED": "Hủy phần chưa chi (chưa đủ điều kiện và chưa chi)",
+      "REVERSE_ALL": "Thu hồi toàn bộ, kể cả phần đã chi"
+    },
+    "base": {
+      "LIST_PRICE_EX_VAT": "Giá niêm yết chưa VAT",
+      "NET_PRICE_EX_VAT": "Giá bán sau chiết khấu, chưa VAT",
+      "NET_PRICE_EX_VAT_EX_LAND": "Giá bán sau chiết khấu, chưa VAT, trừ giá trị quyền sử dụng đất",
+      "NET_PRICE_INC_VAT": "Giá bán sau chiết khấu, gồm VAT",
+      "TOTAL_PRICE": "Tổng giá trị (gồm VAT và phí bảo trì)"
+    },
+    "component": {
+      "PERCENT": "Phần trăm",
+      "FIXED": "Cố định mỗi căn",
+      "TIERED": "Bậc thang",
+      "BONUS": "Thưởng chỉ tiêu",
+      "OVERRIDE": "Ghi đè",
+      "CAP": "Mức trần"
+    },
+    "measure": {
+      "UNITS": "Số căn",
+      "REVENUE": "Doanh số"
+    },
+    "mode": {
+      "WHOLE": "Cả kỳ theo bậc đạt được",
+      "MARGINAL": "Lũy tiến từng phần"
+    },
+    "period": {
+      "kind": "Kỳ tính",
+      "none": "Không có",
+      "MONTH": "Tháng",
+      "QUARTER": "Quý",
+      "CUSTOM": "Tùy chọn",
+      "countOn": "Tính vào kỳ khi",
+      "from": "Từ ngày",
+      "to": "Đến ngày"
+    },
+    "rounding": {
+      "mode": "Làm tròn",
+      "unit": "Đơn vị làm tròn",
+      "DOWN": "Làm tròn xuống",
+      "HALF_UP": "Làm tròn gần nhất"
+    },
+    "policy": {
+      "list": "Chính sách hoa hồng",
+      "create": "Tạo chính sách",
+      "empty": "Chưa có chính sách hoa hồng.",
+      "code": "Mã",
+      "name": "Tên chính sách",
+      "version": "Phiên bản",
+      "effective": "Hiệu lực",
+      "from": "Hiệu lực từ",
+      "to": "Hiệu lực đến",
+      "priority": "Độ ưu tiên",
+      "clawback": "Khi giao dịch bị hủy",
+      "description": "Ghi chú",
+      "priorityHint": "Khi nhiều chính sách cùng áp dụng cho một giao dịch, chính sách có độ ưu tiên cao hơn được dùng. Cùng độ ưu tiên thì hệ thống từ chối gửi duyệt.",
+      "newVersion": "Tạo phiên bản mới",
+      "retire": "Ngừng áp dụng",
+      "approveHint": "Chính sách được duyệt trong Hộp duyệt; người lập không tự duyệt. Chính sách đang áp dụng không sửa được, muốn đổi thì tạo phiên bản mới."
+    },
+    "scope": {
+      "title": "Phạm vi áp dụng",
+      "projects": "Dự án (để trống = tất cả)",
+      "project": "Dự án",
+      "partners": "Đại lý (để trống = tất cả)",
+      "propertyTypes": "Loại sản phẩm (mã, cách nhau dấu phẩy)",
+      "propertyType": "Loại sản phẩm",
+      "contracts": "Mã số HĐ phân phối (Id, cách nhau dấu phẩy)",
+      "hint": "Chỉ áp dụng cho giao dịch bán qua đại lý. Chọn HĐ phân phối để áp dụng cho mọi đại lý của hợp đồng đó."
+    },
+    "rules": {
+      "title": "Cách tính",
+      "base": "Cơ sở tính",
+      "pct": "Tỷ lệ (%)",
+      "fixedAmount": "Số tiền cố định (VND)",
+      "byType": "Theo loại sản phẩm (MÃ=số tiền)",
+      "measure": "Đo theo",
+      "mode": "Cách áp bậc",
+      "tierFrom": "Từ (căn hoặc VND)",
+      "addTier": "Thêm bậc",
+      "tierHint": "Bậc đầu tiên bắt đầu từ 0, các bậc sau tăng dần.",
+      "threshold": "Ngưỡng",
+      "bonusAmount": "Thưởng cố định (VND)",
+      "bonusPct": "Hoặc thêm % trên cơ sở tính",
+      "overrides": "Ghi đè theo dự án / loại sản phẩm",
+      "addOverride": "Thêm ghi đè",
+      "overrideHint": "Ghi đè thay tỷ lệ phần trăm hoặc số tiền cố định. Dự án + loại sản phẩm được ưu tiên hơn chỉ dự án, chỉ dự án ưu tiên hơn chỉ loại.",
+      "capTx": "Trần mỗi giao dịch (VND)",
+      "capPeriod": "Trần mỗi kỳ (VND)"
+    },
+    "stages": {
+      "title": "Giai đoạn ghi nhận",
+      "trigger": "Khi",
+      "paidPct": "Khách đã trả (%)",
+      "pct": "Tỷ lệ hoa hồng (%)",
+      "add": "Thêm giai đoạn",
+      "hint": "Tổng tỷ lệ các giai đoạn phải bằng 100%. % khách đã trả tính trên giá trị hợp đồng gồm VAT (chưa gồm phí bảo trì)."
+    },
+    "err": {
+      "stagesSum": "Tổng tỷ lệ các giai đoạn phải bằng 100%.",
+      "paidPct": "Giai đoạn theo % thanh toán cần % từ 1 đến 100.",
+      "noComponent": "Cần ít nhất một thành phần tính.",
+      "tiers": "Bậc thang phải bắt đầu từ 0 và tăng dần.",
+      "bonus": "Thưởng chỉ tiêu cần đúng một trong hai: số tiền hoặc %.",
+      "period": "Bậc thang, thưởng chỉ tiêu và trần mỗi kỳ cần chọn kỳ tính."
+    },
+    "sim": {
+      "title": "Thử chính sách",
+      "hint": "Chạy thử trên giao dịch mẫu hoặc giao dịch thật của một đại lý. Chỉ xem, không lưu gì.",
+      "label": "Giao dịch",
+      "listPrice": "Giá niêm yết chưa VAT",
+      "discount": "Chiết khấu",
+      "countDate": "Ngày tính vào kỳ",
+      "addDeal": "Thêm giao dịch mẫu",
+      "run": "Chạy thử",
+      "partner": "Đại lý (giao dịch thật)",
+      "runReal": "Chạy trên giao dịch thật",
+      "base": "Cơ sở tính",
+      "items": "Thành phần",
+      "provisional": "(tạm tính)",
+      "capped": "Đã chạm trần mỗi giao dịch",
+      "met": "đạt",
+      "notMet": "chưa đạt"
+    },
+    "lines": {
+      "title": "Dòng hoa hồng",
+      "empty": "Chưa có dòng hoa hồng.",
+      "type": "Loại",
+      "stage": "Giai đoạn / kỳ",
+      "policy": "Chính sách",
+      "earnedOn": "Ngày đủ điều kiện",
+      "deal": "Giao dịch",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "evidence": "Căn cứ"
+    },
+    "statement": {
+      "list": "Bảng kê hoa hồng",
+      "title": "Bảng kê",
+      "empty": "Chưa có bảng kê.",
+      "no": "Số bảng kê",
+      "period": "Kỳ",
+      "agency": "Đại lý phản hồi",
+      "generate": "Lập bảng kê",
+      "generateHint": "Bảng kê gồm các dòng đã đủ điều kiện đến hết kỳ (kể cả dòng kỳ trước chưa vào bảng kê nào).",
+      "units": "Tổng theo căn",
+      "noUnit": "Thưởng / điều chỉnh chung",
+      "adjAmount": "Điều chỉnh (VND, âm để giảm)",
+      "adjReason": "Lý do điều chỉnh",
+      "adjust": "Thêm điều chỉnh",
+      "cancel": "Hủy bảng kê",
+      "paidRef": "Số chứng từ chi",
+      "paidDate": "Ngày chi",
+      "markPaid": "Ghi nhận đã chi",
+      "paidHint": "Chỉ ghi nhận số chứng từ và ngày chi do kế toán đã thực hiện; hệ thống không chuyển tiền.",
+      "approveHint": "Bảng kê được duyệt trong Hộp duyệt bởi người khác người lập và người gửi. Không duyệt được khi đại lý đang khiếu nại."
+    },
+    "response": {
+      "CONFIRMED": "Đã xác nhận",
+      "DISPUTED": "Khiếu nại"
+    },
+    "portal": {
+      "title": "Hoa hồng của tôi",
+      "hint": "Hoa hồng của đại lý bạn, tính trước thuế GTGT. Bảng kê đã gửi duyệt có thể xác nhận hoặc khiếu nại.",
+      "note": "Ghi chú (bắt buộc khi khiếu nại, tối thiểu 5 ký tự)",
+      "confirm": "Xác nhận bảng kê",
+      "dispute": "Khiếu nại"
     }
   }
 }

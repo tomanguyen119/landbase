@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 151 bảng · 802 khóa ngoại · 553 unique/index · 623 CHECK · 141 bảng có RLS
+**Tổng quan:** 154 bảng · 821 khóa ngoại · 568 unique/index · 653 CHECK · 144 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2553,7 +2553,7 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 
 **Unique:** (ContractId, RunNo, CheckCode)
 
-## `agy` – Đại lý phân phối (lát cắt 1): đối tác đại lý kích hoạt 4 mắt, hợp đồng phân phối theo dự án có duyệt (điều khoản hoa hồng ghi theo HĐ đã ký, chưa tính), phân giỏ hàng cho đại lý (ADR-024) (đợt E4)
+## `agy` – Đại lý phân phối (lát cắt 1): đối tác đại lý kích hoạt 4 mắt, hợp đồng phân phối theo dự án có duyệt (điều khoản hoa hồng ghi theo HĐ đã ký, chưa tính), phân giỏ hàng cho đại lý (ADR-024); hoa hồng cấu hình được: chính sách có duyệt, dòng hoa hồng, bảng kê (ADR-076) (đợt E4)
 
 ### `agy.AgencyPartner` <sub>ten</sub>
 Đối tác đại lý (pháp nhân bên ngoài). Chỉ đối tác ACTIVE (kích hoạt bởi người khác người lập) mới bán được. RLS: tenant.
@@ -2643,6 +2643,122 @@ Phân giỏ: căn hoặc phân khu giao cho HĐ phân phối; độc quyền th�
 | RowVersion | rowversion |  |  |  |
 
 **Check:** `(SubdivisionId IS NULL AND PropertyId IS NOT NULL) OR (SubdivisionId IS NOT NULL AND PropertyId IS NULL)`; `ValidTo IS NULL OR ValidTo >= ValidFrom`; `Status <> 'REVOKED' OR (RevokedBy IS NOT NULL AND RevokedAt IS NOT NULL AND RevokeReason IS NOT NULL)`
+
+### `agy.CommissionPolicy` <sub>biz</sub>
+Chính sách hoa hồng đại lý theo phiên bản (ADR-076): phạm vi, các hình thức tính (JSON có kiểm tra, không công thức tự do), giai đoạn ghi nhận, thu hồi; duyệt qua workflow AGENCY_COMMISSION_POLICY (người duyệt ≠ người lập), ACTIVE thì bất biến – sửa = phiên bản mới. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PolicyCode | nvarchar(50) |  |  |  |
+| PolicyName | nvarchar(255) |  |  |  |
+| VersionNo | int |  |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| Priority | int |  |  |  |
+| ScopeJson | nvarchar(max) |  |  | JSON |
+| RulesJson | nvarchar(max) |  |  | JSON |
+| StagesJson | nvarchar(max) |  |  | JSON |
+| ClawbackMode | nvarchar(30) |  |  | NONE · REVERSE_UNEARNED · REVERSE_ALL |
+| Description | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · ACTIVE · RETIRED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| RetiredBy | bigint | ✓ |  |  |
+| RetiredAt | datetime2(3) | ✓ |  |  |
+| RetireReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, PolicyCode, VersionNo)
+
+**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `Priority >= 0 AND Priority <= 1000`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('ACTIVE','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'RETIRED' OR RetireReason IS NOT NULL`
+
+### `agy.CommissionStatement` <sub>biz</sub>
+Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): nháp từ dòng đã ghi nhận + điều chỉnh, trình duyệt workflow AGENCY_COMMISSION_STATEMENT (4 mắt), người dùng ghi đã chi (số chứng từ, ngày) – hệ thống không chuyển tiền, không ghi sổ. Số tiền chưa gồm VAT. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| StatementNo | nvarchar(50) |  |  |  |
+| PartnerId | bigint |  |  | → `agy.AgencyPartner` |
+| PeriodFrom | date |  |  |  |
+| PeriodTo | date |  |  |  |
+| TotalAmount | decimal(19,4) |  | 0 |  |
+| LineCount | int |  | 0 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · SUBMITTED · APPROVED · PAID · CANCELLED |
+| SubmittedBy | bigint | ✓ |  |  |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| PaymentReference | nvarchar(100) | ✓ |  |  |
+| PaidDate | date | ✓ |  |  |
+| PaidRecordedBy | bigint | ✓ |  |  |
+| PaidRecordedAt | datetime2(3) | ✓ |  |  |
+| AgencyResponse | nvarchar(30) | ✓ |  | CONFIRMED · DISPUTED |
+| AgencyResponseNote | nvarchar(1000) | ✓ |  |  |
+| AgencyRespondedBy | bigint | ✓ |  |  |
+| AgencyRespondedAt | datetime2(3) | ✓ |  |  |
+| CancelReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, StatementNo); (LegalEntityId, PartnerId, PeriodFrom, PeriodTo) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
+
+**Check:** `PeriodTo >= PeriodFrom`; `LineCount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL`
+
+### `agy.CommissionLine` <sub>biz</sub>
+Dòng hoa hồng (chưa gồm VAT): theo giao dịch × giai đoạn (PENDING → EARNED → IN_STATEMENT → PAID, hoặc REVERSED), điều chỉnh khi tính lại, thưởng theo kỳ, thu hồi (âm), điều chỉnh tay có lý do. Bằng chứng tính (phiên bản chính sách, cơ sở, tỷ lệ/bậc, dữ liệu đầu vào) trong EvidenceJson. Khóa LineKey làm tính lại lũy đẳng. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PartnerId | bigint |  |  | → `agy.AgencyPartner` |
+| PolicyId | bigint | ✓ |  | → `agy.CommissionPolicy` |
+| TransactionId | bigint | ✓ |  |  |
+| TransactionNo | nvarchar(50) | ✓ |  |  |
+| ProjectId | bigint | ✓ |  |  |
+| PropertyId | bigint | ✓ |  |  |
+| LineType | nvarchar(30) |  |  | STAGE · ADJUSTMENT · BONUS · CLAWBACK · MANUAL |
+| StageKey | nvarchar(50) | ✓ |  |  |
+| PeriodKey | nvarchar(40) | ✓ |  |  |
+| LineKey | nvarchar(200) |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| BaseAmount | decimal(19,4) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PENDING' | PENDING · EARNED · IN_STATEMENT · PAID · REVERSED |
+| EarnedOn | date | ✓ |  |  |
+| StatementId | bigint | ✓ |  | → `agy.CommissionStatement` |
+| ClawbackOfId | bigint | ✓ |  | → `agy.CommissionLine` |
+| EvidenceJson | nvarchar(max) |  |  | JSON |
+| Reason | nvarchar(1000) | ✓ |  |  |
+| ReversedAt | datetime2(3) | ✓ |  |  |
+| ReverseReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LineKey)
+
+**Check:** `Status NOT IN ('EARNED','IN_STATEMENT','PAID') OR EarnedOn IS NOT NULL`; `Status NOT IN ('IN_STATEMENT','PAID') OR StatementId IS NOT NULL`; `Status <> 'REVERSED' OR (ReversedAt IS NOT NULL AND ReverseReason IS NOT NULL)`; `LineType <> 'MANUAL' OR (Reason IS NOT NULL AND StatementId IS NOT NULL)`; `LineType <> 'CLAWBACK' OR Amount < 0`; `LineType <> 'STAGE' OR (TransactionId IS NOT NULL AND StageKey IS NOT NULL)`
 
 ## `mkt` – Marketing (lát cắt 1): chiến dịch theo pháp nhân / dự án, chi phí ghi nhận (số quản trị, không phải bút toán), lead gắn chiến dịch, chỉ số lead / chi phí trên lead (ADR-026) (đợt E4)
 

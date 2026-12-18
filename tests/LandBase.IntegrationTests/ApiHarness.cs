@@ -58,10 +58,15 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
             s.AddSingleton<ILlmProvider>(Llm);
             s.AddSingleton<LandBase.Platform.Abstractions.IEmailQueue>(Mail); // captured, never sent
             s.AddSingleton(new LandBase.Platform.Notifications.MessagingHttp(new HttpClient(Providers)));
+            // Agency commission (ADR-076): a tenant may script its deals; every other tenant reads the real M09/M12/M06 data.
+            s.AddScoped<LandBase.Modules.Agency.Commission.IAgencyDealSource>(sp => new ScriptedAgencyDeals(
+                sp.GetRequiredService<LandBase.Modules.Agency.Commission.AgencyDealSource>(), sp.GetRequiredService<LandBase.Platform.Abstractions.IDataContextAccessor>(), AgencyDeals));
         });
     }
 
     public FakeLlm Llm { get; } = new();
+    /// <summary>Scripted agency deals per tenant id (commission tests); a tenant without a script uses the real deal source.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<long, List<LandBase.Modules.Agency.Commission.AgencyDeal>> AgencyDeals { get; } = new();
     public CapturedMail Mail { get; } = new();
     public FakeProviders Providers { get; } = new();
     public FakeClamd Clamd { get; } = new();
@@ -401,5 +406,23 @@ public sealed class FakeProviders : HttpMessageHandler
         else if (url.Contains("business.openapi.zalo.me")) json = """{"error":0,"message":"Success","data":{"msg_id":"zns-1"}}""";
         else return new HttpResponseMessage(HttpStatusCode.NotFound);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+    }
+}
+
+
+/// <summary>Deals scripted by a commission test for its own tenant (read-only stand-in for M09/M12/M06); other tenants get the real source.</summary>
+public sealed class ScriptedAgencyDeals(LandBase.Modules.Agency.Commission.AgencyDealSource real, LandBase.Platform.Abstractions.IDataContextAccessor ctx,
+    System.Collections.Concurrent.ConcurrentDictionary<long, List<LandBase.Modules.Agency.Commission.AgencyDeal>> scripts)
+    : LandBase.Modules.Agency.Commission.IAgencyDealSource
+{
+    public Task<IReadOnlyList<LandBase.Modules.Agency.Commission.AgencyDeal>> DealsAsync(long? partnerId, CancellationToken ct = default)
+    {
+        if (ctx.Current.TenantId is { } t && scripts.TryGetValue(t, out var list))
+        {
+            lock (list)
+                return Task.FromResult<IReadOnlyList<LandBase.Modules.Agency.Commission.AgencyDeal>>(
+                    list.Where(d => partnerId is null || d.Facts.AgencyPartnerId == partnerId).ToList());
+        }
+        return real.DealsAsync(partnerId, ct);
     }
 }

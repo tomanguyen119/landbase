@@ -78,3 +78,27 @@ public sealed class DepositCollection(IDbSession db, ICurrentUser me, Transactio
         return new DepositCollectionResult(d.Id, after.Status, after.PaidAmount, after.Amount, txStatus, note);
     }
 }
+
+/// <summary>
+/// AGENCY-channel deals for the commission engine of M10 (ADR-076). Milestones are the first time the transaction reached the status in its history:
+/// deposit paid = DEPOSITED, contract signed = CONTRACT_SIGNED, handover = HANDED_OVER. Prices are those of the accepted quotation.
+/// </summary>
+public sealed class AgencySalesFeed(IDbSession db) : RepositoryBase(db), IAgencySalesFeed
+{
+    public async Task<IReadOnlyList<AgencyDealFacts>> AgencyDealsAsync(long? partnerId, CancellationToken ct = default) =>
+        (await QueryAsync<AgencyDealFacts>("""
+            SELECT t.Id AS TransactionId, t.TransactionNo, t.LegalEntityId, t.ProjectId, t.SubdivisionId, t.PropertyId, t.AgencyPartnerId, t.Status, t.IsActive,
+                   t.SwappedFromTransactionId, q.AcceptedAt AS PriceFixedAt, q.PriceExVat AS ListPriceExVat, q.DiscountTotal, q.NetPriceExVat,
+                   q.LandValueDeductible, q.VatAmount, q.MaintenanceFee, q.TotalPrice,
+                   (SELECT MIN(h.CreatedAt) FROM sal.TransactionStatusHistory h WHERE h.TransactionId = t.Id AND h.ToStatus = 'DEPOSITED') AS DepositPaidAt,
+                   (SELECT MIN(h.CreatedAt) FROM sal.TransactionStatusHistory h WHERE h.TransactionId = t.Id AND h.ToStatus = 'CONTRACT_SIGNED') AS ContractSignedAt,
+                   (SELECT MIN(h.CreatedAt) FROM sal.TransactionStatusHistory h WHERE h.TransactionId = t.Id AND h.ToStatus = 'HANDED_OVER') AS HandedOverAt,
+                   CASE WHEN t.IsActive = 0 THEN t.StatusChangedAt END AS ClosedAt
+            FROM sal.[Transaction] t
+            OUTER APPLY (SELECT TOP (1) x.* FROM sal.Quotation x
+                         WHERE x.TransactionId = t.Id AND x.IsDeleted = 0 AND x.AcceptedAt IS NOT NULL
+                         ORDER BY CASE WHEN x.Id = t.AcceptedQuotationId THEN 0 ELSE 1 END, x.AcceptedAt DESC) q
+            WHERE t.SalesChannel = 'AGENCY' AND t.IsDeleted = 0 AND (@partnerId IS NULL OR t.AgencyPartnerId = @partnerId) AND q.Id IS NOT NULL
+            ORDER BY t.Id;
+            """, new { partnerId })).ToList();
+}

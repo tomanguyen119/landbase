@@ -94,6 +94,7 @@ public static class PropertyModule
         services.AddScoped<IPropertySalesDirectory>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IPropertyCounters>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IContractScheduling, ContractScheduling>();
+        services.AddScoped<IPropertyTypeDirectory, PropertyTypeDirectory>();
         return services;
     }
 
@@ -102,6 +103,7 @@ public static class PropertyModule
     {
         services.AddScoped<IPropertyStatusService, PropertyStatusService>();
         services.AddScoped<PriceListActivator>();
+        services.AddScoped<IPropertyTypeDirectory, PropertyTypeDirectory>();
         services.AddScheduledJob<PriceActivationJob>(PriceActivationJob.JobId, "*/5 * * * *",
             "Kích hoạt bảng giá đã duyệt khi đến thời điểm hiệu lực (căn chưa mở bán → sẵn sàng mở bán)");
         return services;

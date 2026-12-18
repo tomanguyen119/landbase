@@ -72,6 +72,7 @@ public static class SalesModule
         services.AddScoped<CancellationService>();
         services.AddScoped<SwapService>();
         services.AddScoped<ISalesTransactionDirectory, SalesTransactionDirectory>();
+        services.AddScoped<IAgencySalesFeed, AgencySalesFeed>();
         services.AddScoped<IDepositCollection, DepositCollection>();
         services.AddScoped<ISalesContracting, SalesContracting>();
         services.AddScoped<IWorkflowDocumentHandler, QuotationWorkflowHandler>();
@@ -84,6 +85,8 @@ public static class SalesModule
     public static IServiceCollection AddSalesJobs(this IServiceCollection services)
     {
         services.AddScoped<HoldExpirer>();
+        // Read side used by the agency commission job (ADR-076); IDbSession only.
+        services.AddScoped<IAgencySalesFeed, AgencySalesFeed>();
         services.AddScheduledJob<HoldExpiryJob>(HoldExpiryJob.JobId, "* * * * *", "Hết hạn giữ chỗ: trả căn về sẵn sàng bán, đóng giao dịch");
         return services;
     }

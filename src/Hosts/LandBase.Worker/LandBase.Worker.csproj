@@ -16,5 +16,6 @@
     <ProjectReference Include="..\..\Modules\Property\LandBase.Modules.Property\LandBase.Modules.Property.csproj" />
     <ProjectReference Include="..\..\Modules\Sales\LandBase.Modules.Sales\LandBase.Modules.Sales.csproj" />
     <ProjectReference Include="..\..\Modules\Collection\LandBase.Modules.Collection\LandBase.Modules.Collection.csproj" />
+    <ProjectReference Include="..\..\Modules\Agency\LandBase.Modules.Agency\LandBase.Modules.Agency.csproj" />
   </ItemGroup>
 </Project>
