@@ -47,6 +47,8 @@ internal static class PortalEndpoints
         c.MapGet("/transactions", async (HttpContext http, CustomerPortalSales s) => Envelope.Ok(http, await s.TransactionsAsync(http.RequestAborted)));
         c.MapGet("/installments", async (HttpContext http, CustomerPortalCollection s) => Envelope.Ok(http, await s.InstallmentsAsync(http.RequestAborted)));
         c.MapGet("/receipts", async (HttpContext http, CustomerPortalCollection s) => Envelope.Ok(http, await s.ReceiptsAsync(http.RequestAborted)));
+        // Issued late-payment penalty notices of the customer's deals (ADR-082).
+        c.MapGet("/penalty-notices", async (HttpContext http, CustomerPortalCollection s) => Envelope.Ok(http, await s.PenaltyNoticesAsync(http.RequestAborted)));
         c.MapGet("/handovers", async (HttpContext http, CustomerPortalHandover s) => Envelope.Ok(http, await s.HandoversAsync(http.RequestAborted)));
         c.MapGet("/tickets", async (HttpContext http, TicketService s) => Envelope.Ok(http, await s.PortalListAsync(http.RequestAborted)));
         c.MapGet("/tickets/{id:long}", async (long id, HttpContext http, TicketService s) => Envelope.Ok(http, await s.PortalGetAsync(id, http.RequestAborted)));

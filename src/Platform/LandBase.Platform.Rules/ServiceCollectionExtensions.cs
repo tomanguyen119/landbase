@@ -17,6 +17,10 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<CustomFields.CustomFieldAdministration>();
         services.AddScoped<CustomFields.CustomFieldValueService>();
         services.AddScoped<ICustomFieldQuery, CustomFields.CustomFieldQuery>();
+        // Tenant catalogues (ADR-082).
+        services.AddScoped<CatalogueService>();
+        services.AddScoped<ICatalogue>(sp => sp.GetRequiredService<CatalogueService>());
+        services.AddScoped<CatalogueTypeRegistrar>();
         return services;
     }
 }

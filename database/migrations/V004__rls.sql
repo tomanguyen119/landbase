@@ -61,6 +61,9 @@ CREATE SECURITY POLICY sec.[rls_core]
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleEvaluation],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleEvaluation] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[BusinessRuleEvaluation] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CatalogueItem],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CatalogueItem] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[CatalogueItem] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[OutboxMessage],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[OutboxMessage] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[OutboxMessage] AFTER UPDATE,
@@ -571,7 +574,16 @@ CREATE SECURITY POLICY sec.[rls_col]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[Installment] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PenaltyPolicy],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PenaltyPolicy] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PenaltyPolicy] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PenaltyNotice],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PenaltyNotice] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[PenaltyNotice] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [col].[PenaltyNoticeLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [col].[PenaltyNoticeLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [col].[PenaltyNoticeLine] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_rpt' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_rpt];

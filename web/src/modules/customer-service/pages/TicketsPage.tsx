@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
+import { CATALOGUES } from '../../../platform/catalogue/catalogue';
 import { CsStatus, inputCls, Overdue } from './shared';
 import { CATEGORIES, CHANNELS, PRIORITIES, TICKET_STATUSES, useCreateTicket, useCustomerSearch, useTickets } from '../api';
 
@@ -67,8 +69,10 @@ function TicketDialog({ onClose }: { onClose: () => void }) {
   const m = useCreateTicket();
   const [search, setSearch] = useState('');
   const customers = useCustomerSearch(search);
-  const [v, setV] = useState({ customerId: '', propertyId: '', category: 'INQUIRY', priority: 'NORMAL', channel: 'HOTLINE', subject: '', description: '' });
-  const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value }) });
+  const [v, setV] = useState({ customerId: '', propertyId: '', category: 'INQUIRY', subCategory: '', priority: 'NORMAL', channel: 'HOTLINE', subject: '',
+    description: '' });
+  const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setV({ ...v, [k]: e.target.value, ...(k === 'category' ? { subCategory: '' } : {}) }) });
   const sel = (k: 'category' | 'priority' | 'channel', values: readonly string[], prefix: string) => (
     <label className="text-sm"><span className="mb-1 block">{t(`cs.${k}`)}</span>
       <select className={`${inputCls} w-full`} {...f(k)}>{values.map((x) => <option key={x} value={x}>{t(`cs.${prefix}.${x}`)}</option>)}</select>
@@ -78,8 +82,8 @@ function TicketDialog({ onClose }: { onClose: () => void }) {
     <Dialog open title={t('cs.create')} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
-        m.mutate({ customerId: Number(v.customerId), propertyId: v.propertyId ? Number(v.propertyId) : undefined, category: v.category, priority: v.priority,
-          channel: v.channel, subject: v.subject, description: v.description }, { onSuccess: (x) => navigate(`/app/tickets/${x.id}`) });
+        m.mutate({ customerId: Number(v.customerId), propertyId: v.propertyId ? Number(v.propertyId) : undefined, category: v.category,
+          subCategory: v.subCategory || undefined, priority: v.priority, channel: v.channel, subject: v.subject, description: v.description }, { onSuccess: (x) => navigate(`/app/tickets/${x.id}`) });
       }}>
         <Field label={t('cs.customerSearch')} value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label={t('cs.customer')} required className={inputCls} {...f('customerId')}>
@@ -90,6 +94,8 @@ function TicketDialog({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-3 gap-3">
           {sel('category', CATEGORIES, 'categoryValue')}{sel('priority', PRIORITIES, 'priorityValue')}{sel('channel', CHANNELS, 'channelValue')}
         </div>
+        <CatalogueSelect typeCode={CATALOGUES.ticketCategory} parentCode={v.category} label={t('catalogues.subCategory')} className="grid gap-1 text-sm"
+          value={v.subCategory} onChange={(subCategory) => setV({ ...v, subCategory })} allowEmpty="—" />
         <Field label={t('cs.subject')} required maxLength={255} {...f('subject')} />
         <label className="flex flex-col gap-1 text-sm">{t('cs.description')}
           <textarea required maxLength={4000} className={`${inputCls} min-h-20`} {...f('description')} />

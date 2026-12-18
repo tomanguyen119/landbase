@@ -119,7 +119,9 @@
     "dynamicDashboards": "Dashboard động",
     "adminCustomFields": "Trường dữ liệu tuỳ chỉnh",
     "commission": "Hoa hồng đại lý",
-    "adminAutomationRules": "Quy tắc tự động hoá"
+    "adminAutomationRules": "Quy tắc tự động hoá",
+    "adminCatalogues": "Danh mục",
+    "latePenalties": "Phạt chậm thanh toán"
   },
   "project": {
     "list": "Dự án",
@@ -388,7 +390,14 @@
     "SOD_VIOLATION": "Vi phạm nguyên tắc 4 mắt: người soạn không tự phê duyệt / kích hoạt.",
     "MARKETING_CONSENT_NOT_CONFIGURED": "Chưa khai báo mục đích đồng ý cho tin tiếp thị tự động.",
     "CUSTOMER_NOT_AVAILABLE": "Khách hàng không còn hoạt động ở pháp nhân này.",
-    "NO_PHONE": "Khách hàng chưa có số điện thoại."
+    "NO_PHONE": "Khách hàng chưa có số điện thoại.",
+    "CATALOGUE_CODE_EXISTS": "Mã này đã có trong danh mục.",
+    "CATALOGUE_ITEM_IN_USE": "Mục đã được dùng (hoặc là mục hệ thống / có mục con) nên không xóa được. Hãy ngừng dùng thay vì xóa.",
+    "CATALOGUE_SYSTEM_LOCKED": "Mục hệ thống này điều khiển nghiệp vụ nên không ngừng dùng được; chỉ đổi được tên hiển thị.",
+    "CATALOGUE_CUSTOM_NOT_ALLOWED": "Danh mục này không cho thêm mục cấp 1; hãy thêm mục con.",
+    "CATALOGUE_CHILDREN_NOT_ALLOWED": "Danh mục này chỉ có một cấp.",
+    "COL_PENALTY_SELF_APPROVAL": "Người duyệt phải khác người lập / người đề nghị.",
+    "COL_PENALTY_POLICY_OVERLAP": "Đã có phiên bản chính sách được duyệt trùng thời gian hiệu lực."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -3952,5 +3961,175 @@
       "HIGH": "Cao",
       "URGENT": "Khẩn"
     }
+  },
+  "catalogues": {
+    "title": "Danh mục",
+    "hint": "Các danh sách nghiệp vụ doanh nghiệp tự điều chỉnh: tên hiển thị, thứ tự, màu, ngừng dùng. Mã không đổi sau khi tạo; mục đã ngừng dùng bị ẩn khi nhập mới nhưng vẫn giữ trên hồ sơ cũ; chỉ xóa được mục chưa từng được dùng. Danh sách có mã điều khiển nghiệp vụ (trạng thái, loại hủy, loại tài liệu…) không nằm ở đây.",
+    "types": "Loại danh mục",
+    "counts": "{{active}} đang dùng / {{total}} mục",
+    "noTypes": "Chưa có loại danh mục.",
+    "empty": "Danh mục chưa có mục nào.",
+    "fixedRoots": "Các mục cấp 1 là mục hệ thống cố định (mã điều khiển nghiệp vụ); bạn có thể đổi tên hiển thị và thêm mục con.",
+    "add": "Thêm mục",
+    "addChild": "Thêm mục con",
+    "addChildTitle": "Thêm mục con của {{parent}}",
+    "edit": "Sửa",
+    "editTitle": "Sửa mục {{code}}",
+    "code": "Mã",
+    "codeHint": "Chữ in hoa không dấu, số, dấu gạch dưới / gạch ngang / chấm; tối đa 50 ký tự. Không đổi được sau khi tạo.",
+    "label": "Tên hiển thị",
+    "order": "Thứ tự",
+    "color": "Màu",
+    "state": "Trạng thái",
+    "active": "Đang dùng",
+    "inactive": "Ngừng dùng",
+    "system": "Mục hệ thống",
+    "used": "Đã dùng",
+    "deactivate": "Ngừng dùng",
+    "activate": "Dùng lại",
+    "delete": "Xóa",
+    "deleteConfirm": "Xóa mục {{code}}? Chỉ xóa được mục chưa từng được dùng.",
+    "loading": "Đang tải…",
+    "loadFailed": "Không tải được danh mục.",
+    "outcome": "Kết quả",
+    "subCategory": "Phân loại chi tiết"
+  },
+  "latePenalty": {
+    "title": "Phạt chậm thanh toán",
+    "openQuestion": "Mức phạt / lãi chậm trả chưa được pháp chế chốt (BQ-18): hệ thống không có chính sách mặc định và không tính gì khi chưa có chính sách đã duyệt. Thông báo phạt chỉ là chứng từ thông báo – không tự thu tiền, không đổi công nợ, không ghi sổ kế toán.",
+    "tab": {
+      "overdue": "Quá hạn & tính thử",
+      "notices": "Thông báo phạt",
+      "policies": "Chính sách phạt"
+    },
+    "policies": "Chính sách phạt",
+    "newPolicy": "Lập phiên bản chính sách",
+    "policyHint": "Mỗi pháp nhân (hoặc từng dự án) có các phiên bản theo thời gian hiệu lực. Phiên bản phải được người khác người lập duyệt (quy trình LATE_PENALTY_POLICY) mới được áp dụng; đã gửi duyệt thì không sửa được.",
+    "noPolicy": "Chưa có chính sách phạt nào – hệ thống không tính phạt.",
+    "noDefault": "Không có mức mặc định. Nhập đúng điều khoản trong hợp đồng mẫu và căn cứ pháp lý đã được pháp chế xác nhận.",
+    "policyName": "Tên chính sách",
+    "rateLabel": "Mức phạt",
+    "graceDays": "Số ngày ân hạn",
+    "cap": "Trần",
+    "effective": "Hiệu lực",
+    "allProjects": "Mọi dự án của pháp nhân",
+    "project": "Dự án",
+    "rateType": {
+      "PCT_PER_DAY": "% mỗi ngày",
+      "PCT_PER_YEAR_ACT365": "% mỗi năm (thực tế/365)",
+      "FIXED_PER_DAY": "Số tiền cố định mỗi ngày"
+    },
+    "ratePct": "Tỷ lệ (%)",
+    "fixedAmountPerDay": "Số tiền mỗi ngày (đ)",
+    "graceSource": {
+      "POLICY": "{{days}} ngày (theo chính sách)",
+      "INSTALLMENT": "Theo từng đợt thanh toán"
+    },
+    "startRule": {
+      "AFTER_DUE": "Từ ngày sau hạn (khi quá ân hạn)",
+      "AFTER_GRACE": "Từ ngày sau khi hết ân hạn"
+    },
+    "capBasis": {
+      "NONE": "Không giới hạn",
+      "PCT_OF_OVERDUE": "% số tiền quá hạn",
+      "PCT_OF_CONTRACT_VALUE": "% giá trị hợp đồng"
+    },
+    "capPct": "Trần (%)",
+    "components": "Áp dụng cho khoản",
+    "contractTemplateCode": "Mã hợp đồng mẫu",
+    "clauseReference": "Điều khoản",
+    "effectiveFrom": "Hiệu lực từ",
+    "effectiveTo": "Hiệu lực đến",
+    "legalReference": "Căn cứ pháp lý",
+    "note": "Ghi chú",
+    "saveDraft": "Lưu nháp",
+    "submit": "Gửi duyệt",
+    "retire": "Ngừng áp dụng",
+    "retireConfirm": "Ngừng áp dụng chính sách này từ hôm nay?",
+    "rate": {
+      "PCT_PER_DAY": "{{pct}}%/ngày trên nợ gốc quá hạn",
+      "PCT_PER_YEAR_ACT365": "{{pct}}%/năm (thực tế/365) trên nợ gốc quá hạn",
+      "fixed": "{{amount}}/ngày"
+    },
+    "component": {
+      "DEPOSIT": "Tiền cọc",
+      "PRINCIPAL": "Tiền mua",
+      "MAINTENANCE_FEE": "Kinh phí bảo trì",
+      "CERTIFICATE_FEE": "Phí cấp sổ",
+      "OTHER": "Khoản khác"
+    },
+    "policyStatus": {
+      "DRAFT": "Nháp",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "APPROVED": "Đã duyệt",
+      "REJECTED": "Bị từ chối",
+      "RETIRED": "Ngừng áp dụng"
+    },
+    "overdue": "Đợt thanh toán quá hạn",
+    "overdueHint": "Chọn “Tính thử” để xem số tiền phạt tính theo ngày trên nợ gốc còn quá hạn (khoản đã trả giảm cơ sở tính từ ngày nhận tiền). Tính thử không lưu gì.",
+    "noOverdue": "Không có đợt nào quá hạn.",
+    "transaction": "Giao dịch",
+    "installment": "Đợt",
+    "dueDate": "Hạn thanh toán",
+    "daysPastDue": "Số ngày quá hạn",
+    "outstanding": "Còn phải thu",
+    "preview": "Tính thử",
+    "previewTitle": "Tính thử phạt chậm – {{no}}",
+    "asOf": "Tính đến ngày",
+    "trialPolicy": "Chính sách",
+    "approvedPolicies": "Chính sách đã duyệt đang hiệu lực",
+    "trialOnly": "Đang mô phỏng với chính sách chưa duyệt – chỉ để xem, không lập được thông báo.",
+    "outcomeLabel": "Kết quả",
+    "days": "Số ngày",
+    "cumulative": "Lũy kế",
+    "assessed": "Đã lập",
+    "newAmount": "Phát sinh mới",
+    "total": "Cộng",
+    "capApplied": "đã áp trần",
+    "segment": "{{from}} – {{to}}: {{days}} ngày × {{balance}} = {{amount}}",
+    "previewNote": "Tính theo ngày, không cộng dồn phạt vào cơ sở tính (không lãi chồng lãi), làm tròn xuống đến đồng. Kết quả cùng dữ liệu luôn như nhau.",
+    "outcome": {
+      "NO_DUE_DATE": "Chưa có hạn thanh toán",
+      "NO_POLICY": "Không có chính sách đã duyệt – không tính",
+      "COMPONENT_EXCLUDED": "Khoản không thuộc phạm vi chính sách",
+      "IN_GRACE": "Đang trong ân hạn",
+      "NOT_OVERDUE": "Không quá hạn",
+      "CAP_BASIS_MISSING": "Thiếu giá trị hợp đồng để áp trần – không tính",
+      "CALCULATED": "Đã tính"
+    },
+    "run": "Lập thông báo phạt",
+    "created": "Đã lập thông báo {{no}} (nháp, chờ người khác duyệt).",
+    "skip": {
+      "OPEN_NOTICE": "Giao dịch đang có thông báo phạt chưa xử lý xong.",
+      "NOTHING_TO_CHARGE": "Không có số tiền phạt mới."
+    },
+    "notices": "Thông báo phạt",
+    "noticeHint": "Thông báo do người dùng lập, người khác duyệt rồi phát hành cho khách. Miễn phạt cần lý do và người khác duyệt. Không thu tiền, không đổi công nợ, không ghi sổ.",
+    "noNotices": "Chưa có thông báo phạt.",
+    "noticeNo": "Số thông báo",
+    "periodTo": "Tính đến ngày",
+    "amount": "Số tiền phạt",
+    "status": {
+      "DRAFT": "Nháp",
+      "APPROVED": "Đã duyệt",
+      "ISSUED": "Đã phát hành",
+      "WAIVE_PENDING": "Chờ duyệt miễn phạt",
+      "WAIVED": "Đã miễn phạt",
+      "CANCELLED": "Đã hủy"
+    },
+    "act": {
+      "approve": "Duyệt",
+      "issue": "Phát hành",
+      "cancel": "Hủy",
+      "waive-request": "Đề nghị miễn phạt",
+      "waive-approve": "Duyệt miễn phạt",
+      "waive-reject": "Từ chối miễn phạt"
+    },
+    "reasonAsk": "Nhập lý do:",
+    "daysN": "{{days}} ngày",
+    "waiveReason": "Lý do miễn phạt",
+    "cancelReason": "Lý do hủy",
+    "portalTitle": "Thông báo phạt chậm thanh toán",
+    "portalHint": "Thông báo đã được chủ đầu tư phát hành theo hợp đồng. Liên hệ chăm sóc khách hàng nếu cần giải đáp."
   }
 }

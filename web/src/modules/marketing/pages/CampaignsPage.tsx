@@ -4,8 +4,10 @@ import { Link } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
+import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { businessToday, inputCls, MktStatus } from './shared';
-import { CAMPAIGN_STATUSES, CHANNELS, useCampaigns, useCreateCampaign, useProjectOptions } from '../api';
+import { CAMPAIGN_STATUSES, useCampaigns, useCreateCampaign, useProjectOptions } from '../api';
 
 /** Marketing campaigns (M07 slice 1, ADR-026): leads and recorded cost per campaign; costs are management figures, not accounting entries. */
 export function CampaignsPage() {
@@ -15,6 +17,7 @@ export function CampaignsPage() {
   const [channel, setChannel] = useState('');
   const [q, setQ] = useState('');
   const list = useCampaigns({ status: status || undefined, channel: channel || undefined, q: q || undefined });
+  const channels = useCatalogue(CATALOGUES.leadSource);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -29,7 +32,7 @@ export function CampaignsPage() {
           </select>
           <select aria-label={t('mkt.channel')} className={inputCls} value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="">{t('mkt.allChannels')}</option>
-            {CHANNELS.map((c) => <option key={c} value={c}>{t(`mkt.channelValue.${c}`, { defaultValue: c })}</option>)}
+            {(channels.data ?? []).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
           </select>
         </div>
         {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.items.length === 0 ? (
@@ -44,7 +47,7 @@ export function CampaignsPage() {
               {list.data.items.map((c) => (
                 <tr key={c.id} className="border-t border-line">
                   <td><Link className="font-mono text-primary hover:underline" to={`/app/campaigns/${c.id}`}>{c.campaignCode}</Link></td>
-                  <td>{c.campaignName}</td><td>{t(`mkt.channelValue.${c.channel}`, { defaultValue: c.channel })}</td>
+                  <td>{c.campaignName}</td><td>{catalogueLabel(channels.data, c.channel)}</td>
                   <td>{formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}</td>
                   <td className="text-right tabular-nums">{formatVnd(c.stats.costTotal)}</td>
                   <td className="text-right tabular-nums">{c.stats.leads}</td>
@@ -82,11 +85,8 @@ function CampaignDialog({ onClose }: { onClose: () => void }) {
         </div>
         <Field label={t('mkt.name')} required {...f('campaignName')} />
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm"><span className="mb-1 block">{t('mkt.channel')}</span>
-            <select className={`${inputCls} w-full`} {...f('channel')}>
-              {CHANNELS.map((c) => <option key={c} value={c}>{t(`mkt.channelValue.${c}`, { defaultValue: c })}</option>)}
-            </select>
-          </label>
+          <CatalogueSelect typeCode={CATALOGUES.leadSource} label={t('mkt.channel')} className="grid gap-1 text-sm" value={v.channel}
+            onChange={(channel) => setV({ ...v, channel })} required />
           <label className="text-sm"><span className="mb-1 block">{t('mkt.project')}</span>
             <select className={`${inputCls} w-full`} {...f('projectId')}>
               <option value="">{t('mkt.noProject')}</option>

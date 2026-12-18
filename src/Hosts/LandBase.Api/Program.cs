@@ -178,6 +178,8 @@ LandEndpoints.Map(app);
 ReportingEndpoints.Map(app);
 DashboardEndpoints.Map(app);   // ADR-077 dynamic dashboards
 PortalEndpoints.Map(app);
+CatalogueEndpoints.Map(app);   // ADR-082 tenant catalogues
+PenaltyEndpoints.Map(app);     // ADR-082 late-payment penalties
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())
@@ -187,6 +189,7 @@ await using (var scope = app.Services.CreateAsyncScope())
         scope.ServiceProvider.GetRequiredService<IEnumerable<IWorkflowDocumentHandler>>());
     await scope.ServiceProvider.GetRequiredService<PermissionRegistrar>().SyncAsync();
     await scope.ServiceProvider.GetRequiredService<RuleDefinitionRegistrar>().SyncAsync();
+    await scope.ServiceProvider.GetRequiredService<CatalogueTypeRegistrar>().SyncAsync();   // ADR-082
 }
 
 app.Run();

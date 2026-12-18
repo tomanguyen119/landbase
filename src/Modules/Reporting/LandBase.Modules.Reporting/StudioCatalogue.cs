@@ -96,8 +96,6 @@ internal static class StudioCatalogue
     private static readonly string[] TransactionStatus = ["QUEUED", "HOLD", "BOOKED", "DEPOSITED", "CONTRACT_DRAFTING", "CONTRACT_SIGNED",
         "HANDED_OVER", "CERTIFIED", "COMPLETED", "EXPIRED", "RELEASED", "CANCELLED", "TERMINATED", "SWAPPED_OUT"];
     private static readonly string[] Component = ["DEPOSIT", "PRINCIPAL", "MAINTENANCE_FEE", "CERTIFICATE_FEE", "LATE_INTEREST", "OTHER"];
-    private static readonly string[] LeadChannel = ["WEBSITE", "FACEBOOK", "ZALO", "GOOGLE", "TIKTOK", "EVENT", "REFERRAL", "AGENCY", "WALK_IN", "HOTLINE",
-        "IMPORT", "OTHER"];
     private static readonly string[] LeadStatus = ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"];
     private static readonly string[] TicketChannel = ["HOTLINE", "EMAIL", "ZALO", "WALK_IN", "PORTAL", "STAFF", "OTHER"];
 
@@ -162,7 +160,7 @@ internal static class StudioCatalogue
             "crm.lead.view", "vw_Lead",
         [
             Project, LegalEntity,
-            Dim("SourceChannel", "Nguồn", StudioType.Text, values: LeadChannel),
+            Dim("SourceChannel", "Nguồn", StudioType.Text),   // tenant catalogue CRM_LEAD_SOURCE (ADR-082): codes are open
             Dim("Status", "Trạng thái", StudioType.Text, values: LeadStatus),
             Dim("AgencyPartnerId", "Đại lý", StudioType.Id),
             Dim("CreatedDate", "Ngày tạo", StudioType.Date), MonthOf("CreatedMonth", "Tháng tạo", "CreatedDate"),
@@ -237,7 +235,7 @@ internal static class StudioCatalogue
             "mkt.campaign.view", "vw_CampaignFunnel",
         [
             Project, LegalEntity, Dim("CampaignId", "Chiến dịch (mã)", StudioType.Id), Dim("CampaignName", "Chiến dịch", StudioType.Text),
-            Dim("Channel", "Kênh", StudioType.Text, values: LeadChannel),
+            Dim("Channel", "Kênh", StudioType.Text),   // tenant catalogue CRM_LEAD_SOURCE (ADR-082)
             Dim("CampaignStatus", "Trạng thái chiến dịch", StudioType.Text, values: ["DRAFT", "ACTIVE", "PAUSED", "ENDED", "CANCELLED"]),
             Dim("RowType", "Loại dòng", StudioType.Text, values: ["LEAD", "COST"]),
             Dim("LeadStatus", "Trạng thái lead", StudioType.Text, values: LeadStatus),

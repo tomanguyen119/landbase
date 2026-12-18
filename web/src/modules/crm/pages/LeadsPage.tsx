@@ -5,8 +5,10 @@ import { Link, useNavigate } from 'react-router';
 import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { SOURCE_CHANNELS, useCampaignOptions, useCreateLead, useLeads, useProjectOptions } from '../api';
-import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
+import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
+import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
+import { useCampaignOptions, useCreateLead, useLeads, useProjectOptions } from '../api';
+import { CrmStatus, duplicateCandidates, inputCls } from './shared';
 
 const STATUSES = ['NEW', 'CONTACTING', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED', 'DUPLICATE', 'LOST'] as const;
 
@@ -45,7 +47,7 @@ function CreateLeadDialog({ onClose }: { onClose: () => void }) {
           </select>
         </label>
         <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required maxLength={255} />
-        <Select label={t('crm.lead.source')} value={f.sourceChannel} onChange={(v) => setF({ ...f, sourceChannel: v })} options={SOURCE_CHANNELS} t={t} prefix="crm.source" />
+        <CatalogueSelect typeCode={CATALOGUES.leadSource} label={t('crm.lead.source')} value={f.sourceChannel} onChange={(v) => setF({ ...f, sourceChannel: v })} required />
         {canCampaigns && (
           <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
             {t('crm.lead.campaign')}
@@ -98,6 +100,7 @@ export function LeadsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const q = useLeads({ status: status || undefined, search: search.trim() || undefined, page, pageSize: 50 });
+  const sources = useCatalogue(CATALOGUES.leadSource);
   return (
     <>
       <PageHeader
@@ -140,7 +143,7 @@ export function LeadsPage() {
                   </td>
                   <td className="px-3 py-2">{l.fullName}</td>
                   <td className="px-3 py-2 font-mono">{l.phoneMasked ?? l.emailMasked ?? '—'}</td>
-                  <td className="px-3 py-2">{t(`crm.source.${l.sourceChannel}`, { defaultValue: l.sourceChannel })}</td>
+                  <td className="px-3 py-2">{catalogueLabel(sources.data, l.sourceChannel)}</td>
                   <td className="px-3 py-2"><CrmStatus status={l.status} t={t} /></td>
                   <td className={cx('px-3 py-2', l.isOverdue && 'font-medium text-danger')}>
                     {l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : '—'}{l.isOverdue && ` · ${t('crm.lead.overdue')}`}

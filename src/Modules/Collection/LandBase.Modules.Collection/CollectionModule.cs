@@ -23,6 +23,18 @@ public static class CollectionModule
             PermissionRisk.Sensitive),
         new(CollectionPermissions.AllocationReverse, Code, "Đảo một dòng phân bổ (dòng âm, có lý do) – không phải người đã phân bổ", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
+        // Late-payment penalties (ADR-082, BQ-18): no default policy; nothing is charged, posted or added to receivables automatically.
+        new(CollectionPermissions.PenaltyView, Code, "Xem chính sách phạt chậm thanh toán, tính thử, thông báo phạt"),
+        new(CollectionPermissions.PenaltyPolicyManage, Code, "Lập / gửi duyệt phiên bản chính sách phạt chậm thanh toán (chưa áp dụng khi chưa duyệt)",
+            PermissionRisk.Sensitive),
+        new(CollectionPermissions.PenaltyPolicyApprove, Code, "Duyệt (workflow LATE_PENALTY_POLICY) / ngưng chính sách phạt chậm thanh toán – không phải người lập",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(CollectionPermissions.PenaltyNoticeManage, Code, "Lập thông báo phạt cho một kỳ, phát hành thông báo đã duyệt, hủy nháp, đề nghị miễn phạt",
+            PermissionRisk.Sensitive),
+        new(CollectionPermissions.PenaltyNoticeApprove, Code, "Duyệt thông báo phạt do người khác lập", PermissionRisk.Critical, RequiresStepUp: true,
+            HumanOnly: true),
+        new(CollectionPermissions.PenaltyWaiveApprove, Code, "Duyệt / từ chối miễn phạt do người khác đề nghị", PermissionRisk.Critical, RequiresStepUp: true,
+            HumanOnly: true),
     ];
 
     public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
@@ -37,6 +49,7 @@ public static class CollectionModule
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
         foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
+        registry.AddWorkflowDocumentType(PenaltyPolicyWorkflow.Registration);
     }
 
     public static IServiceCollection AddCollectionModule(this IServiceCollection services)
@@ -53,6 +66,9 @@ public static class CollectionModule
         services.AddScoped<CustomerPortalCollection>();
         services.AddScoped<IAiTool, InstallmentAgingTool>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();
+        services.AddScoped<PenaltyPolicyService>();
+        services.AddScoped<PenaltyNoticeService>();
+        services.AddScoped<IWorkflowDocumentHandler, PenaltyPolicyWorkflow>();
         return services;
     }
 

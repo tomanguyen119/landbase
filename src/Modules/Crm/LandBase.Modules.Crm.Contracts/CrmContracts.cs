@@ -127,3 +127,12 @@ public interface ILeadStatistics
 {
     Task<IReadOnlyDictionary<long, CampaignLeadStats>> ByCampaignAsync(IReadOnlyCollection<long> campaignIds, CancellationToken ct = default);
 }
+
+/// <summary>Tenant catalogues owned by M08 (ADR-082). Lead source is shared with M07 campaigns (a lead picks up its campaign's channel).</summary>
+public static class CrmCatalogues
+{
+    public const string LeadSource = "CRM_LEAD_SOURCE";
+    public const string ActivityType = "CRM_ACTIVITY_TYPE";
+    public const string ActivityOutcome = "CRM_ACTIVITY_OUTCOME";
+    public const string CustomerSegment = "CRM_CUSTOMER_SEGMENT";
+}

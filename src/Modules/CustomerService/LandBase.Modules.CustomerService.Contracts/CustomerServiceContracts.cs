@@ -25,3 +25,10 @@ public sealed record TicketCreated(long TenantId, long? LegalEntityId, long Tick
     public string EventType => "Ticket.Created";
     public int EventVersion => 1;
 }
+
+/// <summary>Tenant catalogues owned by M13 (ADR-082).</summary>
+public static class CustomerServiceCatalogues
+{
+    /// <summary>Two levels: the nine system categories (fixed codes – COMPLAINT drives the unit's open-complaint counter) and tenant sub-categories.</summary>
+    public const string TicketCategory = "CS_TICKET_CATEGORY";
+}

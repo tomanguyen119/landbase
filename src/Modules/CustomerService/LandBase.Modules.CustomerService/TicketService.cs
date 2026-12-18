@@ -11,7 +11,7 @@ using Microsoft.Data.SqlClient;
 namespace LandBase.Modules.CustomerService;
 
 public sealed record TicketRequest(long? CustomerId, long? LegalEntityId, long? ProjectId, long? PropertyId, string? Category, string? Priority, string? Channel,
-    string? Subject, string? Description, long? AssignedUserId);
+    string? Subject, string? Description, long? AssignedUserId, string? SubCategory = null);
 public sealed record TicketAssignRequest(long? AssignedUserId, string? RowVersion);
 public sealed record TicketStepRequest(string? RowVersion, string? Content = null);
 public sealed record TicketCommentRequest(string? Content, bool? IsInternal);
@@ -25,7 +25,8 @@ public sealed record TicketDto(long Id, string TicketNo, long LegalEntityId, lon
     string? PropertyCode, string Category, string Priority, string Channel, string Subject, string Description, long? AssignedUserId, DateTime? AssignedAt,
     DateTime? FirstResponseDueAt, DateTime? FirstRespondedAt, DateTime? ResolutionDueAt, DateTime? ResolvedAt, long? ResolvedBy, string? Resolution,
     string? ConfirmationChannel, DateTime? ClosedAt, short? CustomerRating, string? CustomerFeedback, short ReopenCount, string Status, string? StatusReason,
-    bool ResponseOverdue, bool ResolutionOverdue, long? CreatedBy, DateTime CreatedAt, string RowVersion, IReadOnlyList<TicketActivityDto> Activities);
+    bool ResponseOverdue, bool ResolutionOverdue, long? CreatedBy, DateTime CreatedAt, string RowVersion, IReadOnlyList<TicketActivityDto> Activities,
+    string? SubCategoryCode = null);
 
 /// <summary>
 /// Customer tickets of M13 (ADR-027). A ticket belongs to a customer of the legal entity (BQ-37) and optionally a project / unit (then the
@@ -35,7 +36,7 @@ public sealed record TicketDto(long Id, string TicketNo, long LegalEntityId, lon
 /// </summary>
 public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
     IPropertySalesDirectory properties, IPropertyCounters counters, ICustomerDirectory customers, IUserDirectory users, IBusinessRules rules,
-    IAuditLog audit, IClock clock, IOutbox outbox) : RepositoryBase(db)
+    IAuditLog audit, IClock clock, IOutbox outbox, ICatalogue catalogue) : RepositoryBase(db)
 {
     public const string Entity = "cs.Ticket";
     public static readonly string[] Categories = ["INQUIRY", "PAYMENT", "CONTRACT", "DOCUMENT", "HANDOVER", "WARRANTY", "COMPLAINT", "MAINTENANCE", "OTHER"];
@@ -74,18 +75,21 @@ public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermi
         var customerId = Input.Required(r.CustomerId, "customerId");
         if (await customers.GetAsync(customerId, le, ct) is null) throw ValidationException.For("customerId", "Khách hàng không thuộc pháp nhân này.");
         var category = Input.OneOf(r.Category, "category", Categories);
+        // ADR-082: optional tenant sub-category, an active child of the (fixed) category in catalogue CS_TICKET_CATEGORY.
+        var subCategory = string.IsNullOrWhiteSpace(r.SubCategory) ? null
+            : await catalogue.RequireAsync(CustomerServiceCatalogues.TicketCategory, r.SubCategory, "subCategory", category, ct);
         var priority = string.IsNullOrWhiteSpace(r.Priority) ? "NORMAL" : Input.OneOf(r.Priority, "priority", Priorities);
         var channel = Input.OneOf(r.Channel, "channel", Channels);
         var subject = Input.Text(r.Subject, "subject", 255);
         var description = Input.Text(r.Description, "description", 4000);
         if (r.AssignedUserId is { } assignee) await RequireAssigneeAsync(assignee, ct);
 
-        var id = await InsertAsync(le, projectId, r.PropertyId, customerId, category, priority, channel, subject, description, r.AssignedUserId, ct);
+        var id = await InsertAsync(le, projectId, r.PropertyId, customerId, category, priority, channel, subject, description, r.AssignedUserId, ct, subCategory);
         return await GetAsync(id, ct);
     }
 
     private async Task<long> InsertAsync(long le, long? projectId, long? propertyId, long customerId, string category, string priority, string channel,
-        string subject, string description, long? assignedUserId, CancellationToken ct)
+        string subject, string description, long? assignedUserId, CancellationToken ct, string? subCategory = null)
     {
         var now = clock.UtcNow;
         DateTime? responseDue = null, resolutionDue = null;
@@ -108,12 +112,12 @@ public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermi
             var status = assignedUserId is null ? "NEW" : "ASSIGNED";
             var newId = await ScalarAsync<long>("""
                 INSERT INTO cs.Ticket (TenantId, LegalEntityId, TicketNo, CustomerId, ProjectId, PropertyId, Category, Priority, Channel, Subject, Description,
-                    AssignedUserId, AssignedAt, FirstResponseDueAt, ResolutionDueAt, Status, CreatedBy)
+                    AssignedUserId, AssignedAt, FirstResponseDueAt, ResolutionDueAt, Status, CreatedBy, SubCategoryCode)
                 OUTPUT INSERTED.Id
                 VALUES (@TenantId, @le, @no, @customerId, @projectId, @propertyId, @category, @priority, @channel, @subject, @description,
-                    @assignedUserId, CASE WHEN @assignedUserId IS NULL THEN NULL ELSE @now END, @responseDue, @resolutionDue, @status, @UserId);
+                    @assignedUserId, CASE WHEN @assignedUserId IS NULL THEN NULL ELSE @now END, @responseDue, @resolutionDue, @status, @UserId, @subCategory);
                 """, new { me.TenantId, le, no, customerId, projectId, propertyId, category, priority, channel, subject, description, assignedUserId, now,
-                    responseDue, resolutionDue, status, me.UserId });
+                    responseDue, resolutionDue, status, me.UserId, subCategory });
             await LogAsync(newId, "CREATE", null, "NEW", true, null, null);
             if (assignedUserId is not null) await LogAsync(newId, "ASSIGN", "NEW", "ASSIGNED", true, null, assignedUserId);
             if (category == "COMPLAINT" && propertyId is { } unit) await counters.AdjustOpenComplaintsAsync(unit, 1, ct);
@@ -323,7 +327,7 @@ public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermi
             t.PropertyId is { } p ? codes.GetValueOrDefault(p) : null, t.Category, t.Priority, t.Channel, t.Subject, t.Description, t.AssignedUserId,
             t.AssignedAt, t.FirstResponseDueAt, t.FirstRespondedAt, t.ResolutionDueAt, t.ResolvedAt, t.ResolvedBy, t.Resolution, t.ConfirmationChannel,
             t.ClosedAt, t.CustomerRating, t.CustomerFeedback, t.ReopenCount, t.Status, t.StatusReason, t.ResponseOverdue, t.ResolutionOverdue, t.CreatedBy,
-            t.CreatedAt, Convert.ToBase64String(t.RowVersion), acts);
+            t.CreatedAt, Convert.ToBase64String(t.RowVersion), acts, t.SubCategoryCode);
 
     private const string Select = """
         SELECT t.Id, t.TicketNo, t.LegalEntityId, t.CustomerId, t.ProjectId, t.PropertyId, t.Category, t.Priority, t.Channel, t.Subject, t.Description,
@@ -331,7 +335,7 @@ public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermi
                t.ConfirmationChannel, t.ClosedAt, t.CustomerRating, t.CustomerFeedback, t.ReopenCount, t.Status, t.StatusReason,
                CAST(CASE WHEN t.Status NOT IN ('CLOSED', 'CANCELLED') AND t.FirstRespondedAt IS NULL AND t.FirstResponseDueAt < @now THEN 1 ELSE 0 END AS bit) AS ResponseOverdue,
                CAST(CASE WHEN t.Status NOT IN ('RESOLVED', 'CLOSED', 'CANCELLED') AND t.ResolutionDueAt < @now THEN 1 ELSE 0 END AS bit) AS ResolutionOverdue,
-               t.CreatedBy, t.CreatedAt, t.RowVersion
+               t.CreatedBy, t.CreatedAt, t.RowVersion, t.SubCategoryCode
         FROM cs.Ticket t
         """;
 
@@ -339,5 +343,5 @@ public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermi
         string Channel, string Subject, string Description, long? AssignedUserId, DateTime? AssignedAt, DateTime? FirstResponseDueAt, DateTime? FirstRespondedAt,
         DateTime? ResolutionDueAt, DateTime? ResolvedAt, long? ResolvedBy, string? Resolution, string? ConfirmationChannel, DateTime? ClosedAt,
         short? CustomerRating, string? CustomerFeedback, short ReopenCount, string Status, string? StatusReason, bool ResponseOverdue, bool ResolutionOverdue,
-        long? CreatedBy, DateTime CreatedAt, byte[] RowVersion);
+        long? CreatedBy, DateTime CreatedAt, byte[] RowVersion, string? SubCategoryCode);
 }

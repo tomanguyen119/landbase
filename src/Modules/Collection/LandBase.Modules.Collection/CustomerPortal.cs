@@ -6,6 +6,9 @@ namespace LandBase.Modules.Collection;
 
 public sealed record PortalInstallmentDto(long Id, long TransactionId, string? TransactionNo, string ScheduleKind, short SeqNo, string InstallmentName,
     string Component, DateOnly? DueDate, decimal AmountDue, decimal AmountPaid, decimal AmountWaived, decimal Outstanding, string Status);
+/// <summary>An issued (or waived after issue) late-payment penalty notice of the customer's deal (ADR-082). Drafts and unissued notices are never shown.</summary>
+public sealed record PortalPenaltyNoticeDto(long Id, string NoticeNo, long TransactionId, string? TransactionNo, DateOnly PeriodTo, decimal TotalAmount,
+    string Status, DateTime? IssuedAt);
 public sealed record PortalReceiptDto(long Id, string ReceiptNo, long? TransactionId, string? TransactionNo, string ReceiptChannel, DateOnly ReceivedDate,
     decimal Amount);
 
@@ -42,5 +45,19 @@ public sealed class CustomerPortalCollection(IDbSession db, ICurrentUser me, ISa
             """, new { ids, customerId })).ToList();
         var nos = await deals.NumbersAsync(rows.Where(r => r.TransactionId is not null).Select(r => r.TransactionId!.Value).Distinct().ToList(), ct);
         return rows.Select(r => r with { TransactionNo = r.TransactionId is { } t ? nos.GetValueOrDefault(t) : null }).ToList();
+    }
+
+    public async Task<IReadOnlyList<PortalPenaltyNoticeDto>> PenaltyNoticesAsync(CancellationToken ct = default)
+    {
+        var ids = await deals.CustomerTransactionIdsAsync(PortalAccess.Customer(me), ct);
+        if (ids.Count == 0) return [];
+        var rows = (await QueryAsync<PortalPenaltyNoticeDto>("""
+            SELECT n.Id, n.NoticeNo, n.TransactionId, CAST(NULL AS nvarchar(50)) AS TransactionNo, n.PeriodTo, n.TotalAmount, n.Status, n.IssuedAt
+            FROM col.PenaltyNotice n
+            WHERE n.TransactionId IN @ids AND n.IsDeleted = 0 AND n.IssuedAt IS NOT NULL AND n.Status IN ('ISSUED', 'WAIVE_PENDING', 'WAIVED')
+            ORDER BY n.IssuedAt DESC, n.Id DESC;
+            """, new { ids })).ToList();
+        var nos = await deals.NumbersAsync(rows.Select(r => r.TransactionId).Distinct().ToList(), ct);
+        return rows.Select(r => r with { TransactionNo = nos.GetValueOrDefault(r.TransactionId) }).ToList();
     }
 }

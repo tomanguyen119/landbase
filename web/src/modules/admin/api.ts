@@ -107,3 +107,24 @@ export function groupPermissions(perms: Permission[]): [string, Permission[]][] 
 export function ruleActions(status: string): ('submit' | 'approve' | 'reject' | 'retire')[] {
   return status === 'DRAFT' ? ['submit'] : status === 'PENDING_APPROVAL' ? ['approve', 'reject'] : status === 'APPROVED' || status === 'ACTIVE' ? ['retire'] : [];
 }
+
+// ------------------------------------------------------------------ tenant catalogues (ADR-082)
+export type CatalogueType = { typeCode: string; ownerModule: string; name: string; description: string; allowCustomItems: boolean; allowChildren: boolean;
+  allowColor: boolean; systemItemsLocked: boolean; itemCount: number; activeCount: number };
+export type { CatalogueItem } from '../../platform/catalogue/catalogue';
+export const useCatalogueTypes = () => useQuery(q<CatalogueType[]>(['catTypes'], '/core/catalogues/types'));
+function useCatalogueMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => {
+    void qc.invalidateQueries({ queryKey: ['admin', 'catTypes'] });
+    void qc.invalidateQueries({ queryKey: ['catalogue'] });
+  } });
+}
+export const useCreateCatalogueItem = () => useCatalogueMutation((v: { typeCode: string; code: string; label: string; sortOrder?: number; parentCode?: string;
+  colorHex?: string }) => http.post<{ id: number }>(`/core/catalogues/${v.typeCode}/items`,
+  { code: v.code, label: v.label, sortOrder: v.sortOrder, parentCode: v.parentCode, colorHex: v.colorHex }));
+export const useUpdateCatalogueItem = () => useCatalogueMutation((v: { id: number; label: string; sortOrder: number; colorHex?: string; rowVersion: string }) =>
+  http.put<{ id: number }>(`/core/catalogues/items/${v.id}`, { label: v.label, sortOrder: v.sortOrder, colorHex: v.colorHex, rowVersion: v.rowVersion }));
+export const useSetCatalogueItemActive = () => useCatalogueMutation((v: { id: number; active: boolean }) =>
+  http.post(`/core/catalogues/items/${v.id}/${v.active ? 'activate' : 'deactivate'}`, {}));
+export const useDeleteCatalogueItem = () => useCatalogueMutation((id: number) => http.del(`/core/catalogues/items/${id}`));

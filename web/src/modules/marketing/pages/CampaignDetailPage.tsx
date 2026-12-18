@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { Button, Card, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { businessToday, MktStatus } from './shared';
 import { campaignActions, needsReason, useAddCost, useCampaign, useCampaignAction, useVoidCost } from '../api';
 
@@ -17,6 +18,7 @@ export function CampaignDetailPage() {
   const act = useCampaignAction();
   const add = useAddCost();
   const voidCost = useVoidCost();
+  const channels = useCatalogue(CATALOGUES.leadSource);
   const [cost, setCost] = useState({ costDate: businessToday(), amount: '', description: '', vendorName: '' });
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -38,7 +40,7 @@ export function CampaignDetailPage() {
         </span>
       }>
         <span className="flex items-center gap-2 text-sm"><MktStatus status={c.status} t={t} />
-          {t(`mkt.channelValue.${c.channel}`, { defaultValue: c.channel })} · {formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}
+          {catalogueLabel(channels.data, c.channel)} · {formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}
           {c.utmCampaign && <span className="font-mono text-xs">utm: {c.utmCampaign}</span>}</span>
       </PageHeader>
       {[act, add, voidCost].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}

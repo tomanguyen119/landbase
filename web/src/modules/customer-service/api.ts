@@ -10,7 +10,7 @@ export type TicketActivity = {
 };
 export type Ticket = {
   id: number; ticketNo: string; legalEntityId: number; customerId: number; customerName: string | null; projectId: number | null; propertyId: number | null;
-  propertyCode: string | null; category: string; priority: string; channel: string; subject: string; description: string; assignedUserId: number | null;
+  propertyCode: string | null; category: string; subCategoryCode?: string | null; priority: string; channel: string; subject: string; description: string; assignedUserId: number | null;
   assignedAt: string | null; firstResponseDueAt: string | null; firstRespondedAt: string | null; resolutionDueAt: string | null; resolvedAt: string | null;
   resolvedBy: number | null; resolution: string | null; confirmationChannel: string | null; closedAt: string | null; customerRating: number | null;
   customerFeedback: string | null; reopenCount: number; status: string; statusReason: string | null; responseOverdue: boolean; resolutionOverdue: boolean;
@@ -19,6 +19,7 @@ export type Ticket = {
 export type CustomerOption = { id: number; customerCode: string; fullName: string; phoneMasked: string | null };
 
 export const TICKET_STATUSES = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const;
+/** Fixed categories (COMPLAINT drives the property's open-complaint count); tenants add sub-categories in catalogue CS_TICKET_CATEGORY (ADR-082). */
 export const CATEGORIES = ['INQUIRY', 'PAYMENT', 'CONTRACT', 'DOCUMENT', 'HANDOVER', 'WARRANTY', 'COMPLAINT', 'MAINTENANCE', 'OTHER'] as const;
 export const PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const;
 export const CHANNELS = ['HOTLINE', 'EMAIL', 'ZALO', 'WALK_IN', 'PORTAL', 'STAFF', 'OTHER'] as const;
@@ -44,7 +45,7 @@ function useCsMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => { for (const k of ['cs', 'prop']) void qc.invalidateQueries({ queryKey: [k] }); } });
 }
-export type TicketInput = { customerId: number; propertyId?: number; category: string; priority: string; channel: string; subject: string; description: string;
+export type TicketInput = { customerId: number; propertyId?: number; category: string; subCategory?: string; priority: string; channel: string; subject: string; description: string;
   assignedUserId?: number };
 export const useCreateTicket = () => useCsMutation((v: TicketInput) => http.post<Ticket>('/cs/tickets', v));
 export const useAssignTicket = () =>

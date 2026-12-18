@@ -46,8 +46,7 @@ export type Lead = LeadListItem & {
 export type CreateLead = { projectId?: number | null; fullName: string; phone?: string; email?: string; sourceChannel: string; note?: string; allowDuplicate?: boolean;
   campaignId?: number };
 
-export const SOURCE_CHANNELS = ['WEBSITE', 'FACEBOOK', 'ZALO', 'GOOGLE', 'TIKTOK', 'EVENT', 'REFERRAL', 'AGENCY', 'WALK_IN', 'HOTLINE', 'OTHER'] as const;
-export const ACTIVITY_TYPES = ['CALL', 'MEETING', 'SITE_VISIT', 'ZALO', 'EMAIL', 'SMS', 'NOTE', 'TASK'] as const;
+// Lead source and activity type / outcome are tenant catalogues (ADR-082): see platform/catalogue and domain-ui/CatalogueSelect.
 export const CONSENT_CHANNELS = ['WEB_FORM', 'PAPER', 'APP', 'CALL_RECORDED', 'OTHER'] as const;
 /** Transitions a person may ask for (03 §3.12); the server checks them again. */
 export const LEAD_NEXT: Record<string, string[]> = {
@@ -133,7 +132,8 @@ export const useConvertLead = (id: number) =>
   useCrmMutation((v: { customerId?: number; customer?: Partial<CreateCustomer>; createOpportunity?: boolean; expectedValue?: number | null; rowVersion: string }) =>
     http.post<{ leadId: number; customerId: number; opportunityId: number | null }>(`/crm/leads/${id}/convert`, v));
 export const useCreateActivity = () =>
-  useCrmMutation((v: { leadId?: number; customerId?: number; activityType: string; subject: string; content?: string | null; done?: boolean }) =>
+  useCrmMutation((v: { leadId?: number; customerId?: number; activityType: string; subject: string; content?: string | null; done?: boolean;
+    outcomeCode?: string }) =>
     http.post<Activity>('/crm/activities', v));
 
 /** Suspected duplicate pairs found when leads / customers are created (ADR-016); resolved by a person with crm.duplicate.resolve. */

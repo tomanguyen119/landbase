@@ -19,7 +19,7 @@ export type Campaign = {
 export type ProjectOption = { id: number; projectCode: string; projectName: string };
 
 export const CAMPAIGN_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'ENDED', 'CANCELLED'] as const;
-export const CHANNELS = ['WEBSITE', 'FACEBOOK', 'ZALO', 'GOOGLE', 'TIKTOK', 'EVENT', 'REFERRAL', 'AGENCY', 'WALK_IN', 'HOTLINE', 'IMPORT', 'OTHER'] as const;
+// Campaign channel = lead source catalogue CRM_LEAD_SOURCE (ADR-082), read through platform/catalogue.
 export type CampaignAction = 'activate' | 'pause' | 'resume' | 'end' | 'cancel';
 
 const useLe = () => useLegalEntityStore((s) => s.current);
