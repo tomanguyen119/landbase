@@ -841,5 +841,7 @@ quy trình phê duyệt (xem, tạo định nghĩa nhiều bước theo vai trò
   để khóa tài khoản** như mật khẩu sai. Chấp nhận lệch đồng hồ ±1 bước 30 giây. Ghi bước đã dùng trong cùng transaction tạo phiên (hai request cùng mã ⇒ một bị từ chối).
 - Mất điện thoại: quản trị viên có `core.user.manage` (step-up) đặt lại 2FA của **người khác** (không tự đặt lại – SoD); mọi phiên của người đó bị thu hồi. Có audit.
 - Áp dụng cho mọi loại tài khoản (nội bộ, khách hàng, đại lý, nhà cung cấp); trang "Bảo mật tài khoản" ở cả bốn khung web.
+- Quên mật khẩu (chưa có kênh e-mail/SMS được duyệt): quản trị viên `core.user.manage` đặt **mật khẩu tạm** cho người khác (kiểm tra chính sách mật khẩu,
+  bắt đổi ở lần đăng nhập sau, thu hồi mọi phiên, xóa khóa tạm, audit; không tự đặt cho mình).
 - **Chưa bắt buộc** 2FA theo vai trò / cho quản trị viên – chính sách bắt buộc là quyết định của doanh nghiệp (BQ-158). Chưa có mã khôi phục dự phòng.
 **Hệ quả.** Thêm 4 cột (sinh lại baseline V002, chưa phát hành production); đảo ngược được (tắt 2FA / bỏ cột).

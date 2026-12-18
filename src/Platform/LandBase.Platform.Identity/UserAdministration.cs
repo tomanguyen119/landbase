@@ -106,6 +106,31 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
     }
 
     /// <summary>
+    /// Sets a temporary password for another user who forgot theirs: they must change it at the next sign-in; every current session ends and
+    /// a lockout is cleared. Never on oneself (use change password). The administrator hands the temporary password over out of band.
+    /// </summary>
+    public async Task ResetPasswordAsync(long userId, string temporaryPassword, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.UserManage);
+        if (userId == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Dùng chức năng đổi mật khẩu cho tài khoản của chính mình.");
+        var userName = await ScalarAsync<string?>("""
+            SELECT UserName FROM core.AppUser WHERE Id = @userId AND TenantId = @TenantId AND IsDeleted = 0 AND UserType <> 'SYSTEM';
+            """, new { userId, me.TenantId }) ?? throw new NotFoundException("Người dùng", userId);
+        passwords.EnsurePolicy(temporaryPassword, userName);
+        await Db.InTransactionAsync(async () =>
+        {
+            await ExecAsync("""
+                UPDATE core.AppUser SET PasswordHash = @Hash, MustChangePassword = 1, PasswordChangedAt = SYSUTCDATETIME(), SecurityStamp = NEWID(),
+                       FailedLoginCount = 0, LockoutEndAt = NULL, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @TargetUserId AND TenantId = @TenantId;
+                UPDATE core.UserSession SET Status = 'REVOKED', RevokedAt = SYSUTCDATETIME(), RevokeReason = 'PASSWORD_RESET'
+                WHERE UserId = @TargetUserId AND TenantId = @TenantId AND Status = 'ACTIVE';
+                """, new { Hash = passwords.Hash(temporaryPassword), TargetUserId = userId, me.UserId, me.TenantId });
+            await audit.WriteAsync("PASSWORD_RESET", "core.AppUser", userId, null, null, null, ct);
+        }, ct: ct);
+    }
+
+    /// <summary>
     /// Clears another user's two-step sign-in (lost or replaced phone): the user signs in with the password only and should register a new
     /// authenticator. Rotates the security stamp so every current session of that user ends. Never on oneself (SoD).
     /// </summary>

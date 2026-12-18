@@ -226,6 +226,19 @@ public sealed class ApiTests(SqlFixture db)
         Assert.Equal(HttpStatusCode.OK, (await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/mfa-reset")).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await a.Get("/api/v1/auth/me")).Status);
         Assert.Equal(HttpStatusCode.OK, (await Anonymous().Login(t.Code, "maker", TenantScenario.NewPassword)).Status);
+
+        // forgotten password: the administrator sets a temporary one (policy checked); the user must change it, old sessions end
+        var c = Anonymous();
+        Assert.Equal(HttpStatusCode.OK, (await c.Login(t.Code, "maker", TenantScenario.NewPassword)).Status);
+        var weak = await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/password-reset", new { temporaryPassword = "short" });
+        Assert.True(weak.ErrorCode == "VALIDATION_ERROR", weak.ToString());
+        Assert.Equal("SOD_VIOLATION", (await t.Admin.Post($"/api/v1/core/users/{adminId}/password-reset", new { temporaryPassword = TenantScenario.Password })).ErrorCode);
+        Assert.Equal(HttpStatusCode.OK, (await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/password-reset", new { temporaryPassword = TenantScenario.Password })).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.Get("/api/v1/auth/me")).Status);
+        Assert.Equal("AUTH_INVALID_CREDENTIALS", (await Anonymous().Login(t.Code, "maker", TenantScenario.NewPassword)).ErrorCode);
+        var reset = Anonymous();
+        Assert.True((await reset.Login(t.Code, "maker", TenantScenario.Password)).Data.GetProperty("mustChangePassword").GetBoolean());
+        Assert.Equal("PASSWORD_CHANGE_REQUIRED", (await reset.Get("/api/v1/core/rules/definitions")).ErrorCode);
     }
 
     private static string Now(byte[] secret) => LandBase.Platform.Identity.Totp.Code(secret, LandBase.Platform.Identity.Totp.StepAt(DateTime.UtcNow));

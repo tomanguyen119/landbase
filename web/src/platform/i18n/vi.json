@@ -2339,7 +2339,10 @@
     "mode": "Cách duyệt",
     "sla": "SLA (giờ)",
     "remove": "Bỏ",
-    "addStep": "Thêm bước"
+    "addStep": "Thêm bước",
+    "resetPassword": "Đặt lại mật khẩu",
+    "resetPasswordAsk": "Mật khẩu tạm cho {{user}} (người dùng phải đổi khi đăng nhập; mọi phiên hiện tại kết thúc):",
+    "resetPasswordDone": "Đã đặt mật khẩu tạm – trao cho người dùng qua kênh an toàn."
   },
   "vendorPortal": {
     "title": "Cổng nhà cung cấp",

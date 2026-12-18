@@ -46,7 +46,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 37 (ADR-044): **cổng đại lý riêng** – CĐT mở tài khoản cho đối tác đang hoạt động; đại lý xem hợp đồng phân phối đã duyệt, giỏ hàng được phân kèm trạng thái bán, giao dịch qua đại lý; khung web /agency | Xong |
 | 3 | Sprint 38 (ADR-045): **màn hình quản trị hệ thống (M20)** – pháp nhân, người dùng (tạo/khóa/gán vai trò theo phạm vi), vai trò & quyền, quy tắc nghiệp vụ (lập–duyệt có căn cứ), quy trình phê duyệt | Xong |
 | 3 | Sprint 39 (ADR-046): **cổng nhà cung cấp** – tài khoản VENDOR gắn nhà cung cấp, xem đơn mua đã phát hành, số lượng đã nhận, phiếu nhận hàng; khung web `/vendor` | Xong |
-| 3 | Sprint 40 (ADR-047): **xác thực hai bước (TOTP)** – tự bật/tắt bằng ứng dụng xác thực, mã bí mật mã hóa, chống dùng lại mã, sai mã tính vào khóa tài khoản, quản trị viên đặt lại khi mất máy; trang Bảo mật ở mọi cổng | Xong |
+| 3 | Sprint 40 (ADR-047): **xác thực hai bước (TOTP)** – tự bật/tắt bằng ứng dụng xác thực, mã bí mật mã hóa, chống dùng lại mã, sai mã tính vào khóa tài khoản, quản trị viên đặt lại khi mất máy; quản trị viên đặt mật khẩu tạm khi quên mật khẩu; trang Bảo mật ở mọi cổng | Xong |
 
 ## Cấu trúc mã
 ```
@@ -146,7 +146,7 @@ Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự gi
 
 ## Hạn chế đã biết (sẽ làm ở các sprint sau)
 - 2FA (TOTP) đã có nhưng chưa bắt buộc theo vai trò (BQ-158), chưa có mã khôi phục, passkey; **chưa có quên mật khẩu tự phục vụ** (cần kênh e-mail/SMS được duyệt) –
-  hiện quản trị viên đặt lại. Cổng khách hàng / đại lý / nhà cung cấp lát 1 chỉ xem (+ gửi yêu cầu hỗ trợ); tự giữ chỗ, đăng ký khách, thanh toán trực tuyến, tải hợp đồng
+  hiện quản trị viên đặt mật khẩu tạm. Cổng khách hàng / đại lý / nhà cung cấp lát 1 chỉ xem (+ gửi yêu cầu hỗ trợ); tự giữ chỗ, đăng ký khách, thanh toán trực tuyến, tải hợp đồng
   chờ BQ-155/156; nhà cung cấp xác nhận đơn / gửi hóa đơn chờ BQ-157.
 - Quyền và pháp nhân được đọc từ CSDL **mỗi request** (thu hồi có hiệu lực ngay) – chưa có cache Redis (05 §3.6).
 - Scope Resolver (lọc dữ liệu theo dự án/phân khu/kênh/chủ sở hữu, 05 §3.3–3.5) làm cùng module nghiệp vụ đầu tiên (E1) vì cần neo thực thể;

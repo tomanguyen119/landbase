@@ -44,6 +44,8 @@ export const useCreateLegalEntity = () => useAdminMutation((v: { code: string; l
   isDeveloper: boolean }) => http.post<{ id: number }>('/core/legal-entities', v));
 export const useCreateUser = () => useAdminMutation((v: { userName: string; email: string; fullName: string; phone?: string; initialPassword: string;
   legalEntityIds: number[]; defaultLegalEntityId: number | null }) => http.post<{ id: number }>('/core/users', v));
+export const useResetPassword = () => useAdminMutation((v: { id: number; temporaryPassword: string }) =>
+  http.post(`/core/users/${v.id}/password-reset`, { temporaryPassword: v.temporaryPassword }));
 export const useResetMfa = () => useAdminMutation((id: number) => http.post(`/core/users/${id}/mfa-reset`, {}));
 export const useLockUser = () => useAdminMutation((v: { id: number; locked: boolean }) => http.post(`/core/users/${v.id}/lock`, { locked: v.locked }));
 export const useCreateRole = () => useAdminMutation((v: { code: string; name: string; description?: string; permissions: string[] }) =>

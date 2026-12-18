@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { toScope, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useRoles, useUsers, type User } from '../api';
+import { toScope, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useResetPassword, useRoles, useUsers, type User } from '../api';
 import { inputCls, th } from './shared';
 
 /** Users of the tenant (M20): create internal users, lock / unlock, assign roles with a scope. Critical roles go through approval. */
@@ -16,6 +16,7 @@ export function UsersPage() {
   const create = useCreateUser();
   const lock = useLockUser();
   const resetMfa = useResetMfa();
+  const resetPw = useResetPassword();
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<User | null>(null);
   const empty = { userName: '', email: '', fullName: '', initialPassword: '', le: [] as number[] };
@@ -34,6 +35,10 @@ export function UsersPage() {
                 <td className="flex gap-1 py-1">
                   {canAssign && u.userType === 'INTERNAL' && <Button onClick={() => setSel(u)}>{t('admin.roles')}</Button>}
                   {manage && <Button loading={lock.isPending} onClick={() => lock.mutate({ id: u.id, locked: !u.isLocked })}>{u.isLocked ? t('admin.unlock') : t('admin.lock')}</Button>}
+                  {manage && u.userType !== 'SYSTEM' && <Button loading={resetPw.isPending} onClick={() => {
+                    const temporaryPassword = window.prompt(t('admin.resetPasswordAsk', { user: u.userName }));
+                    if (temporaryPassword) resetPw.mutate({ id: u.id, temporaryPassword });
+                  }}>{t('admin.resetPassword')}</Button>}
                   {manage && u.mfaEnabled && <Button loading={resetMfa.isPending} onClick={() => { if (window.confirm(t('mfa.resetConfirm'))) resetMfa.mutate(u.id); }}>{t('mfa.reset')}</Button>}
                 </td>
               </tr>))}</tbody>
@@ -41,6 +46,8 @@ export function UsersPage() {
         )}
         {lock.isError && <ErrorState error={lock.error} />}
         {resetMfa.isError && <ErrorState error={resetMfa.error} />}
+        {resetPw.isError && <ErrorState error={resetPw.error} />}
+        {resetPw.isSuccess && <p role="status" className="mt-2 text-sm text-success">{t('admin.resetPasswordDone')}</p>}
       </Card>
       <Dialog open={open} title={t('admin.newUser')} onClose={() => setOpen(false)}>
         <form className="grid gap-2" onSubmit={(e) => {

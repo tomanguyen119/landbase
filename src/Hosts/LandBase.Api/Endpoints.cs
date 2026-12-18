@@ -106,6 +106,7 @@ internal static class AuthEndpoints
 internal static class CoreEndpoints
 {
     public sealed record LockBody(bool Locked);
+    public sealed record ResetPasswordBody(string TemporaryPassword);
 
     public static void Map(WebApplication app)
     {
@@ -128,6 +129,11 @@ internal static class CoreEndpoints
         {
             await u.SetLockedAsync(id, body.Locked, http.RequestAborted);
             return Envelope.Ok(http, new { id, body.Locked });
+        });
+        core.MapPost("/users/{id:long}/password-reset", async (long id, ResetPasswordBody body, HttpContext http, UserAdministration u) =>
+        {
+            await u.ResetPasswordAsync(id, body.TemporaryPassword ?? "", http.RequestAborted);
+            return Envelope.Ok(http, new { id, mustChangePassword = true });
         });
         core.MapPost("/users/{id:long}/mfa-reset", async (long id, HttpContext http, UserAdministration u) =>
         {
