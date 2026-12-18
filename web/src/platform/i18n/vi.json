@@ -326,7 +326,9 @@
     "AUTOMATION_NOT_AVAILABLE": "Máy chủ chưa cài phân hệ xử lý tự động hoá này.",
     "ROLE_CRITICAL_ADD_WITH_HOLDERS": "Vai trò đang được gán: không thêm quyền trọng yếu (sẽ bỏ qua bước duyệt hai người). Hãy tạo vai trò mới và gán lại.",
     "ROLE_SYSTEM_READONLY": "Không sửa vai trò hệ thống.",
-    "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt."
+    "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt.",
+    "COL_INSTALLMENT_NOT_OPEN": "Đợt thanh toán đã thanh toán đủ, miễn hoặc hủy; không cần nhắc.",
+    "COL_INSTALLMENT_NO_DUE_DATE": "Đợt thanh toán chưa có ngày đến hạn; chưa soạn được tin nhắc."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2844,5 +2846,16 @@
     "runNow": "Chạy ngay",
     "runConfirm": "Gửi tin ngay cho các khách đến hạn hôm nay? Mỗi khách vẫn chỉ nhận một lần.",
     "runResult": "Đã gửi {{sent}}, lỗi {{failed}}, bỏ qua {{skipped}}"
+  },
+  "aiDraft": {
+    "label": "Bản nháp do AI gợi ý – kiểm tra trước khi gửi",
+    "ticketReply": "Soạn trả lời",
+    "replaceConfirm": "Thay nội dung đang soạn bằng bản nháp do AI gợi ý?",
+    "reminder": "Soạn tin nhắc nợ",
+    "reminderTitle": "Tin nhắc nợ: {{name}} – {{no}}",
+    "reminderHint": "Sao chép vào màn hình Nhắc thanh toán hoặc tin SMS; AI không gửi tin.",
+    "close": "Đóng",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép"
   }
 }
