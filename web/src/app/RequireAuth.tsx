@@ -10,7 +10,7 @@ import { refreshAccessToken } from '../platform/http/client';
  * Guard for /app (UX only – the server authenticates every request). On a fresh page load the in-memory token is gone, so it tries the
  * refresh cookie once; a user who must change the password is sent to /auth/change-password; only users of the shell's type enter it (others go to their own home).
  */
-export function RequireAuth({ userType = 'INTERNAL' }: { userType?: 'INTERNAL' | 'CUSTOMER' }) {
+export function RequireAuth({ userType = 'INTERNAL' }: { userType?: 'INTERNAL' | 'CUSTOMER' | 'AGENCY' }) {
   const token = useAuthStore((s) => s.accessToken);
   const me = useAuthStore((s) => s.me);
   const mustChange = useAuthStore((s) => s.mustChangePassword);

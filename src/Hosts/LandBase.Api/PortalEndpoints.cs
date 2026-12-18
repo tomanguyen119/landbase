@@ -1,3 +1,4 @@
+using LandBase.Modules.Agency;
 using LandBase.Modules.Agency.Contracts;
 using LandBase.Modules.Collection;
 using LandBase.Modules.Crm.Contracts;
@@ -12,7 +13,7 @@ namespace LandBase.Api;
 /// <summary>
 /// External portals (ADR-043). /api/v1/core/portal-users – staff open a portal account for a customer or an agency partner known to the chosen
 /// legal entities. /api/v1/customer – the customer portal (CUSTOMER users only, by the UserType gate); every query is filtered by the customer
-/// on the signed-in user's own record.
+/// on the signed-in user's own record. /api/v1/agency – the agency portal (ADR-044), by the partner on the account.
 /// </summary>
 internal static class PortalEndpoints
 {
@@ -47,5 +48,11 @@ internal static class PortalEndpoints
         });
         c.MapPost("/tickets/{id:long}/comments", async (long id, PortalCommentRequest body, HttpContext http, TicketService s) =>
             Envelope.Ok(http, await s.PortalCommentAsync(id, body, http.RequestAborted)));
+
+        // Agency portal (ADR-044): AGENCY users only, filtered by the partner on the account.
+        var a = app.MapGroup("/api/v1/agency/me");
+        a.MapGet("/contracts", async (HttpContext http, AgencyPortal s) => Envelope.Ok(http, await s.ContractsAsync(http.RequestAborted)));
+        a.MapGet("/units", async (HttpContext http, AgencyPortal s) => Envelope.Ok(http, await s.UnitsAsync(http.RequestAborted)));
+        a.MapGet("/transactions", async (HttpContext http, AgencyPortalSales s) => Envelope.Ok(http, await s.TransactionsAsync(http.RequestAborted)));
     }
 }

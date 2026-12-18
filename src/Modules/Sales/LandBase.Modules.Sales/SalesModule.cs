@@ -64,6 +64,7 @@ public static class SalesModule
     {
         services.AddScoped<TransactionService>();
         services.AddScoped<CustomerPortalSales>();
+        services.AddScoped<AgencyPortalSales>();
         services.AddScoped<IAiTool, TransactionListTool>();
         services.AddScoped<QuotationService>();
         services.AddScoped<DepositService>();

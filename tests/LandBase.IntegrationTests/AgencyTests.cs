@@ -89,10 +89,31 @@ public sealed partial class SalesTests
         await TenantScenario.Ok(adm.Post($"/api/v1/agy/allocations/{allocP3}/revoke", new { reason = "Rút căn về bán trực tiếp" }), Ok);
         await TenantScenario.Ok(sales.Post("/api/v1/sal/holds", new { propertyId = p3, customerId = custB, salesChannel = "DIRECT" }), Created);
 
+        // ------------------------------------------------------------------ agency portal (ADR-044): own contracts, allocated units, own deals
+        var agencyUser = new { userType = "AGENCY", partnerId = partner.Id, userName = "daily.f1", email = "daily.f1@example.test", fullName = "Đại lý F1",
+            initialPassword = TenantScenario.Password, legalEntityIds = new[] { t.LegalEntityId } };
+        Assert.Equal("VALIDATION_ERROR", (await t.Admin.Post("/api/v1/core/portal-users", agencyUser with { partnerId = p2nd.Id })).ErrorCode);   // draft partner
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/portal-users", agencyUser), Created);
+        var f1 = await t.SignInAsync(Api, "daily.f1");
+        var myContracts = (await TenantScenario.Ok(f1.Get("/api/v1/agency/me/contracts"), Ok)).Data;
+        var only = Assert.Single(myContracts.EnumerateArray());   // not the second agency's contract
+        Assert.Equal((ctr.Id, true), (only.GetProperty("id").GetInt64(), only.GetProperty("inForce").GetBoolean()));
+        var myUnits = (await TenantScenario.Ok(f1.Get("/api/v1/agency/me/units"), Ok)).Data;
+        var unit = Assert.Single(myUnits.EnumerateArray());   // p3 was revoked
+        Assert.Equal((p1, true, false), (unit.GetProperty("propertyId").GetInt64(), unit.GetProperty("isExclusive").GetBoolean(),
+            unit.GetProperty("available").GetBoolean()));   // held already
+        var myDeals = (await TenantScenario.Ok(f1.Get("/api/v1/agency/me/transactions"), Ok)).Data;
+        Assert.Equal(tx1.Id, Assert.Single(myDeals.EnumerateArray()).GetProperty("id").GetInt64());
+        Assert.False(string.IsNullOrEmpty(myDeals[0].GetProperty("customerName").GetString()));
+        Assert.Equal("USER_TYPE_FORBIDDEN", (await f1.Get("/api/v1/customer/me/transactions")).ErrorCode);
+        Assert.Equal("USER_TYPE_FORBIDDEN", (await f1.Get("/api/v1/agy/partners")).ErrorCode);
+        Assert.Equal("USER_TYPE_FORBIDDEN", (await sales.Get("/api/v1/agency/me/units")).ErrorCode);
+
         // a suspended partner sells nothing
         partner = await TenantScenario.Ok(head.Post($"/api/v1/agy/partners/{partner.Id}/suspend", new { rowVersion = Rv(partner),
             reason = "Vi phạm quy chế bán hàng" }), Ok);
         Assert.Equal("AGY_PARTNER_NOT_ACTIVE", (await sales.Post("/api/v1/sal/holds", agencyHold with { propertyId = p2 })).ErrorCode);
+        Assert.Empty((await TenantScenario.Ok(f1.Get("/api/v1/agency/me/units"), Ok)).Data.EnumerateArray());   // nothing to sell while suspended
 
         // ------------------------------------------------------------------ Sprint 18 (ADR-025): the dashboard counts what happened, per permission
         var viewerRole = await RoleAsync(t, "DASHBOARD_INV", "rpt.dashboard.view", "prop.property.view", "prj.project.view");

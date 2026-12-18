@@ -128,6 +128,18 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
 
     // ------------------------------------------------------------------ IPropertySalesDirectory
 
+    public async Task<IReadOnlyList<PropertySaleInfo>> UnitsAsync(IReadOnlyCollection<long> propertyIds, IReadOnlyCollection<long> subdivisionIds,
+        CancellationToken ct = default)
+    {
+        if (propertyIds.Count == 0 && subdivisionIds.Count == 0) return [];
+        var ids = propertyIds.Distinct().DefaultIfEmpty(-1).ToArray();
+        var subs = subdivisionIds.Distinct().DefaultIfEmpty(-1).ToArray();
+        return (await QueryAsync<PropertySaleInfo>("""
+            SELECT Id, LegalEntityId, ProjectId, SubdivisionId, PropertyCode, SalesStatus, StatusVersion, ForeignBuyerEligible, ActiveTransactionId
+            FROM prop.Property WHERE IsDeleted = 0 AND (Id IN @ids OR SubdivisionId IN @subs) ORDER BY PropertyCode;
+            """, new { ids, subs })).ToList();
+    }
+
     public Task<PropertySaleInfo?> GetAsync(long propertyId, CancellationToken ct = default) =>
         FirstAsync<PropertySaleInfo>("""
             SELECT Id, LegalEntityId, ProjectId, SubdivisionId, PropertyCode, SalesStatus, StatusVersion, ForeignBuyerEligible, ActiveTransactionId

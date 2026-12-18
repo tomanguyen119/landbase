@@ -2229,5 +2229,32 @@
     "reply": "Gửi tin nhắn",
     "you": "Bạn",
     "staff": "Chủ đầu tư"
+  },
+  "agencyPortal": {
+    "title": "Cổng đại lý",
+    "home": "Hợp đồng & giỏ hàng",
+    "contracts": "Hợp đồng phân phối",
+    "noContracts": "Chưa có hợp đồng phân phối nào được duyệt.",
+    "contractNo": "Số hợp đồng",
+    "validity": "Hiệu lực",
+    "maxHolds": "Giữ chỗ tối đa",
+    "inForce": "Đang hiệu lực",
+    "units": "Giỏ hàng được phân",
+    "unitsHint": "Các căn được phân cho hợp đồng đang hiệu lực hôm nay. Giữ chỗ / đặt cọc do nhân viên kinh doanh của chủ đầu tư thực hiện.",
+    "onlyAvailable": "Chỉ căn đang mở bán",
+    "noUnits": "Chưa có căn nào được phân.",
+    "exclusive": "Độc quyền",
+    "deals": "Giao dịch qua đại lý",
+    "noDeals": "Chưa có giao dịch nào qua đại lý.",
+    "customer": "Khách hàng",
+    "since": "Cập nhật",
+    "salesStatus": {
+      "AVAILABLE": "Đang mở bán",
+      "HOLD": "Đang giữ chỗ",
+      "BOOKED": "Đã đặt cọc",
+      "DEPOSITED": "Đã nộp cọc",
+      "CONTRACT_SIGNED": "Đã ký hợp đồng"
+    },
+    "notAvailable": "Chưa / không mở bán"
   }
 }

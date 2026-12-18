@@ -797,3 +797,15 @@ Công cụ AI `bud.budget_comparison` trả cả danh sách theo mã.
   Cổng **không** đóng/giải quyết ticket, không ký, không thanh toán, không sửa thông tin cá nhân (BQ-155).
 - Web: khung `/portal` riêng (không menu nội bộ, không chọn pháp nhân, không trợ lý AI); đăng nhập chung, mỗi loại tài khoản về trang của mình.
 **Hệ quả.** Không đổi bảng; thêm 2 thuộc tính phiên; đảo ngược được (tắt route).
+
+## ADR-044 – Cổng đại lý riêng, lát 1 (Phase 3 sprint 37)
+**Quyết định của doanh nghiệp (18/12/2026).** Có cổng đại lý riêng.
+**Quyết định kỹ thuật.**
+- Tài khoản `core.AppUser` loại `AGENCY` gắn `PartnerId` (đối tác phải ACTIVE), tạo bằng cùng API cổng của ADR-043. Không thêm bảng.
+- Cổng `/api/v1/agency*` chỉ cho AGENCY; mọi truy vấn lọc theo đối tác trên tài khoản (`PortalAccess.Agency`), không quyền nội bộ nào.
+- Nội dung lát 1 (chỉ xem): hợp đồng phân phối của đối tác **đã duyệt** (nháp / chờ duyệt không hiện, không lộ điều khoản hoa hồng), giỏ hàng = căn được phân cho
+  hợp đồng đang hiệu lực hôm nay (căn lẻ hoặc cả phân khu, độc quyền hay không) kèm trạng thái bán; **đối tác bị tạm ngưng thì giỏ hàng trống**;
+  giao dịch kênh đại lý của đối tác (mã căn, tên khách, trạng thái – không giấy tờ, liên hệ, giá, cọc).
+- Đại lý **chưa** tự giữ chỗ / đăng ký khách / xem giá / hoa hồng trên cổng: giữ chỗ vẫn do nhân viên kinh doanh CĐT thực hiện (BQ-156).
+- Web: khung `/agency` riêng (hợp đồng & giỏ hàng, giao dịch qua đại lý); đăng nhập chung chuyển về đúng cổng theo loại tài khoản.
+**Hệ quả.** Không đổi bảng; thêm `IPropertySalesDirectory.UnitsAsync`; đảo ngược được.

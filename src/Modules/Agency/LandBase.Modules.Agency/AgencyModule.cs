@@ -32,6 +32,7 @@ public static class AgencyModule
     {
         services.AddScoped<PartnerService>();
         services.AddScoped<DistributionService>();
+        services.AddScoped<AgencyPortal>();
         services.AddScoped<IAgencyDirectory, AgencyDirectory>();
         services.AddScoped<IWorkflowDocumentHandler, ContractWorkflowHandler>();
         return services;

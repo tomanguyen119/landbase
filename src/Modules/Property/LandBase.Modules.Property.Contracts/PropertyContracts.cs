@@ -117,6 +117,10 @@ public interface IPropertySalesDirectory
     Task<PropertySaleInfo?> GetAsync(long propertyId, CancellationToken ct = default);
     Task<IReadOnlyDictionary<long, string>> CodesAsync(IReadOnlyCollection<long> propertyIds, CancellationToken ct = default);
 
+    /// <summary>The units with the given ids plus every unit of the given subdivisions (agency portal, ADR-044).</summary>
+    Task<IReadOnlyList<PropertySaleInfo>> UnitsAsync(IReadOnlyCollection<long> propertyIds, IReadOnlyCollection<long> subdivisionIds,
+        CancellationToken ct = default);
+
     /// <summary>The seven status dimensions of a property (M21 reads CONSTRUCTION / HANDOVER; ADR-022).</summary>
     Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default);
 }
