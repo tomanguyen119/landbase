@@ -1512,3 +1512,56 @@ trạng thái mọi chứng từ và vòng đời (lead, cơ hội, giao dịch,
 **Không làm.** Tự động chạy định kỳ; tự trừ vào tiền khách nộp hoặc tạo khoản phải thu; ghi sổ; gửi thông báo qua SMS / email (dùng luồng nhắc nợ / tài liệu sẵn có); phạt trên khoản phạt; miễn một phần; mẫu in thông báo.
 
 **Hệ quả.** Thêm danh sách mới = khai báo loại trong phân hệ sở hữu + dùng `ICatalogue`; không cần bảng mới. Cột enum cũ thành `code` nên CSDL không còn CHECK giá trị – kiểm tra chuyển về dịch vụ (dữ liệu nhập thẳng CSDL không được kiểm). Đảo ngược được: phần phạt không có chính sách đã duyệt thì không có tác dụng; bảng phạt chỉ chứa chứng từ thông báo.
+
+
+## ADR-083 – Khuyến mãi cấu hình được: mở rộng chính sách bán hàng (điều kiện, ưu đãi, cộng dồn, suất/ngân sách, mô phỏng)
+**Bối cảnh.** Chủ đầu tư cần cấu hình chương trình khuyến mãi theo đợt mở bán (điều kiện theo căn/kênh/khách/phương thức thanh toán,
+quà tặng, hỗ trợ lãi suất, miễn phí quản lý, giới hạn suất và ngân sách) mà không cần lập trình. Hệ thống đã có bộ máy chính sách bán
+hàng (ADR-015: `prop.SalesPolicy` có phiên bản, DSL điều kiện/cách tính, workflow `SALES_POLICY`, áp dụng trong báo giá M07). Lát này
+**mở rộng bộ máy đó**, không tạo bộ máy hay bảng chính sách song song.
+**Quyết định.**
+1. **Dữ kiện điều kiện mới** (DSL đóng, kiểm tra kiểu): `property.code` (căn cụ thể), `property.floorNumber` (khoảng tầng),
+   `priceList.code`, `phase.code` (đợt mở bán), `date.hold` (ngày giữ chỗ – đặt cọc sớm), `plan.pctDueWithinDays` (thanh toán nhanh:
+   % giá phải trả trong `days` ngày kể từ ký, tính từ mẫu lịch), `agency.partnerCode`, `customer.isExistingBuyer`, `deal.unitCount`
+   (mua nhiều căn). Dữ kiện tính từ máy chủ; người gọi không được gửi `priceList.*`. Các dữ kiện cũ (dự án/block/loại/diện tích/giá/kênh/
+   nhóm khách/phương án/ngày báo giá) giữ nguyên. Mỗi điều kiện không đạt trả lời giải thích bằng tiếng Việt.
+2. **Ưu đãi mới** trong cách tính: `PCT_OF_INSTALLMENT` (giảm % một đợt thanh toán `seqNo`, quy ra tiền và trừ vào giá), `COMMITMENT`
+   (cam kết không trừ vào giá: `benefit.kind` = `INTEREST_SUPPORT` {months, maxRatePct, maxLoanPctOfPrice} / `MANAGEMENT_FEE_WAIVER`
+   {months} / `OTHER`), quà tặng `GIFT` có giá trị khai báo (không trừ giá, theo dõi như chi phí). Cơ sở giảm giá luôn là **giá chưa VAT,
+   không gồm kinh phí bảo trì**, ghi trong giải thích từng dòng. `quota` trên cách tính: `maxUnits`, `maxAmount`, `perCustomerMaxUnits`,
+   `perCustomerMaxAmount` (trần theo căn vẫn là `cap`/`MaxValuePct`).
+3. **Cộng dồn** theo quy tắc nghiệp vụ có duyệt `PROP_PROMOTION_STACKING` (phạm vi pháp nhân/dự án, tùy chọn): `combinations` – các nhóm
+   được kết hợp; nhóm loại trừ (`StackGroup`, tối đa 1/nhóm) và `Stackable=false` giữ như cũ; `maxTotalDiscountPct` – tổng giảm tối đa %
+   giá; `onExceed` = `CAP` (cắt ở mức tối đa) hoặc `REQUIRE_APPROVAL` (+ `exceedApproverRole`). Thứ tự xét xác định: `Priority`, mã, phiên
+   bản. Không có quy tắc ⇒ hành vi cũ. Mỗi dòng có kết quả (`APPLIED`, `SKIPPED_COMBINATION`, `QUOTA_EXHAUSTED`, `BUDGET_EXHAUSTED`,
+   `CUSTOMER_LIMIT`, `MAX_TOTAL_REACHED`, `INSTALLMENT_NOT_FOUND`, …) và giải thích; lưu ở `sal.QuotationPolicyLine` (cột mới `Detail`,
+   `StackGroup`, `BenefitKind`, `BenefitJson`, `InstallmentSeqNo`).
+4. **Vượt tổng tối đa cần duyệt riêng:** dùng lại workflow `QUOTATION_DISCOUNT` – cấp duyệt nâng lên ít nhất `exceedApproverRole`; người
+   lập không tự duyệt (như ADR-019).
+5. **Suất/ngân sách** – bảng `sal.PromotionReservation` (sinh từ mô hình, RLS; V146: DENY DELETE, DENY UPDATE cột định danh/số tiền,
+   trigger chuyển trạng thái `RESERVED → CONFIRMED/RELEASED`, `CONFIRMED → RELEASED`): **giữ** khi phát hành báo giá (khóa
+   `sp_getapplock` theo tenant/dự án/mã chính sách, hết suất ⇒ 409 `SAL_PROMOTION_QUOTA_EXHAUSTED`), **xác nhận** khi đặt cọc
+   (HOLD → BOOKED), **trả lại** khi báo giá bị hủy/từ chối/trả về/rút, giao dịch đóng, giữ chỗ hết hạn. Suất tính theo (dự án, mã chính
+   sách) qua mọi phiên bản, một căn/giao dịch; còn hiệu lực = CONFIRMED hoặc RESERVED chưa hết hạn.
+6. **Mô phỏng chỉ đọc** `POST /sal/promotions/simulate` (quyền `prop.salespolicy.view`): 1–20 căn cùng dự án, phương án, khách, kênh/đại
+   lý, ngày, thử cả bản nháp/chờ duyệt; trả giá, từng dòng chính sách + giải thích, lịch thanh toán, cấp duyệt; **không ghi gì, không giữ
+   suất**. Màn hình `/app/promotions` (mô phỏng + suất đã dùng); báo giá hiển thị bảng giải thích.
+7. **Báo cáo:** `GET /sal/promotions/usage` (đang giữ/đã xác nhận/đã trả, giá trị, còn lại) và tập dữ liệu Report Studio `PROMOTIONS`
+   (view `rpt.vw_PromotionUsage`).
+8. AI không áp dụng, không duyệt khuyến mãi. Kích hoạt chính sách vẫn qua workflow `SALES_POLICY` (người duyệt ≠ người lập); bản ACTIVE
+   bất biến (trigger ADR-015).
+**Không làm.**
+- Không ghi sổ kế toán chi phí khuyến mãi/quà tặng, không chi trả hỗ trợ lãi suất hay miễn phí quản lý – chỉ ghi nhận cam kết và giá trị.
+- Không tự chọn tổ hợp có lợi nhất cho khách (BQ-15 vẫn mở); chỉ áp theo thứ tự ưu tiên đã cấu hình.
+- Không tự suy ra khách là nhân viên (`customer.isEmployee`) – dùng nhóm khách `customer.segment` do người dùng khai.
+- Không chia lại số tiền giảm của một đợt vào chính đợt đó trong lịch: giảm quy ra tiền trừ vào giá, lịch chia lại theo mẫu.
+- Không thuế/hạch toán hoa hồng (BQ-24) – ngoài phạm vi.
+**Câu hỏi nghiệp vụ còn mở.**
+- Giảm theo đợt thanh toán: trừ vào đúng đợt đó hay trừ vào tổng giá rồi chia lại lịch? (đang trừ vào tổng giá)
+- Quà tặng và cam kết (hỗ trợ lãi suất, miễn phí quản lý) hạch toán thế nào (chi phí bán hàng hay giảm giá; hóa đơn quà tặng, thuế GTGT
+  hàng khuyến mãi)? Hệ thống chỉ lưu giá trị khai báo – cần kế toán/thuế xác nhận.
+- "Đặt cọc sớm" tính theo ngày giữ chỗ (`date.hold`) hay ngày nộp tiền cọc?
+- Khách "đã mua" tính trong dự án hay toàn tenant (đang: bên mua của giao dịch đã ký HĐMB trở đi, trong toàn tenant, cho `isExistingBuyer`; `deal.unitCount`
+  theo dự án)?
+- Suất "N khách đầu tiên" tính theo căn hay theo khách; giữ suất khi phát hành báo giá hay khi khách chấp nhận?
+- Mô phỏng nhiều căn: mỗi căn tính độc lập (`deal.unitCount` = căn đã có + số căn mô phỏng).
