@@ -1565,3 +1565,58 @@ hàng (ADR-015: `prop.SalesPolicy` có phiên bản, DSL điều kiện/cách t�
   theo dự án)?
 - Suất "N khách đầu tiên" tính theo căn hay theo khách; giữ suất khi phát hành báo giá hay khi khách chấp nhận?
 - Mô phỏng nhiều căn: mỗi căn tính độc lập (`deal.unitCount` = căn đã có + số căn mô phỏng).
+
+
+## ADR-080 – Cơ chế thuế và hạch toán hoa hồng đại lý (M10, BQ-24, BQ-33; đề xuất ở 11-COMMISSION-TAX-ACCOUNTING-PROPOSAL.md)
+
+**Bối cảnh.** ADR-076 tính hoa hồng và lập bảng kê nhưng không xử lý thuế và không ghi sổ. Thuế suất GTGT (8% hay 10%), ngưỡng khấu trừ TNCN (2 hay 5 triệu)
+và phương án ghi nhận chi phí hoa hồng **chưa được Kế toán trưởng chốt** (BQ-24). ADR này hiện thực **cơ chế**: mọi tỷ lệ, ngưỡng và phương án là quy tắc
+nghiệp vụ (ADR-005) do KTT nhập và duyệt; **không có giá trị mặc định đang hiệu lực**. Hệ thống chỉ tính và quản lý bảng kê, không chuyển tiền, không tự ghi sổ.
+
+**Quyết định.**
+- **5 quy tắc nghiệp vụ** (chỉ định nghĩa, phạm vi pháp nhân, có phiên bản, ngày hiệu lực, duyệt qua workflow `BUSINESS_RULE`; lược đồ JSON chặt):
+  `COMMISSION_VAT_EXPECTED_RATE` (ratePct, toleranceVnd – chỉ để đối chiếu), `COMMISSION_PIT_WITHHOLD_RATE` (ratePct), `COMMISSION_PIT_WITHHOLD_THRESHOLD`
+  (amountVnd, inclusive – "từ ngưỡng" do KTT khai báo), `PAYMENT_NON_CASH_THRESHOLD` (amountVnd, inclusive), `COMMISSION_COST_RECOGNITION`
+  (method `DEFER_TO_REVENUE` cần recognitionEvent `HANDOVER_COMPLETED` | `EXPENSE_IMMEDIATELY`). Thiếu quy tắc ⇒ bước phụ thuộc bị chặn `RULE_NOT_CONFIGURED`,
+  không tính gì. Trang hoa hồng có dải báo "Chưa cấu hình thuế" (`GET /agy/commission/tax-parameters`). Phiên bản quy tắc đã dùng được ghi bằng chứng
+  (`BusinessRuleEvaluation`) và trong `TaxEvidenceJson`.
+- **Hồ sơ thuế người nhận** trên `agy.AgencyPartner`: `PayeeType` DOANH_NGHIEP | CA_NHAN | NHAN_VIEN, `EmployeeCode` (NHAN_VIEN), `IdentityDocumentId`
+  (CA_NHAN, bắt buộc), `PitCommitmentDocumentId` + `PitCommitmentYear`. **Không lưu số CCCD / MST cá nhân ở cột**: giấy tờ cá nhân là tài liệu mức PII
+  (cần `crm.customer.pii.view`, step-up) hoặc ở trường mã hóa của CRM; cột `TaxCode` cũ vẫn chỉ nhận MST 10 / 13 số. CA_NHAN phải xác nhận cảnh báo
+  Luật KDBĐS 2023. `PUT /agy/partners/{id}/tax-profile` (`agy.partner.manage`), audit chỉ ghi id tài liệu.
+- **Bảng kê**: trình bảng kê bắt buộc có hồ sơ thuế (`AGY_PAYEE_PROFILE_REQUIRED`); loại người nhận được **chốt lúc trình**.
+  - DOANH_NGHIEP: kế toán nhập hóa đơn **đúng như phát hành** (số, ký hiệu, ngày, mã tra cứu, tiền trước thuế, thuế GTGT) khi bảng kê SUBMITTED/APPROVED;
+    so với tổng bảng kê và thuế dự kiến (tổng × tỷ lệ, làm tròn đồng) – lệch thì cảnh báo `INVOICE_AMOUNT_MISMATCH` / `INVOICE_VAT_MISMATCH`, không tự sửa.
+    Chưa có hóa đơn thì không ghi đã chi (`AGY_COMMISSION_INVOICE_REQUIRED`).
+  - CA_NHAN: TNCN tính **lúc trình** cho lần chi này: có cam kết của năm hiện hành ⇒ 0 (COMMITMENT); không thì cần tỷ lệ + ngưỡng đã duyệt, khấu trừ
+    = làm tròn(tổng × tỷ lệ) khi đạt ngưỡng, dưới ngưỡng ⇒ 0 (BELOW_THRESHOLD). Trigger 51128 giữ loại người nhận và TNCN từ khi trình (trả lại ⇒ tính lại).
+  - NHAN_VIEN: chỉ duyệt rồi **xuất CSV HROnline** (`GET .../export-hronline`, ghi ExportedAt + audit); không ghi đã chi (`AGY_COMMISSION_EMPLOYEE_EXPORT_ONLY`).
+  - Ghi đã chi bắt buộc hình thức chi BANK_TRANSFER | CASH; lưu số thực chi = tổng + VAT hóa đơn − TNCN; chi tiền mặt từ ngưỡng không dùng tiền mặt ⇒
+    cờ `CashOverThreshold` + cảnh báo (không chặn).
+- **Sự kiện hạch toán** `agy.CommissionAccountingEvent` (mới, RLS, cấm UPDATE/DELETE, khóa duy nhất theo sự kiện) là **nguồn `IPostingSource`** của hạch toán tự
+  động ADR-041 – 4 loại nguồn mới trong `gl.JournalEntry/PostingRule.SourceType`: `COMMISSION_STATEMENT` (theo căn: biến thể DEFER_TO_REVENUE /
+  EXPENSE_IMMEDIATELY, dòng không gắn căn DEFER_UNALLOCATED; VAT; PIT), `COMMISSION_PAYMENT` (biến thể = hình thức chi; REFUND khi đại lý hoàn tiền),
+  `COMMISSION_RECOGNITION` (HANDOVER | CANCELLED), `COMMISSION_REVERSAL` (thu hồi / tổng căn âm; VAT_REDUCTION). **Tài khoản chỉ lấy từ `gl.PostingRule` kế
+  toán khai báo**; không quy tắc ⇒ trang Hạch toán tự động báo "thiếu quy tắc", không lập gì. Mỗi sự kiện = một bút toán nháp 2 dòng cân (Nợ 242 / Nợ 1331 /
+  Có 331 thành hai bút toán); người sửa, trình, người thứ hai ghi sổ; AI không tham gia.
+- Thời điểm: bảng kê APPROVED (DOANH_NGHIEP thêm hóa đơn) ⇒ sự kiện bảng kê ngày max(ngày duyệt, ngày hóa đơn); PAID ⇒ sự kiện chi. Không có phương án ghi nhận
+  chi phí đã duyệt ⇒ **không lập sự kiện** (trạng thái `COST_RECOGNITION_NOT_CONFIGURED`), lập bù khi bấm "Cập nhật sự kiện hạch toán".
+- **Phân bổ theo căn** (`CommissionRecognition`, lũy đẳng, chạy trong job `agy-commission-recalc` sau khi tính lại và trong `POST /accounting/sync`):
+  số còn treo = sự kiện DEFER_TO_REVENUE − thu hồi − đã phân bổ; khi căn **bàn giao** (HANDED_OVER đầu tiên) hoặc giao dịch **kết thúc** (hủy / chấm dứt / hết
+  hạn) mà không còn dòng thu hồi đang chờ vào bảng kê đã duyệt ⇒ một sự kiện phân bổ phần còn lại (clawback NONE ⇒ phân bổ hết; REVERSE_* ⇒ ghi giảm qua
+  REVERSAL trước). Khóa sự kiện gắn sự kiện treo cuối ⇒ bảng kê duyệt sau chỉ phân bổ phần mới.
+- **Báo cáo** (`agy.commission.view`, theo pháp nhân, xuất CSV): sổ khấu trừ TNCN theo ngày chi, hoa hồng treo theo căn (+ phần không gắn căn), hoa hồng đã phân
+  bổ theo kỳ. Không thêm dataset Report Studio (để lát sau).
+- Web: nút "Hồ sơ thuế" trên danh sách đối tác (tải giấy tờ PII, cảnh báo cá nhân), khối "Thuế và hạch toán" trong bảng kê (hóa đơn, TNCN, xuất HROnline,
+  ghi đã chi có hình thức, cờ tiền mặt, sự kiện + trạng thái bút toán), dải "Chưa cấu hình thuế", tab "Thuế & hạch toán" (3 báo cáo, cập nhật sự kiện).
+- Migration V147 (trigger 51128, DENY trên bảng sự kiện); cột / bảng mới sinh từ model.
+
+**Không làm.**
+- Bất kỳ giá trị mặc định nào của thuế suất, ngưỡng, phương án ghi nhận; số hiệu tài khoản trong code.
+- Chuyển tiền, lệnh chi, đối soát sổ phụ; tự ghi sổ; kê khai 05/KK-TNCN, chứng từ khấu trừ TNCN điện tử, gọi API tra cứu hóa đơn.
+- Đổi căn ⑥ (chuyển 242 từ căn cũ sang căn mới): giao dịch SWAPPED_OUT giữ nguyên số treo, không phân bổ – chờ KTT (BQ mới).
+- Phân bổ phần thưởng / điều chỉnh không gắn căn (DEFER_UNALLOCATED): chỉ báo cáo, KTT chọn tài khoản qua quy tắc định khoản.
+- Thời điểm ghi nhận doanh thu khác bàn giao; khóa sổ năm trước khi thu hồi (câu 5 của đề xuất).
+- Định dạng HROnline chính thức (CSV tạm theo căn); khối thuế trên cổng đại lý.
+
+**Hệ quả.** 1 bảng mới, 22 cột (bảng kê) + 7 cột (đối tác), 4 giá trị nguồn bút toán mới; đảo ngược được.
