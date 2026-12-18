@@ -41,6 +41,10 @@ public sealed record ContactPointDto(long Id, string Channel, string? AddressTyp
 /// no longer listed – show the code).</param>
 public sealed record ConsentDto(long Id, string PurposeCode, string PolicyVersion, bool Granted, string Channel, long? EvidenceDocumentId,
     DateTime GrantedAt, DateTime? WithdrawnAt, string? WithdrawnChannel, string? PurposeName = null);
+/// <summary>The approved CRM_CONSENT_PURPOSES of the customer's legal entity today (choices of the grant form; Configured = false: no approved
+/// version – a grant would be refused with RULE_NOT_CONFIGURED).</summary>
+public sealed record ConsentPurposeOptionsDto(bool Configured, long LegalEntityId, string? PolicyVersion, IReadOnlyList<ConsentPurposeOptionDto> Purposes);
+public sealed record ConsentPurposeOptionDto(string Code, string Name, IReadOnlyList<string> RequiredFor);
 public sealed record CustomerDto(long Id, string CustomerCode, string CustomerType, string FullName, string? DateOfBirthMasked, string? Gender,
     string? NationalityCode, bool IsForeigner, string? TaxCode, long? OwnerUserId, string? SegmentCode, string? SourceChannel, string Status,
     IReadOnlyList<long> LegalEntityIds, IReadOnlyList<IdentityDto> Identities, IReadOnlyList<ContactPointDto> ContactPoints, DateTime CreatedAt,
@@ -435,6 +439,20 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
         }, ct: ct);
         var dto = (await FirstAsync<ConsentDto>($"{ConsentSelect} WHERE Id = @consentId;", new { consentId }))!;
         return dto with { PurposeName = policy.Purposes.FirstOrDefault(p => p.Code == dto.PurposeCode)?.Name };
+    }
+
+    /// <summary>Purposes of the approved CRM_CONSENT_PURPOSES (today) of the legal entity a grant would use (the customer's first visible one):
+    /// the grant form offers only these. Display only – GrantConsentAsync still validates code and version.</summary>
+    public async Task<ConsentPurposeOptionsDto> ConsentPurposeOptionsAsync(long id, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.ConsentView);
+        await LoadAsync(id);
+        var le = await FirstLinkedEntityAsync(id);
+        if (await rules.ResolveAsync(CrmRules.ConsentPurposes, new RuleScope(le), clock.BusinessToday, ct) is null)
+            return new ConsentPurposeOptionsDto(false, le, null, []);
+        var policy = await ConsentPolicy.RequireAsync(rules, le, clock.BusinessToday, ct);
+        return new ConsentPurposeOptionsDto(true, le, policy.PolicyVersion,
+            policy.Purposes.Select(p => new ConsentPurposeOptionDto(p.Code, p.Name, p.RequiredFor)).ToList());
     }
 
     /// <summary>Purpose names of the approved CRM_CONSENT_PURPOSES (today) of the customer's first visible legal entity; empty when not configured.</summary>

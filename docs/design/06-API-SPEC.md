@@ -340,6 +340,15 @@ gọi ngược API nhà cung cấp để xác minh (không tin thân callback). 
 | PAY/INT | `INT_SIGNATURE_INVALID`, `INT_TIMESTAMP_SKEW`, `INT_IP_NOT_ALLOWED` | 401/401/403 | Webhook (thân phản hồi theo hợp đồng nhà cung cấp) |
 | AI | `AI_PROVIDER_UNAVAILABLE`, `AI_QUOTA_EXCEEDED`, `AI_POLICY_BLOCKED` | 503/429/422 | Xem 09 |
 
+| AGY | `AGY_COMMISSION_POLICY_AMBIGUOUS`, `AGY_COMMISSION_STATEMENT_DISPUTED`, `AGY_PAYEE_PROFILE_REQUIRED`, `AGY_COMMISSION_INVOICE_REQUIRED`, `AGY_COMMISSION_EMPLOYEE_EXPORT_ONLY` | 422 | ADR-076/080: hai chính sách cùng ưu tiên trùng phạm vi; bảng kê đang bị đại lý khiếu nại; thiếu hồ sơ thuế người nhận; ghi đã chi khi chưa có hóa đơn (doanh nghiệp) / người nhận là nhân viên (chỉ xuất HROnline) |
+| RPT | `RPT_DASHBOARD_EXISTS`, `RPT_DASHBOARD_NOT_OWNER`, `RPT_TEMPLATE_NO_DATASET`, `RPT_CALC_OVERFLOW` | 409/403/422/422 | ADR-077/078: trùng tên dashboard của mình; sửa dashboard của người khác; mẫu không còn bộ dữ liệu nào người dùng được xem; phép tính tràn số |
+| CF | `CF_PII_NOT_ALLOWED`, `CF_TYPE_LOCKED`, `CF_OPTION_IN_USE` | 422 | ADR-079: mã / nhãn trường giống dữ liệu cá nhân; đổi kiểu trường đã có giá trị; bỏ lựa chọn đang dùng |
+| AUTOMATION | `AUTOMATION_ACTION_NOT_ALLOWED`, `AUTOMATION_SCOPE_FIXED`, `AUTOMATION_VERSION_SUBMITTED`, `SOD_VIOLATION` | 422 (`SOD_VIOLATION` 409) | ADR-081: hành động cấm (duyệt, đổi giá, ghi sổ, chuyển tiền, xoá…); đổi pháp nhân / dự án của quy tắc; sửa phiên bản đã trình; người soạn / trình tự kích hoạt |
+| CATALOGUE | `CATALOGUE_CODE_EXISTS`, `CATALOGUE_ITEM_IN_USE`, `CATALOGUE_SYSTEM_LOCKED`, `CATALOGUE_CUSTOM_NOT_ALLOWED`, `CATALOGUE_CHILDREN_NOT_ALLOWED` | 409/422 | ADR-082: trùng mã; xoá mục đã dùng (chỉ ngưng dùng được); sửa mục hệ thống; loại danh mục không cho thêm mục / mục con |
+| COL | `COL_PENALTY_POLICY_OVERLAP`, `COL_PENALTY_SELF_APPROVAL` | 409/422 | ADR-082: chồng hiệu lực chính sách phạt cùng phạm vi; tự duyệt chính sách / thông báo / miễn phạt |
+| SAL | `SAL_PROMOTION_QUOTA_EXHAUSTED` | 409 | ADR-083: hết suất / ngân sách khuyến mãi khi chấp nhận báo giá (khóa theo chính sách) |
+| DOCGEN | `DOCGEN_TEMPLATE_NOT_DOCX`, `DOCGEN_TEMPLATE_TOO_LARGE`, `DOCGEN_MACRO_NOT_ALLOWED` | 415/413/415 | ADR-085: mẫu không phải `.docx`, quá 5 MB, có macro |
+| DOCGEN | `DOCGEN_TEMPLATE_INVALID`, `DOCGEN_UNKNOWN_FIELDS`, `DOCGEN_SENSITIVE_FIELD`, `DOCGEN_NO_TEMPLATE`, `DOCGEN_PII_FORBIDDEN` | 422 (`…PII_FORBIDDEN` 403) | ADR-085: mẫu hỏng; trường trộn không có trong danh mục; trường nhạy cảm không được trộn; không có mẫu đã duyệt hiệu lực; mẫu có trường PII mà người tạo thiếu `crm.customer.pii.view` |
 Thông điệp tiếng Việt lấy từ tài nguyên i18n theo mã; `details` không bao giờ chứa PII đầy đủ hoặc dữ liệu ngoài phạm vi.
 
 ---
@@ -566,6 +575,7 @@ Sự kiện outbox: `SalesPolicy.Approved`, `PaymentPlanTemplate.Approved`.
 | POST | `/customers/{id}/verify-identity` | `crm.customer.verify` | O | Đánh dấu giấy tờ đã đối chiếu bản gốc | `SELF_APPROVAL_FORBIDDEN` |
 | GET/POST | `/customers/{id}/consents` | `crm.consent.view` / `crm.consent.manage` | O | Ghi nhận đồng ý theo mục đích + bằng chứng | – |
 | POST | `/consents/{id}/withdraw` | `crm.consent.manage` | O | Rút đồng ý (một lần) | `INVALID_TRANSITION` |
+| GET | `/customers/{id}/consent-purposes` | `crm.consent.view` | – | Mục đích của `CRM_CONSENT_PURPOSES` đã duyệt (hôm nay) cho pháp nhân đầu tiên của khách mà người dùng thấy: `{configured, legalEntityId, policyVersion, purposes[{code, name, requiredFor[]}]}` – nguồn dropdown của biểu mẫu ghi nhận đồng ý; `POST /consents` vẫn tự kiểm tra mã + phiên bản | – |
 | GET | `/duplicates?entityType=&status=OPEN` | `crm.customer.merge` | – | Cặp nghi trùng | – |
 | POST | `/duplicates/{id}/dismiss` | `crm.customer.merge` | O | Không phải trùng | – |
 | POST | `/customers/merge` | `crm.customer.merge` (step-up) | B | `{survivorId, mergedId, fieldDecisions{}}` → `MERGED`, ghi `CustomerMerge`, phát `Customer.Merged` | `CRM_MERGE_NOT_ALLOWED` |
@@ -781,6 +791,146 @@ quyền `ai.assistant.use`; trả `answer`, `status` ANSWERED/BLOCKED_FORBIDDEN_
 `GET|PUT /ai/admin/profiles` · `GET|PUT /ai/admin/budgets` · `GET /ai/admin/usage?periodMonth=` · `GET|POST /ai/admin/data-policies`,
 `POST /ai/admin/data-policies/{id}/submit` (duyệt qua hộp thư workflow). Quyền: `ai.admin.manage` (C, step-up), `ai.datapolicy.manage`,
 `ai.datapolicy.approve` (HumanOnly), `ai.usage.view`. SSE, runs, proposals: các lát sau.
+
+
+### 3.15. Bổ sung ADR-076 … ADR-088 (Phase 3)
+
+Theo ADR-063 **mọi POST nghiệp vụ bắt buộc `Idempotency-Key`** (cột Idem. = B); GET / PUT / DELETE không cần. Quyền ghi ở đây là quyền chức
+năng tối thiểu – phạm vi dữ liệu (pháp nhân, dự án, đối tác) vẫn theo 05 §3 và RLS. Danh mục quyền, mức rủi ro, step-up, HumanOnly: 05 §7.10.
+
+#### 3.15.1. Hoa hồng đại lý – `/api/v1/agy/commission`, `/api/v1/agy/partners` (M10, ADR-076, ADR-080)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| GET | `/commission/policies?status=` · `/commission/policies/{id}` | `agy.commission.view` | – | Chính sách + phiên bản, phạm vi, quy tắc JSON | – |
+| POST / PUT | `/commission/policies` · `/commission/policies/{id}` | `agy.commission.policy.manage` | B / – | Lập / sửa bản nháp (quy tắc JSON chặt: `PERCENT`, `FIXED`, `TIERED`, `BONUS`, giai đoạn tổng 100 %) | `VALIDATION_ERROR` |
+| POST | `/commission/policies/{id}/versions` | `agy.commission.policy.manage` | B | Sao chép thành phiên bản nháp mới (bản đã trình bị khóa) | – |
+| POST | `/commission/policies/{id}/submit` | `agy.commission.policy.manage` | B | Trình workflow `AGENCY_COMMISSION_POLICY` | `AGY_COMMISSION_POLICY_AMBIGUOUS`, `WF_NOT_CONFIGURED` |
+| POST | `/commission/policies/{id}/retire` | `agy.commission.policy.approve` (step-up) | B | Ngừng áp dụng | `STEP_UP_REQUIRED` |
+| POST | `/commission/policies/{id}/simulate` | `agy.commission.policy.manage` | B | Thử chính sách trên giao dịch mẫu (≤ 200) hoặc giao dịch thật của một đại lý – chỉ đọc, không lưu | – |
+| GET | `/commission/lines?partnerId&transactionId&status&lineType&statementId&from&to&page` | `agy.commission.view` | – | Dòng hoa hồng (căn cứ JSON, mã căn) | – |
+| POST | `/commission/recalculate` | `agy.commission.statement.manage` | B | Tính lại tất định, idempotent (cũng chạy bằng job `agy-commission-recalc` mỗi giờ) | – |
+| GET | `/commission/statements?partnerId&status&page` · `/commission/statements/{id}` | `agy.commission.view` | – | Bảng kê theo pháp nhân + đại lý + kỳ, tổng theo căn, khối thuế | – |
+| POST | `/commission/statements` | `agy.commission.statement.manage` | B | Lập bảng kê kỳ (gom dòng EARNED; một bảng kê hiệu lực mỗi kỳ) | – |
+| POST | `/commission/statements/{id}/adjustments` · `/adjustments/{lineId}/remove` | `agy.commission.statement.manage` | B | Dòng điều chỉnh tay `MANUAL` (bắt buộc lý do, audit) | – |
+| POST | `/commission/statements/{id}/submit` · `/cancel` | `agy.commission.statement.manage` | B | Trình workflow `AGENCY_COMMISSION_STATEMENT` (chốt loại người nhận, tính TNCN) / hủy khi DRAFT, SUBMITTED | `AGY_PAYEE_PROFILE_REQUIRED`, `RULE_NOT_CONFIGURED` |
+| POST | `/commission/statements/{id}/invoice` | `agy.commission.statement.manage` | B | Nhập hóa đơn GTGT của đại lý **đúng như phát hành**; lệch tổng / thuế ⇒ cảnh báo, không tự sửa | `RULE_NOT_CONFIGURED` (`COMMISSION_VAT_EXPECTED_RATE`) |
+| GET | `/commission/statements/{id}/export-hronline` | `agy.commission.statement.manage` | – | CSV cho người nhận là nhân viên (ghi `ExportedAt` + audit) | – |
+| POST | `/commission/statements/{id}/mark-paid` | `agy.commission.statement.manage` | B | Ghi đã chi **ngoài hệ thống**: số chứng từ, ngày, hình thức `BANK_TRANSFER` / `CASH` (cờ tiền mặt từ ngưỡng). Không chuyển tiền | `AGY_COMMISSION_INVOICE_REQUIRED`, `AGY_COMMISSION_EMPLOYEE_EXPORT_ONLY` |
+| GET | `/commission/tax-parameters?legalEntityId&onDate` | `agy.commission.view` | – | Trạng thái 5 quy tắc thuế / hạch toán đã duyệt (không có giá trị mặc định) | – |
+| POST | `/commission/accounting/sync` | `agy.commission.statement.manage` | B | Cập nhật sự kiện hạch toán và phân bổ theo căn (lũy đẳng); chỉ là nguồn cho bút toán **nháp** của ADR-041 | – |
+| GET | `/commission/accounting/events?legalEntityId&statementId&transactionId&sourceType&from&to` | `agy.commission.view` | – | Sự kiện hạch toán + trạng thái bút toán | – |
+| GET | `/commission/reports/pit` · `/reports/deferred` · `/reports/recognised` · `/reports/{report}/export` | `agy.commission.view` | – | Sổ khấu trừ TNCN, hoa hồng treo theo căn, đã phân bổ theo kỳ; xuất CSV | – |
+| GET / PUT | `/partners/{id}/tax-profile` | `agy.partner.view` / `agy.partner.manage` | – | Hồ sơ thuế người nhận (`DOANH_NGHIEP` / `CA_NHAN` / `NHAN_VIEN`, id giấy tờ – không lưu số CCCD / MST cá nhân ở cột) | `VALIDATION_ERROR` |
+
+Cổng đại lý `/api/v1/agency/me`: `GET /commission/lines`, `GET /commission/statements[/{id}]` (chỉ bảng kê đã trình),
+`POST /commission/statements/{id}/confirm|dispute` (khiếu nại cần ghi chú) – người dùng `AGENCY`, phạm vi `PartnerId` của tài khoản.
+
+#### 3.15.2. Report Studio & dashboard động – `/api/v1/rpt` (M19, ADR-077, ADR-078, ADR-084)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| GET | `/dashboards` · `/dashboards/templates` · `/dashboards/{id}` | `rpt.report.view` | – | Dashboard của tôi + được chia sẻ; 4 mẫu trong mã | – |
+| GET / PUT | `/dashboards/home` | `rpt.report.view` | – | Dashboard trang chủ của người dùng | – |
+| POST | `/dashboards/preview` | `rpt.report.view` | B | Xem trước một widget (biên dịch như studio, cần quyền nguồn của bộ dữ liệu) | – |
+| POST / PUT / DELETE | `/dashboards` · `/dashboards/{id}` (`?rowVersion=` khi xoá) | `rpt.report.manage` | B / – / – | Tạo, sửa, xoá mềm (chỉ người tạo) | `RPT_DASHBOARD_EXISTS`, `RPT_DASHBOARD_NOT_OWNER` |
+| POST | `/dashboards/from-template` · `/dashboards/{id}/duplicate` | `rpt.report.manage` | B | Tạo từ mẫu (bỏ widget không có quyền) / nhân bản | `RPT_TEMPLATE_NO_DATASET` |
+| GET | `/dashboards/{id}/widgets/{wid}/data?from&to&projectId&legalEntityId` | `rpt.report.view` + quyền nguồn | – | Dữ liệu luôn tính cho **người xem** | – |
+| GET | `/dashboards/{id}/widgets/{wid}/export.csv` | `rpt.report.view` + `rpt.report.export` | – | CSV một widget (audit `EXPORT`) | – |
+| GET | `/studio/datasets` | `rpt.report.view` | – | Danh mục bộ dữ liệu người dùng được xem (cột, nhãn danh mục, cột trường tuỳ chỉnh khi có `prj.project.view`) | – |
+| GET | `/studio/reports/{id}/export.xlsx` | `rpt.report.export` | – | Xuất Excel (không công thức, chặn chèn công thức) | – |
+| GET / PUT / DELETE | `/studio/reports/{id}/schedule` | `rpt.report.manage` (PUT thêm `rpt.report.export`) | – | Lịch gửi email; mỗi người nhận nhận số liệu theo quyền của chính họ (người nhận không đủ quyền bị bỏ qua, có ghi lý do) | `VALIDATION_ERROR` |
+| POST | `/studio/reports/{id}/schedule/run` | `rpt.report.manage` + `rpt.report.export` | B | Gửi ngay một lần | – |
+
+Bộ dữ liệu mới (khai báo trong `StudioCatalogue`): ADR-078 `CS_TICKETS`, `RECEIVABLE_AGING`, `PURCHASE_ORDERS`, `BUDGET_COMMITMENT`,
+`HANDOVER_ITEMS`, `MARKETING_FUNNEL`, `AGENCY_SALES`; ADR-084 `COMMISSION_LINES` (`agy.commission.view`). Truy vấn vẫn qua `POST /studio/query`.
+
+#### 3.15.3. Trường tuỳ chỉnh – `/api/v1/core/custom-fields` (ADR-079)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| GET | `/entity-types` | đăng nhập nội bộ (chỉ loại mà người dùng có quyền xem) | – | Loại đối tượng, kiểu trường, mẫu kiểm tra | – |
+| GET | `/definitions?entityType&includeInactive` | `core.customfield.manage` hoặc quyền xem của đối tượng | – | Định nghĩa + lựa chọn | – |
+| GET | `/definitions/{id}` | `core.customfield.manage` | – | | – |
+| POST / PUT | `/definitions` · `/definitions/{id}` | `core.customfield.manage` | B / – | Thêm / sửa / ngừng dùng trường | `CF_PII_NOT_ALLOWED`, `CF_TYPE_LOCKED`, `CF_OPTION_IN_USE` |
+| POST | `/definitions/reorder` | `core.customfield.manage` | B | Sắp xếp | – |
+| GET / PUT | `/values/{entityType}/{entityId}` | quyền xem / sửa của đối tượng chủ (+ `core.customfield.sensitive.view` cho trường nhạy cảm) | – | Giá trị; audit `CUSTOM_FIELDS_UPDATE` | `VALIDATION_ERROR` |
+
+#### 3.15.4. Quy tắc tự động hoá – `/api/v1/automation` (ADR-081)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| GET | `/catalog` | `automation.rule.view` | – | Sự kiện (mỗi sự kiện có trường kiểu chặt – chỉ mã / id / số / ngày, không PII), toán tử, hành động cho phép (`NOTIFY`, `CREATE_TASK`, `SEND_MESSAGE`) | – |
+| GET | `/templates` | `automation.rule.manage` | – | Mẫu quy tắc gợi ý | – |
+| GET | `/rules?status=` · `/rules/{id}` · `/executions?ruleId&status&take` | `automation.rule.view` | – | Quy tắc, phiên bản, nhật ký thực thi | – |
+| POST / PUT | `/rules` · `/rules/{id}` | `automation.rule.manage` | B / – | Soạn / sửa (sửa quy tắc đang chạy ⇒ phiên bản nháp mới) | `AUTOMATION_ACTION_NOT_ALLOWED`, `AUTOMATION_SCOPE_FIXED`, `AUTOMATION_VERSION_SUBMITTED` |
+| POST | `/rules/{id}/submit` · `/pause` · `/dry-run?days=` | `automation.rule.manage` | B | Trình; tạm dừng; chạy thử trên sự kiện gần đây (không tác dụng phụ) | – |
+| POST | `/rules/{id}/activate` · `/reject` · `/resume` | `automation.rule.activate` (step-up) | B | Người thứ hai kích hoạt / từ chối (lý do bắt buộc) / chạy lại | `SOD_VIOLATION`, `STEP_UP_REQUIRED` |
+
+Sự kiện CRM (nguồn `CrmAutomationTriggers`): `LEAD_CREATED`, `LEAD_ASSIGNED`, `LEAD_STATUS_CHANGED`, `LEAD_CONVERTED`,
+`LEAD_FIRST_CONTACT_OVERDUE` (lịch) và `OPPORTUNITY_STAGE_CHANGED` (outbox `Opportunity.StageChanged` của ADR-088: đóng thắng / thua, mở lại) với
+trường `opportunity_code`, `stage`, `previous_stage`, `lost_reason_code`, `project_id`, `owner_user_id` – không có tên khách, ghi chú đóng hay
+dữ liệu liên hệ. Giai đoạn lấy từ sự kiện (hành động có trễ kiểm lại điều kiện với đúng thay đổi đó); người phụ trách cơ hội là `OWNER`, khách của
+cơ hội là đích của `SEND_MESSAGE` (vẫn kiểm đồng ý) và việc `CREATE_TASK`.
+
+#### 3.15.5. Danh mục động & phạt chậm thanh toán – `/api/v1/core/catalogues`, `/api/v1/col/penalties` (ADR-082)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| GET | `/core/catalogues/types` | `core.catalogue.manage` | – | Loại danh mục + số mục | – |
+| GET | `/core/catalogues/{typeCode}/items?includeInactive` | đăng nhập nội bộ | – | Mục (nhãn tenant, cấp cha) – nguồn dropdown | – |
+| POST | `/core/catalogues/{typeCode}/items` | `core.catalogue.manage` | B | Thêm mục (mã không đổi về sau) | `CATALOGUE_CODE_EXISTS`, `CATALOGUE_CUSTOM_NOT_ALLOWED`, `CATALOGUE_CHILDREN_NOT_ALLOWED` |
+| PUT | `/core/catalogues/items/{id}` | `core.catalogue.manage` | – | Đổi nhãn, thứ tự | `CATALOGUE_SYSTEM_LOCKED` |
+| POST | `/core/catalogues/items/{id}/deactivate` · `/activate` | `core.catalogue.manage` | B | Ngưng / dùng lại | – |
+| DELETE | `/core/catalogues/items/{id}` | `core.catalogue.manage` | – | Xoá mục **chưa dùng** | `CATALOGUE_ITEM_IN_USE` |
+| GET | `/col/penalties/policies?projectId&status` · `/policies/{id}` | `col.penalty.view` | – | Chính sách phạt (phiên bản, phạm vi) | – |
+| POST | `/col/penalties/policies` · `/policies/{id}/submit` | `col.penalty.policy.manage` | B | Lập nháp / trình workflow `LATE_PENALTY_POLICY` | `COL_PENALTY_POLICY_OVERLAP` |
+| POST | `/col/penalties/policies/{id}/retire` | `col.penalty.policy.approve` (step-up) | B | Ngưng chính sách | – |
+| GET | `/col/penalties/preview?transactionId&asOf&policyId` | `col.penalty.view` | – | Tính thử (cả với chính sách nháp) – không lưu | – |
+| GET | `/col/penalties/notices?projectId&transactionId&status` · `/notices/{id}` | `col.penalty.view` | – | Thông báo phạt | – |
+| POST | `/col/penalties/notices/run` | `col.penalty.notice.manage` | B | Lập thông báo phạt nháp cho một kỳ | – |
+| POST | `/col/penalties/notices/{id}/approve` | `col.penalty.notice.approve` (step-up) | B | Người thứ hai duyệt | `COL_PENALTY_SELF_APPROVAL` |
+| POST | `/col/penalties/notices/{id}/issue` · `/cancel` · `/waive-request` | `col.penalty.notice.manage` | B | Phát hành (khách thấy trên cổng) / hủy nháp / đề nghị miễn | – |
+| POST | `/col/penalties/notices/{id}/waive-approve` · `/waive-reject` | `col.penalty.waive.approve` (step-up) | B | Duyệt / từ chối miễn phạt | `COL_PENALTY_SELF_APPROVAL` |
+
+Cổng khách hàng: `GET /api/v1/customer/me/penalty-notices` (thông báo đã phát hành của chính khách). Phạt **không** tự thu, không ghi sổ.
+
+#### 3.15.6. Khuyến mãi – `/api/v1/sal/promotions` (ADR-083)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| POST | `/promotions/simulate` | `prop.salespolicy.view` | B | Mô phỏng chỉ đọc 1–20 căn cùng dự án: ưu đãi áp dụng, cộng dồn, suất / ngân sách còn lại | – |
+| GET | `/promotions/usage?projectId&from&to` | `prop.salespolicy.view` | – | Báo cáo sử dụng suất / ngân sách | – |
+
+Khuyến mãi được cấu hình trong chính sách bán hàng (`/prop/sales-policies`, quyền `prop.salespolicy.*`); khi chấp nhận báo giá hết suất ⇒
+`SAL_PROMOTION_QUOTA_EXHAUSTED` (409); vượt trần cộng dồn của `PROP_PROMOTION_STACKING` ⇒ cần duyệt chiết khấu theo bậc.
+
+#### 3.15.7. Tạo tài liệu từ mẫu Word – `/api/v1/ctr` (ADR-085)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| POST | `/templates/merge` (multipart `file` + thông tin mẫu) | `ctr.template.manage` | B | Tải mẫu `.docx` có trường trộn (≤ 5 MB, không macro); duyệt qua workflow `DOC_TEMPLATE` với `doc.template.approve` (step-up, HumanOnly, người tải lên không duyệt) | `DOCGEN_TEMPLATE_NOT_DOCX`, `DOCGEN_TEMPLATE_TOO_LARGE`, `DOCGEN_MACRO_NOT_ALLOWED`, `DOCGEN_TEMPLATE_INVALID`, `DOCGEN_UNKNOWN_FIELDS`, `DOCGEN_SENSITIVE_FIELD` |
+| GET | `/templates?documentType&mergeOnly&…` | `ctr.template.view` | – | Lọc mẫu trộn theo loại tài liệu | – |
+| GET | `/document-fields?documentType` | `ctr.template.view` | – | Danh mục trường trộn theo loại tài liệu | – |
+| POST | `/templates/{id}/preview` | `ctr.template.manage` | B | Xem thử với một hồ sơ (tệp trả về, không lưu) | – |
+| POST | `/documents/generate` | `doc.document.generate` | B | `{documentType, recordId, templateId?}` ⇒ tệp vào kho tài liệu; không đổi trạng thái nghiệp vụ; trường PII cần `crm.customer.pii.view` + step-up, audit `PII_USED_IN_DOCUMENT` | `DOCGEN_NO_TEMPLATE`, `DOCGEN_PII_FORBIDDEN`, `STEP_UP_REQUIRED` |
+| GET | `/documents?documentType&recordId` | `doc.document.view` | – | Tài liệu đã tạo của hồ sơ | – |
+
+#### 3.15.8. CRM: lý do mất, đóng / mở lại cơ hội, thẻ khách – `/api/v1/crm` (ADR-088)
+
+| Method | Path | Quyền | Idem. | Mô tả | Lỗi chính |
+|---|---|---|---|---|---|
+| POST | `/leads/{id}/close-lost` | `crm.lead.update` | B | `{lostReasonCode, note?, rowVersion}` – lý do thuộc danh mục `CRM_LOST_REASON` đang dùng của tenant | `VALIDATION_ERROR`, `INVALID_TRANSITION` |
+| POST | `/leads/{id}/reopen` | `crm.lead.reopen` | B | `{reason?, rowVersion}` ⇒ `CONTACTING`, audit `REOPEN` | `INVALID_TRANSITION` |
+| POST | `/opportunities/{id}/close-won` · `/close-lost` | `crm.opportunity.manage` | B | `{note?, lostReasonCode (LOST), rowVersion}`; phát `Opportunity.StageChanged` (chỉ mã) | `INVALID_TRANSITION`, `CONCURRENCY_CONFLICT` |
+| POST | `/opportunities/{id}/reopen` | `crm.opportunity.reopen` | B | `{reason, rowVersion}` ⇒ về giai đoạn trước khi đóng; phát `Opportunity.StageChanged` | `INVALID_TRANSITION` |
+| POST | `/customers/{id}/tags` | `crm.customer.update` | B | `{tagCode}` thuộc danh mục `CRM_CUSTOMER_TAG`; audit `TAG_ADD` | `VALIDATION_ERROR` |
+| DELETE | `/customers/{id}/tags/{tagCode}` | `crm.customer.update` | – | Gỡ thẻ (xoá mềm), audit `TAG_REMOVE` | 404 |
+
+`GET /customers?tags=A,B&tagMatch=ANY|ALL` lọc theo thẻ; `GET /customers/{id}/consent-purposes` (`crm.consent.view`) xem §3.9.
+
+> **OpenAPI.** `openapi/landbase-e1-e3.yaml` viết tay và chỉ phủ các endpoint trọng yếu E1–E3 (đánh dấu ★); các endpoint của §3.15 không đưa vào
+> tệp đó. Bảng trên cùng 05 §7.10 là đặc tả hiện hành cho Phase 3.
 
 ---
 

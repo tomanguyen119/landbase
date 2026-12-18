@@ -48,6 +48,8 @@ internal static class CrmEndpoints
         });
         g.MapGet("/customers/{id:long}/consents", async (long id, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.ListConsentsAsync(id, http.RequestAborted)));
+        g.MapGet("/customers/{id:long}/consent-purposes", async (long id, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.ConsentPurposeOptionsAsync(id, http.RequestAborted)));
         g.MapPost("/customers/{id:long}/consents", async (long id, ConsentInput body, HttpContext http, CustomerService svc) =>
         {
             var c = await svc.GrantConsentAsync(id, body, http.RequestAborted);

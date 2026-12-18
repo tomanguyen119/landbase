@@ -941,7 +941,10 @@
       "withdraw": "Rút đồng ý",
       "withdrawChannel": "Kênh khách rút đồng ý",
       "withdrawHint": "Rút đồng ý chỉ ghi một lần và không hoàn tác; bản ghi đồng ý được giữ làm bằng chứng.",
-      "hint": "Mục đích và phiên bản chính sách phải khớp quy tắc CRM_CONSENT_PURPOSES đã được phê duyệt cho pháp nhân."
+      "hint": "Mục đích và phiên bản chính sách phải khớp quy tắc CRM_CONSENT_PURPOSES đã được phê duyệt cho pháp nhân.",
+      "choosePurpose": "— Chọn mục đích —",
+      "notConfigured": "Pháp nhân của khách hàng chưa có quy tắc CRM_CONSENT_PURPOSES được phê duyệt, nên chưa thể ghi nhận đồng ý. Liên hệ quản trị để cấu hình.",
+      "requiredFor": "Bắt buộc cho: {{actions}}"
     },
     "reveal": {
       "title": "Xem dữ liệu đầy đủ",
@@ -1053,6 +1056,16 @@
       "match": "Cách khớp thẻ",
       "matchAny": "Có ít nhất một thẻ",
       "matchAll": "Có đủ các thẻ"
+    },
+    "consentAction": {
+      "CUSTOMER_CREATE": "Tạo khách hàng",
+      "LEAD_CONVERT": "Chuyển đổi khách tiềm năng",
+      "TRANSACTION_CREATE": "Tạo giao dịch",
+      "PAYMENT_REMINDER": "Nhắc thanh toán",
+      "BIRTHDAY_GREETING": "Chúc mừng sinh nhật",
+      "HANDOVER_REMINDER": "Nhắc bàn giao",
+      "AUTOMATION_SERVICE": "Tự động hoá chăm sóc",
+      "AUTOMATION_MARKETING": "Tự động hoá tiếp thị"
     }
   },
   "sal": {

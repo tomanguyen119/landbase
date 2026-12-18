@@ -131,6 +131,15 @@ public sealed class CrmTests(SqlFixture db)
         // the approved purpose name is shown, not only the code
         Assert.Equal(("CONTRACT", "Giao kết và thực hiện hợp đồng"), consents.Data.EnumerateArray().Where(c => c.GetProperty("purposeCode").GetString() == "CONTRACT")
             .Select(c => (c.GetProperty("purposeCode").GetString(), c.GetProperty("purposeName").GetString())).Single());
+        // the grant form offers the approved purposes of the customer's legal entity (codes, names, current policy version)
+        var options = await TenantScenario.Ok(sales.Get($"/api/v1/crm/customers/{aId}/consent-purposes"), Ok);
+        Assert.True(options.Data.GetProperty("configured").GetBoolean());
+        Assert.Equal("2026.1", options.Data.GetProperty("policyVersion").GetString());
+        Assert.Equal(t.LegalEntityId, options.Data.GetProperty("legalEntityId").GetInt64());
+        Assert.Equal(["CONTRACT", "MARKETING"], options.Data.GetProperty("purposes").EnumerateArray().Select(p => p.GetProperty("code").GetString()!));
+        Assert.Equal(["CUSTOMER_CREATE", "LEAD_CONVERT"], options.Data.GetProperty("purposes")[0].GetProperty("requiredFor").EnumerateArray().Select(x => x.GetString()!));
+        Assert.Equal(HttpStatusCode.Forbidden, (await officer.Get($"/api/v1/crm/customers/{aId}/consent-purposes")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await sales2.Get($"/api/v1/crm/customers/{aId}/consent-purposes")).Status);
 
         // ------------------------------------------------------------------ duplicates
         var sameId = await sales.Post("/api/v1/crm/customers", customerA with { fullName = "Người khác", contactPoints = Array.Empty<object>() });

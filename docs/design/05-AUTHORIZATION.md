@@ -800,6 +800,56 @@ lịch hẹn, biên bản, yêu cầu bảo hành của mình – E7).
 | `hdo.portal.defect.view` / `hdo.portal.defect.update` | E7 | Nhà thầu xem/cập nhật lỗi & yêu cầu bảo hành **được giao cho `PartnerId` của mình** (ảnh hiện trường, đã sửa) – không đóng lỗi | VENDOR |
 | `hdo.portal.appointment.view` / `hdo.portal.warranty.create` | E7 | Khách xem lịch hẹn/biên bản, tạo yêu cầu bảo hành cho căn của mình | CUSTOMER |
 
+
+### 7.10. Quyền bổ sung theo ADR-076 … ADR-088 (Phase 3, đồng bộ với mã nguồn)
+
+Nguồn sự thật là danh mục khai báo trong mã (`PlatformPermissions.All()` ở `src/Platform/LandBase.Platform.Abstractions/Authorization.cs` và
+`Permissions()` của từng module), đồng bộ vào `core.Permission` lúc khởi động. Bảng dưới liệt kê **mọi quyền mới** của ADR-076 … ADR-088; cột
+**HO** = `HumanOnly` (AI / agent không bao giờ được cấp, kể cả khi vai trò có quyền). Không quyền nào dưới đây cho phép chuyển tiền, ghi sổ hay xoá
+dữ liệu – hệ thống chỉ tính, lập chứng từ nháp và lưu bằng chứng. Vai trò mặc định: chỉ những quyền ghi "ngầm cho quản trị tenant" được cấp sẵn;
+còn lại doanh nghiệp tự gán qua vai trò (§8 là gợi ý).
+
+| Mã | Mô tả | Rủi ro | SU | HO | ADR | Ghi chú / SoD |
+|---|---|---|---|---|---|---|
+| `agy.commission.view` | Xem chính sách, dòng, bảng kê hoa hồng đại lý; báo cáo thuế & hạch toán hoa hồng; tham số thuế đã duyệt; tập dữ liệu studio `COMMISSION_LINES` | N | | | 076, 080, 084 | Phạm vi theo dự án / đối tác của quyền |
+| `agy.commission.policy.manage` | Lập chính sách hoa hồng (nháp, phiên bản mới), thử chính sách, trình duyệt | S | | | 076 | |
+| `agy.commission.policy.approve` | Duyệt (workflow `AGENCY_COMMISSION_POLICY`) / ngừng áp dụng chính sách hoa hồng | C | ✔ | ✔ | 076 | Người lập và người trình không duyệt (CHECK + workflow) |
+| `agy.commission.statement.manage` | Tính lại hoa hồng, lập / điều chỉnh / trình / hủy bảng kê, nhập hóa đơn đại lý, xuất HROnline, ghi đã chi (ngoài hệ thống), cập nhật sự kiện hạch toán | S | | | 076, 080 | Ghi đã chi chỉ lưu số chứng từ / ngày / hình thức – không chuyển tiền; sự kiện hạch toán chỉ thành bút toán **nháp** |
+| `agy.commission.statement.approve` | Duyệt bảng kê hoa hồng (workflow `AGENCY_COMMISSION_STATEMENT`) | C | ✔ | ✔ | 076 | Người lập / trình không duyệt; bảng kê đang bị đại lý khiếu nại không duyệt được |
+| `automation.rule.view` | Xem quy tắc tự động hoá, danh mục sự kiện / hành động, nhật ký thực thi | N | | | 081 | |
+| `automation.rule.manage` | Soạn / sửa / trình / tạm dừng quy tắc tự động hoá, chạy thử (dry-run, không tác dụng phụ) | S | | ✔ | 081 | Không kích hoạt được |
+| `automation.rule.activate` | Kích hoạt phiên bản đã trình, từ chối (có lý do), chạy lại sau tạm dừng | C | ✔ | ✔ | 081 | Người thứ hai: người soạn / sửa / trình phiên bản không kích hoạt (`SOD_VIOLATION`) |
+| `core.catalogue.manage` | Quản lý danh mục động của tenant: thêm, đổi nhãn, sắp xếp, ngưng dùng, xoá mục chưa dùng (mã không đổi) | S | | | 082, 088 | Ngầm cho quản trị tenant; đọc mục danh mục: mọi người dùng nội bộ |
+| `col.penalty.view` | Xem chính sách phạt chậm thanh toán, tính thử, thông báo phạt | N | | | 082 | |
+| `col.penalty.policy.manage` | Lập / gửi duyệt phiên bản chính sách phạt (chưa áp dụng khi chưa duyệt) | S | | | 082 | |
+| `col.penalty.policy.approve` | Duyệt (workflow `LATE_PENALTY_POLICY`) / ngưng chính sách phạt | C | ✔ | ✔ | 082 | Người duyệt ≠ người lập (`COL_PENALTY_SELF_APPROVAL`) |
+| `col.penalty.notice.manage` | Lập thông báo phạt cho một kỳ, phát hành thông báo đã duyệt, hủy nháp, đề nghị miễn phạt | S | | | 082 | Không tự thu, không ghi sổ |
+| `col.penalty.notice.approve` | Duyệt thông báo phạt do người khác lập | C | ✔ | ✔ | 082 | Người duyệt ≠ người lập |
+| `col.penalty.waive.approve` | Duyệt / từ chối miễn phạt do người khác đề nghị | C | ✔ | ✔ | 082 | Người duyệt ≠ người đề nghị |
+| `core.customfield.manage` | Khai báo trường dữ liệu tuỳ chỉnh (thêm / sửa / ngừng dùng trường và lựa chọn, sắp xếp) | S | | | 079 | Ngầm cho quản trị tenant; giá trị trường đọc / ghi theo quyền xem / sửa của đối tượng chủ |
+| `core.customfield.sensitive.view` | Xem / sửa giá trị trường tuỳ chỉnh đánh dấu nhạy cảm | S | | | 079 | Không mặc định; trường nhạy cảm không thành cột báo cáo (ADR-084) |
+| `doc.template.approve` | Duyệt mẫu tài liệu trộn trường `.docx` (workflow `DOC_TEMPLATE`) | C | ✔ | ✔ | 085 | Người tải mẫu lên không duyệt (`WF_SELF_APPROVAL`) |
+| `doc.document.generate` | Tạo tài liệu `.docx` từ mẫu đã duyệt cho hồ sơ mình được xem – không đổi trạng thái nghiệp vụ | S | | ✔ | 085 | Mẫu có trường PII cần thêm `crm.customer.pii.view` + step-up (`DOCGEN_PII_FORBIDDEN` / `STEP_UP_REQUIRED`) |
+| `crm.lead.reopen` | Mở lại lead đã mất (ghi audit) | N | | | 088 | Đóng mất lead dùng `crm.lead.update` |
+| `crm.opportunity.reopen` | Mở lại cơ hội đã đóng thắng / thua (bắt buộc lý do, ghi audit) | N | | | 088 | Đóng thắng / thua dùng `crm.opportunity.manage` |
+
+**ADR không thêm quyền mới** (dùng lại quyền sẵn có):
+
+| ADR | Quyền dùng lại |
+|---|---|
+| 077 – Dashboard động | `rpt.report.view` (xem, xem trước, trang chủ), `rpt.report.manage` (tạo, sửa, xoá của mình, nhân bản, tạo từ mẫu), `rpt.report.export` (CSV từng widget); thêm quyền nguồn của từng bộ dữ liệu |
+| 078 – Report Studio lát 2 | `rpt.report.export` (Excel), `rpt.report.manage` + `rpt.report.export` (lịch gửi email); mỗi bộ dữ liệu mới có quyền nguồn riêng (`cs.ticket.view`, `col.schedule.view`, `pur.request.view`, `bud.budget.view`, `hdo.plan.view`, `mkt.campaign.view`, `sal.transaction.view`) |
+| 080 – Thuế & hạch toán hoa hồng | Hồ sơ thuế người nhận: `agy.partner.view` / `agy.partner.manage`; giấy tờ cá nhân là tài liệu PII (`crm.customer.pii.view` + step-up); 5 quy tắc thuế duyệt qua `core.rule.manage` / `core.rule.approve`; bút toán nháp ghi sổ theo quyền `gl.*` sẵn có (người thứ hai) |
+| 083 – Khuyến mãi | `prop.salespolicy.view` (mô phỏng, báo cáo sử dụng) / `.manage` / `.approve`; quy tắc `PROP_PROMOTION_STACKING` qua `core.rule.*` |
+| 084 – Studio nâng cấp | `prj.project.view` để thấy cột trường tuỳ chỉnh; `agy.commission.view` cho `COMMISSION_LINES` |
+| 085 – Tạo tài liệu | Tải mẫu / xem thử: `ctr.template.manage`; danh mục trường trộn: `ctr.template.view`; danh sách tài liệu đã tạo: `doc.document.view` |
+| 088 – Lý do mất, thẻ khách | `crm.lead.update` (đóng mất lead), `crm.opportunity.manage` (đóng thắng / thua), `crm.customer.update` (gắn / gỡ thẻ), `core.catalogue.manage` (danh mục `CRM_LOST_REASON`, `CRM_CUSTOMER_TAG`) |
+| Đồng ý dữ liệu (sau ADR-088) | `GET /crm/customers/{id}/consent-purposes` – danh sách mục đích của `CRM_CONSENT_PURPOSES` đã duyệt cho biểu mẫu ghi nhận: `crm.consent.view` |
+
+Cổng đại lý (ADR-076): `GET /agency/me/commission/*`, `POST .../statements/{id}/confirm|dispute` – chỉ người dùng `AGENCY`, phạm vi ngầm là
+`PartnerId` của tài khoản (không cần mã quyền riêng, giống ADR-044). Cổng khách hàng (ADR-082): `GET /customer/me/penalty-notices` – chỉ
+thông báo phạt **đã phát hành** của giao dịch của chính khách.
+
 ## 8. Vai trò mẫu × nhóm quyền
 
 Nhóm quyền: **G1** quản trị nền tảng (`core.user/role/roleassignment`, `sec`, `core.integration`, `ai.provider/agent`) · **G2** tổ chức &
