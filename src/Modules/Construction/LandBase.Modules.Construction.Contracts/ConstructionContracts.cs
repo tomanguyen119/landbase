@@ -21,3 +21,11 @@ public sealed record MilestoneConfirmed(long TenantId, long? LegalEntityId, long
     public string EventType => "Milestone.Confirmed";
     public int EventVersion => 1;
 }
+
+/// <summary>Read side of construction milestones for other modules (ADR-089: the due term of a MILESTONE installment names the milestone).
+/// No permission check: the caller checks its own.</summary>
+public interface IMilestoneDirectory
+{
+    /// <summary>Milestone names of a project by code (any subdivision; cancelled ones left out). Codes without a planned milestone are absent.</summary>
+    Task<IReadOnlyDictionary<string, string>> NamesAsync(long projectId, IReadOnlyCollection<string> codes, CancellationToken ct = default);
+}

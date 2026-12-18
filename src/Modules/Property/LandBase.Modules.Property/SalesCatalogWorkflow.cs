@@ -1,3 +1,4 @@
+using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -27,6 +28,7 @@ public abstract class SalesCatalogWorkflowHandler(IDbSession db, IOutbox outbox,
         if (d.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", $"{Label} không ở trạng thái chờ duyệt.");
         if (o.ActorUserId == d.CreatedBy || o.ActorUserId == d.SubmittedBy)
             throw new BusinessRuleException("WF_SELF_APPROVAL", $"Người lập/trình {Label.ToLowerInvariant()} không tự duyệt.");
+        await BeforeApproveAsync(d.Id, d.LegalEntityId, d.ProjectId, d.EffectiveFrom, ct);
         await ExecAsync($"""
             UPDATE {Table} SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
@@ -36,6 +38,9 @@ public abstract class SalesCatalogWorkflowHandler(IDbSession db, IOutbox outbox,
         await outbox.EnqueueAsync(new SalesCatalogApproved(ctx.Current.TenantId!.Value, d.LegalEntityId, d.ProjectId, DocumentType, d.Id, d.Code, d.VersionNo,
             d.EffectiveFrom, d.EffectiveTo), ct);
     }
+
+    /// <summary>Document-specific checks repeated at approval (inside the engine's transaction); a failure keeps the document pending.</summary>
+    protected virtual Task BeforeApproveAsync(long id, long legalEntityId, long projectId, DateOnly effectiveFrom, CancellationToken ct) => Task.CompletedTask;
 
     public Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => SetAsync(o, "REJECT", "REJECTED", ct);
     public Task OnReturnedAsync(WorkflowOutcome o, CancellationToken ct) => SetAsync(o, "RETURN", "DRAFT", ct);
@@ -70,15 +75,37 @@ public sealed class SalesPolicyWorkflowHandler(IDbSession db, IOutbox outbox, IA
     protected override string Label => "Chính sách bán hàng";
 }
 
-/// <summary>Workflow PAYMENT_PLAN_TEMPLATE (03 §4): a person holding prop.paymentplan.approve approves a template version.</summary>
-public sealed class PaymentPlanWorkflowHandler(IDbSession db, IOutbox outbox, IAuditLog audit, IDataContextAccessor ctx)
-    : SalesCatalogWorkflowHandler(db, outbox, audit, ctx)
+/// <summary>Workflow PAYMENT_PLAN_TEMPLATE (03 §4): a person holding prop.paymentplan.approve approves a payment method version. The late-penalty
+/// policy it references must still be approved and effective (ADR-089) – checked again here, not only at submit.</summary>
+public sealed class PaymentPlanWorkflowHandler(IDbSession db, IOutbox outbox, IAuditLog audit, IDataContextAccessor ctx, IPenaltyPolicyDirectory penalties,
+    IClock clock) : SalesCatalogWorkflowHandler(db, outbox, audit, ctx)
 {
     public const string Type = "PAYMENT_PLAN_TEMPLATE";
-    public static WorkflowDocumentType Registration => new(Type, "Mẫu lịch thanh toán", PropertyModule.Code, PropertyPermissions.PaymentPlanApprove, []);
+    public static WorkflowDocumentType Registration => new(Type, "Phương thức thanh toán", PropertyModule.Code, PropertyPermissions.PaymentPlanApprove, []);
     public override string DocumentType => Type;
     protected override string Table => "prop.PaymentPlanTemplate";
     protected override string CodeColumn => "PlanCode";
     protected override string Entity => PaymentPlanService.Entity;
-    protected override string Label => "Mẫu lịch thanh toán";
+    protected override string Label => "Phương thức thanh toán";
+
+    protected override async Task BeforeApproveAsync(long id, long legalEntityId, long projectId, DateOnly effectiveFrom, CancellationToken ct)
+    {
+        var policyId = await FirstAsync<long?>("SELECT PenaltyPolicyId FROM prop.PaymentPlanTemplate WHERE Id = @id;", new { id });
+        var day = clock.BusinessToday > effectiveFrom ? clock.BusinessToday : effectiveFrom;
+        await PaymentPlanService.CheckPenaltyPolicyAsync(penalties, policyId, legalEntityId, projectId, day, ct);
+    }
+}
+
+/// <summary>Payment methods as quotations, contracts and the portal show them (ADR-089). Versions are immutable once submitted.</summary>
+public sealed class PaymentMethodDirectory(IDbSession db, IPenaltyPolicyDirectory penalties) : RepositoryBase(db), IPaymentMethodDirectory
+{
+    public async Task<PaymentMethodSummary?> GetAsync(long paymentPlanTemplateId, CancellationToken ct = default)
+    {
+        var t = await FirstAsync<(long Id, string PlanCode, string PlanName, string PlanType, int VersionNo, string Status, long? PenaltyPolicyId)>("""
+            SELECT Id, PlanCode, PlanName, PlanType, VersionNo, Status, PenaltyPolicyId FROM prop.PaymentPlanTemplate WHERE Id = @paymentPlanTemplateId AND IsDeleted = 0;
+            """, new { paymentPlanTemplateId });
+        if (t == default) return null;
+        return new PaymentMethodSummary(t.Id, t.PlanCode, t.PlanName, t.PlanType, t.VersionNo, t.Status,
+            await PaymentPlanService.PenaltyTermsAsync(penalties, t.PenaltyPolicyId, ct));
+    }
 }

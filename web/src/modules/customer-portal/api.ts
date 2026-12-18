@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PenaltyTermsView } from '../../domain-ui/PaymentMethodSummary';
 import { http } from '../../platform/http/client';
 
 /** Customer portal API (ADR-043): everything is the signed-in customer's own data; the server filters by the customer on the account. */
@@ -9,7 +10,11 @@ export type PortalDeal = {
 export type PortalInstallment = {
   id: number; transactionId: number; transactionNo: string | null; scheduleKind: string; seqNo: number; installmentName: string; component: string;
   dueDate: string | null; amountDue: number; amountPaid: number; amountWaived: number; outstanding: number; status: string;
+  /** ADR-089: when the installment falls due, in the contract's words ("Khi nhận bàn giao căn hộ"), shown while there is no date. */
+  dueTermText?: string | null;
 };
+/** ADR-089: the payment method and late-payment penalty terms of each signed contract, read-only. */
+export type PortalPaymentTerms = { transactionId: number; transactionNo: string | null; paymentMethodName: string | null; penalty: PenaltyTermsView | null };
 export type PortalReceipt = { id: number; receiptNo: string; transactionId: number | null; transactionNo: string | null; receiptChannel: string;
   receivedDate: string; amount: number };
 export type PortalHandover = {
@@ -26,6 +31,7 @@ export const PORTAL_CATEGORIES = ['INQUIRY', 'PAYMENT', 'CONTRACT', 'DOCUMENT', 
 const get = <T,>(path: string) => ({ signal }: { signal: AbortSignal }) => http.get<T>(`/customer/me${path}`, undefined, signal);
 export const useMyDeals = () => useQuery({ queryKey: ['portal', 'deals'], queryFn: get<PortalDeal[]>('/transactions') });
 export const useMyInstallments = () => useQuery({ queryKey: ['portal', 'installments'], queryFn: get<PortalInstallment[]>('/installments') });
+export const useMyPaymentTerms = () => useQuery({ queryKey: ['portal', 'payment-terms'], queryFn: get<PortalPaymentTerms[]>('/payment-terms') });
 export const useMyReceipts = () => useQuery({ queryKey: ['portal', 'receipts'], queryFn: get<PortalReceipt[]>('/receipts') });
 /** Issued late-payment penalty notices (ADR-082): information only; nothing is charged through the portal. */
 export type PortalPenaltyNotice = { id: number; noticeNo: string; transactionId: number; transactionNo: string | null; periodTo: string;

@@ -16,13 +16,15 @@ public sealed record SnapshotParty(long CustomerId, string PartyRole, decimal? O
 
 /// <summary>
 /// The data of a contract version (03 §2.5 #2): what the uploaded file must say. Serialized once with fixed options and hashed (SHA-256) together
-/// with the file reference; a later check compares the live data with it. Holds ids and amounts only – no personal data.
+/// with the file reference; a later check compares the live data with it. Holds ids and amounts only – no personal data. Since ADR-089 it also
+/// holds the payment method's name, the due term in words of each installment and the late-penalty policy the method references.
 /// </summary>
 public sealed record ContractSnapshot(int SchemaVersion, long TransactionId, string TransactionNo, long ProjectId, long SubdivisionId, long PropertyId,
     long QuotationId, string QuotationNo, long TemplateId, string TemplateCode, int TemplateVersionNo, long DocumentId, int DocumentVersionNo,
     long SignerUserId, DateOnly ExpectedSignDate, decimal PriceExVat, decimal DiscountTotal, decimal NetPriceExVat, decimal LandValueDeductible,
     decimal VatAmount, decimal MaintenanceFee, decimal TotalPrice, decimal DepositsPaid, string DepositOffset, long PaymentPlanTemplateId,
-    IReadOnlyList<SnapshotParty> Parties, IReadOnlyList<ContractInstallment> Schedule, IReadOnlyList<QuoteRuleVersion> Rules)
+    IReadOnlyList<SnapshotParty> Parties, IReadOnlyList<ContractInstallment> Schedule, IReadOnlyList<QuoteRuleVersion> Rules,
+    string? PaymentMethodName = null, long? PenaltyPolicyId = null)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false };
 

@@ -275,7 +275,8 @@ public static class DocumentFormatter
 /// </summary>
 public sealed class DocumentDataComposer(IDbSession db, ICurrentUser me, ISalesContracting sales, ISalesDocumentData salesDocs,
     IPropertySalesDirectory properties, IProjectDirectory projects, ICustomerDocumentData customers, ICollectionQuery collection,
-    ILegalEntityDirectory legalEntities, ICustomFieldMergeReader customFields, IUserDirectory users, IClock clock) : RepositoryBase(db)
+    ILegalEntityDirectory legalEntities, ICustomFieldMergeReader customFields, IUserDirectory users, IClock clock, IPaymentMethodDirectory methods)
+    : RepositoryBase(db)
 {
     private static readonly Dictionary<string, string> Roles = new()
     {
@@ -340,12 +341,13 @@ public sealed class DocumentDataComposer(IDbSession db, ICurrentUser me, ISalesC
                 blocks["installments"] = schedule.Installments.Where(i => i.Status != "CANCELLED").OrderBy(i => i.SeqNo).Select(i => new MergeValues
                 {
                     ["seqNo"] = (int)i.SeqNo, ["name"] = i.Name, ["dueDate"] = i.DueDate, ["amountDue"] = i.AmountDue, ["amountPaid"] = i.AmountPaid,
-                    ["outstanding"] = i.Outstanding,
+                    ["outstanding"] = i.Outstanding, ["dueTerm"] = DueTermWording.Of(i.DueDate, i.DueTermText), ["dueTermText"] = i.DueTermText,
                 }).ToList();
         }
+        long? planId = deal?.AcceptedQuotation?.PaymentPlanTemplateId;
         if (contractId is { } cid && await FirstAsync<ContractRow>("""
                 SELECT c.ContractNo, c.ContractValueExVat, c.VatAmount, c.ContractValueIncVat, c.MaintenanceFee, c.ExpectedSignDate, c.SignedDate,
-                       c.EffectiveDate, v.SnapshotJson
+                       c.EffectiveDate, v.SnapshotJson, c.PaymentPlanTemplateId
                 FROM ctr.Contract c LEFT JOIN ctr.ContractVersion v ON v.ContractId = c.Id AND v.VersionNo = c.CurrentVersionNo
                 WHERE c.Id = @cid AND c.IsDeleted = 0;
                 """, new { cid }) is { } c)
@@ -355,12 +357,25 @@ public sealed class DocumentDataComposer(IDbSession db, ICurrentUser me, ISalesC
             v["contract.expectedSignDate"] = DateOnly.FromDateTime(c.ExpectedSignDate);
             v["contract.signedDate"] = c.SignedDate is { } sd ? DateOnly.FromDateTime(sd) : null;
             v["contract.effectiveDate"] = c.EffectiveDate is { } ed ? DateOnly.FromDateTime(ed) : null;
+            planId = c.PaymentPlanTemplateId;
             if (rec.DocumentType == GeneratedDocumentTypes.SaleContract && c.SnapshotJson is { } json)
                 blocks["installments"] = ContractSnapshot.FromJson(json).Schedule.OrderBy(i => i.SeqNo).Select(i => new MergeValues
                 {
                     ["seqNo"] = (int)i.SeqNo, ["name"] = i.LineName, ["dueDate"] = i.DueDate, ["amountDue"] = i.AmountDue,
-                    ["principalExVat"] = i.PrincipalExVat, ["vatAmount"] = i.Vat,
+                    ["principalExVat"] = i.PrincipalExVat, ["vatAmount"] = i.Vat, ["dueTerm"] = DueTermWording.Of(i.DueDate, i.DueTermText),
+                    ["dueTermText"] = i.DueTermText,
                 }).ToList();
+        }
+        // ADR-089: the payment method and its late-penalty terms (versions are immutable once submitted).
+        if (planId is { } pmId && await methods.GetAsync(pmId, ct) is { } pm)
+        {
+            v["paymentMethod.code"] = pm.PlanCode; v["paymentMethod.name"] = pm.PlanName;
+            if (pm.Penalty is { } pen)
+            {
+                v["paymentMethod.penaltyRate"] = DueTermWording.Rate(pen.RateType, pen.RatePct, pen.FixedAmountPerDay);
+                v["paymentMethod.penaltyGraceDays"] = (int)pen.GraceDays;
+                v["paymentMethod.penaltyCap"] = DueTermWording.Cap(pen.CapBasis, pen.CapPct);
+            }
         }
 
         async Task CustomAsync(string entityType, long? id, string prefix)
@@ -402,7 +417,33 @@ public sealed class DocumentDataComposer(IDbSession db, ICurrentUser me, ISalesC
         public DateTime? SignedDate { get; init; }
         public DateTime? EffectiveDate { get; init; }
         public string? SnapshotJson { get; init; }
+        public long PaymentPlanTemplateId { get; init; }
     }
+}
+
+/// <summary>Wording printed for payment terms (ADR-089).</summary>
+public static class DueTermWording
+{
+    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
+
+    /// <summary>The date when it is known (dd/MM/yyyy), otherwise the due term in words of the payment method.</summary>
+    public static string? Of(DateOnly? dueDate, string? dueTermText) =>
+        dueDate is { } d ? d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : dueTermText;
+
+    public static string Rate(string rateType, decimal? ratePct, decimal? fixedAmountPerDay) => rateType switch
+    {
+        "PCT_PER_DAY" => $"{ratePct?.ToString("0.####", Vi)}%/ngày trên số tiền chậm trả",
+        "PCT_PER_YEAR_ACT365" => $"{ratePct?.ToString("0.####", Vi)}%/năm (365 ngày) trên số tiền chậm trả",
+        "FIXED_PER_DAY" => $"{fixedAmountPerDay?.ToString("#,##0", Vi)} đồng/ngày chậm trả",
+        _ => rateType,
+    };
+
+    public static string Cap(string capBasis, decimal? capPct) => capBasis switch
+    {
+        "PCT_OF_OVERDUE" => $"Tối đa {capPct?.ToString("0.####", Vi)}% số tiền chậm trả",
+        "PCT_OF_CONTRACT_VALUE" => $"Tối đa {capPct?.ToString("0.####", Vi)}% giá trị hợp đồng",
+        _ => "Không giới hạn",
+    };
 }
 
 /// <summary>Records of M11 / M09 documents are generated from: a sale contract (HĐMB) and a sales transaction (Thỏa thuận đặt cọc). Read only.</summary>

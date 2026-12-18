@@ -15,7 +15,7 @@ public sealed class CollectionQuery(IDbSession db) : RepositoryBase(db), ICollec
             """, new { transactionId });
         if (s == default) return null;
         var lines = (await QueryAsync<CollectionInstallmentInfo>("""
-            SELECT Id, SeqNo, InstallmentName AS Name, Component, TriggerType, DueDate, AmountDue, AmountPaid, AmountWaived, Status
+            SELECT Id, SeqNo, InstallmentName AS Name, Component, TriggerType, DueDate, AmountDue, AmountPaid, AmountWaived, Status, DueTermText
             FROM col.Installment WHERE ScheduleId = @Id AND IsDeleted = 0 ORDER BY SeqNo;
             """, new { s.Id })).ToList();
         return new CollectionScheduleInfo(s.Id, s.ScheduleNo, s.ScheduleKind, s.Status, lines);
@@ -31,4 +31,15 @@ public sealed class CollectionQuery(IDbSession db) : RepositoryBase(db), ICollec
             ORDER BY a.AllocatedAt, a.Id;
             """, new { ids = transactionIds.Distinct().ToArray() })).ToList();
     }
+}
+
+/// <summary>Late-penalty policy versions for other modules (ADR-089: the policy a payment method references). RLS applies.</summary>
+public sealed class PenaltyPolicyDirectory(IDbSession db) : RepositoryBase(db), IPenaltyPolicyDirectory
+{
+    public Task<PenaltyPolicyInfo?> GetAsync(long policyId, CancellationToken ct = default) =>
+        FirstAsync<PenaltyPolicyInfo>("""
+            SELECT Id, LegalEntityId, ProjectId, PolicyName, VersionNo, Status, RateType, RatePct, FixedAmountPerDay, GraceDays, GraceSource, StartRule,
+                   CapBasis, CapPct, EffectiveFrom, EffectiveTo
+            FROM col.PenaltyPolicy WHERE Id = @policyId AND IsDeleted = 0;
+            """, new { policyId });
 }

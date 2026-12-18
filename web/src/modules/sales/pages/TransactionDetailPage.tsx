@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
+import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { Slot } from '../../../platform/extensions/slots';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -51,6 +52,11 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
             {calc.data?.warnings.map((w) => <dd key={w} className="col-span-2 text-xs text-ink-muted">{w}</dd>)}
           </dl>
         )}
+        {p && (
+          <div className="rounded-md border border-line p-2">
+            <PaymentMethodSummary methodName={calc.data?.paymentMethod?.planName ?? p.planName ?? p.planCode} penalty={calc.data?.paymentMethod?.penalty} />
+          </div>
+        )}
         {p && <PromotionLines lines={p.policies} />}
         {create.isError && <ErrorState error={create.error} />}
         <div className="flex justify-end gap-2">
@@ -74,7 +80,10 @@ function QuotationRow({ q, canCreate, canAccept }: { q: Quotation; canCreate: bo
   const error = issue.error ?? accept.error ?? cancel.error;
   return (
     <tr className="border-t border-line align-top">
-      <td className="px-3 py-2 font-mono">{q.quotationNo}</td>
+      <td className="px-3 py-2">
+        <span className="font-mono">{q.quotationNo}</span>
+        {q.paymentMethod && <PaymentMethodSummary className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs" methodName={q.paymentMethod.planName} penalty={q.paymentMethod.penalty} />}
+      </td>
       <td className="px-3 py-2 text-right">{formatVnd(q.totalPrice)}</td>
       <td className="px-3 py-2 text-right">{q.discountPctOfList}%</td>
       <td className="px-3 py-2">{formatDateTime(q.validUntil)}{q.isExpired && ` · ${t('sal.quotation.expired')}`}</td>

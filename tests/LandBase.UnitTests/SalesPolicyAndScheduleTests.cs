@@ -210,3 +210,47 @@ public sealed class PaymentScheduleTests
         Assert.Equal("RULE_VALUE_INVALID", Assert.Throws<BusinessRuleException>(() => PaymentScheduleCalculator.ParseCaps("""{"basis":"X"}""")).Code);
     }
 }
+
+/// <summary>ADR-089: due terms in words of a payment method's lines and the wording printed on documents.</summary>
+public sealed class DueTermTests
+{
+    [Theory]
+    [InlineData("ON_SIGNING", null, null, null, "Ngay khi ký Hợp đồng")]
+    [InlineData("DAYS_AFTER_SIGNING", 60, null, null, "Trong vòng 60 ngày kể từ ngày ký Hợp đồng")]
+    [InlineData("FIXED_DATE", null, "2027-03-31", null, "Trước ngày 31/03/2027")]
+    [InlineData("MILESTONE", null, null, "Hoàn thành phần móng", "Khi hoàn thành Hoàn thành phần móng")]
+    [InlineData("MILESTONE", null, null, null, "Khi hoàn thành mốc tiến độ")]
+    [InlineData("ON_HANDOVER", null, null, null, "Khi Bên Mua nhận bàn giao căn hộ theo thông báo của Bên Bán")]
+    [InlineData("ON_CERTIFICATE", null, null, null, "Khi Bên Bán thông báo đủ điều kiện cấp Giấy chứng nhận")]
+    public void Each_trigger_has_a_suggested_due_term(string trigger, int? days, string? fixedDate, string? milestone, string expected) =>
+        Assert.Equal(expected, DueTerms.Suggest(trigger, days, fixedDate is null ? null : DateOnly.Parse(fixedDate), milestone));
+
+    [Fact]
+    public void Schedule_items_carry_the_stored_wording_or_the_suggestion_for_old_lines()
+    {
+        var lines = new[]
+        {
+            new PlanLine(1, "Ký", "ON_SIGNING", null, null, null, "PCT_OF_PRICE_EX_VAT", 30, null, "PRINCIPAL", 0),
+            new PlanLine(2, "Bàn giao", "ON_HANDOVER", null, null, null, "REMAINDER", null, null, "PRINCIPAL", 0, "Khi Bên Mua ký biên bản bàn giao"),
+        };
+        var items = PaymentScheduleCalculator.Generate(lines, 1_000_000_000m, 100_000_000m, 0m, 0m, new DateOnly(2027, 3, 1),
+            new RoundingRule(0, MoneyRoundingMode.AwayFromZero));
+        Assert.Equal("Ngay khi ký Hợp đồng", items[0].DueTermText);   // stored before ADR-089: the suggestion
+        Assert.Equal("Khi Bên Mua ký biên bản bàn giao", items[1].DueTermText);
+        Assert.Null(items[1].DueDate);
+        var tooLong = lines.Select(l => l with { DueTermText = new string('x', 501) }).ToList();
+        Assert.Throws<ValidationException>(() => PaymentScheduleCalculator.Validate(tooLong));
+    }
+
+    [Fact]
+    public void Documents_print_the_date_when_known_otherwise_the_term_and_penalty_terms_in_words()
+    {
+        Assert.Equal("05/04/2027", LandBase.Modules.Contract.DueTermWording.Of(new DateOnly(2027, 4, 5), "Khi bàn giao"));
+        Assert.Equal("Khi bàn giao", LandBase.Modules.Contract.DueTermWording.Of(null, "Khi bàn giao"));
+        Assert.Equal("0,05%/ngày trên số tiền chậm trả", LandBase.Modules.Contract.DueTermWording.Rate("PCT_PER_DAY", 0.05m, null));
+        Assert.Equal("10%/năm (365 ngày) trên số tiền chậm trả", LandBase.Modules.Contract.DueTermWording.Rate("PCT_PER_YEAR_ACT365", 10m, null));
+        Assert.Equal("200.000 đồng/ngày chậm trả", LandBase.Modules.Contract.DueTermWording.Rate("FIXED_PER_DAY", null, 200_000m));
+        Assert.Equal("Tối đa 8% giá trị hợp đồng", LandBase.Modules.Contract.DueTermWording.Cap("PCT_OF_CONTRACT_VALUE", 8m));
+        Assert.Equal("Không giới hạn", LandBase.Modules.Contract.DueTermWording.Cap("NONE", null));
+    }
+}

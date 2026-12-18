@@ -103,11 +103,12 @@ public sealed partial class SalesTests
             "Giá trị hợp đồng (gồm VAT): {{contract.valueIncVat}} đồng (Bằng chữ: {{contract.valueIncVat.words}})",
             "Ký ngày {{contract.signedDate}}, hiệu lực {{contract.effectiveDate}}",
             "Ngân hàng bảo lãnh: {{cf.NGAN_HANG_BL}}",
+            "Phương thức thanh toán: {{paymentMethod.name}} – phạt chậm thanh toán {{paymentMethod.penaltyRate}}, ân hạn {{paymentMethod.penaltyGraceDays}} ngày, {{paymentMethod.penaltyCap}}",
         ],
         [
             ["{{#parties}}{{role}}", "{{code}}", "{{fullName}}", "{{ownershipPct}}{{/parties}}"],
             ["{{#promotions}}{{code}}", "{{name}}", "{{amount}}", "{{amount.words}}{{/promotions}}"],
-            ["{{#installments}}Đợt {{seqNo}}", "{{name}}", "{{dueDate}}", "{{amountDue}}", "{{amountDue.words}}{{/installments}}"],
+            ["{{#installments}}Đợt {{seqNo}}", "{{name}}", "{{dueTerm}}", "{{amountDue}}", "{{amountDue.words}}{{/installments}}"],
         ], contractKind: "SALE_APARTMENT");
         var doc = await GenerateDocAsync(k, "SALE_CONTRACT", contractId, tpl);
 
@@ -124,8 +125,11 @@ public sealed partial class SalesTests
         Assert.Contains("Giá trị hợp đồng (gồm VAT): 4.102.500.000 đồng (Bằng chữ: Bốn tỷ một trăm linh hai triệu năm trăm nghìn đồng)", lines);
         Assert.Contains($"Ký ngày {VnDate(Today)}, hiệu lực {VnDate(Today)}", lines);
         Assert.Contains("Ngân hàng bảo lãnh: Vietcombank", lines);
+        Assert.Contains("Phương thức thanh toán: Tiêu chuẩn – phạt chậm thanh toán 0,02%/ngày trên số tiền chậm trả, ân hạn 5 ngày, "
+                        + "Tối đa 8% giá trị hợp đồng", lines);   // ADR-089
 
-        // blocks: the buyer as the only party, the applied gift, every line of the contract version's schedule (not the live collection schedule)
+        // blocks: the buyer as the only party, the applied gift, every line of the contract version's schedule (not the live collection schedule);
+        // ADR-089: the due date when it is known, otherwise the due term in words of the payment method version the contract was made with
         Assert.Contains($"Bên mua | {buyerCode} | Nguyễn Văn An | 100%", doc.Rows);
         Assert.Contains("GIFT | Tặng nội thất | 50.000.000 | Năm mươi triệu đồng", doc.Rows);
         var schedule = contract.GetProperty("versions")[0].GetProperty("snapshot").GetProperty("schedule").EnumerateArray().ToList();
@@ -133,7 +137,8 @@ public sealed partial class SalesTests
         {
             var due = x.GetProperty("amountDue").GetDecimal();
             var dueDate = x.GetProperty("dueDate").ValueKind == JsonValueKind.String ? x.GetProperty("dueDate").GetString() : null;
-            return $"Đợt {x.GetProperty("seqNo").GetInt32()} | {x.GetProperty("lineName").GetString()} | {VnDate(dueDate)} | {Vnd(due)} | "
+            var dueTerm = dueDate is null ? x.GetProperty("dueTermText").GetString() : VnDate(dueDate);
+            return $"Đợt {x.GetProperty("seqNo").GetInt32()} | {x.GetProperty("lineName").GetString()} | {dueTerm} | {Vnd(due)} | "
                    + (due == 0 ? "Không đồng" : "");
         }).ToList();
         var actualRows = doc.Rows.Where(r => r.StartsWith("Đợt ", StringComparison.Ordinal)).ToList();
@@ -141,6 +146,8 @@ public sealed partial class SalesTests
         for (var i = 0; i < expectedRows.Count; i++) Assert.StartsWith(expectedRows[i], actualRows[i]);
         Assert.Equal(4, actualRows.Count);
         Assert.StartsWith("Đợt 1 | Ký HĐMB | ", actualRows[0]);
+        Assert.StartsWith($"Đợt 3 | Bàn giao | {OnHandoverTerm} | ", actualRows[2]);   // event-based rows print the term, not an empty date
+        Assert.StartsWith($"Đợt 4 | Nhận sổ | {OnCertificateTerm} | ", actualRows[3]);
         var first = schedule.Single(x => x.GetProperty("seqNo").GetInt32() == 1).GetProperty("amountDue").GetDecimal();
         Assert.EndsWith($" | {Vnd(first)} | {WordsOf(first)}", actualRows[0]);
 

@@ -12,6 +12,7 @@ import { ChecksTable, CtrStatus, FileInput, businessToday, inputCls } from './sh
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
+import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 
 /**
  * A sale contract (ADR-020): values from the accepted quotation, versions (file + hashed data snapshot), the latest checks, and the steps the
@@ -74,6 +75,11 @@ export function ContractDetailPage() {
             {c.effectiveDate && <><dt className="text-ink-muted">{t('ctr.contract.effectiveDate')}</dt><dd className="text-right">{formatDate(c.effectiveDate)}</dd></>}
           </dl>
           <p className="mt-2 text-xs text-ink-muted">{t('ctr.contract.valuesHint')}</p>
+          {c.paymentMethod && (
+            <div className="mt-3 border-t border-line pt-2">
+              <PaymentMethodSummary methodName={c.paymentMethod.planName} penalty={c.paymentMethod.penalty} />
+            </div>
+          )}
         </Card>
         <Card title={t('ctr.contract.trail')}>
           <ul className="text-sm">
@@ -102,7 +108,7 @@ export function ContractDetailPage() {
               {current.snapshot.schedule.map((i) => (
                 <tr key={i.seqNo} className="border-t border-line">
                   <td className="px-3 py-1">{i.seqNo}. {i.lineName}{i.coveredByDeposit && <span className="ml-1 text-xs text-ink-muted">({t('ctr.version.covered')})</span>}</td>
-                  <td className="px-3 py-1">{i.dueDate ? formatDate(i.dueDate) : t(`ctr.trigger.${i.triggerType}`, { defaultValue: i.triggerType })}</td>
+                  <td className="px-3 py-1">{i.dueDate ? formatDate(i.dueDate) : (i.dueTermText ?? t(`ctr.trigger.${i.triggerType}`, { defaultValue: i.triggerType }))}</td>
                   <td className="px-3 py-1 text-right">{formatVnd(i.amountDue)}</td>
                 </tr>
               ))}

@@ -1731,6 +1731,7 @@ CREATE TABLE [prop].[PaymentPlanTemplate] (
     [EffectiveTo] date NULL,
     [Description] nvarchar(2000) NULL,
     [CapCheckJson] nvarchar(max) NULL,
+    [PenaltyPolicyId] bigint NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prop_PaymentPlanTemplate_Status] DEFAULT ('DRAFT'),
     [SubmittedBy] bigint NULL,
     [SubmittedAt] datetime2(3) NULL,
@@ -1771,6 +1772,7 @@ CREATE TABLE [prop].[PaymentPlanTemplateLine] (
     [Amount] decimal(19,4) NULL,
     [Component] nvarchar(30) NOT NULL CONSTRAINT [DF_prop_PaymentPlanTemplateLine_Component] DEFAULT ('PRINCIPAL'),
     [GraceDays] smallint NOT NULL CONSTRAINT [DF_prop_PaymentPlanTemplateLine_GraceDays] DEFAULT (0),
+    [DueTermText] nvarchar(500) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prop_PaymentPlanTemplateLine_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4176,6 +4178,10 @@ CREATE TABLE [col].[PaymentSchedule] (
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_col_PaymentSchedule_Status] DEFAULT ('ACTIVE'),
     [CloseReason] nvarchar(1000) NULL,
     [ClosedAt] datetime2(3) NULL,
+    [PaymentPlanTemplateId] bigint NULL,
+    [PaymentMethodName] nvarchar(255) NULL,
+    [PenaltyPolicyId] bigint NULL,
+    [PenaltyPolicyVersionNo] int NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_PaymentSchedule_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4187,7 +4193,8 @@ CREATE TABLE [col].[PaymentSchedule] (
     CONSTRAINT [CK_col_PaymentSchedule_1] CHECK (TotalAmount > 0),
     CONSTRAINT [CK_col_PaymentSchedule_2] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_col_PaymentSchedule_3] CHECK (Status NOT IN ('CLOSED','SUPERSEDED') OR (IsCurrent = 0 AND CloseReason IS NOT NULL)),
-    CONSTRAINT [CK_col_PaymentSchedule_4] CHECK (ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL)
+    CONSTRAINT [CK_col_PaymentSchedule_4] CHECK ((PenaltyPolicyId IS NULL AND PenaltyPolicyVersionNo IS NULL) OR (PenaltyPolicyId IS NOT NULL AND PenaltyPolicyVersionNo >= 1)),
+    CONSTRAINT [CK_col_PaymentSchedule_5] CHECK (ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'col.Installment', N'U') IS NULL
@@ -4214,6 +4221,7 @@ CREATE TABLE [col].[Installment] (
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_col_Installment_Status] DEFAULT ('NOT_DUE'),
     [PaidAt] datetime2(3) NULL,
     [ReminderSentAt] datetime2(3) NULL,
+    [DueTermText] nvarchar(500) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_Installment_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,

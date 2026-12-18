@@ -35,6 +35,8 @@ public sealed record ContractDto(long Id, string ContractNo, long LegalEntityId,
     DateTime CreatedAt, string RowVersion, IReadOnlyList<ContractVersionDto> Versions, IReadOnlyList<ContractCheckDto> LatestChecks)
 {
     public bool HasFail => LatestChecks.Any(c => c.Result == "FAIL");
+    /// <summary>The payment method of the contract and its late-penalty terms, read-only (ADR-089).</summary>
+    public PaymentMethodSummary? PaymentMethod { get; init; }
 }
 
 /// <summary>
@@ -46,7 +48,7 @@ public sealed record ContractDto(long Id, string ContractNo, long LegalEntityId,
 /// </summary>
 public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, ISalesContracting sales,
     ISalesTransactionDirectory transactions, IPaymentSchedules schedules, ContractChecker checker, TemplateService templates, IUserDirectory users, IWorkflowEngine workflow, IOutbox outbox,
-    IAuditLog audit, IClock clock, ICustomFieldQuery customFields) : RepositoryBase(db)
+    IAuditLog audit, IClock clock, ICustomFieldQuery customFields, IPaymentMethodDirectory methods) : RepositoryBase(db)
 {
     public const string Entity = "ctr.Contract";
 
@@ -273,6 +275,9 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             throw new BusinessRuleException("CTR_SCHEDULE_CHANGED", "Lịch thanh toán tính tại ngày ký khác lịch đã duyệt.");
         var now = clock.UtcNow;
         long scheduleId = 0;
+        // ADR-089: the due terms, the method name and the penalty policy are those of the approved version (template versions are immutable anyway).
+        var terms = subject.Snapshot.Schedule.ToDictionary(i => i.SeqNo, i => i.DueTermText);
+        var penaltyPolicyId = subject.Snapshot.PenaltyPolicyId ?? schedule.PenaltyPolicyId;
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
@@ -285,7 +290,8 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             await sales.MarkSignedAsync(c.TransactionId, id, c.ContractNo, ct);
             scheduleId = await schedules.ReplaceWithContractScheduleAsync(new ContractScheduleReplacement(c.TransactionId, id, c.ContractNo, c.LegalEntityId,
                 c.ProjectId, c.SubdivisionId, c.SalesUserId, schedule.Items.Select(i => new ContractScheduleLine(i.SeqNo, i.LineName, i.TriggerType, i.Component,
-                    i.DueDate, i.GraceDays, i.AmountDue, i.PrincipalExVat, i.Vat, i.MilestoneCode)).ToList()), ct);
+                    i.DueDate, i.GraceDays, i.AmountDue, i.PrincipalExVat, i.Vat, i.MilestoneCode, terms.GetValueOrDefault(i.SeqNo) ?? i.DueTermText)).ToList(),
+                c.PaymentPlanTemplateId, subject.Snapshot.PaymentMethodName ?? schedule.PaymentMethodName, penaltyPolicyId), ct);
             await outbox.EnqueueAsync(new ContractSigned(me.TenantId, c.LegalEntityId, id, c.ContractNo, c.TransactionId, c.PropertyId, c.ContractValueIncVat,
                 signed, scheduleId, now), ct);
             await audit.WriteAsync("VERIFY_SIGNED", Entity, id, before: new { c.Status }, after: new { Status = "SIGNED", SignedDate = signed, scheduleId, run },
@@ -332,7 +338,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             WHERE ContractId = @id AND RunNo = @LastCheckRunNo ORDER BY Id;
             """, new { id, c.LastCheckRunNo })).ToList();
         var txNo = (await sales.GetDealAsync(c.TransactionId, ct))?.TransactionNo;
-        return Map(c, txNo, versions, checks);
+        return Map(c, txNo, versions, checks) with { PaymentMethod = await methods.GetAsync(c.PaymentPlanTemplateId, ct) };
     }
 
     public async Task<PagedResult<ContractDto>> ListAsync(ContractListQuery q, CancellationToken ct = default)
@@ -382,7 +388,8 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         var snapshot = new ContractSnapshot(1, deal.TransactionId, deal.TransactionNo, deal.ProjectId, deal.SubdivisionId, deal.PropertyId, q.Id, q.QuotationNo,
             t.Id, t.TemplateCode, t.VersionNo, doc.Id, doc.CurrentVersionNo, signerUserId, expected, q.PriceExVat, q.DiscountTotal, q.NetPriceExVat,
             q.LandValueDeductible, q.VatAmount, q.MaintenanceFee, q.TotalPrice, deal.DepositsPaid, offset, q.PaymentPlanTemplateId,
-            deal.Parties.Select(p => new SnapshotParty(p.CustomerId, p.PartyRole, p.OwnershipPct)).ToList(), schedule.Items, schedule.Rules);
+            deal.Parties.Select(p => new SnapshotParty(p.CustomerId, p.PartyRole, p.OwnershipPct)).ToList(), schedule.Items, schedule.Rules,
+            schedule.PaymentMethodName, schedule.PenaltyPolicyId);
         var json = snapshot.ToJson();
         return new Draft(snapshot, json, ContractSnapshot.Hash(json), t.ContractKind!);
     }

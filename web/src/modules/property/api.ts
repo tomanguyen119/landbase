@@ -285,6 +285,8 @@ export type PolicyPreviewInput = {
 export type PlanLine = {
   seqNo: number; lineName: string; triggerType: string; daysOffset: number | null; fixedDate: string | null; milestoneCode: string | null; basisType: string;
   pct: number | null; amount: number | null; component: string; graceDays: number;
+  /** ADR-089: when the installment falls due, in words ("Khi nhận bàn giao căn hộ"); suggested from the trigger, frozen with the version. */
+  dueTermText?: string | null;
 };
 export type CapLimit = { code: string; amount: number; limit: number; pct: number; maxPct: number; passed: boolean };
 export type CapCheck = { basis: string; basisAmount: number; limits: CapLimit[]; passed: boolean };
@@ -292,14 +294,22 @@ export type PaymentPlan = CatalogAudit & {
   id: number; legalEntityId: number; projectId: number; planCode: string; planName: string; planType: string; versionNo: number; effectiveFrom: string;
   effectiveTo: string | null; description: string | null; capCheck: (CapCheck & { sample?: Record<string, number>; rule?: { ruleCode: string; versionNo: number } }) | null;
   lines?: PlanLine[];
+  /** ADR-089: the approved late-payment penalty policy this payment method applies; snapshotted on the contract at signing. */
+  penaltyPolicyId?: number | null; penalty?: PaymentPenaltyTerms | null;
 };
+export type PaymentPenaltyTerms = {
+  policyId: number; policyName: string; versionNo: number; status: string; rateType: string; ratePct: number | null; fixedAmountPerDay: number | null;
+  graceDays: number; graceSource: string; startRule: string; capBasis: string; capPct: number | null; effectiveFrom: string; effectiveTo: string | null;
+};
+/** Approved penalty policies a method may reference (same legal entity; this project or legal-entity-wide). */
+export type PenaltyPolicyOption = Omit<PaymentPenaltyTerms, 'policyId'> & { id: number; projectId: number | null };
 export type PaymentPlanInput = {
   projectId: number; planCode: string; planName: string; planType: string; effectiveFrom: string; effectiveTo: string | null; description: string | null;
-  lines: PlanLine[]; rowVersion?: string;
+  lines: PlanLine[]; rowVersion?: string; penaltyPolicyId?: number | null;
 };
 export type ScheduleItem = {
   seqNo: number; lineName: string; triggerType: string; component: string; milestoneCode: string | null; principalExVat: number; vat: number; amountDue: number;
-  dueDate: string | null; coveredByDeposit: boolean;
+  dueDate: string | null; coveredByDeposit: boolean; dueTermText?: string | null;
 };
 export type SchedulePreview = {
   netPriceExVat: number; vat: number; maintenanceFee: number; depositsPaid: number; signDate: string; items: ScheduleItem[]; caps: CapCheck; capRuleVersionNo: number;
@@ -357,6 +367,23 @@ export const useSavePaymentPlan = () =>
 export const usePaymentPlanAction = () =>
   usePropMutation((v: { id: number; action: 'submit' | 'retire' | 'versions'; rowVersion?: string; reason?: string }) =>
     http.post<PaymentPlan>(`/prop/payment-plan-templates/${v.id}/${v.action}`, v.action === 'versions' ? undefined : { rowVersion: v.rowVersion, reason: v.reason }));
+/** ADR-089: the suggested due-term wording for a trigger (the server owns the wording; nothing is stored). */
+export const useDueTermSuggestion = () =>
+  useMutation({
+    mutationFn: (v: { projectId: number; triggerType: string; daysOffset: number | null; fixedDate: string | null; milestoneCode: string | null }) =>
+      http.get<{ text: string }>('/prop/payment-plan-templates/due-term-suggestion', {
+        projectId: v.projectId, triggerType: v.triggerType, daysOffset: v.daysOffset ?? undefined, fixedDate: v.fixedDate ?? undefined,
+        milestoneCode: v.milestoneCode || undefined,
+      }),
+  });
+export function usePenaltyPolicyOptions(projectId: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'penalty-policy-options', le, projectId],
+    queryFn: ({ signal }) => http.get<PenaltyPolicyOption[]>('/col/penalties/policies', { projectId: projectId ?? undefined, status: 'APPROVED' }, signal),
+    enabled: projectId !== null,
+  });
+}
 export const useScheduleCheck = () =>
   useMutation({
     mutationFn: (v: { id: number; netPriceExVat: number; vat: number; maintenanceFee: number; depositsPaid: number; signDate: string | null }) =>

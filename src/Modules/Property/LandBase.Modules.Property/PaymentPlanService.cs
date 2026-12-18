@@ -1,4 +1,6 @@
 using System.Text.Json;
+using LandBase.Modules.Collection.Contracts;
+using LandBase.Modules.Construction.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Platform.Abstractions;
@@ -8,32 +10,41 @@ using Microsoft.Data.SqlClient;
 
 namespace LandBase.Modules.Property;
 
+/// <param name="DueTermText">The due term printed on the contract (ADR-089); blank = the suggestion for the trigger.</param>
 public sealed record PlanLineRequest(short SeqNo, string? LineName, string? TriggerType, int? DaysOffset, DateOnly? FixedDate, string? MilestoneCode,
-    string? BasisType, decimal? Pct, decimal? Amount, string? Component, short? GraceDays);
+    string? BasisType, decimal? Pct, decimal? Amount, string? Component, short? GraceDays, string? DueTermText = null);
+/// <param name="PenaltyPolicyId">The late-penalty policy of the payment method (ADR-089): an approved col.PenaltyPolicy of the same legal entity,
+/// entity-wide or of this project; null = none (the general policy of the legal entity / project applies, if any).</param>
 public sealed record PaymentPlanRequest(long? ProjectId, string? PlanCode, string? PlanName, string? PlanType, DateOnly? EffectiveFrom, DateOnly? EffectiveTo,
-    string? Description, IReadOnlyList<PlanLineRequest>? Lines, string? RowVersion = null);
+    string? Description, IReadOnlyList<PlanLineRequest>? Lines, string? RowVersion = null, long? PenaltyPolicyId = null);
 /// <summary>A what-if schedule for a template: a price (ex VAT), its VAT, the maintenance fee, deposits already paid and a signing date.</summary>
 public sealed record SchedulePreviewRequest(decimal? NetPriceExVat, decimal? Vat, decimal? MaintenanceFee, decimal? DepositsPaid, DateOnly? SignDate);
 
 public sealed record PaymentPlanDto(long Id, long LegalEntityId, long ProjectId, string PlanCode, string PlanName, string PlanType, int VersionNo,
     DateOnly EffectiveFrom, DateOnly? EffectiveTo, string? Description, JsonElement? CapCheck, string Status, long? SubmittedBy, DateTime? SubmittedAt,
     long? ApprovedBy, DateTime? ApprovedAt, long? RetiredBy, DateTime? RetiredAt, string? RetireReason, long? CreatedBy, DateTime CreatedAt,
-    string RowVersion)
+    string RowVersion, long? PenaltyPolicyId = null)
 {
     public IReadOnlyList<PlanLine>? Lines { get; init; }
+    /// <summary>The terms of the referenced late-penalty policy (ADR-089), for display.</summary>
+    public PaymentPenaltyTerms? Penalty { get; init; }
 }
 
 public sealed record SchedulePreviewDto(decimal NetPriceExVat, decimal Vat, decimal MaintenanceFee, decimal DepositsPaid, DateOnly SignDate,
     IReadOnlyList<ScheduleItem> Items, CapCheckResult Caps, int CapRuleVersionNo);
 
 /// <summary>
-/// M06 payment plan templates (03 §2.6, 06 §3.7): versioned per (project, code), lines edited only in DRAFT (V107). Submitting checks the
+/// M06 payment methods – "phương thức thanh toán", stored as payment plan templates (03 §2.6, 06 §3.7, ADR-089). Each line has a due term in words
+/// (suggested from its trigger, editable while DRAFT) and the method may reference an approved late-penalty policy of its legal entity: checked
+/// (approved, effective, same legal entity, entity-wide or this project) at submit and again at approval.
+/// Payment plan templates (03 §2.6, 06 §3.7): versioned per (project, code), lines edited only in DRAFT (V107). Submitting checks the
 /// template against the approved COL_PAYMENT_CAPS of the project at its effective date on a sample price (1 tỷ ex VAT, VAT 0, no fee, no
 /// deposit – BQ-85): a template that already exceeds a legal ceiling is refused (PROP_PAYMENT_PLAN_CAP_EXCEEDED); the result and the rule
 /// version are frozen with the version. The check is repeated on the real numbers of each contract in E2 (03 §2.6.2).
 /// </summary>
 public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IBusinessRules rules, IWorkflowEngine workflow, IAuditLog audit) : RepositoryBase(db)
+    IBusinessRules rules, IWorkflowEngine workflow, IAuditLog audit, IClock clock, IPenaltyPolicyDirectory penalties, IMilestoneDirectory milestones)
+    : RepositoryBase(db)
 {
     public const string Entity = "prop.PaymentPlanTemplate";
     public const string CapsRuleCode = "COL_PAYMENT_CAPS";
@@ -54,8 +65,26 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
     {
         permissions.Ensure(PropertyPermissions.PaymentPlanView);
         var row = await LoadAsync(id, PropertyPermissions.PaymentPlanView, ct);
-        return row.ToDto() with { Lines = await LinesAsync(id) };
+        return row.ToDto() with { Lines = await LinesAsync(id), Penalty = await PenaltyTermsAsync(penalties, row.PenaltyPolicyId, ct) };
     }
+
+    /// <summary>The due term suggested for a line (ADR-089) – the milestone name of the project for MILESTONE. Nothing is stored.</summary>
+    public async Task<string> SuggestDueTermAsync(long projectId, string? triggerType, int? daysOffset, DateOnly? fixedDate, string? milestoneCode,
+        CancellationToken ct = default)
+    {
+        permissions.Ensure(PropertyPermissions.PaymentPlanView);
+        await ProjectAsync(projectId, PropertyPermissions.PaymentPlanView, ct);
+        var trigger = Input.OneOf(triggerType, "triggerType", [.. PaymentScheduleCalculator.Triggers]);
+        var code = string.IsNullOrWhiteSpace(milestoneCode) ? null : milestoneCode.Trim().ToUpperInvariant();
+        var name = code is null ? null : (await milestones.NamesAsync(projectId, [code], ct)).GetValueOrDefault(code) ?? code;
+        return DueTerms.Suggest(trigger, daysOffset, fixedDate, name);
+    }
+
+    internal static async Task<PaymentPenaltyTerms?> PenaltyTermsAsync(IPenaltyPolicyDirectory penalties, long? policyId, CancellationToken ct) =>
+        policyId is { } pid && await penalties.GetAsync(pid, ct) is { } p
+            ? new PaymentPenaltyTerms(p.Id, p.PolicyName, p.VersionNo, p.Status, p.RateType, p.RatePct, p.FixedAmountPerDay, p.GraceDays, p.GraceSource,
+                p.StartRule, p.CapBasis, p.CapPct, p.EffectiveFrom, p.EffectiveTo)
+            : null;
 
     public async Task<PaymentPlanDto> CreateAsync(PaymentPlanRequest r, CancellationToken ct = default)
     {
@@ -64,12 +93,13 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         var project = await ProjectAsync(projectId, PropertyPermissions.PaymentPlanManage, ct);
         var code = Input.Code(r.PlanCode, "planCode");
         var f = Fields(r);
-        var lines = Lines(r.Lines);
+        var lines = await WithDueTermsAsync(projectId, Lines(r.Lines), ct);
+        await PenaltyPolicyAsync(f.PenaltyPolicyId, project.LegalEntityId, projectId, null, ct);
         var id = await Db.InTransactionAsync(async () =>
         {
             if (await ScalarAsync<int>("SELECT COUNT(*) FROM prop.PaymentPlanTemplate WHERE ProjectId = @projectId AND PlanCode = @code AND IsDeleted = 0;",
                     new { projectId, code }) > 0)
-                throw new ConflictException($"Mã mẫu lịch '{code}' đã có trong dự án; tạo phiên bản mới từ phiên bản hiện có.", "PROP_CODE_DUPLICATE");
+                throw new ConflictException($"Mã phương thức thanh toán '{code}' đã có trong dự án; tạo phiên bản mới từ phiên bản hiện có.", "PROP_CODE_DUPLICATE");
             var newId = await InsertAsync(project.LegalEntityId, projectId, code, 1, f);
             await InsertLinesAsync(newId, lines);
             await audit.WriteAsync("CREATE", Entity, newId, after: new { projectId, code, f, lines }, legalEntityId: project.LegalEntityId, ct: ct);
@@ -85,16 +115,17 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         var rowVersion = Input.RowVersion(r.RowVersion);
         var before = await LoadAsync(id, PropertyPermissions.PaymentPlanManage, ct);
         RequireDraft(before.Status);
-        if (r.PlanCode is not null && Input.Code(r.PlanCode, "planCode") != before.PlanCode) throw ValidationException.For("planCode", "Không đổi mã mẫu lịch.");
+        if (r.PlanCode is not null && Input.Code(r.PlanCode, "planCode") != before.PlanCode) throw ValidationException.For("planCode", "Không đổi mã phương thức thanh toán.");
         var f = Fields(r);
-        var lines = r.Lines is null ? null : Lines(r.Lines);
+        var lines = r.Lines is null ? null : await WithDueTermsAsync(before.ProjectId, Lines(r.Lines), ct);
+        await PenaltyPolicyAsync(f.PenaltyPolicyId, before.LegalEntityId, before.ProjectId, null, ct);
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
                     UPDATE prop.PaymentPlanTemplate SET PlanName = @Name, PlanType = @Type, EffectiveFrom = @From, EffectiveTo = @To, Description = @Description,
-                        CapCheckJson = NULL, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                        PenaltyPolicyId = @PenaltyPolicyId, CapCheckJson = NULL, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'DRAFT' AND IsDeleted = 0 AND RowVersion = @rowVersion;
-                    """, new { f.Name, f.Type, f.From, f.To, f.Description, me.UserId, id, rowVersion }) == 0)
+                    """, new { f.Name, f.Type, f.From, f.To, f.Description, f.PenaltyPolicyId, me.UserId, id, rowVersion }) == 0)
                 throw new ConcurrencyConflictException();
             if (lines is not null)
             {
@@ -119,10 +150,10 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
                 WHERE ProjectId = @ProjectId AND PlanCode = @PlanCode AND IsDeleted = 0;
                 """, new { src.ProjectId, src.PlanCode })).ToList();
             if (versions.Any(v => v.Status is "DRAFT" or "PENDING_APPROVAL"))
-                throw new BusinessRuleException("PROP_PAYMENT_PLAN_CONFLICT", "Mẫu lịch này đang có một phiên bản nháp hoặc chờ duyệt.");
+                throw new BusinessRuleException("PROP_PAYMENT_PLAN_CONFLICT", "Phương thức thanh toán này đang có một phiên bản nháp hoặc chờ duyệt.");
             var no = versions.Max(v => v.VersionNo) + 1;
             var created = await InsertAsync(src.LegalEntityId, src.ProjectId, src.PlanCode,
-                no, new PlanFields(src.PlanName, src.PlanType, src.EffectiveFrom, src.EffectiveTo, src.Description));
+                no, new PlanFields(src.PlanName, src.PlanType, src.EffectiveFrom, src.EffectiveTo, src.Description, src.PenaltyPolicyId));
             await InsertLinesAsync(created, lines);
             await audit.WriteAsync("CREATE_VERSION", Entity, created, after: new { fromId = id, src.PlanCode, versionNo = no }, legalEntityId: src.LegalEntityId, ct: ct);
             return created;
@@ -140,6 +171,7 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         if (!t.RowVersion.AsSpan().SequenceEqual(rowVersion)) throw new ConcurrencyConflictException();
         var lines = await LinesAsync(id);
         PaymentScheduleCalculator.Validate(lines);
+        var penalty = await PenaltyPolicyAsync(t.PenaltyPolicyId, t.LegalEntityId, t.ProjectId, Max(clock.BusinessToday, t.EffectiveFrom), ct);
         var (preview, capRule, roundingRule) = await ScheduleAsync(t, lines, new SchedulePreviewRequest(SampleNetPrice, 0, 0, 0, t.EffectiveFrom), ct);
         var context = JsonSerializer.Serialize(new { t.PlanCode, t.VersionNo, sample = new { netPriceExVat = SampleNetPrice, vat = 0, maintenanceFee = 0, deposits = 0 } });
         var capJson = JsonSerializer.Serialize(new
@@ -149,7 +181,7 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
             preview.Caps.Passed,
         }, JsonOptions);
         if (!preview.Caps.Passed)
-            throw new BusinessRuleException("PROP_PAYMENT_PLAN_CAP_EXCEEDED", "Mẫu lịch vượt trần thu tiền theo quy định (COL_PAYMENT_CAPS).",
+            throw new BusinessRuleException("PROP_PAYMENT_PLAN_CAP_EXCEEDED", "Phương thức thanh toán vượt trần thu tiền theo quy định (COL_PAYMENT_CAPS).",
                 preview.Caps.Limits.Where(l => !l.Passed).ToDictionary(l => l.Code,
                     l => new[] { $"{l.Pct.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}% > {l.MaxPct}%" }));
         await Db.InTransactionAsync(async () =>
@@ -158,7 +190,7 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
                     SELECT COUNT(*) FROM prop.PaymentPlanTemplate WITH (UPDLOCK, HOLDLOCK)
                     WHERE ProjectId = @ProjectId AND PlanCode = @PlanCode AND Status = 'PENDING_APPROVAL' AND IsDeleted = 0;
                     """, new { t.ProjectId, t.PlanCode }) > 0)
-                throw new BusinessRuleException("PROP_PAYMENT_PLAN_CONFLICT", "Mẫu lịch này đang có một phiên bản chờ duyệt.");
+                throw new BusinessRuleException("PROP_PAYMENT_PLAN_CONFLICT", "Phương thức thanh toán này đang có một phiên bản chờ duyệt.");
             // CapCheckJson is written while still DRAFT (frozen by V107 from the status change on).
             if (await ExecAsync("""
                     UPDATE prop.PaymentPlanTemplate SET CapCheckJson = @capJson, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
@@ -172,9 +204,10 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
                 """, new { me.UserId, id });
             await rules.RecordEvaluationAsync(capRule, Entity, id, context, capJson, ct);
             await rules.RecordEvaluationAsync(roundingRule, Entity, id, context, JsonSerializer.Serialize(new { result = "SCHEDULED" }), ct);
-            await audit.WriteAsync("SUBMIT", Entity, id, after: new { t.PlanCode, t.VersionNo, caps = preview.Caps.Limits }, legalEntityId: t.LegalEntityId, ct: ct);
+            await audit.WriteAsync("SUBMIT", Entity, id, after: new { t.PlanCode, t.VersionNo, caps = preview.Caps.Limits,
+                penaltyPolicy = penalty is null ? null : new { penalty.Id, penalty.VersionNo } }, legalEntityId: t.LegalEntityId, ct: ct);
             await workflow.SubmitAsync(new WorkflowSubmission(PaymentPlanWorkflowHandler.Type, id,
-                $"Mẫu lịch thanh toán {t.PlanCode} – {t.PlanName} (phiên bản {t.VersionNo}, {lines.Count} đợt)", $"{t.PlanCode}-V{t.VersionNo}", null,
+                $"Phương thức thanh toán {t.PlanCode} – {t.PlanName} (phiên bản {t.VersionNo}, {lines.Count} đợt)", $"{t.PlanCode}-V{t.VersionNo}", null,
                 t.LegalEntityId, ExcludedApproverIds: t.CreatedBy is { } c ? [c] : null), ct);
         }, ct: ct);
         return await GetAsync(id, ct);
@@ -230,18 +263,18 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
 
     private const string Select = """
         SELECT Id, LegalEntityId, ProjectId, PlanCode, PlanName, PlanType, VersionNo, EffectiveFrom, EffectiveTo, Description, CapCheckJson, Status,
-               SubmittedBy, SubmittedAt, ApprovedBy, ApprovedAt, RetiredBy, RetiredAt, RetireReason, CreatedBy, CreatedAt, RowVersion
+               SubmittedBy, SubmittedAt, ApprovedBy, ApprovedAt, RetiredBy, RetiredAt, RetireReason, CreatedBy, CreatedAt, RowVersion, PenaltyPolicyId
         FROM prop.PaymentPlanTemplate
         """;
 
-    private sealed record PlanFields(string Name, string Type, DateOnly From, DateOnly? To, string? Description);
+    private sealed record PlanFields(string Name, string Type, DateOnly From, DateOnly? To, string? Description, long? PenaltyPolicyId);
 
     private static PlanFields Fields(PaymentPlanRequest r)
     {
         var from = r.EffectiveFrom ?? throw ValidationException.For("effectiveFrom", "Bắt buộc.");
         Input.Period(from, r.EffectiveTo);
         return new PlanFields(Input.Text(r.PlanName, "planName", 255), Input.OneOf(r.PlanType, "planType", PlanTypes), from, r.EffectiveTo,
-            Input.Optional(r.Description, "description", 2000));
+            Input.Optional(r.Description, "description", 2000), r.PenaltyPolicyId);
     }
 
     private static IReadOnlyList<PlanLine> Lines(IReadOnlyList<PlanLineRequest>? input)
@@ -249,10 +282,44 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         if (input is null) throw ValidationException.For("lines", "Bắt buộc.");
         var lines = input.Select(l => new PlanLine(l.SeqNo, (l.LineName ?? "").Trim(), (l.TriggerType ?? "").Trim().ToUpperInvariant(), l.DaysOffset,
             l.FixedDate, string.IsNullOrWhiteSpace(l.MilestoneCode) ? null : l.MilestoneCode.Trim().ToUpperInvariant(), (l.BasisType ?? "").Trim().ToUpperInvariant(),
-            l.Pct, l.Amount, string.IsNullOrWhiteSpace(l.Component) ? "PRINCIPAL" : l.Component.Trim().ToUpperInvariant(), l.GraceDays ?? 0)).ToList();
+            l.Pct, l.Amount, string.IsNullOrWhiteSpace(l.Component) ? "PRINCIPAL" : l.Component.Trim().ToUpperInvariant(), l.GraceDays ?? 0,
+            string.IsNullOrWhiteSpace(l.DueTermText) ? null : l.DueTermText.Trim())).ToList();
         PaymentScheduleCalculator.Validate(lines);
         return lines;
     }
+
+    /// <summary>Blank due terms get the suggestion for their trigger (milestone names of the project), so every stored line has its wording.</summary>
+    private async Task<IReadOnlyList<PlanLine>> WithDueTermsAsync(long projectId, IReadOnlyList<PlanLine> lines, CancellationToken ct)
+    {
+        var codes = lines.Where(l => l.DueTermText is null && l.MilestoneCode is not null).Select(l => l.MilestoneCode!).Distinct().ToList();
+        var names = codes.Count == 0 ? new Dictionary<string, string>() : await milestones.NamesAsync(projectId, codes, ct);
+        return lines.Select(l => l.DueTermText is not null ? l
+            : l with { DueTermText = DueTerms.Suggest(l.TriggerType, l.DaysOffset, l.FixedDate, l.MilestoneCode is { } c ? names.GetValueOrDefault(c) ?? c : null) })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The penalty policy a payment method may reference (ADR-089): same legal entity, entity-wide or this project; when <paramref name="effectiveOn"/>
+    /// is given (submit / approval) also APPROVED and effective on that day. Null id ⇒ nothing to check.
+    /// </summary>
+    internal static async Task<PenaltyPolicyInfo?> CheckPenaltyPolicyAsync(IPenaltyPolicyDirectory penalties, long? policyId, long legalEntityId,
+        long projectId, DateOnly? effectiveOn, CancellationToken ct)
+    {
+        if (policyId is not { } pid) return null;
+        var p = await penalties.GetAsync(pid, ct);
+        if (p is null || p.LegalEntityId != legalEntityId || p.ProjectId is { } pp && pp != projectId)
+            throw new BusinessRuleException("PROP_PAYMENT_PLAN_PENALTY_INVALID",
+                "Chính sách phạt chậm thanh toán phải cùng pháp nhân, áp dụng toàn pháp nhân hoặc đúng dự án của phương thức thanh toán.");
+        if (effectiveOn is { } day && (p.Status != "APPROVED" || !p.EffectiveOn(day)))
+            throw new BusinessRuleException("PROP_PAYMENT_PLAN_PENALTY_NOT_APPROVED",
+                $"Chính sách phạt '{p.PolicyName}' (phiên bản {p.VersionNo}) phải đã duyệt và đang hiệu lực ngày {day:dd/MM/yyyy}.");
+        return p;
+    }
+
+    private Task<PenaltyPolicyInfo?> PenaltyPolicyAsync(long? policyId, long legalEntityId, long projectId, DateOnly? effectiveOn, CancellationToken ct) =>
+        CheckPenaltyPolicyAsync(penalties, policyId, legalEntityId, projectId, effectiveOn, ct);
+
+    private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
 
     private async Task<long> InsertAsync(long legalEntityId, long projectId, string code, int versionNo, PlanFields f)
     {
@@ -260,14 +327,14 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         {
             return await ScalarAsync<long>("""
                 INSERT prop.PaymentPlanTemplate (TenantId, LegalEntityId, ProjectId, PlanCode, PlanName, PlanType, VersionNo, EffectiveFrom, EffectiveTo,
-                    Description, CreatedBy)
+                    Description, PenaltyPolicyId, CreatedBy)
                 OUTPUT inserted.Id
-                VALUES (@TenantId, @legalEntityId, @projectId, @code, @Name, @Type, @versionNo, @From, @To, @Description, @UserId);
-                """, new { me.TenantId, legalEntityId, projectId, code, f.Name, f.Type, versionNo, f.From, f.To, f.Description, me.UserId });
+                VALUES (@TenantId, @legalEntityId, @projectId, @code, @Name, @Type, @versionNo, @From, @To, @Description, @PenaltyPolicyId, @UserId);
+                """, new { me.TenantId, legalEntityId, projectId, code, f.Name, f.Type, versionNo, f.From, f.To, f.Description, f.PenaltyPolicyId, me.UserId });
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
-            throw new ConflictException("Phiên bản mẫu lịch đã tồn tại.", "PROP_PAYMENT_PLAN_CONFLICT");
+            throw new ConflictException("Phiên bản phương thức thanh toán đã tồn tại.", "PROP_PAYMENT_PLAN_CONFLICT");
         }
     }
 
@@ -276,19 +343,19 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
         foreach (var l in lines)
             await ExecAsync("""
                 INSERT prop.PaymentPlanTemplateLine (TenantId, TemplateId, SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct,
-                    Amount, Component, GraceDays, CreatedBy)
+                    Amount, Component, GraceDays, DueTermText, CreatedBy)
                 VALUES (@TenantId, @templateId, @SeqNo, @LineName, @TriggerType, @DaysOffset, @FixedDate, @MilestoneCode, @BasisType, @Pct, @Amount,
-                    @Component, @GraceDays, @UserId);
+                    @Component, @GraceDays, @DueTermText, @UserId);
                 """, new
             {
                 me.TenantId, templateId, l.SeqNo, l.LineName, l.TriggerType, l.DaysOffset, l.FixedDate, l.MilestoneCode, l.BasisType, l.Pct, l.Amount,
-                l.Component, l.GraceDays, me.UserId,
+                l.Component, l.GraceDays, l.DueTermText, me.UserId,
             });
     }
 
     private async Task<IReadOnlyList<PlanLine>> LinesAsync(long id) =>
         (await QueryAsync<PlanLine>("""
-            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays
+            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays, DueTermText
             FROM prop.PaymentPlanTemplateLine WHERE TemplateId = @id ORDER BY SeqNo;
             """, new { id })).ToList();
 
@@ -308,18 +375,18 @@ public sealed class PaymentPlanService(IDbSession db, ICurrentUser me, IPermissi
     private async Task<Row> LoadAsync(long id, string permission, CancellationToken ct)
     {
         var row = await FirstAsync<Row>($"{Select} WHERE Id = @id AND IsDeleted = 0;", new { id });
-        if (row is null || !(await access.ForPermissionAsync(permission, ct)).Allows(row.ProjectId)) throw new NotFoundException("Mẫu lịch thanh toán", id);
+        if (row is null || !(await access.ForPermissionAsync(permission, ct)).Allows(row.ProjectId)) throw new NotFoundException("Phương thức thanh toán", id);
         return row;
     }
 
     internal sealed record Row(long Id, long LegalEntityId, long ProjectId, string PlanCode, string PlanName, string PlanType, int VersionNo,
         DateOnly EffectiveFrom, DateOnly? EffectiveTo, string? Description, string? CapCheckJson, string Status, long? SubmittedBy, DateTime? SubmittedAt,
         long? ApprovedBy, DateTime? ApprovedAt, long? RetiredBy, DateTime? RetiredAt, string? RetireReason, long? CreatedBy, DateTime CreatedAt,
-        byte[] RowVersion)
+        byte[] RowVersion, long? PenaltyPolicyId)
     {
         public PaymentPlanDto ToDto() => new(Id, LegalEntityId, ProjectId, PlanCode, PlanName, PlanType, VersionNo, EffectiveFrom, EffectiveTo, Description,
             CapCheckJson is null ? null : Parse(CapCheckJson), Status, SubmittedBy, SubmittedAt, ApprovedBy, ApprovedAt, RetiredBy, RetiredAt, RetireReason,
-            CreatedBy, CreatedAt, Convert.ToBase64String(RowVersion));
+            CreatedBy, CreatedAt, Convert.ToBase64String(RowVersion), PenaltyPolicyId);
 
         private static JsonElement Parse(string s)
         {

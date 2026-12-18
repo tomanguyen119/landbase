@@ -58,10 +58,18 @@ public sealed partial class SalesTests
             (await TenantScenario.Ok(u.Upload("/api/v1/doc/documents", $"{title}.pdf", DocumentTests.Pdf(title),
                 new Dictionary<string, string> { ["title"] = title, ["category"] = category, ["confidentiality"] = "INTERNAL" }), Created)).Id;
 
+        // ------------------------------------------------------------------ ADR-089: the payment method references the legal entity's penalty policy;
+        // a project policy exists too (the general resolution would prefer it) – the signed contract keeps the method's one
+        var penalty = await PenaltyKitAsync(t);
+        var since = BusinessToday.AddDays(-30).ToString("yyyy-MM-dd");
+        var generalPolicy = await PenaltyPolicyAsync(penalty, project, 0.05m, since, components: "DEPOSIT,PRINCIPAL");
+        var methodPolicy = await PenaltyPolicyAsync(penalty, null, 0.02m, since, components: "DEPOSIT,PRINCIPAL");
+        var methodId = await ApprovedMethodVersionAsync(pm, director, planId, methodPolicy);
+
         // ------------------------------------------------------------------ a deposited deal: hold, quotation, deposit paid through two-person receipts
         var h = await TenantScenario.Ok(sales.Post("/api/v1/sal/holds", new { propertyId = p1, customerId = custA }), Created);
         var tx = h.Data.GetProperty("transactionId").GetInt64();
-        var q = await TenantScenario.Ok(sales.Post("/api/v1/sal/quotations", new { propertyId = p1, paymentPlanTemplateId = planId, customerId = custA,
+        var q = await TenantScenario.Ok(sales.Post("/api/v1/sal/quotations", new { propertyId = p1, paymentPlanTemplateId = methodId, customerId = custA,
             transactionId = tx }), Created);
         var issued = await TenantScenario.Ok(sales.Post($"/api/v1/sal/quotations/{q.Id}/issue", new { rowVersion = Rv(q) }), Ok);
         var accepted = await TenantScenario.Ok(sales.Post($"/api/v1/sal/quotations/{q.Id}/accept", new { rowVersion = Rv(issued), acceptanceChannel = "IN_PERSON" }),
@@ -75,6 +83,9 @@ public sealed partial class SalesTests
         await accountant.StepUp(TenantScenario.NewPassword);
         await TenantScenario.Ok(accountant.Post($"/api/v1/pay/receipts/{receipt.Id}/confirm"), Ok);
         Assert.Equal("DEPOSITED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx}"), Ok)));
+        // the deposit schedule carries no method policy: the general resolution (project before legal entity) applies
+        Assert.Equal(generalPolicy, (await TenantScenario.Ok(penalty.Lead.Get($"/api/v1/col/penalties/preview?transactionId={tx}"), Ok)).Data
+            .GetProperty("lines")[0].GetProperty("policyId").GetInt64());
 
         // ------------------------------------------------------------------ template: written by legal, approved by the head of legal
         var tplDoc = await Upload(legal, "Mau HDMB can ho", "TEMPLATE");
@@ -224,6 +235,32 @@ public sealed partial class SalesTests
         Assert.Empty(old.GetProperty("installments").EnumerateArray());
         var list = await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/contracts?transactionId={tx}"), Ok);
         Assert.Equal(2, list.Data.GetProperty("items").GetArrayLength());
+
+        // ------------------------------------------------------------------ ADR-089: method, wording and penalty policy copied at signing
+        Assert.Equal(("Tiêu chuẩn", methodPolicy, 1), (current.GetProperty("paymentMethodName").GetString(), current.GetProperty("penaltyPolicyId").GetInt64(),
+            current.GetProperty("penaltyPolicyVersionNo").GetInt32()));
+        Assert.Equal((methodId, methodPolicy), (signedC.Data.GetProperty("paymentMethod").GetProperty("id").GetInt64(),
+            signedC.Data.GetProperty("paymentMethod").GetProperty("penalty").GetProperty("policyId").GetInt64()));
+        var onHandover = lines.Single(x => x.GetProperty("triggerType").GetString() == "ON_HANDOVER");
+        Assert.Equal((OnHandoverTerm, JsonValueKind.Null), (onHandover.GetProperty("dueTermText").GetString(), onHandover.GetProperty("dueDate").ValueKind));
+        Assert.Equal(OnCertificateTerm, lines.Single(x => x.GetProperty("triggerType").GetString() == "ON_CERTIFICATE").GetProperty("dueTermText").GetString());
+        // the calculator uses the policy of the signed method, not the project policy the general resolution would pick
+        var onHandoverId = onHandover.GetProperty("id").GetInt64();
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteAsync("UPDATE col.Installment SET DueDate = @d WHERE Id = @onHandoverId",
+            new { onHandoverId, d = BusinessToday.AddDays(-20).ToDateTime(TimeOnly.MinValue) }));
+        var signedPreview = (await TenantScenario.Ok(penalty.Lead.Get($"/api/v1/col/penalties/preview?transactionId={tx}"), Ok)).Data
+            .GetProperty("lines").EnumerateArray().Single(x => x.GetProperty("installmentId").GetInt64() == onHandoverId);
+        Assert.Equal(("CALCULATED", methodPolicy), (signedPreview.GetProperty("outcome").GetString(), signedPreview.GetProperty("policyId").GetInt64()));
+        Assert.Equal(15, signedPreview.GetProperty("accrualDays").GetInt32());   // 5 grace days, then AFTER_GRACE
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteAsync("UPDATE col.Installment SET DueDate = NULL WHERE Id = @onHandoverId",
+            new { onHandoverId }));
+
+        // a later version of the method with other wording changes nothing of the signed contract
+        var methodV3 = await ApprovedMethodVersionAsync(pm, director, methodId, methodPolicy, 3, "Khi Bên Bán gửi thông báo bàn giao lần thứ nhất");
+        Assert.NotEqual(methodId, methodV3);
+        Assert.Equal(OnHandoverTerm, (await TenantScenario.Ok(clerk.Get($"/api/v1/col/schedules?transactionId={tx}"), Ok)).Data[0]
+            .GetProperty("installments").EnumerateArray().Single(x => x.GetProperty("triggerType").GetString() == "ON_HANDOVER")
+            .GetProperty("dueTermText").GetString());
 
         // ------------------------------------------------------------------ HĐMB generated from the signed contract (ADR-085, DocumentGenerationChainTests.cs)
         var docs = await DocGenKitAsync(t);

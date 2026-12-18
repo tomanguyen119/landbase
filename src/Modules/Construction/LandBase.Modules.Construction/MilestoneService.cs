@@ -211,3 +211,20 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
         long.TryParse(value, out var v) ? v : string.IsNullOrWhiteSpace(value) ? throw new RowVersionRequiredException()
             : throw ValidationException.For("rowVersion", "rowVersion không hợp lệ.");
 }
+
+/// <summary>Milestone names by code (ADR-089). RLS applies.</summary>
+public sealed class MilestoneDirectory(IDbSession db) : RepositoryBase(db), IMilestoneDirectory
+{
+    public async Task<IReadOnlyDictionary<string, string>> NamesAsync(long projectId, IReadOnlyCollection<string> codes, CancellationToken ct = default)
+    {
+        if (codes.Count == 0) return new Dictionary<string, string>();
+        var rows = await QueryAsync<(string MilestoneCode, string MilestoneName)>("""
+            SELECT MilestoneCode, MilestoneName FROM ops.Milestone
+            WHERE ProjectId = @projectId AND MilestoneCode IN @codes AND IsDeleted = 0 AND Status <> 'CANCELLED'
+            ORDER BY CASE WHEN SubdivisionId IS NULL THEN 0 ELSE 1 END, Id;
+            """, new { projectId, codes = codes.Distinct().ToArray() });
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var r in rows) names.TryAdd(r.MilestoneCode, r.MilestoneName);
+        return names;
+    }
+}

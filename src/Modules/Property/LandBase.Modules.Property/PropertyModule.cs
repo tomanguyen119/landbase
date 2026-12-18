@@ -41,9 +41,9 @@ public static class PropertyModule
         new(PropertyPermissions.SalesPolicyManage, Code, "Lập/sửa chính sách bán hàng nháp, trình duyệt", PermissionRisk.Sensitive),
         new(PropertyPermissions.SalesPolicyApprove, Code, "Duyệt/ngừng áp dụng chính sách bán hàng (không phải AI)", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
-        new(PropertyPermissions.PaymentPlanView, Code, "Xem mẫu lịch thanh toán, xem thử lịch"),
-        new(PropertyPermissions.PaymentPlanManage, Code, "Lập/sửa mẫu lịch thanh toán nháp, trình duyệt", PermissionRisk.Sensitive),
-        new(PropertyPermissions.PaymentPlanApprove, Code, "Duyệt/ngừng áp dụng mẫu lịch thanh toán (không phải AI)", PermissionRisk.Critical,
+        new(PropertyPermissions.PaymentPlanView, Code, "Xem phương thức thanh toán (mẫu lịch thanh toán), xem thử lịch"),
+        new(PropertyPermissions.PaymentPlanManage, Code, "Lập/sửa phương thức thanh toán nháp (tiến độ, câu chữ đến hạn, chính sách phạt), trình duyệt", PermissionRisk.Sensitive),
+        new(PropertyPermissions.PaymentPlanApprove, Code, "Duyệt/ngừng áp dụng phương thức thanh toán (không phải AI)", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
     ];
 
@@ -101,6 +101,7 @@ public static class PropertyModule
         services.AddScoped<IPropertyCounters>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IPromotionCatalog>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IContractScheduling, ContractScheduling>();
+        services.AddScoped<IPaymentMethodDirectory, PaymentMethodDirectory>();   // ADR-089
         services.AddScoped<IPropertyTypeDirectory, PropertyTypeDirectory>();
         return services;
     }

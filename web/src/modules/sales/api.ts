@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PenaltyTermsView } from '../../domain-ui/PaymentMethodSummary';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 import { useIdempotentMutation } from '../../platform/http/idempotency';
@@ -23,7 +24,11 @@ export type Transaction = TransactionListItem & {
 };
 export type TimelineItem = { id: number; fromStatus: string | null; toStatus: string; reason: string | null; changedBy: number | null; sourceType: string | null; sourceId: number | null; createdAt: string };
 
-export type Installment = { seqNo: number; lineName: string; triggerType: string; component: string; principalExVat: number; vat: number; amountDue: number; dueDate: string | null };
+export type Installment = { seqNo: number; lineName: string; triggerType: string; component: string; principalExVat: number; vat: number; amountDue: number; dueDate: string | null;
+  dueTermText?: string | null };
+/** ADR-089: the payment method ("phương thức thanh toán") a quote uses, with its late-payment penalty, read-only. */
+export type PaymentMethodInfo = { id: number; planCode: string; planName: string; planType: string; versionNo: number; status: string;
+  penalty: (PenaltyTermsView & { policyId: number }) | null };
 /** Terms of a non-price promotion (ADR-083): GIFT = cost with a declared value; INTEREST_SUPPORT / MANAGEMENT_FEE_WAIVER = commitments, not payments. */
 export type PromotionBenefit = { kind: string; description: string | null; months: number | null; maxRatePct: number | null; maxLoanPctOfPrice: number | null };
 export type PromotionQuota = { maxUnits: number | null; maxAmount: number | null; perCustomerMaxUnits: number | null; perCustomerMaxAmount: number | null };
@@ -34,7 +39,7 @@ export type QuotePolicyLine = {
 };
 export type Pricing = {
   priceExVat: number; discountTotal: number; discountPctOfList: number; netPriceExVat: number; landValueDeductible: number; vatAmount: number;
-  maintenanceFee: number; totalPrice: number; policies: QuotePolicyLine[]; schedule: Installment[]; capsPassed: boolean; planCode: string;
+  maintenanceFee: number; totalPrice: number; policies: QuotePolicyLine[]; schedule: Installment[]; capsPassed: boolean; planCode: string; planName?: string | null;
   nonPriceBenefitTotal?: number; maxTotalDiscountPct?: number | null; exceedsMaxTotal?: boolean; exceedApproverRole?: string | null;
 };
 
@@ -64,13 +69,14 @@ export function usePromotionUsage(projectId: number | null, from?: string, to?: 
     queryFn: ({ signal }) => http.get<PromotionUsageRow[]>('/sal/promotions/usage', { projectId: projectId ?? undefined, from: from || undefined, to: to || undefined }, signal),
   });
 }
-export type Preview = { pricing: Pricing; discountApproval: { requiresApproval: boolean; approverRole: string | null; exceedsLimit: boolean } | null; validityHours: number | null; warnings: string[] };
+export type Preview = { pricing: Pricing; discountApproval: { requiresApproval: boolean; approverRole: string | null; exceedsLimit: boolean } | null; validityHours: number | null; warnings: string[];
+  paymentMethod?: PaymentMethodInfo | null };
 export type Quotation = {
   id: number; quotationNo: string; transactionId: number | null; projectId: number; propertyId: number; propertyCode: string | null; customerId: number | null;
   customerName: string | null; paymentPlanTemplateId: number; priceExVat: number; discountTotal: number; discountPctOfList: number; netPriceExVat: number;
   landValueDeductible: number; vatAmount: number; maintenanceFee: number; totalPrice: number; schedule: Installment[]; validUntil: string; isExpired: boolean;
   requiresApproval: boolean; approverRole: string | null; status: string; acceptedAt: string | null; cancelReason: string | null; createdAt: string;
-  policyLines: QuotePolicyLine[]; rowVersion: string;
+  policyLines: QuotePolicyLine[]; rowVersion: string; paymentMethod?: PaymentMethodInfo | null;
 };
 export type QuotationInput = { propertyId: number; paymentPlanTemplateId: number; customerId: number; transactionId: number; expectedSignDate?: string | null };
 export type Deposit = {
