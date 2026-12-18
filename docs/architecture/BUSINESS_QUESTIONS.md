@@ -232,3 +232,5 @@
 - **Đền bù giải phóng mặt bằng** – chưa cần, ngoài phạm vi.
 - **Cổng khách hàng và cổng đại lý** – có, là hai cổng riêng.
 - **BQ-182..186** – phương thức thanh toán: cho đổi sau báo giá/cọc nhưng tính lại + phê duyệt hợp đồng; chính sách lãi phạt hết hiệu lực vẫn cho soạn; đã ký thì hiệu lực vĩnh viễn; câu gợi ý đến hạn và việc bắt buộc chính sách lãi phạt do từng doanh nghiệp cấu hình.
+- **Đổi phương thức thanh toán (bổ sung BQ-182)** – là nghiệp vụ bình thường; **giá được tính lại theo phương thức mới bằng công thức tính giá do doanh nghiệp cấu hình** (bộ máy công thức động, ADR-091); **không ảnh hưởng hạch toán kế toán** (không lập/điều chỉnh bút toán khi đổi).
+- **Bộ máy công thức động (ADR-091)** – mọi công thức giá, thuế, tiền sử dụng/thuê đất, chiết khấu, phân bổ, giá vốn, lợi nhuận phải cấu hình được trên giao diện, có phiên bản, duyệt, hiệu lực; không hard-code. Công thức mẫu (VD VAT = (Giá bán − Giá đất được trừ) × Thuế suất) chỉ là minh hoạ, **không mặc định áp dụng**; giá đất được trừ phải xác định theo Điều 8 NĐ 181/2025 và hồ sơ thực tế.
