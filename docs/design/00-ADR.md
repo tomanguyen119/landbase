@@ -929,3 +929,13 @@ bằng UPDATE có điều kiện (dùng một lần, chống dùng đồng thờ
 trang đăng nhập, `/auth/forgot-password`, `/auth/reset-password`.
 
 **Hệ quả.** Hàng đợi trong bộ nhớ: thư chưa gửi mất khi khởi động lại (người dùng gửi lại yêu cầu). Chưa có SMS/Zalo. Đảo ngược được (bỏ 3 cột).
+
+## ADR-056 – Gửi email cho thông báo trong ứng dụng (Phase 3 sprint 58)
+
+**Quyết định.** Job `notification-email` (Worker, 5 phút/lần) gửi email cho các dòng `core.Notification` **đã commit** chưa gửi (cột mới `EmailedAt`;
+không tạo bảng mới). Chỉ chạy khi có SMTP (ADR-055) **và** `Email__SendNotifications=true`. Chỉ lấy dòng trong 24 giờ gần nhất (bật muộn không gửi
+dồn thư cũ), tối đa 500/lần. Mỗi dòng được "giữ chỗ" bằng UPDATE có điều kiện trước khi đưa vào hàng đợi ⇒ nhiều Worker không gửi trùng
+(gửi tối đa một lần; lỗi SMTP được ghi log, không gửi lại). Địa chỉ lấy qua `IUserDirectory.GetActiveEmailsAsync` (chỉ người dùng đang hoạt
+động, không bị khóa). Thông báo trong ứng dụng không đổi.
+
+**Hệ quả.** Chưa có tùy chọn bật/tắt theo từng người dùng/loại thông báo, chưa có SMS/Zalo và đẩy tức thời (SignalR). Đảo ngược được (tắt cờ).

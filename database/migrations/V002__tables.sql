@@ -389,6 +389,7 @@ CREATE TABLE [core].[Notification] (
     [EntityType] nvarchar(100) NULL,
     [EntityId] bigint NULL,
     [ReadAt] datetime2(3) NULL,
+    [EmailedAt] datetime2(3) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_Notification_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,

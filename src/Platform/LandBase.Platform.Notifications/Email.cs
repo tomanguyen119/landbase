@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Mail;
 using System.Threading.Channels;
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,8 @@ public sealed class EmailOptions
     public string? UserName { get; set; }
     public string? Password { get; set; }
     public string? From { get; set; }
+    /// <summary>Also e-mail in-app notifications (NotificationEmailJob). Off by default.</summary>
+    public bool SendNotifications { get; set; }
 }
 
 public sealed class SmtpEmailSender(EmailOptions options) : IEmailSender
@@ -75,6 +78,7 @@ public static class EmailServiceCollectionExtensions
         services.AddSingleton<EmailQueue>();
         services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
         services.AddHostedService<EmailDispatcher>();
+        services.AddScheduledJob<NotificationEmailJob>(NotificationEmailJob.JobId, "*/5 * * * *", "Gửi email cho thông báo trong ứng dụng (ADR-056)");
         return services;
     }
 }

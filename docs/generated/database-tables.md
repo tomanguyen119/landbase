@@ -419,6 +419,7 @@ Thông báo trong ứng dụng cho từng người dùng (ghi cùng transaction 
 | EntityType | nvarchar(100) | ✓ |  |  |
 | EntityId | bigint | ✓ |  |  |
 | ReadAt | datetime2(3) | ✓ |  |  |
+| EmailedAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

@@ -156,7 +156,7 @@ export const modules = [
         indexes: [['TenantId', 'EntityName', 'EntityId'], ['TenantId', 'CreatedAt']] },
 
       { name: 'Notification', kind: 'ten', desc: 'Thông báo trong ứng dụng cho từng người dùng (ghi cùng transaction nghiệp vụ)',
-        cols: ['UserId id >core.AppUser', 'Category code', 'Title str300', 'Body str2000?', 'EntityType str100?', 'EntityId id?', 'ReadAt dt?'],
+        cols: ['UserId id >core.AppUser', 'Category code', 'Title str300', 'Body str2000?', 'EntityType str100?', 'EntityId id?', 'ReadAt dt?', 'EmailedAt dt?'],
         indexes: [['UserId', 'ReadAt']] },
 
       { name: 'IdempotencyRecord', kind: 'ten', desc: 'Khóa Idempotency-Key của API, ghi cùng transaction với thay đổi nghiệp vụ (06 §1)',

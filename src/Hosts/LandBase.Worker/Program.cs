@@ -26,6 +26,7 @@ builder.Services.AddLandBaseData(dbOptions);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddLandBaseUserDirectory();
 builder.Services.AddLandBaseNotifications();
+builder.Services.AddLandBaseEmail(builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions());
 builder.Services.AddLandBaseOutboxDispatcher(builder.Configuration.GetSection(OutboxOptions.Section).Get<OutboxOptions>());
 builder.Services.AddLandBaseWorkflowJobs();
 builder.Services.AddLandBaseOutbox();

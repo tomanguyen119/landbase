@@ -64,6 +64,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 55: quy tắc – **tra cứu quy tắc đã áp dụng** cho một chứng từ (bằng chứng phiên bản quy tắc) | Xong |
 | 3 | Sprint 56: trợ lý AI – **lịch sử trò chuyện** (chỉ của chính người dùng, mở lại, cuộc mới; nội dung đã che PII được báo rõ) | Xong |
 | 3 | Sprint 57: **tự đặt lại mật khẩu qua email** (SMTP cấu hình qua biến môi trường, không lộ tài khoản tồn tại, link một lần 30 phút, thu hồi mọi phiên) | Xong |
+| 3 | Sprint 58: **email cho thông báo** (job Worker 5 phút, chỉ dòng đã commit, gửi một lần, bật bằng cấu hình) | Xong |
 
 ## Cấu trúc mã
 ```

@@ -47,6 +47,8 @@ public sealed class JobTests(SqlFixture db)
         }
     }
 
+    private CapturedMail Mail { get; } = new();
+
     private ServiceProvider Worker(TestClock clock, string? connectionString = null)
     {
         var s = new ServiceCollection();
@@ -55,6 +57,8 @@ public sealed class JobTests(SqlFixture db)
         s.AddSingleton<IClock>(clock);
         s.AddLandBaseUserDirectory();
         s.AddLandBaseNotifications();
+        s.AddLandBaseEmail(new EmailOptions { Host = "smtp.invalid", From = "noreply@example.test", SendNotifications = true });
+        s.AddSingleton<IEmailQueue>(Mail); // captured, never sent
         // One batch covers every pending event of the run: the events of this test must not depend on how many other tests enqueued before it.
         s.AddLandBaseOutboxDispatcher(new OutboxOptions { MaxAttempts = 2, BatchSize = 100_000 });
         s.AddLandBaseWorkflowJobs();
@@ -78,6 +82,29 @@ public sealed class JobTests(SqlFixture db)
         return await conn.QuerySingleAsync<(string, int, string?, DateTime?)>(
             "EXEC sys.sp_set_session_context N'TenantId', @t; SELECT Status, Attempts, LastError, NextAttemptAt FROM core.OutboxMessage WHERE EventId = @eventId",
             new { t = db.Data.TenantA, eventId });
+    }
+
+    [SkippableFact]
+    public async Task Committed_notifications_are_e_mailed_once_and_old_ones_are_not()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var clock = new TestClock();
+        await using var sp = Worker(clock);
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        await using (var conn = new SqlConnection(db.AdminDbConnectionString))
+            await conn.ExecuteAsync("""
+                EXEC sys.sp_set_session_context N'TenantId', @t;
+                INSERT core.Notification (TenantId, UserId, Category, Title, Body, CreatedAt)
+                VALUES (@t, @u, 'TEST', N'Mới ' + @tag, N'Nội dung', DATEADD(minute, -5, @now)),
+                       (@t, @u, 'TEST', N'Cũ ' + @tag, NULL, DATEADD(hour, -30, @now));
+                """, new { t = db.Data.TenantA, u = db.Data.MakerA, tag, now = clock.UtcNow });
+        var runner = sp.GetRequiredService<ScheduledJobRunner>();
+        await runner.RunNowAsync(NotificationEmailJob.JobId);
+        await runner.RunNowAsync(NotificationEmailJob.JobId);
+        var mine = Mail.To("maker@example.test").Where(m => m.Subject.Contains(tag)).ToList();
+        Assert.Single(mine);
+        Assert.Contains("Mới", mine[0].Subject);
+        Assert.Contains("Nội dung", mine[0].Body);
     }
 
     [SkippableFact]
