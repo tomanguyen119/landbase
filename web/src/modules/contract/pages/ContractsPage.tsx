@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
+import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
@@ -11,7 +13,8 @@ export function ContractsPage() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const q = useContracts({ status: status || undefined, page });
+  const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
+  const q = useContracts({ status: status || undefined, page, ...filterParams(cf) });
   return (
     <>
       <PageHeader title={t('ctr.contract.list')} />
@@ -22,6 +25,7 @@ export function ContractsPage() {
           {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{t(`ctr.status.${s}`)}</option>)}
         </select>
       </div>
+      <CustomFieldFilterBar entityType="CONTRACT" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
         <EmptyState>{t('ctr.contract.empty')}</EmptyState>
       ) : (

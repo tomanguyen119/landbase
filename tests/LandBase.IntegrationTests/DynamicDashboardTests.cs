@@ -175,7 +175,7 @@ public sealed class DynamicDashboardTests(SqlFixture db)
         Assert.Equal(Ok, status);
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
         var lines = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(["Nguồn,Số lead", "FACEBOOK,1", "ZALO,1"], lines);
+        Assert.Equal(["Nguồn,Số lead", "Facebook,1", "Zalo,1"], lines);   // tenant catalogue labels in files (ADR-084)
         Assert.Equal(HttpStatusCode.Forbidden, (await scoped.GetRaw($"/api/v1/rpt/dashboards/{dash.Id}/widgets/{w0}/export.csv")).Status);
 
         // ------------------------------------------------------------------ home choice

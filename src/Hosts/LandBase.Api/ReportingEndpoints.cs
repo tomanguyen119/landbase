@@ -16,7 +16,7 @@ internal static class ReportingEndpoints
 
         // M19 Report Studio slice 1 (ADR-073): code-defined datasets, whitelisted query, saved reports, CSV export.
         var studio = rpt.MapGroup("/studio");
-        studio.MapGet("/datasets", (HttpContext http, StudioService svc) => Envelope.Ok(http, svc.Datasets()));
+        studio.MapGet("/datasets", async (HttpContext http, StudioService svc) => Envelope.Ok(http, await svc.DatasetsAsync(http.RequestAborted)));
         studio.MapPost("/query", async (StudioQueryRequest body, HttpContext http, StudioService svc) =>
             Envelope.Ok(http, await svc.QueryAsync(body, http.RequestAborted)));
         studio.MapGet("/reports", async (HttpContext http, StudioService svc) => Envelope.Ok(http, await svc.ListAsync(http.RequestAborted)));

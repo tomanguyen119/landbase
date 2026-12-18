@@ -5,11 +5,14 @@ import { errorMessage } from '../../../platform/http/errorMessage';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions } from '../api';
 import {
-  barData, BUCKETS, buildExpression, calcKey, dimKey, downloadReport, expressionLabel, filterValue, MAX_LIMIT, measureKey, parseDim, pruneSort,
-  useCreateReport, useDatasets, useDeleteReport, useRunQuery, useSavedReports, useUpdateReport, type Agg, type Bucket, type CalcFormat, type Dataset,
-  type FilterOp, type ResultColumn, type SavedReport, type StudioQuery, type StudioResult,
+  BUCKETS, buildExpression, calcKey, dimKey, downloadReport, expressionLabel, filterValue, MAX_LIMIT, measureKey, parseDim, pruneSort,
+  resultLabel, useCreateReport, useDatasets, useDeleteReport, useRunQuery, useSavedReports, useUpdateReport, type Agg, type Bucket, type CalcFormat,
+  type Dataset, type DatasetColumn, type FilterOp, type ResultColumn, type SavedReport, type StudioQuery, type StudioResult,
 } from '../studio';
+import { useLabels } from '../dashboards/widgets';
+import { useCatalogue } from '../../../platform/catalogue/catalogue';
 import { ScheduleDialog } from './ReportScheduleDialog';
+import { StudioChart } from './StudioChart';
 
 const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
@@ -48,6 +51,7 @@ export function ReportStudioPage() {
     if (!query && list.length > 0) setQuery(emptyQuery(list[0]!.code));
   }, [list, query]);
   const ds: Dataset | undefined = list.find((d) => d.code === query?.dataset);
+  const chartLabel = useLabels();
   const projectName = useMemo(() => new Map((projects.data?.items ?? []).map((p) => [p.id, `${p.projectCode} – ${p.projectName}`])), [projects.data]);
 
   if (datasets.isPending) return <Loading />;
@@ -90,6 +94,8 @@ export function ReportStudioPage() {
   };
   const cell = (col: Pick<ResultColumn, 'key' | 'type'>, v: unknown) => {
     if (v === null || v === undefined) return '—';
+    const server = resultLabel(run.data, col.key, v);   // tenant catalogue / option labels / user names (ADR-084)
+    if (server !== undefined) return server;
     if (col.key === 'ProjectId' && typeof v === 'number') return projectName.get(v) ?? `#${v}`;
     if (typeof v === 'boolean') return v ? t('reportStudio.yes') : t('reportStudio.no');
     if (typeof v === 'number') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v)}${col.type === 'PERCENT' ? ' %' : ''}`;
@@ -113,7 +119,6 @@ export function ReportStudioPage() {
   const outputKeys = [...(query?.dimensions ?? []), ...(query?.measures ?? []).map(measureKey), ...(query?.calculated ?? []).map((_, i) => calcKey(i))];
   const valueKeys = outputKeys.filter((k) => !query?.dimensions.includes(k));
   const result = run.data;
-  const bars = result ? barData(result, (v) => cell(result.columns[0]!, v)) : null;
 
   return (
     <>
@@ -189,10 +194,8 @@ export function ReportStudioPage() {
                       <select aria-label={t('reportStudio.filterValue')} className={input} value={r.raw} onChange={(e) => upd({ raw: e.target.value })}>
                         <option value="" /><option value="true">{t('reportStudio.yes')}</option><option value="false">{t('reportStudio.no')}</option>
                       </select>
-                    ) : col.values && r.op === 'eq' ? (
-                      <select aria-label={t('reportStudio.filterValue')} className={input} value={r.raw} onChange={(e) => upd({ raw: e.target.value })}>
-                        <option value="" />{col.values.map((v) => <option key={v} value={v}>{v}</option>)}
-                      </select>
+                    ) : (col.values || col.catalogue) && r.op === 'eq' ? (
+                      <CodeSelect column={col} value={r.raw} onChange={(raw) => upd({ raw })} />
                     ) : col.key === 'ProjectId' && r.op === 'eq' ? (
                       <select aria-label={t('reportStudio.filterValue')} className={input} value={r.raw} onChange={(e) => upd({ raw: e.target.value })}>
                         <option value="" />{(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
@@ -302,21 +305,8 @@ export function ReportStudioPage() {
               <EmptyState>{t('reportStudio.noResult')}</EmptyState>
             ) : (
               <>
-                {result.pivot ? <PivotTable pivot={result.pivot} cell={cell} /> : <>
-                {bars && bars.length > 0 && (
-                  <div className="mb-4 flex flex-col gap-1" role="img" aria-label={t('reportStudio.chart')}>
-                    {bars.slice(0, 30).map((b, i) => (
-                      <div key={i} className="grid grid-cols-[minmax(6rem,12rem)_1fr_auto] items-center gap-2 text-xs" title={`${b.label}: ${b.value}`}>
-                        <span className="truncate text-ink-muted">{b.label}</span>
-                        <div className="h-3"><div className={`h-3 rounded-r ${b.value < 0 ? 'bg-danger' : 'bg-primary'}`}
-                          style={{ width: `${Math.max(b.share * 100, b.value === 0 ? 0 : 0.5)}%` }} /></div>
-                        <span className="tabular-nums">{new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(b.value)}</span>
-                      </div>
-                    ))}
-                    {bars.length > 30 && <p className="text-xs text-ink-muted">{t('reportStudio.chartFirst', { n: 30 })}</p>}
-                  </div>
-                )}
-                {result.rows.length === 0 ? <EmptyState>{t('reportStudio.empty')}</EmptyState> : (
+                {result.pivot ? <PivotTable pivot={result.pivot} cell={cell} /> : result.rows.length === 0 ? <EmptyState>{t('reportStudio.empty')}</EmptyState> : (
+                <StudioChart result={result} label={chartLabel} title={opened ? opened.name : t('reportStudio.result')} table={(
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead><tr className="text-left text-ink-muted">
@@ -331,8 +321,7 @@ export function ReportStudioPage() {
                       </tbody>
                     </table>
                   </div>
-                )}
-                </>}
+                )} />)}
                 <p className="mt-2 text-xs text-ink-muted">
                   {t('reportStudio.rowCount', { n: result.rowCount })}{result.truncated && ` · ${t('reportStudio.truncated', { n: result.limit })}`}
                 </p>
@@ -483,5 +472,19 @@ function PivotTable({ pivot, cell }: { pivot: NonNullable<StudioResult['pivot']>
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Value picker of a code column: SELECT option / tenant catalogue labels (the code is what the filter sends – ADR-084). */
+function CodeSelect({ column, value, onChange }: { column: DatasetColumn; value: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation();
+  const cat = useCatalogue(column.catalogue ?? '', !!column.catalogue);
+  const options: { code: string; label: string }[] = column.catalogue
+    ? (cat.data ?? []).map((i) => ({ code: i.code, label: i.isActive ? i.label : `${i.label} (${t('reportStudio.inactive')})` }))
+    : (column.values ?? []).map((v) => ({ code: v, label: column.valueLabels?.[v] ?? (v === '' ? t('reportStudio.emptyValue') : v) }));
+  return (
+    <select aria-label={t('reportStudio.filterValue')} className={input} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="" />{options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+    </select>
   );
 }

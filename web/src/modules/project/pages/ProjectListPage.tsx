@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
+import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjects } from '../api';
@@ -13,7 +15,8 @@ export function ProjectListPage() {
   const [search, setSearch] = useState('');
   const canCreate = useCan('prj.project.create');
   const [creating, setCreating] = useState(false);
-  const q = useProjects({ search: search.trim() || undefined });
+  const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
+  const q = useProjects({ search: search.trim() || undefined, ...filterParams(cf) });
 
   return (
     <>
@@ -38,6 +41,7 @@ export function ProjectListPage() {
           className="w-full max-w-sm rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm"
         />
       </div>
+      <CustomFieldFilterBar entityType="PROJECT" filters={cf} onChange={setCf} />
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (

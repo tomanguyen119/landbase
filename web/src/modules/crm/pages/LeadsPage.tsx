@@ -1,5 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
+import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
@@ -99,7 +101,8 @@ export function LeadsPage() {
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const q = useLeads({ status: status || undefined, search: search.trim() || undefined, page, pageSize: 50 });
+  const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
+  const q = useLeads({ status: status || undefined, search: search.trim() || undefined, page, pageSize: 50, ...filterParams(cf) });
   const sources = useCatalogue(CATALOGUES.leadSource);
   return (
     <>
@@ -120,6 +123,7 @@ export function LeadsPage() {
           {STATUSES.map((s) => <option key={s} value={s}>{t(`crm.status.${s}`)}</option>)}
         </select>
       </div>
+      <CustomFieldFilterBar entityType="LEAD" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
         <EmptyState>{t('crm.lead.empty')}</EmptyState>
       ) : (

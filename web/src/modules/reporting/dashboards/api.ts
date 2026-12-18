@@ -10,7 +10,7 @@ export type WidgetType = 'KPI' | 'BAR' | 'LINE' | 'PIE' | 'TABLE';
 export const WIDGET_TYPES: WidgetType[] = ['KPI', 'BAR', 'LINE', 'PIE', 'TABLE'];
 export type DashFilterKind = 'DATE' | 'PROJECT' | 'LEGAL_ENTITY';
 export type Visual = { x: string | null; series: string | null; measures: string[]; orientation: 'VERTICAL' | 'HORIZONTAL'; stacked: boolean;
-  area: boolean; donut: boolean; goodWhen: 'UP' | 'DOWN'; dateColumn: string | null };
+  area: boolean; donut: boolean; goodWhen: 'UP' | 'DOWN'; dateColumn: string | null; comparePrevious?: boolean };
 export type Widget = { id: number; title: string; type: WidgetType; savedReportId: number | null; savedReportName: string | null;
   dataset: string | null; datasetName: string | null; definition: Definition | null; visual: Visual | null; x: number; y: number; w: number; h: number;
   accessible: boolean; filters: DashFilterKind[] };
@@ -18,7 +18,11 @@ export type DashboardSummary = { id: number; name: string; description: string |
   ownerName: string | null; isOwner: boolean; isHome: boolean; widgetCount: number; templateCode: string | null; createdAt: string; updatedAt: string | null };
 export type DashboardDetail = Omit<DashboardSummary, 'widgetCount'> & { sourceDashboardId: number | null; rowVersion: string; widgets: Widget[] };
 export type DashboardTemplate = { code: string; name: string; description: string; widgetCount: number; availableWidgetCount: number; datasets: string[] };
-export type WidgetData = { result: StudioResult; visual: Visual; appliedFilters: DashFilterKind[]; ignoredFilters: DashFilterKind[] };
+/** KPI vs the previous period of the same length (ADR-084), computed on the server with the viewer's scope; only with a from–to date range. */
+export type Comparison = { status: 'OK' | 'NO_DATE_RANGE' | 'NOT_APPLICABLE'; from: string | null; to: string | null; previousFrom: string | null;
+  previousTo: string | null; current: number | null; previous: number | null; changePercent: number | null };
+export type WidgetData = { result: StudioResult; visual: Visual; appliedFilters: DashFilterKind[]; ignoredFilters: DashFilterKind[];
+  comparison?: Comparison | null };
 export type DashFilter = { from?: string; to?: string; projectId?: number; legalEntityId?: number };
 
 /** A widget as sent to the server: a saved report OR an inline studio query, a visual config, a grid position. */

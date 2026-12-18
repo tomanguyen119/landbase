@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, ErrorState, Loading } from '../design-system';
 import { formatNumber, formatVnd } from '../platform/format';
 import { isHttpError } from '../platform/http/errors';
+import { UserPicker } from './UserPicker';
 import {
   changedValues, groupFields, toDraft, useCustomFieldValues, useSaveCustomFieldValues, validateDraft,
   type CustomFieldEntityType, type CustomFieldItem, type DraftValue,
@@ -173,7 +174,10 @@ function FieldInput({ f, value, error, onChange }: { f: CustomFieldItem; value: 
       break;
     }
     case 'USER':
-      input = <input {...common} className={inputCls} inputMode="numeric" placeholder={t('customFields.userIdHint')} value={text} onChange={(e) => onChange(e.target.value)} />;
+      input = (
+        <UserPicker id={id} className={inputCls} label={f.label} value={text && Number.isInteger(Number(text)) ? Number(text) : null}
+          currentName={String(f.value ?? '') === text ? f.displayValue : null} onChange={(u) => onChange(u === null ? '' : String(u))} />
+      );
       break;
     default:
       input = <input {...common} className={inputCls} maxLength={f.maxLength ?? undefined} value={text} onChange={(e) => onChange(e.target.value)} />;

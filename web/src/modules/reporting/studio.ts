@@ -17,8 +17,10 @@ export const BUCKETS: Bucket[] = ['day', 'week', 'month', 'quarter', 'year'];
 export type CalcFormat = 'NUMBER' | 'MONEY' | 'PERCENT';
 export type Calculated = { label: string; expression: string; format: CalcFormat };
 export type TopN = { key: string; n: number; dir: 'asc' | 'desc' };
+/** catalogue: tenant catalogue type of the codes (labels via the catalogue API); customEntity: a custom field of that entity type (ADR-084);
+ * valueLabels: labels of a SELECT custom field's codes; userRef: values are internal user ids. */
 export type DatasetColumn = { key: string; label: string; type: ColumnType; dimension: boolean; aggregations: Agg[]; filterOps: FilterOp[];
-  values: string[] | null };
+  values: string[] | null; catalogue?: string | null; customEntity?: string | null; valueLabels?: Record<string, string> | null; userRef?: boolean };
 export type Dataset = { code: string; name: string; description: string; permission: string; columns: DatasetColumn[] };
 export type Measure = { column: string; agg: Agg };
 export type Filter = { column: string; op: FilterOp; value: unknown };
@@ -30,8 +32,15 @@ type Cell = string | number | boolean | null;
 export type PivotRow = { keys: Cell[]; cells: Cell[][]; total: Cell[] };
 export type Pivot = { rowDimensions: ResultColumn[]; columnDimension: ResultColumn; columnValues: Cell[]; measures: ResultColumn[]; rows: PivotRow[];
   columnTotals: Cell[][]; grandTotal: Cell[] };
+/** labels: per dimension key, display labels of the codes / ids in the rows (tenant catalogue, SELECT options, user names – ADR-084). */
 export type StudioResult = { dataset: string; columns: ResultColumn[]; rows: Cell[][]; rowCount: number; truncated: boolean; limit: number;
-  pivot?: Pivot | null };
+  pivot?: Pivot | null; labels?: Record<string, Record<string, string>> | null };
+
+/** The server's label of a dimension value, if any (codes stay in the rows so filters keep working). */
+export function resultLabel(result: Pick<StudioResult, 'labels'> | undefined, key: string, v: unknown): string | undefined {
+  if (v === null || v === undefined) return undefined;
+  return result?.labels?.[key]?.[String(v)];
+}
 export type Definition = Omit<StudioQuery, 'dataset'>;
 export type SavedReport = { id: number; name: string; description: string | null; dataset: string; datasetName: string; definition: Definition;
   visibility: 'PRIVATE' | 'SHARED'; ownerUserId: number; ownerName: string | null; isOwner: boolean; createdAt: string; updatedAt: string | null;

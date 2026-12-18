@@ -20,7 +20,7 @@ public sealed record LeadDuplicateRequest(long? DuplicateOfLeadId, string? RowVe
 public sealed record LeadConvertRequest(long? CustomerId, CreateCustomerRequest? Customer, bool? CreateOpportunity, decimal? ExpectedValue,
     DateOnly? ExpectedCloseDate, string? RowVersion);
 public sealed record LeadListQuery(long? ProjectId, string? Status, string? SourceChannel, long? AssignedUserId, string? Search, string? Phone,
-    int Page = 1, int PageSize = 50, long? CampaignId = null);
+    int Page = 1, int PageSize = 50, long? CampaignId = null, IReadOnlyList<CustomFieldFilter>? CustomFields = null);
 public sealed record ActivityRequest(long? LeadId, long? CustomerId, long? OpportunityId, string? ActivityType, string? Subject, string? Content,
     DateTime? DueAt, bool? Done, string? OutcomeCode);
 
@@ -49,7 +49,7 @@ public sealed record DuplicateCandidateDto(long Id, string EntityType, long Left
 /// </summary>
 public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IProjectAccess access,
     IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock, IMarketingDirectory marketing,
-    ICatalogue catalogue)
+    ICatalogue catalogue, ICustomFieldQuery customFields)
     : RepositoryBase(db)
 {
     public const string Entity = "crm.Lead";
@@ -84,11 +84,14 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
             projectId = q.ProjectId, status = q.Status?.Trim().ToUpperInvariant() is { Length: > 0 } s ? s : null,
             source = Input.OptionalCode(q.SourceChannel, "sourceChannel"), campaignId = q.CampaignId, assigned = q.AssignedUserId, search = Like(q.Search), phoneHash,
             all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), now = clock.UtcNow, skip = (page - 1) * size, size,
+            // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
+            cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Lead, cf, ct) : null,
         };
         const string where = """
             FROM crm.Lead l
             WHERE l.IsDeleted = 0 AND (l.ProjectId IS NULL OR @all = 1 OR l.ProjectId IN @projectIds)
               AND (@projectId IS NULL OR l.ProjectId = @projectId) AND (@status IS NULL OR l.Status = @status)
+              AND (@cfIds IS NULL OR l.Id IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@cfIds)))
               AND (@source IS NULL OR l.SourceChannel = @source) AND (@campaignId IS NULL OR l.CampaignId = @campaignId) AND (@assigned IS NULL OR l.AssignedUserId = @assigned)
               AND (@search IS NULL OR l.FullName LIKE @search OR l.LeadCode LIKE @search) AND (@phoneHash IS NULL OR l.PhoneHash = @phoneHash)
             """;

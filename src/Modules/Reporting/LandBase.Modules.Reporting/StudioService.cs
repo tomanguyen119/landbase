@@ -13,10 +13,13 @@ using Microsoft.Data.SqlClient;
 namespace LandBase.Modules.Reporting;
 
 public sealed record StudioDatasetColumnDto(string Key, string Label, string Type, bool Dimension, IReadOnlyList<string> Aggregations,
-    IReadOnlyList<string> FilterOps, IReadOnlyList<string>? Values);
+    IReadOnlyList<string> FilterOps, IReadOnlyList<string>? Values, string? Catalogue = null, string? CustomEntity = null,
+    IReadOnlyDictionary<string, string>? ValueLabels = null, bool UserRef = false);
 public sealed record StudioDatasetDto(string Code, string Name, string Description, string Permission, IReadOnlyList<StudioDatasetColumnDto> Columns);
+/// <param name="Labels">Per dimension key: display labels of the codes / ids in the result (tenant catalogue labels, SELECT option labels, user
+/// names – ADR-084). Rows keep the codes, so filters and drill-downs still use them.</param>
 public sealed record StudioResultDto(string Dataset, IReadOnlyList<StudioResultColumnDto> Columns, IReadOnlyList<object?[]> Rows, int RowCount,
-    bool Truncated, int Limit, StudioPivotDto? Pivot = null);
+    bool Truncated, int Limit, StudioPivotDto? Pivot = null, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? Labels = null);
 
 /// <summary>One row of a pivot (ADR-078): the row-dimension values, per column value the measures (in order), and the row total per measure.</summary>
 public sealed record StudioPivotRowDto(IReadOnlyList<object?> Keys, IReadOnlyList<IReadOnlyList<object?>> Cells, IReadOnlyList<object?> Total);
@@ -41,28 +44,93 @@ public sealed record ExportFile(string FileName, string ContentType, byte[] Cont
 /// are visible to everyone holding the dataset permission, and always run with the viewer's own scope. Read-only on business data.
 /// </summary>
 public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IUserDirectory users,
-    IAuditLog audit) : RepositoryBase(db)
+    IAuditLog audit, ICatalogue catalogue) : RepositoryBase(db)
 {
     public const string Entity = "rpt.SavedReport";
     private static readonly string[] Visibilities = ["PRIVATE", "SHARED"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public IReadOnlyList<StudioDatasetDto> Datasets()
+    public async Task<IReadOnlyList<StudioDatasetDto>> DatasetsAsync(CancellationToken ct = default)
     {
         permissions.Ensure(ReportingPermissions.ReportView);
-        return StudioCatalogue.Datasets.Where(d => permissions.Has(d.Permission))
-            .Select(d => new StudioDatasetDto(d.Code, d.Name, d.Description, d.Permission, d.Columns
-                .Select(c => new StudioDatasetColumnDto(c.Key, c.Label, c.Type, c.Dimension, c.Aggregations, StudioType.FilterOps(c.Type), c.Values))
-                .ToList()))
-            .ToList();
+        var list = new List<StudioDatasetDto>();
+        foreach (var d in StudioCatalogue.Datasets.Where(d => permissions.Has(d.Permission)))
+        {
+            var ds = await WithCustomFieldsAsync(d, ct);
+            list.Add(new StudioDatasetDto(ds.Code, ds.Name, ds.Description, ds.Permission, ds.Columns
+                .Select(c => new StudioDatasetColumnDto(c.Key, c.Label, c.Type, c.Dimension, c.Aggregations, StudioType.FilterOps(c.Type), c.Values,
+                    c.Catalogue, c.CustomEntity, c.ValueLabels, c.UserRef))
+                .ToList()));
+        }
+        return list;
     }
 
     public async Task<StudioResultDto> QueryAsync(StudioQueryRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(ReportingPermissions.ReportView);
-        var ds = StudioCompiler.Dataset(r.Dataset);
+        var ds = await ResolveDatasetAsync(r.Dataset, ct);
         permissions.Ensure(ds.Permission);
         return await RunAsync(StudioCompiler.Compile(ds, r), ct);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ custom fields (ADR-084)
+
+    private IReadOnlyList<StudioCustomFields.Field>? _fields;
+
+    /// <summary>
+    /// The catalogue dataset plus the tenant's reportable custom fields as columns. Unknown dataset ⇒ 400. Row-entity fields need nothing more
+    /// than the dataset permission (it is the entity's view permission); project fields need prj.project.view and are limited to its scope.
+    /// </summary>
+    internal async Task<StudioDataset> ResolveDatasetAsync(string? code, CancellationToken ct = default) =>
+        await WithCustomFieldsAsync(StudioCompiler.Dataset(code), ct);
+
+    private async Task<StudioDataset> WithCustomFieldsAsync(StudioDataset ds, CancellationToken ct)
+    {
+        _fields ??= await LoadFieldsAsync();
+        var extra = StudioCustomFields.Columns(ds, _fields, permissions.Has(ProjectPermissions.View));
+        return extra.Count == 0 ? ds : ds with { Columns = [.. ds.Columns, .. extra] };
+    }
+
+    private async Task<IReadOnlyList<StudioCustomFields.Field>> LoadFieldsAsync()
+    {
+        var defs = (await QueryAsync<(long Id, string EntityType, string FieldCode, string Label, string DataType)>("""
+            SELECT Id, EntityType, FieldCode, Label, DataType FROM rpt.vw_CustomFieldDefinition
+            ORDER BY EntityType, DisplayOrder, FieldCode;
+            """)).ToList();
+        if (defs.Count == 0) return [];
+        var options = (await QueryAsync<(long FieldId, string OptionCode, string Label)>("""
+            SELECT FieldId, OptionCode, Label FROM rpt.vw_CustomFieldOption ORDER BY FieldId, DisplayOrder, OptionCode;
+            """)).GroupBy(o => o.FieldId).ToDictionary(g => g.Key, g => (IReadOnlyDictionary<string, string>)g.ToDictionary(o => o.OptionCode, o => o.Label));
+        return defs.Select(d => new StudioCustomFields.Field(d.Id, d.EntityType, d.FieldCode, d.Label, d.DataType,
+            options.GetValueOrDefault(d.Id) ?? new Dictionary<string, string>())).ToList();
+    }
+
+    /// <summary>Display labels of the codes / ids found in the result's dimensions (catalogue items, SELECT options, user names).</summary>
+    private async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?> LabelsAsync(StudioCompiler.Plan plan,
+        IReadOnlyList<object?[]> rows, CancellationToken ct)
+    {
+        var labels = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        for (var i = 0; i < plan.DimensionColumns.Count; i++)
+        {
+            var col = plan.DimensionColumns[i];
+            var key = plan.Columns[i].Key;
+            if (key != col.Key) continue;   // bucketed date: no labels
+            var present = rows.Select(r => r[i] is { } v ? Convert.ToString(v, CultureInfo.InvariantCulture) : null).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            if (present.Count == 0) continue;
+            IReadOnlyDictionary<string, string>? source = null;
+            if (col.Catalogue is { } type)
+                source = (await catalogue.ItemsAsync(type, includeInactive: true, ct)).GroupBy(x => x.Code).ToDictionary(g => g.Key, g => g.First().Label);
+            else if (col.ValueLabels is { } options) source = options;
+            else if (col.UserRef)
+            {
+                var ids = present.Select(x => long.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(x => x > 0).ToList();
+                source = (await users.GetUsersAsync(ids, ct)).ToDictionary(u => u.Id.ToString(CultureInfo.InvariantCulture), u => u.FullName);
+            }
+            if (source is null) continue;
+            var map = present.Where(source.ContainsKey).ToDictionary(x => x, x => source[x], StringComparer.Ordinal);
+            if (map.Count > 0) labels[key] = map;
+        }
+        return labels.Count == 0 ? null : labels;
     }
 
     private async Task<StudioResultDto> RunAsync(StudioCompiler.Plan plan, CancellationToken ct)
@@ -73,6 +141,12 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
         p.Add("top", StudioCompiler.RowsToRead(plan));
         p.Add("scopeAll", scope.All);
         p.Add("scopeIds", scope.ProjectIds.DefaultIfEmpty(-1).ToArray());
+        if (plan.UsesProjectFields)
+        {
+            var projectScope = await access.ForPermissionAsync(ProjectPermissions.View, ct);
+            p.Add("cfpAll", projectScope.All);
+            p.Add("cfpIds", projectScope.ProjectIds.DefaultIfEmpty(-1).ToArray());
+        }
         var rows = new List<object?[]>();
         var width = plan.Columns.Count;
         var flags = new List<(int Gr, int Gc)>();
@@ -100,9 +174,10 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
         }
         var truncated = !plan.IsTopN && rows.Count > plan.Definition.Limit;
         if (truncated) { rows.RemoveAt(rows.Count - 1); if (flags.Count > 0) flags.RemoveAt(flags.Count - 1); }
-        if (plan.Pivot is null) return new StudioResultDto(plan.Dataset.Code, plan.Columns, rows, rows.Count, truncated, plan.Definition.Limit);
+        var labels = await LabelsAsync(plan, rows, ct);
+        if (plan.Pivot is null) return new StudioResultDto(plan.Dataset.Code, plan.Columns, rows, rows.Count, truncated, plan.Definition.Limit, Labels: labels);
         var (pivot, cells) = BuildPivot(plan, rows, flags);
-        return new StudioResultDto(plan.Dataset.Code, plan.Columns, cells, cells.Count, truncated, plan.Definition.Limit, pivot);
+        return new StudioResultDto(plan.Dataset.Code, plan.Columns, cells, cells.Count, truncated, plan.Definition.Limit, pivot, labels);
     }
 
     /// <summary>Arranges the GROUPING SETS rows: cells (row × column), row totals, column totals and the grand total.</summary>
@@ -158,11 +233,17 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
     /// </summary>
     internal static (IReadOnlyList<StudioResultColumnDto> Headers, IReadOnlyList<object?[]> Rows) Tabulate(StudioResultDto result)
     {
-        if (result.Pivot is not { } pv) return (result.Columns, result.Rows);
+        // Codes become the tenant's labels in files (ADR-084); the code stays when no label is known.
+        object? L(string key, object? v) =>
+            v is not null && result.Labels?.GetValueOrDefault(key) is { } map && map.TryGetValue(Convert.ToString(v, CultureInfo.InvariantCulture)!, out var label)
+                ? label : v;
+        if (result.Pivot is not { } pv)
+            return (result.Columns, result.Labels is null ? result.Rows
+                : result.Rows.Select(r => r.Select((v, i) => i < result.Columns.Count ? L(result.Columns[i].Key, v) : v).ToArray()).ToList());
         var headers = new List<StudioResultColumnDto>();
         var rowDims = pv.RowDimensions.Count > 0 ? pv.RowDimensions : [new StudioResultColumnDto("_", "", StudioType.Text, "DIMENSION")];
         headers.AddRange(rowDims);
-        string Text(object? v) => v is null ? "(trống)" : Convert.ToString(v, CultureInfo.InvariantCulture) ?? "";
+        string Text(object? v) => L(pv.ColumnDimension.Key, v) is not { } x ? "(trống)" : Convert.ToString(x, CultureInfo.InvariantCulture) ?? "";
         foreach (var cv in pv.ColumnValues)
             foreach (var m in pv.Measures)
                 headers.Add(m with { Key = $"{pv.ColumnDimension.Key}={Text(cv)}|{m.Key}", Label = pv.Measures.Count == 1 ? Text(cv) : $"{Text(cv)} – {m.Label}" });
@@ -170,7 +251,7 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
             headers.Add(m with { Key = $"total|{m.Key}", Label = pv.Measures.Count == 1 ? "Tổng" : $"Tổng – {m.Label}" });
         var rows = new List<object?[]>();
         foreach (var r in pv.Rows)
-            rows.Add([.. pv.RowDimensions.Count > 0 ? r.Keys : ["Tất cả"], .. r.Cells.SelectMany(c => c), .. r.Total]);
+            rows.Add([.. pv.RowDimensions.Count > 0 ? r.Keys.Select((k, i) => L(pv.RowDimensions[i].Key, k)) : ["Tất cả"], .. r.Cells.SelectMany(c => c), .. r.Total]);
         if (pv.RowDimensions.Count > 0)
             rows.Add([.. Enumerable.Range(0, rowDims.Count).Select(i => i == 0 ? (object?)"Tổng cộng" : null), .. pv.ColumnTotals.SelectMany(c => c), .. pv.GrandTotal]);
         return (headers, rows);
@@ -199,7 +280,7 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
     public async Task<SavedReportDto> CreateAsync(SavedReportRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(ReportingPermissions.ReportManage);
-        var v = Validate(r);
+        var v = await ValidateAsync(r, ct);
         var id = await Db.InTransactionAsync(async () =>
         {
             long newId;
@@ -226,7 +307,7 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
         permissions.Ensure(ReportingPermissions.ReportManage);
         var rv = Input.RowVersion(r.RowVersion);
         var row = await LoadOwnAsync(id);
-        var v = Validate(r);
+        var v = await ValidateAsync(r, ct);
         await Db.InTransactionAsync(async () =>
         {
             try
@@ -290,7 +371,7 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
     /// <summary>The saved report as a file for the current user (no audit, no permission check – the callers do both).</summary>
     internal async Task<ExportFile> RenderAsync(Row row, string format, CancellationToken ct)
     {
-        var ds = StudioCompiler.Dataset(row.DatasetCode);
+        var ds = await ResolveDatasetAsync(row.DatasetCode, ct);
         var result = await RunAsync(StudioCompiler.Compile(ds, ToRequest(ds.Code, Definition(row))), ct);
         return format == "XLSX"
             ? new ExportFile($"{FileSafe(row.ReportName)}.xlsx", StudioXlsx.ContentType, StudioXlsx.Write(row.ReportName, result), result.RowCount, result.Truncated)
@@ -334,13 +415,13 @@ public sealed class StudioService(IDbSession db, ICurrentUser me, IPermissionChe
 
     private sealed record Valid(string Name, string? Description, string Dataset, string Json, string Visibility);
 
-    private Valid Validate(SavedReportRequest r)
+    private async Task<Valid> ValidateAsync(SavedReportRequest r, CancellationToken ct)
     {
         var name = Input.Text(r.Name, "name", 200);
         var description = Input.Optional(r.Description, "description", 1000);
         var visibility = Input.OneOf(r.Visibility ?? "PRIVATE", "visibility", Visibilities);
         if (r.Query is null) throw ValidationException.For("query", "Thiếu định nghĩa báo cáo.");
-        var ds = StudioCompiler.Dataset(r.Query.Dataset);
+        var ds = await ResolveDatasetAsync(r.Query.Dataset, ct);
         permissions.Ensure(ds.Permission);
         var plan = StudioCompiler.Compile(ds, r.Query);
         return new Valid(name, description, ds.Code, JsonSerializer.Serialize(plan.Definition, Json), visibility);

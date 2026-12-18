@@ -1,7 +1,7 @@
 import type { CategoryData, ChartSeries, Slice, TableColumn, Unit } from '../../../design-system/charts';
 import { formatCategory, MAX_SERIES } from '../../../design-system/charts';
 import type { ResultColumn, StudioResult } from '../studio';
-import type { Visual } from './api';
+import type { Comparison, Visual } from './api';
 
 /** Turns a raw cell into a display label (project names, Vietnamese labels of status codes…). */
 export type LabelFn = (column: ResultColumn, value: unknown) => string;
@@ -79,6 +79,25 @@ export function toSlices(result: StudioResult, visual: Visual, label: LabelFn): 
 }
 
 export type Kpi = { value: number | null; previous: number | null; trend?: (number | null)[]; unit: Unit; periodLabel?: string; previousLabel?: string };
+
+const ddmm = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+
+/**
+ * KPI with the server's previous-period comparison (ADR-084) when it was computed (status OK): the value of the range vs the same query on the
+ * range of the same length just before. Otherwise the KPI as {@link toKpi} reads it from the rows.
+ */
+export function toKpiWithComparison(result: StudioResult, visual: Visual, comparison: Comparison | null | undefined): Kpi {
+  const k = toKpi(result, visual);
+  if (!comparison || comparison.status !== 'OK') return k;
+  return { ...k, previous: comparison.previous,
+    previousLabel: comparison.previousFrom && comparison.previousTo ? `${ddmm(comparison.previousFrom)}–${ddmm(comparison.previousTo)}` : undefined };
+}
+
+/** Wraps a label function so that the server's labels for the result (catalogue items, SELECT options, user names) win (ADR-084). */
+export function withResultLabels(label: LabelFn, result: Pick<StudioResult, 'labels'>): LabelFn {
+  if (!result.labels) return label;
+  return (c, v) => (v !== null && v !== undefined ? result.labels?.[c.key]?.[String(v)] : undefined) ?? label(c, v);
+}
 
 /** KPI: without a dimension the single value; with a time dimension the latest period vs the one before, and up to 12 periods of trend. */
 export function toKpi(result: StudioResult, visual: Visual): Kpi {

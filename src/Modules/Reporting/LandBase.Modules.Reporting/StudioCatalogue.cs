@@ -49,6 +49,24 @@ internal sealed record StudioColumn(string Key, string Label, string Type, strin
 {
     /// <summary>DATE dimensions can be bucketed by day / week / month / quarter / year.</summary>
     public bool Bucketable => Dimension && Type == StudioType.Date;
+
+    /// <summary>The column holds a code of this tenant catalogue (ADR-082): results carry the tenant's labels, filters keep the codes (ADR-084).</summary>
+    public string? Catalogue { get; init; }
+
+    /// <summary>Custom-field column (ADR-084): the entity type it belongs to (PROPERTY, CONTRACT, LEAD, PROJECT…), else null.</summary>
+    public string? CustomEntity { get; init; }
+
+    /// <summary>A constant LEFT JOIN the column needs (custom-field values); built from catalogue / definition ids only, never from the request.</summary>
+    public string? Join { get; init; }
+
+    /// <summary>Labels of the codes of a SELECT custom field (code → label, inactive options included).</summary>
+    public IReadOnlyDictionary<string, string>? ValueLabels { get; init; }
+
+    /// <summary>Values are internal user ids (USER custom field): results carry the users' names.</summary>
+    public bool UserRef { get; init; }
+
+    /// <summary>The join is limited to the projects of prj.project.view (project custom fields): parameters @cfpAll / @cfpIds.</summary>
+    public bool ProjectScoped { get; init; }
 }
 
 /// <summary>
@@ -97,6 +115,8 @@ internal static class StudioCatalogue
         "HANDED_OVER", "CERTIFIED", "COMPLETED", "EXPIRED", "RELEASED", "CANCELLED", "TERMINATED", "SWAPPED_OUT"];
     private static readonly string[] Component = ["DEPOSIT", "PRINCIPAL", "MAINTENANCE_FEE", "CERTIFICATE_FEE", "LATE_INTEREST", "OTHER"];
     private static readonly string[] LeadStatus = ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"];
+    /// <summary>Tenant catalogue types (ADR-082) whose codes appear in dataset columns.</summary>
+    private const string LeadSource = "CRM_LEAD_SOURCE", TicketCategory = "CS_TICKET_CATEGORY";
     private static readonly string[] TicketChannel = ["HOTLINE", "EMAIL", "ZALO", "WALK_IN", "PORTAL", "STAFF", "OTHER"];
 
     public static readonly StudioDataset[] Datasets =
@@ -160,7 +180,7 @@ internal static class StudioCatalogue
             "crm.lead.view", "vw_Lead",
         [
             Project, LegalEntity,
-            Dim("SourceChannel", "Nguồn", StudioType.Text),   // tenant catalogue CRM_LEAD_SOURCE (ADR-082): codes are open
+            Dim("SourceChannel", "Nguồn", StudioType.Text) with { Catalogue = LeadSource },   // tenant catalogue (ADR-082): codes are open
             Dim("Status", "Trạng thái", StudioType.Text, values: LeadStatus),
             Dim("AgencyPartnerId", "Đại lý", StudioType.Id),
             Dim("CreatedDate", "Ngày tạo", StudioType.Date), MonthOf("CreatedMonth", "Tháng tạo", "CreatedDate"),
@@ -174,6 +194,7 @@ internal static class StudioCatalogue
             Project, LegalEntity,
             Dim("Category", "Loại yêu cầu", StudioType.Text,
                 values: ["INQUIRY", "PAYMENT", "CONTRACT", "DOCUMENT", "HANDOVER", "WARRANTY", "COMPLAINT", "MAINTENANCE", "OTHER"]),
+            Dim("SubCategoryCode", "Phân loại chi tiết", StudioType.Text) with { Catalogue = TicketCategory },
             Dim("Priority", "Mức ưu tiên", StudioType.Text, values: ["LOW", "NORMAL", "HIGH", "URGENT"]),
             Dim("Channel", "Kênh tiếp nhận", StudioType.Text, values: TicketChannel),
             Dim("Status", "Trạng thái", StudioType.Text, values: ["NEW", "ASSIGNED", "IN_PROGRESS", "WAITING_CUSTOMER", "RESOLVED", "CLOSED", "CANCELLED"]),
@@ -235,7 +256,7 @@ internal static class StudioCatalogue
             "mkt.campaign.view", "vw_CampaignFunnel",
         [
             Project, LegalEntity, Dim("CampaignId", "Chiến dịch (mã)", StudioType.Id), Dim("CampaignName", "Chiến dịch", StudioType.Text),
-            Dim("Channel", "Kênh", StudioType.Text),   // tenant catalogue CRM_LEAD_SOURCE (ADR-082)
+            Dim("Channel", "Kênh", StudioType.Text) with { Catalogue = LeadSource },   // tenant catalogue (ADR-082)
             Dim("CampaignStatus", "Trạng thái chiến dịch", StudioType.Text, values: ["DRAFT", "ACTIVE", "PAUSED", "ENDED", "CANCELLED"]),
             Dim("RowType", "Loại dòng", StudioType.Text, values: ["LEAD", "COST"]),
             Dim("LeadStatus", "Trạng thái lead", StudioType.Text, values: LeadStatus),
@@ -266,6 +287,23 @@ internal static class StudioCatalogue
             Measure("DiscountAmount", "Chiết khấu"), Measure("BenefitAmount", "Giá trị ưu đãi ngoài giá"),
             Flag("ConfirmedCount", "Đã xác nhận (1/0)"), Flag("CountsInQuota", "Đang tính vào suất (1/0)"),
             Rows("Số dòng"),
+        ]),
+
+        // ------------------------------------------------------------------ ADR-084
+        new("COMMISSION_LINES", "Dòng hoa hồng đại lý", "Mỗi dòng nguồn là một dòng hoa hồng (ADR-076): đại lý, dự án, căn, giai đoạn, trạng thái, số tiền chưa gồm VAT, ngày đủ điều kiện, kỳ thưởng, bảng kê; dòng thưởng / điều chỉnh tay chưa gắn dự án chỉ người được xem mọi dự án thấy. Không tính thuế, không ghi sổ",
+            "agy.commission.view", "vw_CommissionLine",
+        [
+            Project, LegalEntity, Dim("PartnerId", "Đại lý (mã)", StudioType.Id), Dim("PartnerName", "Đại lý", StudioType.Text),
+            Dim("PropertyId", "Căn (mã)", StudioType.Id), Dim("PropertyCode", "Căn", StudioType.Text),
+            Dim("TransactionNo", "Số giao dịch", StudioType.Text),
+            Dim("LineType", "Loại dòng", StudioType.Text, values: ["STAGE", "ADJUSTMENT", "BONUS", "CLAWBACK", "MANUAL"]),
+            Dim("StageKey", "Giai đoạn (DEPOSIT_PAID, CONTRACT_SIGNED, PAID_PCT_x, HANDOVER_COMPLETED)", StudioType.Text),
+            Dim("Status", "Trạng thái", StudioType.Text, values: ["PENDING", "EARNED", "IN_STATEMENT", "PAID", "REVERSED"]),
+            Dim("PeriodKey", "Kỳ thưởng / bậc", StudioType.Text),
+            Dim("EarnedDate", "Ngày đủ điều kiện", StudioType.Date), MonthOf("EarnedMonth", "Tháng đủ điều kiện", "EarnedDate"),
+            Dim("StatementNo", "Bảng kê", StudioType.Text),
+            Measure("Amount", "Hoa hồng (chưa VAT)"), Measure("BaseAmount", "Cơ sở tính"),
+            Rows("Số dòng hoa hồng"),
         ]),
     ];
 

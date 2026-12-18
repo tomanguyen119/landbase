@@ -47,6 +47,12 @@ internal static partial class StudioCompiler
         string Where, string GroupBy, string OrderBy, Dictionary<string, object?> Parameters, PivotPlan? Pivot = null, bool IsTopN = false)
     {
         public int DimensionCount => Definition.Dimensions.Count;
+        /// <summary>Constant LEFT JOINs of the custom-field columns used anywhere in the query (ADR-084), in a stable order.</summary>
+        public string Joins { get; init; } = "";
+        /// <summary>A project custom field is used: the statement expects @cfpAll / @cfpIds (prj.project.view scope).</summary>
+        public bool UsesProjectFields { get; init; }
+        /// <summary>The catalogue column behind each dimension (same order as the dimensions), for labels.</summary>
+        public IReadOnlyList<StudioColumn> DimensionColumns { get; init; } = [];
     }
 
     public static StudioDataset Dataset(string? code) =>
@@ -128,6 +134,7 @@ internal static partial class StudioCompiler
         // ------------------------------------------------------------------ filters
         var where = new StringBuilder();
         var filters = new List<StudioFilter>();
+        var filterColumns = new List<StudioColumn>();
         if ((r.Filters?.Count ?? 0) > MaxFilters) throw ValidationException.For("filters", $"Tối đa {MaxFilters} điều kiện lọc.");
         foreach (var (f, i) in (r.Filters ?? []).Select((f, i) => (f, i)))
         {
@@ -169,6 +176,7 @@ internal static partial class StudioCompiler
                     break;
             }
             filters.Add(new StudioFilter(c.Key, op, value.Clone()));
+            filterColumns.Add(c);
         }
 
         // ------------------------------------------------------------------ select list
@@ -267,7 +275,14 @@ internal static partial class StudioCompiler
         var definition = new StudioDefinition(dims.Select(d => d.Key).ToList(), measures.Select(m => new StudioMeasure(m.Column.Key, m.Agg)).ToList(),
             filters, sorts, limit, calcs.Count == 0 ? null : calcs.Select(c => c.Def).ToList(), top, pivotDef);
         var orderBy = order.Count > 0 ? "ORDER BY " + string.Join(", ", order) : "";
-        return new Plan(ds, definition, columns, string.Join(", ", select), where.ToString(), groupBy, orderBy, p, pivot, top is not null);
+        var used = dims.Select(d => d.Column).Concat(measures.Select(m => m.Column)).Concat(filterColumns).Where(c => c.Join is not null)
+            .DistinctBy(c => c.Key).OrderBy(c => c.Key, StringComparer.Ordinal).ToList();
+        return new Plan(ds, definition, columns, string.Join(", ", select), where.ToString(), groupBy, orderBy, p, pivot, top is not null)
+        {
+            Joins = string.Concat(used.Select(c => "\n" + c.Join)),
+            UsesProjectFields = used.Any(c => c.ProjectScoped),
+            DimensionColumns = dims.Select(d => d.Column).ToList(),
+        };
     }
 
     /// <summary>Rows to read: the limit (or N of a top-N) plus one to tell whether more exist.</summary>
@@ -276,7 +291,7 @@ internal static partial class StudioCompiler
     /// <summary>The whole statement; the caller's scope arrives as @scopeAll / @scopeIds (dashboard rule: ProjectId in the permission's projects).</summary>
     public static string Sql(Plan plan) => $"""
         SELECT TOP (@top) {plan.Select}
-        FROM rpt.{plan.Dataset.View} v
+        FROM rpt.{plan.Dataset.View} v{plan.Joins}
         WHERE (@scopeAll = 1 OR v.ProjectId IN @scopeIds){plan.Where}
         {plan.GroupBy}
         {plan.OrderBy};

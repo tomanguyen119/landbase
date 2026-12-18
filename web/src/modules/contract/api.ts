@@ -57,7 +57,8 @@ export function useTemplates(params: { contractKind?: string; status?: string; p
   return useQuery({ queryKey: ['ctr', 'templates', le, params], queryFn: ({ signal }) => http.get<Paged<ContractTemplate>>('/ctr/templates', params, signal),
     enabled });
 }
-export function useContracts(params: { transactionId?: number; projectId?: number; status?: string; page?: number }, enabled = true) {
+export function useContracts(params: { transactionId?: number; projectId?: number; status?: string; page?: number } & Record<string, string | number | undefined>,
+  enabled = true) {
   const le = useLe();
   return useQuery({ queryKey: ['ctr', 'contracts', le, params], queryFn: ({ signal }) => http.get<Paged<Contract>>('/ctr/contracts', params, signal),
     enabled });

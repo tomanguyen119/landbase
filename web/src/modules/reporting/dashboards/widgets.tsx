@@ -9,7 +9,7 @@ import { useProjectOptions } from '../api';
 import type { Dataset, ResultColumn } from '../studio';
 import { downloadWidgetCsv, useWidgetData, useWidgetPreview, type DashFilter, type DashFilterKind, type Visual, type WidgetData,
   type WidgetInput, type WidgetType } from './api';
-import { toCategoryData, toKpi, toSlices, toTable, type LabelFn } from './transform';
+import { toCategoryData, toKpiWithComparison, toSlices, toTable, withResultLabels, type LabelFn } from './transform';
 
 type MyLegalEntity = { id: number; legalEntityCode: string; legalName: string; shortName: string | null };
 export function useMyLegalEntities() {
@@ -36,16 +36,17 @@ export function useLabels(): LabelFn {
 }
 
 /** The chart for a widget's data (no frame). */
-export function WidgetBody({ type, title, data, label, datasets }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
+export function WidgetBody({ type, title, data, label: baseLabel, datasets }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
   datasets?: Dataset[] }) {
   const { result, visual } = data;
+  const label = useMemo(() => withResultLabels(baseLabel, result), [baseLabel, result]);
   const order = useMemo(() => {
     const ds = datasets?.find((d) => d.code === result.dataset);
     return visual.series ? ds?.columns.find((c) => c.key === visual.series)?.values ?? null : null;
   }, [datasets, result.dataset, visual.series]);
   switch (type) {
     case 'KPI': {
-      const k = toKpi(result, visual);
+      const k = toKpiWithComparison(result, visual, data.comparison);
       return <KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} />;
     }
     case 'BAR': return <BarChart data={toCategoryData(result, visual, label, order)} orientation={visual.orientation} stacked={visual.stacked} title={title} />;
@@ -73,10 +74,11 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
       <header className="flex items-start justify-between gap-2 px-3 pt-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold" title={title}>{title}</h3>
-          {(subtitle || ignored.length > 0 || data?.result.truncated) && (
+          {(subtitle || ignored.length > 0 || data?.result.truncated || (data?.comparison && data.comparison.status !== 'OK')) && (
             <p className="truncate text-[11px] text-ink-subtle">
               {[subtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
-                data?.result.truncated && t('dashboards.truncated', { n: data.result.limit })].filter(Boolean).join(' · ')}
+                data?.result.truncated && t('dashboards.truncated', { n: data.result.limit }),
+                data?.comparison && data.comparison.status !== 'OK' && t(`dashboards.compare.${data.comparison.status}`)].filter(Boolean).join(' · ')}
             </p>
           )}
         </div>
@@ -104,7 +106,7 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
         ) : (
           <ChartFrame loading={query.isPending && !data} error={!data ? query.error : null} empty={empty} refetching={query.isFetching && !!data}
             onRetry={() => void query.refetch()} errorText={errorMessage}>
-            {data && (table ? (() => { const tb = toTable(data.result, label); return <TableWidget columns={tb.columns} rows={tb.rows} caption={title} />; })()
+            {data && (table ? (() => { const tb = toTable(data.result, withResultLabels(label, data.result)); return <TableWidget columns={tb.columns} rows={tb.rows} caption={title} />; })()
               : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} />)}
           </ChartFrame>
         )}

@@ -103,6 +103,13 @@ public sealed partial class SalesTests
         var id = c.Id;
         Assert.StartsWith("HD", c.Data.GetProperty("contractNo").GetString());
         Assert.Equal("DRAFT", Status(c));
+        // custom-field filter on the contract list (ADR-084): only the contract holding the value, within the caller's scope
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/custom-fields/definitions", new { entityType = "CONTRACT", fieldCode = "NGAN_HANG_BL",
+            label = "Ngân hàng bảo lãnh", dataType = "TEXT" }), Created);
+        await TenantScenario.Ok(clerk.Put($"/api/v1/core/custom-fields/values/CONTRACT/{id}", new { values = new { NGAN_HANG_BL = "Vietcombank" } }), Ok);
+        Assert.Equal([id], (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?cf.NGAN_HANG_BL=vietcom"), Ok)).Data.GetProperty("items")
+            .EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToArray());
+        Assert.Equal(2, (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts"), Ok)).Data.GetProperty("items").GetArrayLength());
         Assert.Equal(accepted.Data.GetProperty("netPriceExVat").GetDecimal(), c.Data.GetProperty("contractValueExVat").GetDecimal());
         Assert.Equal(accepted.Data.GetProperty("vatAmount").GetDecimal(), c.Data.GetProperty("vatAmount").GetDecimal());
         var v1 = c.Data.GetProperty("versions")[0];

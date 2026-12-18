@@ -142,7 +142,7 @@ public sealed class StudioTests(SqlFixture db)
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
         var lines = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal("Dự án,Nguồn,Số lead", lines[0]);
-        Assert.Equal($"{p1},FACEBOOK,2", lines[1]);
+        Assert.Equal($"{p1},Facebook,2", lines[1]);   // catalogue label in files (ADR-084)
         Assert.Equal(4, lines.Length);
         Assert.Equal(HttpStatusCode.Forbidden, (await scoped.GetRaw($"/api/v1/rpt/studio/reports/{saved.Id}/export.csv")).Status);   // no rpt.report.export
         await using (var sys = new SqlConnection(db.SystemConnectionString))

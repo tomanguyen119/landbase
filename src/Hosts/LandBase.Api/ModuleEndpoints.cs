@@ -16,7 +16,8 @@ internal static class ProjectEndpoints
         var g = app.MapGroup("/api/v1/prj");
         g.MapGet("/projects", async (string? status, string? projectType, string? provinceCode, string? search, int? page, int? pageSize,
                 HttpContext http, ProjectService svc) =>
-            Envelope.Ok(http, await svc.ListAsync(new ProjectListQuery(status, projectType, provinceCode, search, page ?? 1, pageSize ?? 50), http.RequestAborted)));
+            Envelope.Ok(http, await svc.ListAsync(new ProjectListQuery(status, projectType, provinceCode, search, page ?? 1, pageSize ?? 50,
+                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString())))), http.RequestAborted)));
         g.MapGet("/projects/{id:long}", async (long id, HttpContext http, ProjectService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         g.MapPost("/projects", async (ProjectRequest body, HttpContext http, ProjectService svc) =>
