@@ -17,7 +17,7 @@ internal static class SalesEndpoints
         {
             var h = await svc.PlaceHoldAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/holds/{h.Id}", h);
-        });
+        }).RequireIdempotencyKey();
         g.MapPost("/holds/{id:long}/release", async (long id, HoldActionRequest body, HttpContext http, TransactionService svc) =>
             Envelope.Ok(http, await svc.ReleaseHoldAsync(id, body, http.RequestAborted)));
         g.MapPost("/holds/{id:long}/extend", async (long id, HoldActionRequest body, HttpContext http, TransactionService svc) =>
@@ -44,7 +44,7 @@ internal static class SalesEndpoints
         {
             var q = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/quotations/{q.Id}", q);
-        });
+        }).RequireIdempotencyKey();
         g.MapPost("/quotations/{id:long}/issue", async (long id, QuotationActionRequest body, HttpContext http, QuotationService svc) =>
             Envelope.Ok(http, await svc.IssueAsync(id, body, http.RequestAborted)));
         g.MapPost("/quotations/{id:long}/accept", async (long id, QuotationAcceptRequest body, HttpContext http, QuotationService svc) =>
@@ -60,7 +60,7 @@ internal static class SalesEndpoints
         {
             var d = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/deposits/{d.Id}", d);
-        });
+        }).RequireIdempotencyKey();
 
         g.MapGet("/cancellations", async (long? transactionId, string? status, int? page, int? pageSize, HttpContext http, CancellationService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new CancellationListQuery(transactionId, status, page ?? 1, pageSize ?? 20), http.RequestAborted)));
@@ -70,7 +70,7 @@ internal static class SalesEndpoints
         {
             var c = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/cancellations/{c.Id}", c);
-        });
+        }).RequireIdempotencyKey();
         g.MapPost("/cancellations/{id:long}/submit", async (long id, CancellationActionRequest body, HttpContext http, CancellationService svc) =>
             Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
         g.MapPost("/cancellations/{id:long}/discard", async (long id, CancellationActionRequest body, HttpContext http, CancellationService svc) =>
@@ -84,7 +84,7 @@ internal static class SalesEndpoints
         {
             var w = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/swaps/{w.Id}", w);
-        });
+        }).RequireIdempotencyKey();
         g.MapPost("/swaps/{id:long}/submit", async (long id, SwapActionRequest body, HttpContext http, SwapService svc) =>
             Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
         g.MapPost("/swaps/{id:long}/discard", async (long id, SwapActionRequest body, HttpContext http, SwapService svc) =>

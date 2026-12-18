@@ -968,3 +968,11 @@ với nhà cung cấp – hệ thống không tự đặt giá trị mặc đị
 + số ngày thanh toán; số tiền vẫn là phần chưa giao, chưa VAT. Web: ô "Thanh toán sau (ngày)" khi lập đơn, hiển thị trên đơn.
 
 **Hệ quả.** Tạm ứng theo %, giữ lại bảo hành, nhiều đợt trả cho một đơn chưa mô hình hóa (BQ-159 phần còn lại). Đảo ngược được.
+
+## ADR-060 – Bắt buộc Idempotency-Key cho POST tạo chứng từ có số (Phase 3 sprint 62, 06 §1.6)
+
+**Quyết định.** Các POST tạo chứng từ có số / giao dịch tiền được gắn `RequireIdempotencyKey()`: giữ chỗ, báo giá, đặt cọc, hủy, đổi căn,
+hợp đồng, phiếu thu, phân bổ, đảo phân bổ, bút toán, phiếu nhập kho. Thiếu khóa → 428 `IDEMPOTENCY_KEY_REQUIRED`, không thực thi gì.
+Mặc định bật; cấu hình `Idempotency:Enforce=false` tắt (chỉ dùng cho môi trường kiểm thử / tích hợp cũ). Web đã gửi khóa cho tất cả các lệnh này.
+
+**Hệ quả.** Tích hợp bên ngoài gọi các API này phải gửi khóa. Các POST khác giữ hành vi ADR-053 (khóa tùy chọn). Đảo ngược được bằng cấu hình.

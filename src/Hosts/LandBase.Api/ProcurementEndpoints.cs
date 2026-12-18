@@ -60,6 +60,6 @@ internal static class ProcurementEndpoints
             pur.MapPost($"/orders/{{id:long}}/{path}", async (long id, PurchaseActionRequest body, HttpContext http, PurchaseService svc) =>
                 Envelope.Ok(http, await act(svc, id, body, http.RequestAborted)));
         pur.MapPost("/orders/{id:long}/receipts", async (long id, ReceiptInput body, HttpContext http, PurchaseService svc) =>
-            Envelope.Ok(http, await svc.ReceiveAsync(id, body, http.RequestAborted)));
+            Envelope.Ok(http, await svc.ReceiveAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
     }
 }

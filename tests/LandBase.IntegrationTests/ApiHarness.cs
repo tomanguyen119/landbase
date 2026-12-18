@@ -36,6 +36,8 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Documents:ClamAvHost", "127.0.0.1");
         builder.UseSetting("Documents:ClamAvPort", Clamd.Port.ToString());
         builder.UseSetting("Documents:ScanTimeoutSeconds", "5");
+        // Most scenarios post without a key; enforcement (ADR-060) is switched on and checked in ContractTests.
+        builder.UseSetting("Idempotency:Enforce", "false");
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<ILlmProvider>(Llm);

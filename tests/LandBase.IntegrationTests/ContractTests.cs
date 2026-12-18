@@ -368,7 +368,19 @@ public sealed partial class SalesTests
         cashier.IdempotencyKey = "short-key";
         Assert.Equal("VALIDATION_ERROR", (await cashier.Post("/api/v1/pay/receipts", receiptBody)).ErrorCode);
         cashier.IdempotencyKey = null;
+
+        // Enforced (the production default, ADR-060): a numbered-document POST without a key is 428 and creates nothing; other POSTs are unaffected.
+        using (var strictApi = Api.WithWebHostBuilder(b => b.UseSetting("Idempotency:Enforce", "true")))
+        {
+            var strict = new ApiUser(strictApi.CreateClient()) { AccessToken = cashier.AccessToken, LegalEntityHeader = cashier.LegalEntityHeader };
+            var missing = await strict.Post("/api/v1/pay/receipts", receiptBody with { bankReference = "FT26STRICT" });
+            Assert.Equal((System.Net.HttpStatusCode)428, missing.Status);
+            Assert.Equal("IDEMPOTENCY_KEY_REQUIRED", missing.ErrorCode);
+            strict.IdempotencyKey = "strict-" + Guid.NewGuid().ToString("N");
+            await TenantScenario.Ok(strict.Post("/api/v1/pay/receipts", receiptBody with { bankReference = "FT26STRICT" }), Created);
+            Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pay.ReceiptVoucher WHERE TenantId = @tenantId AND BankReference = 'FT26STRICT'", new { tenantId }));
+        }
         Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pay.ReceiptVoucher WHERE TenantId = @tenantId AND BankReference = 'FT26IDEM'", new { tenantId }));
-        Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.IdempotencyRecord WHERE TenantId = @tenantId AND StatusCode = 201", new { tenantId }));
+        Assert.Equal(2, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.IdempotencyRecord WHERE TenantId = @tenantId AND StatusCode = 201", new { tenantId }));
     }
 }

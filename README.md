@@ -68,6 +68,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 59: **quét virus tệp tải lên** qua ClamAV (từ chối tệp nhiễm, máy quét lỗi thì không nhận tệp; chưa cấu hình thì ghi rõ "chưa quét") | Xong |
 | 3 | Sprint 60: **bắt buộc 2FA theo vai trò** (công cụ cho quản trị viên, mặc định không bắt buộc – BQ-158; chặn API tới khi bật, không cho tự tắt) | Xong |
 | 3 | Sprint 61: **số ngày thanh toán nhà cung cấp** trên đơn mua, dòng tiền chi tính theo ngày giao + số ngày (đề xuất BQ-159) | Xong |
+| 3 | Sprint 62: **bắt buộc Idempotency-Key** (428) cho POST tạo chứng từ có số / giao dịch tiền (06 §1.6, ADR-060; tắt được bằng cấu hình) | Xong |
 
 ## Cấu trúc mã
 ```

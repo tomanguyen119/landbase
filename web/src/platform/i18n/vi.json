@@ -317,7 +317,8 @@
     "DOC_MALWARE_DETECTED": "Tệp chứa mã độc và đã bị từ chối.",
     "DOC_SCAN_UNAVAILABLE": "Không kiểm tra được virus cho tệp lúc này; vui lòng thử lại sau.",
     "MFA_ENROLLMENT_REQUIRED": "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật xác thực hai bước trước khi tiếp tục.",
-    "MFA_REQUIRED_BY_ROLE": "Vai trò của bạn bắt buộc xác thực hai bước; không thể tắt."
+    "MFA_REQUIRED_BY_ROLE": "Vai trò của bạn bắt buộc xác thực hai bước; không thể tắt.",
+    "IDEMPOTENCY_KEY_REQUIRED": "Thiếu khóa chống gửi trùng cho thao tác tạo chứng từ. Hãy tải lại trang rồi thử lại."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",

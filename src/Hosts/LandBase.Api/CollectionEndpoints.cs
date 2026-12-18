@@ -16,13 +16,13 @@ internal static class CollectionEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/pay/receipts/{r.Id}", r);
-        });
+        }).RequireIdempotencyKey();
         pay.MapPost("/receipts/{id:long}/confirm", async (long id, HttpContext http, ReceiptService svc) =>
             Envelope.Ok(http, await svc.ConfirmAsync(id, http.RequestAborted)));
         pay.MapPost("/receipts/{id:long}/allocations", async (long id, AllocationRequest body, HttpContext http, ReceiptService svc) =>
-            Envelope.Ok(http, await svc.AllocateAsync(id, body, http.RequestAborted)));
+            Envelope.Ok(http, await svc.AllocateAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
         pay.MapPost("/allocations/{id:long}/reverse", async (long id, AllocationReverseRequest body, HttpContext http, ReceiptService svc) =>
-            Envelope.Ok(http, await svc.ReverseAllocationAsync(id, body, http.RequestAborted)));
+            Envelope.Ok(http, await svc.ReverseAllocationAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
         pay.MapPost("/receipts/{id:long}/cancel", async (long id, ReceiptActionRequest body, HttpContext http, ReceiptService svc) =>
             Envelope.Ok(http, await svc.CancelAsync(id, body, http.RequestAborted)));
 
