@@ -165,6 +165,20 @@ CREATE SECURITY POLICY sec.[rls_ai]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hr' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hr];
+GO
+CREATE SECURITY POLICY sec.[rls_hr]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[Department],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[Department] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[Department] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[Position],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[Position] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[Position] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[EmployeeProfile],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[EmployeeProfile] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [hr].[EmployeeProfile] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_prj' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_prj];
 GO
 CREATE SECURITY POLICY sec.[rls_prj]

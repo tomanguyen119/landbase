@@ -11,6 +11,7 @@ using LandBase.Modules.Accounting;
 using LandBase.Modules.Procurement;
 using LandBase.Modules.Budget;
 using LandBase.Modules.Asset;
+using LandBase.Modules.Hr;
 using LandBase.Modules.Construction;
 using LandBase.Modules.Land;
 using LandBase.Modules.Handover;
@@ -48,6 +49,7 @@ internal static class LandBaseModules
         ProcurementModule.Register(registry);
         BudgetModule.Register(registry);
         AssetModule.Register(registry);
+        HrModule.Register(registry);
         ConstructionModule.Register(registry);
         LandModule.Register(registry);
         ReportingModule.Register(registry);

@@ -58,7 +58,7 @@ internal sealed record TaskRow(long Id, long InstanceId, long StepId, int StepNo
 /// </summary>
 public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPermissionDirectory directory,
     IUserDirectory users, IModuleRegistry registry, IEnumerable<IWorkflowDocumentHandler> handlers, INotificationSink notifications, IAuditLog audit,
-    IClock clock) : RepositoryBase(db), IWorkflowEngine
+    IClock clock, IOrgReportingLines org) : RepositoryBase(db), IWorkflowEngine
 {
     private const string InstanceColumns = """
         Id, DefinitionId, DocumentType, DocumentId, Title, Amount, LegalEntityId, ExcludedUserIdsJson, CurrentStepNo, SubmittedBy, Status
@@ -304,7 +304,7 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
         {
             if (step.MinAmount is { } min && (instance.Amount ?? 0) < min) continue;
 
-            var candidates = await StepCandidatesAsync(step, instance.LegalEntityId, today, ct);
+            var candidates = await StepCandidatesAsync(step, instance, today, ct);
             var holders = await directory.UsersHoldingAsync(type.ApprovePermission, instance.LegalEntityId, candidates, ct);
             var approvers = candidates.Where(holders.Contains).Where(u => !excluded.Contains(u)).ToList();
             if (approvers.Count == 0)
@@ -342,8 +342,9 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
         return false;
     }
 
-    private async Task<IReadOnlyList<long>> StepCandidatesAsync(StepRow step, long? legalEntityId, DateOnly today, CancellationToken ct)
+    private async Task<IReadOnlyList<long>> StepCandidatesAsync(StepRow step, InstanceRow instance, DateOnly today, CancellationToken ct)
     {
+        var legalEntityId = instance.LegalEntityId;
         switch (step.ApproverType)
         {
             case "ROLE":
@@ -358,6 +359,11 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
                 return [step.ApproverUserId!.Value];
             case "TENANT_ADMIN":
                 return await users.ListTenantAdminsAsync(ct);
+            // Reporting lines of the submitter (M02 HR, ADR-074) – resolved when the step starts; the person still has to qualify below.
+            case "DEPARTMENT_HEAD":
+                return await org.DepartmentHeadOfAsync(instance.SubmittedBy, ct) is { } head ? [head] : [];
+            case "DIRECT_MANAGER":
+                return await org.DirectManagerOfAsync(instance.SubmittedBy, ct) is { } manager ? [manager] : [];
             default:
                 throw new InvalidOperationException($"Unknown approver type {step.ApproverType}.");
         }
