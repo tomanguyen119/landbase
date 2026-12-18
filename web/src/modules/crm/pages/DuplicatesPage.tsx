@@ -3,13 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
-import { useDismissDuplicate, useDuplicates, useMarkLeadDuplicate } from '../api';
+import { useCan } from '../../../platform/permissions/useCan';
+import { useDismissDuplicate, useDuplicates, useMarkLeadDuplicate, useMergeCustomers } from '../api';
 
 const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 
 /**
  * Suspected duplicates (ADR-016): open both records, then either dismiss the pair or – for leads – mark the newer one as a duplicate of the
- * other (only while it is NEW). Customers are never merged automatically; merging customers waits for BQ (legal identity, contracts).
+ * other (only while it is NEW). Customers are never merged automatically: a person with crm.customer.merge keeps one record and retires the
+ * other, which the server allows only when the retired one has no documents, identity papers or portal account (ADR-061); nothing is moved.
  */
 export function DuplicatesPage() {
   const { t } = useTranslation();
@@ -18,6 +20,10 @@ export function DuplicatesPage() {
   const q = useDuplicates(type, status);
   const dismiss = useDismissDuplicate();
   const mark = useMarkLeadDuplicate();
+  const merge = useMergeCustomers();
+  const canMerge = useCan('crm.customer.merge');
+  const [pending, setPending] = useState<{ id: number; survivorId: number; retiredId: number } | null>(null);
+  const [reason, setReason] = useState('');
   const link = (entityType: string, id: number) => <Link className="text-primary hover:underline" to={`/app/${entityType === 'LEAD' ? 'leads' : 'customers'}/${id}`}>#{id}</Link>;
   return (
     <>
@@ -47,6 +53,10 @@ export function DuplicatesPage() {
                           <Button loading={mark.isPending} onClick={() => mark.mutate({ duplicateId: Math.max(d.leftId, d.rightId), originalId: Math.min(d.leftId, d.rightId) })}>
                             {t('crmDup.markNewer')}</Button>
                         )}
+                        {d.entityType === 'CUSTOMER' && canMerge && [d.leftId, d.rightId].map((keep) => (
+                          <Button key={keep} onClick={() => { setPending({ id: d.id, survivorId: keep, retiredId: keep === d.leftId ? d.rightId : d.leftId }); setReason(''); }}>
+                            {t('crmDup.keep', { id: keep })}</Button>
+                        ))}
                         <Button loading={dismiss.isPending} onClick={() => dismiss.mutate(d.id)}>{t('crmDup.dismiss')}</Button>
                       </>
                     )}</td>
@@ -55,6 +65,20 @@ export function DuplicatesPage() {
               </tbody>
             </table>
           )}
+        {pending && (
+          <div className="mt-3 rounded border border-line p-3 text-sm">
+            <p className="mb-2">{t('crmDup.mergeConfirm', { keep: pending.survivorId, retire: pending.retiredId })}</p>
+            <label className="mb-2 block">{t('crmDup.mergeReason')}
+              <input className="mt-1 w-full rounded border border-line bg-surface px-2 py-1.5" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <div className="flex gap-2">
+              <Button variant="primary" disabled={!reason.trim()} loading={merge.isPending}
+                onClick={() => merge.mutate({ ...pending, reason: reason.trim() }, { onSuccess: () => setPending(null) })}>{t('crmDup.merge')}</Button>
+              <Button onClick={() => setPending(null)}>{t('app.cancel')}</Button>
+            </div>
+          </div>
+        )}
+        {merge.isError && <ErrorState error={merge.error} />}
         {mark.isError && <ErrorState error={mark.error} />}
         {dismiss.isError && <ErrorState error={dismiss.error} />}
       </Card>

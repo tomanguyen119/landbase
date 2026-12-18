@@ -35,6 +35,9 @@ public sealed record LeadDto(long Id, string LeadCode, long LegalEntityId, long?
 public sealed record LeadConvertResult(long LeadId, long CustomerId, long? OpportunityId);
 public sealed record OpportunityDto(long Id, string OpportunityCode, long CustomerId, long ProjectId, long? LeadId, long OwnerUserId, string Stage,
     decimal? ExpectedValue, DateOnly? ExpectedCloseDate, DateTime CreatedAt);
+/// <summary>Survivor: one of the pair's two customers; the other is retired (ADR-061). Reason is kept in the merge log.</summary>
+public sealed record MergeCustomersRequest(long? SurvivorId, string? Reason);
+
 public sealed record DuplicateCandidateDto(long Id, string EntityType, long LeftId, long RightId, string MatchKeys, decimal Score, string Status,
     DateTime CreatedAt);
 
@@ -471,6 +474,65 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
             await audit.WriteAsync("DISMISS", "crm.DuplicateCandidate", id, before: new { d.EntityType, d.LeftId, d.RightId }, ct: ct);
         }, ct: ct);
         return d with { Status = "DISMISSED" };
+    }
+
+    /// <summary>
+    /// Customer merge, conservative (ADR-061, BQ-160): the pair must be an open CUSTOMER pair the caller sees; the record retired is the one not chosen
+    /// as survivor and must have no business documents (transactions, parties, quotations, opportunities, tickets, handovers, receipts), no portal
+    /// account and no identity papers. Nothing is moved or deleted: the retired record becomes MERGED and points at the survivor; the log keeps who
+    /// and why. Contact points and consents stay on the retired record (moving consent is a legal decision, BQ-160).
+    /// </summary>
+    public async Task<DuplicateCandidateDto> MergeCustomersAsync(long id, MergeCustomersRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.CustomerMerge);
+        permissions.Ensure(CrmPermissions.DuplicateResolve);
+        var reason = Input.Text(r.Reason, "reason", 1000);
+        var d = (await ListDuplicatesAsync("CUSTOMER", "OPEN", ct)).FirstOrDefault(x => x.Id == id) ?? throw new NotFoundException("Cặp nghi trùng", id);
+        var survivor = r.SurvivorId is { } s && (s == d.LeftId || s == d.RightId) ? s
+            : throw ValidationException.For("survivorId", "Hồ sơ giữ lại phải là một trong hai khách của cặp.");
+        var retired = survivor == d.LeftId ? d.RightId : d.LeftId;
+        await Db.InTransactionAsync(async () =>
+        {
+            var states = (await QueryAsync<(long Id, string Status)>(
+                "SELECT Id, Status FROM crm.Customer WITH (UPDLOCK, HOLDLOCK) WHERE Id IN @ids AND IsDeleted = 0;", new { ids = new[] { survivor, retired } })).ToList();
+            if (states.Count != 2 || states.Any(x => x.Status is "MERGED" or "ANONYMIZED"))
+                throw new BusinessRuleException("INVALID_TRANSITION", "Một trong hai khách đã được gộp hoặc ẩn danh.");
+            // Documents of a legal entity the caller does not hold are hidden by row-level security, and documents exist only where the customer is
+            // linked (BQ-37): the retired record must be linked only to the caller's legal entities, so the checks below see everything.
+            var foreign = await ScalarAsync<int>("""
+                SELECT COUNT(*) FROM crm.CustomerEntityLink WHERE CustomerId = @retired AND LegalEntityId NOT IN @les;
+                """, new { retired, les = me.LegalEntityIds.DefaultIfEmpty(-1).ToArray() });
+            var blockers = (await QueryAsync<string>("""
+                SELECT k FROM (VALUES
+                  ('TRANSACTION', CASE WHEN EXISTS (SELECT 1 FROM sal.[Transaction] WHERE PrimaryCustomerId = @retired)
+                                         OR EXISTS (SELECT 1 FROM sal.TransactionParty WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
+                  ('QUOTATION', CASE WHEN EXISTS (SELECT 1 FROM sal.Quotation WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
+                  ('OPPORTUNITY', CASE WHEN EXISTS (SELECT 1 FROM crm.Opportunity WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
+                  ('TICKET', CASE WHEN EXISTS (SELECT 1 FROM cs.Ticket WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
+                  ('HANDOVER', CASE WHEN EXISTS (SELECT 1 FROM hdo.HandoverItem WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
+                  ('RECEIPT', CASE WHEN EXISTS (SELECT 1 FROM pay.ReceiptVoucher WHERE PayerCustomerId = @retired) THEN 1 ELSE 0 END),
+                  ('PORTAL_ACCOUNT', CASE WHEN EXISTS (SELECT 1 FROM core.AppUser WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
+                  ('IDENTITY', CASE WHEN EXISTS (SELECT 1 FROM crm.CustomerIdentity WHERE CustomerId = @retired) THEN 1 ELSE 0 END)
+                ) v(k, hit) WHERE hit = 1;
+                """, new { retired })).ToList();
+            if (foreign > 0) blockers.Add("OTHER_LEGAL_ENTITY");
+            if (blockers.Count > 0)
+                throw new BusinessRuleException("CRM_MERGE_NOT_ALLOWED",
+                    "Hồ sơ bị gộp đã có chứng từ / giấy tờ / tài khoản cổng – không gộp được. Hãy chọn hồ sơ đó làm hồ sơ giữ lại, hoặc bỏ qua cặp này.",
+                    new Dictionary<string, string[]> { ["blockers"] = blockers.ToArray() });
+            await ExecAsync("""
+                UPDATE crm.Customer SET Status = 'MERGED', MergedIntoCustomerId = @survivor, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @retired;
+                INSERT crm.CustomerMerge (TenantId, SurvivorId, MergedId, DuplicateCandidateId, Reason, MergedBy)
+                VALUES (@TenantId, @survivor, @retired, @id, @reason, @UserId);
+                UPDATE crm.DuplicateCandidate SET Status = 'MERGED', ResolvedBy = @UserId, ResolvedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(),
+                    UpdatedBy = @UserId
+                WHERE Id = @id AND Status = 'OPEN';
+                """, new { survivor, retired, id, reason, me.UserId, me.TenantId });
+            await audit.WriteAsync("MERGE", CustomerService.Entity, retired, before: new { Status = states.Single(x => x.Id == retired).Status },
+                after: new { Status = "MERGED", MergedIntoCustomerId = survivor, DuplicateCandidateId = id }, ct: ct);
+        }, ct: ct);
+        return d with { Status = "MERGED" };
     }
 
     // ------------------------------------------------------------------------------------------------------------------ helpers

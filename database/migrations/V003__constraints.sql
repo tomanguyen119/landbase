@@ -582,6 +582,17 @@ IF OBJECT_ID(N'crm.FK_crm_DuplicateCandidate_CreatedBy', N'F') IS NULL ALTER TAB
 IF OBJECT_ID(N'crm.FK_crm_DuplicateCandidate_UpdatedBy', N'F') IS NULL ALTER TABLE [crm].[DuplicateCandidate] ADD CONSTRAINT [FK_crm_DuplicateCandidate_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_crm_DuplicateCandidate_1' AND object_id = OBJECT_ID(N'crm.DuplicateCandidate')) CREATE UNIQUE NONCLUSTERED INDEX [UX_crm_DuplicateCandidate_1] ON [crm].[DuplicateCandidate] ([TenantId], [EntityType], [LeftId], [RightId]) WHERE IsDeleted = 0;
 GO
+IF OBJECT_ID(N'crm.FK_crm_CustomerMerge_TenantId', N'F') IS NULL ALTER TABLE [crm].[CustomerMerge] ADD CONSTRAINT [FK_crm_CustomerMerge_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'crm.FK_crm_CustomerMerge_SurvivorId', N'F') IS NULL ALTER TABLE [crm].[CustomerMerge] ADD CONSTRAINT [FK_crm_CustomerMerge_SurvivorId] FOREIGN KEY ([SurvivorId]) REFERENCES [crm].[Customer]([Id]);
+IF OBJECT_ID(N'crm.FK_crm_CustomerMerge_MergedId', N'F') IS NULL ALTER TABLE [crm].[CustomerMerge] ADD CONSTRAINT [FK_crm_CustomerMerge_MergedId] FOREIGN KEY ([MergedId]) REFERENCES [crm].[Customer]([Id]);
+IF OBJECT_ID(N'crm.FK_crm_CustomerMerge_DuplicateCandidateId', N'F') IS NULL ALTER TABLE [crm].[CustomerMerge] ADD CONSTRAINT [FK_crm_CustomerMerge_DuplicateCandidateId] FOREIGN KEY ([DuplicateCandidateId]) REFERENCES [crm].[DuplicateCandidate]([Id]);
+IF OBJECT_ID(N'crm.FK_crm_CustomerMerge_MergedBy', N'F') IS NULL ALTER TABLE [crm].[CustomerMerge] ADD CONSTRAINT [FK_crm_CustomerMerge_MergedBy] FOREIGN KEY ([MergedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_crm_CustomerMerge_1' AND object_id = OBJECT_ID(N'crm.CustomerMerge')) CREATE UNIQUE NONCLUSTERED INDEX [UX_crm_CustomerMerge_1] ON [crm].[CustomerMerge] ([TenantId], [MergedId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_CustomerMerge_SurvivorId' AND object_id = OBJECT_ID(N'crm.CustomerMerge')) CREATE NONCLUSTERED INDEX [IX_crm_CustomerMerge_SurvivorId] ON [crm].[CustomerMerge] ([SurvivorId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_CustomerMerge_MergedId' AND object_id = OBJECT_ID(N'crm.CustomerMerge')) CREATE NONCLUSTERED INDEX [IX_crm_CustomerMerge_MergedId] ON [crm].[CustomerMerge] ([MergedId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_CustomerMerge_DuplicateCandidateId' AND object_id = OBJECT_ID(N'crm.CustomerMerge')) CREATE NONCLUSTERED INDEX [IX_crm_CustomerMerge_DuplicateCandidateId] ON [crm].[CustomerMerge] ([DuplicateCandidateId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_crm_CustomerMerge_MergedBy' AND object_id = OBJECT_ID(N'crm.CustomerMerge')) CREATE NONCLUSTERED INDEX [IX_crm_CustomerMerge_MergedBy] ON [crm].[CustomerMerge] ([MergedBy]);
+GO
 IF OBJECT_ID(N'sal.FK_sal_Transaction_TenantId', N'F') IS NULL ALTER TABLE [sal].[Transaction] ADD CONSTRAINT [FK_sal_Transaction_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'sal.FK_sal_Transaction_LegalEntityId', N'F') IS NULL ALTER TABLE [sal].[Transaction] ADD CONSTRAINT [FK_sal_Transaction_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'sal.FK_sal_Transaction_ProjectId', N'F') IS NULL ALTER TABLE [sal].[Transaction] ADD CONSTRAINT [FK_sal_Transaction_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);

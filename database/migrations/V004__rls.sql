@@ -254,7 +254,10 @@ CREATE SECURITY POLICY sec.[rls_crm]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[PiiReveal] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[DuplicateCandidate],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[DuplicateCandidate] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[DuplicateCandidate] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[DuplicateCandidate] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[CustomerMerge],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[CustomerMerge] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [crm].[CustomerMerge] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_sal' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_sal];

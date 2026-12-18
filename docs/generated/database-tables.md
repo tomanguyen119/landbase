@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 566 CHECK · 122 bảng có RLS
+**Tổng quan:** 130 bảng · 712 khóa ngoại · 491 unique/index · 567 CHECK · 123 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1796,6 +1796,24 @@ Cặp nghi trùng chờ người xử lý (không tự gộp). RLS: tenant.
 **Unique:** (TenantId, EntityType, LeftId, RightId)
 
 **Check:** `LeftId < RightId`; `Score >= 0 AND Score <= 100`
+
+### `crm.CustomerMerge` <sub>log</sub>
+Gộp khách trùng (ADR-061): hồ sơ bị gộp chuyển MERGED, trỏ về hồ sơ giữ lại; không chuyển / xóa dữ liệu con. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| SurvivorId | bigint |  |  | → `crm.Customer` |
+| MergedId | bigint |  |  | → `crm.Customer` |
+| DuplicateCandidateId | bigint | ✓ |  | → `crm.DuplicateCandidate` |
+| Reason | nvarchar(1000) |  |  |  |
+| MergedBy | bigint |  |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (TenantId, MergedId)
+
+**Check:** `SurvivorId <> MergedId`
 
 ## `sal` – Bán hàng (lát cắt 2–3): giao dịch, bên mua, giữ chỗ, báo giá (máy tính M06), đặt cọc, hủy, đổi căn (đợt E2)
 

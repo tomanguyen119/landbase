@@ -145,6 +145,9 @@ export const useDuplicates = (entityType: string, status: string) => {
     queryFn: ({ signal }) => http.get<DuplicateCandidate[]>('/crm/duplicates', { entityType: entityType || undefined, status }, signal) });
 };
 export const useDismissDuplicate = () => useCrmMutation((id: number) => http.post<DuplicateCandidate>(`/crm/duplicates/${id}/dismiss`, {}));
+/** Conservative merge (ADR-061): the other customer of the pair is retired (MERGED) if it has no documents, papers or portal account; nothing is moved. */
+export const useMergeCustomers = () =>
+  useCrmMutation((v: { id: number; survivorId: number; reason: string }) => http.post<DuplicateCandidate>(`/crm/duplicates/${v.id}/merge`, { survivorId: v.survivorId, reason: v.reason }));
 /** Marks lead `duplicateId` (must still be NEW) as a duplicate of `originalId`; reads its current row version first. */
 export const useMarkLeadDuplicate = () => useCrmMutation(async (v: { duplicateId: number; originalId: number }) => {
   const lead = await http.get<Lead>(`/crm/leads/${v.duplicateId}`);

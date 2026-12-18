@@ -26,6 +26,8 @@ public static class CrmModule
         new(CrmPermissions.LeadAssign, Code, "Phân công lead"),
         new(CrmPermissions.LeadConvert, Code, "Chuyển lead thành khách hàng + cơ hội"),
         new(CrmPermissions.DuplicateResolve, Code, "Xem / xử lý cặp nghi trùng", PermissionRisk.Sensitive),
+        new(CrmPermissions.CustomerMerge, Code, "Gộp khách trùng (chỉ hồ sơ chưa có giao dịch / giấy tờ; không chuyển dữ liệu)", PermissionRisk.Sensitive,
+            HumanOnly: true),
         new(CrmPermissions.OpportunityView, Code, "Xem cơ hội"),
         new(CrmPermissions.OpportunityManage, Code, "Tạo / sửa cơ hội"),
         new(CrmPermissions.ActivityView, Code, "Xem hoạt động chăm sóc"),

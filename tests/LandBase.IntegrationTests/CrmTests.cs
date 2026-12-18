@@ -57,7 +57,7 @@ public sealed class CrmTests(SqlFixture db)
             "crm.customer.contact.view", "crm.consent.view", "crm.consent.manage", "crm.lead.view", "crm.lead.create", "crm.lead.update",
             "crm.lead.assign", "crm.lead.convert", "crm.opportunity.view", "crm.opportunity.manage", "crm.activity.view", "crm.activity.manage"];
         var salesRole = await RoleAsync(t, "SALES", salesPerms);
-        var piiRole = await RoleAsync(t, "PII_OFFICER", "crm.customer.view", "crm.customer.pii.view", "crm.duplicate.resolve");
+        var piiRole = await RoleAsync(t, "PII_OFFICER", "crm.customer.view", "crm.customer.pii.view", "crm.duplicate.resolve", "crm.customer.merge");
         await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = "RULE_CRM", workflowName = "Duyệt quy tắc CRM",
             documentType = "BUSINESS_RULE", variant = "CRM", priority = 0,
             steps = new[] { new { stepNo = 1, stepName = "DPO", approvalMode = "ANY", approverType = "ROLE", approverRoleId = t.ApproverRoleId } } }), Created);
@@ -152,6 +152,34 @@ public sealed class CrmTests(SqlFixture db)
         Assert.Equal((Math.Min(aId, b.Id), Math.Max(aId, b.Id)), (pair.GetProperty("leftId").GetInt64(), pair.GetProperty("rightId").GetInt64()));
         await TenantScenario.Ok(officer.Post($"/api/v1/crm/duplicates/{pair.GetProperty("id").GetInt64()}/dismiss"), Ok);
         Assert.Equal(0, (await TenantScenario.Ok(officer.Get("/api/v1/crm/duplicates"), Ok)).Data.GetArrayLength());
+
+        // ------------------------------------------------------------------ conservative merge (ADR-061): retire a bare duplicate, move nothing
+        var c = await TenantScenario.Ok(sales.Post("/api/v1/crm/customers", new
+        {
+            customerB.customerType, fullName = "Nguyễn Thị Đào", identities = Array.Empty<object>(),
+            contactPoints = new object[] { new { channel = "PHONE", value = "0912345678", isPrimary = true } }, customerB.consents, confirmNotDuplicate = true,
+        }), Created);
+        var openPairs = (await TenantScenario.Ok(officer.Get("/api/v1/crm/duplicates?entityType=CUSTOMER"), Ok)).Data.EnumerateArray().ToList();
+        var withA = openPairs.Single(p => p.GetProperty("leftId").GetInt64() == Math.Min(aId, c.Id) && p.GetProperty("rightId").GetInt64() == Math.Max(aId, c.Id));
+        var mergeUrl = $"/api/v1/crm/duplicates/{withA.GetProperty("id").GetInt64()}/merge";
+        Assert.Equal("FORBIDDEN", (await sales.Post(mergeUrl, new { survivorId = aId, reason = "Trùng hồ sơ" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await officer.Post(mergeUrl, new { survivorId = b.Id, reason = "Trùng hồ sơ" })).ErrorCode);
+        var refused = await officer.Post(mergeUrl, new { survivorId = c.Id, reason = "Trùng hồ sơ" });   // A holds identity papers: never retired
+        Assert.Equal("CRM_MERGE_NOT_ALLOWED", refused.ErrorCode);
+        Assert.Contains("IDENTITY", refused.Body.GetProperty("error").GetProperty("details").GetProperty("blockers").EnumerateArray().Select(x => x.GetString()));
+        var merged = await TenantScenario.Ok(officer.Post(mergeUrl, new { survivorId = aId, reason = "Cùng SĐT, khách xác nhận là một người" }), Ok);
+        Assert.Equal("MERGED", merged.Data.GetProperty("status").GetString());
+        Assert.Equal("MERGED", (await TenantScenario.Ok(sales.Get($"/api/v1/crm/customers/{c.Id}"), Ok)).Data.GetProperty("status").GetString());
+        Assert.Equal("ACTIVE", (await TenantScenario.Ok(sales.Get($"/api/v1/crm/customers/{aId}"), Ok)).Data.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await officer.Post(mergeUrl, new { survivorId = aId, reason = "lần hai" })).Status);
+        foreach (var rest in (await TenantScenario.Ok(officer.Get("/api/v1/crm/duplicates?entityType=CUSTOMER"), Ok)).Data.EnumerateArray())
+            await TenantScenario.Ok(officer.Post($"/api/v1/crm/duplicates/{rest.GetProperty("id").GetInt64()}/dismiss"), Ok);
+        await using (var sys = await SystemAsync())
+        {
+            Assert.Equal(aId, await sys.ExecuteScalarAsync<long>("SELECT MergedIntoCustomerId FROM crm.Customer WHERE Id = @id", new { id = c.Id }));
+            Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM crm.CustomerMerge WHERE MergedId = @id AND SurvivorId = @aId", new { id = c.Id, aId }));
+            Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM crm.CustomerContactPoint WHERE CustomerId = @id", new { id = c.Id }));   // not moved
+        }
 
         // Another legal entity of the tenant does not see A, and a clash on its identity number does not name it (BQ-37).
         Assert.Equal(HttpStatusCode.NotFound, (await sales2.Get($"/api/v1/crm/customers/{aId}")).Status);

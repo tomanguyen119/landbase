@@ -976,3 +976,14 @@ hợp đồng, phiếu thu, phân bổ, đảo phân bổ, bút toán, phiếu n
 Mặc định bật; cấu hình `Idempotency:Enforce=false` tắt (chỉ dùng cho môi trường kiểm thử / tích hợp cũ). Web đã gửi khóa cho tất cả các lệnh này.
 
 **Hệ quả.** Tích hợp bên ngoài gọi các API này phải gửi khóa. Các POST khác giữ hành vi ADR-053 (khóa tùy chọn). Đảo ngược được bằng cấu hình.
+
+## ADR-061 – Gộp khách hàng trùng, bản thận trọng (Phase 3 sprint 63, đề xuất cho BQ-160)
+
+**Quyết định.** `POST /crm/duplicates/{id}/merge` (`crm.customer.merge` S, chỉ người; kèm `crm.duplicate.resolve`) trên một cặp CUSTOMER đang mở mà
+người gộp thấy được: chọn hồ sơ giữ lại, nhập lý do. Hồ sơ còn lại chỉ bị gộp khi **không có** giao dịch / bên giao dịch, báo giá, cơ hội, ticket,
+bàn giao, phiếu thu, tài khoản cổng, giấy tờ tùy thân và chỉ liên kết với pháp nhân của người gộp (để RLS không che chứng từ); nếu không →
+422 `CRM_MERGE_NOT_ALLOWED` kèm danh sách lý do. Khi gộp: `Status = MERGED`, `MergedIntoCustomerId`, dòng `crm.CustomerMerge` (chỉ thêm – V130),
+cặp nghi trùng → MERGED, audit MERGE. **Không chuyển, không xóa** kênh liên hệ, đồng ý, lead, hoạt động (CSDL vốn cấm đổi `CustomerId` của
+giấy tờ / kênh liên hệ). Hồ sơ MERGED không sửa được và không còn được tính khi dò trùng. Web: nút "Giữ #…" trên trang Nghi trùng.
+
+**Hệ quả.** Gộp hồ sơ đã có chứng từ và chuyển đồng ý chờ BQ-160. Đảo ngược: không có thao tác "tách" trên giao diện (cần BQ); dữ liệu không mất.

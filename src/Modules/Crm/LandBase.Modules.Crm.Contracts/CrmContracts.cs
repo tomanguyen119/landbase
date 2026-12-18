@@ -20,6 +20,8 @@ public static class CrmPermissions
     public const string LeadAssign = "crm.lead.assign";
     public const string LeadConvert = "crm.lead.convert";
     public const string DuplicateResolve = "crm.duplicate.resolve";
+    /// <summary>Retire a duplicate customer record into another (ADR-061: only a record with no documents, nothing is moved).</summary>
+    public const string CustomerMerge = "crm.customer.merge";
     public const string OpportunityView = "crm.opportunity.view";
     public const string OpportunityManage = "crm.opportunity.manage";
     public const string ActivityView = "crm.activity.view";

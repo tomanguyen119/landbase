@@ -526,6 +526,10 @@ export const modules = [
                'ResolvedBy id?', 'ResolvedAt dt?'],
         uniques: [['TenantId', 'EntityType', 'LeftId', 'RightId']],
         checks: ['LeftId < RightId', 'Score >= 0 AND Score <= 100'] },
+      { name: 'CustomerMerge', kind: 'log', desc: 'Gộp khách trùng (ADR-061): hồ sơ bị gộp chuyển MERGED, trỏ về hồ sơ giữ lại; không chuyển / xóa dữ liệu con',
+        cols: ['SurvivorId id >crm.Customer', 'MergedId id >crm.Customer', 'DuplicateCandidateId id? >crm.DuplicateCandidate', 'Reason str1000', 'MergedBy id >core.AppUser'],
+        uniques: [['TenantId', 'MergedId']],
+        checks: ['SurvivorId <> MergedId'] },
     ],
   },
   {

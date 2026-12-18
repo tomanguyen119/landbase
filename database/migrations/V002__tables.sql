@@ -1735,6 +1735,19 @@ CREATE TABLE [crm].[DuplicateCandidate] (
     CONSTRAINT [CK_crm_DuplicateCandidate_2] CHECK (Score >= 0 AND Score <= 100)
 );
 GO
+IF OBJECT_ID(N'crm.CustomerMerge', N'U') IS NULL
+CREATE TABLE [crm].[CustomerMerge] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_CustomerMerge] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [SurvivorId] bigint NOT NULL,
+    [MergedId] bigint NOT NULL,
+    [DuplicateCandidateId] bigint NULL,
+    [Reason] nvarchar(1000) NOT NULL,
+    [MergedBy] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_CustomerMerge_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_crm_CustomerMerge_1] CHECK (SurvivorId <> MergedId)
+);
+GO
 IF OBJECT_ID(N'sal.Transaction', N'U') IS NULL
 CREATE TABLE [sal].[Transaction] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_sal_Transaction] PRIMARY KEY CLUSTERED,

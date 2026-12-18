@@ -52,6 +52,8 @@ internal static class CrmEndpoints
             Envelope.Ok(http, await svc.ListDuplicatesAsync(entityType, status, http.RequestAborted)));
         g.MapPost("/duplicates/{id:long}/dismiss", async (long id, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.DismissDuplicateAsync(id, http.RequestAborted)));
+        g.MapPost("/duplicates/{id:long}/merge", async (long id, MergeCustomersRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.MergeCustomersAsync(id, body, http.RequestAborted)));
 
         g.MapGet("/leads", async (long? projectId, string? status, string? sourceChannel, long? assignedUserId, string? search, string? phone, int? page,
                 int? pageSize, long? campaignId, HttpContext http, LeadService svc) =>

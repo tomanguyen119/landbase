@@ -318,7 +318,8 @@
     "DOC_SCAN_UNAVAILABLE": "Không kiểm tra được virus cho tệp lúc này; vui lòng thử lại sau.",
     "MFA_ENROLLMENT_REQUIRED": "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật xác thực hai bước trước khi tiếp tục.",
     "MFA_REQUIRED_BY_ROLE": "Vai trò của bạn bắt buộc xác thực hai bước; không thể tắt.",
-    "IDEMPOTENCY_KEY_REQUIRED": "Thiếu khóa chống gửi trùng cho thao tác tạo chứng từ. Hãy tải lại trang rồi thử lại."
+    "IDEMPOTENCY_KEY_REQUIRED": "Thiếu khóa chống gửi trùng cho thao tác tạo chứng từ. Hãy tải lại trang rồi thử lại.",
+    "CRM_MERGE_NOT_ALLOWED": "Hồ sơ bị gộp đã có chứng từ, giấy tờ hoặc tài khoản cổng (hoặc thuộc pháp nhân bạn không quản lý) – không gộp được. Hãy giữ hồ sơ đó, hoặc đánh dấu \"Không trùng\"."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2643,7 +2644,11 @@
     "score": "Điểm",
     "found": "Phát hiện lúc",
     "markNewer": "Đánh dấu lead mới hơn là trùng",
-    "dismiss": "Không trùng"
+    "dismiss": "Không trùng",
+    "keep": "Giữ #{{id}}",
+    "merge": "Gộp",
+    "mergeReason": "Lý do gộp (lưu vào nhật ký)",
+    "mergeConfirm": "Giữ hồ sơ #{{keep}}, chuyển hồ sơ #{{retire}} sang \"Đã gộp\". Chỉ gộp được khi hồ sơ bị gộp chưa có giao dịch, báo giá, cơ hội, ticket, bàn giao, phiếu thu, giấy tờ tùy thân hay tài khoản cổng. Kênh liên hệ và đồng ý không được chuyển sang hồ sơ giữ lại."
   },
   "hdoTpl": {
     "title": "Mẫu checklist kiểm tra bàn giao",
