@@ -16,6 +16,8 @@ public static class ProcurementPermissions
     public const string OrderIssue = "pur.order.issue";
     /// <summary>Record goods / service receipts against issued orders.</summary>
     public const string ReceiptManage = "pur.receipt.manage";
+    /// <summary>Review invoices suppliers submit on the vendor portal: documents in order (accept) or reject with a reason (ADR-075). No posting, no payment.</summary>
+    public const string InvoiceReview = "pur.invoice.review";
 }
 
 /// <summary>Committed purchase value of a project: issued orders (not draft / cancelled), before VAT, and what has been received so far.</summary>

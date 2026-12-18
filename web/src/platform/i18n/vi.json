@@ -328,7 +328,12 @@
     "ROLE_SYSTEM_READONLY": "Không sửa vai trò hệ thống.",
     "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt.",
     "REALTIME_STREAM_LIMIT": "Bạn đang mở quá nhiều kết nối thông báo. Hãy đóng bớt thẻ trình duyệt.",
-    "REALTIME_DISABLED": "Thông báo thời gian thực đang tắt; hệ thống tự tải lại thông báo mỗi phút."
+    "REALTIME_DISABLED": "Thông báo thời gian thực đang tắt; hệ thống tự tải lại thông báo mỗi phút.",
+    "PUR_VENDOR_ALREADY_RESPONDED": "Đơn này đã được phản hồi; phản hồi không sửa được.",
+    "PUR_VENDOR_RESPONSE_CLOSED": "Chỉ phản hồi đơn đã phát hành, chưa nhận hàng.",
+    "PUR_INVOICE_DUPLICATE": "Số hóa đơn này đã được gửi (đang chờ xem xét hoặc đã chấp nhận).",
+    "PUR_INVOICE_ORDER": "Chỉ gửi hóa đơn cho đơn đã phát hành, chưa hủy.",
+    "PUR_INVOICE_REVIEWED": "Hóa đơn đã được xem xét."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2503,7 +2508,50 @@
     "received": "Đã nhận",
     "remaining": "Còn lại",
     "receipts": "Phiếu nhận hàng",
-    "noReceipts": "Chưa có phiếu nhận hàng."
+    "noReceipts": "Chưa có phiếu nhận hàng.",
+    "invoices": "Hóa đơn",
+    "noInvoices": "Chưa có hóa đơn nào.",
+    "submitInvoice": "Gửi hóa đơn",
+    "invoiceNo": "Số hóa đơn",
+    "invoiceDate": "Ngày hóa đơn",
+    "amountBeforeTax": "Tiền trước thuế",
+    "invoiceStatusLabel": "Tình trạng",
+    "invoiceStatus": {
+      "SUBMITTED": "Chờ xem xét",
+      "ACCEPTED": "Chứng từ hợp lệ",
+      "REJECTED": "Bị từ chối"
+    },
+    "invoiceHint": "Số tiền trên hóa đơn do quý công ty kê khai. Chủ đầu tư chỉ xác nhận chứng từ đầy đủ hay không; việc ghi nhận công nợ và thanh toán thực hiện ngoài cổng.",
+    "order": "Đơn mua hàng",
+    "chooseOrder": "Chọn đơn mua…",
+    "amountInvalid": "Số tiền theo đồng, không có phần lẻ.",
+    "invoiceFile": "Tệp hóa đơn",
+    "invoiceFileHint": "Chỉ nhận PDF hoặc XML (hóa đơn điện tử); tệp được kiểm tra virus trước khi lưu.",
+    "note": "Ghi chú",
+    "declaredHint": "Tổng tiền = tiền trước thuế + thuế GTGT. Không gửi trùng số hóa đơn đang chờ xem xét hoặc đã được chấp nhận.",
+    "send": "Gửi",
+    "back": "Quay lại",
+    "response": "Phản hồi đơn hàng",
+    "responseStatus": {
+      "CONFIRMED": "Đã xác nhận",
+      "DECLINED": "Đã từ chối"
+    },
+    "awaitingResponse": "Chờ phản hồi",
+    "promisedDate": "Ngày giao cam kết",
+    "declineReason": "Lý do từ chối",
+    "confirm": "Xác nhận đơn",
+    "decline": "Từ chối đơn",
+    "responseHint": "Mỗi đơn chỉ phản hồi một lần và không sửa được. Phản hồi không thay đổi số tiền, hạng mục hay tình trạng đơn.",
+    "responseFinal": "Phản hồi đã gửi không sửa được; cần thay đổi xin liên hệ bộ phận mua hàng.",
+    "responseClosed": "Đơn không còn ở trạng thái chờ phản hồi.",
+    "internal": {
+      "title": "Nhà cung cấp phản hồi & hóa đơn",
+      "noResponse": "Nhà cung cấp chưa phản hồi đơn này.",
+      "accept": "Chứng từ hợp lệ",
+      "reject": "Từ chối",
+      "rejectAsk": "Lý do từ chối hóa đơn (nhà cung cấp sẽ thấy):",
+      "hint": "Số tiền do nhà cung cấp kê khai. Chấp nhận chỉ xác nhận chứng từ đầy đủ – không ghi sổ, không tạo công nợ, không thanh toán."
+    }
   },
   "mfa": {
     "title": "Xác thực hai bước",

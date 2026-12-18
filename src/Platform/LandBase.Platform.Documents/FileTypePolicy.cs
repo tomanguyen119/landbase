@@ -21,12 +21,24 @@ internal static class FileTypePolicy
         [".xlsx"] = new("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", s => IsOoxml(s, "xl/workbook.xml")),
     };
 
+    /// <summary>
+    /// Types accepted only when a module asks for them through document intake (ADR-075): an XML e-invoice. Must start with an XML declaration
+    /// (optionally after a UTF-8 BOM) and carry no DOCTYPE (no entity expansion if anyone ever parses it). Served only as a download.
+    /// </summary>
+    private static readonly Dictionary<string, Kind> IntakeKinds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".xml"] = new("application/xml", IsPlainXml),
+    };
+
     public static IReadOnlyCollection<string> Extensions => Kinds.Keys;
 
     /// <summary>Returns the content type to store, or null when the file is not accepted. <paramref name="content"/> must be seekable.</summary>
-    public static string? Classify(string fileName, Stream content)
+    /// <param name="intakeTypes">Also accept the intake-only types (XML); the caller restricts the extensions itself.</param>
+    public static string? Classify(string fileName, Stream content, bool intakeTypes = false)
     {
-        if (!Kinds.TryGetValue(Path.GetExtension(fileName), out var kind)) return null;
+        var ext = Path.GetExtension(fileName);
+        var kind = Kinds.GetValueOrDefault(ext) ?? (intakeTypes ? IntakeKinds.GetValueOrDefault(ext) : null);
+        if (kind is null) return null;
         content.Position = 0;
         try { return kind.Matches(content) ? kind.ContentType : null; }
         finally { content.Position = 0; }
@@ -36,6 +48,15 @@ internal static class FileTypePolicy
     {
         Span<byte> head = stackalloc byte[signature.Length];
         return s.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) == head.Length && head.SequenceEqual(signature);
+    }
+
+    private static bool IsPlainXml(Stream s)
+    {
+        var head = new byte[8192];
+        var n = s.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+        var text = System.Text.Encoding.UTF8.GetString(head, 0, n).TrimStart('\uFEFF');
+        return text.StartsWith("<?xml", StringComparison.Ordinal) && !text.Contains("<!DOCTYPE", StringComparison.OrdinalIgnoreCase)
+            && !text.Contains("<!ENTITY", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsOoxml(Stream s, string mainPart)

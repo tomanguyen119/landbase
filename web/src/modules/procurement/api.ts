@@ -64,6 +64,28 @@ export const useCreateOrder = () =>
 export const useOrderAction = () =>
   usePurMutation((v: { id: number; action: 'issue' | 'cancel' | 'close'; rowVersion: string; reason?: string }) =>
     http.post<Order>(`/pur/orders/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+/** Supplier's answer and invoices on an order (vendor portal, ADR-075); review = documents in order / rejected. No posting, no payment. */
+export type OrderVendorResponse = { response: 'CONFIRMED' | 'DECLINED'; promisedDate: string | null; note: string | null; respondedBy: number; respondedAt: string };
+export type SupplierInvoice = { id: number; orderId: number; invoiceNo: string; invoiceDate: string; amountBeforeTax: number; vatAmount: number; totalAmount: number;
+  documentId: number; vendorNote: string | null; status: 'SUBMITTED' | 'ACCEPTED' | 'REJECTED'; submittedAt: string; reviewedAt: string | null;
+  reviewReason: string | null; rowVersion: string };
+export type OrderVendorActivity = { response: OrderVendorResponse | null; invoices: SupplierInvoice[]; canReview: boolean };
+export function useOrderVendorActivity(id: number) {
+  const le = useLe();
+  return useQuery({ queryKey: ['pur', 'order-vendor', le, id], enabled: id > 0,
+    queryFn: ({ signal }) => http.get<OrderVendorActivity>(`/pur/orders/${id}/vendor-activity`, undefined, signal) });
+}
+export const useReviewInvoice = () =>
+  usePurMutation((v: { id: number; action: 'accept' | 'reject'; rowVersion: string; reason?: string }) =>
+    http.post<SupplierInvoice>(`/pur/supplier-invoices/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+/** Opens the invoice file through a short-lived signed link (needs doc.document.view; the server audits it). */
+export async function openInvoiceFile(documentId: number) {
+  const link = await http.get<{ url: string }>(`/doc/documents/${documentId}/download-url`);
+  window.open(link.url, '_blank', 'noopener');
+}
+/** Accept / reject only a SUBMITTED invoice and only with the review permission (the server checks both again). */
+export const invoiceReviewActions = (i: Pick<SupplierInvoice, 'status'>, canReview: boolean): ('accept' | 'reject')[] =>
+  canReview && i.status === 'SUBMITTED' ? ['accept', 'reject'] : [];
 export const useReceive = () =>
   useIdempotentMutation((v: { id: number; receivedDate?: string; note?: string; lines: { orderLineId: number; quantity: number }[] }, idempotencyKey) =>
     http.post<Order>(`/pur/orders/${v.id}/receipts`, v, { idempotencyKey }), [['pur'], ['bud']]);

@@ -64,6 +64,8 @@ export const router = createBrowserRouter([
           { index: true, lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorOrdersPage')).VendorOrdersPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
           { path: 'orders/:id', lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorOrderPage')).VendorOrderPage }) },
+          { path: 'invoices', lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorInvoicesPage')).VendorInvoicesPage }) },
+          { path: 'invoices/new', lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorInvoiceSubmitPage')).VendorInvoiceSubmitPage }) },
         ],
       },
     ],

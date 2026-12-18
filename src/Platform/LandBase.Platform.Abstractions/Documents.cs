@@ -22,3 +22,19 @@ public interface IDocumentDirectory
     /// <summary>The document, or null when it does not exist, is deleted or is not visible.</summary>
     Task<DocumentRef?> GetAsync(long documentId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// A file stored as a new INTERNAL document on behalf of a business module that has already authorised the caller (for example a supplier
+/// submitting an invoice on the vendor portal, ADR-075). Same storage, type signature check and malware scan as an ordinary upload; only the
+/// listed extensions are accepted; the legal entity must be one of the caller's.
+/// </summary>
+public sealed record DocumentIntakeRequest(long LegalEntityId, string Title, string Category, string FileName, long Length, Stream Content,
+    IReadOnlyCollection<string> AllowedExtensions);
+
+public sealed record StoredDocument(long Id, string FileName, string ContentType, string ScanStatus);
+
+/// <summary>Stores a document without a document permission check: the calling module checks its own rules first. Joins the caller's transaction.</summary>
+public interface IDocumentIntake
+{
+    Task<StoredDocument> IntakeAsync(DocumentIntakeRequest request, CancellationToken ct = default);
+}

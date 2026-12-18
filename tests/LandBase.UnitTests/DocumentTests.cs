@@ -45,6 +45,19 @@ public sealed class DocumentTests
         Assert.Null(FileTypePolicy.Classify("a.docx", S([0x50, 0x4B, 0x03, 0x04, 1, 2, 3])));
     }
 
+    [Fact]
+    public void Xml_is_accepted_only_through_intake_and_only_without_a_doctype()
+    {
+        byte[] B(string x) => System.Text.Encoding.UTF8.GetBytes(x);
+        const string invoice = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><HDon/>";
+        Assert.Null(FileTypePolicy.Classify("hd.xml", S(B(invoice))));
+        Assert.Equal("application/xml", FileTypePolicy.Classify("hd.xml", S(B(invoice)), intakeTypes: true));
+        Assert.Equal("application/xml", FileTypePolicy.Classify("hd.xml", S([0xEF, 0xBB, 0xBF, .. B(invoice)]), intakeTypes: true));
+        Assert.Null(FileTypePolicy.Classify("hd.xml", S(B("<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY a \"b\">]><x/>")), intakeTypes: true));
+        Assert.Null(FileTypePolicy.Classify("hd.xml", S(B("<html><script>alert(1)</script></html>")), intakeTypes: true));
+        Assert.Equal("application/pdf", FileTypePolicy.Classify("hd.pdf", S(B("%PDF-1.7 x")), intakeTypes: true));
+    }
+
     [Theory]
     [InlineData("../../etc/passwd.pdf", "passwd.pdf")]
     [InlineData("C:\\Users\\a\\Hợp đồng.pdf", "Hợp đồng.pdf")]

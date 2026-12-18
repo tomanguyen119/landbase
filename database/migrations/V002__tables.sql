@@ -2776,6 +2776,62 @@ CREATE TABLE [pur].[GoodsReceiptLine] (
     CONSTRAINT [CK_pur_GoodsReceiptLine_1] CHECK (Quantity > 0)
 );
 GO
+IF OBJECT_ID(N'pur.VendorOrderResponse', N'U') IS NULL
+CREATE TABLE [pur].[VendorOrderResponse] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_VendorOrderResponse] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [OrderId] bigint NOT NULL,
+    [SupplierId] bigint NOT NULL,
+    [Response] nvarchar(30) NOT NULL,
+    [PromisedDate] date NULL,
+    [Note] nvarchar(1000) NULL,
+    [RespondedBy] bigint NOT NULL,
+    [RespondedAt] datetime2(3) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_VendorOrderResponse_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_VendorOrderResponse_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_VendorOrderResponse_Response] CHECK ([Response] IN (N'CONFIRMED', N'DECLINED')),
+    CONSTRAINT [CK_pur_VendorOrderResponse_1] CHECK (Response <> 'DECLINED' OR (Note IS NOT NULL AND PromisedDate IS NULL))
+);
+GO
+IF OBJECT_ID(N'pur.SupplierInvoice', N'U') IS NULL
+CREATE TABLE [pur].[SupplierInvoice] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_SupplierInvoice] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [OrderId] bigint NOT NULL,
+    [SupplierId] bigint NOT NULL,
+    [InvoiceNo] nvarchar(50) NOT NULL,
+    [InvoiceDate] date NOT NULL,
+    [AmountBeforeTax] decimal(19,4) NOT NULL,
+    [VatAmount] decimal(19,4) NOT NULL,
+    [TotalAmount] decimal(19,4) NOT NULL,
+    [DocumentId] bigint NOT NULL,
+    [VendorNote] nvarchar(1000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_SupplierInvoice_Status] DEFAULT ('SUBMITTED'),
+    [SubmittedBy] bigint NOT NULL,
+    [SubmittedAt] datetime2(3) NOT NULL,
+    [ReviewedBy] bigint NULL,
+    [ReviewedAt] datetime2(3) NULL,
+    [ReviewReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_SupplierInvoice_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_SupplierInvoice_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_SupplierInvoice_Status] CHECK ([Status] IN (N'SUBMITTED', N'ACCEPTED', N'REJECTED')),
+    CONSTRAINT [CK_pur_SupplierInvoice_1] CHECK (AmountBeforeTax >= 0),
+    CONSTRAINT [CK_pur_SupplierInvoice_2] CHECK (VatAmount >= 0),
+    CONSTRAINT [CK_pur_SupplierInvoice_3] CHECK (TotalAmount = AmountBeforeTax + VatAmount),
+    CONSTRAINT [CK_pur_SupplierInvoice_4] CHECK (Status = 'SUBMITTED' OR (ReviewedBy IS NOT NULL AND ReviewedAt IS NOT NULL)),
+    CONSTRAINT [CK_pur_SupplierInvoice_5] CHECK (Status <> 'REJECTED' OR ReviewReason IS NOT NULL)
+);
+GO
 IF OBJECT_ID(N'bud.Budget', N'U') IS NULL
 CREATE TABLE [bud].[Budget] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_bud_Budget] PRIMARY KEY CLUSTERED,

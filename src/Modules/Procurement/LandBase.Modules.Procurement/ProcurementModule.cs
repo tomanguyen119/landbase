@@ -21,6 +21,8 @@ public static class ProcurementModule
         new(ProcurementPermissions.OrderIssue, Code, "Phát hành đơn mua hàng cho nhà cung cấp (người thứ hai, cam kết chi)", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
         new(ProcurementPermissions.ReceiptManage, Code, "Ghi nhận nhận hàng / nghiệm thu dịch vụ theo đơn", PermissionRisk.Sensitive),
+        new(ProcurementPermissions.InvoiceReview, Code, "Xem xét hóa đơn nhà cung cấp gửi qua cổng (chứng từ đủ / từ chối); không ghi sổ, không thanh toán",
+            PermissionRisk.Sensitive),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -38,6 +40,7 @@ public static class ProcurementModule
         services.AddScoped<IProcurementCommitments, ProcurementCommitments>();
         services.AddScoped<ISupplierDirectory, SupplierDirectory>();
         services.AddScoped<VendorPortal>();
+        services.AddScoped<SupplierInvoiceService>();
         services.AddScoped<IWorkflowDocumentHandler, RequestWorkflowHandler>();
         return services;
     }

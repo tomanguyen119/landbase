@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 134 bảng · 719 khóa ngoại · 497 unique/index · 575 CHECK · 126 bảng có RLS
+**Tổng quan:** 136 bảng · 735 khóa ngoại · 509 unique/index · 583 CHECK · 128 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2868,6 +2868,66 @@ Số lượng nhận theo dòng đơn mua (cộng dồn không vượt số đ�
 | RowVersion | rowversion |  |  |  |
 
 **Check:** `Quantity > 0`
+
+### `pur.VendorOrderResponse` <sub>biz</sub>
+Phản hồi của nhà cung cấp trên cổng cho đơn mua đã phát hành: xác nhận (ngày giao cam kết, ghi chú) hoặc từ chối có lý do. Mỗi đơn một phản hồi, không sửa; không đổi số tiền, dòng, trạng thái đơn (ADR-075). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| OrderId | bigint |  |  | → `pur.PurchaseOrder` |
+| SupplierId | bigint |  |  | → `pur.Supplier` |
+| Response | nvarchar(30) |  |  | CONFIRMED · DECLINED |
+| PromisedDate | date | ✓ |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| RespondedBy | bigint |  |  | → `core.AppUser` |
+| RespondedAt | datetime2(3) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (OrderId)
+
+**Check:** `Response <> 'DECLINED' OR (Note IS NOT NULL AND PromisedDate IS NULL)`
+
+### `pur.SupplierInvoice` <sub>biz</sub>
+Hóa đơn nhà cung cấp gửi qua cổng theo đơn mua: số tiền do nhà cung cấp KÊ KHAI, kèm tệp PDF/XML. Mua hàng xem xét: chứng từ đủ (ACCEPTED) hoặc từ chối có lý do. Không ghi sổ, không công nợ, không thanh toán (BQ-140, ADR-075). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| OrderId | bigint |  |  | → `pur.PurchaseOrder` |
+| SupplierId | bigint |  |  | → `pur.Supplier` |
+| InvoiceNo | nvarchar(50) |  |  |  |
+| InvoiceDate | date |  |  |  |
+| AmountBeforeTax | decimal(19,4) |  |  |  |
+| VatAmount | decimal(19,4) |  |  |  |
+| TotalAmount | decimal(19,4) |  |  |  |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| VendorNote | nvarchar(1000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'SUBMITTED' | SUBMITTED · ACCEPTED · REJECTED |
+| SubmittedBy | bigint |  |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) |  |  |  |
+| ReviewedBy | bigint | ✓ |  | → `core.AppUser` |
+| ReviewedAt | datetime2(3) | ✓ |  |  |
+| ReviewReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, SupplierId, InvoiceNo) WHERE Status <> 'REJECTED' AND IsDeleted = 0
+
+**Check:** `AmountBeforeTax >= 0`; `VatAmount >= 0`; `TotalAmount = AmountBeforeTax + VatAmount`; `Status = 'SUBMITTED' OR (ReviewedBy IS NOT NULL AND ReviewedAt IS NOT NULL)`; `Status <> 'REJECTED' OR ReviewReason IS NOT NULL`
 
 ## `bud` – Ngân sách dự án (lát cắt 1): ngân sách theo phiên bản và mã chi phí do doanh nghiệp khai báo, duyệt qua workflow, so với cam kết đơn mua (ADR-032) (đợt E8)
 
