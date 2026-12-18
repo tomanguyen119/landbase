@@ -83,3 +83,24 @@ public interface INotificationSink
     Task NotifyAsync(IEnumerable<long> userIds, string category, string title, string? body, string? entityType, long? entityId,
         CancellationToken ct = default);
 }
+
+/// <summary>
+/// Reporting lines used by the approver types DEPARTMENT_HEAD and DIRECT_MANAGER (ADR-074). Implemented by M02 HR (hr.EmployeeProfile,
+/// hr.Department); the workflow engine never reads HR tables. Only a resolved person is returned – whether they may approve (permission on the
+/// document's legal entity, not the submitter / excluded, four eyes per level) is decided by the engine as for every other approver type.
+/// </summary>
+public interface IOrgReportingLines
+{
+    /// <summary>Direct manager of the user's ACTIVE employee profile in the current tenant; null when none.</summary>
+    Task<long?> DirectManagerOfAsync(long userId, CancellationToken ct = default);
+
+    /// <summary>Head of the (active) department of the user's ACTIVE employee profile in the current tenant; null when none.</summary>
+    Task<long?> DepartmentHeadOfAsync(long userId, CancellationToken ct = default);
+}
+
+/// <summary>No organisation chart: DEPARTMENT_HEAD / DIRECT_MANAGER resolve to nobody (WF_NO_APPROVER). Replaced when M02 HR is registered.</summary>
+public sealed class NoOrgReportingLines : IOrgReportingLines
+{
+    public Task<long?> DirectManagerOfAsync(long userId, CancellationToken ct = default) => Task.FromResult<long?>(null);
+    public Task<long?> DepartmentHeadOfAsync(long userId, CancellationToken ct = default) => Task.FromResult<long?>(null);
+}

@@ -5,6 +5,10 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateWf, useDeactivateWf, useLegalEntities, useRoles, useWfDefinitions, useWfDocumentTypes, type WfStep } from '../api';
 import { inputCls, th } from './shared';
 
+/** Approver types offered by the editor (ADR-011; DEPARTMENT_HEAD / DIRECT_MANAGER come from the submitter's org chart, ADR-074).
+ * Whoever is resolved must still hold the document type's approve permission on the legal entity and is never the submitter. */
+const APPROVER_TYPES = ['ROLE', 'TENANT_ADMIN', 'DEPARTMENT_HEAD', 'DIRECT_MANAGER'];
+
 const newStep = (n: number): WfStep => ({ stepNo: n, stepName: `Bước ${n}`, approvalMode: 'ANY', approverType: 'ROLE', approverRoleId: null,
   approverUserId: null, minAmount: null, slaHours: 24, allowDelegate: true });
 
@@ -22,6 +26,8 @@ export function WorkflowsPage() {
   const [f, setF] = useState(empty);
   const setStep = (i: number, s: Partial<WfStep>) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) });
   const roleName = (id: number | null) => roles.data?.find((r) => r.id === id)?.roleCode ?? id;
+  const approver = (s: WfStep) => s.approverType === 'ROLE' ? roleName(s.approverRoleId) : s.approverType === 'USER' ? `#${s.approverUserId}`
+    : t(`hr.approverType.${s.approverType}`);
   return (
     <>
       <PageHeader title={t('admin.workflows')} />
@@ -34,7 +40,7 @@ export function WorkflowsPage() {
                 <tr key={d.id} className="border-t border-line align-top">
                   <td><span className="font-mono">{d.workflowCode}</span> v{d.versionNo}<div className="text-xs text-ink-muted">{d.workflowName}</div></td>
                   <td>{d.documentType}{d.variant && ` / ${d.variant}`}</td>
-                  <td className="text-xs">{d.steps.map((s) => `${s.stepNo}. ${s.stepName} (${s.approverType === 'ROLE' ? roleName(s.approverRoleId) : `#${s.approverUserId}`}, ${s.approvalMode})`).join(' → ')}</td>
+                  <td className="text-xs">{d.steps.map((s) => `${s.stepNo}. ${s.stepName} (${approver(s)}, ${s.approvalMode})`).join(' → ')}</td>
                   <td>{d.isActive ? t('admin.active') : t('admin.inactive')}</td>
                   <td>{manage && d.isActive && <Button loading={deactivate.isPending} onClick={() => deactivate.mutate(d.id)}>{t('admin.deactivate')}</Button>}</td>
                 </tr>))}</tbody>
@@ -73,14 +79,22 @@ export function WorkflowsPage() {
               <Field label={t('admin.priority')} type="number" value={f.priority} onChange={(e) => setF({ ...f, priority: Number(e.target.value) })} />
               <div className="grid gap-2 md:col-span-2">
                 {f.steps.map((s, i) => (
-                  <div key={i} className="grid grid-cols-2 gap-2 rounded border border-line p-2 md:grid-cols-5">
+                  <div key={i} className="grid grid-cols-2 gap-2 rounded border border-line p-2 md:grid-cols-6">
                     <Field label={`${t('admin.step')} ${i + 1}`} required value={s.stepName} onChange={(e) => setStep(i, { stepName: e.target.value })} />
-                    <label className="grid gap-1 text-sm">{t('admin.role')}
-                      <select className={inputCls} required value={s.approverRoleId ?? ''} onChange={(e) => setStep(i, { approverRoleId: Number(e.target.value) || null })}>
-                        <option value="" />
-                        {roles.data?.map((r) => <option key={r.id} value={r.id}>{r.roleCode}</option>)}
+                    <label className="grid gap-1 text-sm">{t('hr.approverTypeLabel')}
+                      <select className={inputCls} value={s.approverType}
+                        onChange={(e) => setStep(i, { approverType: e.target.value, approverRoleId: e.target.value === 'ROLE' ? s.approverRoleId : null })}>
+                        {APPROVER_TYPES.map((a) => <option key={a} value={a}>{t(`hr.approverType.${a}`)}</option>)}
                       </select>
                     </label>
+                    {s.approverType === 'ROLE' && (
+                      <label className="grid gap-1 text-sm">{t('admin.role')}
+                        <select className={inputCls} required value={s.approverRoleId ?? ''} onChange={(e) => setStep(i, { approverRoleId: Number(e.target.value) || null })}>
+                          <option value="" />
+                          {roles.data?.map((r) => <option key={r.id} value={r.id}>{r.roleCode}</option>)}
+                        </select>
+                      </label>
+                    )}
                     <label className="grid gap-1 text-sm">{t('admin.mode')}
                       <select className={inputCls} value={s.approvalMode} onChange={(e) => setStep(i, { approvalMode: e.target.value })}>
                         <option>ANY</option><option>ALL</option>

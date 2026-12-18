@@ -532,7 +532,7 @@ CREATE TABLE [wf].[WorkflowStep] (
     [UpdatedBy] bigint NULL,
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_wf_WorkflowStep_ApprovalMode] CHECK ([ApprovalMode] IN (N'ANY', N'ALL')),
-    CONSTRAINT [CK_wf_WorkflowStep_ApproverType] CHECK ([ApproverType] IN (N'ROLE', N'USER', N'TENANT_ADMIN')),
+    CONSTRAINT [CK_wf_WorkflowStep_ApproverType] CHECK ([ApproverType] IN (N'ROLE', N'USER', N'TENANT_ADMIN', N'DEPARTMENT_HEAD', N'DIRECT_MANAGER')),
     CONSTRAINT [CK_wf_WorkflowStep_1] CHECK (ApproverType <> 'ROLE' OR ApproverRoleId IS NOT NULL),
     CONSTRAINT [CK_wf_WorkflowStep_2] CHECK (ApproverType <> 'USER' OR ApproverUserId IS NOT NULL),
     CONSTRAINT [CK_wf_WorkflowStep_3] CHECK (StepNo > 0),
@@ -920,6 +920,66 @@ CREATE TABLE [ai].[GuardrailEvent] (
     [TraceId] nvarchar(64) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_GuardrailEvent_CreatedAt] DEFAULT (sysutcdatetime()),
     CONSTRAINT [CK_ai_GuardrailEvent_Action] CHECK ([Action] IN (N'BLOCK', N'REDACT', N'FLAG'))
+);
+GO
+IF OBJECT_ID(N'hr.Department', N'U') IS NULL
+CREATE TABLE [hr].[Department] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hr_Department] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ParentDepartmentId] bigint NULL,
+    [DepartmentCode] nvarchar(50) NOT NULL,
+    [DepartmentName] nvarchar(255) NOT NULL,
+    [HeadUserId] bigint NULL,
+    [SortOrder] int NOT NULL CONSTRAINT [DF_hr_Department_SortOrder] DEFAULT (0),
+    [IsActive] bit NOT NULL CONSTRAINT [DF_hr_Department_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hr_Department_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_hr_Department_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hr_Department_1] CHECK (ParentDepartmentId IS NULL OR ParentDepartmentId <> Id)
+);
+GO
+IF OBJECT_ID(N'hr.Position', N'U') IS NULL
+CREATE TABLE [hr].[Position] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hr_Position] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [PositionCode] nvarchar(50) NOT NULL,
+    [PositionName] nvarchar(255) NOT NULL,
+    [Description] nvarchar(500) NULL,
+    [IsActive] bit NOT NULL CONSTRAINT [DF_hr_Position_IsActive] DEFAULT (1),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hr_Position_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_hr_Position_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
+);
+GO
+IF OBJECT_ID(N'hr.EmployeeProfile', N'U') IS NULL
+CREATE TABLE [hr].[EmployeeProfile] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hr_EmployeeProfile] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [UserId] bigint NOT NULL,
+    [EmployeeCode] nvarchar(50) NOT NULL,
+    [DepartmentId] bigint NOT NULL,
+    [PositionId] bigint NULL,
+    [ManagerUserId] bigint NULL,
+    [StartDate] date NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_hr_EmployeeProfile_Status] DEFAULT ('ACTIVE'),
+    [LeftDate] date NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hr_EmployeeProfile_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_hr_EmployeeProfile_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_hr_EmployeeProfile_Status] CHECK ([Status] IN (N'ACTIVE', N'LEFT')),
+    CONSTRAINT [CK_hr_EmployeeProfile_1] CHECK (ManagerUserId IS NULL OR ManagerUserId <> UserId),
+    CONSTRAINT [CK_hr_EmployeeProfile_2] CHECK ((Status = 'LEFT' AND LeftDate IS NOT NULL) OR (Status = 'ACTIVE' AND LeftDate IS NULL)),
+    CONSTRAINT [CK_hr_EmployeeProfile_3] CHECK (LeftDate IS NULL OR LeftDate >= StartDate)
 );
 GO
 IF OBJECT_ID(N'prj.Project', N'U') IS NULL

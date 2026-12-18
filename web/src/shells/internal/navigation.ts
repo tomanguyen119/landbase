@@ -1,4 +1,4 @@
-import { Zap, Bot, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Zap, Bot, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -97,6 +97,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/admin/roles', label: 'nav.adminRoles', icon: ShieldHalf, perms: ['core.role.view'], keywords: 'vai tro quyen phan quyen' },
       { to: '/app/admin/legal-entities', label: 'nav.adminLes', icon: Settings2, perms: ['core.legalentity.view'], keywords: 'phap nhan cong ty' },
       { to: '/app/admin/rules', label: 'nav.adminRules', icon: SlidersHorizontal, perms: ['core.rule.view'], keywords: 'quy tac nghiep vu tham so cau hinh' },
+      { to: '/app/hr/org', label: 'hr.title', icon: Network, perms: ['hr.org.view'], keywords: 'so do to chuc phong ban nhan vien chuc danh truong phong quan ly nhan su' },
       { to: '/app/admin/workflows', label: 'nav.adminWorkflows', icon: GitBranch, perms: ['wf.definition.view'], keywords: 'quy trinh phe duyet workflow' },
       { to: '/app/admin/automations', label: 'nav.adminAutomations', icon: Zap, perms: ['core.messaging.manage'], keywords: 'tu dong hoa sinh nhat chuc mung nhac han ban giao sms zalo lich' },
       { to: '/app/admin/messaging', label: 'nav.adminMessaging', icon: MessageSquare, perms: ['core.messaging.manage'], keywords: 'sms zalo oa tin nhan ket noi' },

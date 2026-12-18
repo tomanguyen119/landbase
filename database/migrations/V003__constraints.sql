@@ -289,6 +289,36 @@ GO
 IF OBJECT_ID(N'ai.FK_ai_GuardrailEvent_TenantId', N'F') IS NULL ALTER TABLE [ai].[GuardrailEvent] ADD CONSTRAINT [FK_ai_GuardrailEvent_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_GuardrailEvent_1' AND object_id = OBJECT_ID(N'ai.GuardrailEvent')) CREATE NONCLUSTERED INDEX [IX_ai_GuardrailEvent_1] ON [ai].[GuardrailEvent] ([TenantId], [CreatedAt]);
 GO
+IF OBJECT_ID(N'hr.FK_hr_Department_TenantId', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_Department_LegalEntityId', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_Department_ParentDepartmentId', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_ParentDepartmentId] FOREIGN KEY ([ParentDepartmentId]) REFERENCES [hr].[Department]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_Department_HeadUserId', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_HeadUserId] FOREIGN KEY ([HeadUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_Department_CreatedBy', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_Department_UpdatedBy', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hr_Department_1' AND object_id = OBJECT_ID(N'hr.Department')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hr_Department_1] ON [hr].[Department] ([TenantId], [LegalEntityId], [DepartmentCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hr_Department_LegalEntityId' AND object_id = OBJECT_ID(N'hr.Department')) CREATE NONCLUSTERED INDEX [IX_hr_Department_LegalEntityId] ON [hr].[Department] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hr_Department_ParentDepartmentId' AND object_id = OBJECT_ID(N'hr.Department')) CREATE NONCLUSTERED INDEX [IX_hr_Department_ParentDepartmentId] ON [hr].[Department] ([ParentDepartmentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hr_Department_HeadUserId' AND object_id = OBJECT_ID(N'hr.Department')) CREATE NONCLUSTERED INDEX [IX_hr_Department_HeadUserId] ON [hr].[Department] ([HeadUserId]);
+GO
+IF OBJECT_ID(N'hr.FK_hr_Position_TenantId', N'F') IS NULL ALTER TABLE [hr].[Position] ADD CONSTRAINT [FK_hr_Position_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_Position_CreatedBy', N'F') IS NULL ALTER TABLE [hr].[Position] ADD CONSTRAINT [FK_hr_Position_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_Position_UpdatedBy', N'F') IS NULL ALTER TABLE [hr].[Position] ADD CONSTRAINT [FK_hr_Position_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hr_Position_1' AND object_id = OBJECT_ID(N'hr.Position')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hr_Position_1] ON [hr].[Position] ([TenantId], [PositionCode]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'hr.FK_hr_EmployeeProfile_TenantId', N'F') IS NULL ALTER TABLE [hr].[EmployeeProfile] ADD CONSTRAINT [FK_hr_EmployeeProfile_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_EmployeeProfile_UserId', N'F') IS NULL ALTER TABLE [hr].[EmployeeProfile] ADD CONSTRAINT [FK_hr_EmployeeProfile_UserId] FOREIGN KEY ([UserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_EmployeeProfile_DepartmentId', N'F') IS NULL ALTER TABLE [hr].[EmployeeProfile] ADD CONSTRAINT [FK_hr_EmployeeProfile_DepartmentId] FOREIGN KEY ([DepartmentId]) REFERENCES [hr].[Department]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_EmployeeProfile_PositionId', N'F') IS NULL ALTER TABLE [hr].[EmployeeProfile] ADD CONSTRAINT [FK_hr_EmployeeProfile_PositionId] FOREIGN KEY ([PositionId]) REFERENCES [hr].[Position]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_EmployeeProfile_ManagerUserId', N'F') IS NULL ALTER TABLE [hr].[EmployeeProfile] ADD CONSTRAINT [FK_hr_EmployeeProfile_ManagerUserId] FOREIGN KEY ([ManagerUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_EmployeeProfile_CreatedBy', N'F') IS NULL ALTER TABLE [hr].[EmployeeProfile] ADD CONSTRAINT [FK_hr_EmployeeProfile_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'hr.FK_hr_EmployeeProfile_UpdatedBy', N'F') IS NULL ALTER TABLE [hr].[EmployeeProfile] ADD CONSTRAINT [FK_hr_EmployeeProfile_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hr_EmployeeProfile_1' AND object_id = OBJECT_ID(N'hr.EmployeeProfile')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hr_EmployeeProfile_1] ON [hr].[EmployeeProfile] ([TenantId], [UserId]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hr_EmployeeProfile_2' AND object_id = OBJECT_ID(N'hr.EmployeeProfile')) CREATE UNIQUE NONCLUSTERED INDEX [UX_hr_EmployeeProfile_2] ON [hr].[EmployeeProfile] ([TenantId], [EmployeeCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hr_EmployeeProfile_1' AND object_id = OBJECT_ID(N'hr.EmployeeProfile')) CREATE NONCLUSTERED INDEX [IX_hr_EmployeeProfile_1] ON [hr].[EmployeeProfile] ([ManagerUserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hr_EmployeeProfile_UserId' AND object_id = OBJECT_ID(N'hr.EmployeeProfile')) CREATE NONCLUSTERED INDEX [IX_hr_EmployeeProfile_UserId] ON [hr].[EmployeeProfile] ([UserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hr_EmployeeProfile_DepartmentId' AND object_id = OBJECT_ID(N'hr.EmployeeProfile')) CREATE NONCLUSTERED INDEX [IX_hr_EmployeeProfile_DepartmentId] ON [hr].[EmployeeProfile] ([DepartmentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hr_EmployeeProfile_PositionId' AND object_id = OBJECT_ID(N'hr.EmployeeProfile')) CREATE NONCLUSTERED INDEX [IX_hr_EmployeeProfile_PositionId] ON [hr].[EmployeeProfile] ([PositionId]);
+GO
 IF OBJECT_ID(N'prj.FK_prj_Project_TenantId', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'prj.FK_prj_Project_LegalEntityId', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'prj.FK_prj_Project_ProjectDirectorUserId', N'F') IS NULL ALTER TABLE [prj].[Project] ADD CONSTRAINT [FK_prj_Project_ProjectDirectorUserId] FOREIGN KEY ([ProjectDirectorUserId]) REFERENCES [core].[AppUser]([Id]);

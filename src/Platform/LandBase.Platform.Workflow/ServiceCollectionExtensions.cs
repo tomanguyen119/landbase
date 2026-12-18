@@ -1,6 +1,7 @@
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace LandBase.Platform.Workflow;
 
@@ -8,6 +9,8 @@ public static class WorkflowServiceCollectionExtensions
 {
     public static IServiceCollection AddLandBaseWorkflow(this IServiceCollection services)
     {
+        // DEPARTMENT_HEAD / DIRECT_MANAGER resolve to nobody until a module (M02 HR) registers its organisation chart.
+        services.TryAddScoped<IOrgReportingLines, NoOrgReportingLines>();
         services.AddScoped<WorkflowEngine>();
         services.AddScoped<IWorkflowEngine>(sp => sp.GetRequiredService<WorkflowEngine>());
         services.AddScoped<WorkflowAdministration>();

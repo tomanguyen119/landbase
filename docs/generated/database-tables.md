@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 134 bảng · 719 khóa ngoại · 497 unique/index · 575 CHECK · 126 bảng có RLS
+**Tổng quan:** 137 bảng · 735 khóa ngoại · 508 unique/index · 580 CHECK · 129 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -568,7 +568,7 @@ Bước duyệt: tuần tự theo StepNo; nhiều người duyệt song song tro
 | StepNo | int |  |  |  |
 | StepName | nvarchar(255) |  |  |  |
 | ApprovalMode | nvarchar(30) |  | 'ANY' | ANY · ALL |
-| ApproverType | nvarchar(30) |  |  | ROLE · USER · TENANT_ADMIN |
+| ApproverType | nvarchar(30) |  |  | ROLE · USER · TENANT_ADMIN · DEPARTMENT_HEAD · DIRECT_MANAGER |
 | ApproverRoleId | bigint | ✓ |  | → `core.Role` |
 | ApproverUserId | bigint | ✓ |  | → `core.AppUser` |
 | MinAmount | decimal(19,4) | ✓ |  |  |
@@ -995,6 +995,79 @@ Sự kiện bảo vệ: chặn, che PII, nghi chèn lệnh, yêu cầu thao tác
 | Detail | nvarchar(500) | ✓ |  |  |
 | TraceId | nvarchar(64) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+## `hr` – Nhân sự – tổ chức (lát cắt 1): phòng ban theo pháp nhân (cây, trưởng phòng), chức danh, hồ sơ nhân viên gắn người dùng nội bộ (phòng ban, chức danh, quản lý trực tiếp) – nguồn người duyệt DEPARTMENT_HEAD / DIRECT_MANAGER (ADR-074) (đợt E8)
+
+### `hr.Department` <sub>ten</sub>
+Phòng ban của một pháp nhân (cây qua ParentDepartmentId, cùng pháp nhân, không vòng). Kiểu ten (RLS theo tenant, không theo pháp nhân) vì workflow tra trưởng phòng của người trình khi người duyệt làm việc ở ngữ cảnh pháp nhân khác; dịch vụ lọc theo pháp nhân của người dùng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ParentDepartmentId | bigint | ✓ |  | → `hr.Department` |
+| DepartmentCode | nvarchar(50) |  |  |  |
+| DepartmentName | nvarchar(255) |  |  |  |
+| HeadUserId | bigint | ✓ |  | → `core.AppUser` |
+| SortOrder | int |  | 0 |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, DepartmentCode)
+
+**Check:** `ParentDepartmentId IS NULL OR ParentDepartmentId <> Id`
+
+### `hr.Position` <sub>ten</sub>
+Danh mục chức danh của tenant (không gắn lương / bậc – ngoài phạm vi). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| PositionCode | nvarchar(50) |  |  |  |
+| PositionName | nvarchar(255) |  |  |  |
+| Description | nvarchar(500) | ✓ |  |  |
+| IsActive | bit |  | 1 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, PositionCode)
+
+### `hr.EmployeeProfile` <sub>ten</sub>
+Hồ sơ nhân viên 1–1 với người dùng nội bộ: mã NV, phòng ban, chức danh, quản lý trực tiếp (không vòng), ngày vào, trạng thái. Không lưu CCCD / địa chỉ / ngày sinh / lương (ngoài phạm vi). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| UserId | bigint |  |  | → `core.AppUser` |
+| EmployeeCode | nvarchar(50) |  |  |  |
+| DepartmentId | bigint |  |  | → `hr.Department` |
+| PositionId | bigint | ✓ |  | → `hr.Position` |
+| ManagerUserId | bigint | ✓ |  | → `core.AppUser` |
+| StartDate | date |  |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · LEFT |
+| LeftDate | date | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, UserId); (TenantId, EmployeeCode)
+
+**Check:** `ManagerUserId IS NULL OR ManagerUserId <> UserId`; `(Status = 'LEFT' AND LeftDate IS NOT NULL) OR (Status = 'ACTIVE' AND LeftDate IS NULL)`; `LeftDate IS NULL OR LeftDate >= StartDate`
 
 ## `prj` – Dự án (lát cắt 1): dự án, giai đoạn, phân khu, thành viên dự án (đợt E1)
 

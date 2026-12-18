@@ -89,7 +89,7 @@ public sealed class DependencyRulesTests
         // 01 §3.1: a module's SQL stays in its schema; other modules are reached through their Contracts. Platform tables (core, doc, wf…) are
         // reached through platform services as well.
         var own = new Dictionary<string, string[]> { ["Project"] = ["prj"], ["Property"] = ["prop"], ["Legal"] = ["lgl"], ["Crm"] = ["crm"], ["Sales"] = ["sal"],
-            ["Collection"] = ["col", "pay"], ["Contract"] = ["ctr"], ["Handover"] = ["hdo"], ["Agency"] = ["agy"], ["Marketing"] = ["mkt"], ["Accounting"] = ["gl"], ["Procurement"] = ["pur"], ["Budget"] = ["bud"], ["Asset"] = ["ast"], ["Construction"] = ["ops"], ["Land"] = ["land", "ivm"], ["CustomerService"] = ["cs"], ["Reporting"] = ["rpt"] };
+            ["Collection"] = ["col", "pay"], ["Contract"] = ["ctr"], ["Handover"] = ["hdo"], ["Agency"] = ["agy"], ["Marketing"] = ["mkt"], ["Accounting"] = ["gl"], ["Procurement"] = ["pur"], ["Budget"] = ["bud"], ["Asset"] = ["ast"], ["Hr"] = ["hr"], ["Construction"] = ["ops"], ["Land"] = ["land", "ivm"], ["CustomerService"] = ["cs"], ["Reporting"] = ["rpt"] };
         var modules = Path.Combine(Root, "src", "Modules");
         var offenders = new List<string>();
         foreach (var file in Directory.EnumerateFiles(modules, "*.cs", SearchOption.AllDirectories)

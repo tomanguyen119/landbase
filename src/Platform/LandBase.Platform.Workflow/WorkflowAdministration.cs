@@ -27,13 +27,14 @@ public sealed record DelegationDto(long Id, long FromUserId, long ToUserId, stri
 /// Workflow definitions (versioned: saving creates a new version and retires the previous active one; running requests keep the version
 /// they started with) and approval delegations (06 §3.4). Every change is audited.
 /// A definition cannot widen who may approve: each ROLE step's role must contain the document type's approve permission, a USER step's user
-/// must hold it, TENANT_ADMIN is accepted only where administrators hold the permission implicitly – and the engine re-checks at run time.
+/// must hold it, TENANT_ADMIN is accepted only where administrators hold the permission implicitly, DEPARTMENT_HEAD / DIRECT_MANAGER are
+/// resolved from the submitter's org chart (ADR-074) – and the engine checks the permission at run time.
 /// </summary>
 public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPermissionDirectory directory,
     IUserDirectory users, IModuleRegistry registry, INotificationSink notifications, IAuditLog audit, IClock clock) : RepositoryBase(db)
 {
     private static readonly string[] Modes = ["ANY", "ALL"];
-    private static readonly string[] ApproverTypes = ["ROLE", "USER", "TENANT_ADMIN"];
+    private static readonly string[] ApproverTypes = ["ROLE", "USER", "TENANT_ADMIN", "DEPARTMENT_HEAD", "DIRECT_MANAGER"];
 
     [GeneratedRegex("^[A-Z][A-Z0-9_]{1,49}$")]
     private static partial Regex CodePattern();
@@ -152,7 +153,7 @@ public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser m
     {
         Required(s.StepName, "steps.stepName", 200);
         if (!Modes.Contains(s.ApprovalMode)) throw ValidationException.For("steps.approvalMode", "ANY hoặc ALL.");
-        if (!ApproverTypes.Contains(s.ApproverType)) throw ValidationException.For("steps.approverType", "ROLE, USER hoặc TENANT_ADMIN.");
+        if (!ApproverTypes.Contains(s.ApproverType)) throw ValidationException.For("steps.approverType", "ROLE, USER, TENANT_ADMIN, DEPARTMENT_HEAD hoặc DIRECT_MANAGER.");
         if (s.SlaHours is < 1 or > 8760) throw ValidationException.For("steps.slaHours", "Từ 1 đến 8760 giờ.");
         if (s.MinAmount is < 0) throw ValidationException.For("steps.minAmount", "Không được âm.");
         switch (s.ApproverType)
@@ -172,6 +173,10 @@ public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser m
                 if (!(await directory.UsersHoldingAsync(type.ApprovePermission, legalEntityId, [userId], ct)).Contains(userId))
                     throw ValidationException.For("steps.approverUserId",
                         $"Người này không phải người dùng nội bộ đang hoạt động có quyền {type.ApprovePermission} trên phạm vi của định nghĩa.");
+                break;
+            case "DEPARTMENT_HEAD" or "DIRECT_MANAGER":
+                // Resolved from the submitter's employee profile when the step starts (ADR-074); the engine then requires the approve
+                // permission on the document's legal entity, so the definition does not widen who may approve.
                 break;
             default: // TENANT_ADMIN
                 if (!PlatformPermissions.TenantAdminImplicit.Contains(type.ApprovePermission))
