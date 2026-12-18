@@ -10,7 +10,8 @@ namespace LandBase.Modules.Property;
 /// is notified to the sales directors – the holders of prop.paymentplan.approve (who approve payment methods) – since price formulas are
 /// confirmed without four-eyes approval (owner's decision 18/12/2026).
 /// </summary>
-internal sealed class PriceFormulaUsage(IDbSession db, IPermissionDirectory holders, INotificationSink notifications) : RepositoryBase(db), IFormulaUsageSource
+internal sealed class PriceFormulaUsage(IDbSession db, IDataContextAccessor ctx, IPermissionDirectory holders, INotificationSink notifications)
+    : RepositoryBase(db), IFormulaUsageSource
 {
     public async Task<IReadOnlyList<FormulaUsage>> UsagesAsync(string formulaCode, long? scopeLegalEntityId, long? scopeProjectId, DateOnly from,
         CancellationToken ct = default) =>
@@ -26,7 +27,11 @@ internal sealed class PriceFormulaUsage(IDbSession db, IPermissionDirectory hold
     public async Task OnVersionChangedAsync(FormulaVersionChange c, CancellationToken ct = default)
     {
         if (c.GroupCode != PaymentPlanService.PriceFormulaGroup) return;
-        var to = (await holders.UsersHoldingAsync(PropertyPermissions.PaymentPlanApprove, c.ScopeLegalEntityId, null, ct)).Where(u => u != c.ActorUserId).ToList();
+        // a tenant-wide formula: the directors of every legal entity of the person confirming it
+        var legalEntities = c.ScopeLegalEntityId is { } le ? [le] : ctx.Current.LegalEntityIds;
+        var to = new HashSet<long>();
+        foreach (var id in legalEntities) to.UnionWith(await holders.UsersHoldingAsync(PropertyPermissions.PaymentPlanApprove, id, null, ct));
+        to.Remove(c.ActorUserId);
         if (to.Count == 0) return;
         var title = c.Action == "RETIRED"
             ? $"Công thức giá {c.FormulaCode} v{c.VersionNo} kết thúc hiệu lực từ {c.RetireFrom:dd/MM/yyyy}"

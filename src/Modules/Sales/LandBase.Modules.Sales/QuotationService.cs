@@ -32,7 +32,13 @@ public sealed record QuotationPriceFormulaDto(string Code, int VersionNo, decima
     IReadOnlyDictionary<string, FormulaInputValue>? Inputs = null, IReadOnlyList<FormulaTraceStep>? Trace = null)
 {
     public static QuotationPriceFormulaDto? Of(QuotePriceFormula? f) =>
-        f is null ? null : new(f.Code, f.VersionNo, f.Value, f.PolicyNetPriceExVat, null, f.Inputs, f.Trace);
+        f is null ? null : new(f.Code, f.VersionNo, f.Value, f.PolicyNetPriceExVat, null, f.Inputs, f.Trace)
+            { AboveListPct = f.AboveListPct, SurchargeAccounting = f.SurchargeAccounting };
+
+    /// <summary>ADR-094 (BQ-198): % above the list price when the tenant allows it (PROP_PRICE_FORMULA_SETTINGS), and how the surcharge is booked
+    /// (information for the accountant; nothing is posted).</summary>
+    public decimal? AboveListPct { get; init; }
+    public string? SurchargeAccounting { get; init; }
 }
 
 public sealed record QuotationListItem(long Id, string QuotationNo, long? TransactionId, long ProjectId, long PropertyId, long? CustomerId, decimal TotalPrice,

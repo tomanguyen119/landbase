@@ -19,6 +19,8 @@ internal sealed class ProjectFormulaFields(IDbSession db, IAdministrativeUnits a
         new($"{Project}.PROVINCE_CODE", Project, "Mã tỉnh / thành phố của dự án (danh mục đơn vị hành chính)", "STRING", null, "M04"),
         new($"{Project}.PROVINCE_NAME", Project, "Tên tỉnh / thành phố của dự án", "STRING", null, "M04"),
         new($"{Project}.COMMUNE_CODE", Project, "Mã xã / phường / đặc khu của dự án", "STRING", null, "M04"),
+        // ADR-094 (BQ-204): names as in force on the calculation date
+        new($"{Project}.COMMUNE_NAME", Project, "Tên xã / phường / đặc khu của dự án (theo ngày tính)", "STRING", null, "M04"),
     ];
 
     public Task<IReadOnlyDictionary<string, object?>> ResolveAsync(string entityType, long entityId, IReadOnlyCollection<string> keys,
@@ -40,6 +42,8 @@ internal sealed class ProjectFormulaFields(IDbSession db, IAdministrativeUnits a
             else if (k == $"{Project}.COMMUNE_CODE") result[k] = p.Value.WardCode;
             else if (k == $"{Project}.PROVINCE_NAME")
                 result[k] = (await adminUnits.FindAsync(AdminUnitLevels.Province, [p.Value.ProvinceCode], asOf, ct)).GetValueOrDefault(p.Value.ProvinceCode)?.Name;
+            else if (k == $"{Project}.COMMUNE_NAME")
+                result[k] = p.Value.WardCode is { } w ? (await adminUnits.FindAsync(AdminUnitLevels.Commune, [w], asOf, ct)).GetValueOrDefault(w)?.Name : null;
         }
         return result;
     }

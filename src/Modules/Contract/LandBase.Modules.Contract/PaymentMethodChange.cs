@@ -625,7 +625,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
     }
 
     /// <summary>ADR-094 (BQ-200): new lines whose due date is before today – overdue as soon as the amendment is recorded (grace still applies).</summary>
-    private static List<PmcOverdueInstallment> OverdueAtOnce(IEnumerable<ContractScheduleLine> lines, DateOnly today) =>
+    internal static List<PmcOverdueInstallment> OverdueAtOnce(IEnumerable<ContractScheduleLine> lines, DateOnly today) =>
         lines.Where(l => l.DueDate is { } d && d < today)
             .Select(l => new PmcOverdueInstallment(l.SeqNo, l.Name, l.DueDate!.Value, l.AmountDue, today.DayNumber - l.DueDate!.Value.DayNumber, l.GraceDays))
             .ToList();

@@ -41,48 +41,49 @@ public static class PaymentLegalCapCheck
         var exBasis = caps.Basis == "PRICE_EX_VAT";
         var basis = exBasis ? newNetExVat : newNetExVat + newVat;
         var exShare = newNetExVat + newVat == 0 ? 1m : newNetExVat / (newNetExVat + newVat);
+        // amounts compared at 1/10 000 VND: an ex-VAT share of a gross amount is a repeating fraction
+        static decimal R(decimal v) => Math.Round(v, 4, MidpointRounding.AwayFromZero);
         decimal Amt(CapItem i)
         {
             if (i.Component == "MAINTENANCE_FEE") return exBasis || caps.MaintenanceFeeExcluded ? 0m : i.AmountDue;
             if (i.Component is not ("PRINCIPAL" or "DEPOSIT")) return 0m;
-            return exBasis ? i.AmountDue * exShare : i.AmountDue;
+            return exBasis ? R(i.AmountDue * exShare) : i.AmountDue;
         }
-        var credit = exBasis ? collected * exShare : collected;
+        var credit = exBasis ? R(collected * exShare) : collected;
         var ordered = items.OrderBy(i => i.SeqNo).ToList();
-        PmcCapLimit Limit(string code, decimal maxPct, Func<CapItem, bool> counts, decimal start)
+        // running total = start + the counted installments in order; never below the money already collected (floor)
+        PmcCapLimit Limit(string code, decimal maxPct, Func<CapItem, bool> counts, decimal start, decimal floor)
         {
-            var limit = basis * maxPct / 100m;
+            var limit = R(basis * maxPct / 100m);
+            var alone = floor > limit;
             var running = start;
             short? breach = null;
-            var alone = start > limit;
             foreach (var i in ordered.Where(counts))
             {
                 running += Amt(i);
                 if (breach is null && !alone && running > limit) breach = i.SeqNo;
             }
+            running = Math.Max(running, floor);
+            var passed = running <= limit;
             var pct = basis == 0 ? 0 : Math.Round(running / basis * 100m, 4, MidpointRounding.AwayFromZero);
-            return new PmcCapLimit(code, running, limit, pct, maxPct, running <= limit, running <= limit ? null : breach, running > limit && alone);
+            return new PmcCapLimit(code, running, limit, pct, maxPct, passed, passed || alone ? null : breach, !passed && alone);
         }
+        static bool PreHandover(CapItem i) => i.TriggerType is not ("ON_HANDOVER" or "ON_CERTIFICATE");
+        static bool PreCertificate(CapItem i) => i.TriggerType != "ON_CERTIFICATE";
         var limits = new List<PmcCapLimit>();
         var handoverMax = foreignInvested && caps.ForeignInvestedBeforeHandoverMaxPct is { } f ? f : caps.BeforeHandoverMaxPct;
         if (beforeSigning)
         {
             // Before signing the money collected is the deposit; the schedule of the new quotation already contains it in its first installments.
-            if (caps.DepositMaxPct is { } dmax) limits.Add(Limit(Deposit, dmax, _ => false, credit));
-            var onSigning = ordered.Where(i => i.TriggerType == "ON_SIGNING").Sum(Amt);
-            var first = caps.DepositCountsInFirst ? Math.Max(onSigning, credit) : onSigning;
-            limits.Add(Limit(First, caps.FirstPaymentMaxPct, _ => false, first));
-            var preHandover = ordered.Where(i => i.TriggerType is not ("ON_HANDOVER" or "ON_CERTIFICATE")).Sum(Amt);
-            limits.Add(Limit(BeforeHandover, handoverMax, _ => false, Math.Max(preHandover, credit)));
-            var preCert = ordered.Where(i => i.TriggerType != "ON_CERTIFICATE").Sum(Amt);
-            limits.Add(Limit(BeforeCertificate, caps.BeforeCertificateMaxPct, _ => false, Math.Max(preCert, credit)));
+            if (caps.DepositMaxPct is { } dmax) limits.Add(Limit(Deposit, dmax, _ => false, 0m, credit));
+            limits.Add(Limit(First, caps.FirstPaymentMaxPct, i => i.TriggerType == "ON_SIGNING", 0m, caps.DepositCountsInFirst ? credit : 0m));
+            limits.Add(Limit(BeforeHandover, handoverMax, PreHandover, 0m, credit));
+            limits.Add(Limit(BeforeCertificate, caps.BeforeCertificateMaxPct, PreCertificate, 0m, credit));
         }
         else
         {
-            if (!handoverDone)
-                limits.Add(Limit(BeforeHandover, handoverMax, i => i.TriggerType is not ("ON_HANDOVER" or "ON_CERTIFICATE"), credit));
-            if (!certificateDone)
-                limits.Add(Limit(BeforeCertificate, caps.BeforeCertificateMaxPct, i => i.TriggerType != "ON_CERTIFICATE", credit));
+            if (!handoverDone) limits.Add(Limit(BeforeHandover, handoverMax, PreHandover, credit, credit));
+            if (!certificateDone) limits.Add(Limit(BeforeCertificate, caps.BeforeCertificateMaxPct, PreCertificate, credit, credit));
         }
         return new PmcCapCheck(caps.RuleCode, caps.RuleVersionNo, caps.Basis, basis, foreignInvested, caps.LegalReference, limits);
     }
