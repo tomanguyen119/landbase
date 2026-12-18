@@ -100,6 +100,12 @@ public sealed partial class SalesTests
         Assert.Equal("DOCGEN_SENSITIVE_FIELD", sensitive.ErrorCode);
         var broken = await UploadTemplate(legal, "TTDC-B", "mau.docx", "không phải docx"u8.ToArray());
         Assert.Equal("DOCGEN_TEMPLATE_INVALID", broken.ErrorCode);
+        // the 5 MB limit: one byte over is 413 DOCGEN_TEMPLATE_TOO_LARGE; exactly 5 MB passes the size check (and is then read as a .docx)
+        const int maxTemplateBytes = 5 * 1024 * 1024;
+        var tooLarge = await UploadTemplate(legal, "TTDC-L", "mau lon.docx", new byte[maxTemplateBytes + 1]);
+        Assert.Equal((HttpStatusCode.RequestEntityTooLarge, "DOCGEN_TEMPLATE_TOO_LARGE"), (tooLarge.Status, tooLarge.ErrorCode));
+        Assert.Equal("DOCGEN_TEMPLATE_INVALID", (await UploadTemplate(legal, "TTDC-L", "mau lon.docx", new byte[maxTemplateBytes])).ErrorCode);
+        Assert.Equal("DOCGEN_TEMPLATE_NOT_DOCX", (await UploadTemplate(legal, "TTDC-L", "mau.pdf", MergeDocx(body))).ErrorCode);
         Assert.Equal("FORBIDDEN", (await UploadTemplate(clerk, "TTDC-C", "mau.docx", MergeDocx(body))).ErrorCode);
 
         // ------------------------------------------------------------------ a valid template (fields split across runs, a repeating table row)
@@ -244,8 +250,10 @@ public sealed partial class SalesTests
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostRaw($"/api/v1/ctr/templates/{tpl.Id}/preview", new { recordId = tx })).Status);
     }
 
-    /// <summary>A minimal .docx: one paragraph per line; optionally the first field split over three runs and an installments table.</summary>
-    private static byte[] MergeDocx(IReadOnlyList<string> lines, bool splitFirst = false, bool installmentsTable = false)
+    /// <summary>A minimal .docx: one paragraph per line; optionally the first field split over three runs, an installments table and further
+    /// one-row tables (each the cells of a repeating row, block markers included).</summary>
+    private static byte[] MergeDocx(IReadOnlyList<string> lines, bool splitFirst = false, bool installmentsTable = false,
+        IReadOnlyList<string[]>? tables = null)
     {
         using var ms = new MemoryStream();
         using (var doc = WordprocessingDocument.Create(ms, DocumentFormat.OpenXml.WordprocessingDocumentType.Document))
@@ -270,6 +278,8 @@ public sealed partial class SalesTests
                 bodyEl.Append(new Table(
                     new TableRow(Cell("Đợt"), Cell("Tên đợt"), Cell("Số tiền")),
                     new TableRow(Cell("{{#installments}}{{seqNo}}"), Cell("{{name}}"), Cell("{{amountDue}}{{/installments}}"))));
+            foreach (var cells in tables ?? [])
+                bodyEl.Append(new Table(new TableRow(cells.Select(Cell))));
             main.Document = new Document(bodyEl);
             main.Document.Save();
         }
@@ -277,6 +287,15 @@ public sealed partial class SalesTests
 
         static Run R(string s) => new(new Text(s) { Space = DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve });
         static TableCell Cell(string s) => new(new Paragraph(R(s)));
+    }
+
+    /// <summary>The rows of every table of the document, cells joined by " | ".</summary>
+    private static List<string> DocxTableRows(byte[] docx)
+    {
+        using var ms = new MemoryStream(docx);
+        using var doc = WordprocessingDocument.Open(ms, false);
+        return doc.MainDocumentPart!.Document.Body!.Descendants<TableRow>()
+            .Select(r => string.Join(" | ", r.Elements<TableCell>().Select(c => string.Concat(c.Descendants<Text>().Select(x => x.Text))))).ToList();
     }
 
     private static string DocxText(byte[] docx)

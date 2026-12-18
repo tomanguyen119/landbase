@@ -18,7 +18,7 @@ public sealed partial class SalesTests
 {
     private sealed record HandoverArrange(TenantScenario T, long TenantId, ApiUser Pm, ApiUser Director, ApiUser Maker, ApiUser Approver, ApiUser Cashier,
         ApiUser Accountant, ApiUser Collector, ApiUser Controller, ApiUser SigAdmin1, ApiUser SigAdmin2, long PropertyId, long TransactionId, long ContractId,
-        long DueInstallmentId, decimal DueAmount, long Receipt1, long Receipt2);
+        long DueInstallmentId, decimal DueAmount, long Receipt1, long Receipt2, DocGenKit? Docs = null);
 
     private async Task HandoverFlowAsync(HandoverArrange a)
     {
@@ -145,9 +145,15 @@ public sealed partial class SalesTests
         Assert.Equal("AWAITING_REGISTRATION", Status(invited));
         Assert.Equal("VALIDATION_ERROR", (await hm.Post($"/api/v1/hdo/items/{itemId}/schedule", new { rowVersion = Rv(invited),
             appointmentAt = DateTime.UtcNow.AddDays(-2), location = "Sảnh tháp A" })).ErrorCode);
+        var appointmentAt = DateTime.UtcNow.AddDays(1);
+        appointmentAt = new DateTime(appointmentAt.Ticks - appointmentAt.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
         var scheduled = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/schedule", new { rowVersion = Rv(invited),
-            appointmentAt = DateTime.UtcNow.AddDays(1), location = "Sảnh tháp A" }), Ok);
+            appointmentAt, location = "Sảnh tháp A" }), Ok);
         Assert.Equal("SCHEDULED", Status(scheduled));
+        // the handover notice generated from the item (ADR-085, DocumentGenerationChainTests.cs): not recorded as sent
+        var planNo = plan.Data.GetProperty("planNo").GetString()!;
+        var hdoTemplates = a.Docs is { } kit ? await HandoverTemplatesAsync(kit) : default;
+        if (a.Docs is { } d1) await HandoverNoticeDocumentAsync(d1, hdoTemplates.Notice, hm, a.Pm, a, itemId, planNo, appointmentAt);
         Assert.Equal("INVALID_TRANSITION", (await hm.Post($"/api/v1/hdo/items/{itemId}/start-inspection", new { rowVersion = Rv(scheduled) })).ErrorCode);
         var notice = await Upload(hm, "Thong bao ban giao A-1201", "HANDOVER");
         var notified = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/notify", new { rowVersion = Rv(scheduled), channel = "EMAIL",
@@ -242,6 +248,8 @@ public sealed partial class SalesTests
         var drafting = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/finish-inspection", new { rowVersion = Rv(current),
             note = "Trầy nhẹ cửa ban công – khách đồng ý nhận, CĐT khắc phục sau" }), Ok);
         Assert.Equal("MINUTES_DRAFTING", Status(drafting));
+        // the minutes generated before any are signed: the readings are blank, to be filled in by hand (ADR-085)
+        GeneratedDoc? blankMinutes = a.Docs is { } d2 ? await HandoverMinutesDocumentAsync(d2, hdoTemplates.Minutes, hm, a.Pm, a, itemId, planNo, null) : null;
         Assert.Equal("STEP_UP_REQUIRED", (await hm.Post($"/api/v1/hdo/items/{itemId}/minutes", new { rowVersion = Rv(drafting) })).ErrorCode);
         Assert.Equal("HDO_MINUTES_REQUIRED", (await head.Post($"/api/v1/hdo/items/{itemId}/complete", new { rowVersion = Rv(drafting) })).ErrorCode);
 
@@ -270,6 +278,13 @@ public sealed partial class SalesTests
             new { reason = "Ghi nhầm người lập biên bản" }), Ok);
         var recorded = await TenantScenario.Ok(hm.Post($"/api/v1/hdo/items/{itemId}/minutes", Minutes(voided)), Ok);
         Assert.Equal(["SIGNED", "VOIDED"], recorded.Data.GetProperty("minutes").EnumerateArray().Select(x => x.GetProperty("status").GetString()).ToList());
+        if (a.Docs is { } d3)
+        {
+            // generated again once signed: the readings of the signed minutes (not the voided ones), version 2 of the same document
+            var signedMinutes = await HandoverMinutesDocumentAsync(d3, hdoTemplates.Minutes, hm, a.Pm, a, itemId, planNo,
+                recorded.Data.GetProperty("minutes")[0]);
+            Assert.Equal((blankMinutes!.DocumentId, 2), (signedMinutes.DocumentId, signedMinutes.VersionNo));
+        }
 
         // a defect recorded after the minutes: the customer has not signed for it – new minutes needed (here it was a mistake: cancelled by another person)
         var late = await TenantScenario.Ok(hm.Post("/api/v1/hdo/defects", new { itemId, categoryCode = "HOAN_THIEN", description = "Ghi nhầm căn",

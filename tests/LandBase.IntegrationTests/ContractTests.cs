@@ -18,8 +18,13 @@ public sealed partial class SalesTests
     public async Task Sale_contract_is_drafted_checked_reviewed_approved_signed_and_replaces_the_deposit_schedule_then_the_unit_is_handed_over()
     {
         Skip.IfNot(db.Available, Skip_);
-        var (t, tenantId, pm, director, sales, _, maker, approver, _, tower, units, planId, custA, _) = await ArrangeAsync(1);
+        var (t, tenantId, pm, director, sales, _, maker, approver, project, tower, units, planId, custA, _) = await ArrangeAsync(1);
         var p1 = units[0];
+        // a non-price gift (the price is unchanged) – printed in the generated contract's promotions block (ADR-083 / ADR-085)
+        await ApprovedPolicyAsync(pm, director, new { projectId = project, policyCode = "GIFT", policyName = "Tặng nội thất", policyType = "GIFT",
+            effectiveFrom = Today, priority = 20, stackable = true, condition = new { v = 1 },
+            calculation = new { v = 1, effect = "NON_PRICE_BENEFIT", type = "FIXED_AMOUNT", amount = 50_000_000m,
+                benefit = new { kind = "GIFT", description = "Gói nội thất" } } });
         await ApproveRuleAsync(maker, approver, t, "SAL_HOLD_POLICY", new { durationHours = 24, maxActivePerSale = 2, allowMoney = false,
             queueEnabled = false, extensionHours = 12, maxExtensions = 1 });
         await ApproveRuleAsync(maker, approver, t, "SAL_QUOTATION_POLICY", new { validityHours = 72 });
@@ -220,6 +225,10 @@ public sealed partial class SalesTests
         var list = await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/contracts?transactionId={tx}"), Ok);
         Assert.Equal(2, list.Data.GetProperty("items").GetArrayLength());
 
+        // ------------------------------------------------------------------ HĐMB generated from the signed contract (ADR-085, DocumentGenerationChainTests.cs)
+        var docs = await DocGenKitAsync(t);
+        await SaleContractDocumentAsync(docs, sales, pm, id, tx, p1, custA, accepted.Data);
+
         // ------------------------------------------------------------------ collection on the contract schedule (ADR-021)
         var collectorRole = await RoleAsync(t, "COLLECTOR", "prj.project.view", "sal.transaction.view", "col.schedule.view", "pay.receipt.view",
             "col.receipt.allocate", "col.allocation.reverse");
@@ -359,7 +368,7 @@ public sealed partial class SalesTests
 
         // ------------------------------------------------------------------ handover of the contracted unit (Sprint 15, HandoverTests.cs)
         var arrange = new HandoverArrange(t, tenantId, pm, director, maker, approver, cashier, accountant, collector, controller, auth1, auth2, p1,
-            tx, id, dueId, dueAmount, r1.Id, r2.Id);
+            tx, id, dueId, dueAmount, r1.Id, r2.Id, docs);
         await HandoverFlowAsync(arrange);
 
         // ------------------------------------------------------------------ construction milestone dates a MILESTONE installment (Sprint 27, ConstructionTests.cs)
