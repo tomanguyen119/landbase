@@ -400,5 +400,23 @@ public sealed partial class SalesTests
         var remind2 = await TenantScenario.Ok(reminder.Post("/api/v1/col/reminders/send", new { channel = "SMS", daysAhead = 60, smsText }), Ok);
         Assert.Equal(0, remind2.Data.GetProperty("sent").GetInt32());   // never reminded twice
         Assert.Equal(sentNow, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM col.Installment WHERE TenantId = @tenantId AND ReminderSentAt IS NOT NULL", new { tenantId }));
+
+        // ------------------------------------------------------------------ the same reminder as a scheduled automation (ADR-066)
+        var autoRole = await RoleAsync(t, "AUTO_MSG", "core.messaging.manage");
+        var auto = await UserWithRoleAsync(t, "automsg", autoRole);
+        var firstDue = DateOnly.Parse(dueList.Data[0].GetProperty("dueDate").GetString()!);
+        var vnToday = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var daysBefore = Math.Max(0, firstDue.DayNumber - vnToday.DayNumber);
+        await TenantScenario.Ok(auto.Put("/api/v1/core/automations/PAYMENT_DUE", new { isEnabled = true, channel = "SMS", daysBefore, sendHour = 8,
+            smsText = "Tu dong: {customer_name} dot {installment_name} so tien {amount} den han {due_date}" }), Ok);
+        if (firstDue >= vnToday)
+        {
+            var autoRun1 = await TenantScenario.Ok(auto.Post("/api/v1/core/automations/PAYMENT_DUE/run"), Ok);
+            Assert.True(autoRun1.Data.GetProperty("sent").GetInt32() >= 1, autoRun1.ToString());
+            Assert.Contains(Api.Providers.Calls, c => c.Url.Contains("esms.vn") && c.Body.Contains("Tu dong:"));
+            var autoRun2 = await TenantScenario.Ok(auto.Post("/api/v1/core/automations/PAYMENT_DUE/run"), Ok);
+            Assert.Equal(0, autoRun2.Data.GetProperty("sent").GetInt32());      // one message per installment and due date
+        }
+        Assert.Equal("AUTOMATION_DISABLED", (await auto.Post("/api/v1/core/automations/HANDOVER_APPOINTMENT/run")).ErrorCode);   // off by default
     }
 }

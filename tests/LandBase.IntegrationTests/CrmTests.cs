@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text;
 using Dapper;
@@ -333,6 +334,18 @@ public sealed class CrmTests(SqlFixture db)
         Assert.Contains(Api.Providers.Calls, c => c.Url.Contains("esms.vn") && c.Body.Contains("chuc mung sinh nhat Phạm Sinh Nhật"));
         var run2 = await TenantScenario.Ok(ops.Post("/api/v1/core/automations/BIRTHDAY/run"), Ok);
         Assert.Equal(0, run2.Data.GetProperty("sent").GetInt32());                                // once per customer and year
+        // The daily scheduler (hosted in the API, ADR-066) claims today's run once and still sends nothing twice.
+        if (vnToday.Hour >= 9)
+        {
+            await using var scope = Api.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<LandBase.Platform.Abstractions.ScopedDataContextAccessor>()
+                .Set(LandBase.Platform.Abstractions.DataContext.System(null, "test-automation"));
+            var summary = await scope.ServiceProvider.GetRequiredService<LandBase.Platform.Notifications.MessageAutomationJob>().RunAsync(default);
+            Assert.StartsWith("runs=", summary);
+            var after = await TenantScenario.Ok(ops.Get("/api/v1/core/automations"), Ok);
+            Assert.Contains(after.Data.EnumerateArray(), a => a.GetProperty("code").GetString() == "BIRTHDAY"
+                && a.GetProperty("lastRunDate").GetString() == vnToday.ToString("yyyy-MM-dd"));
+        }
         await using (var sys = await SystemAsync())
         {
             Assert.Equal(1, await sys.ExecuteScalarAsync<int>("""
