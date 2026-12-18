@@ -529,4 +529,5 @@ GO
 DELETE FROM sec.RlsExemption;
 INSERT sec.RlsExemption (TableName, Reason) VALUES (N'core.AppUser', N'Đăng nhập phải tìm người dùng trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3)');
 INSERT sec.RlsExemption (TableName, Reason) VALUES (N'core.UserSession', N'Refresh token được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3)');
+INSERT sec.RlsExemption (TableName, Reason) VALUES (N'core.ApiClient', N'Khoá API được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (ADR-069)');
 GO

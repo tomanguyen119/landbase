@@ -75,6 +75,13 @@ export const modules = [
         uniques: [{ cols: ['RefreshTokenHash'], where: null }],
         indexes: [['PreviousTokenHash'], ['UserId', 'Status']] },
 
+      { name: 'ApiClient', kind: 'ten', rls: false,
+        rlsReason: 'Khoá API được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (ADR-069)',
+        desc: 'Khoá API cho hệ thống đối tác: gắn với một tài khoản dịch vụ (UserType SYSTEM), chỉ lưu băm SHA-256 của phần bí mật',
+        cols: ['ServiceUserId id >core.AppUser', 'ClientName str150', 'KeyPrefix str20', 'KeyHash bin32', 'ExpiresAt dt?', 'LastUsedAt dt?',
+               "Status enum(ACTIVE,REVOKED)='ACTIVE'", 'RevokedAt dt?', 'RevokedBy id?'],
+        uniques: [{ cols: ['KeyPrefix'], where: null }, ['ServiceUserId']] },
+
       { name: 'LegalEntity', kind: 'ten', desc: 'Pháp nhân (thay core.Company của ConBase)',
         cols: ['LegalEntityCode code', 'LegalName name', 'ShortName str100?', 'TaxCode str20?', 'EnterpriseRegNo str50?',
                'RegisteredAddress str500?', 'LegalRepName str150?', 'LegalRepTitle str100?', "BaseCurrencyCode str3='VND'",

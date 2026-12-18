@@ -86,6 +86,28 @@ CREATE TABLE [core].[UserSession] (
     CONSTRAINT [CK_core_UserSession_Status] CHECK ([Status] IN (N'ACTIVE', N'REVOKED'))
 );
 GO
+IF OBJECT_ID(N'core.ApiClient', N'U') IS NULL
+CREATE TABLE [core].[ApiClient] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_ApiClient] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ServiceUserId] bigint NOT NULL,
+    [ClientName] nvarchar(150) NOT NULL,
+    [KeyPrefix] nvarchar(20) NOT NULL,
+    [KeyHash] varbinary(32) NOT NULL,
+    [ExpiresAt] datetime2(3) NULL,
+    [LastUsedAt] datetime2(3) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_ApiClient_Status] DEFAULT ('ACTIVE'),
+    [RevokedAt] datetime2(3) NULL,
+    [RevokedBy] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_ApiClient_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_ApiClient_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_ApiClient_Status] CHECK ([Status] IN (N'ACTIVE', N'REVOKED'))
+);
+GO
 IF OBJECT_ID(N'core.LegalEntity', N'U') IS NULL
 CREATE TABLE [core].[LegalEntity] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_LegalEntity] PRIMARY KEY CLUSTERED,
