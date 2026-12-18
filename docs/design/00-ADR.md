@@ -1738,3 +1738,65 @@ vào kho tài liệu (ADR-070) để kiểm tra lại được.
 - Có cho dùng tệp HĐMB sinh ra làm tệp phiên bản hợp đồng trực tiếp (bỏ bước tải lên) không?
 - Có ngừng mẫu tệp cũ (CONTRACT_TEMPLATE) khi đã chuyển sang mẫu trộn không?
 - Biên bản bàn giao khi chưa có biên bản đã ký: hiện để trống các chỉ số (in để điền tay) – có cần chặn không?
+
+
+## ADR-088 – Lý do mất lead / thua cơ hội và thẻ khách hàng theo danh mục tenant (M08, tiếp ADR-082)
+
+**Bối cảnh.** ADR-082 để lại hai việc: lý do thua cơ hội (`Opportunity.LostReasonCode` có cột nhưng chưa có luồng đóng cơ hội) và thẻ
+khách hàng (chưa có bảng). Lead có trạng thái `LOST` nhưng lý do chỉ là văn bản tự do nên không thống kê được; cơ hội có giai đoạn
+`WON` / `LOST` nhưng chưa có thao tác nào chuyển tới. Chủ đầu tư cần biết vì sao mất khách (giá, vị trí, pháp lý, không vay được…) và
+cần gắn thẻ khách (VIP, nhà đầu tư…) để lọc danh sách.
+
+**Quyết định.**
+- **Không thêm máy trạng thái mới.** Lead dùng đúng trạng thái `LOST` sẵn có (trigger `crm.TR_Lead_Transition` không đổi, `LOST → CONTACTING`
+  vẫn là đường mở lại duy nhất); cơ hội dùng giai đoạn `WON` / `LOST` sẵn có của `crm.Opportunity.Stage`.
+- **Danh mục `CRM_LOST_REASON`** (ADR-082, 2 cấp, có màu, tenant thêm mục / mục con): 7 mục hệ thống gieo khi tenant mở lần đầu – `PRICE`
+  Giá, `LOCATION` Vị trí, `LEGAL` Pháp lý, `FINANCE` Tài chính / không vay được, `OTHER_PROJECT` Chọn dự án khác, `UNREACHABLE` Không liên
+  lạc được, `OTHER` Khác. Chọn được mục cấp 1 hoặc mục chi tiết (cấp 2, nhóm phải đang dùng). Mục ngừng dùng / của tenant khác ⇒
+  `VALIDATION_ERROR` (`lostReasonCode`); mục đã dùng không xoá được (`ICatalogue.RequireAsync` đánh dấu đã dùng).
+- **Lead – đóng mất**: `POST /crm/leads/{id}/close-lost` {lostReasonCode, note?, rowVersion} (quyền `crm.lead.update`, phạm vi dự án) –
+  cũng áp cho `POST /status` với `status = LOST` (thêm trường `lostReasonCode`): **bắt buộc lý do danh mục**, văn bản `reason` / `note` chỉ
+  là ghi chú tuỳ chọn (lưu `StatusReason`). Cột mới `crm.Lead.LostReasonCode`; CHECK: chỉ có khi `Status = 'LOST'`; `LOST` cần
+  `StatusReason` **hoặc** `LostReasonCode` (dữ liệu cũ chỉ có văn bản vẫn hợp lệ). Audit `CLOSE_LOST` (trước / sau gồm trạng thái, ghi chú,
+  mã lý do). Phát `Lead.StatusChanged` như mọi lần đổi trạng thái ⇒ quy tắc tự động hoá (ADR-081) chạy như cũ; dữ kiện lead có thêm
+  trường `lost_reason_code` để đặt điều kiện.
+- **Lead – mở lại**: `POST /crm/leads/{id}/reopen` {reason?, rowVersion} hoặc `POST /status` `CONTACTING` từ `LOST` ⇒ cần quyền mới
+  **`crm.lead.reopen`** (cùng `crm.lead.update`, trong phạm vi dự án); xoá `LostReasonCode` khỏi lead (giá trị cũ nằm trong audit `REOPEN`),
+  phát `Lead.StatusChanged` `LOST → CONTACTING`. `UNQUALIFIED → CONTACTING` giữ như cũ (`crm.lead.update`).
+- **Cơ hội – đóng / mở lại**: `POST /crm/opportunities/{id}/close-won` {note?}, `/close-lost` {lostReasonCode, note?} (quyền
+  `crm.opportunity.manage`, phạm vi dự án) chỉ từ giai đoạn đang mở (NEW … DEPOSIT), ngược lại `INVALID_TRANSITION`; lưu `StageBeforeClose`,
+  `CloseNote`, `ClosedAt`, `ClosedBy` (cột mới). `/reopen` {reason (bắt buộc)} cần quyền mới **`crm.opportunity.reopen`**, trả về giai đoạn
+  trước khi đóng, xoá lý do / ghi chú đóng. Audit `CLOSE_WON` / `CLOSE_LOST` / `REOPEN`; outbox `Opportunity.StageChanged` (mã, không PII).
+  Đóng thắng **không** tạo / đổi giao dịch, không đụng tiền. CHECK CSDL: lý do chỉ khi `LOST`; đã đóng ⇔ có `ClosedAt` + `StageBeforeClose`.
+- **Thẻ khách hàng**: danh mục `CRM_CUSTOMER_TAG` (1 cấp, có màu, không gieo sẵn) + bảng nối **`crm.CustomerTag`** (kind `ten`, RLS theo
+  tenant, duy nhất (CustomerId, TagCode) trong dòng chưa xoá). `POST /crm/customers/{id}/tags` {tagCode} (gắn lại thẻ đang có = không đổi),
+  `DELETE /crm/customers/{id}/tags/{tagCode}` (xoá mềm, gỡ được cả thẻ đã ngừng dùng; không có ⇒ 404) – quyền `crm.customer.update`, khách
+  phải nhìn thấy được (liên kết pháp nhân, BQ-37), khách MERGED / ANONYMIZED ⇒ `INVALID_TRANSITION`; audit `TAG_ADD` / `TAG_REMOVE` trên
+  `crm.Customer`. Danh sách / chi tiết khách trả `tags` (mã); lọc `GET /crm/customers?tags=VIP,INVESTOR&tagMatch=ANY|ALL` (mặc định ANY,
+  tối đa 20 mã).
+- **Report Studio**: tập `LEADS` thêm cột `LostReasonCode` (“Lý do mất”, `catalogue = CRM_LOST_REASON` ⇒ kết quả, bảng điều khiển, CSV/XLSX
+  hiện nhãn của tenant, lọc theo mã) – V152 chỉ `CREATE OR ALTER VIEW rpt.vw_Lead`. Chưa có tập dữ liệu dòng khách hàng nên **thẻ khách
+  chưa vào Studio**; cũng chưa có tập cơ hội nên lý do thua cơ hội chưa vào Studio.
+- **Web**: trang lead – nút “Đánh dấu mất” mở hộp thoại chọn lý do (nhóm → chi tiết nếu có) + ghi chú; lead đã mất có nút “Mở lại” (chỉ khi
+  có `crm.lead.reopen`), hiện lý do “Nhóm › Chi tiết”. Trang khách hàng – thẻ dạng chip màu, gắn / gỡ (có `crm.customer.update`); bảng cơ
+  hội có “Đóng – thành công / thất bại”, “Mở lại”, lý do và ghi chú đóng. Danh sách khách – cột thẻ, lọc theo thẻ (có ít nhất một / có đủ).
+- Mã nguồn: `CrmModule` (2 loại danh mục, 2 quyền), `LeadService` (đóng / mở lại lead và cơ hội), `CustomerService` (thẻ),
+  `CrmEndpoints`, `StudioCatalogue`, mô hình `landbase.model.mjs` (V002–V004 sinh lại), `V152__crm_lost_reason_customer_tags.sql`.
+
+**Không làm.**
+- Không tạo lại trạng thái / giai đoạn song song; không đổi trigger chuyển trạng thái lead; không tự đóng cơ hội khi giao dịch đặt cọc / huỷ
+  (M09) – liên kết giao dịch ↔ cơ hội để lát sau.
+- Không bắt lý do danh mục cho `UNQUALIFIED` (vẫn là văn bản bắt buộc như cũ).
+- Không có trigger tự động hoá cho cơ hội (sự kiện `Opportunity.StageChanged` đã có trong outbox, chưa đăng ký `IAutomationTriggerSource`).
+- Không có thao tác hàng loạt gắn / gỡ thẻ, không nhập thẻ từ file; không đưa thẻ vào Report Studio (chưa có tập dữ liệu khách hàng).
+- Không sửa các tài liệu 05-AUTHORIZATION / 06-API-SPEC (ghi ở ADR này; người tích hợp cập nhật khi gộp).
+
+**Câu hỏi mở.**
+- Lý do loại lead (`UNQUALIFIED`) có cần danh mục riêng như lý do mất không?
+- Mở lại lead đã mất có cần bắt buộc ghi lý do (hiện tuỳ chọn, cơ hội thì bắt buộc) và có giới hạn thời gian / số lần không?
+- Đóng cơ hội “thành công” có phải gắn với giao dịch đã đặt cọc / ký hợp đồng (M09) không, hay chỉ là đánh giá của nhân viên kinh doanh?
+- Vai trò nào được gán sẵn `crm.lead.reopen` / `crm.opportunity.reopen` (hiện chưa gán vai trò mẫu nào).
+
+**Hệ quả.** Thêm lý do / thẻ mới = tenant tự khai báo trong Quản trị › Danh mục, không cần sửa mã. Ứng dụng cũ gửi `status = LOST` chỉ kèm
+văn bản sẽ bị từ chối (`VALIDATION_ERROR` trường `lostReasonCode`) – đây là thay đổi hành vi có chủ đích. Đảo ngược được: bỏ bắt buộc ở dịch vụ,
+cột / bảng mới để trống không ảnh hưởng dữ liệu cũ.
