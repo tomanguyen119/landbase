@@ -52,6 +52,8 @@ builder.Services.AddLandBaseRules();
 builder.Services.AddLandBaseOutbox();
 builder.Services.AddLandBaseWorkflow();
 builder.Services.AddLandBaseNotifications();
+// Real-time bell (ADR-071): Realtime__PollSeconds / HeartbeatSeconds / SessionCheckSeconds / MaxStreamsPerUser / Enabled.
+builder.Services.AddLandBaseRealtime(builder.Configuration.GetSection(RealtimeOptions.Section).Get<RealtimeOptions>() ?? new RealtimeOptions());
 // SMTP: Email__Host, Email__From, Email__UserName; Email__Password only from the secret store. Without a host nothing is sent.
 builder.Services.AddLandBaseEmail(builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions());
 builder.Services.AddLandBaseMessaging(builder.Configuration.GetSection(MessagingOptions.Section).Get<MessagingOptions>() ?? new MessagingOptions());

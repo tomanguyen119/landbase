@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { http } from '../platform/http/client';
 import { formatDateTime } from '../platform/format';
+import { useNotificationStream } from '../platform/realtime/useNotificationStream';
 
 export type Notification = { id: number; category: string; title: string; body: string | null; entityType: string | null; entityId: number | null;
   createdAt: string; readAt: string | null };
@@ -11,14 +12,19 @@ export type Notification = { id: number; category: string; title: string; body: 
 /** Badge text for the unread count: nothing at 0, "99+" above 99. */
 export const badge = (n: number) => (n <= 0 ? '' : n > 99 ? '99+' : String(n));
 
-/** In-app notifications of the signed-in user (approvals due, SLA reminders …), refreshed every minute; opening one marks it read. */
+/**
+ * In-app notifications of the signed-in user (approvals due, SLA reminders …); opening one marks it read. A Server-Sent Events stream
+ * (ADR-071) refetches the list as soon as a notification arrives; while the stream is not live the list is polled every minute.
+ */
 export function NotificationBell() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const q = useQuery({ queryKey: ['me', 'notifications'], refetchInterval: 60_000,
-    queryFn: ({ signal }) => http.get<{ items: Notification[]; unread: number }>('/me/notifications', { take: 30 }, signal) });
   const done = () => qc.invalidateQueries({ queryKey: ['me', 'notifications'] });
+  const stream = useNotificationStream(() => void done());
+  // Live stream: a slow safety refetch only; otherwise the 60 s polling of ADR-048.
+  const q = useQuery({ queryKey: ['me', 'notifications'], refetchInterval: stream === 'live' ? 5 * 60_000 : 60_000,
+    queryFn: ({ signal }) => http.get<{ items: Notification[]; unread: number }>('/me/notifications', { take: 30 }, signal) });
   const read = useMutation({ mutationFn: (id: number) => http.post(`/me/notifications/${id}/read`, {}), onSuccess: done });
   const readAll = useMutation({ mutationFn: () => http.post('/me/notifications/read-all', {}), onSuccess: done });
   const unread = q.data?.unread ?? 0;
@@ -31,7 +37,10 @@ export function NotificationBell() {
       {open && (
         <div className="absolute right-0 z-50 mt-1 w-80 rounded border border-line bg-surface text-ink shadow-lg" role="dialog" aria-label={t('notify.title')}>
           <div className="flex items-center justify-between border-b border-line px-3 py-2 text-sm">
-            <strong>{t('notify.title')}</strong>
+            <span>
+              <strong>{t('notify.title')}</strong>
+              <span className="ml-2 text-[10px] text-ink-muted" data-testid="realtime-status">{t(`realtime.${stream}`)}</span>
+            </span>
             {unread > 0 && <button className="text-xs text-primary hover:underline" onClick={() => readAll.mutate()}>{t('notify.readAll')}</button>}
           </div>
           <ul className="max-h-96 overflow-auto text-sm">

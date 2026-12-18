@@ -326,7 +326,9 @@
     "AUTOMATION_NOT_AVAILABLE": "Máy chủ chưa cài phân hệ xử lý tự động hoá này.",
     "ROLE_CRITICAL_ADD_WITH_HOLDERS": "Vai trò đang được gán: không thêm quyền trọng yếu (sẽ bỏ qua bước duyệt hai người). Hãy tạo vai trò mới và gán lại.",
     "ROLE_SYSTEM_READONLY": "Không sửa vai trò hệ thống.",
-    "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt."
+    "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt.",
+    "REALTIME_STREAM_LIMIT": "Bạn đang mở quá nhiều kết nối thông báo. Hãy đóng bớt thẻ trình duyệt.",
+    "REALTIME_DISABLED": "Thông báo thời gian thực đang tắt; hệ thống tự tải lại thông báo mỗi phút."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2844,5 +2846,10 @@
     "runNow": "Chạy ngay",
     "runConfirm": "Gửi tin ngay cho các khách đến hạn hôm nay? Mỗi khách vẫn chỉ nhận một lần.",
     "runResult": "Đã gửi {{sent}}, lỗi {{failed}}, bỏ qua {{skipped}}"
+  },
+  "realtime": {
+    "live": "Cập nhật tức thời",
+    "connecting": "Đang kết nối…",
+    "polling": "Tự tải lại mỗi phút"
   }
 }

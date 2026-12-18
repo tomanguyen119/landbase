@@ -363,6 +363,7 @@ internal static class NotificationEndpoints
             return Envelope.Ok(http, new { id, read = true });
         });
         n.MapPost("/read-all", async (HttpContext http, NotificationInbox inbox) => Envelope.Ok(http, new { updated = await inbox.MarkAllReadAsync() }));
+        NotificationStreamEndpoint.Map(n); // ADR-071: Server-Sent Events
     }
 }
 
