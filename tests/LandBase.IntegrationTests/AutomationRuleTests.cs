@@ -402,6 +402,106 @@ public sealed class AutomationRuleTests(SqlFixture db)
         }
     }
 
+    [SkippableFact]
+    public async Task Opportunity_stage_changed_trigger_notifies_and_creates_a_follow_up_task_when_an_opportunity_is_lost()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var tenantId = await TenantIdAsync(t);
+        var le = t.LegalEntityId;
+        var salesRole = await RoleAsync(t, "SALES", "prj.project.view", "prj.project.create", "crm.customer.view", "crm.customer.create", "crm.consent.view",
+            "crm.lead.view", "crm.lead.create", "crm.lead.update", "crm.lead.convert", "crm.opportunity.view", "crm.opportunity.manage", "crm.activity.view",
+            "crm.activity.manage");
+        var authorRole = await RoleAsync(t, "AUTO_AUTHOR", "automation.rule.view", "automation.rule.manage");
+        var activatorRole = await RoleAsync(t, "AUTO_ACTIVATOR", "automation.rule.view", "automation.rule.manage", "automation.rule.activate");
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = "RULE_CRM", workflowName = "Duyệt quy tắc CRM",
+            documentType = "BUSINESS_RULE", variant = "CRM", priority = 0,
+            steps = new[] { new { stepNo = 1, stepName = "DPO", approvalMode = "ANY", approverType = "ROLE", approverRoleId = t.ApproverRoleId } } }), Created);
+        var (sales, salesId) = await UserWithRoleAsync(t, "oppsales", salesRole, le);
+        var (author, _) = await UserWithRoleAsync(t, "oppauthor", authorRole, le);
+        var (activator, _) = await UserWithRoleAsync(t, "oppactivator", activatorRole, le);
+        await activator.StepUp(TenantScenario.NewPassword);
+        var maker = await t.SignInAsync(Api, "maker");
+        var approver = await t.SignInAsync(Api, "approver");
+        await approver.StepUp(TenantScenario.NewPassword);
+        await ApproveRuleAsync(maker, approver, le, "CRM_CONSENT_PURPOSES", new { policyVersion = "2026.1", purposes = new object[]
+        {
+            new { code = "CONTRACT", name = "Giao kết và thực hiện hợp đồng", requiredFor = new[] { "CUSTOMER_CREATE", "LEAD_CONVERT" } },
+        } });
+
+        // ------------------------------------------------------------------ catalogue: typed fields, codes / ids only
+        var catalog = await TenantScenario.Ok(author.Get("/api/v1/automation/catalog"), Ok);
+        var trigger = catalog.Data.GetProperty("triggers").EnumerateArray().Single(x => x.GetProperty("code").GetString() == "OPPORTUNITY_STAGE_CHANGED");
+        Assert.Equal("Opportunity.StageChanged", trigger.GetProperty("eventType").GetString());
+        var fields = trigger.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("key").GetString()!).ToHashSet();
+        foreach (var f in new[] { "stage", "previous_stage", "lost_reason_code", "project_id", "owner_user_id" }) Assert.Contains(f, fields);
+        Assert.DoesNotContain("close_note", fields);
+        Assert.DoesNotContain("customer_name", fields);
+
+        object Rule(string name, object? condition, object[] actions) => new { legalEntityId = le, name, triggerCode = "OPPORTUNITY_STAGE_CHANGED", condition, actions };
+        Assert.Equal("VALIDATION_ERROR", (await author.Post("/api/v1/automation/rules", Rule("x",
+            new { op = "AND", items = new[] { new { field = "close_note", @operator = "EQ", value = "x" } } },
+            [new { type = "NOTIFY", recipient = "OWNER", title = "x" }]))).ErrorCode);
+        var lostRule = await ActivateNewAsync(author, activator, Rule("Cơ hội thua cần xem lại",
+            new { op = "AND", items = new[] { new { field = "stage", @operator = "EQ", value = "LOST" } } },
+        [
+            new { type = "NOTIFY", recipient = "OWNER", title = "Cơ hội {opportunity_code} thua ({lost_reason_code})" },
+            new { type = "CREATE_TASK", assignee = "OWNER", subject = "Xem lại cơ hội {opportunity_code} – lý do {lost_reason_code}", dueInHours = 24 },
+        ]));
+
+        // ------------------------------------------------------------------ two opportunities: one lost, one won
+        var project = (await TenantScenario.Ok(sales.Post("/api/v1/prj/projects", new { projectCode = "OPPAUT", projectName = "Dự án OPPAUT",
+            projectType = "RESIDENTIAL_APARTMENT", provinceCode = "79" }), Created)).Id;
+        async Task<(long Id, string Code, string RowVersion)> OpportunityAsync(string name, string phone)
+        {
+            var lead = await TenantScenario.Ok(sales.Post("/api/v1/crm/leads", new { projectId = project, fullName = name, phone, sourceChannel = "WEBSITE" }), Created);
+            await TenantScenario.Ok(sales.Post("/api/v1/crm/activities", new { leadId = lead.Id, activityType = "CALL", subject = "Gọi lần đầu", done = true }), Created);
+            var contacting = await TenantScenario.Ok(sales.Get($"/api/v1/crm/leads/{lead.Id}"), Ok);
+            var qualified = await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead.Id}/status", new { status = "QUALIFIED", rowVersion = Rv(contacting) }), Ok);
+            var converted = await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead.Id}/convert", new
+            {
+                customer = new { customerType = "INDIVIDUAL", consents = new[] { Consent("CONTRACT") } }, rowVersion = Rv(qualified),
+            }), Ok);
+            var customerId = converted.Data.GetProperty("customerId").GetInt64();
+            var opp = (await TenantScenario.Ok(sales.Get($"/api/v1/crm/opportunities?customerId={customerId}"), Ok)).Data[0];
+            return (opp.GetProperty("id").GetInt64(), opp.GetProperty("opportunityCode").GetString()!, opp.GetProperty("rowVersion").GetString()!);
+        }
+        var lostOpp = await OpportunityAsync("Khách Trần Văn Mất", "0902 111 222");
+        var wonOpp = await OpportunityAsync("Khách Lê Thị Thắng", "0902 333 444");
+        await TenantScenario.Ok(sales.Post($"/api/v1/crm/opportunities/{lostOpp.Id}/close-lost",
+            new { lostReasonCode = "PRICE", note = "Khách Trần Văn Mất chê giá", rowVersion = lostOpp.RowVersion }), Ok);
+        await TenantScenario.Ok(sales.Post($"/api/v1/crm/opportunities/{wonOpp.Id}/close-won", new { rowVersion = wonOpp.RowVersion }), Ok);
+
+        await RunEngineAsync(tenantId);
+        var ex = (await ExecutionsAsync(tenantId)).Where(e => e.RuleId == lostRule).ToList();
+        Assert.All(ex, e => Assert.Equal("crm.Opportunity", e.EntityType));
+        Assert.Equal([("NOTIFY", "DONE"), ("CREATE_TASK", "DONE")],
+            ex.Where(e => e.EntityId == lostOpp.Id).OrderBy(e => e.ActionNo).Select(e => (e.ActionType, e.Status)));
+        Assert.Equal("SKIPPED_CONDITION", Assert.Single(ex.Where(e => e.EntityId == wonOpp.Id)).Status);
+        var taskRef = ex.Single(e => e.EntityId == lostOpp.Id && e.ActionType == "CREATE_TASK").ResultRef!;
+        Assert.StartsWith("crm.Activity:", taskRef);
+        await using (var sys = await SystemAsync())
+        {
+            var notes = (await sys.QueryAsync<(string Title, string EntityType, long EntityId)>(
+                "SELECT Title, EntityType, EntityId FROM core.Notification WHERE UserId = @salesId AND Category = 'AUTOMATION'", new { salesId })).ToList();
+            Assert.Equal(($"Cơ hội {lostOpp.Code} thua (PRICE)", "crm.Opportunity", lostOpp.Id), Assert.Single(notes));
+            var task = await sys.QuerySingleAsync<(string Subject, string Source, long OwnerUserId, string ActivityType, long? CustomerId)>(
+                "SELECT Subject, Source, OwnerUserId, ActivityType, CustomerId FROM crm.Activity WHERE Id = @id", new { id = long.Parse(taskRef.Split(':')[1]) });
+            Assert.Equal(($"Xem lại cơ hội {lostOpp.Code} – lý do PRICE", "SYSTEM", salesId, "TASK"), (task.Subject, task.Source, task.OwnerUserId, task.ActivityType));
+            Assert.NotNull(task.CustomerId);
+            // no personal data or free-text note in the stored fact
+            var facts = string.Join("\n", await sys.QueryAsync<string>("SELECT FactJson FROM core.AutomationExecution WHERE TenantId = @tenantId", new { tenantId }));
+            Assert.DoesNotContain("Trần Văn Mất", facts);
+            Assert.DoesNotContain("chê giá", facts);
+            Assert.Contains("\"previous_stage\":\"NEW\"", facts);
+        }
+
+        // Idempotent: a second run acts once per (version, event, target).
+        var count = (await ExecutionsAsync(tenantId)).Count;
+        await RunEngineAsync(tenantId);
+        Assert.Equal(count, (await ExecutionsAsync(tenantId)).Count);
+    }
+
     private async Task<SqlConnection> SystemAsync()
     {
         var sys = new SqlConnection(db.SystemConnectionString);

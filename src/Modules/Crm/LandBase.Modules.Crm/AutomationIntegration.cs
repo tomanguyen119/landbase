@@ -8,7 +8,8 @@ namespace LandBase.Modules.Crm;
 
 /// <summary>
 /// CRM triggers (ADR-081): lead created / assigned / status changed / converted (outbox events) and "new lead not contacted N hours after its
-/// first-contact deadline" (schedule). Fields are codes and ids only – never the lead's name, phone or e-mail.
+/// first-contact deadline" (schedule); opportunity closed won / lost or reopened (Opportunity.StageChanged, ADR-088). Fields are codes and ids
+/// only – never the lead's or customer's name, phone or e-mail, nor the free-text close note.
 /// </summary>
 internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db), IAutomationTriggerSource
 {
@@ -27,6 +28,18 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
         new("lost_reason_code", "Lý do mất (mã danh mục)", AutomationFieldTypes.String),   // ADR-088
     ];
 
+    private static readonly string[] Stages = [.. LeadService.OpenStages, "WON", "LOST"];
+
+    private static List<AutomationField> OpportunityFields() =>
+    [
+        new("opportunity_code", "Mã cơ hội", AutomationFieldTypes.String),
+        new("stage", "Giai đoạn mới", AutomationFieldTypes.Enum, Stages),
+        new("previous_stage", "Giai đoạn trước", AutomationFieldTypes.Enum, Stages),
+        new("lost_reason_code", "Lý do mất (mã danh mục)", AutomationFieldTypes.String),
+        new("project_id", "Dự án", AutomationFieldTypes.Id),
+        new("owner_user_id", "Nhân viên phụ trách", AutomationFieldTypes.Id),
+    ];
+
     public IReadOnlyList<AutomationTrigger> Triggers { get; } =
     [
         new("LEAD_CREATED", "Có lead mới", "CRM", AutomationTrigger.KindEvent, "Lead.Created", LeadService.Entity, LeadFields(),
@@ -43,7 +56,28 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
         new("LEAD_FIRST_CONTACT_OVERDUE", "Lead mới quá hạn liên hệ lần đầu (sau N giờ)", "CRM", AutomationTrigger.KindSchedule, null, LeadService.Entity,
             [.. LeadFields(), new("first_contact_due_date", "Hạn liên hệ lần đầu", AutomationFieldTypes.Date)],
             HasCustomer: false, HasOwner: true, CanCreateTask: true, OffsetUnit: "HOURS", OffsetMin: 0, OffsetMax: 72),
+        new("OPPORTUNITY_STAGE_CHANGED", "Cơ hội đóng thắng / thua hoặc mở lại", "CRM", AutomationTrigger.KindEvent, "Opportunity.StageChanged",
+            OpportunityEntity, OpportunityFields(), HasCustomer: true, HasOwner: true, CanCreateTask: true),
     ];
+
+    private const string OpportunityEntity = "crm.Opportunity";
+    private const string OpportunityTrigger = "OPPORTUNITY_STAGE_CHANGED";
+
+    private sealed record OpportunityRow(long Id, string OpportunityCode, long LegalEntityId, long ProjectId, long CustomerId, long? LeadId, long OwnerUserId);
+
+    private Task<OpportunityRow?> LoadOpportunityAsync(long id) => FirstAsync<OpportunityRow>("""
+        SELECT Id, OpportunityCode, LegalEntityId, ProjectId, CustomerId, LeadId, OwnerUserId FROM crm.Opportunity WHERE Id = @id AND IsDeleted = 0;
+        """, new { id });
+
+    /// <summary>The stage fields come from the event (what happened), not from the current row: a delayed action re-checks the condition
+    /// against the change it was started for.</summary>
+    private static AutomationFact OpportunityFact(string key, OpportunityRow o, object? stage, object? previousStage, object? lostReasonCode, DateTime at) =>
+        new(OpportunityTrigger, key, OpportunityEntity, o.Id, o.LegalEntityId, o.ProjectId, o.CustomerId, o.OwnerUserId, o.LeadId,
+            new Dictionary<string, object?>
+            {
+                ["opportunity_code"] = o.OpportunityCode, ["stage"] = stage, ["previous_stage"] = previousStage, ["lost_reason_code"] = lostReasonCode,
+                ["project_id"] = o.ProjectId, ["owner_user_id"] = o.OwnerUserId,
+            }, at);
 
     private sealed record LeadRow(long Id, string LeadCode, long LegalEntityId, long? ProjectId, long? CustomerId, string SourceChannel, string Status,
         long? AssignedUserId, long? CampaignId, bool HasPhone, DateTime? FirstContactDueAt, string? LostReasonCode);
@@ -72,6 +106,10 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
     public async Task<AutomationFact?> FromEventAsync(string triggerCode, OutboxEnvelope e, CancellationToken ct = default)
     {
         var p = AutomationPayload.Root(e);
+        if (triggerCode == OpportunityTrigger)
+            return p.Long("opportunityId") is { } oppId && await LoadOpportunityAsync(oppId) is { } o
+                ? OpportunityFact($"evt:{e.EventId:N}", o, p.Str("toStage"), p.Str("fromStage"), p.Str("lostReasonCode"), e.OccurredAt)
+                : null;
         if (p.Long("leadId") is not { } leadId || await LoadAsync(leadId) is not { } lead) return null;
         var extra = triggerCode switch
         {
@@ -99,6 +137,11 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
 
     public async Task<AutomationFact?> ReloadAsync(AutomationFact original, CancellationToken ct = default)
     {
+        if (original.TriggerCode == OpportunityTrigger)
+            return await LoadOpportunityAsync(original.EntityId) is { } o
+                ? OpportunityFact(original.EventKey, o, original.Fields.GetValueOrDefault("stage"),
+                    original.Fields.GetValueOrDefault("previous_stage"), original.Fields.GetValueOrDefault("lost_reason_code"), original.OccurredAt)
+                : null;
         if (await LoadAsync(original.EntityId) is not { } lead) return null;
         if (original.TriggerCode == "LEAD_FIRST_CONTACT_OVERDUE" && lead.Status != "NEW") return null;
         var extra = original.Fields.Where(f => EventOnly.Contains(f.Key)).ToDictionary(f => f.Key, f => f.Value);

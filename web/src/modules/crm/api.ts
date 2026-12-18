@@ -21,6 +21,11 @@ export type Consent = {
   id: number; purposeCode: string; purposeName?: string | null; policyVersion: string; granted: boolean; channel: string; evidenceDocumentId: number | null; grantedAt: string;
   withdrawnAt: string | null; withdrawnChannel: string | null;
 };
+/** Approved CRM_CONSENT_PURPOSES of the customer's legal entity (choices of the grant form; the server still validates). */
+export type ConsentPurposeOptions = {
+  configured: boolean; legalEntityId: number; policyVersion: string | null;
+  purposes: { code: string; name: string; requiredFor: string[] }[];
+};
 export type ConsentInput = { purposeCode: string; policyVersion: string; granted: boolean; channel: string };
 export type ContactInput = { channel: string; value: string; addressType?: string | null; isPrimary?: boolean };
 export type IdentityInput = { idType: string; idNumber: string; issuedDate?: string | null; issuedPlace?: string | null; isPrimary?: boolean };
@@ -104,6 +109,15 @@ export const useAddContact = (id: number) =>
   useCrmMutation((v: ContactInput & { confirmNotDuplicate?: boolean }) => http.post<Customer>(`/crm/customers/${id}/contact-points`, v));
 export const useAddIdentity = (id: number) => useCrmMutation((v: IdentityInput) => http.post<Customer>(`/crm/customers/${id}/identities`, v));
 export const useDeactivateContact = (id: number) => useCrmMutation((cid: number) => http.del<Customer>(`/crm/customers/${id}/contact-points/${cid}`));
+export function useConsentPurposes(id: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['crm', 'consent-purposes', le, id],
+    queryFn: ({ signal }) => http.get<ConsentPurposeOptions>(`/crm/customers/${id}/consent-purposes`, undefined, signal),
+    enabled,
+  });
+}
+
 export const useGrantConsent = (id: number) => useCrmMutation((v: ConsentInput) => http.post<Consent>(`/crm/customers/${id}/consents`, v));
 export const useWithdrawConsent = () => useCrmMutation((v: { id: number; channel: string }) => http.post<Consent>(`/crm/consents/${v.id}/withdraw`, { channel: v.channel }));
 

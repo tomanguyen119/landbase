@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from '../../../platform/format';
 import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  CONSENT_CHANNELS, useAddContact, useAddIdentity, useOpportunities, useConsents, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
+  CONSENT_CHANNELS, useAddContact, useAddIdentity, useOpportunities, useConsents, useConsentPurposes, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
   OPEN_STAGES, useCloseOpportunity, useReopenOpportunity, type ContactPoint, type Opportunity, type RevealKind,
 } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
@@ -180,9 +180,12 @@ function ConsentsCard({ customerId }: { customerId: number }) {
   const { t } = useTranslation();
   const canManage = useCan('crm.consent.manage');
   const q = useConsents(customerId, true);
+  const purposes = useConsentPurposes(customerId, canManage);
   const grant = useGrantConsent(customerId);
   const withdraw = useWithdrawConsent();
-  const [f, setF] = useState({ purposeCode: '', policyVersion: '', channel: 'PAPER' });
+  const [f, setF] = useState({ purposeCode: '', channel: 'PAPER' });
+  const options = purposes.data?.purposes ?? [];
+  const chosen = options.find((p) => p.code === f.purposeCode);
   const [withdrawing, setWithdrawing] = useState<number | null>(null);
   const [withdrawChannel, setWithdrawChannel] = useState('HOTLINE');
   return (
@@ -235,23 +238,37 @@ function ConsentsCard({ customerId }: { customerId: number }) {
           </div>
         </Dialog>
       )}
-      {canManage && (
+      {canManage && (purposes.isPending ? <Loading /> : purposes.isError ? <ErrorState error={purposes.error} /> : !purposes.data.configured ? (
+        <p className="mt-3 text-sm text-ink-muted">{t('crm.consent.notConfigured')}</p>
+      ) : (
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            grant.mutate({ purposeCode: f.purposeCode.trim().toUpperCase(), policyVersion: f.policyVersion.trim(), granted: true, channel: f.channel }, {
+            if (!chosen || !purposes.data.policyVersion) return;
+            grant.mutate({ purposeCode: chosen.code, policyVersion: purposes.data.policyVersion, granted: true, channel: f.channel }, {
               onSuccess: () => setF((s) => ({ ...s, purposeCode: '' })),
             });
           }}
         >
-          <Field label={t('crm.consent.purpose')} value={f.purposeCode} onChange={(e) => setF({ ...f, purposeCode: e.target.value })} required />
-          <Field label={t('crm.consent.policyVersion')} value={f.policyVersion} onChange={(e) => setF({ ...f, policyVersion: e.target.value })} required />
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            {t('crm.consent.purpose')}
+            <select className={inputCls} value={f.purposeCode} required onChange={(e) => setF({ ...f, purposeCode: e.target.value })}>
+              <option value="">{t('crm.consent.choosePurpose')}</option>
+              {options.map((p) => <option key={p.code} value={p.code}>{p.name} ({p.code})</option>)}
+            </select>
+          </label>
+          <Field label={t('crm.consent.policyVersion')} value={purposes.data.policyVersion ?? ''} readOnly />
           <Select label={t('crm.consent.channel')} value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={CONSENT_CHANNELS} t={t} prefix="crm.consentChannel" />
-          <Button type="submit" loading={grant.isPending}>{t('crm.consent.grant')}</Button>
+          <Button type="submit" loading={grant.isPending} disabled={!chosen}>{t('crm.consent.grant')}</Button>
+          {chosen && chosen.requiredFor.length > 0 && (
+            <p className="w-full text-xs text-ink-muted">
+              {t('crm.consent.requiredFor', { actions: chosen.requiredFor.map((a) => t(`crm.consentAction.${a}`, { defaultValue: a })).join(', ') })}
+            </p>
+          )}
           {grant.isError && <div className="w-full"><ErrorState error={grant.error} /></div>}
         </form>
-      )}
+      ))}
     </Card>
   );
 }
