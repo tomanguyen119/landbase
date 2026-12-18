@@ -224,15 +224,15 @@
 | BQ-185 | Pháp chế duyệt câu gợi ý điều kiện đến hạn từng đợt (ký HĐ, N ngày sau ký, mốc, bàn giao, cấp sổ) (ADR-089) | **Đã chốt 18/12/2026: mỗi doanh nghiệp tự tuỳ chỉnh** câu gợi ý điều kiện đến hạn (ADR-090) | Pháp chế | 
 | BQ-186 | Phương thức thanh toán có bắt buộc gắn chính sách lãi phạt trước khi duyệt không (ADR-089) | **Đã chốt 18/12/2026: mỗi doanh nghiệp tự cấu hình** có bắt buộc gắn chính sách lãi phạt hay không (ADR-090) | Kế toán trưởng, Pháp chế | 
 | BQ-187 | Đổi phương thức sau khi ký mà giá thay đổi: cho phép qua phụ lục? (ADR-090) | Tạm: theo quyết định 18/12 "đổi phương thức sẽ tính lại giá" → cho phép, đang triển khai (ADR-092) | Giám đốc kinh doanh, Pháp chế | 
-| BQ-188 | Tiền đã trả khi đổi phương thức: cấn trừ vào các đợt mới theo thứ tự (như cấn trừ cọc) hay theo tỷ lệ (ADR-090) | Tạm: theo thứ tự | Kế toán trưởng | 
-| BQ-189 | Đợt mới có hạn đã qua thì dời về ngày hiệu lực phụ lục; có cộng thêm ngày không (ADR-090) | Tạm: không cộng | Giám đốc kinh doanh | 
-| BQ-190 | Khoản đã miễn giảm tính như đã thu khi chia lại lịch (ADR-090) | Tạm: có | Kế toán trưởng | 
-| BQ-191 | Giá đổi trước khi ký: tỷ lệ cọc tính theo giá mới? (ADR-090) | Tạm: theo giá mới | Giám đốc kinh doanh | 
-| BQ-192 | Ngày hiệu lực phụ lục đổi phương thức: ngày duyệt hay ngày khách ký phụ lục; có in phụ lục nháp cho khách ký trước khi duyệt không (ADR-090) | Tạm: ngày duyệt; chỉ in sau duyệt | Pháp chế | 
-| BQ-193 | Thay đổi từ điển biến công thức (giá trị mặc định, giá trị cho phép) có cần duyệt không (ADR-091) | Tạm: chỉ ghi nhật ký | CTO, Kiểm soát nội bộ | 
-| BQ-194 | Giá đất được trừ khi tính VAT lấy từ bảng giá (LandValueDeductible) hay từ tiền SDĐ thực nộp theo Điều 8 NĐ 181/2025 (ADR-091) | Chưa – cần kế toán thuế; doanh nghiệp tự khai báo biến nguồn | Kế toán trưởng | 
-| BQ-195 | Làm tròn mặc định cho VNĐ trong công thức (ADR-091) | Tạm: HALF_UP, chỉ làm tròn khi khai báo số chữ số | Kế toán trưởng | 
-| BQ-196 | Lưu lịch sử các lần tính thử trong màn hình mô phỏng công thức để kiểm toán? (ADR-091) | Tạm: không lưu | Kiểm soát nội bộ | 
+| BQ-188 | Tiền đã trả khi đổi phương thức: cấn trừ vào các đợt mới theo thứ tự (như cấn trừ cọc) hay theo tỷ lệ (ADR-090) | **Đã chốt 18/12/2026: cấn trừ vào đợt tiếp theo** (theo thứ tự) | Kế toán trưởng | 
+| BQ-189 | Đợt mới có hạn đã qua thì dời về ngày hiệu lực phụ lục; có cộng thêm ngày không (ADR-090) | **Đã chốt 18/12/2026: không cộng thêm ngày** | Giám đốc kinh doanh | 
+| BQ-190 | Khoản đã miễn giảm tính như đã thu khi chia lại lịch (ADR-090) | **Đã chốt 18/12/2026: có** – khoản miễn giảm tính như đã thu | Kế toán trưởng | 
+| BQ-191 | Giá đổi trước khi ký: tỷ lệ cọc tính theo giá mới? (ADR-090) | **Đã chốt 18/12/2026: theo giá mới** | Giám đốc kinh doanh | 
+| BQ-192 | Ngày hiệu lực phụ lục đổi phương thức: ngày duyệt hay ngày khách ký phụ lục; có in phụ lục nháp cho khách ký trước khi duyệt không (ADR-090) | **Đã chốt 18/12/2026: ngày hiệu lực = ngày ký ghi trên phụ lục/hợp đồng** (ADR-092) | Pháp chế | 
+| BQ-193 | Thay đổi từ điển biến công thức (giá trị mặc định, giá trị cho phép) có cần duyệt không (ADR-091) | **Đã chốt 18/12/2026: không duyệt, chỉ ghi nhật ký** | CTO, Kiểm soát nội bộ | 
+| BQ-194 | Giá đất được trừ khi tính VAT lấy từ bảng giá (LandValueDeductible) hay từ tiền SDĐ thực nộp theo Điều 8 NĐ 181/2025 (ADR-091) | **Đã chốt 18/12/2026: giá đất lấy từ thông tin sản phẩm** (mỗi sản phẩm có tiền đất riêng) (ADR-092) | Kế toán trưởng | 
+| BQ-195 | Làm tròn mặc định cho VNĐ trong công thức (ADR-091) | **Đã chốt 18/12/2026: làm tròn lên** (ADR-092) | Kế toán trưởng | 
+| BQ-196 | Lưu lịch sử các lần tính thử trong màn hình mô phỏng công thức để kiểm toán? (ADR-091) | **Đã chốt 18/12/2026: không cần lưu** | Kiểm soát nội bộ | 
 
 
 ## Quyết định đã nhận (18/12/2026)
@@ -244,3 +244,6 @@
 - **BQ-182..186** – phương thức thanh toán: cho đổi sau báo giá/cọc nhưng tính lại + phê duyệt hợp đồng; chính sách lãi phạt hết hiệu lực vẫn cho soạn; đã ký thì hiệu lực vĩnh viễn; câu gợi ý đến hạn và việc bắt buộc chính sách lãi phạt do từng doanh nghiệp cấu hình.
 - **Đổi phương thức thanh toán (bổ sung BQ-182)** – là nghiệp vụ bình thường; **giá được tính lại theo phương thức mới bằng công thức tính giá do doanh nghiệp cấu hình** (bộ máy công thức động, ADR-091); **không ảnh hưởng hạch toán kế toán** (không lập/điều chỉnh bút toán khi đổi).
 - **Bộ máy công thức động (ADR-091)** – mọi công thức giá, thuế, tiền sử dụng/thuê đất, chiết khấu, phân bổ, giá vốn, lợi nhuận phải cấu hình được trên giao diện, có phiên bản, duyệt, hiệu lực; không hard-code. Công thức mẫu (VD VAT = (Giá bán − Giá đất được trừ) × Thuế suất) chỉ là minh hoạ, **không mặc định áp dụng**; giá đất được trừ phải xác định theo Điều 8 NĐ 181/2025 và hồ sơ thực tế.
+- **BQ-188..196** – đã chốt 18/12/2026 (xem bảng).
+- **Công thức động (sửa ADR-091)** – công thức **không cần duyệt bốn mắt**: người có quyền chỉnh xong thì **xác nhận** và hệ thống **lưu lịch sử phiên bản** (ADR-092).
+- **Địa giới hành chính** – tỉnh/thành theo **chuẩn mới của Việt Nam** (sau sắp xếp 2025: cấp tỉnh và cấp xã, không còn cấp huyện) (ADR-093).
