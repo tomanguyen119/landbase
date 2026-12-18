@@ -1355,3 +1355,70 @@ tài liệu nhiệm vụ gọi là "L2 DRAFT" – không có công cụ ghi nào
 - Danh sách từ khoá PII bị chặn có cần bổ sung (ví dụ mã số thuế cá nhân, số BHXH)? Trường tuỳ chỉnh có được chứa dữ liệu cá nhân thường (nghề nghiệp, thu nhập) theo Nghị định 13/2023 – cần DPO xác nhận mục đích xử lý / đồng ý của khách.
 - Ai được sửa trường tuỳ chỉnh của hợp đồng đã ký (lát này: người có `ctr.contract.create`)?
 - Trường "có / không" khi lọc "không" có tính cả bản ghi chưa nhập (lát này: chỉ bản ghi đã nhập "không")?
+
+
+## ADR-076 – Hoa hồng đại lý cấu hình được (M10, BQ-33)
+
+**Bối cảnh.** HĐ phân phối (ADR-024) chỉ ghi điều khoản hoa hồng dạng mô tả. Doanh nghiệp cần cấu hình nhiều kiểu hoa hồng khác nhau theo dự án, loại sản phẩm,
+đại lý và kỳ, tính tự động theo tiến độ giao dịch, rồi lập bảng kê để đối chiếu với đại lý và duyệt chi. Quyết định nghiệp vụ BQ-33 (18/12/2026) chốt phạm vi
+này. Thuế trên hoa hồng (GTGT, TNCN – BQ-24) và cách hạch toán chi phí hoa hồng **chưa chốt** (đề xuất riêng ở ADR-080), nên ADR này không xử lý thuế và
+không ghi sổ.
+
+**Quyết định.**
+- **Chính sách hoa hồng** `agy.CommissionPolicy` có mã và **phiên bản**, hiệu lực từ / đến, **độ ưu tiên** (0–1000), phạm vi (pháp nhân; dự án; loại sản
+  phẩm; đại lý hoặc toàn bộ đại lý của một HĐ phân phối; kênh bán chỉ `AGENCY`). Vòng đời DRAFT → PENDING_APPROVAL → ACTIVE → RETIRED qua workflow
+  `AGENCY_COMMISSION_POLICY` (người lập và người gửi không được duyệt, CHECK ở DB). Từ khi gửi duyệt, nội dung bị khóa bằng trigger (lỗi 51125); muốn đổi thì
+  tạo phiên bản mới (sao chép thành DRAFT). Nhiều chính sách ACTIVE trùng phạm vi + thời gian: chính sách có độ ưu tiên cao hơn thắng; **cùng độ ưu tiên thì
+  từ chối khi gửi duyệt và khi duyệt** (`AGY_COMMISSION_POLICY_AMBIGUOUS`, giống `WF_DEFINITION_AMBIGUOUS`). Nếu vẫn gặp mơ hồ lúc tính, giao dịch được báo
+  lỗi, không tạo dòng.
+- **Quy tắc là JSON có kiểm tra chặt, không có công thức tự do** (trường lạ bị từ chối):
+  - `PERCENT` x% trên **cơ sở tính** chọn trong các thành phần giá **thật sự có** trên báo giá đã chấp nhận (HĐMB sao lại các số này):
+    `LIST_PRICE_EX_VAT` (giá niêm yết chưa VAT), `NET_PRICE_EX_VAT` (sau chiết khấu, chưa VAT), `NET_PRICE_EX_VAT_EX_LAND` (trừ thêm giá trị quyền sử dụng đất
+    được khấu trừ), `NET_PRICE_INC_VAT` (sau chiết khấu, gồm VAT), `TOTAL_PRICE` (gồm VAT và phí bảo trì).
+  - `FIXED` số tiền mỗi căn, tùy chọn theo loại sản phẩm.
+  - `TIERED` theo số căn hoặc doanh số, kiểu `WHOLE` (cả giao dịch theo bậc đạt được) hoặc `MARGINAL` (lũy tiến từng phần), kỳ tháng / quý / tùy chọn.
+  - `BONUS` khi đạt ngưỡng: số tiền cố định (một dòng thưởng mỗi kỳ) hoặc thêm % trên cơ sở tính.
+  - Ghi đè theo dự án / loại sản phẩm (dự án + loại > dự án > loại) thay % hoặc số tiền cố định.
+  - Trần mỗi giao dịch và mỗi kỳ; làm tròn VND `DOWN` / `HALF_UP` theo đơn vị 1 / 10 / 100 / 1.000.
+- **Giai đoạn ghi nhận** (1–6, tổng đúng 100%): `DEPOSIT_PAID`, `CONTRACT_SIGNED`, `PAID_PCT` x%, `HANDOVER_COMPLETED`. Mốc lấy từ lần đầu giao dịch vào
+  trạng thái DEPOSITED / CONTRACT_SIGNED / HANDED_OVER; % đã thanh toán = tổng phân bổ DEPOSIT + PRINCIPAL đã ghi nhận / giá trị hợp đồng gồm VAT (chưa gồm phí
+  bảo trì). Giai đoạn cuối nhận phần dư làm tròn.
+- **Tất cả số tiền hoa hồng là số trước thuế GTGT** (căn cứ ghi `amountsExcludeVat: true`). Bảng kê giữ tổng **theo đại lý và theo từng căn / giao dịch**
+  để bước sau có thể phân bổ chi phí theo căn (TK 242) và ghi nhận khi bàn giao.
+- **Dòng hoa hồng** `agy.CommissionLine`: PENDING → EARNED → IN_STATEMENT → PAID, hoặc REVERSED; mỗi dòng có khóa duy nhất (giao dịch + giai đoạn,
+  thưởng theo chính sách + kỳ) và căn cứ JSON (chính sách + phiên bản, cơ sở tính, các thành phần, kỳ, mốc). Trigger khóa số tiền / ngày / chính sách khi dòng
+  đã qua PENDING (lỗi 51126). Dòng PENDING được cập nhật khi tính lại; dòng đã EARNED không đổi – chênh lệch thành dòng `ADJUSTMENT`.
+- **Chính sách áp cho giao dịch** = chính sách ACTIVE khớp phạm vi vào **ngày chốt giá** (ngày chấp nhận báo giá); khi đã có dòng thì giữ nguyên chính sách đó.
+  Khối lượng bậc / thưởng đếm theo đại lý + phiên bản chính sách + kỳ, theo ngày đặt cọc hoặc ký HĐMB; giao dịch đã hủy / chấm dứt / đổi căn đi không tính
+  vào khối lượng; giao dịch chưa tới mốc tính thì tạm tính như giao dịch kế tiếp của kỳ hiện tại.
+- **Hủy giao dịch (clawback)** cấu hình theo chính sách: `NONE` giữ nguyên phần đã đủ điều kiện; `REVERSE_UNEARNED` hủy dòng chưa vào bảng kê và thu hồi
+  phần đã đủ điều kiện nhưng chưa chi; `REVERSE_ALL` thu hồi cả phần đã chi. Giai đoạn đã xảy ra trước ngày hủy vẫn được ghi nhận với số tiền tính lần cuối khi giao dịch còn hiệu lực; sau đó dòng PENDING còn lại bị hủy. Thu hồi là **một dòng âm `CLAWBACK`** vào bảng kê kế
+  tiếp (không sửa bảng kê đã chi).
+- **Đổi căn**: phần đã đủ điều kiện ở giao dịch cũ được giữ, dòng PENDING của giao dịch cũ bị hủy; giao dịch mới chỉ nhận phần chênh lệch của cùng giai
+  đoạn so với cả chuỗi đã nhận (không trả hai lần cho cùng một giai đoạn).
+- **Tính lại** tất định và idempotent: nút "Tính lại" (quyền quản lý bảng kê) và job `agy-commission-recalc` của Worker mỗi giờ (phút 7) chạy với ngữ cảnh hệ
+  thống theo từng tenant. Chọn tính từ trạng thái thay vì nghe sự kiện outbox để chạy lại bao nhiêu lần cũng ra cùng kết quả. Mỗi đại lý khóa một dòng
+  (`UPDLOCK`) khi tính để hai lần tính không chồng nhau.
+- **Thử chính sách**: chạy trên giao dịch mẫu (≤ 200) hoặc giao dịch thật của một đại lý; chỉ đọc, không lưu.
+- **Bảng kê** `agy.CommissionStatement` theo pháp nhân + đại lý + kỳ (một bảng kê còn hiệu lực cho mỗi kỳ): gom các dòng EARNED có ngày đủ điều kiện ≤ cuối
+  kỳ (kể cả kỳ trước chưa vào bảng kê). DRAFT → SUBMITTED → APPROVED (workflow `AGENCY_COMMISSION_STATEMENT`, người lập và người gửi không duyệt) → PAID;
+  hủy được khi DRAFT / SUBMITTED (dòng trả về EARNED). Điều chỉnh tay là dòng `MANUAL` có lý do và ghi audit. **Ghi nhận đã chi chỉ lưu số chứng từ và ngày
+  chi do người nhập**; hệ thống không chuyển tiền. Đại lý xem bảng kê đã gửi trên cổng đại lý và **xác nhận** hoặc **khiếu nại** (cần ghi chú); khi đang
+  khiếu nại thì không duyệt được (`AGY_COMMISSION_STATEMENT_DISPUTED`), người duyệt trả lại để lập lại / gửi lại.
+- **Quyền**: `agy.commission.view`, `agy.commission.policy.manage`, `agy.commission.statement.manage` (nhạy cảm); `agy.commission.policy.approve`,
+  `agy.commission.statement.approve` (trọng yếu, chỉ người, cần xác thực bước 2). Bảng mới có RLS theo tenant + pháp nhân, cấm DELETE, cấm sửa cột khóa.
+- Migration V140; mô-đun Agency đọc dữ liệu bán hàng, thu tiền và loại sản phẩm qua `IAgencySalesFeed`, `ICollectionQuery.PrincipalCollectionsAsync`,
+  `IPropertyTypeDirectory` (không truy vấn schema khác). Web: mục "Hoa hồng đại lý" trong nhóm Bán hàng (chính sách + trình tạo quy tắc theo biểu mẫu,
+  thử chính sách, dòng hoa hồng có lọc, bảng kê) và trang "Hoa hồng" trên cổng đại lý.
+
+**Không làm.**
+- Thuế GTGT, thuế TNCN trên hoa hồng, hóa đơn của đại lý (BQ-24 chưa chốt; đề xuất ở ADR-080).
+- Ghi sổ kế toán, phân bổ chi phí TK 242, ghi nhận chi phí khi bàn giao (chỉ giữ số liệu theo căn cho bước sau).
+- Chuyển tiền / lệnh chi ngân hàng; đối soát với sổ phụ.
+- Hoa hồng cho kênh không phải đại lý (sale nội bộ, cộng tác viên) và lương thưởng (vận hành ở HROnline).
+- Xử lý theo sự kiện outbox thời gian thực (dùng job định kỳ + tính lại thủ công).
+
+**Hệ quả.** Mọi kiểu hoa hồng phổ biến cấu hình được mà không sửa code; số liệu có căn cứ, tính lại không đổi kết quả, sửa sai bằng dòng điều chỉnh có
+dấu vết. Thay đổi chính sách cần qua duyệt bốn mắt. Các câu hỏi còn mở: khối lượng bậc tính theo từng phiên bản chính sách (đổi phiên bản giữa kỳ thì đếm
+lại từ đầu); giao dịch hủy không tính vào khối lượng (có thể làm giảm bậc của giao dịch khác – sinh điều chỉnh âm); ai được ghi nhận đã chi (hiện là người
+quản lý bảng kê); cơ sở % đã thanh toán (DEPOSIT + PRINCIPAL trên giá trị gồm VAT).
