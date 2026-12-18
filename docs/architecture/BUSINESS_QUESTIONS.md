@@ -223,6 +223,16 @@
 | BQ-184 | Sau khi ký, luôn dùng chính sách lãi phạt đã chụp tại thời điểm ký kể cả khi chính sách đó hết hiệu lực về sau (ADR-089) | **Đã chốt 18/12/2026: đã ký thì hiệu lực vĩnh viễn** cho hợp đồng đó (đúng như đang làm) | Pháp chế | 
 | BQ-185 | Pháp chế duyệt câu gợi ý điều kiện đến hạn từng đợt (ký HĐ, N ngày sau ký, mốc, bàn giao, cấp sổ) (ADR-089) | **Đã chốt 18/12/2026: mỗi doanh nghiệp tự tuỳ chỉnh** câu gợi ý điều kiện đến hạn (ADR-090) | Pháp chế | 
 | BQ-186 | Phương thức thanh toán có bắt buộc gắn chính sách lãi phạt trước khi duyệt không (ADR-089) | **Đã chốt 18/12/2026: mỗi doanh nghiệp tự cấu hình** có bắt buộc gắn chính sách lãi phạt hay không (ADR-090) | Kế toán trưởng, Pháp chế | 
+| BQ-187 | Đổi phương thức sau khi ký mà giá thay đổi: cho phép qua phụ lục? (ADR-090) | Tạm: theo quyết định 18/12 "đổi phương thức sẽ tính lại giá" → cho phép, đang triển khai (ADR-092) | Giám đốc kinh doanh, Pháp chế | 
+| BQ-188 | Tiền đã trả khi đổi phương thức: cấn trừ vào các đợt mới theo thứ tự (như cấn trừ cọc) hay theo tỷ lệ (ADR-090) | Tạm: theo thứ tự | Kế toán trưởng | 
+| BQ-189 | Đợt mới có hạn đã qua thì dời về ngày hiệu lực phụ lục; có cộng thêm ngày không (ADR-090) | Tạm: không cộng | Giám đốc kinh doanh | 
+| BQ-190 | Khoản đã miễn giảm tính như đã thu khi chia lại lịch (ADR-090) | Tạm: có | Kế toán trưởng | 
+| BQ-191 | Giá đổi trước khi ký: tỷ lệ cọc tính theo giá mới? (ADR-090) | Tạm: theo giá mới | Giám đốc kinh doanh | 
+| BQ-192 | Ngày hiệu lực phụ lục đổi phương thức: ngày duyệt hay ngày khách ký phụ lục; có in phụ lục nháp cho khách ký trước khi duyệt không (ADR-090) | Tạm: ngày duyệt; chỉ in sau duyệt | Pháp chế | 
+| BQ-193 | Thay đổi từ điển biến công thức (giá trị mặc định, giá trị cho phép) có cần duyệt không (ADR-091) | Tạm: chỉ ghi nhật ký | CTO, Kiểm soát nội bộ | 
+| BQ-194 | Giá đất được trừ khi tính VAT lấy từ bảng giá (LandValueDeductible) hay từ tiền SDĐ thực nộp theo Điều 8 NĐ 181/2025 (ADR-091) | Chưa – cần kế toán thuế; doanh nghiệp tự khai báo biến nguồn | Kế toán trưởng | 
+| BQ-195 | Làm tròn mặc định cho VNĐ trong công thức (ADR-091) | Tạm: HALF_UP, chỉ làm tròn khi khai báo số chữ số | Kế toán trưởng | 
+| BQ-196 | Lưu lịch sử các lần tính thử trong màn hình mô phỏng công thức để kiểm toán? (ADR-091) | Tạm: không lưu | Kiểm soát nội bộ | 
 
 
 ## Quyết định đã nhận (18/12/2026)
