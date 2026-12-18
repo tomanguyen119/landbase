@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 146 bảng · 782 khóa ngoại · 540 unique/index · 607 CHECK · 136 bảng có RLS
+**Tổng quan:** 148 bảng · 791 khóa ngoại · 546 unique/index · 617 CHECK · 138 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -3999,3 +3999,52 @@ Dashboard động người dùng chọn làm trang chủ (một dòng mỗi ngư
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (TenantId, UserId)
+
+### `rpt.ReportSchedule` <sub>ten</sub>
+Lịch gửi định kỳ một báo cáo đã lưu qua email (ADR-078): hằng ngày / tuần / tháng vào một giờ (giờ VN), tệp CSV hoặc XLSX, người nhận là người dùng nội bộ – mỗi người nhận số liệu theo quyền và phạm vi của chính mình. Mỗi báo cáo tối đa một lịch; chỉ người tạo báo cáo đặt lịch. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| SavedReportId | bigint |  |  | → `rpt.SavedReport` |
+| OwnerUserId | bigint |  |  | → `core.AppUser` |
+| Frequency | nvarchar(30) |  |  | DAILY · WEEKLY · MONTHLY |
+| DayOfWeek | smallint | ✓ |  |  |
+| DayOfMonth | smallint | ✓ |  |  |
+| SendHour | smallint |  |  |  |
+| Format | nvarchar(30) |  | 'XLSX' | CSV · XLSX |
+| RecipientsJson | nvarchar(max) |  |  | JSON |
+| IsEnabled | bit |  | 1 |  |
+| NextRunAt | datetime2(3) |  |  |  |
+| LastRunAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (SavedReportId)
+
+**Check:** `SendHour BETWEEN 0 AND 23`; `DayOfWeek IS NULL OR DayOfWeek BETWEEN 1 AND 7`; `DayOfMonth IS NULL OR DayOfMonth BETWEEN 1 AND 28`; `Frequency <> 'WEEKLY' OR DayOfWeek IS NOT NULL`; `Frequency <> 'MONTHLY' OR DayOfMonth IS NOT NULL`
+
+### `rpt.ReportDelivery` <sub>log</sub>
+Nhật ký từng lần gửi báo cáo định kỳ cho từng người nhận (ADR-078): đã gửi / bỏ qua (thiếu quyền, không có email…) / chưa gửi (chưa cấu hình email) / lỗi; không lưu nội dung tệp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ScheduleId | bigint |  |  | → `rpt.ReportSchedule` |
+| SavedReportId | bigint |  |  | → `rpt.SavedReport` |
+| RunAt | datetime2(3) |  |  |  |
+| IsManual | bit |  | 0 |  |
+| RecipientUserId | bigint |  |  | → `core.AppUser` |
+| Status | nvarchar(30) |  |  | SENT · SKIPPED · NOT_SENT · FAILED |
+| Reason | nvarchar(100) | ✓ |  |  |
+| Format | nvarchar(30) |  |  | CSV · XLSX |
+| RowCount | int | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (ScheduleId, RunAt, RecipientUserId)

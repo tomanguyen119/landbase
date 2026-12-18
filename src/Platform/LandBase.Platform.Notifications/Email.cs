@@ -32,6 +32,8 @@ public sealed class SmtpEmailSender(EmailOptions options) : IEmailSender
         using var client = new SmtpClient(options.Host!, options.Port) { EnableSsl = options.EnableSsl, DeliveryMethod = SmtpDeliveryMethod.Network };
         if (!string.IsNullOrEmpty(options.UserName)) client.Credentials = new NetworkCredential(options.UserName, options.Password);
         using var mail = new MailMessage(options.From!, message.To, message.Subject, message.Body) { BodyEncoding = System.Text.Encoding.UTF8, SubjectEncoding = System.Text.Encoding.UTF8 };
+        foreach (var a in message.Attachments ?? [])
+            mail.Attachments.Add(new Attachment(new MemoryStream(a.Content), a.FileName, a.ContentType));
         await client.SendMailAsync(mail, ct);
     }
 }

@@ -3842,3 +3842,52 @@ CREATE TABLE [rpt].[DashboardHome] (
     [RowVersion] rowversion NOT NULL
 );
 GO
+IF OBJECT_ID(N'rpt.ReportSchedule', N'U') IS NULL
+CREATE TABLE [rpt].[ReportSchedule] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_ReportSchedule] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [SavedReportId] bigint NOT NULL,
+    [OwnerUserId] bigint NOT NULL,
+    [Frequency] nvarchar(30) NOT NULL,
+    [DayOfWeek] smallint NULL,
+    [DayOfMonth] smallint NULL,
+    [SendHour] smallint NOT NULL,
+    [Format] nvarchar(30) NOT NULL CONSTRAINT [DF_rpt_ReportSchedule_Format] DEFAULT ('XLSX'),
+    [RecipientsJson] nvarchar(max) NOT NULL,
+    [IsEnabled] bit NOT NULL CONSTRAINT [DF_rpt_ReportSchedule_IsEnabled] DEFAULT (1),
+    [NextRunAt] datetime2(3) NOT NULL,
+    [LastRunAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_ReportSchedule_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_rpt_ReportSchedule_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_rpt_ReportSchedule_Frequency] CHECK ([Frequency] IN (N'DAILY', N'WEEKLY', N'MONTHLY')),
+    CONSTRAINT [CK_rpt_ReportSchedule_Format] CHECK ([Format] IN (N'CSV', N'XLSX')),
+    CONSTRAINT [CK_rpt_ReportSchedule_RecipientsJson_json] CHECK (ISJSON([RecipientsJson]) = 1),
+    CONSTRAINT [CK_rpt_ReportSchedule_1] CHECK (SendHour BETWEEN 0 AND 23),
+    CONSTRAINT [CK_rpt_ReportSchedule_2] CHECK (DayOfWeek IS NULL OR DayOfWeek BETWEEN 1 AND 7),
+    CONSTRAINT [CK_rpt_ReportSchedule_3] CHECK (DayOfMonth IS NULL OR DayOfMonth BETWEEN 1 AND 28),
+    CONSTRAINT [CK_rpt_ReportSchedule_4] CHECK (Frequency <> 'WEEKLY' OR DayOfWeek IS NOT NULL),
+    CONSTRAINT [CK_rpt_ReportSchedule_5] CHECK (Frequency <> 'MONTHLY' OR DayOfMonth IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'rpt.ReportDelivery', N'U') IS NULL
+CREATE TABLE [rpt].[ReportDelivery] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_ReportDelivery] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ScheduleId] bigint NOT NULL,
+    [SavedReportId] bigint NOT NULL,
+    [RunAt] datetime2(3) NOT NULL,
+    [IsManual] bit NOT NULL CONSTRAINT [DF_rpt_ReportDelivery_IsManual] DEFAULT (0),
+    [RecipientUserId] bigint NOT NULL,
+    [Status] nvarchar(30) NOT NULL,
+    [Reason] nvarchar(100) NULL,
+    [Format] nvarchar(30) NOT NULL,
+    [RowCount] int NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_ReportDelivery_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_rpt_ReportDelivery_Status] CHECK ([Status] IN (N'SENT', N'SKIPPED', N'NOT_SENT', N'FAILED')),
+    CONSTRAINT [CK_rpt_ReportDelivery_Format] CHECK ([Format] IN (N'CSV', N'XLSX'))
+);
+GO

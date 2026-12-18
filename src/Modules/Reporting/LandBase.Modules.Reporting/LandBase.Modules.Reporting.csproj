@@ -6,6 +6,11 @@
     <ProjectReference Include="..\..\..\Platform\LandBase.Platform.AI.Abstractions\LandBase.Platform.AI.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Excel export (ADR-078): MIT licence. -->
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.2.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="8.0.1" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="LandBase.UnitTests" />
     <InternalsVisibleTo Include="LandBase.IntegrationTests" />
   </ItemGroup>

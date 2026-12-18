@@ -5,9 +5,11 @@ import { errorMessage } from '../../../platform/http/errorMessage';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions } from '../api';
 import {
-  barData, downloadReportCsv, filterValue, MAX_LIMIT, measureKey, pruneSort, useCreateReport, useDatasets, useDeleteReport, useRunQuery,
-  useSavedReports, useUpdateReport, type Agg, type Dataset, type FilterOp, type SavedReport, type StudioQuery, type StudioResult,
+  barData, BUCKETS, buildExpression, calcKey, dimKey, downloadReport, expressionLabel, filterValue, MAX_LIMIT, measureKey, parseDim, pruneSort,
+  useCreateReport, useDatasets, useDeleteReport, useRunQuery, useSavedReports, useUpdateReport, type Agg, type Bucket, type CalcFormat, type Dataset,
+  type FilterOp, type ResultColumn, type SavedReport, type StudioQuery, type StudioResult,
 } from '../studio';
+import { ScheduleDialog } from './ReportScheduleDialog';
 
 const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
@@ -21,7 +23,10 @@ const toRows = (q: StudioQuery): FilterRow[] => q.filters.map((f) => {
   return { column: f.column, op: f.op, raw: String(v ?? ''), raw2: '' };
 });
 
-/** "Báo cáo tự thiết kế" (M19 slice 1, ADR-073): pick a dataset, dimensions, measures and filters; preview, save, export CSV. */
+/**
+ * "Báo cáo tự thiết kế" (M19 slice 1, ADR-073; slice 2, ADR-078): pick a dataset, dimensions (dates by day / week / month / quarter / year),
+ * measures, calculated measures, filters, top-N or a pivot; preview, save, export CSV / Excel and schedule e-mail delivery.
+ */
 export function ReportStudioPage() {
   const { t } = useTranslation();
   const manage = useCan('rpt.report.manage');
@@ -36,6 +41,7 @@ export function ReportStudioPage() {
   const [opened, setOpened] = useState<SavedReport | null>(null);
   const [saving, setSaving] = useState(false);
   const [exportError, setExportError] = useState<unknown>(null);
+  const [scheduling, setScheduling] = useState<SavedReport | null>(null);
 
   const list = datasets.data ?? [];
   useEffect(() => {
@@ -57,8 +63,22 @@ export function ReportStudioPage() {
     return { ...query, filters };
   };
   const set = (q: StudioQuery) => setQuery(pruneSort(q));
-  const toggleDim = (key: string) => query && set({ ...query, dimensions: query.dimensions.includes(key)
-    ? query.dimensions.filter((k) => k !== key) : [...query.dimensions, key] });
+  const selectedDim = (column: string) => query?.dimensions.find((k) => parseDim(k).column === column);
+  const toggleDim = (column: string, bucket: Bucket | null) => {
+    if (!query) return;
+    const cur = selectedDim(column);
+    set({ ...query, dimensions: cur ? query.dimensions.filter((k) => k !== cur) : [...query.dimensions, dimKey(column, bucket)] });
+  };
+  /** Changes a date dimension's bucket in place; sort / pivot / top keys follow the renamed key. */
+  const rebucket = (column: string, bucket: Bucket | null) => {
+    if (!query) return;
+    const cur = selectedDim(column);
+    const next = dimKey(column, bucket);
+    if (!cur) return;
+    const ren = (k: string) => (k === cur ? next : k);
+    set({ ...query, dimensions: query.dimensions.map(ren), sort: query.sort.map((s) => ({ ...s, key: ren(s.key) })),
+      pivot: query.pivot ? { column: ren(query.pivot.column) } : null, top: query.top ? { ...query.top, key: ren(query.top.key) } : null });
+  };
   const toggleMeasure = (column: string, agg: Agg) => query && set({ ...query, measures: query.measures.some((m) => m.column === column && m.agg === agg)
     ? query.measures.filter((m) => !(m.column === column && m.agg === agg)) : [...query.measures, { column, agg }] });
   const open = (r: SavedReport) => {
@@ -68,13 +88,30 @@ export function ReportStudioPage() {
     setOpened(r);
     run.mutate(q);
   };
-  const cell = (col: StudioResult['columns'][number], v: unknown) => {
+  const cell = (col: Pick<ResultColumn, 'key' | 'type'>, v: unknown) => {
     if (v === null || v === undefined) return '—';
     if (col.key === 'ProjectId' && typeof v === 'number') return projectName.get(v) ?? `#${v}`;
     if (typeof v === 'boolean') return v ? t('reportStudio.yes') : t('reportStudio.no');
-    if (typeof v === 'number') return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v);
+    if (typeof v === 'number') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v)}${col.type === 'PERCENT' ? ' %' : ''}`;
     return String(v);
   };
+  const colLabel = (key: string) => ds?.columns.find((c) => c.key === key)?.label ?? key;
+  const measureLabel = (k: string) => {
+    const m = query?.measures.find((x) => measureKey(x) === k);
+    return m ? `${t(`reportStudio.agg.${m.agg}`)} – ${colLabel(m.column)}` : k;
+  };
+  /** Label of any output key on screen: a dimension (with its bucket), a measure or a calculated measure. */
+  const keyLabel = (k: string) => {
+    const calc = /^calc_(\d+)$/.exec(k);
+    if (calc) return query?.calculated?.[Number(calc[1]) - 1]?.label ?? k;
+    if (query?.dimensions.includes(k)) {
+      const d = parseDim(k);
+      return d.bucket ? `${colLabel(d.column)} (${t(`reportStudio.bucket.${d.bucket}`)})` : colLabel(d.column);
+    }
+    return measureLabel(k);
+  };
+  const outputKeys = [...(query?.dimensions ?? []), ...(query?.measures ?? []).map(measureKey), ...(query?.calculated ?? []).map((_, i) => calcKey(i))];
+  const valueKeys = outputKeys.filter((k) => !query?.dimensions.includes(k));
   const result = run.data;
   const bars = result ? barData(result, (v) => cell(result.columns[0]!, v)) : null;
 
@@ -96,11 +133,23 @@ export function ReportStudioPage() {
 
               <h3 className="mt-3 text-sm font-medium">{t('reportStudio.dimensions')}</h3>
               <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {ds.columns.filter((c) => c.dimension).map((c) => (
-                  <label key={c.key} className="flex items-center gap-1 text-sm">
-                    <input type="checkbox" checked={query.dimensions.includes(c.key)} onChange={() => toggleDim(c.key)} />{c.label}
-                  </label>
-                ))}
+                {ds.columns.filter((c) => c.dimension).map((c) => {
+                  const cur = selectedDim(c.key);
+                  return (
+                    <span key={c.key} className="flex items-center gap-1 text-sm">
+                      <label className="flex items-center gap-1">
+                        <input type="checkbox" checked={cur !== undefined} onChange={() => toggleDim(c.key, c.type === 'DATE' ? 'month' : null)} />{c.label}
+                      </label>
+                      {c.type === 'DATE' && cur !== undefined && (
+                        <select aria-label={t('reportStudio.bucketLabel', { name: c.label })} className="rounded border border-line bg-surface px-1 text-xs"
+                          value={parseDim(cur).bucket ?? ''} onChange={(e) => rebucket(c.key, (e.target.value || null) as Bucket | null)}>
+                          <option value="">{t('reportStudio.bucket.none')}</option>
+                          {BUCKETS.map((b) => <option key={b} value={b}>{t(`reportStudio.bucket.${b}`)}</option>)}
+                        </select>
+                      )}
+                    </span>
+                  );
+                })}
               </div>
 
               <h3 className="mt-3 text-sm font-medium">{t('reportStudio.measures')}</h3>
@@ -117,6 +166,8 @@ export function ReportStudioPage() {
                   </div>
                 ))}
               </div>
+
+              <CalculatedEditor query={query} measureLabel={measureLabel} onChange={(calculated) => set({ ...query, calculated })} />
 
               <h3 className="mt-3 text-sm font-medium">{t('reportStudio.filters')}</h3>
               {rows.map((r, i) => {
@@ -166,9 +217,7 @@ export function ReportStudioPage() {
                   <select className={`${input} ml-1`} value={query.sort[0]?.key ?? ''} onChange={(e) => set({ ...query,
                     sort: e.target.value ? [{ key: e.target.value, dir: query.sort[0]?.dir ?? 'desc' }] : [] })}>
                     <option value="">{t('reportStudio.sortDefault')}</option>
-                    {[...query.dimensions.map((k) => ({ k, l: ds.columns.find((c) => c.key === k)?.label ?? k })),
-                      ...query.measures.map((m) => ({ k: measureKey(m), l: `${t(`reportStudio.agg.${m.agg}`)} – ${ds.columns.find((c) => c.key === m.column)?.label ?? m.column}` }))]
-                      .map((o) => <option key={o.k} value={o.k}>{o.l}</option>)}
+                    {outputKeys.map((k) => <option key={k} value={k}>{keyLabel(k)}</option>)}
                   </select>
                 </label>
                 {query.sort[0] && (
@@ -180,6 +229,34 @@ export function ReportStudioPage() {
                 <label className="text-sm">{t('reportStudio.limit')}
                   <input className={`${input} ml-1 w-24`} type="number" min={1} max={MAX_LIMIT} value={query.limit}
                     onChange={(e) => setQuery({ ...query, limit: Math.min(MAX_LIMIT, Math.max(1, Number(e.target.value) || 1)) })} />
+                </label>
+              </div>
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <label className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" checked={!!query.top} disabled={query.dimensions.length === 0 || valueKeys.length === 0 || !!query.pivot}
+                    onChange={(e) => set({ ...query, top: e.target.checked ? { key: valueKeys[0]!, n: 10, dir: 'desc' } : null })} />
+                  {t('reportStudio.top')}
+                </label>
+                {query.top && (
+                  <>
+                    <input aria-label={t('reportStudio.topN')} className={`${input} w-20`} type="number" min={1} max={1000} value={query.top.n}
+                      onChange={(e) => set({ ...query, top: { ...query.top!, n: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) } })} />
+                    <select aria-label={t('reportStudio.topKey')} className={input} value={query.top.key}
+                      onChange={(e) => set({ ...query, top: { ...query.top!, key: e.target.value } })}>
+                      {valueKeys.map((k) => <option key={k} value={k}>{keyLabel(k)}</option>)}
+                    </select>
+                    <select aria-label={t('reportStudio.sortDir')} className={input} value={query.top.dir}
+                      onChange={(e) => set({ ...query, top: { ...query.top!, dir: e.target.value as 'asc' | 'desc' } })}>
+                      <option value="desc">{t('reportStudio.topHighest')}</option><option value="asc">{t('reportStudio.topLowest')}</option>
+                    </select>
+                  </>
+                )}
+                <label className="text-sm">{t('reportStudio.pivot')}
+                  <select className={`${input} ml-1`} value={query.pivot?.column ?? ''} disabled={query.dimensions.length === 0}
+                    onChange={(e) => set({ ...query, pivot: e.target.value ? { column: e.target.value } : null, top: e.target.value ? null : query.top })}>
+                    <option value="">{t('reportStudio.pivotNone')}</option>
+                    {query.dimensions.map((k) => <option key={k} value={k}>{keyLabel(k)}</option>)}
+                  </select>
                 </label>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -201,8 +278,11 @@ export function ReportStudioPage() {
                       <span className="text-xs text-ink-muted">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
                         {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
                       <span className="ml-auto flex gap-1">
-                        {canExport && <Button onClick={() => { setExportError(null); downloadReportCsv(r.id, r.name).catch(setExportError); }}>
+                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'csv').catch(setExportError); }}>
                           {t('reportStudio.exportCsv')}</Button>}
+                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'xlsx').catch(setExportError); }}>
+                          {t('reportStudio.exportXlsx')}</Button>}
+                        {r.isOwner && manage && canExport && <Button onClick={() => setScheduling(r)}>{t('reportStudio.schedule.open')}</Button>}
                         {r.isOwner && manage && <Button onClick={() => {
                           if (window.confirm(t('reportStudio.confirmDelete', { name: r.name })))
                             del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => { if (opened?.id === r.id) setOpened(null); } });
@@ -222,6 +302,7 @@ export function ReportStudioPage() {
               <EmptyState>{t('reportStudio.noResult')}</EmptyState>
             ) : (
               <>
+                {result.pivot ? <PivotTable pivot={result.pivot} cell={cell} /> : <>
                 {bars && bars.length > 0 && (
                   <div className="mb-4 flex flex-col gap-1" role="img" aria-label={t('reportStudio.chart')}>
                     {bars.slice(0, 30).map((b, i) => (
@@ -251,6 +332,7 @@ export function ReportStudioPage() {
                     </table>
                   </div>
                 )}
+                </>}
                 <p className="mt-2 text-xs text-ink-muted">
                   {t('reportStudio.rowCount', { n: result.rowCount })}{result.truncated && ` · ${t('reportStudio.truncated', { n: result.limit })}`}
                 </p>
@@ -259,6 +341,7 @@ export function ReportStudioPage() {
           </Card>
         </div>
       )}
+      {scheduling && <ScheduleDialog report={scheduling} onClose={() => setScheduling(null)} />}
       {saving && query && (
         <SaveDialog current={opened?.isOwner ? opened : null} query={full()!} onClose={() => setSaving(false)} onSaved={(r) => { setOpened(r); setSaving(false); }} />
       )}
@@ -299,5 +382,106 @@ function SaveDialog({ current, query, onClose, onSaved }: { current: SavedReport
         </div>
       </form>
     </Dialog>
+  );
+}
+
+const OPS = ['+', '-', '*', '/'] as const;
+type Op = (typeof OPS)[number];
+const opLabel: Record<Op, string> = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+
+/** Calculated measures (ADR-078): "measure op measure|number", with a label and a format; the expression is parsed and checked on the server. */
+function CalculatedEditor({ query, measureLabel, onChange }: { query: StudioQuery; measureLabel: (k: string) => string;
+  onChange: (c: StudioQuery['calculated']) => void }) {
+  const { t } = useTranslation();
+  const keys = query.measures.map(measureKey);
+  const list = query.calculated ?? [];
+  const [label, setLabel] = useState('');
+  const [left, setLeft] = useState('');
+  const [op, setOp] = useState<Op>('/');
+  const [right, setRight] = useState('');
+  const [format, setFormat] = useState<CalcFormat>('PERCENT');
+  const l = keys.includes(left) ? left : keys[0] ?? '';
+  const expression = buildExpression(l, op, right);
+  return (
+    <>
+      <h3 className="mt-3 text-sm font-medium">{t('reportStudio.calc.title')}</h3>
+      {keys.length === 0 ? <p className="text-xs text-ink-muted">{t('reportStudio.calc.needMeasure')}</p> : (
+        <>
+          {list.map((c, i) => (
+            <div key={i} className="mb-1 flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{c.label}</span>
+              <span className="text-xs text-ink-muted">= {expressionLabel(c.expression, measureLabel)}{c.format === 'PERCENT' ? ' × 100 %' : ''}</span>
+              <Button onClick={() => onChange(list.filter((_, j) => j !== i))}>{t('reportStudio.remove')}</Button>
+            </div>
+          ))}
+          {list.length < 5 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <input aria-label={t('reportStudio.calc.label')} placeholder={t('reportStudio.calc.label')} className={`${input} w-36`} maxLength={100}
+                value={label} onChange={(e) => setLabel(e.target.value)} />
+              <span>=</span>
+              <select aria-label={t('reportStudio.calc.left')} className={input} value={l} onChange={(e) => setLeft(e.target.value)}>
+                {keys.map((k) => <option key={k} value={k}>{measureLabel(k)}</option>)}
+              </select>
+              <select aria-label={t('reportStudio.calc.op')} className={input} value={op} onChange={(e) => setOp(e.target.value as Op)}>
+                {OPS.map((o) => <option key={o} value={o}>{opLabel[o]}</option>)}
+              </select>
+              <input aria-label={t('reportStudio.calc.right')} list="rs-calc-right" placeholder={t('reportStudio.calc.rightHint')}
+                className={`${input} w-40`} value={right} onChange={(e) => setRight(e.target.value)} />
+              <datalist id="rs-calc-right">{keys.map((k) => <option key={k} value={k}>{measureLabel(k)}</option>)}</datalist>
+              <select aria-label={t('reportStudio.calc.format')} className={input} value={format} onChange={(e) => setFormat(e.target.value as CalcFormat)}>
+                {(['NUMBER', 'MONEY', 'PERCENT'] as const).map((f) => <option key={f} value={f}>{t(`reportStudio.calc.formats.${f}`)}</option>)}
+              </select>
+              <Button disabled={!expression || !label.trim()} onClick={() => {
+                onChange([...list, { label: label.trim(), expression: expression!, format }]);
+                setLabel(''); setRight('');
+              }}>{t('reportStudio.calc.add')}</Button>
+            </div>
+          )}
+          <p className="mt-1 text-xs text-ink-muted">{t('reportStudio.calc.hint')}</p>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Pivot view with row totals, column totals and the grand total (all computed by the database). */
+function PivotTable({ pivot, cell }: { pivot: NonNullable<StudioResult['pivot']>; cell: (c: Pick<ResultColumn, 'key' | 'type'>, v: unknown) => string }) {
+  const { t } = useTranslation();
+  const many = pivot.measures.length > 1;
+  const head = (v: unknown) => cell(pivot.columnDimension, v);
+  const totalLabel = t('reportStudio.pivotTotal');
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-ink-muted">
+            {pivot.rowDimensions.length === 0 ? <th>{pivot.columnDimension.label}</th> : pivot.rowDimensions.map((d) => <th key={d.key}>{d.label}</th>)}
+            {pivot.columnValues.map((v, i) => pivot.measures.map((m) => (
+              <th key={`${i}-${m.key}`} className="text-right">{head(v)}{many && ` – ${m.label}`}</th>
+            )))}
+            {pivot.measures.map((m) => <th key={m.key} className="text-right">{totalLabel}{many && ` – ${m.label}`}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {pivot.rows.map((r, i) => (
+            <tr key={i} className="border-t border-line">
+              {pivot.rowDimensions.length === 0 ? <td>{t('reportStudio.pivotAll')}</td>
+                : r.keys.map((k, j) => <td key={j}>{cell(pivot.rowDimensions[j]!, k)}</td>)}
+              {r.cells.map((cells, ci) => cells.map((v, mi) => (
+                <td key={`${ci}-${mi}`} className="text-right tabular-nums">{cell(pivot.measures[mi]!, v)}</td>
+              )))}
+              {r.total.map((v, mi) => <td key={`t${mi}`} className="text-right font-medium tabular-nums">{cell(pivot.measures[mi]!, v)}</td>)}
+            </tr>
+          ))}
+          <tr className="border-t-2 border-line-strong font-medium">
+            <td colSpan={Math.max(1, pivot.rowDimensions.length)}>{t('reportStudio.pivotGrandTotal')}</td>
+            {pivot.columnTotals.map((cells, ci) => cells.map((v, mi) => (
+              <td key={`${ci}-${mi}`} className="text-right tabular-nums">{cell(pivot.measures[mi]!, v)}</td>
+            )))}
+            {pivot.grandTotal.map((v, mi) => <td key={`g${mi}`} className="text-right tabular-nums">{cell(pivot.measures[mi]!, v)}</td>)}
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }

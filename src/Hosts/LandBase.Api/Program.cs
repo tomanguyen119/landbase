@@ -89,6 +89,9 @@ builder.Services.AddHrModule();
 builder.Services.AddConstructionModule();
 builder.Services.AddLandModule();
 builder.Services.AddReportingModule();
+// Scheduled report e-mails (ADR-078): each recipient's data computed with their own permissions; ReportSchedules__Enabled=false to switch off.
+builder.Services.AddSingleton<LandBase.Platform.Abstractions.IUserScopeRunner, LandBase.Api.UserScopeRunner>();
+builder.Services.AddReportScheduleDelivery(builder.Configuration.GetValue("ReportSchedules:Enabled", true));
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
 // Body/parameter binding failures become exceptions so they get the standard envelope (400 VALIDATION_ERROR) instead of an empty 400.

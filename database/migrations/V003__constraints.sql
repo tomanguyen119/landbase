@@ -1473,3 +1473,20 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_DashboardHome_1' 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_DashboardHome_UserId' AND object_id = OBJECT_ID(N'rpt.DashboardHome')) CREATE NONCLUSTERED INDEX [IX_rpt_DashboardHome_UserId] ON [rpt].[DashboardHome] ([UserId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_DashboardHome_DashboardId' AND object_id = OBJECT_ID(N'rpt.DashboardHome')) CREATE NONCLUSTERED INDEX [IX_rpt_DashboardHome_DashboardId] ON [rpt].[DashboardHome] ([DashboardId]);
 GO
+IF OBJECT_ID(N'rpt.FK_rpt_ReportSchedule_TenantId', N'F') IS NULL ALTER TABLE [rpt].[ReportSchedule] ADD CONSTRAINT [FK_rpt_ReportSchedule_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_ReportSchedule_SavedReportId', N'F') IS NULL ALTER TABLE [rpt].[ReportSchedule] ADD CONSTRAINT [FK_rpt_ReportSchedule_SavedReportId] FOREIGN KEY ([SavedReportId]) REFERENCES [rpt].[SavedReport]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_ReportSchedule_OwnerUserId', N'F') IS NULL ALTER TABLE [rpt].[ReportSchedule] ADD CONSTRAINT [FK_rpt_ReportSchedule_OwnerUserId] FOREIGN KEY ([OwnerUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_ReportSchedule_CreatedBy', N'F') IS NULL ALTER TABLE [rpt].[ReportSchedule] ADD CONSTRAINT [FK_rpt_ReportSchedule_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_ReportSchedule_UpdatedBy', N'F') IS NULL ALTER TABLE [rpt].[ReportSchedule] ADD CONSTRAINT [FK_rpt_ReportSchedule_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_ReportSchedule_1' AND object_id = OBJECT_ID(N'rpt.ReportSchedule')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_ReportSchedule_1] ON [rpt].[ReportSchedule] ([SavedReportId]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_ReportSchedule_1' AND object_id = OBJECT_ID(N'rpt.ReportSchedule')) CREATE NONCLUSTERED INDEX [IX_rpt_ReportSchedule_1] ON [rpt].[ReportSchedule] ([IsEnabled], [NextRunAt]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_ReportSchedule_OwnerUserId' AND object_id = OBJECT_ID(N'rpt.ReportSchedule')) CREATE NONCLUSTERED INDEX [IX_rpt_ReportSchedule_OwnerUserId] ON [rpt].[ReportSchedule] ([OwnerUserId]);
+GO
+IF OBJECT_ID(N'rpt.FK_rpt_ReportDelivery_TenantId', N'F') IS NULL ALTER TABLE [rpt].[ReportDelivery] ADD CONSTRAINT [FK_rpt_ReportDelivery_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_ReportDelivery_ScheduleId', N'F') IS NULL ALTER TABLE [rpt].[ReportDelivery] ADD CONSTRAINT [FK_rpt_ReportDelivery_ScheduleId] FOREIGN KEY ([ScheduleId]) REFERENCES [rpt].[ReportSchedule]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_ReportDelivery_SavedReportId', N'F') IS NULL ALTER TABLE [rpt].[ReportDelivery] ADD CONSTRAINT [FK_rpt_ReportDelivery_SavedReportId] FOREIGN KEY ([SavedReportId]) REFERENCES [rpt].[SavedReport]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_ReportDelivery_RecipientUserId', N'F') IS NULL ALTER TABLE [rpt].[ReportDelivery] ADD CONSTRAINT [FK_rpt_ReportDelivery_RecipientUserId] FOREIGN KEY ([RecipientUserId]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_ReportDelivery_1' AND object_id = OBJECT_ID(N'rpt.ReportDelivery')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_ReportDelivery_1] ON [rpt].[ReportDelivery] ([ScheduleId], [RunAt], [RecipientUserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_ReportDelivery_1' AND object_id = OBJECT_ID(N'rpt.ReportDelivery')) CREATE NONCLUSTERED INDEX [IX_rpt_ReportDelivery_1] ON [rpt].[ReportDelivery] ([SavedReportId], [CreatedAt]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_ReportDelivery_RecipientUserId' AND object_id = OBJECT_ID(N'rpt.ReportDelivery')) CREATE NONCLUSTERED INDEX [IX_rpt_ReportDelivery_RecipientUserId] ON [rpt].[ReportDelivery] ([RecipientUserId]);
+GO

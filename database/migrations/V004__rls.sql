@@ -561,7 +561,13 @@ CREATE SECURITY POLICY sec.[rls_rpt]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[DashboardWidget] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[DashboardHome],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[DashboardHome] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[DashboardHome] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[DashboardHome] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportSchedule],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportSchedule] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportSchedule] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportDelivery],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportDelivery] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportDelivery] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);
