@@ -1,10 +1,11 @@
-import { Bot, Send, X } from 'lucide-react';
+import { Bot, History, Plus, Send, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, cx } from '../../design-system';
 import { useAiContextStore } from '../../platform/ai-context/aiContextStore';
 import { useCan } from '../../platform/permissions/useCan';
-import { isRefusal, useChat, type ChatTurn } from './api';
+import { formatDateTime } from '../../platform/format';
+import { isRefusal, loadMessages, toTurns, useChat, useConversations, type ChatTurn } from './api';
 
 /**
  * Assistant drawer (09 §5, slice READ/SUGGEST). Sends the question with the record on screen; the server answers with the user's own
@@ -18,8 +19,27 @@ export function AssistantPanel() {
   const [text, setText] = useState('');
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const chat = useChat();
+  const conversations = useConversations(open && showHistory);
   if (!can) return null;
+
+  const openConversation = async (id: number) => {
+    setLoadError(null);
+    try {
+      setTurns(toTurns(await loadMessages(id), t('ai.redacted')));
+      setConversationId(id);
+      setShowHistory(false);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : t('ai.error'));
+    }
+  };
+  const newChat = () => {
+    setConversationId(null);
+    setTurns([]);
+    setShowHistory(false);
+  };
 
   const send = () => {
     const message = text.trim();
@@ -59,13 +79,38 @@ export function AssistantPanel() {
           <div className="flex items-center gap-2 border-b border-line px-3 py-2">
             <Bot className="h-4 w-4 text-primary" aria-hidden />
             <span className="font-medium">{t('ai.title')}</span>
-            <button className="ml-auto rounded p-1 hover:bg-surface-2" aria-label={t('ai.close')} onClick={() => setOpen(false)}>
+            <button className="ml-auto rounded p-1 hover:bg-surface-2" aria-label={t('ai.newChat')} title={t('ai.newChat')} onClick={newChat}>
+              <Plus className="h-4 w-4" aria-hidden />
+            </button>
+            <button className="rounded p-1 hover:bg-surface-2" aria-label={t('ai.history')} title={t('ai.history')} aria-pressed={showHistory}
+              onClick={() => setShowHistory(!showHistory)}>
+              <History className="h-4 w-4" aria-hidden />
+            </button>
+            <button className="rounded p-1 hover:bg-surface-2" aria-label={t('ai.close')} onClick={() => setOpen(false)}>
               <X className="h-4 w-4" aria-hidden />
             </button>
           </div>
           {entity && (
             <div className="border-b border-line bg-surface-2 px-3 py-1.5 text-xs text-ink-subtle">
               {t('ai.context', { label: entity.label ?? `${entity.type} #${entity.id}` })}
+            </div>
+          )}
+          {showHistory && (
+            <div className="max-h-64 overflow-y-auto border-b border-line p-2 text-sm">
+              {conversations.isPending ? <p className="text-ink-subtle">{t('ai.thinking')}</p> : conversations.isError ? (
+                <p className="text-danger">{conversations.error.message}</p>
+              ) : conversations.data.length === 0 ? <p className="text-ink-subtle">{t('ai.noHistory')}</p> : (
+                <ul>{conversations.data.map((c) => (
+                  <li key={c.id}>
+                    <button className={cx('w-full rounded px-2 py-1 text-left hover:bg-surface-2', c.id === conversationId && 'bg-primary-soft')}
+                      onClick={() => void openConversation(c.id)}>
+                      <div className="truncate">{c.title}</div>
+                      <div className="text-xs text-ink-subtle">{formatDateTime(c.updatedAt ?? c.createdAt)}</div>
+                    </button>
+                  </li>
+                ))}</ul>
+              )}
+              {loadError && <p className="text-danger">{loadError}</p>}
             </div>
           )}
           <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">

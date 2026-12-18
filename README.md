@@ -62,6 +62,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 53: **lịch sử phê duyệt** (luồng duyệt, người xử lý, ý kiến) trên trang chi tiết hợp đồng, ngân sách, kế hoạch bàn giao, yêu cầu mua hàng, thanh lý tài sản | Xong |
 | 3 | Sprint 54: kho căn – **bảng tổng hợp** phân khu × loại × trạng thái (theo chiều trạng thái đang chọn) | Xong |
 | 3 | Sprint 55: quy tắc – **tra cứu quy tắc đã áp dụng** cho một chứng từ (bằng chứng phiên bản quy tắc) | Xong |
+| 3 | Sprint 56: trợ lý AI – **lịch sử trò chuyện** (chỉ của chính người dùng, mở lại, cuộc mới; nội dung đã che PII được báo rõ) | Xong |
 
 ## Cấu trúc mã
 ```

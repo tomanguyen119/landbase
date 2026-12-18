@@ -190,6 +190,10 @@ public sealed class AiTests(SqlFixture db)
         Assert.EndsWith("Còn giấy phép nào khác không?", ((TextContent)next[2].Content[0]).Text);
         Assert.Equal(HttpStatusCode.NotFound, (await s.Viewer.Get($"/api/v1/ai/conversations/{conversation}/messages")).Status);
         Assert.Equal(4, (await s.User.Get($"/api/v1/ai/conversations/{conversation}/messages")).Data.GetArrayLength());
+        // The history list shows only the caller's own conversations.
+        Assert.Contains((await s.User.Get("/api/v1/ai/conversations")).Data.EnumerateArray(), c => c.GetProperty("id").GetInt64() == conversation);
+        var viewerList = await s.Viewer.Get("/api/v1/ai/conversations");
+        Assert.True(viewerList.ErrorCode is not null || viewerList.Data.EnumerateArray().All(c => c.GetProperty("id").GetInt64() != conversation));
         await using var runtime = new SqlConnection(db.RuntimeConnectionString);
         foreach (var sql in new[] { "UPDATE ai.Message SET Content = N'x'", "DELETE ai.UsageLog", "DELETE ai.ToolExecution", "UPDATE ai.GuardrailEvent SET Detail = N'x'" })
             Assert.Contains("permission was denied", (await Assert.ThrowsAsync<SqlException>(() => runtime.ExecuteAsync(sql))).Message);

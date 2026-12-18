@@ -1865,7 +1865,11 @@
       "BLOCKED_FORBIDDEN_ACTION": "Trợ lý không được phép thực hiện thao tác này",
       "MODEL_REFUSED": "Trợ lý từ chối trả lời"
     },
-    "agent": "Trả lời bởi: {{name}}"
+    "agent": "Trả lời bởi: {{name}}",
+    "newChat": "Cuộc trò chuyện mới",
+    "history": "Lịch sử trò chuyện",
+    "noHistory": "Chưa có cuộc trò chuyện nào.",
+    "redacted": "(Nội dung đã được che do chứa thông tin cá nhân)"
   },
   "gl": {
     "accountsTitle": "Hệ thống tài khoản & kỳ kế toán",
