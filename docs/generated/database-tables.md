@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 143 bảng · 767 khóa ngoại · 531 unique/index · 596 CHECK · 133 bảng có RLS
+**Tổng quan:** 146 bảng · 782 khóa ngoại · 540 unique/index · 607 CHECK · 136 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -3931,3 +3931,71 @@ Báo cáo tự thiết kế đã lưu: bộ dữ liệu (mã trong danh mục co
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (TenantId, OwnerUserId, ReportName)
+
+### `rpt.Dashboard` <sub>ten</sub>
+Dashboard động do người dùng tự dựng: lưới widget trên bộ dữ liệu Report Studio. Chỉ người tạo sửa / xóa mềm; SHARED = mọi người có rpt.report.view xem được, mỗi widget chạy theo quyền và phạm vi của người xem. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DashboardName | nvarchar(200) |  |  |  |
+| Description | nvarchar(1000) | ✓ |  |  |
+| OwnerUserId | bigint |  |  | → `core.AppUser` |
+| Visibility | nvarchar(30) |  | 'PRIVATE' | PRIVATE · SHARED |
+| TemplateCode | nvarchar(50) | ✓ |  |  |
+| SourceDashboardId | bigint | ✓ |  | → `rpt.Dashboard` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, OwnerUserId, DashboardName)
+
+### `rpt.DashboardWidget` <sub>line</sub>
+Widget của dashboard động: nguồn là báo cáo đã lưu HOẶC định nghĩa truy vấn studio (đã kiểm tra theo danh mục), cấu hình hiển thị JSON đã kiểm tra, vị trí lưới 12 cột. Lưu thay cả bộ cùng dashboard. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| DashboardId | bigint |  |  | → `rpt.Dashboard` |
+| Title | nvarchar(200) |  |  |  |
+| WidgetType | nvarchar(30) |  |  | KPI · BAR · LINE · PIE · TABLE |
+| SavedReportId | bigint | ✓ |  | → `rpt.SavedReport` |
+| DatasetCode | nvarchar(50) | ✓ |  |  |
+| DefinitionJson | nvarchar(max) | ✓ |  | JSON |
+| VisualJson | nvarchar(max) |  |  | JSON |
+| GridX | smallint |  |  |  |
+| GridY | smallint |  |  |  |
+| GridW | smallint |  |  |  |
+| GridH | smallint |  |  |  |
+| SortOrder | smallint |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (DashboardId, SortOrder)
+
+**Check:** `(SavedReportId IS NOT NULL AND DatasetCode IS NULL AND DefinitionJson IS NULL) OR (SavedReportId IS NULL AND DatasetCode IS NOT NULL AND DefinitionJson IS NOT NULL)`; `GridX BETWEEN 0 AND 11`; `GridW BETWEEN 1 AND 12`; `GridX + GridW <= 12`; `GridY BETWEEN 0 AND 500`; `GridH BETWEEN 1 AND 12`; `SortOrder >= 0`
+
+### `rpt.DashboardHome` <sub>line</sub>
+Dashboard động người dùng chọn làm trang chủ (một dòng mỗi người dùng). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| UserId | bigint |  |  | → `core.AppUser` |
+| DashboardId | bigint |  |  | → `rpt.Dashboard` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, UserId)

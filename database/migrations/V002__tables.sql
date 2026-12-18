@@ -3777,3 +3777,68 @@ CREATE TABLE [rpt].[SavedReport] (
     CONSTRAINT [CK_rpt_SavedReport_DefinitionJson_json] CHECK (ISJSON([DefinitionJson]) = 1)
 );
 GO
+IF OBJECT_ID(N'rpt.Dashboard', N'U') IS NULL
+CREATE TABLE [rpt].[Dashboard] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_Dashboard] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DashboardName] nvarchar(200) NOT NULL,
+    [Description] nvarchar(1000) NULL,
+    [OwnerUserId] bigint NOT NULL,
+    [Visibility] nvarchar(30) NOT NULL CONSTRAINT [DF_rpt_Dashboard_Visibility] DEFAULT ('PRIVATE'),
+    [TemplateCode] nvarchar(50) NULL,
+    [SourceDashboardId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_Dashboard_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_rpt_Dashboard_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_rpt_Dashboard_Visibility] CHECK ([Visibility] IN (N'PRIVATE', N'SHARED'))
+);
+GO
+IF OBJECT_ID(N'rpt.DashboardWidget', N'U') IS NULL
+CREATE TABLE [rpt].[DashboardWidget] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_DashboardWidget] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [DashboardId] bigint NOT NULL,
+    [Title] nvarchar(200) NOT NULL,
+    [WidgetType] nvarchar(30) NOT NULL,
+    [SavedReportId] bigint NULL,
+    [DatasetCode] nvarchar(50) NULL,
+    [DefinitionJson] nvarchar(max) NULL,
+    [VisualJson] nvarchar(max) NOT NULL,
+    [GridX] smallint NOT NULL,
+    [GridY] smallint NOT NULL,
+    [GridW] smallint NOT NULL,
+    [GridH] smallint NOT NULL,
+    [SortOrder] smallint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_DashboardWidget_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_rpt_DashboardWidget_WidgetType] CHECK ([WidgetType] IN (N'KPI', N'BAR', N'LINE', N'PIE', N'TABLE')),
+    CONSTRAINT [CK_rpt_DashboardWidget_DefinitionJson_json] CHECK ([DefinitionJson] IS NULL OR ISJSON([DefinitionJson]) = 1),
+    CONSTRAINT [CK_rpt_DashboardWidget_VisualJson_json] CHECK (ISJSON([VisualJson]) = 1),
+    CONSTRAINT [CK_rpt_DashboardWidget_1] CHECK ((SavedReportId IS NOT NULL AND DatasetCode IS NULL AND DefinitionJson IS NULL) OR (SavedReportId IS NULL AND DatasetCode IS NOT NULL AND DefinitionJson IS NOT NULL)),
+    CONSTRAINT [CK_rpt_DashboardWidget_2] CHECK (GridX BETWEEN 0 AND 11),
+    CONSTRAINT [CK_rpt_DashboardWidget_3] CHECK (GridW BETWEEN 1 AND 12),
+    CONSTRAINT [CK_rpt_DashboardWidget_4] CHECK (GridX + GridW <= 12),
+    CONSTRAINT [CK_rpt_DashboardWidget_5] CHECK (GridY BETWEEN 0 AND 500),
+    CONSTRAINT [CK_rpt_DashboardWidget_6] CHECK (GridH BETWEEN 1 AND 12),
+    CONSTRAINT [CK_rpt_DashboardWidget_7] CHECK (SortOrder >= 0)
+);
+GO
+IF OBJECT_ID(N'rpt.DashboardHome', N'U') IS NULL
+CREATE TABLE [rpt].[DashboardHome] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_DashboardHome] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [UserId] bigint NOT NULL,
+    [DashboardId] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_DashboardHome_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL
+);
+GO

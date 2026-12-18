@@ -29,6 +29,7 @@ public static class ReportingModule
         services.AddScoped<DashboardService>();
         services.AddScoped<CashFlowService>();
         services.AddScoped<StudioService>();
+        services.AddScoped<DynamicDashboardService>();   // ADR-077
         services.AddScoped<IAiTool, DashboardKpisTool>();
         return services;
     }
