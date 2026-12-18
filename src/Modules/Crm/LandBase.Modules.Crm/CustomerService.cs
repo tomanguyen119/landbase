@@ -23,11 +23,17 @@ public sealed record AddContactRequest(string? Channel, string? Value, string? A
 public sealed record RevealItem(string? Kind, long? Id);
 public sealed record RevealRequest(IReadOnlyList<RevealItem>? Items, string? Reason);
 public sealed record WithdrawConsentRequest(string? Channel);
+/// <param name="Tags">Customer tag codes (ADR-088); <paramref name="TagMatch"/> ANY (default: at least one) or ALL.</param>
 public sealed record CustomerListQuery(string? Search, string? Phone, string? IdNumber, string? CustomerType, string? Status, int Page = 1, int PageSize = 50,
-    IReadOnlyList<CustomFieldFilter>? CustomFields = null);
+    IReadOnlyList<CustomFieldFilter>? CustomFields = null, IReadOnlyList<string>? Tags = null, string? TagMatch = null);
+public sealed record CustomerTagRequest(string? TagCode);
 
 public sealed record CustomerListItem(long Id, string CustomerCode, string CustomerType, string FullName, string? PhoneMasked, string? IdNumberMasked,
-    string? SegmentCode, string Status, DateTime CreatedAt);
+    string? SegmentCode, string Status, DateTime CreatedAt)
+{
+    /// <summary>Tag codes (catalogue CRM_CUSTOMER_TAG), ordered; labels / colours come from the catalogue.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}
 public sealed record IdentityDto(long Id, string IdType, string IdNumberMasked, DateOnly? IssuedDate, string? IssuedPlace, DateOnly? ExpiryDate,
     bool IsPrimary, DateTime? VerifiedAt);
 public sealed record ContactPointDto(long Id, string Channel, string? AddressType, string ValueMasked, bool IsPrimary, bool IsVerified, bool IsActive);
@@ -38,7 +44,11 @@ public sealed record ConsentDto(long Id, string PurposeCode, string PolicyVersio
 public sealed record CustomerDto(long Id, string CustomerCode, string CustomerType, string FullName, string? DateOfBirthMasked, string? Gender,
     string? NationalityCode, bool IsForeigner, string? TaxCode, long? OwnerUserId, string? SegmentCode, string? SourceChannel, string Status,
     IReadOnlyList<long> LegalEntityIds, IReadOnlyList<IdentityDto> Identities, IReadOnlyList<ContactPointDto> ContactPoints, DateTime CreatedAt,
-    string RowVersion);
+    string RowVersion)
+{
+    /// <summary>Tag codes (catalogue CRM_CUSTOMER_TAG, ADR-088).</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}
 public sealed record RevealedValue(string Kind, long? Id, string Value);
 public sealed record RevealResult(IReadOnlyList<RevealedValue> Items, DateTime RevealedAt, long RevealId);
 
@@ -72,6 +82,10 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             phoneHash = pii.Hash(me.TenantId, PiiPurpose.Phone, Pii.NormalizePhone(q.Phone) ?? throw ValidationException.For("phone", "Số điện thoại không hợp lệ."));
         if (!string.IsNullOrWhiteSpace(q.IdNumber))
             idHash = pii.Hash(me.TenantId, PiiPurpose.IdNumber, Pii.NormalizeIdNumber(q.IdNumber) ?? throw ValidationException.For("idNumber", "Số giấy tờ không hợp lệ."));
+        // ADR-088: tag filter – codes only (a deactivated tag still filters the customers that carry it).
+        var tags = (q.Tags ?? []).Select(x => x.Trim().ToUpperInvariant()).Where(x => x.Length > 0).Distinct().ToList();
+        if (tags.Count > 20 || tags.Any(x => x.Length > 50)) throw ValidationException.For("tags", "Tối đa 20 thẻ.");
+        var tagAll = Input.OneOf(q.TagMatch ?? "ANY", "tagMatch", ["ANY", "ALL"]) == "ALL";
         var p = new
         {
             les = me.LegalEntityIds, search = Like(q.Search is null ? null : Pii.NormalizeName(q.Search)), phoneHash, idHash,
@@ -79,6 +93,7 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             skip = (page - 1) * size, size,
             // Custom field filter (ADR-079): ids from the platform service, intersected with this module's visibility.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Customer, cf, ct) : null,
+            tags = tags.DefaultIfEmpty("~").ToArray(), tagNeed = tags.Count == 0 ? 0 : tagAll ? tags.Count : 1,
         };
         const string where = $"""
             FROM crm.Customer c
@@ -89,6 +104,8 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
               AND (@phoneHash IS NULL OR EXISTS (SELECT 1 FROM crm.CustomerContactPoint cp WHERE cp.CustomerId = c.Id AND cp.Channel IN ('PHONE','ZALO')
                                                   AND cp.ValueHash = @phoneHash AND cp.IsActive = 1))
               AND (@idHash IS NULL OR EXISTS (SELECT 1 FROM crm.CustomerIdentity ci WHERE ci.CustomerId = c.Id AND ci.IdNumberHash = @idHash))
+              AND (@tagNeed = 0 OR (SELECT COUNT(DISTINCT ct.TagCode) FROM crm.CustomerTag ct
+                                    WHERE ct.CustomerId = c.Id AND ct.IsDeleted = 0 AND ct.TagCode IN @tags) >= @tagNeed)
             """;
         var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) {where};", p);
         var items = (await QueryAsync<CustomerListItem>($"""
@@ -100,6 +117,8 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             {where}
             ORDER BY c.Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;
             """, p)).ToList();
+        var tagsOf = await TagsAsync(items.Select(i => i.Id).ToList());
+        items = items.Select(i => i with { Tags = tagsOf.GetValueOrDefault(i.Id) ?? [] }).ToList();
         return new PagedResult<CustomerListItem>(items, page, size, total);
     }
 
@@ -119,7 +138,64 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             """, new { id })).ToList();
         var dob = c.DateOfBirthEnc is { } enc ? Pii.MaskDateOfBirth(PiiValues.DecryptDateOfBirth(pii, enc)) : null;
         return new CustomerDto(c.Id, c.CustomerCode, c.CustomerType, c.FullName, dob, c.Gender, c.NationalityCode, c.IsForeigner, c.TaxCode, c.OwnerUserId,
-            c.SegmentCode, c.SourceChannel, c.Status, les, identities, contacts, c.CreatedAt, Convert.ToBase64String(c.RowVersion));
+            c.SegmentCode, c.SourceChannel, c.Status, les, identities, contacts, c.CreatedAt, Convert.ToBase64String(c.RowVersion))
+        {
+            Tags = (await TagsAsync([id])).GetValueOrDefault(id) ?? [],
+        };
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ tags (ADR-088)
+
+    /// <summary>Adds a tag (an active item of CRM_CUSTOMER_TAG) to a visible customer; adding a tag it already has changes nothing.</summary>
+    public async Task<IReadOnlyList<string>> AddTagAsync(long id, CustomerTagRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.CustomerUpdate);
+        var c = await LoadAsync(id);
+        if (c.Status is "MERGED" or "ANONYMIZED") throw new BusinessRuleException("INVALID_TRANSITION", "Khách hàng đã gộp/ẩn danh không gắn thẻ được.");
+        var code = await catalogue.RequireAsync(CrmCatalogues.CustomerTag, r.TagCode, "tagCode", ct: ct);
+        await Db.InTransactionAsync(async () =>
+        {
+            int n;
+            try
+            {
+                n = await ExecAsync("""
+                    INSERT INTO crm.CustomerTag (TenantId, CustomerId, TagCode, CreatedBy)
+                    SELECT @TenantId, @id, @code, @UserId
+                    WHERE NOT EXISTS (SELECT 1 FROM crm.CustomerTag WITH (UPDLOCK, HOLDLOCK) WHERE CustomerId = @id AND TagCode = @code AND IsDeleted = 0);
+                    """, new { me.TenantId, id, code, me.UserId });
+            }
+            catch (SqlException e) when (e.Number is 2601 or 2627) { n = 0; }
+            if (n > 0) await audit.WriteAsync("TAG_ADD", Entity, id, after: new { tagCode = code }, ct: ct);
+        }, ct: ct);
+        return (await TagsAsync([id])).GetValueOrDefault(id) ?? [];
+    }
+
+    /// <summary>Removes a tag from a visible customer (soft delete, kept for history); a deactivated tag can still be removed.</summary>
+    public async Task<IReadOnlyList<string>> RemoveTagAsync(long id, string tagCode, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.CustomerUpdate);
+        var c = await LoadAsync(id);
+        if (c.Status is "MERGED" or "ANONYMIZED") throw new BusinessRuleException("INVALID_TRANSITION", "Khách hàng đã gộp/ẩn danh không sửa thẻ được.");
+        var code = (tagCode ?? "").Trim().ToUpperInvariant();
+        await Db.InTransactionAsync(async () =>
+        {
+            var n = await ExecAsync("""
+                UPDATE crm.CustomerTag SET IsDeleted = 1, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE CustomerId = @id AND TagCode = @code AND IsDeleted = 0;
+                """, new { id, code, me.UserId });
+            if (n == 0) throw new NotFoundException("Thẻ của khách hàng", code);
+            await audit.WriteAsync("TAG_REMOVE", Entity, id, before: new { tagCode = code }, ct: ct);
+        }, ct: ct);
+        return (await TagsAsync([id])).GetValueOrDefault(id) ?? [];
+    }
+
+    private async Task<Dictionary<long, IReadOnlyList<string>>> TagsAsync(IReadOnlyCollection<long> customerIds)
+    {
+        if (customerIds.Count == 0) return [];
+        return (await QueryAsync<(long CustomerId, string TagCode)>("""
+                SELECT CustomerId, TagCode FROM crm.CustomerTag WHERE CustomerId IN @customerIds AND IsDeleted = 0 ORDER BY CustomerId, TagCode;
+                """, new { customerIds }))
+            .GroupBy(x => x.CustomerId).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.TagCode).ToList());
     }
 
     // ------------------------------------------------------------------------------------------------------------------ create / update

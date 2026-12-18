@@ -13,9 +13,10 @@ internal static class CrmEndpoints
         var g = app.MapGroup("/api/v1/crm");
 
         g.MapGet("/customers", async (string? search, string? phone, string? idNumber, string? customerType, string? status, int? page, int? pageSize,
-                HttpContext http, CustomerService svc) =>
+                string? tags, string? tagMatch, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new CustomerListQuery(search, phone, idNumber, customerType, status, page ?? 1, pageSize ?? 50,
-                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString())))),
+                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString()))),
+                tags?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), tagMatch),
                 http.RequestAborted)));
         g.MapGet("/customers/{id:long}", async (long id, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
@@ -26,6 +27,11 @@ internal static class CrmEndpoints
         });
         g.MapPut("/customers/{id:long}", async (long id, UpdateCustomerRequest body, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
+        // Customer tags (ADR-088): codes of the tenant catalogue CRM_CUSTOMER_TAG; crm.customer.update.
+        g.MapPost("/customers/{id:long}/tags", async (long id, CustomerTagRequest body, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.AddTagAsync(id, body, http.RequestAborted)));
+        g.MapDelete("/customers/{id:long}/tags/{tagCode}", async (long id, string tagCode, HttpContext http, CustomerService svc) =>
+            Envelope.Ok(http, await svc.RemoveTagAsync(id, tagCode, http.RequestAborted)));
         g.MapPost("/customers/{id:long}/identities", async (long id, IdentityInput body, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.AddIdentityAsync(id, body, http.RequestAborted)));
         g.MapPost("/customers/{id:long}/contact-points", async (long id, AddContactRequest body, HttpContext http, CustomerService svc) =>
@@ -74,6 +80,11 @@ internal static class CrmEndpoints
             Envelope.Ok(http, await svc.AssignAsync(id, body, http.RequestAborted)));
         g.MapPost("/leads/{id:long}/status", async (long id, LeadStatusRequest body, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.ChangeStatusAsync(id, body, http.RequestAborted)));
+        // ADR-088: close as lost with a catalogue reason; reopen a lost lead (crm.lead.reopen).
+        g.MapPost("/leads/{id:long}/close-lost", async (long id, LeadCloseLostRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.CloseLostAsync(id, body, http.RequestAborted)));
+        g.MapPost("/leads/{id:long}/reopen", async (long id, LeadReopenRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ReopenAsync(id, body, http.RequestAborted)));
         g.MapPost("/leads/{id:long}/mark-duplicate", async (long id, LeadDuplicateRequest body, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.MarkDuplicateAsync(id, body, http.RequestAborted)));
         g.MapPost("/leads/{id:long}/convert", async (long id, LeadConvertRequest body, HttpContext http, LeadService svc) =>
@@ -81,6 +92,12 @@ internal static class CrmEndpoints
 
         g.MapGet("/opportunities", async (long? customerId, long? projectId, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.ListOpportunitiesAsync(customerId, projectId, http.RequestAborted)));
+        g.MapPost("/opportunities/{id:long}/close-won", async (long id, OpportunityCloseRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.CloseWonAsync(id, body, http.RequestAborted)));
+        g.MapPost("/opportunities/{id:long}/close-lost", async (long id, OpportunityCloseRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.CloseLostAsync(id, body, http.RequestAborted)));
+        g.MapPost("/opportunities/{id:long}/reopen", async (long id, OpportunityReopenRequest body, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ReopenOpportunityAsync(id, body, http.RequestAborted)));
         g.MapGet("/activities", async (long? leadId, long? customerId, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.ListActivitiesAsync(leadId, customerId, http.RequestAborted)));
         g.MapPost("/activities", async (ActivityRequest body, HttpContext http, LeadService svc) =>

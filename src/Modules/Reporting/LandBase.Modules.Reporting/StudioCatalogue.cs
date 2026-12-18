@@ -116,7 +116,7 @@ internal static class StudioCatalogue
     private static readonly string[] Component = ["DEPOSIT", "PRINCIPAL", "MAINTENANCE_FEE", "CERTIFICATE_FEE", "LATE_INTEREST", "OTHER"];
     private static readonly string[] LeadStatus = ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"];
     /// <summary>Tenant catalogue types (ADR-082) whose codes appear in dataset columns.</summary>
-    private const string LeadSource = "CRM_LEAD_SOURCE", TicketCategory = "CS_TICKET_CATEGORY";
+    private const string LeadSource = "CRM_LEAD_SOURCE", TicketCategory = "CS_TICKET_CATEGORY", LostReason = "CRM_LOST_REASON";
     private static readonly string[] TicketChannel = ["HOTLINE", "EMAIL", "ZALO", "WALK_IN", "PORTAL", "STAFF", "OTHER"];
 
     public static readonly StudioDataset[] Datasets =
@@ -182,6 +182,7 @@ internal static class StudioCatalogue
             Project, LegalEntity,
             Dim("SourceChannel", "Nguồn", StudioType.Text) with { Catalogue = LeadSource },   // tenant catalogue (ADR-082): codes are open
             Dim("Status", "Trạng thái", StudioType.Text, values: LeadStatus),
+            Dim("LostReasonCode", "Lý do mất", StudioType.Text) with { Catalogue = LostReason },   // ADR-088 (lead LOST; tenant codes are open)
             Dim("AgencyPartnerId", "Đại lý", StudioType.Id),
             Dim("CreatedDate", "Ngày tạo", StudioType.Date), MonthOf("CreatedMonth", "Tháng tạo", "CreatedDate"),
             Rows("Số lead"),

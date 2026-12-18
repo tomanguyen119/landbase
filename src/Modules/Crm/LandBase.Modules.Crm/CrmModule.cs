@@ -25,11 +25,13 @@ public static class CrmModule
         new(CrmPermissions.LeadUpdate, Code, "Sửa lead, chuyển trạng thái, đánh dấu trùng"),
         new(CrmPermissions.LeadAssign, Code, "Phân công lead"),
         new(CrmPermissions.LeadConvert, Code, "Chuyển lead thành khách hàng + cơ hội"),
+        new(CrmPermissions.LeadReopen, Code, "Mở lại lead đã mất (ghi audit)"),
         new(CrmPermissions.DuplicateResolve, Code, "Xem / xử lý cặp nghi trùng", PermissionRisk.Sensitive),
         new(CrmPermissions.CustomerMerge, Code, "Gộp khách trùng (chỉ hồ sơ chưa có giao dịch / giấy tờ; không chuyển dữ liệu)", PermissionRisk.Sensitive,
             HumanOnly: true),
         new(CrmPermissions.OpportunityView, Code, "Xem cơ hội"),
-        new(CrmPermissions.OpportunityManage, Code, "Tạo / sửa cơ hội"),
+        new(CrmPermissions.OpportunityManage, Code, "Tạo / sửa cơ hội, đóng thắng / thua"),
+        new(CrmPermissions.OpportunityReopen, Code, "Mở lại cơ hội đã đóng (ghi audit)"),
         new(CrmPermissions.ActivityView, Code, "Xem hoạt động chăm sóc"),
         new(CrmPermissions.ActivityManage, Code, "Ghi hoạt động chăm sóc"),
     ];
@@ -69,6 +71,14 @@ public static class CrmModule
             AllowColor: true, []);
         yield return new(CrmCatalogues.CustomerSegment, Code, "Phân khúc khách hàng",
             "Phân khúc gắn trên hồ sơ khách hàng; chính sách bán hàng có thể nêu mã phân khúc làm điều kiện (mã không đổi nên chính sách vẫn đúng).",
+            AllowCustomItems: true, AllowChildren: false, AllowColor: true, []);
+        // ADR-088: why a lead / opportunity was lost – required when closing as lost; tenants add detail reasons under a group (2 levels).
+        yield return new(CrmCatalogues.LostReason, Code, "Lý do mất lead / thua cơ hội",
+            "Bắt buộc khi đóng lead hoặc cơ hội là mất / thua. Chỉ dùng để thống kê; mục ngừng dùng không chọn được nữa nhưng hồ sơ cũ giữ nguyên.",
+            AllowCustomItems: true, AllowChildren: true, AllowColor: true, Seeds(("PRICE", "Giá"), ("LOCATION", "Vị trí"), ("LEGAL", "Pháp lý"),
+                ("FINANCE", "Tài chính / không vay được"), ("OTHER_PROJECT", "Chọn dự án khác"), ("UNREACHABLE", "Không liên lạc được"), ("OTHER", "Khác")));
+        yield return new(CrmCatalogues.CustomerTag, Code, "Thẻ khách hàng",
+            "Thẻ gắn trên hồ sơ khách hàng để phân nhóm và lọc danh sách (một khách nhiều thẻ, có màu). Doanh nghiệp tự khai báo.",
             AllowCustomItems: true, AllowChildren: false, AllowColor: true, []);
     }
 

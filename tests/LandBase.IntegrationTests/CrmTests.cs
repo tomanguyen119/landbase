@@ -56,9 +56,10 @@ public sealed class CrmTests(SqlFixture db)
             entityType = "PROJECT_COMPANY" }), Created)).Id;
         string[] salesPerms = ["prj.project.view", "prj.project.create", "crm.customer.view", "crm.customer.create", "crm.customer.update",
             "crm.customer.contact.view", "crm.consent.view", "crm.consent.manage", "crm.lead.view", "crm.lead.create", "crm.lead.update",
-            "crm.lead.assign", "crm.lead.convert", "crm.opportunity.view", "crm.opportunity.manage", "crm.activity.view", "crm.activity.manage"];
+            "crm.lead.assign", "crm.lead.convert", "crm.lead.reopen", "crm.opportunity.view", "crm.opportunity.manage", "crm.activity.view", "crm.activity.manage"];
         var salesRole = await RoleAsync(t, "SALES", salesPerms);
-        var piiRole = await RoleAsync(t, "PII_OFFICER", "crm.customer.view", "crm.customer.pii.view", "crm.duplicate.resolve", "crm.customer.merge");
+        var piiRole = await RoleAsync(t, "PII_OFFICER", "crm.customer.view", "crm.customer.pii.view", "crm.duplicate.resolve", "crm.customer.merge",
+            "crm.opportunity.reopen");
         await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = "RULE_CRM", workflowName = "Duyệt quy tắc CRM",
             documentType = "BUSINESS_RULE", variant = "CRM", priority = 0,
             steps = new[] { new { stepNo = 1, stepName = "DPO", approvalMode = "ANY", approverType = "ROLE", approverRoleId = t.ApproverRoleId } } }), Created);
@@ -291,6 +292,25 @@ public sealed class CrmTests(SqlFixture db)
         Assert.Equal("09******21", c.Data.GetProperty("contactPoints")[0].GetProperty("valueMasked").GetString());
         var opps = await TenantScenario.Ok(sales.Get($"/api/v1/crm/opportunities?customerId={newCustomer}"), Ok);
         Assert.Equal(3_500_000_000m, opps.Data[0].GetProperty("expectedValue").GetDecimal());
+        // ADR-088: close the opportunity as lost (catalogue reason required), reopen (own permission) back to its stage, then close as won.
+        var oppId = opps.Data[0].GetProperty("id").GetInt64();
+        string OppRv(ApiUser.Result r) => r.Data.GetProperty("rowVersion").GetString()!;
+        var oppRv0 = opps.Data[0].GetProperty("rowVersion").GetString()!;
+        Assert.Equal("VALIDATION_ERROR", (await sales.Post($"/api/v1/crm/opportunities/{oppId}/close-lost", new { rowVersion = oppRv0 })).ErrorCode);
+        var oppLost = await TenantScenario.Ok(sales.Post($"/api/v1/crm/opportunities/{oppId}/close-lost",
+            new { lostReasonCode = "other_project", note = "Khách chọn dự án bên cạnh", rowVersion = oppRv0 }), Ok);
+        Assert.Equal(("LOST", "OTHER_PROJECT", "Khách chọn dự án bên cạnh"), (oppLost.Data.GetProperty("stage").GetString(),
+            oppLost.Data.GetProperty("lostReasonCode").GetString(), oppLost.Data.GetProperty("closeNote").GetString()));
+        Assert.Equal("INVALID_TRANSITION", (await sales.Post($"/api/v1/crm/opportunities/{oppId}/close-won", new { rowVersion = OppRv(oppLost) })).ErrorCode);
+        Assert.Equal("FORBIDDEN", (await sales.Post($"/api/v1/crm/opportunities/{oppId}/reopen", new { reason = "x", rowVersion = OppRv(oppLost) })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await officer.Post($"/api/v1/crm/opportunities/{oppId}/reopen", new { rowVersion = OppRv(oppLost) })).ErrorCode);
+        var oppOpen = await TenantScenario.Ok(officer.Post($"/api/v1/crm/opportunities/{oppId}/reopen", new { reason = "Khách quay lại", rowVersion = OppRv(oppLost) }), Ok);
+        Assert.Equal("NEW", oppOpen.Data.GetProperty("stage").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, oppOpen.Data.GetProperty("lostReasonCode").ValueKind);
+        Assert.Equal("CONCURRENCY_CONFLICT", (await sales.Post($"/api/v1/crm/opportunities/{oppId}/close-won", new { rowVersion = OppRv(oppLost) })).ErrorCode);
+        Assert.Equal("WON", (await TenantScenario.Ok(sales.Post($"/api/v1/crm/opportunities/{oppId}/close-won", new { rowVersion = OppRv(oppOpen) }), Ok))
+            .Data.GetProperty("stage").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await sales2.Post($"/api/v1/crm/opportunities/{oppId}/close-won", new { rowVersion = OppRv(oppOpen) })).Status);
         // an identity added later is masked, and another customer's number is refused
         var withId = await TenantScenario.Ok(sales.Post($"/api/v1/crm/customers/{newCustomer}/identities",
             new { idType = "PASSPORT", idNumber = "C1234567", issuedDate = "2022-01-10", issuedPlace = "Cục QLXNC", isPrimary = false }), Ok);
@@ -302,10 +322,12 @@ public sealed class CrmTests(SqlFixture db)
         Assert.Equal(("CONVERTED", newCustomer), (done.Data.GetProperty("status").GetString(), done.Data.GetProperty("customerId").GetInt64()));
         Assert.Equal("INVALID_TRANSITION", (await sales.Post($"/api/v1/crm/leads/{leadId}/status", new { status = "LOST", reason = "x", rowVersion = Rv(done) })).ErrorCode);
 
-        // Lost needs a reason; a lost lead can be reopened.
+        // Lost needs a reason (catalogue CRM_LOST_REASON, ADR-088 – free text alone is not enough); a lost lead can be reopened.
         var lead3 = await TenantScenario.Ok(sales.Post("/api/v1/crm/leads", new { fullName = "Khách vãng lai", email = "khach@vanglai.vn", sourceChannel = "WALK_IN" }), Created);
         Assert.Equal("VALIDATION_ERROR", (await sales.Post($"/api/v1/crm/leads/{lead3.Id}/status", new { status = "LOST", rowVersion = Rv(lead3) })).ErrorCode);
-        var lost = await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead3.Id}/status", new { status = "LOST", reason = "Không còn nhu cầu", rowVersion = Rv(lead3) }), Ok);
+        Assert.Equal("VALIDATION_ERROR", (await sales.Post($"/api/v1/crm/leads/{lead3.Id}/status", new { status = "LOST", reason = "Không còn nhu cầu", rowVersion = Rv(lead3) })).ErrorCode);
+        var lost = await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead3.Id}/status", new { status = "LOST", reason = "Không còn nhu cầu",
+            lostReasonCode = "OTHER", rowVersion = Rv(lead3) }), Ok);
         Assert.Equal("CONTACTING", (await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead3.Id}/status",
             new { status = "CONTACTING", rowVersion = Rv(lost) }), Ok)).Data.GetProperty("status").GetString());
 

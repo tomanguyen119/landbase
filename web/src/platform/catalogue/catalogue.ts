@@ -16,6 +16,10 @@ export const CATALOGUES = {
   activityType: 'CRM_ACTIVITY_TYPE',
   activityOutcome: 'CRM_ACTIVITY_OUTCOME',
   customerSegment: 'CRM_CUSTOMER_SEGMENT',
+  /** ADR-088: why a lead / opportunity was lost (2 levels). */
+  lostReason: 'CRM_LOST_REASON',
+  /** ADR-088: customer tags (colour chips). */
+  customerTag: 'CRM_CUSTOMER_TAG',
   ticketCategory: 'CS_TICKET_CATEGORY',
 } as const;
 

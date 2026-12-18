@@ -280,7 +280,7 @@ public sealed class AutomationRuleTests(SqlFixture db)
         Assert.Equal(("NOTIFY", "DONE"), Of(ruleB, l3).Select(e => (e.ActionType, e.Status)).Single());
         var pendingC = ex.Where(e => e.RuleId == ruleC && e.Status == "PENDING").ToList();
         Assert.Equal(new[] { l3.Id, l4.Id, l1.Id }.Order(), pendingC.Select(e => e.EntityId).Order());
-        await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{l4.Id}/status", new { status = "LOST", reason = "Không nghe máy", rowVersion = Rv(c4) }), Ok);
+        await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{l4.Id}/status", new { status = "LOST", reason = "Không nghe máy", lostReasonCode = "UNREACHABLE", rowVersion = Rv(c4) }), Ok);
         await RunEngineAsync(tenantId);                                              // the LOST change itself does not match "status = CONTACTING"
         await BackdateAsync(tenantId, le, pendingC.Where(e => e.EntityId != l1.Id).Select(e => e.Id));
         await RunEngineAsync(tenantId);

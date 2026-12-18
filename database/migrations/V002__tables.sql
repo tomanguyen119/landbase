@@ -2017,6 +2017,7 @@ CREATE TABLE [crm].[Lead] (
     [ExternalSource] nvarchar(50) NULL,
     [ExternalRef] nvarchar(200) NULL,
     [Note] nvarchar(2000) NULL,
+    [LostReasonCode] nvarchar(50) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Lead_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2030,9 +2031,11 @@ CREATE TABLE [crm].[Lead] (
     CONSTRAINT [CK_crm_Lead_2] CHECK ((EmailEnc IS NULL AND EmailHash IS NULL AND EmailMasked IS NULL) OR (EmailEnc IS NOT NULL AND EmailHash IS NOT NULL AND EmailMasked IS NOT NULL)),
     CONSTRAINT [CK_crm_Lead_3] CHECK (Status <> 'DUPLICATE' OR DuplicateOfLeadId IS NOT NULL),
     CONSTRAINT [CK_crm_Lead_4] CHECK (Status <> 'CONVERTED' OR CustomerId IS NOT NULL),
-    CONSTRAINT [CK_crm_Lead_5] CHECK (Status NOT IN ('UNQUALIFIED','LOST') OR StatusReason IS NOT NULL),
-    CONSTRAINT [CK_crm_Lead_6] CHECK (DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id),
-    CONSTRAINT [CK_crm_Lead_7] CHECK ((ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL))
+    CONSTRAINT [CK_crm_Lead_5] CHECK (Status <> 'UNQUALIFIED' OR StatusReason IS NOT NULL),
+    CONSTRAINT [CK_crm_Lead_6] CHECK (Status <> 'LOST' OR StatusReason IS NOT NULL OR LostReasonCode IS NOT NULL),
+    CONSTRAINT [CK_crm_Lead_7] CHECK (DuplicateOfLeadId IS NULL OR DuplicateOfLeadId <> Id),
+    CONSTRAINT [CK_crm_Lead_8] CHECK ((ExternalSource IS NULL AND ExternalRef IS NULL) OR (ExternalSource IS NOT NULL AND ExternalRef IS NOT NULL)),
+    CONSTRAINT [CK_crm_Lead_9] CHECK (LostReasonCode IS NULL OR Status = 'LOST')
 );
 GO
 IF OBJECT_ID(N'crm.Opportunity', N'U') IS NULL
@@ -2051,6 +2054,10 @@ CREATE TABLE [crm].[Opportunity] (
     [ExpectedCloseDate] date NULL,
     [LostReasonCode] nvarchar(50) NULL,
     [TransactionId] bigint NULL,
+    [StageBeforeClose] nvarchar(50) NULL,
+    [CloseNote] nvarchar(1000) NULL,
+    [ClosedAt] datetime2(3) NULL,
+    [ClosedBy] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_Opportunity_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2059,7 +2066,24 @@ CREATE TABLE [crm].[Opportunity] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_crm_Opportunity_Stage] CHECK ([Stage] IN (N'NEW', N'NEEDS_IDENTIFIED', N'SITE_VISIT', N'NEGOTIATION', N'HOLD', N'DEPOSIT', N'WON', N'LOST')),
     CONSTRAINT [CK_crm_Opportunity_1] CHECK (ExpectedValue IS NULL OR ExpectedValue >= 0),
-    CONSTRAINT [CK_crm_Opportunity_2] CHECK (Stage <> 'LOST' OR LostReasonCode IS NOT NULL)
+    CONSTRAINT [CK_crm_Opportunity_2] CHECK (Stage <> 'LOST' OR LostReasonCode IS NOT NULL),
+    CONSTRAINT [CK_crm_Opportunity_3] CHECK (Stage = 'LOST' OR LostReasonCode IS NULL),
+    CONSTRAINT [CK_crm_Opportunity_4] CHECK (Stage NOT IN ('WON','LOST') OR (ClosedAt IS NOT NULL AND StageBeforeClose IS NOT NULL)),
+    CONSTRAINT [CK_crm_Opportunity_5] CHECK (Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL))
+);
+GO
+IF OBJECT_ID(N'crm.CustomerTag', N'U') IS NULL
+CREATE TABLE [crm].[CustomerTag] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_CustomerTag] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [TagCode] nvarchar(50) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_CustomerTag_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_CustomerTag_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
 );
 GO
 IF OBJECT_ID(N'crm.Activity', N'U') IS NULL

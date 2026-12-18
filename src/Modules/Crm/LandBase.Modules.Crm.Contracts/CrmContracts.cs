@@ -19,11 +19,15 @@ public static class CrmPermissions
     public const string LeadUpdate = "crm.lead.update";
     public const string LeadAssign = "crm.lead.assign";
     public const string LeadConvert = "crm.lead.convert";
+    /// <summary>Reopen a LOST lead (back to CONTACTING) – ADR-088; closing as lost stays with crm.lead.update.</summary>
+    public const string LeadReopen = "crm.lead.reopen";
     public const string DuplicateResolve = "crm.duplicate.resolve";
     /// <summary>Retire a duplicate customer record into another (ADR-061: only a record with no documents, nothing is moved).</summary>
     public const string CustomerMerge = "crm.customer.merge";
     public const string OpportunityView = "crm.opportunity.view";
     public const string OpportunityManage = "crm.opportunity.manage";
+    /// <summary>Reopen a WON / LOST opportunity (back to the stage it was closed from) – ADR-088.</summary>
+    public const string OpportunityReopen = "crm.opportunity.reopen";
     public const string ActivityView = "crm.activity.view";
     public const string ActivityManage = "crm.activity.manage";
 }
@@ -70,6 +74,14 @@ public sealed record LeadAssigned(long TenantId, long? LegalEntityId, long LeadI
 public sealed record LeadStatusChanged(long TenantId, long? LegalEntityId, long LeadId, string FromStatus, string ToStatus) : IIntegrationEvent
 {
     public string EventType => "Lead.StatusChanged";
+    public int EventVersion => 1;
+}
+
+/// <summary>Outbox event: an opportunity was closed as WON / LOST or reopened (ADR-088). Codes only.</summary>
+public sealed record OpportunityStageChanged(long TenantId, long? LegalEntityId, long OpportunityId, long CustomerId, long ProjectId, string FromStage,
+    string ToStage, string? LostReasonCode) : IIntegrationEvent
+{
+    public string EventType => "Opportunity.StageChanged";
     public int EventVersion => 1;
 }
 
@@ -135,6 +147,10 @@ public static class CrmCatalogues
     public const string ActivityType = "CRM_ACTIVITY_TYPE";
     public const string ActivityOutcome = "CRM_ACTIVITY_OUTCOME";
     public const string CustomerSegment = "CRM_CUSTOMER_SEGMENT";
+    /// <summary>Why a lead or an opportunity was lost (2 levels; required when closing as lost) – ADR-088.</summary>
+    public const string LostReason = "CRM_LOST_REASON";
+    /// <summary>Tags on customers (many-to-many through crm.CustomerTag, colour shown as a chip) – ADR-088.</summary>
+    public const string CustomerTag = "CRM_CUSTOMER_TAG";
 }
 
 /// <summary>Personal data of a party printed on a generated document (ADR-085) – only when the template needs it and the caller holds crm.customer.pii.view.</summary>

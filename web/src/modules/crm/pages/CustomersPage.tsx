@@ -9,6 +9,7 @@ import { CONSENT_CHANNELS, useCreateCustomer, useCustomers } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
+import { TagChips, TagFilter } from './closeAndTags';
 
 const ID_TYPES = ['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER'] as const;
 
@@ -95,7 +96,10 @@ export function CustomersPage() {
   const [phone, setPhone] = useState('');
   const [page, setPage] = useState(1);
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
-  const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: 50, ...filterParams(cf) });
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagMatch, setTagMatch] = useState<'ANY' | 'ALL'>('ANY');
+  const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: 50, ...filterParams(cf),
+    tags: tags.length ? tags.join(',') : undefined, tagMatch: tags.length > 1 ? tagMatch : undefined });
   return (
     <>
       <PageHeader
@@ -115,6 +119,7 @@ export function CustomersPage() {
         <input type="search" aria-label={t('crm.customer.phoneExact')} placeholder={t('crm.customer.phoneExact')} className={`${inputCls} w-56`} value={phone}
           onChange={(e) => { setPhone(e.target.value); setPage(1); }} />
       </div>
+      <TagFilter value={tags} match={tagMatch} onChange={(v, m) => { setTags(v); setTagMatch(m); setPage(1); }} />
       <CustomFieldFilterBar entityType="CUSTOMER" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       {q.isPending ? (
         <Loading />
@@ -131,6 +136,7 @@ export function CustomersPage() {
                 <th className="px-3 py-2 font-medium">{t('crm.customer.fullName')}</th>
                 <th className="px-3 py-2 font-medium">{t('crm.customer.phone')}</th>
                 <th className="px-3 py-2 font-medium">{t('crm.customer.idNumber')}</th>
+                <th className="px-3 py-2 font-medium">{t('crm.tags.title')}</th>
                 <th className="px-3 py-2 font-medium">{t('crm.customer.status')}</th>
                 <th className="px-3 py-2 font-medium">{t('crm.createdAt')}</th>
               </tr>
@@ -146,6 +152,7 @@ export function CustomersPage() {
                   <td className="px-3 py-2">{c.fullName}</td>
                   <td className="px-3 py-2 font-mono">{c.phoneMasked ?? '—'}</td>
                   <td className="px-3 py-2 font-mono">{c.idNumberMasked ?? '—'}</td>
+                  <td className="px-3 py-2"><TagChips codes={c.tags ?? []} /></td>
                   <td className="px-3 py-2"><CrmStatus status={c.status} t={t} /></td>
                   <td className="px-3 py-2">{formatDate(c.createdAt)}</td>
                 </tr>

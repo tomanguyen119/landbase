@@ -7,7 +7,7 @@ export type ProjectOption = { id: number; projectCode: string; projectName: stri
 
 export type CustomerListItem = {
   id: number; customerCode: string; customerType: string; fullName: string; phoneMasked: string | null; idNumberMasked: string | null;
-  segmentCode: string | null; status: string; createdAt: string;
+  segmentCode: string | null; status: string; createdAt: string; tags: string[];
 };
 export type Identity = { id: number; idType: string; idNumberMasked: string; issuedDate: string | null; issuedPlace: string | null; expiryDate: string | null; isPrimary: boolean; verifiedAt: string | null };
 export type ContactPoint = { id: number; channel: string; addressType: string | null; valueMasked: string; isPrimary: boolean; isVerified: boolean; isActive: boolean };
@@ -15,7 +15,7 @@ export type Customer = {
   id: number; customerCode: string; customerType: string; fullName: string; dateOfBirthMasked: string | null; gender: string | null;
   nationalityCode: string | null; isForeigner: boolean; taxCode: string | null; ownerUserId: number | null; segmentCode: string | null;
   sourceChannel: string | null; status: string; legalEntityIds: number[]; identities: Identity[]; contactPoints: ContactPoint[]; createdAt: string;
-  rowVersion: string;
+  rowVersion: string; tags: string[];
 };
 export type Consent = {
   id: number; purposeCode: string; purposeName?: string | null; policyVersion: string; granted: boolean; channel: string; evidenceDocumentId: number | null; grantedAt: string;
@@ -42,6 +42,7 @@ export type Activity = {
 export type Lead = LeadListItem & {
   customerId: number | null; interest: unknown; note: string | null; statusReason: string | null; duplicateOfLeadId: number | null; assignedAt: string | null;
   firstContactedAt: string | null; externalSource: string | null; externalRef: string | null; rowVersion: string; activities: Activity[];
+  lostReasonCode: string | null;
 };
 export type CreateLead = { projectId?: number | null; fullName: string; phone?: string; email?: string; sourceChannel: string; note?: string; allowDuplicate?: boolean;
   campaignId?: number };
@@ -128,6 +129,11 @@ export const useCreateLead = () => useCrmMutation((v: CreateLead) => http.post<L
 export const useAssignLead = (id: number) => useCrmMutation((v: { assignedUserId: number; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/assign`, v));
 export const useLeadStatus = (id: number) =>
   useCrmMutation((v: { status: string; reason?: string | null; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/status`, v));
+/** ADR-088: close as lost with a reason from CRM_LOST_REASON (+ optional note); reopen a lost lead (crm.lead.reopen). */
+export const useCloseLeadLost = (id: number) =>
+  useCrmMutation((v: { lostReasonCode: string; note?: string | null; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/close-lost`, v));
+export const useReopenLead = (id: number) =>
+  useCrmMutation((v: { reason?: string | null; rowVersion: string }) => http.post<Lead>(`/crm/leads/${id}/reopen`, v));
 export const useConvertLead = (id: number) =>
   useCrmMutation((v: { customerId?: number; customer?: Partial<CreateCustomer>; createOpportunity?: boolean; expectedValue?: number | null; rowVersion: string }) =>
     http.post<{ leadId: number; customerId: number; opportunityId: number | null }>(`/crm/leads/${id}/convert`, v));
@@ -155,7 +161,22 @@ export const useMarkLeadDuplicate = () => useCrmMutation(async (v: { duplicateId
 });
 
 export type Opportunity = { id: number; opportunityCode: string; customerId: number; projectId: number; leadId: number | null; ownerUserId: number; stage: string;
-  expectedValue: number | null; expectedCloseDate: string | null; createdAt: string };
+  expectedValue: number | null; expectedCloseDate: string | null; createdAt: string; lostReasonCode: string | null; closeNote: string | null;
+  closedAt: string | null; rowVersion: string };
+export const OPEN_STAGES = ['NEW', 'NEEDS_IDENTIFIED', 'SITE_VISIT', 'NEGOTIATION', 'HOLD', 'DEPOSIT'];
+/** ADR-088: close an opportunity as won / lost (lost needs a CRM_LOST_REASON code) or reopen it (crm.opportunity.reopen, reason required). */
+export const useCloseOpportunity = () =>
+  useCrmMutation((v: { id: number; outcome: 'WON' | 'LOST'; lostReasonCode?: string; note?: string | null; rowVersion: string }) =>
+    http.post<Opportunity>(`/crm/opportunities/${v.id}/${v.outcome === 'WON' ? 'close-won' : 'close-lost'}`,
+      { lostReasonCode: v.lostReasonCode, note: v.note, rowVersion: v.rowVersion }));
+export const useReopenOpportunity = () =>
+  useCrmMutation((v: { id: number; reason: string; rowVersion: string }) =>
+    http.post<Opportunity>(`/crm/opportunities/${v.id}/reopen`, { reason: v.reason, rowVersion: v.rowVersion }));
+
+/** ADR-088: customer tags (codes of CRM_CUSTOMER_TAG); the server answers with the customer's tag codes. */
+export const useAddCustomerTag = (id: number) => useCrmMutation((tagCode: string) => http.post<string[]>(`/crm/customers/${id}/tags`, { tagCode }));
+export const useRemoveCustomerTag = (id: number) =>
+  useCrmMutation((tagCode: string) => http.del<string[]>(`/crm/customers/${id}/tags/${encodeURIComponent(tagCode)}`));
 export function useOpportunities(customerId: number, enabled: boolean) {
   return useQuery({ queryKey: ['crm', 'opportunities', customerId], enabled,
     queryFn: ({ signal }) => http.get<Opportunity[]>('/crm/opportunities', { customerId }, signal) });

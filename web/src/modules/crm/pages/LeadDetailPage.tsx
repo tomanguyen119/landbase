@@ -7,7 +7,8 @@ import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
-import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useConvertLead, useCreateActivity, useLead, useLeadStatus, type Lead } from '../api';
+import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useCloseLeadLost, useConvertLead, useCreateActivity, useLead, useLeadStatus, useReopenLead, type Lead } from '../api';
+import { LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 
@@ -15,7 +16,7 @@ function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: 
   const { t } = useTranslation();
   const m = useLeadStatus(lead.id);
   const [reason, setReason] = useState('');
-  const needsReason = to === 'UNQUALIFIED' || to === 'LOST';
+  const needsReason = to === 'UNQUALIFIED';
   return (
     <Dialog open title={t(`crm.lead.to.${to}`)} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => {
@@ -30,6 +31,25 @@ function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: 
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** ADR-088: lost needs a reason from the tenant list CRM_LOST_REASON (+ optional note). */
+function LeadLostDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+  const { t } = useTranslation();
+  const m = useCloseLeadLost(lead.id);
+  return (
+    <LostDialog title={t('crm.lead.to.LOST')} pending={m.isPending} error={m.isError ? m.error : null} onClose={onClose}
+      onSubmit={(v) => m.mutate({ ...v, rowVersion: lead.rowVersion }, { onSuccess: onClose })} />
+  );
+}
+
+function LeadReopenDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+  const { t } = useTranslation();
+  const m = useReopenLead(lead.id);
+  return (
+    <ReopenDialog title={t('crm.lost.reopenLead')} hint={t('crm.lost.reopenLeadHint')} reasonRequired={false} pending={m.isPending}
+      error={m.isError ? m.error : null} onClose={onClose} onSubmit={(reason) => m.mutate({ reason, rowVersion: lead.rowVersion }, { onSuccess: onClose })} />
   );
 }
 
@@ -126,6 +146,10 @@ export function LeadDetailPage() {
   const canUpdate = useCan('crm.lead.update');
   const canAssign = useCan('crm.lead.assign');
   const canConvert = useCan('crm.lead.convert');
+  const canReopen = useCan('crm.lead.reopen');
+  const lostReasons = useCatalogue(CATALOGUES.lostReason);
+  const [losing, setLosing] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const canActivity = useCan('crm.activity.manage');
   const assign = useAssignLead(id);
   const sources = useCatalogue(CATALOGUES.leadSource);
@@ -151,7 +175,8 @@ export function LeadDetailPage() {
             <dd className={cx(l.isOverdue && 'font-medium text-danger')}>{l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : t('crm.lead.noSla')}</dd>
             <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd>{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
             <dt className="text-ink-muted">{t('crm.lead.assigned')}</dt><dd>{l.assignedUserId ? `#${l.assignedUserId}` : '—'}</dd>
-            {l.statusReason && (<><dt className="text-ink-muted">{t('crm.lead.reason')}</dt><dd>{l.statusReason}</dd></>)}
+            {l.lostReasonCode && (<><dt className="text-ink-muted">{t('crm.lost.reason')}</dt><dd>{lostReasonLabel(lostReasons.data, l.lostReasonCode)}</dd></>)}
+            {l.statusReason && (<><dt className="text-ink-muted">{l.lostReasonCode ? t('crm.lost.note') : t('crm.lead.reason')}</dt><dd>{l.statusReason}</dd></>)}
             {l.customerId && (<><dt className="text-ink-muted">{t('crm.lead.customer')}</dt><dd><Link className="text-primary underline" to={`/app/customers/${l.customerId}`}>#{l.customerId}</Link></dd></>)}
             {l.duplicateOfLeadId && (<><dt className="text-ink-muted">{t('crm.lead.duplicateOf')}</dt><dd><Link className="text-primary underline" to={`/app/leads/${l.duplicateOfLeadId}`}>#{l.duplicateOfLeadId}</Link></dd></>)}
             {l.note && (<><dt className="text-ink-muted">{t('crm.lead.note')}</dt><dd className="whitespace-pre-wrap">{l.note}</dd></>)}
@@ -163,11 +188,15 @@ export function LeadDetailPage() {
               {canAssign && me && l.assignedUserId !== me.userId && (
                 <Button loading={assign.isPending} onClick={() => assign.mutate({ assignedUserId: me.userId, rowVersion: l.rowVersion })}>{t('crm.lead.assignToMe')}</Button>
               )}
-              {canUpdate && (LEAD_NEXT[l.status] ?? []).map((s) => <Button key={s} onClick={() => setTo(s)}>{t(`crm.lead.to.${s}`)}</Button>)}
+              {canUpdate && l.status !== 'LOST' && (LEAD_NEXT[l.status] ?? []).map((s) => (
+                <Button key={s} variant={s === 'LOST' ? 'danger' : 'secondary'} onClick={() => (s === 'LOST' ? setLosing(true) : setTo(s))}>{t(`crm.lead.to.${s}`)}</Button>
+              ))}
+              {canUpdate && canReopen && l.status === 'LOST' && <Button onClick={() => setReopening(true)}>{t('crm.lost.reopen')}</Button>}
               {canConvert && l.status === 'QUALIFIED' && <Button variant="primary" onClick={() => setConverting(true)}>{t('crm.lead.convert')}</Button>}
             </div>
           )}
           {l.status === 'NEW' && <p className="mt-2 text-xs text-ink-muted">{t('crm.lead.newHint')}</p>}
+          {l.status === 'LOST' && !(canUpdate && canReopen) && <p className="mt-2 text-xs text-ink-muted">{t('crm.lost.reopenNoPermission')}</p>}
           {assign.isError && <ErrorState error={assign.error} />}
         </Card>
         <Card title={t('crm.activity.title')} className="lg:col-span-2">
@@ -187,6 +216,8 @@ export function LeadDetailPage() {
         <CustomFieldsSection entityType="LEAD" entityId={l.id} className="lg:col-span-2" />
       </div>
       {to && <StatusDialog lead={l} to={to} onClose={() => setTo(null)} />}
+      {losing && <LeadLostDialog lead={l} onClose={() => setLosing(false)} />}
+      {reopening && <LeadReopenDialog lead={l} onClose={() => setReopening(false)} />}
       {converting && <ConvertDialog lead={l} onClose={() => setConverting(false)} />}
     </>
   );

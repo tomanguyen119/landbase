@@ -1024,7 +1024,35 @@
         "DEPOSIT": "Đặt cọc",
         "WON": "Thành công",
         "LOST": "Thất bại"
-      }
+      },
+      "closeWon": "Đóng – thành công",
+      "closeLost": "Đóng – thất bại",
+      "reopenHint": "Cơ hội trở về giai đoạn trước khi đóng; lý do mở lại được ghi nhật ký."
+    },
+    "lost": {
+      "reason": "Lý do mất / thua",
+      "chooseReason": "— Chọn lý do —",
+      "detail": "Lý do chi tiết",
+      "noDetail": "— Không chọn chi tiết —",
+      "note": "Ghi chú thêm",
+      "confirm": "Xác nhận mất / thua",
+      "reopen": "Mở lại",
+      "reopenReason": "Lý do mở lại",
+      "reopenLead": "Mở lại lead đã mất",
+      "reopenLeadHint": "Lead trở về trạng thái \"Đang liên hệ\"; lý do mất cũ được xóa khỏi lead nhưng vẫn lưu trong nhật ký.",
+      "reopenNoPermission": "Cần quyền mở lại lead đã mất (crm.lead.reopen)."
+    },
+    "tags": {
+      "title": "Thẻ",
+      "none": "Chưa gắn thẻ.",
+      "add": "Gắn thẻ",
+      "choose": "— Chọn thẻ —",
+      "noMore": "Không còn thẻ để gắn",
+      "remove": "Gỡ thẻ {{tag}}",
+      "filter": "Lọc theo thẻ",
+      "match": "Cách khớp thẻ",
+      "matchAny": "Có ít nhất một thẻ",
+      "matchAll": "Có đủ các thẻ"
     }
   },
   "sal": {
