@@ -109,6 +109,7 @@ public sealed class WorkflowTests(SqlFixture db)
         Assert.Equal("WF_DELEGATION_OVERLAP", (await approver.Post("/api/v1/wf/delegations", new { toUserId = cfoId,
             startDate = DateTime.UtcNow.ToString("yyyy-MM-dd"), endDate = DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd") })).ErrorCode);
         var mine = await approver.Get("/api/v1/wf/delegations");
+        Assert.True(mine.Status == System.Net.HttpStatusCode.OK, mine.ToString());
         Assert.Contains(mine.Data.EnumerateArray(), d => d.GetProperty("toUserId").GetInt64() == deputyId && d.GetProperty("toName").GetString() is { Length: > 0 });
         // The CFO delegates to the maker, who cannot approve rules: ignored, the CFO keeps the task.
         await TenantScenario.Ok(cfo.Post("/api/v1/wf/delegations", new { toUserId = t.MakerId,

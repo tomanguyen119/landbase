@@ -47,7 +47,7 @@ export function SecurityPage() {
         {!on && setup && (
           <form className="mt-3 grid max-w-md gap-2" onSubmit={(e) => { e.preventDefault(); enable.mutate(); }}>
             <p className="text-sm">{t('mfa.scan')}</p>
-            <div className="text-sm"><span className="text-ink-muted">{t('mfa.secret')}: </span><code className="font-mono">{groupSecret(setup.secret)}</code></div>
+            <div className="text-sm"><span className="text-ink-muted">{t('mfa.secretKey')}: </span><code className="font-mono">{groupSecret(setup.secret)}</code></div>
             <a className="text-sm text-primary hover:underline" href={setup.otpAuthUri}>{t('mfa.openLink')}</a>
             <Field label={t('auth.otpLabel')} inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => digits(e.target.value)} />
             {enable.isError && <ErrorState error={enable.error} />}

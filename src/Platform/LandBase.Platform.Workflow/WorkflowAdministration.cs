@@ -185,16 +185,19 @@ public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser m
     public async Task<IReadOnlyList<DelegationDto>> ListDelegationsAsync(bool all)
     {
         if (all) permissions.Ensure(PlatformPermissions.WorkflowDelegationManage);
-        return (await QueryAsync<DelegationDto>("""
-            SELECT d.Id, d.FromUserId, d.ToUserId, d.DocumentType, d.StartDate, d.EndDate, d.Status, d.Reason, d.CreatedAt,
-                   f.FullName AS FromName, t.FullName AS ToName
-            FROM wf.ApprovalDelegation d
-            LEFT JOIN core.AppUser f ON f.Id = d.FromUserId AND f.TenantId = d.TenantId
-            LEFT JOIN core.AppUser t ON t.Id = d.ToUserId AND t.TenantId = d.TenantId
-            WHERE d.IsDeleted = 0 AND (@all = 1 OR d.FromUserId = @UserId OR d.ToUserId = @UserId)
-            ORDER BY d.StartDate DESC, d.Id DESC;
+        var list = (await QueryAsync<DelegationRow>("""
+            SELECT Id, FromUserId, ToUserId, DocumentType, StartDate, EndDate, Status, Reason, CreatedAt FROM wf.ApprovalDelegation
+            WHERE IsDeleted = 0 AND (@all = 1 OR FromUserId = @UserId OR ToUserId = @UserId)
+            ORDER BY StartDate DESC, Id DESC;
             """, new { all, me.UserId })).ToList();
+        // Names through the identity directory (core.AppUser is read only by Platform.Identity).
+        var names = (await users.GetUsersAsync(list.SelectMany(d => new[] { d.FromUserId, d.ToUserId }).Distinct().ToList())).ToDictionary(u => u.Id, u => u.FullName);
+        return list.Select(d => new DelegationDto(d.Id, d.FromUserId, d.ToUserId, d.DocumentType, d.StartDate, d.EndDate, d.Status, d.Reason, d.CreatedAt,
+            names.GetValueOrDefault(d.FromUserId), names.GetValueOrDefault(d.ToUserId))).ToList();
     }
+
+    private sealed record DelegationRow(long Id, long FromUserId, long ToUserId, string? DocumentType, DateOnly StartDate, DateOnly EndDate, string Status,
+        string? Reason, DateTime CreatedAt);
 
     /// <summary>
     /// From its start date, new approval tasks of the delegator go to the delegate – provided the delegate holds the approve permission

@@ -2375,7 +2375,6 @@
     "start": "Bật xác thực hai bước",
     "startHint": "Nhập mật khẩu để tạo mã bí mật cho ứng dụng xác thực.",
     "scan": "Thêm tài khoản vào ứng dụng xác thực bằng mã bí mật dưới đây (hoặc mở liên kết trên điện thoại), rồi nhập mã 6 số đang hiện để xác nhận.",
-    "secret": "Mã bí mật",
     "openLink": "Mở trong ứng dụng xác thực",
     "confirm": "Xác nhận và bật",
     "disable": "Tắt xác thực hai bước",
@@ -2385,7 +2384,8 @@
     "lost": "Mất điện thoại? Liên hệ quản trị viên để đặt lại.",
     "reset": "Đặt lại 2FA",
     "resetConfirm": "Đặt lại xác thực hai bước của người dùng này? Mọi phiên đăng nhập của họ sẽ kết thúc.",
-    "mfaCol": "2FA"
+    "mfaCol": "2FA",
+    "secretKey": "Mã bí mật"
   },
   "notify": {
     "title": "Thông báo",
@@ -2438,7 +2438,6 @@
     "name": "Tên",
     "secretName": "Tên bí mật chứa khóa API",
     "residency": "Nơi xử lý dữ liệu",
-    "secret": "Khóa API",
     "secretOk": "Đã có trong kho bí mật",
     "secretMissing": "Chưa có trong kho bí mật",
     "newProvider": "Thêm nhà cung cấp",
@@ -2499,7 +2498,8 @@
       "REJECTED": "Bị từ chối",
       "SUPERSEDED": "Đã thay thế",
       "RETIRED": "Ngừng"
-    }
+    },
+    "apiKeyState": "Khóa API"
   },
   "crmDup": {
     "title": "Khách hàng / lead nghi trùng",

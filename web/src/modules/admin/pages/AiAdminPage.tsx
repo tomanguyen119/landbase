@@ -81,7 +81,7 @@ function ProvidersTab() {
     <div className="grid gap-4">
       <Card>
         {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? <EmptyState>{t('aiAdmin.noProviders')}</EmptyState> : (
-          <table className="w-full text-sm"><thead><tr className={th}><th>{t('aiAdmin.name')}</th><th>{t('aiAdmin.secretName')}</th><th>{t('aiAdmin.residency')}</th><th>{t('aiAdmin.secret')}</th></tr></thead>
+          <table className="w-full text-sm"><thead><tr className={th}><th>{t('aiAdmin.name')}</th><th>{t('aiAdmin.secretName')}</th><th>{t('aiAdmin.residency')}</th><th>{t('aiAdmin.apiKeyState')}</th></tr></thead>
             <tbody>{list.data.map((p) => (
               <tr key={p.id} className="border-t border-line"><td>{p.displayName} <span className="text-xs text-ink-muted">{p.providerCode}</span></td>
                 <td className="font-mono">{p.apiKeySecretName}</td><td>{p.dataResidency}</td>
