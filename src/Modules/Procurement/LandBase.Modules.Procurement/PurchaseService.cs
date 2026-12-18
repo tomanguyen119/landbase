@@ -526,3 +526,22 @@ internal sealed class ProcurementCommitments(IDbSession db) : RepositoryBase(db)
             WHERE Id = @orderId AND LegalEntityId = @legalEntityId AND Status IN ('PARTIALLY_RECEIVED','RECEIVED','CLOSED') AND IsDeleted = 0;
             """, new { orderId, legalEntityId }) > 0;
 }
+
+/// <summary>Goods receipts for automatic journal drafts (ADR-041): value received at the order's unit price, before VAT (VAT invoices are a later slice).</summary>
+internal sealed class GoodsReceiptPostingSource(IDbSession db) : RepositoryBase(db), LandBase.Modules.Accounting.Contracts.IPostingSource
+{
+    public string SourceType => LandBase.Modules.Accounting.Contracts.PostingSourceTypes.GoodsReceipt;
+
+    public async Task<IReadOnlyList<LandBase.Modules.Accounting.Contracts.PostingCandidate>> ListAsync(long legalEntityId, DateOnly from, DateOnly to,
+        CancellationToken ct = default) =>
+        (await QueryAsync<(long Id, string ReceiptNo, string OrderNo, DateOnly ReceivedDate, decimal Amount, long ProjectId)>("""
+            SELECT g.Id, g.ReceiptNo, o.OrderNo, g.ReceivedDate, v.Amount, o.ProjectId
+            FROM pur.GoodsReceipt g JOIN pur.PurchaseOrder o ON o.Id = g.OrderId
+            OUTER APPLY (SELECT SUM(ROUND(gl.Quantity * ol.UnitPrice, 0)) AS Amount
+                         FROM pur.GoodsReceiptLine gl JOIN pur.PurchaseOrderLine ol ON ol.Id = gl.OrderLineId WHERE gl.ReceiptId = g.Id) v
+            WHERE g.LegalEntityId = @legalEntityId AND g.IsDeleted = 0 AND g.ReceivedDate BETWEEN @from AND @to;
+            """, new { legalEntityId, from, to }))
+        .Select(r => new LandBase.Modules.Accounting.Contracts.PostingCandidate(SourceType, r.Id, r.ReceiptNo, null, r.ReceivedDate, r.Amount, r.ProjectId,
+            $"Nhận hàng {r.ReceiptNo} theo đơn {r.OrderNo}"))
+        .ToList();
+}

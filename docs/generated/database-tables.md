@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 126 bảng · 690 khóa ngoại · 474 unique/index · 551 CHECK · 119 bảng có RLS
+**Tổng quan:** 127 bảng · 696 khóa ngoại · 479 unique/index · 555 CHECK · 120 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2509,7 +2509,9 @@ Bút toán: người lập soạn và trình, người thứ hai (có quyền gh
 | EntryDate | date |  |  |  |
 | PeriodId | bigint |  |  | → `gl.FiscalPeriod` |
 | Description | nvarchar(1000) |  |  |  |
-| SourceType | nvarchar(30) |  | 'MANUAL' | MANUAL · REVERSAL |
+| SourceType | nvarchar(30) |  | 'MANUAL' | MANUAL · REVERSAL · RECEIPT · GOODS_RECEIPT · DEPRECIATION |
+| SourceId | bigint | ✓ |  |  |
+| SourceNo | nvarchar(50) | ✓ |  |  |
 | ReversalOfEntryId | bigint | ✓ |  | → `gl.JournalEntry` |
 | TotalDebit | decimal(19,4) |  | 0 |  |
 | TotalCredit | decimal(19,4) |  | 0 |  |
@@ -2526,9 +2528,34 @@ Bút toán: người lập soạn và trình, người thứ hai (có quyền gh
 | IsDeleted | bit |  | 0 |  |
 | RowVersion | rowversion |  |  |  |
 
-**Unique:** (TenantId, EntryNo); (ReversalOfEntryId) WHERE ReversalOfEntryId IS NOT NULL AND Status <> 'CANCELLED'
+**Unique:** (TenantId, EntryNo); (ReversalOfEntryId) WHERE ReversalOfEntryId IS NOT NULL AND Status <> 'CANCELLED'; (TenantId, SourceType, SourceId) WHERE SourceId IS NOT NULL AND Status <> 'CANCELLED'
 
-**Check:** `TotalDebit >= 0`; `TotalCredit >= 0`; `Status <> 'POSTED' OR (PostedBy IS NOT NULL AND PostedAt IS NOT NULL AND TotalDebit = TotalCredit AND TotalDebit > 0)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`; `SourceType <> 'REVERSAL' OR ReversalOfEntryId IS NOT NULL`
+**Check:** `TotalDebit >= 0`; `TotalCredit >= 0`; `Status <> 'POSTED' OR (PostedBy IS NOT NULL AND PostedAt IS NOT NULL AND TotalDebit = TotalCredit AND TotalDebit > 0)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`; `SourceType <> 'REVERSAL' OR ReversalOfEntryId IS NOT NULL`; `SourceType IN ('MANUAL','REVERSAL') OR SourceId IS NOT NULL`
+
+### `gl.PostingRule` <sub>biz</sub>
+Quy tắc định khoản tự động do kế toán khai báo (ADR-041): loại chứng từ nguồn (+ biến thể, vd kênh thu) → TK Nợ / TK Có. Hệ thống chỉ lập bút toán NHÁP theo quy tắc; người sửa, trình, người thứ hai ghi sổ. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| SourceType | nvarchar(30) |  |  | RECEIPT · GOODS_RECEIPT · DEPRECIATION |
+| Variant | nvarchar(50) | ✓ |  |  |
+| DebitAccountId | bigint |  |  | → `gl.Account` |
+| CreditAccountId | bigint |  |  | → `gl.Account` |
+| Description | nvarchar(255) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, SourceType, Variant) WHERE Status = 'ACTIVE' AND IsDeleted = 0
+
+**Check:** `DebitAccountId <> CreditAccountId`
 
 ### `gl.JournalLine` <sub>line</sub>
 Dòng bút toán: một tài khoản chi tiết, Nợ hoặc Có (một bên > 0). Chỉ sửa khi bút toán còn nháp. RLS: tenant.

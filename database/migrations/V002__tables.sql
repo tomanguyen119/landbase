@@ -2450,6 +2450,8 @@ CREATE TABLE [gl].[JournalEntry] (
     [PeriodId] bigint NOT NULL,
     [Description] nvarchar(1000) NOT NULL,
     [SourceType] nvarchar(30) NOT NULL CONSTRAINT [DF_gl_JournalEntry_SourceType] DEFAULT ('MANUAL'),
+    [SourceId] bigint NULL,
+    [SourceNo] nvarchar(50) NULL,
     [ReversalOfEntryId] bigint NULL,
     [TotalDebit] decimal(19,4) NOT NULL CONSTRAINT [DF_gl_JournalEntry_TotalDebit] DEFAULT (0),
     [TotalCredit] decimal(19,4) NOT NULL CONSTRAINT [DF_gl_JournalEntry_TotalCredit] DEFAULT (0),
@@ -2465,13 +2467,36 @@ CREATE TABLE [gl].[JournalEntry] (
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_gl_JournalEntry_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_gl_JournalEntry_SourceType] CHECK ([SourceType] IN (N'MANUAL', N'REVERSAL')),
+    CONSTRAINT [CK_gl_JournalEntry_SourceType] CHECK ([SourceType] IN (N'MANUAL', N'REVERSAL', N'RECEIPT', N'GOODS_RECEIPT', N'DEPRECIATION')),
     CONSTRAINT [CK_gl_JournalEntry_Status] CHECK ([Status] IN (N'DRAFT', N'SUBMITTED', N'POSTED', N'CANCELLED')),
     CONSTRAINT [CK_gl_JournalEntry_1] CHECK (TotalDebit >= 0),
     CONSTRAINT [CK_gl_JournalEntry_2] CHECK (TotalCredit >= 0),
     CONSTRAINT [CK_gl_JournalEntry_3] CHECK (Status <> 'POSTED' OR (PostedBy IS NOT NULL AND PostedAt IS NOT NULL AND TotalDebit = TotalCredit AND TotalDebit > 0)),
     CONSTRAINT [CK_gl_JournalEntry_4] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL),
-    CONSTRAINT [CK_gl_JournalEntry_5] CHECK (SourceType <> 'REVERSAL' OR ReversalOfEntryId IS NOT NULL)
+    CONSTRAINT [CK_gl_JournalEntry_5] CHECK (SourceType <> 'REVERSAL' OR ReversalOfEntryId IS NOT NULL),
+    CONSTRAINT [CK_gl_JournalEntry_6] CHECK (SourceType IN ('MANUAL','REVERSAL') OR SourceId IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'gl.PostingRule', N'U') IS NULL
+CREATE TABLE [gl].[PostingRule] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_gl_PostingRule] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [SourceType] nvarchar(30) NOT NULL,
+    [Variant] nvarchar(50) NULL,
+    [DebitAccountId] bigint NOT NULL,
+    [CreditAccountId] bigint NOT NULL,
+    [Description] nvarchar(255) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_gl_PostingRule_Status] DEFAULT ('ACTIVE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_gl_PostingRule_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_gl_PostingRule_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_gl_PostingRule_SourceType] CHECK ([SourceType] IN (N'RECEIPT', N'GOODS_RECEIPT', N'DEPRECIATION')),
+    CONSTRAINT [CK_gl_PostingRule_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE')),
+    CONSTRAINT [CK_gl_PostingRule_1] CHECK (DebitAccountId <> CreditAccountId)
 );
 GO
 IF OBJECT_ID(N'gl.JournalLine', N'U') IS NULL

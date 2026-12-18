@@ -8,7 +8,7 @@ describe('procurement', () => {
     expect(itemsTotal(rows)).toBe(150000000);
   });
   it('sends the cost code upper-cased and omits an empty one', () => {
-    expect(toItems([{ description: 'Cát', unit: 'm3', quantity: '2', unitPrice: '100', costCode: ' xd.mong ' }])[0].costCode).toBe('XD.MONG');
+    expect(toItems([{ description: 'Cát', unit: 'm3', quantity: '2', unitPrice: '100', costCode: ' xd.mong ' }])[0]?.costCode).toBe('XD.MONG');
     expect(toItems([{ description: 'Cát', unit: 'm3', quantity: '2', unitPrice: '100', costCode: ' ' }])[0]).not.toHaveProperty('costCode');
   });
   it('offers issue only to a second person', () => {

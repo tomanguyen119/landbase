@@ -62,6 +62,7 @@ export const router = createBrowserRouter([
           { path: 'gl/entries', lazy: async () => ({ Component: (await import('../modules/accounting/pages/JournalsPage')).JournalsPage }) },
           { path: 'gl/entries/:id', lazy: async () => ({ Component: (await import('../modules/accounting/pages/JournalDetailPage')).JournalDetailPage }) },
           { path: 'gl/trial-balance', lazy: async () => ({ Component: (await import('../modules/accounting/pages/TrialBalancePage')).TrialBalancePage }) },
+          { path: 'gl/auto-posting', lazy: async () => ({ Component: (await import('../modules/accounting/pages/AutoPostingPage')).AutoPostingPage }) },
           { path: 'pur/suppliers', lazy: async () => ({ Component: (await import('../modules/procurement/pages/SuppliersPage')).SuppliersPage }) },
           { path: 'pur/requests', lazy: async () => ({ Component: (await import('../modules/procurement/pages/RequestsPage')).RequestsPage }) },
           { path: 'pur/requests/:id', lazy: async () => ({ Component: (await import('../modules/procurement/pages/RequestDetailPage')).RequestDetailPage }) },

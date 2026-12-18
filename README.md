@@ -40,6 +40,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | AI lát 5 – sprint 31 (ADR-038): công cụ ĐỌC `hdo.item_list`, `hdo.defect_list` cho tác tử bàn giao (trạng thái do người ghi nhận, không kết luận điều kiện) | Xong |
 | 3 | AI lát 6 – sprint 32 (ADR-039): công cụ ĐỌC `prop.inventory_list` (không giá), `sal.transaction_list` cho tác tử kinh doanh / CRM / pháp lý | Xong |
 | 3 | Sprint 33 (ADR-040): **ngân sách theo mã chi phí** – dòng đề nghị / đơn mua gắn mã, so sánh theo từng mã (vượt, ngoài ngân sách, chưa gắn mã); web | Xong |
+| 3 | Sprint 34 (ADR-041): **hạch toán tự động có điều chỉnh** – quy tắc định khoản do kế toán khai báo, lập bút toán nháp từ phiếu thu / phiếu nhận hàng theo kỳ (không trùng, báo thiếu quy tắc), sửa nháp rồi người thứ hai ghi sổ; web | Xong |
 
 ## Cấu trúc mã
 ```

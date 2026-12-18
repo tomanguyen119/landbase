@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -13,7 +13,8 @@ const emptyLine = (): LineInput => ({ accountId: '', debit: '', credit: '', desc
 export function JournalsPage() {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const [status, setStatus] = useState('');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState(params.get('status') ?? '');
   const [q, setQ] = useState('');
   const list = useJournals({ status: status || undefined, q: q || undefined });
   const canCreate = useCan('gl.journal.create');
@@ -44,7 +45,8 @@ export function JournalsPage() {
               {list.data.items.map((j) => (
                 <tr key={j.id} className="border-t border-line">
                   <td><Link className="font-mono text-primary underline" to={`/app/gl/entries/${j.id}`}>{j.entryNo}</Link></td>
-                  <td>{formatDate(j.entryDate)}</td><td>{j.description}{j.sourceType === 'REVERSAL' && <span className="ml-1 text-xs text-ink-muted">({t('gl.reversal')})</span>}</td>
+                  <td>{formatDate(j.entryDate)}</td><td>{j.description}{j.sourceType === 'REVERSAL' && <span className="ml-1 text-xs text-ink-muted">({t('gl.reversal')})</span>}
+                    {j.sourceNo && <span className="ml-1 text-xs text-ink-muted">({t(`gl.sourceValue.${j.sourceType}`, { defaultValue: j.sourceType })} {j.sourceNo})</span>}</td>
                   <td className="text-right tabular-nums">{formatVnd(j.totalDebit)}</td><td><GlStatus status={j.status} t={t} /></td>
                 </tr>
               ))}

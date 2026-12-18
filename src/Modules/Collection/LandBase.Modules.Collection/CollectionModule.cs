@@ -43,6 +43,7 @@ public static class CollectionModule
         services.AddScoped<PaymentScheduleService>();
         services.AddScoped<IPaymentSchedules>(sp => sp.GetRequiredService<PaymentScheduleService>());
         services.AddScoped<ReceiptService>();
+        services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, ReceiptPostingSource>();
         services.AddScoped<InstallmentQueries>();
         services.AddScoped<IAiTool, InstallmentAgingTool>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();

@@ -78,7 +78,8 @@
     "milestones": "Mốc tiến độ thi công",
     "parcels": "Sổ thửa đất",
     "investmentCases": "Phương án đầu tư",
-    "landGroup": "Đất đai & đầu tư"
+    "landGroup": "Đất đai & đầu tư",
+    "autoPosting": "Hạch toán tự động"
   },
   "project": {
     "list": "Dự án",
@@ -1867,7 +1868,37 @@
     "movement": "Phát sinh",
     "closing": "Cuối kỳ",
     "tbBalanced": "Tổng phát sinh Nợ = Có, số dư cuối cân đối.",
-    "tbUnbalanced": "Không cân đối – báo kế toán trưởng kiểm tra."
+    "tbUnbalanced": "Không cân đối – báo kế toán trưởng kiểm tra.",
+    "autoTitle": "Hạch toán tự động",
+    "autoHint": "Hệ thống lập bút toán NHÁP từ chứng từ theo quy tắc định khoản do kế toán khai báo. Kế toán điều chỉnh bút toán nháp nếu cần, trình, người thứ hai ghi sổ.",
+    "rules": "Quy tắc định khoản",
+    "noRules": "Chưa có quy tắc nào.",
+    "source": "Chứng từ nguồn",
+    "variant": "Biến thể",
+    "anyVariant": "(mọi biến thể)",
+    "debitAccount": "TK Nợ",
+    "creditAccount": "TK Có",
+    "deactivate": "Ngưng",
+    "prepareTitle": "Lập bút toán nháp cho kỳ",
+    "prepare": "Lập bút toán tự động",
+    "prepared": "Kỳ {{period}}: đã lập {{created}} bút toán nháp; {{already}} chứng từ đã có bút toán.",
+    "reviewDrafts": "Xem và điều chỉnh bút toán nháp",
+    "missingRule": "{{source}} (biến thể {{variant}}): {{count}} chứng từ, {{amount}} chưa có quy tắc – chưa lập.",
+    "newRule": "Thêm quy tắc",
+    "variantHint": "Vd CASH, BANK_TRANSFER – để trống: mọi kênh",
+    "saveRule": "Lưu quy tắc",
+    "ruleNote": "Quy tắc không sửa: ngưng và khai báo lại. Bút toán nháp đã lập giữ tài khoản cũ.",
+    "sourceValue": {
+      "RECEIPT": "Phiếu thu",
+      "GOODS_RECEIPT": "Phiếu nhận hàng",
+      "DEPRECIATION": "Khấu hao",
+      "MANUAL": "Thủ công",
+      "REVERSAL": "Đảo"
+    },
+    "ruleStatus": {
+      "ACTIVE": "Đang dùng",
+      "INACTIVE": "Đã ngưng"
+    }
   },
   "pur": {
     "suppliersTitle": "Nhà cung cấp",

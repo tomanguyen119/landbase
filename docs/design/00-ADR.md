@@ -748,3 +748,20 @@ mỗi dòng ngân sách đã duyệt ↔ tổng dòng đơn mua đã phát hành
 dòng không gắn mã ⇒ nhóm "(chưa gắn mã)". **Không chặn** đơn mua khi mã không có trong ngân sách / vượt mã (chỉ cảnh báo) – có chặn hay không vẫn là câu hỏi mở (BQ-153).
 Công cụ AI `bud.budget_comparison` trả cả danh sách theo mã.
 **Hệ quả.** Thêm 2 cột nullable (baseline chưa phát hành); đảo ngược được.
+
+## ADR-041 – Hạch toán tự động có điều chỉnh: quy tắc định khoản, bút toán nháp từ chứng từ (Phase 3 sprint 34; trả lời BQ-136)
+**Quyết định của doanh nghiệp (18/12/2026).** "Hạch toán tự động nhưng cho điều chỉnh."
+**Quyết định kỹ thuật.**
+- `gl.PostingRule` do kế toán khai báo (`gl.postingrule.manage`: Critical, step-up, chỉ người): loại chứng từ (RECEIPT, GOODS_RECEIPT, DEPRECIATION) + biến thể
+  tùy chọn (vd kênh thu CASH / BANK_TRANSFER; trống = mọi biến thể chưa có quy tắc riêng) → TK Nợ / TK Có chi tiết của pháp nhân. Tối đa một quy tắc đang dùng
+  cho mỗi (loại, biến thể); quy tắc không sửa – ngưng rồi khai báo lại (trigger 51210, DENY UPDATE cột tài khoản). **Không có bộ quy tắc mặc định.**
+- Module nguồn cung cấp `IPostingSource` (Accounting.Contracts): Thu tiền – phiếu thu CONFIRMED theo ngày nhận (biến thể = kênh thu, dự án của phiếu);
+  Mua sắm – phiếu nhận hàng theo giá đơn **trước thuế** (thuế GTGT / hóa đơn là lát sau). Sổ cái không đọc schema của module khác.
+- "Lập bút toán tự động" cho một kỳ OPEN (`gl.journal.create`): mỗi chứng từ chưa có bút toán sống ⇒ một bút toán **NHÁP** 2 dòng theo quy tắc, có dự án,
+  `SourceType/SourceId/SourceNo` (chỉ mục duy nhất lọc trạng thái ≠ CANCELLED ⇒ chạy lại không trùng; hủy nháp thì chứng từ được lập lại).
+  Chứng từ chưa có quy tắc được **báo** (số chứng từ, số tiền), không đoán tài khoản.
+- Điều chỉnh: bút toán nháp sửa như bút toán thủ công (ngày, diễn giải, dòng, số tiền); nguồn không đổi. Trình → người thứ hai ghi sổ (giữ nguyên 4 mắt);
+  **không có gì tự ghi sổ**, AI không lập / ghi sổ bút toán.
+- Web: trang "Hạch toán tự động" (quy tắc, lập nháp theo kỳ, cảnh báo thiếu quy tắc); danh sách bút toán hiện chứng từ nguồn.
+**Chưa làm.** Chạy định kỳ tự động (job hằng ngày), quy tắc theo mã chi phí / dự án, hóa đơn & thuế GTGT, phân bổ doanh thu khi bàn giao.
+**Hệ quả.** Bảng mới + 3 cột; đảo ngược được.

@@ -28,7 +28,7 @@ public sealed record JournalLineDto(long Id, short LineNo, long AccountId, strin
 public sealed record JournalDto(long Id, long LegalEntityId, string EntryNo, DateOnly EntryDate, long PeriodId, string PeriodCode, string Description,
     string SourceType, long? ReversalOfEntryId, long? ReversedByEntryId, decimal TotalDebit, decimal TotalCredit, string Status, long? CreatedBy,
     DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? PostedBy, DateTime? PostedAt, string? StatusReason, string RowVersion,
-    IReadOnlyList<JournalLineDto> Lines);
+    IReadOnlyList<JournalLineDto> Lines, long? SourceId = null, string? SourceNo = null);
 
 public sealed record TrialBalanceRow(long AccountId, string AccountCode, string AccountName, string AccountType, string NormalBalance,
     decimal OpeningDebit, decimal OpeningCredit, decimal PeriodDebit, decimal PeriodCredit, decimal ClosingDebit, decimal ClosingCredit);
@@ -38,10 +38,11 @@ public sealed record TrialBalanceDto(long LegalEntityId, DateOnly From, DateOnly
 /// <summary>
 /// General ledger of M17 slice 1 (ADR-030). The chart of accounts is declared by the company (no default chart, BQ-135). An entry is prepared and
 /// submitted by one person and posted by a second one holding gl.journal.post (step-up, people only); the database refuses the post otherwise.
-/// Posted entries never change: a mistake is corrected by a reversal entry that goes through the same two-person flow. Nothing is posted from
-/// other modules yet (posting rules are an accounting decision, BQ-136). Only POSTED entries count in the trial balance.
+/// Posted entries never change: a mistake is corrected by a reversal entry that goes through the same two-person flow. Drafts can be prepared
+/// automatically from other modules' documents by accountant-declared posting rules (ADR-041); they are still edited, submitted and posted by people. Only POSTED entries count in the trial balance.
 /// </summary>
-public sealed class LedgerService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectDirectory projects, IAuditLog audit, IClock clock)
+public sealed partial class LedgerService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectDirectory projects, IAuditLog audit, IClock clock,
+    IEnumerable<IPostingSource> sources)
     : RepositoryBase(db)
 {
     public const string AccountEntity = "gl.Account";
@@ -361,7 +362,7 @@ public sealed class LedgerService(IDbSession db, ICurrentUser me, IPermissionChe
             SELECT e.Id, e.LegalEntityId, e.EntryNo, e.EntryDate, e.PeriodId, p.PeriodCode, e.Description, e.SourceType, e.ReversalOfEntryId,
                    (SELECT TOP 1 r.Id FROM gl.JournalEntry r WHERE r.ReversalOfEntryId = e.Id AND r.Status <> 'CANCELLED' AND r.IsDeleted = 0) AS ReversedByEntryId,
                    e.TotalDebit, e.TotalCredit, e.Status, e.CreatedBy, e.CreatedAt, e.SubmittedBy, e.SubmittedAt, e.PostedBy, e.PostedAt, e.StatusReason,
-                   CONVERT(varchar(20), CAST(e.RowVersion AS bigint)) AS RowVersion
+                   CONVERT(varchar(20), CAST(e.RowVersion AS bigint)) AS RowVersion, e.SourceId, e.SourceNo
             FROM gl.JournalEntry e JOIN gl.FiscalPeriod p ON p.Id = e.PeriodId
             WHERE e.Id = @id AND e.IsDeleted = 0;
             """, new { id }) ?? throw new NotFoundException("Bút toán", id);
@@ -371,7 +372,7 @@ public sealed class LedgerService(IDbSession db, ICurrentUser me, IPermissionChe
             """, new { id })).ToList();
         return new JournalDto(e.Id, e.LegalEntityId, e.EntryNo, e.EntryDate, e.PeriodId, e.PeriodCode, e.Description, e.SourceType, e.ReversalOfEntryId,
             e.ReversedByEntryId, e.TotalDebit, e.TotalCredit, e.Status, e.CreatedBy, e.CreatedAt, e.SubmittedBy, e.SubmittedAt, e.PostedBy, e.PostedAt,
-            e.StatusReason, e.RowVersion, lines);
+            e.StatusReason, e.RowVersion, lines, e.SourceId, e.SourceNo);
     }
 
     public async Task<PagedResult<JournalDto>> ListEntriesAsync(JournalListQuery q, CancellationToken ct = default)
@@ -392,12 +393,12 @@ public sealed class LedgerService(IDbSession db, ICurrentUser me, IPermissionChe
         var rows = (await QueryAsync<JournalRow>($"""
             SELECT e.Id, e.LegalEntityId, e.EntryNo, e.EntryDate, e.PeriodId, p.PeriodCode, e.Description, e.SourceType, e.ReversalOfEntryId,
                    CAST(NULL AS bigint) AS ReversedByEntryId, e.TotalDebit, e.TotalCredit, e.Status, e.CreatedBy, e.CreatedAt, e.SubmittedBy, e.SubmittedAt,
-                   e.PostedBy, e.PostedAt, e.StatusReason, CONVERT(varchar(20), CAST(e.RowVersion AS bigint)) AS RowVersion
+                   e.PostedBy, e.PostedAt, e.StatusReason, CONVERT(varchar(20), CAST(e.RowVersion AS bigint)) AS RowVersion, e.SourceId, e.SourceNo
             {where}
             ORDER BY e.EntryDate DESC, e.Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;
             """, p)).Select(e => new JournalDto(e.Id, e.LegalEntityId, e.EntryNo, e.EntryDate, e.PeriodId, e.PeriodCode, e.Description, e.SourceType,
                 e.ReversalOfEntryId, null, e.TotalDebit, e.TotalCredit, e.Status, e.CreatedBy, e.CreatedAt, e.SubmittedBy, e.SubmittedAt, e.PostedBy, e.PostedAt,
-                e.StatusReason, e.RowVersion, [])).ToList();
+                e.StatusReason, e.RowVersion, [], e.SourceId, e.SourceNo)).ToList();
         return new PagedResult<JournalDto>(rows, page, size, total);
     }
 
@@ -436,7 +437,8 @@ public sealed class LedgerService(IDbSession db, ICurrentUser me, IPermissionChe
 
     private sealed record JournalRow(long Id, long LegalEntityId, string EntryNo, DateOnly EntryDate, long PeriodId, string PeriodCode, string Description,
         string SourceType, long? ReversalOfEntryId, long? ReversedByEntryId, decimal TotalDebit, decimal TotalCredit, string Status, long? CreatedBy,
-        DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? PostedBy, DateTime? PostedAt, string? StatusReason, string RowVersion);
+        DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? PostedBy, DateTime? PostedAt, string? StatusReason, string RowVersion, long? SourceId,
+        string? SourceNo);
 
     private async Task<long> OpenPeriodAsync(long le, DateOnly date) =>
         await FirstAsync<long?>("""

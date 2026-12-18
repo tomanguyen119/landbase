@@ -33,6 +33,7 @@ public static class ProcurementModule
     {
         services.AddScoped<SupplierService>();
         services.AddScoped<PurchaseService>();
+        services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, GoodsReceiptPostingSource>();
         services.AddScoped<IAiTool, OrderListTool>();
         services.AddScoped<IProcurementCommitments, ProcurementCommitments>();
         services.AddScoped<IWorkflowDocumentHandler, RequestWorkflowHandler>();

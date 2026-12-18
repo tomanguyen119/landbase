@@ -354,6 +354,9 @@ CREATE SECURITY POLICY sec.[rls_gl]
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[JournalEntry],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[JournalEntry] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[JournalEntry] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[PostingRule],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[PostingRule] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [gl].[PostingRule] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [gl].[JournalLine],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [gl].[JournalLine] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [gl].[JournalLine] AFTER UPDATE

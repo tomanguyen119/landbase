@@ -120,5 +120,60 @@ public sealed partial class SalesTests
         Assert.Equal((140_000_000m, true, 2), (cmp.Data.GetProperty("budgetAmount").GetDecimal(), cmp.Data.GetProperty("overBudget").GetBoolean(),
             cmp.Data.GetProperty("versionNo").GetInt32()));
         Assert.Equal("FORBIDDEN", (await buyer.Get($"/api/v1/bud/projects/{project}/comparison")).ErrorCode);
+
+        // ------------------------------------------------------------------ automatic journal drafts from goods receipts (ADR-041)
+        var accRole = await RoleAsync(t, "GL_ACC", "gl.account.view", "gl.account.manage", "gl.period.manage", "gl.journal.view", "gl.journal.create",
+            "gl.postingrule.manage");
+        var postRole = await RoleAsync(t, "GL_POST", "gl.account.view", "gl.journal.view", "gl.journal.post");
+        var acc = await UserWithRoleAsync(t, "glauto", accRole);
+        var chief = await UserWithRoleAsync(t, "glchief2", postRole);
+        await acc.StepUp(TenantScenario.NewPassword);
+        await chief.StepUp(TenantScenario.NewPassword);
+        var material = await TenantScenario.Ok(acc.Post("/api/v1/gl/accounts", new { accountCode = "152", accountName = "Nguyên vật liệu", accountType = "ASSET",
+            normalBalance = "DEBIT", requiresProject = true }), Created);
+        var payable = await TenantScenario.Ok(acc.Post("/api/v1/gl/accounts", new { accountCode = "331", accountName = "Phải trả người bán", accountType = "LIABILITY",
+            normalBalance = "CREDIT" }), Created);
+        var month = DateTime.UtcNow.AddHours(7);
+        var period = await TenantScenario.Ok(acc.Post("/api/v1/gl/periods", new { periodCode = month.ToString("yyyy-MM") }), Created);
+        // No rule yet: nothing is guessed, the documents are reported.
+        var run = await TenantScenario.Ok(acc.Post("/api/v1/gl/auto-entries", new { periodId = period.Id }), Ok);
+        Assert.Equal(0, run.Data.GetProperty("created").GetInt32());
+        Assert.Contains(run.Data.GetProperty("missingRules").EnumerateArray(), m => m.GetProperty("sourceType").GetString() == "GOODS_RECEIPT"
+            && m.GetProperty("documents").GetInt32() == 2 && m.GetProperty("amount").GetDecimal() == 148_000_000m);
+        Assert.Equal("FORBIDDEN", (await chief.Post("/api/v1/gl/posting-rules", new { sourceType = "GOODS_RECEIPT", debitAccountId = material.Id,
+            creditAccountId = payable.Id })).ErrorCode);
+        var rule = await TenantScenario.Ok(acc.Post("/api/v1/gl/posting-rules", new { sourceType = "GOODS_RECEIPT", debitAccountId = material.Id,
+            creditAccountId = payable.Id, description = "Nhập vật tư công trình" }), Created);
+        Assert.Equal("GL_RULE_EXISTS", (await acc.Post("/api/v1/gl/posting-rules", new { sourceType = "GOODS_RECEIPT", debitAccountId = payable.Id,
+            creditAccountId = material.Id })).ErrorCode);
+        run = await TenantScenario.Ok(acc.Post("/api/v1/gl/auto-entries", new { periodId = period.Id }), Ok);
+        Assert.Equal(2, run.Data.GetProperty("created").GetInt32());
+        var ids = run.Data.GetProperty("entryIds").EnumerateArray().Select(x => x.GetInt64()).ToList();
+        var draft = await TenantScenario.Ok(acc.Get($"/api/v1/gl/entries/{ids[0]}"), Ok);
+        Assert.Equal(("GOODS_RECEIPT", "DRAFT", 59_200_000m), (draft.Data.GetProperty("sourceType").GetString(), draft.Data.GetProperty("status").GetString(),
+            draft.Data.GetProperty("totalDebit").GetDecimal()));
+        Assert.Equal(project, draft.Data.GetProperty("lines")[0].GetProperty("projectId").GetInt64());
+        // Idempotent: running again prepares nothing more.
+        run = await TenantScenario.Ok(acc.Post("/api/v1/gl/auto-entries", new { periodId = period.Id }), Ok);
+        Assert.Equal((0, 2), (run.Data.GetProperty("created").GetInt32(), run.Data.GetProperty("alreadyJournalised").GetInt32()));
+        // Adjustable before posting: the accountant edits the draft (here: the description and an adjusted amount), then a second person posts.
+        var today = month.ToString("yyyy-MM-dd");
+        object L(long a, decimal d, decimal c) => new { accountId = a, debit = d, credit = c, description = "Điều chỉnh theo hóa đơn", projectId = project };
+        draft = await TenantScenario.Ok(acc.Put($"/api/v1/gl/entries/{ids[0]}", new { entryDate = today, description = "Nhập thép đợt 1 (điều chỉnh)",
+            lines = new[] { L(material.Id, 59_000_000m, 0), L(payable.Id, 0, 59_000_000m) }, rowVersion = Rv(draft) }), Ok);
+        Assert.Equal(("GOODS_RECEIPT", 59_000_000m), (draft.Data.GetProperty("sourceType").GetString(), draft.Data.GetProperty("totalDebit").GetDecimal()));
+        draft = await TenantScenario.Ok(acc.Post($"/api/v1/gl/entries/{ids[0]}/submit", new { rowVersion = Rv(draft) }), Ok);
+        draft = await TenantScenario.Ok(chief.Post($"/api/v1/gl/entries/{ids[0]}/post", new { rowVersion = Rv(draft) }), Ok);
+        Assert.Equal("POSTED", draft.Data.GetProperty("status").GetString());
+        // A cancelled draft frees its document: the next run prepares it again.
+        var second = await TenantScenario.Ok(acc.Get($"/api/v1/gl/entries/{ids[1]}"), Ok);
+        await TenantScenario.Ok(acc.Post($"/api/v1/gl/entries/{ids[1]}/cancel", new { rowVersion = Rv(second), reason = "Lập lại theo quy tắc mới" }), Ok);
+        rule = await TenantScenario.Ok(acc.Post($"/api/v1/gl/posting-rules/{rule.Id}/deactivate", new { rowVersion = Rv(rule) }), Ok);
+        Assert.Equal("INACTIVE", rule.Data.GetProperty("status").GetString());
+        run = await TenantScenario.Ok(acc.Post("/api/v1/gl/auto-entries", new { periodId = period.Id }), Ok);
+        Assert.Equal((0, 1), (run.Data.GetProperty("created").GetInt32(), run.Data.GetProperty("alreadyJournalised").GetInt32()));
+        await TenantScenario.Ok(acc.Post("/api/v1/gl/posting-rules", new { sourceType = "GOODS_RECEIPT", debitAccountId = material.Id, creditAccountId = payable.Id }), Created);
+        run = await TenantScenario.Ok(acc.Post("/api/v1/gl/auto-entries", new { periodId = period.Id }), Ok);
+        Assert.Equal(1, run.Data.GetProperty("created").GetInt32());
     }
 }

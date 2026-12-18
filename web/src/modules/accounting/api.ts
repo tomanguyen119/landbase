@@ -14,7 +14,7 @@ export type Journal = {
   id: number; legalEntityId: number; entryNo: string; entryDate: string; periodId: number; periodCode: string; description: string; sourceType: string;
   reversalOfEntryId: number | null; reversedByEntryId: number | null; totalDebit: number; totalCredit: number; status: string; createdBy: number | null;
   createdAt: string; submittedBy: number | null; postedBy: number | null; postedAt: string | null; statusReason: string | null; rowVersion: string;
-  lines: JournalLine[];
+  lines: JournalLine[]; sourceId?: number | null; sourceNo?: string | null;
 };
 export type TrialBalance = {
   from: string; to: string; totalPeriodDebit: number; totalPeriodCredit: number; balanced: boolean;
@@ -90,3 +90,30 @@ export function journalActions(j: Pick<Journal, 'status' | 'createdBy' | 'submit
   return a;
 }
 export const needsReason = (a: JournalAction) => a === 'return' || a === 'cancel';
+
+// ---------------------------------------------------------------- automatic journal drafts (ADR-041)
+export const POSTING_SOURCES = ['RECEIPT', 'GOODS_RECEIPT', 'DEPRECIATION'] as const;
+export type PostingRule = { id: number; legalEntityId: number; sourceType: string; variant: string | null; debitAccountId: number; debitAccountCode: string;
+  creditAccountId: number; creditAccountCode: string; description: string | null; status: string; createdAt: string; rowVersion: string };
+export type AutoEntryResult = { legalEntityId: number; periodCode: string; created: number; alreadyJournalised: number; entryIds: number[];
+  missingRules: { sourceType: string; variant: string | null; documents: number; amount: number }[];
+  failures: { sourceType: string; sourceNo: string; message: string }[] };
+
+export function usePostingRules() {
+  const le = useLe();
+  return useQuery({ queryKey: ['gl', 'rules', le], queryFn: ({ signal }) => http.get<PostingRule[]>('/gl/posting-rules', undefined, signal) });
+}
+export const useCreatePostingRule = () =>
+  useGlMutation((v: { sourceType: string; variant?: string; debitAccountId: number; creditAccountId: number; description?: string }) =>
+    http.post<PostingRule>('/gl/posting-rules', v));
+export const useDeactivatePostingRule = () =>
+  useGlMutation((v: { id: number; rowVersion: string }) => http.post<PostingRule>(`/gl/posting-rules/${v.id}/deactivate`, { rowVersion: v.rowVersion }));
+export const usePrepareAutoEntries = () => useGlMutation((v: { periodId: number }) => http.post<AutoEntryResult>('/gl/auto-entries', v));
+
+/** Rule form → request: an empty variant means "every variant without its own rule". */
+export function toRuleRequest(f: { sourceType: string; variant: string; debitAccountId: string; creditAccountId: string; description: string }) {
+  return {
+    sourceType: f.sourceType, debitAccountId: Number(f.debitAccountId), creditAccountId: Number(f.creditAccountId),
+    ...(f.variant.trim() ? { variant: f.variant.trim().toUpperCase() } : {}), ...(f.description.trim() ? { description: f.description.trim() } : {}),
+  };
+}

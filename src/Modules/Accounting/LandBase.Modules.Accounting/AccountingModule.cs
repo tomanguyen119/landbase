@@ -18,6 +18,7 @@ public static class AccountingModule
         new(AccountingPermissions.PeriodLock, Code, "Khóa kỳ kế toán (không mở lại được trong lát này)", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(AccountingPermissions.JournalView, Code, "Xem bút toán, sổ và bảng cân đối thử"),
         new(AccountingPermissions.JournalCreate, Code, "Lập, sửa, trình, hủy bút toán nháp; lập bút toán đảo", PermissionRisk.Sensitive),
+        new(AccountingPermissions.PostingRuleManage, Code, "Khai báo / ngưng quy tắc định khoản tự động", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(AccountingPermissions.JournalPost, Code, "Ghi sổ / trả lại bút toán do người khác lập", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 

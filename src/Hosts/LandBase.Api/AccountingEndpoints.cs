@@ -56,5 +56,18 @@ internal static class AccountingEndpoints
 
         gl.MapGet("/trial-balance", async (long? legalEntityId, DateOnly? from, DateOnly? to, HttpContext http, LedgerService svc) =>
             Envelope.Ok(http, await svc.TrialBalanceAsync(legalEntityId, from, to, http.RequestAborted)));
+
+        // Automatic journal drafts (ADR-041).
+        gl.MapGet("/posting-rules", async (long? legalEntityId, HttpContext http, LedgerService svc) =>
+            Envelope.Ok(http, await svc.RulesAsync(legalEntityId, http.RequestAborted)));
+        gl.MapPost("/posting-rules", async (PostingRuleRequest body, HttpContext http, LedgerService svc) =>
+        {
+            var r = await svc.CreateRuleAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/gl/posting-rules/{r.Id}", r);
+        });
+        gl.MapPost("/posting-rules/{id:long}/deactivate", async (long id, JournalActionRequest body, HttpContext http, LedgerService svc) =>
+            Envelope.Ok(http, await svc.DeactivateRuleAsync(id, body, http.RequestAborted)));
+        gl.MapPost("/auto-entries", async (AutoEntryRequest body, HttpContext http, LedgerService svc) =>
+            Envelope.Ok(http, await svc.PrepareAutoEntriesAsync(body, http.RequestAborted)));
     }
 }

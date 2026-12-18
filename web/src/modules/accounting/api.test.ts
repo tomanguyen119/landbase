@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { journalActions, toLines, totals } from './api';
+import { journalActions, toLines, toRuleRequest, totals } from './api';
 
 describe('accounting', () => {
   it('drops empty lines and checks the balance', () => {
@@ -19,5 +19,14 @@ describe('accounting', () => {
     expect(journalActions({ status: 'SUBMITTED', createdBy: 7, submittedBy: 7 }, 7, true, true)).toEqual(['cancel']);
     expect(journalActions({ status: 'SUBMITTED', createdBy: 7, submittedBy: 7 }, 8, false, true)).toEqual(['post', 'return']);
     expect(journalActions({ status: 'POSTED', createdBy: 7, submittedBy: 7 }, 8, true, true)).toEqual([]);
+  });
+});
+
+describe('posting rules', () => {
+  it('builds a rule request with an optional upper-cased variant', () => {
+    expect(toRuleRequest({ sourceType: 'RECEIPT', variant: ' cash ', debitAccountId: '3', creditAccountId: '4', description: '' }))
+      .toEqual({ sourceType: 'RECEIPT', variant: 'CASH', debitAccountId: 3, creditAccountId: 4 });
+    expect(toRuleRequest({ sourceType: 'GOODS_RECEIPT', variant: '', debitAccountId: '1', creditAccountId: '2', description: 'Vật tư' }))
+      .toEqual({ sourceType: 'GOODS_RECEIPT', debitAccountId: 1, creditAccountId: 2, description: 'Vật tư' });
   });
 });
