@@ -11,6 +11,9 @@ namespace LandBase.Modules.Agency;
 /// </summary>
 public sealed class AgencyDirectory(IDbSession db, IPropertySalesDirectory properties) : RepositoryBase(db), IAgencyDirectory
 {
+    public Task<string?> PartnerStatusAsync(long partnerId, CancellationToken ct = default) =>
+        FirstAsync<string>("SELECT Status FROM agy.AgencyPartner WHERE Id = @partnerId AND IsDeleted = 0;", new { partnerId });
+
     public async Task<AgencySaleCheck> CheckSaleAsync(long partnerId, long propertyId, DateOnly onDate, CancellationToken ct = default)
     {
         var partner = await FirstAsync<string?>("SELECT Status FROM agy.AgencyPartner WHERE Id = @partnerId AND IsDeleted = 0;", new { partnerId });

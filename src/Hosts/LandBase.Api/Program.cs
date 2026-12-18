@@ -146,6 +146,7 @@ AssetEndpoints.Map(app);
 ConstructionEndpoints.Map(app);
 LandEndpoints.Map(app);
 ReportingEndpoints.Map(app);
+PortalEndpoints.Map(app);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())

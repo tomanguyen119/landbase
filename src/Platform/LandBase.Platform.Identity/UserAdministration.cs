@@ -7,6 +7,10 @@ namespace LandBase.Platform.Identity;
 
 public sealed record CreateUserRequest(string UserName, string Email, string FullName, string? Phone, string InitialPassword,
     IReadOnlyList<long> LegalEntityIds, long? DefaultLegalEntityId);
+/// <summary>An external portal account (ADR-043): CUSTOMER with the customer, or AGENCY with the partner it acts for. The caller (host) has
+/// checked that the customer / partner is known to every legal entity listed.</summary>
+public sealed record CreatePortalUserRequest(string? UserType, long? CustomerId, long? PartnerId, string UserName, string Email, string FullName,
+    string? Phone, string InitialPassword, IReadOnlyList<long> LegalEntityIds);
 public sealed record UserDto(long Id, string UserName, string Email, string FullName, string UserType, bool IsTenantAdmin, bool IsLocked, string Status,
     bool MustChangePassword, DateTime? LastLoginAt);
 
@@ -26,7 +30,22 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
             """, new { me.TenantId })).ToList();
     }
 
-    public async Task<long> CreateAsync(CreateUserRequest req, CancellationToken ct = default)
+    public Task<long> CreateAsync(CreateUserRequest req, CancellationToken ct = default) => CreateCoreAsync(req, "INTERNAL", null, null, ct);
+
+    public Task<long> CreatePortalUserAsync(CreatePortalUserRequest req, CancellationToken ct = default)
+    {
+        var type = req.UserType?.Trim().ToUpperInvariant();
+        if (type == "CUSTOMER" && (req.CustomerId is null || req.PartnerId is not null))
+            throw ValidationException.For("customerId", "Tài khoản khách hàng phải gắn đúng một khách hàng.");
+        if (type == "AGENCY" && (req.PartnerId is null || req.CustomerId is not null))
+            throw ValidationException.For("partnerId", "Tài khoản đại lý phải gắn đúng một đối tác.");
+        if (type is not ("CUSTOMER" or "AGENCY")) throw ValidationException.For("userType", "Chỉ tạo được tài khoản CUSTOMER hoặc AGENCY.");
+        if (req.LegalEntityIds.Count == 0) throw ValidationException.For("legalEntityIds", "Chọn ít nhất một pháp nhân.");
+        return CreateCoreAsync(new CreateUserRequest(req.UserName, req.Email, req.FullName, req.Phone, req.InitialPassword, req.LegalEntityIds,
+            req.LegalEntityIds[0]), type, req.CustomerId, req.PartnerId, ct);
+    }
+
+    private async Task<long> CreateCoreAsync(CreateUserRequest req, string userType, long? customerId, long? partnerId, CancellationToken ct)
     {
         permissions.Ensure(PlatformPermissions.UserManage);
         if (string.IsNullOrWhiteSpace(req.UserName) || req.UserName.Length > 100 || !req.UserName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-'))
@@ -50,15 +69,16 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
                 throw ValidationException.For("legalEntityIds", "Có pháp nhân không tồn tại.");
 
             var id = await ScalarAsync<long>("""
-                INSERT core.AppUser (TenantId, UserName, Email, NormalizedEmail, PasswordHash, FullName, Phone, UserType, MustChangePassword, CreatedBy)
-                OUTPUT inserted.Id VALUES (@TenantId, @UserName, @Email, @normalizedEmail, @Hash, @FullName, @Phone, 'INTERNAL', 1, @UserId);
+                INSERT core.AppUser (TenantId, UserName, Email, NormalizedEmail, PasswordHash, FullName, Phone, UserType, CustomerId, PartnerId,
+                                          MustChangePassword, CreatedBy)
+                OUTPUT inserted.Id VALUES (@TenantId, @UserName, @Email, @normalizedEmail, @Hash, @FullName, @Phone, @userType, @customerId, @partnerId, 1, @UserId);
                 """, new { me.TenantId, req.UserName, Email = req.Email.Trim(), normalizedEmail, Hash = passwords.Hash(req.InitialPassword), req.FullName,
-                           req.Phone, me.UserId });
+                           req.Phone, userType, customerId, partnerId, me.UserId });
             foreach (var le in les)
                 await ExecAsync("""
                     INSERT core.UserLegalEntity (TenantId, UserId, LegalEntityId, IsDefault, CreatedBy) VALUES (@TenantId, @NewUserId, @Le, @IsDefault, @UserId);
                     """, new { me.TenantId, NewUserId = id, Le = le, IsDefault = le == req.DefaultLegalEntityId, me.UserId });
-            await audit.WriteAsync("CREATE", "core.AppUser", id, null, new { req.UserName, req.Email, req.FullName, LegalEntityIds = les,
+            await audit.WriteAsync("CREATE", "core.AppUser", id, null, new { req.UserName, req.Email, req.FullName, userType, customerId, partnerId, LegalEntityIds = les,
                 req.DefaultLegalEntityId }, null, ct);
             return id;
         }, ct: ct);

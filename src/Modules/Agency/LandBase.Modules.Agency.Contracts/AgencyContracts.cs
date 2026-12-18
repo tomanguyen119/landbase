@@ -25,4 +25,7 @@ public interface IAgencyDirectory
 {
     Task<AgencySaleCheck> CheckSaleAsync(long partnerId, long propertyId, DateOnly onDate, CancellationToken ct = default);
     Task<IReadOnlyDictionary<long, string>> NamesAsync(IReadOnlyCollection<long> partnerIds, CancellationToken ct = default);
+
+    /// <summary>Status of the partner (DRAFT, ACTIVE, SUSPENDED, TERMINATED) or null when unknown.</summary>
+    Task<string?> PartnerStatusAsync(long partnerId, CancellationToken ct = default);
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Button, ErrorState, Field } from '../design-system';
+import { isAppRoute } from '../platform/auth/home';
 import { login } from '../platform/auth/session';
 
 export function LoginPage() {
@@ -19,7 +20,7 @@ export function LoginPage() {
     try {
       const r = await login(form.tenantCode.trim(), form.userName.trim(), form.password);
       const next = params.get('next');
-      nav(r.mustChangePassword ? '/auth/change-password' : next && next.startsWith('/app') ? next : '/app', { replace: true });
+      nav(r.mustChangePassword ? '/auth/change-password' : isAppRoute(next) ? next : '/app', { replace: true });
     } catch (err) {
       setError(err);
     } finally {

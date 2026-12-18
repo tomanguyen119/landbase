@@ -50,6 +50,7 @@ public static class HandoverModule
         services.AddScoped<PlanService>();
         services.AddScoped<RequirementEvaluator>();
         services.AddScoped<HandoverService>();
+        services.AddScoped<CustomerPortalHandover>();
         services.AddScoped<ConfigService>();
         services.AddScoped<DefectService>();
         services.AddScoped<IAiTool, HandoverItemListTool>();

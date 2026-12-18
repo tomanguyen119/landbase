@@ -42,6 +42,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 33 (ADR-040): **ngân sách theo mã chi phí** – dòng đề nghị / đơn mua gắn mã, so sánh theo từng mã (vượt, ngoài ngân sách, chưa gắn mã); web | Xong |
 | 3 | Sprint 34 (ADR-041): **hạch toán tự động có điều chỉnh** – quy tắc định khoản do kế toán khai báo, lập bút toán nháp từ phiếu thu / phiếu nhận hàng theo kỳ (không trùng, báo thiếu quy tắc), sửa nháp rồi người thứ hai ghi sổ; web | Xong |
 | 3 | Sprint 35 (ADR-042): **khấu hao tài sản** – khai báo số tháng / ngày bắt đầu / giá trị thu hồi, kỳ khấu hao tháng đường thẳng lập nháp – người thứ hai xác nhận, nối hạch toán tự động theo nhóm tài sản; web | Xong |
+| 3 | Sprint 36 (ADR-043): **cổng khách hàng riêng** – CĐT mở tài khoản khách; khách xem căn/giao dịch, lịch thanh toán, khoản đã xác nhận, lịch bàn giao, gửi & theo dõi yêu cầu hỗ trợ; khung web /portal | Xong |
 
 ## Cấu trúc mã
 ```

@@ -2,7 +2,7 @@ using LandBase.Modules.CustomerService;
 
 namespace LandBase.Api;
 
-/// <summary>/api/v1/cs – customer service tickets for staff (ADR-027). The customer portal (/api/v1/customer) is not open yet.</summary>
+/// <summary>/api/v1/cs – customer service tickets for staff (ADR-027). The customer portal side is in PortalEndpoints (ADR-043).</summary>
 internal static class CustomerServiceEndpoints
 {
     public static void Map(WebApplication app)

@@ -1,0 +1,46 @@
+using LandBase.Modules.Sales.Contracts;
+using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
+
+namespace LandBase.Modules.Collection;
+
+public sealed record PortalInstallmentDto(long Id, long TransactionId, string? TransactionNo, string ScheduleKind, short SeqNo, string InstallmentName,
+    string Component, DateOnly? DueDate, decimal AmountDue, decimal AmountPaid, decimal AmountWaived, decimal Outstanding, string Status);
+public sealed record PortalReceiptDto(long Id, string ReceiptNo, long? TransactionId, string? TransactionNo, string ReceiptChannel, DateOnly ReceivedDate,
+    decimal Amount);
+
+/// <summary>
+/// Customer portal (ADR-043): the payment schedule (current schedules only) and the confirmed receipts of the signed-in customer's deals.
+/// Pending or cancelled receipts are not shown: only money the developer has confirmed counts for the customer.
+/// </summary>
+public sealed class CustomerPortalCollection(IDbSession db, ICurrentUser me, ISalesTransactionDirectory deals) : RepositoryBase(db)
+{
+    public async Task<IReadOnlyList<PortalInstallmentDto>> InstallmentsAsync(CancellationToken ct = default)
+    {
+        var ids = await deals.CustomerTransactionIdsAsync(PortalAccess.Customer(me), ct);
+        if (ids.Count == 0) return [];
+        var rows = (await QueryAsync<PortalInstallmentDto>("""
+            SELECT i.Id, i.TransactionId, CAST(NULL AS nvarchar(50)) AS TransactionNo, s.ScheduleKind, i.SeqNo, i.InstallmentName, i.Component, i.DueDate,
+                   i.AmountDue, i.AmountPaid, i.AmountWaived, i.AmountDue - i.AmountPaid - i.AmountWaived AS Outstanding, i.Status
+            FROM col.Installment i JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
+            WHERE i.TransactionId IN @ids AND s.IsCurrent = 1 AND s.IsDeleted = 0 AND i.IsDeleted = 0 AND i.Status <> 'CANCELLED'
+            ORDER BY i.TransactionId DESC, i.SeqNo;
+            """, new { ids })).ToList();
+        var nos = await deals.NumbersAsync(rows.Select(r => r.TransactionId).Distinct().ToList(), ct);
+        return rows.Select(r => r with { TransactionNo = nos.GetValueOrDefault(r.TransactionId) }).ToList();
+    }
+
+    public async Task<IReadOnlyList<PortalReceiptDto>> ReceiptsAsync(CancellationToken ct = default)
+    {
+        var customerId = PortalAccess.Customer(me);
+        var ids = (await deals.CustomerTransactionIdsAsync(customerId, ct)).DefaultIfEmpty(-1).ToArray();
+        var rows = (await QueryAsync<PortalReceiptDto>("""
+            SELECT r.Id, r.ReceiptNo, r.TransactionId, CAST(NULL AS nvarchar(50)) AS TransactionNo, r.ReceiptChannel, r.ReceivedDate, r.Amount
+            FROM pay.ReceiptVoucher r
+            WHERE r.Status = 'CONFIRMED' AND r.IsDeleted = 0 AND (r.TransactionId IN @ids OR (r.TransactionId IS NULL AND r.PayerCustomerId = @customerId))
+            ORDER BY r.ReceivedDate DESC, r.Id DESC;
+            """, new { ids, customerId })).ToList();
+        var nos = await deals.NumbersAsync(rows.Where(r => r.TransactionId is not null).Select(r => r.TransactionId!.Value).Distinct().ToList(), ct);
+        return rows.Select(r => r with { TransactionNo = r.TransactionId is { } t ? nos.GetValueOrDefault(t) : null }).ToList();
+    }
+}

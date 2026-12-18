@@ -53,7 +53,10 @@ internal sealed class RequestContextMiddleware(RequestDelegate next)
 
         var isRead = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);
         var header = http.Request.Headers[LegalEntityContext.HeaderName].ToString();
-        var leCtx = LegalEntityContext.Resolve(header, isRead, memberships, () =>
+        // Portal users (ADR-043) see every legal entity they are linked to: their queries are already narrowed to their own customer / partner.
+        var portal = principal.UserType is "CUSTOMER" or "AGENCY";
+        var leCtx = portal && string.IsNullOrWhiteSpace(header) ? memberships.Select(m => m.LegalEntityId).Order().ToList()
+            : LegalEntityContext.Resolve(header, isRead, memberships, () =>
         {
             var probe = new CurrentUser();
             probe.Set(Snapshot(principal, []));
@@ -66,7 +69,7 @@ internal sealed class RequestContextMiddleware(RequestDelegate next)
     }
 
     private static CurrentUser.Snapshot Snapshot(SessionPrincipal p, IReadOnlyList<long> les) =>
-        new(p.TenantId, p.UserId, p.SessionId, p.UserType, p.IsTenantAdmin, p.StepUpUntil, les);
+        new(p.TenantId, p.UserId, p.SessionId, p.UserType, p.IsTenantAdmin, p.StepUpUntil, les, p.CustomerId, p.PartnerId);
 
     private static async Task<SessionPrincipal?> ValidateAsync(HttpContext http, AuthService auth)
     {

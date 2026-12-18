@@ -98,6 +98,10 @@ public interface ISalesTransactionDirectory
 {
     Task<SalesTransactionInfo?> GetAsync(long transactionId, CancellationToken ct = default);
     Task<IReadOnlyDictionary<long, string>> NumbersAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default);
+
+    /// <summary>Transactions the customer is a current party of (any role), for the customer portal (ADR-043). No permission check: the
+    /// caller passes the portal user's own customer id.</summary>
+    Task<IReadOnlyList<long>> CustomerTransactionIdsAsync(long customerId, CancellationToken ct = default);
 }
 
 /// <summary>Result of applying collected money to a deposit.</summary>

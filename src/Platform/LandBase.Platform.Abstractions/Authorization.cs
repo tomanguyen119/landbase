@@ -43,6 +43,10 @@ public interface ICurrentUser
     DateTime? StepUpUntil { get; }
     /// <summary>Legal entities of the working context (LE_ctx, 05 §2).</summary>
     IReadOnlyList<long> LegalEntityIds { get; }
+    /// <summary>crm.Customer behind a CUSTOMER portal user (null otherwise).</summary>
+    long? CustomerId { get; }
+    /// <summary>Partner (agency/vendor) behind an AGENCY or VENDOR portal user (null otherwise).</summary>
+    long? PartnerId { get; }
 }
 
 public sealed class CurrentUser : ICurrentUser
@@ -50,7 +54,7 @@ public sealed class CurrentUser : ICurrentUser
     private Snapshot? _s;
 
     public sealed record Snapshot(long TenantId, long UserId, long SessionId, string UserType, bool IsTenantAdmin, DateTime? StepUpUntil,
-        IReadOnlyList<long> LegalEntityIds);
+        IReadOnlyList<long> LegalEntityIds, long? CustomerId = null, long? PartnerId = null);
 
     public bool IsAuthenticated => _s is not null;
     public long TenantId => Value.TenantId;
@@ -60,6 +64,8 @@ public sealed class CurrentUser : ICurrentUser
     public bool IsTenantAdmin => Value.IsTenantAdmin;
     public DateTime? StepUpUntil => Value.StepUpUntil;
     public IReadOnlyList<long> LegalEntityIds => Value.LegalEntityIds;
+    public long? CustomerId => Value.CustomerId;
+    public long? PartnerId => Value.PartnerId;
 
     private Snapshot Value => _s ?? throw new LandBase.SharedKernel.UnauthorizedException();
 
@@ -68,6 +74,19 @@ public sealed class CurrentUser : ICurrentUser
         if (_s is not null) throw new InvalidOperationException("The current user of a request is set once.");
         _s = snapshot;
     }
+}
+
+/// <summary>
+/// External portals (ADR-043). A portal user holds no permissions: every portal query is filtered by the customer or partner on the user's
+/// own record, never by an id from the request. The UserType gate of the API already keeps other user types off the portal routes.
+/// </summary>
+public static class PortalAccess
+{
+    public static long Customer(ICurrentUser me) => me.UserType == "CUSTOMER" && me.CustomerId is { } id ? id
+        : throw new LandBase.SharedKernel.AccessDeniedException("PORTAL_CUSTOMER_ONLY", "Chỉ dành cho tài khoản khách hàng.");
+
+    public static long Agency(ICurrentUser me) => me.UserType == "AGENCY" && me.PartnerId is { } id ? id
+        : throw new LandBase.SharedKernel.AccessDeniedException("PORTAL_AGENCY_ONLY", "Chỉ dành cho tài khoản đại lý.");
 }
 
 public static class PlatformPermissions

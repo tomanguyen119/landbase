@@ -33,7 +33,7 @@ public sealed record TicketDto(long Id, string TicketNo, long LegalEntityId, lon
 /// with the customer's confirmation recorded by a person (channel, optional rating) – never automatically; a resolved ticket may be reopened.
 /// A complaint about a unit keeps the unit's open-complaint counter up to date.
 /// </summary>
-public sealed class TicketService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
+public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
     IPropertySalesDirectory properties, IPropertyCounters counters, ICustomerDirectory customers, IUserDirectory users, IBusinessRules rules,
     IAuditLog audit, IClock clock) : RepositoryBase(db)
 {
@@ -80,6 +80,13 @@ public sealed class TicketService(IDbSession db, ICurrentUser me, IPermissionChe
         var description = Input.Text(r.Description, "description", 4000);
         if (r.AssignedUserId is { } assignee) await RequireAssigneeAsync(assignee, ct);
 
+        var id = await InsertAsync(le, projectId, r.PropertyId, customerId, category, priority, channel, subject, description, r.AssignedUserId, ct);
+        return await GetAsync(id, ct);
+    }
+
+    private async Task<long> InsertAsync(long le, long? projectId, long? propertyId, long customerId, string category, string priority, string channel,
+        string subject, string description, long? assignedUserId, CancellationToken ct)
+    {
         var now = clock.UtcNow;
         DateTime? responseDue = null, resolutionDue = null;
         var sla = await rules.ResolveAsync(CustomerServiceRules.TicketSla, new RuleScope(le, projectId), clock.BusinessToday, ct);
@@ -95,29 +102,28 @@ public sealed class TicketService(IDbSession db, ICurrentUser me, IPermissionChe
             }
         }
 
-        var id = await Db.InTransactionAsync(async () =>
+        return await Db.InTransactionAsync(async () =>
         {
             var no = $"YC{await ScalarAsync<long>("SELECT NEXT VALUE FOR cs.TicketNo;"):00000000}";
-            var status = r.AssignedUserId is null ? "NEW" : "ASSIGNED";
+            var status = assignedUserId is null ? "NEW" : "ASSIGNED";
             var newId = await ScalarAsync<long>("""
                 INSERT INTO cs.Ticket (TenantId, LegalEntityId, TicketNo, CustomerId, ProjectId, PropertyId, Category, Priority, Channel, Subject, Description,
                     AssignedUserId, AssignedAt, FirstResponseDueAt, ResolutionDueAt, Status, CreatedBy)
                 OUTPUT INSERTED.Id
-                VALUES (@TenantId, @le, @no, @customerId, @projectId, @PropertyId, @category, @priority, @channel, @subject, @description,
-                    @AssignedUserId, CASE WHEN @AssignedUserId IS NULL THEN NULL ELSE @now END, @responseDue, @resolutionDue, @status, @UserId);
-                """, new { me.TenantId, le, no, customerId, projectId, r.PropertyId, category, priority, channel, subject, description, r.AssignedUserId, now,
+                VALUES (@TenantId, @le, @no, @customerId, @projectId, @propertyId, @category, @priority, @channel, @subject, @description,
+                    @assignedUserId, CASE WHEN @assignedUserId IS NULL THEN NULL ELSE @now END, @responseDue, @resolutionDue, @status, @UserId);
+                """, new { me.TenantId, le, no, customerId, projectId, propertyId, category, priority, channel, subject, description, assignedUserId, now,
                     responseDue, resolutionDue, status, me.UserId });
             await LogAsync(newId, "CREATE", null, "NEW", true, null, null);
-            if (r.AssignedUserId is not null) await LogAsync(newId, "ASSIGN", "NEW", "ASSIGNED", true, null, r.AssignedUserId);
-            if (category == "COMPLAINT" && r.PropertyId is { } unit) await counters.AdjustOpenComplaintsAsync(unit, 1, ct);
+            if (assignedUserId is not null) await LogAsync(newId, "ASSIGN", "NEW", "ASSIGNED", true, null, assignedUserId);
+            if (category == "COMPLAINT" && propertyId is { } unit) await counters.AdjustOpenComplaintsAsync(unit, 1, ct);
             if (sla is not null)
                 await rules.RecordEvaluationAsync(sla, Entity, newId, JsonSerializer.Serialize(new { priority }),
                     JsonSerializer.Serialize(new { firstResponseDueAt = responseDue, resolutionDueAt = resolutionDue }), ct);
-            await audit.WriteAsync("CREATE", Entity, newId, after: new { no, customerId, projectId, r.PropertyId, category, priority, channel, subject },
+            await audit.WriteAsync("CREATE", Entity, newId, after: new { no, customerId, projectId, propertyId, category, priority, channel, subject },
                 legalEntityId: le, ct: ct);
             return newId;
         }, ct: ct);
-        return await GetAsync(id, ct);
     }
 
     /// <summary>Assigns or reassigns a ticket that is still open; NEW → ASSIGNED.</summary>

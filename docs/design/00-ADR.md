@@ -780,3 +780,20 @@ Công cụ AI `bud.budget_comparison` trả cả danh sách theo mã.
   do kế toán khai báo), ngày cuối tháng, có dự án của tài sản.
 - Web: trang Khấu hao (tính / tính lại / xác nhận / hủy, chi tiết dòng), khai báo khấu hao và giá trị còn lại trên chi tiết tài sản.
 **Hệ quả.** 2 bảng mới + 3 cột; đảo ngược được.
+
+## ADR-043 – Cổng khách hàng riêng, lát 1 (Phase 3 sprint 36)
+**Quyết định của doanh nghiệp (18/12/2026).** Có cổng khách hàng và cổng đại lý riêng.
+**Quyết định kỹ thuật.**
+- Tài khoản cổng là `core.AppUser` với `UserType = CUSTOMER` (gắn `CustomerId`) – đã có trong mô hình, **không thêm bảng**. Nhân viên có `core.user.manage` (Critical,
+  step-up) tạo qua `POST /api/v1/core/portal-users`; khách hàng phải đã liên kết với từng pháp nhân được chọn (CRM, BQ-37); khách đổi mật khẩu ở lần đăng nhập đầu.
+  Cùng API tạo tài khoản `AGENCY` (gắn đối tác đại lý ACTIVE) cho sprint 37.
+- Phiên đăng nhập mang `CustomerId` / `PartnerId` từ bản ghi người dùng (`ICurrentUser`); cổng khách **không có quyền nào** – mọi truy vấn lọc theo khách hàng trên
+  tài khoản (`PortalAccess.Customer`), không nhận id khách từ request. Cổng `/api/v1/customer*` chỉ cho CUSTOMER (cổng UserType sẵn có), khách không vào được API nội bộ.
+  Người dùng cổng xem gộp mọi pháp nhân mình được liên kết (không cần chọn pháp nhân); RLS theo pháp nhân vẫn áp dụng.
+- Nội dung lát 1 (đọc là chính, truy vấn nằm trong module sở hữu dữ liệu):
+  giao dịch mình là bên hiện hành (vai trò, tỷ lệ sở hữu; không lộ nhân viên bán, kênh, đại lý); lịch thanh toán hiện hành (đã trả / còn phải trả);
+  **chỉ phiếu thu đã được xác nhận**; bàn giao (lịch hẹn chỉ hiện khi đã gửi thông báo; số lỗi đang xử lý; trạng thái do CĐT ghi – cổng không đánh dấu bàn giao);
+  yêu cầu hỗ trợ: tạo (kênh PORTAL, ưu tiên NORMAL, SLA theo quy tắc), xem trao đổi gửi khách (ghi chú nội bộ ẩn), nhắn thêm khi chưa đóng.
+  Cổng **không** đóng/giải quyết ticket, không ký, không thanh toán, không sửa thông tin cá nhân (BQ-155).
+- Web: khung `/portal` riêng (không menu nội bộ, không chọn pháp nhân, không trợ lý AI); đăng nhập chung, mỗi loại tài khoản về trang của mình.
+**Hệ quả.** Không đổi bảng; thêm 2 thuộc tính phiên; đảo ngược được (tắt route).

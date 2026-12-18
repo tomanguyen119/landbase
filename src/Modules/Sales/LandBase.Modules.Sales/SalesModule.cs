@@ -63,6 +63,7 @@ public static class SalesModule
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
     {
         services.AddScoped<TransactionService>();
+        services.AddScoped<CustomerPortalSales>();
         services.AddScoped<IAiTool, TransactionListTool>();
         services.AddScoped<QuotationService>();
         services.AddScoped<DepositService>();

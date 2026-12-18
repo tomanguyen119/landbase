@@ -13,7 +13,7 @@ public sealed record IssuedTokens(string AccessToken, DateTime AccessTokenExpire
 
 /// <summary>The validated identity behind an access token (read from the database on every request).</summary>
 public sealed record SessionPrincipal(long TenantId, long UserId, long SessionId, string UserType, bool IsTenantAdmin, bool MustChangePassword,
-    DateTime? StepUpUntil);
+    DateTime? StepUpUntil, long? CustomerId = null, long? PartnerId = null);
 
 /// <summary>
 /// Login, refresh-token rotation with reuse detection, logout, step-up and password change (05 §1 L1, 06 §3.1).
@@ -26,14 +26,14 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
     private const string InvalidCredentials = "Tên đăng nhập hoặc mật khẩu không đúng.";
 
     private sealed record UserRow(long Id, long TenantId, string UserName, string? PasswordHash, string UserType, bool IsTenantAdmin, bool IsLocked,
-        int FailedLoginCount, DateTime? LockoutEndAt, bool MustChangePassword, Guid SecurityStamp, string Status, bool IsDeleted);
+        int FailedLoginCount, DateTime? LockoutEndAt, bool MustChangePassword, Guid SecurityStamp, string Status, bool IsDeleted, long? CustomerId, long? PartnerId);
 
     private sealed record SessionRow(long Id, long UserId, byte[] RefreshTokenHash, byte[]? PreviousTokenHash, DateTime RefreshExpiresAt, string Status,
         Guid SecurityStamp, DateTime? StepUpUntil);
 
     private const string UserColumns = """
         u.Id, u.TenantId, u.UserName, u.PasswordHash, u.UserType, u.IsTenantAdmin, u.IsLocked, u.FailedLoginCount, u.LockoutEndAt,
-        u.MustChangePassword, u.SecurityStamp, u.Status, u.IsDeleted
+        u.MustChangePassword, u.SecurityStamp, u.Status, u.IsDeleted, u.CustomerId, u.PartnerId
         """;
 
     public async Task<IssuedTokens> LoginAsync(LoginRequest req, CancellationToken ct = default)
@@ -159,7 +159,7 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         if (row is not { } s || s.UserId != userId || s.Status != "ACTIVE" || s.RefreshExpiresAt <= now || s.SessionStamp != stamp) return null;
         var u = await lookup.Connection.QueryFirstOrDefaultAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @userId", new { userId });
         if (u is null || u.TenantId != tenantId || u.SecurityStamp != stamp || !UsableUser(u, now)) return null;
-        return new SessionPrincipal(u.TenantId, u.Id, sessionId, u.UserType, u.IsTenantAdmin, u.MustChangePassword, s.StepUpUntil);
+        return new SessionPrincipal(u.TenantId, u.Id, sessionId, u.UserType, u.IsTenantAdmin, u.MustChangePassword, s.StepUpUntil, u.CustomerId, u.PartnerId);
     }
 
     /// <summary>Re-authentication for sensitive permissions (05 §5.3). Wrong passwords count towards the lockout.</summary>

@@ -8,7 +8,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { RequireAuth } from './RequireAuth';
 import { RouteError } from './RouteError';
 
-/** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. Agency and customer shells come with their modules. */
+/** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. The customer portal (/portal) has its own shell (ADR-043). */
 // Cross-module panels are plugged in here, never imported by the modules themselves (08 §8.1).
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/collection/pages/PaymentScheduleCard')).PaymentScheduleCard })));
@@ -19,6 +19,21 @@ export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app" replace /> },
   { path: '/auth/login', element: <LoginPage /> },
   { path: '/auth/change-password', element: <ChangePasswordPage /> },
+  {
+    path: '/portal',
+    element: <RequireAuth userType="CUSTOMER" />,
+    errorElement: <RouteError />,
+    children: [
+      {
+        lazy: async () => ({ Component: (await import('../shells/customer/CustomerShell')).CustomerShell }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('../modules/customer-portal/pages/PortalHomePage')).PortalHomePage }) },
+          { path: 'tickets', lazy: async () => ({ Component: (await import('../modules/customer-portal/pages/PortalTicketsPage')).PortalTicketsPage }) },
+          { path: 'tickets/:id', lazy: async () => ({ Component: (await import('../modules/customer-portal/pages/PortalTicketPage')).PortalTicketPage }) },
+        ],
+      },
+    ],
+  },
   {
     path: '/app',
     element: <RequireAuth />,

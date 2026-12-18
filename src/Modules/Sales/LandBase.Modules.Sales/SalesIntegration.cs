@@ -9,6 +9,12 @@ namespace LandBase.Modules.Sales;
 /// <summary>Read side of transactions for other modules (M12).</summary>
 public sealed class SalesTransactionDirectory(IDbSession db) : RepositoryBase(db), ISalesTransactionDirectory
 {
+    public async Task<IReadOnlyList<long>> CustomerTransactionIdsAsync(long customerId, CancellationToken ct = default) =>
+        (await QueryAsync<long>("""
+            SELECT DISTINCT t.Id FROM sal.[Transaction] t JOIN sal.TransactionParty x ON x.TransactionId = t.Id
+            WHERE x.CustomerId = @customerId AND x.ValidTo IS NULL AND t.IsDeleted = 0;
+            """, new { customerId })).ToList();
+
     public Task<SalesTransactionInfo?> GetAsync(long transactionId, CancellationToken ct = default) =>
         FirstAsync<SalesTransactionInfo>("""
             SELECT Id, TransactionNo, LegalEntityId, ProjectId, PropertyId, PrimaryCustomerId, SalesUserId, Status, IsActive

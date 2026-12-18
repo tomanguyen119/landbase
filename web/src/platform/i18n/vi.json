@@ -2196,5 +2196,38 @@
       "APPROVED": "Đã duyệt",
       "CANCELLED": "Đã hủy"
     }
+  },
+  "portal": {
+    "title": "Cổng khách hàng",
+    "home": "Tài sản của tôi",
+    "deals": "Căn hộ / giao dịch",
+    "noDeals": "Chưa có giao dịch nào gắn với tài khoản của bạn.",
+    "unit": "Căn",
+    "dealNo": "Số giao dịch",
+    "role": "Vai trò",
+    "owed": "Còn phải thanh toán",
+    "roleValue": {
+      "BUYER": "Người mua",
+      "CO_BUYER": "Đồng sở hữu",
+      "REPRESENTATIVE": "Người đại diện",
+      "AUTHORIZED_PERSON": "Người được ủy quyền",
+      "GUARANTOR": "Người bảo lãnh"
+    },
+    "schedule": "Lịch thanh toán",
+    "receipts": "Khoản đã thanh toán",
+    "receiptsHint": "Chỉ hiển thị các khoản chủ đầu tư đã xác nhận nhận tiền.",
+    "noReceipts": "Chưa có khoản thanh toán nào được xác nhận.",
+    "handovers": "Bàn giao",
+    "noHandovers": "Chưa có lịch bàn giao.",
+    "appointment": "Lịch hẹn",
+    "handedOverAt": "Đã bàn giao lúc",
+    "openDefects": "Còn {{count}} lỗi đang được xử lý",
+    "tickets": "Yêu cầu hỗ trợ",
+    "noTickets": "Bạn chưa gửi yêu cầu nào.",
+    "newTicket": "Gửi yêu cầu mới",
+    "send": "Gửi yêu cầu",
+    "reply": "Gửi tin nhắn",
+    "you": "Bạn",
+    "staff": "Chủ đầu tư"
   }
 }

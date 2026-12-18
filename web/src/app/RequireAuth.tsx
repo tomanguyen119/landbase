@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { Loading } from '../design-system';
 import { sessionHint, useAuthStore } from '../platform/auth/authStore';
+import { homeOf } from '../platform/auth/home';
 import { loadMe } from '../platform/auth/session';
 import { refreshAccessToken } from '../platform/http/client';
 
 /**
  * Guard for /app (UX only – the server authenticates every request). On a fresh page load the in-memory token is gone, so it tries the
- * refresh cookie once; a user who must change the password is sent to /auth/change-password; only INTERNAL users enter this shell.
+ * refresh cookie once; a user who must change the password is sent to /auth/change-password; only users of the shell's type enter it (others go to their own home).
  */
-export function RequireAuth() {
+export function RequireAuth({ userType = 'INTERNAL' }: { userType?: 'INTERNAL' | 'CUSTOMER' }) {
   const token = useAuthStore((s) => s.accessToken);
   const me = useAuthStore((s) => s.me);
   const mustChange = useAuthStore((s) => s.mustChangePassword);
@@ -37,6 +38,6 @@ export function RequireAuth() {
   if (state === 'checking') return <Loading />;
   if (!useAuthStore.getState().accessToken) return <Navigate to={`/auth/login?next=${encodeURIComponent(loc.pathname)}`} replace />;
   if (mustChange) return <Navigate to="/auth/change-password" replace />;
-  if (me && me.userType !== 'INTERNAL') return <Navigate to="/auth/login" replace />;
+  if (me && me.userType !== userType) return <Navigate to={homeOf(me.userType)} replace />;
   return <Outlet />;
 }

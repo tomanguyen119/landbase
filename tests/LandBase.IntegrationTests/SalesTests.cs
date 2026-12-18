@@ -675,6 +675,39 @@ public sealed partial class SalesTests(SqlFixture db)
             Assert.Contains("overdue=1", await worker.GetRequiredService<ScheduledJobRunner>().RunNowAsync(InstallmentStatusJob.JobId));
         Assert.Equal("OVERDUE", (await Schedule(sales2, tx2)).GetProperty("installments")[0].GetProperty("status").GetString());
 
+        // ------------------------------------------------------------------ customer portal (ADR-043): own deals, schedule, confirmed money, tickets
+        Assert.Equal("USER_TYPE_FORBIDDEN", (await sales.Get("/api/v1/customer/me/transactions")).ErrorCode);   // staff are not customers
+        var portalUser = new { userType = "CUSTOMER", customerId = custA, userName = "khach.a", email = "khach.a@example.test", fullName = "Khách A",
+            initialPassword = TenantScenario.Password, legalEntityIds = new[] { t.LegalEntityId } };
+        Assert.Equal("FORBIDDEN", (await sales.Post("/api/v1/core/portal-users", portalUser)).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await t.Admin.Post("/api/v1/core/portal-users", portalUser with { userType = "VENDOR" })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await t.Admin.Post("/api/v1/core/portal-users", portalUser with { legalEntityIds = new[] { 999_999L } })).ErrorCode);
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/core/portal-users", portalUser), Created);
+        var khach = await t.SignInAsync(Api, "khach.a");
+        var myDeals = (await TenantScenario.Ok(khach.Get("/api/v1/customer/me/transactions"), Ok)).Data;
+        Assert.Equal(tx1, Assert.Single(myDeals.EnumerateArray()).GetProperty("id").GetInt64());   // not custB's deal
+        Assert.Equal("BUYER", myDeals[0].GetProperty("partyRole").GetString());
+        Assert.False(string.IsNullOrEmpty(myDeals[0].GetProperty("propertyCode").GetString()));
+        var myInst = Assert.Single((await TenantScenario.Ok(khach.Get("/api/v1/customer/me/installments"), Ok)).Data.EnumerateArray());
+        Assert.Equal("PAID", myInst.GetProperty("status").GetString());
+        Assert.Equal(0m, myInst.GetProperty("outstanding").GetDecimal());
+        var myReceipts = (await TenantScenario.Ok(khach.Get("/api/v1/customer/me/receipts"), Ok)).Data;
+        Assert.Equal([r1.Id, r2.Id], myReceipts.EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).Order());   // cancelled one not shown
+        Assert.Empty((await TenantScenario.Ok(khach.Get("/api/v1/customer/me/handovers"), Ok)).Data.EnumerateArray());
+        Assert.Equal("USER_TYPE_FORBIDDEN", (await khach.Get($"/api/v1/sal/transactions/{tx1}")).ErrorCode);   // no internal routes
+        Assert.Equal("VALIDATION_ERROR", (await khach.Post("/api/v1/customer/me/tickets", new { category = "PAYMENT", subject = "", description = "x" })).ErrorCode);
+        var ticket = await TenantScenario.Ok(khach.Post("/api/v1/customer/me/tickets", new { category = "PAYMENT", subject = "Xin hóa đơn đợt cọc",
+            description = "Vui lòng gửi hóa đơn cho khoản đặt cọc." }), Created);
+        Assert.Equal("NEW", Status(ticket));
+        var commented = await TenantScenario.Ok(khach.Post($"/api/v1/customer/me/tickets/{ticket.Id}/comments", new { content = "Gửi qua email giúp tôi." }), Ok);
+        var acts = commented.Data.GetProperty("activities").EnumerateArray().ToList();
+        Assert.Equal(["CREATE", "COMMENT"], acts.Select(a => a.GetProperty("actionType").GetString()));
+        Assert.True(acts[1].GetProperty("byCustomer").GetBoolean());
+        Assert.Single((await TenantScenario.Ok(khach.Get("/api/v1/customer/me/tickets"), Ok)).Data.EnumerateArray());
+        var ticketRow = await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.QuerySingleAsync<(string Channel, long CustomerId)>(
+            "SELECT Channel, CustomerId FROM cs.Ticket WHERE Id = @Id", new { ticket.Id }));
+        Assert.Equal(("PORTAL", custA), ticketRow);
+
         // ------------------------------------------------------------------ guards below the application
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
