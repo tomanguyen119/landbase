@@ -323,7 +323,9 @@
     "IDEMPOTENCY_KEY_REQUIRED": "Thiếu khóa chống gửi trùng cho thao tác tạo chứng từ. Hãy tải lại trang rồi thử lại.",
     "CRM_MERGE_NOT_ALLOWED": "Hồ sơ bị gộp đã có chứng từ, giấy tờ hoặc tài khoản cổng (hoặc thuộc pháp nhân bạn không quản lý) – không gộp được. Hãy giữ hồ sơ đó, hoặc đánh dấu \"Không trùng\".",
     "AUTOMATION_DISABLED": "Hãy bật tự động hoá này trước khi chạy.",
-    "AUTOMATION_NOT_AVAILABLE": "Máy chủ chưa cài phân hệ xử lý tự động hoá này."
+    "AUTOMATION_NOT_AVAILABLE": "Máy chủ chưa cài phân hệ xử lý tự động hoá này.",
+    "ROLE_CRITICAL_ADD_WITH_HOLDERS": "Vai trò đang được gán: không thêm quyền trọng yếu (sẽ bỏ qua bước duyệt hai người). Hãy tạo vai trò mới và gán lại.",
+    "ROLE_SYSTEM_READONLY": "Không sửa vai trò hệ thống."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2469,7 +2471,11 @@
     "version": "Phiên bản",
     "result": "Kết quả",
     "context": "Ngữ cảnh",
-    "requiresMfa": "Bắt buộc 2FA"
+    "requiresMfa": "Bắt buộc 2FA",
+    "edit": "Sửa",
+    "description": "Mô tả",
+    "editRole": "Sửa vai trò",
+    "editRoleHint": "Mã vai trò không đổi. Bỏ quyền có hiệu lực ngay với người đang giữ vai trò; không thêm được quyền trọng yếu (★) khi vai trò đang được gán – hãy tạo vai trò mới."
   },
   "vendorPortal": {
     "title": "Cổng nhà cung cấp",

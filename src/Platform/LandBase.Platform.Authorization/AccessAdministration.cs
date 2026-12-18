@@ -9,6 +9,7 @@ public sealed record LegalEntityDto(long Id, string LegalEntityCode, string Lega
     bool IsDeveloper, string Status);
 /// <summary>A legal entity the signed-in user belongs to (06 §3.2 GET /core/me/legal-entities – the context switcher).</summary>
 public sealed record MyLegalEntityDto(long Id, string LegalEntityCode, string LegalName, string? ShortName, bool IsDefault);
+public sealed record UpdateRoleRequest(string Name, string? Description, IReadOnlyList<string> Permissions);
 public sealed record CreateRoleRequest(string Code, string Name, string? Description, IReadOnlyList<string> Permissions);
 public sealed record RoleDto(long Id, string RoleCode, string RoleName, string? Description, IReadOnlyList<string> Permissions, bool RequiresMfa = false);
 public sealed record PermissionDto(string PermissionCode, string ModuleCode, string Risk, bool RequiresStepUp, string AllowedUserTypes, bool HumanOnly,
@@ -135,6 +136,70 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
             await audit.WriteAsync("CREATE", "core.Role", id, null, new { req.Code, req.Name, Permissions = codes }, null, ct);
             return id;
         }, ct: ct);
+    }
+
+    /// <summary>
+    /// ADR-067: rename a role and change its permissions. The code is fixed. Built-in (system) roles are not edited.
+    /// A critical permission is never added to a role that people already hold (or are waiting to be granted): that would grant it
+    /// without the second administrator's approval (05 §8, SoD #15) – create a new role and assign it instead. Removing permissions
+    /// takes effect on the holders' next request (grants are read per request).
+    /// </summary>
+    public async Task UpdateRoleAsync(long id, UpdateRoleRequest req, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.RoleManage);
+        Require(req.Name, "name", 200);
+        if (req.Description is { Length: > 500 }) throw ValidationException.For("description", "Mô tả tối đa 500 ký tự.");
+        var codes = ValidatePermissions(req.Permissions);
+        var critical = registry.Permissions.Where(p => p.Risk == PermissionRisk.Critical).Select(p => p.Code).ToHashSet(StringComparer.Ordinal);
+        await Db.InTransactionAsync(async () =>
+        {
+            var role = await FirstAsync<(string RoleCode, string RoleName, string? Description, bool IsSystem)?>(
+                "SELECT RoleCode, RoleName, Description, IsSystem FROM core.Role WITH (UPDLOCK) WHERE Id = @id AND IsDeleted = 0", new { id })
+                ?? throw new NotFoundException("Vai trò", id);
+            if (role.IsSystem) throw new BusinessRuleException("ROLE_SYSTEM_READONLY", "Không sửa vai trò hệ thống.");
+            var before = (await QueryAsync<string>("""
+                SELECT p.PermissionCode FROM core.RolePermission rp JOIN core.Permission p ON p.Id = rp.PermissionId WHERE rp.RoleId = @id;
+                """, new { id })).ToHashSet(StringComparer.Ordinal);
+            var added = codes.Where(c => !before.Contains(c)).ToList();
+            var removed = before.Where(c => !codes.Contains(c)).ToList();
+            var addedCritical = added.Where(critical.Contains).ToList();
+            if (addedCritical.Count > 0 && await ScalarAsync<int>("""
+                    SELECT COUNT(*) FROM core.RoleAssignment WHERE RoleId = @id AND IsDeleted = 0 AND Status IN ('ACTIVE','PENDING_APPROVAL');
+                    """, new { id }) > 0)
+                throw new BusinessRuleException("ROLE_CRITICAL_ADD_WITH_HOLDERS",
+                    "Vai trò đang được gán: không thêm quyền trọng yếu vào đây (sẽ bỏ qua bước duyệt hai người). Hãy tạo vai trò mới và gán lại.");
+            await ExecAsync("UPDATE core.Role SET RoleName = @Name, Description = @Description, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @id;",
+                new { id, req.Name, req.Description, me.UserId });
+            if (removed.Count > 0)
+                await ExecAsync("""
+                    DELETE rp FROM core.RolePermission rp JOIN core.Permission p ON p.Id = rp.PermissionId
+                    WHERE rp.RoleId = @id AND p.PermissionCode IN @removed;
+                    """, new { id, removed });
+            if (added.Count > 0)
+            {
+                var inserted = await ExecAsync("""
+                    INSERT core.RolePermission (TenantId, RoleId, PermissionId, CreatedBy)
+                    SELECT @TenantId, @id, p.Id, @UserId FROM core.Permission p WHERE p.PermissionCode IN @added;
+                    """, new { me.TenantId, id, added, me.UserId });
+                if (inserted != added.Count) throw new InvalidOperationException("Permission catalogue is not synchronised with the database.");
+            }
+            await audit.WriteAsync("UPDATE", "core.Role", id, new { role.RoleName, role.Description, Permissions = before.Order(StringComparer.Ordinal) },
+                new { req.Name, req.Description, Added = added, Removed = removed }, null, ct);
+        }, ct: ct);
+    }
+
+    private List<string> ValidatePermissions(IReadOnlyList<string>? requested)
+    {
+        var catalogue = registry.Permissions.ToDictionary(p => p.Code, StringComparer.Ordinal);
+        var codes = (requested ?? []).Distinct(StringComparer.Ordinal).ToList();
+        if (codes.Count == 0) throw ValidationException.For("permissions", "Vai trò phải có ít nhất một quyền.");
+        foreach (var c in codes)
+        {
+            if (!catalogue.TryGetValue(c, out var p)) throw ValidationException.For("permissions", $"Quyền '{c}' không tồn tại.");
+            if (!p.AllowedUserTypes.Split(',').Contains("INTERNAL"))
+                throw ValidationException.For("permissions", $"Quyền '{c}' không dành cho người dùng nội bộ (05 §6.1).");
+        }
+        return codes;
     }
 
     public async Task<IReadOnlyList<RoleAssignmentDto>> ListAssignmentsAsync(long userId)

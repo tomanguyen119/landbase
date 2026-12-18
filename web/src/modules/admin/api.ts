@@ -63,6 +63,8 @@ export const useResetMfa = () => useAdminMutation((id: number) => http.post(`/co
 export const useLockUser = () => useAdminMutation((v: { id: number; locked: boolean }) => http.post(`/core/users/${v.id}/lock`, { locked: v.locked }));
 export const useCreateRole = () => useAdminMutation((v: { code: string; name: string; description?: string; permissions: string[] }) =>
   http.post<{ id: number }>('/core/roles', v));
+export const useUpdateRole = () => useAdminMutation((v: { id: number; name: string; description?: string; permissions: string[] }) =>
+  http.put<{ id: number }>(`/core/roles/${v.id}`, { name: v.name, description: v.description, permissions: v.permissions }));
 export const useRoleMfa = () => useAdminMutation((v: { id: number; requiresMfa: boolean }) =>
   http.put<{ id: number }>(`/core/roles/${v.id}/mfa-requirement`, { requiresMfa: v.requiresMfa }));
 export const useAssignRole = () => useAdminMutation((v: { userId: number; roleId: number; scope: Scope; validFrom?: string }) =>

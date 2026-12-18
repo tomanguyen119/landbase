@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
-import { groupPermissions, useCreateRole, usePermissions, useRoleMfa, useRoles } from '../api';
+import { groupPermissions, useCreateRole, usePermissions, useRoleMfa, useRoles, useUpdateRole } from '../api';
 import { th } from './shared';
 
 /** Roles = named sets of permissions (05 §3). Critical permissions are marked; assigning them needs a second administrator. */
@@ -14,17 +14,20 @@ export function RolesPage() {
   const can = useCan('core.role.manage');
   const create = useCreateRole();
   const mfa = useRoleMfa();
+  const update = useUpdateRole();
   const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const save = editId == null ? create : update;
   const [f, setF] = useState({ code: '', name: '', description: '', permissions: [] as string[] });
   const toggle = (p: string, on: boolean) => setF({ ...f, permissions: on ? [...f.permissions, p] : f.permissions.filter((x) => x !== p) });
   return (
     <>
-      <PageHeader title={t('admin.rolesTitle')} actions={can && <Button variant="primary" onClick={() => { create.reset(); setOpen(true); }}>{t('admin.create')}</Button>} />
+      <PageHeader title={t('admin.rolesTitle')} actions={can && <Button variant="primary" onClick={() => { create.reset(); setEditId(null); setF({ code: '', name: '', description: '', permissions: [] }); setOpen(true); }}>{t('admin.create')}</Button>} />
       {mfa.isError && <div className="mb-3"><ErrorState error={mfa.error} /></div>}
       <Card>
         {roles.isPending ? <Loading /> : roles.isError ? <ErrorState error={roles.error} onRetry={() => void roles.refetch()} /> : (
           <table className="w-full text-sm">
-            <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.name')}</th><th>{t('admin.permissions')}</th><th>{t('admin.requiresMfa')}</th></tr></thead>
+            <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.name')}</th><th>{t('admin.permissions')}</th><th>{t('admin.requiresMfa')}</th><th /></tr></thead>
             <tbody>{roles.data.map((r) => (
               <tr key={r.id} className="border-t border-line align-top">
                 <td className="whitespace-nowrap font-mono">{r.roleCode}</td><td className="min-w-40">{r.roleName}</td>
@@ -37,17 +40,23 @@ export function RolesPage() {
                   <input type="checkbox" aria-label={`${t('admin.requiresMfa')} ${r.roleCode}`} checked={r.requiresMfa} disabled={!can || mfa.isPending}
                     onChange={(e) => mfa.mutate({ id: r.id, requiresMfa: e.target.checked })} />
                 </td>
+                <td>{can && <Button onClick={() => { update.reset(); setEditId(r.id);
+                  setF({ code: r.roleCode, name: r.roleName, description: r.description ?? '', permissions: r.permissions }); setOpen(true); }}>{t('admin.edit')}</Button>}</td>
               </tr>))}</tbody>
           </table>
         )}
       </Card>
-      <Dialog open={open} title={t('admin.newRole')} onClose={() => setOpen(false)}>
+      <Dialog open={open} title={editId == null ? t('admin.newRole') : t('admin.editRole')} onClose={() => setOpen(false)}>
         <form className="grid gap-2" onSubmit={(e) => {
           e.preventDefault();
-          create.mutate({ ...f, description: f.description || undefined }, { onSuccess: () => { setOpen(false); setF({ code: '', name: '', description: '', permissions: [] }); } });
+          const done = { onSuccess: () => { setOpen(false); setF({ code: '', name: '', description: '', permissions: [] }); } };
+          if (editId == null) create.mutate({ ...f, description: f.description || undefined }, done);
+          else update.mutate({ id: editId, name: f.name, description: f.description || undefined, permissions: f.permissions }, done);
         }}>
-          <Field label={t('admin.code')} required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
+          <Field label={t('admin.code')} required disabled={editId != null} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
           <Field label={t('admin.name')} required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <Field label={t('admin.description')} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+          {editId != null && <p className="text-xs text-ink-muted">{t('admin.editRoleHint')}</p>}
           <div className="max-h-72 overflow-y-auto rounded border border-line p-2 text-xs">
             {perms.isPending ? <Loading /> : groupPermissions(perms.data ?? []).map(([m, list]) => (
               <fieldset key={m} className="mb-2"><legend className="font-semibold">{m}</legend>
@@ -60,8 +69,8 @@ export function RolesPage() {
               </fieldset>
             ))}
           </div>
-          {create.isError && <ErrorState error={create.error} />}
-          <Button variant="primary" type="submit" loading={create.isPending}>{t('admin.save')}</Button>
+          {save.isError && <ErrorState error={save.error} />}
+          <Button variant="primary" type="submit" loading={save.isPending}>{t('admin.save')}</Button>
         </form>
       </Dialog>
     </>

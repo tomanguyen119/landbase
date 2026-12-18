@@ -201,6 +201,20 @@ public sealed class ProjectPropertyTests(SqlFixture db)
         var all = await ViewerAsync("v_all", new { v = 1, legalEntityIds = new[] { s.T.LegalEntityId } });
         Assert.Equal(new[] { p1, p2 }.Order().ToArray(), await Visible(all));
         Assert.Equal(HttpStatusCode.Forbidden, (await all.Post("/api/v1/prj/projects", ProjectBody("P3"))).Status); // view only
+
+        // ADR-067: editing a role. Renaming and removing permissions apply to holders at once; a critical permission is never added
+        // to a role people already hold (that would skip the two-person approval); an empty role is refused.
+        Assert.Equal(HttpStatusCode.Forbidden, (await all.Put($"/api/v1/core/roles/{viewRole}", new { name = "x", permissions = new[] { "prj.project.view" } })).Status);
+        await TenantScenario.Ok(s.T.Admin.Put($"/api/v1/core/roles/{viewRole}", new { name = "Chỉ xem dự án", description = "Không xem căn",
+            permissions = new[] { "prj.project.view" } }), Ok);
+        var edited = (await TenantScenario.Ok(s.T.Admin.Get("/api/v1/core/roles"), Ok)).Data.EnumerateArray().Single(x => x.GetProperty("id").GetInt64() == viewRole);
+        Assert.Equal("Chỉ xem dự án", edited.GetProperty("roleName").GetString());
+        Assert.Equal(["prj.project.view"], edited.GetProperty("permissions").EnumerateArray().Select(x => x.GetString()!).ToArray());
+        Assert.Equal(HttpStatusCode.Forbidden, (await all.Get("/api/v1/prop/properties")).Status);
+        Assert.Equal("ROLE_CRITICAL_ADD_WITH_HOLDERS", (await s.T.Admin.Put($"/api/v1/core/roles/{viewRole}", new { name = "Chỉ xem dự án",
+            permissions = new[] { "prj.project.view", "crm.customer.pii.view" } })).ErrorCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.T.Admin.Put($"/api/v1/core/roles/{viewRole}", new { name = "Rỗng", permissions = Array.Empty<string>() })).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await s.T.Admin.Put("/api/v1/core/roles/999999", new { name = "x", permissions = new[] { "prj.project.view" } })).Status);
     }
 
     [SkippableFact]

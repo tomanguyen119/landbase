@@ -195,6 +195,11 @@ internal static class CoreEndpoints
             var id = await a.CreateRoleAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/core/roles/{id}", new { id });
         });
+        core.MapPut("/roles/{id:long}", async (long id, UpdateRoleRequest body, HttpContext http, AccessAdministration a) =>
+        {
+            await a.UpdateRoleAsync(id, body, http.RequestAborted);
+            return Envelope.Ok(http, new { id });
+        });
         core.MapGet("/users/{id:long}/role-assignments", async (long id, HttpContext http, AccessAdministration a) =>
             Envelope.Ok(http, await a.ListAssignmentsAsync(id)));
         core.MapPost("/users/{id:long}/role-assignments", async (long id, AssignBody body, HttpContext http, AccessAdministration a) =>

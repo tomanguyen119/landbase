@@ -1044,3 +1044,15 @@ nghiệp vụ nào: gửi cho khách cần căn cứ đồng ý xử lý dữ li
 - Tin nhắc **không** đổi công nợ, không đổi trạng thái bàn giao (ràng buộc M21: không coi gửi thông báo là đã bàn giao).
 
 **Không làm.** Chúc mừng ngày lễ / tin quảng cáo hàng loạt (cần BQ về đồng ý tiếp thị và chi phí); nhắc nhiều lần cho cùng đợt; gửi cho đồng sở hữu.
+
+## ADR-067 – Sửa vai trò (Phase 3 sprint 69)
+
+**Quyết định.**
+- `PUT /api/v1/core/roles/{id}` (quyền `core.role.manage`, cần xác thực lại): đổi tên, mô tả, danh sách quyền. **Mã vai trò không đổi.** Vai trò hệ thống (`IsSystem`) không sửa (`ROLE_SYSTEM_READONLY`).
+- Danh sách quyền kiểm tra như khi tạo: phải có ít nhất một quyền, quyền phải có trong danh mục và dành cho người dùng nội bộ.
+- **Không thêm quyền trọng yếu** vào vai trò đang được gán (ACTIVE hoặc PENDING_APPROVAL) – nếu không, người đang giữ vai trò sẽ có quyền trọng yếu mà không qua bước duyệt hai người (05 §8, SoD #15). Lỗi `ROLE_CRITICAL_ADD_WITH_HOLDERS`; cách làm đúng: tạo vai trò mới rồi gán lại (có duyệt).
+- Bỏ quyền / thêm quyền thường có hiệu lực ngay ở request kế tiếp của người giữ vai trò (quyền đọc theo từng request, không cache).
+- Ghi audit `UPDATE core.Role` với danh sách quyền trước, quyền thêm, quyền bỏ.
+- Web: nút **Sửa** trên trang Vai trò, dùng chung hộp chọn quyền với tạo mới.
+
+**Không làm.** Xoá vai trò; lịch sử phiên bản vai trò (đã có trong audit log).
