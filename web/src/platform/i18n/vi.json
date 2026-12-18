@@ -325,7 +325,8 @@
     "AUTOMATION_DISABLED": "Hãy bật tự động hoá này trước khi chạy.",
     "AUTOMATION_NOT_AVAILABLE": "Máy chủ chưa cài phân hệ xử lý tự động hoá này.",
     "ROLE_CRITICAL_ADD_WITH_HOLDERS": "Vai trò đang được gán: không thêm quyền trọng yếu (sẽ bỏ qua bước duyệt hai người). Hãy tạo vai trò mới và gán lại.",
-    "ROLE_SYSTEM_READONLY": "Không sửa vai trò hệ thống."
+    "ROLE_SYSTEM_READONLY": "Không sửa vai trò hệ thống.",
+    "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -544,7 +545,8 @@
       "DELEGATE": "Ủy quyền",
       "CANCEL": "Hủy",
       "WITHDRAW": "Rút lại",
-      "COMPLETE": "Hoàn tất"
+      "COMPLETE": "Hoàn tất",
+      "REASSIGN": "Quản trị chuyển người duyệt"
     },
     "taskStatuses": {
       "PENDING": "Chờ xử lý",
@@ -573,7 +575,11 @@
       "RETURNED": "Trả lại",
       "CANCELLED": "Đã hủy",
       "WITHDRAWN": "Đã rút"
-    }
+    },
+    "reassign": "Chuyển người duyệt",
+    "reassignSearch": "Tìm người duyệt mới (≥ 2 ký tự)",
+    "reassignReason": "Lý do chuyển (bắt buộc)",
+    "reassignConfirm": "Chuyển"
   },
   "policy": {
     "title": "Chính sách bán hàng",

@@ -600,7 +600,7 @@ CREATE TABLE [wf].[WorkflowHistory] (
     [ActorUserId] bigint NULL,
     [Comment] nvarchar(2000) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowHistory_CreatedAt] DEFAULT (sysutcdatetime()),
-    CONSTRAINT [CK_wf_WorkflowHistory_Action] CHECK ([Action] IN (N'SUBMIT', N'APPROVE', N'REJECT', N'RETURN', N'DELEGATE', N'CANCEL', N'WITHDRAW', N'COMPLETE', N'REMIND', N'ESCALATE'))
+    CONSTRAINT [CK_wf_WorkflowHistory_Action] CHECK ([Action] IN (N'SUBMIT', N'APPROVE', N'REJECT', N'RETURN', N'DELEGATE', N'REASSIGN', N'CANCEL', N'WITHDRAW', N'COMPLETE', N'REMIND', N'ESCALATE'))
 );
 GO
 IF OBJECT_ID(N'wf.ApprovalDelegation', N'U') IS NULL

@@ -211,7 +211,7 @@ export const modules = [
         indexes: [['AssigneeUserId', 'Status'], ['Status', 'DueAt']] },
       { name: 'WorkflowHistory', kind: 'log', desc: 'Lịch sử phê duyệt (chỉ ghi thêm)',
         cols: ['InstanceId id >wf.WorkflowInstance', 'TaskId id? >wf.WorkflowTask',
-               'Action enum(SUBMIT,APPROVE,REJECT,RETURN,DELEGATE,CANCEL,WITHDRAW,COMPLETE,REMIND,ESCALATE)', 'ActorUserId id? >core.AppUser', 'Comment str2000?'] },
+               'Action enum(SUBMIT,APPROVE,REJECT,RETURN,DELEGATE,REASSIGN,CANCEL,WITHDRAW,COMPLETE,REMIND,ESCALATE)', 'ActorUserId id? >core.AppUser', 'Comment str2000?'] },
       { name: 'ApprovalDelegation', kind: 'ten', desc: 'Ủy quyền duyệt theo thời gian (vắng mặt)',
         cols: ['FromUserId id >core.AppUser', 'ToUserId id >core.AppUser', 'DocumentType code?', 'StartDate date', 'EndDate date',
                "Status enum(ACTIVE,CANCELLED)='ACTIVE'", 'Reason str500?'],

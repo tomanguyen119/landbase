@@ -647,7 +647,7 @@ Lịch sử phê duyệt (chỉ ghi thêm). RLS: tenant.
 | TenantId | bigint |  |  | → `core.Tenant` |
 | InstanceId | bigint |  |  | → `wf.WorkflowInstance` |
 | TaskId | bigint | ✓ |  | → `wf.WorkflowTask` |
-| Action | nvarchar(30) |  |  | SUBMIT · APPROVE · REJECT · RETURN · DELEGATE · CANCEL · WITHDRAW · COMPLETE · REMIND · ESCALATE |
+| Action | nvarchar(30) |  |  | SUBMIT · APPROVE · REJECT · RETURN · DELEGATE · REASSIGN · CANCEL · WITHDRAW · COMPLETE · REMIND · ESCALATE |
 | ActorUserId | bigint | ✓ |  | → `core.AppUser` |
 | Comment | nvarchar(2000) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |

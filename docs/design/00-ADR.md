@@ -1056,3 +1056,14 @@ nghiệp vụ nào: gửi cho khách cần căn cứ đồng ý xử lý dữ li
 - Web: nút **Sửa** trên trang Vai trò, dùng chung hộp chọn quyền với tạo mới.
 
 **Không làm.** Xoá vai trò; lịch sử phiên bản vai trò (đã có trong audit log).
+
+## ADR-068 – Quản trị chuyển người duyệt khi luồng duyệt bị kẹt (Phase 3 sprint 69)
+
+**Quyết định.**
+- Quyền mới `wf.instance.admin` (trọng yếu, cần xác thực lại, chỉ người thật; mặc định có ở quản trị tenant): `POST /api/v1/wf/tasks/{taskId}/reassign` với `toUserId` và **lý do bắt buộc**.
+- Quản trị viên **không duyệt thay**: không được chuyển cho chính mình (`WF_REASSIGN_TO_SELF`). Người nhận phải có quyền duyệt loại chứng từ trên pháp nhân của chứng từ, không phải người trình / người liên quan, chưa là người duyệt của yêu cầu (bốn mắt mỗi cấp).
+- Nhiệm vụ cũ đóng ở trạng thái DELEGATED, nhiệm vụ mới giữ hạn SLA cũ; lịch sử `REASSIGN`; audit; báo cho người nhận và người cũ.
+- Quyền này áp dụng toàn tenant (như `wf.definition.manage`); chốt an toàn nằm ở người nhận.
+- Web: nút "Chuyển người duyệt" trên khung lịch sử phê duyệt của chứng từ, cho nhiệm vụ đang chờ.
+
+**Không làm.** Tự động chuyển khi trễ SLA (BQ-73 còn mở); danh sách tất cả nhiệm vụ bị kẹt toàn tenant.

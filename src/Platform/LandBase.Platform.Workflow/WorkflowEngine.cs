@@ -178,6 +178,53 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
         }, IsolationLevel.ReadCommitted, ct);
     }
 
+    /// <summary>
+    /// ADR-068: an administrator moves a pending approval task to another approver when it is stuck (approver away or gone).
+    /// The administrator never approves through this: they cannot take the task themselves, the new approver must hold the document
+    /// type's approve permission on its legal entity, must not be the submitter / an excluded person / already an approver of the request,
+    /// and a reason is required. The original task closes as DELEGATED; history REASSIGN; audited; the new approver is notified.
+    /// </summary>
+    public async Task<long> ReassignTaskAsync(long taskId, long toUserId, string? reason, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.WorkflowInstanceAdmin);
+        var why = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (why is null) throw ValidationException.For("reason", "Phải nêu lý do chuyển người duyệt.");
+        if (why.Length > 2000) throw ValidationException.For("reason", "Tối đa 2000 ký tự.");
+        if (toUserId == me.UserId)
+            throw new BusinessRuleException("WF_REASSIGN_TO_SELF", "Quản trị viên không tự nhận nhiệm vụ duyệt (SoD).");
+        return await Db.InTransactionAsync(async () =>
+        {
+            var instanceId = await FirstAsync<long?>("SELECT InstanceId FROM wf.WorkflowTask WHERE Id = @taskId", new { taskId })
+                ?? throw new NotFoundException("Nhiệm vụ phê duyệt", taskId);
+            var instance = await LoadInstanceAsync(instanceId, forUpdate: true);
+            // wf.instance.admin is tenant-wide (like wf.definition.manage): the safeguard is on the receiver, who must hold the approve
+            // permission on the document's legal entity.
+            var task = (await FirstAsync<TaskRow>($"SELECT {TaskColumns} FROM wf.WorkflowTask WITH (UPDLOCK) WHERE Id = @taskId", new { taskId }))!;
+            if (task.Status != WfStatus.Pending || instance.Status != WfStatus.Pending)
+                throw new ConflictException("Nhiệm vụ đã được xử lý hoặc phiên duyệt đã kết thúc.", "WF_TASK_CLOSED");
+            if (toUserId == task.AssigneeUserId || instance.Excluded().Contains(toUserId))
+                throw ValidationException.For("toUserId", "Người nhận không hợp lệ (không được là người đang giữ, người trình hoặc người liên quan).");
+            var type = DocumentType(instance.DocumentType);
+            if (!(await directory.UsersHoldingAsync(type.ApprovePermission, instance.LegalEntityId, [toUserId], ct)).Contains(toUserId))
+                throw ValidationException.For("toUserId", $"Người nhận phải có quyền {type.ApprovePermission} trên pháp nhân của chứng từ.");
+            if (await ScalarAsync<int>("""
+                    SELECT COUNT(*) FROM wf.WorkflowTask WHERE InstanceId = @InstanceId AND AssigneeUserId = @toUserId AND Status IN ('PENDING', 'APPROVED');
+                    """, new { task.InstanceId, toUserId }) > 0)
+                throw ValidationException.For("toUserId", "Người nhận đã là người duyệt của yêu cầu này.");
+            var step = (await LoadStepsAsync(instance.DefinitionId)).Single(x => x.Id == task.StepId);
+            var now = clock.UtcNow;
+            await CloseTaskAsync(task.Id, WfStatus.Delegated, why, now);
+            var newId = await InsertTaskAsync(instance.Id, step, toUserId, task.AssigneeUserId, task.DueAt);
+            await HistoryAsync(instance.Id, task.Id, "REASSIGN", why);
+            await notifications.NotifyAsync([toUserId], "APPROVAL", $"Được giao phê duyệt: {instance.Title}", why, "wf.WorkflowTask", newId, ct);
+            await notifications.NotifyAsync([task.AssigneeUserId], "APPROVAL", $"Nhiệm vụ duyệt đã được chuyển cho người khác: {instance.Title}", why,
+                "wf.WorkflowInstance", instance.Id, ct);
+            await audit.WriteAsync("REASSIGN", "wf.WorkflowTask", task.Id, new { task.AssigneeUserId }, new { toUserId, newTaskId = newId, reason = why,
+                instance.DocumentType, instance.DocumentId }, instance.LegalEntityId, ct);
+            return newId;
+        }, IsolationLevel.ReadCommitted, ct);
+    }
+
     /// <summary>The submitter withdraws a pending request; the owning module is told (it usually moves the document back to draft).</summary>
     public async Task CancelAsync(long instanceId, string? comment, CancellationToken ct = default)
     {

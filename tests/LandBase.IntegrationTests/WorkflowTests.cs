@@ -162,6 +162,23 @@ public sealed class WorkflowTests(SqlFixture db)
         Assert.Equal(HttpStatusCode.NotFound, (await outsider.Post($"/api/v1/me/notifications/{noteId}/read")).Status);
         await TenantScenario.Ok(maker.Post("/api/v1/me/notifications/read-all"), Ok);
         Assert.Equal(0, (await maker.Get("/api/v1/me/notifications")).Data.GetProperty("unread").GetInt32());
+
+        // ADR-068: a stuck task (the deputy is away) is moved by an administrator to another approver – reason required,
+        // never to themselves, never to the submitter, and only to someone who holds the approve permission.
+        var id2 = await DraftAsync(t, maker);
+        await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{id2}/submit"), Ok);
+        var stuck = Assert.Single(await InboxAsync(deputy)).GetProperty("taskId").GetInt64();
+        Assert.Equal(HttpStatusCode.Forbidden, (await maker.Post($"/api/v1/wf/tasks/{stuck}/reassign", new { toUserId = t.ApproverId, reason = "x" })).Status);
+        await t.Admin.StepUp(TenantScenario.NewPassword);
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Admin.Post($"/api/v1/wf/tasks/{stuck}/reassign", new { toUserId = t.ApproverId })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Admin.Post($"/api/v1/wf/tasks/{stuck}/reassign", new { toUserId = t.MakerId, reason = "x" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Admin.Post($"/api/v1/wf/tasks/{stuck}/reassign", new { toUserId = t.ApproverId + 100000, reason = "x" })).Status);
+        await TenantScenario.Ok(t.Admin.Post($"/api/v1/wf/tasks/{stuck}/reassign", new { toUserId = t.ApproverId, reason = "Người duyệt nghỉ đột xuất" }), Ok);
+        Assert.Empty(await InboxAsync(deputy));
+        Assert.Single(await InboxAsync(approver));
+        Assert.Equal("WF_TASK_CLOSED", (await t.Admin.Post($"/api/v1/wf/tasks/{stuck}/reassign", new { toUserId = cfoId, reason = "x" })).ErrorCode);
+        var inst2 = (await TenantScenario.Ok(maker.Get($"/api/v1/wf/documents/BUSINESS_RULE/{id2}"), Ok)).Data;
+        Assert.Contains(inst2.GetProperty("history").EnumerateArray(), h => h.GetProperty("action").GetString() == "REASSIGN");
     }
 
     [SkippableFact]

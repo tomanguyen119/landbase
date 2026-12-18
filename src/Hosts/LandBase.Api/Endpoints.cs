@@ -290,6 +290,7 @@ internal static class RuleEndpoints
 /// <summary>/api/v1/wf – approval engine (06 §3.4).</summary>
 internal static class WorkflowEndpoints
 {
+    public sealed record ReassignBody(long ToUserId, string? Reason);
     public sealed record ActBody(string Action, string? Comment, long? DelegateToUserId, string? RowVersion);
     public sealed record CancelBody(string? Comment);
 
@@ -319,6 +320,8 @@ internal static class WorkflowEndpoints
                 http.RequestAborted);
             return Envelope.Ok(http, await q.GetInstanceAsync(instanceId, http.RequestAborted));
         });
+        wf.MapPost("/tasks/{taskId:long}/reassign", async (long taskId, ReassignBody body, HttpContext http, WorkflowEngine engine) =>
+            Envelope.Ok(http, new { id = await engine.ReassignTaskAsync(taskId, body.ToUserId, body.Reason, http.RequestAborted) }));
         wf.MapGet("/instances/{id:long}", async (long id, HttpContext http, WorkflowQueries q) => Envelope.Ok(http, await q.GetInstanceAsync(id)));
         wf.MapPost("/instances/{id:long}/cancel", async (long id, CancelBody? body, HttpContext http, WorkflowEngine engine) =>
         {

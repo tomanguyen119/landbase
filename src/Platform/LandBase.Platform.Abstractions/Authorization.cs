@@ -112,6 +112,7 @@ public static class PlatformPermissions
     public const string WorkflowDefinitionManage = "wf.definition.manage";
     public const string WorkflowInstanceView = "wf.instance.view";
     public const string WorkflowDelegationManage = "wf.delegation.manage";
+    public const string WorkflowInstanceAdmin = "wf.instance.admin";
     public const string SigningAuthorityView = "core.signingauthority.view";
     public const string SigningAuthorityManage = "core.signingauthority.manage";
     public const string DocumentView = "doc.document.view";
@@ -152,6 +153,8 @@ public static class PlatformPermissions
         new(WorkflowDefinitionManage, "PL", "Định nghĩa chuỗi duyệt (phiên bản mới / ngừng)", PermissionRisk.Critical, RequiresStepUp: true),
         new(WorkflowInstanceView, "PL", "Xem tiến trình phê duyệt của chứng từ (không cần là người tham gia)"),
         new(WorkflowDelegationManage, "PL", "Quản lý ủy quyền duyệt của người khác", PermissionRisk.Sensitive),
+        new(WorkflowInstanceAdmin, "PL", "Chuyển nhiệm vụ duyệt đang chờ sang người duyệt khác khi bị kẹt (bắt buộc lý do, không tự nhận)",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(DocumentView, "PL", "Xem tài liệu và lấy link tải có hạn (tài liệu thường)"),
         new(DocumentUpload, "PL", "Tải lên tài liệu / phiên bản mới"),
         new(DocumentConfidentialView, "PL", "Xem/tải tài liệu LEGAL_CONFIDENTIAL", PermissionRisk.Sensitive),
@@ -172,6 +175,8 @@ public static class PlatformPermissions
     {
         LegalEntityView, LegalEntityManage, LegalEntityGroupView, UserView, UserManage, RoleView, RoleManage, RoleAssignmentManage,
         AuditView, RuleView, SecurityPolicyManage, WorkflowDefinitionView, WorkflowDefinitionManage,
+        // Unblocking a stuck approval (ADR-068): moves the task to another holder of the approve permission, never to the administrator.
+        WorkflowInstanceAdmin,
         // Second-person approval of critical role assignments: another tenant administrator (05 §9 #15, ADR D-07).
         RoleAssignmentApprove,
         // AI platform configuration (not the data policy approval: that is a legal/CTO decision – BQ-45).
