@@ -81,6 +81,26 @@ public sealed class JobTests(SqlFixture db)
     }
 
     [SkippableFact]
+    public async Task Expired_idempotency_keys_are_removed_and_live_ones_kept()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var clock = new TestClock();
+        await using var sp = Worker(clock);
+        await using (var conn = new SqlConnection(db.AdminDbConnectionString))
+            await conn.ExecuteAsync("""
+                EXEC sys.sp_set_session_context N'TenantId', @t;
+                INSERT core.IdempotencyRecord (TenantId, IdemKey, UserId, Method, Path, RequestHash, StatusCode, ExpiresAt)
+                VALUES (@t, 'job-expired-key-0001', 1, 'POST', '/x', 0x01, 201, DATEADD(hour, -1, @now)),
+                       (@t, 'job-live-key-000001', 1, 'POST', '/x', 0x01, 201, DATEADD(hour, 1, @now));
+                """, new { t = db.Data.TenantA, now = clock.UtcNow });
+        await sp.GetRequiredService<ScheduledJobRunner>().RunNowAsync("idempotency-cleanup");
+        await using var check = new SqlConnection(db.AdminDbConnectionString);
+        var keys = (await check.QueryAsync<string>("EXEC sys.sp_set_session_context N'TenantId', @t; SELECT IdemKey FROM core.IdempotencyRecord WHERE IdemKey LIKE 'job-%'",
+            new { t = db.Data.TenantA })).ToList();
+        Assert.Equal(["job-live-key-000001"], keys);
+    }
+
+    [SkippableFact]
     public async Task Outbox_events_are_delivered_once_per_handler_retried_with_backoff_and_kept_when_failing()
     {
         Skip.IfNot(db.Available, Skip_);

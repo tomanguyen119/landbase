@@ -56,6 +56,7 @@ public static class IntegrationServiceCollectionExtensions
     {
         services.AddSingleton(options ?? new OutboxOptions());
         services.AddScheduledJob<OutboxDispatcher>("outbox-dispatch", "* * * * *", "Phát sự kiện tích hợp từ hộp thư đi (ADR-003)");
+        services.AddScheduledJob<IdempotencyCleanupJob>("idempotency-cleanup", "17 * * * *", "Xóa khóa chống gửi trùng đã hết hạn (ADR-053)");
         return services;
     }
 }

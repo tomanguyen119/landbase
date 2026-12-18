@@ -901,5 +901,5 @@ mỗi phiên form, giữ qua các lần gửi lại, đổi sau khi thành công
 **Khác 06 §1.6 (ghi nhận, chưa làm):** (a) header còn **tùy chọn** – chưa trả 428 `IDEMPOTENCY_KEY_REQUIRED` cho các POST bắt buộc (sẽ bật sau khi mọi client gửi khóa);
 (b) lỗi nghiệp vụ 4xx **không** được lưu để phát lại mà nhả khóa (nghiệp vụ đã rollback nên thử lại không tạo trùng); (c) bản ghi phản hồi lưu trong transaction riêng sau
 nghiệp vụ, không cùng transaction – bù bằng bản ghi giữ chỗ trước, nên vẫn không thể thực hiện hai lần; (d) thời hạn 24 h cho mọi loại (06 đề xuất 7 ngày cho chứng từ tiền);
-(e) chưa có job dọn định kỳ – bản ghi hết hạn chỉ bị xóa khi cùng khóa được dùng lại.
+(e) job `idempotency-cleanup` (Worker, mỗi giờ) xóa bản ghi hết hạn theo lô.
 **Hệ quả.** Client cũ/tích hợp chưa gửi khóa vẫn chạy như trước.
