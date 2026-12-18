@@ -73,7 +73,8 @@
     "procurementGroup": "Mua sắm",
     "purchaseRequests": "Đề nghị & đơn mua",
     "suppliers": "Nhà cung cấp",
-    "budgets": "Ngân sách dự án"
+    "budgets": "Ngân sách dự án",
+    "assets": "Sổ tài sản"
   },
   "project": {
     "list": "Dự án",
@@ -1981,6 +1982,53 @@
       "APPROVED": "Đang hiệu lực",
       "SUPERSEDED": "Đã thay thế",
       "CANCELLED": "Đã hủy"
+    }
+  },
+  "ast": {
+    "title": "Sổ tài sản",
+    "statusLabel": "Trạng thái",
+    "allStatuses": "Tất cả trạng thái",
+    "search": "Tìm mã, tên, số serial",
+    "none": "Chưa có tài sản.",
+    "assetCode": "Mã tài sản",
+    "assetName": "Tên tài sản",
+    "category": "Nhóm (mã)",
+    "serialNo": "Số serial",
+    "acquisitionDate": "Ngày ghi tăng",
+    "acquisitionCost": "Nguyên giá",
+    "location": "Vị trí",
+    "project": "Dự án",
+    "custodian": "Người giữ",
+    "custodianId": "Mã người giữ",
+    "note": "Ghi chú",
+    "register": "Đăng ký tài sản",
+    "save": "Đăng ký",
+    "costNote": "Nguyên giá và ngày ghi tăng không sửa sau khi đăng ký; chưa tính khấu hao (BQ-144, BQ-145).",
+    "noProject": "Không gắn dự án",
+    "transfer": "Điều chuyển / giao người giữ",
+    "doTransfer": "Điều chuyển",
+    "transferNote": "Ô để trống nghĩa là bỏ vị trí / dự án / người giữ hiện tại.",
+    "dispose": "Đề nghị thanh lý",
+    "disposalReason": "Lý do thanh lý",
+    "disposalValue": "Giá trị thu hồi dự kiến",
+    "requestDisposal": "Trình duyệt thanh lý",
+    "withdraw": "Rút đề nghị thanh lý",
+    "reasonAsk": "Lý do rút (tối thiểu 5 ký tự):",
+    "pendingHint": "Đang chờ duyệt thanh lý; người đề nghị không tự duyệt, tài sản không điều chuyển được.",
+    "movements": "Nhật ký tài sản",
+    "movedOn": "Ngày",
+    "movementType": "Nghiệp vụ",
+    "move": {
+      "REGISTER": "Đăng ký",
+      "TRANSFER": "Điều chuyển",
+      "DISPOSAL_REQUEST": "Đề nghị thanh lý",
+      "DISPOSAL_REJECT": "Không thanh lý / rút",
+      "DISPOSE": "Đã thanh lý"
+    },
+    "status": {
+      "ACTIVE": "Đang sử dụng",
+      "PENDING_DISPOSAL": "Chờ duyệt thanh lý",
+      "DISPOSED": "Đã thanh lý"
     }
   }
 }

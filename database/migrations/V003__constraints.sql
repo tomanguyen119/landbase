@@ -984,6 +984,38 @@ IF OBJECT_ID(N'bud.FK_bud_BudgetLine_UpdatedBy', N'F') IS NULL ALTER TABLE [bud]
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_bud_BudgetLine_1' AND object_id = OBJECT_ID(N'bud.BudgetLine')) CREATE UNIQUE NONCLUSTERED INDEX [UX_bud_BudgetLine_1] ON [bud].[BudgetLine] ([BudgetId], [Seq]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_bud_BudgetLine_2' AND object_id = OBJECT_ID(N'bud.BudgetLine')) CREATE UNIQUE NONCLUSTERED INDEX [UX_bud_BudgetLine_2] ON [bud].[BudgetLine] ([BudgetId], [CostCode]);
 GO
+IF OBJECT_ID(N'ast.FK_ast_Asset_TenantId', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_LegalEntityId', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_PurchaseOrderId', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_PurchaseOrderId] FOREIGN KEY ([PurchaseOrderId]) REFERENCES [pur].[PurchaseOrder]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_ProjectId', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_CustodianUserId', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_CustodianUserId] FOREIGN KEY ([CustodianUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_DisposalRequestedBy', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_DisposalRequestedBy] FOREIGN KEY ([DisposalRequestedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_DisposedBy', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_DisposedBy] FOREIGN KEY ([DisposedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_CreatedBy', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_Asset_UpdatedBy', N'F') IS NULL ALTER TABLE [ast].[Asset] ADD CONSTRAINT [FK_ast_Asset_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ast_Asset_1' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ast_Asset_1] ON [ast].[Asset] ([TenantId], [LegalEntityId], [AssetCode]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_Asset_1' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE NONCLUSTERED INDEX [IX_ast_Asset_1] ON [ast].[Asset] ([TenantId], [LegalEntityId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_Asset_2' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE NONCLUSTERED INDEX [IX_ast_Asset_2] ON [ast].[Asset] ([CustodianUserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_Asset_3' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE NONCLUSTERED INDEX [IX_ast_Asset_3] ON [ast].[Asset] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_Asset_LegalEntityId' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE NONCLUSTERED INDEX [IX_ast_Asset_LegalEntityId] ON [ast].[Asset] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_Asset_PurchaseOrderId' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE NONCLUSTERED INDEX [IX_ast_Asset_PurchaseOrderId] ON [ast].[Asset] ([PurchaseOrderId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_Asset_DisposalRequestedBy' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE NONCLUSTERED INDEX [IX_ast_Asset_DisposalRequestedBy] ON [ast].[Asset] ([DisposalRequestedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_Asset_DisposedBy' AND object_id = OBJECT_ID(N'ast.Asset')) CREATE NONCLUSTERED INDEX [IX_ast_Asset_DisposedBy] ON [ast].[Asset] ([DisposedBy]);
+GO
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_TenantId', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_AssetId', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_AssetId] FOREIGN KEY ([AssetId]) REFERENCES [ast].[Asset]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_FromCustodianUserId', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_FromCustodianUserId] FOREIGN KEY ([FromCustodianUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_ToCustodianUserId', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_ToCustodianUserId] FOREIGN KEY ([ToCustodianUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_FromProjectId', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_FromProjectId] FOREIGN KEY ([FromProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_ToProjectId', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_ToProjectId] FOREIGN KEY ([ToProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_CreatedBy', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ast.FK_ast_AssetMovement_UpdatedBy', N'F') IS NULL ALTER TABLE [ast].[AssetMovement] ADD CONSTRAINT [FK_ast_AssetMovement_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_1' AND object_id = OBJECT_ID(N'ast.AssetMovement')) CREATE NONCLUSTERED INDEX [IX_ast_AssetMovement_1] ON [ast].[AssetMovement] ([AssetId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_FromCustodianUserId' AND object_id = OBJECT_ID(N'ast.AssetMovement')) CREATE NONCLUSTERED INDEX [IX_ast_AssetMovement_FromCustodianUserId] ON [ast].[AssetMovement] ([FromCustodianUserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_ToCustodianUserId' AND object_id = OBJECT_ID(N'ast.AssetMovement')) CREATE NONCLUSTERED INDEX [IX_ast_AssetMovement_ToCustodianUserId] ON [ast].[AssetMovement] ([ToCustodianUserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_FromProjectId' AND object_id = OBJECT_ID(N'ast.AssetMovement')) CREATE NONCLUSTERED INDEX [IX_ast_AssetMovement_FromProjectId] ON [ast].[AssetMovement] ([FromProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ast_AssetMovement_ToProjectId' AND object_id = OBJECT_ID(N'ast.AssetMovement')) CREATE NONCLUSTERED INDEX [IX_ast_AssetMovement_ToProjectId] ON [ast].[AssetMovement] ([ToProjectId]);
+GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);

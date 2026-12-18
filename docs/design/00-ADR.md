@@ -666,3 +666,15 @@ chính, thuế, hợp nhất.
 - Web: Ngân sách dự án (chọn dự án → so sánh, các phiên bản, lập phiên bản mới), chi tiết phiên bản (trình / hủy).
 **Chưa làm.** Đối chiếu theo mã chi phí, chặn vượt ngân sách, dòng tiền / kịch bản (BQ-143), thực chi từ sổ cái.
 **Hệ quả.** M15 thêm một interface đọc; không đổi hành vi cũ. Đảo ngược được.
+
+## ADR-033 – M16 tài sản lát 1: sổ tài sản, điều chuyển có nhật ký, thanh lý qua workflow (Phase 3 sprint 26)
+**Bối cảnh.** E8. Khảo sát CSDL: schema `ast` đã tạo trống (V001), chưa có bảng tài sản → bảng mới.
+**Quyết định.**
+- `ast.Asset` theo pháp nhân: mã, tên, **nhóm là mã do doanh nghiệp đặt**, serial, ngày ghi tăng, **nguyên giá không sửa sau đăng ký** (DENY UPDATE cột, BQ-145),
+  tùy chọn tham chiếu đơn mua đã nhận hàng (M15 qua `IProcurementCommitments.IsReceivedOrderAsync`). Chưa tính khấu hao (BQ-144).
+- Vị trí / người giữ / dự án chỉ đổi qua **điều chuyển**, mỗi lần ghi `ast.AssetMovement` (chỉ thêm; DENY UPDATE / DELETE).
+- **Thanh lý**: đề nghị (lý do, giá trị thu hồi dự kiến) → PENDING_DISPOSAL + workflow `ASSET_DISPOSAL` (số tiền = nguyên giá); người đề nghị
+  không tự duyệt (handler + trigger 51180); từ chối / trả lại / rút → ACTIVE. Khi chờ duyệt và sau khi thanh lý tài sản không điều chuyển / sửa.
+  Hạch toán thanh lý chưa làm (BQ-146).
+- Web: sổ tài sản (lọc, đăng ký), chi tiết (điều chuyển, đề nghị / rút thanh lý, nhật ký).
+**Hệ quả.** M15 thêm một phương thức đọc. Đảo ngược được.

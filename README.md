@@ -32,6 +32,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | E5 lát 1 – sprint 23 (ADR-030): M17 sổ cái – tài khoản do doanh nghiệp khai báo (không bộ mặc định, BQ-135), kỳ tháng, khóa kỳ (người, step-up), bút toán thủ công lập – trình – **người thứ hai ghi sổ**, trả lại có lý do, không sửa sau ghi sổ, sửa sai bằng bút toán đảo, cân đối thử; chưa hạch toán tự động (BQ-136); web: tài khoản & kỳ, bút toán, cân đối thử | Xong |
 | 3 | E6 lát 1 – sprint 24 (ADR-031): M15 mua sắm – nhà cung cấp (chặn có lý do), đề nghị mua theo dự án duyệt qua workflow `PURCHASE_REQUEST` (không tự duyệt), đơn mua từ đề nghị đã duyệt trong dự toán, **người thứ hai phát hành** (step-up), VAT theo báo giá (BQ-139), nhận hàng theo dòng tới đủ số đặt; web: NCC, đề nghị, đơn, nhận hàng | Xong |
 | 3 | E8 lát 1 – sprint 25 (ADR-032): M18 ngân sách dự án – phiên bản theo mã chi phí do doanh nghiệp nhập (BQ-142), duyệt qua workflow `BUDGET` (không tự duyệt), bản mới thay bản cũ, so sánh với cam kết đơn mua đã phát hành và đã nhận (chỉ cảnh báo, BQ-141); web: ngân sách dự án, chi tiết phiên bản | Xong |
+| 3 | E8 lát 2 – sprint 26 (ADR-033): M16 tài sản – sổ tài sản (nguyên giá không sửa sau đăng ký, chưa khấu hao – BQ-144/145), điều chuyển vị trí / người giữ / dự án có nhật ký chỉ thêm, thanh lý qua workflow `ASSET_DISPOSAL` (không tự duyệt); web: sổ tài sản, chi tiết | Xong |
 
 ## Cấu trúc mã
 ```
@@ -61,7 +62,8 @@ src/Modules/CustomerService/LandBase.Modules.CustomerService[.Contracts]  M13 CS
 src/Modules/Accounting/LandBase.Modules.Accounting[.Contracts]  M17 sổ cái: tài khoản, kỳ, bút toán hai người, bút toán đảo, cân đối thử
 src/Modules/Procurement/LandBase.Modules.Procurement[.Contracts]  M15 mua sắm: nhà cung cấp, đề nghị mua (workflow), đơn mua 2 người, nhận hàng
 src/Modules/Budget/LandBase.Modules.Budget[.Contracts]        M18 ngân sách: phiên bản theo mã chi phí (workflow), so với cam kết mua hàng (IProcurementCommitments)
-src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop, /crm, /sal, /ctr, /pay, /col, /gl, /pur, /bud; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
+src/Modules/Asset/LandBase.Modules.Asset[.Contracts]          M16 tài sản: sổ tài sản, điều chuyển có nhật ký, thanh lý (workflow)
+src/Hosts/LandBase.Api                        API /api/v1/auth, /security, /core, /core/rules, /wf, /me/notifications, /doc, /ai, /prj, /prop, /crm, /sal, /ctr, /pay, /col, /gl, /pur, /bud, /ast; xử lý lỗi chuẩn; giới hạn tần suất đăng nhập; không tự migrate
 src/Hosts/LandBase.Migrator                   công cụ duy nhất được đổi schema (kể cả bảng Hangfire); --bootstrap tạo tenant + quản trị đầu tiên; --add-admin thêm quản trị
 src/Hosts/LandBase.Worker                     máy chủ job (không HTTP), login Worker thuộc landbase_system; --run <job-id> chạy một job một lần
 web/                                          SPA nội bộ (React 18 + TS + Vite + Tailwind + React Query + React Router): đăng nhập/step-up, shell theo quyền, dự án, bảng hàng, sản phẩm

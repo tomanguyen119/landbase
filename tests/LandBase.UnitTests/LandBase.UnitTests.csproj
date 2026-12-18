@@ -35,6 +35,7 @@
     <ProjectReference Include="..\..\src\Modules\Accounting\LandBase.Modules.Accounting\LandBase.Modules.Accounting.csproj" />
     <ProjectReference Include="..\..\src\Modules\Procurement\LandBase.Modules.Procurement\LandBase.Modules.Procurement.csproj" />
     <ProjectReference Include="..\..\src\Modules\Budget\LandBase.Modules.Budget\LandBase.Modules.Budget.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Asset\LandBase.Modules.Asset\LandBase.Modules.Asset.csproj" />
     <ProjectReference Include="..\..\src\Modules\Reporting\LandBase.Modules.Reporting\LandBase.Modules.Reporting.csproj" />
   </ItemGroup>
 

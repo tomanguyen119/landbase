@@ -508,4 +508,10 @@ internal sealed class ProcurementCommitments(IDbSession db) : RepositoryBase(db)
             """, new { projectId });
         return r ?? new ProjectCommitment(projectId, 0, 0, 0);
     }
+
+    public async Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default) =>
+        await ScalarAsync<int>("""
+            SELECT COUNT(*) FROM pur.PurchaseOrder
+            WHERE Id = @orderId AND LegalEntityId = @legalEntityId AND Status IN ('PARTIALLY_RECEIVED','RECEIVED','CLOSED') AND IsDeleted = 0;
+            """, new { orderId, legalEntityId }) > 0;
 }

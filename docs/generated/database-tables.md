@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 120 bảng · 644 khóa ngoại · 440 unique/index · 530 CHECK · 113 bảng có RLS
+**Tổng quan:** 122 bảng · 661 khóa ngoại · 453 unique/index · 536 CHECK · 115 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2789,6 +2789,67 @@ Dòng ngân sách theo mã chi phí do doanh nghiệp khai báo (không có danh
 **Unique:** (BudgetId, Seq); (BudgetId, CostCode)
 
 **Check:** `Amount >= 0`
+
+## `ast` – Tài sản (lát cắt 1): sổ tài sản, người giữ / vị trí / dự án sử dụng, điều chuyển có nhật ký, thanh lý qua workflow (ADR-033) (đợt E8)
+
+### `ast.Asset` <sub>biz</sub>
+Tài sản của pháp nhân. Nguyên giá ghi khi đăng ký, không sửa (BQ-145). Chưa tính khấu hao (BQ-144). Thanh lý: đề nghị – workflow ASSET_DISPOSAL – duyệt (không phải người đề nghị). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| AssetCode | nvarchar(50) |  |  |  |
+| AssetName | nvarchar(255) |  |  |  |
+| Category | nvarchar(50) |  |  |  |
+| SerialNo | nvarchar(100) | ✓ |  |  |
+| AcquisitionDate | date |  |  |  |
+| AcquisitionCost | decimal(19,4) |  |  |  |
+| PurchaseOrderId | bigint | ✓ |  | → `pur.PurchaseOrder` |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| Location | nvarchar(255) | ✓ |  |  |
+| CustodianUserId | bigint | ✓ |  | → `core.AppUser` |
+| Note | nvarchar(1000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · PENDING_DISPOSAL · DISPOSED |
+| DisposalReason | nvarchar(1000) | ✓ |  |  |
+| DisposalValue | decimal(19,4) | ✓ |  |  |
+| DisposalRequestedBy | bigint | ✓ |  | → `core.AppUser` |
+| DisposedBy | bigint | ✓ |  | → `core.AppUser` |
+| DisposedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, AssetCode)
+
+**Check:** `AcquisitionCost >= 0`; `DisposalValue IS NULL OR DisposalValue >= 0`; `Status = 'ACTIVE' OR (DisposalReason IS NOT NULL AND DisposalRequestedBy IS NOT NULL)`; `Status <> 'DISPOSED' OR (DisposedBy IS NOT NULL AND DisposedAt IS NOT NULL)`
+
+### `ast.AssetMovement` <sub>line</sub>
+Nhật ký tài sản: đăng ký, giao / điều chuyển (vị trí, người giữ, dự án), đề nghị – duyệt – từ chối thanh lý. Chỉ thêm, không sửa. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| AssetId | bigint |  |  | → `ast.Asset` |
+| MovementType | nvarchar(30) |  |  | REGISTER · TRANSFER · DISPOSAL_REQUEST · DISPOSAL_REJECT · DISPOSE |
+| MovedOn | date |  |  |  |
+| FromLocation | nvarchar(255) | ✓ |  |  |
+| ToLocation | nvarchar(255) | ✓ |  |  |
+| FromCustodianUserId | bigint | ✓ |  | → `core.AppUser` |
+| ToCustodianUserId | bigint | ✓ |  | → `core.AppUser` |
+| FromProjectId | bigint | ✓ |  | → `prj.Project` |
+| ToProjectId | bigint | ✓ |  | → `prj.Project` |
+| Note | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

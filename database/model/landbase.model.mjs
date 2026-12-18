@@ -811,6 +811,26 @@ export const modules = [
     ],
   },
   {
+    schema: 'ast', code: 'M16', title: 'Tài sản (lát cắt 1): sổ tài sản, người giữ / vị trí / dự án sử dụng, điều chuyển có nhật ký, thanh lý qua workflow (ADR-033)', wave: 'E8',
+    tables: [
+      { name: 'Asset', kind: 'biz', desc: 'Tài sản của pháp nhân. Nguyên giá ghi khi đăng ký, không sửa (BQ-145). Chưa tính khấu hao (BQ-144). Thanh lý: đề nghị – workflow ASSET_DISPOSAL – duyệt (không phải người đề nghị)',
+        cols: ['AssetCode code', 'AssetName name', 'Category code', 'SerialNo str100?', 'AcquisitionDate date', 'AcquisitionCost money',
+               'PurchaseOrderId id? >pur.PurchaseOrder', 'ProjectId id? >prj.Project', 'Location str255?', 'CustodianUserId id? >core.AppUser', 'Note str1000?',
+               "Status enum(ACTIVE,PENDING_DISPOSAL,DISPOSED)='ACTIVE'", 'DisposalReason str1000?', 'DisposalValue money?', 'DisposalRequestedBy id? >core.AppUser',
+               'DisposedBy id? >core.AppUser', 'DisposedAt dt?'],
+        uniques: [['TenantId', 'LegalEntityId', 'AssetCode']],
+        indexes: [['TenantId', 'LegalEntityId', 'Status'], ['CustodianUserId'], ['ProjectId']],
+        checks: ['AcquisitionCost >= 0', 'DisposalValue IS NULL OR DisposalValue >= 0',
+                 "Status = 'ACTIVE' OR (DisposalReason IS NOT NULL AND DisposalRequestedBy IS NOT NULL)",
+                 "Status <> 'DISPOSED' OR (DisposedBy IS NOT NULL AND DisposedAt IS NOT NULL)"] },
+      { name: 'AssetMovement', kind: 'line', desc: 'Nhật ký tài sản: đăng ký, giao / điều chuyển (vị trí, người giữ, dự án), đề nghị – duyệt – từ chối thanh lý. Chỉ thêm, không sửa',
+        cols: ['AssetId id >ast.Asset', 'MovementType enum(REGISTER,TRANSFER,DISPOSAL_REQUEST,DISPOSAL_REJECT,DISPOSE)', 'MovedOn date',
+               'FromLocation str255?', 'ToLocation str255?', 'FromCustodianUserId id? >core.AppUser', 'ToCustodianUserId id? >core.AppUser',
+               'FromProjectId id? >prj.Project', 'ToProjectId id? >prj.Project', 'Note str1000?'],
+        indexes: [['AssetId']] },
+    ],
+  },
+  {
     schema: 'hdo', code: 'M21', title: 'Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022)', wave: 'E7',
     tables: [
       { name: 'HandoverPlan', kind: 'biz', desc: 'Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PLAN (người lập ≠ người duyệt)',

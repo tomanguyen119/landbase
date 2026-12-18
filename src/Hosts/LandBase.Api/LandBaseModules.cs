@@ -10,6 +10,7 @@ using LandBase.Modules.CustomerService;
 using LandBase.Modules.Accounting;
 using LandBase.Modules.Procurement;
 using LandBase.Modules.Budget;
+using LandBase.Modules.Asset;
 using LandBase.Modules.Handover;
 using LandBase.Modules.Reporting;
 using LandBase.Modules.Sales;
@@ -44,6 +45,7 @@ internal static class LandBaseModules
         AccountingModule.Register(registry);
         ProcurementModule.Register(registry);
         BudgetModule.Register(registry);
+        AssetModule.Register(registry);
         ReportingModule.Register(registry);
         return registry;
     }

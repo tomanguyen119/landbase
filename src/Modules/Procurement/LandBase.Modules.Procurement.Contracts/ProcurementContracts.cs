@@ -25,4 +25,6 @@ public sealed record ProjectCommitment(long ProjectId, decimal CommittedAmount, 
 public interface IProcurementCommitments
 {
     Task<ProjectCommitment> ForProjectAsync(long projectId, CancellationToken ct = default);
+    /// <summary>Whether the order belongs to the legal entity and goods have been received against it (an asset may refer to it).</summary>
+    Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default);
 }

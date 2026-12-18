@@ -2701,6 +2701,63 @@ CREATE TABLE [bud].[BudgetLine] (
     CONSTRAINT [CK_bud_BudgetLine_1] CHECK (Amount >= 0)
 );
 GO
+IF OBJECT_ID(N'ast.Asset', N'U') IS NULL
+CREATE TABLE [ast].[Asset] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ast_Asset] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [AssetCode] nvarchar(50) NOT NULL,
+    [AssetName] nvarchar(255) NOT NULL,
+    [Category] nvarchar(50) NOT NULL,
+    [SerialNo] nvarchar(100) NULL,
+    [AcquisitionDate] date NOT NULL,
+    [AcquisitionCost] decimal(19,4) NOT NULL,
+    [PurchaseOrderId] bigint NULL,
+    [ProjectId] bigint NULL,
+    [Location] nvarchar(255) NULL,
+    [CustodianUserId] bigint NULL,
+    [Note] nvarchar(1000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ast_Asset_Status] DEFAULT ('ACTIVE'),
+    [DisposalReason] nvarchar(1000) NULL,
+    [DisposalValue] decimal(19,4) NULL,
+    [DisposalRequestedBy] bigint NULL,
+    [DisposedBy] bigint NULL,
+    [DisposedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ast_Asset_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ast_Asset_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ast_Asset_Status] CHECK ([Status] IN (N'ACTIVE', N'PENDING_DISPOSAL', N'DISPOSED')),
+    CONSTRAINT [CK_ast_Asset_1] CHECK (AcquisitionCost >= 0),
+    CONSTRAINT [CK_ast_Asset_2] CHECK (DisposalValue IS NULL OR DisposalValue >= 0),
+    CONSTRAINT [CK_ast_Asset_3] CHECK (Status = 'ACTIVE' OR (DisposalReason IS NOT NULL AND DisposalRequestedBy IS NOT NULL)),
+    CONSTRAINT [CK_ast_Asset_4] CHECK (Status <> 'DISPOSED' OR (DisposedBy IS NOT NULL AND DisposedAt IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'ast.AssetMovement', N'U') IS NULL
+CREATE TABLE [ast].[AssetMovement] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ast_AssetMovement] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [AssetId] bigint NOT NULL,
+    [MovementType] nvarchar(30) NOT NULL,
+    [MovedOn] date NOT NULL,
+    [FromLocation] nvarchar(255) NULL,
+    [ToLocation] nvarchar(255) NULL,
+    [FromCustodianUserId] bigint NULL,
+    [ToCustodianUserId] bigint NULL,
+    [FromProjectId] bigint NULL,
+    [ToProjectId] bigint NULL,
+    [Note] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ast_AssetMovement_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ast_AssetMovement_MovementType] CHECK ([MovementType] IN (N'REGISTER', N'TRANSFER', N'DISPOSAL_REQUEST', N'DISPOSAL_REJECT', N'DISPOSE'))
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,

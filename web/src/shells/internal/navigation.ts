@@ -1,4 +1,4 @@
-import { PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -81,6 +81,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/gl/trial-balance', label: 'nav.trialBalance', icon: Scale, perms: ['gl.journal.view'], keywords: 'can doi thu phat sinh so du' },
       { to: '/app/gl/accounts', label: 'nav.accounts', icon: Calculator, perms: ['gl.account.view'], keywords: 'he thong tai khoan ky ke toan khoa so' },
       { to: '/app/bud/budgets', label: 'nav.budgets', icon: PiggyBank, perms: ['bud.budget.view'], keywords: 'ngan sach du an chi phi cam ket' },
+      { to: '/app/ast/assets', label: 'nav.assets', icon: Package, perms: ['ast.asset.view'], keywords: 'tai san thiet bi dieu chuyen thanh ly' },
     ],
   },
   {

@@ -129,6 +129,9 @@
 | BQ-141 | Đối chiếu ngân sách – cam kết theo **mã chi phí**: đề nghị / đơn mua có gắn mã chi phí của ngân sách không, và có **chặn** đơn vượt ngân sách theo mã (hay chỉ cảnh báo)? | Chỉ so sánh tổng theo dự án, chỉ cảnh báo | Giám đốc dự án / Tài chính | Cao |
 | BQ-142 | Danh mục mã chi phí (cấu trúc, cấp, mapping tài khoản kế toán 154/241/627…) do doanh nghiệp chuẩn hóa hay nhập tự do theo từng ngân sách? Cam kết tính trước thuế hay gồm thuế GTGT không được khấu trừ? | Nhập tự do theo mẫu mã; cam kết trước thuế | Kế toán trưởng | Trung bình |
 | BQ-143 | Dòng tiền dự án (M18 `cf`): kỳ dự báo, nguồn (lịch thu M12, lịch thanh toán NCC, vay), kịch bản, ai duyệt? | Chưa làm | Giám đốc tài chính | Trung bình |
+| BQ-144 | Khấu hao tài sản: phương pháp (đường thẳng / số dư giảm dần / sản lượng), thời gian sử dụng theo khung quy định hiện hành, bắt đầu từ ngày nào, hạch toán vào tài khoản nào, BĐS đầu tư? | Chưa tính khấu hao | Kế toán trưởng | Cao |
+| BQ-145 | Tiêu chuẩn ghi nhận TSCĐ (ngưỡng nguyên giá), công cụ dụng cụ phân bổ; điều chỉnh nguyên giá (nâng cấp, đánh giá lại) cần chứng từ / duyệt gì? | Nguyên giá ghi khi đăng ký, không sửa; không phân biệt TSCĐ / CCDC | Kế toán trưởng | Cao |
+| BQ-146 | Thanh lý: hội đồng thanh lý, biên bản, hạch toán thu nhập / chi phí thanh lý, hóa đơn bán tài sản; kiểm kê định kỳ tài sản? | Chỉ duyệt qua workflow, ghi lý do và giá trị thu hồi dự kiến | Tài chính / Hành chính | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 
