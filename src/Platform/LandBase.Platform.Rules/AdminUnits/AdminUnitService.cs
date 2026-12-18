@@ -8,7 +8,25 @@ using Microsoft.Data.SqlClient;
 namespace LandBase.Platform.Rules.AdminUnits;
 
 public sealed record AdminUnitReleaseDto(long Id, string ReleaseCode, string SourceDocument, DateOnly EffectiveFrom, string? SourceUrl, string? SourceCommit,
-    string? Note, int ProvinceCount, int CommuneCount, int ChangedUnitCount, string LoadedVia, long? ImportId, DateTime LoadedAt);
+    string? Note, int ProvinceCount, int CommuneCount, int ChangedUnitCount, string LoadedVia, long? ImportId, DateTime LoadedAt)
+{
+    /// <summary>ADR-094 (BQ-204): the count checks of the import that produced the release (null for releases loaded by migration).</summary>
+    public AdminUnitCountCheck? CountCheck { get; init; }
+}
+
+/// <summary>Number of units of one type: in the file and in force before the import.</summary>
+public sealed record AdminUnitTypeCount(string Level, string UnitType, int Count, int CurrentCount);
+
+/// <summary>
+/// ADR-094 (BQ-204): count checks of an import – province total against the decision (34 since 01/7/2025), commune total against the decision
+/// when given, totals by type (TINH / THANH_PHO_TRUNG_UONG, XA / PHUONG / DAC_KHU) and the difference with the list in force. Shown in the preview,
+/// stored with the import and copied into the release; re-checked against core.AdminUnit right after the release is applied.
+/// </summary>
+public sealed record AdminUnitCountCheck(int ExpectedProvinceCount, int ProvinceCount, bool ProvinceCountOk, int? ExpectedCommuneCount, int CommuneCount,
+    bool? CommuneCountOk, int CurrentProvinceCount, int CurrentCommuneCount, IReadOnlyList<AdminUnitTypeCount> ByType)
+{
+    public bool Passed => ProvinceCountOk && CommuneCountOk != false;
+}
 
 /// <param name="ExpectedProvinceCount">The number of provincial units the decision states (34 since 01/7/2025): the file must match it.</param>
 /// <param name="ExpectedCommuneCount">Optional: the number of commune-level units the decision states.</param>
@@ -20,6 +38,8 @@ public sealed record AdminUnitImportDto(long Id, string FileName, string FileSha
     long? CommittedBy, DateTime? CommittedAt, long? DiscardedBy, DateTime? DiscardedAt)
 {
     public IReadOnlyList<AdminUnitImportError>? Errors { get; init; }
+    /// <summary>ADR-094 (BQ-204).</summary>
+    public AdminUnitCountCheck? CountCheck { get; init; }
 }
 
 public sealed record AdminUnitImportRowDto(int LineNumber, string UnitLevel, string UnitCode, string UnitName, string FullName, string UnitType,
@@ -31,7 +51,7 @@ public sealed record AdminUnitImportRowDto(int LineNumber, string UnitLevel, str
 /// commit (core.usp_AdminUnit_ApplyImport: new versions from the effective date, nothing deleted) or discard. The runtime login cannot write
 /// core.AdminUnit / core.AdminUnitRelease otherwise.
 /// </summary>
-public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IAuditLog audit, IClock clock)
+public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IAuditLog audit, IClock clock, DeploymentOptions deployment)
     : RepositoryBase(db), IAdministrativeUnits
 {
     public const string ImportEntity = "core.AdminUnitImport";
@@ -121,12 +141,17 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
         };
     }
 
-    public async Task<IReadOnlyList<AdminUnitReleaseDto>> ReleasesAsync() =>
-        (await QueryAsync<AdminUnitReleaseDto>("""
+    public async Task<IReadOnlyList<AdminUnitReleaseDto>> ReleasesAsync()
+    {
+        var releases = (await QueryAsync<AdminUnitReleaseDto>("""
             SELECT Id, ReleaseCode, SourceDocument, EffectiveFrom, SourceUrl, SourceCommit, Note, ProvinceCount, CommuneCount, ChangedUnitCount, LoadedVia,
                    ImportId, LoadedAt
             FROM core.AdminUnitRelease ORDER BY EffectiveFrom DESC, Id DESC;
             """)).ToList();
+        var checks = (await QueryAsync<(long Id, string Json)>("SELECT Id, CountCheckJson AS Json FROM core.AdminUnitRelease WHERE CountCheckJson IS NOT NULL;"))
+            .ToDictionary(x => x.Id, x => JsonSerializer.Deserialize<AdminUnitCountCheck>(x.Json, WebJson));
+        return releases.Select(r => checks.TryGetValue(r.Id, out var c) ? r with { CountCheck = c } : r).ToList();
+    }
 
     /// <summary>The units in force on the date as CSV in the import format (provinces first, then communes by province).</summary>
     public async Task<byte[]> ExportCsvAsync(DateOnly? asOf = null)
@@ -143,7 +168,7 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
 
     public async Task<AdminUnitImportDto> PreviewAsync(AdminUnitImportRequest r, string fileName, byte[] content, CancellationToken ct = default)
     {
-        permissions.Ensure(PlatformPermissions.AdminUnitImport);
+        await EnsureMayImportAsync();
         var name = Path.GetFileName(fileName ?? "").Trim();
         if (name.Length is 0 or > 255) throw ValidationException.For("file", "Tên tệp không hợp lệ.");
         if (content.Length == 0) throw ValidationException.For("file", "Tệp rỗng.");
@@ -171,21 +196,23 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
             : AdminUnitFile.Plan(rows, expectedProvinces, r.ExpectedCommuneCount, current);
         var sha = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
         var errors = plan.Errors.Take(MaxStoredErrors).ToList();
+        var countCheck = CountCheckOf(plan, expectedProvinces, r.ExpectedCommuneCount, current);
+        var countCheckJson = JsonSerializer.Serialize(countCheck, WebJson);
         return await Db.InTransactionAsync(async () =>
         {
             var id = await ScalarAsync<long>("""
                 INSERT core.AdminUnitImport (TenantId, FileName, FileSha256, SourceDocument, EffectiveFrom, Note, ExpectedProvinceCount, ExpectedCommuneCount,
                     BaseReleaseId, Status, TotalRows, ProvinceCount, CommuneCount, ErrorCount, AddedCount, ChangedCount, ClosedCount, UnchangedCount, ErrorsJson,
-                    CreatedBy)
+                    CountCheckJson, CreatedBy)
                 OUTPUT inserted.Id
                 VALUES (@TenantId, @name, @sha, @source, @eff, @note, @expectedProvinces, @ExpectedCommuneCount, @baseRelease, 'PREVIEWED', @TotalRows,
-                    @ProvinceCount, @CommuneCount, @errorCount, @added, @changed, @closed, @unchanged, @errorsJson, @UserId);
+                    @ProvinceCount, @CommuneCount, @errorCount, @added, @changed, @closed, @unchanged, @errorsJson, @countCheckJson, @UserId);
                 """, new
             {
                 me.TenantId, name, sha, source, eff, note, expectedProvinces, r.ExpectedCommuneCount, baseRelease = latest.ReleaseId, plan.TotalRows,
                 plan.ProvinceCount, plan.CommuneCount, errorCount = plan.Errors.Count, added = plan.Count("ADDED"), changed = plan.Count("CHANGED"),
                 closed = plan.Count("CLOSED"), unchanged = plan.Count("UNCHANGED"),
-                errorsJson = errors.Count == 0 ? null : JsonSerializer.Serialize(errors, WebJson), me.UserId,
+                errorsJson = errors.Count == 0 ? null : JsonSerializer.Serialize(errors, WebJson), countCheckJson, me.UserId,
             });
             if (plan.Errors.Count == 0 && plan.Changes.Count > 0)
             {
@@ -214,20 +241,20 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
 
     public async Task<IReadOnlyList<AdminUnitImportDto>> ImportsAsync()
     {
-        permissions.Ensure(PlatformPermissions.AdminUnitImport);
+        await EnsureMayImportAsync();
         return (await QueryAsync<AdminUnitImportDto>($"SELECT TOP (100) {ImportColumns} FROM core.AdminUnitImport WHERE IsDeleted = 0 ORDER BY Id DESC;")).ToList();
     }
 
     public async Task<AdminUnitImportDto> GetImportAsync(long id)
     {
-        permissions.Ensure(PlatformPermissions.AdminUnitImport);
+        await EnsureMayImportAsync();
         return await GetImportCoreAsync(id);
     }
 
     /// <summary>Rows of a preview by change kind (UNCHANGED included on request), 200 per page.</summary>
     public async Task<PagedResult<AdminUnitImportRowDto>> ImportRowsAsync(long id, string? changeKind, int page)
     {
-        permissions.Ensure(PlatformPermissions.AdminUnitImport);
+        await EnsureMayImportAsync();
         await GetImportCoreAsync(id);
         var kind = string.IsNullOrWhiteSpace(changeKind) ? null : changeKind.Trim().ToUpperInvariant();
         page = Math.Max(1, page);
@@ -247,7 +274,7 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
     /// <summary>Applies a clean preview: a new release, closed versions and new versions from the effective date. Nothing is deleted.</summary>
     public async Task<AdminUnitImportDto> CommitAsync(long id, CancellationToken ct = default)
     {
-        permissions.Ensure(PlatformPermissions.AdminUnitImport);
+        await EnsureMayImportAsync();
         var before = await GetImportCoreAsync(id);
         if (before.Status != "PREVIEWED") throw new BusinessRuleException("INVALID_TRANSITION", "Lần nhập đã được ghi nhận hoặc đã bỏ.");
         if (before.ErrorCount > 0) throw new BusinessRuleException("ADMIN_UNIT_IMPORT_HAS_ERRORS", "Tệp còn lỗi – sửa tệp và nhập lại.");
@@ -271,6 +298,15 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
                     _ => new BusinessRuleException("INVALID_TRANSITION", "Lần nhập đã được ghi nhận hoặc đã bỏ."),
                 };
             }
+            // ADR-094 (BQ-204): re-count what is in force from the effective date – must equal the checked file (else nothing is applied)
+            var inForce = await FirstAsync<(int Provinces, int Communes)>($"""
+                SELECT SUM(CASE WHEN UnitLevel = 'PROVINCE' THEN 1 ELSE 0 END) AS Provinces, SUM(CASE WHEN UnitLevel = 'COMMUNE' THEN 1 ELSE 0 END) AS Communes
+                FROM core.AdminUnit WHERE {InForce};
+                """, new { asOf = before.EffectiveFrom });
+            if (before.CountCheck is { } cc && (inForce.Provinces != cc.ProvinceCount || inForce.Communes != cc.CommuneCount))
+                throw new BusinessRuleException("ADMIN_UNIT_COUNT_CHECK_FAILED",
+                    $"Sau khi ghi nhận, danh mục hiệu lực từ {before.EffectiveFrom:dd/MM/yyyy} có {inForce.Provinces} tỉnh / {inForce.Communes} xã, khác tệp " +
+                    $"({cc.ProvinceCount} / {cc.CommuneCount}) – không ghi nhận.");
             await audit.WriteAsync("COMMIT", ImportEntity, id, before: new { before.Status },
                 after: new { Status = "COMMITTED", releaseId = release, before.EffectiveFrom, before.SourceDocument, before.AddedCount, before.ChangedCount,
                     before.ClosedCount }, ct: ct);
@@ -280,7 +316,7 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
 
     public async Task<AdminUnitImportDto> DiscardAsync(long id, CancellationToken ct = default)
     {
-        permissions.Ensure(PlatformPermissions.AdminUnitImport);
+        await EnsureMayImportAsync();
         var before = await GetImportCoreAsync(id);
         return await Db.InTransactionAsync(async () =>
         {
@@ -306,6 +342,41 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
         var dto = await FirstAsync<AdminUnitImportDto>($"SELECT {ImportColumns} FROM core.AdminUnitImport WHERE Id = @id AND IsDeleted = 0;", new { id })
             ?? throw new NotFoundException("Lần nhập danh mục", id);
         var json = await ScalarAsync<string?>("SELECT ErrorsJson FROM core.AdminUnitImport WHERE Id = @id;", new { id });
-        return dto with { Errors = json is null ? [] : JsonSerializer.Deserialize<List<AdminUnitImportError>>(json, WebJson) ?? [] };
+        var check = await ScalarAsync<string?>("SELECT CountCheckJson FROM core.AdminUnitImport WHERE Id = @id;", new { id });
+        return dto with
+        {
+            Errors = json is null ? [] : JsonSerializer.Deserialize<List<AdminUnitImportError>>(json, WebJson) ?? [],
+            CountCheck = check is null ? null : JsonSerializer.Deserialize<AdminUnitCountCheck>(check, WebJson),
+        };
+    }
+
+    /// <summary>ADR-094 (BQ-204): counts of the file (units ADDED / CHANGED / UNCHANGED, i.e. all but CLOSED) against the decision and the list in force.</summary>
+    internal static AdminUnitCountCheck CountCheckOf(AdminUnitImportPlan plan, int expectedProvinces, int? expectedCommunes,
+        IReadOnlyCollection<AdminUnitCurrent> current)
+    {
+        var file = plan.Changes.Where(c => c.Kind != "CLOSED").Select(c => c.Unit).ToList();
+        var types = new[] { ("PROVINCE", "TINH"), ("PROVINCE", "THANH_PHO_TRUNG_UONG"), ("COMMUNE", "XA"), ("COMMUNE", "PHUONG"), ("COMMUNE", "DAC_KHU") }
+            .Concat(file.Select(u => (u.Level, u.UnitType))).Concat(current.Select(c => (c.Level, c.UnitType))).Distinct()
+            .Select(t => new AdminUnitTypeCount(t.Item1, t.Item2, file.Count(u => u.Level == t.Item1 && u.UnitType == t.Item2),
+                current.Count(c => c.Level == t.Item1 && c.UnitType == t.Item2)))
+            .ToList();
+        return new AdminUnitCountCheck(expectedProvinces, plan.ProvinceCount, plan.ProvinceCount == expectedProvinces, expectedCommunes, plan.CommuneCount,
+            expectedCommunes is { } ec ? plan.CommuneCount == ec : null,
+            current.Count(c => c.Level == AdminUnitLevels.Province), current.Count(c => c.Level == AdminUnitLevels.Commune), types);
+    }
+
+    /// <summary>
+    /// ADR-094 (BQ-203): core.adminunit.import, and – in a multi-tenant SaaS install – only the operator tenant (configuration
+    /// Deployment:OperatorTenantCode): the list is shared by every customer. A single-customer install: the customer's administrators.
+    /// </summary>
+    private async Task EnsureMayImportAsync()
+    {
+        permissions.Ensure(PlatformPermissions.AdminUnitImport);
+        if (!deployment.IsMultiTenantSaas) return;
+        var code = await ScalarAsync<string?>("SELECT TenantCode FROM core.Tenant WHERE Id = @TenantId;", new { me.TenantId });
+        if (string.IsNullOrWhiteSpace(deployment.OperatorTenantCode)
+            || !string.Equals(code, deployment.OperatorTenantCode.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new BusinessRuleException("ADMIN_UNIT_IMPORT_OPERATOR_ONLY",
+                "Danh mục đơn vị hành chính dùng chung cho mọi doanh nghiệp trên hệ thống – chỉ đơn vị vận hành được nhập / cập nhật.");
     }
 }

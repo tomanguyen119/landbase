@@ -217,7 +217,7 @@ public static class PlatformPermissions
         new(FormulaManage, "PL", "Khai báo biến, lập / sửa phiên bản công thức nháp, xác nhận áp dụng (không qua duyệt), khôi phục thành bản nháp mới (ảnh hưởng giá, thuế, tiền đất)",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(FormulaSimulate, "PL", "Kiểm tra cú pháp, tính thử, so sánh phiên bản, kiểm tra trường hợp biên (không lưu kết quả)"),
-        new(FormulaApprove, "PL", "Cho hết hiệu lực phiên bản công thức đã xác nhận",
+        new(FormulaApprove, "PL", "(Không còn dùng – ADR-094: cho hết hiệu lực cần core.formula.manage + lý do) Cho hết hiệu lực phiên bản công thức đã xác nhận",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(AdminUnitImport, "PL", "Nhập danh mục đơn vị hành chính chính thức (dữ liệu quốc gia dùng chung mọi doanh nghiệp): xem trước, ghi nhận, bỏ",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),

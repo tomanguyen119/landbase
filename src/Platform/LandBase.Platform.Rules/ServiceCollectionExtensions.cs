@@ -1,5 +1,6 @@
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace LandBase.Platform.Rules;
 
@@ -23,6 +24,7 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<ICatalogue>(sp => sp.GetRequiredService<CatalogueService>());
         services.AddScoped<CatalogueTypeRegistrar>();
         // Vietnamese administrative units (ADR-093): national reference data, read by modules through IAdministrativeUnits.
+        services.TryAddSingleton(new DeploymentOptions());   // ADR-094: the host binds section "Deployment"
         services.AddScoped<AdminUnits.AdminUnitService>();
         services.AddScoped<IAdministrativeUnits>(sp => sp.GetRequiredService<AdminUnits.AdminUnitService>());
         return services;

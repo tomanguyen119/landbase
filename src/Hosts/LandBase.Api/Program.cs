@@ -54,6 +54,8 @@ builder.Services.AddSingleton<IModuleRegistry>(LandBaseModules.Build());
 builder.Services.AddLandBaseIdentity(authOptions);
 builder.Services.AddLandBaseAuthorization();
 builder.Services.AddLandBaseRules();
+// ADR-094 (BQ-203): SINGLE_CUSTOMER (default) or MULTI_TENANT_SAAS + OperatorTenantCode – who may import the national administrative-unit list.
+builder.Services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(DeploymentOptions.Section).Get<DeploymentOptions>() ?? new DeploymentOptions());
 builder.Services.AddLandBaseFormulas();   // ADR-091 dynamic formula engine
 builder.Services.AddLandBaseOutbox();
 builder.Services.AddLandBaseWorkflow();

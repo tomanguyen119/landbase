@@ -153,7 +153,11 @@ public sealed record PropertyStatusSnapshot(long Id, long LegalEntityId, long Pr
 /// stored quotation.</param>
 public sealed record QuotePricingRequest(long PropertyId, long PaymentPlanTemplateId, DateOnly QuoteDate, DateOnly? ExpectedSignDate,
     IReadOnlyDictionary<string, object?> Facts, IReadOnlyDictionary<string, decimal>? ManualValues,
-    IReadOnlyDictionary<string, PromotionUsage>? Usage = null, IReadOnlyCollection<long>? DraftPolicyIds = null);
+    IReadOnlyDictionary<string, PromotionUsage>? Usage = null, IReadOnlyCollection<long>? DraftPolicyIds = null)
+{
+    /// <summary>ADR-094 (BQ-197): the deal being priced, offered to the price formula as entity TRANSACTION (e.g. TRANSACTION.COLLECTED_TO_DATE).</summary>
+    public long? TransactionId { get; init; }
+}
 
 /// <summary>Quota / budget of a promotion (ADR-083), counted per (project, policy code) across versions. Units are distinct transactions.</summary>
 public sealed record PromotionQuota(int? MaxUnits, decimal? MaxAmount, int? PerCustomerMaxUnits, decimal? PerCustomerMaxAmount)
@@ -200,10 +204,24 @@ public sealed record QuotePriceFormula(string Code, long VersionId, int VersionN
 {
     public const string SourceQuotation = "sal.Quotation";
 
+    /// <summary>ADR-094: the deal (entity TRANSACTION of the formula's system fields), when priced for one.</summary>
+    public long? TransactionId { get; init; }
+    /// <summary>ADR-094 (BQ-198): the formula price is above the list price by this % (allowed by PROP_PRICE_FORMULA_SETTINGS); null otherwise.</summary>
+    public decimal? AboveListPct { get; init; }
+    /// <summary>ADR-094 (BQ-198): how the business books the surcharge (information only – no posting).</summary>
+    public string? SurchargeAccounting { get; init; }
+
     /// <summary>The engine request that reproduces this evaluation, storing a snapshot for the given document.</summary>
     public FormulaEvaluationRequest Request(string? sourceType = null, long? sourceId = null) => new(Code, AsOf, new Dictionary<string, object?>(),
-        LegalEntityId, ProjectId, new Dictionary<string, long> { ["PROPERTY"] = PropertyId, ["PAYMENT_PLAN"] = PaymentPlanTemplateId }, sourceType,
-        sourceId, SystemValues);
+        LegalEntityId, ProjectId, EntityRefs(PropertyId, PaymentPlanTemplateId, TransactionId), sourceType, sourceId, SystemValues);
+
+    /// <summary>The system-field entities of a price formula: product, payment method and (ADR-094) the deal when there is one.</summary>
+    public static Dictionary<string, long> EntityRefs(long propertyId, long planId, long? transactionId)
+    {
+        var refs = new Dictionary<string, long> { ["PROPERTY"] = propertyId, ["PAYMENT_PLAN"] = planId };
+        if (transactionId is { } t) refs["TRANSACTION"] = t;
+        return refs;
+    }
 }
 
 public sealed record QuotePricing(long PropertyId, long ProjectId, long LegalEntityId, long PriceListLineId, long PriceListVersionId,
@@ -218,6 +236,9 @@ public sealed record QuotePricing(long PropertyId, long ProjectId, long LegalEnt
     public string? PlanName { get; init; }
     /// <summary>The price formula of the payment method that set <see cref="NetPriceExVat"/> (ADR-092); null = list price − sales policies.</summary>
     public QuotePriceFormula? PriceFormula { get; init; }
+    /// <summary>ADR-094 (BQ-199): the discount % that decides the SAL_DISCOUNT_APPROVAL tier – without the part due to the payment method's
+    /// formula unless PROP_PRICE_FORMULA_SETTINGS counts it; null = <see cref="DiscountPctOfList"/>.</summary>
+    public decimal? ApprovalDiscountPctOfList { get; init; }
 }
 
 /// <summary>The current version of a promotion (sales policy) of a project, with its quota (ADR-083 reporting).</summary>
@@ -284,4 +305,13 @@ public interface IContractScheduling
 {
     /// <summary>Throws SAL_PAYMENT_PLAN_NOT_AVAILABLE (plan of another project or never approved), RULE_NOT_CONFIGURED.</summary>
     Task<ContractSchedule> ScheduleAsync(ContractScheduleRequest request, CancellationToken ct = default);
+
+    /// <summary>ADR-094 (BQ-187): the approved COL_PAYMENT_CAPS of the project in force on the date (RULE_NOT_CONFIGURED otherwise – never a
+    /// default). The ceilings are parameters with effective dates; no number is in code.</summary>
+    Task<PaymentLegalCaps> LegalCapsAsync(long legalEntityId, long projectId, DateOnly asOf, CancellationToken ct = default);
 }
+
+/// <summary>The legal collection ceilings of COL_PAYMENT_CAPS (ADR-094): % of the contract value by stage, on the rule's basis.</summary>
+public sealed record PaymentLegalCaps(string RuleCode, long RuleVersionId, int RuleVersionNo, DateOnly EffectiveFrom, string Basis, decimal FirstPaymentMaxPct,
+    decimal BeforeHandoverMaxPct, decimal BeforeCertificateMaxPct, bool DepositCountsInFirst, bool MaintenanceFeeExcluded, decimal? DepositMaxPct,
+    decimal? ForeignInvestedBeforeHandoverMaxPct, string? LegalReference);

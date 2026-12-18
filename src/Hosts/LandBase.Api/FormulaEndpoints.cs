@@ -63,8 +63,9 @@ internal static class FormulaEndpoints
         // ADR-092: "Xác nhận" – the draft applies at once (no approval workflow); confirmer and time kept in the version history and audit.
         g.MapPost("/versions/{id:long}/confirm", async (long id, HttpContext http, FormulaAdministration a) =>
             Envelope.Ok(http, await a.ConfirmAsync(id, http.RequestAborted)));
-        g.MapPost("/versions/{id:long}/expire", async (long id, HttpContext http, FormulaAdministration a) =>
-            Envelope.Ok(http, await a.ExpireAsync(id, http.RequestAborted)));
+        // ADR-094 (BQ-202): "cho hết hiệu lực" with a reason and the first day it no longer applies (never back-dated); refused while in use without a successor.
+        g.MapPost("/versions/{id:long}/expire", async (long id, RetireVersionRequest? body, HttpContext http, FormulaAdministration a) =>
+            Envelope.Ok(http, await a.ExpireAsync(id, body, http.RequestAborted)));
         g.MapPost("/versions/{id:long}/rollback", async (long id, RollbackBody? body, HttpContext http, FormulaAdministration a) =>
         {
             var v = await a.RollbackAsync(id, body?.EffectiveFrom, http.RequestAborted);

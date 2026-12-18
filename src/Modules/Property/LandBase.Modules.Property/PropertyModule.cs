@@ -61,8 +61,11 @@ public static class PropertyModule
             "LEGAL_ENTITY,PROJECT,PROPERTY_TYPE", "M06"),
         new(PaymentPlanService.CapsRuleCode, "COLLECTION", "Trần thu tiền theo tiến độ",
             "Tỷ lệ tối đa (%) được thu ở đợt đầu, trước bàn giao, trước khi cấp giấy chứng nhận; cọc có tính vào đợt đầu không; phí bảo trì có loại trừ " +
-            "không; cơ sở tính (giá chưa VAT hoặc tổng). Pháp chế xác nhận theo luật hiện hành (BQ-16, BQ-17). Không có giá trị mặc định.",
-            """{"type":"object","required":["firstPaymentMaxPct","beforeHandoverMaxPct","beforeCertificateMaxPct","depositCountsInFirst","maintenanceFeeExcluded","basis"],"properties":{"firstPaymentMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeHandoverMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeCertificateMaxPct":{"type":"number","minimum":0,"maximum":100},"depositCountsInFirst":{"type":"boolean"},"maintenanceFeeExcluded":{"type":"boolean"},"basis":{"enum":["PRICE_EX_VAT","TOTAL"]}}}""",
+            "không; cơ sở tính (giá chưa VAT hoặc tổng). ADR-094 (BQ-187): trần cọc (depositMaxPct), trần trước bàn giao khi bên bán có vốn đầu tư " +
+            "nước ngoài (foreignInvestedBeforeHandoverMaxPct) và căn cứ pháp lý (legalReference) – kiểm khi đổi phương thức thanh toán trên giá mới. " +
+            "Mỗi phiên bản có ngày hiệu lực: khi luật đổi (Luật KDBĐS sửa đổi hiệu lực 01/7/2027) chỉ cần phiên bản mới. Pháp chế xác nhận theo " +
+            "luật hiện hành (BQ-16, BQ-17). Không có giá trị mặc định.",
+            """{"type":"object","required":["firstPaymentMaxPct","beforeHandoverMaxPct","beforeCertificateMaxPct","depositCountsInFirst","maintenanceFeeExcluded","basis"],"properties":{"firstPaymentMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeHandoverMaxPct":{"type":"number","minimum":0,"maximum":100},"beforeCertificateMaxPct":{"type":"number","minimum":0,"maximum":100},"depositCountsInFirst":{"type":"boolean"},"maintenanceFeeExcluded":{"type":"boolean"},"basis":{"enum":["PRICE_EX_VAT","TOTAL"]},"depositMaxPct":{"type":"number","minimum":0,"maximum":100},"foreignInvestedBeforeHandoverMaxPct":{"type":"number","minimum":0,"maximum":100},"legalReference":{"type":"string","maxLength":500}}}""",
             "LEGAL_ENTITY,PROJECT", "M06"),
         new(PromotionStackingRule.Code, "SALES", "Cộng dồn khuyến mãi",
             "Tổng chiết khấu tối đa mỗi căn (% giá niêm yết chưa VAT); vượt thì CAP (cắt ở mức tối đa) hoặc REQUIRE_APPROVAL (báo giá cần cấp duyệt " +
@@ -74,6 +77,13 @@ public static class PropertyModule
             "requirePenaltyPolicy = true: phương thức thanh toán phải gắn chính sách phạt chậm thanh toán mới được trình / duyệt " +
             "(PROP_PAYMENT_PLAN_PENALTY_REQUIRED). Chưa cấu hình = không bắt buộc.",
             PaymentPlanService.SettingsSchema, "LEGAL_ENTITY,PROJECT", "M06", BlockingWhenMissing: false),
+        // ADR-094 (BQ-198 / BQ-199): how a payment method's price formula may set the price. Not configured = the recommended defaults.
+        new(PriceFormulaSettings.Code, "SALES", "Thiết lập giá theo công thức của phương thức thanh toán",
+            "allowAboveListPrice (mặc định không): cho công thức ra giá cao hơn giá niêm yết (phụ thu trả chậm), khi bật bắt buộc maxAboveListPct (trần %) " +
+            "và nên ghi surchargeAccounting (cách ghi nhận phần phụ thu – chỉ để thông tin, hệ thống không hạch toán; kế toán trưởng xác nhận trước khi " +
+            "bật). countInDiscountApprovalLimit (mặc định không): phần giảm do công thức có tính vào hạn mức duyệt chiết khấu riêng lẻ. " +
+            "countInTotalDiscountCap (mặc định có): tổng chiết khấu gồm phần do công thức tính vào tổng chiết khấu tối đa của PROP_PROMOTION_STACKING.",
+            PriceFormulaSettings.Schema, "LEGAL_ENTITY,PROJECT", "M06", BlockingWhenMissing: false),
     ];
 
     /// <summary>Tenant-editable lists (ADR-082).</summary>
@@ -102,6 +112,7 @@ public static class PropertyModule
     {
         services.AddScoped<IAutomationTriggerSource, PropertyAutomationTriggers>();   // ADR-081 automation triggers
         services.AddScoped<IFormulaFieldSource, PropertyFormulaFields>();   // ADR-091 system fields for formula variables
+        services.AddScoped<IFormulaUsageSource, PriceFormulaUsage>();   // ADR-094 price formulas in use / notify the sales directors
         services.AddScoped<IPropertyStatusService, PropertyStatusService>();
         services.AddScoped<IProjectDeletionGuard, ProjectHasPropertiesGuard>();
         services.AddScoped<PropertyService>();

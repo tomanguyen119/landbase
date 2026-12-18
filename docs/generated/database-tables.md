@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 175 bảng · 947 khóa ngoại · 668 unique/index · 794 CHECK · 162 bảng có RLS
+**Tổng quan:** 175 bảng · 947 khóa ngoại · 668 unique/index · 797 CHECK · 162 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -856,6 +856,7 @@ Phiên bản công thức: biểu thức, điều kiện áp dụng, phạm vi (
 | ExpiredBy | bigint | ✓ |  | → `core.AppUser` |
 | ExpiredAt | datetime2(3) | ✓ |  |  |
 | ReturnNote | nvarchar(1000) | ✓ |  |  |
+| ExpireReason | nvarchar(1000) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -913,6 +914,7 @@ Một lần nạp danh mục đơn vị hành chính (gieo bằng migration ho�
 | ImportId | bigint | ✓ |  |  |
 | ImportedBy | bigint | ✓ |  |  |
 | LoadedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CountCheckJson | nvarchar(max) | ✓ |  | JSON |
 
 **Unique:** (ReleaseCode)
 
@@ -971,6 +973,7 @@ Lần nhập tệp danh mục đơn vị hành chính chính thức (CSV / XLSX)
 | ReleaseId | bigint | ✓ |  | → `core.AdminUnitRelease` |
 | DiscardedBy | bigint | ✓ |  | → `core.AppUser` |
 | DiscardedAt | datetime2(3) | ✓ |  |  |
+| CountCheckJson | nvarchar(max) | ✓ |  | JSON |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2681,7 +2684,7 @@ Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nh�
 
 **Unique:** (TenantId, QuotationNo); (TransactionId) WHERE Status = 'ACCEPTED' AND IsDeleted = 0
 
-**Check:** `PriceExVat > 0`; `DiscountTotal >= 0`; `NetPriceExVat = PriceExVat - DiscountTotal`; `NetPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= NetPriceExVat`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`; `DiscountPctOfList >= 0 AND DiscountPctOfList <= 100`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `(PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)`; `RequiresApproval = 0 OR ApproverRole IS NOT NULL`; `Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)`; `Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL`; `Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL`
+**Check:** `PriceExVat > 0`; `DiscountTotal >= 0 OR PriceFormulaCode IS NOT NULL`; `NetPriceExVat = PriceExVat - DiscountTotal`; `NetPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= NetPriceExVat`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`; `DiscountPctOfList <= 100 AND (DiscountPctOfList >= 0 OR PriceFormulaCode IS NOT NULL)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `(PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)`; `RequiresApproval = 0 OR ApproverRole IS NOT NULL`; `Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)`; `Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL`; `Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL`
 
 ### `sal.QuotationPolicyLine` <sub>line</sub>
 Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do bỏ qua) – để giải thích cho Sale/AI. RLS: tenant.
@@ -3080,6 +3083,7 @@ Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp n
 | SignedDate | date | ✓ |  |  |
 | SignedBy | bigint | ✓ |  | → `core.AppUser` |
 | SignedAt | datetime2(3) | ✓ |  |  |
+| SignedPreviewJson | nvarchar(max) | ✓ |  | JSON |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
