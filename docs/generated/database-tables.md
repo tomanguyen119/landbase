@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 134 bảng · 719 khóa ngoại · 497 unique/index · 575 CHECK · 126 bảng có RLS
+**Tổng quan:** 135 bảng · 723 khóa ngoại · 500 unique/index · 577 CHECK · 127 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -3706,3 +3706,27 @@ Phân bổ một phần phiếu thu vào một đợt (chỉ ghi thêm; đảo b
 **Unique:** (ReversalOfId) WHERE ReversalOfId IS NOT NULL
 
 **Check:** `Amount <> 0`; `(ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0)`; `(Method = 'REVERSAL' AND ReversalOfId IS NOT NULL) OR (Method <> 'REVERSAL' AND ReversalOfId IS NULL)`; `Method <> 'REVERSAL' OR Note IS NOT NULL`; `Method <> 'RULE' OR RuleVersionId IS NOT NULL`
+
+## `rpt` – BI Report Studio (lát cắt 1): báo cáo tự thiết kế lưu lại trên bộ dữ liệu khai báo trong mã (view rpt.vw_*), chỉ đọc (ADR-073) (đợt E9)
+
+### `rpt.SavedReport` <sub>ten</sub>
+Báo cáo tự thiết kế đã lưu: bộ dữ liệu (mã trong danh mục code) + định nghĩa JSON đã kiểm tra theo danh sách cột cho phép. Chỉ người tạo sửa / xóa mềm; SHARED = mọi người có quyền của bộ dữ liệu xem được, chạy theo phạm vi của người xem. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ReportName | nvarchar(200) |  |  |  |
+| Description | nvarchar(1000) | ✓ |  |  |
+| DatasetCode | nvarchar(50) |  |  |  |
+| DefinitionJson | nvarchar(max) |  |  | JSON |
+| OwnerUserId | bigint |  |  | → `core.AppUser` |
+| Visibility | nvarchar(30) |  | 'PRIVATE' | PRIVATE · SHARED |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, OwnerUserId, ReportName)

@@ -1355,3 +1355,11 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_col_InstallmentAlloca
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_col_InstallmentAllocation_ProjectId' AND object_id = OBJECT_ID(N'col.InstallmentAllocation')) CREATE NONCLUSTERED INDEX [IX_col_InstallmentAllocation_ProjectId] ON [col].[InstallmentAllocation] ([ProjectId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_col_InstallmentAllocation_RuleVersionId' AND object_id = OBJECT_ID(N'col.InstallmentAllocation')) CREATE NONCLUSTERED INDEX [IX_col_InstallmentAllocation_RuleVersionId] ON [col].[InstallmentAllocation] ([RuleVersionId]);
 GO
+IF OBJECT_ID(N'rpt.FK_rpt_SavedReport_TenantId', N'F') IS NULL ALTER TABLE [rpt].[SavedReport] ADD CONSTRAINT [FK_rpt_SavedReport_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_SavedReport_OwnerUserId', N'F') IS NULL ALTER TABLE [rpt].[SavedReport] ADD CONSTRAINT [FK_rpt_SavedReport_OwnerUserId] FOREIGN KEY ([OwnerUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_SavedReport_CreatedBy', N'F') IS NULL ALTER TABLE [rpt].[SavedReport] ADD CONSTRAINT [FK_rpt_SavedReport_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_SavedReport_UpdatedBy', N'F') IS NULL ALTER TABLE [rpt].[SavedReport] ADD CONSTRAINT [FK_rpt_SavedReport_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_SavedReport_1' AND object_id = OBJECT_ID(N'rpt.SavedReport')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_SavedReport_1] ON [rpt].[SavedReport] ([TenantId], [OwnerUserId], [ReportName]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_SavedReport_1' AND object_id = OBJECT_ID(N'rpt.SavedReport')) CREATE NONCLUSTERED INDEX [IX_rpt_SavedReport_1] ON [rpt].[SavedReport] ([TenantId], [Visibility], [DatasetCode]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_SavedReport_OwnerUserId' AND object_id = OBJECT_ID(N'rpt.SavedReport')) CREATE NONCLUSTERED INDEX [IX_rpt_SavedReport_OwnerUserId] ON [rpt].[SavedReport] ([OwnerUserId]);
+GO

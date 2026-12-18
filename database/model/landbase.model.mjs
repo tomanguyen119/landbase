@@ -1074,5 +1074,14 @@ export const modules = [
         checks: ['Amount <> 0', '(ReversalOfId IS NULL AND Amount > 0) OR (ReversalOfId IS NOT NULL AND Amount < 0)',
                  "(Method = 'REVERSAL' AND ReversalOfId IS NOT NULL) OR (Method <> 'REVERSAL' AND ReversalOfId IS NULL)", "Method <> 'REVERSAL' OR Note IS NOT NULL", "Method <> 'RULE' OR RuleVersionId IS NOT NULL"] },
     ],
+  },  {
+    schema: 'rpt', code: 'M19', title: 'BI Report Studio (lát cắt 1): báo cáo tự thiết kế lưu lại trên bộ dữ liệu khai báo trong mã (view rpt.vw_*), chỉ đọc (ADR-073)', wave: 'E9',
+    tables: [
+      { name: 'SavedReport', kind: 'ten', desc: 'Báo cáo tự thiết kế đã lưu: bộ dữ liệu (mã trong danh mục code) + định nghĩa JSON đã kiểm tra theo danh sách cột cho phép. Chỉ người tạo sửa / xóa mềm; SHARED = mọi người có quyền của bộ dữ liệu xem được, chạy theo phạm vi của người xem',
+        cols: ['ReportName str200', 'Description str1000?', 'DatasetCode code', 'DefinitionJson json', 'OwnerUserId id >core.AppUser',
+               "Visibility enum(PRIVATE,SHARED)='PRIVATE'"],
+        uniques: [['TenantId', 'OwnerUserId', 'ReportName']],
+        indexes: [['TenantId', 'Visibility', 'DatasetCode']] },
+    ],
   },
 ];

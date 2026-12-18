@@ -524,6 +524,14 @@ CREATE SECURITY POLICY sec.[rls_col]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [col].[InstallmentAllocation] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_rpt' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_rpt];
+GO
+CREATE SECURITY POLICY sec.[rls_rpt]
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[SavedReport],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[SavedReport] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[SavedReport] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF OBJECT_ID(N'sec.RlsExemption', N'U') IS NULL CREATE TABLE sec.RlsExemption (TableName nvarchar(256) NOT NULL PRIMARY KEY, Reason nvarchar(500) NOT NULL);
 GO
 DELETE FROM sec.RlsExemption;

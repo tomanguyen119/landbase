@@ -3579,3 +3579,23 @@ CREATE TABLE [col].[InstallmentAllocation] (
     CONSTRAINT [CK_col_InstallmentAllocation_5] CHECK (Method <> 'RULE' OR RuleVersionId IS NOT NULL)
 );
 GO
+IF OBJECT_ID(N'rpt.SavedReport', N'U') IS NULL
+CREATE TABLE [rpt].[SavedReport] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_SavedReport] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ReportName] nvarchar(200) NOT NULL,
+    [Description] nvarchar(1000) NULL,
+    [DatasetCode] nvarchar(50) NOT NULL,
+    [DefinitionJson] nvarchar(max) NOT NULL,
+    [OwnerUserId] bigint NOT NULL,
+    [Visibility] nvarchar(30) NOT NULL CONSTRAINT [DF_rpt_SavedReport_Visibility] DEFAULT ('PRIVATE'),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_SavedReport_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_rpt_SavedReport_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_rpt_SavedReport_Visibility] CHECK ([Visibility] IN (N'PRIVATE', N'SHARED')),
+    CONSTRAINT [CK_rpt_SavedReport_DefinitionJson_json] CHECK (ISJSON([DefinitionJson]) = 1)
+);
+GO
