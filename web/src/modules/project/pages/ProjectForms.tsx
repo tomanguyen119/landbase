@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Button, Dialog, ErrorState, Field } from '../../../design-system';
+import { AdminUnitPicker } from '../../../domain-ui/AdminUnitPicker';
 import { PROJECT_TYPES, SUBDIVISION_TYPES, useSaveProject, useSaveSubdivision, type Phase, type Project, type Subdivision } from '../api';
 
 const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
@@ -92,8 +93,9 @@ export function ProjectForm({ project, onClose }: { project: Project | null; onC
           </label>
           <Field label={t('project.name')} required maxLength={255} value={f.projectName} onChange={set('projectName')} />
           <Field label={t('project.shortName')} maxLength={100} value={f.shortName} onChange={set('shortName')} />
-          <Field label={t('project.province')} required maxLength={10} value={f.provinceCode} onChange={set('provinceCode')} />
-          <Field label={t('project.ward')} maxLength={10} value={f.wardCode} onChange={set('wardCode')} />
+          <AdminUnitPicker required provinceLabel={t('project.province')} communeLabel={t('project.ward')}
+            value={{ provinceCode: f.provinceCode, communeCode: f.wardCode }}
+            onChange={(v) => setF({ ...f, provinceCode: v.provinceCode, wardCode: v.communeCode })} />
           <Field label={t('project.landArea')} type="number" step="0.01" min="0" value={f.landAreaM2} onChange={set('landAreaM2')} />
           <Field label={t('project.grossFloorArea')} type="number" step="0.01" min="0" value={f.grossFloorAreaM2} onChange={set('grossFloorAreaM2')} />
           <Field label={t('project.plannedUnits')} type="number" min="0" value={f.plannedUnits} onChange={set('plannedUnits')} />

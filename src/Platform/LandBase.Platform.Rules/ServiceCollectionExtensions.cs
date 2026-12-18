@@ -22,6 +22,9 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<CatalogueService>();
         services.AddScoped<ICatalogue>(sp => sp.GetRequiredService<CatalogueService>());
         services.AddScoped<CatalogueTypeRegistrar>();
+        // Vietnamese administrative units (ADR-093): national reference data, read by modules through IAdministrativeUnits.
+        services.AddScoped<AdminUnits.AdminUnitService>();
+        services.AddScoped<IAdministrativeUnits>(sp => sp.GetRequiredService<AdminUnits.AdminUnitService>());
         return services;
     }
 }

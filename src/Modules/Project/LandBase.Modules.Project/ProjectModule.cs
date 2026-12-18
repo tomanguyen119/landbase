@@ -94,6 +94,7 @@ public static class ProjectModule
         services.AddScoped<ProjectService>();
         services.AddScoped<ICustomFieldEntityAccess, ProjectCustomFieldAccess>();
         services.AddScoped<ISubdivisionSalesGateWriter, SubdivisionSalesGateWriter>();
+        services.AddScoped<IFormulaFieldSource, ProjectFormulaFields>();   // ADR-093 locality of the project for formula conditions
         return services;
     }
 

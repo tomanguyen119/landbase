@@ -14,6 +14,8 @@ export type Project = {
   wardCode: string | null; address: string | null; landAreaM2: number | null; grossFloorAreaM2: number | null; plannedUnits: number | null;
   projectDirectorUserId: number | null; startDate: string | null; expectedHandoverDate: string | null; status: string; description: string | null;
   createdAt: string; rowVersion: string; phases?: Phase[] | null; subdivisions?: Subdivision[] | null;
+  /** ADR-093: names from the administrative unit list in force; INVALID = old / unknown code ("mã cũ"), fixed when the project is edited. */
+  provinceName?: string | null; wardName?: string | null; addressCodeStatus?: 'NONE' | 'VALID' | 'INVALID' | null; addressCodeProblem?: string | null;
 };
 export type Member = { id: number; projectId: number; userId: number; projectRole: string; validFrom: string; validTo: string | null };
 

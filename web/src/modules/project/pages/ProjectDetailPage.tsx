@@ -8,6 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { PHASE_STATUSES, useMembers, useProject, useSavePhase, useSubdivisionTree, type Phase, type Subdivision } from '../api';
 import { ProjectForm, SubdivisionForm } from './ProjectForms';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 
 type RowActions = { onEdit?: (s: Subdivision) => void; gateLink: boolean };
 
@@ -103,7 +104,12 @@ export function ProjectDetailPage() {
         <Card title={t('project.name')} className="lg:col-span-1">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
             <dt className="text-ink-muted">{t('project.province')}</dt>
-            <dd>{p.provinceCode}</dd>
+            <dd><AdminUnitLabel code={p.provinceCode} name={p.provinceName} status={p.addressCodeStatus} /></dd>
+            <dt className="text-ink-muted">{t('project.ward')}</dt>
+            <dd><AdminUnitLabel code={p.wardCode} name={p.wardName} status={p.addressCodeStatus} /></dd>
+            {p.addressCodeStatus === 'INVALID' && (
+              <dd className="col-span-2 text-xs text-danger">{t(`adminUnit.problems.${p.addressCodeProblem ?? 'PROVINCE_UNKNOWN'}`)} {t('adminUnit.fixWhenEditing')}</dd>
+            )}
             <dt className="text-ink-muted">{t('project.address')}</dt>
             <dd>{p.address ?? '—'}</dd>
             <dt className="text-ink-muted">{t('project.landArea')}</dt>

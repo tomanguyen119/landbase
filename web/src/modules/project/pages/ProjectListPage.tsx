@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { formatDate, formatNumber } from '../../../platform/format';
@@ -72,7 +73,7 @@ export function ProjectListPage() {
                     </Link>
                   </td>
                   <td className="px-3 py-2">{p.projectType}</td>
-                  <td className="px-3 py-2">{p.provinceCode}</td>
+                  <td className="px-3 py-2"><AdminUnitLabel code={p.provinceCode} name={p.provinceName} status={p.addressCodeStatus} /></td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatNumber(p.plannedUnits)}</td>
                   <td className="px-3 py-2">{formatDate(p.expectedHandoverDate)}</td>
                   <td className="px-3 py-2">{p.status}</td>

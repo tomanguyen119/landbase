@@ -9,12 +9,17 @@ namespace LandBase.Modules.Land;
 
 public sealed record ParcelInput(long? LegalEntityId, string? ParcelCode, string? ParcelName, long? ProjectId, string? Province, string? District, string? Ward,
     string? Address, string? MapSheetNo, string? ParcelNo, decimal? AreaM2, string? LandUsePurpose, string? UseTerm, string? CertificateNo,
-    long? CertificateDocumentId, string? Note, string? RowVersion = null);
+    long? CertificateDocumentId, string? Note, string? RowVersion = null, string? ProvinceCode = null, string? CommuneCode = null);
 public sealed record ParcelAction(string? RowVersion, string? Reason = null);
 public sealed record ParcelDto(long Id, long LegalEntityId, string ParcelCode, string ParcelName, long? ProjectId, string Province, string? District, string? Ward,
-    string? Address, string? MapSheetNo, string? ParcelNo, decimal AreaM2, string LandUsePurpose, string? UseTerm, string? CertificateNo,
+    string? ProvinceCode, string? CommuneCode, string? Address, string? MapSheetNo, string? ParcelNo, decimal AreaM2, string LandUsePurpose, string? UseTerm, string? CertificateNo,
     long? CertificateDocumentId, string LegalStatus, long? VerifiedBy, DateTime? VerifiedAt, string? Note, string? StatusReason, long? CreatedBy,
-    DateTime CreatedAt, string RowVersion);
+    DateTime CreatedAt, string RowVersion)
+{
+    /// <summary>ADR-093: the optional codes checked against the administrative unit list in force (NONE / VALID / INVALID).</summary>
+    public string? AddressCodeStatus { get; init; }
+    public string? AddressCodeProblem { get; init; }
+}
 
 /// <summary>
 /// Land parcels of M03 slice 1 (ADR-035). Legal data (sheet / parcel no., area, purpose, term, certificate) is typed by one person and verified by
@@ -22,7 +27,7 @@ public sealed record ParcelDto(long Id, long LegalEntityId, string ParcelCode, s
 /// DISPUTED with a reason. The system never concludes on legal eligibility itself (BQ-150).
 /// </summary>
 public sealed class ParcelService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectDirectory projects, IDocumentDirectory documents,
-    IAuditLog audit) : RepositoryBase(db)
+    IAuditLog audit, IAdministrativeUnits adminUnits) : RepositoryBase(db)
 {
     public const string Entity = "land.Parcel";
 
@@ -39,12 +44,12 @@ public sealed class ParcelService(IDbSession db, ICurrentUser me, IPermissionChe
             try
             {
                 var newId = await ScalarAsync<long>("""
-                    INSERT INTO land.Parcel (TenantId, LegalEntityId, ParcelCode, ParcelName, ProjectId, Province, District, Ward, Address, MapSheetNo, ParcelNo, AreaM2,
+                    INSERT INTO land.Parcel (TenantId, LegalEntityId, ParcelCode, ParcelName, ProjectId, Province, District, Ward, ProvinceCode, CommuneCode, Address, MapSheetNo, ParcelNo, AreaM2,
                         LandUsePurpose, UseTerm, CertificateNo, CertificateDocumentId, Note, LegalStatus, CreatedBy)
-                    VALUES (@TenantId, @le, @code, @Name, @ProjectId, @Province, @District, @Ward, @Address, @MapSheetNo, @ParcelNo, @Area, @Purpose, @UseTerm,
+                    VALUES (@TenantId, @le, @code, @Name, @ProjectId, @Province, @District, @Ward, @ProvinceCode, @CommuneCode, @Address, @MapSheetNo, @ParcelNo, @Area, @Purpose, @UseTerm,
                         @CertificateNo, @CertificateDocumentId, @Note, 'UNVERIFIED', @UserId);
                     SELECT CAST(SCOPE_IDENTITY() AS bigint);
-                    """, new { me.TenantId, le, code, v.Name, r.ProjectId, v.Province, v.District, v.Ward, v.Address, v.MapSheetNo, v.ParcelNo, v.Area, v.Purpose,
+                    """, new { me.TenantId, le, code, v.Name, r.ProjectId, v.Province, v.District, v.Ward, v.ProvinceCode, v.CommuneCode, v.Address, v.MapSheetNo, v.ParcelNo, v.Area, v.Purpose,
                     v.UseTerm, v.CertificateNo, r.CertificateDocumentId, v.Note, me.UserId });
                 await audit.WriteAsync("CREATE", Entity, newId, after: new { code, v.Name, v.Area, v.Purpose }, legalEntityId: le, ct: ct);
                 return newId;
@@ -70,13 +75,14 @@ public sealed class ParcelService(IDbSession db, ICurrentUser me, IPermissionChe
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
-                    UPDATE land.Parcel SET ParcelName = @Name, ProjectId = @ProjectId, Province = @Province, District = @District, Ward = @Ward, Address = @Address,
+                    UPDATE land.Parcel SET ParcelName = @Name, ProjectId = @ProjectId, Province = @Province, District = @District, Ward = @Ward,
+                        ProvinceCode = @ProvinceCode, CommuneCode = @CommuneCode, Address = @Address,
                         MapSheetNo = @MapSheetNo, ParcelNo = @ParcelNo, AreaM2 = @Area, LandUsePurpose = @Purpose, UseTerm = @UseTerm, CertificateNo = @CertificateNo,
                         CertificateDocumentId = @CertificateDocumentId, Note = @Note, LegalStatus = @status,
                         VerifiedBy = CASE WHEN @status = 'VERIFIED' THEN VerifiedBy END, VerifiedAt = CASE WHEN @status = 'VERIFIED' THEN VerifiedAt END,
                         UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND CAST(RowVersion AS bigint) = @rv;
-                    """, new { v.Name, r.ProjectId, v.Province, v.District, v.Ward, v.Address, v.MapSheetNo, v.ParcelNo, v.Area, v.Purpose, v.UseTerm, v.CertificateNo,
+                    """, new { v.Name, r.ProjectId, v.Province, v.District, v.Ward, v.ProvinceCode, v.CommuneCode, v.Address, v.MapSheetNo, v.ParcelNo, v.Area, v.Purpose, v.UseTerm, v.CertificateNo,
                     r.CertificateDocumentId, v.Note, status, me.UserId, id, rv }) == 0)
                 throw new ConcurrencyConflictException();
             await audit.WriteAsync("UPDATE", Entity, id, before: new { p.AreaM2, p.LandUsePurpose, p.CertificateNo, p.LegalStatus },
@@ -128,27 +134,35 @@ public sealed class ParcelService(IDbSession db, ICurrentUser me, IPermissionChe
     public async Task<ParcelDto> GetAsync(long id, CancellationToken ct = default)
     {
         permissions.Ensure(LandPermissions.ParcelView);
-        return await FirstAsync<ParcelDto>(Select + " WHERE p.Id = @id AND p.IsDeleted = 0;", new { id }) ?? throw new NotFoundException("Thửa đất", id);
+        var p = await FirstAsync<ParcelDto>(Select + " WHERE p.Id = @id AND p.IsDeleted = 0;", new { id }) ?? throw new NotFoundException("Thửa đất", id);
+        return (await WithAddressAsync([p], ct))[0];
     }
 
     public async Task<IReadOnlyList<ParcelDto>> ListAsync(string? legalStatus, long? projectId, string? q, CancellationToken ct = default)
     {
         permissions.Ensure(LandPermissions.ParcelView);
-        return (await QueryAsync<ParcelDto>(Select + """
+        var list = (await QueryAsync<ParcelDto>(Select + """
              WHERE p.IsDeleted = 0 AND (@status IS NULL OR p.LegalStatus = @status) AND (@projectId IS NULL OR p.ProjectId = @projectId)
                AND (@search IS NULL OR p.ParcelCode LIKE @search OR p.ParcelName LIKE @search OR p.CertificateNo LIKE @search OR p.Address LIKE @search)
              ORDER BY p.ParcelCode;
              """, new { status = string.IsNullOrWhiteSpace(legalStatus) ? null : legalStatus.Trim().ToUpperInvariant(), projectId, search = Like(q) })).ToList();
+        return await WithAddressAsync(list, ct);
     }
 
     private const string Select = """
-        SELECT p.Id, p.LegalEntityId, p.ParcelCode, p.ParcelName, p.ProjectId, p.Province, p.District, p.Ward, p.Address, p.MapSheetNo, p.ParcelNo, p.AreaM2,
+        SELECT p.Id, p.LegalEntityId, p.ParcelCode, p.ParcelName, p.ProjectId, p.Province, p.District, p.Ward, p.ProvinceCode, p.CommuneCode, p.Address, p.MapSheetNo, p.ParcelNo, p.AreaM2,
                p.LandUsePurpose, p.UseTerm, p.CertificateNo, p.CertificateDocumentId, p.LegalStatus, p.VerifiedBy, p.VerifiedAt, p.Note, p.StatusReason,
                p.CreatedBy, p.CreatedAt, CONVERT(varchar(20), CAST(p.RowVersion AS bigint)) AS RowVersion
         FROM land.Parcel p
         """;
 
-    private sealed record Valid(string Name, string Province, string? District, string? Ward, string? Address, string? MapSheetNo, string? ParcelNo, decimal Area,
+    private async Task<IReadOnlyList<ParcelDto>> WithAddressAsync(IReadOnlyList<ParcelDto> items, CancellationToken ct)
+    {
+        var checks = await adminUnits.CheckAsync(items.Select(p => (p.ProvinceCode, p.CommuneCode)).ToList(), ct: ct);
+        return items.Select((p, i) => p with { AddressCodeStatus = checks[i].Status, AddressCodeProblem = checks[i].Problem }).ToList();
+    }
+
+    private sealed record Valid(string Name, string Province, string? District, string? Ward, string? ProvinceCode, string? CommuneCode, string? Address, string? MapSheetNo, string? ParcelNo, decimal Area,
         string Purpose, string? UseTerm, string? CertificateNo, string? Note);
 
     private async Task<Valid> ValidateAsync(long le, ParcelInput r, CancellationToken ct)
@@ -159,8 +173,13 @@ public sealed class ParcelService(IDbSession db, ICurrentUser me, IPermissionChe
             throw new BusinessRuleException("LAND_PROJECT_INVALID", "Dự án không thuộc pháp nhân của thửa đất.");
         if (r.CertificateDocumentId is { } did && (await documents.GetAsync(did, ct))?.LegalEntityId != le)
             throw new BusinessRuleException("LAND_DOCUMENT_INVALID", "Giấy chứng nhận phải là tài liệu của pháp nhân.");
-        return new Valid(Input.Text(r.ParcelName, "parcelName", 200), Input.Text(r.Province, "province", 200), Input.Optional(r.District, "district", 200),
-            Input.Optional(r.Ward, "ward", 200), Input.Optional(r.Address, "address", 500), Input.Optional(r.MapSheetNo, "mapSheetNo", 50),
+        // ADR-093: optional codes of the administrative unit list in force (commune inside province); the free-text names stay for documents
+        // that still name the old district level. Without a typed name, the official name of the chosen unit is stored.
+        var (province, commune) = await adminUnits.RequireAsync(Input.Optional(r.ProvinceCode, "provinceCode", 10), Input.Optional(r.CommuneCode, "communeCode", 10),
+            provinceRequired: false, "provinceCode", "communeCode", ct: ct);
+        var provinceName = Input.Optional(r.Province, "province", 200) ?? province?.FullName ?? Input.Text(r.Province, "province", 200);
+        return new Valid(Input.Text(r.ParcelName, "parcelName", 200), provinceName, Input.Optional(r.District, "district", 200),
+            Input.Optional(r.Ward, "ward", 200) ?? commune?.FullName, province?.Code, commune?.Code, Input.Optional(r.Address, "address", 500), Input.Optional(r.MapSheetNo, "mapSheetNo", 50),
             Input.Optional(r.ParcelNo, "parcelNo", 50), area, Input.Code(r.LandUsePurpose, "landUsePurpose"), Input.Optional(r.UseTerm, "useTerm", 100),
             Input.Optional(r.CertificateNo, "certificateNo", 100), Input.Optional(r.Note, "note", 2000));
     }
