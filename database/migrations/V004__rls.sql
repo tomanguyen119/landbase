@@ -117,7 +117,13 @@ CREATE SECURITY POLICY sec.[rls_core]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[FormulaVersion] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[FormulaEvaluation],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[FormulaEvaluation] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[FormulaEvaluation] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[FormulaEvaluation] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AdminUnitImport],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AdminUnitImport] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AdminUnitImport] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AdminUnitImportRow],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AdminUnitImportRow] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [core].[AdminUnitImportRow] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_wf' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_wf];

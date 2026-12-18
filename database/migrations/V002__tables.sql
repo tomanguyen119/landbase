@@ -833,6 +833,118 @@ CREATE TABLE [core].[FormulaEvaluation] (
     CONSTRAINT [CK_core_FormulaEvaluation_TraceJson_json] CHECK (ISJSON([TraceJson]) = 1)
 );
 GO
+IF OBJECT_ID(N'core.AdminUnitRelease', N'U') IS NULL
+CREATE TABLE [core].[AdminUnitRelease] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AdminUnitRelease] PRIMARY KEY CLUSTERED,
+    [ReleaseCode] nvarchar(50) NOT NULL,
+    [SourceDocument] nvarchar(200) NOT NULL,
+    [EffectiveFrom] date NOT NULL,
+    [SourceUrl] nvarchar(500) NULL,
+    [SourceCommit] nvarchar(64) NULL,
+    [Note] nvarchar(2000) NULL,
+    [ProvinceCount] int NOT NULL,
+    [CommuneCount] int NOT NULL,
+    [ChangedUnitCount] int NOT NULL,
+    [LoadedVia] nvarchar(30) NOT NULL,
+    [ImportTenantId] bigint NULL,
+    [ImportId] bigint NULL,
+    [ImportedBy] bigint NULL,
+    [LoadedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AdminUnitRelease_LoadedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_AdminUnitRelease_LoadedVia] CHECK ([LoadedVia] IN (N'SEED', N'IMPORT')),
+    CONSTRAINT [CK_core_AdminUnitRelease_1] CHECK (ProvinceCount >= 0),
+    CONSTRAINT [CK_core_AdminUnitRelease_2] CHECK (CommuneCount >= 0),
+    CONSTRAINT [CK_core_AdminUnitRelease_3] CHECK (ChangedUnitCount >= 0),
+    CONSTRAINT [CK_core_AdminUnitRelease_4] CHECK (LoadedVia = 'SEED' OR (ImportTenantId IS NOT NULL AND ImportId IS NOT NULL AND ImportedBy IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'core.AdminUnit', N'U') IS NULL
+CREATE TABLE [core].[AdminUnit] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AdminUnit] PRIMARY KEY CLUSTERED,
+    [UnitLevel] nvarchar(30) NOT NULL,
+    [UnitCode] nvarchar(10) NOT NULL,
+    [UnitName] nvarchar(150) NOT NULL,
+    [FullName] nvarchar(200) NOT NULL,
+    [UnitType] nvarchar(30) NOT NULL,
+    [ParentCode] nvarchar(10) NULL,
+    [EffectiveFrom] date NOT NULL,
+    [EffectiveTo] date NULL,
+    [ReleaseId] bigint NOT NULL,
+    [ClosedByReleaseId] bigint NULL,
+    [SourceDocument] nvarchar(200) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AdminUnit_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_AdminUnit_UnitLevel] CHECK ([UnitLevel] IN (N'PROVINCE', N'COMMUNE')),
+    CONSTRAINT [CK_core_AdminUnit_UnitType] CHECK ([UnitType] IN (N'TINH', N'THANH_PHO_TRUNG_UONG', N'XA', N'PHUONG', N'DAC_KHU')),
+    CONSTRAINT [CK_core_AdminUnit_1] CHECK ((UnitLevel = 'PROVINCE' AND UnitType IN ('TINH','THANH_PHO_TRUNG_UONG') AND ParentCode IS NULL) OR (UnitLevel = 'COMMUNE' AND UnitType IN ('XA','PHUONG','DAC_KHU') AND ParentCode IS NOT NULL)),
+    CONSTRAINT [CK_core_AdminUnit_2] CHECK (EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom),
+    CONSTRAINT [CK_core_AdminUnit_3] CHECK (EffectiveTo IS NULL OR ClosedByReleaseId IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'core.AdminUnitImport', N'U') IS NULL
+CREATE TABLE [core].[AdminUnitImport] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AdminUnitImport] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [FileName] nvarchar(255) NOT NULL,
+    [FileSha256] nvarchar(64) NOT NULL,
+    [SourceDocument] nvarchar(200) NOT NULL,
+    [EffectiveFrom] date NOT NULL,
+    [Note] nvarchar(2000) NULL,
+    [ExpectedProvinceCount] int NOT NULL,
+    [ExpectedCommuneCount] int NULL,
+    [BaseReleaseId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_AdminUnitImport_Status] DEFAULT ('PREVIEWED'),
+    [TotalRows] int NOT NULL,
+    [ProvinceCount] int NOT NULL,
+    [CommuneCount] int NOT NULL,
+    [ErrorCount] int NOT NULL,
+    [AddedCount] int NOT NULL,
+    [ChangedCount] int NOT NULL,
+    [ClosedCount] int NOT NULL,
+    [UnchangedCount] int NOT NULL,
+    [ErrorsJson] nvarchar(max) NULL,
+    [CommittedBy] bigint NULL,
+    [CommittedAt] datetime2(3) NULL,
+    [ReleaseId] bigint NULL,
+    [DiscardedBy] bigint NULL,
+    [DiscardedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AdminUnitImport_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_AdminUnitImport_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_AdminUnitImport_Status] CHECK ([Status] IN (N'PREVIEWED', N'COMMITTED', N'DISCARDED')),
+    CONSTRAINT [CK_core_AdminUnitImport_ErrorsJson_json] CHECK ([ErrorsJson] IS NULL OR ISJSON([ErrorsJson]) = 1),
+    CONSTRAINT [CK_core_AdminUnitImport_1] CHECK (ExpectedProvinceCount > 0),
+    CONSTRAINT [CK_core_AdminUnitImport_2] CHECK (Status <> 'COMMITTED' OR (ErrorCount = 0 AND CommittedBy IS NOT NULL AND CommittedAt IS NOT NULL AND ReleaseId IS NOT NULL)),
+    CONSTRAINT [CK_core_AdminUnitImport_3] CHECK (Status <> 'DISCARDED' OR (DiscardedBy IS NOT NULL AND DiscardedAt IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'core.AdminUnitImportRow', N'U') IS NULL
+CREATE TABLE [core].[AdminUnitImportRow] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AdminUnitImportRow] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ImportId] bigint NOT NULL,
+    [LineNumber] int NOT NULL,
+    [UnitLevel] nvarchar(30) NOT NULL,
+    [UnitCode] nvarchar(10) NOT NULL,
+    [UnitName] nvarchar(150) NOT NULL,
+    [FullName] nvarchar(200) NOT NULL,
+    [UnitType] nvarchar(30) NOT NULL,
+    [ParentCode] nvarchar(10) NULL,
+    [ChangeKind] nvarchar(30) NOT NULL,
+    [PreviousFullName] nvarchar(200) NULL,
+    [PreviousUnitType] nvarchar(30) NULL,
+    [PreviousParentCode] nvarchar(10) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AdminUnitImportRow_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_AdminUnitImportRow_UnitLevel] CHECK ([UnitLevel] IN (N'PROVINCE', N'COMMUNE')),
+    CONSTRAINT [CK_core_AdminUnitImportRow_UnitType] CHECK ([UnitType] IN (N'TINH', N'THANH_PHO_TRUNG_UONG', N'XA', N'PHUONG', N'DAC_KHU')),
+    CONSTRAINT [CK_core_AdminUnitImportRow_ChangeKind] CHECK ([ChangeKind] IN (N'ADDED', N'CHANGED', N'CLOSED', N'UNCHANGED'))
+);
+GO
 IF OBJECT_ID(N'wf.WorkflowDefinition', N'U') IS NULL
 CREATE TABLE [wf].[WorkflowDefinition] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_wf_WorkflowDefinition] PRIMARY KEY CLUSTERED,
@@ -3859,6 +3971,8 @@ CREATE TABLE [land].[Parcel] (
     [District] nvarchar(255) NULL,
     [Ward] nvarchar(255) NULL,
     [Address] nvarchar(500) NULL,
+    [ProvinceCode] nvarchar(10) NULL,
+    [CommuneCode] nvarchar(10) NULL,
     [MapSheetNo] nvarchar(50) NULL,
     [ParcelNo] nvarchar(50) NULL,
     [AreaM2] decimal(19,6) NOT NULL,

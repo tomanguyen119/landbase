@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 171 bảng · 934 khóa ngoại · 655 unique/index · 776 CHECK · 160 bảng có RLS
+**Tổng quan:** 175 bảng · 947 khóa ngoại · 668 unique/index · 794 CHECK · 162 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -892,6 +892,120 @@ Phiên bản công thức: biểu thức, điều kiện áp dụng, phạm vi (
 | SourceId | bigint |  |  |  |
 | EvaluatedBy | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `core.AdminUnitRelease` <sub>sys</sub>
+Một lần nạp danh mục đơn vị hành chính (gieo bằng migration hoặc nhập tệp): văn bản nguồn, ngày hiệu lực, nguồn dữ liệu (URL, commit), số đơn vị – truy vết nguồn gốc dữ liệu. RLS: không (danh mục toàn cục).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| ReleaseCode | nvarchar(50) |  |  |  |
+| SourceDocument | nvarchar(200) |  |  |  |
+| EffectiveFrom | date |  |  |  |
+| SourceUrl | nvarchar(500) | ✓ |  |  |
+| SourceCommit | nvarchar(64) | ✓ |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| ProvinceCount | int |  |  |  |
+| CommuneCount | int |  |  |  |
+| ChangedUnitCount | int |  |  |  |
+| LoadedVia | nvarchar(30) |  |  | SEED · IMPORT |
+| ImportTenantId | bigint | ✓ |  |  |
+| ImportId | bigint | ✓ |  |  |
+| ImportedBy | bigint | ✓ |  |  |
+| LoadedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (ReleaseCode)
+
+**Check:** `ProvinceCount >= 0`; `CommuneCount >= 0`; `ChangedUnitCount >= 0`; `LoadedVia = 'SEED' OR (ImportTenantId IS NOT NULL AND ImportId IS NOT NULL AND ImportedBy IS NOT NULL)`
+
+### `core.AdminUnit` <sub>sys</sub>
+Đơn vị hành chính theo hiệu lực: cấp tỉnh (TINH / THANH_PHO_TRUNG_UONG) và cấp xã (XA / PHUONG / DAC_KHU, thuộc một tỉnh). Một mã có thể có nhiều phiên bản (đổi tên / loại) không chồng thời gian. RLS: không (danh mục toàn cục).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| UnitLevel | nvarchar(30) |  |  | PROVINCE · COMMUNE |
+| UnitCode | nvarchar(10) |  |  |  |
+| UnitName | nvarchar(150) |  |  |  |
+| FullName | nvarchar(200) |  |  |  |
+| UnitType | nvarchar(30) |  |  | TINH · THANH_PHO_TRUNG_UONG · XA · PHUONG · DAC_KHU |
+| ParentCode | nvarchar(10) | ✓ |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| ReleaseId | bigint |  |  | → `core.AdminUnitRelease` |
+| ClosedByReleaseId | bigint | ✓ |  | → `core.AdminUnitRelease` |
+| SourceDocument | nvarchar(200) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (UnitLevel, UnitCode, EffectiveFrom)
+
+**Check:** `(UnitLevel = 'PROVINCE' AND UnitType IN ('TINH','THANH_PHO_TRUNG_UONG') AND ParentCode IS NULL) OR (UnitLevel = 'COMMUNE' AND UnitType IN ('XA','PHUONG','DAC_KHU') AND ParentCode IS NOT NULL)`; `EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom`; `EffectiveTo IS NULL OR ClosedByReleaseId IS NOT NULL`
+
+### `core.AdminUnitImport` <sub>ten</sub>
+Lần nhập tệp danh mục đơn vị hành chính chính thức (CSV / XLSX): kiểm tra, xem trước thay đổi, ghi nhận hoặc bỏ – nhật ký đầy đủ người nhập, tệp (SHA-256), văn bản nguồn. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| FileName | nvarchar(255) |  |  |  |
+| FileSha256 | nvarchar(64) |  |  |  |
+| SourceDocument | nvarchar(200) |  |  |  |
+| EffectiveFrom | date |  |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| ExpectedProvinceCount | int |  |  |  |
+| ExpectedCommuneCount | int | ✓ |  |  |
+| BaseReleaseId | bigint | ✓ |  | → `core.AdminUnitRelease` |
+| Status | nvarchar(30) |  | 'PREVIEWED' | PREVIEWED · COMMITTED · DISCARDED |
+| TotalRows | int |  |  |  |
+| ProvinceCount | int |  |  |  |
+| CommuneCount | int |  |  |  |
+| ErrorCount | int |  |  |  |
+| AddedCount | int |  |  |  |
+| ChangedCount | int |  |  |  |
+| ClosedCount | int |  |  |  |
+| UnchangedCount | int |  |  |  |
+| ErrorsJson | nvarchar(max) | ✓ |  | JSON |
+| CommittedBy | bigint | ✓ |  | → `core.AppUser` |
+| CommittedAt | datetime2(3) | ✓ |  |  |
+| ReleaseId | bigint | ✓ |  | → `core.AdminUnitRelease` |
+| DiscardedBy | bigint | ✓ |  | → `core.AppUser` |
+| DiscardedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `ExpectedProvinceCount > 0`; `Status <> 'COMMITTED' OR (ErrorCount = 0 AND CommittedBy IS NOT NULL AND CommittedAt IS NOT NULL AND ReleaseId IS NOT NULL)`; `Status <> 'DISCARDED' OR (DiscardedBy IS NOT NULL AND DiscardedAt IS NOT NULL)`
+
+### `core.AdminUnitImportRow` <sub>line</sub>
+Dòng đã kiểm tra của một lần nhập và loại thay đổi so với danh mục đang hiệu lực (thêm / đổi / đóng / giữ nguyên). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ImportId | bigint |  |  | → `core.AdminUnitImport` |
+| LineNumber | int |  |  |  |
+| UnitLevel | nvarchar(30) |  |  | PROVINCE · COMMUNE |
+| UnitCode | nvarchar(10) |  |  |  |
+| UnitName | nvarchar(150) |  |  |  |
+| FullName | nvarchar(200) |  |  |  |
+| UnitType | nvarchar(30) |  |  | TINH · THANH_PHO_TRUNG_UONG · XA · PHUONG · DAC_KHU |
+| ParentCode | nvarchar(10) | ✓ |  |  |
+| ChangeKind | nvarchar(30) |  |  | ADDED · CHANGED · CLOSED · UNCHANGED |
+| PreviousFullName | nvarchar(200) | ✓ |  |  |
+| PreviousUnitType | nvarchar(30) | ✓ |  |  |
+| PreviousParentCode | nvarchar(10) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ImportId, UnitLevel, UnitCode)
 
 ## `wf` – Nền tảng: workflow phê duyệt (định nghĩa có phiên bản, nhiệm vụ, ủy quyền) (đợt F)
 
@@ -3978,6 +4092,8 @@ Thửa / khu đất của pháp nhân (đã có hoặc đang nghiên cứu). Th�
 | District | nvarchar(255) | ✓ |  |  |
 | Ward | nvarchar(255) | ✓ |  |  |
 | Address | nvarchar(500) | ✓ |  |  |
+| ProvinceCode | nvarchar(10) | ✓ |  |  |
+| CommuneCode | nvarchar(10) | ✓ |  |  |
 | MapSheetNo | nvarchar(50) | ✓ |  |  |
 | ParcelNo | nvarchar(50) | ✓ |  |  |
 | AreaM2 | decimal(19,6) |  |  |  |

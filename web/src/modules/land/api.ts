@@ -4,7 +4,9 @@ import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStor
 
 export type Parcel = { id: number; parcelCode: string; parcelName: string; projectId: number | null; province: string; district: string | null; ward: string | null;
   address: string | null; mapSheetNo: string | null; parcelNo: string | null; areaM2: number; landUsePurpose: string; useTerm: string | null;
-  certificateNo: string | null; certificateDocumentId: number | null; legalStatus: string; createdBy: number | null; statusReason: string | null; rowVersion: string };
+  certificateNo: string | null; certificateDocumentId: number | null; legalStatus: string; createdBy: number | null; statusReason: string | null; rowVersion: string;
+  /** ADR-093: optional codes of the administrative unit list beside the free-text names (which may still name an old district). */
+  provinceCode?: string | null; communeCode?: string | null; addressCodeStatus?: 'NONE' | 'VALID' | 'INVALID' | null; addressCodeProblem?: string | null };
 export type InvestmentCase = { id: number; caseNo: string; title: string; projectId: number | null; totalInvestment: number; expectedRevenue: number;
   expectedProfit: number; irrPct: number | null; paybackMonths: number | null; assumptions: string | null; feasibilityDocumentId: number | null; status: string;
   createdBy: number | null; statusReason: string | null; rowVersion: string; parcels: { parcelId: number; parcelCode: string; legalStatus: string }[] };

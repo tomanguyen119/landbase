@@ -123,7 +123,8 @@
     "adminCatalogues": "Danh mục",
     "latePenalties": "Phạt chậm thanh toán",
     "promotions": "Khuyến mãi & mô phỏng",
-    "adminFormulas": "Công thức tính"
+    "adminFormulas": "Công thức tính",
+    "adminUnits": "Đơn vị hành chính"
   },
   "project": {
     "list": "Dự án",
@@ -488,7 +489,11 @@
     "PMC_NEW_TOTAL_BELOW_COLLECTED": "Giá trị mới theo phương thức mới thấp hơn số tiền khách đã thanh toán: chưa có quy trình hoàn tiền nên không đổi được bằng phụ lục.",
     "PMC_SIGNED_DATE_IN_FUTURE": "Ngày ký phụ lục không được sau ngày hôm nay.",
     "PMC_SIGNED_BEFORE_CONTRACT": "Ngày ký phụ lục không được trước ngày ký hợp đồng.",
-    "PMC_AWAITING_SIGNATURE": "Giao dịch có phụ lục đổi phương thức đã duyệt đang chờ ký: ghi nhận ký hoặc hủy phụ lục đó trước."
+    "PMC_AWAITING_SIGNATURE": "Giao dịch có phụ lục đổi phương thức đã duyệt đang chờ ký: ghi nhận ký hoặc hủy phụ lục đó trước.",
+    "ADMIN_UNIT_IMPORT_HAS_ERRORS": "Tệp nhập còn lỗi – sửa tệp và tải lại trước khi xác nhận.",
+    "ADMIN_UNIT_IMPORT_STALE": "Danh mục đã có phiên bản mới hơn sau khi xem trước – hãy tải tệp lên lại.",
+    "ADMIN_UNIT_EFFECTIVE_DATE_NOT_AFTER": "Ngày hiệu lực phải sau ngày hiệu lực của phiên bản danh mục hiện hành.",
+    "ADMIN_UNIT_IMPORT_NO_CHANGE": "Tệp không có thay đổi nào so với danh mục hiện hành."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -4790,5 +4795,98 @@
     "showSteps": "Xem các bước tính",
     "snapshotOf": "Kết quả tính đã lưu #{{id}} – ngày tính {{date}}",
     "roundingHint": "Không chọn cách làm tròn: làm tròn lên (mặc định cho tiền VND)."
+  },
+  "adminUnit": {
+    "province": "Tỉnh / Thành phố",
+    "commune": "Xã / Phường / Đặc khu",
+    "chooseProvince": "— Chọn tỉnh / thành phố —",
+    "chooseProvinceFirst": "Chọn tỉnh / thành phố trước",
+    "chooseCommune": "— Chọn xã / phường ({{count}}) —",
+    "searchCommune": "Tìm xã / phường…",
+    "loading": "Đang tải danh mục…",
+    "loadFailed": "Không tải được danh mục đơn vị hành chính.",
+    "noData": "Chưa có danh mục đơn vị hành chính – quản trị viên cần nhập danh mục.",
+    "legacyOption": "{{code}} – mã cũ / không hợp lệ",
+    "legacyHint": "Mã đang lưu không còn trong danh mục hiện hành – hãy chọn lại.",
+    "fixWhenEditing": "Cần chọn lại khi chỉnh sửa.",
+    "parcelHint": "Chọn mã đơn vị hành chính (chuẩn 2 cấp từ 01/07/2025); tên tỉnh/xã tự điền nếu để trống.",
+    "problems": {
+      "PROVINCE_UNKNOWN": "Mã tỉnh cũ / không hợp lệ.",
+      "PROVINCE_SUPERSEDED": "Mã tỉnh đã hết hiệu lực.",
+      "COMMUNE_UNKNOWN": "Mã xã / phường cũ / không hợp lệ.",
+      "COMMUNE_SUPERSEDED": "Mã xã / phường đã hết hiệu lực.",
+      "COMMUNE_NOT_IN_PROVINCE": "Xã / phường không thuộc tỉnh đã chọn."
+    },
+    "title": "Đơn vị hành chính",
+    "hint": "Danh mục quốc gia 2 cấp (tỉnh – xã) theo Quyết định 19/2025/QĐ-TTg, có phiên bản theo ngày hiệu lực. Chỉ đọc; thay đổi qua chức năng nhập.",
+    "export": "Xuất CSV",
+    "import": "Nhập danh mục",
+    "emptyCanImport": "Chưa có dữ liệu. Hãy nhập danh mục chính thức (CSV/XLSX).",
+    "provinces": "Tỉnh / thành phố ({{count}})",
+    "communes": "Xã / phường",
+    "pickProvince": "Chọn một tỉnh / thành phố để xem danh sách xã / phường.",
+    "communeCount": "{{count}} đơn vị",
+    "code": "Mã",
+    "name": "Tên",
+    "type": "Loại",
+    "since": "Hiệu lực từ",
+    "types": {
+      "TINH": "Tỉnh",
+      "THANH_PHO_TRUNG_UONG": "Thành phố trực thuộc TW",
+      "XA": "Xã",
+      "PHUONG": "Phường",
+      "DAC_KHU": "Đặc khu"
+    },
+    "releases": "Phiên bản danh mục",
+    "noReleases": "Chưa có phiên bản nào.",
+    "effectiveFrom": "Ngày hiệu lực",
+    "sourceDocument": "Văn bản căn cứ",
+    "counts": "Số đơn vị",
+    "changed": "{{count}} thay đổi",
+    "loadedVia": "Nguồn nạp",
+    "via": {
+      "SEED": "Dữ liệu gốc (migration)",
+      "IMPORT": "Nhập từ tệp"
+    },
+    "provenance": "Nguồn dữ liệu",
+    "imports": "Lịch sử nhập",
+    "noImports": "Chưa có lần nhập nào.",
+    "file": "Tệp",
+    "status": "Trạng thái",
+    "summary": "Tóm tắt",
+    "importStatus": {
+      "PREVIEWED": "Chờ xác nhận",
+      "COMMITTED": "Đã áp dụng",
+      "DISCARDED": "Đã huỷ"
+    },
+    "open": "Xem",
+    "errorCount": "{{count}} lỗi",
+    "diff": "+{{added}} / ~{{changed}} / −{{closed}} / ={{unchanged}}",
+    "importHint": "Tải lên danh mục đầy đủ (CSV UTF-8 hoặc XLSX, cột Mã, Tên, Cấp, Mã tỉnh). Hệ thống kiểm tra, so sánh với danh mục hiện hành và chỉ áp dụng sau khi bạn xác nhận.",
+    "expectedProvinces": "Số tỉnh / thành phố dự kiến",
+    "expectedCommunes": "Số xã / phường dự kiến (tuỳ chọn)",
+    "note": "Ghi chú",
+    "preview": "Kiểm tra & xem trước",
+    "previewTitle": "Xem trước thay đổi danh mục",
+    "expected": "Dự kiến: {{provinces}} tỉnh, {{communes}} xã",
+    "errorsTitle": "Lỗi ({{count}})",
+    "line": "Dòng {{line}}",
+    "wholeFile": "Toàn tệp",
+    "changeKind": "Loại thay đổi",
+    "kinds": {
+      "ALL_CHANGES": "Mọi thay đổi",
+      "ADDED": "Thêm mới",
+      "CHANGED": "Thay đổi",
+      "CLOSED": "Hết hiệu lực",
+      "UNCHANGED": "Không đổi"
+    },
+    "page": "Trang {{page}}/{{pages}}",
+    "noChanges": "Không có dòng nào.",
+    "kind": "Thay đổi",
+    "parent": "Mã tỉnh",
+    "before": "Trước đây",
+    "discard": "Huỷ phiên nhập",
+    "commit": "Xác nhận áp dụng",
+    "commitAsk": "Áp dụng danh mục mới có hiệu lực từ {{date}}? Dữ liệu cũ được giữ làm lịch sử."
   }
 }

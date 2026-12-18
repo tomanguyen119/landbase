@@ -156,6 +156,8 @@ public static class PlatformPermissions
     public const string FormulaSimulate = "core.formula.simulate";
     /// <summary>End ("hết hiệu lực") an approved formula version. Since ADR-092 versions are confirmed by core.formula.manage, not approved.</summary>
     public const string FormulaApprove = "core.formula.approve";
+    /// <summary>Import the official list of administrative units (ADR-093): national data shared by every tenant – preview, commit, discard.</summary>
+    public const string AdminUnitImport = "core.adminunit.import";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -216,6 +218,8 @@ public static class PlatformPermissions
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(FormulaSimulate, "PL", "Kiểm tra cú pháp, tính thử, so sánh phiên bản, kiểm tra trường hợp biên (không lưu kết quả)"),
         new(FormulaApprove, "PL", "Cho hết hiệu lực phiên bản công thức đã xác nhận",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(AdminUnitImport, "PL", "Nhập danh mục đơn vị hành chính chính thức (dữ liệu quốc gia dùng chung mọi doanh nghiệp): xem trước, ghi nhận, bỏ",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 

@@ -95,6 +95,11 @@ public sealed record ProjectDto(long Id, long LegalEntityId, string ProjectCode,
 {
     public IReadOnlyList<PhaseDto>? Phases { get; init; }
     public IReadOnlyList<SubdivisionDto>? Subdivisions { get; init; }
+    /// <summary>ADR-093: names from the administrative unit list in force; status VALID / INVALID ("mã cũ / không hợp lệ" – fixed when edited).</summary>
+    public string? ProvinceName { get; init; }
+    public string? WardName { get; init; }
+    public string? AddressCodeStatus { get; init; }
+    public string? AddressCodeProblem { get; init; }
 }
 public sealed record MemberDto(long Id, long ProjectId, long UserId, string ProjectRole, DateOnly ValidFrom, DateOnly? ValidTo);
 
@@ -104,7 +109,8 @@ public sealed record MemberDto(long Id, long ProjectId, long UserId, string Proj
 /// The sales gate level of a subdivision is never written here (02 §4 – V105 denies it to the runtime login).
 /// </summary>
 public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IUserDirectory users,
-    IAuditLog audit, IEnumerable<IProjectDeletionGuard> deletionGuards, IGrantScopes grantScopes, ICustomFieldQuery customFields) : RepositoryBase(db)
+    IAuditLog audit, IEnumerable<IProjectDeletionGuard> deletionGuards, IGrantScopes grantScopes, ICustomFieldQuery customFields,
+    IAdministrativeUnits adminUnits) : RepositoryBase(db)
 {
     public const string EntityName = "prj.Project";
     private const string ProjectColumns = """
@@ -145,14 +151,14 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
             SELECT {ProjectColumns} FROM prj.Project {where}
             ORDER BY ProjectCode OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;
             """, p)).Select(r => r.ToDto()).ToList();
-        return new PagedResult<ProjectDto>(items, page, size, total);
+        return new PagedResult<ProjectDto>(await WithAddressAsync(items, ct), page, size, total);
     }
 
     public async Task<ProjectDto> GetAsync(long id, CancellationToken ct = default)
     {
         permissions.Ensure(ProjectPermissions.View);
         var project = await LoadAsync(id, ProjectPermissions.View, ct);
-        return project.ToDto() with { Phases = await PhasesAsync(id), Subdivisions = await SubdivisionRowsAsync(id) };
+        return (await WithAddressAsync([project.ToDto()], ct))[0] with { Phases = await PhasesAsync(id), Subdivisions = await SubdivisionRowsAsync(id) };
     }
 
     public async Task<ProjectDto> CreateAsync(ProjectRequest r, CancellationToken ct = default)
@@ -166,7 +172,7 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
         if (!scopes.Any(s => s.CoversWholeLegalEntity(legalEntityId)))
             throw new ForbiddenException("Phạm vi quyền tạo dự án không bao trùm pháp nhân này.");
         var code = ProjectCatalog.Code(r.ProjectCode, "projectCode");
-        var v = await ValidateAsync(r);
+        var v = await ValidateAsync(r, ct);
         return await Db.InTransactionAsync(async () =>
         {
             long id;
@@ -190,7 +196,7 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
             }
             await audit.WriteAsync("CREATE", EntityName, id, after: new { code, v.ProjectName, v.ProjectType, v.ProvinceCode, v.ProjectDirectorUserId },
                 legalEntityId: legalEntityId, ct: ct);
-            return (await LoadRowAsync(id) ?? throw new NotFoundException("Dự án", id)).ToDto();
+            return (await WithAddressAsync([(await LoadRowAsync(id) ?? throw new NotFoundException("Dự án", id)).ToDto()], ct))[0];
         }, ct: ct);
     }
 
@@ -202,7 +208,7 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
         var before = await LoadAsync(id, ProjectPermissions.Update, ct);
         if (r.ProjectCode is not null && ProjectCatalog.Code(r.ProjectCode, "projectCode") != before.ProjectCode)
             throw ValidationException.For("projectCode", "Không đổi mã dự án.");
-        var v = await ValidateAsync(r);
+        var v = await ValidateAsync(r, ct);
         return await Db.InTransactionAsync(async () =>
         {
             var n = await ExecAsync("""
@@ -219,7 +225,7 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
             if (n == 0) throw new ConcurrencyConflictException();
             var after = await LoadRowAsync(id) ?? throw new NotFoundException("Dự án", id);
             await audit.WriteAsync("UPDATE", EntityName, id, before: before.ToDto(), after: after.ToDto(), legalEntityId: before.LegalEntityId, ct: ct);
-            return after.ToDto();
+            return (await WithAddressAsync([after.ToDto()], ct))[0];
         }, ct: ct);
     }
 
@@ -502,7 +508,11 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
         decimal? LandAreaM2, decimal? GrossFloorAreaM2, int? PlannedUnits, long? ProjectDirectorUserId, DateOnly? StartDate,
         DateOnly? ExpectedHandoverDate, string? Description);
 
-    private async Task<Validated> ValidateAsync(ProjectRequest r)
+    /// <summary>
+    /// ADR-093: the province and commune codes must be in force in the administrative unit list and the commune inside the province – on create
+    /// and on every profile edit (an old record with a superseded / unknown code is shown as "mã cũ" and must be fixed when edited).
+    /// </summary>
+    private async Task<Validated> ValidateAsync(ProjectRequest r, CancellationToken ct)
     {
         var type = (r.ProjectType ?? "").Trim().ToUpperInvariant();
         if (!ProjectCatalog.Types.Contains(type)) throw ValidationException.For("projectType", "Loại dự án không hợp lệ.");
@@ -517,10 +527,23 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
             if (u is not { IsActive: true, UserType: "INTERNAL" })
                 throw ValidationException.For("projectDirectorUserId", "Giám đốc dự án phải là người dùng nội bộ đang hoạt động.");
         }
+        var (province, ward) = await adminUnits.RequireAsync(ProjectCatalog.Optional(r.ProvinceCode, "provinceCode", 10),
+            ProjectCatalog.Optional(r.WardCode, "wardCode", 10), provinceRequired: true, "provinceCode", "wardCode", ct: ct);
         return new Validated(ProjectCatalog.Text(r.ProjectName, "projectName", 255), ProjectCatalog.Optional(r.ShortName, "shortName", 100), type,
-            ProjectCatalog.Text(r.ProvinceCode, "provinceCode", 10), ProjectCatalog.Optional(r.WardCode, "wardCode", 10),
+            province!.Code, ward?.Code,
             ProjectCatalog.Optional(r.Address, "address", 500), r.LandAreaM2, r.GrossFloorAreaM2, r.PlannedUnits, r.ProjectDirectorUserId, r.StartDate,
             r.ExpectedHandoverDate, ProjectCatalog.Optional(r.Description, "description", 4000));
+    }
+
+    /// <summary>Names and validity of the stored address codes (old codes are shown, never rewritten on read).</summary>
+    private async Task<IReadOnlyList<ProjectDto>> WithAddressAsync(IReadOnlyList<ProjectDto> items, CancellationToken ct)
+    {
+        var checks = await adminUnits.CheckAsync(items.Select(p => ((string?)p.ProvinceCode, p.WardCode)).ToList(), ct: ct);
+        return items.Select((p, i) => p with
+        {
+            ProvinceName = checks[i].Province?.FullName, WardName = checks[i].Commune?.FullName, AddressCodeStatus = checks[i].Status,
+            AddressCodeProblem = checks[i].Problem,
+        }).ToList();
     }
 
     private List<ScopeDocument> Scopes(string permission)
