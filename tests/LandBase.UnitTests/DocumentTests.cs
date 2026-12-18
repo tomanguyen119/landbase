@@ -99,4 +99,13 @@ public sealed class DocumentTests
     [InlineData("Outbox", false)]
     [InlineData("a b", false)]
     public void Job_ids_are_kebab_case(string id, bool valid) => Assert.Equal(valid, ScheduledJobRegistration.IsValidId(id));
+
+    [Fact]
+    public void Clamd_replies_are_parsed_and_unknown_ones_are_errors()
+    {
+        Assert.Equal((ScanVerdict.Clean, (string?)null), ClamAvScanner.Parse("stream: OK\0"));
+        Assert.Equal((ScanVerdict.Infected, (string?)"Eicar-Test-Signature"), ClamAvScanner.Parse("stream: Eicar-Test-Signature FOUND\0"));
+        Assert.Throws<InvalidOperationException>(() => ClamAvScanner.Parse("INSTREAM size limit exceeded. ERROR\0"));
+        Assert.Throws<InvalidOperationException>(() => ClamAvScanner.Parse(""));
+    }
 }

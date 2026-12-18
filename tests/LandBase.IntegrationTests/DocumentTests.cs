@@ -61,7 +61,7 @@ public sealed class DocumentTests(SqlFixture db)
         var up = await TenantScenario.Ok(clerk.Upload("/api/v1/doc/documents", "../../Giấy phép XD.pdf", v1, Meta("Giấy phép xây dựng")), Created);
         var id = up.Id;
         var ver = up.Data.GetProperty("versions")[0];
-        Assert.Equal(("Giấy phép XD.pdf", "application/pdf", "NOT_SCANNED"),
+        Assert.Equal(("Giấy phép XD.pdf", "application/pdf", "CLEAN"),
             (ver.GetProperty("fileName").GetString(), ver.GetProperty("contentType").GetString(), ver.GetProperty("scanStatus").GetString()));
         Assert.Equal(Convert.ToHexString(SHA256.HashData(v1)).ToLowerInvariant(), ver.GetProperty("sha256").GetString());
 
@@ -120,6 +120,24 @@ public sealed class DocumentTests(SqlFixture db)
         Assert.Equal("PAYLOAD_TOO_LARGE", await Code("lon.pdf", big));
         Assert.Equal("VALIDATION_ERROR", await Code("rong.pdf", []));
         Assert.Null(await Code("hop-dong.docx", Docx()));
+    }
+
+    [SkippableFact]
+    public async Task Infected_files_are_refused_and_uploads_fail_closed_when_the_scanner_is_down()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var (_, clerk, _) = await SetupAsync();
+        var infected = await clerk.Upload("/api/v1/doc/documents", "virus.pdf", Pdf(FakeClamd.Eicar), Meta("Nhiễm"));
+        Assert.Equal(((HttpStatusCode)422, "DOC_MALWARE_DETECTED"), (infected.Status, infected.ErrorCode));
+        await using (var conn = new Microsoft.Data.SqlClient.SqlConnection(db.AdminDbConnectionString))
+            Assert.Equal(0, await Dapper.SqlMapper.ExecuteScalarAsync<int>(conn, "SELECT COUNT(*) FROM doc.Document WHERE Title = N'Nhiễm'"));
+        Api.Clamd.Down = true;
+        try
+        {
+            var down = await clerk.Upload("/api/v1/doc/documents", "sach.pdf", Pdf("sach"), Meta("Khi máy quét lỗi"));
+            Assert.Equal((HttpStatusCode.ServiceUnavailable, "DOC_SCAN_UNAVAILABLE"), (down.Status, down.ErrorCode));
+        }
+        finally { Api.Clamd.Down = false; }
     }
 
     [SkippableFact]

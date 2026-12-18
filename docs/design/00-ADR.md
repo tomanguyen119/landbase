@@ -939,3 +939,12 @@ dồn thư cũ), tối đa 500/lần. Mỗi dòng được "giữ chỗ" bằng 
 động, không bị khóa). Thông báo trong ứng dụng không đổi.
 
 **Hệ quả.** Chưa có tùy chọn bật/tắt theo từng người dùng/loại thông báo, chưa có SMS/Zalo và đẩy tức thời (SignalR). Đảo ngược được (tắt cờ).
+
+## ADR-057 – Quét virus tệp tải lên qua ClamAV (Phase 3 sprint 59)
+
+**Quyết định.** `IMalwareScanner` với adapter **ClamAV daemon** (giao thức INSTREAM qua TCP; `Documents__ClamAvHost`, `Documents__ClamAvPort`
+=3310, `Documents__ScanTimeoutSeconds`=30). Khi đã cấu hình, mọi tệp được quét **trước khi lưu**: nhiễm ⇒ từ chối 422 `DOC_MALWARE_DETECTED`
+(không lưu tệp, ghi audit `MALWARE_REJECTED` kèm tên chữ ký); máy quét lỗi/hết giờ ⇒ từ chối 503 `DOC_SCAN_UNAVAILABLE` (**fail closed**);
+sạch ⇒ `ScanStatus = CLEAN`. Chưa cấu hình ⇒ giữ hành vi cũ `NOT_SCANNED` (hiển thị rõ, không bao giờ báo sạch). Không đổi schema (enum đã có CLEAN).
+
+**Hệ quả.** Chưa quét lại định kỳ các tệp đã lưu khi cơ sở chữ ký cập nhật; tệp cũ NOT_SCANNED vẫn giữ nguyên trạng thái. Đảo ngược được (bỏ cấu hình).

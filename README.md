@@ -65,6 +65,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 56: trợ lý AI – **lịch sử trò chuyện** (chỉ của chính người dùng, mở lại, cuộc mới; nội dung đã che PII được báo rõ) | Xong |
 | 3 | Sprint 57: **tự đặt lại mật khẩu qua email** (SMTP cấu hình qua biến môi trường, không lộ tài khoản tồn tại, link một lần 30 phút, thu hồi mọi phiên) | Xong |
 | 3 | Sprint 58: **email cho thông báo** (job Worker 5 phút, chỉ dòng đã commit, gửi một lần, bật bằng cấu hình) | Xong |
+| 3 | Sprint 59: **quét virus tệp tải lên** qua ClamAV (từ chối tệp nhiễm, máy quét lỗi thì không nhận tệp; chưa cấu hình thì ghi rõ "chưa quét") | Xong |
 
 ## Cấu trúc mã
 ```

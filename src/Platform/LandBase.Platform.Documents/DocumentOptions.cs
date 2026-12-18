@@ -14,6 +14,10 @@ public sealed class DocumentOptions
     public string Storage { get; set; } = "Local";
     /// <summary>Root folder of the local store; outside the web root.</summary>
     public string LocalRoot { get; set; } = "";
+    /// <summary>ClamAV daemon (clamd) host. Empty: no scanner, versions are stored as NOT_SCANNED (ADR-057).</summary>
+    public string? ClamAvHost { get; set; }
+    public int ClamAvPort { get; set; } = 3310;
+    public int ScanTimeoutSeconds { get; set; } = 30;
 
     public byte[] SigningKeyBytes()
     {

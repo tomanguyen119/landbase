@@ -36,11 +36,12 @@ public sealed record DownloadFile(Stream Content, string FileName, string Conten
 ///  • accepted types and size are checked on the bytes, not on the client's Content-Type (<see cref="FileTypePolicy"/>);
 ///  • classification: INTERNAL needs doc.document.view; LEGAL_CONFIDENTIAL also doc.document.confidential.view; PII also
 ///    crm.customer.pii.view (+ step-up). A class the user cannot read is neither listed nor uploadable by that user;
-///  • no virus scanner is connected yet: versions are stored as NOT_SCANNED and say so (never reported as clean);
+///  • with a malware scanner configured (ADR-057) every file is scanned before it is stored: infected ⇒ refused, scanner down ⇒ refused
+///    (fail closed), clean ⇒ CLEAN. Without one, versions are stored as NOT_SCANNED and say so (never reported as clean);
 ///  • downloads only through a signed link valid a few minutes; issuing the link and the download are both audited.
 /// </summary>
 public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IFileStorage storage, DownloadTokens tokens,
-    DocumentOptions options, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    DocumentOptions options, IAuditLog audit, IClock clock, IMalwareScanner? scanner = null) : RepositoryBase(db)
 {
     public const string EntityName = "doc.Document";
 
@@ -154,7 +155,7 @@ public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionC
             ScanStatus, ChangeNote, UploadedBy, CreatedAt);
     }
 
-    private sealed record Stored(string Key, string FileName, string ContentType, long Size, byte[] Sha256);
+    private sealed record Stored(string Key, string FileName, string ContentType, long Size, byte[] Sha256, string ScanStatus);
 
     private long SingleLegalEntity() => me.LegalEntityIds.Count == 1
         ? me.LegalEntityIds[0]
@@ -222,18 +223,36 @@ public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionC
             ?? throw new PayloadRejectedException("DOC_FILE_TYPE_NOT_ALLOWED",
                 $"Loại tệp không được chấp nhận hoặc nội dung không khớp phần mở rộng. Chấp nhận: {string.Join(", ", FileTypePolicy.Extensions)}.", 415);
 
+        var scanStatus = "NOT_SCANNED";
+        if (scanner is not null)
+        {
+            spool.Position = 0;
+            (ScanVerdict Verdict, string? Signature) verdict;
+            try { verdict = await scanner.ScanAsync(spool, ct); }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                throw new PayloadRejectedException("DOC_SCAN_UNAVAILABLE", "Không kiểm tra được virus cho tệp lúc này; vui lòng thử lại sau.", 503);
+            }
+            if (verdict.Verdict == ScanVerdict.Infected)
+            {
+                await audit.WriteAsync("MALWARE_REJECTED", EntityName, null, after: new { fileName, signature = verdict.Signature }, ct: ct);
+                throw new PayloadRejectedException("DOC_MALWARE_DETECTED", "Tệp chứa mã độc và đã bị từ chối.", 422);
+            }
+            scanStatus = "CLEAN";
+        }
+
         var now = clock.UtcNow;
         var key = $"{me.TenantId}/{now:yyyy}/{now:MM}/{Guid.NewGuid():N}";
         spool.Position = 0;
         await storage.PutAsync(key, spool, contentType, ct);
-        return new Stored(key, fileName, contentType, total, sha.GetHashAndReset());
+        return new Stored(key, fileName, contentType, total, sha.GetHashAndReset(), scanStatus);
     }
 
     private Task InsertVersionAsync(long documentId, int versionNo, Stored s, string? changeNote) =>
         ExecAsync("""
             INSERT doc.DocumentVersion (TenantId, DocumentId, VersionNo, FileName, ContentType, FileSize, StorageKey, Sha256, ScanStatus, ChangeNote, UploadedBy)
-            VALUES (@TenantId, @documentId, @versionNo, @FileName, @ContentType, @Size, @Key, @Sha256, 'NOT_SCANNED', @changeNote, @UserId);
-            """, new { me.TenantId, documentId, versionNo, s.FileName, s.ContentType, s.Size, s.Key, s.Sha256, changeNote, me.UserId });
+            VALUES (@TenantId, @documentId, @versionNo, @FileName, @ContentType, @Size, @Key, @Sha256, @ScanStatus, @changeNote, @UserId);
+            """, new { me.TenantId, documentId, versionNo, s.FileName, s.ContentType, s.Size, s.Key, s.Sha256, s.ScanStatus, changeNote, me.UserId });
 }
 
 /// <summary>
@@ -284,6 +303,7 @@ public static class DocumentServiceCollectionExtensions
         services.AddSingleton(options);
         services.AddSingleton<DownloadTokens>();
         services.AddSingleton<IFileStorage, LocalFileStorage>();
+        if (!string.IsNullOrWhiteSpace(options.ClamAvHost)) services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddScoped<DocumentService>();
         services.AddScoped<IDocumentDirectory, DocumentDirectory>();
         services.AddSingleton<DocumentDownloads>();

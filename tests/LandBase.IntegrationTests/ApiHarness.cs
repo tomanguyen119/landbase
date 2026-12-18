@@ -33,6 +33,9 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.UseSetting("Pii:HashKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("AiSecrets:test_key", "not-a-real-key");
         builder.UseSetting("Auth:PublicWebUrl", "https://erp.example.test");
+        builder.UseSetting("Documents:ClamAvHost", "127.0.0.1");
+        builder.UseSetting("Documents:ClamAvPort", Clamd.Port.ToString());
+        builder.UseSetting("Documents:ScanTimeoutSeconds", "5");
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<ILlmProvider>(Llm);
@@ -42,6 +45,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
 
     public FakeLlm Llm { get; } = new();
     public CapturedMail Mail { get; } = new();
+    public FakeClamd Clamd { get; } = new();
 
     /// <summary>Small limit so the size check is testable without 50 MB uploads.</summary>
     public const long MaxFileBytes = 1024 * 1024;
@@ -50,6 +54,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
+        if (disposing) Clamd.Dispose();
         if (disposing && Directory.Exists(StorageRoot)) Directory.Delete(StorageRoot, recursive: true);
     }
 }
@@ -292,4 +297,62 @@ public sealed class CapturedMail : LandBase.Platform.Abstractions.IEmailQueue
     private readonly System.Collections.Concurrent.ConcurrentQueue<LandBase.Platform.Abstractions.EmailMessage> sent = new();
     public void Enqueue(LandBase.Platform.Abstractions.EmailMessage message) => sent.Enqueue(message);
     public IReadOnlyList<LandBase.Platform.Abstractions.EmailMessage> To(string address) => sent.Where(m => m.To == address).ToList();
+}
+
+/// <summary>
+/// Minimal clamd (INSTREAM) on a loopback port: reports files holding <see cref="Eicar"/> as infected, everything else as clean;
+/// <see cref="Down"/> makes it drop connections to test the fail-closed path.
+/// </summary>
+public sealed class FakeClamd : IDisposable
+{
+    private readonly System.Net.Sockets.TcpListener listener = new(IPAddress.Loopback, 0);
+    private readonly CancellationTokenSource stop = new();
+    /// <summary>Stand-in for a test signature (not the real EICAR string, so no local antivirus quarantines this file).</summary>
+    public const string Eicar = "LANDBASE-TEST-MALWARE-MARKER";
+    public volatile bool Down;
+    public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
+
+    public FakeClamd()
+    {
+        listener.Start();
+        _ = Task.Run(LoopAsync);
+    }
+
+    private async Task LoopAsync()
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            System.Net.Sockets.TcpClient c;
+            try { c = await listener.AcceptTcpClientAsync(stop.Token); } catch { return; }
+            _ = Task.Run(async () =>
+            {
+                using (c)
+                {
+                    if (Down) return;
+                    var s = c.GetStream();
+                    var cmd = new byte[10];
+                    await s.ReadExactlyAsync(cmd);
+                    var data = new MemoryStream();
+                    var len = new byte[4];
+                    while (true)
+                    {
+                        await s.ReadExactlyAsync(len);
+                        var n = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(len);
+                        if (n == 0) break;
+                        var chunk = new byte[n];
+                        await s.ReadExactlyAsync(chunk);
+                        data.Write(chunk);
+                    }
+                    var infected = System.Text.Encoding.ASCII.GetString(data.ToArray()).Contains(Eicar);
+                    await s.WriteAsync(System.Text.Encoding.ASCII.GetBytes(infected ? "stream: Eicar-Test-Signature FOUND\0" : "stream: OK\0"));
+                }
+            });
+        }
+    }
+
+    public void Dispose()
+    {
+        stop.Cancel();
+        listener.Stop();
+    }
 }
