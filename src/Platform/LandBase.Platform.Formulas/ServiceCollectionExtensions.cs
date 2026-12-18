@@ -10,11 +10,10 @@ public static class FormulaServiceCollectionExtensions
     {
         services.AddScoped<FormulaStore>();
         services.AddScoped<IFormulaEngine, FormulaEngine>();
+        services.AddScoped<IFormulaDirectory, FormulaDirectory>();   // ADR-092
         services.AddScoped<FormulaQueries>();
         services.AddScoped<FormulaAdministration>();
         services.AddScoped<FormulaSimulator>();
-        services.AddScoped<FormulaWorkflow>();
-        services.AddScoped<IWorkflowDocumentHandler>(sp => sp.GetRequiredService<FormulaWorkflow>());
         return services;
     }
 }

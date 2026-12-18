@@ -194,6 +194,9 @@ internal static class PropertyEndpoints
         // BQ-185 / BQ-186 (ADR-090): due-term phrases of the tenant and whether a penalty policy is required (read-only; edited in catalogues / rules).
         g.MapGet("/payment-plan-templates/settings", async (long projectId, HttpContext http, PaymentPlanService svc) =>
             Envelope.Ok(http, await svc.SettingsAsync(projectId, http.RequestAborted)));
+        // ADR-092: price formulas (group PRICE_BY_PAYMENT_METHOD) a payment method of the project may reference.
+        g.MapGet("/payment-plan-templates/price-formulas", async (long projectId, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, await svc.PriceFormulasAsync(projectId, http.RequestAborted)));
         g.MapGet("/payment-plan-templates/{id:long}", async (long id, HttpContext http, PaymentPlanService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         g.MapPost("/payment-plan-templates", async (PaymentPlanRequest body, HttpContext http, PaymentPlanService svc) =>

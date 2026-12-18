@@ -429,7 +429,6 @@
     "PMC_CONTRACT_NOT_DRAFT": "Hợp đồng đang rà soát / chờ duyệt / đã duyệt: trả về nháp hoặc hủy rồi mới đổi phương thức thanh toán.",
     "PMC_CONTRACT_NOT_SIGNED": "Không tìm thấy hợp đồng đã ký có hiệu lực của giao dịch.",
     "PMC_TRANSACTION_NOT_ELIGIBLE": "Chỉ đổi phương thức thanh toán cho giao dịch đang mở có báo giá đã chấp nhận.",
-    "PMC_PRICE_CHANGED_AFTER_SIGNING": "Phương thức mới làm đổi giá trị hợp đồng đã ký: chưa hỗ trợ đổi giá bằng phụ lục.",
     "PMC_OPEN_OTHER_CHARGES": "Lịch hiện tại còn khoản phải thu khác (lãi chậm trả, phí cấp sổ…): xử lý trước khi đổi phương thức.",
     "PMC_CREDIT_NOT_ALLOCATABLE": "Tiền đã thu của một khoản lớn hơn khoản tương ứng của phương thức mới: không tự phân bổ được.",
     "PMC_SCHEDULE_MISMATCH": "Lịch mới cộng tiền đã thu không bằng giá trị hợp đồng – kiểm tra lại lịch hiện tại.",
@@ -439,7 +438,6 @@
     "SAL_NO_ACCEPTED_QUOTATION": "Giao dịch chưa có báo giá được chấp nhận.",
     "SAL_QUOTATION_STALE_PRICE": "Giá / chính sách / bảng giá đã thay đổi: tính lại không còn trên cùng cơ sở giá.",
     "COL_CAP_EXCEEDED": "Lịch thanh toán vượt trần thu tiền theo quy định (COL_PAYMENT_CAPS).",
-    "PMC_REPRICER_NOT_APPLICABLE": "Giá mới được tính bằng công thức cấu hình: chưa hỗ trợ lập báo giá thay thế từ kết quả này.",
     "PMC_DOCUMENT_NOT_READY": "Chỉ in phụ lục cho đề nghị đổi phương thức sau ký đã được duyệt.",
     "FORMULA_EMPTY": "Biểu thức đang trống.",
     "FORMULA_TOO_LONG": "Biểu thức quá dài.",
@@ -482,7 +480,15 @@
     "FORMULA_VERSION_OVERLAP": "Khoảng hiệu lực trùng với một phiên bản đã duyệt khác.",
     "FORMULA_VARIABLE_FORBIDDEN": "Bạn không có quyền xem giá trị của một biến trong công thức.",
     "SELF_APPROVAL_FORBIDDEN": "Người lập không được tự duyệt (nguyên tắc bốn mắt).",
-    "WF_NO_PENDING_TASK": "Bạn không có bước duyệt nào đang chờ cho chứng từ này."
+    "WF_NO_PENDING_TASK": "Bạn không có bước duyệt nào đang chờ cho chứng từ này.",
+    "PROP_PAYMENT_PLAN_FORMULA_INVALID": "Công thức giá không tồn tại, không thuộc nhóm \"Tính giá theo phương thức thanh toán\", không trả về số hoặc không dùng được cho dự án này.",
+    "PROP_PAYMENT_PLAN_FORMULA_NOT_APPROVED": "Công thức giá của phương thức chưa có phiên bản đã xác nhận đang hiệu lực: xác nhận công thức trước khi trình / duyệt phương thức.",
+    "PROP_PRICE_FORMULA_OUT_OF_RANGE": "Công thức giá cho kết quả không hợp lệ: giá sau chiết khấu phải lớn hơn 0 và không vượt giá niêm yết.",
+    "FORMULA_RESULT_TYPE_MISMATCH": "Công thức không trả về kiểu dữ liệu cần dùng (giá phải là số).",
+    "PMC_NEW_TOTAL_BELOW_COLLECTED": "Giá trị mới theo phương thức mới thấp hơn số tiền khách đã thanh toán: chưa có quy trình hoàn tiền nên không đổi được bằng phụ lục.",
+    "PMC_SIGNED_DATE_IN_FUTURE": "Ngày ký phụ lục không được sau ngày hôm nay.",
+    "PMC_SIGNED_BEFORE_CONTRACT": "Ngày ký phụ lục không được trước ngày ký hợp đồng.",
+    "PMC_AWAITING_SIGNATURE": "Giao dịch có phụ lục đổi phương thức đã duyệt đang chờ ký: ghi nhận ký hoặc hủy phụ lục đó trước."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -905,7 +911,13 @@
       "default": "mặc định",
       "reset": "Về câu mặc định",
       "unknownPlaceholders": "Không nhận ra {{list}} – sẽ in nguyên văn."
-    }
+    },
+    "priceFormula": "Công thức giá theo phương thức thanh toán",
+    "noPriceFormula": "Không dùng công thức – giá theo bảng giá và chính sách bán hàng",
+    "priceFormulaVersion": "đang áp dụng v{{version}}",
+    "priceFormulaNoVersion": "chưa có phiên bản được xác nhận",
+    "priceFormulaHint": "Chỉ chọn công thức nhóm \"Tính giá theo phương thức thanh toán\". Kết quả công thức là giá sau chiết khấu chưa VAT (không vượt giá niêm yết); khi trình / duyệt phương thức, công thức phải có phiên bản đã xác nhận đang hiệu lực.",
+    "priceFormulaUsed": "Giá theo công thức {{code}} (phiên bản đang hiệu lực tại ngày báo giá)"
   },
   "crm": {
     "createdAt": "Ngày tạo",
@@ -4625,8 +4637,15 @@
     "reprice": {
       "title": "Cách tính lại giá",
       "default": "Máy tính báo giá hiện hành (không dùng công thức cấu hình)",
-      "formula": "Công thức {{code}} phiên bản {{version}}"
-    }
+      "formula": "Giá tính theo công thức {{code}} v{{version}}"
+    },
+    "awaitingSignature": "Đã duyệt – chờ khách ký phụ lục (lịch cũ vẫn áp dụng)",
+    "recordSigned": "Ghi nhận đã ký",
+    "recordSignedTitle": "Ghi nhận ký phụ lục {{no}}",
+    "recordSignedHint": "Nhập ngày ký ghi trên phụ lục. Phụ lục có hiệu lực từ ngày này: lịch thanh toán mới, chính sách phạt của phương thức mới và giá hợp đồng mới áp dụng từ ngày ký. Ngày ký không được sau hôm nay và không trước ngày ký hợp đồng.",
+    "signedDate": "Ngày ký ghi trên phụ lục",
+    "cancelUnsigned": "Hủy phụ lục chưa ký",
+    "cancelUnsignedReason": "Lý do hủy phụ lục chưa ký (ví dụ: khách không ký)"
   },
   "formula": {
     "title": "Công thức tính động",
@@ -4689,7 +4708,7 @@
     "replay": "Tính lại",
     "versions": "Lịch sử phiên bản",
     "newVersion": "Phiên bản mới",
-    "versionsHint": "Chỉ phiên bản ĐÃ DUYỆT (người duyệt khác người lập) mới được hệ thống dùng, theo ngày hiệu lực. Bản đã duyệt không sửa được; muốn đổi hãy tạo phiên bản mới hoặc khôi phục từ bản cũ.",
+    "versionsHint": "Người có quyền quản lý công thức sửa bản nháp rồi bấm \"Xác nhận\": phiên bản được áp dụng ngay theo ngày hiệu lực, lưu lại người và thời điểm xác nhận. Bản đã xác nhận không sửa được; muốn đổi hãy tạo phiên bản mới hoặc khôi phục từ bản cũ. Chứng từ đã tính giữ nguyên kết quả cũ.",
     "noVersions": "Chưa có phiên bản nào.",
     "status": "Trạng thái",
     "expression": "Biểu thức",
@@ -4702,10 +4721,7 @@
     "scopeLe": "Pháp nhân #{{id}}",
     "scopeTenant": "Toàn doanh nghiệp",
     "simulate": "Tính thử",
-    "submit": "Trình duyệt",
     "delete": "Xóa",
-    "approve": "Duyệt",
-    "reject": "Từ chối",
     "expire": "Hết hiệu lực",
     "rollback": "Khôi phục",
     "confirmExpire": "Cho phiên bản này hết hiệu lực từ hôm nay? Chứng từ đã tính không bị ảnh hưởng.",
@@ -4715,8 +4731,8 @@
     "rollbackTitle": "Khôi phục phiên bản v{{no}}",
     "rollbackHint": "Tạo một bản nháp mới có nội dung giống phiên bản này; bản nháp phải được trình duyệt lại. Phiên bản cũ giữ nguyên.",
     "statusDRAFT": "Nháp",
-    "statusPENDING": "Chờ duyệt",
-    "statusAPPROVED": "Đã duyệt",
+    "statusPENDING": "Chờ duyệt (dữ liệu cũ – xác nhận để áp dụng)",
+    "statusAPPROVED": "Đã xác nhận",
     "statusEXPIRED": "Hết hiệu lực",
     "editDraft": "Sửa bản nháp v{{no}}",
     "palette": "Bảng chọn",
@@ -4766,6 +4782,13 @@
     "trace": "Các bước tính ({{count}})",
     "traceTruncated": "đã rút gọn",
     "step": "Bước",
-    "kind": "Loại"
+    "kind": "Loại",
+    "confirmVersion": "Xác nhận",
+    "confirmConfirm": "Xác nhận phiên bản v{{no}}? Phiên bản được áp dụng ngay theo ngày hiệu lực ({{from}}) và không sửa được nữa; muốn đổi thì tạo phiên bản mới.",
+    "confirmedAt": "Xác nhận lúc {{at}} – người dùng #{{by}}",
+    "priceBy": "Giá tính theo công thức {{code}} v{{version}}",
+    "showSteps": "Xem các bước tính",
+    "snapshotOf": "Kết quả tính đã lưu #{{id}} – ngày tính {{date}}",
+    "roundingHint": "Không chọn cách làm tròn: làm tròn lên (mặc định cho tiền VND)."
   }
 }

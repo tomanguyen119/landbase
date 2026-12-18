@@ -69,7 +69,7 @@ internal static class PlatformModule
             PlatformPermissions.RuleApprove, BusinessRuleWorkflow.Categories));
         registry.AddWorkflowDocumentType(RoleAssignmentWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(DataPolicyWorkflowHandler.Registration);
-        registry.AddWorkflowDocumentType(FormulaWorkflow.Registration);   // ADR-091
+        // ADR-092: formula versions are confirmed directly (no workflow document type FORMULA_VERSION any more).
 
         // Rule definitions of the platform itself. Values must be configured per tenant and approved (no default, ADR-005).
         registry.AddRuleDefinition(new BusinessRuleDefinition(

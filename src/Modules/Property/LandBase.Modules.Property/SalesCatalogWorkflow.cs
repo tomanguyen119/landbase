@@ -78,7 +78,7 @@ public sealed class SalesPolicyWorkflowHandler(IDbSession db, IOutbox outbox, IA
 /// <summary>Workflow PAYMENT_PLAN_TEMPLATE (03 §4): a person holding prop.paymentplan.approve approves a payment method version. The late-penalty
 /// policy it references must still be approved and effective (ADR-089) – checked again here, not only at submit.</summary>
 public sealed class PaymentPlanWorkflowHandler(IDbSession db, IOutbox outbox, IAuditLog audit, IDataContextAccessor ctx, IPenaltyPolicyDirectory penalties,
-    IClock clock, IBusinessRules rules) : SalesCatalogWorkflowHandler(db, outbox, audit, ctx)
+    IClock clock, IBusinessRules rules, IFormulaDirectory formulas) : SalesCatalogWorkflowHandler(db, outbox, audit, ctx)
 {
     public const string Type = "PAYMENT_PLAN_TEMPLATE";
     public static WorkflowDocumentType Registration => new(Type, "Phương thức thanh toán", PropertyModule.Code, PropertyPermissions.PaymentPlanApprove, []);
@@ -90,10 +90,12 @@ public sealed class PaymentPlanWorkflowHandler(IDbSession db, IOutbox outbox, IA
 
     protected override async Task BeforeApproveAsync(long id, long legalEntityId, long projectId, DateOnly effectiveFrom, CancellationToken ct)
     {
-        var policyId = await FirstAsync<long?>("SELECT PenaltyPolicyId FROM prop.PaymentPlanTemplate WHERE Id = @id;", new { id });
+        var (policyId, formulaCode) = await FirstAsync<(long? PenaltyPolicyId, string? PriceFormulaCode)>(
+            "SELECT PenaltyPolicyId, PriceFormulaCode FROM prop.PaymentPlanTemplate WHERE Id = @id;", new { id });
         var day = clock.BusinessToday > effectiveFrom ? clock.BusinessToday : effectiveFrom;
         await PaymentPlanService.CheckPenaltyPolicyAsync(penalties, policyId, legalEntityId, projectId, day, ct);
         await PaymentPlanService.RequirePenaltyIfConfiguredAsync(rules, PaymentPlanService.Entity, id, policyId, legalEntityId, projectId, day, ct);   // BQ-186
+        await PaymentPlanService.CheckPriceFormulaAsync(formulas, formulaCode, legalEntityId, projectId, day, true, ct);   // ADR-092
     }
 }
 
@@ -102,11 +104,13 @@ public sealed class PaymentMethodDirectory(IDbSession db, IPenaltyPolicyDirector
 {
     public async Task<PaymentMethodSummary?> GetAsync(long paymentPlanTemplateId, CancellationToken ct = default)
     {
-        var t = await FirstAsync<(long Id, string PlanCode, string PlanName, string PlanType, int VersionNo, string Status, long? PenaltyPolicyId)>("""
-            SELECT Id, PlanCode, PlanName, PlanType, VersionNo, Status, PenaltyPolicyId FROM prop.PaymentPlanTemplate WHERE Id = @paymentPlanTemplateId AND IsDeleted = 0;
+        var t = await FirstAsync<(long Id, string PlanCode, string PlanName, string PlanType, int VersionNo, string Status, long? PenaltyPolicyId,
+            string? PriceFormulaCode)>("""
+            SELECT Id, PlanCode, PlanName, PlanType, VersionNo, Status, PenaltyPolicyId, PriceFormulaCode FROM prop.PaymentPlanTemplate
+            WHERE Id = @paymentPlanTemplateId AND IsDeleted = 0;
             """, new { paymentPlanTemplateId });
         if (t == default) return null;
         return new PaymentMethodSummary(t.Id, t.PlanCode, t.PlanName, t.PlanType, t.VersionNo, t.Status,
-            await PaymentPlanService.PenaltyTermsAsync(penalties, t.PenaltyPolicyId, ct));
+            await PaymentPlanService.PenaltyTermsAsync(penalties, t.PenaltyPolicyId, ct), t.PriceFormulaCode);
     }
 }

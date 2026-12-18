@@ -22,6 +22,8 @@ public sealed record PaymentMethodChangePreviewRequest(long? TransactionId, long
 public sealed record PaymentMethodChangeCreateRequest(long? TransactionId, long? ToPlanId, string? Reason, string? ConsentChannel, long? EvidenceDocumentId,
     long? DocumentId);
 public sealed record PaymentMethodChangeActionRequest(string? RowVersion, string? Reason);
+/// <param name="SignedDate">The signing date written on the amendment (BQ-192): not in the future, not before the contract's signing date.</param>
+public sealed record PaymentMethodChangeSignRequest(DateOnly? SignedDate, string? RowVersion);
 
 /// <summary>One installment of the before / after comparison. AmountPaid = money already on it (paid or waived), kept as it is.</summary>
 public sealed record PmcInstallment(short SeqNo, string Name, string Component, DateOnly? DueDate, string? DueTermText, decimal AmountDue, decimal AmountPaid,
@@ -39,15 +41,22 @@ public sealed record PaymentMethodChangePreview(string Phase, long TransactionId
     string ApprovalVariant, IReadOnlyList<SalesRequotePolicy> Policies, IReadOnlyList<string> Warnings, string Fingerprint, PmcReprice Reprice);
 
 /// <summary>How the new price was computed (the <see cref="IPaymentMethodRepricer"/> seam): implementation, configured formula and version (null
-/// for the default quotation calculator), price lines before / after and an explanation.</summary>
-public sealed record PmcReprice(string RepricerCode, string? FormulaCode, int? FormulaVersionNo, string Explanation, IReadOnlyList<RepricePriceLine> PriceLines);
+/// for the default quotation calculator), price lines before / after and an explanation; with a formula (ADR-092) its step trace.</summary>
+public sealed record PmcReprice(string RepricerCode, string? FormulaCode, int? FormulaVersionNo, string Explanation, IReadOnlyList<RepricePriceLine> PriceLines,
+    IReadOnlyList<FormulaTraceStep>? FormulaTrace = null);
 
 public sealed record PaymentMethodChangeDto(long Id, string ChangeNo, long LegalEntityId, long TransactionId, long ProjectId, long? ContractId, string Phase,
     long FromQuotationId, long FromPlanId, long ToPlanId, decimal FromTotalPrice, decimal ToTotalPrice, decimal PaidAmount, string Reason,
     string ConsentChannel, long? EvidenceDocumentId, long? DocumentId, string ApprovalVariant, string Status, long SubmittedBy, DateTime SubmittedAt,
     long? ApprovedBy, DateTime? ApprovedAt, DateOnly? EffectiveDate, long? NewQuotationId, long? NewScheduleId, int? ContractVersionNo,
     string? CloseReason, long? CreatedBy, DateTime CreatedAt, string RowVersion, JsonElement Preview, string RepricerCode, string? FormulaCode,
-    int? FormulaVersionNo);
+    int? FormulaVersionNo, long? FormulaSnapshotId = null)
+{
+    /// <summary>ADR-092 (BQ-192): signing date of the amendment, who recorded it and when.</summary>
+    public DateOnly? SignedDate { get; init; }
+    public long? SignedBy { get; init; }
+    public DateTime? SignedAt { get; init; }
+}
 
 /// <summary>
 /// Payment method change after the quotation was accepted or the deposit paid (ADR-090, BQ-182): recomputed, compared before / after, approved
@@ -62,7 +71,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
     public const string Entity = "ctr.PaymentMethodChange";
     public const string BeforeSigning = "BEFORE_SIGNING";
     public const string AfterSigning = "AFTER_SIGNING";
-    /// <summary>The default repricer (M09 quotation calculator) – the only one whose result the before-signing path can persist today.</summary>
+    /// <summary>The default repricer (M09 quotation calculator, no configured formula).</summary>
     public const string DefaultRepricerCode = "SALES_QUOTATION_DEFAULT";
     public static readonly string[] ConsentChannels = ["IN_PERSON", "PORTAL", "EMAIL", "ZALO"];
 
@@ -83,6 +92,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         var reason = Input.Reason(r.Reason);
         var consent = Input.OneOf(r.ConsentChannel, "consentChannel", ConsentChannels);
         var deal = await DealAsync(txId, ContractPermissions.PaymentMethodChangeRequest, ct);
+        await EnsureNoUnsignedAmendmentAsync(txId);
         var computed = await ComputeAsync(txId, toPlanId, ct);
         var p = computed.Preview;
         if (r.EvidenceDocumentId is { } ev) await templates.RequireDocumentAsync(ev, deal.LegalEntityId, "evidenceDocumentId", ct);
@@ -92,6 +102,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         {
             var id = await Db.InTransactionAsync(async () =>
             {
+                await EnsureNoUnsignedAmendmentAsync(txId);
                 var no = $"DPT{await ScalarAsync<long>("SELECT NEXT VALUE FOR ctr.PaymentMethodChangeNo;"):00000000}";
                 var newId = await ScalarAsync<long>("""
                     INSERT INTO ctr.PaymentMethodChange (TenantId, LegalEntityId, ChangeNo, TransactionId, ProjectId, ContractId, Phase, FromQuotationId,
@@ -109,6 +120,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
                     r.DocumentId, computed.Reprice.RepricerCode, computed.Reprice.FormulaCode, computed.Reprice.FormulaVersionNo,
                     repriceJson = JsonSerializer.Serialize(computed.Reprice, JsonOptions),
                 });
+                if (computed.Reprice.FormulaCode is not null) await StoreFormulaSnapshotAsync(newId, deal.PropertyId, txId, toPlanId, computed, ct);
                 var excluded = new List<long> { me.UserId, deal.SalesUserId };
                 await workflow.SubmitAsync(new WorkflowSubmission(PaymentMethodChangeWorkflowHandler.Type, newId,
                     $"Đổi phương thức thanh toán {deal.TransactionNo}: {p.From.PlanName} → {p.To.PlanName}", no, p.To.TotalPrice, deal.LegalEntityId,
@@ -125,14 +137,31 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         }
     }
 
-    /// <summary>The requester (or anyone holding the request permission on the project) withdraws a pending request.</summary>
+    /// <summary>
+    /// The requester (or anyone holding the request permission on the project) withdraws a pending request – or, ADR-092, an approved amendment
+    /// after signing that the customer did not sign (nothing was applied: the old schedule and price stay).
+    /// </summary>
     public async Task<PaymentMethodChangeDto> WithdrawAsync(long id, PaymentMethodChangeActionRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(ContractPermissions.PaymentMethodChangeRequest);
         var rv = Input.RowVersion(r.RowVersion);
         var reason = Input.Reason(r.Reason);
         var x = await LoadAsync(id, ContractPermissions.PaymentMethodChangeRequest, ct);
-        if (x.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ rút đề nghị đang chờ duyệt.");
+        if (x is { Status: "APPROVED", Phase: AfterSigning, SignedDate: null })
+        {
+            await Db.InTransactionAsync(async () =>
+            {
+                if (await ExecAsync("""
+                        UPDATE ctr.PaymentMethodChange SET Status = 'WITHDRAWN', CloseReason = @reason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                        WHERE Id = @id AND Status = 'APPROVED' AND Phase = 'AFTER_SIGNING' AND SignedDate IS NULL AND RowVersion = @rv;
+                        """, new { id, reason, me.UserId, rv }) == 0)
+                    throw new ConcurrencyConflictException();
+                await audit.WriteAsync("WITHDRAW_UNSIGNED", Entity, id, before: new { x.Status }, after: new { Status = "WITHDRAWN", reason },
+                    legalEntityId: x.LegalEntityId, ct: ct);
+            }, ct: ct);
+            return await GetAsync(id, ct);
+        }
+        if (x.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ rút đề nghị đang chờ duyệt hoặc phụ lục đã duyệt chưa ký.");
         await Db.InTransactionAsync(async () =>
         {
             await workflow.WithdrawAsync(PaymentMethodChangeWorkflowHandler.Type, id, reason, ct);
@@ -144,6 +173,75 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
             await audit.WriteAsync("WITHDRAW", Entity, id, before: new { x.Status }, after: new { Status = "WITHDRAWN", reason }, legalEntityId: x.LegalEntityId, ct: ct);
         }, ct: ct);
         return await GetAsync(id, ct);
+    }
+
+    /// <summary>
+    /// ADR-092 (owner's decision BQ-192): records the signing of an approved amendment after signing. The amendment takes effect on the signing
+    /// date written on it (not in the future, not before the contract was signed): the new schedule (with the new method's penalty policy),
+    /// the recalculated contract price and the new contract version apply from that date; until then the old schedule stays in force. The
+    /// result is recomputed with the price of the approved request (same pricing date) and must be the one approved (else PMC_STALE: the
+    /// amendment is withdrawn and a new request made). No accounting entry.
+    /// </summary>
+    public async Task<PaymentMethodChangeDto> SignAsync(long id, PaymentMethodChangeSignRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(ContractPermissions.ContractSignRecord);
+        var rv = Input.RowVersion(r.RowVersion);
+        var signedDate = r.SignedDate ?? throw ValidationException.For("signedDate", "Nhập ngày ký phụ lục.");
+        var x0 = await LoadAsync(id, ContractPermissions.ContractSignRecord, ct);
+        if (x0.Phase != AfterSigning || x0.Status != "APPROVED" || x0.SignedDate is not null)
+            throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ ghi nhận ký cho phụ lục đổi phương thức sau ký đã được duyệt và chưa ký.");
+        if (signedDate > clock.BusinessToday)
+            throw new BusinessRuleException("PMC_SIGNED_DATE_IN_FUTURE", "Ngày ký phụ lục không được sau ngày hôm nay.");
+        await Db.InTransactionAsync(async () =>
+        {
+            var x = await LockAsync(id, "APPROVED");
+            if (!x.RowVersion.AsSpan().SequenceEqual(rv)) throw new ConcurrencyConflictException();
+            var c = await contracts.ActiveContractAsync(x.TransactionId);
+            if (c is not { Status: "SIGNED" } || c.Id != x.ContractId)
+                throw new BusinessRuleException("PMC_CONTRACT_NOT_SIGNED", "Không tìm thấy hợp đồng đã ký có hiệu lực của phụ lục.");
+            if (c.SignedDate is { } cs && signedDate < cs)
+                throw new BusinessRuleException("PMC_SIGNED_BEFORE_CONTRACT", $"Ngày ký phụ lục không được trước ngày ký hợp đồng ({cs:dd/MM/yyyy}).");
+            var computed = await ComputeAsync(x.TransactionId, x.ToPlanId, ct, PricingDate(x), signedDate);
+            if (computed.Preview.Phase != AfterSigning || computed.Preview.Fingerprint != x.Fingerprint)
+                throw new ConflictException("Tiền đã thu, lịch hoặc giá đã thay đổi sau khi duyệt: kết quả tính lại khác phụ lục đã duyệt – hủy phụ lục này rồi lập đề nghị mới.",
+                    "PMC_STALE");
+            var cc = computed.Contract!;
+            var a = computed.Amendment!;
+            await checker.RequireDepositOffsetAsync(cc.LegalEntityId, cc.ProjectId, signedDate, ct);
+            var newScheduleId = await schedules.AmendContractScheduleAsync(new ContractScheduleAmendment(cc.TransactionId, cc.Id, cc.ContractNo, x.ChangeNo,
+                cc.LegalEntityId, cc.ProjectId, signedDate, a.Lines, x.ToPlanId, a.Schedule.PaymentMethodName, a.Schedule.PenaltyPolicyId), ct);
+            // ADR-092: the recalculated price becomes the contract price (guarded procedure; no accounting entry).
+            if (a.Price is { } price) await contracts.ApplyAmendmentPriceAsync(cc, x.Id, x.ChangeNo, price, ct);
+            var versionNo = await contracts.InsertAmendmentVersionAsync(cc, x.Id, x.ChangeNo, x.DocumentId, x.ToPlanId, a.Schedule, a.Items,
+                computed.Preview.PaidAmount, ct, a.Price);
+            if (await ExecAsync("""
+                    UPDATE ctr.PaymentMethodChange SET Status = 'SIGNED', SignedDate = @signedDate, SignedBy = @UserId, SignedAt = SYSUTCDATETIME(),
+                        EffectiveDate = @signedDate, NewScheduleId = @newScheduleId, ContractVersionNo = @versionNo, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                    WHERE Id = @Id AND Status = 'APPROVED' AND SignedDate IS NULL;
+                    """, new { signedDate, me.UserId, newScheduleId, versionNo, x.Id }) == 0)
+                throw new ConcurrencyConflictException();
+            await audit.WriteAsync("SIGN", Entity, x.Id, before: new { x.Status }, after: new { Status = "SIGNED", signedDate, effectiveDate = signedDate,
+                newScheduleId, versionNo, newPrice = a.Price }, legalEntityId: x.LegalEntityId, ct: ct);
+        }, ct: ct);
+        return await GetAsync(id, ct);
+    }
+
+    /// <summary>One change at a time: an approved amendment awaiting signature blocks a new request on the transaction.</summary>
+    private async Task EnsureNoUnsignedAmendmentAsync(long txId)
+    {
+        if (await ScalarAsync<int>("""
+                SELECT COUNT(*) FROM ctr.PaymentMethodChange
+                WHERE TransactionId = @txId AND Phase = 'AFTER_SIGNING' AND Status = 'APPROVED' AND SignedDate IS NULL AND IsDeleted = 0;
+                """, new { txId }) > 0)
+            throw new ConflictException("Giao dịch có phụ lục đổi phương thức đã duyệt đang chờ ký: ghi nhận ký hoặc hủy phụ lục đó trước.", "PMC_AWAITING_SIGNATURE");
+    }
+
+    /// <summary>The pricing date of a request = the date it was computed and submitted (stored in its preview).</summary>
+    private static DateOnly PricingDate(Row x)
+    {
+        using var d = JsonDocument.Parse(x.PreviewJson);
+        return d.RootElement.TryGetProperty("effectiveDate", out var e) && e.ValueKind == JsonValueKind.String && DateOnly.TryParse(e.GetString(), out var v)
+            ? v : DateOnly.FromDateTime(x.SubmittedAt);
     }
 
     public async Task<PaymentMethodChangeDto> GetAsync(long id, CancellationToken ct = default)
@@ -168,6 +266,21 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         return ContractPermissions.PaymentMethodChangeRequest;
     }
 
+    /// <summary>
+    /// ADR-092: the request priced by the new method's formula keeps the snapshot of that evaluation (core.FormulaEvaluation, source
+    /// ctr.PaymentMethodChange): the repricer runs again for this document inside the transaction; a different result is stale.
+    /// </summary>
+    private async Task StoreFormulaSnapshotAsync(long changeId, long propertyId, long txId, long toPlanId, Computed computed, CancellationToken ct)
+    {
+        var r = computed.Reprice;
+        var again = await repricer.RepriceAsync(new RepriceInput(txId, propertyId, computed.FromQuotationId, toPlanId, (await methods.GetAsync(toPlanId, ct))?.VersionNo,
+            clock.BusinessToday, Entity, changeId), ct);
+        if (RepriceKey(again) != RepriceKey(r) || again.Requote.Fingerprint != r.Requote.Fingerprint || again.FormulaSnapshotId is not { } snapshotId)
+            throw new ConflictException("Giá theo công thức vừa thay đổi trong lúc lưu đề nghị: tính thử lại rồi trình lại.", "PMC_STALE");
+        await ExecAsync("UPDATE ctr.PaymentMethodChange SET FormulaSnapshotId = @snapshotId WHERE Id = @changeId AND Status = 'PENDING_APPROVAL' AND FormulaSnapshotId IS NULL;",
+            new { snapshotId, changeId });
+    }
+
     // ------------------------------------------------------------------------------------------------------------------ approval side
 
     /// <summary>Approval (workflow handler, in the engine's transaction): recomputes, refuses a different result, applies by phase.</summary>
@@ -177,21 +290,20 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         var deal = await sales.GetDealAsync(x.TransactionId, ct) ?? throw new NotFoundException("Giao dịch", x.TransactionId);
         if (o.ActorUserId == x.CreatedBy || o.ActorUserId == x.SubmittedBy || o.ActorUserId == deal.SalesUserId)
             throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị / người bán của giao dịch không tự duyệt đổi phương thức thanh toán.");
-        var computed = await ComputeAsync(x.TransactionId, x.ToPlanId, ct);
+        // After signing the price of the request is the one computed when it was submitted (its pricing date); before signing as ADR-090.
+        var computed = await ComputeAsync(x.TransactionId, x.ToPlanId, ct, x.Phase == AfterSigning ? PricingDate(x) : null);
         var p = computed.Preview;
         if (p.Phase != x.Phase || computed.FromQuotationId != x.FromQuotationId || p.Fingerprint != x.Fingerprint)
             throw new ConflictException("Giao dịch, hợp đồng, giá hoặc tiền đã thu đã thay đổi sau khi trình: kết quả tính lại khác – từ chối rồi lập đề nghị mới.",
                 "PMC_STALE");
         var now = clock.UtcNow;
-        var effective = clock.BusinessToday;
+        DateOnly? effective = clock.BusinessToday;
         long? newQuotationId = null, newScheduleId = null;
         int? versionNo = null;
         if (x.Phase == BeforeSigning)
         {
-            // The new quotation is persisted from the quotation calculator; a configured formula (ADR-091) needs its own persistence first.
-            if (computed.Reprice.RepricerCode != DefaultRepricerCode)
-                throw new BusinessRuleException("PMC_REPRICER_NOT_APPLICABLE",
-                    "Giá mới được tính bằng công thức cấu hình: chưa hỗ trợ lập báo giá thay thế từ kết quả này (ADR-091).");
+            // The replacement quotation is computed by the same calculator – with the new method's price formula when it has one (ADR-092) – and
+            // keeps its own snapshot of the formula evaluation.
             newQuotationId = await requotes.ReplaceAcceptedQuotationAsync(x.TransactionId, x.FromQuotationId, x.ToPlanId, computed.QuoteFingerprint!, x.ChangeNo,
                 x.SubmittedBy, o.ActorUserId, x.ConsentChannel, x.EvidenceDocumentId, ct);
             if (await contracts.ActiveContractAsync(x.TransactionId) is { } c)
@@ -199,12 +311,10 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         }
         else
         {
-            var c = computed.Contract!;
-            var a = computed.Amendment!;
-            await checker.RequireDepositOffsetAsync(c.LegalEntityId, c.ProjectId, effective, ct);
-            newScheduleId = await schedules.AmendContractScheduleAsync(new ContractScheduleAmendment(c.TransactionId, c.Id, c.ContractNo, x.ChangeNo,
-                c.LegalEntityId, c.ProjectId, effective, a.Lines, x.ToPlanId, a.Schedule.PaymentMethodName, a.Schedule.PenaltyPolicyId), ct);
-            versionNo = await contracts.InsertAmendmentVersionAsync(c, x.Id, x.ChangeNo, x.DocumentId, x.ToPlanId, a.Schedule, a.Items, p.PaidAmount, ct);
+            // ADR-092 (BQ-192): approved = the amendment may be printed and signed; nothing applies until the signing is recorded (SignAsync) –
+            // the old schedule stays in force and the effective date is the signing date.
+            await checker.RequireDepositOffsetAsync(computed.Contract!.LegalEntityId, computed.Contract.ProjectId, clock.BusinessToday, ct);
+            effective = null;
         }
         if (await ExecAsync("""
                 UPDATE ctr.PaymentMethodChange SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = @now, EffectiveDate = @effective,
@@ -214,7 +324,8 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
                 """, new { o.ActorUserId, now, effective, newQuotationId, newScheduleId, versionNo, x.Id }) == 0)
             throw new ConcurrencyConflictException();
         await audit.WriteAsync("APPROVE", Entity, x.Id, before: new { x.Status },
-            after: new { Status = "APPROVED", effective, newQuotationId, newScheduleId, versionNo, o.Comment, WorkflowInstanceId = o.InstanceId },
+            after: new { Status = "APPROVED", effective, newQuotationId, newScheduleId, versionNo, awaitingSignature = x.Phase == AfterSigning, o.Comment,
+                WorkflowInstanceId = o.InstanceId },
             legalEntityId: x.LegalEntityId, ct: ct);
     }
 
@@ -231,25 +342,30 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
             legalEntityId: x.LegalEntityId, ct: ct);
     }
 
-    private async Task<Row> LockAsync(long id)
+    private async Task<Row> LockAsync(long id, string status = "PENDING_APPROVAL")
     {
         var x = await FirstAsync<Row>($"{Select} WITH (UPDLOCK, ROWLOCK) WHERE Id = @id AND IsDeleted = 0;", new { id })
                 ?? throw new NotFoundException("Đề nghị đổi phương thức thanh toán", id);
-        if (x.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Đề nghị không ở trạng thái chờ duyệt.");
+        if (x.Status != status)
+            throw new BusinessRuleException("INVALID_TRANSITION", status == "PENDING_APPROVAL" ? "Đề nghị không ở trạng thái chờ duyệt." : "Đề nghị không ở trạng thái đã duyệt.");
         return x;
     }
 
     // ------------------------------------------------------------------------------------------------------------------ computation
 
-    private sealed record Amendment(ContractSchedule Schedule, IReadOnlyList<ContractScheduleLine> Lines, IReadOnlyList<ContractInstallment> Items);
+    /// <param name="Price">The recalculated contract price when the new method changes it (ADR-092), null = the price stays.</param>
+    private sealed record Amendment(ContractSchedule Schedule, IReadOnlyList<ContractScheduleLine> Lines, IReadOnlyList<ContractInstallment> Items,
+        ContractService.AmendedPrice? Price);
 
     private sealed record Computed(PaymentMethodChangePreview Preview, long FromQuotationId, string? QuoteFingerprint, ContractService.Row? Contract,
         Amendment? Amendment, RepriceResult Reprice);
 
-    private async Task<Computed> ComputeAsync(long txId, long toPlanId, CancellationToken ct)
+    /// <param name="pricingDate">Date of the price (default today; the submission date when an approved amendment is approved / signed).</param>
+    /// <param name="effectiveDate">Effective date of an amendment after signing (default today = preview; the signing date when signed).</param>
+    private async Task<Computed> ComputeAsync(long txId, long toPlanId, CancellationToken ct, DateOnly? pricingDate = null, DateOnly? effectiveDate = null)
     {
         var deal = await sales.GetDealAsync(txId, ct) ?? throw new NotFoundException("Giao dịch", txId);
-        var today = clock.BusinessToday;
+        var today = pricingDate ?? clock.BusinessToday;
         var contract = await contracts.ActiveContractAsync(txId);
         var accepted = deal.AcceptedQuotation ?? throw new BusinessRuleException("SAL_NO_ACCEPTED_QUOTATION", "Giao dịch chưa có báo giá được chấp nhận.");
         var toMethod = await methods.GetAsync(toPlanId, ct);
@@ -262,7 +378,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         {
             var c = contract is { Status: "SIGNED" } ? contract
                 : throw new BusinessRuleException("PMC_CONTRACT_NOT_SIGNED", "Giao dịch đã ký nhưng không tìm thấy hợp đồng đã ký có hiệu lực.");
-            return await AfterSigningAsync(deal, c, reprice, toPlanId, fromMethod, toMethod, today, warnings, ct);
+            return await AfterSigningAsync(deal, c, reprice, toPlanId, fromMethod, toMethod, effectiveDate ?? clock.BusinessToday, warnings, ct);
         }
         if (!(deal.Status is "HOLD" or "BOOKED" or "DEPOSITED" or "CONTRACT_DRAFTING"))
             throw new BusinessRuleException("PMC_TRANSACTION_NOT_ELIGIBLE", "Chỉ đổi phương thức thanh toán cho giao dịch đang mở có báo giá đã chấp nhận.");
@@ -288,16 +404,16 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         PaymentMethodSummary? fromMethod, PaymentMethodSummary? toMethod, DateOnly effective, List<string> warnings, CancellationToken ct)
     {
         var requote = reprice.Requote;
-        // The contract price stays (BQ: a change of price after signing is a different amendment, not handled here).
-        if (requote.NetPriceExVat != c.ContractValueExVat || requote.VatAmount != c.VatAmount || requote.MaintenanceFee != c.MaintenanceFee
-            || requote.LandValueDeductible != c.LandValueDeductible)
-            throw new BusinessRuleException("PMC_PRICE_CHANGED_AFTER_SIGNING",
-                "Phương thức mới làm đổi giá trị hợp đồng đã ký (chiết khấu / chính sách khác): chưa hỗ trợ đổi giá bằng phụ lục.",
-                new Dictionary<string, string[]>
-                {
-                    ["contractValueIncVat"] = [c.ContractValueIncVat.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)],
-                    ["newValueIncVat"] = [(requote.NetPriceExVat + requote.VatAmount).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)],
-                });
+        // ADR-092 (owner's decision 18/12/2026): the price is recalculated by the new method; when it differs the amendment sets the new contract
+        // price. Money already collected / waived stays; only the new unpaid remainder (new total − collected) is re-scheduled.
+        var priceChanged = requote.NetPriceExVat != c.ContractValueExVat || requote.VatAmount != c.VatAmount || requote.MaintenanceFee != c.MaintenanceFee
+                           || requote.LandValueDeductible != c.LandValueDeductible;
+        ContractService.AmendedPrice? newPrice = priceChanged
+            ? new(requote.PriceExVat, requote.DiscountTotal, requote.NetPriceExVat, requote.LandValueDeductible, requote.VatAmount, requote.MaintenanceFee)
+            : null;
+        var (newExVat, newVat, newFee) = priceChanged ? (requote.NetPriceExVat, requote.VatAmount, requote.MaintenanceFee)
+            : (c.ContractValueExVat, c.VatAmount, c.MaintenanceFee);
+        var newIncVat = priceChanged ? newExVat + newVat : c.ContractValueIncVat;
         var signed = c.SignedDate ?? throw new BusinessRuleException("PMC_CONTRACT_NOT_SIGNED", "Hợp đồng chưa có ngày ký.");
         var current = await collection.CurrentScheduleAsync(c.TransactionId, ct);
         if (current is null || current.ScheduleKind != "CONTRACT" || current.Status != "ACTIVE")
@@ -312,8 +428,18 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         var principalCredit = Credit(i => i.Component is "DEPOSIT" or "PRINCIPAL");
         var otherCredit = money.Where(i => i.Component is not ("DEPOSIT" or "PRINCIPAL")).GroupBy(i => i.Component)
             .ToDictionary(g => g.Key, g => g.Sum(i => i.AmountPaid + i.AmountWaived));
-        var schedule = await scheduling.ScheduleAsync(new ContractScheduleRequest(c.ProjectId, c.LegalEntityId, toPlanId, c.ContractValueExVat, c.VatAmount,
-            c.MaintenanceFee, principalCredit, signed), ct);
+        var collected = money.Sum(i => i.AmountPaid + i.AmountWaived);
+        // ADR-092: a new total below the money already collected would need a refund – not decided by the business, so refused (no refund flow).
+        if (priceChanged && (collected > newIncVat + newFee || principalCredit > newIncVat))
+            throw new BusinessRuleException("PMC_NEW_TOTAL_BELOW_COLLECTED",
+                "Giá trị mới theo phương thức mới thấp hơn số tiền khách đã thanh toán: chưa có quy trình hoàn tiền – không đổi được bằng phụ lục.",
+                new Dictionary<string, string[]>
+                {
+                    ["newTotal"] = [(newIncVat + newFee).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)],
+                    ["collected"] = [collected.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)],
+                });
+        var schedule = await scheduling.ScheduleAsync(new ContractScheduleRequest(c.ProjectId, c.LegalEntityId, toPlanId, newExVat, newVat,
+            newFee, principalCredit, signed), ct);
         if (!schedule.CapsPassed)
             throw new BusinessRuleException("COL_CAP_EXCEEDED", "Lịch thanh toán theo phương thức mới vượt trần thu tiền (COL_PAYMENT_CAPS).",
                 new Dictionary<string, string[]> { ["caps"] = schedule.Caps.Where(x => !x.Passed).Select(x => x.Code).ToArray() });
@@ -346,10 +472,11 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
                 i.MilestoneCode, i.DueTermText));
             newItems.Add(i with { SeqNo = seq, DueDate = due });
         }
-        var paid = money.Sum(i => i.AmountPaid + i.AmountWaived);
+        var paid = collected;
         var expected = c.ContractValueIncVat + c.MaintenanceFee;
-        // What the new method collects through the schedule: the contract value, plus the maintenance fee / other lines when it has them.
-        var scheduled = c.ContractValueIncVat + schedule.Items.Where(i => i.Component != "PRINCIPAL").Sum(i => i.AmountDue);
+        var newExpected = newIncVat + newFee;
+        // What the new method collects through the schedule: the (new) contract value, plus the maintenance fee / other lines when it has them.
+        var scheduled = newIncVat + schedule.Items.Where(i => i.Component != "PRINCIPAL").Sum(i => i.AmountDue);
         if (lines.Sum(l => l.AmountDue) + paid != scheduled)
             throw new BusinessRuleException("PMC_SCHEDULE_MISMATCH", "Lịch mới cộng tiền đã thu không bằng giá trị hợp đồng – kiểm tra lại lịch hiện tại.",
                 new Dictionary<string, string[]> { ["expected"] = [scheduled.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)],
@@ -359,17 +486,20 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
                 i.Status)).ToList(), fromMethod);
         var toInstallments = money.Select(i => new PmcInstallment(i.SeqNo, i.Name, i.Component, i.DueDate, i.DueTermText, i.AmountDue, i.AmountPaid + i.AmountWaived,
                 i.Status)).Concat(lines.Select(l => new PmcInstallment(l.SeqNo, l.Name, l.Component, l.DueDate, l.DueTermText, l.AmountDue, 0m, null))).ToList();
-        var to = new PmcSide(toPlanId, toMethod?.PlanName, expected, c.ContractValueExVat, c.VatAmount, c.MaintenanceFee, requote.DiscountTotal, toInstallments,
-            toMethod);
+        var to = new PmcSide(toPlanId, toMethod?.PlanName, newExpected, newExVat, newVat, newFee, requote.DiscountTotal, toInstallments, toMethod);
+        if (priceChanged)
+            warnings.Add($"Giá trị hợp đồng đổi theo phương thức mới: {expected:#,##0} → {newExpected:#,##0}. Số đã thanh toán giữ nguyên; phần còn lại "
+                         + $"{newExpected - paid:#,##0} được xếp lại theo phương thức mới. Không phát sinh bút toán.");
         if (money.Any(i => i.Outstanding > 0))
             warnings.Add("Đợt đã thu một phần được giữ nguyên số đã thu; phần còn lại của đợt đó được xếp vào các đợt mới.");
         warnings.Add("Phạt chậm trả đã phát sinh đến trước ngày hiệu lực giữ nguyên; các đợt mới áp dụng chính sách phạt của phương thức mới.");
         var amounts = string.Join(";", lines.Select(l => $"{l.SeqNo}:{l.Component}:{l.AmountDue:0.####}:{l.PrincipalExVat:0.####}:{l.VatAmount:0.####}"));
         var preview = new PaymentMethodChangePreview(AfterSigning, deal.TransactionId, deal.TransactionNo, c.Id, c.ContractNo, c.Status, from, to, paid,
             effective, false, null, PaymentMethodChangeWorkflowHandler.Amendment, requote.Policies, warnings,
-            Hash($"{AfterSigning}|{c.Id}|{current.Id}|{paid:0.####}|{c.PaymentPlanTemplateId}|{amounts}|{string.Join(",", schedule.Rules.Select(r => r.VersionId))}|{RepriceKey(reprice)}"),
+            Hash($"{AfterSigning}|{c.Id}|{current.Id}|{paid:0.####}|{c.PaymentPlanTemplateId}|{amounts}|{string.Join(",", schedule.Rules.Select(r => r.VersionId))}|{RepriceKey(reprice)}"
+                 + (priceChanged ? $"|price:{newExVat:0.####}:{newVat:0.####}:{newFee:0.####}:{requote.LandValueDeductible:0.####}" : "")),
             ToPreview(reprice));
-        return new Computed(preview, requote.FromQuotationId, null, c, new Amendment(schedule, lines, newItems), reprice);
+        return new Computed(preview, requote.FromQuotationId, null, c, new Amendment(schedule, lines, newItems, newPrice), reprice);
     }
 
     private static List<PmcInstallment> ParseQuoteSchedule(string json)
@@ -380,7 +510,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
 
     private static string RepriceKey(RepriceResult r) => $"{r.RepricerCode}|{r.FormulaCode}|{r.FormulaVersionNo}";
 
-    private static PmcReprice ToPreview(RepriceResult r) => new(r.RepricerCode, r.FormulaCode, r.FormulaVersionNo, r.Explanation, r.PriceLines);
+    private static PmcReprice ToPreview(RepriceResult r) => new(r.RepricerCode, r.FormulaCode, r.FormulaVersionNo, r.Explanation, r.PriceLines, r.FormulaTrace);
 
     private static string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
 
@@ -405,7 +535,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         SELECT Id, ChangeNo, LegalEntityId, TransactionId, ProjectId, ContractId, Phase, FromQuotationId, FromPlanId, ToPlanId, FromTotalPrice, ToTotalPrice,
                PaidAmount, Reason, ConsentChannel, EvidenceDocumentId, DocumentId, ApprovalVariant, Status, SubmittedBy, SubmittedAt, ApprovedBy, ApprovedAt,
                EffectiveDate, NewQuotationId, NewScheduleId, ContractVersionNo, CloseReason, CreatedBy, CreatedAt, RowVersion, PreviewJson, Fingerprint,
-               RepricerCode, FormulaCode, FormulaVersionNo
+               RepricerCode, FormulaCode, FormulaVersionNo, FormulaSnapshotId, SignedDate, SignedBy, SignedAt
         FROM ctr.PaymentMethodChange
         """;
 
@@ -414,7 +544,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         string ConsentChannel, long? EvidenceDocumentId, long? DocumentId, string ApprovalVariant, string Status, long SubmittedBy, DateTime SubmittedAt,
         long? ApprovedBy, DateTime? ApprovedAt, DateOnly? EffectiveDate, long? NewQuotationId, long? NewScheduleId, int? ContractVersionNo,
         string? CloseReason, long? CreatedBy, DateTime CreatedAt, byte[] RowVersion, string PreviewJson, string Fingerprint, string RepricerCode,
-        string? FormulaCode, int? FormulaVersionNo)
+        string? FormulaCode, int? FormulaVersionNo, long? FormulaSnapshotId, DateOnly? SignedDate, long? SignedBy, DateTime? SignedAt)
     {
         public PaymentMethodChangeDto ToDto()
         {
@@ -422,7 +552,8 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
             return new(Id, ChangeNo, LegalEntityId, TransactionId, ProjectId, ContractId, Phase, FromQuotationId, FromPlanId, ToPlanId, FromTotalPrice,
                 ToTotalPrice, PaidAmount, Reason, ConsentChannel, EvidenceDocumentId, DocumentId, ApprovalVariant, Status, SubmittedBy, SubmittedAt, ApprovedBy,
                 ApprovedAt, EffectiveDate, NewQuotationId, NewScheduleId, ContractVersionNo, CloseReason, CreatedBy, CreatedAt,
-                Convert.ToBase64String(RowVersion), d.RootElement.Clone(), RepricerCode, FormulaCode, FormulaVersionNo);
+                Convert.ToBase64String(RowVersion), d.RootElement.Clone(), RepricerCode, FormulaCode, FormulaVersionNo, FormulaSnapshotId)
+                { SignedDate = SignedDate, SignedBy = SignedBy, SignedAt = SignedAt };
         }
     }
 }

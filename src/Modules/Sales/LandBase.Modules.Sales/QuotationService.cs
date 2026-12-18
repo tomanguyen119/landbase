@@ -20,6 +20,19 @@ public sealed record QuotationPreview(QuotePricing Pricing, DiscountDecision? Di
 {
     /// <summary>The chosen payment method and its late-penalty terms, read-only (ADR-089).</summary>
     public PaymentMethodSummary? PaymentMethod { get; init; }
+    /// <summary>The payment method's price formula that set the price (ADR-092), with its step trace; nothing stored.</summary>
+    public QuotationPriceFormulaDto? PriceFormula { get; init; }
+}
+
+/// <summary>
+/// How the price of a quotation came from the payment method's formula (ADR-092): code and version used, the price after discount ex VAT it gave,
+/// the price list − sales policies gave (known on a preview), the stored evaluation snapshot (a saved quotation) or the step trace (a preview).
+/// </summary>
+public sealed record QuotationPriceFormulaDto(string Code, int VersionNo, decimal NetPriceExVat, decimal? PolicyNetPriceExVat, long? SnapshotId,
+    IReadOnlyDictionary<string, FormulaInputValue>? Inputs = null, IReadOnlyList<FormulaTraceStep>? Trace = null)
+{
+    public static QuotationPriceFormulaDto? Of(QuotePriceFormula? f) =>
+        f is null ? null : new(f.Code, f.VersionNo, f.Value, f.PolicyNetPriceExVat, null, f.Inputs, f.Trace);
 }
 
 public sealed record QuotationListItem(long Id, string QuotationNo, long? TransactionId, long ProjectId, long PropertyId, long? CustomerId, decimal TotalPrice,
@@ -35,6 +48,8 @@ public sealed record QuotationDto(long Id, string QuotationNo, long LegalEntityI
 {
     /// <summary>The chosen payment method and its late-penalty terms, read-only (ADR-089).</summary>
     public PaymentMethodSummary? PaymentMethod { get; init; }
+    /// <summary>The payment method's price formula that set the price, with the evaluation snapshot (ADR-092); null = not priced by a formula.</summary>
+    public QuotationPriceFormulaDto? PriceFormula { get; init; }
 }
 
 /// <param name="Detail">Why the policy was (not) applied, in words (ADR-083).</param>
@@ -52,7 +67,8 @@ public sealed record QuotationPolicyLineDto(long SalesPolicyId, string PolicyCod
 /// </summary>
 public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, ICustomerDirectory customers, TransactionService transactions, IBusinessRules rules, IWorkflowEngine workflow,
-    IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, PromotionFacts promotionFacts, IPaymentMethodDirectory methods)
+    IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, PromotionFacts promotionFacts, IPaymentMethodDirectory methods,
+    IFormulaEngine formulas)
     : RepositoryBase(db), ISalesPaymentMethodChange
 {
     public const string Entity = "sal.Quotation";
@@ -74,7 +90,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         if (priced.ExceedsMaxTotal)
             warnings.Add($"Tổng chiết khấu vượt mức tối đa {priced.MaxTotalDiscountPct:0.##}% của PROP_PROMOTION_STACKING: cần cấp duyệt {priced.ExceedApproverRole}.");
         return new QuotationPreview(priced, decision, validity is null ? null : SalesPolicies.ParseQuotationValidityHours(validity.ValueJson), warnings)
-            { PaymentMethod = await methods.GetAsync(priced.PaymentPlanTemplateId, ct) };
+            { PaymentMethod = await methods.GetAsync(priced.PaymentPlanTemplateId, ct), PriceFormula = QuotationPriceFormulaDto.Of(priced.PriceFormula) };
     }
 
     public async Task<QuotationDto> CreateAsync(QuotationInput r, CancellationToken ct = default)
@@ -89,14 +105,15 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                 INSERT INTO sal.Quotation (TenantId, LegalEntityId, QuotationNo, TransactionId, ProjectId, PropertyId, CustomerId, PriceListLineId,
                     PaymentPlanTemplateId, PriceExVat, DiscountTotal, DiscountPctOfList, NetPriceExVat, LandValueDeductible, VatAmount, MaintenanceFee, TotalPrice,
                     ExpectedSignDate, InputJson, ScheduleJson, CapCheckJson, RuleVersionsJson, CalcEngineVersion, CalculatedAt, ValidUntil, RequiresApproval,
-                    ApproverRole, Status, CreatedBy)
+                    ApproverRole, Status, CreatedBy, PriceFormulaCode, PriceFormulaVersionId, PriceFormulaVersionNo)
                 OUTPUT INSERTED.Id
                 VALUES (@TenantId, @LegalEntityId, @no, @TransactionId, @ProjectId, @PropertyId, @CustomerId, @PriceListLineId, @PaymentPlanTemplateId, @PriceExVat,
                     @DiscountTotal, @DiscountPctOfList, @NetPriceExVat, @LandValueDeductible, @VatAmount, @MaintenanceFee, @TotalPrice, @ExpectedSignDate,
                     @InputJson, @ScheduleJson, @CapCheckJson, @RuleVersionsJson, @CalcEngineVersion, @now, @ValidUntil, @RequiresApproval, @ApproverRole,
-                    'DRAFT', @UserId);
+                    'DRAFT', @UserId, @PriceFormulaCode, @PriceFormulaVersionId, @PriceFormulaVersionNo);
                 """, Params(computed, new { me.TenantId, no, ctx.TransactionId, ctx.CustomerId, ctx.ExpectedSignDate, me.UserId }));
             await InsertLinesAsync(newId, computed.Pricing);
+            await StorePriceFormulaAsync(newId, computed, ct);
             await audit.WriteAsync("CREATE", Entity, newId, after: new { no, ctx.TransactionId, computed.Pricing.PropertyId, computed.Pricing.TotalPrice,
                 computed.Pricing.DiscountTotal, computed.Decision.RequiresApproval }, legalEntityId: computed.Pricing.LegalEntityId, ct: ct);
             return newId;
@@ -115,7 +132,11 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             """, new { id })).Select(l => l.ToDto()).ToList();
         var code = (await properties.CodesAsync([q.PropertyId], ct)).GetValueOrDefault(q.PropertyId);
         var name = q.CustomerId is { } cid ? (await customers.NamesAsync([cid], ct)).GetValueOrDefault(cid) : null;
-        return q.ToDto(code, name, lines, clock.UtcNow) with { PaymentMethod = await methods.GetAsync(q.PaymentPlanTemplateId, ct) };
+        return q.ToDto(code, name, lines, clock.UtcNow) with
+        {
+            PaymentMethod = await methods.GetAsync(q.PaymentPlanTemplateId, ct),
+            PriceFormula = q.PriceFormulaCode is { } fc ? new QuotationPriceFormulaDto(fc, q.PriceFormulaVersionNo ?? 0, q.NetPriceExVat, null, q.PriceFormulaSnapshotId) : null,
+        };
     }
 
     public async Task<PagedResult<QuotationListItem>> ListAsync(QuotationListQuery q, CancellationToken ct = default)
@@ -167,11 +188,14 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                         DiscountPctOfList = @DiscountPctOfList, NetPriceExVat = @NetPriceExVat, LandValueDeductible = @LandValueDeductible, VatAmount = @VatAmount,
                         MaintenanceFee = @MaintenanceFee, TotalPrice = @TotalPrice, ScheduleJson = @ScheduleJson, CapCheckJson = @CapCheckJson,
                         RuleVersionsJson = @RuleVersionsJson, CalcEngineVersion = @CalcEngineVersion, CalculatedAt = @now, ValidUntil = @ValidUntil,
-                        RequiresApproval = @RequiresApproval, ApproverRole = @ApproverRole, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                        RequiresApproval = @RequiresApproval, ApproverRole = @ApproverRole, PriceFormulaCode = @PriceFormulaCode,
+                        PriceFormulaVersionId = @PriceFormulaVersionId, PriceFormulaVersionNo = @PriceFormulaVersionNo, PriceFormulaSnapshotId = NULL,
+                        UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'DRAFT';
                     DELETE FROM sal.QuotationPolicyLine WHERE QuotationId = @id;
                     """, Params(computed, new { id, me.UserId }));
                 await InsertLinesAsync(id, computed.Pricing);
+                await StorePriceFormulaAsync(id, computed, ct);
                 await audit.WriteAsync("RECALCULATE", Entity, id, before: new { current.TotalPrice, current.DiscountTotal },
                     after: new { computed.Pricing.TotalPrice, computed.Pricing.DiscountTotal }, legalEntityId: current.LegalEntityId, ct: ct);
                 return true;
@@ -319,14 +343,15 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             INSERT INTO sal.Quotation (TenantId, LegalEntityId, QuotationNo, TransactionId, ProjectId, PropertyId, CustomerId, PriceListLineId,
                 PaymentPlanTemplateId, PriceExVat, DiscountTotal, DiscountPctOfList, NetPriceExVat, LandValueDeductible, VatAmount, MaintenanceFee, TotalPrice,
                 ExpectedSignDate, InputJson, ScheduleJson, CapCheckJson, RuleVersionsJson, CalcEngineVersion, CalculatedAt, ValidUntil, RequiresApproval,
-                ApproverRole, Status, CreatedBy)
+                ApproverRole, Status, CreatedBy, PriceFormulaCode, PriceFormulaVersionId, PriceFormulaVersionNo)
             OUTPUT INSERTED.Id
             VALUES (@TenantId, @LegalEntityId, @no, @TransactionId, @ProjectId, @PropertyId, @CustomerId, @PriceListLineId, @PaymentPlanTemplateId, @PriceExVat,
                 @DiscountTotal, @DiscountPctOfList, @NetPriceExVat, @LandValueDeductible, @VatAmount, @MaintenanceFee, @TotalPrice, @ExpectedSignDate,
                 @InputJson, @ScheduleJson, @CapCheckJson, @RuleVersionsJson, @CalcEngineVersion, @now, @ValidUntil, @RequiresApproval, @ApproverRole,
-                'DRAFT', @requestedBy);
+                'DRAFT', @requestedBy, @PriceFormulaCode, @PriceFormulaVersionId, @PriceFormulaVersionNo);
             """, Params(c, new { me.TenantId, no, TransactionId = transactionId, core.Ctx.CustomerId, core.Ctx.ExpectedSignDate, requestedBy }));
         await InsertLinesAsync(id, c.Pricing);
+        await StorePriceFormulaAsync(id, c, ct);   // ADR-092: the replacement quotation keeps its own snapshot of the formula evaluation
         await ExecAsync("""
             UPDATE sal.Quotation SET Status = 'ISSUED', IssuedBy = @requestedBy, IssuedAt = @now,
                 ApprovedBy = CASE WHEN RequiresApproval = 1 THEN @approvedBy END, ApprovedAt = CASE WHEN RequiresApproval = 1 THEN @now END,
@@ -357,8 +382,11 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         return id;
     }
 
-    /// <summary>The default repricer of a payment method change (ADR-090): the quotation calculator and sales-policy evaluation, nothing else.</summary>
-    internal async Task<RepriceResult> RepriceDefaultAsync(RepriceInput input, CancellationToken ct)
+    /// <summary>
+    /// The repricing of a payment method change (ADR-090 / ADR-092): the quotation calculator and sales-policy evaluation – which apply the new
+    /// method's price formula when it names one. Returns the result and the formula evaluation (null when the method has no formula).
+    /// </summary>
+    internal async Task<(RepriceResult Result, QuotePriceFormula? Formula)> RepriceCoreAsync(RepriceInput input, CancellationToken ct)
     {
         var core = await RequoteCoreAsync(input.TransactionId, input.ToPlanId, ct);
         var from = core.From;
@@ -381,7 +409,35 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         var explanation = $"Tính lại bằng máy tính báo giá hiện hành trên cùng dòng bảng giá #{from.PriceListLineId}, đánh giá lại chính sách bán hàng "
             + $"theo phương thức mới ({(applied.Count == 0 ? "không chính sách nào áp dụng" : "áp dụng: " + string.Join(", ", applied))}); "
             + "không dùng công thức cấu hình riêng.";
-        return new RepriceResult(r, lines, explanation, DefaultPaymentMethodRepricer.Code, null, null);
+        var f = core.Computed.Pricing.PriceFormula;
+        if (f is null) return (new RepriceResult(r, lines, explanation, DefaultPaymentMethodRepricer.Code, null, null), null);
+        lines.Insert(2, new RepricePriceLine("POLICY_NET_PRICE_EX_VAT", "Giá sau chiết khấu chính sách (trước công thức)", from.NetPriceExVat,
+            f.PolicyNetPriceExVat));
+        explanation = $"Giá sau chiết khấu chưa VAT tính theo công thức {f.Code} phiên bản {f.VersionNo} của phương thức mới (giá theo chính sách bán hàng "
+            + $"trên cùng dòng bảng giá #{from.PriceListLineId}: {f.PolicyNetPriceExVat:#,##0}; theo công thức: {f.Value:#,##0}); "
+            + $"thuế GTGT, phí bảo trì và lịch thanh toán tính trên giá theo công thức ({(applied.Count == 0 ? "không chính sách nào áp dụng" : "chính sách áp dụng: " + string.Join(", ", applied))}).";
+        return (new RepriceResult(r, lines, explanation, DefaultPaymentMethodRepricer.Code, f.Code, f.VersionNo, null, f.Trace), f);
+    }
+
+    /// <summary>
+    /// ADR-092: stores the snapshot of the price formula evaluation for the quotation (in the caller's transaction, while it is DRAFT): the engine
+    /// runs again with the same inputs; a different version or value (the formula changed meanwhile) is stale.
+    /// </summary>
+    private async Task StorePriceFormulaAsync(long quotationId, Computed c, CancellationToken ct)
+    {
+        if (c.Pricing.PriceFormula is not { } f) return;
+        var snapshotId = await SnapshotPriceFormulaAsync(f, QuotePriceFormula.SourceQuotation, quotationId, ct);
+        await ExecAsync("UPDATE sal.Quotation SET PriceFormulaSnapshotId = @snapshotId WHERE Id = @quotationId AND Status = 'DRAFT';",
+            new { snapshotId, quotationId });
+    }
+
+    internal async Task<long> SnapshotPriceFormulaAsync(QuotePriceFormula f, string sourceType, long sourceId, CancellationToken ct)
+    {
+        var r = await formulas.EvaluateAsync(f.Request(sourceType, sourceId), ct);
+        if (r.VersionId != f.VersionId || r.Value is not decimal v || v != f.Value || r.SnapshotId is not { } snapshotId)
+            throw new SalesConflictException("SAL_QUOTATION_STALE_PRICE",
+                $"Công thức giá {f.Code} vừa đổi phiên bản hoặc kết quả trong lúc lưu: tính lại rồi thử lại.");
+        return snapshotId;
     }
 
     private sealed record RequoteCore(SalesRequote Requote, Computed Computed, Ctx Ctx, QRow From);
@@ -412,7 +468,10 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             l.Result == "APPLIED" ? l.Amount : 0m, l.Detail)).ToList();
         var requote = new SalesRequote(t.Id, t.TransactionNo, t.Status, from.Id, from.QuotationNo, from.PaymentPlanTemplateId, from.TotalPrice,
             from.ScheduleJson, toPlanId, p.PriceExVat, p.DiscountTotal, p.NetPriceExVat, p.LandValueDeductible, p.VatAmount, p.MaintenanceFee, p.TotalPrice,
-            schedule, policies, c.Decision.RequiresApproval, c.Decision.ApproverRole, Fingerprint(c), from.AcceptedChannel);
+            schedule, policies, c.Decision.RequiresApproval, c.Decision.ApproverRole, Fingerprint(c), from.AcceptedChannel)
+        {
+            PriceFormula = p.PriceFormula is { } f ? new SalesPriceFormula(f.Code, f.VersionId, f.VersionNo, f.Value, f.PolicyNetPriceExVat, f.Trace) : null,
+        };
         return new RequoteCore(requote, c, ctx, from);
     }
 
@@ -427,6 +486,8 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             schedule = p.Schedule.Select(s => new { s.SeqNo, s.Component, s.TriggerType, s.PrincipalExVat, s.Vat, s.AmountDue }),
             rules = RuleVersionsJson(c), c.Decision.RequiresApproval, c.Decision.ApproverRole,
         }, JsonOptions);
+        // ADR-092: the formula version and its result (absent without a formula, so fingerprints of earlier requests stay the same).
+        if (p.PriceFormula is { } f) text += $"|formula:{f.Code}:{f.VersionId}:{f.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
     }
 
@@ -537,6 +598,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             ["CapCheckJson"] = JsonSerializer.Serialize(new { basis = p.CapBasis, basisAmount = p.CapBasisAmount, limits = p.Caps }, JsonOptions),
             ["RuleVersionsJson"] = RuleVersionsJson(c), ["CalcEngineVersion"] = p.CalcEngineVersion, ["now"] = clock.UtcNow,
             ["ValidUntil"] = c.ValidUntil(clock.UtcNow), ["RequiresApproval"] = c.Decision.RequiresApproval, ["ApproverRole"] = c.Decision.ApproverRole,
+            ["PriceFormulaCode"] = p.PriceFormula?.Code, ["PriceFormulaVersionId"] = p.PriceFormula?.VersionId, ["PriceFormulaVersionNo"] = p.PriceFormula?.VersionNo,
         };
         foreach (var prop in extra.GetType().GetProperties()) values[prop.Name] = prop.GetValue(extra);
         return new Dapper.DynamicParameters(values);
@@ -557,7 +619,8 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         return q.PriceListLineId == p.PriceListLineId && q.PriceExVat == p.PriceExVat && q.DiscountTotal == p.DiscountTotal && q.NetPriceExVat == p.NetPriceExVat
                && q.VatAmount == p.VatAmount && q.MaintenanceFee == p.MaintenanceFee && q.TotalPrice == p.TotalPrice
                && q.LandValueDeductible == p.LandValueDeductible && q.RequiresApproval == c.Decision.RequiresApproval
-               && q.ScheduleJson == JsonSerializer.Serialize(p.Schedule, JsonOptions) && q.RuleVersionsJson == RuleVersionsJson(c);
+               && q.ScheduleJson == JsonSerializer.Serialize(p.Schedule, JsonOptions) && q.RuleVersionsJson == RuleVersionsJson(c)
+               && q.PriceFormulaCode == p.PriceFormula?.Code && q.PriceFormulaVersionId == p.PriceFormula?.VersionId;
     }
 
     private async Task InsertLinesAsync(long quotationId, QuotePricing p)
@@ -592,7 +655,8 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         SELECT Id, QuotationNo, LegalEntityId, TransactionId, ProjectId, PropertyId, CustomerId, PriceListLineId, PaymentPlanTemplateId, PriceExVat, DiscountTotal,
                DiscountPctOfList, NetPriceExVat, LandValueDeductible, VatAmount, MaintenanceFee, TotalPrice, ExpectedSignDate, InputJson, ScheduleJson,
                CapCheckJson, RuleVersionsJson, CalcEngineVersion, CalculatedAt, ValidUntil, RequiresApproval, ApproverRole, IssuedBy, IssuedAt, ApprovedBy,
-               ApprovedAt, AcceptedAt, AcceptedBy, AcceptedChannel, AcceptanceEvidenceDocumentId, CancelReason, Status, CreatedBy, CreatedAt, RowVersion
+               ApprovedAt, AcceptedAt, AcceptedBy, AcceptedChannel, AcceptanceEvidenceDocumentId, CancelReason, Status, CreatedBy, CreatedAt, RowVersion,
+               PriceFormulaCode, PriceFormulaVersionId, PriceFormulaVersionNo, PriceFormulaSnapshotId
         FROM sal.Quotation
         """;
 
@@ -626,7 +690,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         string ScheduleJson, string CapCheckJson, string RuleVersionsJson, string CalcEngineVersion, DateTime CalculatedAt, DateTime ValidUntil,
         bool RequiresApproval, string? ApproverRole, long? IssuedBy, DateTime? IssuedAt, long? ApprovedBy, DateTime? ApprovedAt, DateTime? AcceptedAt,
         long? AcceptedBy, string? AcceptedChannel, long? AcceptanceEvidenceDocumentId, string? CancelReason, string Status, long? CreatedBy,
-        DateTime CreatedAt, byte[] RowVersion)
+        DateTime CreatedAt, byte[] RowVersion, string? PriceFormulaCode, long? PriceFormulaVersionId, int? PriceFormulaVersionNo, long? PriceFormulaSnapshotId)
     {
         public QuotationDto ToDto(string? propertyCode, string? customerName, IReadOnlyList<QuotationPolicyLineDto> lines, DateTime now) => new(Id, QuotationNo,
             LegalEntityId, TransactionId, ProjectId, PropertyId, propertyCode, CustomerId, customerName, PriceListLineId, PaymentPlanTemplateId, PriceExVat,
@@ -649,5 +713,27 @@ internal sealed class DefaultPaymentMethodRepricer(QuotationService quotations) 
 {
     public const string Code = "SALES_QUOTATION_DEFAULT";
 
-    public Task<RepriceResult> RepriceAsync(RepriceInput input, CancellationToken ct = default) => quotations.RepriceDefaultAsync(input, ct);
+    public async Task<RepriceResult> RepriceAsync(RepriceInput input, CancellationToken ct = default) => (await quotations.RepriceCoreAsync(input, ct)).Result;
+}
+
+/// <summary>
+/// The registered <see cref="IPaymentMethodRepricer"/> (ADR-092): when the new payment method names a price formula (group
+/// PRICE_BY_PAYMENT_METHOD), the price after discount comes from that formula – the same calculation as a new quotation with that method, so the
+/// preview, the request and the replacement quotation agree – and the result carries the formula code, version and (for a source document) the
+/// evaluation snapshot. Without a formula it is exactly the default (<see cref="DefaultPaymentMethodRepricer"/>). A formula error is the engine's
+/// error; there is no fall back to the policy price.
+/// </summary>
+internal sealed class FormulaPaymentMethodRepricer(QuotationService quotations) : IPaymentMethodRepricer
+{
+    public const string Code = "PRICE_FORMULA_BY_PAYMENT_METHOD";
+
+    public async Task<RepriceResult> RepriceAsync(RepriceInput input, CancellationToken ct = default)
+    {
+        var (result, formula) = await quotations.RepriceCoreAsync(input, ct);
+        if (formula is null) return result;
+        long? snapshotId = input is { SourceType: { Length: > 0 } st, SourceId: { } sid }
+            ? await quotations.SnapshotPriceFormulaAsync(formula, st, sid, ct)
+            : null;
+        return result with { RepricerCode = Code, FormulaSnapshotId = snapshotId };
+    }
 }

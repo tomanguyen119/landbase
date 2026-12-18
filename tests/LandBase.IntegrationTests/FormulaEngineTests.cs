@@ -8,8 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace LandBase.IntegrationTests;
 
 /// <summary>
-/// ADR-091 end-to-end: no formula exists until a tenant configures one; versions go DRAFT → PENDING → APPROVED through workflow FORMULA_VERSION with
-/// four eyes; approved versions are frozen (service + trigger); the engine picks the version by effective date; a nested FORMULA() call; the
+/// ADR-091 end-to-end (ADR-092: no approval – the author with core.formula.manage confirms a draft and it applies at once): no formula exists
+/// until a tenant configures one; confirmed versions are frozen (service + trigger); the engine picks the version by effective date; a nested FORMULA() call; the
 /// snapshot stays reproducible after a new version is approved; simulator, comparison, edge cases, rollback, expiry, samples only as drafts;
 /// permissions (403 / step-up) and tenant isolation.
 /// </summary>
@@ -62,7 +62,7 @@ public sealed class FormulaEngineTests(SqlFixture db)
     private static string Rv(ApiUser.Result r) => r.Data.GetProperty("rowVersion").GetString()!;
 
     [SkippableFact]
-    public async Task Formula_versions_are_approved_by_a_second_person_frozen_selected_by_date_and_snapshots_stay_reproducible()
+    public async Task Formula_versions_are_confirmed_by_the_author_frozen_selected_by_date_and_snapshots_stay_reproducible()
     {
         Skip.IfNot(db.Available, Skip_);
         var t = await TenantScenario.CreateAsync(db, Api);
@@ -71,12 +71,8 @@ public sealed class FormulaEngineTests(SqlFixture db)
         var authorRole = await RoleAsync(t, "FML_AUTHOR", "core.formula.view", "core.formula.manage", "core.formula.simulate");
         var approverRole = await RoleAsync(t, "FML_APPROVER", "core.formula.view", "core.formula.manage", "core.formula.simulate", "core.formula.approve");
         var viewerRole = await RoleAsync(t, "FML_VIEWER", "core.formula.view");
-        await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = "FORMULA", workflowName = "Duyệt công thức tính",
-            documentType = "FORMULA_VERSION", priority = 0,
-            steps = new[] { new { stepNo = 1, stepName = "Kế toán trưởng", approvalMode = "ANY", approverType = "ROLE", approverRoleId = approverRole } } }), Created);
         var (author, authorId) = await UserAsync(t, "fauthor", authorRole);
         var (approver1, _) = await UserAsync(t, "fapprover1", approverRole);
-        var (approver2, _) = await UserAsync(t, "fapprover2", approverRole);
         var (viewer, _) = await UserAsync(t, "fviewer", viewerRole);
         var (nobody, _) = await UserAsync(t, "fnobody", null);
         var (lateAuthor, _) = await UserAsync(t, "fauthor2", authorRole, stepUp: false);
@@ -130,6 +126,7 @@ public sealed class FormulaEngineTests(SqlFixture db)
         var vat1 = await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/{vatId}/versions", new { expression = "(GIA_BAN - FORMULA(\"GIA_DAT_DUOC_TRU\")) * THUE_SUAT",
             effectiveFrom = D(from) }), Created);
         Assert.Equal(("DRAFT", 1), (Status(vat1), vat1.Data.GetProperty("versionNo").GetInt32()));
+        Assert.Equal("UP", ded1.Data.GetProperty("roundingMode").GetString());   // ADR-092: digits without a mode ⇒ "làm tròn lên"
         Assert.Equal(["GIA_DAT_DUOC_TRU"], vat1.Data.GetProperty("references").EnumerateArray().Select(x => x.GetString()).ToArray());
 
         // a reference cycle is refused at save
@@ -143,27 +140,22 @@ public sealed class FormulaEngineTests(SqlFixture db)
         var sim0 = await TenantScenario.Ok(author.Post("/api/v1/core/formulas/simulate", new { versionId = vat1.Id, inputs }), Ok);
         Assert.Equal((false, "FORMULA_NOT_CONFIGURED"), (sim0.Data.GetProperty("ok").GetBoolean(), sim0.Data.GetProperty("errorCode").GetString()));
 
-        // ------------------------------------------------------------------ four eyes
-        Assert.Equal("PENDING", Status(await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/versions/{ded1.Id}/submit"), Ok)));
-        Assert.Equal("FORBIDDEN", (await author.Post($"/api/v1/core/formulas/versions/{ded1.Id}/approve")).ErrorCode);
+        // ------------------------------------------------------------------ confirmation (ADR-092: no four eyes; the author confirms)
+        Assert.Equal("FORBIDDEN", (await viewer.Post($"/api/v1/core/formulas/versions/{ded1.Id}/confirm")).ErrorCode);
+        Assert.Equal("STEP_UP_REQUIRED", (await lateAuthor.Post($"/api/v1/core/formulas/versions/{ded1.Id}/confirm")).ErrorCode);
+        var confirmed = await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/versions/{ded1.Id}/confirm"), Ok);
+        Assert.Equal("APPROVED", Status(confirmed));
+        Assert.Equal(authorId, confirmed.Data.GetProperty("approvedBy").GetInt64());   // who confirmed is kept in the version history
+        Assert.Equal("INVALID_TRANSITION", (await author.Post($"/api/v1/core/formulas/versions/{ded1.Id}/confirm")).ErrorCode);
         Assert.Equal("FORMULA_VERSION_IMMUTABLE", (await author.Put($"/api/v1/core/formulas/versions/{ded1.Id}", new { expression = "GIA_DAT * 2",
-            effectiveFrom = D(from), rowVersion = Rv(ded1) })).ErrorCode);
-        Assert.Equal("APPROVED", Status(await TenantScenario.Ok(approver1.Post($"/api/v1/core/formulas/versions/{ded1.Id}/approve"), Ok)));
-
-        // the approver's own draft: excluded from approving it
-        var ownId = (await TenantScenario.Ok(approver1.Post("/api/v1/core/formulas", new { code = "PHI_TEST", name = "Phí", groupCode = "FEES_CHARGES",
-            resultType = "DECIMAL" }), Created)).Id;
-        var own = await TenantScenario.Ok(approver1.Post($"/api/v1/core/formulas/{ownId}/versions", new { expression = "GIA_BAN * 0.5%", effectiveFrom = D(from) }), Created);
-        await TenantScenario.Ok(approver1.Post($"/api/v1/core/formulas/versions/{own.Id}/submit"), Ok);
-        Assert.Equal("SELF_APPROVAL_FORBIDDEN", (await approver1.Post($"/api/v1/core/formulas/versions/{own.Id}/approve")).ErrorCode);
-        Assert.Equal("DRAFT", Status(await TenantScenario.Ok(approver2.Post($"/api/v1/core/formulas/versions/{own.Id}/reject", new { reason = "Thiếu căn cứ" }), Ok)));
+            effectiveFrom = D(from), rowVersion = Rv(confirmed) })).ErrorCode);
 
         // simulator with the step trace; missing required input
         var sim = await TenantScenario.Ok(author.Post("/api/v1/core/formulas/simulate", new { versionId = vat1.Id, inputs }), Ok);
         Assert.True(sim.Data.GetProperty("ok").GetBoolean(), sim.ToString());
-        Assert.Equal("240000000.0", sim.Data.GetProperty("value").GetString());
+        Assert.Equal("239999900.0", sim.Data.GetProperty("value").GetString());
         Assert.Contains(sim.Data.GetProperty("trace").EnumerateArray(), s => s.GetProperty("kind").GetString() == "FORMULA"
-            && s.GetProperty("value").GetString() == "600000000");
+            && s.GetProperty("value").GetString() == "600001000");   // ADR-092: default rounding of money = up
         Assert.Equal("INPUT", sim.Data.GetProperty("inputs").GetProperty("THUE_SUAT").GetProperty("origin").GetString());
         var missing = await TenantScenario.Ok(author.Post("/api/v1/core/formulas/simulate", new { versionId = vat1.Id,
             inputs = new { GIA_BAN = 1m, GIA_DAT = 1m } }), Ok);
@@ -172,22 +164,20 @@ public sealed class FormulaEngineTests(SqlFixture db)
             inputs }), Ok);
         Assert.Equal("FORMULA_DIVIDE_BY_ZERO", divZero.Data.GetProperty("errorCode").GetString());
 
-        await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/versions/{vat1.Id}/submit"), Ok);
-        Assert.Equal("APPROVED", Status(await TenantScenario.Ok(approver2.Post($"/api/v1/core/formulas/versions/{vat1.Id}/approve"), Ok)));
+        Assert.Equal("APPROVED", Status(await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/versions/{vat1.Id}/confirm"), Ok)));
         await db.AsTenantAdminAsync(tenantId, [le], async c =>   // frozen below the application
             await Assert.ThrowsAnyAsync<SqlException>(() => c.ExecuteAsync("UPDATE core.FormulaVersion SET Expression = N'1' WHERE Id = @Id", new { vat1.Id })));
 
         // ------------------------------------------------------------------ engine: snapshot used by a document
         var r1 = await EngineAsync(tenantId, authorId, le, new("vat_test", Today, Inputs(3_000_000_000m, 600_000_123m, 0.1m),
             SourceType: "test.Quotation", SourceId: 42));
-        Assert.Equal((240_000_000m, 1), (r1.DecimalValue, r1.VersionNo));
+        Assert.Equal((239_999_900m, 1), (r1.DecimalValue, r1.VersionNo));
         Assert.NotNull(r1.SnapshotId);
 
         // a new version from today: v1 is closed the day before; the date picks the version
         var vat2 = await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/{vatId}/versions", new {
             expression = "(GIA_BAN - FORMULA(\"GIA_DAT_DUOC_TRU\")) * THUE_SUAT * 2", effectiveFrom = D(Today), resultDecimals = 0 }), Created);
-        await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/versions/{vat2.Id}/submit"), Ok);
-        await TenantScenario.Ok(approver1.Post($"/api/v1/core/formulas/versions/{vat2.Id}/approve"), Ok);
+        await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/versions/{vat2.Id}/confirm"), Ok);
         var closed = await TenantScenario.Ok(viewer.Get($"/api/v1/core/formulas/versions/{vat1.Id}"), Ok);
         Assert.Equal(D(Today.AddDays(-1)), closed.Data.GetProperty("effectiveTo").GetString());
         Assert.Equal(1, (await EngineAsync(tenantId, authorId, le, new("VAT_TEST", Today.AddDays(-5), Inputs(3_000_000_000m, 600_000_000m, 0.1m)))).VersionNo);
@@ -199,7 +189,7 @@ public sealed class FormulaEngineTests(SqlFixture db)
         var snaps = await TenantScenario.Ok(viewer.Get("/api/v1/core/formulas/snapshots?sourceType=test.Quotation&sourceId=42"), Ok);
         Assert.Single(snaps.Data.EnumerateArray());
         var snap = await TenantScenario.Ok(viewer.Get($"/api/v1/core/formulas/snapshots/{r1.SnapshotId}"), Ok);
-        Assert.Equal((1, "240000000.0"), (snap.Data.GetProperty("versionNo").GetInt32(), snap.Data.GetProperty("resultValue").GetString()));
+        Assert.Equal((1, "239999900.0"), (snap.Data.GetProperty("versionNo").GetInt32(), snap.Data.GetProperty("resultValue").GetString()));
         Assert.Equal("(GIA_BAN - FORMULA(\"GIA_DAT_DUOC_TRU\")) * THUE_SUAT", snap.Data.GetProperty("expression").GetString());
         Assert.NotEmpty(snap.Data.GetProperty("trace").EnumerateArray());
         var replay = await TenantScenario.Ok(author.Post($"/api/v1/core/formulas/snapshots/{r1.SnapshotId}/replay"), Ok);
@@ -209,7 +199,7 @@ public sealed class FormulaEngineTests(SqlFixture db)
 
         // ------------------------------------------------------------------ compare, edge cases, rollback, expiry
         var cmp = await TenantScenario.Ok(author.Post("/api/v1/core/formulas/compare", new { versionIdA = vat1.Id, versionIdB = vat2.Id, inputs }), Ok);
-        Assert.Equal(240_000_000m, cmp.Data.GetProperty("difference").GetDecimal());
+        Assert.Equal(239_999_900m, cmp.Data.GetProperty("difference").GetDecimal());
         var edges = (await TenantScenario.Ok(author.Post("/api/v1/core/formulas/edge-cases", new { versionId = vat2.Id, inputs }), Ok)).Data.EnumerateArray().ToList();
         Assert.Contains(edges, e => e.GetProperty("scenario").GetString() == "MISSING" && e.GetProperty("variable").GetString() == "THUE_SUAT"
             && e.GetProperty("errorCode").GetString() == "FORMULA_INPUT_MISSING");
@@ -236,7 +226,7 @@ public sealed class FormulaEngineTests(SqlFixture db)
         // ------------------------------------------------------------------ audit
         var actions = (await db.AsTenantAdminAsync(tenantId, [le], c => c.QueryAsync<string>(
             "SELECT DISTINCT Action FROM core.AuditLog WHERE EntityName = N'core.FormulaVersion'"))).ToHashSet();
-        Assert.Superset(new HashSet<string> { "CREATE", "SUBMIT", "APPROVE", "CLOSE", "EXPIRE", "ROLLBACK_DRAFT", "REJECT" }, actions);
+        Assert.Superset(new HashSet<string> { "CREATE", "CONFIRM", "CLOSE", "EXPIRE", "ROLLBACK_DRAFT" }, actions);
 
         // ------------------------------------------------------------------ tenant isolation (RLS)
         var t2 = await TenantScenario.CreateAsync(db, Api);

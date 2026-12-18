@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { FormulaPriceNote } from '../../../domain-ui/FormulaPriceNote';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
@@ -42,6 +43,10 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
             <dt>{t('sal.price.list')}</dt><dd className="text-right">{formatVnd(p.priceExVat)}</dd>
             <dt>{t('sal.price.discount')}</dt><dd className="text-right">−{formatVnd(p.discountTotal)} ({p.discountPctOfList}%)</dd>
             <dt>{t('sal.price.net')}</dt><dd className="text-right">{formatVnd(p.netPriceExVat)}</dd>
+            {calc.data?.priceFormula && (
+              <dd className="col-span-2"><FormulaPriceNote code={calc.data.priceFormula.code} versionNo={calc.data.priceFormula.versionNo}
+                trace={calc.data.priceFormula.trace} inputs={calc.data.priceFormula.inputs} /></dd>
+            )}
             <dt>{t('sal.price.vat')}</dt><dd className="text-right">{formatVnd(p.vatAmount)}</dd>
             <dt>{t('sal.price.fund')}</dt><dd className="text-right">{formatVnd(p.maintenanceFee)}</dd>
             <dt className="font-semibold">{t('sal.price.total')}</dt><dd className="text-right font-semibold">{formatVnd(p.totalPrice)}</dd>
@@ -83,6 +88,8 @@ function QuotationRow({ q, canCreate, canAccept }: { q: Quotation; canCreate: bo
       <td className="px-3 py-2">
         <span className="font-mono">{q.quotationNo}</span>
         {q.paymentMethod && <PaymentMethodSummary className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs" methodName={q.paymentMethod.planName} penalty={q.paymentMethod.penalty} />}
+        {q.priceFormula && <FormulaPriceNote className="mt-1 text-xs text-ink-muted" code={q.priceFormula.code} versionNo={q.priceFormula.versionNo}
+          snapshotId={q.priceFormula.snapshotId} />}
       </td>
       <td className="px-3 py-2 text-right">{formatVnd(q.totalPrice)}</td>
       <td className="px-3 py-2 text-right">{q.discountPctOfList}%</td>

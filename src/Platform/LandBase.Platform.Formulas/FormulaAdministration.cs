@@ -1,3 +1,4 @@
+using Dapper;
 using System.Data;
 using System.Text.Json;
 using LandBase.Platform.Abstractions;
@@ -16,8 +17,8 @@ public sealed record VersionRequest(string? Expression, string? ConditionExpress
     DateOnly? EffectiveTo, int? ResultDecimals, string? RoundingMode, string? LegalBasis, string? ChangeNote, string? RowVersion);
 
 /// <summary>
-/// Maker side of the formula engine (ADR-091): variable dictionary, formulas, draft versions, submission to workflow FORMULA_VERSION, the
-/// approver's shortcuts, "hết hiệu lực" and rollback (= a new draft copied from an old version; nothing approved is ever edited). Every change is
+/// Maker side of the formula engine (ADR-091): variable dictionary, formulas, draft versions, confirmation (ADR-092: no approval workflow; the
+/// confirmed version applies at once and is immutable), "hết hiệu lực" and rollback (= a new draft copied from an old version; nothing approved is ever edited). Every change is
 /// audited. A version leaves DRAFT only when it compiles against the active dictionary and creates no reference cycle.
 /// </summary>
 public sealed class FormulaAdministration(IDbSession db, IDataContextAccessor ctx, IPermissionChecker permissions, IAuditLog audit, IWorkflowEngine workflow,
@@ -289,7 +290,7 @@ public sealed class FormulaAdministration(IDbSession db, IDataContextAccessor ct
         if (legal?.Length > 1000) throw ValidationException.For("legalBasis", "Căn cứ pháp lý tối đa 1000 ký tự.");
         var note = string.IsNullOrWhiteSpace(r.ChangeNote) ? null : r.ChangeNote.Trim();
         if (note?.Length > 1000) throw ValidationException.For("changeNote", "Ghi chú tối đa 1000 ký tự.");
-        var rounding = string.IsNullOrWhiteSpace(r.RoundingMode) ? "HALF_UP" : r.RoundingMode.Trim().ToUpperInvariant();
+        var rounding = string.IsNullOrWhiteSpace(r.RoundingMode) ? FormulaRounding.DefaultMode : r.RoundingMode.Trim().ToUpperInvariant();
 
         var (env, _) = await store.EnvironmentAsync(activeOnly: true);
         var c = FormulaCompiler.Compile(code, 0, 0, expression, condition, FTypes.Parse(resultType), r.ResultDecimals, rounding, env);
@@ -307,10 +308,16 @@ public sealed class FormulaAdministration(IDbSession db, IDataContextAccessor ct
 
     internal static string Describe(FormulaDiagnostic d) => $"[{d.Position}] {d.Message} ({d.Code})";
 
-    // ------------------------------------------------------------------------------------------------------------------ approval
+    // ------------------------------------------------------------------------------------------------------------------ confirmation
 
-    /// <summary>DRAFT → PENDING and workflow FORMULA_VERSION (variant = group). The author is excluded from approving. No workflow ⇒ WF_NOT_CONFIGURED.</summary>
-    public async Task<FormulaVersionView> SubmitAsync(long versionId, CancellationToken ct = default)
+    /// <summary>
+    /// "Xác nhận" (owner's decision 18/12/2026, ADR-092 – no four-eyes approval for formulas): DRAFT → APPROVED at once, by a holder of
+    /// core.formula.manage (step-up). The confirmer and time are kept in ApprovedBy / ApprovedAt and in the audit log; the confirmed version is
+    /// immutable. The version is compiled against the active dictionary and checked for reference cycles among approved formulas; an older
+    /// approved open-ended version of the same scope that starts earlier is closed the day before; any other overlap is refused
+    /// (FORMULA_VERSION_OVERLAP). A legacy PENDING version (ADR-091 workflow) may be confirmed too; its open approval is withdrawn.
+    /// </summary>
+    public async Task<FormulaVersionView> ConfirmAsync(long versionId, CancellationToken ct = default)
     {
         permissions.Ensure(PlatformPermissions.FormulaManage);
         var (_, userId) = Actor();
@@ -318,50 +325,53 @@ public sealed class FormulaAdministration(IDbSession db, IDataContextAccessor ct
         {
             var v = await store.VersionAsync(versionId, lockRow: true) ?? throw new NotFoundException("Phiên bản công thức", versionId);
             EnsureVisible(v);
-            if (v.Status != "DRAFT") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ trình duyệt được phiên bản nháp.");
+            if (v.Status is not ("DRAFT" or "PENDING")) throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ xác nhận được phiên bản nháp.");
             var (env, _) = await store.EnvironmentAsync(activeOnly: true);
             var compiled = FormulaStore.CompileOrThrow(v, env);
-            await store.EnsureNoCycleAsync(v.FormulaCode, FormulaStore.References(compiled));
-            await ExecAsync("""
-                UPDATE core.FormulaVersion SET Status = 'PENDING', SubmittedBy = @userId, SubmittedAt = SYSUTCDATETIME(), ReturnNote = NULL,
-                    UpdatedBy = @userId, UpdatedAt = SYSUTCDATETIME()
-                WHERE Id = @versionId AND Status = 'DRAFT';
-                """, new { versionId, userId });
-            await workflow.SubmitAsync(new WorkflowSubmission(DocumentType, v.Id, $"Công thức {v.FormulaCode} – phiên bản {v.VersionNo}",
-                DocumentNo: $"{v.FormulaCode}#{v.VersionNo}", LegalEntityId: v.ScopeLegalEntityId, Variant: v.GroupCode,
-                ExcludedApproverIds: v.CreatedBy is { } c ? [c] : []), ct);
-            await audit.WriteAsync("SUBMIT", "core.FormulaVersion", v.Id, new { v.Status }, new { Status = "PENDING" }, v.ScopeLegalEntityId, ct);
+            await store.EnsureNoCycleAsync(v.FormulaCode, FormulaStore.References(compiled), approvedOnly: true);
+
+            await Db.Connection.ExecuteAsync("""
+                DECLARE @r int;
+                EXEC @r = sys.sp_getapplock @Resource = @Res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+                IF @r < 0 THROW 51002, 'FORMULA_LOCK_TIMEOUT', 1;
+                """, new { Res = $"formula:{ctx.Current.TenantId}:{v.FormulaId}" }, Db.Transaction);
+            var approved = await QueryAsync<(long Id, int VersionNo, long? ScopeLegalEntityId, long? ScopeProjectId, DateOnly EffectiveFrom, DateOnly? EffectiveTo)>("""
+                SELECT Id, VersionNo, ScopeLegalEntityId, ScopeProjectId, EffectiveFrom, EffectiveTo FROM core.FormulaVersion WITH (UPDLOCK, HOLDLOCK)
+                WHERE FormulaId = @FormulaId AND Status = 'APPROVED' AND IsDeleted = 0 AND Id <> @Id;
+                """, new { v.FormulaId, v.Id });
+            foreach (var other in approved.Where(x => x.ScopeLegalEntityId == v.ScopeLegalEntityId && x.ScopeProjectId == v.ScopeProjectId))
+            {
+                var overlaps = other.EffectiveFrom <= (v.EffectiveTo ?? DateOnly.MaxValue) && v.EffectiveFrom <= (other.EffectiveTo ?? DateOnly.MaxValue);
+                if (!overlaps) continue;
+                if (other.EffectiveTo is null && other.EffectiveFrom < v.EffectiveFrom)
+                {
+                    await ExecAsync("UPDATE core.FormulaVersion SET EffectiveTo = @To, UpdatedBy = @userId, UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id;",
+                        new { other.Id, To = v.EffectiveFrom.AddDays(-1), userId });
+                    await audit.WriteAsync("CLOSE", "core.FormulaVersion", other.Id, new { EffectiveTo = (DateOnly?)null },
+                        new { EffectiveTo = v.EffectiveFrom.AddDays(-1), ClosedByVersionId = v.Id }, v.ScopeLegalEntityId, ct);
+                    continue;
+                }
+                throw new ConflictException(
+                    $"Phiên bản {other.VersionNo} cùng phạm vi có hiệu lực từ {other.EffectiveFrom:dd/MM/yyyy}" +
+                    (other.EffectiveTo is { } t ? $" đến {t:dd/MM/yyyy}" : "") + "; hãy cho hết hiệu lực phiên bản đó trước.", "FORMULA_VERSION_OVERLAP");
+            }
+            if (v.Status == "PENDING")
+                await workflow.WithdrawAsync(DocumentType, v.Id, "Công thức không còn qua phê duyệt (ADR-092): đã xác nhận trực tiếp.", ct);
+            if (await ExecAsync("""
+                    UPDATE core.FormulaVersion SET Status = 'APPROVED', ApprovedBy = @userId, ApprovedAt = SYSUTCDATETIME(), ReturnNote = NULL,
+                        UpdatedBy = @userId, UpdatedAt = SYSUTCDATETIME()
+                    WHERE Id = @Id AND Status IN ('DRAFT', 'PENDING') AND IsDeleted = 0;
+                    """, new { v.Id, userId }) == 0)
+                throw new ConcurrencyConflictException();
+            await audit.WriteAsync("CONFIRM", "core.FormulaVersion", v.Id, new { v.Status },
+                new { Status = "APPROVED", ConfirmedBy = userId, v.EffectiveFrom, v.EffectiveTo, v.Expression, v.ConditionExpression },
+                v.ScopeLegalEntityId, ct);
         }, IsolationLevel.ReadCommitted, ct);
         return await queries.VersionAsync(versionId);
     }
 
-    public Task<FormulaVersionView> ApproveAsync(long versionId, string? comment, CancellationToken ct = default) =>
-        ActAsync(versionId, WorkflowActions.Approve, comment, ct);
-
-    public Task<FormulaVersionView> RejectAsync(long versionId, string? reason, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(reason)) throw ValidationException.For("reason", "Phải nêu lý do từ chối.");
-        return ActAsync(versionId, WorkflowActions.Reject, reason, ct);
-    }
-
-    private async Task<FormulaVersionView> ActAsync(long versionId, string action, string? comment, CancellationToken ct)
-    {
-        permissions.Ensure(PlatformPermissions.FormulaApprove);
-        var (_, userId) = Actor();
-        var v = await queries.VersionAsync(versionId);
-        if (v.Status != "PENDING") throw new BusinessRuleException("INVALID_TRANSITION", "Phiên bản không ở trạng thái chờ duyệt.");
-        var task = await workflow.FindMyPendingTaskAsync(DocumentType, versionId, ct);
-        if (task is null)
-        {
-            if (v.CreatedBy == userId || v.SubmittedBy == userId)
-                throw new BusinessRuleException("SELF_APPROVAL_FORBIDDEN", "Người duyệt phải khác người lập / người trình công thức (bốn mắt).");
-            throw new BusinessRuleException("WF_NO_PENDING_TASK", "Bạn không có nhiệm vụ duyệt đang chờ cho phiên bản này.");
-        }
-        await workflow.ActAsync(task.Value, new WorkflowActRequest(action, comment), ct);
-        return await queries.VersionAsync(versionId);
-    }
-
-    /// <summary>APPROVED → EXPIRED (stops applying from now; snapshots that used it are unchanged). An approver's decision.</summary>
+    /// <summary>APPROVED → EXPIRED (stops applying from now; snapshots that used it are unchanged). Holder of core.formula.approve
+    /// ("cho hết hiệu lực").</summary>
     public async Task<FormulaVersionView> ExpireAsync(long versionId, CancellationToken ct = default)
     {
         permissions.Ensure(PlatformPermissions.FormulaApprove);

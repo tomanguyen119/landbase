@@ -3,11 +3,9 @@ using LandBase.SharedKernel;
 
 namespace LandBase.Api;
 
-/// <summary>/api/v1/core/formulas – dynamic formula engine (ADR-091): dictionary, formulas, versions, approval, simulator, snapshots.</summary>
+/// <summary>/api/v1/core/formulas – dynamic formula engine (ADR-091): dictionary, formulas, versions, confirmation (ADR-092), simulator, snapshots.</summary>
 internal static class FormulaEndpoints
 {
-    public sealed record RejectBody(string? Reason);
-    public sealed record ApproveBody(string? Comment);
     public sealed record RollbackBody(DateOnly? EffectiveFrom);
     public sealed record CopySampleBody(string? FormulaCode, DateOnly? EffectiveFrom);
 
@@ -62,12 +60,9 @@ internal static class FormulaEndpoints
             await a.DeleteDraftAsync(id, http.RequestAborted);
             return Envelope.Ok(http, new { id, deleted = true });
         });
-        g.MapPost("/versions/{id:long}/submit", async (long id, HttpContext http, FormulaAdministration a) =>
-            Envelope.Ok(http, await a.SubmitAsync(id, http.RequestAborted)));
-        g.MapPost("/versions/{id:long}/approve", async (long id, ApproveBody? body, HttpContext http, FormulaAdministration a) =>
-            Envelope.Ok(http, await a.ApproveAsync(id, body?.Comment, http.RequestAborted)));
-        g.MapPost("/versions/{id:long}/reject", async (long id, RejectBody body, HttpContext http, FormulaAdministration a) =>
-            Envelope.Ok(http, await a.RejectAsync(id, body.Reason, http.RequestAborted)));
+        // ADR-092: "Xác nhận" – the draft applies at once (no approval workflow); confirmer and time kept in the version history and audit.
+        g.MapPost("/versions/{id:long}/confirm", async (long id, HttpContext http, FormulaAdministration a) =>
+            Envelope.Ok(http, await a.ConfirmAsync(id, http.RequestAborted)));
         g.MapPost("/versions/{id:long}/expire", async (long id, HttpContext http, FormulaAdministration a) =>
             Envelope.Ok(http, await a.ExpireAsync(id, http.RequestAborted)));
         g.MapPost("/versions/{id:long}/rollback", async (long id, RollbackBody? body, HttpContext http, FormulaAdministration a) =>

@@ -13,10 +13,13 @@ namespace LandBase.Modules.Property;
 ///       <see cref="PolicyEvaluator"/> (same code as the M06 preview) → DiscountTotal, NetPriceExVat;
 ///  6–8. VAT and maintenance fund on the net price with <see cref="PriceCalculator"/>: the land value deductible stays the one of the price line
 ///       (a discount does not reduce it – ⚠BQ-20, capped at the net price), the fund is on the price after discount (⚠BQ-21);
+///  5b. (ADR-092) when the payment method names a price formula (group PRICE_BY_PAYMENT_METHOD), the approved version of that formula
+///      effective on the quote date returns the price after discount ex VAT in place of list price − policies; the policy result is offered to
+///      it as QUOTE.* system values. A formula error is the engine's error – never a silent fall back to the policy price;
 ///  9. schedule of the APPROVED payment plan template effective on the quote date and the COL_PAYMENT_CAPS check.
 /// Pure reads – nothing is written; the caller stores the result and the rule versions used.
 /// </summary>
-internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects, IBusinessRules rules) : RepositoryBase(db), IQuotationPricing,
+internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects, IBusinessRules rules, IFormulaEngine formulas) : RepositoryBase(db), IQuotationPricing,
     IPropertySalesDirectory, IPropertyCounters, IPromotionCatalog
 {
     public async Task<IReadOnlyList<PromotionInfo>> CurrentAsync(long projectId, CancellationToken ct = default)
@@ -49,7 +52,7 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         var line = await ActiveLineAsync(p.Id)
                    ?? throw new BusinessRuleException("PROP_PRICE_NOT_ACTIVE", "Căn chưa có giá trong bảng giá đang hiệu lực.");
         var plan = await FirstAsync<PlanRow>("""
-            SELECT Id, ProjectId, PlanCode, PlanType, VersionNo, EffectiveFrom, EffectiveTo, Status, PlanName FROM prop.PaymentPlanTemplate
+            SELECT Id, ProjectId, PlanCode, PlanType, VersionNo, EffectiveFrom, EffectiveTo, Status, PlanName, PriceFormulaCode FROM prop.PaymentPlanTemplate
             WHERE Id = @PaymentPlanTemplateId AND IsDeleted = 0;
             """, new { r.PaymentPlanTemplateId });
         if (plan is null || plan.ProjectId != p.ProjectId || plan.Status != "APPROVED" || plan.EffectiveFrom > r.QuoteDate
@@ -154,15 +157,27 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         if (evaluation.NetPriceExVat <= 0)
             throw new BusinessRuleException("SAL_DISCOUNT_EXCEEDS_LIMIT", "Chiết khấu làm giá sau chiết khấu bằng 0.");
 
-        var land = vat.LandDeductionMethod == PriceCalculator.LandDeductionNone ? 0m : Math.Min(line.LandValueDeductible, evaluation.NetPriceExVat);
-        var price = PriceCalculator.Calculate(new PriceLineInput(p.Id, null, evaluation.NetPriceExVat, land, null, null), priced, vat, fund, rounding);
+        // ADR-092: the payment method's price formula sets the price after discount; the discount shown becomes list − formula price.
+        var net = evaluation.NetPriceExVat;
+        var discountTotal = evaluation.DiscountTotal;
+        var discountPct = evaluation.DiscountPctOfList;
+        QuotePriceFormula? priceFormula = null;
+        if (plan.PriceFormulaCode is { } formulaCode)
+        {
+            priceFormula = await PriceFormulaAsync(formulaCode, r.QuoteDate, p.LegalEntityId, p.ProjectId, p.Id, plan.Id, line.PriceExVat, line.LandValueDeductible, evaluation, ct);
+            net = priceFormula.Value;
+            discountTotal = line.PriceExVat - net;
+            discountPct = Math.Round(discountTotal / line.PriceExVat * 100m, 4, MidpointRounding.AwayFromZero);
+        }
+        var land = vat.LandDeductionMethod == PriceCalculator.LandDeductionNone ? 0m : Math.Min(line.LandValueDeductible, net);
+        var price = PriceCalculator.Calculate(new PriceLineInput(p.Id, null, net, land, null, null), priced, vat, fund, rounding);
 
         var items = PaymentScheduleCalculator.Generate(planLines, price.PriceExVat, price.VatAmount, price.MaintenanceFee, 0m, r.ExpectedSignDate, rounding);
         var check = PaymentScheduleCalculator.CheckCaps(items, caps, price.PriceExVat, price.VatAmount, 0m);
 
         var names = policyRows.ToDictionary(x => x.Id, x => x.PolicyName);
         return new QuotePricing(p.Id, p.ProjectId, p.LegalEntityId, line.Id, line.PriceListVersionId, plan.Id, plan.PlanCode, plan.PlanType, plan.VersionNo,
-            line.PriceExVat, evaluation.DiscountTotal, evaluation.DiscountPctOfList, evaluation.HasManualDiscount, price.PriceExVat, price.LandValueDeductible,
+            line.PriceExVat, discountTotal, discountPct, evaluation.HasManualDiscount, price.PriceExVat, price.LandValueDeductible,
             price.VatAmount, price.MaintenanceFee, price.TotalPrice,
             evaluation.Lines.Select(l => new QuotePolicyLine(l.PolicyId, l.PolicyCode, names.GetValueOrDefault(l.PolicyId, l.PolicyCode), l.VersionNo,
                 l.ApplyOrder, l.Effect, l.Result, l.BaseAmount, l.Amount, l.Capped, l.Manual, l.Detail, l.StackGroup, l.Benefit, l.Quota,
@@ -172,7 +187,42 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             check.Basis, check.BasisAmount, check.Limits.Select(l => new QuoteCapLimit(l.Code, l.Amount, l.Limit, l.Pct, l.MaxPct, l.Passed)).ToList(),
             used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList(), facts, EngineVersion, evaluation.NonPriceBenefitTotal,
             evaluation.MaxTotalDiscountPct, evaluation.ExceedsMaxTotal, evaluation.ExceedsMaxTotal ? stacking?.ExceedApproverRole : null)
-        { PlanName = plan.PlanName };
+        { PlanName = plan.PlanName, PriceFormula = priceFormula };
+    }
+
+    /// <summary>System values of the quotation being priced offered to a price formula (ADR-092, declared in <see cref="PropertyFormulaFields"/>).</summary>
+    internal const string QuoteListPrice = "QUOTE.LIST_PRICE_EX_VAT", QuotePolicyDiscount = "QUOTE.POLICY_DISCOUNT_TOTAL",
+        QuotePolicyNet = "QUOTE.POLICY_NET_PRICE_EX_VAT", QuoteDate = "QUOTE.QUOTE_DATE",
+        QuoteLandValue = "QUOTE.LAND_VALUE_DEDUCTIBLE";   // BQ-194: the land money of the product = its price-list line
+
+    /// <summary>
+    /// The price after discount ex VAT from the payment method's formula (ADR-092), evaluated by the engine without a snapshot (the caller stores
+    /// one with the document). The result must be a number above 0 and not above the list price (a surcharge is not supported –
+    /// PROP_PRICE_FORMULA_OUT_OF_RANGE); engine errors (FORMULA_NOT_CONFIGURED, FORMULA_INPUT_MISSING, FORMULA_DIVIDE_BY_ZERO …) propagate.
+    /// </summary>
+    private async Task<QuotePriceFormula> PriceFormulaAsync(string code, DateOnly asOf, long legalEntityId, long projectId, long propertyId, long planId,
+        decimal listPrice, decimal landValue, PolicyEvaluationResult evaluation, CancellationToken ct)
+    {
+        var system = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [QuoteListPrice] = listPrice, [QuotePolicyDiscount] = evaluation.DiscountTotal, [QuotePolicyNet] = evaluation.NetPriceExVat, [QuoteDate] = asOf,
+            [QuoteLandValue] = landValue,
+        };
+        var request = new FormulaEvaluationRequest(code, asOf, new Dictionary<string, object?>(), legalEntityId, projectId,
+            new Dictionary<string, long> { [PropertyFormulaFields.Property] = propertyId, [PropertyFormulaFields.PaymentPlan] = planId }, null, null, system);
+        var result = await formulas.EvaluateAsync(request, ct);
+        if (result.Value is not decimal value)
+            throw new BusinessRuleException("FORMULA_RESULT_TYPE_MISMATCH", $"Công thức giá {result.FormulaCode} không trả về số tiền.");
+        if (value <= 0 || value > listPrice)
+            throw new BusinessRuleException("PROP_PRICE_FORMULA_OUT_OF_RANGE",
+                $"Công thức giá {result.FormulaCode} v{result.VersionNo} trả về {value:#,##0.####} – giá sau chiết khấu phải lớn hơn 0 và không vượt giá niêm yết {listPrice:#,##0}.",
+                new Dictionary<string, string[]>
+                {
+                    ["formulaCode"] = [result.FormulaCode], ["value"] = [value.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                    ["listPriceExVat"] = [listPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                });
+        return new QuotePriceFormula(result.FormulaCode, result.VersionId, result.VersionNo, asOf, value, evaluation.NetPriceExVat, legalEntityId, projectId,
+            propertyId, planId, system, result.Inputs, result.Trace);
     }
 
     /// <summary>"12", "12A" → 12; "G", "B1" → null (a floor range needs a numeric floor).</summary>
@@ -271,7 +321,7 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
     private sealed record LineRow(long Id, long PriceListVersionId, decimal PriceExVat, decimal LandValueDeductible, string PriceListCode);
 
     private sealed record PlanRow(long Id, long ProjectId, string PlanCode, string PlanType, int VersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo,
-        string Status, string PlanName);
+        string Status, string PlanName, string? PriceFormulaCode);
 
     private sealed record PolicyRow(long Id, long ProjectId, string PolicyCode, string PolicyName, int VersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo,
         int Priority, bool Stackable, string? StackGroup, string ConditionJson, string CalculationJson, decimal? MaxValuePct, string Status);

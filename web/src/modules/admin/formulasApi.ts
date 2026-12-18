@@ -100,7 +100,8 @@ export const useSaveFormula = () => useFormulaMutation((v: { id: number | null; 
 export const useSaveVersion = () => useFormulaMutation((v: { formulaId: number; versionId: number | null; body: Record<string, unknown> }) =>
   v.versionId === null ? http.post<FormulaVersion>(`${base}/${v.formulaId}/versions`, v.body) : http.put<FormulaVersion>(`${base}/versions/${v.versionId}`, v.body));
 export const useDeleteDraft = () => useFormulaMutation((id: number) => http.del<unknown>(`${base}/versions/${id}`));
-export type VersionAction = 'submit' | 'approve' | 'reject' | 'expire' | 'rollback';
+/** ADR-092: a draft is confirmed by its author (no approval); 'expire' ends a confirmed version; 'rollback' copies one into a new draft. */
+export type VersionAction = 'confirm' | 'expire' | 'rollback';
 export const useVersionAction = () => useFormulaMutation((v: { id: number; action: VersionAction; body?: Record<string, unknown> }) =>
   http.post<FormulaVersion>(`${base}/versions/${v.id}/${v.action}`, v.body));
 export const useCopySample = () => useFormulaMutation((v: { code: string; formulaCode: string; effectiveFrom?: string }) =>
@@ -204,7 +205,7 @@ export type VersionDraft = { expression: string; conditionExpression: string; ef
   roundingMode: string; scopeLegalEntityId: string; scopeProjectId: string; legalBasis: string; changeNote: string };
 
 export const emptyVersionDraft = (today: string): VersionDraft => ({ expression: '', conditionExpression: '', effectiveFrom: today, effectiveTo: '',
-  resultDecimals: '', roundingMode: 'HALF_UP', scopeLegalEntityId: '', scopeProjectId: '', legalBasis: '', changeNote: '' });
+  resultDecimals: '', roundingMode: 'UP', scopeLegalEntityId: '', scopeProjectId: '', legalBasis: '', changeNote: '' });
 
 export const versionToDraft = (v: FormulaVersion): VersionDraft => ({ expression: v.expression, conditionExpression: v.conditionExpression ?? '',
   effectiveFrom: v.effectiveFrom, effectiveTo: v.effectiveTo ?? '', resultDecimals: v.resultDecimals === null ? '' : String(v.resultDecimals),

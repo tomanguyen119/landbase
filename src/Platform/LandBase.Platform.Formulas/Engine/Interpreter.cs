@@ -62,7 +62,7 @@ public static class FormulaCompiler
             exprErrors.Add(new FormulaDiagnostic("FORMULA_CYCLE", $"Công thức {code} không được gọi chính nó.", 0, (expression ?? "").Length));
         if (decimals is { } d && (d < -12 || d > 10))
             exprErrors.Add(new FormulaDiagnostic("FORMULA_ROUND_DIGITS", "Số chữ số làm tròn kết quả phải từ -12 đến 10.", 0, 0));
-        var mode = string.IsNullOrWhiteSpace(roundingMode) ? "HALF_UP" : roundingMode.Trim().ToUpperInvariant();
+        var mode = string.IsNullOrWhiteSpace(roundingMode) ? FormulaRounding.DefaultMode : roundingMode.Trim().ToUpperInvariant();
         if (!FormulaRounding.Modes.Contains(mode))
             exprErrors.Add(new FormulaDiagnostic("FORMULA_ROUNDING_MODE", "Cách làm tròn không hợp lệ.", 0, 0));
 

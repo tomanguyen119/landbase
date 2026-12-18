@@ -22,6 +22,9 @@ public interface IFormulaEngine
 /// read from <paramref name="EntityRefs"/> when not given here; a variable's default applies last.</param>
 /// <param name="EntityRefs">Entity type → id for system fields, e.g. {"PROPERTY": 12, "PAYMENT_PLAN": 4}.</param>
 /// <param name="SourceType">Business document that uses the result (e.g. "sal.Quotation"); with <paramref name="SourceId"/> a snapshot is stored.</param>
+/// <param name="SystemValues">Values of system fields the calling module computed for this evaluation (system field key → value, ADR-092), e.g.
+/// QUOTE.POLICY_NET_PRICE_EX_VAT of a quotation being priced. They take the place of the field source for these keys and are stored in the
+/// snapshot with origin SYSTEM; an explicit input of the variable still wins.</param>
 public sealed record FormulaEvaluationRequest(
     string FormulaCode,
     DateOnly AsOf,
@@ -30,7 +33,8 @@ public sealed record FormulaEvaluationRequest(
     long? ProjectId = null,
     IReadOnlyDictionary<string, long>? EntityRefs = null,
     string? SourceType = null,
-    long? SourceId = null);
+    long? SourceId = null,
+    IReadOnlyDictionary<string, object?>? SystemValues = null);
 
 /// <summary>One evaluated step of the trace (depth &gt; 0 inside a nested FORMULA() call).</summary>
 public sealed record FormulaTraceStep(int Depth, string FormulaCode, int Position, int Length, string Text, string Kind, string Type, string? Value);
@@ -69,4 +73,23 @@ public interface IFormulaFieldSource
     /// <summary>Values of the requested keys (all of this source's entity type) for one entity; an unknown entity returns an empty map.</summary>
     Task<IReadOnlyDictionary<string, object?>> ResolveAsync(string entityType, long entityId, IReadOnlyCollection<string> keys,
         CancellationToken ct = default);
+}
+
+/// <summary>A formula as other modules may reference it (ADR-092): code, name, group, result type and whether it is active.</summary>
+/// <param name="ApprovedVersionNo">The approved version the engine would pick for the scope and date asked, null when none.</param>
+public sealed record FormulaReference(string Code, string Name, string GroupCode, string ResultType, bool IsActive, int? ApprovedVersionNo);
+
+/// <summary>
+/// Read side of the formula catalogue for modules that store a formula code (ADR-092: the price formula of a payment method). No permission check:
+/// the caller checks its own operation; row-level security keeps it to the tenant. Scope = a version without scope, or scoped to the legal entity /
+/// project given.
+/// </summary>
+public interface IFormulaDirectory
+{
+    /// <summary>The formula with that code when at least one of its versions (draft, pending or approved – not expired) is visible to the scope;
+    /// <see cref="FormulaReference.ApprovedVersionNo"/> is the version effective on <paramref name="asOf"/>. Null otherwise.</summary>
+    Task<FormulaReference?> FindAsync(string code, long legalEntityId, long? projectId, DateOnly asOf, CancellationToken ct = default);
+
+    /// <summary>Active formulas of the group visible to the scope, by code.</summary>
+    Task<IReadOnlyList<FormulaReference>> ListAsync(string groupCode, long legalEntityId, long? projectId, DateOnly asOf, CancellationToken ct = default);
 }

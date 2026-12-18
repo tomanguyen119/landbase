@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FormulaInputView, FormulaTraceStepView } from '../../domain-ui/FormulaPriceNote';
 import type { PenaltyTermsView } from '../../domain-ui/PaymentMethodSummary';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
@@ -69,14 +70,17 @@ export function usePromotionUsage(projectId: number | null, from?: string, to?: 
     queryFn: ({ signal }) => http.get<PromotionUsageRow[]>('/sal/promotions/usage', { projectId: projectId ?? undefined, from: from || undefined, to: to || undefined }, signal),
   });
 }
+/** ADR-092: the payment method's price formula that set the price after discount – version used, stored snapshot (quotation) or trace (preview). */
+export type QuotePriceFormula = { code: string; versionNo: number; netPriceExVat: number; policyNetPriceExVat: number | null; snapshotId: number | null;
+  inputs?: Record<string, FormulaInputView> | null; trace?: FormulaTraceStepView[] | null };
 export type Preview = { pricing: Pricing; discountApproval: { requiresApproval: boolean; approverRole: string | null; exceedsLimit: boolean } | null; validityHours: number | null; warnings: string[];
-  paymentMethod?: PaymentMethodInfo | null };
+  paymentMethod?: PaymentMethodInfo | null; priceFormula?: QuotePriceFormula | null };
 export type Quotation = {
   id: number; quotationNo: string; transactionId: number | null; projectId: number; propertyId: number; propertyCode: string | null; customerId: number | null;
   customerName: string | null; paymentPlanTemplateId: number; priceExVat: number; discountTotal: number; discountPctOfList: number; netPriceExVat: number;
   landValueDeductible: number; vatAmount: number; maintenanceFee: number; totalPrice: number; schedule: Installment[]; validUntil: string; isExpired: boolean;
   requiresApproval: boolean; approverRole: string | null; status: string; acceptedAt: string | null; cancelReason: string | null; createdAt: string;
-  policyLines: QuotePolicyLine[]; rowVersion: string; paymentMethod?: PaymentMethodInfo | null;
+  policyLines: QuotePolicyLine[]; rowVersion: string; paymentMethod?: PaymentMethodInfo | null; priceFormula?: QuotePriceFormula | null;
 };
 export type QuotationInput = { propertyId: number; paymentPlanTemplateId: number; customerId: number; transactionId: number; expectedSignDate?: string | null };
 export type Deposit = {

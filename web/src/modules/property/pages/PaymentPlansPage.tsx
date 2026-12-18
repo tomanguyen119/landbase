@@ -7,7 +7,7 @@ import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  BASIS_TYPES, PLAN_TYPES, TRIGGER_TYPES, useDueTermSuggestion, usePaymentPlan, usePaymentPlanAction, usePaymentPlans, usePenaltyPolicyOptions,
+  BASIS_TYPES, PLAN_TYPES, TRIGGER_TYPES, useDueTermSuggestion, usePaymentPlan, usePaymentPlanAction, usePaymentPlans, usePenaltyPolicyOptions, usePriceFormulaOptions,
   useProjectOptions, useSavePaymentPlan, useScheduleCheck, type CapCheck, type PaymentPlan, type PlanLine,
   type DueTermTemplate, usePaymentMethodSettings, useProposePaymentMethodSettings, useSaveDueTermTemplate,
 } from '../api';
@@ -172,6 +172,8 @@ function PlanForm({ projectId, plan, onClose }: { projectId: number; plan: Payme
   const [description, setDescription] = useState(plan?.description ?? '');
   const [penaltyPolicyId, setPenaltyPolicyId] = useState<number | null>(plan?.penaltyPolicyId ?? null);
   const policies = usePenaltyPolicyOptions(projectId);
+  const [priceFormulaCode, setPriceFormulaCode] = useState<string>(plan?.priceFormulaCode ?? '');
+  const formulas = usePriceFormulaOptions(projectId);
   const [lines, setLines] = useState<PlanLine[]>(
     plan?.lines ?? [{ ...blankLine(1), lineName: 'Ký hợp đồng', pct: 30 }, { ...blankLine(2, 'REMAINDER'), lineName: 'Bàn giao', triggerType: 'ON_HANDOVER', daysOffset: null }],
   );
@@ -189,6 +191,7 @@ function PlanForm({ projectId, plan, onClose }: { projectId: number; plan: Payme
               body: {
                 projectId, planCode: code.trim().toUpperCase(), planName: name.trim(), planType: type, effectiveFrom: from, effectiveTo: to || null,
                 description: description.trim() || null, rowVersion: plan?.rowVersion, penaltyPolicyId,
+                priceFormulaCode: priceFormulaCode || null,
                 lines: lines.map((l) => ({ ...l, lineName: l.lineName.trim(), dueTermText: l.dueTermText?.trim() || null })),
               },
             },
@@ -229,6 +232,22 @@ function PlanForm({ projectId, plan, onClose }: { projectId: number; plan: Payme
           <span className="text-xs font-normal text-ink-muted">{t('plan.penaltyPolicyHint')}</span>
         </label>
         {policies.isError && <ErrorState error={policies.error} />}
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          {t('plan.priceFormula')}
+          <select className={select} value={priceFormulaCode} onChange={(e) => setPriceFormulaCode(e.target.value)}>
+            <option value="">{t('plan.noPriceFormula')}</option>
+            {plan?.priceFormulaCode && !formulas.data?.some((x) => x.code === plan.priceFormulaCode) && (
+              <option value={plan.priceFormulaCode}>{plan.priceFormulaCode}</option>
+            )}
+            {formulas.data?.map((x) => (
+              <option key={x.code} value={x.code}>
+                {x.code} – {x.name} · {x.approvedVersionNo !== null ? t('plan.priceFormulaVersion', { version: x.approvedVersionNo }) : t('plan.priceFormulaNoVersion')}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs font-normal text-ink-muted">{t('plan.priceFormulaHint')}</span>
+        </label>
+        {formulas.isError && <ErrorState error={formulas.error} />}
         <LinesEditor projectId={projectId} lines={lines} onChange={setLines} />
         <p className="text-xs text-ink-muted">{t('plan.linesHint')}</p>
         <p className="text-xs text-ink-muted">{t('plan.dueTermHint')}</p>
@@ -422,6 +441,9 @@ function PlanDetail({ id, onVersion }: { id: number; onVersion: (id: number) => 
       {p.description && <p className="mb-3 text-sm">{p.description}</p>}
       <div className="mb-3 rounded-md border border-line p-2">
         <PaymentMethodSummary methodName={`${p.planCode} v${p.versionNo} · ${p.planName}`} penalty={p.penalty} />
+        <p className="mt-1 text-xs text-ink-muted">
+          {p.priceFormulaCode ? t('plan.priceFormulaUsed', { code: p.priceFormulaCode }) : t('plan.noPriceFormula')}
+        </p>
       </div>
       <table className="w-full text-sm">
         <thead className="text-left text-ink-muted">

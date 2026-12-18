@@ -296,7 +296,11 @@ export type PaymentPlan = CatalogAudit & {
   lines?: PlanLine[];
   /** ADR-089: the approved late-payment penalty policy this payment method applies; snapshotted on the contract at signing. */
   penaltyPolicyId?: number | null; penalty?: PaymentPenaltyTerms | null;
+  /** ADR-092: formula (group PRICE_BY_PAYMENT_METHOD) that sets the price after discount for this method; null = the usual price. */
+  priceFormulaCode?: string | null; priceFormula?: PriceFormulaOption | null;
 };
+/** A formula a payment method may reference: its confirmed version in force today (null = none yet – the method cannot be submitted). */
+export type PriceFormulaOption = { code: string; name: string; groupCode: string; resultType: string; isActive: boolean; approvedVersionNo: number | null };
 export type PaymentPenaltyTerms = {
   policyId: number; policyName: string; versionNo: number; status: string; rateType: string; ratePct: number | null; fixedAmountPerDay: number | null;
   graceDays: number; graceSource: string; startRule: string; capBasis: string; capPct: number | null; effectiveFrom: string; effectiveTo: string | null;
@@ -305,7 +309,7 @@ export type PaymentPenaltyTerms = {
 export type PenaltyPolicyOption = Omit<PaymentPenaltyTerms, 'policyId'> & { id: number; projectId: number | null };
 export type PaymentPlanInput = {
   projectId: number; planCode: string; planName: string; planType: string; effectiveFrom: string; effectiveTo: string | null; description: string | null;
-  lines: PlanLine[]; rowVersion?: string; penaltyPolicyId?: number | null;
+  lines: PlanLine[]; rowVersion?: string; penaltyPolicyId?: number | null; priceFormulaCode?: string | null;
 };
 export type ScheduleItem = {
   seqNo: number; lineName: string; triggerType: string; component: string; milestoneCode: string | null; principalExVat: number; vat: number; amountDue: number;
@@ -376,6 +380,15 @@ export const useDueTermSuggestion = () =>
         milestoneCode: v.milestoneCode || undefined,
       }),
   });
+/** ADR-092: formulas of group PRICE_BY_PAYMENT_METHOD visible to the project that a payment method may name. */
+export function usePriceFormulaOptions(projectId: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'price-formula-options', le, projectId],
+    queryFn: ({ signal }) => http.get<PriceFormulaOption[]>('/prop/payment-plan-templates/price-formulas', { projectId: projectId ?? undefined }, signal),
+    enabled: projectId !== null,
+  });
+}
 export function usePenaltyPolicyOptions(projectId: number | null) {
   const le = useLe();
   return useQuery({

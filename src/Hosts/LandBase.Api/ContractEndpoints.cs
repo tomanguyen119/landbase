@@ -102,5 +102,9 @@ internal static class ContractEndpoints
         ctr.MapPost("/payment-method-changes/{id:long}/withdraw", async (long id, PaymentMethodChangeActionRequest body, HttpContext http,
                 PaymentMethodChangeService svc) =>
             Envelope.Ok(http, await svc.WithdrawAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
+        // ADR-092 (BQ-192): the approved amendment after signing applies from the signing date recorded here.
+        ctr.MapPost("/payment-method-changes/{id:long}/sign", async (long id, PaymentMethodChangeSignRequest body, HttpContext http,
+                PaymentMethodChangeService svc) =>
+            Envelope.Ok(http, await svc.SignAsync(id, body, http.RequestAborted))).RequireIdempotencyKey();
     }
 }

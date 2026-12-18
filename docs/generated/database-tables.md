@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 171 bảng · 933 khóa ngoại · 654 unique/index · 774 CHECK · 160 bảng có RLS
+**Tổng quan:** 171 bảng · 934 khóa ngoại · 655 unique/index · 776 CHECK · 160 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -827,7 +827,7 @@ Công thức tính do doanh nghiệp cấu hình (ADR-091): mã bất biến, nh
 **Check:** `LatestVersionNo >= 0`
 
 ### `core.FormulaVersion` <sub>ten</sub>
-Phiên bản công thức: biểu thức, điều kiện áp dụng, phạm vi (pháp nhân / dự án tùy chọn), hiệu lực, làm tròn, căn cứ pháp lý. NHÁP → CHỜ DUYỆT → ĐÃ DUYỆT → HẾT HIỆU LỰC; người duyệt ≠ người lập / trình; rời nháp thì bất biến (trigger). RLS: tenant.
+Phiên bản công thức: biểu thức, điều kiện áp dụng, phạm vi (pháp nhân / dự án tùy chọn), hiệu lực, làm tròn, căn cứ pháp lý. NHÁP → (xác nhận, ADR-092) ĐÃ DUYỆT → HẾT HIỆU LỰC; CHỜ DUYỆT chỉ còn ở dữ liệu cũ; ApprovedBy/ApprovedAt = người / lúc xác nhận; rời nháp thì bất biến (trigger). RLS: tenant.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -842,7 +842,7 @@ Phiên bản công thức: biểu thức, điều kiện áp dụng, phạm vi (
 | EffectiveFrom | date |  |  |  |
 | EffectiveTo | date | ✓ |  |  |
 | ResultDecimals | smallint | ✓ |  |  |
-| RoundingMode | nvarchar(30) |  | 'HALF_UP' | HALF_UP · HALF_EVEN · DOWN · UP |
+| RoundingMode | nvarchar(30) |  | 'UP' | HALF_UP · HALF_EVEN · DOWN · UP |
 | LegalBasis | nvarchar(1000) | ✓ |  |  |
 | ChangeNote | nvarchar(1000) | ✓ |  |  |
 | VariablesJson | nvarchar(max) | ✓ |  | JSON |
@@ -865,7 +865,7 @@ Phiên bản công thức: biểu thức, điều kiện áp dụng, phạm vi (
 
 **Unique:** (FormulaId, VersionNo)
 
-**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ResultDecimals IS NULL OR ResultDecimals BETWEEN -12 AND 10`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','EXPIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'EXPIRED' OR ExpiredAt IS NOT NULL`
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ResultDecimals IS NULL OR ResultDecimals BETWEEN -12 AND 10`; `Status NOT IN ('APPROVED','EXPIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'EXPIRED' OR ExpiredAt IS NOT NULL`
 
 ### `core.FormulaEvaluation` <sub>log</sub>
 Ảnh chụp một lần tính dùng cho chứng từ (ADR-091): mã, phiên bản, nguyên văn biểu thức / điều kiện, công thức lồng, đầu vào (giá trị + nguồn), kết quả, từng bước tính. Không sửa, không xóa – cập nhật công thức không đổi kết quả đã dùng. RLS: tenant.
@@ -1947,6 +1947,7 @@ Phương thức thanh toán (mẫu lịch thanh toán) có phiên bản (03 §2.
 | Description | nvarchar(2000) | ✓ |  |  |
 | CapCheckJson | nvarchar(max) | ✓ |  | JSON |
 | PenaltyPolicyId | bigint | ✓ |  | → `col.PenaltyPolicy` |
+| PriceFormulaCode | nvarchar(50) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · RETIRED · REJECTED |
 | SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
 | SubmittedAt | datetime2(3) | ✓ |  |  |
@@ -2553,6 +2554,10 @@ Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nh�
 | AcceptanceEvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
 | CancelReason | nvarchar(1000) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · ISSUED · ACCEPTED · EXPIRED · SUPERSEDED · CANCELLED · REJECTED |
+| PriceFormulaCode | nvarchar(50) | ✓ |  |  |
+| PriceFormulaVersionId | bigint | ✓ |  |  |
+| PriceFormulaVersionNo | int | ✓ |  |  |
+| PriceFormulaSnapshotId | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2562,7 +2567,7 @@ Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nh�
 
 **Unique:** (TenantId, QuotationNo); (TransactionId) WHERE Status = 'ACCEPTED' AND IsDeleted = 0
 
-**Check:** `PriceExVat > 0`; `DiscountTotal >= 0`; `NetPriceExVat = PriceExVat - DiscountTotal`; `NetPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= NetPriceExVat`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`; `DiscountPctOfList >= 0 AND DiscountPctOfList <= 100`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `RequiresApproval = 0 OR ApproverRole IS NOT NULL`; `Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)`; `Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL`; `Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL`
+**Check:** `PriceExVat > 0`; `DiscountTotal >= 0`; `NetPriceExVat = PriceExVat - DiscountTotal`; `NetPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= NetPriceExVat`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`; `DiscountPctOfList >= 0 AND DiscountPctOfList <= 100`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `(PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)`; `RequiresApproval = 0 OR ApproverRole IS NOT NULL`; `Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)`; `Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL`; `Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL`
 
 ### `sal.QuotationPolicyLine` <sub>line</sub>
 Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do bỏ qua) – để giải thích cho Sale/AI. RLS: tenant.
@@ -2918,7 +2923,7 @@ Kết quả 10 kiểm tra của một lần chạy trên một phiên bản (ch�
 **Unique:** (ContractId, RunNo, CheckCode)
 
 ### `ctr.PaymentMethodChange` <sub>biz</sub>
-Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp nhận báo giá (ADR-090): tính lại lịch bằng máy tính báo giá / lịch HĐ, so sánh trước–sau, duyệt qua workflow PAYMENT_METHOD_CHANGE (người lập ≠ người duyệt). Trước ký: thay báo giá chấp nhận + phiên bản mới của HĐ nháp. Sau ký: phụ lục – chỉ phần chưa thu được xếp lại, tiền đã thu giữ nguyên. RLS: tenant + pháp nhân.
+Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp nhận báo giá (ADR-090): tính lại lịch bằng máy tính báo giá / lịch HĐ, so sánh trước–sau, duyệt qua workflow PAYMENT_METHOD_CHANGE (người lập ≠ người duyệt). Trước ký: thay báo giá chấp nhận + phiên bản mới của HĐ nháp. Sau ký: phụ lục – chỉ phần chưa thu được xếp lại, tiền đã thu giữ nguyên; duyệt xong chờ ký, có hiệu lực từ ngày ký phụ lục (ADR-092). RLS: tenant + pháp nhân.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -2946,7 +2951,8 @@ Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp n
 | FormulaCode | nvarchar(50) | ✓ |  |  |
 | FormulaVersionNo | int | ✓ |  |  |
 | RepriceJson | nvarchar(max) |  |  | JSON |
-| Status | nvarchar(30) |  | 'PENDING_APPROVAL' | PENDING_APPROVAL · APPROVED · REJECTED · WITHDRAWN |
+| FormulaSnapshotId | bigint | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PENDING_APPROVAL' | PENDING_APPROVAL · APPROVED · SIGNED · REJECTED · WITHDRAWN |
 | SubmittedBy | bigint |  |  | → `core.AppUser` |
 | SubmittedAt | datetime2(3) |  |  |  |
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
@@ -2957,6 +2963,9 @@ Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp n
 | ContractVersionNo | int | ✓ |  |  |
 | DocumentId | bigint | ✓ |  | → `doc.Document` |
 | CloseReason | nvarchar(1000) | ✓ |  |  |
+| SignedDate | date | ✓ |  |  |
+| SignedBy | bigint | ✓ |  | → `core.AppUser` |
+| SignedAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2966,7 +2975,7 @@ Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp n
 
 **Unique:** (TenantId, ChangeNo); (TransactionId) WHERE Status = 'PENDING_APPROVAL' AND IsDeleted = 0
 
-**Check:** `FromPlanId <> ToPlanId`; `FromTotalPrice > 0`; `ToTotalPrice > 0`; `PaidAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND EffectiveDate IS NOT NULL)`; `Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL`; `FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL`
+**Check:** `FromPlanId <> ToPlanId`; `FromTotalPrice > 0`; `ToTotalPrice > 0`; `PaidAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL`; `Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'APPROVED' OR Phase = 'AFTER_SIGNING' OR EffectiveDate IS NOT NULL`; `Status <> 'SIGNED' OR (Phase = 'AFTER_SIGNING' AND SignedDate IS NOT NULL AND SignedBy IS NOT NULL AND SignedAt IS NOT NULL AND EffectiveDate = SignedDate)`; `SignedDate IS NULL OR Status = 'SIGNED'`; `Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL`; `FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL`
 
 ## `agy` – Đại lý phân phối (lát cắt 1): đối tác đại lý kích hoạt 4 mắt, hợp đồng phân phối theo dự án có duyệt (điều khoản hoa hồng ghi theo HĐ đã ký, chưa tính), phân giỏ hàng cho đại lý (ADR-024); hoa hồng cấu hình được: chính sách có duyệt, dòng hoa hồng, bảng kê (ADR-076) (đợt E4)
 

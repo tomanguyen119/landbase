@@ -15,7 +15,7 @@ const statusCls: Record<string, string> = {
   DRAFT: 'bg-surface-2 text-ink-muted', PENDING: 'bg-warning-soft text-warning-fg', APPROVED: 'bg-success-soft text-success-fg', EXPIRED: 'bg-surface-2 text-ink-muted line-through',
 };
 
-/** One formula: version history with the approval actions, and the builder for a draft (palette, inline errors from the server's parser). */
+/** One formula: version history with the confirm / expire / rollback actions, and the builder for a draft (palette, inline errors from the server's parser). */
 export function FormulaBuilder({ id, catalog, onBack }: { id: number; catalog: FormulaCatalog; onBack: () => void }) {
   const { t } = useTranslation();
   const detail = useFormula(id);
@@ -53,10 +53,10 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
   const canSimulate = useCan('core.formula.simulate');
   const act = useVersionAction();
   const del = useDeleteDraft();
-  const [rejecting, setRejecting] = useState<FormulaVersion | null>(null);
   const [rollingBack, setRollingBack] = useState<FormulaVersion | null>(null);
   const run = (v: FormulaVersion, action: VersionAction, body?: Record<string, unknown>) => {
     if (action === 'expire' && !window.confirm(t('formula.confirmExpire'))) return;
+    if (action === 'confirm' && !window.confirm(t('formula.confirmConfirm', { no: v.versionNo, from: v.effectiveFrom }))) return;
     act.mutate({ id: v.id, action, body });
   };
   return (
@@ -73,6 +73,7 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
             <tr key={v.id} className="border-t border-line align-top">
               <td className="whitespace-nowrap">v{v.versionNo}{v.sourceVersionId !== null && <span className="block text-xs text-ink-muted">{t('formula.rolledBackFrom', { id: v.sourceVersionId })}</span>}</td>
               <td><span className={cx('rounded px-1.5 py-0.5 text-xs', statusCls[v.status])}>{t(`formula.status${v.status}`)}</span>
+                {v.approvedAt && <span className="mt-1 block text-xs text-ink-muted">{t('formula.confirmedAt', { at: v.approvedAt.slice(0, 16).replace('T', ' '), by: v.approvedBy ?? '' })}</span>}
                 {v.returnNote && <span className="mt-1 block text-xs text-danger-fg">{v.returnNote}</span>}</td>
               <td className="max-w-md">
                 <code className="block whitespace-pre-wrap break-all text-xs">{v.expression}</code>
@@ -85,13 +86,10 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
                 {canSimulate && <Button variant="ghost" onClick={() => onSimulate(v.id)}>{t('formula.simulate')}</Button>}
                 {canManage && v.status === 'DRAFT' && <>
                   <Button variant="ghost" onClick={() => onEdit(v)}>{t('formula.edit')}</Button>
-                  <Button variant="ghost" onClick={() => run(v, 'submit')}>{t('formula.submit')}</Button>
+                  <Button variant="primary" onClick={() => run(v, 'confirm')}>{t('formula.confirmVersion')}</Button>
                   <Button variant="ghost" onClick={() => window.confirm(t('formula.confirmDelete')) && del.mutate(v.id)}>{t('formula.delete')}</Button>
                 </>}
-                {canApprove && v.status === 'PENDING' && <>
-                  <Button variant="ghost" onClick={() => run(v, 'approve')}>{t('formula.approve')}</Button>
-                  <Button variant="ghost" onClick={() => setRejecting(v)}>{t('formula.reject')}</Button>
-                </>}
+                {canManage && v.status === 'PENDING' && <Button variant="ghost" onClick={() => run(v, 'confirm')}>{t('formula.confirmVersion')}</Button>}
                 {canApprove && v.status === 'APPROVED' && <Button variant="ghost" onClick={() => run(v, 'expire')}>{t('formula.expire')}</Button>}
                 {canManage && v.status !== 'DRAFT' && <Button variant="ghost" onClick={() => setRollingBack(v)}>{t('formula.rollback')}</Button>}
               </td>
@@ -99,27 +97,9 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
           ))}</tbody>
         </table>
       )}
-      {rejecting && <ReasonDialog title={t('formula.reject')} label={t('formula.reason')} onClose={() => setRejecting(null)}
-        onOk={(reason) => { run(rejecting, 'reject', { reason }); setRejecting(null); }} />}
       {rollingBack && <RollbackDialog version={rollingBack} onClose={() => setRollingBack(null)}
         onOk={(effectiveFrom) => { run(rollingBack, 'rollback', { effectiveFrom }); setRollingBack(null); }} />}
     </Card>
-  );
-}
-
-function ReasonDialog({ title, label, onClose, onOk }: { title: string; label: string; onClose: () => void; onOk: (text: string) => void }) {
-  const { t } = useTranslation();
-  const [text, setText] = useState('');
-  return (
-    <Dialog open title={title} onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <Field label={label} value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>{t('app.cancel')}</Button>
-          <Button variant="primary" disabled={!text.trim()} onClick={() => onOk(text.trim())}>{t('formula.confirm')}</Button>
-        </div>
-      </div>
-    </Dialog>
   );
 }
 
@@ -232,6 +212,7 @@ function VersionEditor({ detail, catalog, version, onClose }: { detail: FormulaD
               <select className={inputCls} value={d.roundingMode} onChange={set('roundingMode')}>
                 {catalog.roundingModes.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
+              <span className="text-xs font-normal text-ink-muted">{t('formula.roundingHint')}</span>
             </label>
             <Field label={t('formula.scopeLeId')} value={d.scopeLegalEntityId} onChange={set('scopeLegalEntityId')} placeholder={t('formula.scopeTenant')} />
             <Field label={t('formula.scopeProjectId')} value={d.scopeProjectId} onChange={set('scopeProjectId')} placeholder={t('formula.scopeTenant')} />

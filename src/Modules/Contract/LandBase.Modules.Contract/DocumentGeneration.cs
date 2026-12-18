@@ -476,21 +476,41 @@ internal sealed class ContractDocumentSources(IDbSession db, IPermissionChecker 
             new MergeValues(), new Dictionary<string, IReadOnlyList<MergeValues>>());
     }
 
-    /// <summary>An approved payment method change after signing (ADR-090). The schedule printed is the deal's current (amended) one.</summary>
+    /// <summary>An approved payment method change after signing (ADR-090): the draft amendment while awaiting signature, the signed one after
+    /// (ADR-092: effective date = signing date; empty until signed).</summary>
     private async Task<DocumentMergeRecord> AmendmentAsync(long recordId, CancellationToken ct)
     {
         permissions.Ensure(ContractPermissions.ContractView);
         var x = await FirstAsync<(long LegalEntityId, long ProjectId, long TransactionId, string ChangeNo, string Phase, string Status, string Reason,
-            DateTime? EffectiveDate, decimal PaidAmount, int? ContractVersionNo, string PreviewJson)>("""
+            DateTime? EffectiveDate, decimal PaidAmount, int? ContractVersionNo, string PreviewJson, decimal FromTotalPrice, decimal ToTotalPrice,
+            string? FormulaCode, int? FormulaVersionNo)>("""
             SELECT LegalEntityId, ProjectId, TransactionId, ChangeNo, Phase, Status, Reason, CAST(EffectiveDate AS datetime2) AS EffectiveDate, PaidAmount,
-                   ContractVersionNo, PreviewJson
+                   ContractVersionNo, PreviewJson, FromTotalPrice, ToTotalPrice, FormulaCode, FormulaVersionNo
             FROM ctr.PaymentMethodChange WHERE Id = @recordId AND IsDeleted = 0;
             """, new { recordId });
         if (x == default || !(await access.ForPermissionAsync(ContractPermissions.ContractView, ct)).Allows(x.ProjectId))
             throw new NotFoundException("Đề nghị đổi phương thức thanh toán", recordId);
-        if (x.Phase != "AFTER_SIGNING" || x.Status != "APPROVED")
+        if (x.Phase != "AFTER_SIGNING" || x.Status is not ("APPROVED" or "SIGNED"))
             throw new BusinessRuleException("PMC_DOCUMENT_NOT_READY", "Chỉ in phụ lục cho đề nghị đổi phương thức sau ký đã được duyệt.");
         using var preview = System.Text.Json.JsonDocument.Parse(x.PreviewJson);
+        // ADR-092 (BQ-192): approved but not yet signed = the draft amendment for the customer to sign; its installments are the approved new
+        // schedule (the deal's current schedule is still the old one). Once signed, the amended schedule in force is printed.
+        var blocks = new Dictionary<string, IReadOnlyList<MergeValues>>();
+        if (x.Status == "APPROVED" && preview.RootElement.TryGetProperty("to", out var toSide) && toSide.TryGetProperty("installments", out var inst))
+            blocks["installments"] = inst.EnumerateArray().Select(i =>
+            {
+                static decimal M(System.Text.Json.JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDecimal() : 0m;
+                static string? S(System.Text.Json.JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+                DateOnly? due = S(i, "dueDate") is { } ds && DateOnly.TryParse(ds, System.Globalization.CultureInfo.InvariantCulture, out var dd) ? dd : null;
+                var amountDue = M(i, "amountDue");
+                var amountPaid = M(i, "amountPaid");
+                return new MergeValues
+                {
+                    ["seqNo"] = i.TryGetProperty("seqNo", out var sq) ? sq.GetInt32() : 0, ["name"] = S(i, "name"), ["dueDate"] = due,
+                    ["amountDue"] = amountDue, ["amountPaid"] = amountPaid, ["outstanding"] = amountDue - amountPaid,
+                    ["dueTerm"] = DueTermWording.Of(due, S(i, "dueTermText")), ["dueTermText"] = S(i, "dueTermText"),
+                };
+            }).ToList();
         string? Plan(string side) => preview.RootElement.TryGetProperty(side, out var s) && s.TryGetProperty("planName", out var n)
             && n.ValueKind == System.Text.Json.JsonValueKind.String ? n.GetString() : null;
         var values = new MergeValues
@@ -499,8 +519,10 @@ internal sealed class ContractDocumentSources(IDbSession db, IPermissionChecker 
             ["change.effectiveDate"] = x.EffectiveDate is { } e ? DateOnly.FromDateTime(e) : null,
             ["change.fromMethod"] = Plan("from"), ["change.toMethod"] = Plan("to"), ["change.paidAmount"] = x.PaidAmount,
             ["change.contractVersionNo"] = x.ContractVersionNo,
+            ["change.oldTotalPrice"] = x.FromTotalPrice, ["change.newTotalPrice"] = x.ToTotalPrice, ["change.priceDifference"] = x.ToTotalPrice - x.FromTotalPrice,
+            ["change.priceFormula"] = x.FormulaCode is { } fc ? $"{fc} v{x.FormulaVersionNo}" : null,
         };
         return new DocumentMergeRecord(GeneratedDocumentTypes.PaymentMethodAmendment, recordId, x.LegalEntityId, x.ProjectId, x.TransactionId,
-            PaymentMethodChangeService.Entity, x.ChangeNo, values, new Dictionary<string, IReadOnlyList<MergeValues>>());
+            PaymentMethodChangeService.Entity, x.ChangeNo, values, blocks);
     }
 }

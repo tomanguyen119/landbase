@@ -11,6 +11,8 @@ internal sealed class PropertyFormulaFields(IDbSession db) : RepositoryBase(db),
 {
     public const string Property = "PROPERTY";
     public const string PaymentPlan = "PAYMENT_PLAN";
+    /// <summary>The quotation being priced (ADR-092): values come with the evaluation request; nothing is read for this entity.</summary>
+    public const string Quote = "QUOTE";
 
     public IReadOnlyList<FormulaSystemField> Fields { get; } =
     [
@@ -26,6 +28,12 @@ internal sealed class PropertyFormulaFields(IDbSession db) : RepositoryBase(db),
         new($"{Property}.LAND_VALUE_DEDUCTIBLE", Property, "Giá trị đất được trừ ghi trên bảng giá đang áp dụng", "DECIMAL", "VND", "M06"),
         new($"{PaymentPlan}.PLAN_CODE", PaymentPlan, "Mã phương thức thanh toán", "STRING", null, "M06"),
         new($"{PaymentPlan}.PLAN_TYPE", PaymentPlan, "Loại phương thức thanh toán (STANDARD, FAST, BANK_LOAN, CUSTOM)", "STRING", null, "M06"),
+        // ADR-092: values of the quotation being priced, given by the quotation calculator to the payment method's price formula (not read here).
+        new(QuotationPricing.QuoteListPrice, Quote, "Báo giá: giá niêm yết chưa VAT của dòng bảng giá dùng để tính", "DECIMAL", "VND", "M06"),
+        new(QuotationPricing.QuotePolicyDiscount, Quote, "Báo giá: tổng chiết khấu theo chính sách bán hàng (trước công thức)", "DECIMAL", "VND", "M06"),
+        new(QuotationPricing.QuotePolicyNet, Quote, "Báo giá: giá sau chiết khấu chính sách, chưa VAT (trước công thức)", "DECIMAL", "VND", "M06"),
+        new(QuotationPricing.QuoteDate, Quote, "Báo giá: ngày tính giá", "DATE", null, "M06"),
+        new(QuotationPricing.QuoteLandValue, Quote, "Báo giá: tiền đất (giá trị đất được trừ) của sản phẩm trên dòng bảng giá dùng để tính", "DECIMAL", "VND", "M06"),
     ];
 
     public async Task<IReadOnlyDictionary<string, object?>> ResolveAsync(string entityType, long entityId, IReadOnlyCollection<string> keys,

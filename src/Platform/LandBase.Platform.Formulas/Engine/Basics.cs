@@ -124,6 +124,13 @@ public static class FormulaRounding
 {
     public static readonly IReadOnlyList<string> Modes = ["HALF_UP", "HALF_EVEN", "DOWN", "UP"];
 
+    /// <summary>
+    /// Mode used when a version declares result digits but no mode (owner's decision 18/12/2026, ADR-092: VND money is "làm tròn lên"): UP =
+    /// toward +∞ for a positive amount (ceiling at the declared digits) and away from zero for a negative one (−1 234,4 → −1 235). Versions saved
+    /// earlier keep the mode stored with them; explicit ROUND / ROUNDUP / ROUNDDOWN in an expression are unchanged.
+    /// </summary>
+    public const string DefaultMode = "UP";
+
     /// <param name="digits">-12 … 10; a negative value rounds to tens, hundreds, thousands… (e.g. -3 = to the thousand đồng).</param>
     public static decimal Round(decimal value, int digits, string mode)
     {

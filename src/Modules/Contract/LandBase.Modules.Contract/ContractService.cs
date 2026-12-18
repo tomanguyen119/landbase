@@ -414,8 +414,9 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
     /// with the new method, its schedule, rules, penalty policy and the money already collected; the file is the amendment's (or the signed
     /// version's while none is uploaded). The signed version stays the contract's current version. Returns the amendment's version number.
     /// </summary>
+    /// <param name="price">ADR-092: the recalculated price when the amendment changes it (null = the contract price stays).</param>
     internal async Task<int> InsertAmendmentVersionAsync(Row c, long changeId, string changeNo, long? documentId, long toPlanId, ContractSchedule schedule,
-        IReadOnlyList<ContractInstallment> items, decimal collected, CancellationToken ct)
+        IReadOnlyList<ContractInstallment> items, decimal collected, CancellationToken ct, AmendedPrice? price = null)
     {
         var signed = await VersionSnapshotAsync(c.Id, c.CurrentVersionNo);
         var doc = await templates.RequireDocumentAsync(documentId ?? signed.DocumentId, c.LegalEntityId, "documentId", ct);
@@ -424,6 +425,12 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             DocumentId = doc.Id, DocumentVersionNo = doc.CurrentVersionNo, PaymentPlanTemplateId = toPlanId, DepositsPaid = collected, Schedule = items,
             Rules = schedule.Rules, PaymentMethodName = schedule.PaymentMethodName, PenaltyPolicyId = schedule.PenaltyPolicyId,
         };
+        if (price is { } np)
+            snapshot = snapshot with
+            {
+                PriceExVat = np.PriceExVat, DiscountTotal = np.DiscountTotal, NetPriceExVat = np.NetPriceExVat, LandValueDeductible = np.LandValueDeductible,
+                VatAmount = np.VatAmount, MaintenanceFee = np.MaintenanceFee, TotalPrice = np.NetPriceExVat + np.VatAmount + np.MaintenanceFee,
+            };
         var json = snapshot.ToJson();
         var version = await ScalarAsync<int>("SELECT ISNULL(MAX(VersionNo), 0) + 1 FROM ctr.ContractVersion WITH (UPDLOCK, HOLDLOCK) WHERE ContractId = @Id;",
             new { c.Id });
@@ -438,11 +445,35 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         return version;
     }
 
-    /// <summary>The method in force: that of the latest approved amendment after signing, else the contract's.</summary>
+    /// <summary>The recalculated price of a payment method amendment after signing (ADR-092).</summary>
+    internal sealed record AmendedPrice(decimal PriceExVat, decimal DiscountTotal, decimal NetPriceExVat, decimal LandValueDeductible, decimal VatAmount,
+        decimal MaintenanceFee);
+
+    /// <summary>
+    /// ADR-092 (owner's decision 18/12/2026): an approved payment method change after signing sets the contract price to the recalculated one, in the
+    /// caller's transaction, through ctr.usp_ApplyPaymentMethodAmendmentValues (V156) – the value columns stay denied to the runtime login and the
+    /// procedure accepts only the pending AFTER_SIGNING request of this contract with that new total. The quotation, the payment method of the
+    /// contract and its signed version do not change. No accounting entry.
+    /// </summary>
+    internal async Task ApplyAmendmentPriceAsync(Row c, long changeId, string changeNo, AmendedPrice p, CancellationToken ct)
+    {
+        if (await ScalarAsync<int>("""
+                EXEC ctr.usp_ApplyPaymentMethodAmendmentValues @ContractId = @Id, @ChangeId = @changeId, @ExVat = @NetPriceExVat, @Land = @LandValueDeductible,
+                    @Vat = @VatAmount, @Fee = @MaintenanceFee, @IncVat = @incVat, @UserId = @UserId;
+                """, new { c.Id, changeId, p.NetPriceExVat, p.LandValueDeductible, p.VatAmount, p.MaintenanceFee, incVat = p.NetPriceExVat + p.VatAmount, me.UserId }) == 0)
+            throw new ConcurrencyConflictException();
+        await audit.WriteAsync("PAYMENT_METHOD_AMENDMENT_PRICE", Entity, c.Id,
+            before: new { c.ContractValueExVat, c.LandValueDeductible, c.VatAmount, c.MaintenanceFee, c.ContractValueIncVat },
+            after: new { ContractValueExVat = p.NetPriceExVat, p.LandValueDeductible, p.VatAmount, p.MaintenanceFee, ContractValueIncVat = p.NetPriceExVat + p.VatAmount,
+                changeNo }, legalEntityId: c.LegalEntityId, ct: ct);
+    }
+
+    /// <summary>The method in force: that of the latest signed amendment after signing (ADR-092: an approved one awaiting signature is not yet in
+    /// force), else the contract's.</summary>
     private Task<long?> AmendedPlanAsync(long contractId) =>
         ScalarAsync<long?>("""
             SELECT TOP (1) ToPlanId FROM ctr.PaymentMethodChange
-            WHERE ContractId = @contractId AND Phase = 'AFTER_SIGNING' AND Status = 'APPROVED' AND IsDeleted = 0 ORDER BY ApprovedAt DESC, Id DESC;
+            WHERE ContractId = @contractId AND Phase = 'AFTER_SIGNING' AND Status = 'SIGNED' AND IsDeleted = 0 ORDER BY SignedAt DESC, Id DESC;
             """, new { contractId });
 
     // ------------------------------------------------------------------------------------------------------------------ helpers
