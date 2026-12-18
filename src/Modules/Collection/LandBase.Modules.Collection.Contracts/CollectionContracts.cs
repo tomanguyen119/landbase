@@ -7,6 +7,8 @@ public static class CollectionPermissions
 {
     /// <summary>Payment schedules and installments of transactions.</summary>
     public const string ScheduleView = "col.schedule.view";
+    /// <summary>Send payment-due reminders to customers by SMS / Zalo (ADR-065).</summary>
+    public const string ReminderSend = "col.reminder.send";
     public const string ReceiptView = "pay.receipt.view";
     /// <summary>Record a receipt (bank transfer, cash, POS) and drop one's own unconfirmed receipt.</summary>
     public const string ReceiptCreate = "pay.receipt.create";

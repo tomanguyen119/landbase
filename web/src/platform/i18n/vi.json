@@ -112,7 +112,8 @@
     "checklistTemplates": "Mẫu checklist kiểm tra",
     "documents": "Tài liệu",
     "cashFlow": "Dòng tiền dự kiến",
-    "adminMessaging": "SMS / Zalo OA"
+    "adminMessaging": "SMS / Zalo OA",
+    "reminders": "Nhắc hạn thanh toán"
   },
   "project": {
     "list": "Dự án",
@@ -2780,5 +2781,31 @@
     "result": "Kết quả",
     "statusSent": "Đã gửi",
     "statusFailed": "Lỗi"
+  },
+  "remind": {
+    "title": "Nhắc hạn thanh toán qua SMS / Zalo",
+    "daysAhead": "Đến hạn trong (ngày)",
+    "channel": "Kênh",
+    "smsText": "Nội dung SMS",
+    "templateId": "Mã mẫu ZNS đã duyệt",
+    "smsHint": "Biến: {customer} {transaction} {installment} {amount} {dueDate}. Nội dung sau khi thay phải đúng mẫu brandname đã đăng ký với nhà mạng.",
+    "zaloHint": "Mẫu ZNS cần các tham số: customer_name, transaction_no, installment_name, amount, due_date.",
+    "send": "Gửi nhắc cho {{n}} đợt chưa nhắc",
+    "result": "Đã gửi {{sent}}, lỗi {{failed}}, bỏ qua {{skipped}}",
+    "skip": {
+      "NO_PHONE": "khách chưa có số điện thoại",
+      "CRM_CONSENT_REQUIRED": "khách chưa đồng ý nhận tin",
+      "TRANSACTION_CLOSED": "giao dịch đã đóng",
+      "INVALID_PHONE_OR_TEXT": "số / nội dung không hợp lệ",
+      "RULE_NOT_CONFIGURED": "chưa duyệt quy tắc đồng ý"
+    },
+    "list": "Đợt sắp / đã đến hạn",
+    "none": "Không có đợt nào đến hạn trong khoảng này.",
+    "transaction": "Giao dịch",
+    "customer": "Khách hàng",
+    "installment": "Đợt",
+    "dueDate": "Hạn",
+    "amount": "Còn phải thu",
+    "sentAt": "Đã nhắc lúc"
   }
 }

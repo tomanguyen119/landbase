@@ -52,6 +52,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/transactions', label: 'nav.transactions', icon: Handshake, perms: ['sal.transaction.view'], keywords: 'giao dich bao gia dat coc' },
       { to: '/app/receipts', label: 'nav.receipts', icon: Wallet, perms: ['pay.receipt.view'], keywords: 'phieu thu tien coc xac nhan' },
       { to: '/app/receivables', label: 'nav.receivables', icon: CalendarClock, perms: ['col.schedule.view'], keywords: 'cong no dot thanh toan qua han' },
+      { to: '/app/reminders', label: 'nav.reminders', icon: MessageSquare, perms: ['col.reminder.send'], keywords: 'nhac han thanh toan sms zalo tin nhan' },
     ],
   },
   {

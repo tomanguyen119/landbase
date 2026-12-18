@@ -384,5 +384,21 @@ public sealed partial class SalesTests
         }
         Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pay.ReceiptVoucher WHERE TenantId = @tenantId AND BankReference = 'FT26IDEM'", new { tenantId }));
         Assert.Equal(2, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.IdempotencyRecord WHERE TenantId = @tenantId AND StatusCode = 201", new { tenantId }));
+
+        // ------------------------------------------------------------------ payment-due reminders by SMS (ADR-065): a person sends, once per installment
+        var reminderRole = await RoleAsync(t, "REMINDER", "prj.project.view", "col.reminder.send");
+        var reminder = await UserWithRoleAsync(t, "reminder", reminderRole);
+        Assert.Equal("FORBIDDEN", (await cashier.Get("/api/v1/col/reminders")).ErrorCode);
+        var dueList = await TenantScenario.Ok(reminder.Get("/api/v1/col/reminders?daysAhead=60"), Ok);
+        Assert.True(dueList.Data.GetArrayLength() > 0, dueList.ToString());
+        Assert.Equal("VALIDATION_ERROR", (await reminder.Post("/api/v1/col/reminders/send", new { channel = "SMS", daysAhead = 60 })).ErrorCode);
+        var smsText = "Kinh gui {customer}: dot {installment} cua giao dich {transaction} so tien {amount} dong den han {dueDate}.";
+        var remind1 = await TenantScenario.Ok(reminder.Post("/api/v1/col/reminders/send", new { channel = "SMS", daysAhead = 60, smsText }), Ok);
+        var sentNow = remind1.Data.GetProperty("sent").GetInt32();
+        Assert.True(sentNow > 0, remind1.ToString());
+        Assert.Contains(Api.Providers.Calls, c => c.Url.Contains("esms.vn") && c.Body.Contains("cua giao dich"));
+        var remind2 = await TenantScenario.Ok(reminder.Post("/api/v1/col/reminders/send", new { channel = "SMS", daysAhead = 60, smsText }), Ok);
+        Assert.Equal(0, remind2.Data.GetProperty("sent").GetInt32());   // never reminded twice
+        Assert.Equal(sentNow, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM col.Installment WHERE TenantId = @tenantId AND ReminderSentAt IS NOT NULL", new { tenantId }));
     }
 }

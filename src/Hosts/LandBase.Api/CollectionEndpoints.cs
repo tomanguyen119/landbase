@@ -27,6 +27,11 @@ internal static class CollectionEndpoints
             Envelope.Ok(http, await svc.CancelAsync(id, body, http.RequestAborted)));
 
         var col = app.MapGroup("/api/v1/col");
+        // Payment-due reminders by SMS / Zalo (ADR-065): a person reviews the list and sends.
+        col.MapGet("/reminders", async (int? daysAhead, HttpContext http, PaymentReminderService svc) =>
+            Envelope.Ok(http, await svc.CandidatesAsync(daysAhead, http.RequestAborted)));
+        col.MapPost("/reminders/send", async (SendRemindersRequest body, HttpContext http, PaymentReminderService svc) =>
+            Envelope.Ok(http, await svc.SendAsync(body, http.RequestAborted)));
         col.MapGet("/schedules", async (long transactionId, HttpContext http, PaymentScheduleService svc) =>
             Envelope.Ok(http, await svc.ForTransactionAsync(transactionId, http.RequestAborted)));
         col.MapGet("/installments", async (long? projectId, string? status, bool? overdueOnly, DateOnly? dueTo, int? page, int? pageSize, HttpContext http,

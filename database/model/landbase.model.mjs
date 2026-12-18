@@ -1050,7 +1050,7 @@ export const modules = [
                'TriggerType enum(ON_SIGNING,DAYS_AFTER_SIGNING,FIXED_DATE,MILESTONE,ON_HANDOVER,ON_CERTIFICATE,ON_DEPOSIT,MANUAL)', 'MilestoneCode code?',
                'SourceDepositId id? >sal.Deposit', 'DueDate date?', 'GraceDays smallint=0', 'AmountDue money', 'PrincipalExVat money=0', 'VatAmount money=0',
                'AmountPaid money=0', 'AmountWaived money=0', "Status enum(NOT_DUE,DUE,PARTIALLY_PAID,PAID,OVERDUE,WAIVED,CANCELLED)='NOT_DUE'",
-               'PaidAt dt?'],
+               'PaidAt dt?', 'ReminderSentAt dt?'],
         uniques: [['ScheduleId', 'SeqNo']],
         indexes: [['Status', 'DueDate'], ['TransactionId'], ['SourceDepositId']],
         checks: ['AmountDue > 0', 'AmountPaid >= 0', 'AmountWaived >= 0', 'AmountPaid + AmountWaived <= AmountDue', 'GraceDays >= 0',

@@ -3493,6 +3493,7 @@ CREATE TABLE [col].[Installment] (
     [AmountWaived] decimal(19,4) NOT NULL CONSTRAINT [DF_col_Installment_AmountWaived] DEFAULT (0),
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_col_Installment_Status] DEFAULT ('NOT_DUE'),
     [PaidAt] datetime2(3) NULL,
+    [ReminderSentAt] datetime2(3) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_Installment_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,

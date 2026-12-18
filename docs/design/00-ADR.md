@@ -1017,3 +1017,17 @@ gửi tin thử, nhật ký. Các module gọi `IMessageGateway.SendAsync` khi c
 
 **Hệ quả.** Định dạng API nhà cung cấp theo tài liệu công khai, kiểm thử bằng máy giả lập – cần gửi thử một tin thật khi có tài khoản. Chưa gắn tự động vào
 nghiệp vụ nào: gửi cho khách cần căn cứ đồng ý xử lý dữ liệu (Nghị định 13/2023) và mẫu tin đã đăng ký – doanh nghiệp chọn mẫu, tôi nối vào. Đảo ngược được.
+
+## ADR-065 – Nhắc hạn thanh toán qua SMS / Zalo OA (Phase 3 sprint 67)
+
+**Bối cảnh.** Kênh SMS / Zalo OA đã sẵn sàng bằng cấu hình (ADR-064). Nghiệp vụ thu tiền cần nhắc khách trước hạn đợt thanh toán.
+
+**Quyết định.**
+- Quyền mới `col.reminder.send` (nhạy cảm, chỉ người – AI không được gửi tin cho khách).
+- `GET /api/v1/col/reminders?daysAhead=` liệt kê đợt còn nợ đến hạn trong 0–60 ngày (mặc định 7) thuộc dự án người dùng được xem.
+- `POST /api/v1/col/reminders/send` gửi **một lần cho mỗi đợt** (đánh dấu `col.Installment.ReminderSentAt`), tối đa 200 đợt / lần, bắt buộc Idempotency-Key như mọi POST.
+- Chỉ gửi khi khách đã đồng ý nhận tin (`PAYMENT_REMINDER` theo quy tắc đồng ý của CRM); số điện thoại lấy qua `ICustomerDirectory.ContactPhoneAsync` (giải mã PII trong module CRM, không truy vấn chéo schema).
+- SMS: nội dung do người gửi soạn với biến `{customer} {transaction} {installment} {amount} {dueDate}` (phải khớp mẫu brandname đã đăng ký). Zalo: mã mẫu ZNS đã duyệt, tham số `customer_name, transaction_no, installment_name, amount, due_date`.
+- Mỗi tin ghi `core.MessageLog` (số che, không lưu nội dung); kết quả trả về số đã gửi / lỗi / bỏ qua kèm lý do.
+
+**Không làm.** Không tự động gửi theo lịch (cần quyết định doanh nghiệp về tần suất, giờ gửi và chi phí tin nhắn – BQ). Không nhắc lại lần hai cho cùng đợt.

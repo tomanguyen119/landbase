@@ -14,6 +14,7 @@ public static class CollectionModule
     public static IEnumerable<PermissionDefinition> Permissions() =>
     [
         new(CollectionPermissions.ScheduleView, Code, "Xem lịch thanh toán, đợt thanh toán của giao dịch"),
+        new(CollectionPermissions.ReminderSend, Code, "Gửi tin nhắc đến hạn thanh toán cho khách (SMS / Zalo)", PermissionRisk.Sensitive, HumanOnly: true),
         new(CollectionPermissions.ReceiptView, Code, "Xem phiếu thu"),
         new(CollectionPermissions.ReceiptCreate, Code, "Ghi nhận tiền thu (chờ xác nhận), hủy phiếu chưa xác nhận", PermissionRisk.Sensitive),
         new(CollectionPermissions.ReceiptConfirm, Code, "Xác nhận phiếu thu của người khác (đối chiếu sao kê / quỹ) – phân bổ vào đợt", PermissionRisk.Critical,
@@ -45,6 +46,7 @@ public static class CollectionModule
         services.AddScoped<ReceiptService>();
         services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, ReceiptPostingSource>();
         services.AddScoped<InstallmentQueries>();
+        services.AddScoped<PaymentReminderService>();
         services.AddScoped<CustomerPortalCollection>();
         services.AddScoped<IAiTool, InstallmentAgingTool>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();

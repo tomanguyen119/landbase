@@ -3624,6 +3624,7 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 | AmountWaived | decimal(19,4) |  | 0 |  |
 | Status | nvarchar(30) |  | 'NOT_DUE' | NOT_DUE · DUE · PARTIALLY_PAID · PAID · OVERDUE · WAIVED · CANCELLED |
 | PaidAt | datetime2(3) | ✓ |  |  |
+| ReminderSentAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

@@ -62,6 +62,8 @@ public static class ConsentActions
     public const string LeadConvert = "LEAD_CONVERT";
     /// <summary>A customer becomes a party of a sales transaction (hold, co-buyer) – M09.</summary>
     public const string TransactionCreate = "TRANSACTION_CREATE";
+    /// <summary>A payment-due reminder is sent to the customer by SMS / Zalo (M12, ADR-065).</summary>
+    public const string PaymentReminder = "PAYMENT_REMINDER";
 }
 
 /// <summary>Read side of CRM for other modules. Visibility follows CRM (BQ-37): a customer is known to a legal entity only through its link.</summary>
@@ -76,6 +78,12 @@ public interface ICustomerDirectory
     /// not granted). Records the rule version used on <paramref name="entityType"/>/<paramref name="entityId"/> when given.</summary>
     Task RequireConsentAsync(long customerId, long legalEntityId, string action, DateOnly date, string? entityType = null, long? entityId = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// The phone to message an ACTIVE customer linked to the legal entity (active PHONE contact first, then ZALO; primary first), decrypted for sending
+    /// only – never for display; null when there is none. The send itself is logged by the message gateway.
+    /// </summary>
+    Task<string?> ContactPhoneAsync(long customerId, long legalEntityId, CancellationToken ct = default);
 
     /// <summary>Links the customer to the project (idempotent), as CRM does when a lead converts.</summary>
     Task LinkProjectAsync(long customerId, long projectId, long legalEntityId, string reason, CancellationToken ct = default);

@@ -83,3 +83,21 @@ export const useAllocate = () =>
 export const useReverseAllocation = () =>
   useIdempotentMutation((v: { allocationId: number; reason: string }, idempotencyKey) =>
     http.post<Receipt>(`/pay/allocations/${v.allocationId}/reverse`, { reason: v.reason }, { idempotencyKey }), [['col'], ['sal']]);
+
+/** Payment-due reminders by SMS / Zalo (ADR-065): open installments due within N days not reminded yet. */
+export type ReminderCandidate = {
+  installmentId: number; transactionId: number; transactionNo: string | null; customerName: string | null; installmentName: string; dueDate: string;
+  amountOutstanding: number; status: string; reminderSentAt: string | null;
+};
+export type SendReminders = { daysAhead: number; channel: 'SMS' | 'ZALO'; smsText?: string; templateId?: string };
+export type SendRemindersResult = { sent: number; failed: number; skipped: { installmentId: number; reason: string }[] };
+export const useReminderCandidates = (daysAhead: number) => {
+  const le = useLegalEntityStore((s) => s.current);
+  return useQuery({ queryKey: ['col', 'reminders', le, daysAhead],
+    queryFn: ({ signal }) => http.get<ReminderCandidate[]>('/col/reminders', { daysAhead }, signal) });
+};
+export const useSendReminders = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (v: SendReminders) => http.post<SendRemindersResult>('/col/reminders/send', v),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['col', 'reminders'] }) });
+};

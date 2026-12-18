@@ -9,8 +9,20 @@ namespace LandBase.Modules.Crm;
 /// <see cref="ICustomerDirectory"/> for other modules (M09). No permission check here: the caller checks its own permission; visibility is by
 /// the legal entity of the caller's document (the customer must be linked to it – BQ-37), never by a global lookup.
 /// </summary>
-internal sealed class CustomerDirectory(IDbSession db, CustomerService customers, IBusinessRules rules) : RepositoryBase(db), ICustomerDirectory
+internal sealed class CustomerDirectory(IDbSession db, CustomerService customers, IBusinessRules rules, IPiiProtector pii) : RepositoryBase(db), ICustomerDirectory
 {
+    public async Task<string?> ContactPhoneAsync(long customerId, long legalEntityId, CancellationToken ct = default)
+    {
+        var cp = await FirstAsync<(string Channel, byte[] ValueEnc)>("""
+            SELECT TOP (1) cp.Channel, cp.ValueEnc
+            FROM crm.CustomerContactPoint cp JOIN crm.Customer c ON c.Id = cp.CustomerId
+            WHERE cp.CustomerId = @customerId AND cp.IsActive = 1 AND cp.Channel IN ('PHONE', 'ZALO') AND c.IsDeleted = 0 AND c.Status = 'ACTIVE'
+              AND EXISTS (SELECT 1 FROM crm.CustomerEntityLink l WHERE l.CustomerId = c.Id AND l.LegalEntityId = @legalEntityId)
+            ORDER BY CASE cp.Channel WHEN 'PHONE' THEN 0 ELSE 1 END, cp.IsPrimary DESC, cp.Id;
+            """, new { customerId, legalEntityId });
+        return cp == default ? null : pii.Decrypt(cp.ValueEnc, PiiPurpose.ForChannel(cp.Channel));
+    }
+
     public Task<CustomerSaleInfo?> GetAsync(long customerId, long legalEntityId, CancellationToken ct = default) =>
         FirstAsync<CustomerSaleInfo>("""
             SELECT c.Id, c.CustomerCode, c.FullName, c.CustomerType, c.IsForeigner, c.SegmentCode, c.Status, c.OwnerUserId, c.OwnerAgencyPartnerId,

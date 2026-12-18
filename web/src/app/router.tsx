@@ -103,6 +103,7 @@ export const router = createBrowserRouter([
           { path: 'transactions/:id', lazy: async () => ({ Component: (await import('../modules/sales/pages/TransactionDetailPage')).TransactionDetailPage }) },
           { path: 'receipts', lazy: async () => ({ Component: (await import('../modules/collection/pages/ReceiptsPage')).ReceiptsPage }) },
           { path: 'receivables', lazy: async () => ({ Component: (await import('../modules/collection/pages/ReceivablesPage')).ReceivablesPage }) },
+          { path: 'reminders', lazy: async () => ({ Component: (await import('../modules/collection/pages/RemindersPage')).RemindersPage }) },
           { path: 'contracts', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractsPage')).ContractsPage }) },
           { path: 'contracts/:id', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractDetailPage')).ContractDetailPage }) },
           { path: 'contract-templates', lazy: async () => ({ Component: (await import('../modules/contract/pages/ContractTemplatesPage')).ContractTemplatesPage }) },

@@ -73,6 +73,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 64: **người dùng tự tắt / bật email thông báo** (trang Bảo mật; email đặt lại mật khẩu luôn gửi – ADR-062) | Xong |
 | 3 | Sprint 65: **mọi POST nghiệp vụ bắt buộc Idempotency-Key** (428 nếu thiếu; web tự gắn khóa – ADR-063) | Xong |
 | 3 | Sprint 66: **SMS brandname (eSMS / SpeedSMS / cổng HTTP) và Zalo OA ZNS** – chỉ cần điền tham số; trang quản trị gửi thử + nhật ký (ADR-064) | Xong |
+| 3 | Sprint 67: **Nhắc hạn thanh toán qua SMS / Zalo** – chọn số ngày, kênh, nội dung; mỗi đợt nhắc một lần, chỉ khách đã đồng ý (ADR-065) | Xong |
 
 ## Cấu trúc mã
 ```
