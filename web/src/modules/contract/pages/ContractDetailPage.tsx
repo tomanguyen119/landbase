@@ -11,6 +11,7 @@ import { contractActions, legalNoteRequired } from '../logic';
 import { ChecksTable, CtrStatus, FileInput, businessToday, inputCls } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 
 /**
  * A sale contract (ADR-020): values from the accepted quotation, versions (file + hashed data snapshot), the latest checks, and the steps the
@@ -122,6 +123,7 @@ export function ContractDetailPage() {
         </ul>
       </Card>
       <CustomFieldsSection entityType="CONTRACT" entityId={c.id} className="mt-4" />
+      <GeneratedDocumentsCard documentType="SALE_CONTRACT" recordId={c.id} className="mt-4" />
       {dialog === 'version' && <VersionDialog c={c} onClose={() => setDialog(null)} />}
       {dialog === 'review' && <ReviewDialog c={c} onClose={() => setDialog(null)} />}
       {dialog === 'record' && <RecordDialog c={c} onClose={() => setDialog(null)} />}

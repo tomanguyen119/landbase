@@ -178,3 +178,14 @@ public interface IAgencySalesFeed
     /// <summary>Every AGENCY-channel transaction (of one partner when given) that ever had an accepted quotation.</summary>
     Task<IReadOnlyList<AgencyDealFacts>> AgencyDealsAsync(long? partnerId, CancellationToken ct = default);
 }
+
+/// <summary>A sales policy / promotion applied on a quotation, as printed on a generated document (ADR-085).</summary>
+public sealed record SalesAppliedPolicy(string PolicyCode, int PolicyVersionNo, string Description, string Effect, decimal Amount, string? BenefitKind,
+    short? InstallmentSeqNo);
+
+/// <summary>Read side of quotations for document generation (ADR-085). No permission check: the caller checks the deal's visibility.</summary>
+public interface ISalesDocumentData
+{
+    /// <summary>Policies with result APPLIED on the quotation, in apply order.</summary>
+    Task<IReadOnlyList<SalesAppliedPolicy>> AppliedPoliciesAsync(long quotationId, CancellationToken ct = default);
+}

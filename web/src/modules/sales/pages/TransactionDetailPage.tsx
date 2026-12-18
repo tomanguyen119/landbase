@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { Slot } from '../../../platform/extensions/slots';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -271,6 +272,9 @@ export function TransactionDetailPage() {
             </ul>
           )}
         </Card>
+      )}
+      {canViewDeposits && deposits.data && deposits.data.items.length > 0 && (
+        <GeneratedDocumentsCard documentType="DEPOSIT_AGREEMENT" recordId={tx.id} className="mt-4" />
       )}
       <Slot name="sales.transaction.detail" props={{ transactionId: tx.id, isActive: tx.isActive, status: tx.status }} />
       <ChangeRequestsCard tx={tx} />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
@@ -95,6 +96,10 @@ export function HandoverItemPage() {
         </Card>
       </div>
       <DefectsCard item={i} />
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <GeneratedDocumentsCard documentType="HANDOVER_NOTICE" recordId={i.id} />
+        <GeneratedDocumentsCard documentType="HANDOVER_MINUTES" recordId={i.id} />
+      </div>
       <Card className="mt-4" title={t('hdo.minutes.title')}>
         {i.minutes.length === 0 ? <p className="text-sm text-ink-muted">{t('hdo.minutes.none')}</p> : (
           <ul className="text-sm">

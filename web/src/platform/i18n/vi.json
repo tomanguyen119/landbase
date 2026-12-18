@@ -407,7 +407,18 @@
     "AGY_COMMISSION_EXPORT_NOT_APPLICABLE": "Chỉ xuất HROnline cho bảng kê của nhân viên.",
     "AGY_COMMISSION_PIT_NOT_COMPUTED": "Chưa tính thuế TNCN khấu trừ – trả lại bảng kê và trình lại.",
     "AGY_COMMISSION_COST_RULE_UNSUPPORTED": "Phương án ghi nhận chi phí hoa hồng chưa được hỗ trợ.",
-    "AGY_COMMISSION_TAX_LOCKED": "Loại người nhận và thuế TNCN của bảng kê đã trình không đổi."
+    "AGY_COMMISSION_TAX_LOCKED": "Loại người nhận và thuế TNCN của bảng kê đã trình không đổi.",
+    "DOCGEN_MACRO_NOT_ALLOWED": "Không nhận tệp có macro (.docm, .dotm). Hãy lưu mẫu dưới dạng .docx.",
+    "DOCGEN_TEMPLATE_NOT_DOCX": "Mẫu tài liệu phải là tệp Word .docx.",
+    "DOCGEN_TEMPLATE_TOO_LARGE": "Tệp mẫu vượt quá dung lượng cho phép (5 MB).",
+    "DOCGEN_TEMPLATE_INVALID": "Mẫu không hợp lệ – xem chi tiết bên dưới.",
+    "DOCGEN_UNKNOWN_FIELDS": "Mẫu có trường không có trong danh mục của loại tài liệu này – xem danh sách bên dưới.",
+    "DOCGEN_SENSITIVE_FIELD": "Mẫu dùng trường tùy chỉnh nhạy cảm, không được đưa vào tài liệu.",
+    "DOCGEN_NO_TEMPLATE": "Chưa có mẫu tài liệu đã duyệt, còn hiệu lực cho hồ sơ này.",
+    "DOCGEN_PII_FORBIDDEN": "Mẫu này in thông tin cá nhân của khách hàng; bạn cần quyền xem thông tin cá nhân khách hàng để tạo tài liệu.",
+    "DOCGEN_SOURCE_MISSING": "Loại tài liệu chưa có nguồn dữ liệu.",
+    "DOC_PII_FORBIDDEN": "Cần quyền xem thông tin cá nhân khách hàng để lưu tài liệu chứa thông tin cá nhân.",
+    "CTR_TEMPLATE_CODE_MISMATCH": "Mã mẫu đã dùng cho loại tài liệu / pháp nhân / dự án khác."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -4375,6 +4386,72 @@
       "INTEREST_SUPPORT": "Hỗ trợ lãi suất",
       "MANAGEMENT_FEE_WAIVER": "Miễn phí quản lý",
       "OTHER": "Ưu đãi khác"
+    }
+  },
+  "docgen": {
+    "type": {
+      "SALE_CONTRACT": "Hợp đồng mua bán",
+      "DEPOSIT_AGREEMENT": "Thỏa thuận đặt cọc",
+      "PAYMENT_NOTICE": "Phiếu báo thanh toán",
+      "HANDOVER_NOTICE": "Thông báo bàn giao",
+      "HANDOVER_MINUTES": "Biên bản bàn giao",
+      "LATE_PENALTY_NOTICE": "Thông báo phạt chậm thanh toán"
+    },
+    "kind": {
+      "Text": "Chữ",
+      "Date": "Ngày (dd/MM/yyyy)",
+      "Money": "Tiền (#,##0)",
+      "Number": "Số",
+      "Percent": "Tỷ lệ %",
+      "Custom": "Trường tùy chỉnh"
+    },
+    "generate": "Tạo tài liệu",
+    "generateShort": "Tạo phiếu",
+    "download": "Tải về",
+    "pageHint": "Mẫu tài liệu (.docx) dùng trường trộn để tạo tài liệu từ hồ sơ; chỉ dùng được sau khi một người khác (không phải người tải lên) duyệt.",
+    "card": {
+      "title": "Tài liệu đã tạo – {{type}}",
+      "hint": "Tạo tệp Word từ mẫu đã duyệt và dữ liệu hiện tại. Tạo lại sẽ thêm phiên bản mới, không ghi đè; không thay đổi trạng thái hồ sơ.",
+      "empty": "Chưa tạo tài liệu nào.",
+      "version": "phiên bản {{version}}",
+      "latest": "mới nhất",
+      "pii": "Có thông tin cá nhân",
+      "template": "Mẫu {{code}} v{{version}}",
+      "dataHash": "Mã băm dữ liệu"
+    },
+    "upload": {
+      "open": "Tải mẫu tài liệu (.docx)",
+      "title": "Tải mẫu tài liệu (.docx)",
+      "type": "Loại tài liệu",
+      "file": "Tệp mẫu Word (.docx, tối đa 5 MB)",
+      "hint": "Gõ trường trộn dạng {{example}}; dòng lặp dạng {{blockOpen}} … {{blockClose}} trong cùng một dòng bảng. Trường không có trong danh mục hoặc trường tùy chỉnh nhạy cảm sẽ bị từ chối. Mẫu chỉ dùng được sau khi được duyệt và không sửa được nữa (sửa = tải phiên bản mới).",
+      "save": "Lưu nháp",
+      "problem": {
+        "none": "Chọn tệp mẫu.",
+        "macro": "Không nhận tệp có macro (.docm, .dotm).",
+        "notDocx": "Chỉ nhận tệp Word .docx.",
+        "tooLarge": "Tệp vượt quá 5 MB."
+      }
+    },
+    "fields": {
+      "open": "Danh mục trường trộn",
+      "title": "Danh mục trường trộn",
+      "search": "Tìm trường…",
+      "hint": "Trường có nhãn \"Có thông tin cá nhân\" chỉ được trộn khi người tạo tài liệu có quyền xem thông tin cá nhân khách hàng. Tiền tự có trường \".words\" đọc bằng chữ (ví dụ: Một tỷ hai trăm triệu đồng)."
+    },
+    "preview": {
+      "open": "Xem thử",
+      "title": "Xem thử mẫu {{code}} v{{version}}",
+      "recordId": "Mã hồ sơ (ID) để lấy dữ liệu",
+      "hint": "Tệp xem thử được tải về máy, không lưu vào kho tài liệu.",
+      "run": "Tạo bản xem thử"
+    },
+    "record": {
+      "SALE_CONTRACT": "ID hợp đồng (trên trang chi tiết hợp đồng).",
+      "DEPOSIT_AGREEMENT": "ID giao dịch đã đặt cọc.",
+      "PAYMENT_NOTICE": "ID đợt thanh toán trong lịch thanh toán.",
+      "HANDOVER": "ID căn bàn giao (trên trang căn bàn giao).",
+      "LATE_PENALTY_NOTICE": "ID thông báo phạt chậm thanh toán."
     }
   }
 }

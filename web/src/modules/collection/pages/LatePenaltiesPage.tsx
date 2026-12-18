@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { GenerateDocumentButton } from '../../../domain-ui/GeneratedDocuments';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useInstallments } from '../api';
@@ -326,6 +327,7 @@ function NoticeRow({ n, open, onToggle, actions, busy, onAct }: {
         <td className="whitespace-nowrap text-right">
           <span className="flex justify-end gap-1">
             {actions.map((a) => <Button key={a} loading={busy} variant={a === 'approve' || a === 'waive-approve' ? 'primary' : undefined} onClick={() => onAct(a)}>{t(`latePenalty.act.${a}`)}</Button>)}
+            {n.status !== 'CANCELLED' && <GenerateDocumentButton documentType="LATE_PENALTY_NOTICE" recordId={n.id} />}
           </span>
         </td>
       </tr>

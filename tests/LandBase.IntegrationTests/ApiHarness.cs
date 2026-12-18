@@ -127,6 +127,17 @@ public sealed class ApiUser(HttpClient http)
         return (res.StatusCode, await res.Content.ReadAsByteArrayAsync(), res);
     }
 
+    /// <summary>Raw POST of a JSON body (file responses): status, bytes and response headers.</summary>
+    public async Task<(HttpStatusCode Status, byte[] Bytes, HttpResponseMessage Response)> PostRaw(string url, object body)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        if (AccessToken is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
+        if (LegalEntityHeader is not null) req.Headers.Add("X-Legal-Entity-Id", LegalEntityHeader);
+        foreach (var (k, v) in Headers) req.Headers.Add(k, v);
+        var res = await http.SendAsync(req);
+        return (res.StatusCode, await res.Content.ReadAsByteArrayAsync(), res);
+    }
+
     public async Task<Result> Send(HttpMethod method, string url, object? body, string? rawJson = null, HttpContent? content = null)
     {
         using var req = new HttpRequestMessage(method, url);

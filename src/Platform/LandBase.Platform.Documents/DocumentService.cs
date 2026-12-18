@@ -41,7 +41,7 @@ public sealed record DownloadFile(Stream Content, string FileName, string Conten
 ///  • downloads only through a signed link valid a few minutes; issuing the link and the download are both audited.
 /// </summary>
 public sealed partial class DocumentService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IFileStorage storage, DownloadTokens tokens,
-    DocumentOptions options, IAuditLog audit, IClock clock, IMalwareScanner? scanner = null) : RepositoryBase(db), IDocumentIntake
+    DocumentOptions options, IAuditLog audit, IClock clock, IMalwareScanner? scanner = null) : RepositoryBase(db), IDocumentIntake, IDocumentContentReader
 {
     public const string EntityName = "doc.Document";
 
@@ -83,22 +83,73 @@ public sealed partial class DocumentService(IDbSession db, ICurrentUser me, IPer
         var title = (r.Title ?? "").Trim();
         if (title.Length is 0 or > 300) throw ValidationException.For("title", "Tiêu đề bắt buộc, tối đa 300 ký tự.");
         if (!DocumentCategories.All.Contains(r.Category ?? "")) throw ValidationException.For("category", "Nhóm tài liệu không hợp lệ.");
+        // ADR-085: a module may store a file holding personal data (a generated contract) – only for a caller who may read PII files.
+        var confidentiality = r.Confidentiality is "INTERNAL" or "PII" ? r.Confidentiality
+            : throw ValidationException.For("confidentiality", "Chỉ nhận INTERNAL hoặc PII.");
+        if (confidentiality == "PII")
+        {
+            try { permissions.Ensure(PlatformPermissions.CustomerPiiView); }   // a holder without recent step-up gets STEP_UP_REQUIRED
+            catch (ForbiddenException)
+            {
+                throw new AccessDeniedException("DOC_PII_FORBIDDEN", "Cần quyền xem thông tin cá nhân khách hàng để lưu tài liệu chứa thông tin cá nhân.");
+            }
+        }
         var ext = Path.GetExtension(FileTypePolicy.SafeFileName(r.FileName ?? ""));
         if (!r.AllowedExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
             throw new PayloadRejectedException("DOC_FILE_TYPE_NOT_ALLOWED", $"Chỉ chấp nhận: {string.Join(", ", r.AllowedExtensions)}.", 415);
+        if (r.ExistingDocumentId is { } existingId)
+        {
+            var existing = await FirstAsync<(long LegalEntityId, string Confidentiality, string Status)>(
+                "SELECT LegalEntityId, Confidentiality, Status FROM doc.Document WHERE Id = @existingId AND IsDeleted = 0;", new { existingId });
+            if (existing == default || existing.LegalEntityId != r.LegalEntityId || existing.Confidentiality != confidentiality || existing.Status != "ACTIVE")
+                throw new NotFoundException("Tài liệu", existingId);
+        }
         var stored = await StoreAsync(new FileUpload(r.FileName ?? "", r.Length, r.Content), ct, intakeTypes: true);
+        var sha = Convert.ToHexString(stored.Sha256).ToLowerInvariant();
         return await Db.InTransactionAsync(async () =>
         {
+            if (r.ExistingDocumentId is { } documentId)
+            {
+                var versionNo = await ScalarAsync<int>("""
+                    UPDATE doc.Document SET CurrentVersionNo = CurrentVersionNo + 1, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                    OUTPUT inserted.CurrentVersionNo
+                    WHERE Id = @documentId AND IsDeleted = 0 AND Status = 'ACTIVE';
+                    """, new { documentId, me.UserId });
+                if (versionNo == 0) throw new NotFoundException("Tài liệu", documentId);
+                await InsertVersionAsync(documentId, versionNo, stored, null);
+                await audit.WriteAsync("UPLOAD_VERSION", EntityName, documentId, after: new { versionNo, stored.FileName, stored.Size, sha256 = sha,
+                    intake = true }, legalEntityId: r.LegalEntityId, ct: ct);
+                return new StoredDocument(documentId, stored.FileName, stored.ContentType, stored.ScanStatus, versionNo, sha);
+            }
             var id = await ScalarAsync<long>("""
                 INSERT doc.Document (TenantId, LegalEntityId, Title, Category, Confidentiality, CurrentVersionNo, CreatedBy)
                 OUTPUT inserted.Id
-                VALUES (@TenantId, @LegalEntityId, @title, @Category, 'INTERNAL', 1, @UserId);
-                """, new { me.TenantId, r.LegalEntityId, title, r.Category, me.UserId });
+                VALUES (@TenantId, @LegalEntityId, @title, @Category, @confidentiality, 1, @UserId);
+                """, new { me.TenantId, r.LegalEntityId, title, r.Category, confidentiality, me.UserId });
             await InsertVersionAsync(id, 1, stored, null);
-            await audit.WriteAsync("UPLOAD", EntityName, id, after: new { title, r.Category, confidentiality = "INTERNAL", versionNo = 1, stored.FileName,
-                stored.Size, sha256 = Convert.ToHexString(stored.Sha256), intake = true }, legalEntityId: r.LegalEntityId, ct: ct);
-            return new StoredDocument(id, stored.FileName, stored.ContentType, stored.ScanStatus);
+            await audit.WriteAsync("UPLOAD", EntityName, id, after: new { title, r.Category, confidentiality, versionNo = 1, stored.FileName,
+                stored.Size, sha256 = sha, intake = true }, legalEntityId: r.LegalEntityId, ct: ct);
+            return new StoredDocument(id, stored.FileName, stored.ContentType, stored.ScanStatus, 1, sha);
         }, ct: ct);
+    }
+
+    /// <summary>Bytes of one version (ADR-085 template files) – RLS limits it to the caller's tenant and legal entities.</summary>
+    public async Task<byte[]> ReadAsync(long documentId, int versionNo, long maxBytes, CancellationToken ct = default)
+    {
+        var row = await FirstAsync<(string StorageKey, long FileSize)>("""
+            SELECT v.StorageKey, v.FileSize FROM doc.DocumentVersion v JOIN doc.Document d ON d.Id = v.DocumentId
+            WHERE d.Id = @documentId AND d.IsDeleted = 0 AND v.VersionNo = @versionNo;
+            """, new { documentId, versionNo });
+        if (row.StorageKey is null) throw new NotFoundException("Tài liệu", documentId);
+        if (row.FileSize > maxBytes) throw new PayloadRejectedException("PAYLOAD_TOO_LARGE", $"Tệp vượt quá {maxBytes / (1024 * 1024)} MB.", 413);
+        try
+        {
+            await using var content = await storage.OpenReadAsync(row.StorageKey, ct);
+            using var ms = new MemoryStream();
+            await content.CopyToAsync(ms, ct);
+            return ms.ToArray();
+        }
+        catch (FileNotFoundException) { throw new UpstreamException("DOC_CONTENT_MISSING", "Không đọc được nội dung tệp. Vui lòng báo quản trị."); }
     }
 
     public async Task<DocumentDto> AddVersionAsync(long documentId, FileUpload file, string? changeNote, CancellationToken ct = default)
@@ -335,6 +386,8 @@ public static class DocumentServiceCollectionExtensions
         if (!string.IsNullOrWhiteSpace(options.ClamAvHost)) services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddScoped<DocumentService>();
         services.AddScoped<IDocumentIntake>(sp => sp.GetRequiredService<DocumentService>());
+        services.AddScoped<IDocumentContentReader>(sp => sp.GetRequiredService<DocumentService>());
+        services.AddSingleton<IDocxTemplateEngine, DocxTemplateEngine>();
         services.AddScoped<IDocumentDirectory, DocumentDirectory>();
         services.AddSingleton<DocumentDownloads>();
         services.AddSingleton<PublicDocumentShares>();
