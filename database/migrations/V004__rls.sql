@@ -331,6 +331,17 @@ CREATE SECURITY POLICY sec.[rls_mkt]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [mkt].[CampaignCost] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_cs' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_cs];
+GO
+CREATE SECURITY POLICY sec.[rls_cs]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [cs].[Ticket],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [cs].[Ticket] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [cs].[Ticket] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [cs].[TicketActivity],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [cs].[TicketActivity] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [cs].[TicketActivity] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
 GO
 CREATE SECURITY POLICY sec.[rls_hdo]

@@ -6,6 +6,7 @@ using LandBase.Modules.Collection;
 using LandBase.Modules.Contract;
 using LandBase.Modules.Agency;
 using LandBase.Modules.Marketing;
+using LandBase.Modules.CustomerService;
 using LandBase.Modules.Handover;
 using LandBase.Modules.Reporting;
 using LandBase.Modules.Sales;
@@ -36,6 +37,7 @@ internal static class LandBaseModules
         HandoverModule.Register(registry);
         AgencyModule.Register(registry);
         MarketingModule.Register(registry);
+        CustomerServiceModule.Register(registry);
         ReportingModule.Register(registry);
         return registry;
     }

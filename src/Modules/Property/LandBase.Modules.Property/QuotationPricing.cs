@@ -148,6 +148,12 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             EXEC prop.usp_AdjustOpenDefectCount @PropertyId = @propertyId, @Delta = @delta, @UserId = @u;
             """, new { propertyId, delta });
 
+    public Task<int> AdjustOpenComplaintsAsync(long propertyId, int delta, CancellationToken ct = default) =>
+        ScalarAsync<int>("""
+            DECLARE @u bigint = TRY_CAST(SESSION_CONTEXT(N'UserId') AS bigint);
+            EXEC prop.usp_AdjustOpenComplaintCount @PropertyId = @propertyId, @Delta = @delta, @UserId = @u;
+            """, new { propertyId, delta });
+
     public Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default) =>
         FirstAsync<PropertyStatusSnapshot>("""
             SELECT Id, LegalEntityId, ProjectId, SubdivisionId, PropertyCode, SalesStatus, ConstructionStatus, HandoverStatus, OccupancyStatus, WarrantyStatus,

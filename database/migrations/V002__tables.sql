@@ -2324,6 +2324,75 @@ CREATE TABLE [mkt].[CampaignCost] (
     CONSTRAINT [CK_mkt_CampaignCost_2] CHECK (Status <> 'VOIDED' OR (VoidedBy IS NOT NULL AND VoidedAt IS NOT NULL AND VoidReason IS NOT NULL))
 );
 GO
+IF OBJECT_ID(N'cs.Ticket', N'U') IS NULL
+CREATE TABLE [cs].[Ticket] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_cs_Ticket] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [TicketNo] nvarchar(50) NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [ProjectId] bigint NULL,
+    [PropertyId] bigint NULL,
+    [Category] nvarchar(30) NOT NULL,
+    [Priority] nvarchar(30) NOT NULL CONSTRAINT [DF_cs_Ticket_Priority] DEFAULT ('NORMAL'),
+    [Channel] nvarchar(30) NOT NULL,
+    [Subject] nvarchar(255) NOT NULL,
+    [Description] nvarchar(4000) NOT NULL,
+    [AssignedUserId] bigint NULL,
+    [AssignedAt] datetime2(3) NULL,
+    [FirstResponseDueAt] datetime2(3) NULL,
+    [FirstRespondedAt] datetime2(3) NULL,
+    [ResolutionDueAt] datetime2(3) NULL,
+    [ResolvedAt] datetime2(3) NULL,
+    [ResolvedBy] bigint NULL,
+    [Resolution] nvarchar(2000) NULL,
+    [ConfirmationChannel] nvarchar(30) NULL,
+    [ClosedAt] datetime2(3) NULL,
+    [ClosedBy] bigint NULL,
+    [CustomerRating] smallint NULL,
+    [CustomerFeedback] nvarchar(2000) NULL,
+    [ReopenCount] smallint NOT NULL CONSTRAINT [DF_cs_Ticket_ReopenCount] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_cs_Ticket_Status] DEFAULT ('NEW'),
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_cs_Ticket_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_cs_Ticket_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_cs_Ticket_Category] CHECK ([Category] IN (N'INQUIRY', N'PAYMENT', N'CONTRACT', N'DOCUMENT', N'HANDOVER', N'WARRANTY', N'COMPLAINT', N'MAINTENANCE', N'OTHER')),
+    CONSTRAINT [CK_cs_Ticket_Priority] CHECK ([Priority] IN (N'LOW', N'NORMAL', N'HIGH', N'URGENT')),
+    CONSTRAINT [CK_cs_Ticket_Channel] CHECK ([Channel] IN (N'HOTLINE', N'EMAIL', N'ZALO', N'WALK_IN', N'PORTAL', N'STAFF', N'OTHER')),
+    CONSTRAINT [CK_cs_Ticket_ConfirmationChannel] CHECK ([ConfirmationChannel] IN (N'HOTLINE', N'EMAIL', N'ZALO', N'WALK_IN', N'PORTAL', N'STAFF', N'OTHER')),
+    CONSTRAINT [CK_cs_Ticket_Status] CHECK ([Status] IN (N'NEW', N'ASSIGNED', N'IN_PROGRESS', N'WAITING_CUSTOMER', N'RESOLVED', N'CLOSED', N'CANCELLED')),
+    CONSTRAINT [CK_cs_Ticket_1] CHECK (CustomerRating IS NULL OR CustomerRating BETWEEN 1 AND 5),
+    CONSTRAINT [CK_cs_Ticket_2] CHECK (ReopenCount >= 0),
+    CONSTRAINT [CK_cs_Ticket_3] CHECK (Status NOT IN ('ASSIGNED','IN_PROGRESS','WAITING_CUSTOMER') OR AssignedUserId IS NOT NULL),
+    CONSTRAINT [CK_cs_Ticket_4] CHECK (Status NOT IN ('RESOLVED','CLOSED') OR (ResolvedAt IS NOT NULL AND Resolution IS NOT NULL)),
+    CONSTRAINT [CK_cs_Ticket_5] CHECK (Status <> 'CLOSED' OR (ClosedAt IS NOT NULL AND ConfirmationChannel IS NOT NULL)),
+    CONSTRAINT [CK_cs_Ticket_6] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL),
+    CONSTRAINT [CK_cs_Ticket_7] CHECK (PropertyId IS NULL OR ProjectId IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'cs.TicketActivity', N'U') IS NULL
+CREATE TABLE [cs].[TicketActivity] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_cs_TicketActivity] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [TicketId] bigint NOT NULL,
+    [ActionType] nvarchar(30) NOT NULL,
+    [FromStatus] nvarchar(50) NULL,
+    [ToStatus] nvarchar(50) NULL,
+    [IsInternal] bit NOT NULL CONSTRAINT [DF_cs_TicketActivity_IsInternal] DEFAULT (1),
+    [Content] nvarchar(4000) NULL,
+    [AssignedUserId] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_cs_TicketActivity_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_cs_TicketActivity_ActionType] CHECK ([ActionType] IN (N'CREATE', N'COMMENT', N'ASSIGN', N'START', N'WAIT_CUSTOMER', N'RESOLVE', N'REOPEN', N'CLOSE', N'CANCEL'))
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,

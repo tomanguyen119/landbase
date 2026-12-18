@@ -64,7 +64,8 @@
     "handoverPlans": "Kế hoạch bàn giao",
     "agencyGroup": "Phân phối & marketing",
     "agency": "Đại lý & HĐ phân phối",
-    "campaigns": "Chiến dịch marketing"
+    "campaigns": "Chiến dịch marketing",
+    "tickets": "Yêu cầu & khiếu nại (CSKH)"
   },
   "project": {
     "list": "Dự án",
@@ -1641,6 +1642,110 @@
       "WALK_IN": "Khách vãng lai",
       "HOTLINE": "Hotline",
       "IMPORT": "Nhập file",
+      "OTHER": "Khác"
+    }
+  },
+  "cs": {
+    "title": "Yêu cầu & khiếu nại khách hàng",
+    "create": "Ghi nhận yêu cầu",
+    "hint": "Hạn phản hồi / xử lý tính theo quy tắc SLA khi tạo và không đổi. Ticket chỉ đóng khi khách xác nhận.",
+    "search": "Tìm số ticket, tiêu đề",
+    "statusLabel": "Trạng thái",
+    "allStatuses": "Mọi trạng thái",
+    "category": "Loại",
+    "allCategories": "Mọi loại",
+    "overdueOnly": "Chỉ quá hạn",
+    "empty": "Chưa có ticket.",
+    "no": "Số",
+    "subject": "Tiêu đề",
+    "customer": "Khách hàng",
+    "priority": "Ưu tiên",
+    "channel": "Kênh",
+    "resolutionDue": "Hạn xử lý",
+    "responseDue": "Hạn phản hồi",
+    "respondedAt": "Đã phản hồi lúc",
+    "overdue": "Quá hạn",
+    "responseOverdue": "Quá hạn phản hồi",
+    "resolutionOverdueLabel": "Quá hạn xử lý",
+    "customerSearch": "Tìm khách (tên, mã – tối thiểu 2 ký tự)",
+    "pickCustomer": "— Chọn khách hàng —",
+    "propertyId": "Mã ID sản phẩm (nếu liên quan căn)",
+    "description": "Nội dung",
+    "info": "Thông tin",
+    "property": "Sản phẩm",
+    "assignee": "Người xử lý",
+    "resolution": "Kết quả giải quyết",
+    "reopenCount": "Số lần mở lại",
+    "rating": "Khách đánh giá",
+    "reason": "Lý do",
+    "assignMe": "Nhận xử lý",
+    "closeTitle": "Đóng ticket (khách đã xác nhận)",
+    "closeHint": "Chỉ đóng khi khách đã xác nhận kết quả; ghi kênh khách xác nhận. Hệ thống không tự đóng.",
+    "confirmationChannel": "Kênh khách xác nhận",
+    "feedback": "Ý kiến khách",
+    "close": "Đóng ticket",
+    "activity": "Nhật ký xử lý",
+    "internal": "Nội bộ",
+    "toCustomer": "Gửi khách",
+    "comment": "Trao đổi",
+    "addComment": "Thêm",
+    "act": {
+      "start": "Bắt đầu xử lý",
+      "wait-customer": "Chờ khách",
+      "resolve": "Đã giải quyết",
+      "reopen": "Mở lại",
+      "cancel": "Hủy"
+    },
+    "ask": {
+      "wait-customer": "Đã hỏi / hẹn khách điều gì?",
+      "resolve": "Kết quả giải quyết gửi khách:",
+      "reopen": "Lý do mở lại (tối thiểu 5 ký tự):",
+      "cancel": "Lý do hủy (tối thiểu 5 ký tự):"
+    },
+    "action": {
+      "CREATE": "Tạo",
+      "COMMENT": "Trao đổi",
+      "ASSIGN": "Phân công",
+      "START": "Bắt đầu",
+      "WAIT_CUSTOMER": "Chờ khách",
+      "RESOLVE": "Giải quyết",
+      "REOPEN": "Mở lại",
+      "CLOSE": "Đóng",
+      "CANCEL": "Hủy"
+    },
+    "status": {
+      "NEW": "Mới",
+      "ASSIGNED": "Đã phân công",
+      "IN_PROGRESS": "Đang xử lý",
+      "WAITING_CUSTOMER": "Chờ khách",
+      "RESOLVED": "Đã giải quyết",
+      "CLOSED": "Đã đóng",
+      "CANCELLED": "Đã hủy"
+    },
+    "categoryValue": {
+      "INQUIRY": "Hỏi thông tin",
+      "PAYMENT": "Thanh toán",
+      "CONTRACT": "Hợp đồng",
+      "DOCUMENT": "Hồ sơ, giấy tờ",
+      "HANDOVER": "Bàn giao",
+      "WARRANTY": "Bảo hành",
+      "COMPLAINT": "Khiếu nại",
+      "MAINTENANCE": "Bảo trì",
+      "OTHER": "Khác"
+    },
+    "priorityValue": {
+      "LOW": "Thấp",
+      "NORMAL": "Bình thường",
+      "HIGH": "Cao",
+      "URGENT": "Khẩn"
+    },
+    "channelValue": {
+      "HOTLINE": "Hotline",
+      "EMAIL": "Email",
+      "ZALO": "Zalo",
+      "WALK_IN": "Tại quầy",
+      "PORTAL": "Cổng khách hàng",
+      "STAFF": "Nhân viên ghi nhận",
       "OTHER": "Khác"
     }
   }

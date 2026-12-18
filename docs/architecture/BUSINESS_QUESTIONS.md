@@ -117,6 +117,9 @@
 | BQ-129 | Ngân sách chiến dịch marketing có cần duyệt (ai, ngưỡng nào) trước khi chạy; vượt ngân sách thì chặn hay cảnh báo? | Ngân sách chỉ theo dõi; không chặn, không duyệt trong hệ thống | Giám đốc KD/MKT, CFO | Trung bình |
 | BQ-130 | Chi phí marketing ghi ở M07 có là nguồn hạch toán (chi phí bán hàng, phân bổ theo dự án, chi phí hoa hồng/môi giới) hay kế toán ghi riêng từ hóa đơn? | Số quản trị, không tạo bút toán; kế toán hạch toán từ hóa đơn ở M17 | KTT | Cao |
 | BQ-131 | Lead đã gắn chiến dịch có được đổi chiến dịch (sửa nguồn sai) không, ai được đổi; quy tắc attribution khi khách đến từ nhiều kênh (first/last touch)? | Không đổi sau khi tạo; first-touch theo lead | Giám đốc MKT | Trung bình |
+| BQ-132 | Thời hạn SLA phản hồi / xử lý ticket CSKH theo mức ưu tiên (và theo loại: khiếu nại, bảo hành) là bao nhiêu; tính giờ hành chính hay giờ lịch? | Cấu hình quy tắc CS_TICKET_SLA theo ưu tiên, giờ lịch; chưa cấu hình thì không có hạn | Trưởng CSKH | Cao |
+| BQ-133 | Ticket đã giải quyết mà khách không phản hồi sau bao lâu thì được đóng; ai được đóng khi chưa có xác nhận của khách? | Không tự đóng; chỉ đóng khi có xác nhận (ghi kênh xác nhận) | Trưởng CSKH, Pháp chế | Trung bình |
+| BQ-134 | Khiếu nại có yếu tố pháp lý (tranh chấp HĐ, khiếu nại tới cơ quan nhà nước): quy trình chuyển pháp chế, thời hạn trả lời theo Luật Khiếu nại / Luật BVQLNTD? | Ghi nhận như ticket COMPLAINT, chuyển pháp chế thủ công | Pháp chế | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

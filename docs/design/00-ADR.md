@@ -576,3 +576,22 @@ dịch (CPL/CPA). Khảo sát CSDL: chưa có bảng chiến dịch/chi phí mar
 bảng điều hành.
 **Hệ quả.** Lead cũ không đổi (CampaignId null). Thêm FK/chỉ mục trên `crm.Lead.CampaignId`; LeadService chuyển sang `SCOPE_IDENTITY()` vì bảng có
 trigger INSERT. Đảo ngược được: schema mới, thay đổi CRM chỉ thêm trường tùy chọn.
+
+## ADR-027 – M13 CSKH lát 1: ticket yêu cầu / khiếu nại, SLA theo quy tắc, chỉ đóng khi khách xác nhận (Phase 3 sprint 20)
+**Bối cảnh.** Tài liệu 10 §7.4 giữ cho `cs` phần ticket và kênh khách hàng (kỹ thuật bàn giao/bảo hành ở `hdo`). Bộ đếm `prop.Property.OpenComplaintCount`
+đã có từ lát bảng hàng nhưng chưa có nguồn. Khảo sát CSDL: chưa có bảng ticket/CSKH nào → tạo schema `cs` mới, không trùng.
+**Quyết định.**
+- `cs.Ticket` (biz): khách phải thuộc pháp nhân (qua `ICustomerDirectory`, BQ-37); dự án/căn tùy chọn (căn suy ra dự án, áp phạm vi dự án).
+  Loại, ưu tiên, kênh, nội dung khách hàng và **hạn SLA cố định khi tạo** (DENY UPDATE cột) – hạn lấy từ quy tắc `CS_TICKET_SLA` đã duyệt theo
+  ưu tiên; chưa cấu hình thì không có hạn, không chặn (BQ-132). Lần áp quy tắc được ghi `BusinessRuleEvaluation`.
+- Luồng NEW → ASSIGNED → IN_PROGRESS ⇄ WAITING_CUSTOMER → RESOLVED → CLOSED; RESOLVED → IN_PROGRESS (mở lại, đếm `ReopenCount`); NEW / ASSIGNED →
+  CANCELLED có lý do (trigger 51140). **Phản hồi lần đầu** = lần đầu trả lời khách (trao đổi không nội bộ, chờ khách, giải quyết), không phải lúc
+  bắt đầu xử lý. **Đóng chỉ khi khách xác nhận**: người đóng ghi kênh xác nhận (+ đánh giá 1–5 tùy chọn); hệ thống không tự đóng (BQ-133).
+- `cs.TicketActivity` (line, chỉ thêm): mọi trao đổi (nội bộ / gửi khách) và mỗi lần chuyển trạng thái.
+- Khiếu nại (`COMPLAINT`) về một căn: +1 `OpenComplaintCount` khi tạo, −1 khi đóng hoặc hủy (thủ tục `prop.usp_AdjustOpenComplaintCount` qua
+  `IPropertyCounters`, không âm) – đã giải quyết nhưng chưa xác nhận vẫn tính là đang mở.
+- Quyền `cs.ticket.view` / `cs.ticket.create` / `cs.ticket.manage`; quy tắc đặt nhóm `CRM` (danh mục nhóm quy tắc hiện có). Web: danh sách
+  (lọc trạng thái, loại, quá hạn) + chi tiết ticket (nhận xử lý, các bước, trao đổi, đóng với xác nhận).
+**Chưa làm.** Cổng khách hàng tạo/ theo dõi ticket (`cs.portal.*`), ticket WARRANTY sinh `hdo.WarrantyRequest` (chờ chính sách bảo hành, BQ-55),
+thông báo cho khách, giờ hành chính trong SLA, quy trình khiếu nại pháp lý (BQ-134), AI phân loại / gợi ý trả lời (chỉ SUGGEST).
+**Hệ quả.** Không đổi hành vi module khác ngoài bộ đếm khiếu nại của căn. Đảo ngược được: schema mới + một thủ tục.

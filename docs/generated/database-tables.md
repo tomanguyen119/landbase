@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 105 bảng · 556 khóa ngoại · 383 unique/index · 477 CHECK · 98 bảng có RLS
+**Tổng quan:** 107 bảng · 571 khóa ngoại · 394 unique/index · 490 CHECK · 100 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2377,6 +2377,72 @@ Chi phí chiến dịch đã phát sinh (theo hóa đơn / xác nhận NCC); ghi
 | RowVersion | rowversion |  |  |  |
 
 **Check:** `Amount > 0`; `Status <> 'VOIDED' OR (VoidedBy IS NOT NULL AND VoidedAt IS NOT NULL AND VoidReason IS NOT NULL)`
+
+## `cs` – Chăm sóc khách hàng (lát cắt 1): ticket yêu cầu / khiếu nại của khách, phân công, SLA phản hồi và xử lý theo quy tắc, khách xác nhận mới đóng (ADR-027) (đợt E7)
+
+### `cs.Ticket` <sub>biz</sub>
+Yêu cầu / khiếu nại của khách hàng. Chỉ đóng khi khách xác nhận (người ghi nhận ghi kênh xác nhận); không tự đóng. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| TicketNo | nvarchar(50) |  |  |  |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| PropertyId | bigint | ✓ |  | → `prop.Property` |
+| Category | nvarchar(30) |  |  | INQUIRY · PAYMENT · CONTRACT · DOCUMENT · HANDOVER · WARRANTY · COMPLAINT · MAINTENANCE · OTHER |
+| Priority | nvarchar(30) |  | 'NORMAL' | LOW · NORMAL · HIGH · URGENT |
+| Channel | nvarchar(30) |  |  | HOTLINE · EMAIL · ZALO · WALK_IN · PORTAL · STAFF · OTHER |
+| Subject | nvarchar(255) |  |  |  |
+| Description | nvarchar(4000) |  |  |  |
+| AssignedUserId | bigint | ✓ |  | → `core.AppUser` |
+| AssignedAt | datetime2(3) | ✓ |  |  |
+| FirstResponseDueAt | datetime2(3) | ✓ |  |  |
+| FirstRespondedAt | datetime2(3) | ✓ |  |  |
+| ResolutionDueAt | datetime2(3) | ✓ |  |  |
+| ResolvedAt | datetime2(3) | ✓ |  |  |
+| ResolvedBy | bigint | ✓ |  | → `core.AppUser` |
+| Resolution | nvarchar(2000) | ✓ |  |  |
+| ConfirmationChannel | nvarchar(30) | ✓ |  | HOTLINE · EMAIL · ZALO · WALK_IN · PORTAL · STAFF · OTHER |
+| ClosedAt | datetime2(3) | ✓ |  |  |
+| ClosedBy | bigint | ✓ |  | → `core.AppUser` |
+| CustomerRating | smallint | ✓ |  |  |
+| CustomerFeedback | nvarchar(2000) | ✓ |  |  |
+| ReopenCount | smallint |  | 0 |  |
+| Status | nvarchar(30) |  | 'NEW' | NEW · ASSIGNED · IN_PROGRESS · WAITING_CUSTOMER · RESOLVED · CLOSED · CANCELLED |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, TicketNo)
+
+**Check:** `CustomerRating IS NULL OR CustomerRating BETWEEN 1 AND 5`; `ReopenCount >= 0`; `Status NOT IN ('ASSIGNED','IN_PROGRESS','WAITING_CUSTOMER') OR AssignedUserId IS NOT NULL`; `Status NOT IN ('RESOLVED','CLOSED') OR (ResolvedAt IS NOT NULL AND Resolution IS NOT NULL)`; `Status <> 'CLOSED' OR (ClosedAt IS NOT NULL AND ConfirmationChannel IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`; `PropertyId IS NULL OR ProjectId IS NOT NULL`
+
+### `cs.TicketActivity` <sub>line</sub>
+Nhật ký xử lý ticket: trao đổi (nội bộ / gửi khách) và mỗi lần chuyển trạng thái. Chỉ thêm, không sửa. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| TicketId | bigint |  |  | → `cs.Ticket` |
+| ActionType | nvarchar(30) |  |  | CREATE · COMMENT · ASSIGN · START · WAIT_CUSTOMER · RESOLVE · REOPEN · CLOSE · CANCEL |
+| FromStatus | nvarchar(50) | ✓ |  |  |
+| ToStatus | nvarchar(50) | ✓ |  |  |
+| IsInternal | bit |  | 1 |  |
+| Content | nvarchar(4000) | ✓ |  |  |
+| AssignedUserId | bigint | ✓ |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

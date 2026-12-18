@@ -824,6 +824,34 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_CampaignCost_1' A
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_CampaignCost_DocumentId' AND object_id = OBJECT_ID(N'mkt.CampaignCost')) CREATE NONCLUSTERED INDEX [IX_mkt_CampaignCost_DocumentId] ON [mkt].[CampaignCost] ([DocumentId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_mkt_CampaignCost_VoidedBy' AND object_id = OBJECT_ID(N'mkt.CampaignCost')) CREATE NONCLUSTERED INDEX [IX_mkt_CampaignCost_VoidedBy] ON [mkt].[CampaignCost] ([VoidedBy]);
 GO
+IF OBJECT_ID(N'cs.FK_cs_Ticket_TenantId', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_LegalEntityId', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_CustomerId', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [crm].[Customer]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_ProjectId', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_PropertyId', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_PropertyId] FOREIGN KEY ([PropertyId]) REFERENCES [prop].[Property]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_AssignedUserId', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_AssignedUserId] FOREIGN KEY ([AssignedUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_ResolvedBy', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_ResolvedBy] FOREIGN KEY ([ResolvedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_ClosedBy', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_ClosedBy] FOREIGN KEY ([ClosedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_CreatedBy', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_Ticket_UpdatedBy', N'F') IS NULL ALTER TABLE [cs].[Ticket] ADD CONSTRAINT [FK_cs_Ticket_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_cs_Ticket_1' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE UNIQUE NONCLUSTERED INDEX [UX_cs_Ticket_1] ON [cs].[Ticket] ([TenantId], [TicketNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_1' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_1] ON [cs].[Ticket] ([TenantId], [LegalEntityId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_2' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_2] ON [cs].[Ticket] ([CustomerId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_3' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_3] ON [cs].[Ticket] ([PropertyId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_4' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_4] ON [cs].[Ticket] ([AssignedUserId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_LegalEntityId' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_LegalEntityId] ON [cs].[Ticket] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_ProjectId' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_ProjectId] ON [cs].[Ticket] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_ResolvedBy' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_ResolvedBy] ON [cs].[Ticket] ([ResolvedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_Ticket_ClosedBy' AND object_id = OBJECT_ID(N'cs.Ticket')) CREATE NONCLUSTERED INDEX [IX_cs_Ticket_ClosedBy] ON [cs].[Ticket] ([ClosedBy]);
+GO
+IF OBJECT_ID(N'cs.FK_cs_TicketActivity_TenantId', N'F') IS NULL ALTER TABLE [cs].[TicketActivity] ADD CONSTRAINT [FK_cs_TicketActivity_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_TicketActivity_TicketId', N'F') IS NULL ALTER TABLE [cs].[TicketActivity] ADD CONSTRAINT [FK_cs_TicketActivity_TicketId] FOREIGN KEY ([TicketId]) REFERENCES [cs].[Ticket]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_TicketActivity_AssignedUserId', N'F') IS NULL ALTER TABLE [cs].[TicketActivity] ADD CONSTRAINT [FK_cs_TicketActivity_AssignedUserId] FOREIGN KEY ([AssignedUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_TicketActivity_CreatedBy', N'F') IS NULL ALTER TABLE [cs].[TicketActivity] ADD CONSTRAINT [FK_cs_TicketActivity_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'cs.FK_cs_TicketActivity_UpdatedBy', N'F') IS NULL ALTER TABLE [cs].[TicketActivity] ADD CONSTRAINT [FK_cs_TicketActivity_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_TicketActivity_1' AND object_id = OBJECT_ID(N'cs.TicketActivity')) CREATE NONCLUSTERED INDEX [IX_cs_TicketActivity_1] ON [cs].[TicketActivity] ([TicketId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_cs_TicketActivity_AssignedUserId' AND object_id = OBJECT_ID(N'cs.TicketActivity')) CREATE NONCLUSTERED INDEX [IX_cs_TicketActivity_AssignedUserId] ON [cs].[TicketActivity] ([AssignedUserId]);
+GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);

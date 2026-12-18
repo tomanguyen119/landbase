@@ -128,6 +128,9 @@ public interface IPropertySalesDirectory
 public interface IPropertyCounters
 {
     Task<int> AdjustOpenDefectsAsync(long propertyId, int delta, CancellationToken ct = default);
+
+    /// <summary>Open customer complaints about the unit (M13, ADR-027; prop.usp_AdjustOpenComplaintCount).</summary>
+    Task<int> AdjustOpenComplaintsAsync(long propertyId, int delta, CancellationToken ct = default);
 }
 
 public sealed record PropertyStatusSnapshot(long Id, long LegalEntityId, long ProjectId, long SubdivisionId, string PropertyCode, string SalesStatus,
