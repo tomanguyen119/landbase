@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 565 CHECK · 122 bảng có RLS
+**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 566 CHECK · 122 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2691,6 +2691,7 @@ Dòng hàng hóa / dịch vụ đề nghị mua với đơn giá dự toán; ch�
 | RequestId | bigint |  |  | → `pur.PurchaseRequest` |
 | OrderDate | date |  |  |  |
 | ExpectedDate | date | ✓ |  |  |
+| PaymentTermDays | smallint | ✓ |  |  |
 | SubTotal | decimal(19,4) |  | 0 |  |
 | VatAmount | decimal(19,4) |  | 0 |  |
 | TotalAmount | decimal(19,4) |  | 0 |  |
@@ -2708,7 +2709,7 @@ Dòng hàng hóa / dịch vụ đề nghị mua với đơn giá dự toán; ch�
 
 **Unique:** (TenantId, OrderNo)
 
-**Check:** `SubTotal >= 0`; `VatAmount >= 0`; `TotalAmount = SubTotal + VatAmount`; `Status IN ('DRAFT','CANCELLED') OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+**Check:** `SubTotal >= 0`; `VatAmount >= 0`; `TotalAmount = SubTotal + VatAmount`; `PaymentTermDays IS NULL OR PaymentTermDays BETWEEN 0 AND 365`; `Status IN ('DRAFT','CANCELLED') OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
 
 ### `pur.PurchaseOrderLine` <sub>line</sub>
 Dòng đơn mua: số lượng, đơn giá (trước thuế); số đã nhận chỉ tăng qua phiếu nhận hàng. RLS: tenant.

@@ -2617,6 +2617,7 @@ CREATE TABLE [pur].[PurchaseOrder] (
     [RequestId] bigint NOT NULL,
     [OrderDate] date NOT NULL,
     [ExpectedDate] date NULL,
+    [PaymentTermDays] smallint NULL,
     [SubTotal] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_SubTotal] DEFAULT (0),
     [VatAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_VatAmount] DEFAULT (0),
     [TotalAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PurchaseOrder_TotalAmount] DEFAULT (0),
@@ -2635,8 +2636,9 @@ CREATE TABLE [pur].[PurchaseOrder] (
     CONSTRAINT [CK_pur_PurchaseOrder_1] CHECK (SubTotal >= 0),
     CONSTRAINT [CK_pur_PurchaseOrder_2] CHECK (VatAmount >= 0),
     CONSTRAINT [CK_pur_PurchaseOrder_3] CHECK (TotalAmount = SubTotal + VatAmount),
-    CONSTRAINT [CK_pur_PurchaseOrder_4] CHECK (Status IN ('DRAFT','CANCELLED') OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)),
-    CONSTRAINT [CK_pur_PurchaseOrder_5] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+    CONSTRAINT [CK_pur_PurchaseOrder_4] CHECK (PaymentTermDays IS NULL OR PaymentTermDays BETWEEN 0 AND 365),
+    CONSTRAINT [CK_pur_PurchaseOrder_5] CHECK (Status IN ('DRAFT','CANCELLED') OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)),
+    CONSTRAINT [CK_pur_PurchaseOrder_6] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'pur.PurchaseOrderLine', N'U') IS NULL

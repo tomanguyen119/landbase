@@ -960,3 +960,11 @@ cơ chế bắt đổi mật khẩu); có hiệu lực ngay request kế tiếp.
 trả thêm `required`. Web: nhận lỗi đó ⇒ chuyển tới trang Bảo mật của đúng cổng (không lặp); trang Vai trò có ô "Bắt buộc 2FA".
 
 **Hệ quả.** Thêm một truy vấn nhỏ mỗi request với người chưa bật 2FA. Quản trị viên đặt lại 2FA ⇒ người dùng bị yêu cầu bật lại ngay. Đảo ngược được (bỏ cột).
+
+## ADR-059 – Số ngày thanh toán nhà cung cấp trên đơn mua (Phase 3 sprint 61, đề xuất cho BQ-159)
+
+**Quyết định.** Cột tùy chọn `pur.PurchaseOrder.PaymentTermDays` (0–365; trống = chưa thỏa thuận / trả khi giao). Người lập đơn nhập theo hợp đồng
+với nhà cung cấp – hệ thống không tự đặt giá trị mặc định. View `rpt.vw_PurchaseCommitment` (V129) đặt ngày chi = ngày giao dự kiến (hoặc ngày đơn)
++ số ngày thanh toán; số tiền vẫn là phần chưa giao, chưa VAT. Web: ô "Thanh toán sau (ngày)" khi lập đơn, hiển thị trên đơn.
+
+**Hệ quả.** Tạm ứng theo %, giữ lại bảo hành, nhiều đợt trả cho một đơn chưa mô hình hóa (BQ-159 phần còn lại). Đảo ngược được.

@@ -40,7 +40,8 @@ export function OrderDetailPage() {
       }>
         <span className="flex flex-wrap items-center gap-2 text-sm"><PurStatus status={o.status} t={t} />{formatDate(o.orderDate)} ·
           <Link className="text-primary underline" to={`/app/pur/requests/${o.requestId}`}>{o.requestNo}</Link>
-          · {t('pur.subTotal')} {formatVnd(o.subTotal)} · {t('pur.vat')} {formatVnd(o.vatAmount)} · <b>{formatVnd(o.totalAmount)}</b></span>
+          · {t('pur.subTotal')} {formatVnd(o.subTotal)} · {t('pur.vat')} {formatVnd(o.vatAmount)} · <b>{formatVnd(o.totalAmount)}</b>
+          {o.paymentTermDays != null && <> · {t('pur.paymentTermShow', { n: o.paymentTermDays })}</>}</span>
       </PageHeader>
       {[act, receive].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       {o.status === 'DRAFT' && <p className="mb-3 text-xs text-ink-muted">{t('pur.issueHint')}</p>}

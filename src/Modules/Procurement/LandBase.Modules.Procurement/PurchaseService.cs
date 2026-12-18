@@ -11,8 +11,9 @@ namespace LandBase.Modules.Procurement;
 public sealed record ItemRequest(string? Description, string? Unit, decimal? Quantity, decimal? UnitPrice, string? CostCode = null);
 public sealed record PurchaseRequestInput(long? ProjectId, string? Title, string? Purpose, DateOnly? NeededBy, IReadOnlyList<ItemRequest>? Lines, string? RowVersion = null);
 public sealed record PurchaseActionRequest(string? RowVersion, string? Reason = null);
+/// <param name="PaymentTermDays">Days after delivery the supplier is paid (BQ-159 proposal, ADR-059); null = not agreed / pay on delivery.</param>
 public sealed record OrderInput(long? RequestId, long? SupplierId, DateOnly? OrderDate, DateOnly? ExpectedDate, decimal? VatAmount, string? Terms,
-    IReadOnlyList<ItemRequest>? Lines, string? RowVersion = null);
+    IReadOnlyList<ItemRequest>? Lines, string? RowVersion = null, short? PaymentTermDays = null);
 public sealed record ReceiptLineInput(long? OrderLineId, decimal? Quantity);
 public sealed record ReceiptInput(DateOnly? ReceivedDate, string? Note, long? DocumentId, IReadOnlyList<ReceiptLineInput>? Lines);
 
@@ -26,7 +27,8 @@ public sealed record ReceiptDto(long Id, string ReceiptNo, DateOnly ReceivedDate
 public sealed record ReceiptLineDto(long OrderLineId, decimal Quantity);
 public sealed record OrderDto(long Id, long LegalEntityId, string OrderNo, long SupplierId, string SupplierName, long ProjectId, long RequestId, string RequestNo,
     DateOnly OrderDate, DateOnly? ExpectedDate, decimal SubTotal, decimal VatAmount, decimal TotalAmount, string? Terms, string Status, long? CreatedBy,
-    DateTime CreatedAt, long? IssuedBy, DateTime? IssuedAt, string? StatusReason, string RowVersion, IReadOnlyList<ItemDto> Lines, IReadOnlyList<ReceiptDto> Receipts);
+    DateTime CreatedAt, long? IssuedBy, DateTime? IssuedAt, string? StatusReason, string RowVersion, IReadOnlyList<ItemDto> Lines, IReadOnlyList<ReceiptDto> Receipts,
+    short? PaymentTermDays = null);
 public sealed record OrderListItem(long Id, string OrderNo, string SupplierName, long ProjectId, string RequestNo, DateOnly OrderDate, decimal TotalAmount,
     string Status);
 
@@ -203,16 +205,18 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
         var req = await LoadRequestAsync(Input.Required(r.RequestId, "requestId"), ProcurementPermissions.OrderCreate, ct);
         if (req.Status != "APPROVED") throw new BusinessRuleException("PUR_REQUEST_NOT_APPROVED", "Chỉ lập đơn mua từ đề nghị đã duyệt.");
         var v = await ValidateOrderAsync(r, req, null, ct);
+        CheckTerm(r.PaymentTermDays);
         var id = await Db.InTransactionAsync(async () =>
         {
             var no = $"PO{clock.BusinessToday:yyMM}-{await ScalarAsync<long>("SELECT NEXT VALUE FOR pur.DocNo;"):D5}";
             var newId = await ScalarAsync<long>("""
-                INSERT INTO pur.PurchaseOrder (TenantId, LegalEntityId, OrderNo, SupplierId, ProjectId, RequestId, OrderDate, ExpectedDate, SubTotal, VatAmount,
-                    TotalAmount, Terms, Status, CreatedBy)
-                VALUES (@TenantId, @LegalEntityId, @no, @SupplierId, @ProjectId, @RequestId, @OrderDate, @ExpectedDate, @Sub, @Vat, @Total, @Terms, 'DRAFT', @UserId);
+                INSERT INTO pur.PurchaseOrder (TenantId, LegalEntityId, OrderNo, SupplierId, ProjectId, RequestId, OrderDate, ExpectedDate, PaymentTermDays, SubTotal,
+                    VatAmount, TotalAmount, Terms, Status, CreatedBy)
+                VALUES (@TenantId, @LegalEntityId, @no, @SupplierId, @ProjectId, @RequestId, @OrderDate, @ExpectedDate, @PaymentTermDays, @Sub, @Vat, @Total,
+                    @Terms, 'DRAFT', @UserId);
                 SELECT CAST(SCOPE_IDENTITY() AS bigint);
                 """, new { me.TenantId, req.LegalEntityId, no, v.SupplierId, req.ProjectId, RequestId = req.Id, v.OrderDate, r.ExpectedDate, v.Sub, v.Vat,
-                    Total = v.Sub + v.Vat, v.Terms, me.UserId });
+                    Total = v.Sub + v.Vat, v.Terms, me.UserId, r.PaymentTermDays });
             await InsertItemsAsync("pur.PurchaseOrderLine", "OrderId", "UnitPrice", newId, v.Lines);
             await audit.WriteAsync("CREATE", OrderEntity, newId, after: new { no, v.SupplierId, RequestId = req.Id, v.Sub, v.Vat }, legalEntityId: req.LegalEntityId, ct: ct);
             return newId;
@@ -228,13 +232,14 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
         if (o.Status != "DRAFT") throw new BusinessRuleException("PUR_ORDER_LOCKED", "Chỉ sửa đơn mua nháp.");
         var req = await LoadRequestAsync(o.RequestId, ProcurementPermissions.OrderCreate, ct);
         var v = await ValidateOrderAsync(r with { RequestId = o.RequestId }, req, o.Id, ct);
+        CheckTerm(r.PaymentTermDays);
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
                     UPDATE pur.PurchaseOrder SET OrderDate = @OrderDate, ExpectedDate = @ExpectedDate, SubTotal = @Sub, VatAmount = @Vat, TotalAmount = @Total,
-                        Terms = @Terms, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                        Terms = @Terms, PaymentTermDays = @PaymentTermDays, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'DRAFT' AND SupplierId = @SupplierId AND CAST(RowVersion AS bigint) = @rv;
-                    """, new { v.OrderDate, r.ExpectedDate, v.Sub, v.Vat, Total = v.Sub + v.Vat, v.Terms, me.UserId, id, v.SupplierId, rv }) == 0)
+                    """, new { v.OrderDate, r.ExpectedDate, v.Sub, v.Vat, Total = v.Sub + v.Vat, v.Terms, me.UserId, id, v.SupplierId, rv, r.PaymentTermDays }) == 0)
                 throw new ConcurrencyConflictException();
             await ExecAsync("DELETE FROM pur.PurchaseOrderLine WHERE OrderId = @id;", new { id });
             await InsertItemsAsync("pur.PurchaseOrderLine", "OrderId", "UnitPrice", id, v.Lines);
@@ -373,7 +378,12 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
 
     private sealed record OrderRow(long Id, long LegalEntityId, string OrderNo, long SupplierId, string SupplierName, long ProjectId, long RequestId, string RequestNo,
         DateOnly OrderDate, DateOnly? ExpectedDate, decimal SubTotal, decimal VatAmount, decimal TotalAmount, string? Terms, string Status, long? CreatedBy,
-        DateTime CreatedAt, long? IssuedBy, DateTime? IssuedAt, string? StatusReason, string RowVersion);
+        DateTime CreatedAt, long? IssuedBy, DateTime? IssuedAt, string? StatusReason, string RowVersion, short? PaymentTermDays);
+
+    private static void CheckTerm(short? days)
+    {
+        if (days is < 0 or > 365) throw ValidationException.For("paymentTermDays", "Số ngày thanh toán từ 0 đến 365.");
+    }
 
     private async Task<OrderDto> LoadOrderAsync(long id, string permission, CancellationToken ct)
     {
@@ -381,7 +391,7 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
         var o = await FirstAsync<OrderRow>("""
             SELECT o.Id, o.LegalEntityId, o.OrderNo, o.SupplierId, s.SupplierName, o.ProjectId, o.RequestId, r.RequestNo, o.OrderDate, o.ExpectedDate, o.SubTotal,
                    o.VatAmount, o.TotalAmount, o.Terms, o.Status, o.CreatedBy, o.CreatedAt, o.IssuedBy, o.IssuedAt, o.StatusReason,
-                   CONVERT(varchar(20), CAST(o.RowVersion AS bigint)) AS RowVersion
+                   CONVERT(varchar(20), CAST(o.RowVersion AS bigint)) AS RowVersion, o.PaymentTermDays
             FROM pur.PurchaseOrder o JOIN pur.Supplier s ON s.Id = o.SupplierId JOIN pur.PurchaseRequest r ON r.Id = o.RequestId
             WHERE o.Id = @id AND o.IsDeleted = 0;
             """, new { id });
@@ -398,7 +408,8 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
         var receipts = receiptRows.GroupBy(x => x.Id).Select(g => new ReceiptDto(g.Key, g.First().ReceiptNo, g.First().ReceivedDate, g.First().Note,
             g.First().DocumentId, g.First().CreatedBy, g.First().CreatedAt, g.Select(x => new ReceiptLineDto(x.OrderLineId, x.Quantity)).ToList())).ToList();
         return new OrderDto(o.Id, o.LegalEntityId, o.OrderNo, o.SupplierId, o.SupplierName, o.ProjectId, o.RequestId, o.RequestNo, o.OrderDate, o.ExpectedDate,
-            o.SubTotal, o.VatAmount, o.TotalAmount, o.Terms, o.Status, o.CreatedBy, o.CreatedAt, o.IssuedBy, o.IssuedAt, o.StatusReason, o.RowVersion, lines, receipts);
+            o.SubTotal, o.VatAmount, o.TotalAmount, o.Terms, o.Status, o.CreatedBy, o.CreatedAt, o.IssuedBy, o.IssuedAt, o.StatusReason, o.RowVersion, lines, receipts,
+            o.PaymentTermDays);
     }
 
     private async Task<(long SupplierId, DateOnly OrderDate, decimal Sub, decimal Vat, string? Terms, List<Item> Lines)> ValidateOrderAsync(OrderInput r,

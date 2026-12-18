@@ -49,8 +49,12 @@ public sealed partial class SalesTests
         var over = new[] { new { description = "Thép D16", unit = "tấn", quantity = 12m, unitPrice = 15_000_000m } };
         Assert.Equal("PUR_OVER_ESTIMATE", (await buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, lines = over })).ErrorCode);
         var steel = new[] { new { description = "Thép D16", unit = "tấn", quantity = 10m, unitPrice = 14_800_000m, costCode = "xd.mong" } };
+        Assert.Equal("VALIDATION_ERROR", (await buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, lines = steel,
+            paymentTermDays = 400 })).ErrorCode);
+        // Paid 45 days after delivery (ADR-059): the cash-flow outlook dates the outflow accordingly.
         var po = await TenantScenario.Ok(buyer.Post("/api/v1/pur/orders", new { requestId = req.Id, supplierId = sup.Id, vatAmount = 14_800_000m, lines = steel,
-            terms = "Giao tại công trường" }), Created);
+            terms = "Giao tại công trường", paymentTermDays = 45 }), Created);
+        Assert.Equal(45, po.Data.GetProperty("paymentTermDays").GetInt32());
         Assert.Equal((148_000_000m, 162_800_000m, "DRAFT"),
             (po.Data.GetProperty("subTotal").GetDecimal(), po.Data.GetProperty("totalAmount").GetDecimal(), St(po)));
         Assert.Equal("FORBIDDEN", (await buyer.Post($"/api/v1/pur/orders/{po.Id}/issue", new { rowVersion = Rv(po) })).ErrorCode);
@@ -70,14 +74,16 @@ public sealed partial class SalesTests
         Assert.Equal("VALIDATION_ERROR", (await buyer.Post($"/api/v1/pur/orders/{po.Id}/receipts", new { lines = new[] { new { orderLineId = line, quantity = 11m } } })).ErrorCode);
         po = await TenantScenario.Ok(buyer.Post($"/api/v1/pur/orders/{po.Id}/receipts", new { note = "Đợt 1", lines = new[] { new { orderLineId = line, quantity = 4m } } }), Ok);
         Assert.Equal("PARTIALLY_RECEIVED", St(po));
-        // Cash-flow outlook (ADR-052): what is still to be delivered (6 t × 14.8M, ex-VAT) by expected date (order date = this month);
+        // Cash-flow outlook (ADR-052/059): what is still to be delivered (6 t × 14.8M, ex-VAT), due 45 days after the expected date (order date):
+        // never this month, within the next two;
         // customer inflows stay hidden without col.schedule.view.
         var cfo = await UserWithRoleAsync(t, "cfoview", await RoleAsync(t, "CF_VIEW", "prj.project.view", "rpt.dashboard.view", "pur.request.view"));
         var cf = await TenantScenario.Ok(cfo.Get("/api/v1/rpt/cash-flow?months=3"), Ok);
         Assert.False(cf.Data.GetProperty("inflowVisible").GetBoolean());
         Assert.Equal(3, cf.Data.GetProperty("months").GetArrayLength());
         var first = cf.Data.GetProperty("months")[0];
-        Assert.Equal(88_800_000m, first.GetProperty("committedOutflow").GetDecimal());
+        Assert.Equal(0m, first.GetProperty("committedOutflow").GetDecimal());
+        Assert.Equal(88_800_000m, cf.Data.GetProperty("months").EnumerateArray().Sum(m => m.GetProperty("committedOutflow").GetDecimal()));
         Assert.Equal(System.Text.Json.JsonValueKind.Null, first.GetProperty("expectedInflow").ValueKind);
         Assert.Equal("VALIDATION_ERROR", (await cfo.Get("/api/v1/rpt/cash-flow?months=40")).ErrorCode);
         Assert.Equal("INVALID_TRANSITION", (await buyer.Post($"/api/v1/pur/orders/{po.Id}/cancel", new { rowVersion = Rv(po), reason = "Không cần nữa" })).ErrorCode);

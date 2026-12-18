@@ -2088,7 +2088,10 @@
     "receive": "Ghi nhận nhận hàng",
     "receipts": "Phiếu nhận hàng",
     "lines": "dòng",
-    "costCode": "Mã chi phí"
+    "costCode": "Mã chi phí",
+    "paymentTermDays": "Thanh toán sau (ngày)",
+    "paymentTermHint": "Số ngày sau khi giao hàng thì trả nhà cung cấp; để trống nếu chưa thỏa thuận (dòng tiền tính theo ngày giao).",
+    "paymentTermShow": "trả sau {{n}} ngày kể từ ngày giao"
   },
   "bud": {
     "title": "Ngân sách dự án",
@@ -2738,6 +2741,6 @@
     "net": "Chênh lệch",
     "cumulative": "Lũy kế",
     "overdue": "Quá hạn (trước tháng này, chưa thu/chưa nhận)",
-    "note": "Tính đến {{asOf}}. Thu = số còn phải thu của các đợt thanh toán theo ngày đến hạn (chưa áp tỷ lệ thu hồi). Chi = giá trị đơn mua hàng chưa nhận (chưa VAT) theo ngày giao dự kiến — không phải lịch thanh toán nhà cung cấp (BQ-159). Không gồm số dư tiền, lương, thuế hay chi phí khác."
+    "note": "Tính đến {{asOf}}. Thu = số còn phải thu của các đợt thanh toán theo ngày đến hạn (chưa áp tỷ lệ thu hồi). Chi = giá trị đơn mua hàng chưa nhận (chưa VAT) theo ngày giao dự kiến cộng số ngày thanh toán đã thỏa thuận trên đơn (nếu có); chưa tính tạm ứng và giữ lại bảo hành (BQ-159). Không gồm số dư tiền, lương, thuế hay chi phí khác."
   }
 }

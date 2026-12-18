@@ -11,7 +11,7 @@ export type PurchaseRequest = { id: number; requestNo: string; projectId: number
   estimatedAmount: number; orderedAmount: number; status: string; createdBy: number | null; statusReason: string | null; rowVersion: string; lines: Item[] };
 export type Receipt = { id: number; receiptNo: string; receivedDate: string; note: string | null; lines: { orderLineId: number; quantity: number }[] };
 export type Order = { id: number; orderNo: string; supplierId: number; supplierName: string; projectId: number; requestId: number; requestNo: string;
-  orderDate: string; expectedDate: string | null; subTotal: number; vatAmount: number; totalAmount: number; terms: string | null; status: string;
+  orderDate: string; expectedDate: string | null; subTotal: number; vatAmount: number; totalAmount: number; terms: string | null; paymentTermDays?: number | null; status: string;
   createdBy: number | null; issuedAt: string | null; statusReason: string | null; rowVersion: string; lines: Item[]; receipts: Receipt[] };
 export type OrderListItem = { id: number; orderNo: string; supplierName: string; requestNo: string; orderDate: string; totalAmount: number; status: string };
 export type ProjectOption = { id: number; projectCode: string; projectName: string };
@@ -59,7 +59,7 @@ export const useRequestAction = () =>
   usePurMutation((v: { id: number; action: 'submit' | 'cancel' | 'close'; rowVersion: string; reason?: string }) =>
     http.post<PurchaseRequest>(`/pur/requests/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
 export const useCreateOrder = () =>
-  usePurMutation((v: { requestId: number; supplierId: number; orderDate?: string; expectedDate?: string; vatAmount: number; terms?: string; lines: ReturnType<typeof toItems> }) =>
+  usePurMutation((v: { requestId: number; supplierId: number; orderDate?: string; expectedDate?: string; vatAmount: number; terms?: string; paymentTermDays?: number; lines: ReturnType<typeof toItems> }) =>
     http.post<Order>('/pur/orders', v));
 export const useOrderAction = () =>
   usePurMutation((v: { id: number; action: 'issue' | 'cancel' | 'close'; rowVersion: string; reason?: string }) =>

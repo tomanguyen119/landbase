@@ -20,7 +20,7 @@ export function RequestDetailPage() {
   const suppliers = useSuppliers();
   const act = useRequestAction();
   const createOrder = useCreateOrder();
-  const [o, setO] = useState({ supplierId: '', orderDate: businessToday(), vatAmount: '', terms: '' });
+  const [o, setO] = useState({ supplierId: '', orderDate: businessToday(), vatAmount: '', terms: '', termDays: '' });
   const [rows, setRows] = useState<ItemInput[] | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -70,7 +70,7 @@ export function RequestDetailPage() {
           <form onSubmit={(e) => {
             e.preventDefault();
             createOrder.mutate({ requestId: r.id, supplierId: Number(o.supplierId), orderDate: o.orderDate, vatAmount: Number(o.vatAmount.replace(/\D/g, '')) || 0,
-              terms: o.terms || undefined, lines: toItems(orderRows) }, { onSuccess: (x) => nav(`/app/pur/orders/${x.id}`) });
+              terms: o.terms || undefined, paymentTermDays: o.termDays === '' ? undefined : Number(o.termDays), lines: toItems(orderRows) }, { onSuccess: (x) => nav(`/app/pur/orders/${x.id}`) });
           }}>
             <div className="mb-2 grid gap-2 sm:grid-cols-4">
               <select className={inputCls} aria-label={t('pur.supplier')} value={o.supplierId} onChange={(e) => setO({ ...o, supplierId: e.target.value })} required>
@@ -80,6 +80,8 @@ export function RequestDetailPage() {
               <input type="date" className={inputCls} aria-label={t('pur.orderDate')} value={o.orderDate} onChange={(e) => setO({ ...o, orderDate: e.target.value })} />
               <input className={inputCls} inputMode="numeric" placeholder={t('pur.vat')} aria-label={t('pur.vat')} value={o.vatAmount} onChange={(e) => setO({ ...o, vatAmount: e.target.value })} />
               <input className={inputCls} placeholder={t('pur.terms')} aria-label={t('pur.terms')} value={o.terms} onChange={(e) => setO({ ...o, terms: e.target.value })} />
+              <input className={inputCls} type="number" min={0} max={365} placeholder={t('pur.paymentTermDays')} aria-label={t('pur.paymentTermDays')}
+                title={t('pur.paymentTermHint')} value={o.termDays} onChange={(e) => setO({ ...o, termDays: e.target.value })} />
             </div>
             <ItemsEditor rows={orderRows} onChange={setRows} t={t} />
             <p className="mt-1 text-xs text-ink-muted">{t('pur.vatHint')}</p>

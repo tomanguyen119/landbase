@@ -67,6 +67,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 58: **email cho thông báo** (job Worker 5 phút, chỉ dòng đã commit, gửi một lần, bật bằng cấu hình) | Xong |
 | 3 | Sprint 59: **quét virus tệp tải lên** qua ClamAV (từ chối tệp nhiễm, máy quét lỗi thì không nhận tệp; chưa cấu hình thì ghi rõ "chưa quét") | Xong |
 | 3 | Sprint 60: **bắt buộc 2FA theo vai trò** (công cụ cho quản trị viên, mặc định không bắt buộc – BQ-158; chặn API tới khi bật, không cho tự tắt) | Xong |
+| 3 | Sprint 61: **số ngày thanh toán nhà cung cấp** trên đơn mua, dòng tiền chi tính theo ngày giao + số ngày (đề xuất BQ-159) | Xong |
 
 ## Cấu trúc mã
 ```
