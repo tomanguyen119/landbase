@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Data.SqlClient;
 
 namespace LandBase.IntegrationTests;
@@ -410,13 +411,21 @@ public sealed partial class SalesTests
         var firstDue = DateOnly.Parse(dueList.Data[0].GetProperty("dueDate").GetString()!);
         var vnToday = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
         var daysBefore = Math.Max(0, firstDue.DayNumber - vnToday.DayNumber);
-        await TenantScenario.Ok(auto.Put("/api/v1/core/automations/PAYMENT_DUE", new { isEnabled = true, channel = "SMS", daysBefore, sendHour = 8,
+        await TenantScenario.Ok(auto.Put("/api/v1/core/automations/PAYMENT_DUE", new { isEnabled = true, channel = "SMS", daysBefore, sendHour = 7,
             smsText = "Tu dong: {customer_name} dot {installment_name} so tien {amount} den han {due_date}" }), Ok);
-        if (firstDue >= vnToday)
+        if (firstDue >= vnToday && DateTime.UtcNow.AddHours(7).Hour >= 7)
         {
-            var autoRun1 = await TenantScenario.Ok(auto.Post("/api/v1/core/automations/PAYMENT_DUE/run"), Ok);
-            Assert.True(autoRun1.Data.GetProperty("sent").GetInt32() >= 1, autoRun1.ToString());
+            // The daily scheduler runs in the API host (no landbase_system role): it must put the tenant's legal entities in the data context,
+            // otherwise RLS hides col.Installment and nothing is ever sent (regression test).
+            await using (var scope = Api.Services.CreateAsyncScope())
+            {
+                scope.ServiceProvider.GetRequiredService<LandBase.Platform.Abstractions.ScopedDataContextAccessor>()
+                    .Set(LandBase.Platform.Abstractions.DataContext.System(null, "test-payment-due"));
+                await scope.ServiceProvider.GetRequiredService<LandBase.Platform.Notifications.MessageAutomationJob>().RunAsync(default);
+            }
             Assert.Contains(Api.Providers.Calls, c => c.Url.Contains("esms.vn") && c.Body.Contains("Tu dong:"));
+            Assert.True(await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.MessageAutomationSent WHERE TenantId = @tenantId AND Code = 'PAYMENT_DUE' AND Status = 'SENT'",
+                new { tenantId }) >= 1);
             var autoRun2 = await TenantScenario.Ok(auto.Post("/api/v1/core/automations/PAYMENT_DUE/run"), Ok);
             Assert.Equal(0, autoRun2.Data.GetProperty("sent").GetInt32());      // one message per installment and due date
         }

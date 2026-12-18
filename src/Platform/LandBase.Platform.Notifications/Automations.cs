@@ -124,7 +124,7 @@ public sealed class AutomationSender(IDbSession db, IMessageGateway gateway) : R
 
 /// <summary>
 /// Runs each enabled automation once a day at or after its hour (Vietnam time). Hosted by the API, where the personal-data keys and the SMS / Zalo
-/// settings already are (the Worker has neither). Tenants come from core.Tenant (no RLS); each tenant runs in its own system scope, and the
+/// settings already are (the Worker has neither). Tenants come from core.Tenant (no RLS); each tenant runs in its own system scope with all its legal entities in context (RLS), and the
 /// LastRunDate claim (an UPDATE that only one instance wins) keeps it to one run a day across API instances.
 /// </summary>
 public sealed class MessageAutomationJob(IDbSession db, IServiceScopeFactory scopes, IClock clock)
@@ -138,7 +138,7 @@ public sealed class MessageAutomationJob(IDbSession db, IServiceScopeFactory sco
         foreach (var tenant in tenants)
         {
             ct.ThrowIfCancellationRequested();
-            var results = await SystemScopes.ForTenantAsync(scopes, tenant, $"automation:{today:yyyyMMdd}", async sp =>
+            var results = await SystemScopes.ForTenantAllLegalEntitiesAsync(scopes, tenant, $"automation:{today:yyyyMMdd}", async sp =>
             {
                 var session = sp.GetRequiredService<IDbSession>();
                 var due = (await session.Connection.QueryAsync<(long Id, string Code, string Channel, short DaysBefore, string? SmsText, string? TemplateId)>("""

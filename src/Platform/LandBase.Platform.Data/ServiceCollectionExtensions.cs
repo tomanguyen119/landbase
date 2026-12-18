@@ -41,6 +41,24 @@ public static class SystemScopes
 
     public static Task ForTenantAsync(IServiceScopeFactory scopes, long tenantId, string correlationId, Func<IServiceProvider, Task> work) =>
         ForTenantAsync(scopes, tenantId, correlationId, async sp => { await work(sp); return true; });
+
+    /// <summary>
+    /// Like <see cref="ForTenantAsync{T}"/> but with every legal entity of the tenant in the data context. Needed by host-run jobs (API login, no
+    /// landbase_system role) that read legal-entity scoped tables: with an empty LegalEntityIds the RLS predicate hides those rows.
+    /// </summary>
+    public static async Task<T> ForTenantAllLegalEntitiesAsync<T>(IServiceScopeFactory scopes, long tenantId, string correlationId, Func<IServiceProvider, Task<T>> work)
+    {
+        var legalEntities = await ForTenantAsync(scopes, tenantId, correlationId, async sp =>
+        {
+            var s = sp.GetRequiredService<IDbSession>();
+            return (await Dapper.SqlMapper.QueryAsync<long>(s.Connection, "SELECT Id FROM core.LegalEntity WHERE TenantId = @tenantId ORDER BY Id;",
+                new { tenantId }, s.Transaction)).ToList();
+        });
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ScopedDataContextAccessor>()
+            .Set(DataContext.System(tenantId, correlationId) with { LegalEntityIds = legalEntities });
+        return await work(scope.ServiceProvider);
+    }
 }
 
 public static class ScheduledJobServiceCollectionExtensions
