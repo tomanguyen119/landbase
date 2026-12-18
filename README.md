@@ -77,6 +77,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 68: **Nhận diện LandCore** (logo, màu, tên), **menu 9 khu vực** thu gọn + tìm chức năng, **tự động hoá tin nhắn** sinh nhật / nhắc hạn thanh toán / nhắc lịch bàn giao (ADR-066) | Xong |
 | 3 | Sprint 69 (ADR-067): **sửa vai trò** – đổi tên, mô tả, quyền; không thêm quyền trọng yếu vào vai trò đang được gán (tránh bỏ qua duyệt hai người); ghi audit | Xong |
 | 3 | Sprint 69 (ADR-068): **chuyển người duyệt khi bị kẹt** – quản trị viên chuyển nhiệm vụ đang chờ sang người có quyền duyệt, bắt buộc lý do, không tự nhận; lịch sử REASSIGN + audit | Xong |
+| 3 | Sprint 70 (ADR-071): **thông báo thời gian thực** – chuông nhận sự kiện qua Server-Sent Events (`/me/notifications/stream`, token trong header), chỉ hàng đã commit của chính người dùng, nhịp tim 25 s, tối đa 5 luồng/người, kiểm tra lại phiên; tự nối lại có backoff, quay về poll 60 s khi lỗi | Xong |
 
 ## Cấu trúc mã
 ```
