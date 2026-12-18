@@ -129,7 +129,7 @@ public sealed record ContractScheduleAmendment(long TransactionId, long Contract
 /// <summary>A late-penalty policy version (ADR-082) as other modules see it (ADR-089: referenced by a payment method).</summary>
 public sealed record PenaltyPolicyInfo(long Id, long LegalEntityId, long? ProjectId, string PolicyName, int VersionNo, string Status, string RateType,
     decimal? RatePct, decimal? FixedAmountPerDay, short GraceDays, string GraceSource, string StartRule, string CapBasis, decimal? CapPct,
-    DateOnly EffectiveFrom, DateOnly? EffectiveTo)
+    DateOnly EffectiveFrom, DateOnly? EffectiveTo, decimal? ContractPenaltyPct = null)
 {
     public bool EffectiveOn(DateOnly day) => EffectiveFrom <= day && (EffectiveTo is null || EffectiveTo >= day);
 }

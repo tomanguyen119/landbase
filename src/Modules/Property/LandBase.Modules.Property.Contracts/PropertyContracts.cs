@@ -173,7 +173,7 @@ public sealed record PromotionBenefit(string Kind, string? Description, int? Mon
 /// <param name="Detail">Why the policy was (not) applied, in words (ADR-083): failed condition, blocking policy / group, quota, cap.</param>
 public sealed record QuotePolicyLine(long PolicyId, string PolicyCode, string PolicyName, int VersionNo, int ApplyOrder, string Effect, string Result,
     decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string? Detail = null, string? StackGroup = null, PromotionBenefit? Benefit = null,
-    PromotionQuota? Quota = null, short? InstallmentSeqNo = null);
+    PromotionQuota? Quota = null, short? InstallmentSeqNo = null, short? DisplaySeqNo = null, bool Conditional = false, string? ConditionNote = null);
 
 /// <param name="DueTermText">When the installment falls due, in the words of the payment method (ADR-089).</param>
 public sealed record QuoteInstallment(short SeqNo, string LineName, string TriggerType, string Component, string? MilestoneCode, decimal PrincipalExVat,

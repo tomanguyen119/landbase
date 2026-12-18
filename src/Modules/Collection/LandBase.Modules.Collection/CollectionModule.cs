@@ -43,6 +43,7 @@ public static class CollectionModule
             "Tiền đã xác nhận được tự phân bổ vào các đợt đến hạn của các thành phần nêu trong quy tắc, hạn sớm trước rồi số đợt (DUE_DATE_THEN_SEQ); " +
             "allowPrepayment cho phép trả trước đợt chưa đến hạn. Phí bảo trì và lãi chậm trả không tự phân bổ. Kế toán trưởng xác nhận (BQ-63). " +
             "Chưa cấu hình thì tiền chờ phân bổ tay.", AllocationOrder.Schema, "LEGAL_ENTITY,PROJECT", Code, BlockingWhenMissing: false),
+        LatePenaltySettings.Definition,   // ADR-095 (BQ-175): defaults when not configured, pending legal / chief accountant sign-off
     ];
 
     public static void Register(IModuleRegistry registry)

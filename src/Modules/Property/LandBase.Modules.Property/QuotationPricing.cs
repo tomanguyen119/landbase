@@ -67,7 +67,8 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             if (k.StartsWith("property.", StringComparison.Ordinal) || k.StartsWith("plan.", StringComparison.Ordinal)
                 || k.StartsWith("priceList.", StringComparison.Ordinal) || k is "date.quote" or "quotation.hasPolicy")
                 throw new InvalidOperationException($"Fact {k} is computed by the calculator.");
-            if (!SalesPolicyDsl.Facts.ContainsKey(k)) throw new InvalidOperationException($"Unknown fact {k}.");
+            if (!SalesPolicyDsl.Facts.ContainsKey(k.EndsWith("#provisional", StringComparison.Ordinal) ? k[..^12] : k))
+                throw new InvalidOperationException($"Unknown fact {k}.");
             facts[k] = v;
         }
         var priced = new PricedProperty(p.Id, p.PropertyTypeId, p.PriceAreaBasis, p.NetAreaM2, p.GrossAreaM2, p.LandAreaM2, p.FloorAreaM2);
@@ -181,7 +182,7 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             price.VatAmount, price.MaintenanceFee, price.TotalPrice,
             evaluation.Lines.Select(l => new QuotePolicyLine(l.PolicyId, l.PolicyCode, names.GetValueOrDefault(l.PolicyId, l.PolicyCode), l.VersionNo,
                 l.ApplyOrder, l.Effect, l.Result, l.BaseAmount, l.Amount, l.Capped, l.Manual, l.Detail, l.StackGroup, l.Benefit, l.Quota,
-                l.InstallmentSeqNo)).ToList(),
+                l.InstallmentSeqNo, l.DisplaySeqNo, l.Conditional, l.ConditionNote)).ToList(),
             items.Select(i => new QuoteInstallment(i.SeqNo, i.LineName, i.TriggerType, i.Component, i.MilestoneCode, i.PrincipalExVat, i.Vat, i.AmountDue,
                 i.DueDate, i.DueTermText)).ToList(),
             check.Basis, check.BasisAmount, check.Limits.Select(l => new QuoteCapLimit(l.Code, l.Amount, l.Limit, l.Pct, l.MaxPct, l.Passed)).ToList(),

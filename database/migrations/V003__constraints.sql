@@ -262,6 +262,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_AdminUnit_2' AND
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_AdminUnit_ReleaseId' AND object_id = OBJECT_ID(N'core.AdminUnit')) CREATE NONCLUSTERED INDEX [IX_core_AdminUnit_ReleaseId] ON [core].[AdminUnit] ([ReleaseId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_AdminUnit_ClosedByReleaseId' AND object_id = OBJECT_ID(N'core.AdminUnit')) CREATE NONCLUSTERED INDEX [IX_core_AdminUnit_ClosedByReleaseId] ON [core].[AdminUnit] ([ClosedByReleaseId]);
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_LegalLimit_1' AND object_id = OBJECT_ID(N'core.LegalLimit')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_LegalLimit_1] ON [core].[LegalLimit] ([LimitCode], [EffectiveFrom]);
+GO
 IF OBJECT_ID(N'core.FK_core_AdminUnitImport_TenantId', N'F') IS NULL ALTER TABLE [core].[AdminUnitImport] ADD CONSTRAINT [FK_core_AdminUnitImport_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'core.FK_core_AdminUnitImport_BaseReleaseId', N'F') IS NULL ALTER TABLE [core].[AdminUnitImport] ADD CONSTRAINT [FK_core_AdminUnitImport_BaseReleaseId] FOREIGN KEY ([BaseReleaseId]) REFERENCES [core].[AdminUnitRelease]([Id]);
 IF OBJECT_ID(N'core.FK_core_AdminUnitImport_CommittedBy', N'F') IS NULL ALTER TABLE [core].[AdminUnitImport] ADD CONSTRAINT [FK_core_AdminUnitImport_CommittedBy] FOREIGN KEY ([CommittedBy]) REFERENCES [core].[AppUser]([Id]);

@@ -13,6 +13,16 @@ public abstract record PolicyCondition
 
     /// <summary>The leaves that make the condition false, in words (ADR-083 explanation); at most a few.</summary>
     public abstract IEnumerable<string> Failures(IReadOnlyDictionary<string, object?> facts);
+
+    /// <summary>Every fact the condition reads (ADR-095: to know when a provisional fact made it true).</summary>
+    public IEnumerable<string> Facts() => this switch
+    {
+        AllCondition a => a.Children.SelectMany(c => c.Facts()),
+        AnyCondition a => a.Children.SelectMany(c => c.Facts()),
+        NotCondition n => n.Child.Facts(),
+        LeafCondition l => [l.Fact],
+        _ => [],
+    };
 }
 
 public sealed record AllCondition(IReadOnlyList<PolicyCondition> Children) : PolicyCondition
@@ -112,7 +122,8 @@ public sealed record PolicyTier(decimal From, decimal? To, decimal? Pct, decimal
 /// <param name="SeqNo">PCT_OF_INSTALLMENT: the installment (SeqNo of a PCT_OF_PRICE_EX_VAT line of the plan) whose principal is the base.</param>
 public sealed record PolicyCalculation(string Effect, string? Type, string? Base, decimal? Pct, decimal? Amount, decimal? AmountPerM2, string? AreaFact,
     string? TierFact, IReadOnlyList<PolicyTier> Tiers, decimal? Min, decimal? Max, decimal? CapAmount, decimal? CapPctOfList, string? ManualUnit,
-    PromotionBenefit? Benefit = null, PromotionQuota? Quota = null, short? SeqNo = null);
+    PromotionBenefit? Benefit = null, PromotionQuota? Quota = null, short? SeqNo = null, short? DisplaySeqNo = null, bool Conditional = false,
+    string? ConditionNote = null);
 
 /// <summary>An approved (or, for a preview, draft) policy version as the evaluator sees it.</summary>
 public sealed record PolicyCandidate(long Id, string Code, int VersionNo, int Priority, bool Stackable, string? StackGroup, DateOnly EffectiveFrom,
@@ -144,7 +155,7 @@ public sealed record PolicyEvaluationInput(decimal ListPriceExVat, DateOnly Quot
 /// <param name="Detail">The reason in words (ADR-083).</param>
 public sealed record PolicyLineResult(long PolicyId, string PolicyCode, int VersionNo, int ApplyOrder, string Effect, string Result, decimal? BaseAmount,
     decimal Amount, bool Capped, bool Manual, string? Detail = null, string? StackGroup = null, PromotionBenefit? Benefit = null,
-    PromotionQuota? Quota = null, short? InstallmentSeqNo = null);
+    PromotionQuota? Quota = null, short? InstallmentSeqNo = null, short? DisplaySeqNo = null, bool Conditional = false, string? ConditionNote = null);
 
 public sealed record PolicyEvaluationResult(IReadOnlyList<PolicyLineResult> Lines, decimal ListPriceExVat, decimal DiscountTotal, decimal NetPriceExVat,
     decimal DiscountPctOfList, decimal NonPriceBenefitTotal, bool HasManualDiscount, decimal? MaxTotalDiscountPct = null, bool ExceedsMaxTotal = false)
@@ -377,8 +388,14 @@ public static class PolicyEvaluator
                 _ => "Điều khoản thanh toán – không tính tiền",
             };
             if (notes.Count > 0) detail += $" ({string.Join("; ", notes)})";
+            // ADR-095: a condition met only on a provisional fact (deposit not paid in full yet) makes the offer conditional.
+            var provisional = p.Condition.Facts().Distinct().Where(f => facts.TryGetValue(SalesPolicyDsl.ProvisionalMarker(f), out var m) && m is true).ToList();
+            var conditional = calc.Conditional || provisional.Count > 0;
+            var conditionNote = calc.ConditionNote ?? (provisional.Contains("date.deposit")
+                ? "Tạm tính: ưu đãi đặt cọc sớm chỉ được giữ khi khách nộp đủ tiền cọc trong thời hạn của chính sách." : null);
             lines.Add(new PolicyLineResult(p.Id, p.Code, p.VersionNo, order, calc.Effect, Applied, baseAmount, amount, capped, isManual, detail + ".",
-                p.StackGroup, calc.Benefit, calc.Quota, calc.SeqNo));
+                p.StackGroup, calc.Benefit, calc.Quota, calc.SeqNo, isReduction && amount > 0 ? calc.DisplaySeqNo : null, conditional,
+                conditional ? conditionNote : null));
         }
 
         var pct = Math.Round(discount / list * 100m, 4, MidpointRounding.AwayFromZero);

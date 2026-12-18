@@ -39,7 +39,7 @@ public sealed class PenaltyPolicyDirectory(IDbSession db) : RepositoryBase(db), 
     public Task<PenaltyPolicyInfo?> GetAsync(long policyId, CancellationToken ct = default) =>
         FirstAsync<PenaltyPolicyInfo>("""
             SELECT Id, LegalEntityId, ProjectId, PolicyName, VersionNo, Status, RateType, RatePct, FixedAmountPerDay, GraceDays, GraceSource, StartRule,
-                   CapBasis, CapPct, EffectiveFrom, EffectiveTo
+                   CapBasis, CapPct, EffectiveFrom, EffectiveTo, ContractPenaltyPct
             FROM col.PenaltyPolicy WHERE Id = @policyId AND IsDeleted = 0;
             """, new { policyId });
 }

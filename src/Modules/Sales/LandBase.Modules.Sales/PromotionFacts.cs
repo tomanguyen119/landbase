@@ -12,6 +12,8 @@ namespace LandBase.Modules.Sales;
 ///  • deal.unitCount – active transactions of the customer (primary buyer) in the project, plus the units being quoted / simulated that are not
 ///    transactions yet ("mua sỉ ≥ N căn");
 ///  • date.hold – business date of the first hold of the transaction (early booking);
+///  • date.deposit – business date the full deposit was paid (first move to DEPOSITED, ADR-095 BQ-176). Before that the fact is today's business
+///    date and "date.deposit#provisional" is true, so a line that depends on it is shown as a conditional (provisional) offer;
 ///  • agency.partnerCode – code of the agency partner of an AGENCY transaction.
 /// customer.isEmployee is not derived (no link between customers and HR employees yet – BQ in ADR-083): use customer.segment instead.
 /// </summary>
@@ -43,6 +45,14 @@ public sealed class PromotionFacts(IDbSession db, IAgencyDirectory agencies, ICl
         {
             var heldAt = await FirstAsync<DateTime?>("SELECT MIN(HeldAt) FROM sal.Hold WHERE TransactionId = @tx AND IsDeleted = 0;", new { tx });
             if (heldAt is { } h) facts["date.hold"] = clock.ToBusinessDate(h);
+            var depositedAt = await FirstAsync<DateTime?>(
+                "SELECT MIN(CreatedAt) FROM sal.TransactionStatusHistory WHERE TransactionId = @tx AND ToStatus = 'DEPOSITED';", new { tx });
+            if (depositedAt is { } d) facts["date.deposit"] = clock.ToBusinessDate(d);
+        }
+        if (!facts.ContainsKey("date.deposit"))
+        {
+            facts["date.deposit"] = clock.BusinessToday;
+            facts["date.deposit#provisional"] = true;
         }
     }
 }

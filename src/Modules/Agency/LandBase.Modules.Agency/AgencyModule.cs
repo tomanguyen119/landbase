@@ -27,7 +27,9 @@ public static class AgencyModule
         new(AgencyPermissions.CommissionPolicyManage, Code, "Lập chính sách hoa hồng đại lý (nháp, phiên bản mới), thử chính sách, trình duyệt", PermissionRisk.Sensitive),
         new(AgencyPermissions.CommissionPolicyApprove, Code, "Duyệt / ngừng áp dụng chính sách hoa hồng đại lý (không phải người lập)", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
-        new(AgencyPermissions.CommissionStatementManage, Code, "Tính lại hoa hồng, lập / điều chỉnh / trình / hủy bảng kê, ghi đã chi (ngoài hệ thống)",
+        new(AgencyPermissions.CommissionStatementManage, Code, "Tính lại hoa hồng, lập / điều chỉnh / trình / hủy bảng kê",
+            PermissionRisk.Sensitive),
+        new(AgencyPermissions.CommissionStatementMarkPaid, Code, "Ghi đã chi bảng kê hoa hồng (kế toán thanh toán – không phải người lập / trình / duyệt)",
             PermissionRisk.Sensitive),
         new(AgencyPermissions.CommissionStatementApprove, Code, "Duyệt bảng kê hoa hồng đại lý (không phải người lập / trình)", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
@@ -37,6 +39,8 @@ public static class AgencyModule
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
         foreach (var r in CommissionTax.RuleDefinitions()) registry.AddRuleDefinition(r);   // ADR-080: definitions only, no value
+        registry.AddRuleDefinition(CommissionSettings.Definition);             // ADR-095: defaults apply when not configured
+        registry.AddRuleDefinition(CommissionAccountingSettings.Definition);
         registry.AddWorkflowDocumentType(ContractWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(CommissionPolicyWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(CommissionStatementWorkflowHandler.Registration);

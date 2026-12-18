@@ -10,24 +10,36 @@ namespace LandBase.Modules.Collection;
 
 public sealed record PenaltyPolicyRequest(long? LegalEntityId, long? ProjectId, string? PolicyName, string? RateType, decimal? RatePct,
     decimal? FixedAmountPerDay, int? GraceDays, string? GraceSource, string? StartRule, string? CapBasis, decimal? CapPct, IReadOnlyList<string>? Components,
-    string? ContractTemplateCode, string? ClauseReference, string? LegalReference, DateOnly? EffectiveFrom, DateOnly? EffectiveTo, string? Note);
+    string? ContractTemplateCode, string? ClauseReference, string? LegalReference, DateOnly? EffectiveFrom, DateOnly? EffectiveTo, string? Note,
+    decimal? ContractPenaltyPct = null);
 
 public sealed record PenaltyPolicyDto(long Id, long LegalEntityId, long? ProjectId, string PolicyName, int VersionNo, string RateType, decimal? RatePct,
     decimal? FixedAmountPerDay, short GraceDays, string GraceSource, string StartRule, string CapBasis, decimal? CapPct, string Components,
     string? ContractTemplateCode, string? ClauseReference, string? LegalReference, DateOnly EffectiveFrom, DateOnly? EffectiveTo, string Status,
-    long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, string? Note);
+    long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, string? Note,
+    decimal? ContractPenaltyPct);
+
+/// <summary>A national legal limit as shown next to the policy form (ADR-095).</summary>
+public sealed record LegalLimitDto(string LimitCode, string LimitName, decimal ValuePct, DateOnly EffectiveFrom, DateOnly? EffectiveTo, string LegalReference);
+public sealed record PenaltyLimitsDto(LegalLimitDto? LateInterestMax, LegalLimitDto? LateInterestUnagreed, LegalLimitDto? CommercialPenaltyMax,
+    LatePenaltySettings Settings);
 
 /// <summary>
 /// Late-payment penalty policies (ADR-082, BQ-18 open). There is NO default policy: without an approved one nothing is calculated. A version is
 /// drafted per legal entity (optionally one project), submitted to workflow LATE_PENALTY_POLICY and approved by someone other than its author;
 /// once submitted its terms are frozen (trigger V145). A later approved version of the same scope closes an older open-ended one the day before
 /// it starts; any other overlap is refused. Compounding cannot be configured: the basis is always the installment's overdue principal.
+/// ADR-095 (BQ-175): late interest (RateType; NONE = none) and a one-time contract penalty (ContractPenaltyPct, % of the obligation still unpaid at
+/// the end of the grace) are two separate parts of a policy. Late interest above the legal ceiling in force over the policy's validity
+/// (core.LegalLimit LATE_INTEREST_AGREED_MAX_PCT_YEAR, 20 %/year today) is refused at drafting, submission and approval; a fixed amount per day
+/// is limited day by day by the calculator. A contract penalty above the commercial limit (8 %) is only flagged. Components DEPOSIT /
+/// MAINTENANCE_FEE need COL_LATE_PENALTY_SETTINGS to allow them (default: not allowed).
 /// </summary>
 public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectDirectory projects,
-    IProjectAccess access, IWorkflowEngine workflow, IAuditLog audit) : RepositoryBase(db)
+    IProjectAccess access, IWorkflowEngine workflow, IAuditLog audit, IBusinessRules rules, ILegalLimits limits, IClock clock) : RepositoryBase(db)
 {
     public const string Entity = "col.PenaltyPolicy";
-    public static readonly string[] RateTypes = ["PCT_PER_DAY", "PCT_PER_YEAR_ACT365", "FIXED_PER_DAY"];
+    public static readonly string[] RateTypes = ["PCT_PER_DAY", "PCT_PER_YEAR_ACT365", "FIXED_PER_DAY", "NONE"];
     public static readonly string[] GraceSources = ["POLICY", "INSTALLMENT"];
     public static readonly string[] StartRules = ["AFTER_DUE", "AFTER_GRACE"];
     public static readonly string[] CapBases = ["NONE", "PCT_OF_OVERDUE", "PCT_OF_CONTRACT_VALUE"];
@@ -39,7 +51,7 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
     internal const string Select = """
         SELECT Id, LegalEntityId, ProjectId, PolicyName, VersionNo, RateType, RatePct, FixedAmountPerDay, GraceDays, GraceSource, StartRule, CapBasis, CapPct,
                Components, ContractTemplateCode, ClauseReference, LegalReference, EffectiveFrom, EffectiveTo, Status, CreatedBy, CreatedAt, SubmittedBy,
-               SubmittedAt, ApprovedBy, ApprovedAt, Note
+               SubmittedAt, ApprovedBy, ApprovedAt, Note, ContractPenaltyPct
         FROM col.PenaltyPolicy
         """;
 
@@ -80,7 +92,16 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
         var name = Input.Text(r.PolicyName, "policyName", 200);
         var rateType = Input.OneOf(r.RateType, "rateType", RateTypes);
         decimal? rate = null, fixedAmount = null;
-        if (rateType == "FIXED_PER_DAY")
+        decimal? contractPenalty = null;
+        if (r.ContractPenaltyPct is { } cp)
+            contractPenalty = cp is > 0 and <= 100 && decimal.Round(cp, 4) == cp ? cp
+                : throw ValidationException.For("contractPenaltyPct", "Tỷ lệ phạt vi phạm (%) lớn hơn 0, tối đa 100, tối đa 4 chữ số thập phân.");
+        if (rateType == "NONE")
+        {
+            if (contractPenalty is null)
+                throw ValidationException.For("contractPenaltyPct", "Không tính lãi chậm trả thì phải có phạt vi phạm hợp đồng.");
+        }
+        else if (rateType == "FIXED_PER_DAY")
             fixedAmount = r.FixedAmountPerDay is > 0 and < 1_000_000_000_000m ? Math.Round(r.FixedAmountPerDay.Value, 0)
                 : throw ValidationException.For("fixedAmountPerDay", "Số tiền mỗi ngày phải lớn hơn 0.");
         else
@@ -88,7 +109,8 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
                 : throw ValidationException.For("ratePct", "Tỷ lệ (%) lớn hơn 0, tối đa 100, tối đa 4 chữ số thập phân.");
         var grace = r.GraceDays ?? 0;
         if (grace is < 0 or > 365) throw ValidationException.For("graceDays", "Từ 0 đến 365 ngày.");
-        var graceSource = string.IsNullOrWhiteSpace(r.GraceSource) ? "POLICY" : Input.OneOf(r.GraceSource, "graceSource", GraceSources);
+        // ADR-095: grace comes from the installment (the contract) by default; the policy's days are the default when the schedule is built.
+        var graceSource = string.IsNullOrWhiteSpace(r.GraceSource) ? "INSTALLMENT" : Input.OneOf(r.GraceSource, "graceSource", GraceSources);
         var startRule = Input.OneOf(r.StartRule, "startRule", StartRules);
         var capBasis = string.IsNullOrWhiteSpace(r.CapBasis) ? "NONE" : Input.OneOf(r.CapBasis, "capBasis", CapBases);
         decimal? capPct = null;
@@ -106,6 +128,8 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
         var clause = Input.Optional(r.ClauseReference, "clauseReference", 500);
         var legal = Input.Optional(r.LegalReference, "legalReference", 500);
         var note = Input.Optional(r.Note, "note", 1000);
+        var legalCap = await EnsureWithinLegalCapAsync(rateType, rate, from, r.EffectiveTo, ct);
+        await EnsureComponentsAllowedAsync(components, le, r.ProjectId, ct);
 
         var id = await Db.InTransactionAsync(async () =>
         {
@@ -117,15 +141,17 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
                 DECLARE @ids TABLE (Id bigint);
                 INSERT INTO col.PenaltyPolicy (TenantId, LegalEntityId, ProjectId, PolicyName, VersionNo, RateType, RatePct, FixedAmountPerDay, GraceDays,
                     GraceSource, StartRule, CapBasis, CapPct, Components, ContractTemplateCode, ClauseReference, LegalReference, EffectiveFrom, EffectiveTo,
-                    Status, Note, CreatedBy)
+                    Status, Note, CreatedBy, ContractPenaltyPct)
                 OUTPUT inserted.Id INTO @ids
                 VALUES (@TenantId, @le, @ProjectId, @name, @versionNo, @rateType, @rate, @fixedAmount, @grace, @graceSource, @startRule, @capBasis, @capPct,
-                    @components, @template, @clause, @legal, @from, @EffectiveTo, 'DRAFT', @note, @UserId);
+                    @components, @template, @clause, @legal, @from, @EffectiveTo, 'DRAFT', @note, @UserId, @contractPenalty);
                 SELECT Id FROM @ids;
                 """, new { me.TenantId, le, r.ProjectId, name, versionNo, rateType, rate, fixedAmount, grace, graceSource, startRule, capBasis, capPct,
-                    components = string.Join(',', components), template, clause, legal, from, r.EffectiveTo, note, me.UserId });
+                    components = string.Join(',', components), template, clause, legal, from, r.EffectiveTo, note, me.UserId, contractPenalty });
             await audit.WriteAsync("CREATE", Entity, newId, after: new { name, versionNo, rateType, rate, fixedAmount, grace, graceSource, startRule, capBasis,
-                capPct, components, template, from, r.EffectiveTo }, legalEntityId: le, ct: ct);
+                capPct, components, template, from, r.EffectiveTo, contractPenalty,
+                legalCap = legalCap is null ? null : new { legalCap.LimitCode, legalCap.ValuePct, legalCap.EffectiveFrom, legalCap.LegalReference } },
+                legalEntityId: le, ct: ct);
             return newId;
         }, ct: ct);
         return await LoadAsync(id, CollectionPermissions.PenaltyView, ct);
@@ -137,6 +163,8 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
         permissions.Ensure(CollectionPermissions.PenaltyPolicyManage);
         var p = await LoadAsync(id, CollectionPermissions.PenaltyPolicyManage, ct);
         if (p.Status != "DRAFT") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ gửi duyệt được chính sách ở trạng thái Nháp.");
+        await EnsureWithinLegalCapAsync(p.RateType, p.RatePct, p.EffectiveFrom, p.EffectiveTo, ct);
+        await EnsureComponentsAllowedAsync(p.Components.Split(','), p.LegalEntityId, p.ProjectId, ct);
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
@@ -169,6 +197,57 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
         return await LoadAsync(id, CollectionPermissions.PenaltyView, ct);
     }
 
+    /// <summary>The legal limits and the business's late-penalty settings in force today (shown beside the policy form and the preview).</summary>
+    public async Task<PenaltyLimitsDto> LimitsAsync(long? projectId, CancellationToken ct = default)
+    {
+        permissions.Ensure(CollectionPermissions.PenaltyView);
+        var today = clock.BusinessToday;
+        long? le = me.LegalEntityIds.Count == 1 ? me.LegalEntityIds[0] : null;
+        if (projectId is { } pid)
+        {
+            var project = await projects.GetProjectAsync(pid, ct);
+            if (project is null || !(await access.ForPermissionAsync(CollectionPermissions.PenaltyView, ct)).Allows(pid)) throw new NotFoundException("Dự án", pid);
+            le = project.LegalEntityId;
+        }
+        static LegalLimitDto? Dto(LegalLimitValue? v) => v is null ? null : new(v.LimitCode, v.LimitName, v.ValuePct, v.EffectiveFrom, v.EffectiveTo, v.LegalReference);
+        var settings = le is null ? LatePenaltySettings.Default
+            : LatePenaltySettings.From(await rules.ResolveAsync(LatePenaltySettings.RuleCode, new RuleScope(le, projectId), today, ct));
+        return new PenaltyLimitsDto(Dto(await limits.OnAsync(LegalLimitCodes.LateInterestAgreedMaxPctYear, today, ct)),
+            Dto(await limits.OnAsync(LegalLimitCodes.LateInterestUnagreedPctYear, today, ct)),
+            Dto(await limits.OnAsync(LegalLimitCodes.CommercialPenaltyMaxPct, today, ct)), settings);
+    }
+
+    /// <summary>ADR-095: late interest per year must not exceed the legal ceiling of any limit version overlapping the policy's validity.</summary>
+    internal static async Task<LegalLimitValue?> EnsureWithinLegalCapAsync(ILegalLimits limits, string rateType, decimal? ratePct, DateOnly from, DateOnly? to,
+        CancellationToken ct)
+    {
+        var annual = PenaltyCalculator.AnnualPct(rateType, ratePct);
+        var caps = await limits.OverlappingAsync(LegalLimitCodes.LateInterestAgreedMaxPctYear, from, to, ct);
+        if (caps.Count == 0) return null;
+        var lowest = caps.MinBy(c => c.ValuePct)!;
+        if (annual is { } a && a > lowest.ValuePct)
+            throw new BusinessRuleException("COL_LATE_INTEREST_ABOVE_LEGAL_CAP",
+                $"Lãi chậm trả quy đổi {a:0.####}%/năm vượt trần {lowest.ValuePct:0.####}%/năm ({lowest.LegalReference}, hiệu lực từ " +
+                $"{lowest.EffectiveFrom:dd/MM/yyyy}). Giảm tỷ lệ hoặc tách phần vượt thành phạt vi phạm hợp đồng.");
+        return lowest;
+    }
+
+    private Task<LegalLimitValue?> EnsureWithinLegalCapAsync(string rateType, decimal? ratePct, DateOnly from, DateOnly? to, CancellationToken ct) =>
+        EnsureWithinLegalCapAsync(limits, rateType, ratePct, from, to, ct);
+
+    /// <summary>ADR-095: DEPOSIT / MAINTENANCE_FEE only when COL_LATE_PENALTY_SETTINGS allows them (default: not allowed).</summary>
+    private async Task EnsureComponentsAllowedAsync(IEnumerable<string> components, long le, long? projectId, CancellationToken ct)
+    {
+        var settings = LatePenaltySettings.From(await rules.ResolveAsync(LatePenaltySettings.RuleCode, new RuleScope(le, projectId), clock.BusinessToday, ct));
+        var list = components.ToList();
+        if (list.Contains("DEPOSIT") && !settings.AllowDepositComponent)
+            throw new BusinessRuleException("COL_PENALTY_COMPONENT_NOT_ALLOWED",
+                "Doanh nghiệp chưa cho tính lãi / phạt trên tiền cọc (COL_LATE_PENALTY_SETTINGS.allowDepositComponent) – pháp chế bật khi hợp đồng có điều khoản.");
+        if (list.Contains("MAINTENANCE_FEE") && !settings.AllowMaintenanceFeeComponent)
+            throw new BusinessRuleException("COL_PENALTY_COMPONENT_NOT_ALLOWED",
+                "Doanh nghiệp chưa cho tính lãi / phạt trên kinh phí bảo trì (COL_LATE_PENALTY_SETTINGS.allowMaintenanceFeeComponent).");
+    }
+
     private async Task<PenaltyPolicyDto> LoadAsync(long id, string permission, CancellationToken ct)
     {
         var p = await FirstAsync<PenaltyPolicyDto>($"{Select} WHERE Id = @id AND IsDeleted = 0;", new { id });
@@ -178,7 +257,7 @@ public sealed partial class PenaltyPolicyService(IDbSession db, ICurrentUser me,
 }
 
 /// <summary>Effect of workflow LATE_PENALTY_POLICY (inside the engine's transaction). Approved by someone other than the author (also a CHECK).</summary>
-public sealed class PenaltyPolicyWorkflow(IDbSession db, IAuditLog audit) : RepositoryBase(db), IWorkflowDocumentHandler
+public sealed class PenaltyPolicyWorkflow(IDbSession db, IAuditLog audit, ILegalLimits limits) : RepositoryBase(db), IWorkflowDocumentHandler
 {
     public const string Type = "LATE_PENALTY_POLICY";
     public const string Standard = "STANDARD";
@@ -194,6 +273,7 @@ public sealed class PenaltyPolicyWorkflow(IDbSession db, IAuditLog audit) : Repo
                 ?? throw new NotFoundException("Chính sách phạt", o.DocumentId);
         if (p.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Chính sách không ở trạng thái chờ duyệt.");
         if (o.ActorUserId == p.CreatedBy) throw new BusinessRuleException("SELF_APPROVAL_FORBIDDEN", "Người duyệt phải khác người lập chính sách.");
+        await PenaltyPolicyService.EnsureWithinLegalCapAsync(limits, p.RateType, p.RatePct, p.EffectiveFrom, p.EffectiveTo, ct);   // ADR-095
         var others = (await QueryAsync<PenaltyPolicyDto>($"""
             {PenaltyPolicyService.Select} WITH (UPDLOCK, HOLDLOCK)
             WHERE LegalEntityId = @LegalEntityId AND ((ProjectId IS NULL AND @ProjectId IS NULL) OR ProjectId = @ProjectId)

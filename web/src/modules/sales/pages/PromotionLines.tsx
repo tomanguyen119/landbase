@@ -38,10 +38,16 @@ export function PromotionLines({ lines }: { lines: QuotePolicyLine[] }) {
                   {t(`promotions.result.${l.result}`, { defaultValue: l.result })}
                 </span>
                 {l.benefit && <div className="mt-1 text-xs">{t(`promotions.benefit.${l.benefit.kind}`, { defaultValue: l.benefit.kind })}</div>}
+                {(l.conditional || l.isConditional) && l.result === 'APPLIED' && (
+                  <div className="mt-1"><span className="rounded bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning">{t('promotions.conditional')}</span></div>
+                )}
               </td>
               <td className="whitespace-nowrap py-1 pr-2 text-right">{l.baseAmount == null ? '' : l.baseAmount >= 10_000 ? formatVnd(l.baseAmount) : formatNumber(l.baseAmount)}</td>
               <td className="whitespace-nowrap py-1 pr-2 text-right">{l.result === 'APPLIED' && l.amount > 0 ? (l.effect === 'PRICE_REDUCTION' ? `−${formatVnd(l.amount)}` : formatVnd(l.amount)) : ''}</td>
-              <td className="py-1 text-xs text-ink-muted">{l.detail}{terms && <div>{terms}</div>}</td>
+              <td className="py-1 text-xs text-ink-muted">{l.detail}{terms && <div>{terms}</div>}
+                {l.displaySeqNo != null && l.result === 'APPLIED' && <div>{t('promotions.displaySeqNo', { seq: l.displaySeqNo })}</div>}
+                {l.conditionNote && l.result === 'APPLIED' && <div>{l.conditionNote}</div>}
+              </td>
             </tr>
           );
         })}

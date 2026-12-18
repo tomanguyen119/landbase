@@ -10,6 +10,7 @@ using LandBase.Platform.Identity;
 using LandBase.Platform.Integration;
 using LandBase.Platform.Jobs;
 using LandBase.Platform.Notifications;
+using LandBase.Platform.Rules;
 using LandBase.Platform.Workflow;
 using LandBase.SharedKernel;
 using Microsoft.Data.SqlClient;
@@ -38,6 +39,8 @@ builder.Services.AddPropertyJobs();
 builder.Services.AddSalesJobs();
 builder.Services.AddCollectionJobs();
 builder.Services.AddAgencyJobs();
+// ADR-095: the commission jobs read the business's approved settings (read-only resolution; approval stays in the API).
+builder.Services.AddScoped<IBusinessRules, BusinessRuleService>();
 if (runOnce is null)
     builder.Services.AddLandBaseJobServer(dbOptions.ConnectionString, builder.Configuration.GetValue("Jobs:WorkerCount", 4));
 else

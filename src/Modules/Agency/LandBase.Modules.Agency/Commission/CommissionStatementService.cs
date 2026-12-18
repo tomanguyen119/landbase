@@ -42,7 +42,7 @@ public sealed record StatementTaxDto(string? PayeeType, string? PartnerPayeeType
     string? InvoiceLookupCode, decimal? InvoiceAmountExVat, decimal? InvoiceVatAmount, decimal? ExpectedVatAmount, IReadOnlyList<string> InvoiceWarnings,
     decimal? PitBase, decimal? PitRatePct, decimal? PitThreshold, decimal? PitWithheld, string? PitExemptReason, decimal NetPayable, string? PaymentMethod,
     decimal? NetPaid, bool CashOverThreshold, DateTime? ExportedAt, IReadOnlyList<string> MissingParameters, IReadOnlyList<string> PaymentBlockers,
-    string? AccountingStatus, IReadOnlyList<CommissionAccountingEventDto> AccountingEvents);
+    string? AccountingStatus, IReadOnlyList<CommissionAccountingEventDto> AccountingEvents, decimal? PitEstimated = null, bool PitSplitWarning = false);
 
 /// <summary>
 /// Commission lines and statements of M10 (ADR-076). A statement collects the EARNED lines of one partner and legal entity up to the end of the period
@@ -222,7 +222,7 @@ public sealed partial class CommissionStatementService(IDbSession db, ICurrentUs
             if (await ExecAsync("""
                     UPDATE agy.CommissionStatement SET Status = 'SUBMITTED', SubmittedBy = @UserId, SubmittedAt = SYSUTCDATETIME(), AgencyResponse = NULL,
                         AgencyResponseNote = NULL, AgencyRespondedBy = NULL, AgencyRespondedAt = NULL, PayeeType = @PayeeType, PitBase = @Base,
-                        PitRatePct = @RatePct, PitThreshold = @Threshold, PitWithheld = @Withheld, PitExemptReason = @ExemptReason,
+                        PitRatePct = @RatePct, PitThreshold = @Threshold, PitWithheld = @Withheld, PitEstimated = @Withheld, PitExemptReason = @ExemptReason,
                         TaxEvidenceJson = @Evidence, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'DRAFT' AND RowVersion = @rv;
                     """, new { me.UserId, pit.PayeeType, pit.Base, pit.RatePct, pit.Threshold, pit.Withheld, pit.ExemptReason, pit.Evidence, id, rv }) == 0)
@@ -267,7 +267,8 @@ public sealed partial class CommissionStatementService(IDbSession db, ICurrentUs
     /// <summary>Records the payment made outside the system (reference and date typed by a person); the lines become PAID. Nothing is transferred or posted.</summary>
     public async Task<CommissionStatementDto> MarkPaidAsync(long id, StatementPaidRequest r, CancellationToken ct = default)
     {
-        permissions.Ensure(AgencyPermissions.CommissionStatementManage);
+        // ADR-095 (BQ-173): only payment accounting records the payment, never the sales side – and not the statement's author / submitter / approver.
+        permissions.Ensure(AgencyPermissions.CommissionStatementMarkPaid);
         var rv = Input.RowVersion(r.RowVersion);
         var reference = Input.Text(r.PaymentReference, "paymentReference", 100);
         var paidDate = Input.Required(r.PaidDate, "paidDate");
@@ -275,9 +276,15 @@ public sealed partial class CommissionStatementService(IDbSession db, ICurrentUs
         var method = Input.OneOf(r.PaymentMethod, "paymentMethod", PaymentMethods);
         var s = await LoadAsync(id);
         if (s.Status != "APPROVED") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ ghi đã chi cho bảng kê đã duyệt.");
+        if (me.UserId is { } uid && (uid == s.CreatedBy || uid == s.SubmittedBy || uid == s.ApprovedBy))
+            throw new BusinessRuleException("SOD_VIOLATION", "Người lập / trình / duyệt bảng kê không được ghi đã chi (tách nhiệm vụ).");
         var tax = await TaxRowAsync(id);
         EnsurePayable(tax);
-        var net = s.TotalAmount + (tax.InvoiceVatAmount ?? 0) - (tax.PitWithheld ?? 0);
+        // ADR-095 (BQ-177): PIT is final at the actual payment date (rate / threshold in force then); the figure at submission was an estimate.
+        PitResult? pit = tax.PayeeType == "CA_NHAN" ? await PitAsync(s, ct, paidDate) : null;
+        var splitWarning = pit is not null && await PitSplitWarningAsync(s, pit, paidDate);
+        var pitWithheld = pit?.Withheld ?? tax.PitWithheld ?? 0;
+        var net = s.TotalAmount + (tax.InvoiceVatAmount ?? 0) - pitWithheld;
         ResolvedRule? cashRule = null;
         var cashFlag = false;
         if (method == "CASH")
@@ -290,10 +297,21 @@ public sealed partial class CommissionStatementService(IDbSession db, ICurrentUs
             if (await ExecAsync("""
                     UPDATE agy.CommissionStatement SET Status = 'PAID', PaymentReference = @reference, PaidDate = @paidDate, PaidRecordedBy = @UserId,
                         PaidRecordedAt = SYSUTCDATETIME(), PaymentMethod = @method, NetPaid = @net, CashOverThreshold = @cashFlag,
+                        PitBase = CASE WHEN @hasPit = 1 THEN @PitBase ELSE PitBase END, PitRatePct = CASE WHEN @hasPit = 1 THEN @PitRatePct ELSE PitRatePct END,
+                        PitThreshold = CASE WHEN @hasPit = 1 THEN @PitThreshold ELSE PitThreshold END,
+                        PitWithheld = CASE WHEN @hasPit = 1 THEN @PitWithheld ELSE PitWithheld END,
+                        PitExemptReason = CASE WHEN @hasPit = 1 THEN @PitExemptReason ELSE PitExemptReason END,
+                        TaxEvidenceJson = CASE WHEN @hasPit = 1 THEN @PitEvidence ELSE TaxEvidenceJson END, PitSplitWarning = @splitWarning,
                         UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'APPROVED' AND RowVersion = @rv;
-                    """, new { reference, paidDate, method, net, cashFlag, me.UserId, id, rv }) == 0)
+                    """, new { reference, paidDate, method, net, cashFlag, hasPit = pit is not null, PitBase = pit?.Base, PitRatePct = pit?.RatePct,
+                    PitThreshold = pit?.Threshold, PitWithheld = pit?.Withheld, PitExemptReason = pit?.ExemptReason, PitEvidence = pit?.Evidence, splitWarning,
+                    me.UserId, id, rv }) == 0)
                 throw new ConcurrencyConflictException();
+            if (pit is not null)
+                foreach (var rule in pit.Rules)
+                    await rules.RecordEvaluationAsync(rule, Entity, id, JsonSerializer.Serialize(new { s.TotalAmount, pit.PayeeType, paidDate }),
+                        JsonSerializer.Serialize(new { pit.Withheld, pit.ExemptReason, splitWarning }), ct);
             await ExecAsync("""
                 UPDATE agy.CommissionLine SET Status = 'PAID', UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE StatementId = @id AND Status = 'IN_STATEMENT';
                 """, new { me.UserId, id });
@@ -301,7 +319,7 @@ public sealed partial class CommissionStatementService(IDbSession db, ICurrentUs
                 await rules.RecordEvaluationAsync(cashRule, Entity, id, JsonSerializer.Serialize(new { method, net, paidDate }),
                     JsonSerializer.Serialize(new { cashOverThreshold = cashFlag }), ct);
             await audit.WriteAsync("MARK_PAID", Entity, id, before: new { s.Status }, after: new { Status = "PAID", reference, paidDate, s.TotalAmount, method, net,
-                cashOverThreshold = cashFlag }, legalEntityId: s.LegalEntityId, ct: ct);
+                cashOverThreshold = cashFlag, pitWithheld, pitSplitWarning = splitWarning }, legalEntityId: s.LegalEntityId, ct: ct);
             await accounting.SyncStatementAsync(id, ct);
         }, ct: ct);
         return await GetAsync(id, ct);

@@ -27,6 +27,9 @@ public static class AgencyPermissions
     public const string CommissionStatementManage = "agy.commission.statement.manage";
     /// <summary>Approve a commission statement (workflow AGENCY_COMMISSION_STATEMENT) – a person other than its author / submitter, never AI.</summary>
     public const string CommissionStatementApprove = "agy.commission.statement.approve";
+    /// <summary>Record that an approved statement was paid (outside the system) – payment accounting only, never the sales side; not the statement's
+    /// author, submitter or approver (ADR-095, BQ-173).</summary>
+    public const string CommissionStatementMarkPaid = "agy.commission.statement.markpaid";
 }
 
 /// <summary>Whether an agency may sell a unit today: partner and contract ACTIVE and in force, the unit allocated to the contract.</summary>

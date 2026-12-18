@@ -119,7 +119,7 @@ public sealed partial class SalesTests
         sDn = await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{sDn.Id}"), Ok);
         Assert.Contains("AGY_COMMISSION_INVOICE_REQUIRED", TaxOf(sDn).GetProperty("paymentBlockers").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal("WAITING_INVOICE", TaxOf(sDn).GetProperty("accountingStatus").GetString());
-        Assert.Equal("AGY_COMMISSION_INVOICE_REQUIRED", (await adm.Post($"/api/v1/agy/commission/statements/{sDn.Id}/mark-paid", new { rowVersion = Rv(sDn),
+        Assert.Equal("AGY_COMMISSION_INVOICE_REQUIRED", (await c.Pay.Post($"/api/v1/agy/commission/statements/{sDn.Id}/mark-paid", new { rowVersion = Rv(sDn),
             paymentReference = "UNC-1", paidDate = Today, paymentMethod = "BANK_TRANSFER" })).ErrorCode);
         var invoice = new { invoiceNo = "00000045", invoiceSeries = "1C26TDL", invoiceDate = Today, lookupCode = "TRACUU-45", amountExVat = 10_000_000m,
             vatAmount = 800_000m };
@@ -142,7 +142,7 @@ public sealed partial class SalesTests
         // no cost-recognition method approved ⇒ no accounting event
         Assert.Equal("COST_RECOGNITION_NOT_CONFIGURED", TaxOf(sDn).GetProperty("accountingStatus").GetString());
         // paid in cash from the non-cash threshold: recorded, flagged
-        sDn = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{sDn.Id}/mark-paid", new { rowVersion = Rv(sDn), paymentReference = "PC-01",
+        sDn = await TenantScenario.Ok(c.Pay.Post($"/api/v1/agy/commission/statements/{sDn.Id}/mark-paid", new { rowVersion = Rv(sDn), paymentReference = "PC-01",
             paidDate = Today, paymentMethod = "CASH" }), Ok);
         Assert.Equal(("PAID", true, 11_000_000m), (Status(sDn), TaxOf(sDn).GetProperty("cashOverThreshold").GetBoolean(), TaxOf(sDn).GetProperty("netPaid").GetDecimal()));
         Assert.Empty(TaxOf(sDn).GetProperty("accountingEvents").EnumerateArray());
@@ -159,7 +159,7 @@ public sealed partial class SalesTests
         {
             await TenantScenario.Ok(ActAsync(head, "AGENCY_COMMISSION_STATEMENT", id, "APPROVE"), Ok);
             var s = await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{id}"), Ok);
-            var paid = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{id}/mark-paid", new { rowVersion = Rv(s), paymentReference = $"UNC-{id}",
+            var paid = await TenantScenario.Ok(c.Pay.Post($"/api/v1/agy/commission/statements/{id}/mark-paid", new { rowVersion = Rv(s), paymentReference = $"UNC-{id}",
                 paidDate = Today, paymentMethod = "BANK_TRANSFER" }), Ok);
             Assert.False(TaxOf(paid).GetProperty("cashOverThreshold").GetBoolean());
         }
@@ -174,11 +174,32 @@ public sealed partial class SalesTests
         Assert.Equal(System.Net.HttpStatusCode.OK, csv.Status);
         Assert.Contains("ThueTNCNKhauTru", Encoding.UTF8.GetString(csv.Bytes));
 
+        // ADR-095 (BQ-177): PIT is final at the payment date (the figure at submission is kept as the estimate); the threshold is per payment – a
+        // second payment below it to the same individual in the same month, together reaching it, is flagged (nothing withheld automatically)
+        Assert.Equal(1_000_000m, TaxOf(await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{sInd.Id}"), Ok)).GetProperty("pitEstimated").GetDecimal());
+        Assert.False(TaxOf(await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{sLow.Id}"), Ok)).GetProperty("pitSplitWarning").GetBoolean());
+        var thisMonth = new DateOnly(BusinessToday.Year, BusinessToday.Month, 1);
+        Api.AgencyDeals[c.A.TenantId] =
+        [
+            TaxDeal(c, 1, dn, "DEPOSITED", m0, 1_000_000_000m), TaxDeal(c, 2, ind, "DEPOSITED", m0, 1_000_000_000m),
+            TaxDeal(c, 3, low, "DEPOSITED", m0, 500_000_000m), TaxDeal(c, 4, committed, "DEPOSITED", m0, 1_000_000_000m),
+            TaxDeal(c, 5, emp, "DEPOSITED", m0, 1_000_000_000m), TaxDeal(c, 6, low, "DEPOSITED", BusinessToday, 500_000_000m),
+        ];
+        await TenantScenario.Ok(adm.Post("/api/v1/agy/commission/recalculate", new { }), Ok);
+        var sLow2 = await StatementAsync(adm, low, le, thisMonth, thisMonth.AddMonths(1).AddDays(-1));
+        sLow2 = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{sLow2.Id}/submit", new { rowVersion = Rv(sLow2) }), Ok);
+        Assert.Equal((5_000_000m, "BELOW_THRESHOLD"), (TaxOf(sLow2).GetProperty("pitBase").GetDecimal(), TaxOf(sLow2).GetProperty("pitExemptReason").GetString()));
+        await TenantScenario.Ok(ActAsync(head, "AGENCY_COMMISSION_STATEMENT", sLow2.Id, "APPROVE"), Ok);
+        sLow2 = await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{sLow2.Id}"), Ok);
+        sLow2 = await TenantScenario.Ok(c.Pay.Post($"/api/v1/agy/commission/statements/{sLow2.Id}/mark-paid", new { rowVersion = Rv(sLow2),
+            paymentReference = "UNC-LOW2", paidDate = Today, paymentMethod = "BANK_TRANSFER" }), Ok);
+        Assert.Equal((0m, true), (TaxOf(sLow2).GetProperty("pitWithheld").GetDecimal(), TaxOf(sLow2).GetProperty("pitSplitWarning").GetBoolean()));
+
         // ------------------------------------------------------------------ NHAN_VIEN: approved, exported to HROnline, never paid here
         sEmp = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{sEmp.Id}/submit", new { rowVersion = Rv(sEmp) }), Ok);
         await TenantScenario.Ok(ActAsync(head, "AGENCY_COMMISSION_STATEMENT", sEmp.Id, "APPROVE"), Ok);
         sEmp = await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{sEmp.Id}"), Ok);
-        Assert.Equal("AGY_COMMISSION_EMPLOYEE_EXPORT_ONLY", (await adm.Post($"/api/v1/agy/commission/statements/{sEmp.Id}/mark-paid", new { rowVersion = Rv(sEmp),
+        Assert.Equal("AGY_COMMISSION_EMPLOYEE_EXPORT_ONLY", (await c.Pay.Post($"/api/v1/agy/commission/statements/{sEmp.Id}/mark-paid", new { rowVersion = Rv(sEmp),
             paymentReference = "X", paidDate = Today, paymentMethod = "BANK_TRANSFER" })).ErrorCode);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await head.GetRaw($"/api/v1/agy/commission/statements/{sEmp.Id}/export-hronline")).Status);
         var hr = await adm.GetRaw($"/api/v1/agy/commission/statements/{sEmp.Id}/export-hronline");
@@ -245,7 +266,7 @@ public sealed partial class SalesTests
             s = await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{s.Id}"), Ok);
             s = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{s.Id}/invoice", new { invoiceNo = $"{s.Id:00000000}", invoiceSeries = "1C26TAA",
                 invoiceDate = Today, amountExVat = amount, vatAmount = vat, rowVersion = Rv(s) }), Ok);
-            return await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{s.Id}/mark-paid", new { rowVersion = Rv(s), paymentReference = $"UNC-{s.Id}",
+            return await TenantScenario.Ok(c.Pay.Post($"/api/v1/agy/commission/statements/{s.Id}/mark-paid", new { rowVersion = Rv(s), paymentReference = $"UNC-{s.Id}",
                 paidDate = Today, paymentMethod = "BANK_TRANSFER" }), Ok);
         }
         var sa = await ApproveInvoicePay(await StatementAsync(adm, a, le, m0, m0End), 20_000_000m, 2_000_000m);

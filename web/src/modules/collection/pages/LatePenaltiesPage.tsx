@@ -8,7 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { useInstallments } from '../api';
 import {
   CAP_BASES, GRACE_SOURCES, NOTICE_STATUSES, PENALTY_COMPONENTS, RATE_TYPES, START_RULES, actionNeedsReason, noticeActions, type PenaltyNotice,
-  type PenaltyPolicy, useCreatePenaltyPolicy, usePenaltyNoticeAction, usePenaltyNotices, usePenaltyPolicies, usePenaltyPolicyAction, usePenaltyPreview,
+  type PenaltyPolicy, annualPct, useCreatePenaltyPolicy, usePenaltyLimits, usePenaltyNoticeAction, usePenaltyNotices, usePenaltyPolicies, usePenaltyPolicyAction, usePenaltyPreview,
   usePenaltyProjects, useRunPenaltyNotices,
 } from '../penaltyApi';
 import { businessToday, inputCls } from './shared';
@@ -39,8 +39,10 @@ export function LatePenaltiesPage() {
 }
 
 const rateText = (p: PenaltyPolicy, t: TFunction) =>
-  p.rateType === 'FIXED_PER_DAY' ? t('latePenalty.rate.fixed', { amount: formatVnd(p.fixedAmountPerDay) })
-    : t(`latePenalty.rate.${p.rateType}`, { pct: formatNumber(p.ratePct) });
+  (p.rateType === 'FIXED_PER_DAY' ? t('latePenalty.rate.fixed', { amount: formatVnd(p.fixedAmountPerDay) })
+    : p.rateType === 'NONE' ? t('latePenalty.rate.none')
+      : t(`latePenalty.rate.${p.rateType}`, { pct: formatNumber(p.ratePct) }))
+  + (p.contractPenaltyPct != null ? ` · ${t('latePenalty.contractPenaltyShort', { pct: formatNumber(p.contractPenaltyPct) })}` : '');
 
 function PoliciesTab() {
   const { t } = useTranslation();
@@ -94,7 +96,8 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
   const m = useCreatePenaltyPolicy();
   const [v, setV] = useState({ projectId: '', policyName: '', rateType: 'PCT_PER_DAY', ratePct: '', fixedAmountPerDay: '', graceDays: '0', graceSource: 'POLICY',
     startRule: 'AFTER_GRACE', capBasis: 'NONE', capPct: '', components: ['PRINCIPAL'] as string[], contractTemplateCode: '', clauseReference: '',
-    legalReference: '', effectiveFrom: businessToday(), effectiveTo: '', note: '' });
+    legalReference: '', effectiveFrom: businessToday(), effectiveTo: '', note: '', contractPenaltyPct: '' });
+  const limits = usePenaltyLimits(v.projectId ? Number(v.projectId) : undefined);
   const f = (k: Exclude<keyof typeof v, 'components'>) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setV({ ...v, [k]: e.target.value }) });
   const sel = (k: 'rateType' | 'graceSource' | 'startRule' | 'capBasis', values: readonly string[], prefix: string) => (
@@ -103,14 +106,22 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
     </label>
   );
   const fixed = v.rateType === 'FIXED_PER_DAY';
+  const none = v.rateType === 'NONE';
   const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
+  // ADR-095 (BQ-175): the agreed late interest may not exceed the legal cap (system-level, by effective date) – the server refuses it too
+  const cap = limits.data?.lateInterestMax?.valuePct;
+  const yearly = annualPct(v.rateType, num(v.ratePct));
+  const overCap = cap != null && yearly != null && yearly > cap;
+  const settings = limits.data?.settings;
+  const componentBlocked = (c: string) => (c === 'DEPOSIT' && settings?.allowDepositComponent === false)
+    || (c === 'MAINTENANCE_FEE' && settings?.allowMaintenanceFeeComponent === false);
   return (
     <Dialog open title={t('latePenalty.newPolicy')} onClose={onClose}>
       <form className="grid gap-2" onSubmit={(e) => {
         e.preventDefault();
         m.mutate({
           projectId: v.projectId ? Number(v.projectId) : undefined, policyName: v.policyName.trim(), rateType: v.rateType,
-          ratePct: fixed ? undefined : num(v.ratePct), fixedAmountPerDay: fixed ? num(v.fixedAmountPerDay) : undefined, graceDays: Number(v.graceDays) || 0,
+          ratePct: fixed || none ? undefined : num(v.ratePct), contractPenaltyPct: num(v.contractPenaltyPct), fixedAmountPerDay: fixed ? num(v.fixedAmountPerDay) : undefined, graceDays: Number(v.graceDays) || 0,
           graceSource: v.graceSource, startRule: v.startRule, capBasis: v.capBasis, capPct: v.capBasis === 'NONE' ? undefined : num(v.capPct),
           components: v.components, contractTemplateCode: v.contractTemplateCode.trim() || undefined, clauseReference: v.clauseReference.trim() || undefined,
           legalReference: v.legalReference.trim() || undefined, effectiveFrom: v.effectiveFrom, effectiveTo: v.effectiveTo || undefined,
@@ -118,6 +129,11 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
         }, { onSuccess: onClose });
       }}>
         <p className="text-xs text-ink-muted">{t('latePenalty.noDefault')}</p>
+        {limits.data?.lateInterestMax && (
+          <p className="text-xs text-ink-muted">{t('latePenalty.legalCapHint', { pct: formatNumber(limits.data.lateInterestMax.valuePct),
+            ref: limits.data.lateInterestMax.legalReference })} {settings && t('latePenalty.settingsHint', {
+            basis: t(`latePenalty.basis.${settings.basis}`), rounding: t(`latePenalty.rounding.${settings.rounding}`) })}</p>
+        )}
         <label className="grid gap-1 text-sm">{t('latePenalty.project')}
           <select className={inputCls} {...f('projectId')}>
             <option value="">{t('latePenalty.allProjects')}</option>
@@ -128,7 +144,12 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-2 gap-2">
           {sel('rateType', RATE_TYPES, 'rateType')}
           {fixed ? <Field label={t('latePenalty.fixedAmountPerDay')} type="number" min={1} step={1} required {...f('fixedAmountPerDay')} />
-            : <Field label={t('latePenalty.ratePct')} type="number" min={0.0001} max={100} step={0.0001} required {...f('ratePct')} />}
+            : none ? <span />
+              : <Field label={t('latePenalty.ratePct')} type="number" min={0.0001} max={100} step={0.0001} required {...f('ratePct')}
+                  title={yearly != null ? t('latePenalty.annualized', { pct: formatNumber(yearly) }) : undefined}
+                  error={overCap ? t('latePenalty.overLegalCap', { pct: formatNumber(cap) }) : undefined} />}
+          <Field label={t('latePenalty.contractPenaltyPct')} type="number" min={0.0001} max={100} step={0.0001} required={none}
+            title={t('latePenalty.contractPenaltyHint', { pct: limits.data?.commercialPenaltyMax ? formatNumber(limits.data.commercialPenaltyMax.valuePct) : '…' })} {...f('contractPenaltyPct')} />
           <Field label={t('latePenalty.graceDays')} type="number" min={0} max={365} {...f('graceDays')} />
           {sel('graceSource', GRACE_SOURCES, 'graceSource')}
           {sel('startRule', START_RULES, 'startRule')}
@@ -139,12 +160,15 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
           <div className="flex flex-wrap gap-3">
             {PENALTY_COMPONENTS.map((c) => (
               <label key={c} className="flex items-center gap-1">
-                <input type="checkbox" checked={v.components.includes(c)}
+                <input type="checkbox" checked={v.components.includes(c)} disabled={componentBlocked(c) && !v.components.includes(c)}
                   onChange={(e) => setV({ ...v, components: e.target.checked ? [...v.components, c] : v.components.filter((x) => x !== c) })} />
                 {t(`latePenalty.component.${c}`)}
               </label>
             ))}
           </div>
+          {settings && (!settings.allowDepositComponent || !settings.allowMaintenanceFeeComponent) && (
+            <span className="text-xs text-ink-muted">{t('latePenalty.componentBlockedHint')}</span>
+          )}
         </fieldset>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('latePenalty.contractTemplateCode')} maxLength={50} {...f('contractTemplateCode')} />
@@ -157,7 +181,7 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
         {m.isError && <ErrorState error={m.error} />}
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={m.isPending} disabled={v.components.length === 0}>{t('latePenalty.saveDraft')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={v.components.length === 0 || overCap}>{t('latePenalty.saveDraft')}</Button>
         </div>
       </form>
     </Dialog>
@@ -300,11 +324,20 @@ function NoticesTab() {
             <NoticeRow key={n.id} n={n} open={openId === n.id} onToggle={() => setOpenId(openId === n.id ? null : n.id)}
               actions={noticeActions(n.status, can)} busy={act.isPending} onAct={(action) => {
                 let reason: string | undefined;
+                let amount: number | undefined;
+                if (action === 'waive-request') {
+                  // ADR-095: partial waiver – the amount (default: everything not yet waived), approved by a second person
+                  const left = n.outstandingAmount ?? n.totalAmount - (n.waivedAmount ?? 0);
+                  const typed = window.prompt(t('latePenalty.waiveAmountAsk', { amount: formatVnd(left) }), String(left));
+                  if (typed == null) return;
+                  amount = Number(typed.replace(/[^\d]/g, ''));
+                  if (!amount || amount <= 0 || amount > left) return;
+                }
                 if (actionNeedsReason(action)) {
                   reason = window.prompt(t('latePenalty.reasonAsk')) ?? '';
                   if (!reason.trim()) return;
                 }
-                act.mutate({ id: n.id, action, reason });
+                act.mutate({ id: n.id, action, reason, amount });
               }} />
           ))}</tbody>
         </table>
@@ -322,8 +355,14 @@ function NoticeRow({ n, open, onToggle, actions, busy, onAct }: {
       <tr className="border-t border-line">
         <td><button type="button" className="font-mono text-primary hover:underline" onClick={onToggle}>{n.noticeNo}</button></td>
         <td className="font-mono">{n.transactionNo ?? `#${n.transactionId}`}</td><td>{formatDate(n.periodTo)}</td>
-        <td className="text-right tabular-nums">{formatVnd(n.totalAmount)}</td>
-        <td>{t(`latePenalty.status.${n.status}`)}</td>
+        <td className="text-right tabular-nums">
+          {formatVnd(n.totalAmount)}
+          {(n.waivedAmount ?? 0) > 0 && <div className="text-xs text-ink-muted">{t('latePenalty.waivedPart', { amount: formatVnd(n.waivedAmount) })}</div>}
+        </td>
+        <td>{t(`latePenalty.status.${n.status}`)}
+          {n.status === 'WAIVE_PENDING' && n.waiveRequestAmount != null
+            && <div className="text-xs text-ink-muted">{t('latePenalty.waiveRequested', { amount: formatVnd(n.waiveRequestAmount) })}</div>}
+        </td>
         <td className="whitespace-nowrap text-right">
           <span className="flex justify-end gap-1">
             {actions.map((a) => <Button key={a} loading={busy} variant={a === 'approve' || a === 'waive-approve' ? 'primary' : undefined} onClick={() => onAct(a)}>{t(`latePenalty.act.${a}`)}</Button>)}

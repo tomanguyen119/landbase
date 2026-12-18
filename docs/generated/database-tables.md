@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 175 bảng · 947 khóa ngoại · 668 unique/index · 794 CHECK · 162 bảng có RLS
+**Tổng quan:** 176 bảng · 947 khóa ngoại · 669 unique/index · 802 CHECK · 162 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -940,6 +940,25 @@ Một lần nạp danh mục đơn vị hành chính (gieo bằng migration ho�
 **Unique:** (UnitLevel, UnitCode, EffectiveFrom)
 
 **Check:** `(UnitLevel = 'PROVINCE' AND UnitType IN ('TINH','THANH_PHO_TRUNG_UONG') AND ParentCode IS NULL) OR (UnitLevel = 'COMMUNE' AND UnitType IN ('XA','PHUONG','DAC_KHU') AND ParentCode IS NOT NULL)`; `EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom`; `EffectiveTo IS NULL OR ClosedByReleaseId IS NOT NULL`
+
+### `core.LegalLimit` <sub>sys</sub>
+Trần / mức pháp định toàn hệ thống theo ngày hiệu lực (lãi chậm trả tối đa khi có thỏa thuận, lãi khi không thỏa thuận, trần phạt vi phạm thương mại…): mã, giá trị %, căn cứ, hiệu lực. Chỉ đọc với ứng dụng; đổi bằng migration. RLS: không (danh mục toàn cục).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| LimitCode | nvarchar(50) |  |  |  |
+| LimitName | nvarchar(200) |  |  |  |
+| ValuePct | decimal(9,4) |  |  |  |
+| EffectiveFrom | date |  |  |  |
+| EffectiveTo | date | ✓ |  |  |
+| LegalReference | nvarchar(500) |  |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (LimitCode, EffectiveFrom)
+
+**Check:** `ValuePct >= 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`
 
 ### `core.AdminUnitImport` <sub>ten</sub>
 Lần nhập tệp danh mục đơn vị hành chính chính thức (CSV / XLSX): kiểm tra, xem trước thay đổi, ghi nhận hoặc bỏ – nhật ký đầy đủ người nhập, tệp (SHA-256), văn bản nguồn. RLS: tenant.
@@ -2707,6 +2726,9 @@ Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do b�
 | BenefitKind | nvarchar(50) | ✓ |  |  |
 | BenefitJson | nvarchar(max) | ✓ |  | JSON |
 | InstallmentSeqNo | smallint | ✓ |  |  |
+| DisplaySeqNo | smallint | ✓ |  |  |
+| IsConditional | bit |  | 0 |  |
+| ConditionNote | nvarchar(500) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3277,6 +3299,8 @@ Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): 
 | CashOverThreshold | bit |  | 0 |  |
 | ExportedAt | datetime2(3) | ✓ |  |  |
 | ExportedBy | bigint | ✓ |  |  |
+| PitEstimated | decimal(19,4) | ✓ |  |  |
+| PitSplitWarning | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3286,7 +3310,7 @@ Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): 
 
 **Unique:** (TenantId, StatementNo); (LegalEntityId, PartnerId, PeriodFrom, PeriodTo) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
 
-**Check:** `PeriodTo >= PeriodFrom`; `LineCount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL`; `Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)`; `Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL`
+**Check:** `PeriodTo >= PeriodFrom`; `LineCount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)`; `PaidRecordedBy IS NULL OR ((CreatedBy IS NULL OR PaidRecordedBy <> CreatedBy) AND (SubmittedBy IS NULL OR PaidRecordedBy <> SubmittedBy) AND (ApprovedBy IS NULL OR PaidRecordedBy <> ApprovedBy))`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL`; `Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)`; `Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL`
 
 ### `agy.CommissionLine` <sub>biz</sub>
 Dòng hoa hồng (chưa gồm VAT): theo giao dịch × giai đoạn (PENDING → EARNED → IN_STATEMENT → PAID, hoặc REVERSED), điều chỉnh khi tính lại, thưởng theo kỳ, thu hồi (âm), điều chỉnh tay có lý do. Bằng chứng tính (phiên bản chính sách, cơ sở, tỷ lệ/bậc, dữ liệu đầu vào) trong EvidenceJson. Khóa LineKey làm tính lại lũy đẳng. RLS: tenant + pháp nhân.
@@ -3350,6 +3374,9 @@ Sự kiện hạch toán hoa hồng (ADR-080) = nguồn bút toán nháp của h
 | SourceNo | nvarchar(50) |  |  |  |
 | Description | nvarchar(500) |  |  |  |
 | EvidenceJson | nvarchar(max) |  |  | JSON |
+| CounterTransactionId | bigint | ✓ |  |  |
+| CounterTransactionNo | nvarchar(50) | ✓ |  |  |
+| CounterPropertyId | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3359,7 +3386,7 @@ Sự kiện hạch toán hoa hồng (ADR-080) = nguồn bút toán nháp của h
 
 **Unique:** (TenantId, EventKey)
 
-**Check:** `Amount > 0`
+**Check:** `Amount > 0`; `Variant <> 'SWAP_TRANSFER' OR CounterTransactionId IS NOT NULL`
 
 ## `mkt` – Marketing (lát cắt 1): chiến dịch theo pháp nhân / dự án, chi phí ghi nhận (số quản trị, không phải bút toán), lead gắn chiến dịch, chỉ số lead / chi phí trên lead (ADR-026) (đợt E4)
 
@@ -4727,9 +4754,10 @@ Chính sách phạt chậm thanh toán theo pháp nhân / dự án, có phiên b
 | ProjectId | bigint | ✓ |  | → `prj.Project` |
 | PolicyName | nvarchar(200) |  |  |  |
 | VersionNo | int |  |  |  |
-| RateType | nvarchar(30) |  |  | PCT_PER_DAY · PCT_PER_YEAR_ACT365 · FIXED_PER_DAY |
+| RateType | nvarchar(30) |  |  | PCT_PER_DAY · PCT_PER_YEAR_ACT365 · FIXED_PER_DAY · NONE |
 | RatePct | decimal(9,4) | ✓ |  |  |
 | FixedAmountPerDay | decimal(19,4) | ✓ |  |  |
+| ContractPenaltyPct | decimal(9,4) | ✓ |  |  |
 | GraceDays | smallint |  | 0 |  |
 | GraceSource | nvarchar(30) |  | 'POLICY' | POLICY · INSTALLMENT |
 | StartRule | nvarchar(30) |  |  | AFTER_DUE · AFTER_GRACE |
@@ -4756,7 +4784,7 @@ Chính sách phạt chậm thanh toán theo pháp nhân / dự án, có phiên b
 
 **Unique:** (TenantId, LegalEntityId, ProjectId, VersionNo)
 
-**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `GraceDays BETWEEN 0 AND 365`; `(RateType = 'FIXED_PER_DAY' AND FixedAmountPerDay > 0 AND RatePct IS NULL) OR (RateType <> 'FIXED_PER_DAY' AND RatePct > 0 AND FixedAmountPerDay IS NULL)`; `(CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)`; `Components NOT LIKE '%LATE_INTEREST%'`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
+**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `GraceDays BETWEEN 0 AND 365`; `(RateType = 'FIXED_PER_DAY' AND FixedAmountPerDay > 0 AND RatePct IS NULL) OR (RateType = 'NONE' AND RatePct IS NULL AND FixedAmountPerDay IS NULL AND ContractPenaltyPct IS NOT NULL) OR (RateType NOT IN ('FIXED_PER_DAY','NONE') AND RatePct > 0 AND FixedAmountPerDay IS NULL)`; `ContractPenaltyPct IS NULL OR (ContractPenaltyPct > 0 AND ContractPenaltyPct <= 100)`; `(CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)`; `Components NOT LIKE '%LATE_INTEREST%'`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
 
 ### `col.PenaltyNotice` <sub>biz</sub>
 Thông báo phạt chậm thanh toán của một giao dịch cho một kỳ (đến ngày PeriodTo), lập khi người dùng chạy Lập thông báo phạt: NHÁP → DUYỆT (người khác) → PHÁT HÀNH cho khách; miễn phạt có lý do và người duyệt khác. Không đổi công nợ, không bút toán. RLS: tenant + pháp nhân.
@@ -4784,6 +4812,8 @@ Thông báo phạt chậm thanh toán của một giao dịch cho một kỳ (đ
 | WaiveApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | WaiveApprovedAt | datetime2(3) | ✓ |  |  |
 | CancelReason | nvarchar(1000) | ✓ |  |  |
+| WaiveRequestAmount | decimal(19,4) | ✓ |  |  |
+| WaivedAmount | decimal(19,4) |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4793,7 +4823,7 @@ Thông báo phạt chậm thanh toán của một giao dịch cho một kỳ (đ
 
 **Unique:** (TenantId, NoticeNo)
 
-**Check:** `TotalAmount > 0`; `LineCount > 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('APPROVED','ISSUED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'ISSUED' OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)`; `Status <> 'WAIVE_PENDING' OR (WaiveRequestedBy IS NOT NULL AND WaiveReason IS NOT NULL AND WaiveFromStatus IS NOT NULL)`; `Status <> 'WAIVED' OR (WaiveApprovedBy IS NOT NULL AND WaiveApprovedAt IS NOT NULL AND WaiveReason IS NOT NULL)`; `WaiveApprovedBy IS NULL OR WaiveApprovedBy <> WaiveRequestedBy`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`
+**Check:** `TotalAmount > 0`; `LineCount > 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('APPROVED','ISSUED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'ISSUED' OR (IssuedBy IS NOT NULL AND IssuedAt IS NOT NULL)`; `Status <> 'WAIVE_PENDING' OR (WaiveRequestedBy IS NOT NULL AND WaiveReason IS NOT NULL AND WaiveFromStatus IS NOT NULL)`; `Status <> 'WAIVED' OR (WaiveApprovedBy IS NOT NULL AND WaiveApprovedAt IS NOT NULL AND WaiveReason IS NOT NULL)`; `WaiveApprovedBy IS NULL OR WaiveApprovedBy <> WaiveRequestedBy`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `WaivedAmount >= 0 AND WaivedAmount <= TotalAmount`; `Status <> 'WAIVED' OR WaivedAmount = TotalAmount`; `Status <> 'WAIVE_PENDING' OR (WaiveRequestAmount > 0 AND WaivedAmount + WaiveRequestAmount <= TotalAmount)`
 
 ### `col.PenaltyNoticeLine` <sub>line</sub>
 Dòng thông báo phạt: một đợt, kỳ tính (từ – đến), số ngày, gốc quá hạn cuối kỳ, lũy kế (đã áp trần), đã lập trước, số phạt kỳ này, chi tiết tính theo đoạn số dư. Bất biến. RLS: tenant.

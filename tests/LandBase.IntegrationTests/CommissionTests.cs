@@ -26,7 +26,7 @@ namespace LandBase.IntegrationTests;
 /// </summary>
 public sealed partial class SalesTests
 {
-    private sealed record CommissionArrange(Arranged A, ApiUser Adm, ApiUser Head, long PartnerA, long PartnerB, long HeadRole);
+    private sealed record CommissionArrange(Arranged A, ApiUser Adm, ApiUser Head, long PartnerA, long PartnerB, long HeadRole, ApiUser Pay);
 
     private async Task<CommissionArrange> ArrangeCommissionAsync(int units)
     {
@@ -36,13 +36,17 @@ public sealed partial class SalesTests
             "agy.partner.view", "agy.partner.manage", "agy.contract.view", "agy.contract.manage", "agy.allocation.manage", "agy.commission.view",
             "agy.commission.policy.manage", "agy.commission.statement.manage", "sal.transaction.view", "sal.quotation.view");
         var headRole = await RoleAsync(t, "COMMISSION_HEAD", "prj.project.view", "agy.partner.view", "agy.partner.activate", "agy.contract.view",
-            "agy.contract.approve", "agy.commission.view", "agy.commission.policy.approve", "agy.commission.statement.approve");
+            "agy.contract.approve", "agy.commission.view", "agy.commission.policy.approve", "agy.commission.statement.approve",
+            "agy.commission.statement.markpaid");   // ADR-095: holds the payment permission too, refused by separation of duties as the approver
         foreach (var (code, type) in new[] { ("AGYCTR", "AGENCY_CONTRACT"), ("AGYPOL", "AGENCY_COMMISSION_POLICY"), ("AGYSTM", "AGENCY_COMMISSION_STATEMENT") })
             await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = code, workflowName = code, documentType = type,
                 variant = type == "AGENCY_CONTRACT" ? "STANDARD" : null, priority = 0,
                 steps = new[] { new { stepNo = 1, stepName = "Duyệt", approvalMode = "ANY", approverType = "ROLE", approverRoleId = headRole } } }), Created);
         var adm = await UserWithRoleAsync(t, "cmadmin", adminRole);
         var head = await UserWithRoleAsync(t, "cmhead", headRole);
+        // ADR-095 (BQ-173): payment accounting records the payment – a role of its own, not the statement's author / approver
+        var payRole = await RoleAsync(t, "COMMISSION_PAYER", "prj.project.view", "agy.partner.view", "agy.commission.view", "agy.commission.statement.markpaid");
+        var pay = await UserWithRoleAsync(t, "cmpay", payRole);
         await adm.StepUp(TenantScenario.NewPassword);
         await head.StepUp(TenantScenario.NewPassword);
         async Task<long> Partner(string code, string tax)
@@ -51,7 +55,7 @@ public sealed partial class SalesTests
             await TenantScenario.Ok(head.Post($"/api/v1/agy/partners/{p.Id}/activate", new { rowVersion = Rv(p) }), Ok);
             return p.Id;
         }
-        return new CommissionArrange(a, adm, head, await Partner("F1-A", "0311111111"), await Partner("F1-B", "0322222222"), headRole);
+        return new CommissionArrange(a, adm, head, await Partner("F1-A", "0311111111"), await Partner("F1-B", "0322222222"), headRole, pay);
     }
 
     private static object Policy(long le, string code, int priority, object scope, object rules, object stages, string clawback = "REVERSE_ALL",
@@ -254,7 +258,7 @@ public sealed partial class SalesTests
         Assert.Equal("DRAFT", Status(stm));
         stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/submit", new { rowVersion = Rv(stm) }), Ok);
         await TenantScenario.Ok(fa.Post($"/api/v1/agency/me/commission/statements/{stm.Id}/confirm", new { note = "Đồng ý" }), Ok);
-        Assert.Equal("INVALID_TRANSITION", (await adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm),
+        Assert.Equal("INVALID_TRANSITION", (await c.Pay.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm),
             paymentReference = "UNC-001", paidDate = Today, paymentMethod = "BANK_TRANSFER" })).ErrorCode);   // not approved yet
         await TenantScenario.Ok(ActAsync(head, "AGENCY_COMMISSION_STATEMENT", stm.Id, "APPROVE", "Khớp đối chiếu"), Ok);
         stm = await TenantScenario.Ok(adm.Get($"/api/v1/agy/commission/statements/{stm.Id}"), Ok);
@@ -263,7 +267,12 @@ public sealed partial class SalesTests
         await ApproveRuleAsync(c.A.Maker, c.A.Approver, t, "COMMISSION_VAT_EXPECTED_RATE", new { ratePct = 10, toleranceVnd = 0 });
         stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/invoice", new { invoiceNo = "00000123", invoiceSeries = "1C26TAA",
             invoiceDate = Today, amountExVat = 30_000_000m, vatAmount = 3_000_000m, rowVersion = Rv(stm) }), Ok);
-        stm = await TenantScenario.Ok(adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm), paymentReference = "UNC-001",
+        // ADR-095: the sales side (statement manager) cannot record the payment any more
+        Assert.Equal("FORBIDDEN", (await adm.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm), paymentReference = "UNC-001",
+            paidDate = Today, paymentMethod = "BANK_TRANSFER" })).ErrorCode);
+        Assert.Equal("SOD_VIOLATION", (await head.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm),
+            paymentReference = "UNC-001", paidDate = Today, paymentMethod = "BANK_TRANSFER" })).ErrorCode);   // the approver
+        stm = await TenantScenario.Ok(c.Pay.Post($"/api/v1/agy/commission/statements/{stm.Id}/mark-paid", new { rowVersion = Rv(stm), paymentReference = "UNC-001",
             paidDate = Today, paymentMethod = "BANK_TRANSFER" }), Ok);
         Assert.Equal("PAID", Status(stm));
         Assert.All(stm.Data.GetProperty("lines").EnumerateArray(), l => Assert.Equal("PAID", l.GetProperty("status").GetString()));
@@ -282,15 +291,12 @@ public sealed partial class SalesTests
         var r4 = await TenantScenario.Ok(adm.Post("/api/v1/agy/commission/recalculate", new { partnerId = c.PartnerA }), Ok);
         Assert.Equal((0, 0, 0), (r4.Data.GetProperty("created").GetInt32(), r4.Data.GetProperty("updated").GetInt32(), r4.Data.GetProperty("reversed").GetInt32()));
 
-        // a deal that drops the period below the tier gives negative adjustments on the deals already earned (recalculation, not a clawback)
+        // ADR-095 (BQ-173): the period is in a PAID statement – a deal dropping it below the tier no longer recalculates its tiers or its bonus
+        // (no negative adjustment on the deals already paid; the cancelled deal itself is handled by its clawback mode)
         lock (script) script[1] = Deal(2, c.PartnerA, "CANCELLED", m0.AddDays(1), closed: today);
         await TenantScenario.Ok(adm.Post("/api/v1/agy/commission/recalculate", new { partnerId = c.PartnerA }), Ok);
-        var adj = await Lines($"&partnerId={c.PartnerA}&lineType=ADJUSTMENT");
-        Assert.Contains(adj, l => l.GetProperty("transactionId").ValueKind == JsonValueKind.Number && l.GetProperty("transactionId").GetInt64() == 1
-                                  && l.GetProperty("stageKey").GetString() == "DEPOSIT_PAID"
-                                  && l.GetProperty("amount").GetDecimal() == -1_500_000m);   // 1 unit left: 1% = 10M; deposit 3M instead of 4.5M
-        Assert.Contains(adj, l => l.GetProperty("transactionId").ValueKind == JsonValueKind.Null && l.GetProperty("periodKey").GetString() == m0.ToString("yyyy-MM")
-                                  && l.GetProperty("amount").GetDecimal() == -10_000_000m);   // the target bonus is no longer met (clawback ≠ NONE)
+        Assert.Empty(await Lines($"&partnerId={c.PartnerA}&lineType=ADJUSTMENT"));
+        Assert.Contains(await Lines($"&partnerId={c.PartnerA}&transactionId=2"), l => l.GetProperty("lineType").GetString() == "CLAWBACK");
 
         // ------------------------------------------------------------------ guards below the application; nothing reaches the ledger
         await using var rt = new SqlConnection(db.RuntimeConnectionString);
@@ -401,6 +407,7 @@ public sealed partial class SalesTests
         s.AddSalesJobs();
         s.AddCollectionJobs();
         s.AddAgencyJobs();
+        s.AddScoped<IBusinessRules, LandBase.Platform.Rules.BusinessRuleService>();
         s.AddSingleton<ScheduledJobRunner>();
         return s.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }

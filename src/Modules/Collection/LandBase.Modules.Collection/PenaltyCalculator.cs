@@ -1,8 +1,16 @@
 namespace LandBase.Modules.Collection;
 
 /// <summary>The approved terms that drive the calculation (a snapshot of one col.PenaltyPolicy version). Grace is already resolved.</summary>
+/// <param name="LegalCaps">ADR-095: the legal ceiling of late interest (%/year, by effective date) – no day accrues above balance × cap ÷ 365;
+/// null = no ceiling (pure calculation).</param>
 public sealed record PenaltyTerms(string RateType, decimal? RatePct, decimal? FixedAmountPerDay, int GraceDays, string StartRule, string CapBasis,
-    decimal? CapPct);
+    decimal? CapPct, IReadOnlyList<LegalCapPeriod>? LegalCaps = null);
+
+/// <summary>A legal ceiling of late interest in %/year valid from <see cref="From"/> to <see cref="To"/> (inclusive; null = open).</summary>
+public sealed record LegalCapPeriod(DateOnly From, DateOnly? To, decimal PctPerYear)
+{
+    public bool Covers(DateOnly d) => From <= d && (To is null || To >= d);
+}
 
 /// <summary>Money received for the installment on a date (net of reversals): the overdue principal drops from that day on.</summary>
 public sealed record PenaltyPayment(DateOnly Date, decimal Amount);
@@ -10,9 +18,11 @@ public sealed record PenaltyPayment(DateOnly Date, decimal Amount);
 /// <summary>Consecutive days with the same overdue principal.</summary>
 public sealed record PenaltySegment(DateOnly From, DateOnly To, int Days, decimal Balance, decimal Amount);
 
-/// <summary>Result for one installment up to a date, before any cap. <see cref="AccrualStart"/> null: nothing accrues (still within grace, or paid).</summary>
+/// <summary>Result for one installment up to a date, before any cap. <see cref="AccrualStart"/> null: nothing accrues (still within grace, or paid).
+/// <see cref="OverdueAtGraceEnd"/>: the part of the obligation still unpaid when the grace ended (base of a one-time contract penalty, ADR-095);
+/// <see cref="LegalCapApplied"/>: some day was limited to the legal ceiling.</summary>
 public sealed record PenaltyAccrual(DateOnly? AccrualStart, DateOnly GraceEnd, int Days, decimal MaxOverdue, decimal OverdueAtEnd, decimal Uncapped,
-    IReadOnlyList<PenaltySegment> Segments);
+    IReadOnlyList<PenaltySegment> Segments, decimal OverdueAtGraceEnd = 0m, bool LegalCapApplied = false);
 
 /// <summary>
 /// Deterministic daily accrual of a late-payment penalty (ADR-082). No legal rate is assumed: every number comes from an approved policy (BQ-18).
@@ -34,7 +44,7 @@ public static class PenaltyCalculator
         var graceEnd = dueDate.AddDays(t.GraceDays);
         var paid = payments.GroupBy(p => p.Date).Select(g => (Date: g.Key, Amount: g.Sum(x => x.Amount))).OrderBy(p => p.Date).ToList();
         decimal BalanceOn(DateOnly day) => Math.Max(0m, principal - paid.Where(p => p.Date <= day).Sum(p => p.Amount));
-        var empty = new PenaltyAccrual(null, graceEnd, 0, 0m, BalanceOn(asOf), 0m, []);
+        var empty = new PenaltyAccrual(null, graceEnd, 0, 0m, BalanceOn(asOf), 0m, [], BalanceOn(graceEnd));
         if (asOf <= graceEnd) return empty;
         // Paid in full by the end of the grace: the grace days themselves never accrue (a later reversal only counts from after the grace).
         var graceKept = BalanceOn(graceEnd) <= 0m;
@@ -48,6 +58,7 @@ public static class PenaltyCalculator
         var segBalance = 0m;
         var segDays = 0;
         var segAmount = 0m;
+        var legalCapApplied = false;
         void Close(DateOnly to)
         {
             if (segFrom is { } f && segDays > 0) segments.Add(new PenaltySegment(f, to, segDays, segBalance, Math.Round(segAmount, 4)));
@@ -70,6 +81,11 @@ public static class PenaltyCalculator
                 segBalance = b;
             }
             var amount = Daily(t, b);
+            if (t.LegalCaps?.LastOrDefault(c => c.Covers(d)) is { } legal && amount > b * legal.PctPerYear / 100m / 365m)
+            {
+                amount = b * legal.PctPerYear / 100m / 365m;
+                legalCapApplied = true;
+            }
             segDays++;
             segAmount += amount;
             total += amount;
@@ -77,7 +93,7 @@ public static class PenaltyCalculator
             max = Math.Max(max, b);
         }
         Close(asOf);
-        return new PenaltyAccrual(days > 0 ? start : null, graceEnd, days, max, BalanceOn(asOf), total, segments);
+        return new PenaltyAccrual(days > 0 ? start : null, graceEnd, days, max, BalanceOn(asOf), total, segments, BalanceOn(graceEnd), legalCapApplied);
     }
 
     public static decimal Daily(PenaltyTerms t, decimal balance) => t.RateType switch
@@ -85,6 +101,7 @@ public static class PenaltyCalculator
         "PCT_PER_DAY" => balance * (t.RatePct ?? 0m) / 100m,
         "PCT_PER_YEAR_ACT365" => balance * (t.RatePct ?? 0m) / 100m / 365m,
         "FIXED_PER_DAY" => t.FixedAmountPerDay ?? 0m,
+        "NONE" => 0m,   // ADR-095: contract penalty only, no late interest
         _ => throw new InvalidOperationException($"Unknown rate type {t.RateType}"),
     };
 
@@ -98,4 +115,13 @@ public static class PenaltyCalculator
     };
 
     public static decimal RoundDown(decimal amount) => Math.Floor(amount);
+
+    /// <summary>Late interest expressed per year (% of the balance), for the legal ceiling; null when it depends on the balance (fixed per day).</summary>
+    public static decimal? AnnualPct(string rateType, decimal? ratePct) => rateType switch
+    {
+        "PCT_PER_DAY" => ratePct * 365m,
+        "PCT_PER_YEAR_ACT365" => ratePct,
+        "NONE" => 0m,
+        _ => null,
+    };
 }

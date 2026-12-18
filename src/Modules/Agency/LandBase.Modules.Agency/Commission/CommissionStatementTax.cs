@@ -23,9 +23,11 @@ public sealed partial class CommissionStatementService
     internal sealed record TaxRow(long Id, string? PayeeType, string? PartnerPayeeType, string? EmployeeCode, string? InvoiceNo, string? InvoiceSeries,
         DateOnly? InvoiceDate, string? InvoiceLookupCode, decimal? InvoiceAmountExVat, decimal? InvoiceVatAmount, decimal? ExpectedVatAmount,
         string? InvoiceWarningsJson, decimal? PitBase, decimal? PitRatePct, decimal? PitThreshold, decimal? PitWithheld, string? PitExemptReason,
-        string? PaymentMethod, decimal? NetPaid, bool CashOverThreshold, DateTime? ExportedAt);
+        string? PaymentMethod, decimal? NetPaid, bool CashOverThreshold, DateTime? ExportedAt, decimal? PitEstimated = null, bool PitSplitWarning = false);
 
-    private async Task<PitResult> PitAsync(StatementRow s, CancellationToken ct)
+    /// <param name="on">The date the PIT is computed for: today at submission (an estimate, ADR-095), the actual payment date when the payment is
+    /// recorded (the final figure – PIT is due when the income is paid).</param>
+    private async Task<PitResult> PitAsync(StatementRow s, CancellationToken ct, DateOnly? on = null)
     {
         var p = await FirstAsync<(string? PayeeType, long? CommitmentDoc, short? CommitmentYear)>(
             "SELECT PayeeType, PitCommitmentDocumentId, PitCommitmentYear FROM agy.AgencyPartner WHERE Id = @PartnerId;", new { s.PartnerId });
@@ -33,7 +35,7 @@ public sealed partial class CommissionStatementService
             throw new BusinessRuleException("AGY_PAYEE_PROFILE_REQUIRED",
                 "Khai báo hồ sơ thuế người nhận (doanh nghiệp / cá nhân / nhân viên) trên đối tác trước khi trình bảng kê.");
         if (p.PayeeType != "CA_NHAN") return new PitResult(p.PayeeType, null, null, null, null, null, null, []);
-        var date = clock.BusinessToday;
+        var date = on ?? clock.BusinessToday;
         if (p.CommitmentDoc is not null && p.CommitmentYear == date.Year)
             return new PitResult("CA_NHAN", s.TotalAmount, null, null, 0, "COMMITMENT",
                 JsonSerializer.Serialize(new { commitmentDocumentId = p.CommitmentDoc, commitmentYear = p.CommitmentYear, date }), []);
@@ -55,9 +57,25 @@ public sealed partial class CommissionStatementService
     internal async Task<TaxRow> TaxRowAsync(long id) => await FirstAsync<TaxRow>("""
         SELECT s.Id, s.PayeeType, p.PayeeType AS PartnerPayeeType, p.EmployeeCode, s.InvoiceNo, s.InvoiceSeries, s.InvoiceDate, s.InvoiceLookupCode,
                s.InvoiceAmountExVat, s.InvoiceVatAmount, s.ExpectedVatAmount, s.InvoiceWarningsJson, s.PitBase, s.PitRatePct, s.PitThreshold, s.PitWithheld,
-               s.PitExemptReason, s.PaymentMethod, s.NetPaid, s.CashOverThreshold, s.ExportedAt
+               s.PitExemptReason, s.PaymentMethod, s.NetPaid, s.CashOverThreshold, s.ExportedAt, s.PitEstimated, s.PitSplitWarning
         FROM agy.CommissionStatement s JOIN agy.AgencyPartner p ON p.Id = s.PartnerId WHERE s.Id = @id;
         """, new { id }) ?? throw new NotFoundException("Bảng kê hoa hồng", id);
+
+    /// <summary>
+    /// ADR-095 (BQ-177): the threshold applies to each payment; several payments to the same individual in the same month, each below the threshold
+    /// but together reaching it, are flagged for the chief accountant (possible splitting) – nothing is withheld automatically.
+    /// </summary>
+    private async Task<bool> PitSplitWarningAsync(StatementRow s, PitResult pit, DateOnly paidDate)
+    {
+        if (pit.PayeeType != "CA_NHAN" || pit.ExemptReason != "BELOW_THRESHOLD" || pit.Threshold is not { } threshold) return false;
+        var monthStart = new DateOnly(paidDate.Year, paidDate.Month, 1);
+        var others = await ScalarAsync<decimal>("""
+            SELECT ISNULL(SUM(PitBase), 0) FROM agy.CommissionStatement
+            WHERE PartnerId = @PartnerId AND LegalEntityId = @LegalEntityId AND Id <> @Id AND Status = 'PAID' AND IsDeleted = 0
+              AND PitExemptReason = 'BELOW_THRESHOLD' AND PaidDate >= @monthStart AND PaidDate < @next;
+            """, new { s.PartnerId, s.LegalEntityId, s.Id, monthStart, next = monthStart.AddMonths(1) });
+        return others > 0 && others + (pit.Base ?? 0) >= threshold;
+    }
 
     private static IEnumerable<string> Blockers(TaxRow t)
     {
@@ -107,7 +125,7 @@ public sealed partial class CommissionStatementService
         return new StatementTaxDto(t.PayeeType, t.PartnerPayeeType, t.InvoiceNo, t.InvoiceSeries, t.InvoiceDate, t.InvoiceLookupCode, t.InvoiceAmountExVat,
             t.InvoiceVatAmount, t.ExpectedVatAmount, warnings, t.PitBase, t.PitRatePct, t.PitThreshold, t.PitWithheld, t.PitExemptReason,
             s.TotalAmount + (t.InvoiceVatAmount ?? 0) - (t.PitWithheld ?? 0), t.PaymentMethod, t.NetPaid, t.CashOverThreshold, t.ExportedAt, missing,
-            Blockers(t).ToList(), accountingStatus, events);
+            Blockers(t).ToList(), accountingStatus, events, t.PitEstimated, t.PitSplitWarning);
     }
 
     /// <summary>Records (or replaces, until paid) the agency's VAT invoice of a submitted / approved DOANH_NGHIEP statement, as issued.</summary>

@@ -34,6 +34,7 @@ public sealed partial class SalesTests
         await SetGateAsync(tenantId, t.LegalEntityId, tower, "DEPOSIT");
         var penalty = await PenaltyKitAsync(t);
         var since = BusinessToday.AddDays(-30).ToString("yyyy-MM-dd");
+        await AllowDepositPenaltyAsync(maker, approver, t);
         var stdPolicy = await PenaltyPolicyAsync(penalty, null, 0.02m, since, components: "DEPOSIT,PRINCIPAL");
         var fastPolicy = await PenaltyPolicyAsync(penalty, project, 0.03m, since, components: "DEPOSIT,PRINCIPAL");
         var stdId = await ApprovedMethodVersionAsync(pm, director, planId, stdPolicy);

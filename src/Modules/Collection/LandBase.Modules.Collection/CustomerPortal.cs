@@ -13,7 +13,7 @@ public sealed record PortalInstallmentDto(long Id, long TransactionId, string? T
 public sealed record PortalPaymentTermsDto(long TransactionId, string? TransactionNo, string? PaymentMethodName, PenaltyPolicyInfo? Penalty);
 /// <summary>An issued (or waived after issue) late-payment penalty notice of the customer's deal (ADR-082). Drafts and unissued notices are never shown.</summary>
 public sealed record PortalPenaltyNoticeDto(long Id, string NoticeNo, long TransactionId, string? TransactionNo, DateOnly PeriodTo, decimal TotalAmount,
-    string Status, DateTime? IssuedAt);
+    string Status, DateTime? IssuedAt, decimal WaivedAmount = 0m);
 public sealed record PortalReceiptDto(long Id, string ReceiptNo, long? TransactionId, string? TransactionNo, string ReceiptChannel, DateOnly ReceivedDate,
     decimal Amount);
 
@@ -80,7 +80,8 @@ public sealed class CustomerPortalCollection(IDbSession db, ICurrentUser me, ISa
         var ids = await deals.CustomerTransactionIdsAsync(PortalAccess.Customer(me), ct);
         if (ids.Count == 0) return [];
         var rows = (await QueryAsync<PortalPenaltyNoticeDto>("""
-            SELECT n.Id, n.NoticeNo, n.TransactionId, CAST(NULL AS nvarchar(50)) AS TransactionNo, n.PeriodTo, n.TotalAmount, n.Status, n.IssuedAt
+            SELECT n.Id, n.NoticeNo, n.TransactionId, CAST(NULL AS nvarchar(50)) AS TransactionNo, n.PeriodTo, n.TotalAmount, n.Status, n.IssuedAt,
+                   n.WaivedAmount
             FROM col.PenaltyNotice n
             WHERE n.TransactionId IN @ids AND n.IsDeleted = 0 AND n.IssuedAt IS NOT NULL AND n.Status IN ('ISSUED', 'WAIVE_PENDING', 'WAIVED')
             ORDER BY n.IssuedAt DESC, n.Id DESC;
