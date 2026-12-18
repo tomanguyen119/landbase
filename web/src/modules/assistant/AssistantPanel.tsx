@@ -1,0 +1,116 @@
+import { Bot, Send, X } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, cx } from '../../design-system';
+import { useAiContextStore } from '../../platform/ai-context/aiContextStore';
+import { useCan } from '../../platform/permissions/useCan';
+import { isRefusal, useChat, type ChatTurn } from './api';
+
+/**
+ * Assistant drawer (09 §5, slice READ/SUGGEST). Sends the question with the record on screen; the server answers with the user's own
+ * permissions. Answers are suggestions: nothing here approves, posts or changes data.
+ */
+export function AssistantPanel() {
+  const { t } = useTranslation();
+  const can = useCan('ai.assistant.use');
+  const entity = useAiContextStore((s) => s.entity);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const chat = useChat();
+  if (!can) return null;
+
+  const send = () => {
+    const message = text.trim();
+    if (!message || chat.isPending) return;
+    setTurns((x) => [...x, { role: 'user', text: message }]);
+    setText('');
+    chat.mutate(
+      { conversationId, message, context: entity ? { type: entity.type, id: entity.id } : null },
+      {
+        onSuccess: (r) => {
+          setConversationId(r.conversationId);
+          setTurns((x) => [...x, { role: 'assistant', text: r.answer, status: r.status, toolsUsed: r.toolsUsed, notices: r.notices }]);
+        },
+        onError: (e) => setTurns((x) => [...x, { role: 'assistant', text: e instanceof Error ? e.message : t('ai.error'), status: 'ERROR' }]),
+      },
+    );
+  };
+
+  return (
+    <>
+      <button
+        className="flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10"
+        aria-expanded={open}
+        aria-controls="ai-panel"
+        onClick={() => setOpen(!open)}
+      >
+        <Bot className="h-4 w-4" aria-hidden />
+        <span className="hidden sm:inline">{t('ai.open')}</span>
+      </button>
+      {open && (
+        <aside
+          id="ai-panel"
+          aria-label={t('ai.title')}
+          className="fixed bottom-0 right-0 top-12 z-40 flex w-full max-w-md flex-col border-l border-line bg-surface text-ink shadow-lg"
+        >
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+            <Bot className="h-4 w-4 text-primary" aria-hidden />
+            <span className="font-medium">{t('ai.title')}</span>
+            <button className="ml-auto rounded p-1 hover:bg-surface-2" aria-label={t('ai.close')} onClick={() => setOpen(false)}>
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+          {entity && (
+            <div className="border-b border-line bg-surface-2 px-3 py-1.5 text-xs text-ink-subtle">
+              {t('ai.context', { label: entity.label ?? `${entity.type} #${entity.id}` })}
+            </div>
+          )}
+          <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
+            {turns.length === 0 && <p className="text-sm text-ink-subtle">{t('ai.hint')}</p>}
+            {turns.map((m, i) => (
+              <div key={i} className={cx('rounded-md px-3 py-2 text-sm', m.role === 'user' ? 'ml-8 bg-primary-soft' : 'mr-8 bg-surface-2')}>
+                {isRefusal(m.status) && <div className="mb-1 text-xs font-medium text-danger">{t(`ai.status.${m.status}`)}</div>}
+                <div className="whitespace-pre-wrap">{m.text}</div>
+                {m.toolsUsed && m.toolsUsed.length > 0 && (
+                  <div className="mt-1 text-xs text-ink-subtle">{t('ai.sources', { tools: m.toolsUsed.join(', ') })}</div>
+                )}
+                {m.notices?.map((n) => (
+                  <div key={n} className="mt-1 text-xs text-warning">{n}</div>
+                ))}
+              </div>
+            ))}
+            {chat.isPending && <p className="text-sm text-ink-subtle">{t('ai.thinking')}</p>}
+          </div>
+          <form
+            className="flex gap-2 border-t border-line p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <textarea
+              className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-line bg-surface px-2 py-1.5 text-sm"
+              aria-label={t('ai.input')}
+              placeholder={t('ai.input')}
+              maxLength={4000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            <Button variant="primary" type="submit" loading={chat.isPending} aria-label={t('ai.send')}>
+              <Send className="h-4 w-4" aria-hidden />
+            </Button>
+          </form>
+          <p className="px-3 pb-2 text-[11px] text-ink-subtle">{t('ai.disclaimer')}</p>
+        </aside>
+      )}
+    </>
+  );
+}

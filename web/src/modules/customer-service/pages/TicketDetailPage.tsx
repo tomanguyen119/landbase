@@ -5,6 +5,7 @@ import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-s
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { useAiContext } from '../../../platform/ai-context/aiContextStore';
 import { CsStatus, inputCls, Overdue } from './shared';
 import { CHANNELS, isOpen, stepNeedsText, ticketSteps, useAssignTicket, useCloseTicket, useComment, useTicket, useTicketStep } from '../api';
 
@@ -13,6 +14,7 @@ export function TicketDetailPage() {
   const { t } = useTranslation();
   const id = Number(useParams().id);
   const q = useTicket(id);
+  useAiContext(q.data ? { type: 'cs.Ticket', id, label: `${q.data.ticketNo} – ${q.data.subject}` } : null);
   const manage = useCan('cs.ticket.manage');
   const me = useAuthStore((s) => s.me);
   const step = useTicketStep();

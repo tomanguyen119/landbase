@@ -1748,5 +1748,22 @@
       "STAFF": "Nhân viên ghi nhận",
       "OTHER": "Khác"
     }
+  },
+  "ai": {
+    "open": "Trợ lý AI",
+    "title": "Trợ lý AI",
+    "close": "Đóng trợ lý",
+    "context": "Đang xem: {{label}}",
+    "hint": "Hỏi về dữ liệu bạn được phép xem, ví dụ: \"Công nợ quá hạn của dự án?\", \"Ticket nào sắp quá hạn?\". Trợ lý chỉ tra cứu và gợi ý, không duyệt, không ghi dữ liệu.",
+    "input": "Nhập câu hỏi…",
+    "send": "Gửi",
+    "thinking": "Đang tra cứu…",
+    "sources": "Nguồn dữ liệu: {{tools}}",
+    "error": "Không gửi được câu hỏi.",
+    "disclaimer": "Câu trả lời của AI chỉ để tham khảo; kiểm tra lại trên màn hình nghiệp vụ trước khi quyết định.",
+    "status": {
+      "BLOCKED_FORBIDDEN_ACTION": "Trợ lý không được phép thực hiện thao tác này",
+      "MODEL_REFUSED": "Trợ lý từ chối trả lời"
+    }
   }
 }

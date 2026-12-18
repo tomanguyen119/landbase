@@ -612,3 +612,11 @@ cần công cụ đọc dữ liệu nghiệp vụ để trợ lý trả lời c�
 **Chưa làm.** Agent chuyên biệt (09 §9) với prompt riêng, công cụ SUGGEST/DRAFT (L2–L3, cần BQ về trách nhiệm nội dung), `prop.get_property`,
 `sal.transaction_get`, tóm tắt hợp đồng.
 **Hệ quả.** Không đổi CSDL, không đổi hành vi màn hình. Đảo ngược được: bỏ đăng ký công cụ.
+
+## ADR-029 – Web: khung trợ lý AI và giao thức ngữ cảnh màn hình (Phase 3 sprint 22)
+**Quyết định.** Nút "Trợ lý AI" trên thanh đầu (chỉ hiện khi có `ai.assistant.use`) mở ngăn chat gọi `POST /ai/chat`. Trang khai báo bản ghi đang
+xem bằng `useAiContext({type, id, label})` (store `platform/ai-context`, không phụ thuộc module); hiện dùng cho chi tiết ticket (`cs.Ticket`),
+máy chủ kiểm tra lại quyền qua resolver. Câu trả lời hiển thị nguồn dữ liệu (công cụ đã dùng), thông báo, và trạng thái bị chặn / từ chối tách
+riêng; luôn có dòng "chỉ để tham khảo". Ngăn chat không có nút thao tác nghiệp vụ nào.
+**Chưa làm.** Lịch sử hội thoại (API `/ai/conversations` đã có), ngữ cảnh cho căn / lead / giao dịch (cần resolver), phát trực tiếp (streaming).
+**Hệ quả.** Chỉ thêm giao diện; đảo ngược được.

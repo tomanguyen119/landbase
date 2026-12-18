@@ -8,6 +8,7 @@ import { logout } from '../../platform/auth/session';
 import { StepUpDialog } from '../../platform/auth/StepUpDialog';
 import { LegalEntitySwitcher } from '../../platform/legal-entity/LegalEntitySwitcher';
 import { useTheme } from '../../platform/theme';
+import { AssistantPanel } from '../../modules/assistant/AssistantPanel';
 import { visibleNavigation } from './navigation';
 
 /** Internal shell (08 §4.1): header with legal-entity switcher, permission-filtered sidebar, main outlet. */
@@ -32,6 +33,7 @@ export function InternalShell() {
         <div className="mx-2 h-5 w-px bg-white/20" aria-hidden />
         <LegalEntitySwitcher />
         <div className="ml-auto flex items-center gap-1">
+          <AssistantPanel />
           <button className="rounded p-1.5 hover:bg-white/10" aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>
             {mode === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
           </button>
