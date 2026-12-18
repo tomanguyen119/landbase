@@ -206,6 +206,9 @@ public interface IUserDirectory
     /// <summary>E-mail addresses of active, unlocked users of the current tenant among the ids (for notification mail); others are absent.</summary>
     Task<IReadOnlyDictionary<long, string>> GetActiveEmailsAsync(IReadOnlyCollection<long> userIds, CancellationToken ct = default);
 
+    /// <summary>True when any user of the current tenant (any status, deleted ones too) is the portal account of the customer.</summary>
+    Task<bool> HasPortalAccountAsync(long customerId, CancellationToken ct = default);
+
     /// <summary>Active, unlocked internal tenant administrators of the current tenant.</summary>
     Task<IReadOnlyList<long>> ListTenantAdminsAsync(CancellationToken ct = default);
 }

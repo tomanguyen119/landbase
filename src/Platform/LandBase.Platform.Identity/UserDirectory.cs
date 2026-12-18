@@ -29,6 +29,10 @@ public sealed class UserDirectory(IDbSession db, IDataContextAccessor ctx) : Rep
             """, new { Ids = userIds.Distinct().ToArray(), ctx.Current.TenantId })).ToDictionary(r => r.Id, r => r.Email);
     }
 
+    public async Task<bool> HasPortalAccountAsync(long customerId, CancellationToken ct = default) =>
+        await ScalarAsync<int>("SELECT COUNT(*) FROM core.AppUser WHERE TenantId = @TenantId AND CustomerId = @customerId;",
+            new { ctx.Current.TenantId, customerId }) > 0;
+
     public async Task<IReadOnlyList<long>> ListTenantAdminsAsync(CancellationToken ct = default) =>
         (await QueryAsync<long>("""
             SELECT Id FROM core.AppUser

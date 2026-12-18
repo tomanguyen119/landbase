@@ -503,19 +503,11 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 SELECT COUNT(*) FROM crm.CustomerEntityLink WHERE CustomerId = @retired AND LegalEntityId NOT IN @les;
                 """, new { retired, les = me.LegalEntityIds.DefaultIfEmpty(-1).ToArray() });
             var blockers = (await QueryAsync<string>("""
-                SELECT k FROM (VALUES
-                  ('TRANSACTION', CASE WHEN EXISTS (SELECT 1 FROM sal.[Transaction] WHERE PrimaryCustomerId = @retired)
-                                         OR EXISTS (SELECT 1 FROM sal.TransactionParty WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
-                  ('QUOTATION', CASE WHEN EXISTS (SELECT 1 FROM sal.Quotation WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
-                  ('OPPORTUNITY', CASE WHEN EXISTS (SELECT 1 FROM crm.Opportunity WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
-                  ('TICKET', CASE WHEN EXISTS (SELECT 1 FROM cs.Ticket WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
-                  ('HANDOVER', CASE WHEN EXISTS (SELECT 1 FROM hdo.HandoverItem WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
-                  ('RECEIPT', CASE WHEN EXISTS (SELECT 1 FROM pay.ReceiptVoucher WHERE PayerCustomerId = @retired) THEN 1 ELSE 0 END),
-                  ('PORTAL_ACCOUNT', CASE WHEN EXISTS (SELECT 1 FROM core.AppUser WHERE CustomerId = @retired) THEN 1 ELSE 0 END),
-                  ('IDENTITY', CASE WHEN EXISTS (SELECT 1 FROM crm.CustomerIdentity WHERE CustomerId = @retired) THEN 1 ELSE 0 END)
-                ) v(k, hit) WHERE hit = 1;
+                SELECT DISTINCT Kind FROM crm.vw_CustomerDocumentReference WHERE CustomerId = @retired
+                UNION SELECT N'IDENTITY' WHERE EXISTS (SELECT 1 FROM crm.CustomerIdentity WHERE CustomerId = @retired);
                 """, new { retired })).ToList();
             if (foreign > 0) blockers.Add("OTHER_LEGAL_ENTITY");
+            if (await users.HasPortalAccountAsync(retired, ct)) blockers.Add("PORTAL_ACCOUNT");
             if (blockers.Count > 0)
                 throw new BusinessRuleException("CRM_MERGE_NOT_ALLOWED",
                     "Hồ sơ bị gộp đã có chứng từ / giấy tờ / tài khoản cổng – không gộp được. Hãy chọn hồ sơ đó làm hồ sơ giữ lại, hoặc bỏ qua cặp này.",
