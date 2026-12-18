@@ -169,6 +169,7 @@ HrEndpoints.Map(app);
 ConstructionEndpoints.Map(app);
 LandEndpoints.Map(app);
 ReportingEndpoints.Map(app);
+DashboardEndpoints.Map(app);   // ADR-077 dynamic dashboards
 PortalEndpoints.Map(app);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.

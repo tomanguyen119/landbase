@@ -1,0 +1,134 @@
+import { useQuery } from '@tanstack/react-query';
+import { BarChart3, Download, Table2 } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
+import { errorMessage } from '../../../platform/http/errorMessage';
+import { http } from '../../../platform/http/client';
+import { useProjectOptions } from '../api';
+import type { Dataset, ResultColumn } from '../studio';
+import { downloadWidgetCsv, useWidgetData, useWidgetPreview, type DashFilter, type DashFilterKind, type Visual, type WidgetData,
+  type WidgetInput, type WidgetType } from './api';
+import { toCategoryData, toKpi, toSlices, toTable, type LabelFn } from './transform';
+
+type MyLegalEntity = { id: number; legalEntityCode: string; legalName: string; shortName: string | null };
+export function useMyLegalEntities() {
+  return useQuery({ queryKey: ['core', 'me', 'legal-entities'], queryFn: () => http.get<MyLegalEntity[]>('/core/me/legal-entities'), staleTime: 3600_000 });
+}
+
+/** Display labels: project and legal-entity names, Vietnamese labels of known status / channel codes, dd/MM/yyyy and T3/2026 for dates. */
+export function useLabels(): LabelFn {
+  const { t, i18n } = useTranslation();
+  const projects = useProjectOptions();
+  const les = useMyLegalEntities();
+  const pmap = useMemo(() => new Map((projects.data?.items ?? []).map((p) => [p.id, `${p.projectCode} – ${p.projectName}`])), [projects.data]);
+  const lmap = useMemo(() => new Map((les.data ?? []).map((l) => [l.id, l.shortName ?? l.legalName])), [les.data]);
+  return useCallback((c: ResultColumn, v: unknown) => {
+    if (v === null || v === undefined) return '—';
+    if (c.key === 'ProjectId') return pmap.get(Number(v)) ?? `#${String(v)}`;
+    if (c.key === 'LegalEntityId') return lmap.get(Number(v)) ?? `#${String(v)}`;
+    if (typeof v === 'boolean') return v ? t('dashboards.yes') : t('dashboards.no');
+    if (c.type === 'DATE' || c.type === 'MONTH') return formatCategory(String(v));
+    if (c.type === 'ID') return `#${String(v)}`;
+    const key = `dashboards.value.${String(v)}`;
+    return i18n.exists(key) ? t(key) : String(v);
+  }, [pmap, lmap, t, i18n]);
+}
+
+/** The chart for a widget's data (no frame). */
+export function WidgetBody({ type, title, data, label, datasets }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
+  datasets?: Dataset[] }) {
+  const { result, visual } = data;
+  const order = useMemo(() => {
+    const ds = datasets?.find((d) => d.code === result.dataset);
+    return visual.series ? ds?.columns.find((c) => c.key === visual.series)?.values ?? null : null;
+  }, [datasets, result.dataset, visual.series]);
+  switch (type) {
+    case 'KPI': {
+      const k = toKpi(result, visual);
+      return <KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} />;
+    }
+    case 'BAR': return <BarChart data={toCategoryData(result, visual, label, order)} orientation={visual.orientation} stacked={visual.stacked} title={title} />;
+    case 'LINE': return <LineChart data={toCategoryData(result, visual, label, order)} area={visual.area} stacked={visual.stacked} title={title} />;
+    case 'PIE': { const s = toSlices(result, visual, label); return <PieChart items={s.items} unit={s.unit} donut={visual.donut} title={title} />; }
+    default: { const tb = toTable(result, label); return <TableWidget columns={tb.columns} rows={tb.rows} caption={title} />; }
+  }
+}
+
+type CardProps = {
+  title: string; type: WidgetType; query: { data?: WidgetData; isPending: boolean; isFetching: boolean; error: unknown; refetch: () => unknown };
+  label: LabelFn; datasets?: Dataset[]; subtitle?: string; onExport?: () => Promise<void>; controls?: ReactNode; inaccessible?: boolean;
+};
+
+/** Card around a widget: title, ignored-filter note, table-view toggle (every chart has one), CSV export, loading / error / empty states. */
+export function WidgetCard({ title, type, query, label, datasets, subtitle, onExport, controls, inaccessible }: CardProps) {
+  const { t } = useTranslation();
+  const [table, setTable] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
+  const data = query.data;
+  const ignored = (data?.ignoredFilters ?? []) as DashFilterKind[];
+  const empty = !!data && data.result.rowCount === 0;
+  return (
+    <section className="flex h-full min-h-0 flex-col rounded-lg border border-line bg-surface" aria-label={title}>
+      <header className="flex items-start justify-between gap-2 px-3 pt-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold" title={title}>{title}</h3>
+          {(subtitle || ignored.length > 0 || data?.result.truncated) && (
+            <p className="truncate text-[11px] text-ink-subtle">
+              {[subtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
+                data?.result.truncated && t('dashboards.truncated', { n: data.result.limit })].filter(Boolean).join(' · ')}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {type !== 'TABLE' && type !== 'KPI' && data && !empty && (
+            <button type="button" className="rounded p-1 text-ink-muted hover:bg-surface-2" aria-pressed={table}
+              aria-label={table ? t('dashboards.showChart') : t('dashboards.showTable')} title={table ? t('dashboards.showChart') : t('dashboards.showTable')}
+              onClick={() => setTable((v) => !v)}>
+              {table ? <BarChart3 className="h-4 w-4" aria-hidden /> : <Table2 className="h-4 w-4" aria-hidden />}
+            </button>
+          )}
+          {onExport && data && (
+            <button type="button" className="rounded p-1 text-ink-muted hover:bg-surface-2" aria-label={t('dashboards.exportCsv')} title={t('dashboards.exportCsv')}
+              onClick={() => { setExportError(null); onExport().catch(setExportError); }}>
+              <Download className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+          {controls}
+        </div>
+      </header>
+      {exportError !== null && <p role="alert" className="px-3 text-xs text-danger-fg">{errorMessage(exportError)}</p>}
+      <div className="min-h-0 flex-1 p-3 pt-1">
+        {inaccessible ? (
+          <ChartFrame error={new Error('noAccess')} errorText={() => t('dashboards.noAccess')}>{null}</ChartFrame>
+        ) : (
+          <ChartFrame loading={query.isPending && !data} error={!data ? query.error : null} empty={empty} refetching={query.isFetching && !!data}
+            onRetry={() => void query.refetch()} errorText={errorMessage}>
+            {data && (table ? (() => { const tb = toTable(data.result, label); return <TableWidget columns={tb.columns} rows={tb.rows} caption={title} />; })()
+              : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} />)}
+          </ChartFrame>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** A stored widget in view mode: data from the server for this viewer, auto-refreshed. */
+export function SavedWidget({ dashboardId, widget, filter, refreshMs, label, datasets, canExport, subtitle }: {
+  dashboardId: number; widget: { id: number; title: string; type: WidgetType; accessible: boolean }; filter: DashFilter; refreshMs: number | false;
+  label: LabelFn; datasets?: Dataset[]; canExport: boolean; subtitle?: string }) {
+  const q = useWidgetData(dashboardId, widget.id, filter, refreshMs, widget.accessible);
+  return (
+    <WidgetCard title={widget.title} type={widget.type} query={q} label={label} datasets={datasets} subtitle={subtitle} inaccessible={!widget.accessible}
+      onExport={canExport ? () => downloadWidgetCsv(dashboardId, widget.id, filter, widget.title) : undefined} />
+  );
+}
+
+/** A widget being edited: live preview through the server (same validation and scope as a save). */
+export function PreviewWidget({ input, filter, label, datasets, controls }: { input: WidgetInput; filter: DashFilter; label: LabelFn;
+  datasets?: Dataset[]; controls?: ReactNode }) {
+  const q = useWidgetPreview(input, filter);
+  return <WidgetCard title={input.title} type={input.type} query={q} label={label} datasets={datasets} controls={controls} />;
+}
+
+export type { Visual };

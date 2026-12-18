@@ -1446,3 +1446,30 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_SavedReport_1' AN
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_SavedReport_1' AND object_id = OBJECT_ID(N'rpt.SavedReport')) CREATE NONCLUSTERED INDEX [IX_rpt_SavedReport_1] ON [rpt].[SavedReport] ([TenantId], [Visibility], [DatasetCode]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_SavedReport_OwnerUserId' AND object_id = OBJECT_ID(N'rpt.SavedReport')) CREATE NONCLUSTERED INDEX [IX_rpt_SavedReport_OwnerUserId] ON [rpt].[SavedReport] ([OwnerUserId]);
 GO
+IF OBJECT_ID(N'rpt.FK_rpt_Dashboard_TenantId', N'F') IS NULL ALTER TABLE [rpt].[Dashboard] ADD CONSTRAINT [FK_rpt_Dashboard_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_Dashboard_OwnerUserId', N'F') IS NULL ALTER TABLE [rpt].[Dashboard] ADD CONSTRAINT [FK_rpt_Dashboard_OwnerUserId] FOREIGN KEY ([OwnerUserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_Dashboard_SourceDashboardId', N'F') IS NULL ALTER TABLE [rpt].[Dashboard] ADD CONSTRAINT [FK_rpt_Dashboard_SourceDashboardId] FOREIGN KEY ([SourceDashboardId]) REFERENCES [rpt].[Dashboard]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_Dashboard_CreatedBy', N'F') IS NULL ALTER TABLE [rpt].[Dashboard] ADD CONSTRAINT [FK_rpt_Dashboard_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_Dashboard_UpdatedBy', N'F') IS NULL ALTER TABLE [rpt].[Dashboard] ADD CONSTRAINT [FK_rpt_Dashboard_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_Dashboard_1' AND object_id = OBJECT_ID(N'rpt.Dashboard')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_Dashboard_1] ON [rpt].[Dashboard] ([TenantId], [OwnerUserId], [DashboardName]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_Dashboard_1' AND object_id = OBJECT_ID(N'rpt.Dashboard')) CREATE NONCLUSTERED INDEX [IX_rpt_Dashboard_1] ON [rpt].[Dashboard] ([TenantId], [Visibility]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_Dashboard_OwnerUserId' AND object_id = OBJECT_ID(N'rpt.Dashboard')) CREATE NONCLUSTERED INDEX [IX_rpt_Dashboard_OwnerUserId] ON [rpt].[Dashboard] ([OwnerUserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_Dashboard_SourceDashboardId' AND object_id = OBJECT_ID(N'rpt.Dashboard')) CREATE NONCLUSTERED INDEX [IX_rpt_Dashboard_SourceDashboardId] ON [rpt].[Dashboard] ([SourceDashboardId]);
+GO
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardWidget_TenantId', N'F') IS NULL ALTER TABLE [rpt].[DashboardWidget] ADD CONSTRAINT [FK_rpt_DashboardWidget_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardWidget_DashboardId', N'F') IS NULL ALTER TABLE [rpt].[DashboardWidget] ADD CONSTRAINT [FK_rpt_DashboardWidget_DashboardId] FOREIGN KEY ([DashboardId]) REFERENCES [rpt].[Dashboard]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardWidget_SavedReportId', N'F') IS NULL ALTER TABLE [rpt].[DashboardWidget] ADD CONSTRAINT [FK_rpt_DashboardWidget_SavedReportId] FOREIGN KEY ([SavedReportId]) REFERENCES [rpt].[SavedReport]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardWidget_CreatedBy', N'F') IS NULL ALTER TABLE [rpt].[DashboardWidget] ADD CONSTRAINT [FK_rpt_DashboardWidget_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardWidget_UpdatedBy', N'F') IS NULL ALTER TABLE [rpt].[DashboardWidget] ADD CONSTRAINT [FK_rpt_DashboardWidget_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_DashboardWidget_1' AND object_id = OBJECT_ID(N'rpt.DashboardWidget')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_DashboardWidget_1] ON [rpt].[DashboardWidget] ([DashboardId], [SortOrder]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_DashboardWidget_SavedReportId' AND object_id = OBJECT_ID(N'rpt.DashboardWidget')) CREATE NONCLUSTERED INDEX [IX_rpt_DashboardWidget_SavedReportId] ON [rpt].[DashboardWidget] ([SavedReportId]);
+GO
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardHome_TenantId', N'F') IS NULL ALTER TABLE [rpt].[DashboardHome] ADD CONSTRAINT [FK_rpt_DashboardHome_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardHome_UserId', N'F') IS NULL ALTER TABLE [rpt].[DashboardHome] ADD CONSTRAINT [FK_rpt_DashboardHome_UserId] FOREIGN KEY ([UserId]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardHome_DashboardId', N'F') IS NULL ALTER TABLE [rpt].[DashboardHome] ADD CONSTRAINT [FK_rpt_DashboardHome_DashboardId] FOREIGN KEY ([DashboardId]) REFERENCES [rpt].[Dashboard]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardHome_CreatedBy', N'F') IS NULL ALTER TABLE [rpt].[DashboardHome] ADD CONSTRAINT [FK_rpt_DashboardHome_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_DashboardHome_UpdatedBy', N'F') IS NULL ALTER TABLE [rpt].[DashboardHome] ADD CONSTRAINT [FK_rpt_DashboardHome_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_DashboardHome_1' AND object_id = OBJECT_ID(N'rpt.DashboardHome')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_DashboardHome_1] ON [rpt].[DashboardHome] ([TenantId], [UserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_DashboardHome_UserId' AND object_id = OBJECT_ID(N'rpt.DashboardHome')) CREATE NONCLUSTERED INDEX [IX_rpt_DashboardHome_UserId] ON [rpt].[DashboardHome] ([UserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_DashboardHome_DashboardId' AND object_id = OBJECT_ID(N'rpt.DashboardHome')) CREATE NONCLUSTERED INDEX [IX_rpt_DashboardHome_DashboardId] ON [rpt].[DashboardHome] ([DashboardId]);
+GO
