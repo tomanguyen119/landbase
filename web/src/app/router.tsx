@@ -133,6 +133,7 @@ export const router = createBrowserRouter([
           { path: 'admin/roles', lazy: async () => ({ Component: (await import('../modules/admin/pages/RolesPage')).RolesPage }) },
           { path: 'admin/rules', lazy: async () => ({ Component: (await import('../modules/admin/pages/RulesPage')).RulesPage }) },
           { path: 'admin/workflows', lazy: async () => ({ Component: (await import('../modules/admin/pages/WorkflowsPage')).WorkflowsPage }) },
+          { path: 'admin/ai', lazy: async () => ({ Component: (await import('../modules/admin/pages/AiAdminPage')).AiAdminPage }) },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

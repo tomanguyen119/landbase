@@ -855,3 +855,11 @@ và không tự ủy quyền được khi vắng mặt.
   họ tên, cần ≥ 2 ký tự, tối đa 20 – không lộ email/điện thoại); loại chứng từ, thời gian, lý do; danh sách kèm tên người; hủy ủy quyền. Người có
   `wf.delegation.manage` xem của mọi người. Máy chủ vẫn kiểm tra người nhận có quyền duyệt cho từng việc.
 **Hệ quả.** Thêm một endpoint chỉ đọc + tên trong danh sách ủy quyền; đảo ngược được.
+
+## ADR-049 – Màn hình quản trị AI (Phase 3 sprint 42)
+**Bối cảnh.** Nền tảng AI (ADR-012) tắt mặc định và chỉ cấu hình được qua API; doanh nghiệp không tự bật AI, khai báo mô hình, ngân sách hay lập chính sách dữ liệu trên web.
+**Quyết định.** Trang "Quản trị AI" gọi đúng API sẵn có, không thêm API/bảng: công tắc toàn doanh nghiệp (tắt phải có lý do), nhà cung cấp (**chỉ nhập tên bí mật**,
+hiển thị khóa đã có trong kho bí mật hay chưa – không bao giờ nhập/hiện khóa API), mô hình (giá theo 1 triệu token, bật/ngừng), hồ sơ sử dụng (mô hình chính, effort,
+mức dữ liệu tối đa, một mô hình dự phòng khi lỗi tạm thời/quá tải), ngân sách tháng + chi phí sử dụng theo tính năng/mô hình, chính sách dữ liệu (lập nháp, gửi duyệt –
+**duyệt trong Hộp duyệt bởi người khác**). Quyền do máy chủ kiểm tra (`ai.admin.manage` trọng yếu có step-up, `ai.datapolicy.manage`, `ai.usage.view`).
+**Hệ quả.** Chỉ thêm frontend; đảo ngược được.

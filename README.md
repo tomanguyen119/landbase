@@ -48,6 +48,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 39 (ADR-046): **cổng nhà cung cấp** – tài khoản VENDOR gắn nhà cung cấp, xem đơn mua đã phát hành, số lượng đã nhận, phiếu nhận hàng; khung web `/vendor` | Xong |
 | 3 | Sprint 40 (ADR-047): **xác thực hai bước (TOTP)** – tự bật/tắt bằng ứng dụng xác thực, mã bí mật mã hóa, chống dùng lại mã, sai mã tính vào khóa tài khoản, quản trị viên đặt lại khi mất máy; quản trị viên đặt mật khẩu tạm khi quên mật khẩu; trang Bảo mật ở mọi cổng | Xong |
 | 3 | Sprint 41 (ADR-048): **chuông thông báo** trong ứng dụng và màn hình **ủy quyền duyệt** (tra cứu đồng nghiệp chỉ lộ tên) | Xong |
+| 3 | Sprint 42 (ADR-049): **màn hình quản trị AI** – bật/tắt, nhà cung cấp (chỉ tên bí mật), mô hình, hồ sơ, ngân sách & chi phí, chính sách dữ liệu lập–gửi duyệt | Xong |
 
 ## Cấu trúc mã
 ```
