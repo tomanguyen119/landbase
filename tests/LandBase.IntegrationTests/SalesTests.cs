@@ -282,6 +282,10 @@ public sealed partial class SalesTests(SqlFixture db)
         Assert.Equal(4_178_000_000m, q1.Data.GetProperty("totalPrice").GetDecimal());
         Assert.True(q1.Data.GetProperty("schedule").GetArrayLength() >= 4);
         var q1Issued = await TenantScenario.Ok(sales.Post($"/api/v1/sal/quotations/{q1.Id}/issue", new { rowVersion = Rv(q1) }), Ok);
+        // Evidence: which rule versions were applied when the quotation was issued (admin rule view); a sales user may not read the rule log.
+        var evals = await TenantScenario.Ok(t.Admin.Get($"/api/v1/core/rules/evaluations?entityType=sal.Quotation&entityId={q1.Id}"), Ok);
+        Assert.Contains(evals.Data.EnumerateArray(), e => e.GetProperty("ruleCode").GetString()!.Length > 0 && e.GetProperty("entityId").GetInt64() == q1.Id);
+        Assert.Equal("FORBIDDEN", (await sales.Get($"/api/v1/core/rules/evaluations?entityType=sal.Quotation&entityId={q1.Id}")).ErrorCode);
         Assert.Equal("ISSUED", Status(q1Issued));   // no discount: tier NONE
 
         // An approved 5 % discount policy: the next quotation needs the director (tier ≤ 8 %).

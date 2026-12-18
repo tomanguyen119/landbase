@@ -39,6 +39,13 @@ export type RulePreview = { ruleCode: string; versionId: number; versionNo: numb
   effectiveFrom: string; effectiveTo: string | null; legalReference: string | null };
 export const usePreviewRule = () => useMutation({ mutationFn: (v: { ruleCode: string; legalEntityId: number | null; businessDate: string }) =>
   http.post<RulePreview>('/core/rules/evaluate-preview', v) });
+export type RuleEvaluation = { id: number; ruleCode: string; versionId: number; entityType: string; entityId: number; contextJson: string; resultJson: string;
+  evaluatedBy: number | null; createdAt: string };
+/** Which rule versions were applied to a document (evidence trail, core.BusinessRuleEvaluation). */
+export const RULE_ENTITY_TYPES = ['sal.Quotation', 'sal.Hold', 'sal.Deposit', 'sal.UnitSwap', 'crm.Customer', 'crm.Lead', 'crm.Consent', 'prop.PriceListVersion'] as const;
+export const useRuleEvaluations = (entityType: string, entityId: number | null) =>
+  useQuery({ ...q<RuleEvaluation[]>(['ruleEvals', entityType, entityId], '/core/rules/evaluations', { entityType, entityId: entityId ?? undefined }),
+    enabled: !!entityType && entityId != null && entityId > 0 });
 export const useWfDefinitions = () => useQuery(q<WfDefinition[]>(['wfDefs'], '/wf/definitions', { includeInactive: true }));
 export const useWfDocumentTypes = () => useQuery(q<WfDocumentType[]>(['wfTypes'], '/wf/document-types'));
 

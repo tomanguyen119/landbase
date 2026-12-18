@@ -2424,7 +2424,17 @@
     "coverageOk": "Mọi quy tắc bắt buộc đã có phiên bản hiệu lực.",
     "preview": "Xem trước phiên bản áp dụng",
     "previewRun": "Xem trước",
-    "previewResult": "Áp dụng phiên bản #{{no}}"
+    "previewResult": "Áp dụng phiên bản #{{no}}",
+    "evaluations": "Quy tắc đã áp dụng cho chứng từ",
+    "evaluationsHint": "Tra cứu phiên bản quy tắc nào đã được dùng khi tạo/tính một chứng từ (bằng chứng kiểm toán).",
+    "entityType": "Loại chứng từ",
+    "entityId": "Mã số (ID)",
+    "evaluationsFind": "Tra cứu",
+    "evaluatedAt": "Thời điểm áp dụng",
+    "rule": "Quy tắc",
+    "version": "Phiên bản",
+    "result": "Kết quả",
+    "context": "Ngữ cảnh"
   },
   "vendorPortal": {
     "title": "Cổng nhà cung cấp",

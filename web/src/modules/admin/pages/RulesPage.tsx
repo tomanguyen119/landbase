@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatDate } from '../../../platform/format';
+import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, usePreviewRule, useRuleCoverage, useRuleDefinitions, useRuleStep, useRuleVersions } from '../api';
+import { parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, RULE_ENTITY_TYPES, usePreviewRule, useRuleCoverage, useRuleEvaluations, useRuleDefinitions, useRuleStep, useRuleVersions } from '../api';
 import { inputCls, th } from './shared';
 
 /**
@@ -42,7 +42,7 @@ export function RulesPage() {
             </ul>
           )}
         </Card>
-        {!def ? <CoverageCard onPick={setCode} /> : (
+        {!def ? <div className="grid gap-4"><CoverageCard onPick={setCode} /><EvaluationsCard /></div> : (
           <div className="grid gap-4">
             <Card title={`${def.ruleCode} · ${def.name}`}>
               <p className="text-sm">{def.description}</p>
@@ -137,6 +137,38 @@ function CoverageCard({ onPick }: { onPick: (code: string) => void }) {
 }
 
 /** Which version would apply for a legal entity on a date, and why (writes no evaluation evidence). */
+function EvaluationsCard() {
+  const { t } = useTranslation();
+  const [f, setF] = useState({ type: RULE_ENTITY_TYPES[0] as string, id: '' });
+  const [query, setQuery] = useState<{ type: string; id: number } | null>(null);
+  const q = useRuleEvaluations(query?.type ?? '', query?.id ?? null);
+  return (
+    <Card title={t('admin.evaluations')}>
+      <p className="mb-2 text-xs text-ink-muted">{t('admin.evaluationsHint')}</p>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setQuery({ type: f.type, id: Number(f.id) }); }}>
+        <select className={inputCls} aria-label={t('admin.entityType')} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+          {RULE_ENTITY_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+        <input className={inputCls} aria-label={t('admin.entityId')} placeholder={t('admin.entityId')} inputMode="numeric" pattern="[0-9]+" required
+          value={f.id} onChange={(e) => setF({ ...f, id: e.target.value })} />
+        <Button type="submit">{t('admin.evaluationsFind')}</Button>
+      </form>
+      {query && (q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
+        <table className="mt-2 w-full text-sm">
+          <thead><tr className={th}><th>{t('admin.rule')}</th><th>{t('admin.version')}</th><th>{t('admin.result')}</th><th>{t('admin.evaluatedAt')}</th></tr></thead>
+          <tbody>{q.data.map((x) => (
+            <tr key={x.id} className="border-t border-line align-top">
+              <td>{x.ruleCode}</td><td>#{x.versionId}</td>
+              <td><code className="break-all text-xs">{x.resultJson}</code><details className="text-xs"><summary>{t('admin.context')}</summary><code className="break-all">{x.contextJson}</code></details></td>
+              <td>{formatDateTime(x.createdAt)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ))}
+    </Card>
+  );
+}
+
 function PreviewCard({ ruleCode }: { ruleCode: string }) {
   const { t } = useTranslation();
   const les = useLegalEntities();
