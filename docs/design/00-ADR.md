@@ -2270,3 +2270,129 @@ Trước ADR này:
 2. Ba thay đổi năm 2026 (Đồng Nai, Quảng Ninh, Bắc Ninh thành thành phố) lấy theo changelog của bộ dữ liệu nguồn. Cần đối chiếu văn bản gốc trước khi dùng cho hồ sơ pháp lý.
 3. Có cần tự thêm `PROJECT` vào `EntityRefs` khi chứng từ đã có `ProjectId` (thay đổi trong ADR-091) không?
 4. `PROJECT.PROVINCE_NAME` hiện lấy tên đang hiệu lực *hôm nay*, không theo ngày tính của công thức. Có cần lấy theo `AS_OF_DATE` không?
+
+
+## ADR-095 – Áp dụng khuyến nghị chuyên gia kinh doanh BĐS cho lãi phạt chậm trả, khuyến mãi, hoa hồng và thuế / hạch toán hoa hồng (BQ-173, BQ-175, BQ-176, BQ-177)
+
+> Bản chờ gộp: người tích hợp chép mục này vào `docs/design/00-ADR.md` và thêm dòng ở mục "README row" bên dưới vào bảng tiến độ trong
+> `README.md`. Migration: `V159__legal_limits_penalty_promotion_commission.sql` (cùng V002 / V003 sinh lại từ mô hình).
+
+**Bối cảnh.** Chủ đầu tư quyết định đi theo khuyến nghị của chuyên gia (`docs/design/12-REAL-ESTATE-EXPERT-REVIEW.md`, phần A – BQ-173 và
+phần B – BQ-175..177). Cách áp dụng:
+- Khuyến nghị ghi "Nên cấu hình theo doanh nghiệp" hoặc "Bắt buộc pháp chế / kế toán trưởng xác nhận" thành **quy tắc nghiệp vụ theo
+  doanh nghiệp** (ADR-005, maker-checker, phạm vi pháp nhân / dự án). Giá trị mặc định là giá trị chuyên gia khuyến nghị.
+- Các mặc định đó **chờ pháp chế / kế toán trưởng (KTT) xác nhận**. Trong mục dưới, chúng được đánh dấu ⚠ CHỜ XÁC NHẬN.
+- Không tự ghi sổ. Chỉ tạo sự kiện kế toán làm nguồn cho bút toán nháp (ADR-041); người lập, trình và ghi sổ.
+
+**Quyết định.**
+
+*BQ-175 – Lãi phạt chậm thanh toán (ADR-082).*
+- **Trần luật định là dữ liệu hệ thống, không viết cứng trong mã.**
+  - Bảng mới `core.LegalLimit` (không theo tenant, chỉ đọc với `landbase_runtime`, nạp bằng migration) lưu trần theo ngày hiệu lực:
+    - `LATE_INTEREST_AGREED_MAX_PCT_YEAR` = 20%/năm, từ 01/01/2017, căn cứ BLDS 2015 Điều 357 khoản 2 dẫn chiếu Điều 468 khoản 1;
+    - `LATE_INTEREST_UNAGREED_PCT_YEAR` = 10%/năm (tham chiếu);
+    - `COMMERCIAL_PENALTY_MAX_PCT` = 8% (Luật Thương mại 2005 Điều 301, tham chiếu).
+  - Đổi trần chỉ bằng migration mới thêm dòng có `EffectiveFrom` mới. Doanh nghiệp không sửa được.
+  - Dịch vụ dùng chung: `ILegalLimits` (Platform.Rules).
+- **Chặn chính sách vượt trần.**
+  - Lãi chậm trả được quy đổi ra %/năm: %/ngày × 365, hoặc %/năm giữ nguyên.
+  - Kiểm tra khi lập, khi trình và khi duyệt chính sách. Trần dùng là trần thấp nhất có hiệu lực trong khoảng hiệu lực của chính sách.
+  - Vượt trần: lỗi `COL_LATE_INTEREST_ABOVE_LEGAL_CAP`.
+  - Khi tính, lãi mỗi ngày cũng bị kẹp ở mức trần đang hiệu lực ngày đó. Dòng tính có cờ `LegalCapApplied`.
+  - Ví dụ: 0,05%/ngày ≈ 18,25%/năm hợp lệ; 0,06%/ngày = 21,9%/năm bị chặn.
+- **Tách lãi chậm trả và phạt vi phạm hợp đồng.**
+  - `col.PenaltyPolicy` thêm `ContractPenaltyPct`: phạt một lần, theo % số tiền còn quá hạn khi hết ân hạn. Khoản này cộng riêng và không chịu trần lãi.
+  - Loại lãi mới `RateType = NONE` cho chính sách chỉ có phạt vi phạm; khi đó `ContractPenaltyPct` là bắt buộc.
+  - Chính sách đã duyệt thì `ContractPenaltyPct` bị trigger khóa (lỗi 51452).
+  - Dòng tính tách `InterestAmount` và `ContractPenaltyAmount`.
+- **Thiết lập theo doanh nghiệp `COL_LATE_PENALTY_SETTINGS`** (pháp nhân / dự án). Chưa cấu hình thì dùng mặc định ⚠ CHỜ XÁC NHẬN pháp chế / KTT:
+  - `basis`: `INSTALLMENT_INC_VAT` (số tiền đợt gồm VAT – mặc định) hoặc `INSTALLMENT_EX_VAT`.
+  - `allowDepositComponent = false`, `allowMaintenanceFeeComponent = false`: chính sách **mới** không được tính lãi trên tiền cọc / kinh phí bảo trì (lỗi `COL_PENALTY_COMPONENT_NOT_ALLOWED`). Pháp chế bật nếu hợp đồng có điều khoản. Chính sách đã duyệt / hợp đồng đã ký giữ nguyên điều khoản đã duyệt.
+  - `rounding`: `DOWN` (làm tròn xuống đến đồng – mặc định), `HALF_UP` hoặc `UP`.
+- **Ân hạn mặc định theo đợt.** `GraceSource` để trống thì lấy `INSTALLMENT`. Ân hạn tính từ ngày đến hạn của đợt.
+- **Ngày thanh toán là ngày tiền về tài khoản bên bán.** Dùng `pay.ReceiptVoucher.ReceivedDate`: ngày báo có với chuyển khoản, ngày phiếu thu với tiền mặt. Đây là trường ngày duy nhất của phiếu thu nên không thêm tham số.
+- **Miễn giảm một phần.**
+  - Đề nghị miễn có số tiền (nguyên đồng, > 0, không quá phần chưa miễn; bỏ trống = toàn bộ phần còn lại) và lý do. Người khác duyệt (bốn mắt như cũ).
+  - Duyệt một phần: cộng `WaivedAmount` và trả thông báo về trạng thái trước. Duyệt hết: `WAIVED`.
+  - DB kiểm tra `0 ≤ WaivedAmount ≤ TotalAmount`, và `WaivedAmount` chỉ tăng khi rời `WAIVE_PENDING` (trigger, lỗi 51453).
+  - API cổng khách hàng trả thêm số đã miễn (`waivedAmount`).
+- **API** `GET /api/v1/col/penalties/limits?projectId=` trả trần đang hiệu lực và thiết lập của doanh nghiệp, để màn hình cảnh báo trước khi lưu.
+- **Hạch toán lãi / phạt đã thu:** chưa làm, chờ KTT (xem câu hỏi mở).
+
+*BQ-176 – Khuyến mãi (ADR-083).*
+- Chiết khấu **vẫn trừ vào tổng giá bán**. Cách tính có thêm hai tùy chọn:
+  - `displaySeqNo`: chỉ để trình bày "trừ vào đợt N" trên báo giá, chỉ cho `PRICE_REDUCTION`;
+  - `conditional` / `conditionNote`: cờ "ưu đãi có điều kiện" (ví dụ "chậm đợt 2 thì mất ưu đãi"). Ghi chú chỉ dùng khi có cờ.
+  - Lưu ở `sal.QuotationPolicyLine` (`DisplaySeqNo`, `IsConditional`, `ConditionNote`) và hiện trên báo giá / mô phỏng.
+- **Đặt cọc sớm tính theo ngày nộp đủ cọc.**
+  - Dữ kiện mới `date.deposit` = ngày nghiệp vụ giao dịch lần đầu chuyển sang `DEPOSITED` (nộp đủ cọc).
+  - Khi chưa nộp đủ, dữ kiện tạm lấy hôm nay và đánh dấu tạm tính. Dòng ưu đãi phụ thuộc vào nó được đánh dấu **có điều kiện**, kèm ghi chú "chỉ được giữ khi khách nộp đủ cọc trong thời hạn".
+- **Khách cũ xét trên toàn doanh nghiệp (tenant):** đã đúng từ ADR-083 (`customer.isExistingBuyer`), không đổi.
+- **N suất đầu tiên tính theo căn, giữ khi phát hành báo giá, xác nhận khi đặt cọc:** đã đúng từ ADR-083 (`sal.PromotionReservation`), không đổi.
+- **Hạch toán quà tặng / hỗ trợ lãi suất / miễn phí quản lý:** chưa làm, chờ KTT.
+
+*BQ-173 – Hoa hồng cấu hình (ADR-076).*
+- **Thiết lập `AGY_COMMISSION_SETTINGS`** (pháp nhân), mặc định `volumeCountBy = POLICY_CODE`:
+  - sản lượng xét bậc gộp mọi phiên bản của cùng mã chính sách trong kỳ của đại lý;
+  - mỗi giao dịch vẫn tính theo phiên bản đã gắn;
+  - thưởng chỉ tiêu của một kỳ thuộc phiên bản cao nhất trong các giao dịch của kỳ đó, nên không trả hai lần;
+  - `POLICY_VERSION` giữ cách cũ.
+- **Không tính lại kỳ đã chốt.** Kỳ đã nằm trong bảng kê `APPROVED` / `PAID` của đại lý (pháp nhân, `PeriodTo` ≥ cuối kỳ) không sinh dòng điều chỉnh bậc / thưởng nữa. Thu hồi khi hủy giao dịch vẫn theo chế độ clawback.
+- **Đổi căn tính một giao dịch:** đã đúng (giao dịch `SWAPPED_OUT` không vào sản lượng, giao dịch mới trừ phần chuỗi đã hưởng).
+- **Chỉ kế toán thanh toán ghi đã chi.**
+  - Quyền mới `agy.commission.statement.markpaid` (Sensitive). Quyền `…statement.manage` không còn ghi đã chi.
+  - Người ghi đã chi không được là người lập / trình / duyệt bảng kê (`SOD_VIOLATION`). DB cũng kiểm tra bằng CHECK.
+- **Mốc "khách trả X%"** giữ nguyên.
+
+*BQ-177 – Thuế và hạch toán hoa hồng (ADR-080).*
+- **Thiết lập `AGY_COMMISSION_ACCOUNTING_SETTINGS`** (pháp nhân), mặc định ⚠ CHỜ XÁC NHẬN KTT:
+  - `swapDeferredBalance = TRANSFER_TO_NEW_UNIT`: khi đổi căn, số dư hoa hồng chờ phân bổ (242) còn lại của căn cũ được chuyển sang căn mới.
+    - Ghi bằng sự kiện `COMMISSION_RECOGNITION / SWAP_TRANSFER` trên căn cũ, có `CounterTransactionId` / `No` / `PropertyId` của căn mới.
+    - Căn mới cộng số này vào số dư, rồi phân bổ khi chính nó bàn giao.
+    - Đây là phân loại lại **trong cùng TK 242** theo từng căn (sổ chi tiết), nên **không** đưa vào bút toán nháp. Báo cáo số dư hiển thị "chuyển ra" ở căn cũ và "chuyển vào" ở căn mới.
+    - Giá trị `KEEP_ON_OLD_UNIT` giữ cách cũ.
+  - `unallocatedBonus = ALLOCATE_BY_NET_PRICE`: thưởng chỉ tiêu không gắn căn được chia cho các căn của kỳ thưởng theo giá bán thuần chưa VAT (phần dư làm tròn vào căn cuối), mỗi căn một sự kiện `DEFER_TO_REVENUE`. Không có căn nào thì để `DEFER_UNALLOCATED` như cũ.
+- **Thuế TNCN chốt tại ngày chi thực tế.**
+  - Lúc trình, hệ thống tính dự kiến và lưu `PitEstimated`.
+  - Khi ghi đã chi, tính lại theo tham số có hiệu lực tại ngày chi; ngưỡng áp dụng **cho từng lần chi**.
+  - Cảnh báo `PitSplitWarning` khi cùng cá nhân có các lần chi dưới ngưỡng trong cùng tháng mà cộng lại đạt ngưỡng. Hệ thống không tự khấu trừ; KTT xem xét.
+  - Sự kiện kế toán TNCN (`P:{id}`) tạo khi ghi đã chi, ghi ngày chi (trước đây tạo lúc duyệt).
+  - Trigger cho phép các cột TNCN đổi **chỉ** ở bước APPROVED→PAID; loại người nhận không bao giờ đổi.
+- **VAT theo hóa đơn của đại lý:** đã đúng (ADR-080), không đổi.
+
+*Giao diện.*
+- **Chính sách phạt:**
+  - ô "Phạt vi phạm hợp đồng (%)";
+  - lựa chọn "Không tính lãi chậm trả";
+  - hiện trần luật định và lãi quy đổi %/năm; chặn nút lưu khi vượt trần;
+  - khóa ô cọc / kinh phí bảo trì theo thiết lập.
+- **Thông báo phạt:** nhập số tiền miễn và hiện số đã miễn / số đề nghị miễn.
+- **Báo giá / mô phỏng:** nhãn "Ưu đãi có điều kiện", "Trình bày trừ vào đợt N" và ghi chú điều kiện.
+- **Bảng kê hoa hồng:** chỉ người có quyền ghi đã chi thấy form ghi đã chi; hiện TNCN dự kiến / chốt và cảnh báo chia nhỏ.
+
+**Không làm.**
+- Không cho pháp chế vượt trần 20%/năm kể cả khi có căn cứ. Hiện chặn cứng; cần thì làm luồng ngoại lệ có duyệt và nhật ký sau.
+- Không cảnh báo phạt vi phạm > 8% với bên mua là tổ chức. Màn hình chỉ hiện mức tham chiếu; hệ thống chưa phân biệt bên mua tổ chức / cá nhân trong chính sách phạt.
+- Không thêm tham số `PaymentDateBasis`, vì phiếu thu chỉ có một ngày nhận tiền (= ngày báo có / ngày phiếu thu).
+- Không chia cấp duyệt miễn giảm theo ngưỡng số tiền (ví dụ > 50 triệu thì Giám đốc). Vẫn bốn mắt với quyền `col.penalty.waive.approve`.
+- Không kiểm tra lại cơ sở "giá trị hợp đồng gồm VAT, không gồm kinh phí bảo trì" của trần theo giá trị hợp đồng.
+- Không đổi chính sách phạt đã duyệt / hợp đồng đã ký.
+- Không tạo quy tắc ghi sổ hay hạch toán tự động cho lãi / phạt đã thu, quà tặng, hỗ trợ lãi suất, miễn phí quản lý.
+- Không tạo bút toán cho sự kiện chuyển 242 khi đổi căn (cùng tài khoản). Đổi căn **khác dự án** thì KTT tự điều chỉnh: báo cáo ghi rõ `crossProject` trong bằng chứng sự kiện.
+- Không phân bổ lại các khoản thu hồi (`COMMISSION_REVERSAL`) của thưởng không gắn căn; chúng vẫn ở dạng chung như cũ.
+- Không tự khấu trừ TNCN khi có cảnh báo chia nhỏ.
+- Không đổi tên bảng / API sẵn có.
+- AI không duyệt, không ghi đã chi, không ghi sổ.
+
+**Câu hỏi mở.**
+- Pháp chế xác nhận các mặc định của `COL_LATE_PENALTY_SETTINGS` (cơ sở gồm VAT, loại cọc / kinh phí bảo trì, làm tròn xuống) và cách hiểu Điều 468 với HĐMB.
+- Có cần luồng "vượt trần có căn cứ" (duyệt + nhật ký) không?
+- Cấp duyệt miễn giảm theo ngưỡng số tiền: ngưỡng bao nhiêu, vai trò nào?
+- KTT chọn tài khoản cho lãi chậm trả đã thu (515?) và phạt vi phạm (711?), ghi nhận khi thu tiền. Cần thêm biến thể nguồn ghi sổ.
+- KTT xác nhận mặc định `AGY_COMMISSION_ACCOUNTING_SETTINGS` (chuyển 242 khi đổi căn, phân bổ thưởng theo giá thuần) và cách xử lý đổi căn khác dự án.
+- KTT xác nhận chốt TNCN tại ngày chi, và cách xử lý khi có cảnh báo chia nhỏ (gộp tháng? khấu trừ bổ sung?).
+- Hạch toán quà tặng / hỗ trợ lãi suất / miễn phí quản lý (BQ-176 (2)).
+
+**README row.**
+
+| 3 | ADR-095: **Khuyến nghị chuyên gia BĐS cho phạt chậm trả, khuyến mãi, hoa hồng** – trần lãi chậm trả 20%/năm là dữ liệu hệ thống có hiệu lực theo ngày (`core.LegalLimit`, chặn chính sách vượt trần và kẹp khi tính), tách phạt vi phạm hợp đồng (`ContractPenaltyPct`, loại `NONE`), thiết lập doanh nghiệp `COL_LATE_PENALTY_SETTINGS` (gồm VAT, không tính trên cọc / KPBT, làm tròn xuống – chờ pháp chế / KTT), ân hạn theo đợt, miễn giảm một phần bốn mắt; khuyến mãi trừ tổng giá + hiển thị theo đợt + cờ ưu đãi có điều kiện, đặt cọc sớm theo ngày nộp đủ cọc (`date.deposit`, tạm tính ⇒ có điều kiện); hoa hồng tính sản lượng theo mã chính sách qua phiên bản (`AGY_COMMISSION_SETTINGS`), không tính lại kỳ đã chốt, quyền ghi đã chi riêng cho kế toán + tách nhiệm vụ; chuyển 242 sang căn mới khi đổi căn và phân bổ thưởng theo giá thuần (`AGY_COMMISSION_ACCOUNTING_SETTINGS` – chờ KTT), TNCN chốt tại ngày chi với cảnh báo chia nhỏ (V159) | Xong |

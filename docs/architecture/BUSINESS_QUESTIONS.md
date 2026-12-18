@@ -241,6 +241,10 @@
 | BQ-202 | Ai được kết thúc hiệu lực một phiên bản công thức (ADR-092) | Tạm: quyền core.formula.approve | CTO | 
 | BQ-203 | Danh mục đơn vị hành chính là dữ liệu quốc gia dùng chung: chỉ cho tenant vận hành (nhà cung cấp phần mềm) nhập cập nhật? (ADR-093) | Tạm: quyền core.adminunit.import, không cấp mặc định cho quản trị tenant | CTO | 
 | BQ-204 | Ba thay đổi 2026 (Đồng Nai, Quảng Ninh, Bắc Ninh lên thành phố) lấy theo changelog bộ dữ liệu mở – cần đối chiếu nghị quyết gốc (ADR-093) | Chưa – cần pháp chế đối chiếu | Pháp chế | 
+| BQ-205 | Mặc định COL_LATE_PENALTY_SETTINGS (cơ sở tính, làm tròn xuống) và cách áp Điều 468 BLDS cho HĐMB; có cần đường 'vượt trần có giải trình' không (ADR-095) | Tạm: theo khuyến nghị chuyên gia; chặn vượt 20%/năm | Pháp chế | 
+| BQ-206 | Miễn giảm lãi phạt theo hạn mức số tiền (VD > 50 triệu cần giám đốc)? (ADR-095) | Tạm: bốn mắt, không phân cấp theo số tiền | Kế toán trưởng, Giám đốc | 
+| BQ-207 | Tài khoản hạch toán lãi chậm trả và phạt vi phạm thu được (gợi ý 515/711, ghi nhận khi thu tiền) (ADR-095) | Chưa – chờ Kế toán trưởng | Kế toán trưởng | 
+| BQ-208 | Hạch toán hoa hồng khi đổi căn khác dự án; thời điểm khấu trừ TNCN; xử lý khi có cảnh báo chia nhỏ khoản chi (ADR-095) | Tạm: chuyển 242 trong cùng dự án; khác dự án ghi thủ công; TNCN tại ngày chi | Kế toán trưởng | 
 
 
 ## Quyết định đã nhận (18/12/2026)
