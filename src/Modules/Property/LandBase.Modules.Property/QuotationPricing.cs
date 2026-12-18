@@ -49,13 +49,13 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
         var line = await ActiveLineAsync(p.Id)
                    ?? throw new BusinessRuleException("PROP_PRICE_NOT_ACTIVE", "Căn chưa có giá trong bảng giá đang hiệu lực.");
         var plan = await FirstAsync<PlanRow>("""
-            SELECT Id, ProjectId, PlanCode, PlanType, VersionNo, EffectiveFrom, EffectiveTo, Status FROM prop.PaymentPlanTemplate
+            SELECT Id, ProjectId, PlanCode, PlanType, VersionNo, EffectiveFrom, EffectiveTo, Status, PlanName FROM prop.PaymentPlanTemplate
             WHERE Id = @PaymentPlanTemplateId AND IsDeleted = 0;
             """, new { r.PaymentPlanTemplateId });
         if (plan is null || plan.ProjectId != p.ProjectId || plan.Status != "APPROVED" || plan.EffectiveFrom > r.QuoteDate
             || (plan.EffectiveTo is { } to && to < r.QuoteDate))
             throw new BusinessRuleException("SAL_PAYMENT_PLAN_NOT_AVAILABLE",
-                "Mẫu lịch thanh toán không thuộc dự án, chưa được duyệt hoặc không hiệu lực vào ngày báo giá.");
+                "Phương thức thanh toán không thuộc dự án, chưa được duyệt hoặc không hiệu lực vào ngày báo giá.");
 
         // Facts (03 §5.2): property facts from the property, plan facts from the template, the rest from the caller.
         var facts = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -142,7 +142,7 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             x.MaxValuePct)).ToList();
 
         var planLines = (await QueryAsync<PlanLine>("""
-            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays
+            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays, DueTermText
             FROM prop.PaymentPlanTemplateLine WHERE TemplateId = @Id ORDER BY SeqNo;
             """, new { plan.Id })).ToList();
         PaymentScheduleCalculator.Validate(planLines);
@@ -168,10 +168,11 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
                 l.ApplyOrder, l.Effect, l.Result, l.BaseAmount, l.Amount, l.Capped, l.Manual, l.Detail, l.StackGroup, l.Benefit, l.Quota,
                 l.InstallmentSeqNo)).ToList(),
             items.Select(i => new QuoteInstallment(i.SeqNo, i.LineName, i.TriggerType, i.Component, i.MilestoneCode, i.PrincipalExVat, i.Vat, i.AmountDue,
-                i.DueDate)).ToList(),
+                i.DueDate, i.DueTermText)).ToList(),
             check.Basis, check.BasisAmount, check.Limits.Select(l => new QuoteCapLimit(l.Code, l.Amount, l.Limit, l.Pct, l.MaxPct, l.Passed)).ToList(),
             used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList(), facts, EngineVersion, evaluation.NonPriceBenefitTotal,
-            evaluation.MaxTotalDiscountPct, evaluation.ExceedsMaxTotal, evaluation.ExceedsMaxTotal ? stacking?.ExceedApproverRole : null);
+            evaluation.MaxTotalDiscountPct, evaluation.ExceedsMaxTotal, evaluation.ExceedsMaxTotal ? stacking?.ExceedApproverRole : null)
+        { PlanName = plan.PlanName };
     }
 
     /// <summary>"12", "12A" → 12; "G", "B1" → null (a floor range needs a numeric floor).</summary>
@@ -270,7 +271,7 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
     private sealed record LineRow(long Id, long PriceListVersionId, decimal PriceExVat, decimal LandValueDeductible, string PriceListCode);
 
     private sealed record PlanRow(long Id, long ProjectId, string PlanCode, string PlanType, int VersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo,
-        string Status);
+        string Status, string PlanName);
 
     private sealed record PolicyRow(long Id, long ProjectId, string PolicyCode, string PolicyName, int VersionNo, DateOnly EffectiveFrom, DateOnly? EffectiveTo,
         int Priority, bool Stackable, string? StackGroup, string ConditionJson, string CalculationJson, decimal? MaxValuePct, string Status);

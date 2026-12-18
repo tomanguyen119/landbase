@@ -3,6 +3,7 @@ import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 import { useIdempotentMutation } from '../../platform/http/idempotency';
 import type { GeneratedDocumentType } from '../../domain-ui/documentGeneration';
+import type { PenaltyTermsView } from '../../domain-ui/PaymentMethodSummary';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -16,13 +17,15 @@ export type ContractTemplate = {
 };
 export type SnapshotInstallment = {
   seqNo: number; lineName: string; triggerType: string; component: string; milestoneCode: string | null; principalExVat: number; vat: number;
-  amountDue: number; dueDate: string | null; graceDays: number; coveredByDeposit: boolean;
+  amountDue: number; dueDate: string | null; graceDays: number; coveredByDeposit: boolean; dueTermText?: string | null;
 };
 export type ContractSnapshot = {
   transactionNo: string; quotationNo: string; templateCode: string; templateVersionNo: number; documentId: number; documentVersionNo: number;
   signerUserId: number; expectedSignDate: string; netPriceExVat: number; vatAmount: number; maintenanceFee: number; totalPrice: number;
   depositsPaid: number; depositOffset: string; parties: { customerId: number; partyRole: string; ownershipPct: number | null }[];
   schedule: SnapshotInstallment[];
+  /** ADR-089: the payment method and the penalty policy agreed in this version. */
+  paymentMethodName?: string | null; penaltyPolicyId?: number | null;
 };
 export type ContractVersion = {
   versionNo: number; documentId: number; documentVersionNo: number; contentSha256: string; changeNote: string | null; createdBy: number | null;
@@ -41,6 +44,8 @@ export type Contract = {
   signedDate: string | null; effectiveDate: string | null; signedDocumentId: number | null; signedRecordedBy: number | null;
   signedRecordedAt: string | null; signedVerifiedBy: number | null; signedVerifiedAt: string | null; cancelReason: string | null;
   createdBy: number | null; createdAt: string; rowVersion: string; versions: ContractVersion[]; latestChecks: ContractCheck[];
+  paymentMethod?: { id: number; planCode: string; planName: string; planType: string; versionNo: number; status: string;
+    penalty: (PenaltyTermsView & { policyId: number }) | null } | null;
 };
 export type SigningAuthority = {
   id: number; legalEntityId: number; userId: number; userName: string | null; documentScope: string; maxAmount: number | null; projectId: number | null;

@@ -27,7 +27,7 @@ internal sealed class CollectionDocumentSources(IDbSession db, IPermissionChecke
         permissions.Ensure(CollectionPermissions.ScheduleView);
         var i = await FirstAsync<InstallmentRow>("""
             SELECT i.Id, i.LegalEntityId, i.ProjectId, i.TransactionId, i.SeqNo, i.InstallmentName, i.DueDate, i.AmountDue, i.AmountPaid, i.AmountWaived,
-                   i.Status, s.ScheduleNo
+                   i.Status, s.ScheduleNo, i.DueTermText
             FROM col.Installment i JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
             WHERE i.Id = @id AND i.IsDeleted = 0;
             """, new { id });
@@ -38,6 +38,8 @@ internal sealed class CollectionDocumentSources(IDbSession db, IPermissionChecke
             ["notice.scheduleNo"] = i.ScheduleNo, ["notice.seqNo"] = (int)i.SeqNo, ["notice.installmentName"] = i.InstallmentName,
             ["notice.dueDate"] = i.DueDate is { } d ? DateOnly.FromDateTime(d) : null, ["notice.amountDue"] = i.AmountDue, ["notice.amountPaid"] = i.AmountPaid,
             ["notice.outstanding"] = outstanding,
+            // ADR-089: the date when known, otherwise when it falls due in the words of the signed contract.
+            ["notice.dueTerm"] = i.DueDate is { } dd ? dd.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) : i.DueTermText,
         };
         return new DocumentMergeRecord(GeneratedDocumentTypes.PaymentNotice, id, i.LegalEntityId, i.ProjectId, i.TransactionId, "col.Installment",
             $"{i.ScheduleNo}/{i.SeqNo}", values, new Dictionary<string, IReadOnlyList<MergeValues>>());
@@ -94,5 +96,6 @@ internal sealed class CollectionDocumentSources(IDbSession db, IPermissionChecke
         public decimal AmountWaived { get; init; }
         public string Status { get; init; } = "";
         public string ScheduleNo { get; init; } = "";
+        public string? DueTermText { get; init; }
     }
 }

@@ -187,6 +187,10 @@ internal static class PropertyEndpoints
 
         g.MapGet("/payment-plan-templates", async (long projectId, string? status, HttpContext http, PaymentPlanService svc) =>
             Envelope.Ok(http, await svc.ListAsync(projectId, status, http.RequestAborted)));
+        // ADR-089: the due term suggested for a line of a payment method (nothing stored).
+        g.MapGet("/payment-plan-templates/due-term-suggestion", async (long projectId, string? triggerType, int? daysOffset, DateOnly? fixedDate,
+                string? milestoneCode, HttpContext http, PaymentPlanService svc) =>
+            Envelope.Ok(http, new { text = await svc.SuggestDueTermAsync(projectId, triggerType, daysOffset, fixedDate, milestoneCode, http.RequestAborted) }));
         g.MapGet("/payment-plan-templates/{id:long}", async (long id, HttpContext http, PaymentPlanService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         g.MapPost("/payment-plan-templates", async (PaymentPlanRequest body, HttpContext http, PaymentPlanService svc) =>

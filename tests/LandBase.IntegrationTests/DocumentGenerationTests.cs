@@ -225,7 +225,7 @@ public sealed partial class SalesTests
             });
         Assert.Equal("DOCGEN_UNKNOWN_FIELDS", (await UploadNotice("PBTT-X", ["{{handover.planNo}}"])).ErrorCode);   // not a field of this type
         var notice = await TenantScenario.Ok(UploadNotice("PBTT", ["PHIẾU BÁO THANH TOÁN đợt {{notice.seqNo}}: {{notice.installmentName}}",
-            "Số tiền: {{notice.amountDue}} đồng – hạn {{notice.dueDate}}", "Căn {{property.code}} – {{buyer.fullName}}"]), Created);
+            "Số tiền: {{notice.amountDue}} đồng – hạn {{notice.dueDate}}", "Thời hạn: {{notice.dueTerm}}", "Căn {{property.code}} – {{buyer.fullName}}"]), Created);
         await TenantScenario.Ok(legal.Post($"/api/v1/ctr/templates/{notice.Id}/submit", new { rowVersion = Rv(notice) }), Ok);
         await TenantScenario.Ok(ActAsync(legalHead, "DOC_TEMPLATE", notice.Id, "APPROVE"), Ok);
         var gn = await TenantScenario.Ok(clerk.Post("/api/v1/ctr/documents/generate", new { documentType = "PAYMENT_NOTICE",
@@ -236,6 +236,7 @@ public sealed partial class SalesTests
         var noticeText = DocxText((await new ApiUser(Api.CreateClient()).GetRaw(noticeLink)).Bytes);
         Assert.Contains($"Số tiền: {installment.GetProperty("amountDue").GetDecimal().ToString("#,##0", new System.Globalization.CultureInfo("vi-VN"))} đồng", noticeText);
         Assert.Contains("Căn A-1201 – Nguyễn Văn An", noticeText);
+        Assert.Contains($"Thời hạn: {VnDate(installment.GetProperty("dueDate").GetString())}", noticeText);   // date known ⇒ the date (ADR-089)
         Assert.Equal(before, await Statuses());
 
         // ------------------------------------------------------------------ another tenant sees nothing

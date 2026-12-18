@@ -8,16 +8,18 @@ namespace LandBase.Modules.Property;
 /// <summary>
 /// Contract schedules (03 §2.6.1–2.6.2) with <see cref="PaymentScheduleCalculator"/>: the payment plan of the accepted quotation (approved, or approved
 /// then retired – the contract keeps what the customer accepted), rounding and caps effective on the signing date, the deposits paid deducted from
-/// the principal installments in sequence (the caller has checked SAL_DEPOSIT_OFFSET). Pure read.
+/// the principal installments in sequence (the caller has checked SAL_DEPOSIT_OFFSET). Each installment carries the due term in words of the
+/// method version, and the schedule the method's name and late-penalty policy (ADR-089). Pure read.
 /// </summary>
 internal sealed class ContractScheduling(IDbSession db, IBusinessRules rules) : RepositoryBase(db), IContractScheduling
 {
     public async Task<ContractSchedule> ScheduleAsync(ContractScheduleRequest r, CancellationToken ct = default)
     {
-        var plan = await FirstAsync<(long Id, long ProjectId, string Status)>(
-            "SELECT Id, ProjectId, Status FROM prop.PaymentPlanTemplate WHERE Id = @PaymentPlanTemplateId AND IsDeleted = 0;", new { r.PaymentPlanTemplateId });
+        var plan = await FirstAsync<(long Id, long ProjectId, string Status, string PlanName, long? PenaltyPolicyId)>(
+            "SELECT Id, ProjectId, Status, PlanName, PenaltyPolicyId FROM prop.PaymentPlanTemplate WHERE Id = @PaymentPlanTemplateId AND IsDeleted = 0;",
+            new { r.PaymentPlanTemplateId });
         if (plan == default || plan.ProjectId != r.ProjectId || plan.Status is not ("APPROVED" or "RETIRED"))
-            throw new BusinessRuleException("SAL_PAYMENT_PLAN_NOT_AVAILABLE", "Mẫu lịch thanh toán của báo giá không thuộc dự án hoặc chưa từng được duyệt.");
+            throw new BusinessRuleException("SAL_PAYMENT_PLAN_NOT_AVAILABLE", "Phương thức thanh toán của báo giá không thuộc dự án hoặc chưa từng được duyệt.");
         var used = new List<ResolvedRule>();
         async Task<ResolvedRule> Rule(string code, RuleScope scope)
         {
@@ -28,7 +30,7 @@ internal sealed class ContractScheduling(IDbSession db, IBusinessRules rules) : 
         var rounding = PriceCalculator.ParseRounding((await Rule(RulePricer.RoundingRuleCode, new RuleScope(r.LegalEntityId))).ValueJson);
         var caps = PaymentScheduleCalculator.ParseCaps((await Rule(PaymentPlanService.CapsRuleCode, new RuleScope(r.LegalEntityId, r.ProjectId))).ValueJson);
         var lines = (await QueryAsync<PlanLine>("""
-            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays
+            SELECT SeqNo, LineName, TriggerType, DaysOffset, FixedDate, MilestoneCode, BasisType, Pct, Amount, Component, GraceDays, DueTermText
             FROM prop.PaymentPlanTemplateLine WHERE TemplateId = @Id ORDER BY SeqNo;
             """, new { plan.Id })).ToList();
         PaymentScheduleCalculator.Validate(lines);
@@ -37,8 +39,8 @@ internal sealed class ContractScheduling(IDbSession db, IBusinessRules rules) : 
         var grace = lines.ToDictionary(l => l.SeqNo, l => l.GraceDays);
         return new ContractSchedule(
             items.Select(i => new ContractInstallment(i.SeqNo, i.LineName, i.TriggerType, i.Component, i.MilestoneCode, i.PrincipalExVat, i.Vat, i.AmountDue,
-                i.DueDate, grace[i.SeqNo], i.CoveredByDeposit)).ToList(),
+                i.DueDate, grace[i.SeqNo], i.CoveredByDeposit, i.DueTermText)).ToList(),
             check.Basis, check.BasisAmount, check.Limits.Select(l => new QuoteCapLimit(l.Code, l.Amount, l.Limit, l.Pct, l.MaxPct, l.Passed)).ToList(),
-            used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList());
+            used.Select(u => new QuoteRuleVersion(u.RuleCode, u.VersionId, u.VersionNo)).ToList(), plan.PlanName, plan.PenaltyPolicyId);
     }
 }

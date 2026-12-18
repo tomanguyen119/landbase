@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
-import { outstandingByDeal, useMyDeals, useMyHandovers, useMyInstallments, useMyPenaltyNotices, useMyReceipts } from '../api';
+import { outstandingByDeal, useMyDeals, useMyHandovers, useMyInstallments, useMyPaymentTerms, useMyPenaltyNotices, useMyReceipts } from '../api';
 
 /** Customer portal home (ADR-043): my units and deals, what is due, the money the developer confirmed, handover appointments. Read only. */
 export function PortalHomePage() {
@@ -11,6 +12,7 @@ export function PortalHomePage() {
   const receipts = useMyReceipts();
   const handovers = useMyHandovers();
   const penalties = useMyPenaltyNotices();
+  const terms = useMyPaymentTerms();
   if (deals.isPending) return <Loading />;
   if (deals.isError) return <ErrorState error={deals.error} onRetry={() => void deals.refetch()} />;
   const owed = outstandingByDeal(inst.data ?? []);
@@ -50,7 +52,7 @@ export function PortalHomePage() {
               <tbody>
                 {inst.data.map((i) => (
                   <tr key={i.id} className="border-t border-line">
-                    <td className="font-mono">{i.transactionNo}</td><td>{i.installmentName}</td><td>{formatDate(i.dueDate)}</td>
+                    <td className="font-mono">{i.transactionNo}</td><td>{i.installmentName}</td><td>{i.dueDate ? formatDate(i.dueDate) : (i.dueTermText ?? formatDate(i.dueDate))}</td>
                     <td className="text-right">{formatVnd(i.amountDue)}</td><td className="text-right">{formatVnd(i.amountPaid)}</td>
                     <td className="text-right font-medium">{formatVnd(i.outstanding)}</td>
                     <td>{t(`col.status.${i.status}`, { defaultValue: i.status })}</td>
@@ -60,6 +62,19 @@ export function PortalHomePage() {
             </table>
           )}
         </Card>
+
+        {!!terms.data?.length && (
+          <Card title={t('plan.portalTitle')}>
+            <ul className="flex flex-col gap-3">
+              {terms.data.map((x) => (
+                <li key={x.transactionId}>
+                  <div className="font-mono text-sm">{x.transactionNo}</div>
+                  <PaymentMethodSummary methodName={x.paymentMethodName} penalty={x.penalty} />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         <Card title={t('portal.receipts')}>
           <p className="mb-2 text-xs text-ink-muted">{t('portal.receiptsHint')}</p>

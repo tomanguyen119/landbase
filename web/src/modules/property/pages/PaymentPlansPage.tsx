@@ -1,13 +1,14 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  BASIS_TYPES, PLAN_TYPES, TRIGGER_TYPES, usePaymentPlan, usePaymentPlanAction, usePaymentPlans, useProjectOptions, useSavePaymentPlan, useScheduleCheck,
-  type CapCheck, type PaymentPlan, type PlanLine,
+  BASIS_TYPES, PLAN_TYPES, TRIGGER_TYPES, useDueTermSuggestion, usePaymentPlan, usePaymentPlanAction, usePaymentPlans, usePenaltyPolicyOptions,
+  useProjectOptions, useSavePaymentPlan, useScheduleCheck, type CapCheck, type PaymentPlan, type PlanLine,
 } from '../api';
 import { StatusBadge } from './SalesPoliciesPage';
 
@@ -20,7 +21,7 @@ const usesPct = (b: string) => b === 'PCT_OF_PRICE_EX_VAT' || b === 'PCT_OF_PRIC
 const blankLine = (seqNo: number, basisType = 'PCT_OF_PRICE_EX_VAT'): PlanLine => ({
   seqNo, lineName: '', triggerType: seqNo === 1 ? 'ON_SIGNING' : 'DAYS_AFTER_SIGNING', daysOffset: seqNo === 1 ? null : 30, fixedDate: null,
   milestoneCode: null, basisType, pct: usesPct(basisType) ? 10 : null, amount: null, component: basisType === 'MAINTENANCE_FEE' ? 'MAINTENANCE_FEE' : 'PRINCIPAL',
-  graceDays: 0,
+  graceDays: 0, dueTermText: null,
 });
 
 /** Keeps a line coherent with its trigger and basis (the server checks the same rules, 02 §5). */
@@ -36,7 +37,40 @@ function normalise(l: PlanLine): PlanLine {
   };
 }
 
-function LinesEditor({ lines, onChange }: { lines: PlanLine[]; onChange: (l: PlanLine[]) => void }) {
+/** ADR-089: the due term in words, printed in the contract when the installment has no date yet; the server suggests it from the trigger. */
+function DueTermInput({ projectId, line, onChange }: { projectId: number; line: PlanLine; onChange: (text: string | null) => void }) {
+  const { t } = useTranslation();
+  const m = useDueTermSuggestion();
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <input
+          className={cell}
+          aria-label={t('plan.dueTerm')}
+          placeholder={t('plan.dueTermPlaceholder')}
+          maxLength={500}
+          value={line.dueTermText ?? ''}
+          onChange={(e) => onChange(e.target.value || null)}
+        />
+        <Button
+          type="button"
+          loading={m.isPending}
+          onClick={() =>
+            m.mutate(
+              { projectId, triggerType: line.triggerType, daysOffset: line.daysOffset, fixedDate: line.fixedDate, milestoneCode: line.milestoneCode },
+              { onSuccess: (r) => onChange(r.text) },
+            )
+          }
+        >
+          {t('plan.useSuggestion')}
+        </Button>
+      </div>
+      {m.isError && <ErrorState error={m.error} />}
+    </div>
+  );
+}
+
+function LinesEditor({ projectId, lines, onChange }: { projectId: number; lines: PlanLine[]; onChange: (l: PlanLine[]) => void }) {
   const { t } = useTranslation();
   const set = (i: number, patch: Partial<PlanLine>) => onChange(lines.map((l, j) => (j === i ? normalise({ ...l, ...patch }) : l)));
   return (
@@ -56,7 +90,8 @@ function LinesEditor({ lines, onChange }: { lines: PlanLine[]; onChange: (l: Pla
         </thead>
         <tbody>
           {lines.map((l, i) => (
-            <tr key={i} className="border-t border-line align-top">
+            <Fragment key={i}>
+            <tr className="border-t border-line align-top">
               <td className="px-1 py-1 tabular-nums">{l.seqNo}</td>
               <td className="px-1 py-1">
                 <input className={cell} aria-label={t('plan.lineName')} maxLength={255} value={l.lineName} onChange={(e) => set(i, { lineName: e.target.value })} />
@@ -105,6 +140,14 @@ function LinesEditor({ lines, onChange }: { lines: PlanLine[]; onChange: (l: Pla
                 </Button>
               </td>
             </tr>
+            <tr className="align-top">
+              <td />
+              <td className="px-1 pb-2 text-xs text-ink-muted">{t('plan.dueTerm')}</td>
+              <td className="px-1 pb-2" colSpan={6}>
+                <DueTermInput projectId={projectId} line={l} onChange={(text) => set(i, { dueTermText: text })} />
+              </td>
+            </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -125,6 +168,8 @@ function PlanForm({ projectId, plan, onClose }: { projectId: number; plan: Payme
   const [from, setFrom] = useState(plan?.effectiveFrom ?? today());
   const [to, setTo] = useState(plan?.effectiveTo ?? '');
   const [description, setDescription] = useState(plan?.description ?? '');
+  const [penaltyPolicyId, setPenaltyPolicyId] = useState<number | null>(plan?.penaltyPolicyId ?? null);
+  const policies = usePenaltyPolicyOptions(projectId);
   const [lines, setLines] = useState<PlanLine[]>(
     plan?.lines ?? [{ ...blankLine(1), lineName: 'Ký hợp đồng', pct: 30 }, { ...blankLine(2, 'REMAINDER'), lineName: 'Bàn giao', triggerType: 'ON_HANDOVER', daysOffset: null }],
   );
@@ -141,7 +186,8 @@ function PlanForm({ projectId, plan, onClose }: { projectId: number; plan: Payme
               id: plan?.id,
               body: {
                 projectId, planCode: code.trim().toUpperCase(), planName: name.trim(), planType: type, effectiveFrom: from, effectiveTo: to || null,
-                description: description.trim() || null, lines: lines.map((l) => ({ ...l, lineName: l.lineName.trim() })), rowVersion: plan?.rowVersion,
+                description: description.trim() || null, rowVersion: plan?.rowVersion, penaltyPolicyId,
+                lines: lines.map((l) => ({ ...l, lineName: l.lineName.trim(), dueTermText: l.dueTermText?.trim() || null })),
               },
             },
             { onSuccess: onClose },
@@ -165,8 +211,25 @@ function PlanForm({ projectId, plan, onClose }: { projectId: number; plan: Payme
           <Field label={t('policy.effectiveFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
           <Field label={t('policy.effectiveTo')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
-        <LinesEditor lines={lines} onChange={setLines} />
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          {t('plan.penaltyPolicy')}
+          <select className={select} value={penaltyPolicyId ?? ''} onChange={(e) => setPenaltyPolicyId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">{t('plan.noPenaltyPolicy')}</option>
+            {plan?.penaltyPolicyId && !policies.data?.some((x) => x.id === plan.penaltyPolicyId) && (
+              <option value={plan.penaltyPolicyId}>{plan.penalty ? `${plan.penalty.policyName} v${plan.penalty.versionNo}` : `#${plan.penaltyPolicyId}`}</option>
+            )}
+            {policies.data?.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.policyName} v{x.versionNo} · {x.projectId === null ? t('latePenalty.allProjects') : t('latePenalty.project')}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs font-normal text-ink-muted">{t('plan.penaltyPolicyHint')}</span>
+        </label>
+        {policies.isError && <ErrorState error={policies.error} />}
+        <LinesEditor projectId={projectId} lines={lines} onChange={setLines} />
         <p className="text-xs text-ink-muted">{t('plan.linesHint')}</p>
+        <p className="text-xs text-ink-muted">{t('plan.dueTermHint')}</p>
         {m.isError && <ErrorState error={m.error} />}
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onClose}>
@@ -260,7 +323,7 @@ function WhatIf({ plan }: { plan: PaymentPlan }) {
                     {x.lineName}
                     {x.coveredByDeposit && <span className="ml-1 text-xs text-ink-muted">({t('plan.coveredByDeposit')})</span>}
                   </td>
-                  <td className="px-2 py-1">{x.dueDate ? formatDate(x.dueDate) : t(`plan.triggers.${x.triggerType}`)}</td>
+                  <td className="px-2 py-1">{x.dueDate ? formatDate(x.dueDate) : (x.dueTermText ?? t(`plan.triggers.${x.triggerType}`))}</td>
                   <td className="px-2 py-1 text-right tabular-nums">{formatVnd(x.principalExVat)}</td>
                   <td className="px-2 py-1 text-right tabular-nums">{formatVnd(x.vat)}</td>
                   <td className="px-2 py-1 text-right tabular-nums">{formatVnd(x.amountDue)}</td>
@@ -355,12 +418,16 @@ function PlanDetail({ id, onVersion }: { id: number; onVersion: (id: number) => 
         <dd>{formatDateTime(p.approvedAt)}</dd>
       </dl>
       {p.description && <p className="mb-3 text-sm">{p.description}</p>}
+      <div className="mb-3 rounded-md border border-line p-2">
+        <PaymentMethodSummary methodName={`${p.planCode} v${p.versionNo} · ${p.planName}`} penalty={p.penalty} />
+      </div>
       <table className="w-full text-sm">
         <thead className="text-left text-ink-muted">
           <tr>
             <th className="px-2 py-1 font-medium">#</th>
             <th className="px-2 py-1 font-medium">{t('plan.lineName')}</th>
             <th className="px-2 py-1 font-medium">{t('plan.trigger')}</th>
+            <th className="px-2 py-1 font-medium">{t('plan.dueTerm')}</th>
             <th className="px-2 py-1 font-medium">{t('plan.basis')}</th>
             <th className="px-2 py-1 text-right font-medium">{t('plan.value')}</th>
           </tr>
@@ -376,6 +443,7 @@ function PlanDetail({ id, onVersion }: { id: number; onVersion: (id: number) => 
                 {l.fixedDate && ` ${formatDate(l.fixedDate)}`}
                 {l.milestoneCode && ` ${l.milestoneCode}`}
               </td>
+              <td className="px-2 py-1">{l.dueTermText ?? '—'}</td>
               <td className="px-2 py-1">{t(`plan.bases.${l.basisType}`)}</td>
               <td className="px-2 py-1 text-right tabular-nums">{l.pct !== null ? `${l.pct}%` : l.amount !== null ? formatVnd(l.amount) : '—'}</td>
             </tr>
@@ -396,7 +464,7 @@ function PlanDetail({ id, onVersion }: { id: number; onVersion: (id: number) => 
   );
 }
 
-/** Payment plan templates (03 §2.6): installments by trigger and basis; checked against the legal ceilings COL_PAYMENT_CAPS before approval. */
+/** Payment methods ("Phương thức thanh toán", ADR-089; table PaymentPlanTemplate, 03 §2.6): installments by trigger and basis; checked against the legal ceilings COL_PAYMENT_CAPS before approval. */
 export function PaymentPlansPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();

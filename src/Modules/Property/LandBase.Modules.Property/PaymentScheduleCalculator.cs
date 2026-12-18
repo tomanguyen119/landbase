@@ -3,13 +3,40 @@ using LandBase.SharedKernel;
 
 namespace LandBase.Modules.Property;
 
-/// <summary>One line of a payment plan template (02 §5 prop.PaymentPlanTemplateLine).</summary>
+/// <summary>One line of a payment method / plan template (02 §5 prop.PaymentPlanTemplateLine). <see cref="DueTermText"/>: the due term in the words
+/// printed on the contract (ADR-089); null only on lines stored before it existed – <see cref="DueTerms.Of"/> then gives the suggestion.</summary>
 public sealed record PlanLine(short SeqNo, string LineName, string TriggerType, int? DaysOffset, DateOnly? FixedDate, string? MilestoneCode,
-    string BasisType, decimal? Pct, decimal? Amount, string Component, short GraceDays);
+    string BasisType, decimal? Pct, decimal? Amount, string Component, short GraceDays, string? DueTermText = null);
 
-/// <summary>One generated installment. DueDate is null for milestone/handover/certificate triggers (known only when the event happens).</summary>
+/// <summary>One generated installment. DueDate is null for milestone/handover/certificate triggers (known only when the event happens); DueTermText
+/// always says in words when it falls due (ADR-089).</summary>
 public sealed record ScheduleItem(short SeqNo, string LineName, string TriggerType, string Component, string? MilestoneCode, decimal PrincipalExVat,
-    decimal Vat, decimal AmountDue, DateOnly? DueDate, bool CoveredByDeposit);
+    decimal Vat, decimal AmountDue, DateOnly? DueDate, bool CoveredByDeposit, string? DueTermText = null);
+
+/// <summary>
+/// Due terms in words (ADR-089): the sentence a contract prints for an installment whose date is not known in advance. Suggested from the trigger,
+/// editable by the author of the payment method while it is a draft, frozen with the approved version. The wording is a starting point for legal
+/// review, not a legal formula.
+/// </summary>
+public static class DueTerms
+{
+    public const int MaxLength = 500;
+
+    /// <param name="milestoneName">Name of the construction milestone (MILESTONE); the code when the milestone is not planned yet.</param>
+    public static string Suggest(string triggerType, int? daysOffset, DateOnly? fixedDate, string? milestoneName) => triggerType switch
+    {
+        "ON_SIGNING" => "Ngay khi ký Hợp đồng",
+        "DAYS_AFTER_SIGNING" => $"Trong vòng {daysOffset ?? 0} ngày kể từ ngày ký Hợp đồng",
+        "FIXED_DATE" => fixedDate is { } d ? $"Trước ngày {d:dd/MM/yyyy}" : "Trước ngày cố định",
+        "MILESTONE" => $"Khi hoàn thành {(string.IsNullOrWhiteSpace(milestoneName) ? "mốc tiến độ" : milestoneName.Trim())}",
+        "ON_HANDOVER" => "Khi Bên Mua nhận bàn giao căn hộ theo thông báo của Bên Bán",
+        "ON_CERTIFICATE" => "Khi Bên Bán thông báo đủ điều kiện cấp Giấy chứng nhận",
+        _ => "",
+    };
+
+    /// <summary>The stored wording of a line, or the suggestion for a line stored before ADR-089.</summary>
+    public static string Of(PlanLine l) => string.IsNullOrWhiteSpace(l.DueTermText) ? Suggest(l.TriggerType, l.DaysOffset, l.FixedDate, l.MilestoneCode) : l.DueTermText;
+}
 
 /// <summary>COL_PAYMENT_CAPS (02 §2.1, ⚠BQ-16/17): the legal ceilings of what may be collected before signing/handover/certificate.</summary>
 public sealed record PaymentCapRule(decimal FirstPaymentMaxPct, decimal BeforeHandoverMaxPct, decimal BeforeCertificateMaxPct, bool DepositCountsInFirst,
@@ -66,6 +93,7 @@ public static class PaymentScheduleCalculator
             if (l.BasisType == "REMAINDER" && l.Component != "PRINCIPAL") Err(k, "Đợt còn lại thuộc thành phần gốc (PRINCIPAL).");
             if (l.Component is "CERTIFICATE_FEE" or "OTHER") Err(k, "Thành phần CERTIFICATE_FEE/OTHER chưa được hỗ trợ ở lát này (BQ-83).");
             if (l.GraceDays is < 0 or > 365) Err(k, "Số ngày ân hạn 0–365.");
+            if (l.DueTermText is { Length: > DueTerms.MaxLength }) Err(k, $"Điều kiện đến hạn (câu chữ) tối đa {DueTerms.MaxLength} ký tự.");
         }
         if (lines.Count(l => l.BasisType == "REMAINDER") != 1) Err("lines", "Cần đúng một đợt REMAINDER (phần còn lại của giá).");
         if (lines.Count(l => l.BasisType == "MAINTENANCE_FEE") > 1) Err("lines", "Tối đa một đợt phí bảo trì.");
@@ -124,11 +152,13 @@ public static class PaymentScheduleCalculator
             var due = ex + va;
             var d = Math.Min(credit, due);
             credit -= d;
-            items.Add(new ScheduleItem(l.SeqNo, l.LineName, l.TriggerType, l.Component, l.MilestoneCode, ex, va, due - d, DueDate(l, signDate), due - d == 0));
+            items.Add(new ScheduleItem(l.SeqNo, l.LineName, l.TriggerType, l.Component, l.MilestoneCode, ex, va, due - d, DueDate(l, signDate), due - d == 0,
+                DueTerms.Of(l)));
         }
         if (credit > 0) throw new BusinessRuleException("COL_DEPOSIT_EXCEEDS_PRICE", "Tiền cọc đã thu lớn hơn giá trị phải thu.");
         foreach (var l in ordered.Where(l => l.BasisType == "MAINTENANCE_FEE"))
-            items.Add(new ScheduleItem(l.SeqNo, l.LineName, l.TriggerType, l.Component, l.MilestoneCode, 0m, 0m, maintenanceFee, DueDate(l, signDate), false));
+            items.Add(new ScheduleItem(l.SeqNo, l.LineName, l.TriggerType, l.Component, l.MilestoneCode, 0m, 0m, maintenanceFee, DueDate(l, signDate), false,
+                DueTerms.Of(l)));
         return items.OrderBy(i => i.SeqNo).ToList();
     }
 

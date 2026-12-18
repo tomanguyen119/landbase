@@ -175,8 +175,9 @@ public sealed record QuotePolicyLine(long PolicyId, string PolicyCode, string Po
     decimal? BaseAmount, decimal Amount, bool Capped, bool Manual, string? Detail = null, string? StackGroup = null, PromotionBenefit? Benefit = null,
     PromotionQuota? Quota = null, short? InstallmentSeqNo = null);
 
+/// <param name="DueTermText">When the installment falls due, in the words of the payment method (ADR-089).</param>
 public sealed record QuoteInstallment(short SeqNo, string LineName, string TriggerType, string Component, string? MilestoneCode, decimal PrincipalExVat,
-    decimal Vat, decimal AmountDue, DateOnly? DueDate);
+    decimal Vat, decimal AmountDue, DateOnly? DueDate, string? DueTermText = null);
 
 public sealed record QuoteCapLimit(string Code, decimal Amount, decimal Limit, decimal Pct, decimal MaxPct, bool Passed);
 
@@ -195,6 +196,8 @@ public sealed record QuotePricing(long PropertyId, long ProjectId, long LegalEnt
     decimal NonPriceBenefitTotal = 0m, decimal? MaxTotalDiscountPct = null, bool ExceedsMaxTotal = false, string? ExceedApproverRole = null)
 {
     public bool CapsPassed => Caps.All(c => c.Passed);
+    /// <summary>The payment method's name (ADR-089).</summary>
+    public string? PlanName { get; init; }
 }
 
 /// <summary>The current version of a promotion (sales policy) of a project, with its quota (ADR-083 reporting).</summary>
@@ -222,14 +225,37 @@ public interface IQuotationPricing
 public sealed record ContractScheduleRequest(long ProjectId, long LegalEntityId, long PaymentPlanTemplateId, decimal NetPriceExVat, decimal VatAmount,
     decimal MaintenanceFee, decimal DepositsPaid, DateOnly SignDate);
 
-/// <summary>One installment of a contract schedule. AmountDue is after the deposit deduction; CoveredByDeposit = nothing left to collect.</summary>
+/// <summary>One installment of a contract schedule. AmountDue is after the deposit deduction; CoveredByDeposit = nothing left to collect.
+/// DueTermText: when it falls due in words, copied from the payment method version (ADR-089) – null only in snapshots taken before it existed.</summary>
 public sealed record ContractInstallment(short SeqNo, string LineName, string TriggerType, string Component, string? MilestoneCode, decimal PrincipalExVat,
-    decimal Vat, decimal AmountDue, DateOnly? DueDate, short GraceDays, bool CoveredByDeposit);
+    decimal Vat, decimal AmountDue, DateOnly? DueDate, short GraceDays, bool CoveredByDeposit, string? DueTermText = null);
 
+/// <param name="PaymentMethodName">Name of the payment method version (ADR-089).</param>
+/// <param name="PenaltyPolicyId">The late-penalty policy version the payment method references (ADR-089); null = none (the general policy of the
+/// legal entity / project applies, if any).</param>
 public sealed record ContractSchedule(IReadOnlyList<ContractInstallment> Items, string CapBasis, decimal CapBasisAmount, IReadOnlyList<QuoteCapLimit> Caps,
-    IReadOnlyList<QuoteRuleVersion> Rules)
+    IReadOnlyList<QuoteRuleVersion> Rules, string? PaymentMethodName = null, long? PenaltyPolicyId = null)
 {
     public bool CapsPassed => Caps.All(c => c.Passed);
+}
+
+/// <summary>
+/// A payment method version as shown on a quotation, a contract or the customer portal (ADR-089): name, type, version and the late-penalty terms it
+/// references (null = the method references none). Read-only.
+/// </summary>
+public sealed record PaymentMethodSummary(long Id, string PlanCode, string PlanName, string PlanType, int VersionNo, string Status,
+    PaymentPenaltyTerms? Penalty);
+
+/// <summary>The late-penalty terms of a policy version (col.PenaltyPolicy), for display.</summary>
+public sealed record PaymentPenaltyTerms(long PolicyId, string PolicyName, int VersionNo, string Status, string RateType, decimal? RatePct,
+    decimal? FixedAmountPerDay, short GraceDays, string GraceSource, string StartRule, string CapBasis, decimal? CapPct, DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo);
+
+/// <summary>Read side of payment methods for M09 / M11 (no permission check: the caller checks its own).</summary>
+public interface IPaymentMethodDirectory
+{
+    /// <summary>The method version with its penalty terms, or null when it does not exist.</summary>
+    Task<PaymentMethodSummary?> GetAsync(long paymentPlanTemplateId, CancellationToken ct = default);
 }
 
 /// <summary>The schedule algorithm of M06 for contracts (same code as quotations), with PRICE_ROUNDING and COL_PAYMENT_CAPS effective on the signing date.</summary>

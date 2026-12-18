@@ -16,7 +16,11 @@ public sealed record QuotationActionRequest(string? RowVersion, string? Reason =
 public sealed record QuotationAcceptRequest(string? RowVersion, string? AcceptanceChannel, long? EvidenceDocumentId);
 public sealed record QuotationListQuery(long? TransactionId, long? PropertyId, string? Status, int Page = 1, int PageSize = 20);
 
-public sealed record QuotationPreview(QuotePricing Pricing, DiscountDecision? DiscountApproval, int? ValidityHours, IReadOnlyList<string> Warnings);
+public sealed record QuotationPreview(QuotePricing Pricing, DiscountDecision? DiscountApproval, int? ValidityHours, IReadOnlyList<string> Warnings)
+{
+    /// <summary>The chosen payment method and its late-penalty terms, read-only (ADR-089).</summary>
+    public PaymentMethodSummary? PaymentMethod { get; init; }
+}
 
 public sealed record QuotationListItem(long Id, string QuotationNo, long? TransactionId, long ProjectId, long PropertyId, long? CustomerId, decimal TotalPrice,
     decimal DiscountTotal, string Status, bool RequiresApproval, DateTime ValidUntil, bool IsExpired, DateTime CreatedAt);
@@ -27,7 +31,11 @@ public sealed record QuotationDto(long Id, string QuotationNo, long LegalEntityI
     DateOnly? ExpectedSignDate, JsonElement Input, JsonElement Schedule, JsonElement CapCheck, JsonElement RuleVersions, string CalcEngineVersion,
     DateTime CalculatedAt, DateTime ValidUntil, bool IsExpired, bool RequiresApproval, string? ApproverRole, long? IssuedBy, DateTime? IssuedAt,
     long? ApprovedBy, DateTime? ApprovedAt, DateTime? AcceptedAt, long? AcceptedBy, string? AcceptedChannel, long? AcceptanceEvidenceDocumentId,
-    string? CancelReason, string Status, long? CreatedBy, DateTime CreatedAt, IReadOnlyList<QuotationPolicyLineDto> PolicyLines, string RowVersion);
+    string? CancelReason, string Status, long? CreatedBy, DateTime CreatedAt, IReadOnlyList<QuotationPolicyLineDto> PolicyLines, string RowVersion)
+{
+    /// <summary>The chosen payment method and its late-penalty terms, read-only (ADR-089).</summary>
+    public PaymentMethodSummary? PaymentMethod { get; init; }
+}
 
 /// <param name="Detail">Why the policy was (not) applied, in words (ADR-083).</param>
 /// <param name="Benefit">Terms of a gift / interest support / fee waiver (ADR-083) – a commitment or a cost, never a deduction from the price.</param>
@@ -44,7 +52,8 @@ public sealed record QuotationPolicyLineDto(long SalesPolicyId, string PolicyCod
 /// </summary>
 public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, ICustomerDirectory customers, TransactionService transactions, IBusinessRules rules, IWorkflowEngine workflow,
-    IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, PromotionFacts promotionFacts) : RepositoryBase(db)
+    IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, PromotionFacts promotionFacts, IPaymentMethodDirectory methods)
+    : RepositoryBase(db)
 {
     public const string Entity = "sal.Quotation";
 
@@ -64,7 +73,8 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         if (decision?.ExceedsLimit == true) warnings.Add("Chiết khấu vượt bậc cao nhất của SAL_DISCOUNT_APPROVAL.");
         if (priced.ExceedsMaxTotal)
             warnings.Add($"Tổng chiết khấu vượt mức tối đa {priced.MaxTotalDiscountPct:0.##}% của PROP_PROMOTION_STACKING: cần cấp duyệt {priced.ExceedApproverRole}.");
-        return new QuotationPreview(priced, decision, validity is null ? null : SalesPolicies.ParseQuotationValidityHours(validity.ValueJson), warnings);
+        return new QuotationPreview(priced, decision, validity is null ? null : SalesPolicies.ParseQuotationValidityHours(validity.ValueJson), warnings)
+            { PaymentMethod = await methods.GetAsync(priced.PaymentPlanTemplateId, ct) };
     }
 
     public async Task<QuotationDto> CreateAsync(QuotationInput r, CancellationToken ct = default)
@@ -105,7 +115,7 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             """, new { id })).Select(l => l.ToDto()).ToList();
         var code = (await properties.CodesAsync([q.PropertyId], ct)).GetValueOrDefault(q.PropertyId);
         var name = q.CustomerId is { } cid ? (await customers.NamesAsync([cid], ct)).GetValueOrDefault(cid) : null;
-        return q.ToDto(code, name, lines, clock.UtcNow);
+        return q.ToDto(code, name, lines, clock.UtcNow) with { PaymentMethod = await methods.GetAsync(q.PaymentPlanTemplateId, ct) };
     }
 
     public async Task<PagedResult<QuotationListItem>> ListAsync(QuotationListQuery q, CancellationToken ct = default)

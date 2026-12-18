@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 165 bảng · 890 khóa ngoại · 619 unique/index · 729 CHECK · 154 bảng có RLS
+**Tổng quan:** 165 bảng · 892 khóa ngoại · 621 unique/index · 730 CHECK · 154 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1807,7 +1807,7 @@ Chính sách bán hàng có phiên bản (03 §5): điều kiện + cách tính 
 **Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `Priority BETWEEN 0 AND 10000`; `MaxValuePct IS NULL OR (MaxValuePct > 0 AND MaxValuePct <= 100)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
 
 ### `prop.PaymentPlanTemplate` <sub>biz</sub>
-Mẫu lịch thanh toán có phiên bản (03 §2.6); kiểm trần COL_PAYMENT_CAPS trước khi trình workflow PAYMENT_PLAN_TEMPLATE. RLS: tenant + pháp nhân.
+Phương thức thanh toán (mẫu lịch thanh toán) có phiên bản (03 §2.6, ADR-089): tiến độ từng đợt + chính sách phạt chậm thanh toán tham chiếu (col.PenaltyPolicy đã duyệt, cùng pháp nhân); kiểm trần COL_PAYMENT_CAPS trước khi trình workflow PAYMENT_PLAN_TEMPLATE. RLS: tenant + pháp nhân.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -1823,6 +1823,7 @@ Mẫu lịch thanh toán có phiên bản (03 §2.6); kiểm trần COL_PAYMENT_
 | EffectiveTo | date | ✓ |  |  |
 | Description | nvarchar(2000) | ✓ |  |  |
 | CapCheckJson | nvarchar(max) | ✓ |  | JSON |
+| PenaltyPolicyId | bigint | ✓ |  | → `col.PenaltyPolicy` |
 | Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · RETIRED · REJECTED |
 | SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
 | SubmittedAt | datetime2(3) | ✓ |  |  |
@@ -1843,7 +1844,7 @@ Mẫu lịch thanh toán có phiên bản (03 §2.6); kiểm trần COL_PAYMENT_
 **Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
 
 ### `prop.PaymentPlanTemplateLine` <sub>line</sub>
-Một đợt của mẫu lịch: thời điểm đến hạn + cơ sở tính; đúng một dòng REMAINDER cho gốc (kiểm ở service). RLS: tenant.
+Một đợt của phương thức thanh toán: thời điểm đến hạn + câu chữ điều kiện đến hạn in trên HĐ (DueTermText, ADR-089) + cơ sở tính; đúng một dòng REMAINDER cho gốc (kiểm ở service). RLS: tenant.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -1861,6 +1862,7 @@ Một đợt của mẫu lịch: thời điểm đến hạn + cơ sở tính; �
 | Amount | decimal(19,4) | ✓ |  |  |
 | Component | nvarchar(30) |  | 'PRINCIPAL' | PRINCIPAL · MAINTENANCE_FEE · CERTIFICATE_FEE · OTHER |
 | GraceDays | smallint |  | 0 |  |
+| DueTermText | nvarchar(500) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4303,6 +4305,10 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 | Status | nvarchar(30) |  | 'ACTIVE' | DRAFT · ACTIVE · SUPERSEDED · CLOSED |
 | CloseReason | nvarchar(1000) | ✓ |  |  |
 | ClosedAt | datetime2(3) | ✓ |  |  |
+| PaymentPlanTemplateId | bigint | ✓ |  |  |
+| PaymentMethodName | nvarchar(255) | ✓ |  |  |
+| PenaltyPolicyId | bigint | ✓ |  | → `col.PenaltyPolicy` |
+| PenaltyPolicyVersionNo | int | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4312,7 +4318,7 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 
 **Unique:** (TenantId, ScheduleNo); (TransactionId) WHERE IsCurrent = 1 AND IsDeleted = 0
 
-**Check:** `TotalAmount > 0`; `VersionNo >= 1`; `Status NOT IN ('CLOSED','SUPERSEDED') OR (IsCurrent = 0 AND CloseReason IS NOT NULL)`; `ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL`
+**Check:** `TotalAmount > 0`; `VersionNo >= 1`; `Status NOT IN ('CLOSED','SUPERSEDED') OR (IsCurrent = 0 AND CloseReason IS NOT NULL)`; `(PenaltyPolicyId IS NULL AND PenaltyPolicyVersionNo IS NULL) OR (PenaltyPolicyId IS NOT NULL AND PenaltyPolicyVersionNo >= 1)`; `ScheduleKind <> 'CONTRACT' OR ContractId IS NOT NULL`
 
 ### `col.Installment` <sub>biz</sub>
 Đợt phải thu. Số đã thu (AmountPaid) chỉ đổi qua col.usp_AllocateReceipt; đợt DEPOSIT sinh từ sal.Deposit. RLS: tenant + pháp nhân.
@@ -4341,6 +4347,7 @@ Lịch thanh toán của giao dịch (một lịch hiện hành). Lịch đặt 
 | Status | nvarchar(30) |  | 'NOT_DUE' | NOT_DUE · DUE · PARTIALLY_PAID · PAID · OVERDUE · WAIVED · CANCELLED |
 | PaidAt | datetime2(3) | ✓ |  |  |
 | ReminderSentAt | datetime2(3) | ✓ |  |  |
+| DueTermText | nvarchar(500) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

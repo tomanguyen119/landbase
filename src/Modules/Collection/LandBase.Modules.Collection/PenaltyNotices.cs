@@ -34,7 +34,8 @@ public sealed record PenaltyNoticeReason(string? Reason);
 /// <summary>
 /// Late-payment penalty calculation and notices (ADR-082). A notice is created only when a person runs "Lập thông báo phạt" for a period; it is a
 /// document for the customer, NOT a receivable: the installments, their balances and the ledger are never touched (posting is a later decision,
-/// BQ-18). Each installment uses the approved policy of its legal entity (a project policy before an entity-wide one) in effect on the first day
+/// BQ-18). A contract schedule that carries the penalty policy of its payment method (copied at signing, ADR-089) uses that policy for all its
+/// installments; otherwise each installment uses the approved policy of its legal entity (a project policy before an entity-wide one) in effect on the first day
 /// after its due date, so a later policy never re-prices days already running. A notice line charges the capped cumulative accrual up to the
 /// period end minus what earlier notices of the installment already assessed (issued, waived or still open), so a day is never charged twice.
 /// DRAFT → APPROVED (another person) → ISSUED; DRAFT → CANCELLED; APPROVED / ISSUED → WAIVE_PENDING (reason) → WAIVED (another person) or back.
@@ -47,7 +48,7 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
     private static readonly string[] Assessed = ["DRAFT", "APPROVED", "ISSUED", "WAIVE_PENDING", "WAIVED"];
 
     private sealed record InstallmentRow(long Id, long LegalEntityId, long ProjectId, long TransactionId, long? ContractId, short SeqNo, string InstallmentName,
-        string Component, DateOnly? DueDate, short GraceDays, decimal AmountDue, decimal AmountWaived);
+        string Component, DateOnly? DueDate, short GraceDays, decimal AmountDue, decimal AmountWaived, long ScheduleId);
     private sealed record PaymentRow(long InstallmentId, DateOnly Date, decimal Amount);
     private sealed record AssessedRow(long InstallmentId, decimal Amount, DateOnly LastTo);
 
@@ -73,7 +74,7 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
     {
         var installments = (await QueryAsync<InstallmentRow>("""
             SELECT i.Id, i.LegalEntityId, i.ProjectId, i.TransactionId, s.ContractId, i.SeqNo, i.InstallmentName, i.Component, i.DueDate, i.GraceDays,
-                   i.AmountDue, i.AmountWaived
+                   i.AmountDue, i.AmountWaived, i.ScheduleId
             FROM col.Installment i JOIN col.PaymentSchedule s ON s.Id = i.ScheduleId
             WHERE i.TransactionId = @transactionId AND i.IsDeleted = 0 AND s.IsDeleted = 0 AND s.IsCurrent = 1
               AND i.Status NOT IN ('CANCELLED', 'WAIVED') AND i.Component <> 'LATE_INTEREST'
@@ -97,6 +98,12 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
             {PenaltyPolicyService.Select}
             WHERE LegalEntityId = @le AND Status = 'APPROVED' AND IsDeleted = 0 AND (ProjectId IS NULL OR ProjectId = @project);
             """, new { le = installments[0].LegalEntityId, project = installments[0].ProjectId })).ToList();
+        // ADR-089: the policy copied from the payment method when the contract was signed is what the contract agreed – it applies to every
+        // installment of that schedule whatever later versions say; without it the general resolution below (project, then legal entity) applies.
+        var signedPolicy = trial is not null ? null : await FirstAsync<PenaltyPolicyDto>($"""
+            {PenaltyPolicyService.Select}
+            WHERE IsDeleted = 0 AND Id = (SELECT PenaltyPolicyId FROM col.PaymentSchedule WHERE Id = @scheduleId);
+            """, new { scheduleId = installments[0].ScheduleId });
 
         var contractValues = new Dictionary<long, decimal?>();
         async Task<decimal?> ContractValueAsync(long? contractId)
@@ -121,7 +128,7 @@ public sealed class PenaltyNoticeService(IDbSession db, ICurrentUser me, IPermis
                     a?.Segments ?? []);
             if (i.DueDate is not { } due) { lines.Add(Line("NO_DUE_DATE")); continue; }
             var firstDay = due.AddDays(1);
-            var policy = trial ?? policies
+            var policy = trial ?? signedPolicy ?? policies
                 .Where(p => p.EffectiveFrom <= firstDay && (p.EffectiveTo is null || p.EffectiveTo >= firstDay))
                 .OrderByDescending(p => p.ProjectId is not null).ThenByDescending(p => p.VersionNo).FirstOrDefault();
             if (policy is null) { lines.Add(Line("NO_POLICY")); continue; }

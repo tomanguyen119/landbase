@@ -71,6 +71,9 @@ public static class DocumentFieldCatalogue
         new("contract", "Hợp đồng", [T("contract.number", "Số hợp đồng"), M("contract.valueExVat", "Giá trị HĐ chưa VAT"), M("contract.vatAmount", "Thuế GTGT trong HĐ"),
             M("contract.valueIncVat", "Giá trị HĐ gồm VAT"), M("contract.maintenanceFee", "Kinh phí bảo trì trong HĐ"),
             D("contract.expectedSignDate", "Ngày dự kiến ký"), D("contract.signedDate", "Ngày ký"), D("contract.effectiveDate", "Ngày hiệu lực")]),
+        new("paymentMethod", "Phương thức thanh toán (ADR-089)", [T("paymentMethod.code", "Mã phương thức thanh toán"),
+            T("paymentMethod.name", "Tên phương thức thanh toán"), T("paymentMethod.penaltyRate", "Mức phạt chậm thanh toán"),
+            N("paymentMethod.penaltyGraceDays", "Số ngày ân hạn phạt"), T("paymentMethod.penaltyCap", "Mức trần tiền phạt")]),
     ];
 
     private static readonly MergeBlockDto[] CommonBlocks =
@@ -78,7 +81,9 @@ public static class DocumentFieldCatalogue
         new("parties", "Các bên mua (đồng sở hữu)", [T("role", "Vai trò"), T("code", "Mã khách hàng"), T("fullName", "Họ tên"), P("ownershipPct", "Tỷ lệ sở hữu"),
             ..PartyPii]),
         new("promotions", "Chính sách / khuyến mãi đã áp dụng", [T("code", "Mã chính sách"), T("name", "Nội dung"), M("amount", "Số tiền giảm")]),
-        new("installments", "Lịch thanh toán", [N("seqNo", "Đợt"), T("name", "Tên đợt"), D("dueDate", "Hạn thanh toán"), M("amountDue", "Số tiền phải trả"),
+        new("installments", "Lịch thanh toán", [N("seqNo", "Đợt"), T("name", "Tên đợt"), D("dueDate", "Hạn thanh toán"),
+            T("dueTerm", "Thời hạn thanh toán (ngày nếu đã biết, nếu chưa: điều kiện bằng chữ)"), T("dueTermText", "Điều kiện đến hạn (bằng chữ)"),
+            M("amountDue", "Số tiền phải trả"),
             M("principalExVat", "Tiền gốc chưa VAT"), M("vatAmount", "Thuế GTGT"), M("amountPaid", "Đã thanh toán"), M("outstanding", "Còn phải trả")]),
     ];
 
@@ -87,7 +92,8 @@ public static class DocumentFieldCatalogue
         [GeneratedDocumentTypes.SaleContract] = ([], []),
         [GeneratedDocumentTypes.DepositAgreement] = ([], []),
         [GeneratedDocumentTypes.PaymentNotice] = ([new("notice", "Đợt được báo thanh toán", [T("notice.scheduleNo", "Số lịch thanh toán"),
-            N("notice.seqNo", "Đợt số"), T("notice.installmentName", "Tên đợt"), D("notice.dueDate", "Hạn thanh toán"), M("notice.amountDue", "Số tiền của đợt"),
+            N("notice.seqNo", "Đợt số"), T("notice.installmentName", "Tên đợt"), D("notice.dueDate", "Hạn thanh toán"),
+            T("notice.dueTerm", "Thời hạn thanh toán (ngày nếu đã biết, nếu chưa: điều kiện bằng chữ)"), M("notice.amountDue", "Số tiền của đợt"),
             M("notice.amountPaid", "Đã thanh toán"), M("notice.outstanding", "Số tiền cần thanh toán")])], []),
         [GeneratedDocumentTypes.HandoverNotice] = ([Handover()], []),
         [GeneratedDocumentTypes.HandoverMinutes] = ([Handover()], []),
