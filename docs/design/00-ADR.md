@@ -887,3 +887,19 @@ qua **link ký hạn ngắn** (máy chủ cấp và ghi audit; trang mở link t
 `col.schedule.view`; **chi** = cam kết đơn mua – chỉ khi có `pur.request.view`; mỗi nguồn theo phạm vi dự án của đúng quyền đó, nguồn không được xem trả **null** (ẩn, không phải 0).
 Quá hạn (trước tháng hiện tại, còn mở) tách riêng. Không áp tỷ lệ thu hồi, không giả định điều khoản trả – câu hỏi ghi ở BQ-159. Trang web "Dòng tiền dự kiến" (`/app/cash-flow`) có lũy kế và chú thích nguồn.
 **Hệ quả.** Chỉ đọc, không ghi dữ liệu; số chi là cam kết mua hàng chứ không phải lịch trả tiền – khi có điều khoản (BQ-159) sẽ thay nguồn chi.
+
+## ADR-053 – Idempotency-Key cho chứng từ tiền (Phase 3 sprint 48)
+**Bối cảnh.** 01 §API và 08 yêu cầu khóa chống gửi trùng cho POST tạo chứng từ tiền / giữ chỗ / báo giá; bảng `core.IdempotencyRecord` đã có trong mô hình nhưng chưa dùng.
+Mất phản hồi mạng rồi bấm lại có thể tạo **hai phiếu thu** cho cùng một khoản tiền.
+**Quyết định.** Middleware sau bước dựng ngữ cảnh bảo mật: POST đã đăng nhập có header `Idempotency-Key` (16–64 ký tự `[A-Za-z0-9_-]`, 06 §1.6) → băm SHA-256 (phương thức, đường dẫn,
+query, pháp nhân làm việc, thân yêu cầu) → **giữ chỗ khóa** bằng bản ghi `StatusCode = 0` (chỉ mục duy nhất Tenant+User+Key) **trước** khi chạy nghiệp vụ, nên hai lần gửi
+đồng thời không thể cùng thực hiện. Thành công (2xx) → lưu mã + thân phản hồi 24 giờ, lần gửi lại cùng nội dung được **phát lại** (`Idempotent-Replayed: true`), không tạo mới;
+cùng khóa khác nội dung → 422 `IDEMPOTENCY_KEY_REUSED`; đang xử lý → 409 `IDEMPOTENCY_IN_PROGRESS`; thất bại → nhả khóa để thử lại. Không áp dụng cho `/auth`, `/security`,
+`/ai/` (luồng SSE) và phản hồi `no-store` (dữ liệu cá nhân được hiện đầy đủ **không bao giờ** ghi vào bảng). Nếu tiến trình dừng giữa lúc nghiệp vụ đã commit và lúc lưu phản hồi,
+khóa ở trạng thái "đang xử lý" tới khi hết hạn – **không bao giờ thực hiện hai lần** (đánh đổi: người dùng phải tải lại để thấy kết quả). Web: `useIdempotentMutation` – một khóa
+mỗi phiên form, giữ qua các lần gửi lại, đổi sau khi thành công – dùng cho phiếu thu, giữ chỗ, báo giá, đặt cọc, bút toán thủ công, nhận hàng.
+**Khác 06 §1.6 (ghi nhận, chưa làm):** (a) header còn **tùy chọn** – chưa trả 428 `IDEMPOTENCY_KEY_REQUIRED` cho các POST bắt buộc (sẽ bật sau khi mọi client gửi khóa);
+(b) lỗi nghiệp vụ 4xx **không** được lưu để phát lại mà nhả khóa (nghiệp vụ đã rollback nên thử lại không tạo trùng); (c) bản ghi phản hồi lưu trong transaction riêng sau
+nghiệp vụ, không cùng transaction – bù bằng bản ghi giữ chỗ trước, nên vẫn không thể thực hiện hai lần; (d) thời hạn 24 h cho mọi loại (06 đề xuất 7 ngày cho chứng từ tiền);
+(e) chưa có job dọn định kỳ – bản ghi hết hạn chỉ bị xóa khi cùng khóa được dùng lại.
+**Hệ quả.** Client cũ/tích hợp chưa gửi khóa vẫn chạy như trước.

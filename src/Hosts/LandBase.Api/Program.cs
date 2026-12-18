@@ -108,6 +108,7 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<RequestContextMiddleware>();
+app.UseMiddleware<IdempotencyMiddleware>();
 
 // Liveness: the process answers. Readiness: the database answers with the runtime account and that account is not over-privileged.
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).AllowAnonymous();

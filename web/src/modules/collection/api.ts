@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import { useIdempotentMutation } from '../../platform/http/idempotency';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -71,7 +72,8 @@ function useColMutation<V, R>(fn: (v: V) => Promise<R>) {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['col'] }); void qc.invalidateQueries({ queryKey: ['sal'] }); },
   });
 }
-export const useCreateReceipt = () => useColMutation((v: ReceiptInput) => http.post<Receipt>('/pay/receipts', v));
+export const useCreateReceipt = () =>
+  useIdempotentMutation((v: ReceiptInput, idempotencyKey) => http.post<Receipt>('/pay/receipts', v, { idempotencyKey }), [['col'], ['sal']]);
 export const useReceiptAction = () =>
   useColMutation((v: { id: number; action: 'confirm' | 'cancel'; reason?: string }) =>
     http.post<Receipt>(`/pay/receipts/${v.id}/${v.action}`, v.action === 'cancel' ? { reason: v.reason } : {}));

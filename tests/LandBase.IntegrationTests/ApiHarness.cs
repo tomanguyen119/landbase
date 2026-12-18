@@ -54,6 +54,8 @@ public sealed class ApiUser(HttpClient http)
     public string? AccessToken { get; set; }
     public string? RefreshCookie { get; set; }
     public string? LegalEntityHeader { get; set; }
+    /// <summary>Sent as Idempotency-Key on every request while set.</summary>
+    public string? IdempotencyKey { get; set; }
 
     public sealed record Result(HttpStatusCode Status, JsonElement Body)
     {
@@ -95,6 +97,7 @@ public sealed class ApiUser(HttpClient http)
         if (AccessToken is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
         if (RefreshCookie is not null) req.Headers.Add("Cookie", $"{AuthCookie}={RefreshCookie}");
         if (LegalEntityHeader is not null) req.Headers.Add("X-Legal-Entity-Id", LegalEntityHeader);
+        if (IdempotencyKey is not null) req.Headers.Add("Idempotency-Key", IdempotencyKey);
         if (rawJson is not null) req.Content = new StringContent(rawJson, System.Text.Encoding.UTF8, "application/json");
         else if (body is not null) req.Content = JsonContent.Create(body);
         using var res = await http.SendAsync(req);

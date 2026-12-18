@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import { useIdempotentMutation } from '../../platform/http/idempotency';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -118,18 +119,20 @@ export function useAgencyPartnerOptions(enabled: boolean) {
     queryFn: ({ signal }) => http.get<Paged<{ id: number; partnerCode: string; partnerName: string }>>('/agy/partners', { status: 'ACTIVE', pageSize: 200 }, signal) });
 }
 export const usePlaceHold = () =>
-  useSalMutation((v: { propertyId: number; customerId: number; note?: string; agencyPartnerId?: number }) =>
-    http.post<Hold>('/sal/holds', { ...v, salesChannel: v.agencyPartnerId ? 'AGENCY' : 'DIRECT' }));
+  useIdempotentMutation((v: { propertyId: number; customerId: number; note?: string; agencyPartnerId?: number }, idempotencyKey) =>
+    http.post<Hold>('/sal/holds', { ...v, salesChannel: v.agencyPartnerId ? 'AGENCY' : 'DIRECT' }, { idempotencyKey }), [['sal']]);
 export const useReleaseHold = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Hold>(`/sal/holds/${v.id}/release`, v));
 export const useExtendHold = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Hold>(`/sal/holds/${v.id}/extend`, v));
 export const useCalculateQuotation = () => useMutation({ mutationFn: (v: QuotationInput) => http.post<Preview>('/sal/quotations/calculate', v) });
-export const useCreateQuotation = () => useSalMutation((v: QuotationInput) => http.post<Quotation>('/sal/quotations', v));
+export const useCreateQuotation = () =>
+  useIdempotentMutation((v: QuotationInput, idempotencyKey) => http.post<Quotation>('/sal/quotations', v, { idempotencyKey }), [['sal']]);
 export const useIssueQuotation = () => useSalMutation((v: { id: number; rowVersion: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/issue`, v));
 export const useAcceptQuotation = () =>
   useSalMutation((v: { id: number; rowVersion: string; acceptanceChannel: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/accept`, v));
 export const useCancelQuotation = () => useSalMutation((v: { id: number; rowVersion: string; reason: string }) => http.post<Quotation>(`/sal/quotations/${v.id}/cancel`, v));
 export const useCreateDeposit = () =>
-  useSalMutation((v: { transactionId: number; amount: number; dueDate: string; signContractBy: string; note?: string }) => http.post<Deposit>('/sal/deposits', v));
+  useIdempotentMutation((v: { transactionId: number; amount: number; dueDate: string; signContractBy: string; note?: string }, idempotencyKey) =>
+    http.post<Deposit>('/sal/deposits', v, { idempotencyKey }), [['sal']]);
 
 // ------------------------------------------------------------------ cancellation and unit swap (ADR-018)
 export type Cancellation = {

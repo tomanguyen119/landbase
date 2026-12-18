@@ -356,5 +356,19 @@ public sealed partial class SalesTests
 
         // ------------------------------------------------------------------ construction milestone dates a MILESTONE installment (Sprint 27, ConstructionTests.cs)
         await MilestoneFlowAsync(arrange);
+
+        // ------------------------------------------------------------------ Idempotency-Key on a money document (ADR-053)
+        var receiptBody = new { transactionId = tx, receiptChannel = "BANK_TRANSFER", receivedDate = Today, amount = 1_000_000m, bankReference = "FT26IDEM" };
+        cashier.IdempotencyKey = "receipt-" + Guid.NewGuid().ToString("N");
+        Assert.Equal("VALIDATION_ERROR", (await cashier.Post("/api/v1/pay/receipts", receiptBody with { amount = -1m })).ErrorCode);   // a failure releases the key
+        var once = await TenantScenario.Ok(cashier.Post("/api/v1/pay/receipts", receiptBody), Created);
+        var again = await TenantScenario.Ok(cashier.Post("/api/v1/pay/receipts", receiptBody), Created);   // replayed, not created twice
+        Assert.Equal(once.Id, again.Id);
+        Assert.Equal("IDEMPOTENCY_KEY_REUSED", (await cashier.Post("/api/v1/pay/receipts", receiptBody with { amount = 2_000_000m })).ErrorCode);
+        cashier.IdempotencyKey = "short-key";
+        Assert.Equal("VALIDATION_ERROR", (await cashier.Post("/api/v1/pay/receipts", receiptBody)).ErrorCode);
+        cashier.IdempotencyKey = null;
+        Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pay.ReceiptVoucher WHERE TenantId = @tenantId AND BankReference = 'FT26IDEM'", new { tenantId }));
+        Assert.Equal(1, await sys.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.IdempotencyRecord WHERE TenantId = @tenantId AND StatusCode = 201", new { tenantId }));
     }
 }

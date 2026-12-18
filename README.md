@@ -54,6 +54,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 45 (ADR-052): **dòng tiền dự kiến** – thu theo đợt còn phải thu, chi theo đơn mua chưa nhận, theo quyền từng nguồn, quá hạn tách riêng | Xong |
 | 3 | Sprint 46: hồ sơ khách hàng – **thêm giấy tờ tùy thân** (mã hóa, chống trùng) và **danh sách cơ hội bán hàng** của khách | Xong |
 | 3 | Sprint 47: quy tắc nghiệp vụ – **danh sách quy tắc bắt buộc còn thiếu** theo pháp nhân (checklist go-live) và **xem trước phiên bản áp dụng** | Xong |
+| 3 | Sprint 48 (ADR-053): **Idempotency-Key** – gửi lại phiếu thu / giữ chỗ / báo giá / đặt cọc / bút toán / nhận hàng không tạo chứng từ thứ hai | Xong |
 
 ## Cấu trúc mã
 ```

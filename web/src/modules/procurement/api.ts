@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import { useIdempotentMutation } from '../../platform/http/idempotency';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Supplier = { id: number; legalEntityId: number; supplierCode: string; supplierName: string; taxCode: string | null; address: string | null; contactName: string | null;
@@ -64,8 +65,8 @@ export const useOrderAction = () =>
   usePurMutation((v: { id: number; action: 'issue' | 'cancel' | 'close'; rowVersion: string; reason?: string }) =>
     http.post<Order>(`/pur/orders/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
 export const useReceive = () =>
-  usePurMutation((v: { id: number; receivedDate?: string; note?: string; lines: { orderLineId: number; quantity: number }[] }) =>
-    http.post<Order>(`/pur/orders/${v.id}/receipts`, v));
+  useIdempotentMutation((v: { id: number; receivedDate?: string; note?: string; lines: { orderLineId: number; quantity: number }[] }, idempotencyKey) =>
+    http.post<Order>(`/pur/orders/${v.id}/receipts`, v, { idempotencyKey }), [['pur'], ['bud']]);
 
 const num = (s: string) => Number(s.replace(/\s/g, '').replace(/\./g, '').replace(',', '.')) || 0;
 

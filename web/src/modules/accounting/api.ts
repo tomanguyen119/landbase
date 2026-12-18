@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import { useIdempotentMutation } from '../../platform/http/idempotency';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Account = {
@@ -60,7 +61,8 @@ export const useCreateAccount = () =>
 export const useCreatePeriod = () => useGlMutation((v: { periodCode: string }) => http.post<Period>('/gl/periods', v));
 export const useLockPeriod = () => useGlMutation((v: { id: number; rowVersion: string }) => http.post<Period>(`/gl/periods/${v.id}/lock`, v));
 export const useCreateJournal = () =>
-  useGlMutation((v: { entryDate: string; description: string; lines: ReturnType<typeof toLines> }) => http.post<Journal>('/gl/entries', v));
+  useIdempotentMutation((v: { entryDate: string; description: string; lines: ReturnType<typeof toLines> }, idempotencyKey) =>
+    http.post<Journal>('/gl/entries', v, { idempotencyKey }), [['gl']]);
 export const useJournalAction = () =>
   useGlMutation((v: { id: number; action: JournalAction; rowVersion: string; reason?: string }) =>
     http.post<Journal>(`/gl/entries/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));

@@ -274,7 +274,9 @@
     "CRM_CONSENT_REQUIRED": "Thiếu đồng ý xử lý dữ liệu cá nhân cho mục đích bắt buộc.",
     "CRM_PII_REVEAL_LIMIT": "Đã vượt hạn mức xem dữ liệu cá nhân trong giờ này.",
     "CRM_CONTACT_EXISTS": "Khách hàng đã có kênh liên hệ này.",
-    "LEGAL_ENTITY_FORBIDDEN": "Pháp nhân không thuộc ngữ cảnh làm việc."
+    "LEGAL_ENTITY_FORBIDDEN": "Pháp nhân không thuộc ngữ cảnh làm việc.",
+    "IDEMPOTENCY_KEY_REUSED": "Yêu cầu đã gửi trước đó với nội dung khác. Hãy tải lại trang và kiểm tra chứng từ đã được tạo chưa trước khi lập lại.",
+    "IDEMPOTENCY_IN_PROGRESS": "Yêu cầu trước đang được xử lý. Hãy chờ giây lát rồi tải lại trang để kiểm tra kết quả."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
