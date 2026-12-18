@@ -13,7 +13,8 @@ namespace LandBase.Api;
 /// <summary>
 /// Idempotency-Key for POST (06 §1, ADR-053). A key is claimed per (tenant, user, key) by inserting a placeholder before the handler runs, so
 /// two concurrent sends cannot both execute (the second gets IDEMPOTENCY_IN_PROGRESS). A successful (2xx) answer is stored for 24 h and replayed
-/// for the same request; the same key with a different request is 422 IDEMPOTENCY_KEY_REUSED. A failed answer releases the key so the user can retry.
+/// for the same request; the same key with a different request is 422 IDEMPOTENCY_KEY_REUSED. A business / validation error releases the key so
+/// the user can retry; an unexpected failure keeps it "in progress" (it may have happened after the commit).
 /// Not applied to sign-in / account routes, the AI assistant (streamed, writes nothing to business data) or to answers marked no-store (revealed personal data is never written to this table).
 /// If the process stops after the business change but before the answer is stored, the key stays "in progress" until it expires:
 /// the operation is never executed twice.
@@ -92,38 +93,52 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next)
         var original = http.Response.Body;
         await using var capture = new MemoryStream();
         http.Response.Body = capture;
-        var keep = false;
+        // Release the key only when it is certain nothing was changed: the handler answered with an error, or threw a business / validation
+        // error (raised before the change commits). An unexpected failure (cancelled request, database error, 5xx) may come after the commit,
+        // so the key stays "in progress" until it expires: a resend is refused (IDEMPOTENCY_IN_PROGRESS) instead of executed a second time.
+        var release = false;
         try
         {
             await next(http);
-            var status = http.Response.StatusCode;
-            var noStore = http.Response.Headers.CacheControl.ToString().Contains("no-store", StringComparison.OrdinalIgnoreCase);
-            if (status is >= 200 and < 300 && !noStore)
-            {
-                string? json = null;
-                if (capture.Length is > 0 and <= MaxStoredBytes)
-                {
-                    var text = Encoding.UTF8.GetString(capture.GetBuffer(), 0, (int)capture.Length);
-                    try { using (JsonDocument.Parse(text)) json = text; } catch (JsonException) { }
-                }
-                await using var db = sessions.Open(ctx);
-                await db.Connection.ExecuteAsync("""
-                    UPDATE core.IdempotencyRecord SET StatusCode = @status, ResponseJson = @json, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @userId WHERE Id = @recordId;
-                    """, new { status = (short)status, json, userId, recordId });
-                keep = true;
-            }
         }
-        finally
+        catch (Exception e) when (e is AppException or BadHttpRequestException)
         {
             http.Response.Body = original;
-            if (!keep)
-            {
-                // The handler failed or its answer must not be kept: release the key (CancellationToken.None – the client may have gone).
-                await using var db = sessions.Open(ctx);
-                await db.Connection.ExecuteAsync("DELETE FROM core.IdempotencyRecord WHERE Id = @recordId;", new { recordId });
-            }
+            await ReleaseAsync(sessions, ctx, recordId);
+            throw;
         }
+        catch
+        {
+            http.Response.Body = original;
+            throw;
+        }
+        http.Response.Body = original;
+
+        var status = http.Response.StatusCode;
+        var noStore = http.Response.Headers.CacheControl.ToString().Contains("no-store", StringComparison.OrdinalIgnoreCase);
+        if (status is >= 200 and < 300 && !noStore)
+        {
+            string? json = null;
+            if (capture.Length is > 0 and <= MaxStoredBytes)
+            {
+                var text = Encoding.UTF8.GetString(capture.GetBuffer(), 0, (int)capture.Length);
+                try { using (JsonDocument.Parse(text)) json = text; } catch (JsonException) { }
+            }
+            await using var db = sessions.Open(ctx);
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.IdempotencyRecord SET StatusCode = @status, ResponseJson = @json, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @userId WHERE Id = @recordId;
+                """, new { status = (short)status, json, userId, recordId });
+        }
+        else if (status is >= 400 and < 500 || (status is >= 200 and < 300 && noStore)) release = true;
+        if (release) await ReleaseAsync(sessions, ctx, recordId);
+
         capture.Position = 0;
         await capture.CopyToAsync(original, http.RequestAborted);
+    }
+
+    private static async Task ReleaseAsync(DbSessionFactory sessions, DataContext ctx, long recordId)
+    {
+        await using var db = sessions.Open(ctx);
+        await db.Connection.ExecuteAsync("DELETE FROM core.IdempotencyRecord WHERE Id = @recordId;", new { recordId });
     }
 }

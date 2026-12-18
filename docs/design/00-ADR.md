@@ -894,7 +894,7 @@ Mất phản hồi mạng rồi bấm lại có thể tạo **hai phiếu thu** 
 **Quyết định.** Middleware sau bước dựng ngữ cảnh bảo mật: POST đã đăng nhập có header `Idempotency-Key` (16–64 ký tự `[A-Za-z0-9_-]`, 06 §1.6) → băm SHA-256 (phương thức, đường dẫn,
 query, pháp nhân làm việc, thân yêu cầu) → **giữ chỗ khóa** bằng bản ghi `StatusCode = 0` (chỉ mục duy nhất Tenant+User+Key) **trước** khi chạy nghiệp vụ, nên hai lần gửi
 đồng thời không thể cùng thực hiện. Thành công (2xx) → lưu mã + thân phản hồi 24 giờ, lần gửi lại cùng nội dung được **phát lại** (`Idempotent-Replayed: true`), không tạo mới;
-cùng khóa khác nội dung → 422 `IDEMPOTENCY_KEY_REUSED`; đang xử lý → 409 `IDEMPOTENCY_IN_PROGRESS`; thất bại → nhả khóa để thử lại. Không áp dụng cho `/auth`, `/security`,
+cùng khóa khác nội dung → 422 `IDEMPOTENCY_KEY_REUSED`; đang xử lý → 409 `IDEMPOTENCY_IN_PROGRESS`; lỗi nghiệp vụ / kiểm tra dữ liệu (4xx, xảy ra trước commit) → nhả khóa để thử lại; lỗi bất ngờ (hủy yêu cầu, lỗi CSDL, 5xx – có thể sau commit) → **giữ** khóa ở trạng thái đang xử lý tới khi hết hạn. Không áp dụng cho `/auth`, `/security`,
 `/ai/` (luồng SSE) và phản hồi `no-store` (dữ liệu cá nhân được hiện đầy đủ **không bao giờ** ghi vào bảng). Nếu tiến trình dừng giữa lúc nghiệp vụ đã commit và lúc lưu phản hồi,
 khóa ở trạng thái "đang xử lý" tới khi hết hạn – **không bao giờ thực hiện hai lần** (đánh đổi: người dùng phải tải lại để thấy kết quả). Web: `useIdempotentMutation` – một khóa
 mỗi phiên form, giữ qua các lần gửi lại, đổi sau khi thành công – dùng cho phiếu thu, giữ chỗ, báo giá, đặt cọc, bút toán thủ công, nhận hàng.
