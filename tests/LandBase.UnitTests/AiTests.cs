@@ -117,9 +117,10 @@ public sealed class AiToolRuleTests
             new LandBase.Modules.Construction.MilestoneListTool(null!), new LandBase.Modules.Land.ParcelListTool(null!),
             new LandBase.Modules.Accounting.TrialBalanceTool(null!),
             new LandBase.Modules.Handover.HandoverItemListTool(null!), new LandBase.Modules.Handover.DefectListTool(null!),
+            new LandBase.Modules.Property.InventoryListTool(null!), new LandBase.Modules.Sales.TransactionListTool(null!),
         ];
         var registry = new AiToolRegistry(tools);
-        Assert.Equal(["bud__budget_comparison", "col__installment_aging", "crm__lead_list", "cs__ticket_list", "gl__trial_balance", "hdo__defect_list", "hdo__item_list", "land__parcel_list", "ops__milestone_list", "pur__order_list", "rpt__dashboard_kpis"], registry.Specs.Select(s => s.Name));
+        Assert.Equal(["bud__budget_comparison", "col__installment_aging", "crm__lead_list", "cs__ticket_list", "gl__trial_balance", "hdo__defect_list", "hdo__item_list", "land__parcel_list", "ops__milestone_list", "prop__inventory_list", "pur__order_list", "rpt__dashboard_kpis", "sal__transaction_list"], registry.Specs.Select(s => s.Name));
         Assert.All(registry.Descriptors, d =>
         {
             Assert.Equal(ActionLevel.L1Read, d.Level);
@@ -147,6 +148,7 @@ public sealed class AiToolRuleTests
             new LandBase.Modules.Construction.MilestoneListTool(null!), new LandBase.Modules.Land.ParcelListTool(null!),
             new LandBase.Modules.Accounting.TrialBalanceTool(null!),
             new LandBase.Modules.Handover.HandoverItemListTool(null!), new LandBase.Modules.Handover.DefectListTool(null!),
+            new LandBase.Modules.Property.InventoryListTool(null!), new LandBase.Modules.Sales.TransactionListTool(null!),
         ];
         var router = new AgentRouter(new AiToolRegistry(all));
 
@@ -161,6 +163,9 @@ public sealed class AiToolRuleTests
         var hdo = router.Route("Căn nào có lỗi tồn tại chặn bàn giao?", null);
         Assert.Equal("HANDOVER", hdo.AgentCode);
         Assert.True(hdo.Allows("hdo__defect_list"));
+        var sales = router.Route("Giỏ hàng còn căn nào, tồn kho ra sao?", null);
+        Assert.Equal("SALES", sales.AgentCode);
+        Assert.True(sales.Allows("prop__inventory_list") && sales.Allows("sal__transaction_list"));
         // The open record's module counts only as a tie-breaker bonus; on its own it is not enough.
         Assert.Equal("GENERAL", router.Route("Tóm tắt giúp tôi", new AiEntityRef("pur.order", 1)).AgentCode);
         Assert.Equal("PROCUREMENT", router.Route("Đơn mua này nhận hàng chưa?", new AiEntityRef("pur.order", 1)).AgentCode);

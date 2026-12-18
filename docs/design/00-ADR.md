@@ -734,3 +734,9 @@ tiến độ (03 sự kiện `Milestone.Confirmed` → M12). Khảo sát CSDL: c
 kết luận điều kiện bàn giao; `hdo.defect_list` (hdo.defect.view; **Untrusted** – mô tả lỗi do người / khách viết; mặc định chỉ lỗi đang mở). Gắn vào tác tử HANDOVER.
 Không công cụ nào đặt lịch, ký biên bản, đánh dấu đã bàn giao hay đóng lỗi; không mặc định điều kiện thanh toán 100% (yêu cầu thay đổi bàn giao).
 **Hệ quả.** Chỉ thêm mã; đảo ngược được.
+
+## ADR-039 – AI lát 6: công cụ ĐỌC kho căn và giao dịch cho tác tử kinh doanh (Phase 3 sprint 32)
+**Quyết định.** `prop.inventory_list` (prop.property.view; Internal) – căn, thuộc tính, các trạng thái ghi nhận; **không có giá** (giá chỉ theo bảng giá hiệu lực, 09 §9.2),
+không kết luận được phép bán. `sal.transaction_list` (sal.transaction.view; Untrusted – tên khách; Confidential; lọc "của tôi"). Gắn vào SALES (cả hai), LEGAL (kho căn),
+CRM (giao dịch). Không công cụ giữ chỗ / báo giá / cọc / hủy.
+**Hệ quả.** Chỉ thêm mã; đảo ngược được.

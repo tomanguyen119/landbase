@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Platform.Abstractions;
@@ -79,6 +80,7 @@ public static class PropertyModule
         services.AddScoped<IPropertyStatusService, PropertyStatusService>();
         services.AddScoped<IProjectDeletionGuard, ProjectHasPropertiesGuard>();
         services.AddScoped<PropertyService>();
+        services.AddScoped<IAiTool, InventoryListTool>();
         services.AddScoped<PriceListService>();
         services.AddScoped<PriceListActivator>();
         services.AddScoped<IWorkflowDocumentHandler, PriceListWorkflowHandler>();

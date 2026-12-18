@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Sales.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -62,6 +63,7 @@ public static class SalesModule
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
     {
         services.AddScoped<TransactionService>();
+        services.AddScoped<IAiTool, TransactionListTool>();
         services.AddScoped<QuotationService>();
         services.AddScoped<DepositService>();
         services.AddScoped<HoldExpirer>();
