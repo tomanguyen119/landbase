@@ -77,6 +77,26 @@ export function useStatusHistory(id: number) {
   });
 }
 
+/** Manual status changes M06 offers to a user (10 §5): COMMAND transitions of source "prop" guarded by prop.status.change, from the current status. */
+export function manualTargets(transitions: { dimension: string; from: string; to: string; triggerKind: string; sources: string[]; permission: string | null }[],
+  statuses: PropertyStatuses): { dimension: string; to: string }[] {
+  const current = (d: string) => (statuses as Record<string, string>)[d.toLowerCase()];
+  return transitions.filter((x) => x.triggerKind === 'COMMAND' && x.sources.includes('prop') && x.permission === 'prop.status.change' && x.from === current(x.dimension))
+    .map((x) => ({ dimension: x.dimension, to: x.to }));
+}
+export type StatusChangePreview = { allowed: boolean; fromStatus: string; errorCode: string | null; message: string | null; constraintCode: string | null;
+  warnings: { constraintCode: string; message: string }[] };
+export function useStatusChange(id: number) {
+  const qc = useQueryClient();
+  const preview = useMutation({ mutationFn: (v: { dimension: string; toStatus: string; reason: string }) =>
+    http.post<StatusChangePreview>(`/prop/properties/${id}/status-changes/preview`, v) });
+  const apply = useMutation({
+    mutationFn: (v: { dimension: string; toStatus: string; reason: string; rowVersion: string }) => http.post<StatusChangeResult>(`/prop/properties/${id}/status-changes`, v),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['prop'] }),
+  });
+  return { preview, apply };
+}
+
 /** Lock / unlock (10 §5.1): reason mandatory; rowVersion guards against editing a stale view (409 CONCURRENCY_CONFLICT). */
 export function useLockMutation(id: number) {
   const qc = useQueryClient();

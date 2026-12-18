@@ -236,7 +236,11 @@
       "NW": "Tây Bắc",
       "SE": "Đông Nam",
       "SW": "Tây Nam"
-    }
+    },
+    "manualStatus": "Cập nhật trạng thái",
+    "newStatus": "Trạng thái mới",
+    "preview": "Kiểm tra trước",
+    "previewOk": "Được phép chuyển. Bấm Xác nhận để ghi (cần xác thực lại)."
   },
   "home": {
     "welcome": "Xin chào",

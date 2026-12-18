@@ -8,7 +8,7 @@ import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusHistory, type Property } from '../api';
+import { manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property } from '../api';
 import { PropertyForm } from './PropertyForm';
 
 function LockAction({ p }: { p: Property }) {
@@ -44,6 +44,54 @@ function LockAction({ p }: { p: Property }) {
             <Button type="submit" variant="primary" loading={m.isPending} disabled={!reason.trim()}>
               {t('app.confirm')}
             </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+/** Manual change of a status M06 lets users set (e.g. construction progress, 10 §5): preview first, then apply with a reason (step-up). */
+function ManualStatusAction({ p }: { p: Property }) {
+  const { t } = useTranslation();
+  const catalog = useStatusCatalog();
+  const { preview, apply } = useStatusChange(p.id);
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState('');
+  const [reason, setReason] = useState('');
+  const targets = catalog.data ? manualTargets(catalog.data.transitions, p.statuses) : [];
+  if (targets.length === 0) return null;
+  const [dimension, toStatus] = target ? target.split('|') as [string, string] : ['', ''];
+  const label = (d: string, c: string) => catalog.data?.dimensions.find((x) => x.code === d)?.statuses.find((x) => x.code === c)?.labelVi ?? c;
+  return (
+    <>
+      <Button onClick={() => { setTarget(''); setReason(''); preview.reset(); apply.reset(); setOpen(true); }}>{t('property.manualStatus')}</Button>
+      <Dialog open={open} title={t('property.manualStatus')} onClose={() => setOpen(false)}>
+        <form className="flex flex-col gap-3" onSubmit={(e) => {
+          e.preventDefault();
+          apply.mutate({ dimension, toStatus, reason: reason.trim(), rowVersion: p.rowVersion }, { onSuccess: () => setOpen(false) });
+        }}>
+          <label className="flex flex-col gap-1 text-sm font-medium">{t('property.newStatus')}
+            <select className="rounded border border-line bg-surface px-2 py-1.5" value={target} required
+              onChange={(e) => { setTarget(e.target.value); preview.reset(); }}>
+              <option value="" />
+              {targets.map((x) => <option key={`${x.dimension}|${x.to}`} value={`${x.dimension}|${x.to}`}>
+                {catalog.data?.dimensions.find((d) => d.code === x.dimension)?.name ?? x.dimension}: {label(x.dimension, x.to)}</option>)}
+            </select>
+          </label>
+          <Field label={t('property.reason')} required maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); preview.reset(); }} />
+          {preview.data && (
+            <div className={`rounded p-2 text-sm ${preview.data.allowed ? 'bg-success-soft' : 'bg-danger-soft text-danger-fg'}`}>
+              {preview.data.allowed ? t('property.previewOk') : preview.data.message ?? preview.data.errorCode}
+              {preview.data.warnings.map((w) => <div key={w.constraintCode} className="text-warning-fg">{w.message}</div>)}
+            </div>
+          )}
+          {(preview.isError || apply.isError) && <ErrorState error={preview.error ?? apply.error} />}
+          <div className="flex justify-end gap-2">
+            <Button type="button" onClick={() => setOpen(false)}>{t('app.cancel')}</Button>
+            <Button type="button" loading={preview.isPending} disabled={!target || !reason.trim()}
+              onClick={() => preview.mutate({ dimension, toStatus, reason: reason.trim() })}>{t('property.preview')}</Button>
+            <Button type="submit" variant="primary" loading={apply.isPending} disabled={!preview.data?.allowed}>{t('app.confirm')}</Button>
           </div>
         </form>
       </Dialog>
@@ -130,6 +178,7 @@ export function PropertyDetailPage() {
   const q = useProperty(id);
   const history = useStatusHistory(id);
   const canLock = useCan('prop.property.lock');
+  const canStatus = useCan('prop.status.change');
   const canManage = useCan('prop.property.manage');
   const canRelease = useCan('prop.property.release');
   const canSeePrice = useCan('prop.pricelist.view');
@@ -155,6 +204,7 @@ export function PropertyDetailPage() {
             )}
             {canRelease && <ReleaseAction p={p} />}
             {canLock && <LockAction p={p} />}
+            {canStatus && <ManualStatusAction p={p} />}
           </div>
         }
       >

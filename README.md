@@ -58,6 +58,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 49 (ADR-054): **mã khôi phục 2FA** – 10 mã dùng một lần (lưu băm), đăng nhập khi mất điện thoại, tạo bộ mới bằng mật khẩu + mã | Xong |
 | 3 | Sprint 50: giao dịch – **sửa bên mua / đồng sở hữu / người bảo lãnh** trước hợp đồng (một người mua chính, tổng tỷ lệ 100%, giữ lịch sử) | Xong |
 | 3 | Sprint 51: dự án – **thêm / sửa giai đoạn** (mã, tên, thứ tự, thời gian dự kiến, trạng thái) trên trang chi tiết | Xong |
+| 3 | Sprint 52: căn – **cập nhật trạng thái thủ công** theo cấu hình M06 (vd tiến độ xây dựng): kiểm tra trước, lý do bắt buộc, xác thực lại | Xong |
 
 ## Cấu trúc mã
 ```
