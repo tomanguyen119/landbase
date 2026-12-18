@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { API_BASE, http } from '../../platform/http/client';
+import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
-import { newIdempotencyKey, useIdempotentMutation } from '../../platform/http/idempotency';
-import { useAuthStore } from '../../platform/auth/authStore';
-import { HttpError, type ApiEnvelope } from '../../platform/http/errors';
+import { useIdempotentMutation } from '../../platform/http/idempotency';
 import type { GeneratedDocumentType } from '../../domain-ui/documentGeneration';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
@@ -156,19 +154,7 @@ export const useUploadMergeTemplate = () =>
  * saved by the browser. Errors come back in the usual envelope.
  */
 export async function previewTemplate(templateId: number, recordId: number): Promise<{ blob: Blob; fileName: string }> {
-  const headers: Record<string, string> = { 'X-LandBase-Client': 'web', 'Accept-Language': 'vi', 'Content-Type': 'application/json',
-    'Idempotency-Key': newIdempotencyKey() };
-  const token = useAuthStore.getState().accessToken;
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const le = useLegalEntityStore.getState().current;
-  if (le) headers['X-Legal-Entity-Id'] = le;
-  const res = await fetch(`${API_BASE}/ctr/templates/${templateId}/preview`, { method: 'POST', headers, body: JSON.stringify({ recordId }),
-    credentials: 'same-origin' });
-  if (!res.ok) {
-    const text = await res.text();
-    const env = text ? (JSON.parse(text) as ApiEnvelope<unknown>) : null;
-    throw new HttpError(res.status, env?.error?.code ?? `HTTP_${res.status}`, env?.error?.message ?? res.statusText, env?.error?.details, env?.traceId);
-  }
-  const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') ?? '')?.[1];
-  return { blob: await res.blob(), fileName: name ? decodeURIComponent(name) : `preview-${templateId}.docx` };
+  // Through the shared client: an expired access token is refreshed and STEP_UP_REQUIRED (personal data) opens the re-authentication prompt.
+  const { blob, fileName } = await http.postBlob(`/ctr/templates/${templateId}/preview`, { recordId });
+  return { blob, fileName: fileName ?? `preview-${templateId}.docx` };
 }

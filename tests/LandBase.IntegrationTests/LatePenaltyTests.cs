@@ -135,6 +135,10 @@ public sealed partial class SalesTests
         Assert.Equal("ISSUED", (await TenantScenario.Ok(officer.Post($"/api/v1/col/penalties/notices/{noticeId}/issue"), Ok)).Data
             .GetProperty("status").GetString());
         Assert.Equal("NOTHING_TO_CHARGE", Skip0(await TenantScenario.Ok(Run(officer), Ok)));   // nothing new for the same day
+
+        // ------------------------------------------------------------------ the issued notice as a Word document (ADR-085, DocumentGenerationChainTests.cs)
+        var docs = await DocGenKitAsync(t);
+        await LatePenaltyNoticeDocumentAsync(docs, officer, noticeId, notice.GetProperty("noticeNo").GetString()!, expected);
         var after = (await TenantScenario.Ok(officer.Get($"/api/v1/col/penalties/preview?transactionId={tx}"), Ok)).Data.GetProperty("lines")[0];
         Assert.Equal((expected, 0m), (after.GetProperty("previouslyAssessed").GetDecimal(), after.GetProperty("newAmount").GetDecimal()));
 

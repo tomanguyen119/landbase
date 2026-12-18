@@ -46,7 +46,27 @@ export type RequestOptions = {
   signal?: AbortSignal;
   /** Skip legal-entity header (auth endpoints). */
   anonymous?: boolean;
+  /** 'blob': a successful response is a file (not the JSON envelope) – returned as {@link BlobResult}; errors still come in the envelope. */
+  responseType?: 'json' | 'blob';
 };
+
+/** A file returned by the API (e.g. a merged .docx preview): its bytes and the name from Content-Disposition, if any. */
+export type BlobResult = { blob: Blob; fileName: string | null; contentType: string | null };
+
+/** File name from a Content-Disposition header (RFC 5987 filename* preferred over filename). */
+export function fileNameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)?''([^;]+)/.exec(header)?.[1];
+  if (star) {
+    try {
+      return decodeURIComponent(star.trim().replace(/^"|"$/g, ''));
+    } catch {
+      /* fall back to the plain name */
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header)?.[1];
+  return plain ? plain.trim() : null;
+}
 
 function buildUrl(path: string, query?: RequestOptions['query']) {
   const qs = new URLSearchParams();
@@ -82,8 +102,22 @@ async function send<T>(path: string, opts: RequestOptions, retried: { auth?: boo
     if (await refreshAccessToken()) return send<T>(path, opts, { ...retried, auth: true });
   }
 
+  if (opts.responseType === 'blob' && res.ok) {
+    const result: BlobResult = { blob: await res.blob(), fileName: fileNameFromDisposition(res.headers.get('Content-Disposition')),
+      contentType: res.headers.get('Content-Type') };
+    return result as T;
+  }
+
   const text = await res.text();
-  const env = text ? (JSON.parse(text) as ApiEnvelope<T>) : null;
+  let env: ApiEnvelope<T> | null = null;
+  if (text) {
+    try {
+      env = JSON.parse(text) as ApiEnvelope<T>;
+    } catch {
+      // not an envelope (a proxy error page, a file where an envelope was expected): reported below as HTTP_<status>
+      if (res.ok) throw new HttpError(res.status, `HTTP_${res.status}`, res.statusText);
+    }
+  }
   if (!res.ok || !env?.success) {
     const err = env?.error;
     const e = new HttpError(res.status, err?.code ?? `HTTP_${res.status}`, err?.message ?? res.statusText, err?.details, env?.traceId);
@@ -111,6 +145,9 @@ export const http = {
   upload: <T>(path: string, form: FormData, o: Omit<RequestOptions, 'method' | 'body'> = {}) =>
     send<T>(path, { ...o, idempotencyKey: o.idempotencyKey ?? newIdempotencyKey(), method: 'POST', body: form }),
   del: <T>(path: string, o: Omit<RequestOptions, 'method'> = {}) => send<T>(path, { ...o, method: 'DELETE' }),
+  /** POST answered with a file: same headers, Idempotency-Key, token refresh and step-up retry as every other call. */
+  postBlob: (path: string, body?: unknown, o: Omit<RequestOptions, 'method' | 'body' | 'responseType'> = {}) =>
+    send<BlobResult>(path, { ...o, idempotencyKey: o.idempotencyKey ?? newIdempotencyKey(), method: 'POST', body: body ?? {}, responseType: 'blob' }),
   raw: send,
 };
 
