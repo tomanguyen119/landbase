@@ -35,7 +35,7 @@ public sealed record TicketDto(long Id, string TicketNo, long LegalEntityId, lon
 /// </summary>
 public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
     IPropertySalesDirectory properties, IPropertyCounters counters, ICustomerDirectory customers, IUserDirectory users, IBusinessRules rules,
-    IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IAuditLog audit, IClock clock, IOutbox outbox) : RepositoryBase(db)
 {
     public const string Entity = "cs.Ticket";
     public static readonly string[] Categories = ["INQUIRY", "PAYMENT", "CONTRACT", "DOCUMENT", "HANDOVER", "WARRANTY", "COMPLAINT", "MAINTENANCE", "OTHER"];
@@ -122,6 +122,7 @@ public sealed partial class TicketService(IDbSession db, ICurrentUser me, IPermi
                     JsonSerializer.Serialize(new { firstResponseDueAt = responseDue, resolutionDueAt = resolutionDue }), ct);
             await audit.WriteAsync("CREATE", Entity, newId, after: new { no, customerId, projectId, propertyId, category, priority, channel, subject },
                 legalEntityId: le, ct: ct);
+            await outbox.EnqueueAsync(new TicketCreated(me.TenantId, le, newId, no, customerId, projectId, category, priority, channel), ct);
             return newId;
         }, ct: ct);
     }

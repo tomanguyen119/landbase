@@ -62,6 +62,7 @@ public static class SalesModule
 
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
     {
+        services.AddScoped<IAutomationTriggerSource, SalesAutomationTriggers>();   // ADR-081 automation triggers
         services.AddScoped<TransactionService>();
         services.AddScoped<CustomerPortalSales>();
         services.AddScoped<AgencyPortalSales>();

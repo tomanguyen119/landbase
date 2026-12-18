@@ -1,0 +1,151 @@
+using System.Text.Json;
+using LandBase.Modules.Crm.Contracts;
+using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
+using LandBase.SharedKernel;
+
+namespace LandBase.Modules.Crm;
+
+/// <summary>
+/// CRM triggers (ADR-081): lead created / assigned / status changed / converted (outbox events) and "new lead not contacted N hours after its
+/// first-contact deadline" (schedule). Fields are codes and ids only – never the lead's name, phone or e-mail.
+/// </summary>
+internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db), IAutomationTriggerSource
+{
+    private static readonly string[] Statuses = ["NEW", "CONTACTING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "DUPLICATE", "LOST"];
+
+    private static List<AutomationField> LeadFields() =>
+    [
+        new("lead_code", "Mã lead", AutomationFieldTypes.String),
+        new("source_channel", "Nguồn", AutomationFieldTypes.Enum, LeadService.SourceChannels),
+        new("status", "Trạng thái hiện tại", AutomationFieldTypes.Enum, Statuses),
+        new("project_id", "Dự án", AutomationFieldTypes.Id),
+        new("campaign_id", "Chiến dịch", AutomationFieldTypes.Id),
+        new("assigned_user_id", "Nhân viên phụ trách", AutomationFieldTypes.Id),
+        new("has_phone", "Có số điện thoại", AutomationFieldTypes.Bool),
+        new("is_assigned", "Đã giao người phụ trách", AutomationFieldTypes.Bool),
+    ];
+
+    public IReadOnlyList<AutomationTrigger> Triggers { get; } =
+    [
+        new("LEAD_CREATED", "Có lead mới", "CRM", AutomationTrigger.KindEvent, "Lead.Created", LeadService.Entity, LeadFields(),
+            HasCustomer: false, HasOwner: true, CanCreateTask: true),
+        new("LEAD_ASSIGNED", "Lead được giao cho nhân viên", "CRM", AutomationTrigger.KindEvent, "Lead.Assigned", LeadService.Entity,
+            [.. LeadFields(), new("previous_assigned_user_id", "Người phụ trách trước", AutomationFieldTypes.Id)],
+            HasCustomer: false, HasOwner: true, CanCreateTask: true),
+        new("LEAD_STATUS_CHANGED", "Lead đổi trạng thái", "CRM", AutomationTrigger.KindEvent, "Lead.StatusChanged", LeadService.Entity,
+            [.. LeadFields(), new("from_status", "Trạng thái trước", AutomationFieldTypes.Enum, Statuses), new("to_status", "Trạng thái mới", AutomationFieldTypes.Enum, Statuses)],
+            HasCustomer: false, HasOwner: true, CanCreateTask: true),
+        new("LEAD_CONVERTED", "Lead chuyển thành khách hàng", "CRM", AutomationTrigger.KindEvent, "Lead.Converted", LeadService.Entity,
+            [.. LeadFields(), new("has_opportunity", "Có cơ hội bán hàng", AutomationFieldTypes.Bool)],
+            HasCustomer: true, HasOwner: true, CanCreateTask: true),
+        new("LEAD_FIRST_CONTACT_OVERDUE", "Lead mới quá hạn liên hệ lần đầu (sau N giờ)", "CRM", AutomationTrigger.KindSchedule, null, LeadService.Entity,
+            [.. LeadFields(), new("first_contact_due_date", "Hạn liên hệ lần đầu", AutomationFieldTypes.Date)],
+            HasCustomer: false, HasOwner: true, CanCreateTask: true, OffsetUnit: "HOURS", OffsetMin: 0, OffsetMax: 72),
+    ];
+
+    private sealed record LeadRow(long Id, string LeadCode, long LegalEntityId, long? ProjectId, long? CustomerId, string SourceChannel, string Status,
+        long? AssignedUserId, long? CampaignId, bool HasPhone, DateTime? FirstContactDueAt);
+
+    private Task<LeadRow?> LoadAsync(long id) => FirstAsync<LeadRow>("""
+        SELECT Id, LeadCode, LegalEntityId, ProjectId, CustomerId, SourceChannel, Status, AssignedUserId, CampaignId,
+               CAST(CASE WHEN PhoneHash IS NULL THEN 0 ELSE 1 END AS bit) AS HasPhone, FirstContactDueAt
+        FROM crm.Lead WHERE Id = @id AND IsDeleted = 0;
+        """, new { id });
+
+    private static AutomationFact Fact(string trigger, string key, LeadRow l, DateTime at, IDictionary<string, object?>? extra = null)
+    {
+        var fields = new Dictionary<string, object?>
+        {
+            ["lead_code"] = l.LeadCode, ["source_channel"] = l.SourceChannel, ["status"] = l.Status, ["project_id"] = l.ProjectId,
+            ["campaign_id"] = l.CampaignId, ["assigned_user_id"] = l.AssignedUserId, ["has_phone"] = l.HasPhone, ["is_assigned"] = l.AssignedUserId is not null,
+            ["first_contact_due_date"] = l.FirstContactDueAt is { } d ? DateOnly.FromDateTime(d.AddHours(7)) : null,
+        };
+        foreach (var (k, v) in extra ?? new Dictionary<string, object?>()) fields[k] = v;
+        return new AutomationFact(trigger, key, LeadService.Entity, l.Id, l.LegalEntityId, l.ProjectId, l.CustomerId, l.AssignedUserId, l.Id, fields, at);
+    }
+
+    private static readonly string[] EventOnly = ["previous_assigned_user_id", "from_status", "to_status", "has_opportunity"];
+
+    public async Task<AutomationFact?> FromEventAsync(string triggerCode, OutboxEnvelope e, CancellationToken ct = default)
+    {
+        var p = AutomationPayload.Root(e);
+        if (p.Long("leadId") is not { } leadId || await LoadAsync(leadId) is not { } lead) return null;
+        var extra = triggerCode switch
+        {
+            "LEAD_ASSIGNED" => new Dictionary<string, object?> { ["previous_assigned_user_id"] = p.Long("previousAssignedUserId") },
+            "LEAD_STATUS_CHANGED" => new Dictionary<string, object?> { ["from_status"] = p.Str("fromStatus"), ["to_status"] = p.Str("toStatus") },
+            "LEAD_CONVERTED" => new Dictionary<string, object?> { ["has_opportunity"] = p.Long("opportunityId") is not null },
+            _ => null,
+        };
+        return Fact(triggerCode, $"evt:{e.EventId:N}", lead, e.OccurredAt, extra);
+    }
+
+    public async Task<IReadOnlyList<AutomationFact>> ScanAsync(string triggerCode, int offset, DateTime utcNow, CancellationToken ct = default)
+    {
+        if (triggerCode != "LEAD_FIRST_CONTACT_OVERDUE") return [];
+        var rows = await QueryAsync<LeadRow>("""
+            SELECT TOP (500) Id, LeadCode, LegalEntityId, ProjectId, CustomerId, SourceChannel, Status, AssignedUserId, CampaignId,
+                   CAST(CASE WHEN PhoneHash IS NULL THEN 0 ELSE 1 END AS bit) AS HasPhone, FirstContactDueAt
+            FROM crm.Lead
+            WHERE IsDeleted = 0 AND Status = 'NEW' AND FirstContactedAt IS NULL AND FirstContactDueAt IS NOT NULL
+              AND FirstContactDueAt <= DATEADD(HOUR, -@offset, @utcNow) AND FirstContactDueAt > DATEADD(DAY, -7, @utcNow)
+            ORDER BY FirstContactDueAt;
+            """, new { offset, utcNow });
+        return rows.Select(l => Fact(triggerCode, $"lead:{l.Id}:sla:{offset}", l, utcNow)).ToList();
+    }
+
+    public async Task<AutomationFact?> ReloadAsync(AutomationFact original, CancellationToken ct = default)
+    {
+        if (await LoadAsync(original.EntityId) is not { } lead) return null;
+        if (original.TriggerCode == "LEAD_FIRST_CONTACT_OVERDUE" && lead.Status != "NEW") return null;
+        var extra = original.Fields.Where(f => EventOnly.Contains(f.Key)).ToDictionary(f => f.Key, f => f.Value);
+        return Fact(original.TriggerCode, original.EventKey, lead, original.OccurredAt, extra);
+    }
+}
+
+/// <summary>
+/// SEND_MESSAGE of an automation rule: the customer must be linked to the rule's legal entity; the consent purposes declared for
+/// AUTOMATION_SERVICE (or AUTOMATION_MARKETING) must be granted. Marketing fails closed: without a purpose declared for it nobody receives it.
+/// The phone is decrypted for sending only.
+/// </summary>
+internal sealed class AutomationCustomerChannel(ICustomerDirectory customers, IBusinessRules rules, CustomerService customerService)
+    : IAutomationCustomerChannel
+{
+    public async Task<AutomationRecipient> PrepareAsync(long customerId, long legalEntityId, bool marketing, DateOnly date, CancellationToken ct = default)
+    {
+        var info = await customers.GetAsync(customerId, legalEntityId, ct);
+        if (info is null || info.Status != "ACTIVE") return new(null, null, "CUSTOMER_NOT_AVAILABLE");
+        ConsentPolicy policy;
+        try { policy = await ConsentPolicy.RequireAsync(rules, legalEntityId, date, ct); }
+        catch (AppException e) { return new(null, null, e.Code); }
+        var action = marketing ? ConsentActions.AutomationMarketing : ConsentActions.AutomationService;
+        if (marketing && !policy.Purposes.Any(p => p.RequiredFor.Contains(action))) return new(null, null, "MARKETING_CONSENT_NOT_CONFIGURED");
+        try { policy.RequireGranted(action, await customerService.ActivePurposesAsync(customerId)); }
+        catch (AppException e) { return new(null, null, e.Code); }
+        var phone = await customers.ContactPhoneAsync(customerId, legalEntityId, ct);
+        return phone is null ? new(null, null, "NO_PHONE") : new(phone, info.FullName, null);
+    }
+}
+
+/// <summary>CREATE_TASK of an automation rule: an open crm.Activity (TASK, source SYSTEM) on the lead or the customer of the legal entity.</summary>
+internal sealed class AutomationTaskWriter(IDbSession db, IAuditLog audit) : RepositoryBase(db), IAutomationTaskWriter
+{
+    public async Task<long?> CreateFollowUpAsync(AutomationTaskRequest r, CancellationToken ct = default)
+    {
+        var id = await FirstAsync<long?>("""
+            DECLARE @lead bigint = (SELECT Id FROM crm.Lead WHERE Id = @LeadId AND LegalEntityId = @LegalEntityId AND IsDeleted = 0);
+            DECLARE @customer bigint = (SELECT c.Id FROM crm.Customer c WHERE c.Id = @CustomerId AND c.IsDeleted = 0
+                AND EXISTS (SELECT 1 FROM crm.CustomerEntityLink l WHERE l.CustomerId = c.Id AND l.LegalEntityId = @LegalEntityId));
+            IF @lead IS NULL AND @customer IS NULL SELECT CAST(NULL AS bigint);
+            ELSE
+                INSERT crm.Activity (TenantId, LegalEntityId, CustomerId, LeadId, ActivityType, Subject, Content, DueAt, OwnerUserId, Source)
+                OUTPUT inserted.Id
+                VALUES (CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @LegalEntityId, @customer, @lead, 'TASK', @Subject, @Content, @DueAt, @OwnerUserId, 'SYSTEM');
+            """, new { r.LeadId, r.CustomerId, r.LegalEntityId, Subject = r.Subject.Length > 255 ? r.Subject[..255] : r.Subject, r.Content, r.DueAt, r.OwnerUserId });
+        if (id is { } activityId)
+            await audit.WriteAsync("CREATE", "crm.Activity", activityId, after: new { type = "TASK", source = "AUTOMATION", r.LeadId, r.CustomerId, r.OwnerUserId },
+                legalEntityId: r.LegalEntityId, ct: ct);
+        return id;
+    }
+}

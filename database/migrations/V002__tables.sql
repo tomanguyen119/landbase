@@ -478,6 +478,97 @@ CREATE TABLE [core].[MessageAutomationSent] (
     CONSTRAINT [CK_core_MessageAutomationSent_Status] CHECK ([Status] IN (N'SENT', N'FAILED', N'SKIPPED'))
 );
 GO
+IF OBJECT_ID(N'core.AutomationRule', N'U') IS NULL
+CREATE TABLE [core].[AutomationRule] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AutomationRule] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [Name] nvarchar(200) NOT NULL,
+    [Description] nvarchar(1000) NULL,
+    [ProjectId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_AutomationRule_Status] DEFAULT ('DRAFT'),
+    [ActiveVersionId] bigint NULL,
+    [LatestVersionNo] int NOT NULL CONSTRAINT [DF_core_AutomationRule_LatestVersionNo] DEFAULT (0),
+    [PausedAt] datetime2(3) NULL,
+    [PausedBy] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AutomationRule_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_AutomationRule_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_AutomationRule_Status] CHECK ([Status] IN (N'DRAFT', N'ACTIVE', N'PAUSED')),
+    CONSTRAINT [CK_core_AutomationRule_1] CHECK (Status = 'DRAFT' OR ActiveVersionId IS NOT NULL),
+    CONSTRAINT [CK_core_AutomationRule_2] CHECK (LatestVersionNo >= 0)
+);
+GO
+IF OBJECT_ID(N'core.AutomationRuleVersion', N'U') IS NULL
+CREATE TABLE [core].[AutomationRuleVersion] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AutomationRuleVersion] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [RuleId] bigint NOT NULL,
+    [VersionNo] int NOT NULL,
+    [TriggerCode] nvarchar(50) NOT NULL,
+    [TriggerOffset] int NULL,
+    [ConditionJson] nvarchar(max) NOT NULL,
+    [ActionsJson] nvarchar(max) NOT NULL,
+    [MaxPerHour] int NOT NULL CONSTRAINT [DF_core_AutomationRuleVersion_MaxPerHour] DEFAULT (60),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_core_AutomationRuleVersion_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ActivatedBy] bigint NULL,
+    [ActivatedAt] datetime2(3) NULL,
+    [RejectedBy] bigint NULL,
+    [RejectReason] nvarchar(1000) NULL,
+    [ChangeNote] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AutomationRuleVersion_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_AutomationRuleVersion_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_AutomationRuleVersion_Status] CHECK ([Status] IN (N'DRAFT', N'SUBMITTED', N'ACTIVE', N'SUPERSEDED', N'REJECTED')),
+    CONSTRAINT [CK_core_AutomationRuleVersion_ConditionJson_json] CHECK (ISJSON([ConditionJson]) = 1),
+    CONSTRAINT [CK_core_AutomationRuleVersion_ActionsJson_json] CHECK (ISJSON([ActionsJson]) = 1),
+    CONSTRAINT [CK_core_AutomationRuleVersion_1] CHECK (VersionNo > 0),
+    CONSTRAINT [CK_core_AutomationRuleVersion_2] CHECK (MaxPerHour BETWEEN 1 AND 1000),
+    CONSTRAINT [CK_core_AutomationRuleVersion_3] CHECK (ActivatedBy IS NULL OR ActivatedBy <> CreatedBy),
+    CONSTRAINT [CK_core_AutomationRuleVersion_4] CHECK (ActivatedBy IS NULL OR ActivatedBy <> SubmittedBy),
+    CONSTRAINT [CK_core_AutomationRuleVersion_5] CHECK (Status NOT IN ('ACTIVE','SUPERSEDED') OR (ActivatedBy IS NOT NULL AND ActivatedAt IS NOT NULL))
+);
+GO
+IF OBJECT_ID(N'core.AutomationExecution', N'U') IS NULL
+CREATE TABLE [core].[AutomationExecution] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_AutomationExecution] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [RuleId] bigint NOT NULL,
+    [VersionId] bigint NOT NULL,
+    [LegalEntityId] bigint NULL,
+    [TriggerCode] nvarchar(50) NOT NULL,
+    [EventKey] nvarchar(150) NOT NULL,
+    [TargetKey] nvarchar(100) NOT NULL,
+    [ActionNo] smallint NOT NULL,
+    [ActionType] nvarchar(30) NOT NULL,
+    [Status] nvarchar(30) NOT NULL,
+    [Reason] nvarchar(500) NULL,
+    [RunAt] datetime2(3) NOT NULL,
+    [ExecutedAt] datetime2(3) NULL,
+    [EntityType] nvarchar(100) NOT NULL,
+    [EntityId] bigint NOT NULL,
+    [ChainDepth] smallint NOT NULL CONSTRAINT [DF_core_AutomationExecution_ChainDepth] DEFAULT (0),
+    [FactJson] nvarchar(max) NOT NULL,
+    [ResultRef] nvarchar(100) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_AutomationExecution_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_AutomationExecution_Status] CHECK ([Status] IN (N'PENDING', N'DONE', N'SKIPPED_CONDITION', N'SKIPPED_CONSENT', N'SKIPPED_RATE_LIMIT', N'SKIPPED_LOOP', N'FAILED', N'CANCELLED')),
+    CONSTRAINT [CK_core_AutomationExecution_FactJson_json] CHECK (ISJSON([FactJson]) = 1),
+    CONSTRAINT [CK_core_AutomationExecution_1] CHECK (ActionNo >= 0),
+    CONSTRAINT [CK_core_AutomationExecution_2] CHECK (ChainDepth >= 0)
+);
+GO
 IF OBJECT_ID(N'core.IntegrationToken', N'U') IS NULL
 CREATE TABLE [core].[IntegrationToken] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_IntegrationToken] PRIMARY KEY CLUSTERED,

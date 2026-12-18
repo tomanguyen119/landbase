@@ -51,6 +51,28 @@ public sealed record LeadConverted(long TenantId, long? LegalEntityId, long Lead
     public int EventVersion => 1;
 }
 
+/// <summary>Outbox event: a lead was created (codes only, no personal data) – automation trigger LEAD_CREATED (ADR-081).</summary>
+public sealed record LeadCreated(long TenantId, long? LegalEntityId, long LeadId, string LeadCode, long? ProjectId, string SourceChannel, long? CampaignId)
+    : IIntegrationEvent
+{
+    public string EventType => "Lead.Created";
+    public int EventVersion => 1;
+}
+
+/// <summary>Outbox event: a lead was assigned or reassigned to a salesperson (ADR-081).</summary>
+public sealed record LeadAssigned(long TenantId, long? LegalEntityId, long LeadId, long AssignedUserId, long? PreviousAssignedUserId) : IIntegrationEvent
+{
+    public string EventType => "Lead.Assigned";
+    public int EventVersion => 1;
+}
+
+/// <summary>Outbox event: a lead changed status by a person, by its first contact or as a duplicate (conversion has its own event) – ADR-081.</summary>
+public sealed record LeadStatusChanged(long TenantId, long? LegalEntityId, long LeadId, string FromStatus, string ToStatus) : IIntegrationEvent
+{
+    public string EventType => "Lead.StatusChanged";
+    public int EventVersion => 1;
+}
+
 /// <summary>What M09 needs about a customer (no masked or encrypted PII; the name is shown on the deal as in CRM lists).</summary>
 public sealed record CustomerSaleInfo(long Id, string CustomerCode, string FullName, string CustomerType, bool IsForeigner, string? SegmentCode,
     string Status, long? OwnerUserId, long? OwnerAgencyPartnerId, DateTime? ProtectedUntil, bool HasIdentity, bool HasVerifiedIdentity);
@@ -68,6 +90,10 @@ public static class ConsentActions
     public const string BirthdayGreeting = "BIRTHDAY_GREETING";
     /// <summary>An automated reminder of a handover appointment by SMS / Zalo (ADR-066).</summary>
     public const string HandoverReminder = "HANDOVER_REMINDER";
+    /// <summary>A customer-care message of a tenant-configured automation rule (ADR-081); the purposes declared for it must be granted.</summary>
+    public const string AutomationService = "AUTOMATION_SERVICE";
+    /// <summary>A marketing message of an automation rule (ADR-081): refused unless a purpose is declared for it and granted (fail closed).</summary>
+    public const string AutomationMarketing = "AUTOMATION_MARKETING";
 }
 
 /// <summary>Read side of CRM for other modules. Visibility follows CRM (BQ-37): a customer is known to a legal entity only through its link.</summary>

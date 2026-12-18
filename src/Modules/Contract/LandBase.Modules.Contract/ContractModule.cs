@@ -46,6 +46,7 @@ public static class ContractModule
 
     public static IServiceCollection AddContractModule(this IServiceCollection services)
     {
+        services.AddScoped<IAutomationTriggerSource, ContractAutomationTriggers>();   // ADR-081 automation triggers
         services.AddScoped<TemplateService>();
         services.AddScoped<ContractChecker>();
         services.AddScoped<ContractService>();

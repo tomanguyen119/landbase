@@ -151,6 +151,7 @@ export const router = createBrowserRouter([
           { path: 'admin/api-keys', lazy: async () => ({ Component: (await import('../modules/admin/pages/ApiKeysPage')).ApiKeysPage }) },
           { path: 'admin/messaging', lazy: async () => ({ Component: (await import('../modules/admin/pages/MessagingPage')).MessagingPage }) },
           { path: 'admin/automations', lazy: async () => ({ Component: (await import('../modules/admin/pages/AutomationsPage')).AutomationsPage }) },
+          { path: 'admin/automation-rules', lazy: async () => ({ Component: (await import('../modules/admin/pages/AutomationRulesPage')).AutomationRulesPage }) },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

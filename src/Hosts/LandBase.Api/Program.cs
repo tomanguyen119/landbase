@@ -65,6 +65,8 @@ builder.Services.AddLandBaseDocuments(docOptions);
 builder.Services.AddLandBasePii(piiOptions);
 builder.Services.AddLandBaseMessageAutomation();
 builder.Services.AddMessageAutomationScheduler(builder.Configuration.GetValue("Automation:Enabled", true));
+// Tenant-configured automation rules (ADR-081): engine every minute in the API host (same switch Automation__Enabled).
+builder.Services.AddLandBaseAutomationRules(builder.Configuration.GetValue("Automation:Enabled", true));
 // AI (slice 1, read/suggest). API keys only from the secret store: AiSecrets__{name} (the database holds the name, never the key).
 builder.Services.AddLandBaseAi(builder.Configuration.GetSection("AiSecrets").GetChildren()
     .Where(c => c.Value is not null).ToDictionary(c => c.Key, c => c.Value!));
@@ -148,6 +150,7 @@ app.MapGet("/health/ready", async (IServiceProvider sp, CancellationToken ct) =>
 AuthEndpoints.Map(app);
 CoreEndpoints.Map(app);
 MessagingEndpoints.Map(app);
+AutomationEndpoints.Map(app);   // ADR-081 automation rules
 RuleEndpoints.Map(app);
 WorkflowEndpoints.Map(app);
 NotificationEndpoints.Map(app);

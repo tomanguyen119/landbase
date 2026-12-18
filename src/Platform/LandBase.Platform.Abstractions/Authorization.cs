@@ -131,6 +131,12 @@ public static class PlatformPermissions
     public const string MessagingManage = "core.messaging.manage";
     /// <summary>Partner API keys (ADR-069): create, list, revoke. Human-only with a fresh step-up, so a key can never manage keys.</summary>
     public const string ApiClientManage = "core.apiclient.manage";
+    /// <summary>Tenant-configured automation rules (ADR-081): view rules and the execution log.</summary>
+    public const string AutomationRuleView = "automation.rule.view";
+    /// <summary>Draft / edit / submit / pause rules and run a dry-run (never activates).</summary>
+    public const string AutomationRuleManage = "automation.rule.manage";
+    /// <summary>Activate (second person, never the author or submitter), reject or resume a rule.</summary>
+    public const string AutomationRuleActivate = "automation.rule.activate";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -173,6 +179,11 @@ public static class PlatformPermissions
         new(MessagingManage, "PL", "Xem kết nối SMS / Zalo OA, nhật ký gửi, gửi tin thử", PermissionRisk.Sensitive, HumanOnly: true),
         new(ApiClientManage, "PL", "Tạo / thu hồi khoá API cho hệ thống đối tác (tài khoản dịch vụ)", PermissionRisk.Critical, RequiresStepUp: true,
             HumanOnly: true),
+        new(AutomationRuleView, "PL", "Xem quy tắc tự động hoá và nhật ký thực thi"),
+        new(AutomationRuleManage, "PL", "Soạn / sửa / trình / tạm dừng quy tắc tự động hoá, chạy thử với dữ liệu gần đây (không kích hoạt)",
+            PermissionRisk.Sensitive, HumanOnly: true),
+        new(AutomationRuleActivate, "PL", "Kích hoạt (người thứ hai, khác người soạn / trình), từ chối, chạy lại quy tắc tự động hoá",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 
     /// <summary>

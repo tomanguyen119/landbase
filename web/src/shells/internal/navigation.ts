@@ -102,6 +102,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/hr/org', label: 'hr.title', icon: Network, perms: ['hr.org.view'], keywords: 'so do to chuc phong ban nhan vien chuc danh truong phong quan ly nhan su' },
       { to: '/app/admin/workflows', label: 'nav.adminWorkflows', icon: GitBranch, perms: ['wf.definition.view'], keywords: 'quy trinh phe duyet workflow' },
       { to: '/app/admin/automations', label: 'nav.adminAutomations', icon: Zap, perms: ['core.messaging.manage'], keywords: 'tu dong hoa sinh nhat chuc mung nhac han ban giao sms zalo lich' },
+      { to: '/app/admin/automation-rules', label: 'nav.adminAutomationRules', icon: Workflow, perms: ['automation.rule.view'], keywords: 'tu dong hoa quy tac su kien dieu kien hanh dong khi thi nhac viec thong bao' },
       { to: '/app/admin/messaging', label: 'nav.adminMessaging', icon: MessageSquare, perms: ['core.messaging.manage'], keywords: 'sms zalo oa tin nhan ket noi' },
       { to: '/app/admin/api-keys', label: 'nav.adminApiKeys', icon: KeySquare, perms: ['core.apiclient.manage'], keywords: 'khoa api doi tac tich hop he thong ket noi' },
       { to: '/app/admin/ai', label: 'nav.adminAi', icon: Bot, perms: ['ai.usage.view', 'ai.datapolicy.manage'], keywords: 'tri tue nhan tao ai mo hinh ngan sach' },

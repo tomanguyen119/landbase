@@ -29,6 +29,7 @@ public static class CustomerServiceModule
 
     public static IServiceCollection AddCustomerServiceModule(this IServiceCollection services)
     {
+        services.AddScoped<IAutomationTriggerSource, TicketAutomationTriggers>();   // ADR-081 automation triggers
         services.AddScoped<TicketService>();
         services.AddScoped<TicketDraftService>();
         services.AddScoped<IAiTool, TicketListTool>();
