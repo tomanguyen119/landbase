@@ -128,7 +128,13 @@ public sealed class ProjectPropertyTests(SqlFixture db)
         Assert.Equal("PRE_DEVELOPMENT", status.Data.GetProperty("status").GetString());
 
         // Structure: phase, subdivision tree, no cycle, sales gate closed and not settable here.
-        var phase = (await TenantScenario.Ok(u.Post($"/api/v1/prj/projects/{id}/phases", new { phaseCode = "GD1", phaseName = "Giai đoạn 1" }), Created)).Id;
+        var phaseDto = await TenantScenario.Ok(u.Post($"/api/v1/prj/projects/{id}/phases", new { phaseCode = "GD1", phaseName = "Giai đoạn 1" }), Created);
+        var phase = phaseDto.Id;
+        var renamed = await TenantScenario.Ok(u.Put($"/api/v1/prj/projects/{id}/phases/{phase}", new { phaseCode = "GD1", phaseName = "Giai đoạn 1 – thấp tầng",
+            plannedStart = "2027-01-01", plannedEnd = "2028-06-30", status = "ACTIVE", rowVersion = phaseDto.Data.GetProperty("rowVersion").GetString() }), Ok);
+        Assert.Equal(("Giai đoạn 1 – thấp tầng", "ACTIVE"), (renamed.Data.GetProperty("phaseName").GetString(), renamed.Data.GetProperty("status").GetString()));
+        Assert.Equal("CONCURRENCY_CONFLICT", (await u.Put($"/api/v1/prj/projects/{id}/phases/{phase}", new { phaseCode = "GD1", phaseName = "x",
+            status = "ACTIVE", rowVersion = phaseDto.Data.GetProperty("rowVersion").GetString() })).ErrorCode);
         var zone = await TenantScenario.Ok(u.Post($"/api/v1/prj/projects/{id}/subdivisions", new { subdivisionCode = "Z1", subdivisionName = "Khu A",
             subdivisionType = "ZONE", phaseId = phase }), Created);
         var tower = await TenantScenario.Ok(u.Post($"/api/v1/prj/projects/{id}/subdivisions", new { subdivisionCode = "T1", subdivisionName = "Tháp 1",

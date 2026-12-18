@@ -2,10 +2,10 @@ import { Grid3x3, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatArea, formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useMembers, useProject, useSubdivisionTree, type Subdivision } from '../api';
+import { PHASE_STATUSES, useMembers, useProject, useSavePhase, useSubdivisionTree, type Phase, type Subdivision } from '../api';
 import { ProjectForm, SubdivisionForm } from './ProjectForms';
 
 type RowActions = { onEdit?: (s: Subdivision) => void; gateLink: boolean };
@@ -68,6 +68,7 @@ export function ProjectDetailPage() {
   const canGate = useCan('lgl.salesgate.view');
   const [editing, setEditing] = useState(false);
   const [sub, setSub] = useState<Subdivision | 'new' | null>(null);
+  const [phase, setPhase] = useState<Phase | 'new' | null>(null);
 
   if (project.isPending) return <Loading />;
   if (project.isError) return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
@@ -123,8 +124,9 @@ export function ProjectDetailPage() {
                   <span>
                     <span className="font-mono text-xs">{ph.phaseCode}</span> · {ph.phaseName}
                   </span>
-                  <span className="text-ink-muted">
-                    {formatDate(ph.plannedStart)} – {formatDate(ph.plannedEnd)} · {ph.status}
+                  <span className="flex items-center gap-2 text-ink-muted">
+                    {formatDate(ph.plannedStart)} – {formatDate(ph.plannedEnd)} · {t(`project.phaseStatus.${ph.status}`, { defaultValue: ph.status })}
+                    {canStructure && <Button onClick={() => setPhase(ph)} aria-label={t('project.editPhase')}><Pencil size={14} /></Button>}
                   </span>
                 </li>
               ))}
@@ -132,6 +134,7 @@ export function ProjectDetailPage() {
           ) : (
             <EmptyState>{t('project.noPhases')}</EmptyState>
           )}
+          {canStructure && <Button className="mt-2" onClick={() => setPhase('new')}><Plus size={14} /> {t('project.addPhase')}</Button>}
         </Card>
 
         <Card
@@ -195,6 +198,7 @@ export function ProjectDetailPage() {
         </Card>
       </div>
       {editing && <ProjectForm project={p} onClose={() => setEditing(false)} />}
+      {phase !== null && <PhaseForm projectId={p.id} phase={phase === 'new' ? null : phase} onClose={() => setPhase(null)} />}
       {sub !== null && (
         <SubdivisionForm
           projectId={p.id}
@@ -205,5 +209,37 @@ export function ProjectDetailPage() {
         />
       )}
     </>
+  );
+}
+
+function PhaseForm({ projectId, phase, onClose }: { projectId: number; phase: Phase | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const m = useSavePhase(projectId);
+  const [f, setF] = useState({ phaseCode: phase?.phaseCode ?? '', phaseName: phase?.phaseName ?? '', sortOrder: String(phase?.sortOrder ?? ''),
+    plannedStart: phase?.plannedStart ?? '', plannedEnd: phase?.plannedEnd ?? '', status: phase?.status ?? 'PLANNED' });
+  return (
+    <Dialog open title={phase ? t('project.editPhase') : t('project.addPhase')} onClose={onClose}>
+      <form className="grid gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate({ id: phase?.id, body: { phaseCode: f.phaseCode.trim(), phaseName: f.phaseName.trim(), sortOrder: f.sortOrder ? Number(f.sortOrder) : undefined,
+          plannedStart: f.plannedStart || null, plannedEnd: f.plannedEnd || null, status: f.status, rowVersion: phase?.rowVersion } }, { onSuccess: onClose });
+      }}>
+        <Field label={t('project.phaseCode')} required value={f.phaseCode} onChange={(e) => setF({ ...f, phaseCode: e.target.value })} />
+        <Field label={t('project.phaseName')} required value={f.phaseName} onChange={(e) => setF({ ...f, phaseName: e.target.value })} />
+        <Field label={t('project.sortOrder')} inputMode="numeric" value={f.sortOrder} onChange={(e) => setF({ ...f, sortOrder: e.target.value.replace(/\D/g, '') })} />
+        <Field label={t('project.plannedStart')} type="date" value={f.plannedStart} onChange={(e) => setF({ ...f, plannedStart: e.target.value })} />
+        <Field label={t('project.plannedEnd')} type="date" value={f.plannedEnd} onChange={(e) => setF({ ...f, plannedEnd: e.target.value })} />
+        <label className="grid gap-1 text-sm font-medium">{t('project.status')}
+          <select className="rounded border border-line bg-surface px-2 py-1.5" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+            {PHASE_STATUSES.map((x) => <option key={x} value={x}>{t(`project.phaseStatus.${x}`)}</option>)}
+          </select>
+        </label>
+        {m.isError && <ErrorState error={m.error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending}>{t('app.save')}</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

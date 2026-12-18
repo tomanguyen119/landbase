@@ -161,6 +161,18 @@
     "subdivisionStatuses": {
       "ACTIVE": "Đang dùng",
       "INACTIVE": "Ngừng dùng"
+    },
+    "addPhase": "Thêm giai đoạn",
+    "editPhase": "Sửa giai đoạn",
+    "phaseCode": "Mã giai đoạn",
+    "phaseName": "Tên giai đoạn",
+    "plannedStart": "Bắt đầu dự kiến",
+    "plannedEnd": "Kết thúc dự kiến",
+    "phaseStatus": {
+      "PLANNED": "Kế hoạch",
+      "ACTIVE": "Đang triển khai",
+      "COMPLETED": "Hoàn thành",
+      "CANCELLED": "Đã hủy"
     }
   },
   "property": {

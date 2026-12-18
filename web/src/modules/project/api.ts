@@ -69,6 +69,18 @@ export function useSaveProject() {
   });
 }
 
+export const PHASE_STATUSES = ['PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED'] as const;
+export type PhaseInput = { phaseCode: string; phaseName: string; sortOrder?: number; plannedStart?: string | null; plannedEnd?: string | null; status: string; rowVersion?: string };
+/** Create / edit a phase (prj.structure.manage). */
+export function useSavePhase(projectId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id?: number; body: PhaseInput }) =>
+      v.id ? http.put<Phase>(`/prj/projects/${projectId}/phases/${v.id}`, v.body) : http.post<Phase>(`/prj/projects/${projectId}/phases`, v.body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['prj'] }),
+  });
+}
+
 /** Create / edit a subdivision. The sales gate level is not a field: only an approved M05 decision moves it. */
 export function useSaveSubdivision(projectId: number) {
   const qc = useQueryClient();
