@@ -17,6 +17,7 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<CustomFields.CustomFieldAdministration>();
         services.AddScoped<CustomFields.CustomFieldValueService>();
         services.AddScoped<ICustomFieldQuery, CustomFields.CustomFieldQuery>();
+        services.AddScoped<ICustomFieldMergeReader, CustomFields.CustomFieldMergeReader>();   // ADR-085 document generation
         // Tenant catalogues (ADR-082).
         services.AddScoped<CatalogueService>();
         services.AddScoped<ICatalogue>(sp => sp.GetRequiredService<CatalogueService>());

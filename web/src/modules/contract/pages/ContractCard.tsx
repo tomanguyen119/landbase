@@ -70,7 +70,7 @@ function DraftDialog({ transactionId, onClose }: { transactionId: number; onClos
       }}>
         <select aria-label={t('ctr.template.title')} className={inputCls} value={templateId} onChange={(e) => setTemplateId(e.target.value)} required>
           <option value="">{t('ctr.template.choose')}</option>
-          {templates.data?.items.filter((x) => ['SALE_APARTMENT', 'SALE_HOUSE', 'LAND_USE_TRANSFER'].includes(x.contractKind)).map((x) => (
+          {templates.data?.items.filter((x) => x.documentType === null && ['SALE_APARTMENT', 'SALE_HOUSE', 'LAND_USE_TRANSFER'].includes(x.contractKind ?? '')).map((x) => (
             <option key={x.id} value={x.id}>{x.templateCode} v{x.versionNo} – {x.templateName}</option>
           ))}
         </select>

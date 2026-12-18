@@ -42,6 +42,7 @@ public static class ContractModule
         foreach (var r in RuleDefinitions()) registry.AddRuleDefinition(r);
         registry.AddWorkflowDocumentType(TemplateWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(ContractWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(DocTemplateWorkflowHandler.Registration);   // ADR-085 merge templates
     }
 
     public static IServiceCollection AddContractModule(this IServiceCollection services)
@@ -54,6 +55,11 @@ public static class ContractModule
         services.AddScoped<IContractDirectory, ContractDirectory>();
         services.AddScoped<IWorkflowDocumentHandler, TemplateWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, ContractWorkflowHandler>();
+        // ADR-085 document generation from merge templates
+        services.AddScoped<IWorkflowDocumentHandler, DocTemplateWorkflowHandler>();
+        services.AddScoped<IDocumentMergeSource, ContractDocumentSources>();
+        services.AddScoped<DocumentDataComposer>();
+        services.AddScoped<DocumentGenerationService>();
         return services;
     }
 }

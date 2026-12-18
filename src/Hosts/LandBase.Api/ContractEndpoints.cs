@@ -1,5 +1,6 @@
 using LandBase.Modules.Contract;
 using LandBase.Platform.Abstractions;
+using LandBase.SharedKernel;
 
 namespace LandBase.Api;
 
@@ -10,8 +11,10 @@ internal static class ContractEndpoints
     {
         var ctr = app.MapGroup("/api/v1/ctr");
 
-        ctr.MapGet("/templates", async (string? contractKind, string? status, long? projectId, int? page, int? pageSize, HttpContext http, TemplateService svc) =>
-            Envelope.Ok(http, await svc.ListAsync(new TemplateListQuery(contractKind, status, projectId, page ?? 1, pageSize ?? 50), http.RequestAborted)));
+        ctr.MapGet("/templates", async (string? contractKind, string? status, long? projectId, int? page, int? pageSize, string? documentType, bool? mergeOnly,
+                HttpContext http, TemplateService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new TemplateListQuery(contractKind, status, projectId, page ?? 1, pageSize ?? 50, documentType, mergeOnly),
+                http.RequestAborted)));
         ctr.MapGet("/templates/{id:long}", async (long id, HttpContext http, TemplateService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         ctr.MapPost("/templates", async (TemplateRequest body, HttpContext http, TemplateService svc) =>
@@ -25,6 +28,40 @@ internal static class ContractEndpoints
             Envelope.Ok(http, await svc.DiscardAsync(id, body, http.RequestAborted)));
         ctr.MapPost("/templates/{id:long}/retire", async (long id, TemplateActionRequest body, HttpContext http, TemplateService svc) =>
             Envelope.Ok(http, await svc.RetireAsync(id, body, http.RequestAborted)));
+
+        // ADR-085: .docx merge templates (same table, approval DOC_TEMPLATE), field reference, preview, generation and generated documents.
+        ctr.MapPost("/templates/merge", async (HttpContext http, TemplateService svc) =>
+        {
+            if (!http.Request.HasFormContentType) throw ValidationException.For("file", "Gửi mẫu bằng multipart/form-data.");
+            var form = await http.Request.ReadFormAsync(http.RequestAborted);
+            if (form.Files.Count != 1 || form.Files[0].Name != "file") throw ValidationException.For("file", "Gửi đúng một tệp trong trường 'file'.");
+            var f = form.Files[0];
+            string? Text(string k) => string.IsNullOrWhiteSpace(form[k]) ? null : form[k].ToString().Trim();
+            T? Parse<T>(string k) where T : struct, IParsable<T> =>
+                Text(k) is not { } t ? null : T.TryParse(t, System.Globalization.CultureInfo.InvariantCulture, out var x) ? x
+                    : throw ValidationException.For(char.ToLowerInvariant(k[0]) + k[1..], "Giá trị không hợp lệ.");
+            var r = await svc.UploadMergeTemplateAsync(new MergeTemplateRequest(Parse<long>("legalEntityId"), Text("templateCode"), Text("templateName"),
+                Text("documentType"), Text("contractKind"), Parse<long>("projectId"), Parse<DateOnly>("effectiveFrom"), Parse<DateOnly>("effectiveTo")),
+                new TemplateFile(f.FileName, f.Length, f.OpenReadStream()), http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/ctr/templates/{r.Id}", r);
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(TemplateService.MaxTemplateBytes + 1024 * 1024));
+        ctr.MapGet("/document-fields", async (string? documentType, HttpContext http, DocumentGenerationService svc) =>
+            Envelope.Ok(http, await svc.FieldReferenceAsync(documentType, http.RequestAborted)));
+        // The preview may print personal data: never cached, never kept by the idempotency store (no-store).
+        ctr.MapPost("/templates/{id:long}/preview", async (long id, PreviewDocumentRequest body, HttpContext http, DocumentGenerationService svc) =>
+        {
+            var f = await svc.PreviewAsync(id, body, http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return Results.File(f.Content, f.ContentType, f.FileName);
+        });
+        ctr.MapPost("/documents/generate", async (GenerateDocumentRequest body, HttpContext http, DocumentGenerationService svc) =>
+        {
+            var r = await svc.GenerateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/doc/documents/{r.DocumentId}", r);
+        }).RequireIdempotencyKey();
+        ctr.MapGet("/documents", async (string? documentType, long? recordId, HttpContext http, DocumentGenerationService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(documentType, recordId, http.RequestAborted)));
 
         ctr.MapGet("/contracts", async (long? transactionId, long? projectId, string? status, int? page, int? pageSize, HttpContext http, ContractService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new ContractListQuery(transactionId, projectId, status, page ?? 1, pageSize ?? 50,

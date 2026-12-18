@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 164 bảng · 883 khóa ngoại · 613 unique/index · 719 CHECK · 153 bảng có RLS
+**Tổng quan:** 165 bảng · 890 khóa ngoại · 619 unique/index · 729 CHECK · 154 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2587,7 +2587,7 @@ Suất / ngân sách khuyến mãi (ADR-083): giữ khi phát hành báo giá c�
 ## `ctr` – Hợp đồng mua bán (lát cắt 1): mẫu HĐ được duyệt, HĐ từ giao dịch đã nộp cọc, 10 kiểm tra, rà soát pháp lý, duyệt, ký tay 4 mắt (đợt E3)
 
 ### `ctr.ContractTemplate` <sub>biz</sub>
-Mẫu hợp đồng (tệp do pháp chế soạn, lưu ở doc) theo phiên bản; pháp chế duyệt qua workflow CONTRACT_TEMPLATE, người soạn ≠ người duyệt. RLS: tenant + pháp nhân.
+Mẫu hợp đồng / mẫu tài liệu (tệp do pháp chế soạn, lưu ở doc) theo phiên bản; pháp chế duyệt qua workflow CONTRACT_TEMPLATE (mẫu tệp) hoặc DOC_TEMPLATE (mẫu .docx trộn trường, ADR-085), người soạn ≠ người duyệt; bản đã duyệt bất biến. RLS: tenant + pháp nhân.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -2596,7 +2596,7 @@ Mẫu hợp đồng (tệp do pháp chế soạn, lưu ở doc) theo phiên bả
 | LegalEntityId | bigint |  |  | → `core.LegalEntity` |
 | TemplateCode | nvarchar(50) |  |  |  |
 | TemplateName | nvarchar(255) |  |  |  |
-| ContractKind | nvarchar(30) |  |  | SALE_APARTMENT · SALE_HOUSE · LAND_USE_TRANSFER · DEPOSIT_AGREEMENT · APPENDIX · LIQUIDATION |
+| ContractKind | nvarchar(30) | ✓ |  | SALE_APARTMENT · SALE_HOUSE · LAND_USE_TRANSFER · DEPOSIT_AGREEMENT · APPENDIX · LIQUIDATION |
 | ProjectId | bigint | ✓ |  | → `prj.Project` |
 | VersionNo | int |  |  |  |
 | DocumentId | bigint |  |  | → `doc.Document` |
@@ -2609,6 +2609,9 @@ Mẫu hợp đồng (tệp do pháp chế soạn, lưu ở doc) theo phiên bả
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | CloseReason | nvarchar(1000) | ✓ |  |  |
+| DocumentType | nvarchar(30) | ✓ |  | SALE_CONTRACT · DEPOSIT_AGREEMENT · PAYMENT_NOTICE · HANDOVER_NOTICE · HANDOVER_MINUTES · LATE_PENALTY_NOTICE |
+| MergeFieldsJson | nvarchar(max) | ✓ |  | JSON |
+| ContainsPii | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2618,7 +2621,40 @@ Mẫu hợp đồng (tệp do pháp chế soạn, lưu ở doc) theo phiên bả
 
 **Unique:** (TenantId, TemplateCode, VersionNo)
 
-**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status NOT IN ('RETIRED','CANCELLED') OR CloseReason IS NOT NULL`
+**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status NOT IN ('RETIRED','CANCELLED') OR CloseReason IS NOT NULL`; `ContractKind IS NOT NULL OR DocumentType IS NOT NULL`; `(DocumentType IS NULL AND MergeFieldsJson IS NULL) OR (DocumentType IS NOT NULL AND MergeFieldsJson IS NOT NULL)`; `DocumentType IS NULL OR DocumentType <> 'SALE_CONTRACT' OR ContractKind IN ('SALE_APARTMENT','SALE_HOUSE','LAND_USE_TRANSFER')`
+
+### `ctr.GeneratedDocument` <sub>biz</sub>
+Một lần tạo tài liệu từ mẫu trộn trường (ADR-085): hồ sơ nguồn, phiên bản mẫu, tệp .docx lưu ở doc (tạo lại = phiên bản tài liệu mới), SHA-256 của dữ liệu đã trộn và của tệp. Chỉ ghi thêm; không đổi trạng thái nghiệp vụ nào. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| DocumentType | nvarchar(30) |  |  | SALE_CONTRACT · DEPOSIT_AGREEMENT · PAYMENT_NOTICE · HANDOVER_NOTICE · HANDOVER_MINUTES · LATE_PENALTY_NOTICE |
+| SourceEntity | nvarchar(100) |  |  |  |
+| SourceId | bigint |  |  |  |
+| SourceReference | nvarchar(100) |  |  |  |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| TemplateId | bigint |  |  | → `ctr.ContractTemplate` |
+| TemplateCode | nvarchar(50) |  |  |  |
+| TemplateVersionNo | int |  |  |  |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| DocumentVersionNo | int |  |  |  |
+| FileName | nvarchar(255) |  |  |  |
+| DataSha256 | varbinary(32) |  |  |  |
+| FileSha256 | varbinary(32) |  |  |  |
+| ContainsPii | bit |  | 0 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (DocumentId, DocumentVersionNo)
+
+**Check:** `TemplateVersionNo >= 1`; `DocumentVersionNo >= 1`; `DATALENGTH(DataSha256) = 32`; `DATALENGTH(FileSha256) = 32`
 
 ### `ctr.Contract` <sub>biz</sub>
 Hợp đồng bán (SALE) của một giao dịch: giá trị chép từ báo giá đã chấp nhận (bất biến), phiên bản nội dung có SHA-256; người lập ≠ người rà soát pháp lý ≠ người duyệt; người ghi nhận ký ≠ người xác nhận. RLS: tenant + pháp nhân.

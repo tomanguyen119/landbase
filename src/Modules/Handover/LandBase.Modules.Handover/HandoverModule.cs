@@ -48,6 +48,7 @@ public static class HandoverModule
     public static IServiceCollection AddHandoverModule(this IServiceCollection services)
     {
         services.AddScoped<IAutomationTriggerSource, HandoverAutomationTriggers>();   // ADR-081 automation triggers
+        services.AddScoped<IDocumentMergeSource, HandoverDocumentSources>();   // ADR-085 document generation
         services.AddScoped<IMessageAutomationRunner, HandoverAppointmentAutomation>();
         services.AddScoped<PlanService>();
         services.AddScoped<RequirementEvaluator>();

@@ -122,6 +122,10 @@ public static class PlatformPermissions
     public const string DocumentConfidentialView = "doc.document.confidential.view";
     /// <summary>External share links for one document version (ADR-070).</summary>
     public const string DocumentShare = "doc.document.share";
+    /// <summary>Approve a merge template for document generation (workflow DOC_TEMPLATE, ADR-085) – legal, a person, never the uploader.</summary>
+    public const string DocumentTemplateApprove = "doc.template.approve";
+    /// <summary>Generate a document (.docx) from an approved template for a record the user can see (ADR-085). Changes no business status.</summary>
+    public const string DocumentGenerate = "doc.document.generate";
     /// <summary>Owned by the CRM module (05 §6.3); files classified PII need it. Until CRM registers it, nobody can read or store PII files.</summary>
     public const string CustomerPiiView = "crm.customer.pii.view";
     public const string AiAssistantUse = "ai.assistant.use";
@@ -178,6 +182,10 @@ public static class PlatformPermissions
         new(DocumentConfidentialView, "PL", "Xem/tải tài liệu LEGAL_CONFIDENTIAL", PermissionRisk.Sensitive),
         new(DocumentShare, "PL", "Tạo / thu hồi link chia sẻ tài liệu ra ngoài có hạn (không áp dụng tài liệu mật)", PermissionRisk.Sensitive,
             RequiresStepUp: true, HumanOnly: true),
+        new(DocumentTemplateApprove, "PL", "Duyệt mẫu tài liệu trộn trường (pháp chế; không phải người tải mẫu lên)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
+        new(DocumentGenerate, "PL", "Tạo tài liệu (.docx) từ mẫu đã duyệt cho hồ sơ mình được xem – không đổi trạng thái nghiệp vụ", PermissionRisk.Sensitive,
+            HumanOnly: true),
         new(AiAssistantUse, "PL", "Dùng trợ lý AI (chỉ đọc và gợi ý, theo đúng quyền của người dùng)"),
         new(AiAdminManage, "PL", "Bật/tắt AI, cấu hình nhà cung cấp, mô hình, hồ sơ, ngân sách", PermissionRisk.Critical, RequiresStepUp: true),
         new(AiDataPolicyManage, "PL", "Lập chính sách dữ liệu gửi tới nhà cung cấp AI (bản nháp, trình duyệt)", PermissionRisk.Sensitive),

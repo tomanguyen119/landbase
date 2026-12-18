@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Loading } from '../../../design-system';
+import { GenerateDocumentButton } from '../../../domain-ui/GeneratedDocuments';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useReceipts, useSchedules } from '../api';
@@ -42,6 +43,7 @@ export function PaymentScheduleCard({ transactionId, isActive }: { transactionId
                   <th className="px-3 py-1 text-right font-medium">{t('col.installment.paid')}</th>
                   <th className="px-3 py-1 text-right font-medium">{t('col.installment.outstanding')}</th>
                   <th className="px-3 py-1 font-medium">{t('col.statusLabel')}</th>
+                  <th className="px-3 py-1" />
                 </tr>
               </thead>
               <tbody>
@@ -53,6 +55,9 @@ export function PaymentScheduleCard({ transactionId, isActive }: { transactionId
                     <td className="px-3 py-1 text-right">{formatVnd(i.amountPaid)}</td>
                     <td className="px-3 py-1 text-right">{formatVnd(i.outstanding)}</td>
                     <td className="px-3 py-1"><ColStatus status={i.status} t={t} /></td>
+                    <td className="px-3 py-1 text-right">
+                      {s.status === 'ACTIVE' && i.outstanding > 0 && <GenerateDocumentButton documentType="PAYMENT_NOTICE" recordId={i.id} />}
+                    </td>
                   </tr>
                 ))}
               </tbody>

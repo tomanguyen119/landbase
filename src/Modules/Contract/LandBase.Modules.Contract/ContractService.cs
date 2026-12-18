@@ -384,7 +384,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             q.LandValueDeductible, q.VatAmount, q.MaintenanceFee, q.TotalPrice, deal.DepositsPaid, offset, q.PaymentPlanTemplateId,
             deal.Parties.Select(p => new SnapshotParty(p.CustomerId, p.PartyRole, p.OwnershipPct)).ToList(), schedule.Items, schedule.Rules);
         var json = snapshot.ToJson();
-        return new Draft(snapshot, json, ContractSnapshot.Hash(json), t.ContractKind);
+        return new Draft(snapshot, json, ContractSnapshot.Hash(json), t.ContractKind!);
     }
 
     private Task InsertVersionAsync(long contractId, long legalEntityId, int version, Draft d, string? change) =>

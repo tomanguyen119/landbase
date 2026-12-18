@@ -5,6 +5,7 @@ import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { type ContractTemplate, TEMPLATE_KINDS, useCreateTemplate, useTemplateAction, useTemplates } from '../api';
+import { MergeTemplateDialog, FieldReferenceDialog, PreviewDialog } from './MergeTemplates';
 import { templateActions } from '../logic';
 import { CtrStatus, FileInput, businessToday, inputCls, useWorkingLegalEntity } from './shared';
 
@@ -14,11 +15,17 @@ export function ContractTemplatesPage() {
   const canManage = useCan('ctr.template.manage');
   const [status, setStatus] = useState('');
   const q = useTemplates({ status: status || undefined });
-  const [dialog, setDialog] = useState(false);
+  const [dialog, setDialog] = useState<'file' | 'merge' | 'fields' | null>(null);
   return (
     <>
-      <PageHeader title={t('ctr.template.list')} actions={canManage && <Button variant="primary" onClick={() => setDialog(true)}>{t('ctr.template.create')}</Button>} />
-      <p className="mb-3 text-sm text-ink-muted">{t('ctr.template.pageHint')}</p>
+      <PageHeader title={t('ctr.template.list')} actions={(
+        <span className="flex flex-wrap gap-2">
+          <Button onClick={() => setDialog('fields')}>{t('docgen.fields.open')}</Button>
+          {canManage && <Button onClick={() => setDialog('merge')}>{t('docgen.upload.open')}</Button>}
+          {canManage && <Button variant="primary" onClick={() => setDialog('file')}>{t('ctr.template.create')}</Button>}
+        </span>
+      )} />
+      <p className="mb-3 text-sm text-ink-muted">{t('ctr.template.pageHint')} {t('docgen.pageHint')}</p>
       <div className="mb-3 text-sm">
         <select aria-label={t('ctr.statusLabel')} className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('ctr.all')}</option>
@@ -44,7 +51,9 @@ export function ContractTemplatesPage() {
           </table>
         </div>
       )}
-      {dialog && <TemplateDialog onClose={() => setDialog(false)} />}
+      {dialog === 'file' && <TemplateDialog onClose={() => setDialog(null)} />}
+      {dialog === 'merge' && <MergeTemplateDialog onClose={() => setDialog(null)} />}
+      {dialog === 'fields' && <FieldReferenceDialog onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -52,6 +61,7 @@ export function ContractTemplatesPage() {
 function TemplateRow({ x, canManage }: { x: ContractTemplate; canManage: boolean }) {
   const { t } = useTranslation();
   const m = useTemplateAction();
+  const [preview, setPreview] = useState(false);
   const ask = (action: 'discard' | 'retire') => {
     const reason = window.prompt(t('ctr.template.reason'));
     if (reason && reason.trim().length >= 5) m.mutate({ id: x.id, action, rowVersion: x.rowVersion, reason: reason.trim() });
@@ -60,7 +70,15 @@ function TemplateRow({ x, canManage }: { x: ContractTemplate; canManage: boolean
     <tr className="border-t border-line align-top">
       <td className="px-3 py-2 font-mono">{x.templateCode} v{x.versionNo}</td>
       <td className="px-3 py-2">{x.templateName}{x.closeReason && <div className="text-xs text-ink-muted">{x.closeReason}</div>}</td>
-      <td className="px-3 py-2">{t(`ctr.kind.${x.contractKind}`)}</td>
+      <td className="px-3 py-2">
+        {x.documentType ? (
+          <>
+            {t(`docgen.type.${x.documentType}`)} <span className="text-xs text-ink-muted">(.docx)</span>
+            {x.contractKind && <div className="text-xs text-ink-muted">{t(`ctr.kind.${x.contractKind}`)}</div>}
+            {x.containsPii && <div><span className="rounded bg-warning-soft px-1 text-xs">{t('docgen.card.pii')}</span></div>}
+          </>
+        ) : x.contractKind && t(`ctr.kind.${x.contractKind}`)}
+      </td>
       <td className="px-3 py-2">{formatDate(x.effectiveFrom)}{x.effectiveTo && ` – ${formatDate(x.effectiveTo)}`}</td>
       <td className="px-3 py-2"><CtrStatus status={x.status} t={t} /></td>
       <td className="px-3 py-2">
@@ -71,8 +89,12 @@ function TemplateRow({ x, canManage }: { x: ContractTemplate; canManage: boolean
               {t(`ctr.template.${a}`)}
             </Button>
           ))}
+          {x.documentType && canManage && ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(x.status) && (
+            <Button onClick={() => setPreview(true)}>{t('docgen.preview.open')}</Button>
+          )}
           {m.isError && <ErrorState error={m.error} />}
         </span>
+        {preview && <PreviewDialog template={x} onClose={() => setPreview(false)} />}
       </td>
     </tr>
   );

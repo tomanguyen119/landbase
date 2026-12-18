@@ -1,15 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { http } from '../../platform/http/client';
+import { API_BASE, http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
-import { useIdempotentMutation } from '../../platform/http/idempotency';
+import { newIdempotencyKey, useIdempotentMutation } from '../../platform/http/idempotency';
+import { useAuthStore } from '../../platform/auth/authStore';
+import { HttpError, type ApiEnvelope } from '../../platform/http/errors';
+import type { GeneratedDocumentType } from '../../domain-ui/documentGeneration';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 
 export type ContractTemplate = {
-  id: number; legalEntityId: number; templateCode: string; templateName: string; contractKind: string; projectId: number | null; versionNo: number;
+  id: number; legalEntityId: number; templateCode: string; templateName: string; contractKind: string | null; projectId: number | null; versionNo: number;
   documentId: number; documentVersionNo: number; effectiveFrom: string; effectiveTo: string | null; status: string; createdBy: number | null;
   createdAt: string; submittedBy: number | null; submittedAt: string | null; approvedBy: number | null; approvedAt: string | null;
   closeReason: string | null; rowVersion: string;
+  /** ADR-085: set for .docx merge templates (approved through DOC_TEMPLATE), null for the contract file templates. */
+  documentType: GeneratedDocumentType | null; mergeFields: { fields: string[]; blocks: Record<string, string[]> } | null; containsPii: boolean;
 };
 export type SnapshotInstallment = {
   seqNo: number; lineName: string; triggerType: string; component: string; milestoneCode: string | null; principalExVat: number; vat: number;
@@ -52,7 +57,8 @@ export const SIGNING_SCOPES = ['SALE_CONTRACT', 'DEPOSIT_AGREEMENT', 'HANDOVER_M
 
 const useLe = () => useLegalEntityStore((s) => s.current);
 
-export function useTemplates(params: { contractKind?: string; status?: string; projectId?: number; page?: number }, enabled = true) {
+export function useTemplates(params: { contractKind?: string; status?: string; projectId?: number; page?: number; documentType?: string; mergeOnly?: boolean },
+  enabled = true) {
   const le = useLe();
   return useQuery({ queryKey: ['ctr', 'templates', le, params], queryFn: ({ signal }) => http.get<Paged<ContractTemplate>>('/ctr/templates', params, signal),
     enabled });
@@ -114,3 +120,55 @@ export const useCreateSigningAuthority = () =>
 export const useSigningAuthorityAction = () =>
   useCtrMutation((v: { id: number; action: 'approve' | 'revoke'; reason?: string }) =>
     http.post<SigningAuthority>(`/core/signing-authorities/${v.id}/${v.action}`, v.action === 'revoke' ? { reason: v.reason } : {}));
+
+// ------------------------------------------------------------------------------------------------ ADR-085 merge templates
+
+export type MergeFieldKind = 'Text' | 'Date' | 'Money' | 'Number' | 'Percent';
+export type MergeField = { code: string; label: string; kind: MergeFieldKind; pii: boolean };
+export type DocumentFieldReference = {
+  documentType: GeneratedDocumentType; label: string; sourceLabel: string; groups: { code: string; label: string; fields: MergeField[] }[];
+  blocks: { code: string; label: string; fields: MergeField[] }[]; customFields: { code: string; label: string; entityType: string; dataType: string }[];
+  wordsSuffix: string;
+};
+export function useDocumentFields(documentType: GeneratedDocumentType, enabled = true) {
+  return useQuery({ queryKey: ['ctr', 'document-fields', documentType],
+    queryFn: ({ signal }) => http.get<DocumentFieldReference>('/ctr/document-fields', { documentType }, signal), enabled, staleTime: 60_000 });
+}
+
+export type MergeTemplateInput = { legalEntityId: number; templateCode: string; templateName: string; documentType: GeneratedDocumentType;
+  contractKind?: string; effectiveFrom: string; effectiveTo?: string; file: File };
+export const useUploadMergeTemplate = () =>
+  useCtrMutation((v: MergeTemplateInput) => {
+    const form = new FormData();
+    form.set('legalEntityId', String(v.legalEntityId));
+    form.set('templateCode', v.templateCode);
+    form.set('templateName', v.templateName);
+    form.set('documentType', v.documentType);
+    if (v.contractKind) form.set('contractKind', v.contractKind);
+    form.set('effectiveFrom', v.effectiveFrom);
+    if (v.effectiveTo) form.set('effectiveTo', v.effectiveTo);
+    form.set('file', v.file);
+    return http.upload<ContractTemplate>('/ctr/templates/merge', form);
+  });
+
+/**
+ * Preview of a merge template with the data of a chosen record: the merged .docx comes back as a file (never stored, never cached) and is
+ * saved by the browser. Errors come back in the usual envelope.
+ */
+export async function previewTemplate(templateId: number, recordId: number): Promise<{ blob: Blob; fileName: string }> {
+  const headers: Record<string, string> = { 'X-LandBase-Client': 'web', 'Accept-Language': 'vi', 'Content-Type': 'application/json',
+    'Idempotency-Key': newIdempotencyKey() };
+  const token = useAuthStore.getState().accessToken;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const le = useLegalEntityStore.getState().current;
+  if (le) headers['X-Legal-Entity-Id'] = le;
+  const res = await fetch(`${API_BASE}/ctr/templates/${templateId}/preview`, { method: 'POST', headers, body: JSON.stringify({ recordId }),
+    credentials: 'same-origin' });
+  if (!res.ok) {
+    const text = await res.text();
+    const env = text ? (JSON.parse(text) as ApiEnvelope<unknown>) : null;
+    throw new HttpError(res.status, env?.error?.code ?? `HTTP_${res.status}`, env?.error?.message ?? res.statusText, env?.error?.details, env?.traceId);
+  }
+  const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') ?? '')?.[1];
+  return { blob: await res.blob(), fileName: name ? decodeURIComponent(name) : `preview-${templateId}.docx` };
+}

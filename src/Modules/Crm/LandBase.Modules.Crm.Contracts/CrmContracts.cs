@@ -136,3 +136,22 @@ public static class CrmCatalogues
     public const string ActivityOutcome = "CRM_ACTIVITY_OUTCOME";
     public const string CustomerSegment = "CRM_CUSTOMER_SEGMENT";
 }
+
+/// <summary>Personal data of a party printed on a generated document (ADR-085) – only when the template needs it and the caller holds crm.customer.pii.view.</summary>
+public sealed record CustomerDocumentPii(string? IdType, string? IdNumber, DateOnly? IdIssuedDate, string? IdIssuedPlace, DateOnly? DateOfBirth,
+    string? Address, string? Phone, string? Email);
+
+/// <summary>A party of a deal as printed on a document: name and code always; <see cref="Pii"/> only when asked for (null otherwise).</summary>
+public sealed record CustomerDocumentParty(long Id, string CustomerCode, string FullName, string CustomerType, bool IsForeigner, string? NationalityCode,
+    CustomerDocumentPii? Pii);
+
+/// <summary>
+/// Party data for document generation (ADR-085). Customers must be linked to the legal entity (BQ-37). With <c>includePii</c> the implementation
+/// requires crm.customer.pii.view itself (step-up included), decrypts the primary identity, date of birth, permanent address, phone and e-mail,
+/// and writes one audit entry per customer naming the document source (never the values). Never used by AI tools.
+/// </summary>
+public interface ICustomerDocumentData
+{
+    Task<IReadOnlyList<CustomerDocumentParty>> PartiesAsync(IReadOnlyCollection<long> customerIds, long legalEntityId, bool includePii, string sourceEntity,
+        long sourceId, CancellationToken ct = default);
+}

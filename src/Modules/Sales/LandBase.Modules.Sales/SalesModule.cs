@@ -79,6 +79,7 @@ public static class SalesModule
         services.AddScoped<IAgencySalesFeed, AgencySalesFeed>();
         services.AddScoped<IDepositCollection, DepositCollection>();
         services.AddScoped<ISalesContracting, SalesContracting>();
+        services.AddScoped<ISalesDocumentData, SalesDocumentData>();   // ADR-085
         services.AddScoped<IWorkflowDocumentHandler, QuotationWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, CancellationWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, SwapWorkflowHandler>();

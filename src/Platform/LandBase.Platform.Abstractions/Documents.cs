@@ -27,14 +27,26 @@ public interface IDocumentDirectory
 /// A file stored as a new INTERNAL document on behalf of a business module that has already authorised the caller (for example a supplier
 /// submitting an invoice on the vendor portal, ADR-075). Same storage, type signature check and malware scan as an ordinary upload; only the
 /// listed extensions are accepted; the legal entity must be one of the caller's.
+/// ADR-085: <paramref name="Confidentiality"/> INTERNAL (default) or PII (the caller must hold crm.customer.pii.view); with
+/// <paramref name="ExistingDocumentId"/> the file is added as the next version of that document (same legal entity and class, never overwritten).
 /// </summary>
 public sealed record DocumentIntakeRequest(long LegalEntityId, string Title, string Category, string FileName, long Length, Stream Content,
-    IReadOnlyCollection<string> AllowedExtensions);
+    IReadOnlyCollection<string> AllowedExtensions, string Confidentiality = "INTERNAL", long? ExistingDocumentId = null);
 
-public sealed record StoredDocument(long Id, string FileName, string ContentType, string ScanStatus);
+public sealed record StoredDocument(long Id, string FileName, string ContentType, string ScanStatus, int VersionNo = 1, string? Sha256 = null);
 
 /// <summary>Stores a document without a document permission check: the calling module checks its own rules first. Joins the caller's transaction.</summary>
 public interface IDocumentIntake
 {
     Task<StoredDocument> IntakeAsync(DocumentIntakeRequest request, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Reads the bytes of one version of a document for a module that has already authorised the caller (ADR-085: the template file of a document
+/// generation). Row-level security applies (tenant + the caller's legal entities); at most <paramref name="maxBytes"/> are read.
+/// </summary>
+public interface IDocumentContentReader
+{
+    /// <summary>The content, or NOT_FOUND when the document / version is not visible.</summary>
+    Task<byte[]> ReadAsync(long documentId, int versionNo, long maxBytes, CancellationToken ct = default);
 }
