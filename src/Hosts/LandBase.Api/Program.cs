@@ -11,6 +11,7 @@ using LandBase.Modules.Marketing;
 using LandBase.Modules.CustomerService;
 using LandBase.Modules.Accounting;
 using LandBase.Modules.Procurement;
+using LandBase.Modules.Budget;
 using LandBase.Modules.Handover;
 using LandBase.Modules.Reporting;
 using LandBase.Modules.Sales;
@@ -68,6 +69,7 @@ builder.Services.AddMarketingModule();
 builder.Services.AddCustomerServiceModule();
 builder.Services.AddAccountingModule();
 builder.Services.AddProcurementModule();
+builder.Services.AddBudgetModule();
 builder.Services.AddReportingModule();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -133,6 +135,7 @@ MarketingEndpoints.Map(app);
 CustomerServiceEndpoints.Map(app);
 AccountingEndpoints.Map(app);
 ProcurementEndpoints.Map(app);
+BudgetEndpoints.Map(app);
 ReportingEndpoints.Map(app);
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.

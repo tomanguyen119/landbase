@@ -17,3 +17,12 @@ public static class ProcurementPermissions
     /// <summary>Record goods / service receipts against issued orders.</summary>
     public const string ReceiptManage = "pur.receipt.manage";
 }
+
+/// <summary>Committed purchase value of a project: issued orders (not draft / cancelled), before VAT, and what has been received so far.</summary>
+public sealed record ProjectCommitment(long ProjectId, decimal CommittedAmount, decimal ReceivedAmount, int OrderCount);
+
+/// <summary>Read side of M15 for other modules (no permission check: the caller checks its own permission).</summary>
+public interface IProcurementCommitments
+{
+    Task<ProjectCommitment> ForProjectAsync(long projectId, CancellationToken ct = default);
+}

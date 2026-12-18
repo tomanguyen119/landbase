@@ -494,3 +494,18 @@ public sealed class RequestWorkflowHandler(IDbSession db, IAuditLog audit, ICloc
             legalEntityId: p.LegalEntityId, ct: ct);
     }
 }
+
+/// <summary><see cref="IProcurementCommitments"/> for M18: issued orders of a project (SubTotal, before VAT) and the received value.</summary>
+internal sealed class ProcurementCommitments(IDbSession db) : RepositoryBase(db), IProcurementCommitments
+{
+    public async Task<ProjectCommitment> ForProjectAsync(long projectId, CancellationToken ct = default)
+    {
+        var r = await FirstAsync<ProjectCommitment>("""
+            SELECT @projectId AS ProjectId, ISNULL(SUM(o.SubTotal), 0) AS CommittedAmount, ISNULL(SUM(r.Received), 0) AS ReceivedAmount, COUNT(*) AS OrderCount
+            FROM pur.PurchaseOrder o
+            OUTER APPLY (SELECT SUM(ROUND(l.ReceivedQuantity * l.UnitPrice, 0)) AS Received FROM pur.PurchaseOrderLine l WHERE l.OrderId = o.Id) r
+            WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED');
+            """, new { projectId });
+        return r ?? new ProjectCommitment(projectId, 0, 0, 0);
+    }
+}

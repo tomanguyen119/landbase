@@ -385,6 +385,17 @@ CREATE SECURITY POLICY sec.[rls_pur]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [pur].[GoodsReceiptLine] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_bud' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_bud];
+GO
+CREATE SECURITY POLICY sec.[rls_bud]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [bud].[Budget],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [bud].[Budget] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [bud].[Budget] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [bud].[BudgetLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [bud].[BudgetLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [bud].[BudgetLine] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
 GO
 CREATE SECURITY POLICY sec.[rls_hdo]

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 118 bảng · 633 khóa ngoại · 432 unique/index · 524 CHECK · 111 bảng có RLS
+**Tổng quan:** 120 bảng · 644 khóa ngoại · 440 unique/index · 530 CHECK · 113 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2734,6 +2734,61 @@ Số lượng nhận theo dòng đơn mua (cộng dồn không vượt số đ�
 | RowVersion | rowversion |  |  |  |
 
 **Check:** `Quantity > 0`
+
+## `bud` – Ngân sách dự án (lát cắt 1): ngân sách theo phiên bản và mã chi phí do doanh nghiệp khai báo, duyệt qua workflow, so với cam kết đơn mua (ADR-032) (đợt E8)
+
+### `bud.Budget` <sub>biz</sub>
+Một phiên bản ngân sách của dự án: lập – trình workflow BUDGET – duyệt (không phải người lập). Duyệt phiên bản mới thì phiên bản đang hiệu lực thành SUPERSEDED; mỗi dự án tối đa một phiên bản APPROVED. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| BudgetNo | nvarchar(50) |  |  |  |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| VersionNo | smallint |  |  |  |
+| Title | nvarchar(255) |  |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| TotalAmount | decimal(19,4) |  | 0 |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · SUPERSEDED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, BudgetNo); (ProjectId, VersionNo); (ProjectId) WHERE Status = 'APPROVED'
+
+**Check:** `TotalAmount >= 0`; `VersionNo >= 1`; `Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `bud.BudgetLine` <sub>line</sub>
+Dòng ngân sách theo mã chi phí do doanh nghiệp khai báo (không có danh mục mặc định, BQ-142); chỉ đổi khi ngân sách còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| BudgetId | bigint |  |  | → `bud.Budget` |
+| Seq | smallint |  |  |  |
+| CostCode | nvarchar(50) |  |  |  |
+| Description | nvarchar(500) |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (BudgetId, Seq); (BudgetId, CostCode)
+
+**Check:** `Amount >= 0`
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 

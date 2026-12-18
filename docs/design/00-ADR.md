@@ -653,3 +653,16 @@ chính, thuế, hợp nhất.
 - Web: nhà cung cấp, đề nghị mua (danh sách, lập, chi tiết + lập đơn), chi tiết đơn (phát hành, nhận hàng, hủy / đóng).
 **Chưa làm.** Thanh toán NCC, đối chiếu 3 bên với hóa đơn, hợp đồng thầu / khối lượng xây dựng (M14), đánh giá NCC, hạch toán (BQ-136).
 **Hệ quả.** Không đổi module khác. Đảo ngược được: schema mới.
+
+## ADR-032 – M18 ngân sách dự án lát 1: phiên bản, mã chi phí, duyệt workflow, so với cam kết mua hàng (Phase 3 sprint 25)
+**Bối cảnh.** E8 cần kiểm soát chi theo ngân sách. Khảo sát CSDL: schema `bud` đã tạo trống (V001), chưa có bảng → bảng mới trong `bud`.
+**Quyết định.**
+- `bud.Budget` = một **phiên bản** ngân sách của dự án (số phiên bản tăng dần); dòng theo **mã chi phí do doanh nghiệp nhập** (không danh mục mặc định, BQ-142),
+  mã không lặp trong phiên bản. Mỗi dự án chỉ một phiên bản đang mở (nháp / chờ duyệt).
+- Trình **workflow BUDGET** (số tiền = tổng), người lập không tự duyệt (handler + trigger 51170). Duyệt bản mới ⇒ bản đang hiệu lực thành **SUPERSEDED**
+  trong cùng giao dịch; unique lọc bảo đảm tối đa một APPROVED / dự án. Bản đã trình không sửa; hủy (có lý do) khi nháp / chờ duyệt.
+- So sánh: ngân sách đã duyệt vs **cam kết** = tổng tiền hàng trước thuế các đơn mua đã phát hành (M15 qua `IProcurementCommitments`, không kiểm quyền –
+  M18 kiểm `bud.budget.view` và phạm vi dự án) và giá trị đã nhận; vượt ngân sách chỉ **cảnh báo**, không chặn (BQ-141).
+- Web: Ngân sách dự án (chọn dự án → so sánh, các phiên bản, lập phiên bản mới), chi tiết phiên bản (trình / hủy).
+**Chưa làm.** Đối chiếu theo mã chi phí, chặn vượt ngân sách, dòng tiền / kịch bản (BQ-143), thực chi từ sổ cái.
+**Hệ quả.** M15 thêm một interface đọc; không đổi hành vi cũ. Đảo ngược được.

@@ -795,6 +795,22 @@ export const modules = [
     ],
   },
   {
+    schema: 'bud', code: 'M18', title: 'Ngân sách dự án (lát cắt 1): ngân sách theo phiên bản và mã chi phí do doanh nghiệp khai báo, duyệt qua workflow, so với cam kết đơn mua (ADR-032)', wave: 'E8',
+    tables: [
+      { name: 'Budget', kind: 'biz', desc: 'Một phiên bản ngân sách của dự án: lập – trình workflow BUDGET – duyệt (không phải người lập). Duyệt phiên bản mới thì phiên bản đang hiệu lực thành SUPERSEDED; mỗi dự án tối đa một phiên bản APPROVED',
+        cols: ['BudgetNo code', 'ProjectId id >prj.Project', 'VersionNo smallint', 'Title str255', 'Note str2000?', 'TotalAmount money=0',
+               "Status enum(DRAFT,PENDING_APPROVAL,APPROVED,SUPERSEDED,CANCELLED)='DRAFT'", 'SubmittedBy id? >core.AppUser', 'SubmittedAt dt?',
+               'ApprovedBy id? >core.AppUser', 'ApprovedAt dt?', 'StatusReason str1000?'],
+        uniques: [['TenantId', 'BudgetNo'], ['ProjectId', 'VersionNo'], { cols: ['ProjectId'], where: "Status = 'APPROVED'" }],
+        checks: ['TotalAmount >= 0', 'VersionNo >= 1', "Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)",
+                 "Status <> 'CANCELLED' OR StatusReason IS NOT NULL"] },
+      { name: 'BudgetLine', kind: 'line', desc: 'Dòng ngân sách theo mã chi phí do doanh nghiệp khai báo (không có danh mục mặc định, BQ-142); chỉ đổi khi ngân sách còn nháp',
+        cols: ['BudgetId id >bud.Budget', 'Seq smallint', 'CostCode code', 'Description str500', 'Amount money'],
+        uniques: [['BudgetId', 'Seq'], ['BudgetId', 'CostCode']],
+        checks: ['Amount >= 0'] },
+    ],
+  },
+  {
     schema: 'hdo', code: 'M21', title: 'Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022)', wave: 'E7',
     tables: [
       { name: 'HandoverPlan', kind: 'biz', desc: 'Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PLAN (người lập ≠ người duyệt)',

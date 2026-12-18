@@ -126,6 +126,9 @@
 | BQ-138 | Đơn mua vượt dự toán đề nghị: cho phép dung sai (%, số tiền) với ai duyệt, hay luôn phải lập đề nghị bổ sung? Hạn mức duyệt đề nghị theo giá trị (bước workflow theo ngưỡng)? | Không cho vượt; ngưỡng duyệt cấu hình bằng bước workflow theo số tiền | Giám đốc mua hàng / Tài chính | Trung bình |
 | BQ-139 | Thuế GTGT đầu vào: thuế suất theo loại hàng/dịch vụ, hóa đơn điện tử đầu vào, khấu trừ – nhập thủ công theo báo giá hay tự tính? | Nhập số thuế theo báo giá, không tự tính | Kế toán thuế | Cao |
 | BQ-140 | Thanh toán nhà cung cấp: tạm ứng, thanh toán theo tiến độ / nghiệm thu, giữ lại bảo hành, kiểm soát thay đổi tài khoản ngân hàng NCC (chống gian lận), đối chiếu 3 bên (đơn – nhận hàng – hóa đơn)? | Chưa có; chỉ đơn và nhận hàng | Tài chính / Kiểm soát nội bộ | Cao |
+| BQ-141 | Đối chiếu ngân sách – cam kết theo **mã chi phí**: đề nghị / đơn mua có gắn mã chi phí của ngân sách không, và có **chặn** đơn vượt ngân sách theo mã (hay chỉ cảnh báo)? | Chỉ so sánh tổng theo dự án, chỉ cảnh báo | Giám đốc dự án / Tài chính | Cao |
+| BQ-142 | Danh mục mã chi phí (cấu trúc, cấp, mapping tài khoản kế toán 154/241/627…) do doanh nghiệp chuẩn hóa hay nhập tự do theo từng ngân sách? Cam kết tính trước thuế hay gồm thuế GTGT không được khấu trừ? | Nhập tự do theo mẫu mã; cam kết trước thuế | Kế toán trưởng | Trung bình |
+| BQ-143 | Dòng tiền dự án (M18 `cf`): kỳ dự báo, nguồn (lịch thu M12, lịch thanh toán NCC, vay), kịch bản, ai duyệt? | Chưa làm | Giám đốc tài chính | Trung bình |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

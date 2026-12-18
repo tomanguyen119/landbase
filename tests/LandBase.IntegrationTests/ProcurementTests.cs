@@ -82,5 +82,36 @@ public sealed partial class SalesTests
         Assert.Equal("CLOSED", St(req));
         var orders = await TenantScenario.Ok(buyer.Get($"/api/v1/pur/orders?requestId={req.Id}"), Ok);
         Assert.Equal(1, orders.Data.GetProperty("total").GetInt64());
+        // ------------------------------------------------------------------ M18 (ADR-032): budget versions approved in workflow BUDGET; v2 supersedes v1;
+        // the comparison shows the issued order against the approved budget.
+        var budRole = await RoleAsync(t, "BUD_PLANNER", "prj.project.view", "bud.budget.view", "bud.budget.manage");
+        var budHead = await RoleAsync(t, "BUD_HEAD", "prj.project.view", "bud.budget.view", "bud.budget.approve");
+        await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", new { workflowCode = "BUDGET", workflowName = "Duyệt ngân sách", documentType = "BUDGET",
+            variant = "STANDARD", priority = 0,
+            steps = new[] { new { stepNo = 1, stepName = "Giám đốc dự án", approvalMode = "ANY", approverType = "ROLE", approverRoleId = budHead } } }), Created);
+        var planner = await UserWithRoleAsync(t, "budplanner", budRole);
+        var director = await UserWithRoleAsync(t, "buddirector", budHead);
+        var cost = new[] { new { costCode = "XD.MONG", description = "Phần móng", amount = 120_000_000m }, new { costCode = "XD.THAN", description = "Phần thân", amount = 30_000_000m } };
+        Assert.Equal("VALIDATION_ERROR", (await planner.Post("/api/v1/bud/budgets", new { projectId = project, title = "Lặp mã",
+            lines = new[] { cost[0], cost[0] } })).ErrorCode);
+        var v1 = await TenantScenario.Ok(planner.Post("/api/v1/bud/budgets", new { projectId = project, title = "Ngân sách thi công", lines = cost }), Created);
+        Assert.Equal((150_000_000m, 1), (v1.Data.GetProperty("totalAmount").GetDecimal(), v1.Data.GetProperty("versionNo").GetInt32()));
+        Assert.Equal("BUD_OPEN_VERSION", (await planner.Post("/api/v1/bud/budgets", new { projectId = project, title = "Thêm", lines = cost })).ErrorCode);
+        v1 = await TenantScenario.Ok(planner.Post($"/api/v1/bud/budgets/{v1.Id}/submit", new { rowVersion = Rv(v1) }), Ok);
+        await TenantScenario.Ok(ActAsync(director, "BUDGET", v1.Id, "APPROVE", "Đồng ý"), Ok);
+        var cmp = await TenantScenario.Ok(planner.Get($"/api/v1/bud/projects/{project}/comparison"), Ok);
+        Assert.Equal((150_000_000m, 148_000_000m, 2_000_000m, false),
+            (cmp.Data.GetProperty("budgetAmount").GetDecimal(), cmp.Data.GetProperty("committedAmount").GetDecimal(),
+             cmp.Data.GetProperty("remainingAmount").GetDecimal(), cmp.Data.GetProperty("overBudget").GetBoolean()));
+        var v2 = await TenantScenario.Ok(planner.Post("/api/v1/bud/budgets", new { projectId = project, title = "Điều chỉnh",
+            lines = new[] { new { costCode = "XD.MONG", description = "Phần móng", amount = 140_000_000m } } }), Created);
+        Assert.Equal(2, v2.Data.GetProperty("versionNo").GetInt32());
+        v2 = await TenantScenario.Ok(planner.Post($"/api/v1/bud/budgets/{v2.Id}/submit", new { rowVersion = Rv(v2) }), Ok);
+        await TenantScenario.Ok(ActAsync(director, "BUDGET", v2.Id, "APPROVE", "Đồng ý điều chỉnh"), Ok);
+        Assert.Equal("SUPERSEDED", St(await TenantScenario.Ok(planner.Get($"/api/v1/bud/budgets/{v1.Id}"), Ok)));
+        cmp = await TenantScenario.Ok(planner.Get($"/api/v1/bud/projects/{project}/comparison"), Ok);
+        Assert.Equal((140_000_000m, true, 2), (cmp.Data.GetProperty("budgetAmount").GetDecimal(), cmp.Data.GetProperty("overBudget").GetBoolean(),
+            cmp.Data.GetProperty("versionNo").GetInt32()));
+        Assert.Equal("FORBIDDEN", (await buyer.Get($"/api/v1/bud/projects/{project}/comparison")).ErrorCode);
     }
 }

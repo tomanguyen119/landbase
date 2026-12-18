@@ -2654,6 +2654,53 @@ CREATE TABLE [pur].[GoodsReceiptLine] (
     CONSTRAINT [CK_pur_GoodsReceiptLine_1] CHECK (Quantity > 0)
 );
 GO
+IF OBJECT_ID(N'bud.Budget', N'U') IS NULL
+CREATE TABLE [bud].[Budget] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_bud_Budget] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [BudgetNo] nvarchar(50) NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [VersionNo] smallint NOT NULL,
+    [Title] nvarchar(255) NOT NULL,
+    [Note] nvarchar(2000) NULL,
+    [TotalAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_bud_Budget_TotalAmount] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_bud_Budget_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_bud_Budget_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_bud_Budget_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_bud_Budget_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'SUPERSEDED', N'CANCELLED')),
+    CONSTRAINT [CK_bud_Budget_1] CHECK (TotalAmount >= 0),
+    CONSTRAINT [CK_bud_Budget_2] CHECK (VersionNo >= 1),
+    CONSTRAINT [CK_bud_Budget_3] CHECK (Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_bud_Budget_4] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'bud.BudgetLine', N'U') IS NULL
+CREATE TABLE [bud].[BudgetLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_bud_BudgetLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [BudgetId] bigint NOT NULL,
+    [Seq] smallint NOT NULL,
+    [CostCode] nvarchar(50) NOT NULL,
+    [Description] nvarchar(500) NOT NULL,
+    [Amount] decimal(19,4) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_bud_BudgetLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_bud_BudgetLine_1] CHECK (Amount >= 0)
+);
+GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
 CREATE TABLE [hdo].[HandoverPlan] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_hdo_HandoverPlan] PRIMARY KEY CLUSTERED,

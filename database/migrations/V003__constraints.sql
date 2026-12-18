@@ -963,6 +963,27 @@ IF OBJECT_ID(N'pur.FK_pur_GoodsReceiptLine_UpdatedBy', N'F') IS NULL ALTER TABLE
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_pur_GoodsReceiptLine_ReceiptId' AND object_id = OBJECT_ID(N'pur.GoodsReceiptLine')) CREATE NONCLUSTERED INDEX [IX_pur_GoodsReceiptLine_ReceiptId] ON [pur].[GoodsReceiptLine] ([ReceiptId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_pur_GoodsReceiptLine_OrderLineId' AND object_id = OBJECT_ID(N'pur.GoodsReceiptLine')) CREATE NONCLUSTERED INDEX [IX_pur_GoodsReceiptLine_OrderLineId] ON [pur].[GoodsReceiptLine] ([OrderLineId]);
 GO
+IF OBJECT_ID(N'bud.FK_bud_Budget_TenantId', N'F') IS NULL ALTER TABLE [bud].[Budget] ADD CONSTRAINT [FK_bud_Budget_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_Budget_LegalEntityId', N'F') IS NULL ALTER TABLE [bud].[Budget] ADD CONSTRAINT [FK_bud_Budget_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_Budget_ProjectId', N'F') IS NULL ALTER TABLE [bud].[Budget] ADD CONSTRAINT [FK_bud_Budget_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_Budget_SubmittedBy', N'F') IS NULL ALTER TABLE [bud].[Budget] ADD CONSTRAINT [FK_bud_Budget_SubmittedBy] FOREIGN KEY ([SubmittedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_Budget_ApprovedBy', N'F') IS NULL ALTER TABLE [bud].[Budget] ADD CONSTRAINT [FK_bud_Budget_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_Budget_CreatedBy', N'F') IS NULL ALTER TABLE [bud].[Budget] ADD CONSTRAINT [FK_bud_Budget_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_Budget_UpdatedBy', N'F') IS NULL ALTER TABLE [bud].[Budget] ADD CONSTRAINT [FK_bud_Budget_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_bud_Budget_1' AND object_id = OBJECT_ID(N'bud.Budget')) CREATE UNIQUE NONCLUSTERED INDEX [UX_bud_Budget_1] ON [bud].[Budget] ([TenantId], [BudgetNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_bud_Budget_2' AND object_id = OBJECT_ID(N'bud.Budget')) CREATE UNIQUE NONCLUSTERED INDEX [UX_bud_Budget_2] ON [bud].[Budget] ([ProjectId], [VersionNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_bud_Budget_3' AND object_id = OBJECT_ID(N'bud.Budget')) CREATE UNIQUE NONCLUSTERED INDEX [UX_bud_Budget_3] ON [bud].[Budget] ([ProjectId]) WHERE Status = 'APPROVED';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bud_Budget_LegalEntityId' AND object_id = OBJECT_ID(N'bud.Budget')) CREATE NONCLUSTERED INDEX [IX_bud_Budget_LegalEntityId] ON [bud].[Budget] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bud_Budget_SubmittedBy' AND object_id = OBJECT_ID(N'bud.Budget')) CREATE NONCLUSTERED INDEX [IX_bud_Budget_SubmittedBy] ON [bud].[Budget] ([SubmittedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bud_Budget_ApprovedBy' AND object_id = OBJECT_ID(N'bud.Budget')) CREATE NONCLUSTERED INDEX [IX_bud_Budget_ApprovedBy] ON [bud].[Budget] ([ApprovedBy]);
+GO
+IF OBJECT_ID(N'bud.FK_bud_BudgetLine_TenantId', N'F') IS NULL ALTER TABLE [bud].[BudgetLine] ADD CONSTRAINT [FK_bud_BudgetLine_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_BudgetLine_BudgetId', N'F') IS NULL ALTER TABLE [bud].[BudgetLine] ADD CONSTRAINT [FK_bud_BudgetLine_BudgetId] FOREIGN KEY ([BudgetId]) REFERENCES [bud].[Budget]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_BudgetLine_CreatedBy', N'F') IS NULL ALTER TABLE [bud].[BudgetLine] ADD CONSTRAINT [FK_bud_BudgetLine_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'bud.FK_bud_BudgetLine_UpdatedBy', N'F') IS NULL ALTER TABLE [bud].[BudgetLine] ADD CONSTRAINT [FK_bud_BudgetLine_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_bud_BudgetLine_1' AND object_id = OBJECT_ID(N'bud.BudgetLine')) CREATE UNIQUE NONCLUSTERED INDEX [UX_bud_BudgetLine_1] ON [bud].[BudgetLine] ([BudgetId], [Seq]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_bud_BudgetLine_2' AND object_id = OBJECT_ID(N'bud.BudgetLine')) CREATE UNIQUE NONCLUSTERED INDEX [UX_bud_BudgetLine_2] ON [bud].[BudgetLine] ([BudgetId], [CostCode]);
+GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
