@@ -2169,3 +2169,104 @@ nhận đúng như hệ thống đang làm – không đổi gì.
 - Giữa lúc duyệt và lúc ký mà khách nộp thêm tiền thì kết quả khác bản đã duyệt → phải hủy phụ lục và lập lại; có muốn tự tính lại theo
   số đã thu mới mà không duyệt lại không?
 - Ai được cho "hết hiệu lực" phiên bản công thức (hiện vẫn là `core.formula.approve`)?
+
+
+## ADR-093 – Danh mục đơn vị hành chính Việt Nam chuẩn mới (34 tỉnh, 2 cấp) dùng chung toàn hệ thống
+
+> Bản chờ gộp: người tích hợp chép mục này vào `docs/design/00-ADR.md` và thêm dòng ở mục "README row" bên dưới vào bảng tiến độ trong
+> `README.md`. Migration: `V157__core_admin_units.sql`.
+
+**Bối cảnh.** Từ 01/07/2025 Việt Nam bỏ cấp huyện và còn **34 tỉnh / thành phố trực thuộc trung ương**. Mỗi tỉnh chia trực tiếp thành
+**xã / phường / đặc khu** (3.321 đơn vị). Bảng mã theo **Quyết định 19/2025/QĐ-TTg**. Chủ đầu tư đã trả lời: "tỉnh thành nên lấy theo
+chuẩn mới Việt Nam".
+
+Trước ADR này:
+- `prj.Project.ProvinceCode / WardCode` là chuỗi tự do, không được kiểm tra.
+- `land.Parcel` chỉ có tên tỉnh / xã dạng chữ.
+- Công thức (ADR-091) không đặt được điều kiện theo địa phương của dự án.
+
+**Quyết định.**
+- **Bảng dữ liệu quốc gia, không theo tenant.**
+  - `core.AdminUnit` lưu một dòng cho mỗi *phiên bản* của một đơn vị. Các cột chính: cấp `PROVINCE` / `COMMUNE`, mã, tên, tên đầy đủ, loại (`TINH`, `THANH_PHO_TRUNG_UONG`, `XA`, `PHUONG`, `DAC_KHU`), mã tỉnh cha, `EffectiveFrom` / `EffectiveTo`, đợt nạp và văn bản căn cứ.
+  - `core.AdminUnitRelease` lưu từng đợt nạp: văn bản căn cứ, ngày hiệu lực, URL nguồn, commit nguồn, số tỉnh / xã, cách nạp `SEED` / `IMPORT`.
+  - Cả hai bảng **không có RLS** và **chỉ đọc** với `landbase_runtime` (`DENY INSERT, UPDATE, DELETE`). Chỉ thủ tục `core.usp_AdminUnit_ApplyImport` (do dbo sở hữu, nhờ ownership chaining giống V105) ghi được vào đó.
+- **Có phiên bản theo ngày hiệu lực, không xoá.**
+  - Khi một đơn vị đổi tên, đổi loại hoặc đổi tỉnh cha, dòng cũ được đóng (`EffectiveTo`, `ClosedByReleaseId`) và một dòng mới được mở.
+  - Đơn vị bị bỏ chỉ được đóng, không bị xoá.
+  - Mọi tra cứu đều nhận tham số `asOf`.
+- **Dữ liệu gốc lấy từ nguồn đã kiểm chứng, không tự tạo.**
+  - Nguồn: dự án MIT `github.com/thanglequoc/vietnamese-provinces-database`. Đã ghi URL, commit và sha256 vào `AdminUnitRelease` và vào đầu migration.
+    - Mốc 01/07/2025: tag v3.0.2, commit `78594ea643d5fdebd640ea3889ea91f84b9463ae`, là bản phát hành theo 19/2025/QĐ-TTg.
+    - Tên và mã hiện hành: tag v5.2.0, commit `62b1abdfe39625289c37a58ef6678e9db3d37f84`. Tệp `json/full_json_generated_data_vn_units.json` có sha256 `965c9a2a…376b8d2f`.
+  - Đã đối chiếu tổng số với số liệu công bố chính thức của 19/2025: **34 tỉnh (6 thành phố + 28 tỉnh), 3.321 xã (2.621 xã + 687 phường + 13 đặc khu)**. Migration tự kiểm tra các số này và `THROW 51576` nếu lệch.
+  - Không truy cập được các trang `.gov.vn` (danhmuchanhchinh.nso.gov.vn) từ môi trường xây dựng vì proxy chặn, nên chưa đối chiếu trực tiếp từng mã với Tổng cục Thống kê.
+  - Các khác biệt giữa v3.0.2 và v5.2.0 đã được xử lý như sau:
+    - Chuẩn hoá chính tả "Hòa" → "Hoà" theo bản mới.
+    - Sửa mã Ba Chẽ 06978 → **06970** (v5.0.0, "theo DVHCVN chính thức").
+    - Sửa lỗi chữ thường "xã Bắc Sơn".
+  - **Ba thay đổi năm 2026 lấy theo changelog của bộ dữ liệu**, được nạp thành các đợt riêng có ngày hiệu lực:
+    - Đồng Nai (75) thành thành phố, 10 xã → phường (30/2026/QH16, 237/NQ-UBTVQH16; từ 30/04/2026).
+    - Quảng Ninh (22) thành thành phố (36/2026/QH16; từ 01/09/2026).
+    - Bắc Ninh (24) thành thành phố, 12 xã → phường (39/2026/QH16, 388/NQ-UBTVQH16; từ 20/09/2026).
+  - Kết quả: 4 đợt nạp (`VN-2025-07-01`, `VN-2026-04-30`, `VN-2026-09-01`, `VN-2026-09-20`) với 3.380 dòng.
+- **Cập nhật về sau bằng chức năng nhập của quản trị, không cần migration.**
+  - Màn hình *Quản trị → Đơn vị hành chính* cho phép tải lên CSV (UTF-8, có hoặc không có BOM, phân cách `,` `;` hoặc tab) hoặc XLSX.
+  - Tiêu đề cột được nhận theo nhiều cách viết, bỏ dấu; các dòng tiêu đề phía trên bảng được bỏ qua.
+  - Tệp được kiểm tra trước khi lưu:
+    - Mã tỉnh 2 chữ số, mã xã 5 chữ số; mã kiểu `1.0` của Excel được tự sửa.
+    - Loại đơn vị đọc từ cột "Cấp" hoặc từ tiền tố tên.
+    - Báo lỗi khi trùng mã, khi tỉnh cha không có trong tệp, và khi số tỉnh / xã lệch số dự kiến do người nhập khai.
+    - Mỗi lỗi kèm số dòng.
+  - **Xem trước** liệt kê từng thay đổi so với danh mục đang hiệu lực: thêm, đổi, hết hiệu lực, không đổi.
+  - **Xác nhận** (có hỏi lại) tạo đợt nạp mới từ ngày hiệu lực. Ngày này phải sau mọi đợt đã có. Nếu danh mục đã đổi sau lúc xem trước thì từ chối với `ADMIN_UNIT_IMPORT_STALE`; tệp giống hệt danh mục hiện hành bị từ chối với `ADMIN_UNIT_IMPORT_NO_CHANGE`.
+  - Có thể **bỏ** một lần xem trước.
+  - Mỗi bước đều ghi nhật ký kiểm toán (`PREVIEW` / `COMMIT` / `DISCARD`).
+  - Quyền `core.adminunit.import` ở mức Critical, cần xác thực bước 2 và chỉ dành cho người (không cấp cho AI hoặc API key). Quyền này **không** nằm trong nhóm quyền ngầm định của quản trị tenant.
+  - Có nút *Xuất CSV*; tệp xuất nhập lại được ngay.
+  - Màn hình trống hướng dẫn nhập danh mục khi chưa có dữ liệu.
+- **Dùng trong dự án (M04).**
+  - `ProvinceCode` là bắt buộc và `WardCode` là tuỳ chọn. Cả hai được kiểm tra với danh mục **đang hiệu lực hôm nay**; xã phải thuộc đúng tỉnh. Mã lỗi gắn vào trường (`provinceCode` / `wardCode`).
+  - Form dùng ô chọn tỉnh, rồi ô tìm và chọn xã (`AdminUnitPicker`).
+  - **Mã cũ hoặc không hợp lệ vẫn đọc được.**
+    - API trả `addressCodeStatus = INVALID` cùng `addressCodeProblem`: `PROVINCE_UNKNOWN`, `PROVINCE_SUPERSEDED`, `COMMUNE_UNKNOWN`, `COMMUNE_SUPERSEDED` hoặc `COMMUNE_NOT_IN_PROVINCE`.
+    - Giao diện hiển thị "mã cũ / không hợp lệ".
+    - Khi sửa bản ghi, người dùng phải chọn lại mã hợp lệ mới lưu được.
+- **Dùng trong thửa đất (M-Land).**
+  - `land.Parcel` có thêm `ProvinceCode` / `CommuneCode` **tuỳ chọn**, đặt cạnh tên tỉnh / xã dạng chữ hiện có (không xoá cột cũ).
+  - Nếu có mã thì mã được kiểm tra giống dự án. Nếu bỏ trống tên chữ thì hệ thống điền tên đầy đủ chính thức.
+  - Màn hình tạo thửa có ô chọn.
+- **Dùng trong công thức (ADR-091).**
+  - `ProjectFormulaFields` (`IFormulaFieldSource` của M04) cung cấp ba trường kiểu STRING:
+    - `PROJECT.PROVINCE_CODE`
+    - `PROJECT.PROVINCE_NAME`: tên ngắn đang hiệu lực
+    - `PROJECT.COMMUNE_CODE`
+  - Điều kiện theo địa phương viết được như `IF(PROVINCE_CODE = "79", …)` hoặc `PROVINCE_CODE IN ("01","79")`. Bên gọi truyền `EntityRefs["PROJECT"]`.
+- **Ranh giới phân hệ.** Project và Land không truy vấn schema `core`. Hai phân hệ dùng giao diện `IAdministrativeUnits` trong `Platform.Abstractions` (`FindAsync`, `CheckAsync`, `RequireAsync`). Test kiến trúc vẫn đạt.
+- **API** `/api/v1/core/admin-units`:
+  - Chỉ đọc, mọi người dùng đã đăng nhập đều gọi được:
+    - `GET provinces?asOf`
+    - `GET provinces/{code}/communes?q&asOf`
+    - `GET check`
+    - `GET releases`
+    - `GET export`
+  - Cần quyền nhập:
+    - `GET|POST imports`
+    - `GET imports/{id}`
+    - `GET imports/{id}/rows`
+    - `POST imports/{id}/commit|discard`
+
+**Không làm.**
+- Không tự nhập tay hay "đoán" mã hoặc tên đơn vị nào. Mọi dữ liệu đều đến từ nguồn ghi rõ ở trên hoặc từ tệp do quản trị nhập.
+- Không lưu danh mục cũ trước 01/07/2025 (63 tỉnh, 3 cấp), không lưu cấp huyện, và không làm bảng ánh xạ mã cũ → mã mới. Mã cũ chỉ được nhận diện là "không hợp lệ" để người dùng chọn lại.
+- Không tự chuyển mã cũ đang lưu trong dự án hoặc thửa đất sang mã mới.
+- Không sửa nhầm cùng ngày hiệu lực. Một đợt sửa phải có ngày hiệu lực **sau** đợt gần nhất.
+- Không phân quyền nhập theo "tenant vận hành". Xem câu hỏi mở 1.
+- Chưa gắn mã hành chính cho các địa chỉ khác vẫn là chữ tự do: địa chỉ khách hàng CRM, địa chỉ đăng ký của pháp nhân (`LegalEntity`), địa chỉ nhà cung cấp, đại lý và cổng khách hàng.
+- Chưa có form *sửa* thửa đất trên giao diện. Hiện chỉ có form tạo; API sửa đã nhận và kiểm tra mã.
+- Không thay đổi phần lõi của máy công thức: máy **không** tự thêm `EntityRefs["PROJECT"]` từ `ProjectId`.
+
+**Câu hỏi mở (cần chủ đầu tư / người tích hợp xác nhận).**
+1. Bản SaaS nhiều doanh nghiệp: một tenant có quyền `core.adminunit.import` sẽ thay đổi danh mục **quốc gia** của mọi tenant. Có nên giới hạn quyền này cho tenant vận hành (operator) không?
+2. Ba thay đổi năm 2026 (Đồng Nai, Quảng Ninh, Bắc Ninh thành thành phố) lấy theo changelog của bộ dữ liệu nguồn. Cần đối chiếu văn bản gốc trước khi dùng cho hồ sơ pháp lý.
+3. Có cần tự thêm `PROJECT` vào `EntityRefs` khi chứng từ đã có `ProjectId` (thay đổi trong ADR-091) không?
+4. `PROJECT.PROVINCE_NAME` hiện lấy tên đang hiệu lực *hôm nay*, không theo ngày tính của công thức. Có cần lấy theo `AS_OF_DATE` không?

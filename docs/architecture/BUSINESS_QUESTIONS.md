@@ -233,6 +233,14 @@
 | BQ-194 | Giá đất được trừ khi tính VAT lấy từ bảng giá (LandValueDeductible) hay từ tiền SDĐ thực nộp theo Điều 8 NĐ 181/2025 (ADR-091) | **Đã chốt 18/12/2026: giá đất lấy từ thông tin sản phẩm** (mỗi sản phẩm có tiền đất riêng) (ADR-092) | Kế toán trưởng | 
 | BQ-195 | Làm tròn mặc định cho VNĐ trong công thức (ADR-091) | **Đã chốt 18/12/2026: làm tròn lên** (ADR-092) | Kế toán trưởng | 
 | BQ-196 | Lưu lịch sử các lần tính thử trong màn hình mô phỏng công thức để kiểm toán? (ADR-091) | **Đã chốt 18/12/2026: không cần lưu** | Kiểm soát nội bộ | 
+| BQ-197 | Giá mới sau đổi phương thức thấp hơn số tiền khách đã trả: hoàn tiền, giữ làm trả trước hay cấn trừ? (ADR-092) | Tạm: chặn (PMC_NEW_TOTAL_BELOW_COLLECTED) | Kế toán trưởng, Giám đốc kinh doanh | 
+| BQ-198 | Công thức giá theo phương thức có được cho giá CAO hơn giá niêm yết (phụ thu khi trả chậm)? (ADR-092) | Tạm: không (PROP_PRICE_FORMULA_OUT_OF_RANGE) | Giám đốc kinh doanh | 
+| BQ-199 | Phần giảm giá do công thức có tính vào hạn mức duyệt chiết khấu báo giá không (ADR-092) | Tạm: có | Giám đốc kinh doanh | 
+| BQ-200 | Ngày ký phụ lục ở quá khứ làm các đợt mới quá hạn ngay (không cộng ngày theo BQ-189) – có đúng ý không (ADR-092) | Tạm: đúng, cho phép | Giám đốc kinh doanh, Pháp chế | 
+| BQ-201 | Tiền về giữa lúc duyệt và lúc ký phụ lục: phải hủy và làm lại hay tự tính lại (ADR-092) | Tạm: hủy và làm lại (PMC_STALE) | Kế toán trưởng | 
+| BQ-202 | Ai được kết thúc hiệu lực một phiên bản công thức (ADR-092) | Tạm: quyền core.formula.approve | CTO | 
+| BQ-203 | Danh mục đơn vị hành chính là dữ liệu quốc gia dùng chung: chỉ cho tenant vận hành (nhà cung cấp phần mềm) nhập cập nhật? (ADR-093) | Tạm: quyền core.adminunit.import, không cấp mặc định cho quản trị tenant | CTO | 
+| BQ-204 | Ba thay đổi 2026 (Đồng Nai, Quảng Ninh, Bắc Ninh lên thành phố) lấy theo changelog bộ dữ liệu mở – cần đối chiếu nghị quyết gốc (ADR-093) | Chưa – cần pháp chế đối chiếu | Pháp chế | 
 
 
 ## Quyết định đã nhận (18/12/2026)
