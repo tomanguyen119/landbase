@@ -1,7 +1,7 @@
-import { LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { LogOut, Menu, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
 import { useAuthStore } from '../../platform/auth/authStore';
 import { logout } from '../../platform/auth/session';
@@ -37,6 +37,9 @@ export function InternalShell() {
           <button className="rounded p-1.5 hover:bg-white/10" aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>
             {mode === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
           </button>
+          <Link to="/app/security" className="rounded p-1.5 hover:bg-white/10" aria-label={t('auth.security')} title={t('auth.security')}>
+            <ShieldCheck className="h-4 w-4" aria-hidden />
+          </Link>
           <button
             className="flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10"
             onClick={async () => {

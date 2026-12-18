@@ -4,7 +4,7 @@ import { http } from '../../platform/http/client';
 /** M20 system administration (ADR-045): legal entities, users, roles and assignments, business rules, approval workflows. */
 export type LegalEntity = { id: number; legalEntityCode: string; legalName: string; shortName: string | null; taxCode: string | null; entityType: string;
   isDeveloper: boolean; status: string };
-export type User = { id: number; userName: string; email: string; fullName: string; userType: string; isTenantAdmin: boolean; isLocked: boolean;
+export type User = { id: number; userName: string; email: string; fullName: string; userType: string; isTenantAdmin: boolean; isLocked: boolean; mfaEnabled?: boolean;
   status: string; mustChangePassword: boolean; lastLoginAt: string | null };
 export type Permission = { permissionCode: string; moduleCode: string; risk: string; requiresStepUp: boolean; allowedUserTypes: string; humanOnly: boolean;
   description: string | null };
@@ -44,6 +44,7 @@ export const useCreateLegalEntity = () => useAdminMutation((v: { code: string; l
   isDeveloper: boolean }) => http.post<{ id: number }>('/core/legal-entities', v));
 export const useCreateUser = () => useAdminMutation((v: { userName: string; email: string; fullName: string; phone?: string; initialPassword: string;
   legalEntityIds: number[]; defaultLegalEntityId: number | null }) => http.post<{ id: number }>('/core/users', v));
+export const useResetMfa = () => useAdminMutation((id: number) => http.post(`/core/users/${id}/mfa-reset`, {}));
 export const useLockUser = () => useAdminMutation((v: { id: number; locked: boolean }) => http.post(`/core/users/${v.id}/lock`, { locked: v.locked }));
 export const useCreateRole = () => useAdminMutation((v: { code: string; name: string; description?: string; permissions: string[] }) =>
   http.post<{ id: number }>('/core/roles', v));

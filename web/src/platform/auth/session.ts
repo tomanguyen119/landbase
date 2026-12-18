@@ -3,8 +3,9 @@ import { useAuthStore, type Me } from './authStore';
 
 type TokenResponse = { accessToken: string; expiresAt: string; mustChangePassword: boolean };
 
-export async function login(tenantCode: string, userName: string, password: string) {
-  const t = await http.raw<TokenResponse>('/auth/login', { method: 'POST', body: { tenantCode, userName, password }, anonymous: true });
+/** Signs in; with two-step sign-in on, the server answers AUTH_MFA_REQUIRED until the authenticator code is sent too (ADR-047). */
+export async function login(tenantCode: string, userName: string, password: string, otpCode?: string) {
+  const t = await http.raw<TokenResponse>('/auth/login', { method: 'POST', body: { tenantCode, userName, password, otpCode: otpCode || undefined }, anonymous: true });
   useAuthStore.getState().setToken(t.accessToken, t.mustChangePassword);
   if (!t.mustChangePassword) await loadMe();
   return t;

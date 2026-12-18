@@ -830,3 +830,16 @@ quy trình phê duyệt (xem, tạo định nghĩa nhiều bước theo vai trò
   Nhà cung cấp **không** xác nhận đơn, gửi hóa đơn, đề nghị thanh toán trên cổng (BQ-157).
 - Web: khung `/vendor` riêng (danh sách đơn, chi tiết đơn); nút "Mở tài khoản cổng" trên màn hình nhà cung cấp.
 **Hệ quả.** Không đổi bảng; thêm `ISupplierDirectory` (Contracts mua sắm) để Host kiểm tra; đảo ngược được.
+
+## ADR-047 – Xác thực hai bước bằng ứng dụng xác thực (TOTP) (Phase 3 sprint 40)
+**Bối cảnh.** 05 §1 yêu cầu MFA cho tài khoản nhạy cảm; chưa có nhà cung cấp SMS/e-mail OTP được duyệt, nên dùng TOTP (RFC 6238) chạy hoàn toàn trong hệ thống.
+**Quyết định.**
+- `core.AppUser` thêm `MfaSecretEnc` (mã bí mật **mã hóa AES-GCM** bằng khóa PII trong kho bí mật, mục đích `core.mfa.totp`), `MfaEnabled`, `MfaEnabledAt`,
+  `MfaLastStep` (chống dùng lại mã). CHECK: bật thì phải có mã bí mật.
+- Người dùng tự bật: nhập mật khẩu ⇒ nhận mã bí mật (hiện **một lần**, kèm liên kết `otpauth://`) ⇒ nhập mã 6 số đang hiện để xác nhận. Tắt cần mật khẩu + mã hiện tại.
+- Đăng nhập khi đã bật: đúng mật khẩu mà thiếu mã ⇒ `AUTH_MFA_REQUIRED` (không cấp token); mã sai / mã của bước đã dùng ⇒ `AUTH_MFA_FAILED` và **tính vào số lần sai
+  để khóa tài khoản** như mật khẩu sai. Chấp nhận lệch đồng hồ ±1 bước 30 giây. Ghi bước đã dùng trong cùng transaction tạo phiên (hai request cùng mã ⇒ một bị từ chối).
+- Mất điện thoại: quản trị viên có `core.user.manage` (step-up) đặt lại 2FA của **người khác** (không tự đặt lại – SoD); mọi phiên của người đó bị thu hồi. Có audit.
+- Áp dụng cho mọi loại tài khoản (nội bộ, khách hàng, đại lý, nhà cung cấp); trang "Bảo mật tài khoản" ở cả bốn khung web.
+- **Chưa bắt buộc** 2FA theo vai trò / cho quản trị viên – chính sách bắt buộc là quyết định của doanh nghiệp (BQ-158). Chưa có mã khôi phục dự phòng.
+**Hệ quả.** Thêm 4 cột (sinh lại baseline V002, chưa phát hành production); đảo ngược được (tắt 2FA / bỏ cột).

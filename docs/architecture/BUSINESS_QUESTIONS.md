@@ -143,6 +143,7 @@
 | BQ-155 | Cổng khách hàng: khách được tự đăng ký hay chỉ CĐT mở tài khoản; cho khách xem / tải hợp đồng, hóa đơn, thông báo nộp tiền, sửa thông tin liên hệ, thanh toán trực tuyến, xác nhận đóng yêu cầu trên cổng không? Đồng sở hữu / người được ủy quyền có cùng quyền xem? | CĐT mở tài khoản; mọi bên hiện hành của giao dịch đều xem được; lát 1 chỉ xem + gửi/nhắn yêu cầu (ADR-043) | CSKH + Pháp chế | Trung bình |
 | BQ-156 | Cổng đại lý: đại lý có được tự giữ chỗ / đăng ký khách (bảo vệ khách theo thời hạn) / xem bảng giá / xem hoa hồng dự kiến trên cổng không; nhiều nhân viên của một đại lý có tài khoản riêng và phân quyền trong đại lý? | Lát 1 chỉ xem hợp đồng đã duyệt, giỏ hàng, giao dịch kênh đại lý; giữ chỗ do nhân viên CĐT (ADR-044) | Kinh doanh + Pháp chế | Trung bình |
 | BQ-157 | Cổng nhà cung cấp: nhà cung cấp có được xác nhận đơn / ngày giao, tải hóa đơn điện tử, xem công nợ & lịch thanh toán, nhiều nhân viên một nhà cung cấp? Một nhà cung cấp làm việc với nhiều pháp nhân thì một hay nhiều tài khoản? | Lát 1 chỉ xem đơn đã phát hành + nhận hàng; mỗi tài khoản một nhà cung cấp/pháp nhân (ADR-046) | Mua sắm + Kế toán | Trung bình |
+| BQ-158 | Xác thực hai bước có **bắt buộc** cho quản trị viên / kế toán / người duyệt / mọi người dùng không; có cần mã khôi phục dự phòng, ghi nhớ thiết bị; quên mật khẩu tự phục vụ qua e-mail hay SMS (nhà cung cấp nào)? | 2FA TOTP tự nguyện, quản trị viên đặt lại; chưa có quên mật khẩu tự phục vụ (ADR-047) | Bảo mật + CNTT | Cao |
 
 ## E. Kế toán & thuế (cần Kế toán trưởng ký xác nhận)
 

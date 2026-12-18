@@ -46,6 +46,7 @@ Tài liệu: `docs/architecture/` (Phase 1 – phân tích), `docs/design/` (Pha
 | 3 | Sprint 37 (ADR-044): **cổng đại lý riêng** – CĐT mở tài khoản cho đối tác đang hoạt động; đại lý xem hợp đồng phân phối đã duyệt, giỏ hàng được phân kèm trạng thái bán, giao dịch qua đại lý; khung web /agency | Xong |
 | 3 | Sprint 38 (ADR-045): **màn hình quản trị hệ thống (M20)** – pháp nhân, người dùng (tạo/khóa/gán vai trò theo phạm vi), vai trò & quyền, quy tắc nghiệp vụ (lập–duyệt có căn cứ), quy trình phê duyệt | Xong |
 | 3 | Sprint 39 (ADR-046): **cổng nhà cung cấp** – tài khoản VENDOR gắn nhà cung cấp, xem đơn mua đã phát hành, số lượng đã nhận, phiếu nhận hàng; khung web `/vendor` | Xong |
+| 3 | Sprint 40 (ADR-047): **xác thực hai bước (TOTP)** – tự bật/tắt bằng ứng dụng xác thực, mã bí mật mã hóa, chống dùng lại mã, sai mã tính vào khóa tài khoản, quản trị viên đặt lại khi mất máy; trang Bảo mật ở mọi cổng | Xong |
 
 ## Cấu trúc mã
 ```
@@ -144,7 +145,8 @@ Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự gi
 `RULE_NOT_CONFIGURED`, không có giá trị mặc định) · không dữ liệu giả thay nghiệp vụ · thay đổi production rủi ro cao phải được duyệt trước.
 
 ## Hạn chế đã biết (sẽ làm ở các sprint sau)
-- Chưa có MFA/passkey, quên mật khẩu. Cổng khách hàng / đại lý / nhà cung cấp lát 1 chỉ xem (+ gửi yêu cầu hỗ trợ); tự giữ chỗ, đăng ký khách, thanh toán trực tuyến, tải hợp đồng
+- 2FA (TOTP) đã có nhưng chưa bắt buộc theo vai trò (BQ-158), chưa có mã khôi phục, passkey; **chưa có quên mật khẩu tự phục vụ** (cần kênh e-mail/SMS được duyệt) –
+  hiện quản trị viên đặt lại. Cổng khách hàng / đại lý / nhà cung cấp lát 1 chỉ xem (+ gửi yêu cầu hỗ trợ); tự giữ chỗ, đăng ký khách, thanh toán trực tuyến, tải hợp đồng
   chờ BQ-155/156; nhà cung cấp xác nhận đơn / gửi hóa đơn chờ BQ-157.
 - Quyền và pháp nhân được đọc từ CSDL **mỗi request** (thu hồi có hiệu lực ngay) – chưa có cache Redis (05 §3.6).
 - Scope Resolver (lọc dữ liệu theo dự án/phân khu/kênh/chủ sở hữu, 05 §3.3–3.5) làm cùng module nghiệp vụ đầu tiên (E1) vì cần neo thực thể;
@@ -161,5 +163,5 @@ Không hard-code bí mật · AI không ghi trực tiếp CSDL · không tự gi
 - Idempotency-Key, ETag/RowVersion, OpenTelemetry, giới hạn tần suất phân tán – chưa làm.
 - AI: router mô hình (R3), hỏi lại khi mơ hồ (R4), planner DAG / ủy quyền đa tác tử, semantic layer + grounding số liệu (09 §7), RAG trên tài liệu,
   công cụ SUGGEST/DRAFT (L2–L3) và đề xuất ghi qua ActionProposal (L4) – chưa làm; hiện mọi tác tử chỉ ĐỌC. Bộ đánh giá router / tác tử chưa có.
-- Nghiệp vụ còn chờ trả lời Business Questions (`docs/architecture/BUSINESS_QUESTIONS.md`, BQ-01…BQ-152) trước khi mở rộng các lát tiếp theo
-  (kế toán tự động từ phiếu thu / hóa đơn, phân bổ ngân sách theo mã chi phí, đền bù GPMB, khấu hao tài sản, cổng khách hàng / đại lý).
+- Nghiệp vụ còn chờ trả lời Business Questions (`docs/architecture/BUSINESS_QUESTIONS.md`, BQ-01…BQ-158) trước khi mở rộng các lát tiếp theo.
+  Đền bù GPMB chưa làm theo quyết định của doanh nghiệp.

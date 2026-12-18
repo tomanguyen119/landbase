@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { toScope, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useRoles, useUsers, type User } from '../api';
+import { toScope, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useRoles, useUsers, type User } from '../api';
 import { inputCls, th } from './shared';
 
 /** Users of the tenant (M20): create internal users, lock / unlock, assign roles with a scope. Critical roles go through approval. */
@@ -15,6 +15,7 @@ export function UsersPage() {
   const canAssign = useCan('core.roleassignment.manage');
   const create = useCreateUser();
   const lock = useLockUser();
+  const resetMfa = useResetMfa();
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<User | null>(null);
   const empty = { userName: '', email: '', fullName: '', initialPassword: '', le: [] as number[] };
@@ -25,19 +26,21 @@ export function UsersPage() {
       <Card>
         {users.isPending ? <Loading /> : users.isError ? <ErrorState error={users.error} onRetry={() => void users.refetch()} /> : (
           <table className="w-full text-sm">
-            <thead><tr className={th}><th>{t('auth.username')}</th><th>{t('admin.name')}</th><th>Email</th><th>{t('admin.type')}</th><th>{t('admin.status')}</th><th>{t('admin.lastLogin')}</th><th /></tr></thead>
+            <thead><tr className={th}><th>{t('auth.username')}</th><th>{t('admin.name')}</th><th>Email</th><th>{t('admin.type')}</th><th>{t('admin.status')}</th><th>{t('admin.lastLogin')}</th><th>{t('mfa.mfaCol')}</th><th /></tr></thead>
             <tbody>{users.data.map((u) => (
               <tr key={u.id} className="border-t border-line">
                 <td className="font-mono">{u.userName}{u.isTenantAdmin && <span className="ml-1 text-xs text-primary">admin</span>}</td><td>{u.fullName}</td><td>{u.email}</td>
-                <td>{u.userType}</td><td>{u.isLocked ? <span className="text-danger">{t('admin.locked')}</span> : u.status}</td><td>{formatDateTime(u.lastLoginAt)}</td>
+                <td>{u.userType}</td><td>{u.isLocked ? <span className="text-danger">{t('admin.locked')}</span> : u.status}</td><td>{formatDateTime(u.lastLoginAt)}</td><td>{u.mfaEnabled ? '✓' : '–'}</td>
                 <td className="flex gap-1 py-1">
                   {canAssign && u.userType === 'INTERNAL' && <Button onClick={() => setSel(u)}>{t('admin.roles')}</Button>}
                   {manage && <Button loading={lock.isPending} onClick={() => lock.mutate({ id: u.id, locked: !u.isLocked })}>{u.isLocked ? t('admin.unlock') : t('admin.lock')}</Button>}
+                  {manage && u.mfaEnabled && <Button loading={resetMfa.isPending} onClick={() => { if (window.confirm(t('mfa.resetConfirm'))) resetMfa.mutate(u.id); }}>{t('mfa.reset')}</Button>}
                 </td>
               </tr>))}</tbody>
           </table>
         )}
         {lock.isError && <ErrorState error={lock.error} />}
+        {resetMfa.isError && <ErrorState error={resetMfa.error} />}
       </Card>
       <Dialog open={open} title={t('admin.newUser')} onClose={() => setOpen(false)}>
         <form className="grid gap-2" onSubmit={(e) => {

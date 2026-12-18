@@ -15,6 +15,7 @@ export function VendorShell() {
         <span className="font-semibold tracking-wide">{t('vendorPortal.title')}</span>
         <nav aria-label={t('shell.menu')} className="flex gap-1">
           <NavLink to="/vendor" end className={link}>{t('vendorPortal.orders')}</NavLink>
+          <NavLink to="/vendor/security" className={link}>{t('auth.security')}</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2 text-sm">
           <button className="flex items-center gap-1 rounded px-2 py-1 hover:bg-white/10" onClick={async () => {

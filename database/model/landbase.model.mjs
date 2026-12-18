@@ -59,9 +59,11 @@ export const modules = [
         cols: ['UserName str100', 'Email str255', 'NormalizedEmail str255', 'PasswordHash str500?', 'FullName str150', 'Phone str30?',
                "UserType enum(INTERNAL,AGENCY,CUSTOMER,VENDOR,SYSTEM)='INTERNAL'", 'PartnerId id?', 'CustomerId id?',
                'IsTenantAdmin bit=0', 'IsLocked bit=0', 'FailedLoginCount int=0', 'LockoutEndAt dt?', 'LastLoginAt dt?',
-               'MustChangePassword bit=0', 'PasswordChangedAt dt?', 'SecurityStamp guid=newid()', "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
+               'MustChangePassword bit=0', 'PasswordChangedAt dt?', 'SecurityStamp guid=newid()', "Status enum(ACTIVE,INACTIVE)='ACTIVE'",
+               'MfaSecretEnc bin128?', 'MfaEnabled bit=0', 'MfaEnabledAt dt?', 'MfaLastStep id?'],
         uniques: [['TenantId', 'UserName'], ['TenantId', 'NormalizedEmail']],
-        checks: ["UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL", "UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL"] },
+        checks: ["UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL", "UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL",
+                 'MfaEnabled = 0 OR MfaSecretEnc IS NOT NULL'] },
 
       { name: 'UserSession', kind: 'ten', rls: false,
         rlsReason: 'Refresh token được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3)',

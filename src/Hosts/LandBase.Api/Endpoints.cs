@@ -24,7 +24,9 @@ internal static class AuthEndpoints
     public const string RefreshCookie = "lb_rt";
     private const string CookiePath = "/api/v1/auth";
 
-    public sealed record LoginBody(string TenantCode, string UserName, string Password);
+    public sealed record LoginBody(string TenantCode, string UserName, string Password, string? OtpCode = null);
+    public sealed record MfaCodeBody(string Code);
+    public sealed record MfaDisableBody(string Password, string Code);
     public sealed record TokenResponse(string AccessToken, DateTime ExpiresAt, bool MustChangePassword);
     public sealed record ChangePasswordBody(string CurrentPassword, string NewPassword);
     public sealed record StepUpBody(string Password);
@@ -37,7 +39,7 @@ internal static class AuthEndpoints
         auth.MapPost("/login", async (LoginBody body, HttpContext http, AuthService svc) =>
         {
             var t = await svc.LoginAsync(new LoginRequest(body.TenantCode ?? "", body.UserName ?? "", body.Password ?? "",
-                http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString()), http.RequestAborted);
+                http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString(), body.OtpCode), http.RequestAborted);
             SetRefreshCookie(http, t);
             return Envelope.Ok(http, new TokenResponse(t.AccessToken, t.AccessTokenExpiresAt, t.MustChangePassword));
         }).AllowAnonymous().RequireRateLimiting("auth");
@@ -65,6 +67,22 @@ internal static class AuthEndpoints
             var t = await svc.ChangePasswordAsync(Principal(me), body.CurrentPassword ?? "", body.NewPassword ?? "", http.RequestAborted);
             return Envelope.Ok(http, new TokenResponse(t.AccessToken, t.AccessTokenExpiresAt, false));
         });
+
+        // Two-step sign-in with an authenticator app (TOTP, ADR-047): setup needs the password, enabling needs a current code.
+        auth.MapGet("/mfa", async (HttpContext http, AuthService svc, ICurrentUser me) =>
+            Envelope.Ok(http, new { enabled = await svc.MfaEnabledAsync(Principal(me), http.RequestAborted) }));
+        auth.MapPost("/mfa/setup", async (StepUpBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+            Envelope.Ok(http, await svc.MfaSetupAsync(Principal(me), body.Password ?? "", http.RequestAborted))).RequireRateLimiting("auth");
+        auth.MapPost("/mfa/enable", async (MfaCodeBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+        {
+            await svc.MfaEnableAsync(Principal(me), body.Code ?? "", http.RequestAborted);
+            return Envelope.Ok(http, new { enabled = true });
+        }).RequireRateLimiting("auth");
+        auth.MapPost("/mfa/disable", async (MfaDisableBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+        {
+            await svc.MfaDisableAsync(Principal(me), body.Password ?? "", body.Code ?? "", http.RequestAborted);
+            return Envelope.Ok(http, new { enabled = false });
+        }).RequireRateLimiting("auth");
 
         app.MapPost("/api/v1/security/step-up", async (StepUpBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
             Envelope.Ok(http, new { until = await svc.StepUpAsync(Principal(me), body.Password ?? "", http.RequestAborted) }))
@@ -110,6 +128,11 @@ internal static class CoreEndpoints
         {
             await u.SetLockedAsync(id, body.Locked, http.RequestAborted);
             return Envelope.Ok(http, new { id, body.Locked });
+        });
+        core.MapPost("/users/{id:long}/mfa-reset", async (long id, HttpContext http, UserAdministration u) =>
+        {
+            await u.ResetMfaAsync(id, http.RequestAborted);
+            return Envelope.Ok(http, new { id, mfaEnabled = false });
         });
 
         core.MapGet("/permissions", (HttpContext http, AccessAdministration a) => Envelope.Ok(http, a.ListPermissions()));

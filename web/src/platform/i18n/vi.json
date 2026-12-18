@@ -24,7 +24,10 @@
     "mismatch": "Mật khẩu nhập lại không khớp.",
     "mustChange": "Bạn cần đổi mật khẩu trước khi tiếp tục.",
     "stepUpTitle": "Xác thực lại",
-    "stepUpHint": "Thao tác này cần xác nhận lại mật khẩu của bạn."
+    "stepUpHint": "Thao tác này cần xác nhận lại mật khẩu của bạn.",
+    "otpLabel": "Mã xác thực",
+    "otpHint": "Mã 6 số trong ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…)",
+    "security": "Bảo mật tài khoản"
   },
   "shell": {
     "legalEntity": "Pháp nhân",
@@ -2357,5 +2360,24 @@
     "remaining": "Còn lại",
     "receipts": "Phiếu nhận hàng",
     "noReceipts": "Chưa có phiếu nhận hàng."
+  },
+  "mfa": {
+    "title": "Xác thực hai bước",
+    "on": "Đang bật – mỗi lần đăng nhập cần mã từ ứng dụng xác thực.",
+    "off": "Đang tắt – chỉ cần mật khẩu để đăng nhập.",
+    "start": "Bật xác thực hai bước",
+    "startHint": "Nhập mật khẩu để tạo mã bí mật cho ứng dụng xác thực.",
+    "scan": "Thêm tài khoản vào ứng dụng xác thực bằng mã bí mật dưới đây (hoặc mở liên kết trên điện thoại), rồi nhập mã 6 số đang hiện để xác nhận.",
+    "secret": "Mã bí mật",
+    "openLink": "Mở trong ứng dụng xác thực",
+    "confirm": "Xác nhận và bật",
+    "disable": "Tắt xác thực hai bước",
+    "disableHint": "Cần mật khẩu và mã hiện tại.",
+    "enabled": "Đã bật xác thực hai bước.",
+    "disabled": "Đã tắt xác thực hai bước.",
+    "lost": "Mất điện thoại? Liên hệ quản trị viên để đặt lại.",
+    "reset": "Đặt lại 2FA",
+    "resetConfirm": "Đặt lại xác thực hai bước của người dùng này? Mọi phiên đăng nhập của họ sẽ kết thúc.",
+    "mfaCol": "2FA"
   }
 }

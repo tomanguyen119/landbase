@@ -194,6 +194,57 @@ public sealed class ApiTests(SqlFixture db)
     }
 
     [SkippableFact]
+    public async Task Two_step_sign_in_needs_a_fresh_code_and_can_be_reset_by_an_administrator()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var a = await t.SignInAsync(Api, "maker");
+        Assert.Equal("AUTH_INVALID_CREDENTIALS", (await a.Post("/api/v1/auth/mfa/setup", new { password = "wrong-password" })).ErrorCode);
+        var setup = await a.Post("/api/v1/auth/mfa/setup", new { password = TenantScenario.NewPassword });
+        Assert.Equal(HttpStatusCode.OK, setup.Status);
+        Assert.StartsWith("otpauth://totp/", setup.Data.GetProperty("otpAuthUri").GetString());
+        var secret = FromBase32(setup.Data.GetProperty("secret").GetString()!);
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().Login(t.Code, "maker", TenantScenario.NewPassword)).Status);   // not active until confirmed
+        Assert.Equal("VALIDATION_ERROR", (await a.Post("/api/v1/auth/mfa/enable", new { code = "000000" == Now(secret) ? "111111" : "000000" })).ErrorCode);
+        Assert.Equal(HttpStatusCode.OK, (await a.Post("/api/v1/auth/mfa/enable", new { code = Now(secret) })).Status);
+        Assert.True((await a.Get("/api/v1/auth/mfa")).Data.GetProperty("enabled").GetBoolean());
+
+        var u = Anonymous();
+        Assert.Equal("AUTH_MFA_REQUIRED", (await u.Login(t.Code, "maker", TenantScenario.NewPassword)).ErrorCode);
+        Assert.Equal("AUTH_INVALID_CREDENTIALS", (await u.Post("/api/v1/auth/login",
+            new { tenantCode = t.Code, userName = "maker", password = "wrong-password", otpCode = Now(secret) })).ErrorCode);
+        // the code used to enable is spent: the same step cannot sign in (replay); the next step can
+        Assert.Equal("AUTH_MFA_FAILED", (await u.Post("/api/v1/auth/login",
+            new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = Now(secret) })).ErrorCode);
+        var next = LandBase.Platform.Identity.Totp.Code(secret, LandBase.Platform.Identity.Totp.StepAt(DateTime.UtcNow) + 1);
+        Assert.Equal(HttpStatusCode.OK, (await u.Post("/api/v1/auth/login",
+            new { tenantCode = t.Code, userName = "maker", password = TenantScenario.NewPassword, otpCode = next })).Status);
+
+        // lost phone: an administrator resets it (ends the user's sessions); the user cannot reset their own
+        var adminId = (await t.Admin.Get("/api/v1/auth/me")).Data.GetProperty("userId").GetInt64();
+        Assert.Equal("SOD_VIOLATION", (await t.Admin.Post($"/api/v1/core/users/{adminId}/mfa-reset")).ErrorCode);
+        Assert.Equal(HttpStatusCode.OK, (await t.Admin.Post($"/api/v1/core/users/{t.MakerId}/mfa-reset")).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await a.Get("/api/v1/auth/me")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().Login(t.Code, "maker", TenantScenario.NewPassword)).Status);
+    }
+
+    private static string Now(byte[] secret) => LandBase.Platform.Identity.Totp.Code(secret, LandBase.Platform.Identity.Totp.StepAt(DateTime.UtcNow));
+
+    private static byte[] FromBase32(string s)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var bytes = new List<byte>();
+        int buffer = 0, bits = 0;
+        foreach (var c in s)
+        {
+            buffer = (buffer << 5) | alphabet.IndexOf(c);
+            bits += 5;
+            if (bits >= 8) { bytes.Add((byte)(buffer >> (bits - 8))); bits -= 8; }
+        }
+        return [.. bytes];
+    }
+
+    [SkippableFact]
     public async Task First_login_is_limited_to_changing_the_password()
     {
         Skip.IfNot(db.Available, Skip_);

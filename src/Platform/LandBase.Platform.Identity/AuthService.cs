@@ -6,7 +6,10 @@ using Microsoft.Extensions.Logging;
 
 namespace LandBase.Platform.Identity;
 
-public sealed record LoginRequest(string TenantCode, string UserName, string Password, string? IpAddress = null, string? UserAgent = null);
+public sealed record LoginRequest(string TenantCode, string UserName, string Password, string? IpAddress = null, string? UserAgent = null, string? OtpCode = null);
+
+/// <summary>A new authenticator secret, shown once: the user scans the URI (or types the secret) and confirms with a code.</summary>
+public sealed record MfaSetup(string Secret, string OtpAuthUri);
 
 public sealed record IssuedTokens(string AccessToken, DateTime AccessTokenExpiresAt, string? RefreshToken, DateTime RefreshTokenExpiresAt,
     long TenantId, long UserId, long SessionId, bool MustChangePassword);
@@ -21,19 +24,20 @@ public sealed record SessionPrincipal(long TenantId, long UserId, long SessionId
 /// only code that reads them, and every write that belongs to a tenant (audit) runs under that tenant's data context.
 /// </summary>
 public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, PasswordService passwords, TokenService tokens, IClock clock,
-    ILogger<AuthService> logger)
+    ILogger<AuthService> logger, IPiiProtector protector)
 {
     private const string InvalidCredentials = "Tên đăng nhập hoặc mật khẩu không đúng.";
 
     private sealed record UserRow(long Id, long TenantId, string UserName, string? PasswordHash, string UserType, bool IsTenantAdmin, bool IsLocked,
-        int FailedLoginCount, DateTime? LockoutEndAt, bool MustChangePassword, Guid SecurityStamp, string Status, bool IsDeleted, long? CustomerId, long? PartnerId);
+        int FailedLoginCount, DateTime? LockoutEndAt, bool MustChangePassword, Guid SecurityStamp, string Status, bool IsDeleted, long? CustomerId, long? PartnerId,
+        bool MfaEnabled, byte[]? MfaSecretEnc, long? MfaLastStep, string Email);
 
     private sealed record SessionRow(long Id, long UserId, byte[] RefreshTokenHash, byte[]? PreviousTokenHash, DateTime RefreshExpiresAt, string Status,
         Guid SecurityStamp, DateTime? StepUpUntil);
 
     private const string UserColumns = """
         u.Id, u.TenantId, u.UserName, u.PasswordHash, u.UserType, u.IsTenantAdmin, u.IsLocked, u.FailedLoginCount, u.LockoutEndAt,
-        u.MustChangePassword, u.SecurityStamp, u.Status, u.IsDeleted, u.CustomerId, u.PartnerId
+        u.MustChangePassword, u.SecurityStamp, u.Status, u.IsDeleted, u.CustomerId, u.PartnerId, u.MfaEnabled, u.MfaSecretEnc, u.MfaLastStep, u.Email
         """;
 
     public async Task<IssuedTokens> LoginAsync(LoginRequest req, CancellationToken ct = default)
@@ -65,6 +69,20 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         }
         if (user.IsLocked || user.Status != "ACTIVE") throw Locked();
 
+        long? mfaStep = null;
+        if (user.MfaEnabled)
+        {
+            // The password was right; without the second factor nothing is issued. A wrong code counts towards the lockout like a wrong password.
+            if (string.IsNullOrWhiteSpace(req.OtpCode))
+                throw new AuthenticationFailedException("AUTH_MFA_REQUIRED", "Nhập mã 6 số từ ứng dụng xác thực.");
+            mfaStep = Totp.Verify(MfaSecret(user), req.OtpCode, now, user.MfaLastStep);
+            if (mfaStep is null)
+            {
+                await RegisterFailureAsync(db, user, "MFA_FAILED", ct);
+                throw new AuthenticationFailedException("AUTH_MFA_FAILED", "Mã xác thực không đúng hoặc đã được dùng.");
+            }
+        }
+
         var refresh = TokenService.NewRefreshToken();
         var refreshExpires = now.AddDays(options.RefreshTokenDays);
         var sessionId = await db.InTransactionAsync(async () =>
@@ -74,6 +92,10 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
                        PasswordHash = COALESCE(@NewHash, PasswordHash)
                 WHERE Id = @Id;
                 """, new { user.Id, now, NewHash = rehash ? passwords.Hash(req.Password) : null }, db.Transaction);
+            if (mfaStep is { } step && await db.Connection.ExecuteAsync(
+                    "UPDATE core.AppUser SET MfaLastStep = @step WHERE Id = @Id AND (MfaLastStep IS NULL OR MfaLastStep < @step);",
+                    new { user.Id, step }, db.Transaction) == 0)
+                throw new AuthenticationFailedException("AUTH_MFA_FAILED", "Mã xác thực không đúng hoặc đã được dùng."); // used concurrently
             var id = await db.Connection.ExecuteScalarAsync<long>("""
                 INSERT core.UserSession (TenantId, UserId, RefreshTokenHash, RefreshExpiresAt, Status, SecurityStamp, IpAddress, UserAgent, CreatedBy)
                 OUTPUT inserted.Id
@@ -217,6 +239,90 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         }, ct: ct);
         var (access, accessExpires) = tokens.CreateAccessToken(p.TenantId, p.UserId, p.SessionId, stamp, now);
         return new IssuedTokens(access, accessExpires, null, expires, p.TenantId, p.UserId, p.SessionId, false);
+    }
+
+    private const string MfaPurpose = "core.mfa.totp";
+    private byte[] MfaSecret(UserRow u) => Convert.FromBase64String(protector.Decrypt(u.MfaSecretEnc!, MfaPurpose));
+
+    /// <summary>Whether the signed-in user has two-step sign-in turned on.</summary>
+    public async Task<bool> MfaEnabledAsync(SessionPrincipal p, CancellationToken ct = default)
+    {
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        return await db.Connection.ExecuteScalarAsync<bool>("SELECT MfaEnabled FROM core.AppUser WHERE Id = @UserId", new { p.UserId });
+    }
+
+    /// <summary>
+    /// Starts turning on two-step sign-in: checks the password, stores a new secret (encrypted, not yet active) and returns it once. Until it
+    /// is confirmed with a code, sign-in is unchanged. Refused while already on (turn it off first).
+    /// </summary>
+    public async Task<MfaSetup> MfaSetupAsync(SessionPrincipal p, string password, CancellationToken ct = default)
+    {
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        var u = await db.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { p.UserId });
+        await CheckPasswordAsync(db, u, password, "MFA_SETUP_FAILED", ct);
+        if (u.MfaEnabled) throw new ConflictException("Xác thực hai bước đang bật; tắt trước khi đăng ký thiết bị mới.", "MFA_ALREADY_ENABLED");
+        var secret = Totp.NewSecret();
+        await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("UPDATE core.AppUser SET MfaSecretEnc = @enc, MfaLastStep = NULL WHERE Id = @UserId AND MfaEnabled = 0",
+                new { enc = protector.Encrypt(Convert.ToBase64String(secret), MfaPurpose), p.UserId }, db.Transaction);
+            await Audit(db, "MFA_SETUP_STARTED", p.UserId, null);
+        }, ct: ct);
+        return new MfaSetup(Totp.Base32(secret), Totp.Uri("LandBase", u.UserName, secret));
+    }
+
+    /// <summary>Confirms the authenticator with a current code; from then on every sign-in needs a code.</summary>
+    public async Task MfaEnableAsync(SessionPrincipal p, string code, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        var u = await db.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { p.UserId });
+        if (u.MfaEnabled) throw new ConflictException("Xác thực hai bước đã bật.", "MFA_ALREADY_ENABLED");
+        if (u.MfaSecretEnc is null) throw new ConflictException("Chưa tạo mã bí mật – bắt đầu đăng ký lại.", "MFA_NOT_SET_UP");
+        var step = Totp.Verify(MfaSecret(u), code, now, u.MfaLastStep);
+        if (step is null)
+        {
+            await RegisterFailureAsync(db, u, "MFA_FAILED", ct);
+            throw ValidationException.For("code", "Mã xác thực không đúng.");
+        }
+        await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.AppUser SET MfaEnabled = 1, MfaEnabledAt = @now, MfaLastStep = @step, UpdatedAt = @now, UpdatedBy = @UserId
+                WHERE Id = @UserId AND MfaEnabled = 0;
+                """, new { now, step, p.UserId }, db.Transaction);
+            await Audit(db, "MFA_ENABLED", p.UserId, null);
+        }, ct: ct);
+    }
+
+    /// <summary>Turns two-step sign-in off: needs the password and a current code. (A lost device is reset by a user administrator.)</summary>
+    public async Task MfaDisableAsync(SessionPrincipal p, string password, string code, CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        await using var db = sessions.Open(new DataContext { TenantId = p.TenantId, UserId = p.UserId, CorrelationId = "auth" });
+        var u = await db.Connection.QueryFirstAsync<UserRow>($"SELECT {UserColumns} FROM core.AppUser u WHERE u.Id = @UserId", new { p.UserId });
+        await CheckPasswordAsync(db, u, password, "MFA_DISABLE_FAILED", ct);
+        if (!u.MfaEnabled) throw new ConflictException("Xác thực hai bước chưa bật.", "MFA_NOT_ENABLED");
+        if (Totp.Verify(MfaSecret(u), code, now, u.MfaLastStep) is null)
+        {
+            await RegisterFailureAsync(db, u, "MFA_FAILED", ct);
+            throw ValidationException.For("code", "Mã xác thực không đúng.");
+        }
+        await db.InTransactionAsync(async () =>
+        {
+            await db.Connection.ExecuteAsync("""
+                UPDATE core.AppUser SET MfaEnabled = 0, MfaSecretEnc = NULL, MfaEnabledAt = NULL, MfaLastStep = NULL, UpdatedAt = @now, UpdatedBy = @UserId
+                WHERE Id = @UserId;
+                """, new { now, p.UserId }, db.Transaction);
+            await Audit(db, "MFA_DISABLED", p.UserId, null);
+        }, ct: ct);
+    }
+
+    private async Task CheckPasswordAsync(DbSession db, UserRow u, string password, string failureAction, CancellationToken ct)
+    {
+        if (passwords.Verify(u.PasswordHash, password).Ok) return;
+        await RegisterFailureAsync(db, u, failureAction, ct);
+        throw new AccessDeniedException("AUTH_INVALID_CREDENTIALS", "Mật khẩu không đúng.");
     }
 
     private static bool UsableUser(UserRow u, DateTime now) =>

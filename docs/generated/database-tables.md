@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 563 CHECK · 122 bảng có RLS
+**Tổng quan:** 129 bảng · 707 khóa ngoại · 486 unique/index · 564 CHECK · 122 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -44,6 +44,10 @@ Người dùng (nội bộ, đại lý, khách hàng, nhà cung cấp, danh tín
 | PasswordChangedAt | datetime2(3) | ✓ |  |  |
 | SecurityStamp | uniqueidentifier |  | newid() |  |
 | Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| MfaSecretEnc | varbinary(128) | ✓ |  |  |
+| MfaEnabled | bit |  | 0 |  |
+| MfaEnabledAt | datetime2(3) | ✓ |  |  |
+| MfaLastStep | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -53,7 +57,7 @@ Người dùng (nội bộ, đại lý, khách hàng, nhà cung cấp, danh tín
 
 **Unique:** (TenantId, UserName); (TenantId, NormalizedEmail)
 
-**Check:** `UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL`; `UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL`
+**Check:** `UserType NOT IN ('AGENCY','VENDOR') OR PartnerId IS NOT NULL`; `UserType <> 'CUSTOMER' OR CustomerId IS NOT NULL`; `MfaEnabled = 0 OR MfaSecretEnc IS NOT NULL`
 
 ### `core.UserSession` <sub>ten</sub>
 Phiên đăng nhập: refresh token xoay vòng (lưu băm), phát hiện dùng lại, step-up, thu hồi. RLS: miễn trừ – Refresh token được tra cứu trước khi biết tenant; chỉ Platform.Identity truy vấn (05 §4.3).

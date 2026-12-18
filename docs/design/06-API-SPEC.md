@@ -278,7 +278,7 @@ gọi ngược API nhà cung cấp để xác minh (không tin thân callback). 
 
 | Tiền tố | Mã | HTTP | Ý nghĩa |
 |---|---|---|---|
-| AUTH | `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_LOCKED`, `AUTH_MFA_FAILED`, `AUTH_REFRESH_REUSED` | 401/423/401/401 | Port ConBase (đổi tên có tiền tố; giữ bảng ánh xạ mã cũ trong SharedKernel) |
+| AUTH | `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_LOCKED`, `AUTH_MFA_REQUIRED`, `AUTH_MFA_FAILED`, `AUTH_REFRESH_REUSED` | 401/423/401/401 | Port ConBase (đổi tên có tiền tố; giữ bảng ánh xạ mã cũ trong SharedKernel) |
 | CORE | `CORE_LEGAL_ENTITY_CODE_DUPLICATE`, `CORE_TAX_CODE_DUPLICATE` | 409 | Trùng mã/MST pháp nhân |
 | CORE | `CORE_OWNERSHIP_OVERLAP` | 422 | Chồng hiệu lực tỷ lệ sở hữu |
 | CORE | `CORE_SIGNING_AUTHORITY_INVALID` | 422 | Không có ủy quyền ký hiệu lực cho phạm vi/số tiền |

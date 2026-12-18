@@ -61,4 +61,28 @@ public sealed class IdentityTests
         Assert.Equal(32, TokenService.HashRefreshToken(a).Length);
         Assert.Equal(TokenService.HashRefreshToken(a), TokenService.HashRefreshToken(a));
     }
+
+    [Theory]
+    [InlineData(59L, "287082")]
+    [InlineData(1111111109L, "081804")]
+    [InlineData(2000000000L, "279037")]
+    public void Totp_matches_the_rfc_6238_vectors(long unixSeconds, string expected)
+    {
+        var secret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
+        Assert.Equal(expected, Totp.Code(secret, unixSeconds / 30));
+    }
+
+    [Fact]
+    public void Totp_accepts_one_step_of_drift_and_never_a_used_step()
+    {
+        var secret = Totp.NewSecret();
+        var now = new DateTime(2026, 12, 18, 5, 0, 10, DateTimeKind.Utc);
+        var step = Totp.StepAt(now);
+        Assert.Equal(step, Totp.Verify(secret, Totp.Code(secret, step), now, null));
+        Assert.Equal(step - 1, Totp.Verify(secret, Totp.Code(secret, step - 1), now, null));
+        Assert.Null(Totp.Verify(secret, Totp.Code(secret, step - 2), now, null));
+        Assert.Null(Totp.Verify(secret, Totp.Code(secret, step), now, step));
+        Assert.Null(Totp.Verify(secret, "12a456", now, null));
+        Assert.Equal("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", Totp.Base32(System.Text.Encoding.ASCII.GetBytes("12345678901234567890")));
+    }
 }

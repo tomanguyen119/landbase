@@ -12,7 +12,7 @@ public sealed record CreateUserRequest(string UserName, string Email, string Ful
 public sealed record CreatePortalUserRequest(string? UserType, long? CustomerId, long? PartnerId, string UserName, string Email, string FullName,
     string? Phone, string InitialPassword, IReadOnlyList<long> LegalEntityIds);
 public sealed record UserDto(long Id, string UserName, string Email, string FullName, string UserType, bool IsTenantAdmin, bool IsLocked, string Status,
-    bool MustChangePassword, DateTime? LastLoginAt);
+    bool MustChangePassword, DateTime? LastLoginAt, bool MfaEnabled = false);
 
 /// <summary>
 /// Internal users of the tenant (06 §3.2). core.AppUser is outside row-level security (identity table), so every statement here filters
@@ -25,7 +25,7 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
     {
         permissions.Ensure(PlatformPermissions.UserView);
         return (await QueryAsync<UserDto>("""
-            SELECT Id, UserName, Email, FullName, UserType, IsTenantAdmin, IsLocked, Status, MustChangePassword, LastLoginAt
+            SELECT Id, UserName, Email, FullName, UserType, IsTenantAdmin, IsLocked, Status, MustChangePassword, LastLoginAt, MfaEnabled
             FROM core.AppUser WHERE TenantId = @TenantId AND IsDeleted = 0 AND UserType <> 'SYSTEM' ORDER BY UserName;
             """, new { me.TenantId })).ToList();
     }
@@ -102,6 +102,28 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
                 """, new { TargetUserId = userId, locked, me.UserId, me.TenantId });
             if (n == 0) throw new NotFoundException("Người dùng", userId);
             await audit.WriteAsync(locked ? "LOCK" : "UNLOCK", "core.AppUser", userId, null, null, null, ct);
+        }, ct: ct);
+    }
+
+    /// <summary>
+    /// Clears another user's two-step sign-in (lost or replaced phone): the user signs in with the password only and should register a new
+    /// authenticator. Rotates the security stamp so every current session of that user ends. Never on oneself (SoD).
+    /// </summary>
+    public async Task ResetMfaAsync(long userId, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.UserManage);
+        if (userId == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Không được tự đặt lại xác thực hai bước của chính mình.");
+        await Db.InTransactionAsync(async () =>
+        {
+            var n = await ExecAsync("""
+                UPDATE core.AppUser SET MfaEnabled = 0, MfaSecretEnc = NULL, MfaEnabledAt = NULL, MfaLastStep = NULL, SecurityStamp = NEWID(),
+                       UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @TargetUserId AND TenantId = @TenantId AND IsDeleted = 0 AND UserType <> 'SYSTEM';
+                UPDATE core.UserSession SET Status = 'REVOKED', RevokedAt = SYSUTCDATETIME(), RevokeReason = 'MFA_RESET'
+                WHERE UserId = @TargetUserId AND TenantId = @TenantId AND Status = 'ACTIVE';
+                """, new { TargetUserId = userId, me.UserId, me.TenantId });
+            if (n == 0) throw new NotFoundException("Người dùng", userId);
+            await audit.WriteAsync("MFA_RESET", "core.AppUser", userId, null, null, null, ct);
         }, ct: ct);
     }
 }

@@ -1,0 +1,69 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, Card, ErrorState, Field, Loading, PageHeader } from '../design-system';
+import { http } from '../platform/http/client';
+
+type MfaSetup = { secret: string; otpAuthUri: string };
+
+/** Groups a base32 secret in blocks of four so it can be typed into an authenticator app. */
+export const groupSecret = (s: string) => s.replace(/(.{4})/g, '$1 ').trim();
+
+/** My account security (ADR-047): turn two-step sign-in with an authenticator app (TOTP) on or off. */
+export function SecurityPage() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ['auth', 'mfa'], queryFn: ({ signal }) => http.get<{ enabled: boolean }>('/auth/mfa', undefined, signal) });
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [setup, setSetup] = useState<MfaSetup | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['auth', 'mfa'] });
+  const start = useMutation({ mutationFn: () => http.post<MfaSetup>('/auth/mfa/setup', { password }),
+    onSuccess: (s) => { setSetup(s); setPassword(''); setDone(null); } });
+  const enable = useMutation({ mutationFn: () => http.post('/auth/mfa/enable', { code }),
+    onSuccess: () => { setSetup(null); setCode(''); setDone(t('mfa.enabled')); void refresh(); } });
+  const disable = useMutation({ mutationFn: () => http.post('/auth/mfa/disable', { password, code }),
+    onSuccess: () => { setPassword(''); setCode(''); setDone(t('mfa.disabled')); void refresh(); } });
+  const digits = (v: string) => setCode(v.replace(/\D/g, '').slice(0, 6));
+
+  if (status.isPending) return <Loading />;
+  if (status.isError) return <ErrorState error={status.error} onRetry={() => void status.refetch()} />;
+  const on = status.data.enabled;
+  return (
+    <>
+      <PageHeader title={t('auth.security')} />
+      <Card title={t('mfa.title')}>
+        <p className="text-sm">{on ? t('mfa.on') : t('mfa.off')}</p>
+        {done && <p role="status" className="mt-2 rounded bg-success-soft p-2 text-sm">{done}</p>}
+        {!on && !setup && (
+          <form className="mt-3 grid max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
+            <p className="text-sm text-ink-muted">{t('mfa.startHint')}</p>
+            <Field label={t('auth.passwordLabel')} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            {start.isError && <ErrorState error={start.error} />}
+            <Button variant="primary" type="submit" loading={start.isPending}>{t('mfa.start')}</Button>
+          </form>
+        )}
+        {!on && setup && (
+          <form className="mt-3 grid max-w-md gap-2" onSubmit={(e) => { e.preventDefault(); enable.mutate(); }}>
+            <p className="text-sm">{t('mfa.scan')}</p>
+            <div className="text-sm"><span className="text-ink-muted">{t('mfa.secret')}: </span><code className="font-mono">{groupSecret(setup.secret)}</code></div>
+            <a className="text-sm text-primary hover:underline" href={setup.otpAuthUri}>{t('mfa.openLink')}</a>
+            <Field label={t('auth.otpLabel')} inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => digits(e.target.value)} />
+            {enable.isError && <ErrorState error={enable.error} />}
+            <Button variant="primary" type="submit" loading={enable.isPending}>{t('mfa.confirm')}</Button>
+          </form>
+        )}
+        {on && (
+          <form className="mt-3 grid max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); disable.mutate(); }}>
+            <p className="text-sm text-ink-muted">{t('mfa.disableHint')} {t('mfa.lost')}</p>
+            <Field label={t('auth.passwordLabel')} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Field label={t('auth.otpLabel')} inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => digits(e.target.value)} />
+            {disable.isError && <ErrorState error={disable.error} />}
+            <Button type="submit" loading={disable.isPending}>{t('mfa.disable')}</Button>
+          </form>
+        )}
+      </Card>
+    </>
+  );
+}
