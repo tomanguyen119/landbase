@@ -5,3 +5,10 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Data tables: cells across the app are written as bare <th>/<td>; give them breathing room so headings never run together.
+   Utility classes on a cell (py-1, text-right, …) still win because utilities come after the base layer. */
+@layer base {
+  th, td { padding: 0.375rem 0.5rem; vertical-align: top; }
+  th { font-weight: 500; white-space: nowrap; }
+}

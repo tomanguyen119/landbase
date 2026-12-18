@@ -111,3 +111,19 @@ public sealed class PriceCalculatorTests
         Assert.Throws<BusinessRuleException>(() => PriceCalculator.ParseRounding("""{"decimals":0,"mode":"SOMETIMES"}"""));
     }
 }
+
+public sealed class SalesGateRequirementsSchemaTests
+{
+    [Theory]
+    [InlineData("""{"HOLD":[]}""")]
+    [InlineData("""{"DEPOSIT":[{"code":"A","name":"Giấy A"}]}""")]
+    [InlineData("""{}""")]
+    public void A_rule_without_any_HOLD_document_is_refused_when_saved(string value) =>
+        Assert.Equal("RULE_SCHEMA_INVALID", Assert.Throws<LandBase.SharedKernel.BusinessRuleException>(
+            () => LandBase.Platform.Rules.RuleValueSchema.EnsureValid(LandBase.Modules.Legal.SalesGateRules.RequirementsSchemaJson, value)).Code);
+
+    [Fact]
+    public void A_rule_with_HOLD_documents_is_accepted() =>
+        LandBase.Platform.Rules.RuleValueSchema.EnsureValid(LandBase.Modules.Legal.SalesGateRules.RequirementsSchemaJson,
+            """{"HOLD":[{"code":"INVEST","name":"Chủ trương đầu tư"}],"DEPOSIT":[]}""");
+}

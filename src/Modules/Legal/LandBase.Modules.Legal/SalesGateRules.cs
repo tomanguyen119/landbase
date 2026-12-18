@@ -29,6 +29,9 @@ public static class SalesGateRules
         return -1;
     }
 
+    /// <summary>JSON schema of SAL_GATE_REQUIREMENTS: HOLD must list at least one document, or no gate could ever be opened.</summary>
+    public const string RequirementsSchemaJson = """{"type":"object","additionalProperties":false,"required":["HOLD"],"properties":{"HOLD":{"$ref":"#/$defs/list","minItems":1},"DEPOSIT":{"$ref":"#/$defs/list"},"CONTRACT":{"$ref":"#/$defs/list"}},"$defs":{"list":{"type":"array","items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","minLength":1,"maxLength":50},"name":{"type":"string","minLength":1,"maxLength":300}}}}}}""";
+
     /// <summary>Parses the value of SAL_GATE_REQUIREMENTS. Codes are unique per level; unknown levels are refused.</summary>
     public static IReadOnlyList<GateRequirement> ParseRequirements(string valueJson)
     {

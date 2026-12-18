@@ -35,8 +35,8 @@ public static class LegalModule
         registry.AddRuleDefinition(new BusinessRuleDefinition(
             RuleCode: LegalCodes.SalesGateRequirementsRule, Category: "LEGAL", Name: "Danh mục hồ sơ điều kiện mở bán theo cấp cổng",
             Description: "Danh mục giấy tờ phải có (đã xác minh, còn hiệu lực, xác nhận bởi người thứ hai) trước khi mở cổng bán hàng của phân khu: " +
-                         "HOLD (giữ chỗ), DEPOSIT (đặt cọc), CONTRACT (ký hợp đồng). Các cấp cộng dồn. Do pháp chế đề xuất và phê duyệt (02 §4).",
-            ValueSchemaJson: """{"type":"object","additionalProperties":false,"properties":{"HOLD":{"$ref":"#/$defs/list"},"DEPOSIT":{"$ref":"#/$defs/list"},"CONTRACT":{"$ref":"#/$defs/list"}},"$defs":{"list":{"type":"array","items":{"type":"object","required":["code","name"],"properties":{"code":{"type":"string","minLength":1,"maxLength":50},"name":{"type":"string","minLength":1,"maxLength":300}}}}}}""",
+                         "HOLD (giữ chỗ, bắt buộc ít nhất một hồ sơ), DEPOSIT (đặt cọc), CONTRACT (ký hợp đồng). Các cấp cộng dồn. Do pháp chế đề xuất và phê duyệt (02 §4).",
+            ValueSchemaJson: SalesGateRules.RequirementsSchemaJson,
             AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code));
     }
 
