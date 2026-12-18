@@ -863,3 +863,12 @@ hiển thị khóa đã có trong kho bí mật hay chưa – không bao giờ n
 mức dữ liệu tối đa, một mô hình dự phòng khi lỗi tạm thời/quá tải), ngân sách tháng + chi phí sử dụng theo tính năng/mô hình, chính sách dữ liệu (lập nháp, gửi duyệt –
 **duyệt trong Hộp duyệt bởi người khác**). Quyền do máy chủ kiểm tra (`ai.admin.manage` trọng yếu có step-up, `ai.datapolicy.manage`, `ai.usage.view`).
 **Hệ quả.** Chỉ thêm frontend; đảo ngược được.
+
+## ADR-050 – Màn hình nghi trùng CRM và mẫu checklist bàn giao (Phase 3 sprint 43)
+**Bối cảnh.** API cặp nghi trùng (ADR-016) và mẫu checklist kiểm tra có phiên bản (ADR-023) chưa có màn hình.
+**Quyết định.** Chỉ thêm frontend gọi API sẵn có:
+- "Nghi trùng" (`crm.duplicate.resolve`): lọc theo loại/trạng thái, mở hai bản ghi; với lead: đánh dấu lead **mới hơn** là trùng của lead cũ (máy chủ chỉ cho khi lead còn NEW);
+  "không trùng" để đóng cặp. **Không gộp khách hàng** trên web (ảnh hưởng hợp đồng/giấy tờ – chờ BQ).
+- "Mẫu checklist kiểm tra" (`hdo.config.manage`): danh sách theo trạng thái, xem hạng mục, lập/sửa nháp (khu vực, mã, tên, tiêu chí, kiểu kết quả, ngưỡng số, ảnh, loại lỗi
+  mặc định, bắt buộc), kích hoạt (thay bản đang dùng cùng mã), ngừng dùng.
+**Hệ quả.** Không đổi API/bảng; đảo ngược được.

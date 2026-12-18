@@ -153,3 +153,22 @@ export type DefectAction = 'assign' | 'start' | 'fix' | 'verify' | 'close' | 'ho
 export const useDefectAction = () =>
   useHdoMutation((v: { id: number; action: DefectAction; body: { rowVersion: string; note?: string; responsibleUserId?: number; pass?: boolean;
     photoDocumentIds?: number[] } }) => http.post<Defect>(`/hdo/defects/${v.id}/${v.action}`, v.body));
+
+/** Versioned inspection checklists (ADR-023): a draft is edited freely, activating it retires the previous active version of the same code. */
+export type ChecklistItem = { id?: number; seqNo: number; areaCode: string; itemCode: string; itemName: string; criteria: string | null; resultType: string;
+  unit: string | null; minValue: number | null; maxValue: number | null; photoRequired: string; defaultCategoryCode: string | null; isMandatory: boolean };
+export type ChecklistTemplate = { id: number; templateCode: string; versionNo: number; templateName: string; purpose: string; projectId: number | null; status: string;
+  activatedAt: string | null; createdAt: string; rowVersion: string; items: ChecklistItem[] };
+export const useChecklistTemplates = (status: string) => useQuery({ queryKey: ['hdo', 'templates', status],
+  queryFn: ({ signal }) => http.get<ChecklistTemplate[]>('/hdo/checklist-templates', { status: status || undefined }, signal) });
+export const useChecklistTemplate = (id: number | null) => useQuery({ queryKey: ['hdo', 'template', id], enabled: !!id,
+  queryFn: ({ signal }) => http.get<ChecklistTemplate>(`/hdo/checklist-templates/${id}`, undefined, signal) });
+type TemplateInput = { templateCode: string; templateName: string; purpose: string; projectId: number | null; items: ChecklistItem[]; rowVersion?: string };
+export const useSaveChecklistTemplate = () => useHdoMutation((v: { id: number | null; body: TemplateInput }) =>
+  v.id ? http.put<ChecklistTemplate>(`/hdo/checklist-templates/${v.id}`, v.body) : http.post<ChecklistTemplate>('/hdo/checklist-templates', v.body));
+export const useChecklistTemplateAction = () => useHdoMutation((v: { id: number; action: 'activate' | 'retire'; rowVersion: string }) =>
+  http.post<ChecklistTemplate>(`/hdo/checklist-templates/${v.id}/${v.action}`, { rowVersion: v.rowVersion }));
+
+/** A new blank checklist line numbered after the existing ones. */
+export const blankChecklistItem = (items: ChecklistItem[]): ChecklistItem => ({ seqNo: items.reduce((m, x) => Math.max(m, x.seqNo), 0) + 1, areaCode: '', itemCode: '',
+  itemName: '', criteria: null, resultType: 'PASS_FAIL', unit: null, minValue: null, maxValue: null, photoRequired: 'ON_FAIL', defaultCategoryCode: null, isMandatory: true });

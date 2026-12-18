@@ -1,4 +1,4 @@
-import { Bot, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Bot, ClipboardList, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -40,6 +40,7 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/leads', label: 'nav.leads', icon: UserPlus, perms: ['crm.lead.view'], keywords: 'khach tiem nang lead' },
       { to: '/app/customers', label: 'nav.customers', icon: Users, perms: ['crm.customer.view'], keywords: 'khach hang crm' },
+      { to: '/app/crm-duplicates', label: 'nav.crmDuplicates', icon: Copy, perms: ['crm.duplicate.resolve'], keywords: 'trung khach hang lead' },
       { to: '/app/tickets', label: 'nav.tickets', icon: Headset, perms: ['cs.ticket.view'], keywords: 'cham soc khach hang cskh yeu cau khieu nai ticket' },
     ],
   },
@@ -99,6 +100,7 @@ export const navigation: NavGroup[] = [
     label: 'nav.handoverGroup',
     items: [
       { to: '/app/handover-plans', label: 'nav.handoverPlans', icon: KeyRound, perms: ['hdo.plan.view'], keywords: 'ban giao nha can ho bien ban' },
+      { to: '/app/checklist-templates', label: 'nav.checklistTemplates', icon: ClipboardList, perms: ['hdo.config.manage'], keywords: 'mau checklist kiem tra ban giao' },
     ],
   },
   {

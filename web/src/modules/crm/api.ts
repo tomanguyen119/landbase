@@ -134,3 +134,18 @@ export const useConvertLead = (id: number) =>
 export const useCreateActivity = () =>
   useCrmMutation((v: { leadId?: number; customerId?: number; activityType: string; subject: string; content?: string | null; done?: boolean }) =>
     http.post<Activity>('/crm/activities', v));
+
+/** Suspected duplicate pairs found when leads / customers are created (ADR-016); resolved by a person with crm.duplicate.resolve. */
+export type DuplicateCandidate = { id: number; entityType: 'LEAD' | 'CUSTOMER'; leftId: number; rightId: number; matchKeys: string; score: number; status: string;
+  createdAt: string };
+export const useDuplicates = (entityType: string, status: string) => {
+  const le = useLegalEntityStore((s) => s.current);
+  return useQuery({ queryKey: ['crm', 'duplicates', le, entityType, status],
+    queryFn: ({ signal }) => http.get<DuplicateCandidate[]>('/crm/duplicates', { entityType: entityType || undefined, status }, signal) });
+};
+export const useDismissDuplicate = () => useCrmMutation((id: number) => http.post<DuplicateCandidate>(`/crm/duplicates/${id}/dismiss`, {}));
+/** Marks lead `duplicateId` (must still be NEW) as a duplicate of `originalId`; reads its current row version first. */
+export const useMarkLeadDuplicate = () => useCrmMutation(async (v: { duplicateId: number; originalId: number }) => {
+  const lead = await http.get<Lead>(`/crm/leads/${v.duplicateId}`);
+  return http.post<Lead>(`/crm/leads/${v.duplicateId}/mark-duplicate`, { duplicateOfLeadId: v.originalId, rowVersion: lead.rowVersion });
+});

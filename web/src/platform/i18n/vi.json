@@ -91,7 +91,9 @@
     "adminRules": "Quy tắc nghiệp vụ",
     "adminWorkflows": "Quy trình phê duyệt",
     "delegations": "Ủy quyền duyệt",
-    "adminAi": "Trí tuệ nhân tạo (AI)"
+    "adminAi": "Trí tuệ nhân tạo (AI)",
+    "crmDuplicates": "Nghi trùng",
+    "checklistTemplates": "Mẫu checklist kiểm tra"
   },
   "project": {
     "list": "Dự án",
@@ -2498,5 +2500,66 @@
       "SUPERSEDED": "Đã thay thế",
       "RETIRED": "Ngừng"
     }
+  },
+  "crmDup": {
+    "title": "Khách hàng / lead nghi trùng",
+    "type": "Loại",
+    "allTypes": "Tất cả",
+    "LEAD": "Lead",
+    "CUSTOMER": "Khách hàng",
+    "status": {
+      "OPEN": "Chưa xử lý",
+      "MERGED": "Đã gộp",
+      "DISMISSED": "Không trùng"
+    },
+    "none": "Không có cặp nghi trùng.",
+    "first": "Bản ghi 1",
+    "second": "Bản ghi 2",
+    "matchKeys": "Trùng theo",
+    "score": "Điểm",
+    "found": "Phát hiện lúc",
+    "markNewer": "Đánh dấu lead mới hơn là trùng",
+    "dismiss": "Không trùng"
+  },
+  "hdoTpl": {
+    "title": "Mẫu checklist kiểm tra bàn giao",
+    "new": "Mẫu mới",
+    "allStatuses": "Mọi trạng thái",
+    "status": {
+      "DRAFT": "Nháp",
+      "ACTIVE": "Đang dùng",
+      "RETIRED": "Ngừng dùng"
+    },
+    "none": "Chưa có mẫu checklist.",
+    "code": "Mã mẫu",
+    "version": "Phiên bản",
+    "name": "Tên mẫu",
+    "purpose": "Mục đích",
+    "purposeValue": {
+      "SITE_INSPECTION": "Kiểm tra cùng khách",
+      "PRE_HANDOVER_INTERNAL": "Kiểm tra nội bộ trước bàn giao"
+    },
+    "activatedAt": "Kích hoạt lúc",
+    "view": "Xem",
+    "activate": "Kích hoạt",
+    "retire": "Ngừng dùng",
+    "edit": "Sửa nháp",
+    "area": "Khu vực",
+    "itemCode": "Mã hạng mục",
+    "itemName": "Hạng mục",
+    "criteria": "Tiêu chí",
+    "resultType": "Kiểu kết quả",
+    "unit": "ĐVT",
+    "photo": "Ảnh",
+    "photoRule": {
+      "NEVER": "Không cần",
+      "ON_FAIL": "Khi không đạt",
+      "ALWAYS": "Luôn chụp"
+    },
+    "category": "Loại lỗi mặc định",
+    "mandatory": "Bắt buộc",
+    "addItem": "Thêm hạng mục",
+    "saveDraft": "Lưu nháp",
+    "cancel": "Hủy"
   }
 }
