@@ -245,6 +245,11 @@
 | BQ-206 | Miễn giảm lãi phạt theo hạn mức số tiền (VD > 50 triệu cần giám đốc)? (ADR-095) | Tạm: bốn mắt, không phân cấp theo số tiền | Kế toán trưởng, Giám đốc | 
 | BQ-207 | Tài khoản hạch toán lãi chậm trả và phạt vi phạm thu được (gợi ý 515/711, ghi nhận khi thu tiền) (ADR-095) | Chưa – chờ Kế toán trưởng | Kế toán trưởng | 
 | BQ-208 | Hạch toán hoa hồng khi đổi căn khác dự án; thời điểm khấu trừ TNCN; xử lý khi có cảnh báo chia nhỏ khoản chi (ADR-095) | Tạm: chuyển 242 trong cùng dự án; khác dự án ghi thủ công; TNCN tại ngày chi | Kế toán trưởng | 
+| BQ-209 | Mức trần cọc 5% và 50% trước bàn giao cho bên bán có vốn nước ngoài: căn cứ, chỉ áp dụng cho bán hình thành trong tương lai? Chuyển sang Luật KDBĐS sửa đổi từ 01/7/2027 (ADR-094) | Tạm: tham số COL_PAYMENT_CAPS có ngày hiệu lực | Pháp chế | 
+| BQ-210 | Ký phụ lục lùi ngày quá hạn mức (30 ngày) có cần đường duyệt cấp quản lý không (ADR-094) | Tạm: từ chối | Giám đốc kinh doanh | 
+| BQ-211 | Nếu bật phụ thu trên giá niêm yết: ghi vào giá hay lãi trả chậm (ảnh hưởng hạch toán) (ADR-094) | Tạm: tắt; trường ghi chú tự do | Kế toán trưởng | 
+| BQ-212 | Mã tenant vận hành cho bản SaaS (Deployment:OperatorTenantCode) (ADR-094) | Chưa – cấu hình khi triển khai | CTO | 
+| BQ-213 | Khung giờ yên lặng cứng 18–22h / 6–9h và giới hạn gửi; tách nhiệm vụ người tạo tài khoản cổng có áp cho đối tác đại lý không (ADR-096) | Tạm: theo khuyến nghị, chỉ áp nhà cung cấp | Pháp chế, DPO | 
 
 
 ## Quyết định đã nhận (18/12/2026)
