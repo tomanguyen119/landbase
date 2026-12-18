@@ -326,7 +326,10 @@
     "AUTOMATION_NOT_AVAILABLE": "Máy chủ chưa cài phân hệ xử lý tự động hoá này.",
     "ROLE_CRITICAL_ADD_WITH_HOLDERS": "Vai trò đang được gán: không thêm quyền trọng yếu (sẽ bỏ qua bước duyệt hai người). Hãy tạo vai trò mới và gán lại.",
     "ROLE_SYSTEM_READONLY": "Không sửa vai trò hệ thống.",
-    "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt."
+    "WF_REASSIGN_TO_SELF": "Quản trị viên không tự nhận nhiệm vụ duyệt.",
+    "DOC_SHARE_CONFIDENTIAL": "Tài liệu mật (LEGAL_CONFIDENTIAL) không được chia sẻ ra ngoài.",
+    "DOC_SHARE_NOT_SCANNED": "Phiên bản này chưa được quét virus sạch nên không chia sẻ ra ngoài được.",
+    "DOC_SHARE_ALREADY_REVOKED": "Link đã bị thu hồi trước đó."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2844,5 +2847,43 @@
     "runNow": "Chạy ngay",
     "runConfirm": "Gửi tin ngay cho các khách đến hạn hôm nay? Mỗi khách vẫn chỉ nhận một lần.",
     "runResult": "Đã gửi {{sent}}, lỗi {{failed}}, bỏ qua {{skipped}}"
+  },
+  "docShare": {
+    "open": "Chia sẻ ra ngoài",
+    "title": "Chia sẻ ra ngoài",
+    "hint": "Tạo link tải có thời hạn (tối đa {{days}} ngày) cho một phiên bản. Ai có link đều tải được, không cần đăng nhập – chỉ gửi cho đúng người nhận. Mọi lượt truy cập đều được ghi nhật ký.",
+    "confidential": "Tài liệu mật không được chia sẻ ra ngoài",
+    "version": "Phiên bản",
+    "expiry": "Hết hạn",
+    "maxDownloads": "Số lượt tải tối đa",
+    "unlimited": "Không giới hạn",
+    "note": "Ghi chú (người nhận, mục đích)",
+    "create": "Tạo link",
+    "createdOnce": "Link chỉ hiển thị một lần – hãy sao chép ngay. Hệ thống không lưu link gốc nên không xem lại được.",
+    "link": "Link chia sẻ",
+    "copy": "Sao chép link",
+    "copied": "Đã sao chép",
+    "another": "Tạo link khác",
+    "expiresAt": "Hết hạn lúc {{at}}",
+    "links": "Các link đã tạo",
+    "none": "Chưa có link chia sẻ nào.",
+    "state": "Trạng thái",
+    "downloads": "Lượt tải",
+    "revoke": "Thu hồi",
+    "revokeConfirm": "Thu hồi link này? Người nhận sẽ không tải được nữa.",
+    "dur": {
+      "1": "1 giờ",
+      "24": "1 ngày",
+      "72": "3 ngày",
+      "168": "7 ngày",
+      "336": "14 ngày",
+      "720": "30 ngày"
+    },
+    "st": {
+      "ACTIVE": "Đang hiệu lực",
+      "EXPIRED": "Hết hạn",
+      "REVOKED": "Đã thu hồi",
+      "LIMIT_REACHED": "Hết lượt tải"
+    }
   }
 }

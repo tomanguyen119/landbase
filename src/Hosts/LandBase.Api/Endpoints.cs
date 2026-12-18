@@ -408,7 +408,34 @@ internal static class DocumentEndpoints
             http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
             return Results.File(f.Content, f.ContentType, f.FileName, enableRangeProcessing: false);
         }).AllowAnonymous();
+
+        // External share links (ADR-070): doc.document.share (sensitive, step-up); the token is in the creation response only.
+        d.MapGet("/documents/{id:long}/share-links", async (long id, HttpContext http, DocumentService svc) =>
+            Envelope.Ok(http, await svc.ListShareLinksAsync(id)));
+        d.MapPost("/documents/{id:long}/share-links", async (long id, ShareLinkBody b, HttpContext http, DocumentService svc) =>
+        {
+            var link = await svc.CreateShareLinkAsync(id, new ShareLinkRequest(b.VersionNo, b.ExpiresInHours, b.MaxDownloads, b.Note), http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store"; // the token is shown once: never cached, never replayed by the idempotency store
+            return Envelope.Created(http, $"/api/v1/doc/documents/{id}/share-links", link);
+        });
+        d.MapPost("/share-links/{linkId:long}/revoke", async (long linkId, HttpContext http, DocumentService svc) =>
+            Envelope.Ok(http, await svc.RevokeShareLinkAsync(linkId, http.RequestAborted)));
+
+        // Anonymous download through a share link: 404 for anything not servable (never says why), rate-limited per IP, nothing cached.
+        app.MapGet(DocumentService.PublicSharePath + "{token}", async (string token, HttpContext http, PublicDocumentShares shares) =>
+        {
+            var f = await shares.OpenAsync(token, http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString(),
+                http.TraceIdentifier, http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+            http.Response.Headers["Referrer-Policy"] = "no-referrer";
+            http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            return Results.File(f.Content, f.ContentType, f.FileName, enableRangeProcessing: false);
+        }).AllowAnonymous().RequireRateLimiting("public-share");
     }
+
+    public sealed record ShareLinkBody(int? VersionNo, int? ExpiresInHours, int? MaxDownloads, string? Note);
 
     private static string? NullIfEmpty(Microsoft.Extensions.Primitives.StringValues v) => string.IsNullOrWhiteSpace(v) ? null : v.ToString().Trim();
 

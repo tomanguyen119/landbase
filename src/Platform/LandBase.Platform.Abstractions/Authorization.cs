@@ -118,6 +118,8 @@ public static class PlatformPermissions
     public const string DocumentView = "doc.document.view";
     public const string DocumentUpload = "doc.document.upload";
     public const string DocumentConfidentialView = "doc.document.confidential.view";
+    /// <summary>External share links for one document version (ADR-070).</summary>
+    public const string DocumentShare = "doc.document.share";
     /// <summary>Owned by the CRM module (05 §6.3); files classified PII need it. Until CRM registers it, nobody can read or store PII files.</summary>
     public const string CustomerPiiView = "crm.customer.pii.view";
     public const string AiAssistantUse = "ai.assistant.use";
@@ -158,6 +160,8 @@ public static class PlatformPermissions
         new(DocumentView, "PL", "Xem tài liệu và lấy link tải có hạn (tài liệu thường)"),
         new(DocumentUpload, "PL", "Tải lên tài liệu / phiên bản mới"),
         new(DocumentConfidentialView, "PL", "Xem/tải tài liệu LEGAL_CONFIDENTIAL", PermissionRisk.Sensitive),
+        new(DocumentShare, "PL", "Tạo / thu hồi link chia sẻ tài liệu ra ngoài có hạn (không áp dụng tài liệu mật)", PermissionRisk.Sensitive,
+            RequiresStepUp: true, HumanOnly: true),
         new(AiAssistantUse, "PL", "Dùng trợ lý AI (chỉ đọc và gợi ý, theo đúng quyền của người dùng)"),
         new(AiAdminManage, "PL", "Bật/tắt AI, cấu hình nhà cung cấp, mô hình, hồ sơ, ngân sách", PermissionRisk.Critical, RequiresStepUp: true),
         new(AiDataPolicyManage, "PL", "Lập chính sách dữ liệu gửi tới nhà cung cấp AI (bản nháp, trình duyệt)", PermissionRisk.Sensitive),

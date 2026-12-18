@@ -42,3 +42,34 @@ export function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** External share links (ADR-070): one version, time-limited, optional download limit; the token is in the creation answer only. */
+export type ShareLink = { id: number; documentId: number; versionNo: number; expiresAt: string; maxDownloads: number | null; downloadCount: number;
+  note: string | null; status: string; state: 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'LIMIT_REACHED'; createdAt: string; revokedAt: string | null };
+export type CreatedShareLink = { id: number; versionNo: number; token: string; url: string; expiresAt: string; maxDownloads: number | null };
+export const SHARE_DURATIONS_HOURS = [1, 24, 72, 168, 336, 720] as const;
+
+export const useShareLinks = (documentId: number | null) => useQuery({ queryKey: ['doc', 'share', documentId], enabled: !!documentId,
+  queryFn: ({ signal }) => http.get<{ items: ShareLink[]; maxDays: number }>(`/doc/documents/${documentId}/share-links`, undefined, signal) });
+export const useCreateShareLink = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { documentId: number; versionNo?: number; expiresInHours: number; maxDownloads?: number; note?: string }) =>
+      http.post<CreatedShareLink>(`/doc/documents/${v.documentId}/share-links`,
+        { versionNo: v.versionNo, expiresInHours: v.expiresInHours, maxDownloads: v.maxDownloads, note: v.note }),
+    onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ['doc', 'share', v.documentId] }),
+  });
+};
+export const useRevokeShareLink = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; documentId: number }) => http.post<ShareLink>(`/doc/share-links/${v.id}/revoke`),
+    onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ['doc', 'share', v.documentId] }),
+  });
+};
+
+/** Durations offered for a link, never above the server's maximum. */
+export const shareDurations = (maxDays: number) => SHARE_DURATIONS_HOURS.filter((h) => h <= maxDays * 24);
+
+/** Absolute link for the recipient (the API answers with a path on this origin). */
+export const absoluteShareUrl = (url: string, origin: string) => new URL(url, origin).toString();

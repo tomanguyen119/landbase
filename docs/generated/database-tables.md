@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 134 bảng · 719 khóa ngoại · 497 unique/index · 575 CHECK · 126 bảng có RLS
+**Tổng quan:** 136 bảng · 727 khóa ngoại · 503 unique/index · 580 CHECK · 127 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -722,6 +722,49 @@ Phiên bản tệp (chỉ ghi thêm); nội dung nằm ở kho tệp theo Storag
 **Unique:** (DocumentId, VersionNo)
 
 **Check:** `FileSize > 0`; `VersionNo > 0`
+
+### `doc.ShareLink` <sub>ten</sub>
+Link chia sẻ tài liệu ra ngoài có hạn cho một phiên bản: chỉ lưu SHA-256 của token, giới hạn lượt tải, thu hồi được (ADR-070). RLS: miễn trừ – Link chia sẻ ra ngoài được tra cứu bằng băm token trước khi biết tenant (người nhận không đăng nhập); chỉ Platform.Documents truy vấn, luôn lọc TenantId (ADR-070).
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| VersionNo | int |  |  |  |
+| TokenHash | varbinary(32) |  |  |  |
+| ExpiresAt | datetime2(3) |  |  |  |
+| MaxDownloads | int | ✓ |  |  |
+| DownloadCount | int |  | 0 |  |
+| Note | nvarchar(500) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · REVOKED |
+| RevokedAt | datetime2(3) | ✓ |  |  |
+| RevokedBy | bigint | ✓ |  | → `core.AppUser` |
+| LastAccessAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TokenHash)
+
+**Check:** `VersionNo > 0`; `DownloadCount >= 0`; `MaxDownloads IS NULL OR MaxDownloads > 0`
+
+### `doc.ShareLinkAccess` <sub>log</sub>
+Nhật ký truy cập link chia sẻ ra ngoài (IP, thời điểm, kết quả) – chỉ ghi thêm. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ShareLinkId | bigint |  |  | → `doc.ShareLink` |
+| Result | nvarchar(30) |  |  | SERVED · EXPIRED · REVOKED · LIMIT_REACHED · UNAVAILABLE |
+| IpAddress | nvarchar(64) | ✓ |  |  |
+| UserAgent | nvarchar(300) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ## `ai` – Nền tảng AI (lát cắt 1 – chỉ đọc & gợi ý): nhà cung cấp, mô hình, hồ sơ, chính sách dữ liệu, ngân sách, hội thoại, nhật ký (đợt F)
 

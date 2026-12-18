@@ -40,7 +40,7 @@ public sealed record DownloadFile(Stream Content, string FileName, string Conten
 ///    (fail closed), clean ⇒ CLEAN. Without one, versions are stored as NOT_SCANNED and say so (never reported as clean);
 ///  • downloads only through a signed link valid a few minutes; issuing the link and the download are both audited.
 /// </summary>
-public sealed class DocumentService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IFileStorage storage, DownloadTokens tokens,
+public sealed partial class DocumentService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IFileStorage storage, DownloadTokens tokens,
     DocumentOptions options, IAuditLog audit, IClock clock, IMalwareScanner? scanner = null) : RepositoryBase(db)
 {
     public const string EntityName = "doc.Document";
@@ -302,11 +302,13 @@ public static class DocumentServiceCollectionExtensions
         options.Validate();
         services.AddSingleton(options);
         services.AddSingleton<DownloadTokens>();
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
+        if (options.IsS3) services.AddSingleton<IFileStorage, S3FileStorage>();
+        else services.AddSingleton<IFileStorage, LocalFileStorage>();
         if (!string.IsNullOrWhiteSpace(options.ClamAvHost)) services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddScoped<DocumentService>();
         services.AddScoped<IDocumentDirectory, DocumentDirectory>();
         services.AddSingleton<DocumentDownloads>();
+        services.AddSingleton<PublicDocumentShares>();
         return services;
     }
 }
