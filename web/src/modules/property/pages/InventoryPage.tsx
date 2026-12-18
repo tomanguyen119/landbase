@@ -8,7 +8,41 @@ import { DIMENSIONS, dimensionIcon, useStatusCatalog } from '../../../domain-ui/
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { formatArea, formatNumber } from '../../../platform/format';
-import { useInventoryGrid, useProjectOptions, useProperty, useSubdivisionOptions } from '../api';
+import { pivotSummary, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, useSubdivisionOptions } from '../api';
+
+function SummaryTable({ projectId, dimension }: { projectId: number; dimension: string }) {
+  const { t } = useTranslation();
+  const q = useInventorySummary(projectId, dimension);
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const p = pivotSummary(q.data);
+  if (p.rows.length === 0) return <EmptyState>{t('property.emptyGrid')}</EmptyState>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead><tr className="border-b border-line text-left text-ink-muted">
+          <th className="py-1 pr-2">{t('property.subdivision')}</th><th className="py-1 pr-2">{t('property.type')}</th>
+          {p.statuses.map((s) => <th key={s} className="py-1 pr-2"><StatusBadge dimension={dimension} code={s} compact /></th>)}
+          <th className="py-1 text-right">{t('property.summaryTotal')}</th>
+        </tr></thead>
+        <tbody>
+          {p.rows.map((r) => (
+            <tr key={r.key} className="border-b border-line">
+              <td className="py-1 pr-2">{r.subdivisionCode}</td><td className="py-1 pr-2">{r.propertyTypeCode}</td>
+              {p.statuses.map((s) => <td key={s} className="py-1 pr-2 tabular-nums">{r.counts[s] ? formatNumber(r.counts[s]) : '—'}</td>)}
+              <td className="py-1 text-right font-medium tabular-nums">{formatNumber(r.total)}</td>
+            </tr>
+          ))}
+          <tr className="font-medium">
+            <td className="py-1 pr-2" colSpan={2}>{t('property.summaryTotal')}</td>
+            {p.statuses.map((s) => <td key={s} className="py-1 pr-2 tabular-nums">{formatNumber(p.totals[s] ?? 0)}</td>)}
+            <td className="py-1 text-right tabular-nums">{formatNumber(p.total)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 
@@ -58,6 +92,7 @@ export function InventoryPage() {
   const [subdivisionId, setSubdivisionId] = useState<number | null>(null);
   const [lens, setLens] = useState<string>('SALES');
   const [selected, setSelected] = useState<number | null>(null);
+  const [view, setView] = useState<'grid' | 'summary'>('grid');
   const projects = useProjectOptions();
   const subdivisions = useSubdivisionOptions(projectId);
   const grid = useInventoryGrid(projectId, subdivisionId, lens);
@@ -105,6 +140,13 @@ export function InventoryPage() {
       ) : (
         <>
           <div role="tablist" aria-label={t('property.colorBy')} className="mb-3 flex flex-wrap items-center gap-1">
+            <span className="mr-2 inline-flex rounded-md border border-line">
+              {(['grid', 'summary'] as const).map((v) => (
+                <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={cx('px-2 py-1 text-sm', view === v ? 'bg-primary-soft font-medium text-primary-dark' : 'text-ink-muted')}>
+                  {t(`property.view.${v}`)}
+                </button>
+              ))}
+            </span>
             <span className="mr-1 text-sm text-ink-muted">{t('property.colorBy')}:</span>
             {DIMENSIONS.map((d) => {
               const Icon = dimensionIcon[d];
@@ -123,6 +165,7 @@ export function InventoryPage() {
             })}
           </div>
 
+          {view === 'summary' ? <SummaryTable projectId={projectId} dimension={lens} /> : (<>
           {grid.data && (
             <div aria-label={t('property.legend')} className="mb-3 flex flex-wrap gap-1.5">
               {dimStatuses
@@ -153,6 +196,7 @@ export function InventoryPage() {
             </div>
             {selected !== null && <PropertyPanel id={selected} onClose={() => setSelected(null)} />}
           </div>
+          </>)}
         </>
       )}
     </>

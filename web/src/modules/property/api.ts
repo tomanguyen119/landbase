@@ -56,6 +56,37 @@ export function useInventoryGrid(projectId: number | null, subdivisionId: number
   });
 }
 
+export type SummaryRow = { subdivisionId: number; subdivisionCode: string; propertyTypeId: number; propertyTypeCode: string; status: string; count: number };
+export type SummaryPivot = { statuses: string[]; rows: { key: string; subdivisionCode: string; propertyTypeCode: string; counts: Record<string, number>; total: number }[]; totals: Record<string, number>; total: number };
+
+/** Pivots the inventory summary (subdivision × type, one column per status present), keeping the server's order. */
+export function pivotSummary(rows: SummaryRow[]): SummaryPivot {
+  const statuses = [...new Set(rows.map((r) => r.status))].sort();
+  const byKey = new Map<string, SummaryPivot['rows'][number]>();
+  const totals: Record<string, number> = {};
+  let total = 0;
+  for (const r of rows) {
+    const key = `${r.subdivisionId}:${r.propertyTypeId}`;
+    let row = byKey.get(key);
+    if (!row) byKey.set(key, (row = { key, subdivisionCode: r.subdivisionCode, propertyTypeCode: r.propertyTypeCode, counts: {}, total: 0 }));
+    row.counts[r.status] = (row.counts[r.status] ?? 0) + r.count;
+    row.total += r.count;
+    totals[r.status] = (totals[r.status] ?? 0) + r.count;
+    total += r.count;
+  }
+  return { statuses, rows: [...byKey.values()], totals, total };
+}
+
+export function useInventorySummary(projectId: number | null, dimension: string) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prop', 'summary', le, projectId, dimension],
+    queryFn: ({ signal }) => http.get<SummaryRow[]>('/prop/inventory/summary', { projectId, dimension }, signal),
+    enabled: projectId !== null,
+    staleTime: 30_000,
+  });
+}
+
 export function useProperties(params: Record<string, string | number | undefined>) {
   const le = useLe();
   return useQuery({

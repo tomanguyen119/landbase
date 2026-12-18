@@ -191,7 +191,10 @@
     "landArea": "DT đất",
     "direction": "Hướng",
     "bedrooms": "Phòng ngủ",
-    "view": "View",
+    "view": {
+      "grid": "Sơ đồ",
+      "summary": "Tổng hợp"
+    },
     "statuses": "Trạng thái",
     "history": "Lịch sử trạng thái",
     "noHistory": "Chưa có thay đổi trạng thái.",
@@ -240,7 +243,8 @@
     "manualStatus": "Cập nhật trạng thái",
     "newStatus": "Trạng thái mới",
     "preview": "Kiểm tra trước",
-    "previewOk": "Được phép chuyển. Bấm Xác nhận để ghi (cần xác thực lại)."
+    "previewOk": "Được phép chuyển. Bấm Xác nhận để ghi (cần xác thực lại).",
+    "summaryTotal": "Tổng"
   },
   "home": {
     "welcome": "Xin chào",
