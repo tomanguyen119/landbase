@@ -8,6 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { billions, caseActions, useCaseAction, useCases, useCreateCase, useParcels } from '../api';
 import { CaseComparisonCard } from './CaseComparisonCard';
 import { inputCls } from './ParcelsPage';
+import { DocumentPicker } from '../../../platform/pickers';
 
 const tone: Record<string, string> = { DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success',
   CANCELLED: 'bg-surface-2 text-ink-muted' };
@@ -75,7 +76,8 @@ export function CasesPage() {
           }}>
             <div className="grid gap-2 sm:grid-cols-4">
               {field('title', true)}{field('total', true)}{field('revenue', true)}{field('profit', true)}
-              {field('irr')}{field('payback')}{field('feasibilityDocumentId')}{field('assumptions')}
+              {field('irr')}{field('payback')}<DocumentPicker hideLabel label={t('pickers.label.feasibilityDocument')} placeholder={t('pickers.label.feasibilityDocument')} value={f.feasibilityDocumentId ? Number(f.feasibilityDocumentId) : null}
+              onChange={(v) => setF({ ...f, feasibilityDocumentId: v === null ? '' : String(v) })} />{field('assumptions')}
             </div>
             <fieldset className="mt-2 flex flex-wrap gap-3 text-sm">
               <legend className="text-ink-muted">{t('ivm.parcels')}</legend>

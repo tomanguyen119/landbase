@@ -5,6 +5,7 @@ import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeade
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { CustomerPicker } from '../../../platform/pickers';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useCloseLeadLost, useConvertLead, useCreateActivity, useLead, useLeadStatus, useReopenLead, type Lead } from '../api';
@@ -88,7 +89,8 @@ function ConvertDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
           <label className="flex items-center gap-1"><input type="radio" checked={mode === 'existing'} onChange={() => setMode('existing')} />{t('crm.lead.existingCustomer')}</label>
         </div>
         {mode === 'existing' ? (
-          <Field label={t('crm.lead.customerId')} value={f.customerId} onChange={(e) => setF({ ...f, customerId: e.target.value })} inputMode="numeric" required />
+          <CustomerPicker label={t('pickers.label.customer')} value={f.customerId ? Number(f.customerId) : null}
+            onChange={(v) => setF({ ...f, customerId: v === null ? '' : String(v) })} required />
         ) : (
           <>
             <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required />

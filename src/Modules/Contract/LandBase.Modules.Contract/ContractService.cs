@@ -18,8 +18,9 @@ public sealed record ContractRunChecksRequest(string? RowVersion, bool SubmitFor
 public sealed record ContractLegalReviewRequest(string? RowVersion, string? Decision, string? Note);
 public sealed record ContractRecordSignedRequest(string? RowVersion, DateOnly? SignedDate, long? SignedDocumentId);
 public sealed record ContractActionRequest(string? RowVersion, string? Reason);
+/// <param name="Search">ADR-105: part of the contract number – what the contract pickers search by.</param>
 public sealed record ContractListQuery(long? TransactionId = null, long? ProjectId = null, string? Status = null, int Page = 1, int PageSize = 50,
-    IReadOnlyList<CustomFieldFilter>? CustomFields = null);
+    IReadOnlyList<CustomFieldFilter>? CustomFields = null, string? Search = null);
 
 /// <param name="VersionKind">CONTENT, or PAYMENT_METHOD_AMENDMENT for the amendment of a signed contract (ADR-090).</param>
 public sealed record ContractVersionDto(int VersionNo, long DocumentId, int DocumentVersionNo, string ContentSha256, string? ChangeNote, long? CreatedBy,
@@ -352,7 +353,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         var p = new
         {
             q.TransactionId, q.ProjectId, status = Input.OptionalOneOf(q.Status, "status", ContractStatus.Statuses), all = scope.All,
-            projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), skip = (page - 1) * size, size,
+            projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), skip = (page - 1) * size, size, search = Like(q.Search),
             // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Contract, cf, ct) : null,
         };
@@ -360,6 +361,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             WHERE IsDeleted = 0 AND (@all = 1 OR ProjectId IN @projectIds) AND (@TransactionId IS NULL OR TransactionId = @TransactionId)
               AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("Id", "@cfIds")})
               AND (@ProjectId IS NULL OR ProjectId = @ProjectId) AND (@status IS NULL OR Status = @status)
+              AND (@search IS NULL OR ContractNo LIKE @search)
             """;
         var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) FROM ctr.Contract {where};", p);
         var rows = (await QueryAsync<Row>($"{Select} {where} ORDER BY Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;", p)).ToList();

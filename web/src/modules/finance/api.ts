@@ -151,9 +151,3 @@ export function requestActions(r: Pick<PaymentRequest, 'status' | 'createdBy'>, 
   if (r.status === 'APPROVED' && canExecute && me !== undefined && r.createdBy !== me) a.push('pay');
   return a;
 }
-
-export type SupplierOption = { id: number; supplierCode: string; supplierName: string; status: string; bankName?: string | null; bankAccountNoMasked?: string | null };
-export function useSupplierOptions(enabled = true) {
-  const le = useLe();
-  return useQuery({ queryKey: ['fin', 'suppliers', le], enabled, queryFn: ({ signal }) => http.get<SupplierOption[]>('/pur/suppliers', undefined, signal) });
-}

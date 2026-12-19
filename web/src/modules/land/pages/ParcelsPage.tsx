@@ -7,6 +7,7 @@ import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parcelActions, useCreateParcel, useParcelAction, useParcels } from '../api';
+import { DocumentPicker } from '../../../platform/pickers';
 
 export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 const tone: Record<string, string> = { UNVERIFIED: 'bg-warning-soft text-warning', VERIFIED: 'bg-success-soft text-success', DISPUTED: 'bg-danger-soft text-danger' };
@@ -88,7 +89,8 @@ export function ParcelsPage() {
               onChange={(v) => setF({ ...f, provinceCode: v.provinceCode, communeCode: v.communeCode })} />
             <p className="self-center text-xs text-ink-muted sm:col-span-2">{t('adminUnit.parcelHint')}</p>
             {field('mapSheetNo')}{field('parcelNo')}{field('areaM2', true)}{field('landUsePurpose', true)}
-            {field('useTerm')}{field('certificateNo')}{field('certificateDocumentId')}
+            {field('useTerm')}{field('certificateNo')}<DocumentPicker hideLabel label={t('pickers.label.certificateDocument')} placeholder={t('pickers.label.certificateDocument')} value={f.certificateDocumentId ? Number(f.certificateDocumentId) : null}
+              onChange={(v) => setF({ ...f, certificateDocumentId: v === null ? '' : String(v) })} />
             <Button variant="primary" type="submit" loading={create.isPending}>{t('land.save')}</Button>
           </form>
         </Card>

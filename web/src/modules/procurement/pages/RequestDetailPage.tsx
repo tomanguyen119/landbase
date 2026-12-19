@@ -83,7 +83,7 @@ export function RequestDetailPage() {
               <input className={inputCls} type="number" min={0} max={365} placeholder={t('pur.paymentTermDays')} aria-label={t('pur.paymentTermDays')}
                 title={t('pur.paymentTermHint')} value={o.termDays} onChange={(e) => setO({ ...o, termDays: e.target.value })} />
             </div>
-            <ItemsEditor rows={orderRows} onChange={setRows} t={t} />
+            <ItemsEditor rows={orderRows} onChange={setRows} t={t} projectId={r.projectId} />
             <p className="mt-1 text-xs text-ink-muted">{t('pur.vatHint')}</p>
             <div className="mt-2 flex items-center gap-2">
               <span className="text-sm">{t('pur.subTotal')}: <b className="tabular-nums">{formatVnd(itemsTotal(orderRows))}</b></span>

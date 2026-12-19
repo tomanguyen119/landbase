@@ -5,6 +5,7 @@ import { GENERATED_DOCUMENT_TYPES, type GeneratedDocumentType } from '../../../d
 import { type ContractTemplate, SALE_KINDS, previewTemplate, useDocumentFields, useUploadMergeTemplate } from '../api';
 import { RECORD_HINT_KEY, fieldRows, templateFileProblem } from '../docgenLogic';
 import { businessToday, inputCls, useWorkingLegalEntity } from './shared';
+import { ContractPicker, SalesTransactionPicker } from '../../../platform/pickers';
 
 /**
  * Upload of a .docx merge template (ADR-085). The server lists unknown fields, refuses sensitive custom fields, macro-enabled files and files
@@ -146,8 +147,17 @@ export function PreviewDialog({ template, onClose }: { template: ContractTemplat
           setBusy(false);
         }
       }}>
-        <Field label={t('docgen.preview.recordId')} inputMode="numeric" value={recordId} onChange={(e) => setRecordId(e.target.value.replace(/\D/g, ''))} required />
-        {template.documentType && <p className="text-xs text-ink-muted">{t(RECORD_HINT_KEY[template.documentType] ?? 'docgen.record.SALE_CONTRACT')}</p>}
+        {/* ADR-105: contracts and deals are searched by number; the other record kinds have no search list yet and keep the id box. */}
+        {(template.documentType ?? 'SALE_CONTRACT') === 'SALE_CONTRACT' ? (
+          <ContractPicker label={t('pickers.label.contract')} value={valid ? id : null} onChange={(v) => setRecordId(v === null ? '' : String(v))} required />
+        ) : template.documentType === 'DEPOSIT_AGREEMENT' ? (
+          <SalesTransactionPicker label={t('pickers.label.transaction')} value={valid ? id : null} onChange={(v) => setRecordId(v === null ? '' : String(v))} required />
+        ) : (
+          <>
+            <Field label={t('docgen.preview.recordId')} inputMode="numeric" value={recordId} onChange={(e) => setRecordId(e.target.value.replace(/\D/g, ''))} required />
+            <p className="text-xs text-ink-muted">{t(RECORD_HINT_KEY[template.documentType!] ?? 'docgen.record.SALE_CONTRACT')}</p>
+          </>
+        )}
         <p className="text-xs text-ink-muted">{t('docgen.preview.hint')}</p>
         {error !== null && <ErrorState error={error} />}
         <div className="flex justify-end gap-2">

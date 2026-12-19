@@ -62,7 +62,7 @@ export function RequestsPage() {
               <input className={inputCls} placeholder={t('pur.title')} aria-label={t('pur.title')} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required />
               <input type="date" className={inputCls} aria-label={t('pur.neededBy')} value={f.neededBy} onChange={(e) => setF({ ...f, neededBy: e.target.value })} />
             </div>
-            <ItemsEditor rows={rows} onChange={setRows} t={t} />
+            <ItemsEditor rows={rows} onChange={setRows} t={t} projectId={f.projectId ? Number(f.projectId) : null} />
             <div className="mt-2 flex items-center gap-2">
               <Button type="button" onClick={() => setRows([...rows, emptyItem()])}>{t('pur.addLine')}</Button>
               <span className="text-sm">{t('pur.estimate')}: <b className="tabular-nums">{formatVnd(itemsTotal(rows))}</b></span>

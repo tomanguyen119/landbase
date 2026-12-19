@@ -29,7 +29,7 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 ### Thêm thửa đất
 1. Mở **Sổ thửa đất**, bấm **Thêm thửa đất**.
 2. Nhập **Mã thửa**, **Tên khu đất**; chọn **Tỉnh / Thành phố** và **Xã / Phường / Đặc khu** theo danh mục hành chính 2 cấp (từ 01/07/2025).
-3. Nhập **Số tờ bản đồ**, **Số thửa**, **Diện tích (m²)**, **Mục đích SD (mã)**, **Thời hạn SD**, **Số GCN**, **Mã tài liệu GCN** (mã của tài liệu đã tải lên **Tài liệu**).
+3. Nhập **Số tờ bản đồ**, **Số thửa**, **Diện tích (m²)**, **Mục đích SD (mã)**, **Thời hạn SD**, **Số GCN**, **Tài liệu GCN** (gõ tên để tìm tài liệu đã tải lên **Tài liệu**).
 4. Bấm **Lưu**. Thửa mới ở trạng thái **Chưa xác minh**.
 
 ### Xác minh hoặc đánh dấu tranh chấp
@@ -41,7 +41,7 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 ### Lập và trình phương án đầu tư
 1. Mở **Phương án đầu tư**, bấm **Lập phương án**.
 2. Nhập **Tên phương án**, **Tổng mức đầu tư (tỷ)**, **Doanh thu (tỷ)**, **Lợi nhuận (tỷ)**, **IRR (%)**, **Hoàn vốn (tháng)**, **Giả định chính**,
-   **Mã tài liệu BCKT** (báo cáo khả thi đã tải lên); chọn **Thửa đất của phương án**. Bấm **Lưu nháp**.
+   **Tài liệu BCKT** (gõ tên để tìm báo cáo khả thi đã tải lên); chọn **Thửa đất của phương án**. Bấm **Lưu nháp**.
 3. Bấm **Trình duyệt**. Cần ít nhất một thửa và báo cáo khả thi.
 4. Người duyệt xử lý trong **Hộp duyệt**. Phương án nháp / chờ duyệt có thể **Hủy** (kèm lý do).
 

@@ -35,6 +35,12 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 
 ## Các thao tác chính
 
+### Chọn dự án, khách hàng, giao dịch, hợp đồng, người dùng… trong biểu mẫu
+1. Các ô chọn đối tượng là ô tìm kiếm: gõ mã, số hoặc tên (một phần cũng được), danh sách gợi ý hiện **mã – tên** sau khi ngừng gõ.
+2. Chọn bằng chuột, hoặc dùng phím **↑ / ↓** rồi **Enter**; **Esc** đóng danh sách; nút **×** bỏ chọn.
+3. Danh sách chỉ gồm đối tượng bạn được xem (theo quyền, dự án, pháp nhân). Nếu bạn không có quyền tra cứu danh sách đó, ô chuyển thành ô nhập mã số (ID) như trước.
+4. Ô **Mã chi phí** gợi ý mã đã khai trong ngân sách và vẫn cho dùng mã mới (**Dùng mã "…"**).
+
 ### Đăng nhập lần đầu và đổi mật khẩu
 1. Mở trang đăng nhập, nhập **Mã doanh nghiệp**, **Tên đăng nhập** và mật khẩu ban đầu do quản trị viên cấp, bấm **Đăng nhập**.
 2. Nếu hệ thống báo "Bạn cần đổi mật khẩu trước khi tiếp tục", nhập **Mật khẩu hiện tại**, **Mật khẩu mới**, **Nhập lại mật khẩu mới**, bấm **Lưu**.

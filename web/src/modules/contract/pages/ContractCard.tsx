@@ -5,6 +5,7 @@ import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading } from '..
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { UserPicker } from '../../../platform/pickers';
 import { useContracts, useCreateContract, useSigningAuthorities, useTemplates } from '../api';
 import { canDraftContract } from '../logic';
 import { CtrStatus, FileInput, businessToday, inputCls } from './shared';
@@ -81,7 +82,7 @@ function DraftDialog({ transactionId, onClose }: { transactionId: number; onClos
               .map((a) => <option key={a.userId} value={a.userId}>{a.userName ?? `#${a.userId}`} ({a.authorizationDocNo})</option>)}
           </select>
         ) : (
-          <Field label={t('ctr.contract.signerId')} inputMode="numeric" value={signer} onChange={(e) => setSigner(e.target.value.replace(/[^\d]/g, ''))} required />
+          <UserPicker label={t('pickers.label.contractSigner')} value={signer ? Number(signer) : null} onChange={(v) => setSigner(v === null ? '' : String(v))} required />
         )}
         <Field label={t('ctr.contract.expectedSignDate')} type="date" min={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
         <FileInput label={t('ctr.contract.file')} onChange={setFile} />

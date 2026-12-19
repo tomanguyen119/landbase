@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { SalesTransactionPicker } from '../../../platform/pickers';
 import { type HandoverPlan, useAddItem, useItems, usePlan, usePlanAction } from '../api';
 import { planActions } from '../logic';
 import { HdoStatus } from './shared';
@@ -99,7 +100,8 @@ function AddItemDialog({ plan, onClose }: { plan: HandoverPlan; onClose: () => v
         m.mutate({ planId: plan.id, transactionId: Number(tx), plannedDate: date || undefined },
           { onSuccess: (i) => { onClose(); void navigate(`/app/handover-items/${i.id}`); } });
       }}>
-        <Field label={t('hdo.item.transactionId')} type="number" min={1} value={tx} onChange={(e) => setTx(e.target.value)} required />
+        <SalesTransactionPicker label={t('pickers.label.dealToHandOver')} projectId={plan.projectId} value={tx ? Number(tx) : null}
+          onChange={(v) => setTx(v === null ? '' : String(v))} required />
         <Field label={t('hdo.item.plannedDate')} type="date" min={plan.plannedStart} max={plan.plannedEnd} value={date} onChange={(e) => setDate(e.target.value)} />
         <p className="text-xs text-ink-muted">{t('hdo.item.addHint')}</p>
         {m.isError && <ErrorState error={m.error} />}

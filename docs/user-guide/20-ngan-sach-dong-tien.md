@@ -63,7 +63,7 @@ BUD_LOCKED "Chỉ sửa ngân sách nháp.".
 ## Thiết lập cần làm trước
 
 1. Quy trình BUDGET.
-2. Danh mục mã chi phí thống nhất giữa ngân sách và đề nghị / đơn mua (hiện nhập mã tự do).
+2. Danh mục mã chi phí thống nhất giữa ngân sách và đề nghị / đơn mua (ô **Mã chi phí** gợi ý các mã đã khai trong ngân sách, vẫn cho nhập mã mới).
 3. Số ngày thanh toán trên đơn mua (**Thanh toán sau (ngày)**) để dòng chi đúng tháng.
 
 ## Câu hỏi nghiệp vụ còn mở

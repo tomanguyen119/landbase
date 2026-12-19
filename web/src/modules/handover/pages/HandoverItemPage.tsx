@@ -7,6 +7,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { UserPicker } from '../../../platform/pickers';
 import {
   type EligibilityCheck, type HandoverItem, type ItemStep, type ManualInput, NOTICE_CHANNELS, OPEN_DEFECT, useConfirmCheck, useItem, useItemStep, usePrepareCheck,
   useRequirements, useVoidMinutes,
@@ -366,7 +367,7 @@ function MinutesDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
       }}>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('hdo.minutes.date')} type="date" max={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
-          <Field label={t('hdo.minutes.signerId')} type="number" min={1} value={signer} onChange={(e) => setSigner(e.target.value)} required />
+          <UserPicker label={t('pickers.label.developerSigner')} value={signer ? Number(signer) : null} onChange={(v) => setSigner(v === null ? '' : String(v))} required />
           <Field label={t('hdo.minutes.area')} type="number" step="0.01" min={0} value={area} onChange={(e) => setArea(e.target.value)} />
           <Field label={t('hdo.minutes.keys')} type="number" min={0} value={keys} onChange={(e) => setKeys(e.target.value)} />
           <Field label={t('hdo.minutes.electric')} type="number" step="0.01" min={0} value={electric} onChange={(e) => setElectric(e.target.value)} />

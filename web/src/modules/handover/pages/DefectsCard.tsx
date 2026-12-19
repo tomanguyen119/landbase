@@ -5,6 +5,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { UserPicker } from '../../../platform/pickers';
 import {
   type DefectAction, type HandoverItem, OPEN_DEFECT, SEVERITIES, useCreateDefect, useDefect, useDefectAction, useDefectCategories,
 } from '../api';
@@ -165,7 +166,8 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
           {acts.length > 0 && (
             <>
               <Field label={t('hdo.defect.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
-              {acts.includes('assign') && <Field label={t('hdo.defect.assignee')} type="number" min={1} value={assignee} onChange={(e) => setAssignee(e.target.value)} />}
+              {acts.includes('assign') && <UserPicker label={t('pickers.label.assignee')} value={assignee ? Number(assignee) : null}
+                onChange={(v) => setAssignee(v === null ? '' : String(v))} />}
               {(acts.includes('fix') || acts.includes('close')) && (
                 <label className="flex flex-col gap-1"><span className="font-medium">{t(acts.includes('fix') ? 'hdo.defect.photosAfter' : 'hdo.defect.photosEvidence')}</span>
                   <input type="file" multiple accept=".png,.jpg,.jpeg,.pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />

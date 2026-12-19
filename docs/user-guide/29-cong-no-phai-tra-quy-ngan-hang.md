@@ -39,13 +39,13 @@ Hệ thống **không tự chuyển tiền** và **không tự ghi sổ**: chỉ
 ## Các thao tác chính
 
 ### Ghi nhận hóa đơn nhà cung cấp
-1. Hóa đơn gửi qua cổng nhà cung cấp đã có sẵn. Hóa đơn giấy / email: mở **Công nợ phải trả**, bấm ghi nhận hóa đơn, nhập theo **đơn mua đã phát hành** hoặc theo **hợp đồng nhà thầu + dự án**, kèm mã chi phí, số tiền trước thuế, tiền thuế.
+1. Hóa đơn gửi qua cổng nhà cung cấp đã có sẵn. Hóa đơn giấy / email: mở **Công nợ phải trả**, bấm ghi nhận hóa đơn, chọn **Nhà cung cấp**, rồi tìm **Đơn mua** đã phát hành (theo số đơn / tên nhà cung cấp) hoặc nhập **hợp đồng nhà thầu** và chọn **Dự án**, **Mã chi phí** (gợi ý từ ngân sách của dự án, vẫn nhập được mã mới), số tiền trước thuế, tiền thuế.
 2. Người **chấp nhận** hóa đơn phải khác người **ghi nhận**.
 3. Cột đối chiếu cho biết: khớp, trong dung sai, **lệch** hoặc không có đơn mua. Hóa đơn **lệch** vẫn được chấp nhận để theo dõi nhưng **không được đưa vào đề nghị thanh toán**.
 4. Hạn thanh toán = ngày nhận hàng cuối + số ngày thanh toán của đơn mua.
 
 ### Lập và duyệt đề nghị thanh toán
-1. Mở **Đề nghị thanh toán**, chọn nhà cung cấp, phân bổ số tiền vào các hóa đơn đã chấp nhận (không vượt phần còn phải trả).
+1. Mở **Đề nghị thanh toán**, tìm và chọn nhà cung cấp, **Dự án** và **Mã chi phí** (nếu có), phân bổ số tiền vào các hóa đơn đã chấp nhận (không vượt phần còn phải trả).
 2. Hệ thống kiểm tra ngân sách theo mã chi phí: chế độ **cảnh báo** (mặc định) hoặc **chặn** do doanh nghiệp chọn.
 3. Trình duyệt (quy trình PAYMENT_REQUEST). Người lập không tự duyệt.
 
@@ -60,7 +60,7 @@ Hệ thống **không tự chuyển tiền** và **không tự ghi sổ**: chỉ
 3. Chưa kết nối API ngân hàng: sao kê luôn do người dùng tải lên.
 
 ### Hoàn tiền khách hàng
-1. Mở **Hoàn tiền khách hàng**, chọn giao dịch, **nhập số tiền hoàn** (hệ thống không tự tính), lý do và tài khoản nhận.
+1. Mở **Hoàn tiền khách hàng**, tìm **Giao dịch** theo số (khách hàng được điền theo giao dịch) hoặc tìm **Khách hàng** theo tên, chọn **Hợp đồng** của giao dịch nếu có; **nhập số tiền hoàn** (hệ thống không tự tính), lý do và tài khoản nhận.
 2. Tổng hoàn của một giao dịch không vượt số tiền đã thu được xác nhận.
 3. Duyệt qua quy trình CUSTOMER_REFUND, sau đó chi qua một đề nghị thanh toán (duyệt lần hai). Hoàn tiền thành **Đã chi** khi chi đủ.
 

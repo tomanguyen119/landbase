@@ -9,6 +9,7 @@ import {
 } from '../formulasApi';
 import { FormulaSimulatorPanel } from './FormulaSimulatorPanel';
 import { inputCls, th } from './shared';
+import { LegalEntityPicker, ProjectPicker } from '../../../platform/pickers';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const statusCls: Record<string, string> = {
@@ -238,8 +239,10 @@ function VersionEditor({ detail, catalog, version, onClose }: { detail: FormulaD
               </select>
               <span className="text-xs font-normal text-ink-muted">{t('formula.roundingHint')}</span>
             </label>
-            <Field label={t('formula.scopeLeId')} value={d.scopeLegalEntityId} onChange={set('scopeLegalEntityId')} placeholder={t('formula.scopeTenant')} />
-            <Field label={t('formula.scopeProjectId')} value={d.scopeProjectId} onChange={set('scopeProjectId')} placeholder={t('formula.scopeTenant')} />
+            <LegalEntityPicker label={t('pickers.label.legalEntityScope')} placeholder={t('formula.scopeTenant')}
+              value={d.scopeLegalEntityId ? Number(d.scopeLegalEntityId) : null} onChange={(v) => setD({ ...d, scopeLegalEntityId: v === null ? '' : String(v) })} />
+            <ProjectPicker label={t('pickers.label.projectScope')} placeholder={t('formula.scopeTenant')}
+              value={d.scopeProjectId ? Number(d.scopeProjectId) : null} onChange={(v) => setD({ ...d, scopeProjectId: v === null ? '' : String(v) })} />
           </div>
           <p className="text-xs text-ink-muted">{t('formula.decimalsHint')}</p>
           <Field label={t('formula.legalBasis')} value={d.legalBasis} onChange={set('legalBasis')} placeholder={t('formula.legalBasisPlaceholder')} />

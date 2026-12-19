@@ -11,6 +11,9 @@ internal static class BudgetEndpoints
 
         bud.MapGet("/budgets", async (long? projectId, string? status, HttpContext http, BudgetService svc) =>
             Envelope.Ok(http, await svc.ListAsync(projectId, status, http.RequestAborted)));
+        // ADR-105: cost-code lookup for the pickers (code + description only).
+        bud.MapGet("/cost-codes", async (long? projectId, string? q, HttpContext http, BudgetService svc) =>
+            Envelope.Ok(http, await svc.LookupCostCodesAsync(projectId, q, http.RequestAborted)));
         bud.MapGet("/budgets/{id:long}", async (long id, HttpContext http, BudgetService svc) => Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         bud.MapPost("/budgets", async (BudgetInput body, HttpContext http, BudgetService svc) =>
         {

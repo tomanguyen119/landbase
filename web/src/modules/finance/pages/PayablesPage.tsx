@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { parseMoney, useAging, useApInvoices, useRecordInvoice, useSaveSettings, useSettings, useSupplierLedger, useSupplierOptions } from '../api';
+import { CostCodePicker, ProjectPicker, PurchaseOrderPicker, SupplierPicker } from '../../../platform/pickers';
+import { parseMoney, useAging, useApInvoices, useRecordInvoice, useSaveSettings, useSettings, useSupplierLedger } from '../api';
 import { businessToday, FinBadge, inputCls } from './shared';
 
 /**
@@ -117,37 +118,40 @@ function LedgerCard({ supplierId }: { supplierId: number }) {
   );
 }
 
+type InvoiceForm = { supplierId: number | null; orderId: number | null; contractRef: string; projectId: number | null; costCode: string | null; invoiceNo: string;
+  invoiceDate: string; amountBeforeTax: string; vatAmount: string; dueDate: string; note: string };
+
+/** Supplier, order, project and cost code are searchable pickers (ADR-105); the payload still carries their ids / code. */
 function RecordInvoiceCard() {
   const { t } = useTranslation();
-  const suppliers = useSupplierOptions();
   const record = useRecordInvoice();
-  const empty = { supplierId: '', orderId: '', contractRef: '', projectId: '', costCode: '', invoiceNo: '', invoiceDate: businessToday(), amountBeforeTax: '',
-    vatAmount: '', dueDate: '', note: '' };
+  const empty: InvoiceForm = { supplierId: null, orderId: null, contractRef: '', projectId: null, costCode: null, invoiceNo: '', invoiceDate: businessToday(),
+    amountBeforeTax: '', vatAmount: '', dueDate: '', note: '' };
   const [f, setF] = useState(empty);
-  const byOrder = f.orderId.trim() !== '';
+  const byOrder = f.orderId !== null;
   const before = parseMoney(f.amountBeforeTax);
   const vat = parseMoney(f.vatAmount);
-  const set = (k: keyof typeof empty) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const set = (k: 'contractRef' | 'invoiceNo' | 'invoiceDate' | 'amountBeforeTax' | 'vatAmount' | 'dueDate' | 'note') =>
+    (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <Card title={t('fin.recordInvoice')}>
       <form className="space-y-2 text-sm" onSubmit={(e) => {
         e.preventDefault();
         record.mutate({
-          supplierId: Number(f.supplierId), invoiceNo: f.invoiceNo, invoiceDate: f.invoiceDate, amountBeforeTax: before, vatAmount: vat, totalAmount: before + vat,
+          supplierId: f.supplierId, invoiceNo: f.invoiceNo, invoiceDate: f.invoiceDate, amountBeforeTax: before, vatAmount: vat, totalAmount: before + vat,
           note: f.note || undefined,
-          ...(byOrder ? { orderId: Number(f.orderId) } : { contractRef: f.contractRef, projectId: Number(f.projectId) || undefined, costCode: f.costCode || undefined,
+          ...(byOrder ? { orderId: f.orderId } : { contractRef: f.contractRef, projectId: f.projectId ?? undefined, costCode: f.costCode ?? undefined,
             dueDate: f.dueDate || undefined }),
         }, { onSuccess: () => setF(empty) });
       }}>
         {record.isError && <ErrorState error={record.error} />}
         {record.isSuccess && <p className="text-success">{t('fin.recorded')}</p>}
-        <label className="block">{t('fin.supplier')}<select className={`${inputCls} w-full`} value={f.supplierId} onChange={set('supplierId')}>
-          <option value="">—</option>{(suppliers.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.supplierCode} – {s.supplierName}</option>)}</select></label>
-        <label className="block">{t('fin.orderId')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.orderId} onChange={set('orderId')} /></label>
+        <SupplierPicker label={t('fin.supplier')} value={f.supplierId} onChange={(v) => setF({ ...f, supplierId: v })} />
+        <PurchaseOrderPicker label={t('pickers.label.order')} value={f.orderId} onChange={(v) => setF({ ...f, orderId: v })} />
         {!byOrder && <>
           <label className="block">{t('fin.contractRef')}<input className={`${inputCls} w-full`} value={f.contractRef} onChange={set('contractRef')} /></label>
-          <label className="block">{t('fin.projectId')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.projectId} onChange={set('projectId')} /></label>
-          <label className="block">{t('fin.costCode')}<input className={`${inputCls} w-full`} value={f.costCode} onChange={set('costCode')} /></label>
+          <ProjectPicker label={t('pickers.label.project')} value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} />
+          <CostCodePicker label={t('fin.costCode')} projectId={f.projectId} value={f.costCode} onChange={(v) => setF({ ...f, costCode: v })} />
           <label className="block">{t('fin.dueDate')}<input type="date" className={`${inputCls} w-full`} value={f.dueDate} onChange={set('dueDate')} /></label>
         </>}
         <label className="block">{t('fin.invoiceNo')}<input className={`${inputCls} w-full`} value={f.invoiceNo} onChange={set('invoiceNo')} /></label>

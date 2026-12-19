@@ -8,6 +8,7 @@ import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES } from '../../../platform/catalogue/catalogue';
 import { CsStatus, inputCls, Overdue } from './shared';
 import { CATEGORIES, CHANNELS, PRIORITIES, TICKET_STATUSES, useCreateTicket, useCustomerSearch, useTickets } from '../api';
+import { PropertyPicker } from '../../../platform/pickers';
 
 /** Customer service tickets (M13 slice 1, ADR-027): requests and complaints received by phone, Zalo, e-mail or at the counter. */
 export function TicketsPage() {
@@ -90,7 +91,8 @@ function TicketDialog({ onClose }: { onClose: () => void }) {
           <option value="">{t('cs.pickCustomer')}</option>
           {customers.data?.map((c) => <option key={c.id} value={c.id}>{c.customerCode} · {c.fullName}{c.phoneMasked ? ` · ${c.phoneMasked}` : ''}</option>)}
         </select>
-        <Field label={t('cs.propertyId')} type="number" min={1} {...f('propertyId')} />
+        <PropertyPicker label={t('pickers.label.property')} value={v.propertyId ? Number(v.propertyId) : null}
+          onChange={(x) => setV({ ...v, propertyId: x === null ? '' : String(x) })} />
         <div className="grid grid-cols-3 gap-3">
           {sel('category', CATEGORIES, 'categoryValue')}{sel('priority', PRIORITIES, 'priorityValue')}{sel('channel', CHANNELS, 'channelValue')}
         </div>

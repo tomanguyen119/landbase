@@ -72,9 +72,11 @@ internal static class ContractEndpoints
         ctr.MapGet("/documents", async (string? documentType, long? recordId, HttpContext http, DocumentGenerationService svc) =>
             Envelope.Ok(http, await svc.ListAsync(documentType, recordId, http.RequestAborted)));
 
-        ctr.MapGet("/contracts", async (long? transactionId, long? projectId, string? status, int? page, int? pageSize, HttpContext http, ContractService svc) =>
+        ctr.MapGet("/contracts", async (long? transactionId, long? projectId, string? status, string? q, int? page, int? pageSize, HttpContext http,
+                ContractService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new ContractListQuery(transactionId, projectId, status, page ?? 1, pageSize ?? 50,
-                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString())))), http.RequestAborted)));
+                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString()))), q),
+                http.RequestAborted)));
         ctr.MapGet("/contracts/{id:long}", async (long id, HttpContext http, ContractService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         ctr.MapPost("/contracts", async (ContractCreateRequest body, HttpContext http, ContractService svc) =>
