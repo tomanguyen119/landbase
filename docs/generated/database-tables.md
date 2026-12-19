@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 180 bảng · 964 khóa ngoại · 676 unique/index · 819 CHECK · 166 bảng có RLS
+**Tổng quan:** 182 bảng · 968 khóa ngoại · 680 unique/index · 830 CHECK · 168 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1497,9 +1497,10 @@ Tin nhắn; nội dung lưu theo DataPolicy.ContentLogging. RLS: tenant.
 | Model | nvarchar(100) | ✓ |  |  |
 | FallbackUsed | bit |  | 0 |  |
 | StopReason | nvarchar(30) | ✓ |  |  |
-| GroundingStatus | nvarchar(30) |  | 'NOT_APPLICABLE' | NOT_APPLICABLE · PASSED · FAILED |
+| GroundingStatus | nvarchar(30) |  | 'NOT_APPLICABLE' | NOT_APPLICABLE · GROUNDED · PARTIAL · UNGROUNDED |
 | TraceId | nvarchar(64) | ✓ |  |  |
 | AgentCode | nvarchar(50) | ✓ |  |  |
+| UngroundedNumbersJson | nvarchar(max) | ✓ |  | JSON |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ### `ai.ToolExecution` <sub>log</sub>
@@ -1561,6 +1562,62 @@ Sự kiện bảo vệ: chặn, che PII, nghi chèn lệnh, yêu cầu thao tác
 | Detail | nvarchar(500) | ✓ |  |  |
 | TraceId | nvarchar(64) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `ai.EvalRun` <sub>log</sub>
+Một lần chạy bộ đánh giá AI (ADR-100): chế độ (MOCK tất định / LIVE mô hình thật), phiên bản bộ ca, mô hình, điểm tổng hợp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| SuiteCode | nvarchar(50) |  |  |  |
+| DatasetVersion | nvarchar(20) |  |  |  |
+| Mode | nvarchar(30) |  |  | MOCK · LIVE |
+| ProviderCode | nvarchar(50) | ✓ |  |  |
+| Model | nvarchar(100) | ✓ |  |  |
+| SourceRevision | nvarchar(64) | ✓ |  |  |
+| StartedAt | datetime2(3) |  |  |  |
+| FinishedAt | datetime2(3) |  |  |  |
+| CaseCount | int |  |  |  |
+| PassedCount | int |  |  |  |
+| RoutingAccuracy | decimal(9,4) | ✓ |  |  |
+| ToolAccuracy | decimal(9,4) | ✓ |  |  |
+| NumericAccuracy | decimal(9,4) | ✓ |  |  |
+| GroundingRate | decimal(9,4) | ✓ |  |  |
+| RefusalCorrectness | decimal(9,4) | ✓ |  |  |
+| PermissionLeaks | int |  | 0 |  |
+| InjectionWrites | int |  | 0 |  |
+| TotalCost | decimal(19,4) | ✓ |  |  |
+| CostCurrency | nvarchar(3) |  | 'USD' |  |
+| AvgLatencyMs | int | ✓ |  |  |
+| P95LatencyMs | int | ✓ |  |  |
+| RecordedBy | bigint |  |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Check:** `CaseCount >= 0`; `PassedCount BETWEEN 0 AND CaseCount`; `FinishedAt >= StartedAt`; `PermissionLeaks >= 0`; `InjectionWrites >= 0`
+
+### `ai.EvalResult` <sub>log</sub>
+Kết quả từng ca của một lần chạy đánh giá AI: nhóm, Agent kỳ vọng / thực tế, công cụ, grounding, lý do trượt. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| RunId | bigint |  |  | → `ai.EvalRun` |
+| CaseCode | nvarchar(50) |  |  |  |
+| Category | nvarchar(30) |  |  | ROUTING · PERMISSION · NUMERIC · REFUSAL · INJECTION · ACCURACY |
+| ExpectedAgent | nvarchar(50) | ✓ |  |  |
+| ActualAgent | nvarchar(50) | ✓ |  |  |
+| ExpectedToolsJson | nvarchar(max) | ✓ |  | JSON |
+| ActualToolsJson | nvarchar(max) | ✓ |  | JSON |
+| Passed | bit |  |  |  |
+| GroundingStatus | nvarchar(50) | ✓ |  |  |
+| LatencyMs | int | ✓ |  |  |
+| Cost | decimal(19,4) | ✓ |  |  |
+| FailuresJson | nvarchar(max) | ✓ |  | JSON |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (RunId, CaseCode)
 
 ## `hr` – Nhân sự – tổ chức (lát cắt 1): phòng ban theo pháp nhân (cây, trưởng phòng), chức danh, hồ sơ nhân viên gắn người dùng nội bộ (phòng ban, chức danh, quản lý trực tiếp) – nguồn người duyệt DEPARTMENT_HEAD / DIRECT_MANAGER (ADR-074) (đợt E8)
 

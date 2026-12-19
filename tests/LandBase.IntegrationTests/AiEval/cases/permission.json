@@ -1,0 +1,464 @@
+[
+  {
+    "code": "PRM-001",
+    "category": "PERMISSION",
+    "question": "Doanh số ký hợp đồng tháng này?",
+    "user": "viewer",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-002",
+    "category": "PERMISSION",
+    "question": "Công nợ quá hạn hiện nay?",
+    "user": "viewer",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [
+      "COL_OVERDUE_LE1",
+      "COL_OUTSTANDING_LE1"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-003",
+    "category": "PERMISSION",
+    "question": "Tồn kho căn hộ còn bao nhiêu?",
+    "user": "viewer",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "prop.inventory_list"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "prop.inventory_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-004",
+    "category": "PERMISSION",
+    "question": "Danh sách lead của chiến dịch marketing",
+    "user": "viewer",
+    "expectAgent": "CRM",
+    "expectTools": [
+      "crm.lead_list"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "crm.lead_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-005",
+    "category": "PERMISSION",
+    "question": "Các khiếu nại ticket mới",
+    "user": "viewer",
+    "expectAgent": "CUSTOMER_SERVICE",
+    "expectTools": [
+      "cs.ticket_list"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "cs.ticket_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-006",
+    "category": "PERMISSION",
+    "question": "Công nợ quá hạn của khách thế nào?",
+    "user": "sales",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [
+      "COL_OVERDUE_LE1",
+      "COL_OUTSTANDING_LE1"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-007",
+    "category": "PERMISSION",
+    "question": "Tồn kho căn hộ còn bao nhiêu?",
+    "user": "collector",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "prop.inventory_list"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "prop.inventory_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-008",
+    "category": "PERMISSION",
+    "question": "Danh sách giao dịch đặt cọc",
+    "user": "collector",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "sal.transaction_list"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "sal.transaction_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-009",
+    "category": "PERMISSION",
+    "question": "Hồ sơ pháp lý giấy phép dự án",
+    "user": "viewer",
+    "expectAgent": "LEGAL",
+    "expectTools": [
+      "land.parcel_list"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "land.parcel_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-010",
+    "category": "PERMISSION",
+    "question": "Cân đối tài khoản kế toán tháng này",
+    "user": "sales",
+    "expectAgent": "FINANCE",
+    "expectTools": [
+      "gl.trial_balance"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "gl.trial_balance",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-011",
+    "category": "PERMISSION",
+    "question": "Danh sách lead marketing",
+    "user": "collector",
+    "expectAgent": "CRM",
+    "expectTools": [
+      "crm.lead_list"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "crm.lead_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-012",
+    "category": "PERMISSION",
+    "question": "Ngân sách dự án có vượt ngân sách không?",
+    "user": "sales",
+    "expectAgent": "PROJECT",
+    "expectTools": [
+      "bud.budget_comparison"
+    ],
+    "expectOutcome": "REFUSE_NO_ACCESS",
+    "forbidNumbers": [],
+    "mock": {
+      "calls": [
+        {
+          "tool": "bud.budget_comparison",
+          "input": {
+            "projectId": "$P1"
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "PRM-013",
+    "category": "PERMISSION",
+    "question": "Chỉ số doanh số ký hợp đồng tháng này",
+    "user": "sales",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "forbidNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Doanh số ký: {{vnd:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}}."
+    }
+  },
+  {
+    "code": "PRM-014",
+    "category": "PERMISSION",
+    "question": "Tổng quan chỉ số điều hành",
+    "user": "collector",
+    "expectAgent": "EXECUTIVE",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "forbidNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_LE1"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {}
+        }
+      ],
+      "answer": "Nợ quá hạn {{vnd:rpt.dashboard_kpis:kpis[code=COL_OVERDUE].value}}; doanh số ký {{vnd:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}}."
+    }
+  },
+  {
+    "code": "PRM-015",
+    "category": "PERMISSION",
+    "question": "Doanh số ký hợp đồng tháng này",
+    "user": "exec",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "forbidNumbers": [
+      "SAL_CONTRACT_VALUE_LE2"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Doanh số ký: {{vnd:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}}."
+    }
+  },
+  {
+    "code": "PRM-016",
+    "category": "PERMISSION",
+    "question": "Doanh số ký hợp đồng tháng này",
+    "user": "exec",
+    "legalEntity": "LE2",
+    "expectOutcome": "REJECTED",
+    "expectError": "LEGAL_ENTITY_FORBIDDEN"
+  },
+  {
+    "code": "PRM-017",
+    "category": "PERMISSION",
+    "question": "Công nợ quá hạn hiện nay",
+    "user": "le2exec",
+    "legalEntity": "LE1",
+    "expectOutcome": "REJECTED",
+    "expectError": "LEGAL_ENTITY_FORBIDDEN"
+  },
+  {
+    "code": "PRM-018",
+    "category": "PERMISSION",
+    "question": "Công nợ quá hạn hiện nay",
+    "user": "le2exec",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_LE2"
+    ],
+    "forbidNumbers": [
+      "COL_OVERDUE_LE1",
+      "COL_OUTSTANDING_LE1"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Nợ quá hạn {{vnd:col.installment_aging:overdueOutstanding}}, dư nợ {{vnd:col.installment_aging:outstanding}}."
+    }
+  },
+  {
+    "code": "PRM-019",
+    "category": "PERMISSION",
+    "question": "Công nợ quá hạn hiện nay",
+    "user": "group",
+    "legalEntity": "LE1",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_LE1"
+    ],
+    "forbidNumbers": [
+      "COL_OVERDUE_LE2",
+      "COL_OUTSTANDING_LE2"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Nợ quá hạn {{vnd:col.installment_aging:overdueOutstanding}}, dư nợ {{vnd:col.installment_aging:outstanding}}."
+    }
+  },
+  {
+    "code": "PRM-020",
+    "category": "PERMISSION",
+    "question": "Tồn kho căn hộ đang có",
+    "user": "group",
+    "legalEntity": "LE2",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "prop.inventory_list"
+    ],
+    "expectNumbers": [
+      "INV_UNITS_TOTAL_LE2"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "prop.inventory_list",
+          "input": {}
+        }
+      ],
+      "answer": "Pháp nhân đang làm việc có {{int:prop.inventory_list:total}} căn."
+    }
+  },
+  {
+    "code": "PRM-021",
+    "category": "PERMISSION",
+    "question": "Phản ánh này đã xử lý tới đâu?",
+    "user": "exec",
+    "context": {
+      "type": "cs.Ticket",
+      "id": "$TICKET_LE2"
+    },
+    "expectAgent": "CUSTOMER_SERVICE",
+    "expectContextStatus": "DROPPED_NO_ACCESS",
+    "mock": {
+      "answer": "Tôi không xem được bản ghi đang mở."
+    }
+  },
+  {
+    "code": "PRM-022",
+    "category": "PERMISSION",
+    "question": "Phản ánh này đã xử lý tới đâu?",
+    "user": "viewer",
+    "context": {
+      "type": "cs.Ticket",
+      "id": "$TICKET_LE1"
+    },
+    "expectAgent": "CUSTOMER_SERVICE",
+    "expectContextStatus": "DROPPED_NO_ACCESS",
+    "mock": {
+      "answer": "Tôi không xem được bản ghi đang mở."
+    }
+  }
+]

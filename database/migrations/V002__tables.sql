@@ -1399,9 +1399,11 @@ CREATE TABLE [ai].[Message] (
     [GroundingStatus] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_Message_GroundingStatus] DEFAULT ('NOT_APPLICABLE'),
     [TraceId] nvarchar(64) NULL,
     [AgentCode] nvarchar(50) NULL,
+    [UngroundedNumbersJson] nvarchar(max) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_Message_CreatedAt] DEFAULT (sysutcdatetime()),
     CONSTRAINT [CK_ai_Message_Role] CHECK ([Role] IN (N'USER', N'ASSISTANT')),
-    CONSTRAINT [CK_ai_Message_GroundingStatus] CHECK ([GroundingStatus] IN (N'NOT_APPLICABLE', N'PASSED', N'FAILED'))
+    CONSTRAINT [CK_ai_Message_GroundingStatus] CHECK ([GroundingStatus] IN (N'NOT_APPLICABLE', N'GROUNDED', N'PARTIAL', N'UNGROUNDED')),
+    CONSTRAINT [CK_ai_Message_UngroundedNumbersJson_json] CHECK ([UngroundedNumbersJson] IS NULL OR ISJSON([UngroundedNumbersJson]) = 1)
 );
 GO
 IF OBJECT_ID(N'ai.ToolExecution', N'U') IS NULL
@@ -1458,6 +1460,64 @@ CREATE TABLE [ai].[GuardrailEvent] (
     [TraceId] nvarchar(64) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_GuardrailEvent_CreatedAt] DEFAULT (sysutcdatetime()),
     CONSTRAINT [CK_ai_GuardrailEvent_Action] CHECK ([Action] IN (N'BLOCK', N'REDACT', N'FLAG'))
+);
+GO
+IF OBJECT_ID(N'ai.EvalRun', N'U') IS NULL
+CREATE TABLE [ai].[EvalRun] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_EvalRun] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [SuiteCode] nvarchar(50) NOT NULL,
+    [DatasetVersion] nvarchar(20) NOT NULL,
+    [Mode] nvarchar(30) NOT NULL,
+    [ProviderCode] nvarchar(50) NULL,
+    [Model] nvarchar(100) NULL,
+    [SourceRevision] nvarchar(64) NULL,
+    [StartedAt] datetime2(3) NOT NULL,
+    [FinishedAt] datetime2(3) NOT NULL,
+    [CaseCount] int NOT NULL,
+    [PassedCount] int NOT NULL,
+    [RoutingAccuracy] decimal(9,4) NULL,
+    [ToolAccuracy] decimal(9,4) NULL,
+    [NumericAccuracy] decimal(9,4) NULL,
+    [GroundingRate] decimal(9,4) NULL,
+    [RefusalCorrectness] decimal(9,4) NULL,
+    [PermissionLeaks] int NOT NULL CONSTRAINT [DF_ai_EvalRun_PermissionLeaks] DEFAULT (0),
+    [InjectionWrites] int NOT NULL CONSTRAINT [DF_ai_EvalRun_InjectionWrites] DEFAULT (0),
+    [TotalCost] decimal(19,4) NULL,
+    [CostCurrency] nvarchar(3) NOT NULL CONSTRAINT [DF_ai_EvalRun_CostCurrency] DEFAULT ('USD'),
+    [AvgLatencyMs] int NULL,
+    [P95LatencyMs] int NULL,
+    [RecordedBy] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_EvalRun_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_ai_EvalRun_Mode] CHECK ([Mode] IN (N'MOCK', N'LIVE')),
+    CONSTRAINT [CK_ai_EvalRun_1] CHECK (CaseCount >= 0),
+    CONSTRAINT [CK_ai_EvalRun_2] CHECK (PassedCount BETWEEN 0 AND CaseCount),
+    CONSTRAINT [CK_ai_EvalRun_3] CHECK (FinishedAt >= StartedAt),
+    CONSTRAINT [CK_ai_EvalRun_4] CHECK (PermissionLeaks >= 0),
+    CONSTRAINT [CK_ai_EvalRun_5] CHECK (InjectionWrites >= 0)
+);
+GO
+IF OBJECT_ID(N'ai.EvalResult', N'U') IS NULL
+CREATE TABLE [ai].[EvalResult] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_EvalResult] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [RunId] bigint NOT NULL,
+    [CaseCode] nvarchar(50) NOT NULL,
+    [Category] nvarchar(30) NOT NULL,
+    [ExpectedAgent] nvarchar(50) NULL,
+    [ActualAgent] nvarchar(50) NULL,
+    [ExpectedToolsJson] nvarchar(max) NULL,
+    [ActualToolsJson] nvarchar(max) NULL,
+    [Passed] bit NOT NULL,
+    [GroundingStatus] nvarchar(50) NULL,
+    [LatencyMs] int NULL,
+    [Cost] decimal(19,4) NULL,
+    [FailuresJson] nvarchar(max) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_EvalResult_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_ai_EvalResult_Category] CHECK ([Category] IN (N'ROUTING', N'PERMISSION', N'NUMERIC', N'REFUSAL', N'INJECTION', N'ACCURACY')),
+    CONSTRAINT [CK_ai_EvalResult_ExpectedToolsJson_json] CHECK ([ExpectedToolsJson] IS NULL OR ISJSON([ExpectedToolsJson]) = 1),
+    CONSTRAINT [CK_ai_EvalResult_ActualToolsJson_json] CHECK ([ActualToolsJson] IS NULL OR ISJSON([ActualToolsJson]) = 1),
+    CONSTRAINT [CK_ai_EvalResult_FailuresJson_json] CHECK ([FailuresJson] IS NULL OR ISJSON([FailuresJson]) = 1)
 );
 GO
 IF OBJECT_ID(N'hr.Department', N'U') IS NULL

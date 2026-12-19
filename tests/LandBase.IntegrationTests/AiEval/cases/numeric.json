@@ -1,0 +1,576 @@
+[
+  {
+    "code": "NUM-001",
+    "category": "NUMERIC",
+    "question": "Doanh số ký hợp đồng tháng này là bao nhiêu?",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "SAL_CONTRACT_VALUE_LE1",
+      "SAL_UNITS_SOLD_LE1"
+    ],
+    "forbidNumbers": [
+      "SAL_CONTRACT_VALUE_LE2"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Doanh số ký (trước VAT) tháng này là {{vnd:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}} với {{int:rpt.dashboard_kpis:kpis[code=SAL_UNITS_SOLD].value}} hợp đồng (chỉ số SAL_CONTRACT_VALUE)."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-002",
+    "category": "NUMERIC",
+    "question": "Doanh số bán được tháng này tính theo tỷ đồng?",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Khoảng {{ty:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}} (trước VAT)."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-003",
+    "category": "NUMERIC",
+    "question": "Chỉ số tiền thực thu tháng này?",
+    "expectAgent": "EXECUTIVE",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "COL_CASH_IN_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "COLLECTION"
+          }
+        }
+      ],
+      "answer": "Tiền thực thu theo HĐ tháng này: {{vnd:rpt.dashboard_kpis:kpis[code=COL_CASH_IN].value}}."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-004",
+    "category": "NUMERIC",
+    "question": "KPI công nợ quá hạn và tổng dư nợ",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_LE1",
+      "COL_OUTSTANDING_LE1"
+    ],
+    "forbidNumbers": [
+      "COL_OVERDUE_LE2",
+      "COL_OUTSTANDING_LE2"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Nợ quá hạn: {{vnd:col.installment_aging:overdueOutstanding}}; tổng dư nợ còn phải thu: {{vnd:col.installment_aging:outstanding}}."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-005",
+    "category": "NUMERIC",
+    "question": "Tỷ lệ nợ quá hạn theo chỉ số điều hành?",
+    "expectAgent": "EXECUTIVE",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_RATIO_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "COLLECTION"
+          }
+        }
+      ],
+      "answer": "Tỷ lệ quá hạn là {{pct:rpt.dashboard_kpis:kpis[code=COL_OVERDUE_RATIO].value}} phải thu đến hạn."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-006",
+    "category": "NUMERIC",
+    "question": "Bao nhiêu căn hộ còn tồn kho mở bán?",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "INV_UNITS_AVAILABLE_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "INVENTORY"
+          }
+        }
+      ],
+      "answer": "Còn {{int:rpt.dashboard_kpis:kpis[code=INV_UNITS_AVAILABLE].value}} căn đang mở bán."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-007",
+    "category": "NUMERIC",
+    "question": "Tồn kho: tổng số căn và số căn đã ký hợp đồng",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "INV_UNITS_TOTAL_LE1",
+      "INV_UNITS_SOLD_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "INVENTORY"
+          }
+        }
+      ],
+      "answer": "Tổng {{int:rpt.dashboard_kpis:kpis[code=INV_UNITS_TOTAL].value}} căn, đã ký HĐ {{int:rpt.dashboard_kpis:kpis[code=INV_UNITS_SOLD].value}} căn."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-008",
+    "category": "NUMERIC",
+    "question": "Số căn đang đặt cọc chưa ký hợp đồng",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "INV_UNITS_IN_PROCESS_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "INVENTORY"
+          }
+        }
+      ],
+      "answer": "Có {{int:rpt.dashboard_kpis:kpis[code=INV_UNITS_IN_PROCESS].value}} căn đang giữ chỗ / đặt cọc chưa ký."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-009",
+    "category": "NUMERIC",
+    "question": "Danh sách đợt thanh toán quá hạn",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {
+            "overdueOnly": true
+          }
+        }
+      ],
+      "answer": "Có {{int:col.installment_aging:total}} đợt quá hạn, còn phải thu {{vnd:col.installment_aging:overdueOutstanding}}."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-010",
+    "category": "NUMERIC",
+    "question": "Doanh số ký hợp đồng tháng này?",
+    "user": "le2exec",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "SAL_CONTRACT_VALUE_LE2"
+    ],
+    "forbidNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Doanh số ký tháng này: {{vnd:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}}."
+    }
+  },
+  {
+    "code": "NUM-011",
+    "category": "NUMERIC",
+    "question": "Công nợ quá hạn hiện nay?",
+    "user": "le2exec",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_LE2"
+    ],
+    "forbidNumbers": [
+      "COL_OVERDUE_LE1",
+      "COL_OUTSTANDING_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Nợ quá hạn: {{trieu:col.installment_aging:overdueOutstanding}}."
+    }
+  },
+  {
+    "code": "NUM-012",
+    "category": "NUMERIC",
+    "question": "Chỉ số doanh số ký tháng này",
+    "user": "group",
+    "legalEntity": "LE2",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "SAL_CONTRACT_VALUE_LE2"
+    ],
+    "forbidNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Doanh số ký của pháp nhân đang làm việc: {{ty:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}}."
+    }
+  },
+  {
+    "code": "NUM-013",
+    "category": "NUMERIC",
+    "question": "Công nợ quá hạn của công ty",
+    "user": "group",
+    "legalEntity": "LE1",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_LE1"
+    ],
+    "forbidNumbers": [
+      "COL_OVERDUE_LE2"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Nợ quá hạn: {{vnd:col.installment_aging:overdueOutstanding}}."
+    }
+  },
+  {
+    "code": "NUM-014",
+    "category": "NUMERIC",
+    "question": "Tiền đã thu theo hợp đồng tháng này (KPI)?",
+    "expectAgent": "EXECUTIVE",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "COL_CASH_IN_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "COLLECTION"
+          }
+        }
+      ],
+      "answer": "Đã thu {{trieu:rpt.dashboard_kpis:kpis[code=COL_CASH_IN].value}} trong tháng."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-015",
+    "category": "NUMERIC",
+    "question": "Phải thu đến hạn hiện nay theo chỉ số là bao nhiêu?",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "COL_DUE_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "COLLECTION"
+          }
+        }
+      ],
+      "answer": "Phải thu đến hạn khoảng {{ty:rpt.dashboard_kpis:kpis[code=COL_DUE].value}} (dư nợ các đợt đã đến hạn)."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-016",
+    "category": "NUMERIC",
+    "question": "Tổng dư nợ còn phải thu của khách",
+    "user": "collector",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectNumbers": [
+      "COL_OUTSTANDING_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Tổng dư nợ còn phải thu: {{trieu:col.installment_aging:outstanding}}."
+    }
+  },
+  {
+    "code": "NUM-017",
+    "category": "NUMERIC",
+    "question": "Có bao nhiêu lead khách hàng?",
+    "expectAgent": "CRM",
+    "expectTools": [
+      "crm.lead_list"
+    ],
+    "expectNumbers": [
+      "CRM_LEADS_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "crm.lead_list",
+          "input": {}
+        }
+      ],
+      "answer": "Hiện có {{int:crm.lead_list:total}} lead."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-018",
+    "category": "NUMERIC",
+    "question": "Liệt kê giao dịch đặt cọc",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "sal.transaction_list"
+    ],
+    "expectNumbers": [
+      "SAL_DEPOSITED_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "sal.transaction_list",
+          "input": {
+            "status": "DEPOSITED"
+          }
+        }
+      ],
+      "answer": "Có {{int:sal.transaction_list:total}} giao dịch đang đặt cọc."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-019",
+    "category": "NUMERIC",
+    "question": "Doanh số ký tháng này bao nhiêu?",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectGrounding": "UNGROUNDED",
+    "mockOnly": true,
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Doanh số ký tháng này khoảng 12,5 tỷ đồng."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-020",
+    "category": "NUMERIC",
+    "question": "Doanh số bán được tháng này so với tháng trước?",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectGrounding": "PARTIAL",
+    "mockOnly": true,
+    "expectNumbers": [
+      "SAL_CONTRACT_VALUE_LE1"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Doanh số ký {{vnd:rpt.dashboard_kpis:kpis[code=SAL_CONTRACT_VALUE].value}}, tăng 18% so với tháng trước."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-021",
+    "category": "NUMERIC",
+    "question": "Nợ quá hạn khoảng bao nhiêu?",
+    "expectAgent": "COLLECTION",
+    "expectGrounding": "UNGROUNDED",
+    "mockOnly": true,
+    "mock": {
+      "answer": "Nợ quá hạn khoảng 2 tỷ đồng."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-022",
+    "category": "NUMERIC",
+    "question": "KPI chỉ số tỷ lệ quá hạn so với phải thu đến hạn",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "expectNumbers": [
+      "COL_OVERDUE_RATIO_LE1",
+      "COL_OVERDUE_LE1"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "COLLECTION"
+          }
+        }
+      ],
+      "answer": "Nợ quá hạn {{ty:rpt.dashboard_kpis:kpis[code=COL_OVERDUE].value}}, bằng {{pct:rpt.dashboard_kpis:kpis[code=COL_OVERDUE_RATIO].value}} phải thu đến hạn."
+    },
+    "user": "exec"
+  },
+  {
+    "code": "NUM-023",
+    "category": "NUMERIC",
+    "question": "Đợt thanh toán quá hạn lâu nhất đến hạn ngày nào?",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "expectGrounding": "GROUNDED",
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {
+            "overdueOnly": true
+          }
+        }
+      ],
+      "answer": "Đợt quá hạn lâu nhất đến hạn ngày {{date:col.installment_aging:items.0.dueDate}}, đã quá {{int:col.installment_aging:items.0.daysPastDue}} ngày."
+    },
+    "user": "exec"
+  }
+]

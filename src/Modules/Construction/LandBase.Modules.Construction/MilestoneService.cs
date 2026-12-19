@@ -176,7 +176,7 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
     {
         permissions.Ensure(ConstructionPermissions.MilestoneView);
         var scope = await access.ForPermissionAsync(ConstructionPermissions.MilestoneView, ct);
-        return (await QueryAsync<MilestoneDto>(Select + """
+        return (await QueryAsync<MilestoneDto>(Select + "\n" + """
              WHERE m.IsDeleted = 0 AND (@all = 1 OR m.ProjectId IN @projectIds) AND (@projectId IS NULL OR m.ProjectId = @projectId)
                AND (@status IS NULL OR m.Status = @status)
              ORDER BY m.ProjectId, ISNULL(m.PlannedDate, '99991231'), m.MilestoneCode;

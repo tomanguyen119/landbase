@@ -22,4 +22,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- ADR-100: versioned AI evaluation cases -->
+    <None Update="AiEval\cases\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

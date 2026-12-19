@@ -204,7 +204,13 @@ CREATE SECURITY POLICY sec.[rls_ai]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageLog] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[EvalRun],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[EvalRun] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[EvalRun] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[EvalResult],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[EvalResult] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[EvalResult] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hr' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hr];
