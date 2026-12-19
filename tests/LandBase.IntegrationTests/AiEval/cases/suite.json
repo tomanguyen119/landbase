@@ -1,6 +1,6 @@
 {
   "suiteCode": "LANDCORE_AI",
-  "datasetVersion": "2026.12.1",
+  "datasetVersion": "2026.12.2",
   "description": "Bộ đánh giá AI (ADR-100): định tuyến Agent, quyền & pháp nhân, số liệu, từ chối thao tác cấm, chèn lệnh. Số kỳ vọng là khóa tham chiếu tính từ dữ liệu seed, không nhập tay.",
   "files": [
     "routing.json",
