@@ -1612,6 +1612,22 @@ IF OBJECT_ID(N'ivm.FK_ivm_CaseParcel_UpdatedBy', N'F') IS NULL ALTER TABLE [ivm]
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ivm_CaseParcel_1' AND object_id = OBJECT_ID(N'ivm.CaseParcel')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ivm_CaseParcel_1] ON [ivm].[CaseParcel] ([CaseId], [ParcelId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_CaseParcel_ParcelId' AND object_id = OBJECT_ID(N'ivm.CaseParcel')) CREATE NONCLUSTERED INDEX [IX_ivm_CaseParcel_ParcelId] ON [ivm].[CaseParcel] ([ParcelId]);
 GO
+IF OBJECT_ID(N'ivm.FK_ivm_CashFlowLine_TenantId', N'F') IS NULL ALTER TABLE [ivm].[CashFlowLine] ADD CONSTRAINT [FK_ivm_CashFlowLine_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_CashFlowLine_CaseId', N'F') IS NULL ALTER TABLE [ivm].[CashFlowLine] ADD CONSTRAINT [FK_ivm_CashFlowLine_CaseId] FOREIGN KEY ([CaseId]) REFERENCES [ivm].[InvestmentCase]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_CashFlowLine_CreatedBy', N'F') IS NULL ALTER TABLE [ivm].[CashFlowLine] ADD CONSTRAINT [FK_ivm_CashFlowLine_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_CashFlowLine_UpdatedBy', N'F') IS NULL ALTER TABLE [ivm].[CashFlowLine] ADD CONSTRAINT [FK_ivm_CashFlowLine_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ivm_CashFlowLine_1' AND object_id = OBJECT_ID(N'ivm.CashFlowLine')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ivm_CashFlowLine_1] ON [ivm].[CashFlowLine] ([CaseId], [Scenario], [PeriodNo], [Direction], [CategoryCode]);
+GO
+IF OBJECT_ID(N'ivm.FK_ivm_AnalyticsSnapshot_TenantId', N'F') IS NULL ALTER TABLE [ivm].[AnalyticsSnapshot] ADD CONSTRAINT [FK_ivm_AnalyticsSnapshot_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_AnalyticsSnapshot_CaseId', N'F') IS NULL ALTER TABLE [ivm].[AnalyticsSnapshot] ADD CONSTRAINT [FK_ivm_AnalyticsSnapshot_CaseId] FOREIGN KEY ([CaseId]) REFERENCES [ivm].[InvestmentCase]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_AnalyticsSnapshot_ComputedBy', N'F') IS NULL ALTER TABLE [ivm].[AnalyticsSnapshot] ADD CONSTRAINT [FK_ivm_AnalyticsSnapshot_ComputedBy] FOREIGN KEY ([ComputedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_AnalyticsSnapshot_FrozenBy', N'F') IS NULL ALTER TABLE [ivm].[AnalyticsSnapshot] ADD CONSTRAINT [FK_ivm_AnalyticsSnapshot_FrozenBy] FOREIGN KEY ([FrozenBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_AnalyticsSnapshot_CreatedBy', N'F') IS NULL ALTER TABLE [ivm].[AnalyticsSnapshot] ADD CONSTRAINT [FK_ivm_AnalyticsSnapshot_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ivm.FK_ivm_AnalyticsSnapshot_UpdatedBy', N'F') IS NULL ALTER TABLE [ivm].[AnalyticsSnapshot] ADD CONSTRAINT [FK_ivm_AnalyticsSnapshot_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_AnalyticsSnapshot_1' AND object_id = OBJECT_ID(N'ivm.AnalyticsSnapshot')) CREATE NONCLUSTERED INDEX [IX_ivm_AnalyticsSnapshot_1] ON [ivm].[AnalyticsSnapshot] ([CaseId], [Revision]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_AnalyticsSnapshot_ComputedBy' AND object_id = OBJECT_ID(N'ivm.AnalyticsSnapshot')) CREATE NONCLUSTERED INDEX [IX_ivm_AnalyticsSnapshot_ComputedBy] ON [ivm].[AnalyticsSnapshot] ([ComputedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ivm_AnalyticsSnapshot_FrozenBy' AND object_id = OBJECT_ID(N'ivm.AnalyticsSnapshot')) CREATE NONCLUSTERED INDEX [IX_ivm_AnalyticsSnapshot_FrozenBy] ON [ivm].[AnalyticsSnapshot] ([FrozenBy]);
+GO
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_TenantId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hdo.FK_hdo_HandoverPlan_ProjectId', N'F') IS NULL ALTER TABLE [hdo].[HandoverPlan] ADD CONSTRAINT [FK_hdo_HandoverPlan_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
@@ -1934,6 +1950,32 @@ IF OBJECT_ID(N'rpt.FK_rpt_ReportSchedule_UpdatedBy', N'F') IS NULL ALTER TABLE [
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_ReportSchedule_1' AND object_id = OBJECT_ID(N'rpt.ReportSchedule')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_ReportSchedule_1] ON [rpt].[ReportSchedule] ([SavedReportId]) WHERE IsDeleted = 0;
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_ReportSchedule_1' AND object_id = OBJECT_ID(N'rpt.ReportSchedule')) CREATE NONCLUSTERED INDEX [IX_rpt_ReportSchedule_1] ON [rpt].[ReportSchedule] ([IsEnabled], [NextRunAt]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_ReportSchedule_OwnerUserId' AND object_id = OBJECT_ID(N'rpt.ReportSchedule')) CREATE NONCLUSTERED INDEX [IX_rpt_ReportSchedule_OwnerUserId] ON [rpt].[ReportSchedule] ([OwnerUserId]);
+GO
+IF OBJECT_ID(N'rpt.FK_rpt_TargetPlan_TenantId', N'F') IS NULL ALTER TABLE [rpt].[TargetPlan] ADD CONSTRAINT [FK_rpt_TargetPlan_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetPlan_LegalEntityId', N'F') IS NULL ALTER TABLE [rpt].[TargetPlan] ADD CONSTRAINT [FK_rpt_TargetPlan_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetPlan_SubmittedBy', N'F') IS NULL ALTER TABLE [rpt].[TargetPlan] ADD CONSTRAINT [FK_rpt_TargetPlan_SubmittedBy] FOREIGN KEY ([SubmittedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetPlan_ApprovedBy', N'F') IS NULL ALTER TABLE [rpt].[TargetPlan] ADD CONSTRAINT [FK_rpt_TargetPlan_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetPlan_CreatedBy', N'F') IS NULL ALTER TABLE [rpt].[TargetPlan] ADD CONSTRAINT [FK_rpt_TargetPlan_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetPlan_UpdatedBy', N'F') IS NULL ALTER TABLE [rpt].[TargetPlan] ADD CONSTRAINT [FK_rpt_TargetPlan_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_TargetPlan_1' AND object_id = OBJECT_ID(N'rpt.TargetPlan')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_TargetPlan_1] ON [rpt].[TargetPlan] ([TenantId], [LegalEntityId], [PlanCode], [VersionNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_TargetPlan_2' AND object_id = OBJECT_ID(N'rpt.TargetPlan')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_TargetPlan_2] ON [rpt].[TargetPlan] ([TenantId], [LegalEntityId], [PlanCode]) WHERE Status = 'APPROVED' AND IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetPlan_1' AND object_id = OBJECT_ID(N'rpt.TargetPlan')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetPlan_1] ON [rpt].[TargetPlan] ([TenantId], [LegalEntityId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetPlan_LegalEntityId' AND object_id = OBJECT_ID(N'rpt.TargetPlan')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetPlan_LegalEntityId] ON [rpt].[TargetPlan] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetPlan_SubmittedBy' AND object_id = OBJECT_ID(N'rpt.TargetPlan')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetPlan_SubmittedBy] ON [rpt].[TargetPlan] ([SubmittedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetPlan_ApprovedBy' AND object_id = OBJECT_ID(N'rpt.TargetPlan')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetPlan_ApprovedBy] ON [rpt].[TargetPlan] ([ApprovedBy]);
+GO
+IF OBJECT_ID(N'rpt.FK_rpt_TargetLine_TenantId', N'F') IS NULL ALTER TABLE [rpt].[TargetLine] ADD CONSTRAINT [FK_rpt_TargetLine_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetLine_PlanId', N'F') IS NULL ALTER TABLE [rpt].[TargetLine] ADD CONSTRAINT [FK_rpt_TargetLine_PlanId] FOREIGN KEY ([PlanId]) REFERENCES [rpt].[TargetPlan]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetLine_ProjectId', N'F') IS NULL ALTER TABLE [rpt].[TargetLine] ADD CONSTRAINT [FK_rpt_TargetLine_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetLine_DepartmentId', N'F') IS NULL ALTER TABLE [rpt].[TargetLine] ADD CONSTRAINT [FK_rpt_TargetLine_DepartmentId] FOREIGN KEY ([DepartmentId]) REFERENCES [hr].[Department]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetLine_AgencyPartnerId', N'F') IS NULL ALTER TABLE [rpt].[TargetLine] ADD CONSTRAINT [FK_rpt_TargetLine_AgencyPartnerId] FOREIGN KEY ([AgencyPartnerId]) REFERENCES [agy].[AgencyPartner]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetLine_CreatedBy', N'F') IS NULL ALTER TABLE [rpt].[TargetLine] ADD CONSTRAINT [FK_rpt_TargetLine_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'rpt.FK_rpt_TargetLine_UpdatedBy', N'F') IS NULL ALTER TABLE [rpt].[TargetLine] ADD CONSTRAINT [FK_rpt_TargetLine_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_rpt_TargetLine_1' AND object_id = OBJECT_ID(N'rpt.TargetLine')) CREATE UNIQUE NONCLUSTERED INDEX [UX_rpt_TargetLine_1] ON [rpt].[TargetLine] ([PlanId], [MetricCode], [ProjectId], [DepartmentId], [AgencyPartnerId], [PeriodStart]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetLine_1' AND object_id = OBJECT_ID(N'rpt.TargetLine')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetLine_1] ON [rpt].[TargetLine] ([MetricCode], [PeriodStart]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetLine_ProjectId' AND object_id = OBJECT_ID(N'rpt.TargetLine')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetLine_ProjectId] ON [rpt].[TargetLine] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetLine_DepartmentId' AND object_id = OBJECT_ID(N'rpt.TargetLine')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetLine_DepartmentId] ON [rpt].[TargetLine] ([DepartmentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_rpt_TargetLine_AgencyPartnerId' AND object_id = OBJECT_ID(N'rpt.TargetLine')) CREATE NONCLUSTERED INDEX [IX_rpt_TargetLine_AgencyPartnerId] ON [rpt].[TargetLine] ([AgencyPartnerId]);
 GO
 IF OBJECT_ID(N'rpt.FK_rpt_ReportDelivery_TenantId', N'F') IS NULL ALTER TABLE [rpt].[ReportDelivery] ADD CONSTRAINT [FK_rpt_ReportDelivery_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'rpt.FK_rpt_ReportDelivery_ScheduleId', N'F') IS NULL ALTER TABLE [rpt].[ReportDelivery] ADD CONSTRAINT [FK_rpt_ReportDelivery_ScheduleId] FOREIGN KEY ([ScheduleId]) REFERENCES [rpt].[ReportSchedule]([Id]);

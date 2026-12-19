@@ -145,7 +145,7 @@ public sealed class AiToolRuleTests
         new LandBase.Modules.Reporting.DashboardKpisTool(null!), new LandBase.Modules.Collection.InstallmentAgingTool(null!),
         new LandBase.Modules.CustomerService.TicketListTool(null!), new LandBase.Modules.Crm.LeadListTool(null!),
         new LandBase.Modules.Procurement.OrderListTool(null!), new LandBase.Modules.Budget.BudgetComparisonTool(null!),
-        new LandBase.Modules.Construction.MilestoneListTool(null!), new LandBase.Modules.Land.ParcelListTool(null!),
+        new LandBase.Modules.Construction.MilestoneListTool(null!), new LandBase.Modules.Land.ParcelListTool(null!), new LandBase.Modules.Land.CaseAnalyticsTool(null!, null!),
         new LandBase.Modules.Accounting.TrialBalanceTool(null!), new LandBase.Modules.Accounting.ApAgingTool(null!), new LandBase.Modules.Accounting.CashPositionTool(null!),
         new LandBase.Modules.Handover.HandoverItemListTool(null!), new LandBase.Modules.Handover.DefectListTool(null!),
         new LandBase.Modules.Property.InventoryListTool(null!), new LandBase.Modules.Sales.TransactionListTool(null!),

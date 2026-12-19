@@ -8,14 +8,15 @@ namespace LandBase.Modules.Reporting;
 /// must be a dimension / measure of that query, and the shape must suit the chart type. Unknown properties are refused (no free-form JSON stored).
 /// </summary>
 /// <param name="ComparePrevious">KPI only (ADR-084): also compute the value for the previous period of the same length as the dashboard date range.</param>
+/// <param name="TargetMetric">KPI only (ADR-102): dictionary metric whose approved target the value is compared with (its dataset must match).</param>
 public sealed record DashboardVisual(string? X, string? Series, IReadOnlyList<string> Measures, string Orientation, bool Stacked, bool Area,
-    bool Donut, string GoodWhen, string? DateColumn, bool ComparePrevious = false);
+    bool Donut, string GoodWhen, string? DateColumn, bool ComparePrevious = false, string? TargetMetric = null);
 
 internal static class DashboardVisuals
 {
     public static readonly string[] Types = ["KPI", "BAR", "LINE", "PIE", "TABLE"];
     private const int MaxJson = 4000;
-    private static readonly string[] Known = ["x", "series", "measures", "orientation", "stacked", "area", "donut", "goodWhen", "dateColumn", "comparePrevious"];
+    private static readonly string[] Known = ["x", "series", "measures", "orientation", "stacked", "area", "donut", "goodWhen", "dateColumn", "comparePrevious", "targetMetric"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static bool IsTime(StudioResultColumnDto c) => c.Type is StudioType.Date or StudioType.Month;
@@ -96,6 +97,18 @@ internal static class DashboardVisuals
                 throw ValidationException.For($"{field}.comparePrevious", "Bộ dữ liệu không có cột ngày – không so được với kỳ trước.");
         }
 
+        string? targetMetric = null;
+        if (Str("targetMetric") is { } tm)
+        {
+            targetMetric = tm.ToUpperInvariant();
+            if (type != "KPI") throw ValidationException.For($"{field}.targetMetric", "So với kế hoạch chỉ dùng cho thẻ KPI.");
+            if (dims.Count != 0) throw ValidationException.For($"{field}.targetMetric", "So với kế hoạch cần thẻ KPI không có chiều (một con số).");
+            if (!Targets.TargetService.Targetable.TryGetValue(targetMetric, out var dsCode))
+                throw ValidationException.For($"{field}.targetMetric", "Chỉ số không đặt chỉ tiêu được.");
+            if (!string.Equals(dsCode, ds.Code, StringComparison.OrdinalIgnoreCase))
+                throw ValidationException.For($"{field}.targetMetric", $"Chỉ tiêu {targetMetric} chỉ so với widget trên bộ dữ liệu {dsCode}.");
+        }
+
         switch (type)
         {
             case "KPI":
@@ -134,7 +147,7 @@ internal static class DashboardVisuals
         }
 
         return new DashboardVisual(x?.Key, series?.Key, measures, type == "BAR" ? orientation : "VERTICAL", type is "BAR" or "LINE" && stacked,
-            type == "LINE" && area, type == "PIE" && donut, goodWhen, dateColumn, compare);
+            type == "LINE" && area, type == "PIE" && donut, goodWhen, dateColumn, compare, targetMetric);
     }
 
     public static string Serialize(DashboardVisual v) => JsonSerializer.Serialize(v, Json);

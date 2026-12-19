@@ -6,6 +6,7 @@ import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { billions, caseActions, useCaseAction, useCases, useCreateCase, useParcels } from '../api';
+import { CaseComparisonCard } from './CaseComparisonCard';
 import { inputCls } from './ParcelsPage';
 
 const tone: Record<string, string> = { DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success',
@@ -22,6 +23,7 @@ export function CasesPage() {
   const empty = { title: '', total: '', revenue: '', profit: '', irr: '', payback: '', assumptions: '', feasibilityDocumentId: '' };
   const [f, setF] = useState(empty);
   const [picked, setPicked] = useState<number[]>([]);
+  const [compare, setCompare] = useState<number[]>([]);
   const field = (k: keyof typeof f, required = false) => (
     <input className={inputCls} placeholder={t(`ivm.${k}`)} aria-label={t(`ivm.${k}`)} value={f[k]} required={required} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
   );
@@ -32,12 +34,14 @@ export function CasesPage() {
       <Card>
         {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? <EmptyState>{t('ivm.none')}</EmptyState> : (
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-ink-muted"><th>{t('ivm.caseNo')}</th><th>{t('ivm.title')}</th><th className="text-right">{t('ivm.total')}</th>
-              <th className="text-right">{t('ivm.profit')}</th><th className="text-right">IRR</th><th /><th /></tr></thead>
+            <thead><tr className="text-left text-ink-muted"><th className="w-6"><span className="sr-only">{t('ivmAnalytics.compare')}</span></th><th>{t('ivm.caseNo')}</th><th>{t('ivm.title')}</th><th className="text-right">{t('ivm.total')}</th>
+              <th className="text-right">{t('ivm.profit')}</th><th className="text-right" title={t('ivmAnalytics.manualIrrHint')}>{t('ivmAnalytics.manualIrr')}</th><th /><th /></tr></thead>
             <tbody>
               {list.data.map((c) => (
                 <tr key={c.id} className="border-t border-line align-top">
-                  <td className="font-mono">{c.caseNo}</td><td>{c.title}{c.statusReason && <div className="text-xs text-ink-muted">{c.statusReason}</div>}</td>
+                  <td><input type="checkbox" aria-label={`${t('ivmAnalytics.compare')} ${c.caseNo}`} checked={compare.includes(c.id)}
+                    onChange={(e) => setCompare(e.target.checked ? [...compare, c.id].slice(-10) : compare.filter((x) => x !== c.id))} /></td>
+                  <td className="font-mono"><Link className="text-primary underline" to={`/app/ivm/cases/${c.id}/analytics`}>{c.caseNo}</Link></td><td>{c.title}{c.statusReason && <div className="text-xs text-ink-muted">{c.statusReason}</div>}</td>
                   <td className="text-right tabular-nums">{formatVnd(c.totalInvestment)}</td><td className="text-right tabular-nums">{formatVnd(c.expectedProfit)}</td>
                   <td className="text-right">{c.irrPct != null ? `${c.irrPct}%` : '–'}</td>
                   <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[c.status])}>{t(`ivm.status.${c.status}`)}</span></td>
@@ -58,6 +62,7 @@ export function CasesPage() {
         )}
         <p className="mt-2 text-xs text-ink-muted">{t('ivm.note')}</p>
       </Card>
+      {compare.length > 0 && <CaseComparisonCard ids={compare} />}
       {canManage && (
         <Card title={t('ivm.new')} className="mt-4">
           {create.isError && <div className="mb-2"><ErrorState error={create.error} /></div>}

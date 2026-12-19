@@ -50,6 +50,12 @@ Các chỉ số của bảng điều hành (mã chỉ số theo từ điển 07-
 1. Chọn pháp nhân ở ô **Pháp nhân** trên thanh đầu trang.
 2. Chọn **Toàn tập đoàn** để xem gộp (cần quyền xem gộp nhiều pháp nhân).
 
+### Lập kế hoạch chỉ tiêu và so với thực tế
+1. Mở **Kế hoạch chỉ tiêu** (`/app/targets`, quyền `rpt.target.view`; lập cần `rpt.target.manage`, duyệt cần `rpt.target.approve`).
+2. Tạo kế hoạch theo mã, thêm dòng: chỉ số trong từ điển, phạm vi (pháp nhân / dự án / phòng ban / đại lý), kỳ (tháng / quý / năm), giá trị mục tiêu; hoặc nhập từ Excel/CSV (dự án theo mã).
+3. Trình duyệt; người lập không tự duyệt. Duyệt phiên bản mới thì phiên bản cũ thành **Đã thay thế**; kế hoạch đã duyệt chỉ sửa bằng phiên bản mới.
+4. Bảng điều hành, widget KPI và Report Studio hiện **mục tiêu, thực tế, % đạt, chênh lệch**; kỳ chưa hết không chia theo ngày. Chỉ tiêu theo phòng ban / đại lý lưu được nhưng chưa so sánh.
+
 ## Phê duyệt và kiểm soát bốn mắt
 
 Bảng điều hành chỉ đọc: không có thao tác duyệt. Số liệu luôn tính theo quyền và phạm vi dự án của người xem; người xem không thấy
@@ -64,6 +70,8 @@ số liệu của dự án / pháp nhân ngoài phạm vi.
 | `NETWORK` | Không kết nối được máy chủ. | Kiểm tra mạng, bấm **Thử lại**. |
 
 Khi không có chỉ số nào: "Bạn chưa có quyền xem nguồn dữ liệu của chỉ số nào." – cần quyền xem nguồn (giao dịch, công nợ, lead…).
+| `RPT_TARGET_OVERLAP` | Chỉ tiêu trùng kỳ / phạm vi với một kế hoạch đã duyệt khác. | Sửa kỳ / phạm vi hoặc dùng phiên bản mới của cùng kế hoạch. |
+| `RPT_TARGET_LOCKED` | Chỉ sửa kế hoạch nháp; kế hoạch đã duyệt sửa bằng phiên bản mới. | Tạo phiên bản mới. |
 
 ## Thiết lập cần làm trước
 

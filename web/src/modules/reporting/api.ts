@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import type { TargetComparison } from './targets/api';
 
-export type Kpi = { code: string; group: string; name: string; definition: string; unit: string; valueType: string; timeKind: string; value: number | null };
+export type Kpi = { code: string; group: string; name: string; definition: string; unit: string; valueType: string; timeKind: string; value: number | null;
+  /** ADR-102: plan vs actual when the viewer may see targets and the metric can have one. */
+  target?: TargetComparison | null };
 export type Dashboard = { from: string; to: string; asOf: string; projectId: number | null; kpis: Kpi[]; hiddenCount: number };
 export type ProjectOption = { id: number; projectCode: string; projectName: string };
 export const KPI_GROUPS = ['INVENTORY', 'SALES', 'CRM', 'COLLECTION', 'HANDOVER'] as const;

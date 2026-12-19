@@ -6,6 +6,8 @@ import { filterValue, type Agg, type Dataset, type FilterOp, type Measure, type 
 import { WIDGET_TYPES, type DashFilter, type Visual, type WidgetInput, type WidgetType } from './api';
 import { PreviewWidget } from './widgets';
 import type { LabelFn } from './transform';
+import { useCan } from '../../../platform/permissions/useCan';
+import { useTargetMetrics } from '../targets/api';
 
 const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
@@ -76,6 +78,8 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
       goodWhen: type === 'KPI' ? visual.goodWhen ?? 'UP' : undefined,
       // ADR-084: previous period of the same length – a single-number KPI only (the server rejects it with a dimension)
       comparePrevious: type === 'KPI' && dimensions.length === 0 ? visual.comparePrevious ?? false : undefined,
+      // ADR-102: vs the approved target of a dictionary metric of the same dataset – single-number KPI only
+      targetMetric: type === 'KPI' && dimensions.length === 0 ? visual.targetMetric || undefined : undefined,
       dateColumn: visual.dateColumn ?? null,
     };
     return { title: name, type, savedReportId: source === 'REPORT' ? reportId : null, query, visual: v, ...pos };
@@ -90,6 +94,8 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
   const toggleMeasure = (column: string, agg: Agg) => setMeasures((ms) => (ms.some((m) => m.column === column && m.agg === agg)
     ? ms.filter((m) => !(m.column === column && m.agg === agg)) : [...ms, { column, agg }]));
   const dateCols = ds?.columns.filter((c) => c.type === 'DATE' && !c.customEntity) ?? [];
+  const canTargets = useCan('rpt.target.view');
+  const targetMetrics = (useTargetMetrics(canTargets).data ?? []).filter((m) => m.dataset === (source === 'DATASET' ? dataset : null));
 
   return (
     <div className={cx(dialogOverlayCls, 'items-start')}>
@@ -233,6 +239,13 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
                 {type === 'KPI' && (
                   <label className="flex items-center gap-1" title={t('dashboards.comparePreviousHint')}><input type="checkbox" checked={!!visual.comparePrevious}
                     onChange={(e) => setVisual((v) => ({ ...v, comparePrevious: e.target.checked }))} />{t('dashboards.comparePrevious')}</label>
+                )}
+                {type === 'KPI' && dims.length === 0 && targetMetrics.length > 0 && (
+                  <label className="flex items-center gap-1" title={t('targets.widgetHint')}>{t('targets.widgetMetric')}
+                    <select className={input} value={visual.targetMetric ?? ''} onChange={(e) => setVisual((v) => ({ ...v, targetMetric: e.target.value || null }))}>
+                      <option value="">{t('targets.none')}</option>
+                      {targetMetrics.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
+                    </select></label>
                 )}
                 {source === 'DATASET' && dateCols.length > 1 && (
                   <label className="flex items-center gap-1">{t('dashboards.dateColumn')}

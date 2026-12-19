@@ -21,7 +21,7 @@ public sealed record CaseDto(long Id, long LegalEntityId, string CaseNo, string 
 /// it, never its author. Parcels still UNVERIFIED or DISPUTED are shown, not blocked (BQ-152).
 /// </summary>
 public sealed class InvestmentService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectDirectory projects, IDocumentDirectory documents,
-    IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IWorkflowEngine workflow, IAuditLog audit, IClock clock, Analytics.InvestmentAnalyticsService analytics) : RepositoryBase(db)
 {
     public const string Entity = "ivm.InvestmentCase";
 
@@ -80,6 +80,7 @@ public sealed class InvestmentService(IDbSession db, ICurrentUser me, IPermissio
         if (c.Status != "DRAFT") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ trình phương án nháp.");
         if (c.Parcels.Count == 0 || c.FeasibilityDocumentId is null)
             throw new BusinessRuleException("IVM_CASE_INCOMPLETE", "Cần ít nhất một thửa đất và báo cáo khả thi đính kèm.");
+        await analytics.EnsureCurrentSnapshotAsync(id);   // ADR-102: a schedule is submitted with the results of its current revision
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
@@ -195,6 +196,17 @@ public sealed class CaseWorkflowHandler(IDbSession db, IAuditLog audit, IClock c
     {
         var c = await LoadAsync(o.DocumentId);
         if (o.ActorUserId == c.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập phương án không tự duyệt.");
+        // ADR-102: the snapshot of the current cash-flow revision is frozen with the approval (submission required it when a schedule exists).
+        var snapshotId = await FirstAsync<long?>("""
+            SELECT TOP (1) s.Id FROM ivm.AnalyticsSnapshot s JOIN ivm.InvestmentCase c ON c.Id = s.CaseId AND s.Revision = c.CashFlowRevision
+            WHERE s.CaseId = @Id ORDER BY s.Id DESC;
+            """, new { c.Id });
+        if (snapshotId is { } sid)
+        {
+            await ExecAsync("UPDATE ivm.AnalyticsSnapshot SET IsFrozen = 1, FrozenAt = @now, FrozenBy = @ActorUserId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId WHERE Id = @sid AND IsFrozen = 0;",
+                new { now = clock.UtcNow, o.ActorUserId, sid });
+            await ExecAsync("UPDATE ivm.InvestmentCase SET ApprovedSnapshotId = @sid WHERE Id = @Id AND Status = 'PENDING_APPROVAL';", new { sid, c.Id });
+        }
         await SetAsync(o, c, "APPROVED", "APPROVE", true, ct);
     }
 

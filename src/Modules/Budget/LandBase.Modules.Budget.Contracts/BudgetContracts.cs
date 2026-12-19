@@ -17,3 +17,16 @@ public interface IBudgetLookup
     /// <summary>Amount of the cost code in the project's APPROVED budget version; null when the project has no approved budget or the code is not in it.</summary>
     Task<decimal?> ApprovedAmountAsync(long projectId, string costCode, CancellationToken ct = default);
 }
+
+/// <summary>A cost code declared on a budget line (ADR-040): the code and the description of its latest use.</summary>
+public sealed record BudgetCostCode(string CostCode, string Description, bool InApprovedBudget);
+
+/// <summary>
+/// The cost codes the enterprise has declared on its budgets (ADR-040) – reused by the cash flow of an investment case (ADR-102), so costs are
+/// classified with the same codes. There is no default catalogue. Codes only (no amounts), legal entities by row-level security.
+/// </summary>
+public interface IBudgetCostCodes
+{
+    /// <summary>Codes of the approved budget of <paramref name="projectId"/> first (InApprovedBudget), then every other code used on a budget line.</summary>
+    Task<IReadOnlyList<BudgetCostCode>> CostCodesAsync(long? projectId, CancellationToken ct = default);
+}

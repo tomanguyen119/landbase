@@ -27,6 +27,7 @@ public static class BudgetModule
     {
         services.AddScoped<BudgetService>();
         services.AddScoped<LandBase.Modules.Budget.Contracts.IBudgetLookup, BudgetLookup>();   // ADR-097
+        services.AddScoped<IBudgetCostCodes, BudgetCostCodes>();   // ADR-102
         services.AddScoped<IAiTool, BudgetComparisonTool>();
         services.AddScoped<IWorkflowDocumentHandler, BudgetWorkflowHandler>();
         return services;

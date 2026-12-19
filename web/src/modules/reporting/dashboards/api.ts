@@ -4,13 +4,16 @@ import { API_BASE, http, refreshAccessToken } from '../../../platform/http/clien
 import { HttpError, type ApiEnvelope } from '../../../platform/http/errors';
 import { useLegalEntityStore } from '../../../platform/legal-entity/legalEntityStore';
 import type { Definition, StudioQuery, StudioResult } from '../studio';
+import type { TargetComparison } from '../targets/api';
 
 /** Dynamic dashboards (ADR-077). Widget data always comes from the server, computed with the viewer's own permissions and scope. */
 export type WidgetType = 'KPI' | 'BAR' | 'LINE' | 'PIE' | 'TABLE';
 export const WIDGET_TYPES: WidgetType[] = ['KPI', 'BAR', 'LINE', 'PIE', 'TABLE'];
 export type DashFilterKind = 'DATE' | 'PROJECT' | 'LEGAL_ENTITY';
 export type Visual = { x: string | null; series: string | null; measures: string[]; orientation: 'VERTICAL' | 'HORIZONTAL'; stacked: boolean;
-  area: boolean; donut: boolean; goodWhen: 'UP' | 'DOWN'; dateColumn: string | null; comparePrevious?: boolean };
+  area: boolean; donut: boolean; goodWhen: 'UP' | 'DOWN'; dateColumn: string | null; comparePrevious?: boolean;
+  /** ADR-102: dictionary metric whose approved target this KPI is compared with. */
+  targetMetric?: string | null };
 export type Widget = { id: number; title: string; type: WidgetType; savedReportId: number | null; savedReportName: string | null;
   dataset: string | null; datasetName: string | null; definition: Definition | null; visual: Visual | null; x: number; y: number; w: number; h: number;
   accessible: boolean; filters: DashFilterKind[] };
@@ -28,7 +31,7 @@ export type DashboardTemplate = { code: string; name: string; description: strin
 export type Comparison = { status: 'OK' | 'NO_DATE_RANGE' | 'NOT_APPLICABLE'; from: string | null; to: string | null; previousFrom: string | null;
   previousTo: string | null; current: number | null; previous: number | null; changePercent: number | null };
 export type WidgetData = { result: StudioResult; visual: Visual; appliedFilters: DashFilterKind[]; ignoredFilters: DashFilterKind[];
-  comparison?: Comparison | null };
+  comparison?: Comparison | null; target?: TargetComparison | null };
 export type DashFilter = { from?: string; to?: string; projectId?: number; legalEntityId?: number };
 
 /** A widget as sent to the server: a saved report OR an inline studio query, a visual config, a grid position. */

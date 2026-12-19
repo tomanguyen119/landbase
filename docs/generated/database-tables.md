@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 190 bảng · 1023 khóa ngoại · 725 unique/index · 880 CHECK · 176 bảng có RLS
+**Tổng quan:** 194 bảng · 1046 khóa ngoại · 740 unique/index · 903 CHECK · 180 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -4580,6 +4580,14 @@ Phương án đầu tư: tổng mức đầu tư, doanh thu, lợi nhuận, IRR,
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| PeriodUnit | nvarchar(30) | ✓ |  | MONTH · QUARTER · YEAR |
+| StartDate | date | ✓ |  |  |
+| DiscountRatePct | decimal(9,4) | ✓ |  |  |
+| FinanceRatePct | decimal(9,4) | ✓ |  |  |
+| ReinvestRatePct | decimal(9,4) | ✓ |  |  |
+| UnitsTotal | int | ✓ |  |  |
+| CashFlowRevision | int |  | 0 |  |
+| ApprovedSnapshotId | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4589,7 +4597,7 @@ Phương án đầu tư: tổng mức đầu tư, doanh thu, lợi nhuận, IRR,
 
 **Unique:** (TenantId, CaseNo)
 
-**Check:** `TotalInvestment > 0`; `ExpectedRevenue >= 0`; `PaybackMonths IS NULL OR PaybackMonths > 0`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+**Check:** `TotalInvestment > 0`; `ExpectedRevenue >= 0`; `PaybackMonths IS NULL OR PaybackMonths > 0`; `DiscountRatePct IS NULL OR DiscountRatePct BETWEEN 0 AND 100`; `FinanceRatePct IS NULL OR FinanceRatePct BETWEEN 0 AND 100`; `ReinvestRatePct IS NULL OR ReinvestRatePct BETWEEN 0 AND 100`; `UnitsTotal IS NULL OR UnitsTotal > 0`; `CashFlowRevision >= 0`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
 
 ### `ivm.CaseParcel` <sub>line</sub>
 Thửa đất thuộc phương án đầu tư; chỉ đổi khi phương án còn nháp. RLS: tenant.
@@ -4607,6 +4615,54 @@ Thửa đất thuộc phương án đầu tư; chỉ đổi khi phương án cò
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (CaseId, ParcelId)
+
+### `ivm.CashFlowLine` <sub>line</sub>
+Dòng tiền dự kiến của phương án: kịch bản, kỳ (0 = thời điểm bắt đầu), thu / chi, mã hạng mục (chi = mã chi phí như ngân sách), số tiền ≥ 0. Chỉ đổi khi phương án còn nháp; lưu thay cả bộ. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CaseId | bigint |  |  | → `ivm.InvestmentCase` |
+| Scenario | nvarchar(30) |  |  | BASE · OPTIMISTIC · PESSIMISTIC |
+| PeriodNo | smallint |  |  |  |
+| Direction | nvarchar(30) |  |  | INFLOW · OUTFLOW |
+| CategoryCode | nvarchar(50) |  |  |  |
+| Description | nvarchar(255) | ✓ |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (CaseId, Scenario, PeriodNo, Direction, CategoryCode)
+
+**Check:** `Amount >= 0`; `PeriodNo BETWEEN 0 AND 600`
+
+### `ivm.AnalyticsSnapshot` <sub>line</sub>
+Kết quả tính NPV / IRR / MIRR / hoàn vốn / hòa vốn / nhu cầu vốn đỉnh của một lần tính, gắn với phiên bản dòng tiền (Revision) của phương án; bản đúng phiên bản khi duyệt được đóng băng (IsFrozen) và không sửa / xoá được nữa. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CaseId | bigint |  |  | → `ivm.InvestmentCase` |
+| Revision | int |  |  |  |
+| ComputedAt | datetime2(3) |  |  |  |
+| ComputedBy | bigint |  |  | → `core.AppUser` |
+| InputJson | nvarchar(max) |  |  | JSON |
+| ResultJson | nvarchar(max) |  |  | JSON |
+| IsFrozen | bit |  | 0 |  |
+| FrozenAt | datetime2(3) | ✓ |  |  |
+| FrozenBy | bigint | ✓ |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `Revision >= 0`; `IsFrozen = 0 OR FrozenAt IS NOT NULL`
 
 ## `hdo` – Bàn giao (lát cắt 1–2): kế hoạch có duyệt, căn trong kế hoạch, kiểm tra đủ điều kiện 4 mắt, hẹn – thông báo – kiểm tra hiện trạng, biên bản đã ký, lệnh hoàn tất riêng (10 §7.2, ADR-022) (đợt E7)
 
@@ -5403,6 +5459,61 @@ Lịch gửi định kỳ một báo cáo đã lưu qua email (ADR-078): hằng 
 **Unique:** (SavedReportId)
 
 **Check:** `SendHour BETWEEN 0 AND 23`; `DayOfWeek IS NULL OR DayOfWeek BETWEEN 1 AND 7`; `DayOfMonth IS NULL OR DayOfMonth BETWEEN 1 AND 28`; `Frequency <> 'WEEKLY' OR DayOfWeek IS NOT NULL`; `Frequency <> 'MONTHLY' OR DayOfMonth IS NOT NULL`
+
+### `rpt.TargetPlan` <sub>biz</sub>
+Một phiên bản kế hoạch chỉ tiêu của pháp nhân (mã kế hoạch + số phiên bản, kỳ tháng / quý / năm). Lập – trình workflow TARGET_PLAN – duyệt (không phải người lập); duyệt phiên bản mới thì phiên bản đang hiệu lực cùng mã thành SUPERSEDED. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PlanCode | nvarchar(50) |  |  |  |
+| VersionNo | smallint |  |  |  |
+| Title | nvarchar(255) |  |  |  |
+| PeriodType | nvarchar(30) |  |  | MONTH · QUARTER · YEAR |
+| Note | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · SUPERSEDED · CANCELLED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, PlanCode, VersionNo); (TenantId, LegalEntityId, PlanCode) WHERE Status = 'APPROVED' AND IsDeleted = 0
+
+**Check:** `VersionNo >= 1`; `Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `rpt.TargetLine` <sub>line</sub>
+Dòng chỉ tiêu: mã chỉ số trong từ điển (07), phạm vi (cả pháp nhân, dự án, tùy chọn phòng ban bán hàng / đại lý), kỳ (ngày đầu – ngày cuối, đúng loại kỳ của kế hoạch), giá trị. Chỉ đổi khi kế hoạch còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| PlanId | bigint |  |  | → `rpt.TargetPlan` |
+| MetricCode | nvarchar(50) |  |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| DepartmentId | bigint | ✓ |  | → `hr.Department` |
+| AgencyPartnerId | bigint | ✓ |  | → `agy.AgencyPartner` |
+| PeriodStart | date |  |  |  |
+| PeriodEnd | date |  |  |  |
+| TargetValue | decimal(19,4) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (PlanId, MetricCode, ProjectId, DepartmentId, AgencyPartnerId, PeriodStart)
+
+**Check:** `PeriodEnd >= PeriodStart`; `TargetValue >= 0`; `DepartmentId IS NULL OR AgencyPartnerId IS NULL`
 
 ### `rpt.ReportDelivery` <sub>log</sub>
 Nhật ký từng lần gửi báo cáo định kỳ cho từng người nhận (ADR-078): đã gửi / bỏ qua (thiếu quyền, không có email…) / chưa gửi (chưa cấu hình email) / lỗi; không lưu nội dung tệp. RLS: tenant.

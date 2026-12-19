@@ -45,6 +45,13 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 3. Bấm **Trình duyệt**. Cần ít nhất một thửa và báo cáo khả thi.
 4. Người duyệt xử lý trong **Hộp duyệt**. Phương án nháp / chờ duyệt có thể **Hủy** (kèm lý do).
 
+### Phân tích hiệu quả đầu tư (NPV, IRR, hoàn vốn)
+1. Trong danh sách phương án đầu tư, bấm vào **mã phương án** để mở màn hình **Phân tích đầu tư** (`/app/ivm/cases/{id}/analytics`).
+2. Nhập thiết lập: đơn vị kỳ, ngày bắt đầu, **suất chiết khấu** (năm), lãi vay và lãi tái đầu tư (nếu muốn MIRR), tổng số căn.
+3. Nhập dòng tiền theo kịch bản (cơ sở / lạc quan / bi quan), kỳ, thu / chi, hạng mục, số tiền – trên lưới hoặc nhập Excel/CSV. Hạng mục chi dùng mã chi phí ngân sách; mã chưa có trong ngân sách được đánh dấu.
+4. Bấm **Tính**: NPV, IRR (báo rõ khi không có nghiệm hoặc nhiều nghiệm), MIRR, hoàn vốn, hoàn vốn chiết khấu, lợi nhuận, biên lợi nhuận, ROI, nhu cầu vốn đỉnh, điểm hòa vốn; bảng độ nhạy giá × tốc độ bán do người dùng nhập bước.
+5. Trình duyệt cần lần tính mới nhất; duyệt sẽ khóa lần tính đó. Chọn nhiều phương án trong danh sách để so sánh (tối đa 10).
+
 ## Phê duyệt và kiểm soát bốn mắt
 
 - Xác minh thửa đất: người xác minh khác người nhập (hai người).
@@ -60,6 +67,8 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 | `INVALID_TRANSITION` | Trạng thái hồ sơ không cho phép thao tác này. | Tải lại; chỉ trình / hủy được phương án ở trạng thái phù hợp. |
 | `WF_NO_APPROVER` | Không có người duyệt hợp lệ cho bước này… | Quản trị gán quyền `ivm.case.approve` cho người khác hoặc sửa quy trình. |
 | `LEGAL_ENTITY_FORBIDDEN` | Pháp nhân không thuộc ngữ cảnh làm việc. | Chọn đúng pháp nhân. |
+| `IVM_ANALYTICS_STALE` | Dòng tiền đã đổi từ lần tính gần nhất – bấm Tính lại trước khi trình. | Bấm Tính lại. |
+| `IVM_ANALYTICS_INPUT_MISSING` | Nhập đơn vị kỳ, suất chiết khấu và dòng tiền kịch bản cơ sở trước khi tính. | Bổ sung thiết lập. |
 
 ## Thiết lập cần làm trước
 

@@ -1,4 +1,6 @@
 using LandBase.Modules.Land;
+using LandBase.Modules.Land.Analytics;
+using LandBase.SharedKernel;
 
 namespace LandBase.Api;
 
@@ -37,5 +39,30 @@ internal static class LandEndpoints
             Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
         ivm.MapPost("/cases/{id:long}/cancel", async (long id, CaseAction body, HttpContext http, InvestmentService svc) =>
             Envelope.Ok(http, await svc.CancelAsync(id, body, http.RequestAborted)));
+
+        // ADR-102: cash-flow schedule, computed analytics (snapshots frozen on approval), comparison of cases.
+        ivm.MapGet("/cases/{id:long}/cashflow", async (long id, HttpContext http, InvestmentAnalyticsService svc) =>
+            Envelope.Ok(http, await svc.GetCashFlowAsync(id, http.RequestAborted)));
+        ivm.MapPut("/cases/{id:long}/cashflow", async (long id, CashFlowRequest body, HttpContext http, InvestmentAnalyticsService svc) =>
+            Envelope.Ok(http, await svc.SaveCashFlowAsync(id, body, http.RequestAborted)));
+        ivm.MapPost("/cases/{id:long}/cashflow/import", async (long id, HttpContext http, InvestmentAnalyticsService svc) =>
+        {
+            if (!http.Request.HasFormContentType) throw ValidationException.For("file", "Gửi tệp bằng multipart/form-data.");
+            var form = await http.Request.ReadFormAsync(http.RequestAborted);
+            if (form.Files.Count != 1 || form.Files[0].Name != "file") throw ValidationException.For("file", "Gửi đúng một tệp trong trường 'file'.");
+            var f = form.Files[0];
+            if (f.Length > CashFlowFile.MaxBytes) throw ValidationException.For("file", "Tệp vượt quá 5 MB.");
+            using var ms = new MemoryStream();
+            await f.CopyToAsync(ms, http.RequestAborted);
+            return Envelope.Ok(http, await svc.ParseImportAsync(id, f.FileName, ms.ToArray(), http.RequestAborted));
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CashFlowFile.MaxBytes + 1024 * 1024));
+        ivm.MapPost("/cases/{id:long}/analytics/compute", async (long id, ComputeRequest body, HttpContext http, InvestmentAnalyticsService svc) =>
+            Envelope.Ok(http, await svc.ComputeAsync(id, body, http.RequestAborted)));
+        ivm.MapGet("/cases/{id:long}/analytics", async (long id, HttpContext http, InvestmentAnalyticsService svc) =>
+            Envelope.Ok(http, await svc.GetAnalyticsAsync(id, http.RequestAborted)));
+        ivm.MapGet("/analytics/compare", async (string? caseIds, HttpContext http, InvestmentAnalyticsService svc) =>
+            Envelope.Ok(http, await svc.CompareAsync((caseIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => long.TryParse(x, out var v) ? v : throw ValidationException.For("caseIds", "Danh sách id phương án, cách nhau dấu phẩy.")).ToList(),
+                http.RequestAborted)));
     }
 }

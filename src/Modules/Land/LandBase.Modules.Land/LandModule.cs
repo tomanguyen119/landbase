@@ -35,6 +35,8 @@ public static class LandModule
         services.AddScoped<IAiContextEntityResolver, InvestmentCaseContextResolver>();
         services.AddScoped<IAiContextEntityResolver, ParcelContextResolver>();
         services.AddScoped<InvestmentService>();
+        services.AddScoped<Analytics.InvestmentAnalyticsService>();   // ADR-102
+        services.AddScoped<IAiTool, CaseAnalyticsTool>();
         services.AddScoped<IWorkflowDocumentHandler, CaseWorkflowHandler>();
         return services;
     }

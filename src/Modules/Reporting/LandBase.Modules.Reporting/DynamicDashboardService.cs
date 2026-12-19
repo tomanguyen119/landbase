@@ -29,7 +29,7 @@ public sealed record DynamicDashboardDto(long Id, string Name, string? Descripti
     bool IsHome, string? TemplateCode, long? SourceDashboardId, DateTime CreatedAt, DateTime? UpdatedAt, string RowVersion,
     IReadOnlyList<DashboardWidgetDto> Widgets, IReadOnlyList<DashboardShareDto>? Shares = null);
 public sealed record DashboardWidgetDataDto(StudioResultDto Result, DashboardVisual Visual, IReadOnlyList<string> AppliedFilters,
-    IReadOnlyList<string> IgnoredFilters, DashboardComparisonDto? Comparison = null);
+    IReadOnlyList<string> IgnoredFilters, DashboardComparisonDto? Comparison = null, Targets.TargetComparisonDto? Target = null);
 /// <summary>
 /// KPI vs the previous period of the same length (ADR-084). Status: OK; NO_DATE_RANGE (the dashboard has no from AND to); NOT_APPLICABLE (the
 /// widget's dataset has no date column for the range). ChangePercent is null when the previous value is 0 or missing.
@@ -47,7 +47,7 @@ public sealed record DashboardTemplateDto(string Code, string Name, string Descr
 /// Dashboard-level filters (date range, project, legal entity) are added as studio filters to widgets whose dataset has the matching column.
 /// </summary>
 public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IUserDirectory users, IAuditLog audit,
-    StudioService studio, IUserAudience audience) : RepositoryBase(db)
+    StudioService studio, IUserAudience audience, LandBase.Modules.Project.Contracts.IProjectAccess access, Targets.TargetComparer targets) : RepositoryBase(db)
 {
     public const string Entity = "rpt.Dashboard";
     public const int MaxWidgets = 24;
@@ -374,7 +374,14 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
                     current is { } cur && before is { } prev && prev != 0 ? Math.Round((cur - prev) / Math.Abs(prev) * 100m, 2) : null);
             }
         }
-        return new DashboardWidgetDataDto(result, visual, applied, ignored, comparison);
+        Targets.TargetComparisonDto? target = null;
+        if (visual.TargetMetric is { } metric && targets.CanView)
+        {
+            // ADR-102: the card's own value vs the approved target of the metric for the dashboard range / project / legal entity (viewer's scope).
+            var scope = await access.ForPermissionAsync(ds.Permission, ct);
+            target = await targets.CompareAsync(metric, f.From, f.To, f.ProjectId, f.LegalEntityId, scope, KpiValue(result, visual));
+        }
+        return new DashboardWidgetDataDto(result, visual, applied, ignored, comparison, target);
     }
 
     /// <summary>The period of the same number of days ending the day before <paramref name="from"/>.</summary>

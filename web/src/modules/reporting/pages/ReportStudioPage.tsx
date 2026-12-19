@@ -14,6 +14,7 @@ import { useCatalogue } from '../../../platform/catalogue/catalogue';
 import { ScheduleDialog } from './ReportScheduleDialog';
 import { StudioChart } from './StudioChart';
 import { AgingSettingCard } from './AgingSettingCard';
+import { AchievementCard } from '../targets/AchievementCard';
 
 const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
@@ -35,6 +36,7 @@ export function ReportStudioPage() {
   const { t, i18n } = useTranslation();
   const manage = useCan('rpt.report.manage');
   const canExport = useCan('rpt.report.export');
+  const canTargets = useCan('rpt.target.view');
   const datasets = useDatasets();
   const saved = useSavedReports();
   const projects = useProjectOptions();
@@ -343,6 +345,7 @@ export function ReportStudioPage() {
         <SaveDialog current={opened?.isOwner ? opened : null} query={full()!} onClose={() => setSaving(false)} onSaved={(r) => { setOpened(r); setSaving(false); }} />
       )}
       <AgingSettingCard />
+      {canTargets && <div className="mt-4"><AchievementCard /></div>}
     </>
   );
 }

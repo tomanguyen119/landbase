@@ -11,4 +11,10 @@ public static class ReportingPermissions
     public const string ReportManage = "rpt.report.manage";
     /// <summary>Report Studio: export a saved report as CSV (audited).</summary>
     public const string ReportExport = "rpt.report.export";
+    /// <summary>ADR-102: see approved / draft target plans and the "vs target" comparisons.</summary>
+    public const string TargetView = "rpt.target.view";
+    /// <summary>ADR-102: prepare, import, submit, cancel target plans and new versions.</summary>
+    public const string TargetManage = "rpt.target.manage";
+    /// <summary>ADR-102: approve a target plan in workflow TARGET_PLAN (people only, never the author).</summary>
+    public const string TargetApprove = "rpt.target.approve";
 }

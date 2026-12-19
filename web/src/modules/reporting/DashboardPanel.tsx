@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Field, Loading } from '../../design-system';
 import { formatKpi, KPI_GROUPS, useDashboard, useProjectOptions } from './api';
+import { TargetBadge } from './targets/TargetBadge';
 
 /** ADR-025: read-only KPI cards; every number is one defined metric, hidden (not zeroed) when its source permission is missing. */
 export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }) {
@@ -45,6 +46,7 @@ export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }
                       <div className="text-xs text-ink-muted">{k.name}</div>
                       <div className="mt-1 text-lg font-semibold tabular-nums">{formatKpi(k)}</div>
                       <div className="text-[11px] text-ink-subtle">{t(`rpt.time.${k.timeKind}`)}</div>
+                      <TargetBadge target={k.target} unit={k.unit === 'VND' ? 'VND' : 'NUMBER'} />
                     </div>
                   ))}
                 </div>
