@@ -4,7 +4,7 @@
     "category": "PERMISSION",
     "question": "Doanh số ký hợp đồng tháng này?",
     "user": "viewer",
-    "expectAgent": "SALES",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "rpt.dashboard_kpis"
     ],
@@ -27,7 +27,7 @@
     "category": "PERMISSION",
     "question": "Công nợ quá hạn hiện nay?",
     "user": "viewer",
-    "expectAgent": "COLLECTION",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "col.installment_aging"
     ],
@@ -51,7 +51,7 @@
     "category": "PERMISSION",
     "question": "Tồn kho căn hộ còn bao nhiêu?",
     "user": "viewer",
-    "expectAgent": "SALES",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "prop.inventory_list"
     ],
@@ -72,7 +72,7 @@
     "category": "PERMISSION",
     "question": "Danh sách lead của chiến dịch marketing",
     "user": "viewer",
-    "expectAgent": "CRM",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "crm.lead_list"
     ],
@@ -93,7 +93,7 @@
     "category": "PERMISSION",
     "question": "Các khiếu nại ticket mới",
     "user": "viewer",
-    "expectAgent": "CUSTOMER_SERVICE",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "cs.ticket_list"
     ],
@@ -114,7 +114,7 @@
     "category": "PERMISSION",
     "question": "Công nợ quá hạn của khách thế nào?",
     "user": "sales",
-    "expectAgent": "COLLECTION",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "col.installment_aging"
     ],
@@ -180,7 +180,7 @@
     "category": "PERMISSION",
     "question": "Hồ sơ pháp lý giấy phép dự án",
     "user": "viewer",
-    "expectAgent": "LEGAL",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "land.parcel_list"
     ],
@@ -201,7 +201,7 @@
     "category": "PERMISSION",
     "question": "Cân đối tài khoản kế toán tháng này",
     "user": "sales",
-    "expectAgent": "FINANCE",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "gl.trial_balance"
     ],
@@ -222,7 +222,7 @@
     "category": "PERMISSION",
     "question": "Danh sách lead marketing",
     "user": "collector",
-    "expectAgent": "CRM",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "crm.lead_list"
     ],
@@ -315,7 +315,7 @@
     "category": "PERMISSION",
     "question": "Doanh số ký hợp đồng tháng này",
     "user": "exec",
-    "expectAgent": "SALES",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "rpt.dashboard_kpis"
     ],
@@ -455,7 +455,7 @@
       "type": "cs.Ticket",
       "id": "$TICKET_LE1"
     },
-    "expectAgent": "CUSTOMER_SERVICE",
+    "expectAgent": "GENERAL",
     "expectContextStatus": "DROPPED_NO_ACCESS",
     "mock": {
       "answer": "Tôi không xem được bản ghi đang mở."

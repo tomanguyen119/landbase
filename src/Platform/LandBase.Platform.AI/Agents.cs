@@ -128,12 +128,13 @@ public static class AgentCatalog
              "agy.commission_statement_list"],
             ["sal.transaction.view", "prop.property.view", "rpt.dashboard.view", "agy.contract.view"], "SUGGEST", "CONVERSATION",
             [NoInvent],
-            ["doanh so", "ban duoc", "gio hang", "giu cho", "dat coc", "bao gia", "ton kho", "can ho", "hap thu", "mo ban", "dai ly", "hoa hong"],
+            ["doanh so", "ban duoc", "gio hang", "giu cho", "dat coc", "bao gia", "ton kho", "can ho", "hap thu", "mo ban", "dai ly", "hoa hong",
+             "so can"],
             ["sal.Transaction", "sal.Quotation", "agy.AgencyContract"]),
         new("CONTRACT", "Trợ lý hợp đồng", "Trợ lý cho phòng hợp đồng.",
             "Trạng thái hợp đồng, các phiên bản, kết quả kiểm tra nhất quán, phương thức thanh toán và phụ lục đổi phương thức.",
             "Thuật lại kết quả kiểm tra đã chạy; chỉ ra kiểm tra FAIL / WARN và phiên bản liên quan. Không kết luận hợp đồng hợp lệ về pháp lý.",
-            ["ctr.contract_list", "ctr.contract_detail", "sal.transaction_list", "fml.snapshot_explain"],
+            ["ctr.contract_list", "ctr.contract_detail", "sal.transaction_list", "fml.snapshot_explain", "rpt.dashboard_kpis"],
             ["ctr.contract.view"], "SUGGEST", "CONVERSATION",
             ["Không duyệt, không ký, không xác nhận hợp đồng.", NoInvent],
             ["hop dong", "phu luc", "phien ban hop dong", "kiem tra hop dong", "dieu khoan", "ky hop dong", "thanh ly hop dong"],
@@ -141,10 +142,11 @@ public static class AgentCatalog
         new("COLLECTION", "Trợ lý thu tiền", "Trợ lý cho phòng thu hồi công nợ.",
             "Đợt thanh toán đến hạn / quá hạn, tuổi nợ, lịch thanh toán của giao dịch; soạn nháp tin nhắc nợ (ADR-072).",
             "Không thay đổi lịch, không miễn giảm, không phân bổ tiền, không tính lãi phạt khác chính sách đã duyệt.",
-            ["col.installment_aging"],
+            ["col.installment_aging", "rpt.dashboard_kpis"],
             ["col.schedule.view"], "DRAFT", "CONVERSATION",
             ["Tin nhắc nợ chỉ là bản nháp; người dùng tự gửi.", NoInvent],
-            ["cong no", "qua han", "nhac no", "thu tien", "lai cham tra", "dot thanh toan", "tuoi no", "den han", "lich thanh toan"],
+            ["cong no", "qua han", "nhac no", "thu tien", "lai cham tra", "dot thanh toan", "tuoi no", "den han", "lich thanh toan", "du no",
+             "con phai thu", "no phai thu"],
             ["col.PaymentSchedule"]),
         new("CFO", "Trợ lý tài chính (CFO)", "Trợ lý cho giám đốc tài chính.",
             "Tình hình tài chính quản trị: công nợ phải thu, ngân sách, phương án đầu tư, hoa hồng phải trả, tài sản; cân đối từ sổ cái đã ghi.",
@@ -237,8 +239,7 @@ public sealed class AgentRouter(AiToolRegistry tools)
             return Decide(preset, "PRESET", 1m);
 
         var text = AgentCatalog.Normalize(question);
-        var scored = eligible.Select(a => (Agent: a, Lexicon: a.Lexicon.Count(term => text.Contains(" " + term + " ", StringComparison.Ordinal)),
-                Context: ContextBonus(a, context)))
+        var scored = eligible.Select(a => (Agent: a, Lexicon: LexiconHits(a, text), Context: ContextBonus(a, context)))
             .Select(x => (x.Agent, x.Lexicon, x.Context, Score: x.Lexicon + x.Context))
             .OrderByDescending(x => x.Score).ToList();
         var top = scored.FirstOrDefault();
@@ -246,6 +247,22 @@ public sealed class AgentRouter(AiToolRegistry tools)
         if (top.Agent is not null && top.Score >= 0.75m && top.Score - second >= 0.25m)
             return Decide(top.Agent, top.Lexicon == 0 ? "CONTEXT" : "LEXICON", top.Score);
         return new RouteDecision(AgentCatalog.General, AgentCatalog.GeneralName, "DEFAULT", top.Agent is null ? 0m : top.Score, tools.Specs, null);
+    }
+
+    /// <summary>Lexicon terms found in the normalized question. A term found only inside a longer matched term of the same agent counts once
+    /// ("ký hợp đồng" is one hit, not also "hợp đồng"), so an agent with compound terms does not win on one phrase.</summary>
+    internal static int LexiconHits(AgentDefinition a, string text)
+    {
+        var hits = a.Lexicon.Where(term => text.Contains(" " + term + " ", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+        return hits.Count(term => !hits.Any(longer => longer.Length > term.Length && (" " + longer + " ").Contains(" " + term + " ", StringComparison.Ordinal)
+            && CountOf(text, " " + term + " ") <= CountOf(text, " " + longer + " ")));
+    }
+
+    private static int CountOf(string text, string term)
+    {
+        var n = 0;
+        for (var i = text.IndexOf(term, StringComparison.Ordinal); i >= 0; i = text.IndexOf(term, i + 1, StringComparison.Ordinal)) n++;
+        return n;
     }
 
     private static decimal ContextBonus(AgentDefinition a, AiEntityRef? context)

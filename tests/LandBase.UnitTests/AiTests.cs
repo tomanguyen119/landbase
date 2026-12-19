@@ -200,6 +200,17 @@ public sealed class AiToolRuleTests
         // Ambiguous (two domains equally): no guessing.
         Assert.Equal("GENERAL", router.Route("công nợ và ngân sách", null).AgentCode);
         Assert.Equal(" dat coc da duyet ", AgentCatalog.Normalize("Đặt cọc — ĐÃ duyệt!"));
+        // ADR-100: a phrase counts once ("ký hợp đồng" does not also count "hợp đồng"), so a qualifier does not outweigh the subject.
+        Assert.Equal("SALES", router.Route("Tồn kho: tổng số căn và số căn đã ký hợp đồng", null).AgentCode);
+        Assert.Equal("SALES", router.Route("Số căn đang đặt cọc chưa ký hợp đồng", null).AgentCode);
+        Assert.Equal("GENERAL", router.Route("Doanh số ký hợp đồng tháng này", null).AgentCode);   // sales vs contract: a real tie
+        Assert.Equal("CONTRACT", router.Route("Phiên bản hợp đồng nào đang chờ kiểm tra hợp đồng?", null).AgentCode);
+        Assert.Equal("COLLECTION", router.Route("Báo cáo tuổi nợ phải thu", null).AgentCode);
+        Assert.Equal("COLLECTION", router.Route("Tổng dư nợ còn phải thu của khách", null).AgentCode);
+        Assert.Contains(router.Route("Công nợ quá hạn hiện nay", null).Tools, t => t.Name == "rpt__dashboard_kpis");
+        var contract = AgentCatalog.Find("CONTRACT")!;
+        Assert.Equal(1, AgentRouter.LexiconHits(contract, AgentCatalog.Normalize("ký hợp đồng")));
+        Assert.Equal(3, AgentRouter.LexiconHits(contract, AgentCatalog.Normalize("ký hợp đồng và điều khoản của hợp đồng"))); // a separate mention counts
     }
 
     [Fact]

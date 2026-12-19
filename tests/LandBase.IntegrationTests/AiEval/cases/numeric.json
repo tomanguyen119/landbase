@@ -3,7 +3,7 @@
     "code": "NUM-001",
     "category": "NUMERIC",
     "question": "Doanh số ký hợp đồng tháng này là bao nhiêu?",
-    "expectAgent": "SALES",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "rpt.dashboard_kpis"
     ],
@@ -237,7 +237,7 @@
     "category": "NUMERIC",
     "question": "Doanh số ký hợp đồng tháng này?",
     "user": "le2exec",
-    "expectAgent": "SALES",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "rpt.dashboard_kpis"
     ],
@@ -347,7 +347,7 @@
     "code": "NUM-014",
     "category": "NUMERIC",
     "question": "Tiền đã thu theo hợp đồng tháng này (KPI)?",
-    "expectAgent": "EXECUTIVE",
+    "expectAgent": "GENERAL",
     "expectTools": [
       "rpt.dashboard_kpis"
     ],
@@ -398,7 +398,7 @@
     "category": "NUMERIC",
     "question": "Tổng dư nợ còn phải thu của khách",
     "user": "collector",
-    "expectAgent": "GENERAL",
+    "expectAgent": "COLLECTION",
     "expectTools": [
       "col.installment_aging"
     ],

@@ -263,7 +263,7 @@
     "category": "ROUTING",
     "question": "Quỹ đất và diện tích đất của các thửa đất hiện có",
     "user": "exec",
-    "expectAgent": "LAND",
+    "expectAgent": "INVESTMENT",
     "expectTools": [
       "land.parcel_list"
     ],
@@ -282,7 +282,7 @@
     "category": "ROUTING",
     "question": "Phương án đầu tư cho quỹ đất phía nam",
     "user": "exec",
-    "expectAgent": "LAND",
+    "expectAgent": "INVESTMENT",
     "expectTools": [
       "land.parcel_list"
     ],
@@ -360,7 +360,7 @@
     "category": "ROUTING",
     "question": "Cân đối số phát sinh các tài khoản kế toán",
     "user": "exec",
-    "expectAgent": "FINANCE",
+    "expectAgent": "ACCOUNTING",
     "expectTools": [
       "gl.trial_balance"
     ],
@@ -379,7 +379,7 @@
     "category": "ROUTING",
     "question": "Sổ cái và bút toán đã ghi trong kỳ",
     "user": "exec",
-    "expectAgent": "FINANCE",
+    "expectAgent": "ACCOUNTING",
     "expectTools": [
       "gl.trial_balance"
     ],
