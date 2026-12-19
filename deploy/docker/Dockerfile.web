@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1
+# LandCore web (ADR-101): the React/Vite build served by Nginx, which is also the HTTPS reverse proxy for the API.
+#   docker build -f deploy/docker/Dockerfile.web -t landcore/web .
+# Runtime: nginx-unprivileged (non-root uid 101, listens on 8080/8443). The site config is rendered at start from
+# deploy/nginx/templates/*.template with environment variables (SERVER_NAME, TLS_CERT, ...; see deploy/.env.example).
+
+ARG NODE_IMAGE=node:22-alpine
+ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.30-alpine
+
+FROM ${NODE_IMAGE} AS build
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+# Behind a TLS-intercepting proxy: --build-arg HTTPS_PROXY=... --secret id=build_ca,src=<ca-bundle.pem> (never stored in a layer).
+RUN --mount=type=cache,id=landcore-npm,target=/root/.npm --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
+    npm ci --no-audit --no-fund
+COPY web/ ./
+# ADR-098: the in-app help is built from docs/user-guide (vite.config.ts reads ../docs/user-guide, i.e. /docs/user-guide here).
+COPY docs/user-guide/ /docs/user-guide/
+RUN npx tsc -b && npx vite build && test -f dist/help/index.md
+
+FROM ${NGINX_IMAGE} AS web
+# Base images lag behind Alpine security fixes (Trivy found fixed CRITICAL CVEs in nginx-unprivileged:1.30-alpine, 12/2026): upgrade the OS
+# packages at build time. APK_UPGRADE=0 only for builds without access to the Alpine mirrors (the image is then as old as its base).
+ARG APK_UPGRADE=1
+USER root
+RUN if [ "$APK_UPGRADE" = "1" ]; then apk upgrade --no-cache; fi \
+    && rm -f /etc/nginx/conf.d/default.conf \
+    && mkdir -p /var/www/certbot /etc/nginx/certs \
+    && chown -R 101:0 /var/www/certbot
+COPY deploy/nginx/templates/ /etc/nginx/templates/
+COPY --chmod=755 deploy/nginx/entrypoint.d/ /docker-entrypoint.d/
+COPY --from=build /web/dist /usr/share/nginx/html
+USER 101
+# Defaults for the template; override in the environment.
+ENV SERVER_NAME=_ \
+    TLS_CERT=/etc/nginx/certs/fullchain.pem \
+    TLS_KEY=/etc/nginx/certs/privkey.pem \
+    API_UPSTREAM=api:8080 \
+    CLIENT_MAX_BODY_SIZE=52m \
+    PROXY_READ_TIMEOUT=180s \
+    AUTH_RATE=30r/m \
+    HSTS_VALUE="max-age=31536000" \
+    NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx/conf.d
+EXPOSE 8080 8443
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1

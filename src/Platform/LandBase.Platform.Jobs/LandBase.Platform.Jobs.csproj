@@ -3,6 +3,8 @@
     <PackageReference Include="Hangfire.Core" Version="1.8.25" />
     <PackageReference Include="Hangfire.NetCore" Version="1.8.25" />
     <PackageReference Include="Hangfire.SqlServer" Version="1.8.25" />
+    <!-- ADR-101: Hangfire pulls Newtonsoft.Json 11.0.1 (GHSA-5crp-9r3c-p9vr, high); pin the fixed major explicitly. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />

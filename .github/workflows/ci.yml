@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Manual run; also runs the optional container image scan (job image-scan).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -69,3 +71,59 @@ jobs:
       - name: Unit tests (format, status meta, navigation, token contrast)
         run: npm test
       - run: npx vite build
+
+  # ADR-101 security baseline: known-vulnerable dependencies. Reports high and critical findings in the job summary; fails only on CRITICAL.
+  dependency-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: .NET packages (dotnet list package --vulnerable)
+        run: |
+          dotnet restore LandBase.sln
+          dotnet list LandBase.sln package --vulnerable --include-transitive --format json > dotnet-vulnerable.json
+          python3 deploy/ci/vuln_gate.py dotnet dotnet-vulnerable.json
+      - name: npm packages (npm audit, high and above)
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high --json > ../npm-audit.json || true
+          python3 ../deploy/ci/vuln_gate.py npm ../npm-audit.json
+
+  # Optional: build the production images and scan them with Trivy (OS packages + .NET / npm libraries). Runs on manual dispatch, or on
+  # every push / PR when the repository variable TRIVY_SCAN is "true". Fails on CRITICAL findings that have a fix.
+  image-scan:
+    if: github.event_name == 'workflow_dispatch' || vars.TRIVY_SCAN == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Pin to a digest in your fork (aquasec/trivy@sha256:...) for reproducible scans.
+      TRIVY_IMAGE: ${{ vars.TRIVY_IMAGE || 'aquasec/trivy:latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: |
+          docker build -f deploy/docker/Dockerfile.dotnet --target api -t landcore/api:ci .
+          docker build -f deploy/docker/Dockerfile.dotnet --target worker -t landcore/worker:ci .
+          docker build -f deploy/docker/Dockerfile.web -t landcore/web:ci .
+      - name: Trivy scan
+        run: |
+          for img in api worker web; do
+            echo "::group::landcore/$img"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --no-progress \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 "landcore/$img:ci"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --no-progress --quiet \
+              --severity CRITICAL --ignore-unfixed --exit-code 1 "landcore/$img:ci"
+            echo "::endgroup::"
+          done

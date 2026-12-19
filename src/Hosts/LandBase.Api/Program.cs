@@ -34,6 +34,9 @@ using LandBase.Platform.Workflow;
 using LandBase.SharedKernel;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
+// Container HEALTHCHECK (ADR-101): chiseled images have no curl, so the app probes itself and exits before building the host.
+if (args.Length > 0 && args[0] == "--healthcheck") return await Operations.HealthCheckAsync(args);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Configuration: appsettings (non-secret) + environment variables / secret store (Database__ConnectionString, Auth__SigningKey, ...).
@@ -131,7 +134,12 @@ builder.Services.AddRateLimiter(o =>
     };
 });
 
+// ADR-101: forwarded headers from the reverse proxy, correlation id, metrics port – all off unless configured.
+builder.AddLandBaseOperations();
+
 var app = builder.Build();
+app.UseLandBaseOperations();
+app.UseLandBaseHttpMetrics();   // outside the exception handler, so a handled exception is counted with its real status (401, 500 ...)
 app.UseExceptionHandler();
 app.UseRouting();
 app.UseRateLimiter();
@@ -139,17 +147,10 @@ app.UseAuthentication();
 app.UseMiddleware<RequestContextMiddleware>();
 app.UseMiddleware<IdempotencyMiddleware>();
 
-// Liveness: the process answers. Readiness: the database answers with the runtime account and that account is not over-privileged.
+// Liveness: the process answers. Readiness (ADR-101): the database answers with the runtime account and that account is not over-privileged,
+// the file store answers, the malware scanner answers when configured (a scanner outage is "degraded", not unready).
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).AllowAnonymous();
-app.MapGet("/health/ready", async (IServiceProvider sp, CancellationToken ct) =>
-{
-    var runner = new MigrationRunner(dbOptions, sp.GetRequiredService<ILogger<MigrationRunner>>());
-    var issues = await runner.CheckRuntimePrivilegesAsync(ct);
-    return issues.Count == 0
-        ? Results.Ok(new { status = "ready" })
-        : Results.Json(new { status = "misconfigured", reason = "Runtime database account has excessive privileges", roles = issues },
-            statusCode: StatusCodes.Status503ServiceUnavailable);
-}).AllowAnonymous();
+Operations.MapReadiness(app, dbOptions);
 
 AuthEndpoints.Map(app);
 CoreEndpoints.Map(app);
@@ -200,5 +201,6 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.Run();
+return 0;
 
 public partial class Program;

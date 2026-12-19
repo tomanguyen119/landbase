@@ -43,6 +43,12 @@ public static class JobStorageSetup
 /// </summary>
 public sealed class ScheduledJobRunner(IServiceScopeFactory scopes, IEnumerable<ScheduledJobRegistration> registrations, ILogger<ScheduledJobRunner> logger)
 {
+    // ADR-101: run counts and durations per job and outcome (System.Diagnostics.Metrics; exported by the Worker's /metrics when Metrics:Port is set).
+    private static readonly System.Diagnostics.Metrics.Meter Meter = new("LandBase.Jobs");
+    private static readonly System.Diagnostics.Metrics.Counter<long> Runs = Meter.CreateCounter<long>("landbase_job_runs", description: "Scheduled job runs by job and outcome.");
+    private static readonly System.Diagnostics.Metrics.Histogram<double> Duration = Meter.CreateHistogram<double>("landbase_job_duration_seconds", "s",
+        "Scheduled job run time.");
+
     [DisableConcurrentExecution(timeoutInSeconds: 10 * 60)]
     [AutomaticRetry(Attempts = 0, LogEvents = true, OnAttemptsExceeded = AttemptsExceededAction.Delete)]
     public Task RunAsync(string jobId, CancellationToken ct) => RunNowAsync(jobId, ct);
@@ -59,14 +65,23 @@ public sealed class ScheduledJobRunner(IServiceScopeFactory scopes, IEnumerable<
         try
         {
             var summary = await job.RunAsync(ct);
+            Record(jobId, "success", sw);
             logger.LogInformation("Job {JobId} done in {Ms} ms: {Summary} ({CorrelationId})", jobId, sw.ElapsedMilliseconds, summary, correlationId);
             return summary;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            Record(jobId, "failure", sw);
             logger.LogError(ex, "Job {JobId} failed after {Ms} ms ({CorrelationId})", jobId, sw.ElapsedMilliseconds, correlationId);
             throw;
         }
+    }
+
+    private static void Record(string jobId, string outcome, Stopwatch sw)
+    {
+        var tags = new[] { new KeyValuePair<string, object?>("job", jobId), new KeyValuePair<string, object?>("outcome", outcome) };
+        Runs.Add(1, tags);
+        Duration.Record(sw.Elapsed.TotalSeconds, tags);
     }
 }
 

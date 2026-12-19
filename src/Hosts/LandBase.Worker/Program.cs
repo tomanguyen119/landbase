@@ -20,7 +20,9 @@ using Microsoft.Data.SqlClient;
 // Settings: Database__ConnectionString (Worker login), Outbox__*, Jobs__WorkerCount. Nothing secret in the repository.
 //   (no flag)        run the job server
 //   --run <job-id>   run one registered job once and exit (operators, smoke tests)
-var builder = Host.CreateApplicationBuilder(args.Where(a => a != "--run").ToArray());
+//   --healthcheck    container HEALTHCHECK: exit 0 when this container's job server has a recent heartbeat (ADR-101)
+var builder = Host.CreateApplicationBuilder(args.Where(a => a is not ("--run" or "--healthcheck")).ToArray());
+if (args.Contains("--healthcheck")) return await WorkerOperations.HealthCheckAsync(builder.Configuration);
 var dbOptions = builder.Configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 var runOnce = Array.IndexOf(args, "--run") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 
@@ -45,6 +47,9 @@ if (runOnce is null)
     builder.Services.AddLandBaseJobServer(dbOptions.ConnectionString, builder.Configuration.GetValue("Jobs:WorkerCount", 4));
 else
     builder.Services.AddSingleton<ScheduledJobRunner>();
+
+// ADR-101: Prometheus metrics on Metrics:Port (internal network only; 0 = off).
+builder.Services.AddWorkerMetrics(builder.Configuration, jobServer: runOnce is null);
 
 var host = builder.Build();
 

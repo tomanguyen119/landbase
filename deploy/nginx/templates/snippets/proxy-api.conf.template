@@ -1,0 +1,15 @@
+# Reverse proxy to the API (ADR-101). The API trusts X-Forwarded-For / -Proto only from the proxy network (ForwardedHeaders__KnownNetworks)
+# and takes X-Request-Id as its trace id (Observability__TrustRequestIdHeader=true) – the same id is in this access log, the API logs,
+# the error envelope a user reports and the audit CorrelationId.
+proxy_pass http://lc_api;
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Request-Id $request_id;
+proxy_hide_header X-Powered-By;
+proxy_hide_header Server;
+error_page 429 = @lc_err_429;
+error_page 413 = @lc_err_413;
+error_page 502 503 504 = @lc_err_503;

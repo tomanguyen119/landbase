@@ -1,0 +1,24 @@
+# Build context for deploy/docker/Dockerfile.* (ADR-101): only sources; never secrets, local settings or build output.
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/TestResults/
+.git/
+.github/
+.claude/
+.vs/
+.idea/
+**/*.user
+**/.env
+**/*.env
+!deploy/.env.example
+**/appsettings.*.local.json
+**/*.pfx
+**/*.pem
+**/*.key
+deploy/backup/
+deploy/observability/
+docs/
+!docs/user-guide/
+tests/

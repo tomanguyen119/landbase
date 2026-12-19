@@ -13,7 +13,7 @@ namespace LandBase.Platform.Documents;
 /// Checksums are sent / validated only when the operation requires them and payloads are not chunk-encoded: several S3-compatible
 /// providers reject the newer AWS-only trailing checksums.
 /// </summary>
-public sealed class S3FileStorage : IFileStorage, IDisposable
+public sealed class S3FileStorage : IFileStorage, IStorageHealth, IDisposable
 {
     private readonly IAmazonS3 _s3;
     private readonly S3StorageOptions _o;
@@ -52,6 +52,17 @@ public sealed class S3FileStorage : IFileStorage, IDisposable
         {
             throw new FileNotFoundException("Stored file is missing.", key, e);
         }
+    }
+
+    /// <summary>
+    /// Readiness (ADR-101): list at most one key under a probe prefix that is never written (no business file is read). Success proves the
+    /// endpoint answers, the signature is accepted and the bucket exists; 403 AccessDenied is accepted for a key allowed to PUT/GET but not
+    /// LIST. An unknown bucket (NoSuchBucket), a wrong key or a network failure throws.
+    /// </summary>
+    public async Task CheckAsync(CancellationToken ct = default)
+    {
+        try { await _s3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = _o.Bucket, Prefix = (_o.Prefix ?? "") + ".landbase-health-probe", MaxKeys = 1 }, ct); }
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.Forbidden && e.ErrorCode is "AccessDenied") { }
     }
 
     /// <summary>Object key = optional prefix + the platform key, which must match the platform key pattern (no "..", no leading "/").</summary>

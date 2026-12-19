@@ -1,3 +1,4 @@
+using System.Text;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -386,8 +387,11 @@ public sealed class FakeClamd : IDisposable
                 {
                     if (Down) return;
                     var s = c.GetStream();
-                    var cmd = new byte[10];
-                    await s.ReadExactlyAsync(cmd);
+                    // Command up to the NUL terminator: "zINSTREAM" (scan) or "zPING" (readiness, ADR-101).
+                    var cmd = new StringBuilder();
+                    var one = new byte[1];
+                    while (await s.ReadAsync(one) == 1 && one[0] != 0) cmd.Append((char)one[0]);
+                    if (cmd.ToString() == "zPING") { await s.WriteAsync("PONG\0"u8.ToArray()); return; }
                     var data = new MemoryStream();
                     var len = new byte[4];
                     while (true)
