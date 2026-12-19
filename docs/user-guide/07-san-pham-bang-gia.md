@@ -38,8 +38,16 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 | **Chính sách bán hàng** | Sản phẩm & Bảng giá → **Chính sách bán hàng** (`/app/sales-policies`) |
 | **Khuyến mãi & mô phỏng** | Sản phẩm & Bảng giá → **Khuyến mãi & mô phỏng** (`/app/promotions`) |
 | **Phương thức thanh toán** | Sản phẩm & Bảng giá → **Phương thức thanh toán** (`/app/payment-plans`) |
+| **Loại sản phẩm** (danh mục) | Sản phẩm & Bảng giá → **Loại sản phẩm** (`/app/property-types`) |
 
 ## Các thao tác chính
+
+### Khai báo loại sản phẩm
+1. Mở **Loại sản phẩm**, bấm **Thêm loại sản phẩm**.
+2. Nhập **Mã**, **Tên**; chọn **Nhóm sản phẩm** (Căn hộ, Shophouse, Nhà phố liền kề, Biệt thự, Đất nền, Officetel, Condotel, Mặt bằng thương mại,
+   Chỗ đỗ xe, Khác); **Là nhà ở** được gợi ý theo nhóm và sửa được; chọn **Diện tích tính giá mặc định** (Thông thủy, Tim tường, Đất, Sàn, Giá trọn gói). Bấm **Lưu**.
+3. Sửa: bấm biểu tượng bút. Loại đã có sản phẩm thì không đổi được nhóm sản phẩm.
+4. Không dùng nữa: đặt **Trạng thái** = **Ngừng dùng** (không chọn được cho sản phẩm mới; sản phẩm cũ giữ loại).
 
 ### Thêm sản phẩm
 1. Mở **Danh sách sản phẩm**, bấm **Thêm sản phẩm**.
@@ -112,6 +120,8 @@ Nhập sản phẩm hàng loạt chưa có (quyền `prop.property.import` đã 
 | Mã lỗi | Thông báo trên màn hình | Cách xử lý |
 |---|---|---|
 | `PROP_CODE_DUPLICATE` | Mã đã tồn tại trong dự án. | Dùng mã khác. |
+| `PROP_TYPE_CODE_DUPLICATE` | Mã loại sản phẩm đã tồn tại. | Dùng mã khác. |
+| `PROP_TYPE_IN_USE` | Loại đã có sản phẩm: không đổi nhóm sản phẩm. | Tạo loại mới cho nhóm khác. |
 | `PROP_HAS_ACTIVE_TRANSACTION` | Căn đang có giao dịch: không đổi loại, diện tích hoặc cơ sở tính giá. | Chờ giao dịch kết thúc / hủy. |
 | `PROP_STATUS_STALE` | Trạng thái căn vừa thay đổi. Hãy tải lại. | Tải lại. |
 | `PROP_PRICELIST_NOT_DRAFT` | Chỉ sửa được phiên bản nháp. | Tạo phiên bản mới. |
@@ -144,7 +154,7 @@ Nhập sản phẩm hàng loạt chưa có (quyền `prop.property.import` đã 
 
 1. Quy tắc `TAX_VAT`, `MAINTENANCE_FUND`, `PRICE_ROUNDING` (bắt buộc để tính giá), `COL_PAYMENT_CAPS` (trần thu), `PROP_PROMOTION_STACKING`,
    `PROP_PAYMENT_METHOD_SETTINGS`, `PROP_PRICE_FORMULA_SETTINGS` – xem [Thiết lập ban đầu](00-thiet-lap-ban-dau.md).
-2. Danh mục loại sản phẩm (chỉ qua API `POST /api/v1/prop/property-types`).
+2. Danh mục **Loại sản phẩm**.
 3. Cổng bán hàng của phân khu ở mức ≥ Giữ chỗ trước khi mở bán.
 4. Chính sách phạt chậm thanh toán đã duyệt (xem [Thu tiền](13-thu-tien.md)) và công thức giá đã xác nhận (xem [Công thức tính](22-cong-thuc.md)) nếu phương thức dùng.
 5. Quy trình phê duyệt cho PRICE_LIST, SALES_POLICY, PAYMENT_PLAN_TEMPLATE.

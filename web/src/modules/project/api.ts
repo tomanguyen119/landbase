@@ -94,3 +94,12 @@ export function useSaveSubdivision(projectId: number) {
     onSettled: () => qc.invalidateQueries({ queryKey: ['prj'] }),
   });
 }
+
+/** ADR-104: change the project status (prj.project.status.change); the reason is required and audited. */
+export function useChangeProjectStatus(projectId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { status: string; reason: string; rowVersion: string }) => http.post<Project>(`/prj/projects/${projectId}/status`, v),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['prj'] }),
+  });
+}

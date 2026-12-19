@@ -19,7 +19,7 @@ Hồ sơ dự án là gốc của sản phẩm, bảng giá, giao dịch, hợp 
 | Màn hình | Đường dẫn |
 |---|---|
 | Danh sách **Dự án** | Dự án & Pháp lý → **Dự án** (`/app/projects`) |
-| Chi tiết dự án: thông tin, **Giai đoạn**, **Phân khu / tòa**, **Thành viên**, nút **Mở bảng hàng** | `/app/projects/{id}` |
+| Chi tiết dự án: thông tin, **Giai đoạn**, **Phân khu / tòa**, **Thành viên**, nút **Đổi trạng thái**, **Mở bảng hàng** | `/app/projects/{id}` |
 
 ## Các thao tác chính
 
@@ -44,13 +44,17 @@ Hồ sơ dự án là gốc của sản phẩm, bảng giá, giao dịch, hợp 
    **Số tầng**, **Số tầng hầm**, **Thứ tự**, **Trạng thái**; bấm **Lưu**.
 3. Mức **Cổng bán hàng** của phân khu không sửa ở đây: chỉ quyết định cổng bán hàng đã duyệt mới đổi được (xem [Pháp lý](06-phap-ly.md)).
 
-### Đổi trạng thái dự án, xóa dự án, thêm / bỏ thành viên
-Chỉ có qua API (`POST /api/v1/prj/projects/{id}/status`, `DELETE /api/v1/prj/projects/{id}`, `POST`/`DELETE …/members`). Màn hình chi tiết
-chỉ hiển thị danh sách **Thành viên**.
+### Đổi trạng thái dự án
+1. Mở chi tiết dự án, bấm **Đổi trạng thái** (cần quyền `prj.project.status.change`).
+2. Chọn **Trạng thái mới** (Lập kế hoạch, Chuẩn bị đầu tư, Đang xây dựng, Đang bán, Đang bàn giao, Hoàn thành, Tạm dừng, Đã hủy), nhập **Lý do** (bắt buộc), bấm **Lưu**.
+3. Dự án đã **Hoàn thành** hoặc **Đã hủy** không đổi trạng thái được nữa (nút không hiện). Lý do và trạng thái trước / sau được ghi nhật ký.
+
+### Xóa dự án, thêm / bỏ thành viên
+Chỉ có qua API (`DELETE /api/v1/prj/projects/{id}`, `POST`/`DELETE …/members`). Màn hình chi tiết chỉ hiển thị danh sách **Thành viên**.
 
 ## Phê duyệt và kiểm soát bốn mắt
 
-- Hồ sơ dự án không qua quy trình duyệt; đổi trạng thái và thành viên là quyền nhạy cảm, có ghi nhật ký.
+- Hồ sơ dự án không qua quy trình duyệt; đổi trạng thái (bắt buộc lý do) và thành viên là quyền nhạy cảm, có ghi nhật ký.
 - Mở bán (cổng bán hàng) luôn qua quyết định được duyệt ở phân hệ Pháp lý.
 - Xóa mềm chỉ được khi dự án chưa có sản phẩm.
 

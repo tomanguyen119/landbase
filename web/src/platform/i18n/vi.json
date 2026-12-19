@@ -544,7 +544,16 @@
     "RPT_TARGET_EMPTY": "Kế hoạch chưa có dòng chỉ tiêu.",
     "RPT_TARGET_OVERLAP": "Chỉ tiêu trùng kỳ / phạm vi với một kế hoạch đã duyệt khác.",
     "RPT_TARGET_VERSION_OPEN": "Đã có phiên bản nháp / chờ duyệt của kế hoạch này.",
-    "RPT_TARGET_PROJECT_INVALID": "Dự án không thuộc pháp nhân của kế hoạch."
+    "RPT_TARGET_PROJECT_INVALID": "Dự án không thuộc pháp nhân của kế hoạch.",
+    "IVM_CASE_LOCKED": "Chỉ sửa được phương án nháp.",
+    "PROP_TYPE_IN_USE": "Loại đã có sản phẩm: không đổi nhóm sản phẩm.",
+    "PROP_TYPE_CODE_DUPLICATE": "Mã loại sản phẩm đã tồn tại.",
+    "HDO_RESULT_HAS_DEFECT": "Hạng mục đã sinh lỗi – không sửa kết quả.",
+    "HDO_INSPECTION_INCOMPLETE": "Chưa kiểm tra hết hạng mục bắt buộc.",
+    "HDO_INSPECTION_OPEN": "Đang có một lần kiểm tra chưa kết thúc.",
+    "LAND_PARCEL_EXISTS": "Mã thửa đất đã tồn tại.",
+    "LAND_PROJECT_INVALID": "Dự án không thuộc pháp nhân của thửa đất.",
+    "LAND_DOCUMENT_INVALID": "Giấy chứng nhận phải là tài liệu của pháp nhân."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -5657,5 +5666,150 @@
     "compareNote": "Dùng kết quả đã duyệt nếu có, nếu không dùng lần tính gần nhất.",
     "manualIrr": "IRR nhập tay (cũ)",
     "manualIrrHint": "Trường nhập tay giữ làm lịch sử; chỉ số dùng chính thức là kết quả tính từ dòng tiền."
+  },
+  "bizGaps": {
+    "edit": "Sửa",
+    "reason": "Lý do",
+    "note": "Ghi chú",
+    "code": "Mã",
+    "name": "Tên",
+    "status": "Trạng thái",
+    "choose": "— Chọn —",
+    "yes": "Có",
+    "no": "Không",
+    "activate": "Dùng lại",
+    "deactivate": "Ngừng dùng",
+    "showInactive": "Hiện cả loại đã ngừng dùng",
+    "statuses": {
+      "ACTIVE": "Đang dùng",
+      "INACTIVE": "Ngừng dùng"
+    },
+    "projectStatuses": {
+      "PLANNING": "Lập kế hoạch",
+      "PRE_DEVELOPMENT": "Chuẩn bị đầu tư",
+      "UNDER_CONSTRUCTION": "Đang xây dựng",
+      "SELLING": "Đang bán",
+      "HANDING_OVER": "Đang bàn giao",
+      "COMPLETED": "Hoàn thành",
+      "SUSPENDED": "Tạm dừng",
+      "CANCELLED": "Đã hủy"
+    },
+    "project": {
+      "changeStatus": "Đổi trạng thái",
+      "current": "Trạng thái hiện tại: {{status}}",
+      "newStatus": "Trạng thái mới",
+      "terminalWarning": "Sau khi chuyển sang Hoàn thành hoặc Đã hủy, dự án không đổi trạng thái được nữa.",
+      "statusHint": "Lý do được ghi vào nhật ký. Các bước chuyển hợp lệ giữa các trạng thái chưa được quy định (BQ-76) – hệ thống chỉ chặn dự án đã hoàn thành / đã hủy."
+    },
+    "parcel": {
+      "address": "Địa chỉ",
+      "note": "Ghi chú",
+      "edit": "Sửa thửa đất {{code}}",
+      "unitsHint": "Chọn tỉnh / thành phố và xã / phường theo danh mục 2 cấp (từ 01/07/2025); không còn cấp quận / huyện. Tên đơn vị tự điền theo mã đã chọn.",
+      "legacyDistrict": "Quận / huyện (dữ liệu cũ, chỉ đọc): {{district}}",
+      "legacyProvince": "Địa danh đang lưu (chưa có mã): {{province}} – chọn tỉnh / xã để chuẩn hoá.",
+      "oldDistrict": "{{district}} (cũ)",
+      "resetsVerification": "Bạn đang sửa thông tin pháp lý của thửa đã xác minh: sau khi lưu, thửa trở về Chưa xác minh và phải được xác minh lại."
+    },
+    "case": {
+      "edit": "Sửa phương án {{no}}",
+      "draftOnly": "Chỉ sửa được phương án nháp; phương án đã trình hoặc đã duyệt bị khóa."
+    },
+    "docTypes": {
+      "title": "Loại giấy tờ pháp lý",
+      "create": "Thêm loại giấy tờ",
+      "edit": "Sửa loại giấy tờ",
+      "empty": "Chưa có loại giấy tờ pháp lý.",
+      "category": "Nhóm",
+      "hasExpiry": "Có thời hạn hiệu lực",
+      "deactivateAsk": "Ngừng dùng loại giấy tờ {{code}}? Giấy tờ đã nhập vẫn giữ loại này; không chọn được cho giấy tờ mới.",
+      "codeInUse": "Loại đã có giấy tờ thì không đổi được mã.",
+      "hint": "Danh mục dùng khi nhập giấy tờ pháp lý dự án. Ngừng dùng thay cho xóa để giữ lịch sử."
+    },
+    "docTypeCategories": {
+      "INVESTMENT": "Chủ trương / đầu tư",
+      "LAND": "Đất đai",
+      "PLANNING": "Quy hoạch",
+      "CONSTRUCTION": "Xây dựng",
+      "ENVIRONMENT": "Môi trường",
+      "FIRE": "Phòng cháy chữa cháy",
+      "SALES_ELIGIBILITY": "Đủ điều kiện kinh doanh",
+      "GUARANTEE": "Bảo lãnh",
+      "CERTIFICATE": "Giấy chứng nhận",
+      "OTHER": "Khác"
+    },
+    "propertyTypes": {
+      "title": "Loại sản phẩm",
+      "create": "Thêm loại sản phẩm",
+      "edit": "Sửa loại sản phẩm",
+      "empty": "Chưa có loại sản phẩm.",
+      "category": "Nhóm sản phẩm",
+      "residential": "Là nhà ở",
+      "areaBasis": "Diện tích tính giá mặc định",
+      "hint": "Loại đã có sản phẩm thì không đổi được nhóm sản phẩm. Ngừng dùng thay cho xóa: loại ngừng dùng không chọn được cho sản phẩm mới."
+    },
+    "propertyCategories": {
+      "APARTMENT": "Căn hộ",
+      "SHOPHOUSE": "Nhà phố thương mại (shophouse)",
+      "TOWNHOUSE": "Nhà phố liền kề",
+      "VILLA": "Biệt thự",
+      "LAND_PLOT": "Đất nền",
+      "OFFICETEL": "Officetel",
+      "CONDOTEL": "Condotel",
+      "COMMERCIAL_UNIT": "Mặt bằng thương mại",
+      "PARKING": "Chỗ đỗ xe",
+      "OTHER": "Khác"
+    },
+    "lead": {
+      "reassign": "Chuyển cho người khác",
+      "currentAssignee": "Đang phụ trách: {{name}}",
+      "newAssignee": "Người phụ trách mới",
+      "sameAssignee": "Người này đang phụ trách lead.",
+      "reassignConfirm": "Chuyển lead",
+      "reassignHint": "Chỉ hiện người dùng nội bộ đang hoạt động. Hệ thống ghi nhật ký người chuyển, người nhận và thời điểm."
+    },
+    "inspection": {
+      "title": "Kiểm tra theo checklist",
+      "start": "Bắt đầu kiểm tra theo checklist",
+      "none": "Chưa có lần kiểm tra theo checklist.",
+      "no": "Số",
+      "kind": "Loại kiểm tra",
+      "startedAt": "Bắt đầu",
+      "template": "Mẫu checklist",
+      "noTemplate": "Không có mẫu checklist đang dùng cho loại kiểm tra và dự án này.",
+      "record": "Ghi kết quả",
+      "view": "Xem",
+      "result": "Kết quả",
+      "value": "Giá trị đo / ghi nhận",
+      "results": {
+        "PASS": "Đạt",
+        "FAIL": "Không đạt",
+        "NOT_APPLICABLE": "Không áp dụng",
+        "NOT_CHECKED": "Chưa kiểm tra"
+      },
+      "raiseDefect": "Ghi nhận lỗi",
+      "categoryFromTemplate": "Loại lỗi theo mẫu",
+      "severityFromCategory": "Mức độ theo loại lỗi",
+      "defectRaised": "Đã sinh lỗi {{no}} – không sửa kết quả.",
+      "photos": "{{n}} ảnh",
+      "save": "Lưu kết quả ({{n}})",
+      "complete": "Hoàn tất kiểm tra",
+      "cancel": "Hủy lần kiểm tra",
+      "cancelAsk": "Lý do hủy lần kiểm tra (tối thiểu 5 ký tự):",
+      "completeAsk": "Hoàn tất lần kiểm tra? Sau khi hoàn tất, kết quả không sửa được nữa.",
+      "missing": "Còn {{n}} hạng mục bắt buộc chưa kiểm tra – chưa hoàn tất được.",
+      "hint": "Kết quả căn {{unit}} được lưu kèm người kiểm tra và thời điểm. Lưu kết quả trước khi hoàn tất.",
+      "problems": {
+        "resultRequired": "Chọn kết quả.",
+        "valueRequired": "Nhập giá trị đo.",
+        "outOfRange": "Giá trị ngoài ngưỡng – kết quả là Không đạt.",
+        "textRequired": "Nhập nội dung ghi nhận.",
+        "failNote": "Không đạt: ghi chú hoặc ghi nhận lỗi.",
+        "naNote": "Không áp dụng: ghi lý do.",
+        "defectOnlyOnFail": "Chỉ ghi nhận lỗi cho hạng mục không đạt.",
+        "defectDescription": "Nhập ghi chú mô tả lỗi.",
+        "photoRequired": "Hạng mục này bắt buộc ảnh."
+      }
+    }
   }
 }

@@ -30,6 +30,7 @@ Mọi bước xác minh, xác nhận, duyệt đều chỉ người thật làm 
 |---|---|
 | **Giấy tờ pháp lý** | Dự án & Pháp lý → **Giấy tờ pháp lý** (`/app/legal-documents`) |
 | **Cổng bán hàng** | Dự án & Pháp lý → **Cổng bán hàng** (`/app/sales-gate`) |
+| **Loại giấy tờ pháp lý** (danh mục) | Dự án & Pháp lý → **Loại giấy tờ pháp lý** (`/app/legal-document-types`) |
 
 ## Các thao tác chính
 
@@ -56,8 +57,16 @@ Mọi bước xác minh, xác nhận, duyệt đều chỉ người thật làm 
 2. Người có thẩm quyền duyệt trong **Hộp duyệt** (loại SALES_GATE). Khi duyệt, mức cổng của phân khu đổi.
 3. Người trình có thể **Rút quyết định** khi còn chờ duyệt. Xem **Lịch sử quyết định**.
 
-### Khai báo loại giấy tờ, thay thế giấy tờ
-Chỉ có qua API: `POST /api/v1/lgl/document-types` (danh mục loại giấy tờ) và `POST /api/v1/lgl/legal-documents/{id}/supersede` (thay thế).
+### Khai báo danh mục loại giấy tờ pháp lý
+1. Mở **Loại giấy tờ pháp lý**, bấm **Thêm loại giấy tờ**.
+2. Nhập **Mã**, **Tên**, chọn **Nhóm** (Chủ trương / đầu tư, Đất đai, Quy hoạch, Xây dựng, Môi trường, Phòng cháy chữa cháy, Đủ điều kiện kinh doanh,
+   Bảo lãnh, Giấy chứng nhận, Khác); tích **Có thời hạn hiệu lực** nếu loại giấy tờ có ngày hết hạn. Bấm **Lưu**.
+3. Sửa: bấm biểu tượng bút. Loại đã có giấy tờ thì không đổi được mã.
+4. Không dùng nữa: bấm **Ngừng dùng** (giấy tờ đã nhập vẫn giữ loại; loại ngừng dùng không chọn được khi nhập giấy tờ mới). Bấm **Dùng lại** để mở lại.
+   Bỏ tích **Hiện cả loại đã ngừng dùng** để chỉ xem loại đang dùng.
+
+### Thay thế giấy tờ
+Chỉ có qua API: `POST /api/v1/lgl/legal-documents/{id}/supersede`.
 
 ## Phê duyệt và kiểm soát bốn mắt
 
@@ -89,7 +98,7 @@ Chỉ có qua API: `POST /api/v1/lgl/document-types` (danh mục loại giấy t
 
 1. Quy tắc **SAL_GATE_REQUIREMENTS** (danh mục hồ sơ điều kiện mở bán theo cấp cổng) – lập và duyệt ở **Quy tắc nghiệp vụ**.
    Khi chưa có, màn hình báo "Chưa có quy tắc hồ sơ cổng bán hàng (SAL_GATE_REQUIREMENTS) được duyệt – cổng không thể mở".
-2. Danh mục loại giấy tờ pháp lý (qua API).
+2. Danh mục **Loại giấy tờ pháp lý**.
 3. Quy trình phê duyệt cho SALES_GATE.
 4. Dự án đã có phân khu / tòa.
 

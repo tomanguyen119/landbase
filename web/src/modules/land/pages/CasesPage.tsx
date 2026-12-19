@@ -5,7 +5,9 @@ import { Button, Card, cx, EmptyState, ErrorState, Loading, PageHeader } from '.
 import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { billions, caseActions, useCaseAction, useCases, useCreateCase, useParcels } from '../api';
+import { billions, caseActions, useCaseAction, useCases, useCreateCase, useParcels, type InvestmentCase } from '../api';
+import { caseEditable } from '../edit';
+import { EditCaseDialog } from './CaseEditor';
 import { CaseComparisonCard } from './CaseComparisonCard';
 import { inputCls } from './ParcelsPage';
 
@@ -24,6 +26,7 @@ export function CasesPage() {
   const [f, setF] = useState(empty);
   const [picked, setPicked] = useState<number[]>([]);
   const [compare, setCompare] = useState<number[]>([]);
+  const [editing, setEditing] = useState<InvestmentCase | null>(null);
   const field = (k: keyof typeof f, required = false) => (
     <input className={inputCls} placeholder={t(`ivm.${k}`)} aria-label={t(`ivm.${k}`)} value={f[k]} required={required} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
   );
@@ -46,6 +49,7 @@ export function CasesPage() {
                   <td className="text-right">{c.irrPct != null ? `${c.irrPct}%` : '–'}</td>
                   <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[c.status])}>{t(`ivm.status.${c.status}`)}</span></td>
                   <td className="flex gap-1">
+                    {caseEditable(c.status, canManage) && <Button onClick={() => setEditing(c)}>{t('bizGaps.edit')}</Button>}
                     {caseActions(c.status, canManage).map((a) => (
                       <Button key={a} variant={a === 'submit' ? 'primary' : undefined} loading={act.isPending} onClick={() => {
                         const reason = a === 'cancel' ? window.prompt(t('land.reasonAsk')) ?? '' : undefined;
@@ -63,6 +67,7 @@ export function CasesPage() {
         <p className="mt-2 text-xs text-ink-muted">{t('ivm.note')}</p>
       </Card>
       {compare.length > 0 && <CaseComparisonCard ids={compare} />}
+      {editing && <EditCaseDialog value={editing} onClose={() => setEditing(null)} />}
       {canManage && (
         <Card title={t('ivm.new')} className="mt-4">
           {create.isError && <div className="mb-2"><ErrorState error={create.error} /></div>}

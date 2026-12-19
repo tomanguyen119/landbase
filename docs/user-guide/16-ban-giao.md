@@ -26,7 +26,7 @@ Gửi thông báo hay ghi nhận biên bản **không** làm căn thành đã b�
 |---|---|
 | **Kế hoạch bàn giao** – danh sách, tiến độ số căn đã bàn giao | Bàn giao & CSKH → **Kế hoạch bàn giao** (`/app/handover-plans`) |
 | Chi tiết kế hoạch: **Căn trong kế hoạch**, **Lịch sử kế hoạch** | `/app/handover-plans/{id}` |
-| **Bàn giao căn**: **Tiến trình**, **Kiểm tra đủ điều kiện**, **Biên bản bàn giao**, **Lỗi tồn tại**, **Lịch sử trạng thái** | `/app/handover-items/{id}` |
+| **Bàn giao căn**: **Tiến trình**, **Kiểm tra đủ điều kiện**, **Biên bản bàn giao**, **Kiểm tra theo checklist**, **Lỗi tồn tại**, **Lịch sử trạng thái** | `/app/handover-items/{id}` |
 | **Mẫu checklist kiểm tra** | Bàn giao & CSKH → **Mẫu checklist kiểm tra** (`/app/checklist-templates`) |
 | Thẻ **Bàn giao** trong chi tiết sản phẩm | `/app/properties/{id}` |
 
@@ -58,6 +58,17 @@ Gửi thông báo hay ghi nhận biên bản **không** làm căn thành đã b�
 3. Xử lý lỗi: **Giao xử lý** → **Bắt đầu sửa** → **Báo đã sửa** (bắt buộc **Ảnh sau khắc phục**) → người khác **Nghiệm thu đạt** / **Nghiệm thu không đạt** → **Đóng lỗi** khi khách xác nhận.
    Ghi nhầm: người khác người ghi **Hủy lỗi**. Lỗi đã nằm trong biên bản không hủy được, phải khắc phục và đóng.
 4. Khách không nhận: **Khách từ chối nhận** với lý do.
+
+### Ghi kết quả kiểm tra theo checklist
+1. Trên **Bàn giao căn**, phần **Kiểm tra theo checklist**, bấm **Bắt đầu kiểm tra theo checklist** (cần `hdo.inspection.perform`): chọn **Loại kiểm tra**
+   (**Kiểm tra nội bộ** trước khi khách đến, hoặc **Kiểm tra cùng khách** khi căn đang ở bước kiểm tra hiện trạng) và **Mẫu checklist** đang dùng của dự án.
+   Mỗi căn chỉ có một lần kiểm tra đang làm.
+2. Bấm **Ghi kết quả**. Với từng hạng mục chọn **Kết quả** (**Đạt**, **Không đạt**, **Không áp dụng**, **Chưa kiểm tra**), nhập **Giá trị đo / ghi nhận**
+   (hạng mục đo có ngưỡng: ngoài ngưỡng thì phải là **Không đạt**), **Ghi chú** và chọn ảnh khi mẫu yêu cầu. **Không đạt** cần ghi chú hoặc tích **Ghi nhận lỗi**
+   (chọn loại lỗi, mức độ, **Lỗi chặn bàn giao**) – lỗi được tạo ngay vào **Lỗi tồn tại**; **Không áp dụng** cần ghi lý do. Dòng còn thiếu hiện lý do màu đỏ.
+3. Bấm **Lưu kết quả** (lưu được nhiều lần; chỉ dòng đã đổi được gửi). Hạng mục đã sinh lỗi không sửa kết quả được nữa.
+4. Khi mọi hạng mục bắt buộc (dấu *) đã có kết quả, bấm **Hoàn tất kiểm tra**: kết quả **Đạt**, **Đạt, còn lỗi** hoặc **Không đạt** (còn lỗi chặn chưa đóng). Sau khi hoàn tất không sửa được.
+5. Bắt đầu nhầm: **Hủy lần kiểm tra** với lý do (kết quả và lỗi đã ghi được giữ).
 
 ### Ghi nhận biên bản và hoàn tất bàn giao
 1. Bấm **Ghi nhận biên bản đã ký**: **Ngày bàn giao**, **Người ký phía CĐT (ID)** (phải có thẩm quyền ký biên bản bàn giao còn hiệu lực – xem **Thẩm quyền ký**),
@@ -96,6 +107,9 @@ Các mã lỗi bàn giao (HDO_…) chưa có bản dịch riêng; màn hình hi�
 | (HDO_SIGNER_NOT_AUTHORIZED) | Người ký không có thẩm quyền ký biên bản bàn giao. | Khai báo thẩm quyền ký hoặc chọn người khác. |
 | `SOD_VIOLATION` | Vi phạm nguyên tắc 4 mắt… | Người khác thực hiện. |
 | `INVALID_TRANSITION` | Trạng thái hồ sơ không cho phép thao tác này. | Tải lại trang. |
+| `HDO_INSPECTION_OPEN` | Đang có một lần kiểm tra chưa kết thúc. | Mở lần kiểm tra đang làm, hoàn tất hoặc hủy. |
+| `HDO_INSPECTION_INCOMPLETE` | Chưa kiểm tra hết hạng mục bắt buộc. | Ghi kết quả các hạng mục bắt buộc. |
+| `HDO_RESULT_HAS_DEFECT` | Hạng mục đã sinh lỗi – không sửa kết quả. | Xử lý lỗi ở **Lỗi tồn tại**. |
 
 ## Thiết lập cần làm trước
 

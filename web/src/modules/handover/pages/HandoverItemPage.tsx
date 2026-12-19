@@ -13,6 +13,7 @@ import {
 } from '../api';
 import { type ItemAction, groupResults, itemActions } from '../logic';
 import { DefectsCard } from './DefectsCard';
+import { InspectionCard } from './InspectionCard';
 import { HdoStatus, businessToday, inputCls } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
@@ -97,6 +98,7 @@ export function HandoverItemPage() {
           </dl>
         </Card>
       </div>
+      <InspectionCard item={i} />
       <DefectsCard item={i} />
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <GeneratedDocumentsCard documentType="HANDOVER_NOTICE" recordId={i.id} />

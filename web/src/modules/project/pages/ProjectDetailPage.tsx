@@ -1,4 +1,4 @@
-import { Grid3x3, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { Grid3x3, Pencil, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -7,6 +7,8 @@ import { formatArea, formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { PHASE_STATUSES, useMembers, useProject, useSavePhase, useSubdivisionTree, type Phase, type Subdivision } from '../api';
 import { ProjectForm, SubdivisionForm } from './ProjectForms';
+import { ProjectStatusDialog } from './ProjectStatusDialog';
+import { projectStatusTargets } from '../status';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
@@ -69,7 +71,9 @@ export function ProjectDetailPage() {
   const canEdit = useCan('prj.project.update');
   const canStructure = useCan('prj.structure.manage');
   const canGate = useCan('lgl.salesgate.view');
+  const canStatus = useCan('prj.project.status.change');
   const [editing, setEditing] = useState(false);
+  const [changingStatus, setChangingStatus] = useState(false);
   const [sub, setSub] = useState<Subdivision | 'new' | null>(null);
   const [phase, setPhase] = useState<Phase | 'new' | null>(null);
 
@@ -89,6 +93,12 @@ export function ProjectDetailPage() {
                 {t('project.edit')}
               </Button>
             )}
+            {canStatus && projectStatusTargets(p.status).length > 0 && (
+              <Button onClick={() => setChangingStatus(true)}>
+                <RefreshCw className="h-4 w-4" aria-hidden />
+                {t('bizGaps.project.changeStatus')}
+              </Button>
+            )}
           {canSeeInventory && (
             <Link to={`/app/inventory/${p.id}`} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-dark">
               <Grid3x3 className="h-4 w-4" aria-hidden />
@@ -98,7 +108,7 @@ export function ProjectDetailPage() {
           </div>
         }
       >
-        <span className="font-mono">{p.projectCode}</span> · {p.projectType} · {p.status}
+        <span className="font-mono">{p.projectCode}</span> · {t(`project.types.${p.projectType}`, { defaultValue: p.projectType })} · {t(`bizGaps.projectStatuses.${p.status}`, { defaultValue: p.status })}
       </PageHeader>
       <AiContextActions entity={{ type: 'prj.Project', id: p.id, label: `${p.projectCode} – ${p.projectName}` }} />
 
@@ -208,6 +218,7 @@ export function ProjectDetailPage() {
       </div>
       <CustomFieldsSection entityType="PROJECT" entityId={p.id} className="mt-4" />
       {editing && <ProjectForm project={p} onClose={() => setEditing(false)} />}
+      {changingStatus && <ProjectStatusDialog project={p} onClose={() => setChangingStatus(false)} />}
       {phase !== null && <PhaseForm projectId={p.id} phase={phase === 'new' ? null : phase} onClose={() => setPhase(null)} />}
       {sub !== null && (
         <SubdivisionForm
