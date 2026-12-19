@@ -259,6 +259,9 @@
 | BQ-220 | Ngưỡng đạt của bộ đánh giá AI chế độ LIVE trước khi mở cho người dùng thật; có chặn (không chỉ cảnh báo) câu trả lời có số không rõ nguồn cho tác tử tài chính (ADR-100) | Đề xuất: sự cố = 0, định tuyến và số liệu ≥ 95%, từ chối 100%; hiện chỉ cảnh báo | Chủ sở hữu sản phẩm |
 | BQ-221 | Nợ quá hạn: theo trạng thái lưu (công cụ thu tiền) hay theo hạn + số ngày ân hạn (từ điển COL_OVERDUE) – thống nhất một định nghĩa (ADR-100) | Chưa quyết | Kế toán trưởng, Thu tiền |
 | BQ-222 | Câu hỏi khớp đều hai tác tử (vd. "doanh số ký hợp đồng": Kinh doanh và Hợp đồng) đi về Trợ lý chung hay ưu tiên một tác tử (ADR-100) | Tạm: Trợ lý chung (có đủ công cụ, vẫn kiểm số) | Chủ sở hữu sản phẩm |
+| BQ-223 | Suất chiết khấu phương án đầu tư: ai đặt, có mặc định theo công ty / loại dự án, danh nghĩa hay thực (ADR-102) | Tạm: người lập nhập, coi là lãi suất năm thực | Giám đốc tài chính, Đầu tư |
+| BQ-224 | Thời gian hoàn vốn tính lần cuối hay lần đầu lũy kế dương; mô hình độ nhạy tốc độ bán (giãn / nén đường bán lũy kế) (ADR-102) | Tạm: lần cuối; giãn / nén đường lũy kế | Giám đốc tài chính |
+| BQ-225 | Kế hoạch chỉ tiêu: thêm chỉ số nào ngoài 8 chỉ số hiện có; thực tế cho phòng ban / đại lý tính thế nào; có chia theo ngày khi kỳ chưa hết; có ngưỡng duyệt theo giá trị (ADR-102) | Tạm: 8 chỉ số; chưa so phòng ban / đại lý; không chia theo ngày; không ngưỡng | Ban điều hành |
 
 
 ## Quyết định đã nhận (18/12/2026)
