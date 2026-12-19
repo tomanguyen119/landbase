@@ -265,6 +265,9 @@
 | BQ-226 | Mục tiêu khôi phục: RPO ≤ 15 phút, RTO ≤ 4 giờ (≤ 1 giờ khi chỉ khôi phục CSDL); lưu bản sao 7 ngày tại máy chủ, 35 ngày ngoài site; lưu trữ dài hạn (ADR-101) | Đề xuất như trên; lưu trữ dài hạn do kế toán trưởng quyết | CNTT, Kế toán trưởng |
 | BQ-227 | Hạ tầng chạy thật: nơi đặt máy chủ và cấu hình (tối thiểu 4 vCPU, 16 GB RAM, 200 GB SSD), phiên bản SQL Server (Express giới hạn 10 GB, không mã hóa / nén bản sao), nhà cung cấp lưu trữ ngoài site, tên miền và chứng chỉ, kênh cảnh báo và người trực, có chạy nhiều API (ADR-101) | Chưa quyết | CNTT, Ban điều hành |
 | BQ-228 | Chuyển lead cho người khác có bắt buộc lý do không; có thông báo cho người nhận lead mới không (ADR-104) | Tạm: không lý do (có ghi nhật ký); sự kiện LeadAssigned chưa có nơi nhận nên chưa thông báo | Trưởng kinh doanh |
+| BQ-229 | Đổi mã số thuế / tên pháp nhân có cần người thứ hai duyệt; có kiểm tra định dạng MST (10 hoặc 13 số); ai được ngừng hoạt động pháp nhân và điều kiện (ADR-103) | Tạm: một người có quyền trọng yếu + xác thực lại, ghi nhật ký; chưa kiểm định dạng; chưa có chức năng ngừng hoạt động | Kế toán trưởng, Pháp chế |
+| BQ-230 | Quản trị tenant có được xem nhật ký của pháp nhân mình không là thành viên; thời gian lưu nhật ký hoạt động (ADR-103) | Tạm: không; chưa đặt thời hạn xoá | Bảo mật, DPO |
+| BQ-231 | Nhập sản phẩm từ tệp có cho cập nhật căn đã có / nhập giá không; cấu hình trạng thái căn theo tenant (prop.status.config.manage): ai đồng duyệt, cho thêm bước chuyển hay chỉ nhãn / màu / bật tắt, mẫu mặc định theo loại dự án (ADR-103) | Tạm: chỉ tạo căn mới; cấu hình trạng thái chưa làm | Trưởng kinh doanh, Sản phẩm |
 
 
 ## Quyết định đã nhận (18/12/2026)
