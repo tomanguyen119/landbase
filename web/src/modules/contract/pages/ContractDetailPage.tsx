@@ -14,6 +14,7 @@ import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { PaymentMethodChangeCard } from './PaymentMethodChange';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /**
  * A sale contract (ADR-020): values from the accepted quotation, versions (file + hashed data snapshot), the latest checks, and the steps the
@@ -61,6 +62,7 @@ export function ContractDetailPage() {
           <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link>
         </span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'ctr.Contract', id, label: c.contractNo }} />
       {step.isError && <div className="mb-3"><ErrorState error={step.error} /></div>}
       {c.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('ctr.contract.pendingHint')}</p>}
       <div className="grid gap-4 lg:grid-cols-2">

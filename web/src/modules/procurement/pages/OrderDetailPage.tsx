@@ -7,6 +7,7 @@ import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { invoiceReviewActions, openInvoiceFile, orderActions, useOrder, useOrderAction, useOrderVendorActivity, useReceive, useReviewInvoice } from '../api';
 import { businessToday, inputCls, PurStatus } from './shared';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /** One purchase order: issue by a second person, receipts line by line, cancel / close. */
 export function OrderDetailPage() {
@@ -43,6 +44,7 @@ export function OrderDetailPage() {
           · {t('pur.subTotal')} {formatVnd(o.subTotal)} · {t('pur.vat')} {formatVnd(o.vatAmount)} · <b>{formatVnd(o.totalAmount)}</b>
           {o.paymentTermDays != null && <> · {t('pur.paymentTermShow', { n: o.paymentTermDays })}</>}</span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'pur.PurchaseOrder', id, label: o.orderNo }} />
       {[act, receive].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       {o.status === 'DRAFT' && <p className="mb-3 text-xs text-ink-muted">{t('pur.issueHint')}</p>}
       {o.statusReason && <p className="mb-3 text-sm text-ink-muted">{t('pur.reason')}: {o.statusReason}</p>}

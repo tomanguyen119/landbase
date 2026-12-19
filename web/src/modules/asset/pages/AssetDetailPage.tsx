@@ -7,6 +7,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { assetActions, parseVnd, useAsset, useAssetDepreciation, useDisposal, useProjectOptions, useSetupDepreciation, useTransfer } from '../api';
 import { AstStatus, inputCls } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /** One asset: data, movement log, transfer (location / custodian / project), disposal request through workflow. */
 export function AssetDetailPage() {
@@ -39,6 +40,7 @@ export function AssetDetailPage() {
         <span className="flex items-center gap-2 text-sm"><AstStatus status={a.status} t={t} />{a.category} · {t('ast.acquisitionCost')} {formatVnd(a.acquisitionCost)} ·
           {formatDate(a.acquisitionDate)}</span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'ast.Asset', id, label: `${a.assetCode} – ${a.assetName}` }} />
       {[transfer, disposal].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       <Card>
         <dl className="grid gap-2 text-sm sm:grid-cols-3">

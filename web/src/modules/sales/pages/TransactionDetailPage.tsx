@@ -16,6 +16,7 @@ import {
 import { ChangeRequestsCard } from './ChangeRequests';
 import { PromotionLines } from './PromotionLines';
 import { SalStatus, businessDatePlus, inputCls, quotationActions } from './shared';
+import { AiAskButtons, AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /** A quotation is always computed by the server (M06 calculator); the preview is never what gets stored. */
 function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
@@ -87,6 +88,7 @@ function QuotationRow({ q, canCreate, canAccept }: { q: Quotation; canCreate: bo
     <tr className="border-t border-line align-top">
       <td className="px-3 py-2">
         <span className="font-mono">{q.quotationNo}</span>
+        <AiAskButtons compact entity={{ type: 'sal.Quotation', id: q.id, label: q.quotationNo }} />
         {q.paymentMethod && <PaymentMethodSummary className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs" methodName={q.paymentMethod.planName} penalty={q.paymentMethod.penalty} />}
         {q.priceFormula && <FormulaPriceNote className="mt-1 text-xs text-ink-muted" code={q.priceFormula.code} versionNo={q.priceFormula.versionNo}
           snapshotId={q.priceFormula.snapshotId} />}
@@ -234,6 +236,7 @@ export function TransactionDetailPage() {
       <PageHeader title={`${t('sal.transaction.title')} ${tx.transactionNo}`}>
         <span className="flex items-center gap-2 text-sm"><SalStatus status={tx.status} t={t} />{tx.propertyCode} · {tx.customerName}</span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'sal.Transaction', id, label: tx.transactionNo }} />
       {tx.closeReason && <p className="mb-3 text-sm text-ink-muted">{t('sal.transaction.closeReason')}: {tx.closeReason}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('sal.transaction.parties')}>

@@ -8,6 +8,7 @@ import { type HandoverPlan, useAddItem, useItems, usePlan, usePlanAction } from 
 import { planActions } from '../logic';
 import { HdoStatus } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /** A handover plan: its approval, the units in it and their handover status. */
 export function HandoverPlanDetailPage() {
@@ -40,6 +41,7 @@ export function HandoverPlanDetailPage() {
           <HdoStatus status={p.status} t={t} /> {p.planName} · {formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}
         </span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'hdo.HandoverPlan', id, label: p.planNo }} />
       {action.isError && <div className="mb-3"><ErrorState error={action.error} /></div>}
       {p.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('hdo.plan.pendingHint')}</p>}
       <Card title={t('hdo.plan.trail')}>

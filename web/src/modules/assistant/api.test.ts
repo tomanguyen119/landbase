@@ -22,3 +22,14 @@ describe('toTurns', () => {
     expect(turns).toEqual([{ role: 'user', text: 'Hỏi' }, { role: 'assistant', text: 'REDACTED' }]);
   });
 });
+
+describe('toTurns with prompt versions (ADR-099)', () => {
+  it('keeps the prompt version an assistant answer used', () => {
+    const turns = toTurns(
+      [{ id: 3, role: 'ASSISTANT', content: 'Đáp', contentRedacted: false, model: null, fallbackUsed: false, stopReason: null, createdAt: '',
+        agentCode: 'CONTRACT', promptVersion: 2 }],
+      'REDACTED',
+    );
+    expect(turns).toEqual([{ role: 'assistant', text: 'Đáp', promptVersion: 2 }]);
+  });
+});

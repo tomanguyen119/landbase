@@ -11,6 +11,7 @@ import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useCloseLeadLost, useConver
 import { LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -170,6 +171,7 @@ export function LeadDetailPage() {
       <PageHeader title={`${l.leadCode} · ${l.fullName}`} actions={<CrmStatus status={l.status} t={t} />}>
         <Link className="text-sm text-primary underline" to="/app/leads">{t('app.back')}</Link>
       </PageHeader>
+      <AiContextActions entity={{ type: 'crm.Lead', id, label: `${l.leadCode} – ${l.fullName}` }} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('crm.lead.info')}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">

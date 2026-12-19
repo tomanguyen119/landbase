@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Loading } from '../../../design-system';
+import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { GenerateDocumentButton } from '../../../domain-ui/GeneratedDocuments';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -33,6 +34,7 @@ export function PaymentScheduleCard({ transactionId, isActive }: { transactionId
               <span className="font-mono">{s.scheduleNo}</span>{t(`col.kind.${s.scheduleKind}`)} · {formatVnd(s.totalPaid)} / {formatVnd(s.totalAmount)}
               <ColStatus status={s.status} t={t} />
               {s.closeReason && <span className="text-xs text-ink-muted">{s.closeReason}</span>}
+              <AiAskButtons compact entity={{ type: 'col.PaymentSchedule', id: s.id, label: s.scheduleNo }} />
             </p>
             <table className="w-full text-sm">
               <thead className="text-left text-ink-muted">

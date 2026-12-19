@@ -9,6 +9,7 @@ import { PHASE_STATUSES, useMembers, useProject, useSavePhase, useSubdivisionTre
 import { ProjectForm, SubdivisionForm } from './ProjectForms';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 type RowActions = { onEdit?: (s: Subdivision) => void; gateLink: boolean };
 
@@ -99,6 +100,7 @@ export function ProjectDetailPage() {
       >
         <span className="font-mono">{p.projectCode}</span> · {p.projectType} · {p.status}
       </PageHeader>
+      <AiContextActions entity={{ type: 'prj.Project', id: p.id, label: `${p.projectCode} – ${p.projectName}` }} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={t('project.name')} className="lg:col-span-1">

@@ -4,22 +4,26 @@ import { http } from '../../platform/http/client';
 export type ChatReply = {
   conversationId: number; messageId: number; answer: string; status: string; contextStatus: string; toolsUsed: string[];
   model: string | null; fallbackUsed: boolean; notices: string[]; agent?: string; agentName?: string;
+  /** ADR-099: the version of the agent's prompt that answered, and how the agent was chosen (PRESET, CONTEXT, LEXICON, DEFAULT). */
+  promptVersion?: number | null; routeMethod?: string | null;
 };
-export type ChatTurn = { role: 'user' | 'assistant'; text: string; status?: string; toolsUsed?: string[]; notices?: string[]; agentName?: string };
+export type ChatTurn = {
+  role: 'user' | 'assistant'; text: string; status?: string; toolsUsed?: string[]; notices?: string[]; agentName?: string; promptVersion?: number | null;
+};
 
 /** Statuses where the assistant did not answer normally: shown as a notice, never as a fact. */
 export const isRefusal = (status?: string) => status === 'BLOCKED_FORBIDDEN_ACTION' || status === 'MODEL_REFUSED';
 
 export function useChat() {
   return useMutation({
-    mutationFn: (b: { conversationId: number | null; message: string; context: { type: string; id: number } | null }) =>
+    mutationFn: (b: { conversationId: number | null; message: string; context: { type: string; id: number } | null; agent?: string | null }) =>
       http.post<ChatReply>('/ai/chat', b),
   });
 }
 
 export type Conversation = { id: number; channel: string; title: string; contextStatus: string; status: string; createdAt: string; updatedAt: string | null };
 export type StoredMessage = { id: number; role: string; content: string | null; contentRedacted: boolean; model: string | null; fallbackUsed: boolean;
-  stopReason: string | null; createdAt: string };
+  stopReason: string | null; createdAt: string; agentCode?: string | null; promptVersion?: number | null };
 
 /** The user's own earlier conversations (newest first); only loaded while the history list is open. */
 export function useConversations(enabled: boolean) {
@@ -28,7 +32,11 @@ export function useConversations(enabled: boolean) {
 
 /** Stored messages back to chat turns. Content may have been redacted when it was logged (PII): say so instead of showing nothing. */
 export function toTurns(messages: StoredMessage[], redactedText: string): ChatTurn[] {
-  return messages.map((m) => ({ role: m.role === 'USER' ? 'user' : 'assistant', text: m.content ?? redactedText }));
+  return messages.map((m) => {
+    const turn: ChatTurn = { role: m.role === 'USER' ? 'user' : 'assistant', text: m.content ?? redactedText };
+    if (m.role !== 'USER' && m.promptVersion != null) turn.promptVersion = m.promptVersion;
+    return turn;
+  });
 }
 
 export function loadMessages(id: number) {
