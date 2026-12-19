@@ -2713,3 +2713,82 @@ mã lỗi hay menu thay đổi.
 **README row.**
 
 | 3 | ADR-098: **Hướng dẫn sử dụng & trợ giúp trong ứng dụng** – 28 hướng dẫn tiếng Việt theo phân hệ + mục lục + thứ tự thiết lập doanh nghiệp mới (`docs/user-guide/`, đủ bảy mục: quyền, màn hình, thao tác, bốn mắt, lỗi, thiết lập, BQ); nút "Hướng dẫn" ở đầu trang nội bộ và ba cổng mở đúng hướng dẫn theo đường dẫn; hướng dẫn phát hành tĩnh `/help/*.md` lúc build, hiển thị bằng bộ đọc Markdown an toàn; kiểm thử tài liệu: mã lỗi phải có trong `vi.json`, mọi menu có hướng dẫn nêu đúng nhãn, BQ và mã quy tắc phải tồn tại (không migration) | Xong |
+
+
+## ADR-099 – Trợ lý AI theo màn hình: 12 tác tử nghiệp vụ có phiên bản, công cụ đọc mới, nút hỏi nhanh và chi phí theo tác tử / người dùng / pháp nhân
+
+> Bản chờ gộp: người tích hợp chép mục này vào `docs/design/00-ADR.md` và thêm dòng ở mục "README row" bên dưới vào bảng tiến độ trong
+> `README.md`. Migration: `V162__ai_agent_prompts.sql`. Bảng / cột mới sinh từ `database/model/landbase.model.mjs` (V002–V004 sinh lại,
+> `node generate.mjs --check` đạt).
+
+**Bối cảnh.** MASTER PROMPT §2.2 yêu cầu trợ lý AI có các tác tử theo phòng ban, hiểu bản ghi người dùng đang mở và có chi phí tách theo
+tác tử / người dùng / pháp nhân. Trước ADR này: bộ định tuyến chọn 1 trong 9 tác tử viết cứng trong mã (ADR-037), prompt không có phiên bản,
+nhiều màn hình chi tiết chưa khai báo ngữ cảnh, và `ai.UsageLog` chỉ chia theo tính năng / mô hình. Nguyên tắc AI giữ nguyên (09, ADR-012,
+ADR-049, ADR-072): AI chỉ **đọc, gợi ý, soạn nháp**; không ghi CSDL, không duyệt, không chuyển tiền, không ghi sổ, không xoá, không đổi quyền.
+
+**Quyết định.**
+- **12 tác tử theo MASTER PROMPT** (`AgentCatalog`, mã nguồn = phiên bản 1): Điều hành (EXECUTIVE), Đầu tư & quỹ đất (INVESTMENT – gộp tác
+  tử LAND cũ), Pháp lý (LEGAL), Dự án (PROJECT), Sản phẩm (PROPERTY), Khách hàng (CRM), Kinh doanh (SALES), Hợp đồng (CONTRACT), Thu tiền
+  (COLLECTION), Tài chính (CFO – thay FINANCE), Kế toán (ACCOUNTING), Chăm sóc khách hàng (CUSTOMER_SERVICE). Giữ thêm Mua sắm (PROCUREMENT)
+  và Bàn giao (HANDOVER) vì đã có công cụ / màn hình riêng. Không khớp tác tử nào thì dùng Trợ lý chung (GENERAL).
+- **Định nghĩa có cấu trúc** cho mỗi tác tử: vai trò, phạm vi, hướng dẫn (system prompt), công cụ được dùng, quyền cần có (một trong các
+  quyền), mức hành động tối đa (`READ` / `SUGGEST` / `DRAFT`), chính sách ghi nhớ (`CONVERSATION` / `NONE`), giới hạn (guardrails), từ khoá
+  định tuyến và loại màn hình. Công cụ vượt mức hành động của tác tử không bao giờ được đưa cho mô hình. Phần hướng dẫn của tác tử được
+  **nối sau** prompt hệ thống cố định; không thay được quy tắc nền.
+- **Phiên bản prompt theo tenant** (bảng mới `ai.AgentPrompt`, RLS theo tenant):
+  - Lần sửa đầu tiên ghi phiên bản 1 (`Source = CODE`, ACTIVE) rồi tạo bản nháp v2 (`Source = ADMIN`). Mỗi tác tử có tối đa một bản nháp
+    (`AI_PROMPT_DRAFT_EXISTS`).
+  - **Xác nhận** bản nháp → ACTIVE, bản đang áp dụng → RETIRED. Theo trả lời của chủ đầu tư cho công thức ("chỉnh xong xác nhận và lưu
+    lịch sử phiên bản là được") nên **không có bước duyệt bốn mắt**; người soạn được tự xác nhận. Bản nháp bỏ được (xoá mềm).
+  - Quyền mới `ai.prompt.manage` (mức Critical, **bắt buộc xác thực lại**, chỉ người – không cấp cho khoá API); xem danh sách / lịch sử
+    cần `ai.prompt.manage` hoặc `ai.usage.view`. Mọi thao tác ghi nhật ký kiểm toán (`AI_PROMPT_DRAFT/UPDATE/CONFIRM/DISCARD`).
+  - Kiểm tra khi lưu: công cụ phải tồn tại và không vượt mức hành động; mã quyền / loại màn hình đúng dạng; độ dài giới hạn (prompt ≤ 8 000
+    ký tự); câu yêu cầu trợ lý **bỏ qua quy tắc / chỉ dẫn** bị từ chối (`AI_PROMPT_UNSAFE_TEXT`).
+  - Dưới ứng dụng (V162): không xoá được dòng nào; không đổi được tác tử / số phiên bản / nguồn; chỉ cho DRAFT → ACTIVE → RETIRED (lỗi
+    51990); nội dung phiên bản đã rời DRAFT bị khoá (51991, `AI_PROMPT_VERSION_FROZEN`).
+  - Mỗi câu trả lời lưu `ai.Message.AgentCode` + `PromptVersion` (cột mới); hội thoại cũ luôn biết đã trả lời bằng phiên bản nào.
+- **Ngữ cảnh màn hình `{entityType, entityId}`** (giao thức 09 §5, ADR-029): bộ giải ngữ cảnh đọc lại bản ghi **dưới quyền người hỏi**
+  (không thấy / không tồn tại → `DROPPED_NO_ACCESS`, loại lạ → `DROPPED_INVALID`) cho: `prj.Project`, `prop.Property`, `crm.Customer`,
+  `crm.Lead`, `crm.Opportunity`, `sal.Transaction`, `sal.Quotation`, `ctr.Contract`, `col.PaymentSchedule`, `cs.Ticket`, `hdo.HandoverItem`,
+  `hdo.HandoverPlan`, `pur.PurchaseOrder`, `pur.Supplier`, `ast.Asset`, `land.Parcel`, `ivm.InvestmentCase`, `gl.JournalEntry`, và thêm
+  `lgl.LegalDocument`, `mkt.Campaign`, `agy.AgencyContract`. Bản tóm tắt bỏ `rowVersion` / trường tuỳ chỉnh, tối đa 10 phần tử mỗi danh sách,
+  500 ký tự mỗi chuỗi. Câu hỏi kèm ngữ cảnh được nhắc "bản ghi này" = bản ghi đang mở, đọc bằng `context.get_current_entity`.
+- **Nút hỏi nhanh theo ngữ cảnh** trên các màn hình chi tiết (ví dụ "Phân tích khách hàng", "Kiểm tra hợp đồng", "Phân tích tiến độ dự án"):
+  mở trợ lý với câu hỏi soạn sẵn và **tác tử định sẵn** (`agent` trong `POST /ai/chat`). Với dòng trong trang (cơ hội của khách hàng, báo
+  giá của giao dịch, lịch thanh toán, nhà cung cấp, thửa đất, phương án đầu tư) câu hỏi gửi kèm chính dòng đó làm ngữ cảnh.
+- **Bộ định tuyến**: vẫn **một tác tử cho một câu hỏi**. Thứ tự: tác tử định sẵn (PRESET) nếu người dùng có quyền của tác tử → loại màn
+  hình đang mở (CONTEXT) → từ khoá (LEXICON, ngưỡng điểm + khoảng cách để không đoán khi mơ hồ) → Trợ lý chung (DEFAULT). Dùng định nghĩa
+  đang ACTIVE của tenant; tác tử người dùng không đủ quyền bị loại. Trả lời ghi `agent`, `promptVersion`, `routeMethod`.
+- **Công cụ đọc mới** (chạy với danh tính người hỏi, cùng kiểm tra quyền và RLS như màn hình, giới hạn dòng mặc định 20, tối đa 50, trả
+  `total / returned / truncated`; không có SQL tự do):
+  `ctr.contract_list`, `ctr.contract_detail` (phiên bản, lần kiểm tra gần nhất, phương thức thanh toán, phụ lục);
+  `lgl.document_list`, `lgl.deadline_list`, `lgl.sales_gate_overview` (chỉ đọc số liệu đã ghi nhận – **AI không kết luận đủ điều kiện mở
+  bán**, kết quả gắn nhãn không tin cậy);
+  `ivm.case_list`; `mkt.campaign_performance` (chi phí, lead, CPL, chuyển đổi); `agy.agency_performance`, `agy.commission_statement_list`;
+  `ast.asset_list`; `hr.org_structure` (phòng ban / chức danh / số người – không có dữ liệu cá nhân); `fml.formula_list`,
+  `fml.snapshot_explain` (giải thích một lần tính đã lưu; biến bảo vệ bị che); `prop.inventory_summary`, `prop.price_list` (phiên bản chưa
+  công bố bị che như màn hình). Tên công cụ tránh các từ bị cấm (duyệt, ký, chi, xoá, xác nhận, đủ điều kiện…).
+- **Chi phí theo tác tử / người dùng / pháp nhân / tính năng**: mở rộng bảng có sẵn – cột mới `ai.UsageLog.AgentCode` (cùng
+  `UserId`, `LegalEntityId`, `Feature` đã có), không tạo bảng mới. Bản nháp AI (ADR-072) ghi tác tử tương ứng (nhắc nợ → COLLECTION, ticket →
+  CUSTOMER_SERVICE). `GET /ai/admin/usage/report?groupBy=agent|user|legalEntity|feature|model|day` lọc theo tác tử, người dùng, pháp nhân,
+  tính năng (`ai.usage.view`).
+- **Màn hình quản trị AI**: thẻ "Tác tử & prompt" (danh sách, lịch sử phiên bản, sửa nháp, xác nhận – hỏi lại mật khẩu, bỏ nháp) và thẻ
+  "Chi phí theo tác tử" (nhóm + bộ lọc).
+
+**Không làm.**
+- Điều phối nhiều tác tử cho một câu hỏi (multi-agent orchestration): vẫn một tác tử / câu hỏi; câu hỏi liên phòng ban đi Trợ lý chung.
+- Duyệt bốn mắt cho prompt (theo trả lời của chủ đầu tư cho công thức; xem câu hỏi mở).
+- Tác tử ghi dữ liệu, duyệt, ký, chi tiền, ghi sổ hoặc kết luận pháp lý – mọi prompt đều không mở được các việc này.
+- Định tuyến bằng mô hình (LLM router): vẫn theo luật, không tốn lượt gọi.
+- Tách chi phí theo pháp nhân khi người dùng làm việc trên nhiều pháp nhân cùng lúc: `LegalEntityId` để trống, báo cáo hiện "(chưa ghi nhận)".
+
+**Câu hỏi mở / chờ xác nhận.**
+- Xác nhận prompt có cần người thứ hai duyệt không (hiện: người có `ai.prompt.manage` + xác thực lại tự xác nhận, có lịch sử).
+- Kết quả công cụ hợp đồng mức **Mật** (CONFIDENTIAL) chỉ gửi cho mô hình khi tenant có chính sách dữ liệu CONFIDENTIAL đã duyệt và hồ sơ
+  mô hình cho phép; nếu không trợ lý báo không xem được.
+- Công thức (`core.Formula`) là định nghĩa dùng chung toàn tenant nên người ở pháp nhân khác vẫn thấy danh sách; chỉ phiên bản / lần tính
+  thuộc pháp nhân.
+
+**README row.**
+
+| 3 | ADR-099: **AI theo màn hình – 12 tác tử có phiên bản** – Điều hành, Đầu tư (gộp quỹ đất), Pháp lý, Dự án, Sản phẩm, Khách hàng, Kinh doanh, Hợp đồng, Thu tiền, CFO (thay FINANCE), Kế toán, CSKH (+ Mua sắm, Bàn giao) với định nghĩa có cấu trúc (vai trò, phạm vi, công cụ, quyền, mức READ/SUGGEST/DRAFT, ghi nhớ, giới hạn); prompt theo tenant có phiên bản nháp → xác nhận (ai.prompt.manage, xác thực lại) → thay thế, khoá nội dung dưới CSDL, mỗi câu trả lời ghi phiên bản; ngữ cảnh `{entityType, entityId}` trên 17+ màn hình chi tiết và nút hỏi nhanh gửi đúng tác tử; công cụ đọc mới cho hợp đồng, pháp lý (không kết luận mở bán), phương án đầu tư, chiến dịch/CPL, đại lý & hoa hồng, tài sản, cơ cấu tổ chức, công thức & giải thích lần tính, bảng giá & tồn kho; chi phí theo tác tử / người dùng / pháp nhân / tính năng (`ai.UsageLog.AgentCode`); chưa điều phối nhiều tác tử (V162) | Xong |

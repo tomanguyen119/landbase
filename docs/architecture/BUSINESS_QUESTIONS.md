@@ -250,6 +250,8 @@
 | BQ-211 | Nếu bật phụ thu trên giá niêm yết: ghi vào giá hay lãi trả chậm (ảnh hưởng hạch toán) (ADR-094) | Tạm: tắt; trường ghi chú tự do | Kế toán trưởng | 
 | BQ-212 | Mã tenant vận hành cho bản SaaS (Deployment:OperatorTenantCode) (ADR-094) | Chưa – cấu hình khi triển khai | CTO | 
 | BQ-213 | Khung giờ yên lặng cứng 18–22h / 6–9h và giới hạn gửi; tách nhiệm vụ người tạo tài khoản cổng có áp cho đối tác đại lý không (ADR-096) | Tạm: theo khuyến nghị, chỉ áp nhà cung cấp | Pháp chế, DPO | 
+| BQ-214 | Xác nhận phiên bản prompt AI có cần người thứ hai (4 mắt) không (ADR-099) | Tạm: người soạn xác nhận sau xác thực lại, lưu lịch sử phiên bản (giống công thức) | Chủ sở hữu sản phẩm, Bảo mật |
+| BQ-215 | Dữ liệu hợp đồng (Mật) có được gửi cho mô hình AI không (ADR-099) | Tạm: chỉ khi doanh nghiệp có chính sách dữ liệu CONFIDENTIAL đã duyệt và hồ sơ mô hình cho phép | DPO, Pháp chế |
 
 
 ## Quyết định đã nhận (18/12/2026)
