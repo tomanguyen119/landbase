@@ -29,7 +29,7 @@ public sealed class SupplierService(IDbSession db, ICurrentUser me, IPermissionC
     public async Task<IReadOnlyList<SupplierDto>> ListAsync(string? q, string? status, CancellationToken ct = default)
     {
         permissions.Ensure(ProcurementPermissions.SupplierView);
-        return (await QueryAsync<SupplierDto>(Select + """
+        return (await QueryAsync<SupplierDto>(Select + "\n" + """
              WHERE IsDeleted = 0 AND (@status IS NULL OR Status = @status)
                AND (@q IS NULL OR SupplierCode LIKE @q OR SupplierName LIKE @q OR TaxCode LIKE @q)
              ORDER BY SupplierName;

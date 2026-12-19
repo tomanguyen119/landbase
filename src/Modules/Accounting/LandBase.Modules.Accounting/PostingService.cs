@@ -27,7 +27,7 @@ public sealed partial class LedgerService
     public async Task<IReadOnlyList<PostingRuleDto>> RulesAsync(long? legalEntityId, CancellationToken ct = default)
     {
         permissions.Ensure(AccountingPermissions.JournalView);
-        return (await QueryAsync<PostingRuleDto>(RuleSelect + """
+        return (await QueryAsync<PostingRuleDto>(RuleSelect + "\n" + """
              WHERE r.IsDeleted = 0 AND (@le IS NULL OR r.LegalEntityId = @le)
              ORDER BY CASE r.Status WHEN 'ACTIVE' THEN 0 ELSE 1 END, r.SourceType, r.Variant;
             """, new { le = legalEntityId })).ToList();

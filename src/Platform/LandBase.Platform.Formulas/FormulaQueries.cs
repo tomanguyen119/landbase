@@ -81,7 +81,7 @@ public sealed class FormulaQueries(IDbSession db, IDataContextAccessor ctx, IPer
             SELECT Id, FormulaCode, Name, GroupCode, Description, ResultType, Unit, LatestVersionNo, IsActive, RowVersion
             FROM core.Formula WHERE Id = @id AND IsDeleted = 0;
             """, new { id }) ?? throw new NotFoundException("Công thức", id);
-        var versions = (await QueryAsync<VersionRow>(FormulaStore.VersionSelect + """
+        var versions = (await QueryAsync<VersionRow>(FormulaStore.VersionSelect + "\n" + """
 
              WHERE v.FormulaId = @id AND v.IsDeleted = 0 AND (v.ScopeLegalEntityId IS NULL OR v.ScopeLegalEntityId IN @Les)
              ORDER BY v.VersionNo DESC;

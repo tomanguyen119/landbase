@@ -135,7 +135,7 @@ public sealed class BudgetService(IDbSession db, ICurrentUser me, IPermissionChe
     {
         permissions.Ensure(BudgetPermissions.BudgetView);
         var scope = await access.ForPermissionAsync(BudgetPermissions.BudgetView, ct);
-        return (await QueryAsync<Row>(Select + """
+        return (await QueryAsync<Row>(Select + "\n" + """
              WHERE b.IsDeleted = 0 AND (@all = 1 OR b.ProjectId IN @projectIds) AND (@projectId IS NULL OR b.ProjectId = @projectId)
                AND (@status IS NULL OR b.Status = @status)
              ORDER BY b.ProjectId, b.VersionNo DESC;

@@ -103,7 +103,7 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
 
     /// <summary>Approved versions of the code effective on the date for the scope, most specific first (project, legal entity, tenant).</summary>
     internal async Task<IReadOnlyList<VersionRow>> CandidatesAsync(string code, DateOnly asOf, long? legalEntityId, long? projectId) =>
-        (await QueryAsync<VersionRow>(VersionSelect + """
+        (await QueryAsync<VersionRow>(VersionSelect + "\n" + """
 
              WHERE f.FormulaCode = @code AND f.IsDeleted = 0 AND f.IsActive = 1 AND v.IsDeleted = 0 AND v.Status = 'APPROVED'
                AND v.EffectiveFrom <= @asOf AND (v.EffectiveTo IS NULL OR v.EffectiveTo >= @asOf)
