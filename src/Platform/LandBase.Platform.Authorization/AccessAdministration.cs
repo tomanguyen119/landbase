@@ -7,6 +7,13 @@ namespace LandBase.Platform.Authorization;
 public sealed record CreateLegalEntityRequest(string Code, string LegalName, string EntityType, string? ShortName, string? TaxCode, bool IsDeveloper);
 public sealed record LegalEntityDto(long Id, string LegalEntityCode, string LegalName, string? ShortName, string? TaxCode, string EntityType,
     bool IsDeveloper, string Status);
+/// <summary>ADR-103: every editable field of a legal entity, with the RowVersion the edit must send back.</summary>
+public sealed record LegalEntityDetailDto(long Id, string LegalEntityCode, string LegalName, string? ShortName, string? TaxCode, string? EnterpriseRegNo,
+    string? RegisteredAddress, string? LegalRepName, string? LegalRepTitle, string EntityType, bool IsDeveloper, bool HasForeignInvestment,
+    string BaseCurrencyCode, string AccountingRegime, string Status, string RowVersion);
+/// <summary>ADR-103: edit of a legal entity. The code, base currency, accounting regime and status are not edited here.</summary>
+public sealed record UpdateLegalEntityRequest(string? LegalName, string? ShortName, string? TaxCode, string? EnterpriseRegNo, string? RegisteredAddress,
+    string? LegalRepName, string? LegalRepTitle, string? EntityType, bool? IsDeveloper, bool? HasForeignInvestment, string? RowVersion);
 /// <summary>A legal entity the signed-in user belongs to (06 §3.2 GET /core/me/legal-entities – the context switcher).</summary>
 public sealed record MyLegalEntityDto(long Id, string LegalEntityCode, string LegalName, string? ShortName, bool IsDefault);
 public sealed record UpdateRoleRequest(string Name, string? Description, IReadOnlyList<string> Permissions);
@@ -68,6 +75,108 @@ public sealed class AccessAdministration(IDbSession db, ICurrentUser me, IPermis
             await audit.WriteAsync("CREATE", "core.LegalEntity", id, null, req, id, ct);
             return id;
         }, ct: ct);
+    }
+
+    private static readonly IReadOnlySet<string> EntityTypes = new HashSet<string>(StringComparer.Ordinal)
+        { "HOLDING", "PROJECT_COMPANY", "DISTRIBUTION", "OPERATIONS", "CONSTRUCTION", "OTHER" };
+
+    private sealed record LegalEntityRow(long Id, string LegalEntityCode, string LegalName, string? ShortName, string? TaxCode, string? EnterpriseRegNo,
+        string? RegisteredAddress, string? LegalRepName, string? LegalRepTitle, string EntityType, bool IsDeveloper, bool HasForeignInvestment,
+        string BaseCurrencyCode, string AccountingRegime, string Status, byte[] RowVersion)
+    {
+        public LegalEntityDetailDto ToDto() => new(Id, LegalEntityCode, LegalName, ShortName, TaxCode, EnterpriseRegNo, RegisteredAddress, LegalRepName,
+            LegalRepTitle, EntityType, IsDeveloper, HasForeignInvestment, BaseCurrencyCode, AccountingRegime, Status, Convert.ToBase64String(RowVersion));
+    }
+
+    private Task<LegalEntityRow?> LoadLegalEntityAsync(long id) => FirstAsync<LegalEntityRow>("""
+        SELECT Id, LegalEntityCode, LegalName, ShortName, TaxCode, EnterpriseRegNo, RegisteredAddress, LegalRepName, LegalRepTitle, EntityType,
+               IsDeveloper, HasForeignInvestment, BaseCurrencyCode, AccountingRegime, Status, RowVersion
+        FROM core.LegalEntity WHERE Id = @id AND IsDeleted = 0;
+        """, new { id });
+
+    /// <summary>ADR-103: one legal entity with every editable field (RLS: another tenant's id is not found).</summary>
+    public async Task<LegalEntityDetailDto> GetLegalEntityAsync(long id)
+    {
+        permissions.Ensure(PlatformPermissions.LegalEntityView);
+        return (await LoadLegalEntityAsync(id) ?? throw new NotFoundException("Pháp nhân", id)).ToDto();
+    }
+
+    /// <summary>
+    /// ADR-103: edit the information of a legal entity (name, tax code, enterprise registration, address, legal representative, type, flags).
+    /// core.legalentity.manage is critical with a fresh step-up, so a tax code change is covered by the same step-up. Optimistic concurrency by
+    /// RowVersion; the audit keeps only the fields that changed, before and after. Code, base currency, accounting regime and status stay as they are.
+    /// </summary>
+    public async Task<LegalEntityDetailDto> UpdateLegalEntityAsync(long id, UpdateLegalEntityRequest req, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.LegalEntityManage);
+        if (string.IsNullOrWhiteSpace(req.RowVersion)) throw new RowVersionRequiredException();
+        byte[] rowVersion;
+        try { rowVersion = Convert.FromBase64String(req.RowVersion); }
+        catch (FormatException) { throw ValidationException.For("rowVersion", "rowVersion không hợp lệ."); }
+        var before = await LoadLegalEntityAsync(id) ?? throw new NotFoundException("Pháp nhân", id);
+        Require(req.LegalName, "legalName", 255);
+        var entityType = (req.EntityType ?? before.EntityType).Trim().ToUpperInvariant();
+        if (!EntityTypes.Contains(entityType)) throw ValidationException.For("entityType", $"Một trong: {string.Join(", ", EntityTypes)}.");
+        var after = before with
+        {
+            LegalName = req.LegalName!.Trim(),
+            ShortName = Opt(req.ShortName, "shortName", 100),
+            TaxCode = Opt(req.TaxCode, "taxCode", 20),
+            EnterpriseRegNo = Opt(req.EnterpriseRegNo, "enterpriseRegNo", 50),
+            RegisteredAddress = Opt(req.RegisteredAddress, "registeredAddress", 500),
+            LegalRepName = Opt(req.LegalRepName, "legalRepName", 150),
+            LegalRepTitle = Opt(req.LegalRepTitle, "legalRepTitle", 100),
+            EntityType = entityType,
+            IsDeveloper = req.IsDeveloper ?? before.IsDeveloper,
+            HasForeignInvestment = req.HasForeignInvestment ?? before.HasForeignInvestment,
+        };
+        var (changedBefore, changedAfter) = Diff(before, after);
+        if (changedAfter.Count == 0) return before.ToDto();
+        await Db.InTransactionAsync(async () =>
+        {
+            if (after.TaxCode is not null && after.TaxCode != before.TaxCode && await ScalarAsync<int>(
+                    "SELECT COUNT(*) FROM core.LegalEntity WHERE TaxCode = @TaxCode AND Id <> @id AND IsDeleted = 0", new { after.TaxCode, id }) > 0)
+                throw new ConflictException("Mã số thuế đã tồn tại.", "CORE_TAX_CODE_DUPLICATE");
+            var n = await ExecAsync("""
+                UPDATE core.LegalEntity SET LegalName = @LegalName, ShortName = @ShortName, TaxCode = @TaxCode, EnterpriseRegNo = @EnterpriseRegNo,
+                    RegisteredAddress = @RegisteredAddress, LegalRepName = @LegalRepName, LegalRepTitle = @LegalRepTitle, EntityType = @EntityType,
+                    IsDeveloper = @IsDeveloper, HasForeignInvestment = @HasForeignInvestment, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @Id AND IsDeleted = 0 AND RowVersion = @rowVersion;
+                """, new
+            {
+                after.LegalName, after.ShortName, after.TaxCode, after.EnterpriseRegNo, after.RegisteredAddress, after.LegalRepName, after.LegalRepTitle,
+                after.EntityType, after.IsDeveloper, after.HasForeignInvestment, me.UserId, after.Id, rowVersion,
+            });
+            if (n == 0) throw new ConcurrencyConflictException();
+            await audit.WriteAsync(changedAfter.ContainsKey("taxCode") ? "UPDATE_TAX_CODE" : "UPDATE", "core.LegalEntity", id, changedBefore, changedAfter, id, ct);
+        }, ct: ct);
+        return (await LoadLegalEntityAsync(id))!.ToDto();
+
+        static string? Opt(string? value, string field, int max)
+        {
+            var t = value?.Trim();
+            if (string.IsNullOrEmpty(t)) return null;
+            if (t.Length > max) throw ValidationException.For(field, $"Tối đa {max} ký tự.");
+            return t;
+        }
+    }
+
+    private static (Dictionary<string, object?> Before, Dictionary<string, object?> After) Diff(LegalEntityRow a, LegalEntityRow b)
+    {
+        var before = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var after = new Dictionary<string, object?>(StringComparer.Ordinal);
+        void Add(string name, object? x, object? y) { if (!Equals(x, y)) { before[name] = x; after[name] = y; } }
+        Add("legalName", a.LegalName, b.LegalName);
+        Add("shortName", a.ShortName, b.ShortName);
+        Add("taxCode", a.TaxCode, b.TaxCode);
+        Add("enterpriseRegNo", a.EnterpriseRegNo, b.EnterpriseRegNo);
+        Add("registeredAddress", a.RegisteredAddress, b.RegisteredAddress);
+        Add("legalRepName", a.LegalRepName, b.LegalRepName);
+        Add("legalRepTitle", a.LegalRepTitle, b.LegalRepTitle);
+        Add("entityType", a.EntityType, b.EntityType);
+        Add("isDeveloper", a.IsDeveloper, b.IsDeveloper);
+        Add("hasForeignInvestment", a.HasForeignInvestment, b.HasForeignInvestment);
+        return (before, after);
     }
 
     public IReadOnlyList<PermissionDto> ListPermissions()

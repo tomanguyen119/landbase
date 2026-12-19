@@ -1,4 +1,4 @@
-import { Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, type LucideIcon } from 'lucide-react';
+import { Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, ScrollText, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -107,6 +107,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/admin/users', label: 'nav.adminUsers', icon: UserCog, perms: ['core.user.view'], keywords: 'nguoi dung tai khoan khoa quan tri' },
       { to: '/app/admin/roles', label: 'nav.adminRoles', icon: ShieldHalf, perms: ['core.role.view'], keywords: 'vai tro quyen phan quyen' },
       { to: '/app/admin/legal-entities', label: 'nav.adminLes', icon: Settings2, perms: ['core.legalentity.view'], keywords: 'phap nhan cong ty' },
+      { to: '/app/admin/audit-log', label: 'nav.adminAuditLog', icon: ScrollText, perms: ['core.audit.view'], keywords: 'nhat ky hoat dong kiem toan audit lich su thay doi ai sua truoc sau' },
       { to: '/app/admin/rules', label: 'nav.adminRules', icon: SlidersHorizontal, perms: ['core.rule.view'], keywords: 'quy tac nghiep vu tham so cau hinh' },
       { to: '/app/admin/custom-fields', label: 'nav.adminCustomFields', icon: ListPlus, perms: ['core.customfield.manage'], keywords: 'truong du lieu tuy chinh thuoc tinh mo rong cau hinh' },
       { to: '/app/admin/catalogues', label: 'nav.adminCatalogues', icon: ListTree, perms: ['core.catalogue.manage'], keywords: 'danh muc nguon lead loai hoat dong phan loai yeu cau tuy bien' },

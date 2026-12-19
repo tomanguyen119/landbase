@@ -54,6 +54,7 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 
 ### Duyệt một hồ sơ trong Hộp duyệt
 1. Mở **Hộp duyệt**, thẻ **Cần tôi duyệt**. Hồ sơ quá hạn có nhãn **Quá hạn**.
+   Cột **Loại hồ sơ** hiện tên tiếng Việt của mọi loại chứng từ có quy trình duyệt (bảng giá, hợp đồng mua bán, hoàn tiền, đề nghị thanh toán, ngân sách…).
 2. Chọn một hồ sơ: xem **Loại hồ sơ**, **Số hồ sơ**, **Bước**, **Giá trị**, **Trình lúc**, **Hạn xử lý** và **Lịch sử duyệt**. Bấm **Mở hồ sơ gốc** để xem chi tiết.
 3. Nhập **Ý kiến** (bắt buộc khi từ chối hoặc trả lại), bấm **Duyệt**, **Từ chối** hoặc **Trả lại để sửa**.
 4. Thao tác duyệt quan trọng yêu cầu **Xác thực lại** (nhập lại mật khẩu).

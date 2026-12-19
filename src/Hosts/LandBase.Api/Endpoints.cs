@@ -155,6 +155,16 @@ internal static class CoreEndpoints
             var id = await a.CreateLegalEntityAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/core/legal-entities/{id}", new { id });
         });
+        // ADR-103: edit a legal entity (core.legalentity.manage: critical, fresh step-up; RowVersion; audited before/after).
+        core.MapGet("/legal-entities/{id:long}", async (long id, HttpContext http, AccessAdministration a) => Envelope.Ok(http, await a.GetLegalEntityAsync(id)));
+        core.MapPut("/legal-entities/{id:long}", async (long id, UpdateLegalEntityRequest body, HttpContext http, AccessAdministration a) =>
+            Envelope.Ok(http, await a.UpdateLegalEntityAsync(id, body, http.RequestAborted)));
+        // ADR-103: read-only activity log (core.audit.view).
+        core.MapGet("/audit-log", async (DateOnly? from, DateOnly? to, long? userId, string? entityName, long? entityId, string? action,
+            int? page, int? pageSize, HttpContext http, AuditLogViewer v) =>
+            Envelope.Ok(http, await v.ListAsync(new AuditLogQuery(from, to, userId, entityName, entityId, action, page ?? 1, pageSize ?? 50),
+                http.RequestAborted)));
+        core.MapGet("/audit-log/{id:long}", async (long id, HttpContext http, AuditLogViewer v) => Envelope.Ok(http, await v.GetAsync(id, http.RequestAborted)));
         core.MapGet("/me/legal-entities", async (HttpContext http, AccessAdministration a) => Envelope.Ok(http, await a.MyLegalEntitiesAsync()));
 
         core.MapGet("/users", async (HttpContext http, UserAdministration u) => Envelope.Ok(http, await u.ListAsync()));

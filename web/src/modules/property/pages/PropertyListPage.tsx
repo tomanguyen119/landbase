@@ -11,6 +11,7 @@ import { useProjectOptions, useProperties } from '../api';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { PropertyForm } from './PropertyForm';
+import { PropertyImportDialog } from './PropertyImportDialog';
 
 const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 
@@ -23,6 +24,8 @@ export function PropertyListPage() {
   const projects = useProjectOptions();
   const canManage = useCan('prop.property.manage');
   const [creating, setCreating] = useState(false);
+  const canImport = useCan('prop.property.import');
+  const [importing, setImporting] = useState(false);
   const { data: catalog } = useStatusCatalog();
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
   const q = useProperties({ projectId: projectId || undefined, salesStatus: salesStatus || undefined, search: search.trim() || undefined, page, pageSize: 50,
@@ -34,12 +37,15 @@ export function PropertyListPage() {
       <PageHeader
         title={t('property.list')}
         actions={
-          canManage && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
-              {t('property.create')}
-            </Button>
-          )
+          <>
+            {canImport && <Button onClick={() => setImporting(true)}>{t('adminGaps.importButton')}</Button>}
+            {canManage && (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus className="h-4 w-4" aria-hidden />
+                {t('property.create')}
+              </Button>
+            )}
+          </>
         }
       />
       <div className="mb-3 flex flex-wrap gap-2">
@@ -108,6 +114,7 @@ export function PropertyListPage() {
           </div>
         </div>
       )}
+      {importing && <PropertyImportDialog defaultProjectId={projectId ? Number(projectId) : null} onClose={() => setImporting(false)} />}
       {creating && <PropertyForm property={null} defaultProjectId={projectId ? Number(projectId) : null} onClose={() => setCreating(false)} />}
     </>
   );

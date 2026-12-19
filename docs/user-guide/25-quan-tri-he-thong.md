@@ -20,7 +20,7 @@ Thứ tự thiết lập cho doanh nghiệp mới: [Thiết lập ban đầu](00
 | Kết nối SMS / Zalo OA, nhật ký gửi, gửi tin thử | `core.messaging.manage` |
 | Tạo / thu hồi khoá API đối tác | `core.apiclient.manage` (trọng yếu) |
 | Nhập danh mục đơn vị hành chính (chỉ đơn vị vận hành hệ thống) | `core.adminunit.import` |
-| Xem nhật ký kiểm toán | `core.audit.view` (chưa có màn hình) |
+| Xem **Nhật ký hoạt động** (chỉ xem) | `core.audit.view` (nhạy cảm) |
 
 Quản trị doanh nghiệp (tenant admin) mặc nhiên có các quyền quản trị pháp nhân, người dùng, vai trò, gán và duyệt gán vai trò, xem nhật ký, xem quy tắc, chính sách bảo mật,
 quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản trị AI.
@@ -36,6 +36,7 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 | **SMS / Zalo OA** (Kết nối SMS / Zalo OA) | Quản trị hệ thống → **SMS / Zalo OA** (`/app/admin/messaging`) |
 | **Khoá API đối tác** | Quản trị hệ thống → **Khoá API đối tác** (`/app/admin/api-keys`) |
 | **Đơn vị hành chính** | Quản trị hệ thống → **Đơn vị hành chính** (`/app/admin/admin-units`) |
+| **Nhật ký hoạt động** – ai làm gì, lúc nào, trên bản ghi nào; xem chi tiết trước / sau | Quản trị hệ thống → **Nhật ký hoạt động** (`/app/admin/audit-log`) |
 
 ## Các thao tác chính
 
@@ -87,6 +88,15 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 1. Ở **Người dùng**, phần **Rà soát tài khoản cổng**, chọn loại (khách hàng / đại lý / nhà cung cấp), bấm **Xem danh sách**.
 2. Danh sách xếp tài khoản lâu không đăng nhập lên đầu, kèm **Người tạo**, **Số ngày chưa đăng nhập**. Khoá tài khoản không còn dùng ở bảng người dùng.
 
+### Xem nhật ký hoạt động
+1. Mở **Nhật ký hoạt động**. Mặc định hiện 30 ngày gần nhất, mới nhất lên đầu, 50 dòng một trang (**Trước** / **Sau** để chuyển trang).
+2. Lọc theo **Từ ngày** / **Đến ngày** (tối đa 366 ngày), **Người thực hiện**, **Loại đối tượng** (gõ phần đầu, ví dụ `crm.` cho mọi bảng CRM,
+   `core.LegalEntity` cho pháp nhân), **Mã bản ghi**, **Thao tác** (ví dụ `UPDATE`, `CREATE`, `UPDATE_TAX_CODE`); bấm **Lọc**.
+3. Bấm **Chi tiết** ở một dòng để xem bảng **Trường** – **Trước** – **Sau** (chỉ các trường đã đổi).
+4. Nhật ký chỉ xem, không sửa hay xoá được. Số điện thoại, email, giấy tờ tuỳ thân, ngày sinh, số tài khoản, mật khẩu / khoá và mọi giá trị đã
+   mã hoá luôn hiện dạng che. Bạn chỉ thấy nhật ký của pháp nhân đang chọn trên thanh đầu trang (hoặc mọi pháp nhân của mình khi chọn
+   **Toàn tập đoàn**) và nhật ký chung của doanh nghiệp (vai trò, người dùng…); quản trị không thuộc pháp nhân nào chỉ thấy nhật ký chung.
+
 ## Phê duyệt và kiểm soát bốn mắt
 
 | Việc | Kiểm soát |
@@ -96,6 +106,7 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 | Vai trò đang được gán | Không thêm quyền trọng yếu (tránh vượt bước duyệt gán vai trò) |
 | Khoá API | Không bao giờ được duyệt / phê duyệt; vai trò trọng yếu cần duyệt |
 | Danh mục đơn vị hành chính | Xem trước, kiểm tra số lượng trước khi áp dụng; chỉ đơn vị vận hành |
+| Nhật ký hoạt động | Chỉ ghi thêm (cơ sở dữ liệu chặn sửa / xoá); màn hình chỉ xem, dữ liệu cá nhân được che |
 
 ## Lỗi thường gặp
 

@@ -9,7 +9,7 @@ dùng làm người duyệt trong quy trình phê duyệt.
 | Việc | Ai | Quyền |
 |---|---|---|
 | Xem pháp nhân | Mọi quản lý | `core.legalentity.view` |
-| Tạo pháp nhân | Quản trị doanh nghiệp | `core.legalentity.manage` (trọng yếu, xác thực lại) |
+| Tạo / sửa pháp nhân | Quản trị doanh nghiệp | `core.legalentity.manage` (trọng yếu, xác thực lại) |
 | Xem gộp nhiều pháp nhân (**Toàn tập đoàn**) | Ban điều hành, kế toán tập đoàn | `core.legalentity.group_view` |
 | Xem **Sơ đồ tổ chức** | Quản lý, nhân sự | `hr.org.view` |
 | Quản lý phòng ban, chức danh, hồ sơ nhân viên | Nhân sự | `hr.org.manage` |
@@ -32,7 +32,17 @@ Quản trị doanh nghiệp có sẵn quyền pháp nhân, người dùng, vai t
    DISTRIBUTION – phân phối, OPERATIONS – vận hành, CONSTRUCTION – xây dựng, OTHER – khác); tích **Chủ đầu tư** nếu là chủ đầu tư dự án.
 3. Bấm **Lưu**, xác thực lại khi được hỏi.
 
-Màn hình chỉ có **thêm mới**; chưa có sửa pháp nhân trên giao diện hay qua API.
+
+### Sửa thông tin pháp nhân
+1. Mở **Pháp nhân**, bấm **Sửa** ở dòng pháp nhân (chỉ hiện với người có `core.legalentity.manage`).
+2. Sửa **Tên**, **Tên ngắn**, **Mã số thuế**, **Số đăng ký doanh nghiệp**, **Địa chỉ trụ sở**, **Người đại diện theo pháp luật**,
+   **Chức vụ người đại diện**, **Loại**, **Chủ đầu tư**, **Tổ chức kinh tế có vốn đầu tư nước ngoài**; bấm **Lưu** (hệ thống hỏi lại mật khẩu nếu
+   lần xác thực gần nhất đã quá hạn).
+3. **Mã** pháp nhân, đồng tiền hạch toán, chế độ kế toán và trạng thái không sửa ở đây. Ô để trống nghĩa là xoá giá trị cũ.
+4. Đổi **Mã số thuế** hiện cảnh báo: thông tin này in trên hợp đồng, hoá đơn, chứng từ – chỉ đổi khi đã có giấy tờ thay đổi đăng ký thuế. Mã số thuế
+   không được trùng pháp nhân khác.
+5. Mỗi lần lưu ghi **Nhật ký hoạt động** chỉ các trường đã đổi (trước / sau); đổi mã số thuế ghi thao tác `UPDATE_TAX_CODE`. Thông tin mới dùng ngay cho
+   tài liệu sinh sau đó; tài liệu đã sinh không đổi. Tài khoản ngân hàng của pháp nhân khai báo ở **Quỹ & ngân hàng** (kế toán), không ở đây.
 
 ### Khai báo phòng ban
 1. Mở **Sơ đồ tổ chức** (đang chọn đúng pháp nhân trên thanh đầu trang), phần **Phòng ban**, bấm **Thêm phòng ban**.
@@ -51,7 +61,7 @@ Màn hình chỉ có **thêm mới**; chưa có sửa pháp nhân trên giao di�
 
 ## Phê duyệt và kiểm soát bốn mắt
 
-- Tạo pháp nhân cần xác thực lại; không qua quy trình duyệt.
+- Tạo / sửa pháp nhân cần xác thực lại; không qua quy trình duyệt; mỗi lần sửa ghi nhật ký trước / sau.
 - Phòng ban, chức danh, hồ sơ nhân viên không qua duyệt nhưng **xác định người duyệt**: trong **Quy trình phê duyệt**, người duyệt kiểu
   **Trưởng phòng của người trình** hoặc **Quản lý trực tiếp của người trình** lấy từ sơ đồ này. Người đó vẫn phải có quyền duyệt và khác người trình.
 
@@ -70,6 +80,8 @@ Màn hình chỉ có **thêm mới**; chưa có sửa pháp nhân trên giao di�
 | `HR_MANAGER_CYCLE` | Quản lý trực tiếp tạo vòng lặp trong chuỗi quản lý. | Chọn quản lý khác. |
 | `HR_USER_INVALID` | Phải chọn người dùng nội bộ đang hoạt động. | Tạo / mở khóa tài khoản trước. |
 | `LEGAL_ENTITY_FORBIDDEN` | Pháp nhân không thuộc ngữ cảnh làm việc. | Chọn đúng pháp nhân trên thanh đầu trang. |
+| `CORE_TAX_CODE_DUPLICATE` | Mã số thuế đã được dùng cho pháp nhân khác. | Kiểm tra lại mã số thuế. |
+| `CONCURRENCY_CONFLICT` | Bản ghi đã bị người khác thay đổi. Tải lại rồi thử lại. | Đóng hộp sửa, mở lại rồi sửa lại. |
 
 ## Thiết lập cần làm trước
 
@@ -81,6 +93,8 @@ Màn hình chỉ có **thêm mới**; chưa có sửa pháp nhân trên giao di�
 ## Câu hỏi nghiệp vụ còn mở
 
 - BQ-01 – cấu trúc tập đoàn thực tế (số pháp nhân, SPV, công ty phân phối).
+- Đổi mã số thuế pháp nhân có cần người thứ hai duyệt (hiện chỉ cần quyền trọng yếu + xác thực lại + nhật ký)? Ai được ngừng hoạt động một pháp nhân
+  và điều kiện là gì (chưa có chức năng)?
 - BQ-03 – đồng bộ nhân sự / phòng ban từ HRM nào.
 - BQ-164 – lương, BHXH, thuế TNCN, chấm công (chưa thuộc phạm vi).
 - BQ-165 – có lưu dữ liệu cá nhân nhân viên (CCCD, tài khoản ngân hàng) không.

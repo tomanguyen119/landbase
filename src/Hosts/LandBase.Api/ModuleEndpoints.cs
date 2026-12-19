@@ -96,6 +96,24 @@ internal static class PropertyEndpoints
             http.Response.Headers.ETag = $"\"{p.RowVersion}\"";
             return Envelope.Ok(http, p);
         });
+        // ADR-103: bulk import of new properties (prop.property.import): preview checks every row and stores nothing; commit (same file) is all-or-nothing.
+        g.MapGet("/properties/imports/template", (PropertyService svc) =>
+            Results.File(svc.ImportTemplate(), "text/csv; charset=utf-8", "mau-nhap-san-pham.csv"));
+        foreach (var (route, commit) in new[] { ("/properties/imports/preview", false), ("/properties/imports/commit", true) })
+            g.MapPost(route, async (HttpContext http, PropertyService svc) =>
+            {
+                if (!http.Request.HasFormContentType) throw ValidationException.For("file", "Gửi tệp bằng multipart/form-data.");
+                var form = await http.Request.ReadFormAsync(http.RequestAborted);
+                if (form.Files.Count != 1 || form.Files[0].Name != "file") throw ValidationException.For("file", "Gửi đúng một tệp trong trường 'file'.");
+                if (!long.TryParse(form["projectId"], out var projectId)) throw ValidationException.For("projectId", "Chọn dự án.");
+                var f = form.Files[0];
+                if (f.Length > PropertyService.ImportMaxBytes) throw ValidationException.For("file", "Tệp vượt quá 5 MB.");
+                using var ms = new MemoryStream();
+                await f.CopyToAsync(ms, http.RequestAborted);
+                return Envelope.Ok(http, commit
+                    ? await svc.CommitImportAsync(projectId, f.FileName, ms.ToArray(), http.RequestAborted)
+                    : await svc.PreviewImportAsync(projectId, f.FileName, ms.ToArray(), http.RequestAborted));
+            }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(PropertyService.ImportMaxBytes + 1024 * 1024));
         g.MapPost("/properties", async (PropertyRequest body, HttpContext http, PropertyService svc) =>
         {
             var p = await svc.CreateAsync(body, http.RequestAborted);
