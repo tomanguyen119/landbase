@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRefusal, toTurns } from './api';
+import { isFlaggedGrounding, isRefusal, toTurns } from './api';
 
 describe('assistant', () => {
   it('treats blocked and refused answers as notices', () => {
@@ -20,5 +20,25 @@ describe('toTurns', () => {
       'REDACTED',
     );
     expect(turns).toEqual([{ role: 'user', text: 'Hỏi' }, { role: 'assistant', text: 'REDACTED' }]);
+  });
+});
+
+describe('grounding marker', () => {
+  it('flags only partial and ungrounded answers', () => {
+    expect(isFlaggedGrounding('UNGROUNDED')).toBe(true);
+    expect(isFlaggedGrounding('PARTIAL')).toBe(true);
+    expect(isFlaggedGrounding('GROUNDED')).toBe(false);
+    expect(isFlaggedGrounding('NOT_APPLICABLE')).toBe(false);
+    expect(isFlaggedGrounding(undefined)).toBe(false);
+  });
+  it('keeps the grounding status of stored answers', () => {
+    const turns = toTurns(
+      [{ id: 1, role: 'ASSISTANT', content: 'Doanh số 12,5 tỷ', contentRedacted: false, model: null, fallbackUsed: false, stopReason: null, createdAt: '',
+        groundingStatus: 'UNGROUNDED' },
+      { id: 2, role: 'ASSISTANT', content: 'OK', contentRedacted: false, model: null, fallbackUsed: false, stopReason: null, createdAt: '',
+        groundingStatus: 'GROUNDED' }],
+      'REDACTED',
+    );
+    expect(turns).toEqual([{ role: 'assistant', text: 'Doanh số 12,5 tỷ', grounding: 'UNGROUNDED' }, { role: 'assistant', text: 'OK' }]);
   });
 });

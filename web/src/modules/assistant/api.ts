@@ -4,8 +4,15 @@ import { http } from '../../platform/http/client';
 export type ChatReply = {
   conversationId: number; messageId: number; answer: string; status: string; contextStatus: string; toolsUsed: string[];
   model: string | null; fallbackUsed: boolean; notices: string[]; agent?: string; agentName?: string;
+  /** Deterministic check that every figure in the answer comes from the data the tools returned (ADR-100). */
+  grounding?: ChatGrounding | null;
 };
-export type ChatTurn = { role: 'user' | 'assistant'; text: string; status?: string; toolsUsed?: string[]; notices?: string[]; agentName?: string };
+export type ChatGrounding = { status: string; checked: number; unmatched: string[]; warning: string | null };
+export type ChatTurn = { role: 'user' | 'assistant'; text: string; status?: string; toolsUsed?: string[]; notices?: string[]; agentName?: string;
+  grounding?: string };
+
+/** Grounding statuses that must be shown next to the answer: some figures could not be traced to the data (ADR-100). */
+export const isFlaggedGrounding = (status?: string | null): status is 'PARTIAL' | 'UNGROUNDED' => status === 'PARTIAL' || status === 'UNGROUNDED';
 
 /** Statuses where the assistant did not answer normally: shown as a notice, never as a fact. */
 export const isRefusal = (status?: string) => status === 'BLOCKED_FORBIDDEN_ACTION' || status === 'MODEL_REFUSED';
@@ -19,7 +26,7 @@ export function useChat() {
 
 export type Conversation = { id: number; channel: string; title: string; contextStatus: string; status: string; createdAt: string; updatedAt: string | null };
 export type StoredMessage = { id: number; role: string; content: string | null; contentRedacted: boolean; model: string | null; fallbackUsed: boolean;
-  stopReason: string | null; createdAt: string };
+  stopReason: string | null; createdAt: string; groundingStatus?: string };
 
 /** The user's own earlier conversations (newest first); only loaded while the history list is open. */
 export function useConversations(enabled: boolean) {
@@ -28,7 +35,10 @@ export function useConversations(enabled: boolean) {
 
 /** Stored messages back to chat turns. Content may have been redacted when it was logged (PII): say so instead of showing nothing. */
 export function toTurns(messages: StoredMessage[], redactedText: string): ChatTurn[] {
-  return messages.map((m) => ({ role: m.role === 'USER' ? 'user' : 'assistant', text: m.content ?? redactedText }));
+  return messages.map((m) => ({
+    role: m.role === 'USER' ? 'user' : 'assistant', text: m.content ?? redactedText,
+    ...(isFlaggedGrounding(m.groundingStatus) ? { grounding: m.groundingStatus } : {}),
+  }));
 }
 
 export function loadMessages(id: number) {

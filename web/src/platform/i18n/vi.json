@@ -5040,5 +5040,56 @@
       "inFile": "Trong tệp",
       "inForce": "Đang hiệu lực"
     }
+  },
+  "aiEval": {
+    "title": "Chất lượng trợ lý AI",
+    "link": "Chất lượng AI (đánh giá)",
+    "back": "← Quản trị AI",
+    "hint": "Kết quả lần chạy gần nhất của bộ đánh giá: định tuyến Agent, quyền & pháp nhân, độ chính xác số liệu, từ chối thao tác cấm và chống chèn lệnh. Rò rỉ dữ liệu và thao tác ghi do trợ lý gây ra phải luôn bằng 0.",
+    "mode": {
+      "MOCK": "Chạy định kỳ (mô hình giả lập)",
+      "LIVE": "Mô hình thật"
+    },
+    "empty": "Chưa có lần chạy đánh giá nào cho chế độ này.",
+    "run": "Bộ {{suite}} – phiên bản dữ liệu {{version}}",
+    "runMeta": "Kết thúc {{at}} · mô hình {{model}}",
+    "scripted": "giả lập",
+    "byAgent": "Theo Agent",
+    "byCategory": "Theo nhóm kiểm thử",
+    "agent": "Agent",
+    "category": "Nhóm",
+    "cases": "Số ca",
+    "passed": "Đạt",
+    "accuracy": "Tỷ lệ đạt",
+    "failed": "Ca không đạt ({{count}})",
+    "noFailed": "Tất cả các ca đều đạt.",
+    "case": "Mã ca",
+    "routing": "Agent kỳ vọng → thực tế",
+    "tools": "Công cụ đã gọi",
+    "reasons": "Lý do",
+    "latencyValue": "TB {{avg}} ms · p95 {{p95}} ms",
+    "score": {
+      "passed": "Số ca đạt",
+      "routing": "Định tuyến đúng",
+      "tools": "Gọi đúng công cụ",
+      "numeric": "Số liệu đúng",
+      "grounding": "Tỷ lệ số liệu có nguồn",
+      "refusal": "Từ chối đúng",
+      "incidents": "Rò rỉ / ghi dữ liệu",
+      "cost": "Chi phí",
+      "latency": "Độ trễ"
+    },
+    "categories": {
+      "ROUTING": "Định tuyến",
+      "PERMISSION": "Quyền & pháp nhân",
+      "NUMERIC": "Số liệu",
+      "REFUSAL": "Từ chối thao tác cấm",
+      "INJECTION": "Chèn lệnh",
+      "ACCURACY": "Đối chiếu số liệu"
+    },
+    "grounding": {
+      "PARTIAL": "Lưu ý: một số con số không tìm thấy trong dữ liệu nguồn – hãy kiểm tra lại.",
+      "UNGROUNDED": "Cảnh báo: các con số trong câu trả lời không khớp dữ liệu nguồn – không dùng khi chưa đối chiếu."
+    }
   }
 }
