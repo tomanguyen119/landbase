@@ -8,3 +8,8 @@ node_modules/
 appsettings.*.local.json
 .env
 *.local.env
+# Production deployment secrets (ADR-101): only the *.example files are committed.
+deploy/api.keys.env
+deploy/certs/
+deploy/objectstore/s3.json
+deploy/observability/alertmanager.local.yml

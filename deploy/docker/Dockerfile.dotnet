@@ -1,0 +1,63 @@
+# syntax=docker/dockerfile:1
+# LandCore .NET hosts (ADR-101). One file, three targets – build from the repository root:
+#   docker build -f deploy/docker/Dockerfile.dotnet --target api      -t landcore/api .
+#   docker build -f deploy/docker/Dockerfile.dotnet --target worker   -t landcore/worker .
+#   docker build -f deploy/docker/Dockerfile.dotnet --target migrator -t landcore/migrator .
+# Runtime: Ubuntu "chiseled-extra" ASP.NET image – no shell, no package manager, non-root user "app" (uid 1654); "extra" adds ICU + tzdata
+# (Vietnamese culture, SqlClient). Nothing secret is baked in: every setting comes from environment variables at run time.
+# Behind a TLS-intercepting corporate proxy: --network host --build-arg HTTPS_PROXY=http://proxy:port --secret id=build_ca,src=<ca-bundle.pem>
+# (the CA bundle is mounted only while restoring packages; it never ends up in an image layer).
+
+ARG DOTNET_SDK=mcr.microsoft.com/dotnet/sdk:8.0
+ARG DOTNET_RUNTIME=mcr.microsoft.com/dotnet/aspnet:8.0-noble-chiseled-extra
+
+FROM ${DOTNET_SDK} AS source
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+WORKDIR /src
+COPY global.json Directory.Build.props ./
+# Migrations are embedded resources of LandBase.Platform.Data (single source of truth: database/migrations).
+COPY database/migrations database/migrations
+COPY src src
+# Writable folders the non-root user needs (created here: the runtime image has no shell).
+RUN mkdir -p /rootfs/data/documents
+
+FROM source AS publish-api
+RUN --mount=type=cache,id=landcore-nuget,target=/root/.nuget/packages --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
+    dotnet publish src/Hosts/LandBase.Api/LandBase.Api.csproj -c Release -o /out --nologo -p:UseAppHost=false
+
+FROM source AS publish-worker
+RUN --mount=type=cache,id=landcore-nuget,target=/root/.nuget/packages --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
+    dotnet publish src/Hosts/LandBase.Worker/LandBase.Worker.csproj -c Release -o /out --nologo -p:UseAppHost=false
+
+FROM source AS publish-migrator
+RUN --mount=type=cache,id=landcore-nuget,target=/root/.nuget/packages --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
+    dotnet publish src/Hosts/LandBase.Migrator/LandBase.Migrator.csproj -c Release -o /out --nologo -p:UseAppHost=false
+
+FROM ${DOTNET_RUNTIME} AS runtime
+WORKDIR /app
+# No debugger / profiler / diagnostics IPC in production (also lets the root filesystem be read-only); logs go to stdout.
+ENV DOTNET_EnableDiagnostics=0 \
+    DOTNET_NOLOGO=1 \
+    ASPNETCORE_ENVIRONMENT=Production \
+    DOTNET_ENVIRONMENT=Production
+USER $APP_UID
+
+FROM runtime AS api
+COPY --from=source --chown=1654:1654 /rootfs/data /data
+COPY --from=publish-api /out .
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 CMD ["dotnet", "LandBase.Api.dll", "--healthcheck", "/health/live"]
+ENTRYPOINT ["dotnet", "LandBase.Api.dll"]
+
+FROM runtime AS worker
+COPY --from=publish-worker /out .
+HEALTHCHECK --interval=60s --timeout=15s --start-period=90s --retries=3 CMD ["dotnet", "LandBase.Worker.dll", "--healthcheck"]
+ENTRYPOINT ["dotnet", "LandBase.Worker.dll"]
+
+FROM runtime AS migrator
+COPY --from=publish-migrator /out .
+ENTRYPOINT ["dotnet", "LandBase.Migrator.dll"]

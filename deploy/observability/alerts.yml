@@ -1,0 +1,48 @@
+# Suggested alert rules (ADR-101). Thresholds are starting points – tune them after a few weeks of real traffic (RUNBOOK §7).
+groups:
+  - name: landcore
+    rules:
+      - alert: LandCoreApiDown
+        expr: up{job="landcore-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "API không phản hồi metrics trong 2 phút (container dừng hoặc treo)." }
+      - alert: LandCoreWorkerDown
+        expr: up{job="landcore-worker"} == 0 or landbase_hangfire_servers < 1
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Worker (Hangfire) không chạy: tác vụ nền, outbox, e-mail bị dừng." }
+      - alert: LandCoreDependencyDown
+        expr: landbase_dependency_up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Kiểm tra sẵn sàng thất bại: {{ $labels.dependency }} (database / storage / malwareScanner)." }
+      - alert: LandCoreHigh5xxRate
+        expr: sum(rate(http_requests_received_total{job="landcore-api",code=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_received_total{job="landcore-api"}[5m])), 0.001) > 0.02
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Hơn 2% yêu cầu API lỗi 5xx trong 10 phút. Tra log theo traceId." }
+      - alert: LandCoreSlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="landcore-api"}[5m]))) > 2
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "p95 thời gian xử lý API > 2 giây trong 15 phút." }
+      - alert: LandCoreAuthRateLimited
+        expr: sum(rate(http_requests_received_total{job="landcore-api",code="429"}[5m])) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Nhiều yêu cầu bị giới hạn tần suất (429) – có thể dò mật khẩu hoặc giới hạn quá chặt cho văn phòng dùng chung IP." }
+      - alert: LandCoreJobFailures
+        expr: sum by (job) (increase(landbase_job_runs_total{outcome="failure"}[1h])) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Tác vụ nền {{ $labels.job }} thất bại trong 1 giờ qua." }
+      - alert: LandCoreJobQueueBacklog
+        expr: landbase_hangfire_jobs{state="enqueued"} > 100
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Hàng đợi Hangfire tồn > 100 việc trong 15 phút." }
+      - alert: LandCoreApiMemoryHigh
+        expr: process_working_set_bytes{job="landcore-api"} > 2e9
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "API dùng > 2 GB RAM trong 15 phút." }

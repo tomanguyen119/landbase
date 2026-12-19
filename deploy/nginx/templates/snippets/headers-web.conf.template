@@ -1,0 +1,10 @@
+# Security headers for the single-page app. The app loads only its own scripts, styles and fonts (bundled @fontsource), calls only /api on
+# the same origin and opens downloads with window.open on same-origin URLs – so 'self' suffices. No inline script; React style props are
+# applied through the DOM (not blocked by style-src). Check the browser console after upgrades that add libraries.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" always;
+add_header Strict-Transport-Security "${HSTS_VALUE}" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;

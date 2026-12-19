@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "landcore-app",
+      "credentials": [{ "accessKey": "<generate: openssl rand -hex 12>", "secretKey": "<generate: openssl rand -hex 24>" }],
+      "actions": ["Read:landcore-documents", "Write:landcore-documents", "List:landcore-documents", "Tagging:landcore-documents"]
+    },
+    {
+      "name": "landcore-backup",
+      "credentials": [{ "accessKey": "<generate: openssl rand -hex 12>", "secretKey": "<generate: openssl rand -hex 24>" }],
+      "actions": ["Read:landcore-backup", "Write:landcore-backup", "List:landcore-backup"]
+    }
+  ]
+}
