@@ -34,6 +34,7 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('../shells/customer/CustomerShell')).CustomerShell }),
         children: [
           { index: true, lazy: async () => ({ Component: (await import('../modules/customer-portal/pages/PortalHomePage')).PortalHomePage }) },
+          { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
           { path: 'tickets', lazy: async () => ({ Component: (await import('../modules/customer-portal/pages/PortalTicketsPage')).PortalTicketsPage }) },
           { path: 'tickets/:id', lazy: async () => ({ Component: (await import('../modules/customer-portal/pages/PortalTicketPage')).PortalTicketPage }) },
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('../shells/agency/AgencyShell')).AgencyShell }),
         children: [
           { index: true, lazy: async () => ({ Component: (await import('../modules/agency-portal/pages/AgencyHomePage')).AgencyHomePage }) },
+          { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
           { path: 'deals', lazy: async () => ({ Component: (await import('../modules/agency-portal/pages/AgencyDealsPage')).AgencyDealsPage }) },
           { path: 'commission', lazy: async () => ({ Component: (await import('../modules/agency-portal/pages/AgencyCommissionPage')).AgencyCommissionPage }) },
@@ -66,6 +68,7 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('../shells/vendor/VendorShell')).VendorShell }),
         children: [
           { index: true, lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorOrdersPage')).VendorOrdersPage }) },
+          { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
           { path: 'orders/:id', lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorOrderPage')).VendorOrderPage }) },
           { path: 'invoices', lazy: async () => ({ Component: (await import('../modules/vendor-portal/pages/VendorInvoicesPage')).VendorInvoicesPage }) },
@@ -83,6 +86,7 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('../shells/internal/InternalShell')).InternalShell }),
         children: [
           { index: true, element: <HomePage /> },
+          { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
           { path: 'projects', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectListPage')).ProjectListPage }) },
           { path: 'projects/:id', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectDetailPage')).ProjectDetailPage }) },

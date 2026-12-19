@@ -5040,5 +5040,11 @@
       "inFile": "Trong tệp",
       "inForce": "Đang hiệu lực"
     }
+  },
+  "help": {
+    "link": "Hướng dẫn",
+    "title": "Hướng dẫn sử dụng",
+    "index": "Mục lục hướng dẫn",
+    "notFound": "Không tìm thấy hướng dẫn này."
   }
 }

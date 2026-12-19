@@ -12,6 +12,7 @@ import { LegalEntitySwitcher } from '../../platform/legal-entity/LegalEntitySwit
 import { useTheme } from '../../platform/theme';
 import { AssistantPanel } from '../../modules/assistant/AssistantPanel';
 import { searchNavigation, visibleNavigation } from './navigation';
+import { HelpLink } from '../../platform/help/HelpLink';
 
 const MENU_KEY = 'landcore-menu-open';
 
@@ -52,6 +53,7 @@ export function InternalShell() {
         <div className="mx-2 hidden h-5 w-px bg-white/20 sm:block" aria-hidden />
         <LegalEntitySwitcher />
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          <HelpLink />
           <AssistantPanel />
           <NotificationBell />
           <button className="rounded p-1.5 hover:bg-white/10" aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>

@@ -1,0 +1,79 @@
+# Bảng điều hành
+
+Trang chủ của ứng dụng nội bộ (`/app`, menu Tổng quan → **Trang chủ**) gồm ba phần, hiện theo quyền của người xem:
+
+1. **Dashboard trang chủ** – dashboard động mà bạn chọn **Đặt làm trang chủ** (xem [Báo cáo tự thiết kế và dashboard động](21-bao-cao-bi.md)).
+2. **Bảng điều hành** – các chỉ số (KPI) chuẩn theo từ điển chỉ số, lọc theo dự án và kỳ.
+3. Thẻ chào mừng: "Các module đã triển khai hiện trên menu theo quyền của bạn".
+
+## Ai sử dụng
+
+| Vai trò | Quyền | Thấy gì |
+|---|---|---|
+| Ban điều hành, giám đốc kinh doanh, kế toán trưởng | `rpt.dashboard.view` | **Bảng điều hành** với các chỉ số mà họ có quyền xem nguồn dữ liệu |
+| Người dùng có quyền báo cáo | `rpt.report.view` | Dashboard đã đặt làm trang chủ |
+| Lọc theo dự án | `prj.project.view` | Ô **Dự án** trong bảng điều hành |
+
+Mỗi chỉ số cần **thêm** quyền xem nguồn dữ liệu của nó (ví dụ chỉ số thu tiền cần quyền xem công nợ). Chỉ số không đủ quyền bị ẩn và
+màn hình báo "{{count}} chỉ số bị ẩn vì bạn không có quyền xem nguồn dữ liệu".
+
+## Màn hình chính
+
+| Màn hình | Đường dẫn | Ghi chú |
+|---|---|---|
+| Trang chủ / **Bảng điều hành** | Tổng quan → **Trang chủ** (`/app`) | Ô **Dự án** (mặc định **Tất cả dự án được phép xem**), **Từ ngày**, **Đến ngày** |
+| Dashboard trang chủ | Cùng trang, nút **Mở dashboard** | Nguồn: dashboard động |
+
+Các chỉ số của bảng điều hành (mã chỉ số theo từ điển 07-METRIC-DICTIONARY):
+
+| Nhóm | Chỉ số |
+|---|---|
+| Kho hàng | Tổng số sản phẩm; Sản phẩm đang mở bán còn trống; Sản phẩm đang giao dịch chưa ký; Sản phẩm đã ký HĐ (lũy kế); Sản phẩm đã bán đang quá hạn thanh toán |
+| Bán hàng | Lượt giữ chỗ; Giao dịch đặt cọc; Tỷ lệ giữ chỗ → cọc; Giao dịch hủy / chấm dứt; Số sản phẩm bán (ký HĐ); Doanh số ký (trước VAT); HĐ chờ ký |
+| CRM | Lead mới; Lead chưa liên hệ |
+| Thu tiền | Tiền thực thu (theo HĐ); Tổng tiền đã thu & phân bổ; Phải thu đến hạn (dư nợ); Nợ quá hạn; Tỷ lệ quá hạn |
+| Bàn giao | Sản phẩm đến hạn bàn giao; Sản phẩm đã bàn giao; Lỗi bàn giao đang mở |
+
+## Các thao tác chính
+
+### Xem chỉ số của một dự án trong kỳ
+1. Mở **Trang chủ**.
+2. Chọn **Dự án** (hoặc để **Tất cả dự án được phép xem**).
+3. Chọn **Từ ngày**, **Đến ngày**. Mặc định là từ đầu tháng đến hôm nay; số dư (công nợ, tồn kho) tính tại ngày cuối kỳ.
+4. Đọc dòng "Kỳ … → … · số dư tại …" để biết số liệu tính cho kỳ nào.
+
+### Đổi dashboard hiển thị ở trang chủ
+1. Mở Tổng quan → **Dashboard động**, chọn dashboard.
+2. Bấm **Đặt làm trang chủ**. Muốn bỏ, bấm **Bỏ khỏi trang chủ**.
+
+### Xem theo pháp nhân hoặc toàn tập đoàn
+1. Chọn pháp nhân ở ô **Pháp nhân** trên thanh đầu trang.
+2. Chọn **Toàn tập đoàn** để xem gộp (cần quyền xem gộp nhiều pháp nhân).
+
+## Phê duyệt và kiểm soát bốn mắt
+
+Bảng điều hành chỉ đọc: không có thao tác duyệt. Số liệu luôn tính theo quyền và phạm vi dự án của người xem; người xem không thấy
+số liệu của dự án / pháp nhân ngoài phạm vi.
+
+## Lỗi thường gặp
+
+| Mã lỗi | Thông báo trên màn hình | Cách xử lý |
+|---|---|---|
+| `FORBIDDEN` | Bạn không có quyền thực hiện thao tác này. | Đề nghị quản trị gán vai trò có `rpt.dashboard.view`. |
+| `LEGAL_ENTITY_FORBIDDEN` | Pháp nhân không thuộc ngữ cảnh làm việc. | Chọn pháp nhân bạn được gán. |
+| `NETWORK` | Không kết nối được máy chủ. | Kiểm tra mạng, bấm **Thử lại**. |
+
+Khi không có chỉ số nào: "Bạn chưa có quyền xem nguồn dữ liệu của chỉ số nào." – cần quyền xem nguồn (giao dịch, công nợ, lead…).
+
+## Thiết lập cần làm trước
+
+- Gán vai trò có `rpt.dashboard.view` và quyền xem nguồn dữ liệu cho người xem.
+- Gán người dùng vào dự án (thành viên dự án) nếu vai trò giới hạn theo dự án được giao.
+- Tạo dashboard động mẫu cho ban điều hành và chia sẻ cho vai trò / phòng ban (xem [21-bao-cao-bi.md](21-bao-cao-bi.md)).
+- Chưa có màn hình nhập **kế hoạch / chỉ tiêu** để so sánh "so với kế hoạch" (đang làm ở ADR-102).
+
+## Câu hỏi nghiệp vụ còn mở
+
+- BQ-126 – "Doanh số" lấy giá trị HĐ ký trước VAT sau chiết khấu (đang dùng) hay giá trị khác.
+- BQ-127 – "Tiền thực thu" theo ngày tiền về hay ngày xác nhận phiếu thu.
+- BQ-128 – ngưỡng cảnh báo đỏ / vàng cho tỷ lệ quá hạn, tồn kho, giữ chỗ → cọc.
