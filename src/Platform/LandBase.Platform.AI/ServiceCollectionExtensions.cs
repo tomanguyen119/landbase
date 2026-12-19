@@ -17,6 +17,7 @@ public static class AiServiceCollectionExtensions
         services.AddScoped<AiGateway>();
         services.AddScoped<AiAdministration>();
         services.AddScoped<ChatService>();
+        services.AddScoped<AiEvaluation>(); // ADR-100: evaluation runs (storage + admin view)
         services.AddScoped<IAiDrafter, AiDraftService>();
         services.AddScoped<AiToolRegistry>();
         services.AddScoped<AiToolExecutor>();

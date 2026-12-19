@@ -547,6 +547,15 @@ internal static class AiEndpoints
             var p = await a.CreateDataPolicyAsync(b, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/ai/admin/data-policies/{p.Id}", p);
         });
+        // ADR-100: AI evaluation runs – recorded by the eval runner, latest scores per agent and failed cases for the admin screen.
+        admin.MapPost("/eval-runs", async (EvalRunRequest b, HttpContext http, AiEvaluation e) =>
+        {
+            var run = await e.RecordAsync(b, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/ai/admin/eval-runs/{run.Run.Id}", run);
+        });
+        admin.MapGet("/eval-runs", async (string? mode, HttpContext http, AiEvaluation e) => Envelope.Ok(http, await e.ListAsync(mode)));
+        admin.MapGet("/eval-runs/latest", async (string? mode, HttpContext http, AiEvaluation e) => Envelope.Ok(http, await e.LatestAsync(mode)));
+        admin.MapGet("/eval-runs/{id:long}", async (long id, HttpContext http, AiEvaluation e) => Envelope.Ok(http, await e.GetAsync(id)));
         // Approval goes through the workflow inbox (/api/v1/wf/tasks/{id}/act) like every other approval.
         admin.MapPost("/data-policies/{id:long}/submit", async (long id, HttpContext http, AiAdministration a) =>
         {

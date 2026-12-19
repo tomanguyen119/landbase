@@ -141,7 +141,7 @@ public sealed class ParcelService(IDbSession db, ICurrentUser me, IPermissionChe
     public async Task<IReadOnlyList<ParcelDto>> ListAsync(string? legalStatus, long? projectId, string? q, CancellationToken ct = default)
     {
         permissions.Ensure(LandPermissions.ParcelView);
-        var list = (await QueryAsync<ParcelDto>(Select + """
+        var list = (await QueryAsync<ParcelDto>(Select + "\n" + """
              WHERE p.IsDeleted = 0 AND (@status IS NULL OR p.LegalStatus = @status) AND (@projectId IS NULL OR p.ProjectId = @projectId)
                AND (@search IS NULL OR p.ParcelCode LIKE @search OR p.ParcelName LIKE @search OR p.CertificateNo LIKE @search OR p.Address LIKE @search)
              ORDER BY p.ParcelCode;

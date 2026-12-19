@@ -56,6 +56,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<ILlmProvider>(Llm);
+            s.AddSingleton<LandBase.Platform.AI.IAiTurnObserver>(Turns); // ADR-100: the eval suite reads turn traces through the platform seam
             s.AddSingleton<LandBase.Platform.Abstractions.IEmailQueue>(Mail); // captured, never sent
             s.AddSingleton(new LandBase.Platform.Notifications.MessagingHttp(new HttpClient(Providers)));
             // Agency commission (ADR-076): a tenant may script its deals; every other tenant reads the real M09/M12/M06 data.
@@ -65,6 +66,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
     }
 
     public FakeLlm Llm { get; } = new();
+    public AiEval.CapturedTurns Turns { get; } = new();
     /// <summary>Scripted agency deals per tenant id (commission tests); a tenant without a script uses the real deal source.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<long, List<LandBase.Modules.Agency.Commission.AgencyDeal>> AgencyDeals { get; } = new();
     public CapturedMail Mail { get; } = new();
@@ -317,6 +319,11 @@ public sealed class FakeLlm : ILlmProvider
         new([new OpaqueContent("ANTHROPIC", """{"type":"thinking","thinking":"","signature":"sig"}"""),
              new ToolUseContent(id, wireName, JsonDocument.Parse(inputJson).RootElement.Clone())], "tool_use", new LlmUsage(800, 50, 0, 0), model);
 
+    /// <summary>ADR-100 live evaluation: when set, calls go to this real provider with the binding from <see cref="LiveBinding"/>
+    /// (key and model from configuration) and are still recorded in <see cref="Calls"/>.</summary>
+    public ILlmProvider? Live { get; set; }
+    public Func<ModelBinding, ModelBinding>? LiveBinding { get; set; }
+
     public void Reset(Func<ModelBinding, LlmCall, int, LlmResult>? handler = null)
     {
         lock (Calls) Calls.Clear();
@@ -327,11 +334,12 @@ public sealed class FakeLlm : ILlmProvider
     {
         int n;
         lock (Calls) { Calls.Add((model.ModelKey, call)); n = Calls.Count; }
+        if (Live is { } live) return live.CompleteAsync(LiveBinding?.Invoke(model) ?? model, call, timeout, ct);
         var h = Handler ?? ((m, _, _) => Text("Xin chào", m.ModelKey));
         return Task.FromResult(h(model, call, n));
     }
 
-    public LlmErrorClass Classify(Exception ex) => ex switch
+    public LlmErrorClass Classify(Exception ex) => Live is { } live ? live.Classify(ex) : ex switch
     {
         TransientFailure => LlmErrorClass.Transient,
         BadRequestFailure => LlmErrorClass.InvalidRequest,

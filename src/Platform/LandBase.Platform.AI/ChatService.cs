@@ -13,17 +13,22 @@ public sealed record ChatRequest(long? ConversationId, string Message, AiEntityR
 
 /// <param name="Status">ANSWERED | BLOCKED_FORBIDDEN_ACTION | MODEL_REFUSED | INCOMPLETE (output or tool-round limit reached).</param>
 public sealed record ChatReply(long ConversationId, long MessageId, string Answer, string Status, string ContextStatus, IReadOnlyList<string> ToolsUsed,
-    string? Model, bool FallbackUsed, IReadOnlyList<string> Notices, string Agent = AgentCatalog.General, string AgentName = AgentCatalog.GeneralName)
+    string? Model, bool FallbackUsed, IReadOnlyList<string> Notices, string Agent = AgentCatalog.General, string AgentName = AgentCatalog.GeneralName,
+    ChatGrounding? Grounding = null)
 {
     /// <summary>ADR-099: the prompt version the agent answered with, and how it was chosen (PRESET, CONTEXT, LEXICON, DEFAULT).</summary>
     public int? PromptVersion { get; init; }
     public string? RouteMethod { get; init; }
 }
 
+/// <summary>Numeric grounding of the answer (ADR-100): GROUNDED | PARTIAL | UNGROUNDED | NOT_APPLICABLE, the figures that matched no data
+/// read in the turn, and the warning to show with the answer (PARTIAL / UNGROUNDED).</summary>
+public sealed record ChatGrounding(string Status, int Checked, IReadOnlyList<string> Unmatched, string? Warning);
+
 public sealed record ConversationDto(long Id, string Channel, string Title, string ContextStatus, string Status, DateTime CreatedAt, DateTime? UpdatedAt);
 /// <param name="AgentCode">ADR-099: the agent that answered, and the version of its prompt (null before ADR-099 / user messages).</param>
 public sealed record MessageDto(long Id, string Role, string? Content, bool ContentRedacted, string? Model, bool FallbackUsed, string? StopReason,
-    DateTime CreatedAt, string? AgentCode, int? PromptVersion);
+    DateTime CreatedAt, string? AgentCode, int? PromptVersion, string GroundingStatus);
 
 /// <summary>
 /// The assistant (slice 1: READ and SUGGEST). The model only reads through tools that run as the requester and answers in text; the
@@ -31,7 +36,8 @@ public sealed record MessageDto(long Id, string Role, string? Content, bool Cont
 /// <see cref="MaxRounds"/> model rounds, <see cref="MaxToolCalls"/> tool calls.
 /// </summary>
 public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, AiGateway gateway,
-    AiToolExecutor executor, AgentRouter router, AgentRegistry agents, AiStore store, IEnumerable<IAiContextEntityResolver> resolvers, IClock clock, IDataContextAccessor ctx) : RepositoryBase(db)
+    AiToolExecutor executor, AgentRouter router, AgentRegistry agents, AiStore store, IEnumerable<IAiContextEntityResolver> resolvers, IClock clock, IDataContextAccessor ctx,
+    IEnumerable<IAiTurnObserver> observers) : RepositoryBase(db)
 {
     public const string ProfileCode = "ASSISTANT";
     public const string Feature = "ASSISTANT_CHAT";
@@ -62,6 +68,7 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
     public async Task<ChatReply> SendAsync(ChatRequest request, string traceId, CancellationToken ct = default)
     {
         permissions.Ensure(PlatformPermissions.AiAssistantUse);
+        var started = System.Diagnostics.Stopwatch.StartNew();
         var text = (request.Message ?? "").Trim();
         if (text.Length == 0) throw ValidationException.For("message", "Nội dung câu hỏi bắt buộc.");
         if (text.Length > AiGuardrails.MaxInputChars)
@@ -128,9 +135,13 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
         var fallbackUsed = false;
         string status = "INCOMPLETE", answer = "";
         var legalEntityId = me.LegalEntityIds.Count == 1 ? me.LegalEntityIds[0] : (long?)null;
+        var groundingSources = new List<string>();   // tool results sent to the model in this turn (ADR-100)
+        var calls = new List<AiTurnToolCall>();
+        var rounds = 0;
 
         for (var round = 0; round < MaxRounds; round++)
         {
+            rounds++;
             var call = new LlmCall(systemPrompt, route.Tools, messages.ToList(), session.MaxOutputTokens, session.Effort, Feature, traceId);
             last = await gateway.CompleteAsync(new GatewayCall(session, dataClass, call, me.UserId, legalEntityId, conversation.Id, route.AgentCode), ct);
             fallbackUsed |= last.FallbackUsed;
@@ -158,16 +169,21 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
                 if (++toolCalls > MaxToolCalls)
                 {
                     results.Add(new ToolResultContent(use.Id, "Đã đạt giới hạn số lần tra cứu cho câu hỏi này; hãy trả lời với dữ liệu đã có.", true));
+                    calls.Add(new AiTurnToolCall(use.Name, use.Name, "LIMIT", true));
                     continue;
                 }
                 if (!route.Allows(use.Name))
                 {
                     results.Add(new ToolResultContent(use.Id, $"Công cụ {use.Name} không thuộc phạm vi {route.AgentName}.", true));
+                    calls.Add(new AiTurnToolCall(use.Name, use.Name, "OUT_OF_SCOPE", true));
                     continue;
                 }
                 var outcome = await executor.ExecuteAsync(use.Name, use.Input, toolContext, conversation.Id, ct);
                 toolsUsed.Add(outcome.ToolCode);
-                results.Add(await ToSendableAsync(outcome, use.Id, session, maxSendable, conversation.Id, traceId));
+                var sendable = await ToSendableAsync(outcome, use.Id, session, maxSendable, conversation.Id, traceId);
+                results.Add(sendable);
+                calls.Add(new AiTurnToolCall(use.Name, outcome.ToolCode, outcome.Status, sendable.IsError));
+                if (!sendable.IsError) groundingSources.Add(sendable.Content);
                 if (!outcome.IsError && outcome.DataClass > dataClass && outcome.DataClass <= maxSendable) dataClass = outcome.DataClass;
             }
             messages.Add(new LlmMessage(LlmRole.User, results));
@@ -177,15 +193,31 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
             answer = "Trợ lý chưa hoàn tất câu trả lời trong giới hạn cho phép. Bạn hãy thu hẹp câu hỏi và thử lại.";
         if (status != "MODEL_REFUSED" && answer.Length == 0) answer = "(Trợ lý không trả lời bằng văn bản.)";
 
+        // Numeric grounding (ADR-100): every figure of the answer must come from this turn's tool results or from the user's own text.
+        var grounding = status is "ANSWERED" or "INCOMPLETE"
+            ? AiGrounding.Check(answer, groundingSources, [text, clock.BusinessToday.ToString("yyyy-MM-dd")])
+            : GroundingResult.NotApplicable;
         // The answer is stored like the question: per the policy of the most sensitive data the turn used.
         var answerPolicy = session.PolicyFor(dataClass) ?? inputPolicy;
         var (answerRedacted, answerPii) = AiGuardrails.RedactPii(answer);
         var answerLogged = answerPolicy.ContentLogging switch { "FULL" => answer, "REDACTED" => answerRedacted, _ => null };
+        if (grounding.Warning is not null)
+        {
+            notices.Add(grounding.Warning);
+            // The unmatched figures are part of the answer: kept only where the answer itself may be logged.
+            await store.GuardrailAsync(conversation.Id, me.UserId, "NUMERIC_UNGROUNDED", "FLAG",
+                AiStore.Cut(answerLogged is null ? grounding.Status : $"{grounding.Status}: {string.Join(" | ", grounding.Unmatched)}", 500), traceId);
+        }
+        var storedGrounding = answerLogged is null ? grounding with { Unmatched = [] } : grounding;
         var messageId = await SaveMessageAsync(conversation.Id, "ASSISTANT", answerLogged, answerPii && answerLogged == answerRedacted, contextHash,
-            last?.ModelKey, last?.Result.StopReason, fallbackUsed, null, traceId, route.AgentCode, route.PromptVersion);
+            last?.ModelKey, last?.Result.StopReason, fallbackUsed, null, traceId, route.AgentCode, route.PromptVersion, storedGrounding);
         await ExecAsync("UPDATE ai.Conversation SET UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @Id", new { conversation.Id, me.UserId });
+        var trace = new AiTurnTrace(conversation.Id, messageId, route.AgentCode, route.Method, route.Tools.Select(t => t.Name).ToList(), calls, status,
+            grounding, rounds, started.ElapsedMilliseconds, traceId);
+        foreach (var o in observers) await o.OnTurnCompletedAsync(trace, ct);
         return new ChatReply(conversation.Id, messageId, answer, status, contextStatus, toolsUsed.Distinct().ToList(), last?.ModelKey, fallbackUsed, notices,
-            route.AgentCode, route.AgentName) { PromptVersion = route.PromptVersion, RouteMethod = route.Method };
+            route.AgentCode, route.AgentName, new ChatGrounding(grounding.Status, grounding.Checked, grounding.Unmatched, grounding.Warning))
+            { PromptVersion = route.PromptVersion, RouteMethod = route.Method };
     }
 
     public async Task<IReadOnlyList<ConversationDto>> ListConversationsAsync()
@@ -202,7 +234,7 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
         permissions.Ensure(PlatformPermissions.AiAssistantUse);
         var c = await LoadOwnAsync(conversationId);
         return (await QueryAsync<MessageDto>("""
-            SELECT Id, Role, Content, ContentRedacted, Model, FallbackUsed, StopReason, CreatedAt, AgentCode, PromptVersion FROM ai.Message
+            SELECT Id, Role, Content, ContentRedacted, Model, FallbackUsed, StopReason, CreatedAt, AgentCode, PromptVersion, GroundingStatus FROM ai.Message
             WHERE ConversationId = @Id ORDER BY Id;
             """, new { c.Id })).ToList();
     }
@@ -288,15 +320,19 @@ public sealed class ChatService(IDbSession db, ICurrentUser me, IPermissionCheck
     }
 
     private Task<long> SaveMessageAsync(long conversationId, string role, string? content, bool redacted, byte[]? contextHash, string? model,
-        string? stopReason, bool fallbackUsed, string? overrideStop, string traceId, string? agentCode = null, int? promptVersion = null) => ScalarAsync<long>("""
+        string? stopReason, bool fallbackUsed, string? overrideStop, string traceId, string? agentCode = null, int? promptVersion = null,
+        GroundingResult? grounding = null) =>
+        ScalarAsync<long>("""
         INSERT ai.Message (TenantId, ConversationId, Role, Content, ContentRedacted, ContextHash, ModelProfileCode, Model, FallbackUsed, StopReason,
-                           GroundingStatus, TraceId, AgentCode, PromptVersion)
+                           GroundingStatus, UngroundedNumbersJson, TraceId, AgentCode, PromptVersion)
         OUTPUT inserted.Id
-        VALUES (@TenantId, @conversationId, @role, @content, @redacted, @contextHash, @profile, @model, @fallbackUsed, @stop, 'NOT_APPLICABLE', @traceId, @agentCode,
-                @promptVersion);
+        VALUES (@TenantId, @conversationId, @role, @content, @redacted, @contextHash, @profile, @model, @fallbackUsed, @stop, @groundingStatus, @ungrounded,
+                @traceId, @agentCode, @promptVersion);
         """, new
     {
         TenantId = ctx.Current.TenantId, conversationId, role, content, redacted, contextHash, profile = role == "ASSISTANT" ? ProfileCode : null,
         model, fallbackUsed, stop = AiStore.Cut(overrideStop ?? stopReason, 30), traceId, agentCode, promptVersion,
+        groundingStatus = grounding?.Status ?? GroundingStatuses.NotApplicable,
+        ungrounded = grounding is { Unmatched.Count: > 0 } ? JsonSerializer.Serialize(grounding.Unmatched) : null,
     });
 }

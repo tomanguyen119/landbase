@@ -457,6 +457,16 @@ GO
 IF OBJECT_ID(N'ai.FK_ai_GuardrailEvent_TenantId', N'F') IS NULL ALTER TABLE [ai].[GuardrailEvent] ADD CONSTRAINT [FK_ai_GuardrailEvent_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_GuardrailEvent_1' AND object_id = OBJECT_ID(N'ai.GuardrailEvent')) CREATE NONCLUSTERED INDEX [IX_ai_GuardrailEvent_1] ON [ai].[GuardrailEvent] ([TenantId], [CreatedAt]);
 GO
+IF OBJECT_ID(N'ai.FK_ai_EvalRun_TenantId', N'F') IS NULL ALTER TABLE [ai].[EvalRun] ADD CONSTRAINT [FK_ai_EvalRun_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_EvalRun_RecordedBy', N'F') IS NULL ALTER TABLE [ai].[EvalRun] ADD CONSTRAINT [FK_ai_EvalRun_RecordedBy] FOREIGN KEY ([RecordedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_EvalRun_1' AND object_id = OBJECT_ID(N'ai.EvalRun')) CREATE NONCLUSTERED INDEX [IX_ai_EvalRun_1] ON [ai].[EvalRun] ([TenantId], [CreatedAt]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_EvalRun_RecordedBy' AND object_id = OBJECT_ID(N'ai.EvalRun')) CREATE NONCLUSTERED INDEX [IX_ai_EvalRun_RecordedBy] ON [ai].[EvalRun] ([RecordedBy]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_EvalResult_TenantId', N'F') IS NULL ALTER TABLE [ai].[EvalResult] ADD CONSTRAINT [FK_ai_EvalResult_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_EvalResult_RunId', N'F') IS NULL ALTER TABLE [ai].[EvalResult] ADD CONSTRAINT [FK_ai_EvalResult_RunId] FOREIGN KEY ([RunId]) REFERENCES [ai].[EvalRun]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_EvalResult_1' AND object_id = OBJECT_ID(N'ai.EvalResult')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_EvalResult_1] ON [ai].[EvalResult] ([RunId], [CaseCode]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_EvalResult_1' AND object_id = OBJECT_ID(N'ai.EvalResult')) CREATE NONCLUSTERED INDEX [IX_ai_EvalResult_1] ON [ai].[EvalResult] ([RunId], [Passed]);
+GO
 IF OBJECT_ID(N'hr.FK_hr_Department_TenantId', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'hr.FK_hr_Department_LegalEntityId', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
 IF OBJECT_ID(N'hr.FK_hr_Department_ParentDepartmentId', N'F') IS NULL ALTER TABLE [hr].[Department] ADD CONSTRAINT [FK_hr_Department_ParentDepartmentId] FOREIGN KEY ([ParentDepartmentId]) REFERENCES [hr].[Department]([Id]);

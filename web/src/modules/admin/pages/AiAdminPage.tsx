@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -29,7 +30,8 @@ export function AiAdminPage() {
   const [tab, setTab] = useState<Tab>('settings');
   return (
     <>
-      <PageHeader title={t('aiAdmin.title')} />
+      <PageHeader title={t('aiAdmin.title')}
+        actions={<Link className="text-sm text-primary hover:underline" to="/app/admin/ai/eval">{t('aiEval.link')}</Link>} />
       <div className="mb-3 flex flex-wrap gap-1" role="tablist">
         {tabs.map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}

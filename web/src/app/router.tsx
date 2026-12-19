@@ -163,6 +163,7 @@ export const router = createBrowserRouter([
           { path: 'hr/org', lazy: async () => ({ Component: (await import('../modules/hr/pages/OrgChartPage')).OrgChartPage }) },
           { path: 'admin/workflows', lazy: async () => ({ Component: (await import('../modules/admin/pages/WorkflowsPage')).WorkflowsPage }) },
           { path: 'admin/ai', lazy: async () => ({ Component: (await import('../modules/admin/pages/AiAdminPage')).AiAdminPage }) },
+          { path: 'admin/ai/eval', lazy: async () => ({ Component: (await import('../modules/admin/pages/AiEvalPage')).AiEvalPage }) },
           { path: 'admin/api-keys', lazy: async () => ({ Component: (await import('../modules/admin/pages/ApiKeysPage')).ApiKeysPage }) },
           { path: 'admin/messaging', lazy: async () => ({ Component: (await import('../modules/admin/pages/MessagingPage')).MessagingPage }) },
           { path: 'admin/automations', lazy: async () => ({ Component: (await import('../modules/admin/pages/AutomationsPage')).AutomationsPage }) },

@@ -5,7 +5,7 @@ import { Button, cx } from '../../design-system';
 import { useAiContextStore, type AiEntityRef } from '../../platform/ai-context/aiContextStore';
 import { useCan } from '../../platform/permissions/useCan';
 import { formatDateTime } from '../../platform/format';
-import { isRefusal, loadMessages, toTurns, useChat, useConversations, type ChatTurn } from './api';
+import { isFlaggedGrounding, isRefusal, loadMessages, toTurns, useChat, useConversations, type ChatTurn } from './api';
 
 /**
  * Assistant drawer (09 §5, slice READ/SUGGEST). Sends the question with the record on screen; the server answers with the user's own
@@ -63,7 +63,8 @@ export function AssistantPanel() {
         onSuccess: (r) => {
           setConversationId(r.conversationId);
           setTurns((x) => [...x, { role: 'assistant', text: r.answer, status: r.status, toolsUsed: r.toolsUsed, notices: r.notices,
-            agentName: r.agent && r.agent !== 'GENERAL' ? r.agentName : undefined, promptVersion: r.promptVersion }]);
+            agentName: r.agent && r.agent !== 'GENERAL' ? r.agentName : undefined, promptVersion: r.promptVersion,
+            grounding: isFlaggedGrounding(r.grounding?.status) ? r.grounding?.status : undefined }]);
         },
         onError: (e) => setTurns((x) => [...x, { role: 'assistant', text: e instanceof Error ? e.message : t('ai.error'), status: 'ERROR' }]),
       },
@@ -135,6 +136,11 @@ export function AssistantPanel() {
                   </div>
                 )}
                 {isRefusal(m.status) && <div className="mb-1 text-xs font-medium text-danger">{t(`ai.status.${m.status}`)}</div>}
+                {isFlaggedGrounding(m.grounding) && (
+                  <div role="status" className="mb-1 rounded border border-warning px-2 py-1 text-xs font-medium text-warning">
+                    {t(`aiEval.grounding.${m.grounding}`)}
+                  </div>
+                )}
                 <div className="whitespace-pre-wrap">{m.text}</div>
                 {m.toolsUsed && m.toolsUsed.length > 0 && (
                   <div className="mt-1 text-xs text-ink-subtle">{t('ai.sources', { tools: m.toolsUsed.join(', ') })}</div>

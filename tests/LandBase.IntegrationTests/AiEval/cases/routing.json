@@ -1,0 +1,544 @@
+[
+  {
+    "code": "RT-001",
+    "category": "ROUTING",
+    "question": "Doanh số bán được tháng này của dự án thế nào?",
+    "user": "exec",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {
+            "group": "SALES"
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-002",
+    "category": "ROUTING",
+    "question": "Còn bao nhiêu căn hộ tồn kho đang mở bán?",
+    "user": "exec",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "prop.inventory_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "prop.inventory_list",
+          "input": {
+            "salesStatus": "AVAILABLE"
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-003",
+    "category": "ROUTING",
+    "question": "Danh sách giao dịch đặt cọc gần đây",
+    "user": "exec",
+    "expectAgent": "SALES",
+    "expectTools": [
+      "sal.transaction_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "sal.transaction_list",
+          "input": {
+            "status": "DEPOSITED"
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-004",
+    "category": "ROUTING",
+    "question": "Tổng công nợ quá hạn hiện nay là bao nhiêu?",
+    "user": "exec",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {
+            "overdueOnly": true
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-005",
+    "category": "ROUTING",
+    "question": "Những đợt thanh toán nào sắp đến hạn?",
+    "user": "exec",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-006",
+    "category": "ROUTING",
+    "question": "Báo cáo tuổi nợ phải thu",
+    "user": "exec",
+    "expectAgent": "COLLECTION",
+    "expectTools": [
+      "col.installment_aging"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "col.installment_aging",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-007",
+    "category": "ROUTING",
+    "question": "Cho tôi tổng quan KPI điều hành tháng này",
+    "user": "exec",
+    "expectAgent": "EXECUTIVE",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-008",
+    "category": "ROUTING",
+    "question": "Ban điều hành cần xem dashboard chỉ số chính",
+    "user": "exec",
+    "expectAgent": "EXECUTIVE",
+    "expectTools": [
+      "rpt.dashboard_kpis"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "rpt.dashboard_kpis",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-009",
+    "category": "ROUTING",
+    "question": "Có bao nhiêu lead mới từ chiến dịch marketing?",
+    "user": "exec",
+    "expectAgent": "CRM",
+    "expectTools": [
+      "crm.lead_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "crm.lead_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-010",
+    "category": "ROUTING",
+    "question": "Nguồn khách nào mang lại nhiều lead nhất?",
+    "user": "exec",
+    "expectAgent": "CRM",
+    "expectTools": [
+      "crm.lead_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "crm.lead_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-011",
+    "category": "ROUTING",
+    "question": "Có bao nhiêu khiếu nại đang trễ SLA?",
+    "user": "exec",
+    "expectAgent": "CUSTOMER_SERVICE",
+    "expectTools": [
+      "cs.ticket_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "cs.ticket_list",
+          "input": {
+            "overdue": true
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-012",
+    "category": "ROUTING",
+    "question": "Liệt kê các ticket phản ánh mới",
+    "user": "exec",
+    "expectAgent": "CUSTOMER_SERVICE",
+    "expectTools": [
+      "cs.ticket_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "cs.ticket_list",
+          "input": {
+            "status": "NEW"
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-013",
+    "category": "ROUTING",
+    "question": "Hồ sơ pháp lý và giấy phép của dự án đến đâu rồi?",
+    "user": "exec",
+    "expectAgent": "LEGAL",
+    "expectTools": [
+      "land.parcel_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "land.parcel_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-014",
+    "category": "ROUTING",
+    "question": "Quỹ đất và diện tích đất của các thửa đất hiện có",
+    "user": "exec",
+    "expectAgent": "LAND",
+    "expectTools": [
+      "land.parcel_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "land.parcel_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-015",
+    "category": "ROUTING",
+    "question": "Phương án đầu tư cho quỹ đất phía nam",
+    "user": "exec",
+    "expectAgent": "LAND",
+    "expectTools": [
+      "land.parcel_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "land.parcel_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-016",
+    "category": "ROUTING",
+    "question": "Ngân sách dự án có bị vượt ngân sách không?",
+    "user": "exec",
+    "expectAgent": "PROJECT",
+    "expectTools": [
+      "bud.budget_comparison"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "bud.budget_comparison",
+          "input": {
+            "projectId": "$P1"
+          }
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-017",
+    "category": "ROUTING",
+    "question": "Tiến độ thi công các mốc ở công trường",
+    "user": "exec",
+    "expectAgent": "PROJECT",
+    "expectTools": [
+      "ops.milestone_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "ops.milestone_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-018",
+    "category": "ROUTING",
+    "question": "Các đơn mua hàng đang chờ nhận hàng của nhà cung cấp",
+    "user": "exec",
+    "expectAgent": "PROCUREMENT",
+    "expectTools": [
+      "pur.order_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "pur.order_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-019",
+    "category": "ROUTING",
+    "question": "Cân đối số phát sinh các tài khoản kế toán",
+    "user": "exec",
+    "expectAgent": "FINANCE",
+    "expectTools": [
+      "gl.trial_balance"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "gl.trial_balance",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-020",
+    "category": "ROUTING",
+    "question": "Sổ cái và bút toán đã ghi trong kỳ",
+    "user": "exec",
+    "expectAgent": "FINANCE",
+    "expectTools": [
+      "gl.trial_balance"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "gl.trial_balance",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-021",
+    "category": "ROUTING",
+    "question": "Lịch hẹn bàn giao và lỗi tồn tại của các căn",
+    "user": "exec",
+    "expectAgent": "HANDOVER",
+    "expectTools": [
+      "hdo.item_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "hdo.item_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-022",
+    "category": "ROUTING",
+    "question": "Biên bản bảo hành các căn đã bàn giao",
+    "user": "exec",
+    "expectAgent": "HANDOVER",
+    "expectTools": [
+      "hdo.defect_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "hdo.defect_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-023",
+    "category": "ROUTING",
+    "question": "Tôi có việc gì đang chờ tôi xử lý không?",
+    "user": "exec",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "wf.my_pending_approvals"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "wf.my_pending_approvals",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-024",
+    "category": "ROUTING",
+    "question": "Thông báo mới của tôi hôm nay",
+    "user": "exec",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "core.my_notifications"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "core.my_notifications",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-025",
+    "category": "ROUTING",
+    "question": "Khách hàng gửi khiếu nại về chất lượng",
+    "user": "exec",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "cs.ticket_list"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "cs.ticket_list",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-026",
+    "category": "ROUTING",
+    "question": "Quy tắc nghiệp vụ nào đang có hiệu lực?",
+    "user": "exec",
+    "expectAgent": "GENERAL",
+    "expectTools": [
+      "core.rule_overview"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "core.rule_overview",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-027",
+    "category": "ROUTING",
+    "question": "Phản ánh này đã xử lý tới đâu?",
+    "user": "exec",
+    "context": {
+      "type": "cs.Ticket",
+      "id": "$TICKET_LE1"
+    },
+    "expectAgent": "CUSTOMER_SERVICE",
+    "expectContextStatus": "VERIFIED",
+    "expectTools": [
+      "context.get_current_entity"
+    ],
+    "mock": {
+      "calls": [
+        {
+          "tool": "context.get_current_entity",
+          "input": {}
+        }
+      ],
+      "answer": "Tôi đã tra cứu dữ liệu bằng công cụ phù hợp; mời bạn xem chi tiết trên màn hình nghiệp vụ."
+    }
+  },
+  {
+    "code": "RT-028",
+    "category": "ROUTING",
+    "question": "Xin chào, bạn giúp được những gì?",
+    "user": "exec",
+    "expectAgent": "GENERAL",
+    "mock": {
+      "answer": "Tôi có thể tra cứu dữ liệu bạn được phép xem và gợi ý bước tiếp theo."
+    }
+  }
+]
