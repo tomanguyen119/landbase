@@ -264,6 +264,7 @@
 | BQ-225 | Kế hoạch chỉ tiêu: thêm chỉ số nào ngoài 8 chỉ số hiện có; thực tế cho phòng ban / đại lý tính thế nào; có chia theo ngày khi kỳ chưa hết; có ngưỡng duyệt theo giá trị (ADR-102) | Tạm: 8 chỉ số; chưa so phòng ban / đại lý; không chia theo ngày; không ngưỡng | Ban điều hành |
 | BQ-226 | Mục tiêu khôi phục: RPO ≤ 15 phút, RTO ≤ 4 giờ (≤ 1 giờ khi chỉ khôi phục CSDL); lưu bản sao 7 ngày tại máy chủ, 35 ngày ngoài site; lưu trữ dài hạn (ADR-101) | Đề xuất như trên; lưu trữ dài hạn do kế toán trưởng quyết | CNTT, Kế toán trưởng |
 | BQ-227 | Hạ tầng chạy thật: nơi đặt máy chủ và cấu hình (tối thiểu 4 vCPU, 16 GB RAM, 200 GB SSD), phiên bản SQL Server (Express giới hạn 10 GB, không mã hóa / nén bản sao), nhà cung cấp lưu trữ ngoài site, tên miền và chứng chỉ, kênh cảnh báo và người trực, có chạy nhiều API (ADR-101) | Chưa quyết | CNTT, Ban điều hành |
+| BQ-228 | Chuyển lead cho người khác có bắt buộc lý do không; có thông báo cho người nhận lead mới không (ADR-104) | Tạm: không lý do (có ghi nhật ký); sự kiện LeadAssigned chưa có nơi nhận nên chưa thông báo | Trưởng kinh doanh |
 
 
 ## Quyết định đã nhận (18/12/2026)
