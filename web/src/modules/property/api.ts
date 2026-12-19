@@ -430,3 +430,17 @@ export const useProposePaymentMethodSettings = () =>
     await http.post(`/core/rules/versions/${created.id}/submit`);
     return created;
   });
+
+// ---- Property types (ADR-104): catalogue of product types (prop.propertytype.manage) ----
+export const PROPERTY_CATEGORIES = ['APARTMENT', 'SHOPHOUSE', 'TOWNHOUSE', 'VILLA', 'LAND_PLOT', 'OFFICETEL', 'CONDOTEL', 'COMMERCIAL_UNIT', 'PARKING', 'OTHER'] as const;
+/** Categories the server treats as residential when the box is left to the default (PropertyService.SaveTypeAsync). */
+export const RESIDENTIAL_CATEGORIES: readonly string[] = ['APARTMENT', 'TOWNHOUSE', 'VILLA', 'CONDOTEL', 'OFFICETEL'];
+export type PropertyTypeInput = { typeCode: string; typeName: string; category: string; isResidential: boolean; defaultAreaBasis: string; status: string; rowVersion?: string };
+export function useSavePropertyType() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id?: number; body: PropertyTypeInput }) =>
+      v.id ? http.put<PropertyType>(`/prop/property-types/${v.id}`, v.body) : http.post<PropertyType>('/prop/property-types', v.body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['prop', 'types'] }),
+  });
+}

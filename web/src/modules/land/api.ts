@@ -5,6 +5,7 @@ import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStor
 export type Parcel = { id: number; parcelCode: string; parcelName: string; projectId: number | null; province: string; district: string | null; ward: string | null;
   address: string | null; mapSheetNo: string | null; parcelNo: string | null; areaM2: number; landUsePurpose: string; useTerm: string | null;
   certificateNo: string | null; certificateDocumentId: number | null; legalStatus: string; createdBy: number | null; statusReason: string | null; rowVersion: string;
+  note?: string | null;
   /** ADR-093: optional codes of the administrative unit list beside the free-text names (which may still name an old district). */
   provinceCode?: string | null; communeCode?: string | null; addressCodeStatus?: 'NONE' | 'VALID' | 'INVALID' | null; addressCodeProblem?: string | null };
 export type InvestmentCase = { id: number; caseNo: string; title: string; projectId: number | null; totalInvestment: number; expectedRevenue: number;
@@ -26,10 +27,14 @@ function useLandMutation<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['land'] }) });
 }
 export const useCreateParcel = () => useLandMutation((v: Record<string, unknown>) => http.post<Parcel>('/land/parcels', v));
+/** ADR-104: edit a parcel (land.parcel.manage); changed legal data of a verified parcel sends it back to UNVERIFIED (server rule). */
+export const useUpdateParcel = () => useLandMutation((v: { id: number; body: Record<string, unknown> }) => http.put<Parcel>(`/land/parcels/${v.id}`, v.body));
 export const useParcelAction = () =>
   useLandMutation((v: { id: number; action: 'verify' | 'dispute'; rowVersion: string; reason?: string }) =>
     http.post<Parcel>(`/land/parcels/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
 export const useCreateCase = () => useLandMutation((v: Record<string, unknown>) => http.post<InvestmentCase>('/ivm/cases', v));
+/** ADR-104: edit a draft investment case (ivm.case.manage); submitted / approved cases are locked by the server (IVM_CASE_LOCKED). */
+export const useUpdateCase = () => useLandMutation((v: { id: number; body: Record<string, unknown> }) => http.put<InvestmentCase>(`/ivm/cases/${v.id}`, v.body));
 export const useCaseAction = () =>
   useLandMutation((v: { id: number; action: 'submit' | 'cancel'; rowVersion: string; reason?: string }) =>
     http.post<InvestmentCase>(`/ivm/cases/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));

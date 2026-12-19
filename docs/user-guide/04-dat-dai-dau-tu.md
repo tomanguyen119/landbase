@@ -36,7 +36,21 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 1. Người thứ hai (không phải người nhập) mở **Sổ thửa đất**, lọc **Tình trạng pháp lý**.
 2. Đối chiếu giấy tờ gốc, bấm **Xác minh** và xác nhận "Xác nhận đã đối chiếu thửa … với giấy tờ gốc?".
 3. Nếu có tranh chấp: bấm **Đánh dấu tranh chấp**, nhập lý do (tối thiểu 5 ký tự).
-4. Sửa thông tin pháp lý của thửa đã xác minh (qua API) làm thửa phải xác minh lại.
+4. Sửa thông tin pháp lý của thửa đã xác minh làm thửa phải xác minh lại (xem **Sửa thửa đất**).
+
+### Sửa thửa đất
+1. Trong **Sổ thửa đất**, bấm **Sửa** trên dòng thửa (cần `land.parcel.manage`). **Mã thửa** không sửa được.
+2. Sửa **Tên khu đất**, **Địa chỉ**, **Tỉnh / Thành phố** → **Xã / Phường / Đặc khu**, số tờ / số thửa, diện tích, mục đích, thời hạn, số GCN,
+   **Mã tài liệu GCN**, **Ghi chú**; bấm **Lưu**.
+3. Nếu thửa **Đã xác minh** mà bạn sửa diện tích, mục đích, thời hạn, số tờ / số thửa, số GCN hoặc tài liệu GCN, màn hình cảnh báo trước: sau khi lưu
+   thửa về **Chưa xác minh** và người thứ hai phải xác minh lại. Sửa tên, địa chỉ, vị trí không làm mất xác minh.
+4. Không còn ô **Quận / huyện** (đơn vị hành chính 2 cấp từ 01/07/2025). Thửa nhập trước đó có quận / huyện vẫn hiện "Quận / huyện (dữ liệu cũ, chỉ đọc)"
+   và được giữ nguyên khi sửa; trong danh sách hiện kèm chữ "(cũ)".
+
+### Sửa phương án đầu tư
+1. Trong **Phương án đầu tư**, bấm **Sửa** trên phương án **Nháp** (cần `ivm.case.manage`).
+2. Sửa tên, số liệu (tỷ đồng), IRR, hoàn vốn, giả định, mã tài liệu BCKT và **Thửa đất của phương án**; bấm **Lưu**.
+3. Phương án **Chờ duyệt**, **Đã duyệt** hoặc **Đã hủy** bị khóa: không có nút **Sửa**.
 
 ### Lập và trình phương án đầu tư
 1. Mở **Phương án đầu tư**, bấm **Lập phương án**.
@@ -67,6 +81,8 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 | `INVALID_TRANSITION` | Trạng thái hồ sơ không cho phép thao tác này. | Tải lại; chỉ trình / hủy được phương án ở trạng thái phù hợp. |
 | `WF_NO_APPROVER` | Không có người duyệt hợp lệ cho bước này… | Quản trị gán quyền `ivm.case.approve` cho người khác hoặc sửa quy trình. |
 | `LEGAL_ENTITY_FORBIDDEN` | Pháp nhân không thuộc ngữ cảnh làm việc. | Chọn đúng pháp nhân. |
+| `IVM_CASE_LOCKED` | Chỉ sửa được phương án nháp. | Tải lại; phương án đã trình không sửa được. |
+| `LAND_PARCEL_EXISTS` | Mã thửa đất đã tồn tại. | Dùng mã khác. |
 | `IVM_ANALYTICS_STALE` | Dòng tiền đã đổi từ lần tính gần nhất – bấm Tính lại trước khi trình. | Bấm Tính lại. |
 | `IVM_ANALYTICS_INPUT_MISSING` | Nhập đơn vị kỳ, suất chiết khấu và dòng tiền kịch bản cơ sở trước khi tính. | Bổ sung thiết lập. |
 

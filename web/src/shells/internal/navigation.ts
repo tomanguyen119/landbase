@@ -27,6 +27,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/land/parcels', label: 'nav.parcels', icon: MapIcon, perms: ['land.parcel.view'], keywords: 'dat dai thua dat gcn so do phap ly' },
       { to: '/app/ivm/cases', label: 'nav.investmentCases', icon: Landmark, perms: ['ivm.case.view'], keywords: 'dau tu phuong an kha thi irr' },
       { to: '/app/legal-documents', label: 'nav.legalDocuments', icon: FileCheck2, perms: ['lgl.document.view'], keywords: 'phap ly giay to' },
+      { to: '/app/legal-document-types', label: 'bizGaps.docTypes.title', icon: ListTree, perms: ['lgl.doctype.manage'], keywords: 'danh muc loai giay to ho so phap ly' },
       { to: '/app/sales-gate', label: 'nav.salesGate', icon: ShieldCheck, perms: ['lgl.salesgate.view'], keywords: 'cong ban hang mo ban' },
     ],
   },
@@ -35,6 +36,7 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/inventory', label: 'nav.inventory', icon: Grid3x3, perms: ['prop.property.view'], keywords: 'bang hang' },
       { to: '/app/properties', label: 'nav.properties', icon: List, perms: ['prop.property.view'], keywords: 'san pham can' },
+      { to: '/app/property-types', label: 'bizGaps.propertyTypes.title', icon: ListTree, perms: ['prop.propertytype.manage'], keywords: 'loai san pham danh muc can ho nha pho biet thu' },
       { to: '/app/price-lists', label: 'nav.priceLists', icon: ReceiptText, perms: ['prop.pricelist.view'], keywords: 'bang gia' },
       { to: '/app/sales-policies', label: 'nav.salesPolicies', icon: BadgePercent, perms: ['prop.salespolicy.view'], keywords: 'chinh sach chiet khau uu dai' },
       { to: '/app/promotions', label: 'nav.promotions', icon: BadgePercent, perms: ['prop.salespolicy.view'], keywords: 'khuyen mai mo phong suat ngan sach qua tang ho tro lai' },

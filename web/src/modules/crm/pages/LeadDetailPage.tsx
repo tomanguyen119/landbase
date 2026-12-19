@@ -12,6 +12,8 @@ import { LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { useUserNames } from '../../../domain-ui/UserPicker';
+import { ReassignLeadDialog } from './ReassignLeadDialog';
 
 function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -162,6 +164,8 @@ export function LeadDetailPage() {
   const activityTypes = useCatalogue(CATALOGUES.activityType);
   const [to, setTo] = useState<string | null>(null);
   const [converting, setConverting] = useState(false);
+  const [reassigning, setReassigning] = useState(false);
+  const names = useUserNames([q.data?.assignedUserId]);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const l = q.data;
@@ -181,7 +185,7 @@ export function LeadDetailPage() {
             <dt className="text-ink-muted">{t('crm.lead.firstContactDue')}</dt>
             <dd className={cx(l.isOverdue && 'font-medium text-danger')}>{l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : t('crm.lead.noSla')}</dd>
             <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd>{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.assigned')}</dt><dd>{l.assignedUserId ? `#${l.assignedUserId}` : '—'}</dd>
+            <dt className="text-ink-muted">{t('crm.lead.assigned')}</dt><dd>{l.assignedUserId ? names.data?.[l.assignedUserId] ?? `#${l.assignedUserId}` : '—'}</dd>
             {l.lostReasonCode && (<><dt className="text-ink-muted">{t('crm.lost.reason')}</dt><dd>{lostReasonLabel(lostReasons.data, l.lostReasonCode)}</dd></>)}
             {l.unqualifiedReasonCode && (<><dt className="text-ink-muted">{t('crm.lead.unqualifiedReason')}</dt><dd>{catalogueLabel(unqualifiedReasons.data, l.unqualifiedReasonCode)}</dd></>)}
             {!!l.reopenCount && (<><dt className="text-ink-muted">{t('crm.lead.reopenCount')}</dt><dd className={cx(l.reopenCount > 2 && 'font-medium text-danger')}>{l.reopenCount}</dd></>)}
@@ -198,6 +202,7 @@ export function LeadDetailPage() {
               {canAssign && me && l.assignedUserId !== me.userId && (
                 <Button loading={assign.isPending} onClick={() => assign.mutate({ assignedUserId: me.userId, rowVersion: l.rowVersion })}>{t('crm.lead.assignToMe')}</Button>
               )}
+              {canAssign && <Button onClick={() => setReassigning(true)}>{t('bizGaps.lead.reassign')}</Button>}
               {canUpdate && l.status !== 'LOST' && (LEAD_NEXT[l.status] ?? []).map((s) => (
                 <Button key={s} variant={s === 'LOST' ? 'danger' : 'secondary'} onClick={() => (s === 'LOST' ? setLosing(true) : setTo(s))}>{t(`crm.lead.to.${s}`)}</Button>
               ))}
@@ -228,6 +233,8 @@ export function LeadDetailPage() {
       {to && <StatusDialog lead={l} to={to} onClose={() => setTo(null)} />}
       {losing && <LeadLostDialog lead={l} onClose={() => setLosing(false)} />}
       {reopening && <LeadReopenDialog lead={l} onClose={() => setReopening(false)} />}
+      {reassigning && <ReassignLeadDialog lead={l} currentName={l.assignedUserId ? names.data?.[l.assignedUserId] ?? `#${l.assignedUserId}` : null}
+        onClose={() => setReassigning(false)} />}
       {converting && <ConvertDialog lead={l} onClose={() => setConverting(false)} />}
     </>
   );

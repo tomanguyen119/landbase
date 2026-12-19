@@ -115,3 +115,18 @@ export const useSubmitGateDecision = () =>
   useGateMutation((v: { subdivisionId: number; toLevel: string; reason: string }) => http.post<GateDecision>('/lgl/sales-gate-decisions', v));
 export const useCancelGateDecision = () =>
   useGateMutation((v: { id: number; reason: string }) => http.post<GateDecision>(`/lgl/sales-gate-decisions/${v.id}/cancel`, { reason: v.reason }));
+
+/** ADR-104: legal document type catalogue (lgl.doctype.manage). Deactivating is an edit to status INACTIVE: existing documents keep the type. */
+export const DOC_TYPE_CATEGORIES = ['INVESTMENT', 'LAND', 'PLANNING', 'CONSTRUCTION', 'ENVIRONMENT', 'FIRE', 'SALES_ELIGIBILITY', 'GUARANTEE', 'CERTIFICATE', 'OTHER'] as const;
+export type DocTypeInput = { typeCode: string; typeName: string; category: string; hasExpiry: boolean; status: 'ACTIVE' | 'INACTIVE'; rowVersion?: string };
+export function useSaveDocType() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id?: number; body: DocTypeInput }) =>
+      v.id ? http.put<DocType>(`/lgl/document-types/${v.id}`, v.body) : http.post<DocType>('/lgl/document-types', v.body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['lgl', 'doc-types'] }),
+  });
+}
+/** The body that flips a type between ACTIVE and INACTIVE, every other field unchanged. */
+export const toggledDocType = (x: DocType): DocTypeInput => ({ typeCode: x.typeCode, typeName: x.typeName, category: x.category, hasExpiry: x.hasExpiry,
+  status: x.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE', rowVersion: x.rowVersion });

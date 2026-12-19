@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
+import type { Inspection, resultPayload } from './inspection';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -172,3 +173,19 @@ export const useChecklistTemplateAction = () => useHdoMutation((v: { id: number;
 /** A new blank checklist line numbered after the existing ones. */
 export const blankChecklistItem = (items: ChecklistItem[]): ChecklistItem => ({ seqNo: items.reduce((m, x) => Math.max(m, x.seqNo), 0) + 1, areaCode: '', itemCode: '',
   itemName: '', criteria: null, resultType: 'PASS_FAIL', unit: null, minValue: null, maxValue: null, photoRequired: 'ON_FAIL', defaultCategoryCode: null, isMandatory: true });
+
+// ---- Checklist inspections of a unit (ADR-104 screen on the existing API, hdo.inspection.perform) ----
+export function useInspection(id: number | null) {
+  const le = useLe();
+  return useQuery({ queryKey: ['hdo', 'inspection', le, id], enabled: id !== null,
+    queryFn: ({ signal }) => http.get<Inspection>(`/hdo/inspections/${id}`, undefined, signal) });
+}
+export const useStartInspection = () =>
+  useHdoMutation((v: { itemId: number; templateId: number; inspectionKind: string; note?: string }) =>
+    http.post<Inspection>(`/hdo/items/${v.itemId}/inspections`, { templateId: v.templateId, inspectionKind: v.inspectionKind, note: v.note }));
+export const useRecordResults = () =>
+  useHdoMutation((v: { id: number; rowVersion: string; results: ReturnType<typeof resultPayload>[] }) =>
+    http.put<Inspection>(`/hdo/inspections/${v.id}/results`, { rowVersion: v.rowVersion, results: v.results }));
+export const useInspectionAction = () =>
+  useHdoMutation((v: { id: number; action: 'complete' | 'cancel'; rowVersion: string; note?: string; reason?: string }) =>
+    http.post<Inspection>(`/hdo/inspections/${v.id}/${v.action}`, { rowVersion: v.rowVersion, note: v.note, reason: v.reason }));

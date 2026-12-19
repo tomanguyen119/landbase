@@ -37,7 +37,9 @@
 3. Bấm **Lưu**. Lead có **Hạn liên hệ đầu** theo SLA `CRM_LEAD_ASSIGNMENT`.
 
 ### Chăm sóc lead
-1. Mở chi tiết lead, bấm **Nhận phụ trách** (phân công cho người khác chỉ có qua API `POST /api/v1/crm/leads/{id}/assign`).
+1. Mở chi tiết lead, bấm **Nhận phụ trách**, hoặc **Chuyển cho người khác** để giao lead cho nhân viên khác (cần `crm.lead.assign`):
+   gõ ít nhất 2 chữ tên / tên đăng nhập, chọn người trong danh sách (chỉ người dùng nội bộ đang hoạt động), bấm **Chuyển lead**.
+   Hệ thống ghi nhật ký người chuyển, người nhận và thời điểm. Chỉ chuyển được lead đang mở.
 2. **Ghi hoạt động**: chọn **Loại**, nhập **Nội dung**, **Kết quả**, tích **Đã hoàn thành**. Hoạt động hoàn thành đầu tiên chuyển lead sang "Đang liên hệ".
 3. Đánh dấu không đạt / mất: **Đánh dấu mất**, chọn lý do (danh mục), **Lý do chi tiết**, **Ghi chú thêm**, **Xác nhận mất / thua**.
 4. Mở lại lead đã mất: **Mở lại lead đã mất**, nhập **Lý do mở lại** (cần `crm.lead.reopen`).
