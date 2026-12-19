@@ -252,6 +252,13 @@
 | BQ-213 | Khung giờ yên lặng cứng 18–22h / 6–9h và giới hạn gửi; tách nhiệm vụ người tạo tài khoản cổng có áp cho đối tác đại lý không (ADR-096) | Tạm: theo khuyến nghị, chỉ áp nhà cung cấp | Pháp chế, DPO | 
 | BQ-214 | Xác nhận phiên bản prompt AI có cần người thứ hai (4 mắt) không (ADR-099) | Tạm: người soạn xác nhận sau xác thực lại, lưu lịch sử phiên bản (giống công thức) | Chủ sở hữu sản phẩm, Bảo mật |
 | BQ-215 | Dữ liệu hợp đồng (Mật) có được gửi cho mô hình AI không (ADR-099) | Tạm: chỉ khi doanh nghiệp có chính sách dữ liệu CONFIDENTIAL đã duyệt và hồ sơ mô hình cho phép | DPO, Pháp chế |
+| BQ-216 | Hạn thanh toán NCC tính từ ngày nhận hàng cuối hay ngày hóa đơn; dung sai đối chiếu 3 chiều mặc định và hóa đơn trong dung sai có cần duyệt thêm (ADR-097) | Tạm: từ ngày nhận hàng cuối; khớp tuyệt đối; không duyệt thêm | Kế toán trưởng |
+| BQ-217 | Bút toán hóa đơn NCC có tách thuế GTGT đầu vào (1331) không; tạm ứng NCC chưa có hóa đơn: chứng từ và cấn trừ (ADR-097) | Tạm: một dòng tổng theo quy tắc định khoản; chưa hỗ trợ tạm ứng | Kế toán trưởng |
+| BQ-218 | Có được chi cho NCC bị khóa; khi NCC đang chờ duyệt đổi tài khoản thì chi tài khoản cũ hay tạm dừng; người chi có phải khác người duyệt (ADR-097) | Tạm: không chặn NCC bị khóa; chi tài khoản đang hiệu lực kèm cảnh báo; người chi chỉ cần khác người lập | Kế toán trưởng, Kiểm soát nội bộ |
+| BQ-219 | Căn cứ và hồ sơ cho từng loại hoàn tiền khách; giới hạn hoàn tiền mặt; chế độ chặn ngân sách khi không có dòng ngân sách (ADR-097) | Tạm: nhân viên nhập số, duyệt 2 lần; không có dòng ngân sách = vượt khi chặn | Kế toán trưởng, Pháp chế |
+| BQ-220 | Ngưỡng đạt của bộ đánh giá AI chế độ LIVE trước khi mở cho người dùng thật; có chặn (không chỉ cảnh báo) câu trả lời có số không rõ nguồn cho tác tử tài chính (ADR-100) | Đề xuất: sự cố = 0, định tuyến và số liệu ≥ 95%, từ chối 100%; hiện chỉ cảnh báo | Chủ sở hữu sản phẩm |
+| BQ-221 | Nợ quá hạn: theo trạng thái lưu (công cụ thu tiền) hay theo hạn + số ngày ân hạn (từ điển COL_OVERDUE) – thống nhất một định nghĩa (ADR-100) | Chưa quyết | Kế toán trưởng, Thu tiền |
+| BQ-222 | Câu hỏi khớp đều hai tác tử (vd. "doanh số ký hợp đồng": Kinh doanh và Hợp đồng) đi về Trợ lý chung hay ưu tiên một tác tử (ADR-100) | Tạm: Trợ lý chung (có đủ công cụ, vẫn kiểm số) | Chủ sở hữu sản phẩm |
 
 
 ## Quyết định đã nhận (18/12/2026)
