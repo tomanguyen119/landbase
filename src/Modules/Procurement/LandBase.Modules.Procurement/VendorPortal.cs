@@ -222,9 +222,9 @@ public sealed class VendorPortal(IDbSession db, ICurrentUser me, IDocumentIntake
 
 /// <summary>Supplier invoice and response as procurement staff see them on the order (ADR-075).</summary>
 public sealed record OrderVendorResponseDto(string Response, DateOnly? PromisedDate, string? Note, long RespondedBy, DateTime RespondedAt);
-public sealed record SupplierInvoiceDto(long Id, long OrderId, string InvoiceNo, DateOnly InvoiceDate, decimal AmountBeforeTax, decimal VatAmount,
-    decimal TotalAmount, long DocumentId, string? VendorNote, string Status, long SubmittedBy, DateTime SubmittedAt, long? ReviewedBy, DateTime? ReviewedAt,
-    string? ReviewReason, string RowVersion);
+public sealed record SupplierInvoiceDto(long Id, long? OrderId, string InvoiceNo, DateOnly InvoiceDate, decimal AmountBeforeTax, decimal VatAmount,
+    decimal TotalAmount, long? DocumentId, string? VendorNote, string Status, long SubmittedBy, DateTime SubmittedAt, long? ReviewedBy, DateTime? ReviewedAt,
+    string? ReviewReason, string RowVersion, string Source = "PORTAL", DateOnly? DueDate = null);
 /// <param name="CanReview">The caller holds pur.invoice.review for the order's project.</param>
 public sealed record OrderVendorActivity(OrderVendorResponseDto? Response, IReadOnlyList<SupplierInvoiceDto> Invoices, bool CanReview);
 
@@ -262,31 +262,46 @@ public sealed class SupplierInvoiceService(IDbSession db, ICurrentUser me, IPerm
         var reason = to == "REJECTED" ? Input.Reason(r.Reason) : Input.Optional(r.Reason, "reason", 1000);
         var inv = await LoadAsync(id, ct);
         if (inv.Status != "SUBMITTED") throw new BusinessRuleException("PUR_INVOICE_REVIEWED", "Hóa đơn đã được xem xét.");
+        // ADR-097: an invoice recorded by staff is reviewed by someone else (four eyes on what becomes a payable).
+        if (inv.Dto.Source == "INTERNAL" && inv.Dto.SubmittedBy == me.UserId)
+            throw new BusinessRuleException("SOD_VIOLATION", "Người ghi nhận hóa đơn không tự xem xét (cần người thứ hai).");
+        // ADR-097 / ADR-059: an accepted order invoice falls due the order's payment days after delivery (latest receipt; invoice date when none).
+        var due = inv.Dto.DueDate;
+        if (to == "ACCEPTED" && inv.OrderId is { } orderId)
+        {
+            var o = await FirstAsync<(short? Days, DateOnly? Delivered)>("""
+                SELECT o.PaymentTermDays AS Days, (SELECT MAX(g.ReceivedDate) FROM pur.GoodsReceipt g WHERE g.OrderId = o.Id AND g.IsDeleted = 0) AS Delivered
+                FROM pur.PurchaseOrder o WHERE o.Id = @orderId;
+                """, new { orderId });
+            due = (o.Delivered ?? inv.Dto.InvoiceDate).AddDays(o.Days ?? 0);
+        }
         await Db.InTransactionAsync(async () =>
         {
             if (await ExecAsync("""
-                    UPDATE pur.SupplierInvoice SET Status = @to, ReviewedBy = @UserId, ReviewedAt = @now, ReviewReason = @reason, UpdatedAt = SYSUTCDATETIME(),
-                        UpdatedBy = @UserId
+                    UPDATE pur.SupplierInvoice SET Status = @to, ReviewedBy = @UserId, ReviewedAt = @now, ReviewReason = @reason, DueDate = @due,
+                        UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'SUBMITTED' AND CAST(RowVersion AS bigint) = @rv;
-                    """, new { to, me.UserId, now = clock.UtcNow, reason, id, rv }) == 0)
+                    """, new { to, me.UserId, now = clock.UtcNow, reason, id, rv, due }) == 0)
                 throw new ConcurrencyConflictException();
             await audit.WriteAsync(to == "ACCEPTED" ? "ACCEPT" : "REJECT", VendorPortal.InvoiceEntity, id, before: new { inv.Status },
-                after: new { Status = to, reason, inv.InvoiceNo, inv.OrderId }, legalEntityId: inv.LegalEntityId, ct: ct);
+                after: new { Status = to, reason, inv.InvoiceNo, inv.OrderId, DueDate = due }, legalEntityId: inv.LegalEntityId, ct: ct);
         }, ct: ct);
         return (await LoadAsync(id, ct)).Dto;
     }
 
     private const string InvoiceSelect = """
         SELECT i.Id, i.OrderId, i.InvoiceNo, i.InvoiceDate, i.AmountBeforeTax, i.VatAmount, i.TotalAmount, i.DocumentId, i.VendorNote, i.Status, i.SubmittedBy,
-               i.SubmittedAt, i.ReviewedBy, i.ReviewedAt, i.ReviewReason, CONVERT(varchar(20), CAST(i.RowVersion AS bigint)) AS RowVersion
+               i.SubmittedAt, i.ReviewedBy, i.ReviewedAt, i.ReviewReason, CONVERT(varchar(20), CAST(i.RowVersion AS bigint)) AS RowVersion, i.Source, i.DueDate
         FROM pur.SupplierInvoice i
         """;
 
-    private async Task<(SupplierInvoiceDto Dto, long LegalEntityId, string Status, string InvoiceNo, long OrderId)> LoadAsync(long id, CancellationToken ct)
+    private async Task<(SupplierInvoiceDto Dto, long LegalEntityId, string Status, string InvoiceNo, long? OrderId)> LoadAsync(long id, CancellationToken ct)
     {
         var inv = await FirstAsync<SupplierInvoiceDto>(InvoiceSelect + " WHERE i.Id = @id AND i.IsDeleted = 0;", new { id });
-        var o = inv is null ? default : await FirstAsync<(long ProjectId, long LegalEntityId)>(
-            "SELECT ProjectId, LegalEntityId FROM pur.PurchaseOrder WHERE Id = @OrderId;", new { inv.OrderId });
+        // An order invoice belongs to the order's project; a contract invoice (ADR-097) to its own.
+        var o = inv is null ? default : await FirstAsync<(long ProjectId, long LegalEntityId)>("""
+            SELECT COALESCE(o.ProjectId, i.ProjectId), i.LegalEntityId FROM pur.SupplierInvoice i LEFT JOIN pur.PurchaseOrder o ON o.Id = i.OrderId WHERE i.Id = @id;
+            """, new { id });
         if (inv is null || !(await access.ForPermissionAsync(ProcurementPermissions.InvoiceReview, ct)).Allows(o.ProjectId))
             throw new NotFoundException("Hóa đơn nhà cung cấp", id);
         return (inv, o.LegalEntityId, inv.Status, inv.InvoiceNo, inv.OrderId);

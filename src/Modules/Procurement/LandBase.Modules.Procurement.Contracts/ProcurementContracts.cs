@@ -22,6 +22,8 @@ public static class ProcurementPermissions
     public const string ReceiptManage = "pur.receipt.manage";
     /// <summary>Review invoices suppliers submit on the vendor portal: documents in order (accept) or reject with a reason (ADR-075). No posting, no payment.</summary>
     public const string InvoiceReview = "pur.invoice.review";
+    /// <summary>ADR-097: record a supplier / contractor invoice received outside the portal (against an order or a contractor contract); another person reviews it.</summary>
+    public const string InvoiceRecord = "pur.invoice.record";
 }
 
 /// <summary>Committed purchase value of a project: issued orders (not draft / cancelled), before VAT, and what has been received so far.</summary>
@@ -45,4 +47,26 @@ public sealed record SupplierInfo(long Id, long LegalEntityId, string SupplierNa
 public interface ISupplierDirectory
 {
     Task<SupplierInfo?> GetAsync(long supplierId, CancellationToken ct = default);
+}
+
+/// <summary>
+/// An ACCEPTED supplier / contractor invoice as a payable (ADR-097). <see cref="MatchStatus"/>: MATCHED / WITHIN_TOLERANCE / MISMATCH (3-way: order,
+/// receipts, invoices of the order cumulated up to this one, before VAT; tolerance of tenant setting FIN_PAYABLES) or NO_PO (contractor contract).
+/// <see cref="CostCode"/> is the order lines' single cost code (null when several or none) or the one recorded on a contract invoice.
+/// </summary>
+public sealed record PayableInvoice(long Id, long LegalEntityId, long SupplierId, string SupplierName, string InvoiceNo, DateOnly InvoiceDate, DateOnly? DueDate,
+    decimal AmountBeforeTax, decimal VatAmount, decimal TotalAmount, long? OrderId, string? OrderNo, string? ContractRef, long? ProjectId, string? CostCode,
+    string Source, string MatchStatus, decimal MatchExcess);
+
+/// <summary>Who a supplier payment goes to: the bank account in force, changed only by an approved bank change (ADR-096).</summary>
+public sealed record SupplierPayee(long Id, long LegalEntityId, string SupplierCode, string SupplierName, string Status, string? BankName, string? BankAccountNo,
+    string? BankAccountName, bool BankChangePending);
+
+/// <summary>Read side of the payables for M17 (ADR-097). No permission check: the caller checks its own.</summary>
+public interface IPayables
+{
+    /// <summary>ACCEPTED invoices of the legal entity (optionally of one supplier, or these ids), oldest first.</summary>
+    Task<IReadOnlyList<PayableInvoice>> AcceptedAsync(long legalEntityId, long? supplierId = null, IReadOnlyCollection<long>? ids = null,
+        CancellationToken ct = default);
+    Task<SupplierPayee?> SupplierAsync(long supplierId, CancellationToken ct = default);
 }

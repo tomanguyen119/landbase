@@ -469,6 +469,32 @@ CREATE SECURITY POLICY sec.[rls_gl]
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [gl].[JournalLine] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_fin' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_fin];
+GO
+CREATE SECURITY POLICY sec.[rls_fin]
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[CashAccount],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[CashAccount] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[CashAccount] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[Refund],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[Refund] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[Refund] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[PaymentRequest],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[PaymentRequest] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[PaymentRequest] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [fin].[PaymentAllocation],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [fin].[PaymentAllocation] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [fin].[PaymentAllocation] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[Payment],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[Payment] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[Payment] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[BankStatement],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[BankStatement] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [fin].[BankStatement] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [fin].[BankStatementLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [fin].[BankStatementLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [fin].[BankStatementLine] AFTER UPDATE
+WITH (STATE = ON, SCHEMABINDING = ON);
+GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_pur' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_pur];
 GO
 CREATE SECURITY POLICY sec.[rls_pur]

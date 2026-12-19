@@ -51,6 +51,7 @@ Trong ứng dụng, bấm **Hướng dẫn** ở đầu trang để mở hướn
 - [Danh mục và trường tuỳ chỉnh](24-danh-muc-truong-tuy-chinh.md)
 - [Quản trị hệ thống](25-quan-tri-he-thong.md)
 - [Trợ lý AI](26-tro-ly-ai.md)
+- [Công nợ phải trả, thanh toán, quỹ & ngân hàng, hoàn tiền](29-cong-no-phai-tra-quy-ngan-hang.md)
 
 ## Cổng bên ngoài
 

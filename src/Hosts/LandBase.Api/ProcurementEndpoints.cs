@@ -81,5 +81,16 @@ internal static class ProcurementEndpoints
             Envelope.Ok(http, await svc.AcceptAsync(id, body, http.RequestAborted)));
         pur.MapPost("/supplier-invoices/{id:long}/reject", async (long id, PurchaseActionRequest body, HttpContext http, SupplierInvoiceService svc) =>
             Envelope.Ok(http, await svc.RejectAsync(id, body, http.RequestAborted)));
+
+        // Payables (ADR-097): supplier / contractor invoices recorded by staff (against an order or a contract), 3-way match shown on each invoice.
+        pur.MapGet("/supplier-invoices", async (string? status, long? supplierId, string? q, HttpContext http, PayablesService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(status, supplierId, q, http.RequestAborted)));
+        pur.MapGet("/supplier-invoices/{id:long}", async (long id, HttpContext http, PayablesService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        pur.MapPost("/supplier-invoices", async (InternalInvoiceInput body, HttpContext http, PayablesService svc) =>
+        {
+            var r = await svc.RecordAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/pur/supplier-invoices/{r.Id}", r);
+        }).RequireIdempotencyKey();
     }
 }

@@ -10,8 +10,9 @@ using Microsoft.Data.SqlClient;
 
 namespace LandBase.Modules.Collection;
 
+/// <param name="CashAccountId">ADR-097: the cash book / bank account of the legal entity the money went into (optional).</param>
 public sealed record ReceiptRequest(long? TransactionId, long? PayerCustomerId, string? ReceiptChannel, DateOnly? ReceivedDate, decimal? Amount,
-    string? BankReference, string? Description);
+    string? BankReference, string? Description, long? CashAccountId = null);
 public sealed record ReceiptActionRequest(string? Reason);
 public sealed record ReceiptListQuery(long? TransactionId, string? Status, bool UnallocatedOnly = false, int Page = 1, int PageSize = 20);
 public sealed record AllocationLineRequest(long? InstallmentId, decimal? Amount);
@@ -41,7 +42,8 @@ public sealed record ReceiptDto(long Id, string ReceiptNo, long LegalEntityId, l
 /// person, and an allocation line is reversed by a negative line. Nothing is posted to the ledger here (E5, BQ-101).
 /// </summary>
 public sealed class ReceiptService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, ISalesTransactionDirectory deals,
-    ICustomerDirectory customers, IDepositCollection deposits, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    ICustomerDirectory customers, IDepositCollection deposits, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock,
+    LandBase.Modules.Accounting.Contracts.ICashAccountDirectory? cashAccounts = null) : RepositoryBase(db)
 {
     public const string Entity = "pay.ReceiptVoucher";
     /// <summary>Channels a person records by hand in this slice; virtual accounts, loan disbursement and offsets come with bank integration (E3).</summary>
@@ -66,6 +68,8 @@ public sealed class ReceiptService(IDbSession db, ICurrentUser me, IPermissionCh
         var payer = r.PayerCustomerId ?? t.PrimaryCustomerId;
         if (await customers.GetAsync(payer, t.LegalEntityId, ct) is null)
             throw ValidationException.For("payerCustomerId", "Không tìm thấy khách hàng nộp tiền trong pháp nhân của giao dịch.");
+        if (r.CashAccountId is { } account && (cashAccounts is null || !await cashAccounts.IsActiveAsync(account, t.LegalEntityId, ct)))
+            throw ValidationException.For("cashAccountId", "Quỹ / tài khoản ngân hàng không thuộc pháp nhân của giao dịch hoặc đã ngưng.");
         if (await ScalarAsync<int>("""
                 SELECT COUNT(*) FROM col.PaymentSchedule WHERE TransactionId = @txId AND IsCurrent = 1 AND Status = 'ACTIVE' AND IsDeleted = 0;
                 """, new { txId }) == 0)
@@ -78,11 +82,12 @@ public sealed class ReceiptService(IDbSession db, ICurrentUser me, IPermissionCh
                 var no = $"PT{await ScalarAsync<long>("SELECT NEXT VALUE FOR pay.ReceiptNo;"):00000000}";
                 var newId = await ScalarAsync<long>("""
                     INSERT INTO pay.ReceiptVoucher (TenantId, LegalEntityId, ReceiptNo, TransactionId, ProjectId, PayerCustomerId, ReceiptChannel, ReceivedDate,
-                        Amount, AllocatedAmount, CurrencyCode, BankReference, Description, Status, CreatedBy)
+                        Amount, AllocatedAmount, CurrencyCode, BankReference, Description, Status, CreatedBy, CashAccountId)
                     OUTPUT INSERTED.Id
                     VALUES (@TenantId, @LegalEntityId, @no, @txId, @ProjectId, @payer, @channel, @received, @amount, 0, 'VND', @bankRef, @description,
-                        'PENDING_CONFIRMATION', @UserId);
-                    """, new { me.TenantId, t.LegalEntityId, no, txId, t.ProjectId, payer, channel, received, amount, bankRef, description, me.UserId });
+                        'PENDING_CONFIRMATION', @UserId, @CashAccountId);
+                    """, new { me.TenantId, t.LegalEntityId, no, txId, t.ProjectId, payer, channel, received, amount, bankRef, description, me.UserId,
+                        r.CashAccountId });
                 await audit.WriteAsync("CREATE", Entity, newId, after: new { no, txId, channel, received, amount, bankRef }, legalEntityId: t.LegalEntityId,
                     ct: ct);
                 return newId;

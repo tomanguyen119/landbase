@@ -1,4 +1,4 @@
-import { Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -89,6 +89,11 @@ export const navigation: NavGroup[] = [
       { to: '/app/gl/trial-balance', label: 'nav.trialBalance', icon: Scale, perms: ['gl.journal.view'], keywords: 'can doi thu phat sinh so du' },
       { to: '/app/gl/auto-posting', label: 'nav.autoPosting', icon: Workflow, perms: ['gl.journal.view'], keywords: 'hach toan tu dong dinh khoan quy tac' },
       { to: '/app/gl/accounts', label: 'nav.accounts', icon: Calculator, perms: ['gl.account.view'], keywords: 'he thong tai khoan ky ke toan khoa so' },
+      { to: '/app/fin/payables', label: 'nav.finPayables', icon: ReceiptText, perms: ['fin.payable.view', 'pur.invoice.record', 'pur.invoice.review'], keywords: 'cong no phai tra hoa don nha cung cap nha thau doi chieu 3 chieu tuoi no' },
+      { to: '/app/fin/payment-requests', label: 'nav.finPaymentRequests', icon: HandCoins, perms: ['fin.payment.view'], keywords: 'de nghi thanh toan phieu chi uy nhiem chi unc chi tien' },
+      { to: '/app/fin/cash', label: 'nav.finCash', icon: Banknote, perms: ['fin.cash.view'], keywords: 'quy tien mat tai khoan ngan hang so quy sao ke doi chieu' },
+      { to: '/app/fin/refunds', label: 'nav.finRefunds', icon: Undo2, perms: ['fin.payment.view'], keywords: 'hoan tien khach hang tra lai tien huy giao dich' },
+      { to: '/app/fin/plan-actual', label: 'nav.finPlanActual', icon: ChartNoAxesCombined, perms: ['rpt.dashboard.view'], keywords: 'dong tien thuc te ke hoach so sanh thu chi' },
       { to: '/app/cash-flow', label: 'nav.cashFlow', icon: Wallet, perms: ['rpt.dashboard.view'], keywords: 'dong tien du kien thu chi' },
       { to: '/app/bud/budgets', label: 'nav.budgets', icon: PiggyBank, perms: ['bud.budget.view'], keywords: 'ngan sach du an chi phi cam ket' },
       { to: '/app/ast/assets', label: 'nav.assets', icon: Package, perms: ['ast.asset.view'], keywords: 'tai san thiet bi dieu chuyen thanh ly' },

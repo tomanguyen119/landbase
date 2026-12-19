@@ -27,6 +27,8 @@ public static class ProcurementModule
         new(ProcurementPermissions.ReceiptManage, Code, "Ghi nhận nhận hàng / nghiệm thu dịch vụ theo đơn", PermissionRisk.Sensitive),
         new(ProcurementPermissions.InvoiceReview, Code, "Xem xét hóa đơn nhà cung cấp gửi qua cổng (chứng từ đủ / từ chối); không ghi sổ, không thanh toán",
             PermissionRisk.Sensitive),
+        new(ProcurementPermissions.InvoiceRecord, Code, "Ghi nhận hóa đơn nhà cung cấp / nhà thầu nhận ngoài cổng (theo đơn mua hoặc hợp đồng); người khác xem xét",
+            PermissionRisk.Sensitive),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -48,6 +50,11 @@ public static class ProcurementModule
         services.AddScoped<ISupplierDirectory, SupplierDirectory>();
         services.AddScoped<VendorPortal>();
         services.AddScoped<SupplierInvoiceService>();
+        // ADR-097: payables (invoice recorded / accepted, 3-way match) for the payments of M17
+        services.AddScoped<InvoiceMatcher>();
+        services.AddScoped<PayablesService>();
+        services.AddScoped<IPayables, Payables>();
+        services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, SupplierInvoicePostingSource>();
         services.AddScoped<IWorkflowDocumentHandler, RequestWorkflowHandler>();
         return services;
     }

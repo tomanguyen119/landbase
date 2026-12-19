@@ -36,6 +36,7 @@ export const GUIDES: Guide[] = [
   { slug: '26-tro-ly-ai', title: 'Trợ lý AI và quản trị AI' },
   { slug: '27-cong-khach-hang', title: 'Cổng khách hàng' },
   { slug: '28-cong-dai-ly', title: 'Cổng đại lý' },
+  { slug: '29-cong-no-phai-tra-quy-ngan-hang', title: 'Công nợ phải trả, thanh toán, quỹ & ngân hàng, hoàn tiền' },
 ];
 
 /**
@@ -86,6 +87,7 @@ export const ROUTE_GUIDES: ReadonlyArray<readonly [string, string]> = [
   ['/app/pur', '17-mua-sam-nha-cung-cap'],
   ['/app/ast', '18-tai-san'],
   ['/app/gl', '19-ke-toan'],
+  ['/app/fin', '29-cong-no-phai-tra-quy-ngan-hang'],
   ['/app/bud', '20-ngan-sach-dong-tien'],
   ['/app/cash-flow', '20-ngan-sach-dong-tien'],
   ['/app/admin/formulas', '22-cong-thuc'],
