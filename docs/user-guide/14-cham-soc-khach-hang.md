@@ -25,7 +25,7 @@ Trạng thái: Mới → Đã phân công → Đang xử lý ↔ Chờ khách �
 ### Ghi nhận yêu cầu
 1. Mở **Yêu cầu & khiếu nại (CSKH)**, bấm **Ghi nhận yêu cầu**.
 2. Tìm và chọn khách (tối thiểu 2 ký tự), chọn **Loại** (Hỏi thông tin, Thanh toán, Hợp đồng, Hồ sơ giấy tờ, Bàn giao, Bảo hành, Khiếu nại, Bảo trì, Khác), **Phân loại chi tiết** (nếu doanh nghiệp đã khai báo danh mục),
-   **Ưu tiên**, **Kênh** (Hotline, Email, Zalo, Tại quầy…), **Mã ID sản phẩm** nếu liên quan căn, **Tiêu đề**, **Nội dung**; lưu.
+   **Ưu tiên**, **Kênh** (Hotline, Email, Zalo, Tại quầy…), **Căn / sản phẩm (nếu liên quan)** – gõ mã căn để tìm, **Tiêu đề**, **Nội dung**; lưu.
 3. Hệ thống tính **Hạn phản hồi** và **Hạn xử lý** theo SLA.
 
 ### Xử lý ticket

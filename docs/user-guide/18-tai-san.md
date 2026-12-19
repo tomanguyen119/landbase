@@ -29,7 +29,7 @@ sau đó lập bút toán nháp qua [Hạch toán tự động](19-ke-toan.md).
 2. Nguyên giá và ngày ghi tăng không sửa được sau khi đăng ký.
 
 ### Điều chuyển / giao người giữ
-1. Mở tài sản, phần **Điều chuyển / giao người giữ**: chọn vị trí, dự án (hoặc **Không gắn dự án**), **Mã người giữ**, **Ghi chú**; bấm **Điều chuyển**.
+1. Mở tài sản, phần **Điều chuyển / giao người giữ**: chọn vị trí, dự án (hoặc **Không gắn dự án**), **Người giữ tài sản** (gõ tên để tìm), **Ghi chú**; bấm **Điều chuyển**.
 2. Ô để trống nghĩa là bỏ vị trí / dự án / người giữ hiện tại. Mọi thay đổi ghi vào **Nhật ký tài sản**.
 
 ### Đề nghị và duyệt thanh lý

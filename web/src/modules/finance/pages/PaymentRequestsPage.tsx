@@ -5,7 +5,8 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { METHODS, parseMoney, REQUEST_STATUSES, requestActions, toAllocations, useCashAccounts, useCreateRequest, useOpenInvoices, usePay, usePaymentRequest,
-  usePaymentRequests, useRequestAction, useReversePayment, useSupplierOptions } from '../api';
+  usePaymentRequests, useRequestAction, useReversePayment } from '../api';
+import { CostCodePicker, ProjectPicker, SupplierPicker, type SupplierRow } from '../../../platform/pickers';
 import { businessToday, FinBadge, inputCls } from './shared';
 
 /**
@@ -55,27 +56,26 @@ export function PaymentRequestsPage() {
 
 function NewRequestCard({ onCreated }: { onCreated: (id: number) => void }) {
   const { t } = useTranslation();
-  const suppliers = useSupplierOptions();
-  const [supplierId, setSupplierId] = useState<number | undefined>();
+  const [supplier, setSupplier] = useState<SupplierRow | null>(null);
+  const supplierId = supplier?.id;
   const open = useOpenInvoices(supplierId);
   const create = useCreateRequest();
-  const [f, setF] = useState({ purpose: '', method: 'BANK_TRANSFER', amount: '', projectId: '', costCode: '' });
+  const [f, setF] = useState<{ purpose: string; method: string; amount: string; projectId: number | null; costCode: string | null }>(
+    { purpose: '', method: 'BANK_TRANSFER', amount: '', projectId: null, costCode: null });
   const [alloc, setAlloc] = useState<Record<number, string>>({});
   const rows = toAllocations(Object.entries(alloc).map(([id, amount]) => ({ invoiceId: Number(id), amount })), open.data ?? []);
   const total = rows.length > 0 ? rows.reduce((s, r) => s + r.amount, 0) : parseMoney(f.amount);
-  const supplier = suppliers.data?.find((s) => s.id === supplierId);
   return (
     <Card title={t('fin.newRequest')}>
       <form className="space-y-2 text-sm" onSubmit={(e) => {
         e.preventDefault();
-        create.mutate({ payeeType: 'SUPPLIER', supplierId, purpose: f.purpose, method: f.method, projectId: Number(f.projectId) || undefined,
-          costCode: f.costCode || undefined, ...(rows.length > 0 ? { allocations: rows } : { amount: parseMoney(f.amount) }) },
+        create.mutate({ payeeType: 'SUPPLIER', supplierId, purpose: f.purpose, method: f.method, projectId: f.projectId ?? undefined,
+          costCode: f.costCode ?? undefined, ...(rows.length > 0 ? { allocations: rows } : { amount: parseMoney(f.amount) }) },
         { onSuccess: (r) => { setAlloc({}); setF({ ...f, purpose: '', amount: '' }); onCreated(r.id); } });
       }}>
         {create.isError && <ErrorState error={create.error} />}
-        <label className="block">{t('fin.supplier')}<select className={`${inputCls} w-full`} value={supplierId ?? ''}
-          onChange={(e) => { setSupplierId(e.target.value ? Number(e.target.value) : undefined); setAlloc({}); }}>
-          <option value="">—</option>{(suppliers.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.supplierCode} – {s.supplierName}</option>)}</select></label>
+        <SupplierPicker label={t('fin.supplier')} value={supplierId ?? null} selected={supplier && { value: supplier.id, code: supplier.supplierCode,
+          label: supplier.supplierName }} onChange={(_, o) => { setSupplier(o?.data ?? null); setAlloc({}); }} />
         {supplier && f.method === 'BANK_TRANSFER' && (
           <p className="text-xs">{supplier.bankAccountNoMasked ? t('fin.approvedAccount', { bank: supplier.bankName ?? '', no: supplier.bankAccountNoMasked })
             : <span className="text-warning">{t('fin.noApprovedAccount')}</span>}</p>)}
@@ -95,9 +95,8 @@ function NewRequestCard({ onCreated }: { onCreated: (id: number) => void }) {
             </table>))}
         {rows.length === 0 && <label className="block">{t('fin.amountNoInvoice')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.amount}
           onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>}
-        <label className="block">{t('fin.projectId')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.projectId}
-          onChange={(e) => setF({ ...f, projectId: e.target.value })} /></label>
-        <label className="block">{t('fin.costCode')}<input className={`${inputCls} w-full`} value={f.costCode} onChange={(e) => setF({ ...f, costCode: e.target.value })} /></label>
+        <ProjectPicker label={t('pickers.label.project')} value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} />
+        <CostCodePicker label={t('fin.costCode')} projectId={f.projectId} value={f.costCode} onChange={(v) => setF({ ...f, costCode: v })} />
         <label className="block">{t('fin.purpose')}<input className={`${inputCls} w-full`} value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} /></label>
         <p>{t('fin.amount')}: <strong>{formatVnd(total)}</strong></p>
         <Button type="submit" variant="primary" disabled={!supplierId || !f.purpose.trim() || total <= 0 || create.isPending}>{t('fin.createRequest')}</Button>

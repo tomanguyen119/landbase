@@ -47,7 +47,7 @@
 
 ### Chuyển lead thành khách hàng
 1. Trong chi tiết lead, bấm **Chuyển thành khách hàng**.
-2. Chọn **Tạo khách hàng mới** (SĐT / email lấy từ lead) hoặc **Khách hàng có sẵn** (nhập **Mã số (ID) khách hàng**); nhập **Giá trị dự kiến (VND)**.
+2. Chọn **Tạo khách hàng mới** (SĐT / email lấy từ lead) hoặc **Khách hàng có sẵn** (gõ tên vào ô **Khách hàng** rồi chọn trong danh sách); nhập **Giá trị dự kiến (VND)**.
 3. Hệ thống tạo khách hàng và **Cơ hội bán hàng**.
 
 ### Thêm khách hàng

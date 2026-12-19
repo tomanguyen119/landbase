@@ -127,6 +127,10 @@ public sealed partial class SalesTests
         Assert.Equal([id], (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?cf.NGAN_HANG_BL=vietcom"), Ok)).Data.GetProperty("items")
             .EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToArray());
         Assert.Equal(2, (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts"), Ok)).Data.GetProperty("items").GetArrayLength());
+        // ADR-105: the contract pickers search by contract number.
+        Assert.Equal([id], (await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/contracts?q={c.Data.GetProperty("contractNo").GetString()}"), Ok)).Data
+            .GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToArray());
+        Assert.Equal(0, (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?q=KHONG-CO"), Ok)).Data.GetProperty("items").GetArrayLength());
         // ADR-096: "empty" filter = contracts without a value; an internal-tracking field (lockAfterSign = false) stays editable after signing
         var emptyBl = (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?cf.NGAN_HANG_BL.empty=true"), Ok)).Data.GetProperty("items")
             .EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToArray();

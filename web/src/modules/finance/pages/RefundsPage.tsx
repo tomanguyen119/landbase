@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { ContractPicker, CustomerPicker, SalesTransactionPicker } from '../../../platform/pickers';
+import type { ComboOption } from '../../../design-system/Combobox';
 import { METHODS, parseMoney, REFUND_REASONS, REQUEST_STATUSES, useCreateRefund, useCreateRequest, useRefundAction, useRefunds, type Refund } from '../api';
 import { FinBadge, inputCls } from './shared';
 
@@ -72,22 +74,30 @@ function RefundRow({ r }: { r: Refund }) {
 function NewRefundCard() {
   const { t } = useTranslation();
   const create = useCreateRefund();
-  const empty = { customerId: '', transactionId: '', contractId: '', reasonType: 'CANCELLATION', reason: '', amount: '', method: 'BANK_TRANSFER', payeeName: '',
-    bankName: '', bankAccountNo: '', bankAccountName: '' };
+  const empty = { reasonType: 'CANCELLATION', reason: '', amount: '', method: 'BANK_TRANSFER', payeeName: '', bankName: '', bankAccountNo: '', bankAccountName: '' };
   const [f, setF] = useState(empty);
+  // ADR-105: customer, deal and contract are searched by name / number; picking a deal fills its customer, the contract list follows the deal.
+  const [customer, setCustomer] = useState<ComboOption | null>(null);
+  const [transactionId, setTransactionId] = useState<number | null>(null);
+  const [contractId, setContractId] = useState<number | null>(null);
   const set = (k: keyof typeof empty) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const id = (s: string) => (s.trim() ? Number(s) : undefined);
   return (
     <Card title={t('fin.newRefund')}>
       <form className="space-y-2 text-sm" onSubmit={(e) => {
         e.preventDefault();
-        create.mutate({ ...f, customerId: id(f.customerId), transactionId: id(f.transactionId), contractId: id(f.contractId), amount: parseMoney(f.amount) },
-          { onSuccess: () => setF(empty) });
+        create.mutate({ ...f, customerId: customer?.value, transactionId: transactionId ?? undefined, contractId: contractId ?? undefined,
+          amount: parseMoney(f.amount) },
+          { onSuccess: () => { setF(empty); setCustomer(null); setTransactionId(null); setContractId(null); } });
       }}>
         {create.isError && <ErrorState error={create.error} />}
-        <label className="block">{t('fin.customerId')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.customerId} onChange={set('customerId')} /></label>
-        <label className="block">{t('fin.transactionId')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.transactionId} onChange={set('transactionId')} /></label>
-        <label className="block">{t('fin.contractId')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.contractId} onChange={set('contractId')} /></label>
+        <CustomerPicker label={t('pickers.label.customer')} value={customer?.value ?? null} selected={customer}
+          onChange={(v, o) => { setCustomer(o ?? (v === null ? null : { value: v, label: '' })); if (v === null || v !== customer?.value) { setTransactionId(null); setContractId(null); } }} />
+        <SalesTransactionPicker label={t('pickers.label.transaction')} customerId={customer?.value} value={transactionId}
+          onChange={(v, o) => {
+            setTransactionId(v); setContractId(null);
+            if (o?.data && !customer) setCustomer({ value: o.data.primaryCustomerId, label: o.data.customerName ?? `#${o.data.primaryCustomerId}` });
+          }} />
+        <ContractPicker label={t('pickers.label.contract')} transactionId={transactionId} value={contractId} onChange={(v) => setContractId(v)} />
         <label className="block">{t('fin.reasonTypeLabel')}<select className={`${inputCls} w-full`} value={f.reasonType} onChange={set('reasonType')}>
           {REFUND_REASONS.map((r) => <option key={r} value={r}>{t(`fin.reasonType.${r}`)}</option>)}</select></label>
         <label className="block">{t('fin.reason')}<textarea className={`${inputCls} w-full`} rows={2} value={f.reason} onChange={set('reason')} /></label>
@@ -100,7 +110,7 @@ function NewRefundCard() {
           <label className="block">{t('fin.bankAccountNo')}<input className={`${inputCls} w-full`} value={f.bankAccountNo} onChange={set('bankAccountNo')} /></label>
           <label className="block">{t('fin.bankAccountName')}<input className={`${inputCls} w-full`} value={f.bankAccountName} onChange={set('bankAccountName')} /></label>
         </>}
-        <Button type="submit" variant="primary" disabled={!f.customerId || f.reason.trim().length < 5 || parseMoney(f.amount) <= 0 || !f.payeeName || create.isPending}>
+        <Button type="submit" variant="primary" disabled={!customer || f.reason.trim().length < 5 || parseMoney(f.amount) <= 0 || !f.payeeName || create.isPending}>
           {t('fin.save')}</Button>
         <p className="text-xs text-ink-muted">{t('fin.refundNote')}</p>
       </form>

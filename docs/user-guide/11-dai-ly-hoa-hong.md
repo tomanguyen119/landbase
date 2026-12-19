@@ -45,7 +45,7 @@ Hệ thống **không chuyển tiền** và **không tự ghi sổ**: kế toán
 2. Trong chi tiết HĐ, ghi **Điều khoản hoa hồng (theo HĐ đã ký)**: **Cơ sở tính**, **Tỷ lệ (%)** hoặc **Số tiền cố định mỗi căn**, **Điều kiện chi trả**, **Điều khoản HĐ**.
    Không sửa được sau khi trình duyệt.
 3. Trình duyệt; người duyệt xử lý trong **Hộp duyệt** (AGENCY_CONTRACT).
-4. **Phân giỏ hàng**: chọn **Loại** (căn / phân khu), **Căn (ID)** hoặc **Phân khu**, tích **Độc quyền**, bấm **Phân giỏ**. Thu hồi: **Thu hồi** kèm lý do.
+4. **Phân giỏ hàng**: chọn **Loại** (căn / phân khu), tìm và chọn **Căn** (theo mã căn, trong dự án của hợp đồng) hoặc **Phân khu**, tích **Độc quyền**, bấm **Phân giỏ**. Thu hồi: **Thu hồi** kèm lý do.
 
 ### Lập và duyệt chính sách hoa hồng
 1. Mở **Hoa hồng đại lý**, bấm **Tạo chính sách**: **Mã**, **Tên chính sách**, **Hiệu lực từ / đến**, **Độ ưu tiên**, **Khi giao dịch bị hủy**.

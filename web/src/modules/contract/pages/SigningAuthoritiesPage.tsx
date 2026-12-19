@@ -5,6 +5,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { UserPicker } from '../../../platform/pickers';
 import { SIGNING_SCOPES, type SigningAuthority, useCreateSigningAuthority, useSigningAuthorities, useSigningAuthorityAction } from '../api';
 import { CtrStatus, FileInput, businessToday, inputCls, useWorkingLegalEntity } from './shared';
 
@@ -104,7 +105,7 @@ function AuthorityDialog({ onClose }: { onClose: () => void }) {
         }
       }}>
         {!le && <p className="text-sm text-warning">{t('ctr.chooseLegalEntity')}</p>}
-        <Field label={t('ctr.authority.userId')} inputMode="numeric" value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value.replace(/[^\d]/g, '') })} required />
+        <UserPicker label={t('pickers.label.authorizedUser')} value={f.userId ? Number(f.userId) : null} onChange={(v) => setF({ ...f, userId: v === null ? '' : String(v) })} required />
         <select aria-label={t('ctr.authority.scope')} className={inputCls} value={f.scope} onChange={set('scope')}>
           {SIGNING_SCOPES.map((s) => <option key={s} value={s}>{t(`ctr.scope.${s}`)}</option>)}
         </select>

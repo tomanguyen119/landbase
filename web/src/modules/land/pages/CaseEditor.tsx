@@ -4,6 +4,7 @@ import { Button, Dialog, ErrorState } from '../../../design-system';
 import { billions, useParcels, useUpdateCase, type InvestmentCase } from '../api';
 import { caseToForm, type CaseForm } from '../edit';
 import { inputCls } from './ParcelEditor';
+import { DocumentPicker } from '../../../platform/pickers';
 
 /** ADR-104: edit a draft investment case (figures from the feasibility study, parcels of the case). Submitted cases are locked by the server. */
 export function EditCaseDialog({ value, onClose }: { value: InvestmentCase; onClose: () => void }) {
@@ -29,7 +30,10 @@ export function EditCaseDialog({ value, onClose }: { value: InvestmentCase; onCl
       }}>
         <div className="grid gap-3 sm:grid-cols-4">
           {field('title', true)}{field('total', true)}{field('revenue', true)}{field('profit', true)}
-          {field('irr')}{field('payback')}{field('feasibilityDocumentId')}{field('assumptions')}
+          {field('irr')}{field('payback')}
+          <DocumentPicker label={t('pickers.label.feasibilityDocument')} value={f.feasibilityDocumentId ? Number(f.feasibilityDocumentId) : null}
+            onChange={(v) => setF({ ...f, feasibilityDocumentId: v === null ? '' : String(v) })} />
+          {field('assumptions')}
         </div>
         <fieldset className="flex flex-wrap gap-3 text-sm">
           <legend className="text-ink-muted">{t('ivm.parcels')}</legend>

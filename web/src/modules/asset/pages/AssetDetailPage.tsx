@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { UserPicker } from '../../../platform/pickers';
 import { assetActions, parseVnd, useAsset, useAssetDepreciation, useDisposal, useProjectOptions, useSetupDepreciation, useTransfer } from '../api';
 import { AstStatus, inputCls } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
@@ -66,8 +67,8 @@ export function AssetDetailPage() {
               <option value="">{t('ast.noProject')}</option>
               {(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
             </select>
-            <input className={inputCls} inputMode="numeric" placeholder={t('ast.custodianId')} aria-label={t('ast.custodianId')} value={tf.custodianUserId}
-              onChange={(e) => setTf({ ...tf, custodianUserId: e.target.value })} />
+            <UserPicker hideLabel label={t('pickers.label.custodian')} placeholder={t('pickers.label.custodian')} value={tf.custodianUserId ? Number(tf.custodianUserId) : null}
+              onChange={(v) => setTf({ ...tf, custodianUserId: v === null ? '' : String(v) })} />
             <input className={inputCls} placeholder={t('ast.note')} aria-label={t('ast.note')} value={tf.note} onChange={(e) => setTf({ ...tf, note: e.target.value })} />
             <Button variant="primary" type="submit" loading={transfer.isPending}>{t('ast.doTransfer')}</Button>
           </form>

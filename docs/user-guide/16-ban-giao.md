@@ -37,7 +37,7 @@ Gửi thông báo hay ghi nhận biên bản **không** làm căn thành đã b�
 2. Mở kế hoạch, bấm **Trình duyệt** (quy trình HANDOVER_PLAN, duyệt trong **Hộp duyệt**). Kế hoạch đã qua ngày kết thúc phải sửa ngày trước khi trình.
 
 ### Thêm căn vào kế hoạch
-1. Trên kế hoạch đã duyệt, bấm **Thêm căn**, nhập **Mã giao dịch (ID)** và **Ngày dự kiến**.
+1. Trên kế hoạch đã duyệt, bấm **Thêm căn**, gõ số giao dịch vào ô **Giao dịch (căn) cần bàn giao** rồi chọn (chỉ hiện giao dịch của dự án trong kế hoạch), nhập **Ngày dự kiến**.
 2. Chỉ thêm được căn của giao dịch đã ký hợp đồng đang hiệu lực; căn chuyển sang **Chờ kiểm tra điều kiện**.
 
 ### Kiểm tra đủ điều kiện bàn giao
@@ -71,7 +71,7 @@ Gửi thông báo hay ghi nhận biên bản **không** làm căn thành đã b�
 5. Bắt đầu nhầm: **Hủy lần kiểm tra** với lý do (kết quả và lỗi đã ghi được giữ).
 
 ### Ghi nhận biên bản và hoàn tất bàn giao
-1. Bấm **Ghi nhận biên bản đã ký**: **Ngày bàn giao**, **Người ký phía CĐT (ID)** (phải có thẩm quyền ký biên bản bàn giao còn hiệu lực – xem **Thẩm quyền ký**),
+1. Bấm **Ghi nhận biên bản đã ký**: **Ngày bàn giao**, **Người ký phía chủ đầu tư** (gõ tên để tìm) (phải có thẩm quyền ký biên bản bàn giao còn hiệu lực – xem **Thẩm quyền ký**),
    **Bản scan đã ký**, **Diện tích bàn giao (m²)**, **Số chìa khóa**, **Chỉ số điện**, **Chỉ số nước**, **Số thẻ ra vào**, **Ý kiến khách hàng**, cam kết khắc phục lỗi còn tồn tại.
 2. Người khác người ghi nhận biên bản bấm **Hoàn tất bàn giao** (xác thực lại). Căn, giao dịch, lịch thanh toán (đợt theo bàn giao) được cập nhật; không hoàn tác.
 3. Biên bản sai trước khi hoàn tất: **Hủy biên bản** với lý do, lập lại.

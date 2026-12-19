@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { cx } from '../../../design-system';
 import type { LineInput } from '../api';
+import { CostCodePicker } from '../../../platform/pickers';
 
 export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 export const emptyLine = (): LineInput => ({ costCode: '', description: '', amount: '' });
@@ -21,7 +22,8 @@ export function LinesEditor({ rows, onChange, t }: { rows: LineInput[]; onChange
       <tbody>
         {rows.map((r, i) => (
           <tr key={i}>
-            <td><input className={`${inputCls} w-32 font-mono`} aria-label={t('bud.costCode')} value={r.costCode} onChange={(e) => set(i, { costCode: e.target.value })} /></td>
+            <td><CostCodePicker hideLabel className="w-40" label={t('bud.costCode')} placeholder="" value={r.costCode || null}
+              onChange={(v, o) => set(i, { costCode: v ?? '', ...(o?.label && !r.description ? { description: o.label } : {}) })} /></td>
             <td><input className={`${inputCls} w-full`} aria-label={t('bud.description')} value={r.description} onChange={(e) => set(i, { description: e.target.value })} /></td>
             <td><input className={`${inputCls} w-40 text-right`} inputMode="numeric" aria-label={t('bud.amount')} value={r.amount} onChange={(e) => set(i, { amount: e.target.value })} /></td>
           </tr>

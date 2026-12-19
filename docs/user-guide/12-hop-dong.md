@@ -38,7 +38,7 @@ sau ký: phụ lục), và **tạo tài liệu (.docx)** từ mẫu đã duyệt
 ## Các thao tác chính
 
 ### Khai báo thẩm quyền ký
-1. Mở **Thẩm quyền ký**, bấm **Thêm thẩm quyền ký**: **Người được ủy quyền**, **Phạm vi** (HĐ mua bán, thỏa thuận đặt cọc, biên bản bàn giao, tất cả),
+1. Mở **Thẩm quyền ký**, bấm **Thêm thẩm quyền ký**: **Người được ủy quyền** (gõ tên để tìm), **Phạm vi** (HĐ mua bán, thỏa thuận đặt cọc, biên bản bàn giao, tất cả),
    dự án, **Hạn mức (VND, trống = không giới hạn)**, **Số giấy ủy quyền / quyết định**, **Hiệu lực**, **Bản scan giấy ủy quyền**; bấm **Lưu – chờ duyệt**.
 2. Người khác bấm **Duyệt**. Thu hồi: **Thu hồi** kèm lý do. Không ai tự ủy quyền cho mình.
 
@@ -46,7 +46,7 @@ sau ký: phụ lục), và **tạo tài liệu (.docx)** từ mẫu đã duyệt
 1. Mở **Mẫu hợp đồng**, bấm **Thêm mẫu / phiên bản**: **Mã mẫu** (cùng mã = phiên bản mới), **Tên mẫu**, **Loại hợp đồng**, **Hiệu lực từ / đến**, **Tệp mẫu**; **Lưu nháp**, rồi trình duyệt (CONTRACT_TEMPLATE).
 2. Mẫu Word có trường trộn: bấm **Tải mẫu tài liệu (.docx)**, chọn **Loại tài liệu** (HĐ mua bán, thỏa thuận đặt cọc, phiếu báo thanh toán, thông báo bàn giao, biên bản bàn giao…),
    tệp .docx (tối đa 5 MB), tuỳ chọn **Cho phép điền tay số liệu bàn giao còn thiếu**; **Lưu nháp** rồi trình duyệt (DOC_TEMPLATE). Xem **Danh mục trường trộn** để biết tên trường.
-3. **Xem thử**: nhập **Mã hồ sơ (ID) để lấy dữ liệu**, bấm **Tạo bản xem thử** (tải về máy, không lưu).
+3. **Xem thử**: chọn hồ sơ lấy dữ liệu: mẫu hợp đồng mua bán – tìm **Hợp đồng** theo số; thỏa thuận đặt cọc – tìm **Giao dịch** theo số; loại chứng từ khác – nhập **Mã hồ sơ (ID) để lấy dữ liệu**, bấm **Tạo bản xem thử** (tải về máy, không lưu).
 4. **Cách đọc số tiền bằng chữ**: chọn cách đọc, xem ví dụ, bấm **Lưu**.
 
 ### Soạn hợp đồng

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { Button, Card, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AgyStatus, inputCls } from './shared';
 import { contractActions, parseTerms, useAllocate, useContract, useContractAction, useRevoke } from '../api';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { PropertyPicker, SubdivisionPicker } from '../../../platform/pickers';
 
 /** One distribution contract: commission terms as signed (not computed), allocations, lifecycle. Approval is in the approval inbox. */
 export function AgencyContractPage() {
@@ -96,11 +97,15 @@ export function AgencyContractPage() {
             allocate.mutate({ id: c.id, isExclusive: exclusive, ...(kind === 'property' ? { propertyId: Number(target) } : { subdivisionId: Number(target) }) },
               { onSuccess: () => setTarget('') });
           }}>
-            <select aria-label={t('agy.alloc.kind')} className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as 'property' | 'subdivision')}>
+            <select aria-label={t('agy.alloc.kind')} className={inputCls} value={kind} onChange={(e) => { setKind(e.target.value as 'property' | 'subdivision'); setTarget(''); }}>
               <option value="property">{t('agy.alloc.property')}</option>
               <option value="subdivision">{t('agy.alloc.subdivision')}</option>
             </select>
-            <Field label={t('agy.alloc.id')} type="number" min={1} required value={target} onChange={(e) => setTarget(e.target.value)} />
+            {kind === 'property'
+              ? <PropertyPicker className="w-64" label={t('pickers.label.unit')} projectId={c.projectId} required value={target ? Number(target) : null}
+                  onChange={(v) => setTarget(v === null ? '' : String(v))} />
+              : <SubdivisionPicker className="w-64" label={t('agy.alloc.subdivision')} projectId={c.projectId} required value={target ? Number(target) : null}
+                  onChange={(v) => setTarget(v === null ? '' : String(v))} />}
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={exclusive} onChange={(e) => setExclusive(e.target.checked)} />
               {t('agy.alloc.exclusive')}</label>
             <Button type="submit" loading={allocate.isPending}>{t('agy.alloc.add')}</Button>

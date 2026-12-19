@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState } from '../../../design-system';
 import { AdminUnitPicker } from '../../../domain-ui/AdminUnitPicker';
+import { DocumentPicker } from '../../../platform/pickers';
 import { useCreateParcel, useUpdateParcel, type Parcel } from '../api';
 import { emptyParcelForm, parcelBody, parcelLegalChanged, parcelToForm, type ParcelForm } from '../edit';
 
@@ -40,7 +41,10 @@ function ParcelFields({ original, onDone, submitLabel }: { original?: Parcel; on
         {original && !original.provinceCode && original.province && <p className="mt-1">{t('bizGaps.parcel.legacyProvince', { province: original.province })}</p>}
       </div>
       {field('mapSheetNo')}{field('parcelNo')}{field('areaM2', true)}{field('landUsePurpose', true)}
-      {field('useTerm')}{field('certificateNo')}{field('certificateDocumentId')}{field('note')}
+      {field('useTerm')}{field('certificateNo')}
+      <DocumentPicker label={t('pickers.label.certificateDocument')} value={f.certificateDocumentId ? Number(f.certificateDocumentId) : null}
+        onChange={(v) => setF({ ...f, certificateDocumentId: v === null ? '' : String(v) })} />
+      {field('note')}
       {resetsVerification && <p className="text-sm text-warning sm:col-span-4">{t('bizGaps.parcel.resetsVerification')}</p>}
       {m.isError && <div className="sm:col-span-4"><ErrorState error={m.error} /></div>}
       <div className="flex justify-end gap-2 sm:col-span-4">

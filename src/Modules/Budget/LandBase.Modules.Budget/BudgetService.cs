@@ -143,6 +143,46 @@ public sealed class BudgetService(IDbSession db, ICurrentUser me, IPermissionChe
             status = string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToUpperInvariant() })).Select(x => x.ToDto([])).ToList();
     }
 
+    /// <summary>
+    /// ADR-105: who may look up cost codes for a picker – budget people and the screens that carry a cost code (purchase request / order lines,
+    /// supplier invoices, payment requests, plan-vs-actual). Project scope = the union of the scopes of the permissions held.
+    /// </summary>
+    public static readonly string[] CostCodeLookupPermissions =
+        [BudgetPermissions.BudgetView, BudgetPermissions.BudgetManage, ProcurementPermissions.RequestCreate, ProcurementPermissions.OrderCreate,
+         ProcurementPermissions.InvoiceRecord, "fin.payment.request", "rpt.dashboard.view"];
+
+    /// <summary>
+    /// ADR-105 cost-code lookup (read-only): codes of the non-cancelled budget lines of the projects in scope whose code or description contains the text,
+    /// one row per code; codes of the given project's approved budget first. Code and description only – never amounts.
+    /// </summary>
+    public async Task<IReadOnlyList<BudgetCostCode>> LookupCostCodesAsync(long? projectId, string? q, CancellationToken ct = default)
+    {
+        var held = CostCodeLookupPermissions.Where(permissions.Has).ToList();
+        if (held.Count == 0) permissions.Ensure(BudgetPermissions.BudgetView);
+        var all = false;
+        var ids = new HashSet<long>();
+        foreach (var code in held)
+        {
+            var s = await access.ForPermissionAsync(code, ct);
+            if (s.All) { all = true; break; }
+            ids.UnionWith(s.ProjectIds);
+        }
+        if (!all && ids.Count == 0) return [];
+        return (await QueryAsync<BudgetCostCode>("""
+            SELECT TOP (30) x.CostCode, x.Description, x.InApprovedBudget FROM (
+                SELECT l.CostCode, l.Description,
+                       CAST(CASE WHEN b.Status = 'APPROVED' AND b.ProjectId = @projectId THEN 1 ELSE 0 END AS bit) AS InApprovedBudget,
+                       ROW_NUMBER() OVER (PARTITION BY l.CostCode
+                           ORDER BY CASE WHEN b.Status = 'APPROVED' AND b.ProjectId = @projectId THEN 0 WHEN b.ProjectId = @projectId THEN 1 ELSE 2 END,
+                                    l.Id DESC) AS rn
+                FROM bud.BudgetLine l JOIN bud.Budget b ON b.Id = l.BudgetId
+                WHERE b.IsDeleted = 0 AND b.Status <> 'CANCELLED' AND (@all = 1 OR b.ProjectId IN @projectIds)
+                  AND (@search IS NULL OR l.CostCode LIKE @search OR l.Description LIKE @search)) x
+            WHERE x.rn = 1
+            ORDER BY x.InApprovedBudget DESC, x.CostCode;
+            """, new { projectId, all, projectIds = ids.DefaultIfEmpty(-1).ToArray(), search = Like(q) })).ToList();
+    }
+
     /// <summary>Approved budget of a project versus issued purchase orders (before VAT) and what has been received.</summary>
     public async Task<BudgetComparison> CompareAsync(long projectId, CancellationToken ct = default)
     {
