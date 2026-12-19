@@ -10,3 +10,10 @@ public static class BudgetPermissions
     /// <summary>Approve a budget version in workflow BUDGET (people only, never the author).</summary>
     public const string BudgetApprove = "bud.budget.approve";
 }
+
+/// <summary>Read side of approved budgets for other modules (ADR-097 budget check of payments). No permission check.</summary>
+public interface IBudgetLookup
+{
+    /// <summary>Amount of the cost code in the project's APPROVED budget version; null when the project has no approved budget or the code is not in it.</summary>
+    Task<decimal?> ApprovedAmountAsync(long projectId, string costCode, CancellationToken ct = default);
+}

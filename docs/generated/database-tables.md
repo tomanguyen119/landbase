@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 180 bảng · 964 khóa ngoại · 676 unique/index · 819 CHECK · 166 bảng có RLS
+**Tổng quan:** 187 bảng · 1015 khóa ngoại · 717 unique/index · 863 CHECK · 173 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -3626,7 +3626,7 @@ Bút toán: người lập soạn và trình, người thứ hai (có quyền gh
 | EntryDate | date |  |  |  |
 | PeriodId | bigint |  |  | → `gl.FiscalPeriod` |
 | Description | nvarchar(1000) |  |  |  |
-| SourceType | nvarchar(30) |  | 'MANUAL' | MANUAL · REVERSAL · RECEIPT · GOODS_RECEIPT · DEPRECIATION · COMMISSION_STATEMENT · COMMISSION_PAYMENT · COMMISSION_RECOGNITION · COMMISSION_REVERSAL |
+| SourceType | nvarchar(30) |  | 'MANUAL' | MANUAL · REVERSAL · RECEIPT · GOODS_RECEIPT · DEPRECIATION · COMMISSION_STATEMENT · COMMISSION_PAYMENT · COMMISSION_RECOGNITION · COMMISSION_REVERSAL · SUPPLIER_INVOICE · SUPPLIER_PAYMENT · CUSTOMER_REFUND |
 | SourceId | bigint | ✓ |  |  |
 | SourceNo | nvarchar(50) | ✓ |  |  |
 | ReversalOfEntryId | bigint | ✓ |  | → `gl.JournalEntry` |
@@ -3657,7 +3657,7 @@ Quy tắc định khoản tự động do kế toán khai báo (ADR-041): loại
 | Id | bigint identity | | | PK |
 | TenantId | bigint |  |  | → `core.Tenant` |
 | LegalEntityId | bigint |  |  | → `core.LegalEntity` |
-| SourceType | nvarchar(30) |  |  | RECEIPT · GOODS_RECEIPT · DEPRECIATION · COMMISSION_STATEMENT · COMMISSION_PAYMENT · COMMISSION_RECOGNITION · COMMISSION_REVERSAL |
+| SourceType | nvarchar(30) |  |  | RECEIPT · GOODS_RECEIPT · DEPRECIATION · COMMISSION_STATEMENT · COMMISSION_PAYMENT · COMMISSION_RECOGNITION · COMMISSION_REVERSAL · SUPPLIER_INVOICE · SUPPLIER_PAYMENT · CUSTOMER_REFUND |
 | Variant | nvarchar(50) | ✓ |  |  |
 | DebitAccountId | bigint |  |  | → `gl.Account` |
 | CreditAccountId | bigint |  |  | → `gl.Account` |
@@ -3697,6 +3697,235 @@ Dòng bút toán: một tài khoản chi tiết, Nợ hoặc Có (một bên > 0
 **Unique:** (EntryId, LineNo)
 
 **Check:** `Debit >= 0`; `Credit >= 0`; `(Debit > 0 AND Credit = 0) OR (Credit > 0 AND Debit = 0)`
+
+## `fin` – Tiền và công nợ phải trả (ADR-097): quỹ / tài khoản ngân hàng của pháp nhân, đề nghị thanh toán duyệt 4 mắt → phiếu chi / ủy nhiệm chi, phân bổ vào hóa đơn phải trả, hoàn tiền khách hàng, sao kê ngân hàng và đối chiếu (không kết nối API ngân hàng) (đợt E5)
+
+### `fin.CashAccount` <sub>biz</sub>
+Quỹ tiền mặt hoặc tài khoản ngân hàng của pháp nhân do kế toán khai báo; số dư đầu kỳ tại ngày bắt đầu theo dõi. Số dư chạy = đầu kỳ + phiếu thu vào tài khoản − phiếu chi từ tài khoản. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| AccountCode | nvarchar(50) |  |  |  |
+| AccountName | nvarchar(255) |  |  |  |
+| Kind | nvarchar(30) |  |  | CASH · BANK |
+| BankName | nvarchar(200) | ✓ |  |  |
+| BankAccountNo | nvarchar(50) | ✓ |  |  |
+| CurrencyCode | nvarchar(3) |  | 'VND' |  |
+| OpeningBalance | decimal(19,4) |  | 0 |  |
+| OpeningDate | date |  |  |  |
+| GlAccountId | bigint | ✓ |  | → `gl.Account` |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, LegalEntityId, AccountCode); (TenantId, BankAccountNo) WHERE BankAccountNo IS NOT NULL AND IsDeleted = 0
+
+**Check:** `Kind <> 'BANK' OR (BankName IS NOT NULL AND BankAccountNo IS NOT NULL)`; `Kind <> 'CASH' OR BankAccountNo IS NULL`; `CurrencyCode = 'VND'`
+
+### `fin.Refund` <sub>biz</sub>
+Đề nghị hoàn tiền cho khách hàng (hủy giao dịch, nộp thừa, đổi phương thức thanh toán…): số tiền do người lập nhập theo hồ sơ – hệ thống không tự tính; duyệt workflow CUSTOMER_REFUND (không phải người lập); chi qua đề nghị thanh toán. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| RefundNo | nvarchar(50) |  |  |  |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| TransactionId | bigint | ✓ |  | → `sal.Transaction` |
+| ContractId | bigint | ✓ |  | → `ctr.Contract` |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| ReasonType | nvarchar(30) |  |  | CANCELLATION · OVERPAYMENT · PAYMENT_METHOD_CHANGE · OTHER |
+| Reason | nvarchar(1000) |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| Method | nvarchar(30) |  |  | BANK_TRANSFER · CASH |
+| PayeeName | nvarchar(255) |  |  |  |
+| BankName | nvarchar(200) | ✓ |  |  |
+| BankAccountNo | nvarchar(50) | ✓ |  |  |
+| BankAccountName | nvarchar(200) | ✓ |  |  |
+| EvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · PAID · CANCELLED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, RefundNo)
+
+**Check:** `Amount > 0`; `Method <> 'BANK_TRANSFER' OR (BankName IS NOT NULL AND BankAccountNo IS NOT NULL AND BankAccountName IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `fin.PaymentRequest` <sub>biz</sub>
+Đề nghị thanh toán cho nhà cung cấp / nhà thầu (phân bổ vào hóa đơn phải trả) hoặc hoàn tiền khách (theo đề nghị hoàn tiền đã duyệt). Duyệt workflow PAYMENT_REQUEST, người duyệt ≠ người lập. Chuyển khoản chỉ tới tài khoản đã duyệt của nhà cung cấp (ADR-096) / của đề nghị hoàn tiền đã duyệt. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| RequestNo | nvarchar(50) |  |  |  |
+| PayeeType | nvarchar(30) |  |  | SUPPLIER · CUSTOMER |
+| SupplierId | bigint | ✓ |  | → `pur.Supplier` |
+| RefundId | bigint | ✓ |  | → `fin.Refund` |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| CostCode | nvarchar(50) | ✓ |  |  |
+| Purpose | nvarchar(1000) |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| Method | nvarchar(30) |  |  | BANK_TRANSFER · CASH |
+| PayeeName | nvarchar(255) |  |  |  |
+| PayeeBankName | nvarchar(200) | ✓ |  |  |
+| PayeeBankAccountNo | nvarchar(50) | ✓ |  |  |
+| PayeeBankAccountName | nvarchar(200) | ✓ |  |  |
+| DueDate | date | ✓ |  |  |
+| BudgetCheck | nvarchar(30) |  | 'NOT_APPLICABLE' | NOT_APPLICABLE · WITHIN · OVER · NO_BUDGET |
+| BudgetNote | nvarchar(500) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · APPROVED · PAID · CANCELLED |
+| SubmittedBy | bigint | ✓ |  | → `core.AppUser` |
+| SubmittedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, RequestNo)
+
+**Check:** `Amount > 0`; `PayeeType <> 'SUPPLIER' OR (SupplierId IS NOT NULL AND RefundId IS NULL)`; `PayeeType <> 'CUSTOMER' OR (RefundId IS NOT NULL AND SupplierId IS NULL)`; `Method <> 'BANK_TRANSFER' OR (PayeeBankName IS NOT NULL AND PayeeBankAccountNo IS NOT NULL AND PayeeBankAccountName IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `fin.PaymentAllocation` <sub>line</sub>
+Phần tiền của đề nghị thanh toán dành cho một hóa đơn phải trả (giữ chỗ khi đề nghị còn sống, tính là đã trả khi phiếu chi PAID). Chỉ đổi khi đề nghị còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| RequestId | bigint |  |  | → `fin.PaymentRequest` |
+| InvoiceId | bigint |  |  | → `pur.SupplierInvoice` |
+| Amount | decimal(19,4) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (RequestId, InvoiceId)
+
+**Check:** `Amount > 0`
+
+### `fin.Payment` <sub>biz</sub>
+Phiếu chi (tiền mặt) / ủy nhiệm chi (chuyển khoản) lập từ đề nghị thanh toán đã duyệt, từ một quỹ / tài khoản của pháp nhân. Không sửa, không xóa; sai thì đảo (REVERSED, có lý do) – đề nghị trở lại đã duyệt. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| PaymentNo | nvarchar(50) |  |  |  |
+| RequestId | bigint |  |  | → `fin.PaymentRequest` |
+| CashAccountId | bigint |  |  | → `fin.CashAccount` |
+| PayeeType | nvarchar(30) |  |  | SUPPLIER · CUSTOMER |
+| PaymentDate | date |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| Method | nvarchar(30) |  |  | BANK_TRANSFER · CASH |
+| PayeeBankAccountNo | nvarchar(50) | ✓ |  |  |
+| BankReference | nvarchar(100) | ✓ |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| CostCode | nvarchar(50) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'PAID' | PAID · REVERSED |
+| ReversedBy | bigint | ✓ |  | → `core.AppUser` |
+| ReversedAt | datetime2(3) | ✓ |  |  |
+| ReverseReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, PaymentNo); (RequestId) WHERE Status = 'PAID' AND IsDeleted = 0
+
+**Check:** `Amount > 0`; `Status <> 'REVERSED' OR (ReversedBy IS NOT NULL AND ReversedAt IS NOT NULL AND ReverseReason IS NOT NULL)`; `Method <> 'BANK_TRANSFER' OR PayeeBankAccountNo IS NOT NULL`
+
+### `fin.BankStatement` <sub>biz</sub>
+Một lần nhập sao kê ngân hàng (CSV / XLSX) của một tài khoản ngân hàng; chỉ thêm. Không kết nối API ngân hàng. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| StatementNo | nvarchar(50) |  |  |  |
+| CashAccountId | bigint |  |  | → `fin.CashAccount` |
+| FileName | nvarchar(255) |  |  |  |
+| DateFrom | date |  |  |  |
+| DateTo | date |  |  |  |
+| LineCount | int |  |  |  |
+| SkippedCount | int |  | 0 |  |
+| TotalIn | decimal(19,4) |  | 0 |  |
+| TotalOut | decimal(19,4) |  | 0 |  |
+| ClosingBalance | decimal(19,4) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, StatementNo)
+
+**Check:** `DateTo >= DateFrom`; `LineCount >= 0`
+
+### `fin.BankStatementLine` <sub>line</sub>
+Dòng sao kê: tiền vào / ra; hệ thống GỢI Ý chứng từ khớp (phiếu thu / phiếu chi), người XÁC NHẬN hoặc bỏ qua. Một chứng từ chỉ khớp một dòng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| StatementId | bigint |  |  | → `fin.BankStatement` |
+| CashAccountId | bigint |  |  | → `fin.CashAccount` |
+| LineNo | int |  |  |  |
+| TxnDate | date |  |  |  |
+| Direction | nvarchar(30) |  |  | IN · OUT |
+| Amount | decimal(19,4) |  |  |  |
+| Description | nvarchar(500) | ✓ |  |  |
+| Reference | nvarchar(100) | ✓ |  |  |
+| Fingerprint | varbinary(32) |  |  |  |
+| MatchStatus | nvarchar(30) |  | 'UNMATCHED' | UNMATCHED · SUGGESTED · MATCHED · IGNORED |
+| SuggestedKind | nvarchar(30) | ✓ |  | RECEIPT · PAYMENT |
+| SuggestedId | bigint | ✓ |  |  |
+| MatchedKind | nvarchar(30) | ✓ |  | RECEIPT · PAYMENT |
+| MatchedId | bigint | ✓ |  |  |
+| MatchedBy | bigint | ✓ |  | → `core.AppUser` |
+| MatchedAt | datetime2(3) | ✓ |  |  |
+| IgnoreReason | nvarchar(500) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (StatementId, LineNo); (CashAccountId, Fingerprint); (MatchedKind, MatchedId) WHERE MatchStatus = 'MATCHED'
+
+**Check:** `Amount > 0`; `MatchStatus <> 'MATCHED' OR (MatchedKind IS NOT NULL AND MatchedId IS NOT NULL AND MatchedBy IS NOT NULL AND MatchedAt IS NOT NULL)`; `MatchStatus <> 'SUGGESTED' OR (SuggestedKind IS NOT NULL AND SuggestedId IS NOT NULL)`; `MatchStatus <> 'IGNORED' OR IgnoreReason IS NOT NULL`; `MatchedKind IS NULL OR (MatchedKind = 'RECEIPT' AND Direction = 'IN') OR (MatchedKind = 'PAYMENT' AND Direction = 'OUT')`
 
 ## `pur` – Mua sắm (lát cắt 1): nhà cung cấp, đề nghị mua theo dự án có duyệt workflow, đơn mua hàng phát hành bởi người thứ hai, nhận hàng theo dòng (ADR-031) (đợt E6)
 
@@ -3949,14 +4178,14 @@ Hóa đơn nhà cung cấp gửi qua cổng theo đơn mua: số tiền do nhà 
 | Id | bigint identity | | | PK |
 | TenantId | bigint |  |  | → `core.Tenant` |
 | LegalEntityId | bigint |  |  | → `core.LegalEntity` |
-| OrderId | bigint |  |  | → `pur.PurchaseOrder` |
+| OrderId | bigint | ✓ |  | → `pur.PurchaseOrder` |
 | SupplierId | bigint |  |  | → `pur.Supplier` |
 | InvoiceNo | nvarchar(50) |  |  |  |
 | InvoiceDate | date |  |  |  |
 | AmountBeforeTax | decimal(19,4) |  |  |  |
 | VatAmount | decimal(19,4) |  |  |  |
 | TotalAmount | decimal(19,4) |  |  |  |
-| DocumentId | bigint |  |  | → `doc.Document` |
+| DocumentId | bigint | ✓ |  | → `doc.Document` |
 | VendorNote | nvarchar(1000) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'SUBMITTED' | SUBMITTED · ACCEPTED · REJECTED |
 | SubmittedBy | bigint |  |  | → `core.AppUser` |
@@ -3964,6 +4193,11 @@ Hóa đơn nhà cung cấp gửi qua cổng theo đơn mua: số tiền do nhà 
 | ReviewedBy | bigint | ✓ |  | → `core.AppUser` |
 | ReviewedAt | datetime2(3) | ✓ |  |  |
 | ReviewReason | nvarchar(1000) | ✓ |  |  |
+| Source | nvarchar(30) |  | 'PORTAL' | PORTAL · INTERNAL |
+| ProjectId | bigint | ✓ |  | → `prj.Project` |
+| ContractRef | nvarchar(100) | ✓ |  |  |
+| CostCode | nvarchar(50) | ✓ |  |  |
+| DueDate | date | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3973,7 +4207,7 @@ Hóa đơn nhà cung cấp gửi qua cổng theo đơn mua: số tiền do nhà 
 
 **Unique:** (TenantId, SupplierId, InvoiceNo) WHERE Status <> 'REJECTED' AND IsDeleted = 0
 
-**Check:** `AmountBeforeTax >= 0`; `VatAmount >= 0`; `TotalAmount = AmountBeforeTax + VatAmount`; `Status = 'SUBMITTED' OR (ReviewedBy IS NOT NULL AND ReviewedAt IS NOT NULL)`; `Status <> 'REJECTED' OR ReviewReason IS NOT NULL`
+**Check:** `AmountBeforeTax >= 0`; `VatAmount >= 0`; `TotalAmount = AmountBeforeTax + VatAmount`; `Status = 'SUBMITTED' OR (ReviewedBy IS NOT NULL AND ReviewedAt IS NOT NULL)`; `Status <> 'REJECTED' OR ReviewReason IS NOT NULL`; `Source = 'INTERNAL' OR (OrderId IS NOT NULL AND DocumentId IS NOT NULL)`; `OrderId IS NOT NULL OR (ContractRef IS NOT NULL AND ProjectId IS NOT NULL)`; `Source <> 'INTERNAL' OR ReviewedBy IS NULL OR ReviewedBy <> SubmittedBy`
 
 ## `bud` – Ngân sách dự án (lát cắt 1): ngân sách theo phiên bản và mã chi phí do doanh nghiệp khai báo, duyệt qua workflow, so với cam kết đơn mua (ADR-032) (đợt E8)
 
@@ -4703,6 +4937,7 @@ Phiếu thu tiền khách hàng (chuyển khoản, tiền mặt, POS): người 
 | ConfirmedBy | bigint | ✓ |  | → `core.AppUser` |
 | ConfirmedAt | datetime2(3) | ✓ |  |  |
 | CancelReason | nvarchar(1000) | ✓ |  |  |
+| CashAccountId | bigint | ✓ |  | → `fin.CashAccount` |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

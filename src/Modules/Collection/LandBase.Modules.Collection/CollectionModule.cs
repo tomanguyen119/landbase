@@ -69,6 +69,7 @@ public static class CollectionModule
         services.AddScoped<CustomerPortalCollection>();
         services.AddScoped<IAiTool, InstallmentAgingTool>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();
+        services.AddScoped<IReceiptLedger, ReceiptLedger>();   // ADR-097 cash books, bank reconciliation
         services.AddScoped<IPenaltyPolicyDirectory, PenaltyPolicyDirectory>();   // ADR-089 payment method → penalty policy
         services.AddScoped<PenaltyPolicyService>();
         services.AddScoped<PenaltyNoticeService>();

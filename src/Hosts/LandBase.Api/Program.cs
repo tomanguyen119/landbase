@@ -173,6 +173,7 @@ AgencyEndpoints.Map(app);
 MarketingEndpoints.Map(app);
 CustomerServiceEndpoints.Map(app);
 AccountingEndpoints.Map(app);
+FinanceEndpoints.Map(app);     // ADR-097 payables, payments, cash and bank, refunds
 ProcurementEndpoints.Map(app);
 BudgetEndpoints.Map(app);
 AssetEndpoints.Map(app);

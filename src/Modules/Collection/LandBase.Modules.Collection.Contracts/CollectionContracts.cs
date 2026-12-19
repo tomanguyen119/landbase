@@ -163,3 +163,17 @@ public sealed record AllocationReversed(long TenantId, long? LegalEntityId, long
     public string EventType => "Allocation.Reversed";
     public int EventVersion => 1;
 }
+
+/// <summary>A CONFIRMED receipt as cash books and bank reconciliation see it (ADR-097).</summary>
+public sealed record ReceiptLedgerItem(long Id, string ReceiptNo, long LegalEntityId, long? ProjectId, long? TransactionId, string ReceiptChannel,
+    DateOnly ReceivedDate, decimal Amount, string? BankReference, long? CashAccountId);
+
+/// <summary>Read side of receipts for M17 cash books and statement matching (ADR-097). No permission check: the caller checks its own.</summary>
+public interface IReceiptLedger
+{
+    /// <summary>CONFIRMED receipts of the legal entity received in [from, to] (from null = since the beginning), oldest first.</summary>
+    Task<IReadOnlyList<ReceiptLedgerItem>> ConfirmedAsync(long legalEntityId, DateOnly? from, DateOnly to, CancellationToken ct = default);
+    Task<IReadOnlyList<ReceiptLedgerItem>> ByIdsAsync(IReadOnlyCollection<long> ids, CancellationToken ct = default);
+    /// <summary>Money confirmed for the transaction (receipts CONFIRMED), for a refund request to show what was received.</summary>
+    Task<decimal> ConfirmedTotalForTransactionAsync(long transactionId, CancellationToken ct = default);
+}

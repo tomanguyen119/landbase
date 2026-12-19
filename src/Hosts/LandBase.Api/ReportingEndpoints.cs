@@ -13,6 +13,9 @@ internal static class ReportingEndpoints
         // Expected cash flow (ADR-052): outstanding installments vs purchase commitments not yet received, by month.
         rpt.MapGet("/cash-flow", async (long? projectId, int? months, HttpContext http, CashFlowService svc) =>
             Envelope.Ok(http, await svc.GetAsync(projectId, months, http.RequestAborted)));
+        // Plan vs actual cash flow (ADR-097): planned installments / purchase orders vs confirmed receipts / payments, by month.
+        rpt.MapGet("/cash-flow/plan-actual", async (DateOnly? from, DateOnly? to, long? legalEntityId, long? projectId, string? costCode, HttpContext http,
+            CashFlowService svc) => Envelope.Ok(http, await svc.PlanActualAsync(from, to, legalEntityId, projectId, costCode, http.RequestAborted)));
 
         // M19 Report Studio slice 1 (ADR-073): code-defined datasets, whitelisted query, saved reports, CSV export.
         var studio = rpt.MapGroup("/studio");
