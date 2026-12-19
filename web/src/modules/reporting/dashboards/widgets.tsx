@@ -3,6 +3,7 @@ import { BarChart3, Download, Table2 } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
+import { TargetBadge } from '../targets/TargetBadge';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { http } from '../../../platform/http/client';
 import { useProjectOptions } from '../api';
@@ -47,7 +48,12 @@ export function WidgetBody({ type, title, data, label: baseLabel, datasets }: { 
   switch (type) {
     case 'KPI': {
       const k = toKpiWithComparison(result, visual, data.comparison);
-      return <KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} />;
+      return (
+        <div className="flex h-full flex-col">
+          <div className="min-h-0 flex-1"><KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} /></div>
+          <TargetBadge target={data.target} unit={k.unit} />
+        </div>
+      );
     }
     case 'BAR': return <BarChart data={toCategoryData(result, visual, label, order)} orientation={visual.orientation} stacked={visual.stacked} title={title} />;
     case 'LINE': return <LineChart data={toCategoryData(result, visual, label, order)} area={visual.area} stacked={visual.stacked} title={title} />;

@@ -124,7 +124,8 @@
     "latePenalties": "Phạt chậm thanh toán",
     "promotions": "Khuyến mãi & mô phỏng",
     "adminFormulas": "Công thức tính",
-    "adminUnits": "Đơn vị hành chính"
+    "adminUnits": "Đơn vị hành chính",
+    "targets": "Kế hoạch chỉ tiêu"
   },
   "project": {
     "list": "Dự án",
@@ -507,7 +508,15 @@
     "CF_LOCKED_AFTER_SIGN": "Trường này đã khoá vì hợp đồng đã ký.",
     "AUTOMATION_FIELD_NOT_ALLOWED": "Tự động hoá chỉ được cập nhật mức ưu tiên, nhãn hoặc ghi chú của lead.",
     "SOD_PORTAL_ACCOUNT_CREATOR": "Người đã tạo tài khoản cổng của nhà cung cấp không được duyệt thay đổi tài khoản ngân hàng của nhà cung cấp đó.",
-    "PUR_BANK_CHANGE_PENDING": "Nhà cung cấp đang có một đề nghị đổi tài khoản chờ duyệt."
+    "PUR_BANK_CHANGE_PENDING": "Nhà cung cấp đang có một đề nghị đổi tài khoản chờ duyệt.",
+    "IVM_ANALYTICS_STALE": "Dòng tiền đã đổi từ lần tính gần nhất – bấm Tính lại trước khi trình.",
+    "IVM_ANALYTICS_INPUT_MISSING": "Nhập đơn vị kỳ, suất chiết khấu và dòng tiền kịch bản cơ sở trước khi tính.",
+    "RPT_TARGET_LOCKED": "Chỉ sửa kế hoạch nháp; kế hoạch đã duyệt sửa bằng phiên bản mới.",
+    "RPT_TARGET_PLAN_EXISTS": "Mã kế hoạch đã có – tạo phiên bản mới từ kế hoạch đã duyệt.",
+    "RPT_TARGET_EMPTY": "Kế hoạch chưa có dòng chỉ tiêu.",
+    "RPT_TARGET_OVERLAP": "Chỉ tiêu trùng kỳ / phạm vi với một kế hoạch đã duyệt khác.",
+    "RPT_TARGET_VERSION_OPEN": "Đã có phiên bản nháp / chờ duyệt của kế hoạch này.",
+    "RPT_TARGET_PROJECT_INVALID": "Dự án không thuộc pháp nhân của kế hoạch."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -5040,5 +5049,155 @@
       "inFile": "Trong tệp",
       "inForce": "Đang hiệu lực"
     }
+  },
+  "targets": {
+    "title": "Kế hoạch chỉ tiêu",
+    "new": "Lập kế hoạch",
+    "empty": "Chưa có kế hoạch chỉ tiêu.",
+    "planCode": "Mã kế hoạch",
+    "version": "Phiên bản",
+    "planTitle": "Tên kế hoạch",
+    "planNote": "Ghi chú",
+    "periodType": "Loại kỳ",
+    "lines": "Số dòng",
+    "metric": "Chỉ số",
+    "value": "Giá trị chỉ tiêu",
+    "periodCol": "Kỳ",
+    "wholeEntity": "Cả pháp nhân",
+    "addLine": "Thêm dòng",
+    "remove": "Bỏ",
+    "import": "Nhập từ Excel",
+    "save": "Lưu",
+    "line": "Dòng",
+    "reasonAsk": "Lý do hủy (tối thiểu 5 ký tự):",
+    "importHint": "Tệp Excel / CSV có cột: Mã chỉ số, Kỳ (2027-01 / 2027-Q1 / 2027), Giá trị, Mã dự án (tùy chọn). Dòng đọc được được thêm vào bảng – bấm Lưu để ghi.",
+    "note": "Kế hoạch duyệt qua quy trình TARGET_PLAN (người lập không tự duyệt). Chỉ kế hoạch đã duyệt dùng để so sánh; sửa kế hoạch đã duyệt bằng phiên bản mới – duyệt xong phiên bản cũ thành \"Đã thay thế\".",
+    "period": {
+      "MONTH": "Tháng",
+      "QUARTER": "Quý",
+      "YEAR": "Năm"
+    },
+    "planStatus": {
+      "DRAFT": "Nháp",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "APPROVED": "Đang hiệu lực",
+      "SUPERSEDED": "Đã thay thế",
+      "CANCELLED": "Đã hủy"
+    },
+    "act": {
+      "submit": "Trình duyệt",
+      "cancel": "Hủy",
+      "new-version": "Phiên bản mới"
+    },
+    "plan": "Kế hoạch",
+    "actual": "Thực tế",
+    "achieved": "Đạt",
+    "variance": "Chênh",
+    "total": "Cộng",
+    "none": "Không so",
+    "status": {
+      "OK": "Đã so với kế hoạch",
+      "NO_TARGET": "Chưa có kế hoạch",
+      "PERIOD_MISMATCH": "Kỳ xem không trùng kỳ kế hoạch (không chia tỷ lệ)",
+      "PARTIAL_PERIOD": "Kế hoạch chỉ phủ một phần kỳ xem",
+      "PARTIAL_SCOPE": "Kế hoạch không cùng phạm vi đang xem (pháp nhân / dự án)",
+      "NO_DATE_RANGE": "Chọn khoảng ngày để so với kế hoạch",
+      "NO_ACTUAL": "Chưa có số thực tế"
+    },
+    "achievementTitle": "So với kế hoạch",
+    "pick": "Chọn chỉ số và khoảng ngày.",
+    "widgetMetric": "So với kế hoạch",
+    "widgetHint": "So giá trị thẻ với chỉ tiêu đã duyệt của chỉ số này trong khoảng ngày, dự án, pháp nhân của bộ lọc dashboard."
+  },
+  "ivmAnalytics": {
+    "title": "Phân tích đầu tư",
+    "schedule": "Dòng tiền dự kiến",
+    "results": "Kết quả tính",
+    "periodUnit": "Đơn vị kỳ",
+    "startDate": "Ngày bắt đầu (kỳ 0)",
+    "discount": "Suất chiết khấu (%/năm)",
+    "finance": "Lãi suất vay cho MIRR (%/năm)",
+    "reinvest": "Lãi suất tái đầu tư cho MIRR (%/năm)",
+    "units": "{{n}} sản phẩm",
+    "unit": {
+      "MONTH": "tháng",
+      "QUARTER": "quý",
+      "YEAR": "năm"
+    },
+    "scenario": {
+      "BASE": "Cơ sở",
+      "OPTIMISTIC": "Lạc quan",
+      "PESSIMISTIC": "Bi quan"
+    },
+    "dir": {
+      "INFLOW": "Thu",
+      "OUTFLOW": "Chi"
+    },
+    "category": "Hạng mục",
+    "period": "Kỳ {{n}}",
+    "emptyGrid": "Chưa có dòng tiền cho kịch bản này.",
+    "unbudgeted": "Mã chưa có trong ngân sách (chỉ cảnh báo)",
+    "budgetCodes": "Mã chi phí đã khai trong ngân sách",
+    "codeAsk": "Mã hạng mục (chi phí dùng mã của ngân sách):",
+    "addInflow": "Thêm dòng thu",
+    "addOutflow": "Thêm dòng chi",
+    "addPeriod": "Thêm kỳ",
+    "import": "Nhập từ Excel",
+    "save": "Lưu dòng tiền",
+    "priceSteps": "Độ nhạy giá (%; ví dụ -10; 10)",
+    "speedSteps": "Độ nhạy tốc độ bán (%)",
+    "compute": "Tính",
+    "saveFirst": "Lưu dòng tiền trước khi tính.",
+    "hint": "Phiên bản dòng tiền {{revision}}. Kỳ 0 không chiết khấu; số tiền thu / chi nhập số dương. Không có suất chiết khấu hay giá mặc định – người lập nhập. Tệp Excel có cột Kịch bản, Kỳ, Loại (Thu/Chi), Mã hạng mục, Số tiền.",
+    "noSnapshot": "Chưa có kết quả tính.",
+    "snapshotMeta": "Phiên bản dòng tiền {{revision}} · tính lúc {{at}} · chiết khấu {{rate}}/năm · kỳ theo {{unit}}",
+    "frozen": "Đã đóng băng khi duyệt",
+    "stale": "Dòng tiền đã đổi – cần tính lại",
+    "metric": {
+      "npv": "NPV",
+      "irr": "IRR (năm)",
+      "mirr": "MIRR (năm)",
+      "payback": "Hoàn vốn",
+      "discountedPayback": "Hoàn vốn có chiết khấu",
+      "profit": "Lợi nhuận",
+      "roi": "ROI",
+      "margin": "Biên lợi nhuận",
+      "breakEven": "Hòa vốn (tỷ lệ bán)",
+      "peakFunding": "Nhu cầu vốn đỉnh"
+    },
+    "def": {
+      "npv": "Giá trị hiện tại ròng của dòng tiền kịch bản cơ sở theo suất chiết khấu đã nhập",
+      "irr": "Suất sinh lời nội bộ quy năm; nhiều nghiệm thì liệt kê hết, không chọn",
+      "mirr": "IRR điều chỉnh theo lãi suất vay / tái đầu tư đã nhập",
+      "payback": "Thời điểm lũy kế dòng tiền không còn âm",
+      "discountedPayback": "Như hoàn vốn nhưng trên dòng tiền đã chiết khấu",
+      "profit": "Tổng thu − tổng chi (không chiết khấu)",
+      "roi": "Lợi nhuận / tổng chi",
+      "margin": "Lợi nhuận / tổng thu",
+      "breakEven": "Tỷ lệ doanh thu cần bán để tổng thu = tổng chi (số sản phẩm làm tròn lên)",
+      "peakFunding": "Mức âm lớn nhất của lũy kế dòng tiền"
+    },
+    "irr": {
+      "NO_SOLUTION": "Không có nghiệm",
+      "MULTIPLE": "Nhiều nghiệm: {{roots}}",
+      "NOT_CONVERGED": "Không hội tụ"
+    },
+    "never": "Chưa hoàn vốn",
+    "years": "{{n}} năm",
+    "cumulative": "Lũy kế dòng tiền",
+    "discountedCumulative": "Lũy kế đã chiết khấu",
+    "netChart": "Thu / chi theo kỳ",
+    "scenarioCompare": "So sánh kịch bản",
+    "scenarioCol": "Kịch bản",
+    "sensitivity": "Độ nhạy (NPV, IRR) – kịch bản cơ sở",
+    "priceVsSpeed": "Giá \\ Tốc độ bán",
+    "speedHead": "Tốc độ {{n}}%",
+    "priceHead": "Giá {{n}}%",
+    "footnote": "Số liệu do hệ thống tính từ dòng tiền người lập nhập (thập phân chính xác). Kết quả gắn với phiên bản dòng tiền và được đóng băng khi phương án được duyệt.",
+    "compare": "So sánh",
+    "compareTitle": "So sánh phương án (kịch bản cơ sở)",
+    "compareNote": "Dùng kết quả đã duyệt nếu có, nếu không dùng lần tính gần nhất.",
+    "manualIrr": "IRR nhập tay (cũ)",
+    "manualIrrHint": "Trường nhập tay giữ làm lịch sử; chỉ số dùng chính thức là kết quả tính từ dòng tiền."
   }
 }

@@ -17,11 +17,16 @@ public static class ReportingModule
         new(ReportingPermissions.ReportView, "M19", "Báo cáo tự thiết kế: chạy truy vấn, xem báo cáo đã lưu / được chia sẻ (mỗi bộ dữ liệu cần thêm quyền nguồn)"),
         new(ReportingPermissions.ReportManage, "M19", "Báo cáo tự thiết kế: lưu, sửa, xóa báo cáo của mình", HumanOnly: true),
         new(ReportingPermissions.ReportExport, "M19", "Xuất báo cáo tự thiết kế ra CSV / Excel và đặt lịch gửi định kỳ (có ghi nhật ký)", PermissionRisk.Sensitive, HumanOnly: true),
+        // ADR-102: plans / targets, versioned and approved through workflow TARGET_PLAN.
+        new(ReportingPermissions.TargetView, "M19", "Xem kế hoạch chỉ tiêu và so sánh thực tế với kế hoạch", PermissionRisk.Sensitive),
+        new(ReportingPermissions.TargetManage, "M19", "Lập, nhập Excel, trình, hủy kế hoạch chỉ tiêu và tạo phiên bản mới", PermissionRisk.Sensitive, HumanOnly: true),
+        new(ReportingPermissions.TargetApprove, "M19", "Duyệt kế hoạch chỉ tiêu (không phải người lập)", PermissionRisk.Critical, HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
+        registry.AddWorkflowDocumentType(Targets.TargetWorkflowHandler.Registration);
     }
 
     public static IServiceCollection AddReportingModule(this IServiceCollection services)
@@ -34,6 +39,10 @@ public static class ReportingModule
         services.AddScoped<ReportDeliverer>();
         services.AddScoped<ReportScheduleJob>();
         services.AddScoped<IAiTool, DashboardKpisTool>();
+        services.AddScoped<Targets.TargetComparer>();   // ADR-102
+        services.AddScoped<Targets.TargetService>();
+        services.AddScoped<Targets.TargetAchievementService>();
+        services.AddScoped<IWorkflowDocumentHandler, Targets.TargetWorkflowHandler>();
         return services;
     }
 

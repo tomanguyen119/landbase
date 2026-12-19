@@ -547,7 +547,13 @@ CREATE SECURITY POLICY sec.[rls_ivm]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ivm].[InvestmentCase] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CaseParcel],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CaseParcel] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CaseParcel] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CaseParcel] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CashFlowLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CashFlowLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[CashFlowLine] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[AnalyticsSnapshot],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[AnalyticsSnapshot] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ivm].[AnalyticsSnapshot] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_hdo' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_hdo];
@@ -649,6 +655,12 @@ CREATE SECURITY POLICY sec.[rls_rpt]
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportSchedule],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportSchedule] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportSchedule] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [rpt].[TargetPlan],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [rpt].[TargetPlan] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [rpt].[TargetPlan] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[TargetLine],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[TargetLine] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[TargetLine] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportDelivery],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportDelivery] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [rpt].[ReportDelivery] AFTER UPDATE

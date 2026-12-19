@@ -14,6 +14,16 @@ internal sealed class ProjectDirectory(IDbSession db) : RepositoryBase(db), IPro
             SELECT Id, LegalEntityId, ProjectCode, ProjectName, ProjectType, Status FROM prj.Project WHERE Id = @projectId AND IsDeleted = 0;
             """, new { projectId });
 
+    public Task<ProjectInfo?> FindProjectByCodeAsync(long legalEntityId, string projectCode, CancellationToken ct = default) =>
+        FirstAsync<ProjectInfo>("""
+            SELECT Id, LegalEntityId, ProjectCode, ProjectName, ProjectType, Status FROM prj.Project
+            WHERE LegalEntityId = @legalEntityId AND ProjectCode = @projectCode AND IsDeleted = 0;
+            """, new { legalEntityId, projectCode });
+
+    public async Task<IReadOnlyList<long>> ListProjectIdsAsync(IReadOnlyCollection<long> legalEntityIds, CancellationToken ct = default) =>
+        (await QueryAsync<long>("SELECT Id FROM prj.Project WHERE LegalEntityId IN @ids AND IsDeleted = 0;",
+            new { ids = legalEntityIds.DefaultIfEmpty(-1).ToArray() })).ToList();
+
     public Task<SubdivisionInfo?> GetSubdivisionAsync(long subdivisionId, CancellationToken ct = default) =>
         FirstAsync<SubdivisionInfo>("""
             SELECT s.Id, s.ProjectId, s.LegalEntityId, s.SubdivisionCode, s.SubdivisionName, s.SalesGateLevel, s.Status, s.ParentSubdivisionId

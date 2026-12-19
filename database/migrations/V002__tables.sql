@@ -4126,6 +4126,14 @@ CREATE TABLE [ivm].[InvestmentCase] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [PeriodUnit] nvarchar(30) NULL,
+    [StartDate] date NULL,
+    [DiscountRatePct] decimal(9,4) NULL,
+    [FinanceRatePct] decimal(9,4) NULL,
+    [ReinvestRatePct] decimal(9,4) NULL,
+    [UnitsTotal] int NULL,
+    [CashFlowRevision] int NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_CashFlowRevision] DEFAULT (0),
+    [ApprovedSnapshotId] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4133,11 +4141,17 @@ CREATE TABLE [ivm].[InvestmentCase] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_ivm_InvestmentCase_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'CANCELLED')),
+    CONSTRAINT [CK_ivm_InvestmentCase_PeriodUnit] CHECK ([PeriodUnit] IN (N'MONTH', N'QUARTER', N'YEAR')),
     CONSTRAINT [CK_ivm_InvestmentCase_1] CHECK (TotalInvestment > 0),
     CONSTRAINT [CK_ivm_InvestmentCase_2] CHECK (ExpectedRevenue >= 0),
     CONSTRAINT [CK_ivm_InvestmentCase_3] CHECK (PaybackMonths IS NULL OR PaybackMonths > 0),
-    CONSTRAINT [CK_ivm_InvestmentCase_4] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
-    CONSTRAINT [CK_ivm_InvestmentCase_5] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+    CONSTRAINT [CK_ivm_InvestmentCase_4] CHECK (DiscountRatePct IS NULL OR DiscountRatePct BETWEEN 0 AND 100),
+    CONSTRAINT [CK_ivm_InvestmentCase_5] CHECK (FinanceRatePct IS NULL OR FinanceRatePct BETWEEN 0 AND 100),
+    CONSTRAINT [CK_ivm_InvestmentCase_6] CHECK (ReinvestRatePct IS NULL OR ReinvestRatePct BETWEEN 0 AND 100),
+    CONSTRAINT [CK_ivm_InvestmentCase_7] CHECK (UnitsTotal IS NULL OR UnitsTotal > 0),
+    CONSTRAINT [CK_ivm_InvestmentCase_8] CHECK (CashFlowRevision >= 0),
+    CONSTRAINT [CK_ivm_InvestmentCase_9] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_ivm_InvestmentCase_10] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'ivm.CaseParcel', N'U') IS NULL
@@ -4151,6 +4165,52 @@ CREATE TABLE [ivm].[CaseParcel] (
     [UpdatedAt] datetime2(3) NULL,
     [UpdatedBy] bigint NULL,
     [RowVersion] rowversion NOT NULL
+);
+GO
+IF OBJECT_ID(N'ivm.CashFlowLine', N'U') IS NULL
+CREATE TABLE [ivm].[CashFlowLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ivm_CashFlowLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CaseId] bigint NOT NULL,
+    [Scenario] nvarchar(30) NOT NULL,
+    [PeriodNo] smallint NOT NULL,
+    [Direction] nvarchar(30) NOT NULL,
+    [CategoryCode] nvarchar(50) NOT NULL,
+    [Description] nvarchar(255) NULL,
+    [Amount] decimal(19,4) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ivm_CashFlowLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ivm_CashFlowLine_Scenario] CHECK ([Scenario] IN (N'BASE', N'OPTIMISTIC', N'PESSIMISTIC')),
+    CONSTRAINT [CK_ivm_CashFlowLine_Direction] CHECK ([Direction] IN (N'INFLOW', N'OUTFLOW')),
+    CONSTRAINT [CK_ivm_CashFlowLine_1] CHECK (Amount >= 0),
+    CONSTRAINT [CK_ivm_CashFlowLine_2] CHECK (PeriodNo BETWEEN 0 AND 600)
+);
+GO
+IF OBJECT_ID(N'ivm.AnalyticsSnapshot', N'U') IS NULL
+CREATE TABLE [ivm].[AnalyticsSnapshot] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ivm_AnalyticsSnapshot] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CaseId] bigint NOT NULL,
+    [Revision] int NOT NULL,
+    [ComputedAt] datetime2(3) NOT NULL,
+    [ComputedBy] bigint NOT NULL,
+    [InputJson] nvarchar(max) NOT NULL,
+    [ResultJson] nvarchar(max) NOT NULL,
+    [IsFrozen] bit NOT NULL CONSTRAINT [DF_ivm_AnalyticsSnapshot_IsFrozen] DEFAULT (0),
+    [FrozenAt] datetime2(3) NULL,
+    [FrozenBy] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ivm_AnalyticsSnapshot_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ivm_AnalyticsSnapshot_InputJson_json] CHECK (ISJSON([InputJson]) = 1),
+    CONSTRAINT [CK_ivm_AnalyticsSnapshot_ResultJson_json] CHECK (ISJSON([ResultJson]) = 1),
+    CONSTRAINT [CK_ivm_AnalyticsSnapshot_1] CHECK (Revision >= 0),
+    CONSTRAINT [CK_ivm_AnalyticsSnapshot_2] CHECK (IsFrozen = 0 OR FrozenAt IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'hdo.HandoverPlan', N'U') IS NULL
@@ -4950,6 +5010,58 @@ CREATE TABLE [rpt].[ReportSchedule] (
     CONSTRAINT [CK_rpt_ReportSchedule_3] CHECK (DayOfMonth IS NULL OR DayOfMonth BETWEEN 1 AND 28),
     CONSTRAINT [CK_rpt_ReportSchedule_4] CHECK (Frequency <> 'WEEKLY' OR DayOfWeek IS NOT NULL),
     CONSTRAINT [CK_rpt_ReportSchedule_5] CHECK (Frequency <> 'MONTHLY' OR DayOfMonth IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'rpt.TargetPlan', N'U') IS NULL
+CREATE TABLE [rpt].[TargetPlan] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_TargetPlan] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [PlanCode] nvarchar(50) NOT NULL,
+    [VersionNo] smallint NOT NULL,
+    [Title] nvarchar(255) NOT NULL,
+    [PeriodType] nvarchar(30) NOT NULL,
+    [Note] nvarchar(2000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_rpt_TargetPlan_Status] DEFAULT ('DRAFT'),
+    [SubmittedBy] bigint NULL,
+    [SubmittedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_TargetPlan_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_rpt_TargetPlan_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_rpt_TargetPlan_PeriodType] CHECK ([PeriodType] IN (N'MONTH', N'QUARTER', N'YEAR')),
+    CONSTRAINT [CK_rpt_TargetPlan_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'SUPERSEDED', N'CANCELLED')),
+    CONSTRAINT [CK_rpt_TargetPlan_1] CHECK (VersionNo >= 1),
+    CONSTRAINT [CK_rpt_TargetPlan_2] CHECK (Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_rpt_TargetPlan_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_rpt_TargetPlan_4] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'rpt.TargetLine', N'U') IS NULL
+CREATE TABLE [rpt].[TargetLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_rpt_TargetLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [PlanId] bigint NOT NULL,
+    [MetricCode] nvarchar(50) NOT NULL,
+    [ProjectId] bigint NULL,
+    [DepartmentId] bigint NULL,
+    [AgencyPartnerId] bigint NULL,
+    [PeriodStart] date NOT NULL,
+    [PeriodEnd] date NOT NULL,
+    [TargetValue] decimal(19,4) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_TargetLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_rpt_TargetLine_1] CHECK (PeriodEnd >= PeriodStart),
+    CONSTRAINT [CK_rpt_TargetLine_2] CHECK (TargetValue >= 0),
+    CONSTRAINT [CK_rpt_TargetLine_3] CHECK (DepartmentId IS NULL OR AgencyPartnerId IS NULL)
 );
 GO
 IF OBJECT_ID(N'rpt.ReportDelivery', N'U') IS NULL

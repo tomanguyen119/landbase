@@ -6,7 +6,9 @@ using LandBase.SharedKernel;
 
 namespace LandBase.Modules.Reporting;
 
-public sealed record KpiDto(string Code, string Group, string Name, string Definition, string Unit, string ValueType, string TimeKind, decimal? Value);
+/// <param name="Target">ADR-102: the approved target of the figure for the period and scope (only with rpt.target.view, only for targetable metrics).</param>
+public sealed record KpiDto(string Code, string Group, string Name, string Definition, string Unit, string ValueType, string TimeKind, decimal? Value,
+    Targets.TargetComparisonDto? Target = null);
 public sealed record DashboardDto(DateOnly From, DateOnly To, DateOnly AsOf, long? ProjectId, IReadOnlyList<KpiDto> Kpis, int HiddenCount);
 
 /// <summary>
@@ -25,7 +27,8 @@ internal sealed record Metric(string Code, string Group, string Name, string Def
 /// legal entities of the working context (RLS) and the projects the user may see for each figure's source permission. A figure whose source
 /// permission the user lacks is left out (counted in HiddenCount), never shown as zero. Read-only; AI is not involved.
 /// </summary>
-public sealed class DashboardService(IDbSession db, IPermissionChecker permissions, IProjectAccess access, IClock clock) : RepositoryBase(db)
+public sealed class DashboardService(IDbSession db, IPermissionChecker permissions, IProjectAccess access, IClock clock, Targets.TargetComparer targets)
+    : RepositoryBase(db)
 {
     private const string Prop = "prop.property.view", Sal = "sal.transaction.view", Ctr = "ctr.contract.view", Crm = "crm.lead.view",
         Pay = "pay.receipt.view", Col = "col.schedule.view", Hdo = "hdo.plan.view", Def = "hdo.defect.view";
@@ -94,6 +97,7 @@ public sealed class DashboardService(IDbSession db, IPermissionChecker permissio
         var scopes = new Dictionary<string, ProjectAccess>();
         var shown = new List<KpiDto>();
         var hidden = 0;
+        var targetsVisible = targets.CanView;
         foreach (var m in Catalogue)
         {
             if (!permissions.Has(m.Permission)) { hidden++; continue; }
@@ -105,18 +109,23 @@ public sealed class DashboardService(IDbSession db, IPermissionChecker permissio
                 var (n, d) = (values.GetValueOrDefault(m.Numerator!), values.GetValueOrDefault(m.Denominator!));
                 value = n is null || d is null or 0 ? null : Math.Round(n.Value * 100m / d.Value, 2);
             }
-            else
-            {
-                var time = m.TimeKey is null ? "" : $" AND v.{m.TimeKey} BETWEEN @start AND @end";
-                value = await ScalarAsync<decimal?>($"""
-                    SELECT CAST({m.Aggregate} AS decimal(19,4)) FROM rpt.{m.View} v
-                    WHERE (@all = 1 OR v.ProjectId IN @ids) AND (@projectId IS NULL OR v.ProjectId = @projectId) AND {m.Filter}{time};
-                    """, new { all = scope.All, ids = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), projectId, start, end, today });
-                value ??= 0m;   // NullRule ZERO for counts and sums (07 §2)
-            }
+            else value = await ValueAsync(m, scope, projectId, start, end);
             values[m.Code] = value;
-            shown.Add(new KpiDto(m.Code, m.Group, m.Name, m.Definition, m.Unit, m.ValueType, m.TimeKind, value));
+            var target = targetsVisible && Targets.TargetService.Targetable.ContainsKey(m.Code)
+                ? await targets.CompareAsync(m.Code, start, end, projectId, null, scope, value) : null;
+            shown.Add(new KpiDto(m.Code, m.Group, m.Name, m.Definition, m.Unit, m.ValueType, m.TimeKind, value, target));
         }
         return new DashboardDto(start, end, today, projectId, shown, hidden);
+    }
+
+    /// <summary>One non-formula figure over [start, end] within the caller's project scope for its permission (NullRule ZERO, 07 §2).</summary>
+    internal async Task<decimal?> ValueAsync(Metric m, ProjectAccess scope, long? projectId, DateOnly start, DateOnly end)
+    {
+        var time = m.TimeKey is null ? "" : $" AND v.{m.TimeKey} BETWEEN @start AND @end";
+        var value = await ScalarAsync<decimal?>($"""
+            SELECT CAST({m.Aggregate} AS decimal(19,4)) FROM rpt.{m.View} v
+            WHERE (@all = 1 OR v.ProjectId IN @ids) AND (@projectId IS NULL OR v.ProjectId = @projectId) AND {m.Filter}{time};
+            """, new { all = scope.All, ids = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), projectId, start, end, today = clock.BusinessToday });
+        return value ?? 0m;
     }
 }

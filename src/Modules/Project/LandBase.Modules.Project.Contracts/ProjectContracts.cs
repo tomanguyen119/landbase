@@ -46,6 +46,10 @@ public interface IProjectDirectory
     Task<long?> GetPhaseProjectIdAsync(long phaseId, CancellationToken ct = default);
     /// <summary>The code of a (not deleted, visible) phase – the sales wave fact of promotions (ADR-083) – or null.</summary>
     Task<string?> GetPhaseCodeAsync(long phaseId, CancellationToken ct = default);
+    /// <summary>A (not deleted, visible) project of the legal entity by its code – imports that name projects by code (ADR-102) – or null.</summary>
+    Task<ProjectInfo?> FindProjectByCodeAsync(long legalEntityId, string projectCode, CancellationToken ct = default);
+    /// <summary>Ids of the (not deleted, visible) projects of the legal entities – whether a project scope covers whole legal entities (ADR-102).</summary>
+    Task<IReadOnlyList<long>> ListProjectIdsAsync(IReadOnlyCollection<long> legalEntityIds, CancellationToken ct = default);
 }
 
 /// <summary>Sales gate levels in order (02 §4).</summary>

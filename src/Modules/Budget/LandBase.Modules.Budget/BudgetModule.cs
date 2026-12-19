@@ -26,6 +26,7 @@ public static class BudgetModule
     public static IServiceCollection AddBudgetModule(this IServiceCollection services)
     {
         services.AddScoped<BudgetService>();
+        services.AddScoped<IBudgetCostCodes, BudgetCostCodes>();   // ADR-102
         services.AddScoped<IAiTool, BudgetComparisonTool>();
         services.AddScoped<IWorkflowDocumentHandler, BudgetWorkflowHandler>();
         return services;
