@@ -2658,3 +2658,58 @@ Nguyên tắc chung khi chuyển khuyến nghị thành phần mềm:
 **README row.**
 
 | 3 | ADR-096: **Khuyến nghị chuyên gia – báo cáo, CRM, tài liệu, cổng NCC** – dashboard chia sẻ cho người / vai trò / phòng ban chọn (`SHARED_TARGETED`, `rpt.DashboardShare`), cột ngày mặc định theo bộ dữ liệu; tuổi nợ từ ngày đến hạn với mốc theo tenant (mặc định 30/60/90/180, chờ KTT), doanh số đại lý theo sự kiện (huỷ ghi âm kỳ huỷ), cam kết = PO còn mở; xuất kèm mã; trường tuỳ chỉnh chặn thêm từ khoá DLCN, bắt buộc phân loại + mục đích, khoá sau ký, lọc "Chưa nhập"; mục đích tự động hoá khai sẵn ở trạng thái tắt, giờ yên lặng / giới hạn gửi theo tenant trong khung cứng, `SET_FIELD` theo danh sách trắng; viện dẫn Luật 91/2025 + NĐ 356/2025; đọc số bằng chữ theo tenant / mẫu, kinh doanh chỉ sinh thông báo thanh toán, HĐMB sinh ra là dự thảo, BBBG thiếu số liệu bị chặn trừ mẫu điền tay; lý do không đạt bắt buộc, mở lại lead cần lý do và được đếm, chốt thắng cần đặt cọc; đổi tài khoản ngân hàng NCC qua duyệt, người tạo tài khoản cổng không được duyệt, rà soát tài khoản cổng (V160) | Xong |
+
+
+## ADR-098 – Hướng dẫn sử dụng theo phân hệ, trợ giúp trong ứng dụng và kiểm tra tài liệu tự động
+
+> Bản chờ gộp: người tích hợp chép mục này vào `docs/design/00-ADR.md` và thêm dòng ở mục "README row" bên dưới vào bảng tiến độ trong
+> `README.md`. Không có migration, không đổi .NET.
+
+**Bối cảnh.** Hệ thống đã có gần 30 phân hệ nhưng chưa có tài liệu hướng dẫn cho người dùng cuối và quản trị viên doanh nghiệp. Người dùng phải hỏi đội dự án
+thứ tự thiết lập (quy tắc nghiệp vụ, quy trình phê duyệt, bảng giá…) và ý nghĩa các thông báo lỗi. Tài liệu viết tay dễ lệch khỏi sản phẩm khi màn hình,
+mã lỗi hay menu thay đổi.
+
+**Quyết định.**
+- **Bộ hướng dẫn tiếng Việt `docs/user-guide/`.**
+  - Một tệp cho mỗi phân hệ (`01`–`28`), `index.md` (mục lục) và `00-thiet-lap-ban-dau.md` (thứ tự thiết lập cho doanh nghiệp mới, mã quy tắc chính xác).
+  - Mỗi hướng dẫn phân hệ có đủ bảy mục: *Ai sử dụng* (mã quyền), *Màn hình chính* (đường dẫn menu và URL), *Các thao tác chính* (từng bước),
+    *Phê duyệt và kiểm soát bốn mắt*, *Lỗi thường gặp* (mã lỗi, thông báo người dùng thấy, cách xử lý), *Thiết lập cần làm trước*, *Câu hỏi nghiệp vụ còn mở* (mã BQ).
+  - Nội dung lấy từ mã nguồn thật (khai báo quyền, quy tắc, quy trình, endpoint, nhãn trong `vi.json`). Không mô tả màn hình không có; chức năng chỉ có API ghi rõ "chỉ qua API".
+  - Mã lỗi chưa có bản dịch trong `vi.json` (màn hình hiện thông báo của máy chủ) được ghi không dùng định dạng mã, kèm câu thông báo của máy chủ.
+- **Trợ giúp trong ứng dụng.**
+  - Nút **Hướng dẫn** ở thanh đầu trang của ứng dụng nội bộ và ba cổng (khách hàng, đại lý, nhà cung cấp), mở hướng dẫn ứng với màn hình đang xem trong thẻ mới.
+  - Ánh xạ đường dẫn → hướng dẫn ở `web/src/platform/help/guides.ts` (tiền tố dài nhất thắng; không khớp → mục lục).
+  - Trang `help/:slug?` trong mỗi shell (`/app/help`, `/portal/help`, `/agency/help`, `/vendor/help`) tải `/help/<slug>.md` và hiển thị bằng bộ đọc
+    Markdown nhỏ tự viết (`markdown.tsx`): tạo phần tử React, không chèn HTML thô, liên kết `javascript:` hay liên kết lạ hiển thị thành chữ.
+  - Tệp hướng dẫn được phát hành dạng tệp tĩnh `/help/*.md` lúc build (plugin `userGuides()` trong `vite.config.ts`; lúc dev phục vụ trực tiếp).
+    Thư mục nguồn mặc định `../docs/user-guide`, đổi được bằng biến môi trường `LANDBASE_USER_GUIDE` (dùng khi build trong Docker không có `docs/`).
+  - Khoá i18n mới chỉ ở namespace `help`.
+- **Kiểm tra tài liệu tự động (vitest).**
+  - `guides.test.ts`: ánh xạ đường dẫn → hướng dẫn, mọi mục menu nội bộ có hướng dẫn riêng (không rơi về mục lục), mọi tệp khai báo tồn tại, bộ đọc Markdown.
+  - `userGuides.test.ts` (docs check): danh sách tệp khớp khai báo; mục lục liên kết mọi hướng dẫn; đủ bảy mục và ít nhất một thao tác;
+    mã lỗi ở cột đầu bảng *Lỗi thường gặp* phải có trong `vi.json`; mọi mục menu được nhắc đúng nhãn tiếng Việt trong hướng dẫn của nó;
+    mã BQ phải có trong `BUSINESS_QUESTIONS.md`; mã quy tắc / thiết lập trích trong hướng dẫn thiết lập ban đầu phải có trong mã nguồn .NET.
+  - Thêm menu mới, đổi nhãn, đổi mã lỗi hay xoá BQ mà không cập nhật hướng dẫn thì kiểm thử báo lỗi.
+
+**Không làm.**
+- Không viết lại hay dịch thông báo lỗi của máy chủ; không thêm mã lỗi vào `vi.json` (ghi thành khoảng trống ở dưới).
+- Không thêm thư viện Markdown; không cho HTML trong hướng dẫn.
+- Không tìm kiếm toàn văn trong hướng dẫn, không ảnh chụp màn hình, không bản tiếng Anh.
+- Không sửa .NET, không migration; không đổi `Dockerfile` (phối hợp với ADR-101 để đưa `docs/user-guide` vào ngữ cảnh build hoặc đặt `LANDBASE_USER_GUIDE`).
+- Không tự đặt quy tắc pháp lý / kế toán: hướng dẫn chỉ mô tả cách nhập và duyệt.
+
+**Khoảng trống sản phẩm phát hiện khi viết hướng dẫn** (để các lát sau xử lý):
+- Chỉ có API, chưa có màn hình: sửa pháp nhân (cả API cũng chưa có); đổi trạng thái / xoá dự án, thêm / bớt thành viên dự án; sửa thửa đất, phương án đầu tư;
+  danh mục loại giấy tờ pháp lý và thay thế giấy tờ; tạo / sửa loại sản phẩm; giao lead cho người khác; danh mục loại lỗi bàn giao;
+  ghi kết quả từng hạng mục kiểm tra hiện trạng; chính sách bảo mật (`core.securitypolicy.manage`); xem nhật ký kiểm toán (`core.audit.view`).
+- Quyền khai báo mà không có endpoint: `prop.property.import`, `prop.status.config.manage`.
+- Mã lỗi máy chủ chưa có bản dịch trong `vi.json`: nhóm `CS_TICKET_*`, `OPS_*`, `HDO_*`, `AST_*`, `GL_*`, `BUD_*`, `AI_*`, một số `PUR_*`, `RULE_SCHEMA_INVALID`,
+  `WF_NO_APPLICABLE_STEP`, `STEP_UP_FAILED`, `AUTH_INVALID_CREDENTIALS`. Ngược lại `AGY_COMMISSION_TAX_LOCKED`, `FORMULA_VERSION_TRANSITION` có trong `vi.json` nhưng máy chủ không còn trả.
+- Câu chữ chưa theo ADR-092 (công thức không qua duyệt): `formula.hint` ("tạo phiên bản mới và trình duyệt"), `formula.rollbackHint` ("phải được trình duyệt lại"),
+  cột "Chờ duyệt / nháp", thông báo `FORMULA_NOT_CONFIGURED` / `FORMULA_VERSION_IMMUTABLE` ("được duyệt", "đã trình").
+- `approval.documentTypes` chỉ có nhãn cho 6 / khoảng 23 loại chứng từ duyệt; loại pháp nhân hiển thị mã thô; form thửa đất còn ô "Quận / huyện" dù danh mục hành chính đã 2 cấp.
+- Chưa có màn hình kế hoạch / chỉ tiêu (ADR-102); phương án đầu tư chưa tính IRR.
+
+**README row.**
+
+| 3 | ADR-098: **Hướng dẫn sử dụng & trợ giúp trong ứng dụng** – 28 hướng dẫn tiếng Việt theo phân hệ + mục lục + thứ tự thiết lập doanh nghiệp mới (`docs/user-guide/`, đủ bảy mục: quyền, màn hình, thao tác, bốn mắt, lỗi, thiết lập, BQ); nút "Hướng dẫn" ở đầu trang nội bộ và ba cổng mở đúng hướng dẫn theo đường dẫn; hướng dẫn phát hành tĩnh `/help/*.md` lúc build, hiển thị bằng bộ đọc Markdown an toàn; kiểm thử tài liệu: mã lỗi phải có trong `vi.json`, mọi menu có hướng dẫn nêu đúng nhãn, BQ và mã quy tắc phải tồn tại (không migration) | Xong |
