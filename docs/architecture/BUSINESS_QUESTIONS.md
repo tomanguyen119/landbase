@@ -268,6 +268,7 @@
 | BQ-229 | Đổi mã số thuế / tên pháp nhân có cần người thứ hai duyệt; có kiểm tra định dạng MST (10 hoặc 13 số); ai được ngừng hoạt động pháp nhân và điều kiện (ADR-103) | Tạm: một người có quyền trọng yếu + xác thực lại, ghi nhật ký; chưa kiểm định dạng; chưa có chức năng ngừng hoạt động | Kế toán trưởng, Pháp chế |
 | BQ-230 | Quản trị tenant có được xem nhật ký của pháp nhân mình không là thành viên; thời gian lưu nhật ký hoạt động (ADR-103) | Tạm: không; chưa đặt thời hạn xoá | Bảo mật, DPO |
 | BQ-231 | Nhập sản phẩm từ tệp có cho cập nhật căn đã có / nhập giá không; cấu hình trạng thái căn theo tenant (prop.status.config.manage): ai đồng duyệt, cho thêm bước chuyển hay chỉ nhãn / màu / bật tắt, mẫu mặc định theo loại dự án (ADR-103) | Tạm: chỉ tạo căn mới; cấu hình trạng thái chưa làm | Trưởng kinh doanh, Sản phẩm |
+| BQ-232 | Ai được tra cứu danh sách mã chi phí (ô chọn): hiện mọi người có một trong các quyền xem / lập ngân sách, lập đề nghị / đơn mua, ghi nhận hoá đơn, lập đề nghị thanh toán, xem bảng điều hành (ADR-105) | Tạm: như trên; mã chi phí vẫn nhập tự do (BQ-142) | Kế toán trưởng |
 
 
 ## Quyết định đã nhận (18/12/2026)
