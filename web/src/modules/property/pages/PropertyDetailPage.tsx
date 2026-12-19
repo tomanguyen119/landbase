@@ -11,6 +11,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property } from '../api';
 import { PropertyForm } from './PropertyForm';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 function LockAction({ p }: { p: Property }) {
   const { t } = useTranslation();
@@ -214,6 +215,7 @@ export function PropertyDetailPage() {
         </Link>{' '}
         · {p.propertyTypeCode} · {t('property.statusVersion')} {p.statusVersion}
       </PageHeader>
+      <AiContextActions entity={{ type: 'prop.Property', id: p.id, label: p.propertyCode }} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={t('property.detail')}>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">

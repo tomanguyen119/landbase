@@ -14,6 +14,9 @@ public static class FormulaServiceCollectionExtensions
         services.AddScoped<FormulaQueries>();
         services.AddScoped<FormulaAdministration>();
         services.AddScoped<FormulaSimulator>();
+        // ADR-099: read tools for the assistant (list, explain a stored result)
+        services.AddScoped<LandBase.Platform.AI.Abstractions.IAiTool, FormulaListTool>();
+        services.AddScoped<LandBase.Platform.AI.Abstractions.IAiTool, FormulaSnapshotExplainTool>();
         return services;
     }
 }

@@ -14,6 +14,7 @@ import { CrmStatus, Select, duplicateCandidates, inputCls } from './shared';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { CATALOGUES, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { CustomerTagEditor, LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
+import { AiAskButtons, AiContextActions } from '../../../domain-ui/AiContextActions';
 
 const HIDE_AFTER_MS = 60_000;
 const WITHDRAW_CHANNELS = ['HOTLINE', 'EMAIL', 'PAPER', 'APP', 'OTHER'] as const;
@@ -158,7 +159,8 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
               </td>
               <td className="text-right">{o.expectedValue === null ? '—' : new Intl.NumberFormat('vi-VN').format(o.expectedValue)}</td>
               <td>{o.closedAt ? formatDate(o.closedAt) : o.expectedCloseDate ? formatDate(o.expectedCloseDate) : '—'}</td><td>{formatDate(o.createdAt)}</td>
-              <td className="text-right"><OpportunityActions o={o} onLost={() => setLosing(o)} onReopen={() => setReopening(o)} /></td></tr>
+              <td className="text-right"><OpportunityActions o={o} onLost={() => setLosing(o)} onReopen={() => setReopening(o)} />
+                <AiAskButtons compact entity={{ type: 'crm.Opportunity', id: o.id, label: o.opportunityCode }} /></td></tr>
           ))}</tbody>
         </table>
       )}
@@ -325,6 +327,7 @@ export function CustomerDetailPage() {
       )}>
         <Link className="text-sm text-primary underline" to="/app/customers">{t('app.back')}</Link>
       </PageHeader>
+      <AiContextActions entity={{ type: 'crm.Customer', id, label: `${c.customerCode} – ${c.fullName}` }} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t('crm.customer.profile')}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">

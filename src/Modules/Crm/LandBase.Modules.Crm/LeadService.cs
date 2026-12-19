@@ -489,6 +489,13 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
             """, new { all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), customerId, projectId })).Select(o => o.ToDto()).ToList();
     }
 
+    /// <summary>One opportunity the caller may see (crm.opportunity.view, project scope) – screen context for the assistant (ADR-099).</summary>
+    public async Task<OpportunityDto> GetOpportunityAsync(long id, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.OpportunityView);
+        return (await LoadOpportunityAsync(id, CrmPermissions.OpportunityView, ct)).ToDto();
+    }
+
     public static readonly string[] OpenStages = ["NEW", "NEEDS_IDENTIFIED", "SITE_VISIT", "NEGOTIATION", "HOLD", "DEPOSIT"];
 
     /// <summary>Open stage → WON (ADR-088). Records who / when and the stage it was closed from (for reopen). Nothing in sales or money changes.</summary>

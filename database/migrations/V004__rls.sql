@@ -202,6 +202,9 @@ CREATE SECURITY POLICY sec.[rls_ai]
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageLog],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageLog] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[UsageLog] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[AgentPrompt],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[AgentPrompt] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[AgentPrompt] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ai].[GuardrailEvent] AFTER UPDATE

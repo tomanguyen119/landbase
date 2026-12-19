@@ -58,6 +58,8 @@ public static class HandoverModule
         services.AddScoped<DefectService>();
         services.AddScoped<IAiTool, HandoverItemListTool>();
         services.AddScoped<IAiTool, DefectListTool>();
+        services.AddScoped<IAiContextEntityResolver, HandoverItemContextResolver>();
+        services.AddScoped<IAiContextEntityResolver, HandoverPlanContextResolver>();
         services.AddScoped<InspectionService>();
         services.AddScoped<IWorkflowDocumentHandler, PlanWorkflowHandler>();
         return services;

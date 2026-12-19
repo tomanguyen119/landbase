@@ -118,6 +118,9 @@ public static class PropertyModule
         services.AddScoped<PropertyService>();
         services.AddScoped<ICustomFieldEntityAccess, PropertyCustomFieldAccess>();
         services.AddScoped<IAiTool, InventoryListTool>();
+        services.AddScoped<IAiTool, InventorySummaryTool>();
+        services.AddScoped<IAiTool, PriceListTool>();
+        services.AddScoped<IAiContextEntityResolver, PropertyContextResolver>();
         services.AddScoped<PriceListService>();
         services.AddScoped<PriceListActivator>();
         services.AddScoped<IWorkflowDocumentHandler, PriceListWorkflowHandler>();

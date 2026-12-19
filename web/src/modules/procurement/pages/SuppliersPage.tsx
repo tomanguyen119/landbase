@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
+import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateSupplier, useSupplierStatus, useSuppliers } from '../api';
@@ -44,7 +45,8 @@ export function SuppliersPage() {
                     }}>{t(s.status === 'ACTIVE' ? 'pur.block' : 'pur.unblock')}</Button>
                   )}
                   {canBank && <Button variant="ghost" onClick={() => setBankOf(s)}>{t('pur.bank.open')}</Button>}
-                  {s.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'VENDOR', partnerId: s.id }} legalEntityIds={[s.legalEntityId]} defaultName={s.supplierName} />}</td>
+                  {s.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'VENDOR', partnerId: s.id }} legalEntityIds={[s.legalEntityId]} defaultName={s.supplierName} />}
+                  <AiAskButtons compact entity={{ type: 'pur.Supplier', id: s.id, label: s.supplierName }} /></td>
                 </tr>
               ))}
             </tbody>

@@ -68,6 +68,7 @@ public static class CollectionModule
         services.AddScoped<ReminderDraftService>();
         services.AddScoped<CustomerPortalCollection>();
         services.AddScoped<IAiTool, InstallmentAgingTool>();
+        services.AddScoped<IAiContextEntityResolver, PaymentScheduleContextResolver>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();
         services.AddScoped<IPenaltyPolicyDirectory, PenaltyPolicyDirectory>();   // ADR-089 payment method → penalty policy
         services.AddScoped<PenaltyPolicyService>();

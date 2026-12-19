@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Hr.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,8 @@ public static class HrModule
     public static IServiceCollection AddHrModule(this IServiceCollection services)
     {
         services.AddScoped<OrgService>();
+        // ADR-099 AI read tool (no personal data)
+        services.AddScoped<IAiTool, OrgStructureTool>();
         // Replaces the platform's empty default whichever is registered first.
         services.Replace(ServiceDescriptor.Scoped<IOrgReportingLines, OrgReportingLines>());
         services.Replace(ServiceDescriptor.Scoped<IDepartmentDirectory, DepartmentDirectory>());   // ADR-096 targeted dashboard sharing

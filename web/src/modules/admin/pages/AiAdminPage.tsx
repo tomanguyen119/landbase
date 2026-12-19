@@ -8,9 +8,10 @@ import {
   useCreateAiModel, useCreateAiProvider, useSaveAiProfile, useSetAiBudget, useSetAiEnabled, useSetAiModelStatus, useSubmitAiDataPolicy,
 } from '../aiApi';
 import { inputCls, th } from './shared';
+import { AiAgentsTab, AiUsageReportTab } from './AiAgentsTab';
 
 const CLASSES = ['PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'SECRET'];
-const tabs = ['settings', 'providers', 'models', 'profiles', 'budgets', 'policies'] as const;
+const tabs = ['settings', 'providers', 'models', 'profiles', 'budgets', 'policies', 'agents', 'usageReport'] as const;
 type Tab = (typeof tabs)[number];
 
 function Sel({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
@@ -41,6 +42,8 @@ export function AiAdminPage() {
       {tab === 'profiles' && <ProfilesTab />}
       {tab === 'budgets' && <BudgetsTab />}
       {tab === 'policies' && <PoliciesTab />}
+      {tab === 'agents' && <AiAgentsTab />}
+      {tab === 'usageReport' && <AiUsageReportTab />}
     </>
   );
 }

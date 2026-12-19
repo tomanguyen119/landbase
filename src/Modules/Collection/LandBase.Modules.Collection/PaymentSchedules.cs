@@ -259,6 +259,15 @@ public sealed class PaymentScheduleService(IDbSession db, ICurrentUser me, IPerm
     }
 
 
+    /// <summary>One schedule by id (screen context for the assistant, ADR-099): same permission and project scope as the transaction's schedules.</summary>
+    public async Task<ScheduleDto> GetScheduleAsync(long scheduleId, CancellationToken ct = default)
+    {
+        permissions.Ensure(CollectionPermissions.ScheduleView);
+        var transactionId = await FirstAsync<long?>("SELECT TransactionId FROM col.PaymentSchedule WHERE Id = @scheduleId AND IsDeleted = 0;", new { scheduleId })
+                            ?? throw new NotFoundException("Lịch thanh toán", scheduleId);
+        return (await ForTransactionAsync(transactionId, ct)).FirstOrDefault(s => s.Id == scheduleId) ?? throw new NotFoundException("Lịch thanh toán", scheduleId);
+    }
+
     /// <summary>Schedules of a transaction (current first), with installments.</summary>
     public async Task<IReadOnlyList<ScheduleDto>> ForTransactionAsync(long transactionId, CancellationToken ct = default)
     {

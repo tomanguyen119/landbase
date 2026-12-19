@@ -5,6 +5,7 @@
     <ProjectReference Include="..\..\Procurement\LandBase.Modules.Procurement.Contracts\LandBase.Modules.Procurement.Contracts.csproj" />
     <ProjectReference Include="..\..\Accounting\LandBase.Modules.Accounting.Contracts\LandBase.Modules.Accounting.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+    <ProjectReference Include="..\..\..\Platform\LandBase.Platform.AI.Abstractions\LandBase.Platform.AI.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.UnitTests" />

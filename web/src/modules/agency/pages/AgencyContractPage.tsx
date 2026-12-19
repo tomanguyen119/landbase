@@ -6,6 +6,7 @@ import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AgyStatus, inputCls } from './shared';
 import { contractActions, parseTerms, useAllocate, useContract, useContractAction, useRevoke } from '../api';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /** One distribution contract: commission terms as signed (not computed), allocations, lifecycle. Approval is in the approval inbox. */
 export function AgencyContractPage() {
@@ -42,6 +43,7 @@ export function AgencyContractPage() {
         <span className="flex items-center gap-2 text-sm"><AgyStatus status={c.status} t={t} /> {c.partnerCode} – {c.partnerName}
           · {formatDate(c.validFrom)} – {formatDate(c.validTo)}</span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'agy.AgencyContract', id, label: c.contractNo }} />
       {[act, allocate, revoke].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       {c.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('agy.contract.pendingHint')}</p>}
       <div className="grid gap-4 lg:grid-cols-2">

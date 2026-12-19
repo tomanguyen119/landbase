@@ -62,7 +62,7 @@ public sealed class ReminderDraftService(IDbSession db, IPermissionChecker permi
             overdue = due < today, daysPastDue = due < today ? today.DayNumber - due.DayNumber : 0,
         }, trusted: true);
         var d = await drafter.DraftAsync(new AiDraftRequest(Feature, Entity, i.Id, deal?.LegalEntityId, Instructions, [facts], DataClass.Confidential,
-            MaxChars: 1000), ct);
+            MaxChars: 1000) { AgentCode = "COLLECTION" }, ct);
 
         var notices = d.Notices.ToList();
         if (d.Text.Length > 0 && (!d.Text.Contains(amount.Replace(" đồng", ""), StringComparison.Ordinal) || !d.Text.Contains(dueText, StringComparison.Ordinal)))

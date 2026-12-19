@@ -21,6 +21,8 @@ public static class AiServiceCollectionExtensions
         services.AddScoped<AiToolRegistry>();
         services.AddScoped<AiToolExecutor>();
         services.AddScoped<AgentRouter>();
+        services.AddScoped<AgentRegistry>();
+        services.AddScoped<AgentPromptAdministration>();
         services.AddScoped<IWorkflowDocumentHandler, DataPolicyWorkflowHandler>();
 
         services.AddScoped<IAiTool, MyPendingApprovalsTool>();

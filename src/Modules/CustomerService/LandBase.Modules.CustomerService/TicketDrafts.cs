@@ -37,7 +37,7 @@ public sealed class TicketDraftService(IPermissionChecker permissions, TicketSer
             trusted: false);
         var d = await drafter.DraftAsync(new AiDraftRequest(Feature, TicketService.Entity, t.Id, t.LegalEntityId, Instructions,
             [facts, customerText],
-            DataClass.Confidential, MaxChars: 4000), ct);
+            DataClass.Confidential, MaxChars: 4000) { AgentCode = "CUSTOMER_SERVICE" }, ct);
         return new TicketDraftReplyDto(t.Id, t.TicketNo, d.Text, d.Status, d.Model, d.FallbackUsed, d.Notices, d.TraceId);
     }
 }

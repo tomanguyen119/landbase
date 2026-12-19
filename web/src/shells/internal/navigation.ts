@@ -112,7 +112,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/admin/automation-rules', label: 'nav.adminAutomationRules', icon: Workflow, perms: ['automation.rule.view'], keywords: 'tu dong hoa quy tac su kien dieu kien hanh dong khi thi nhac viec thong bao' },
       { to: '/app/admin/messaging', label: 'nav.adminMessaging', icon: MessageSquare, perms: ['core.messaging.manage'], keywords: 'sms zalo oa tin nhan ket noi' },
       { to: '/app/admin/api-keys', label: 'nav.adminApiKeys', icon: KeySquare, perms: ['core.apiclient.manage'], keywords: 'khoa api doi tac tich hop he thong ket noi' },
-      { to: '/app/admin/ai', label: 'nav.adminAi', icon: Bot, perms: ['ai.usage.view', 'ai.datapolicy.manage'], keywords: 'tri tue nhan tao ai mo hinh ngan sach' },
+      { to: '/app/admin/ai', label: 'nav.adminAi', icon: Bot, perms: ['ai.usage.view', 'ai.datapolicy.manage', 'ai.prompt.manage'], keywords: 'tri tue nhan tao ai mo hinh ngan sach tac tu prompt chi phi' },
     ],
   },
 ];

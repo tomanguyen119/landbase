@@ -13,14 +13,14 @@ public sealed class AiStore(IDbSession db, IDataContextAccessor ctx) : Repositor
 
     public Task LogUsageAsync(UsageEntry u) => ExecAsync("""
         INSERT ai.UsageLog (TenantId, UserId, LegalEntityId, ConversationId, Feature, ModelProfileCode, ProviderCode, Model, FallbackFromModel,
-                            FallbackReason, TokensIn, TokensOut, CacheReadTokens, CacheWriteTokens, Cost, LatencyMs, StopReason, TraceId)
+                            FallbackReason, TokensIn, TokensOut, CacheReadTokens, CacheWriteTokens, Cost, LatencyMs, StopReason, TraceId, AgentCode)
         VALUES (@TenantId, @UserId, @LegalEntityId, @ConversationId, @Feature, @ProfileCode, @ProviderCode, @Model, @FallbackFromModel,
-                @FallbackReason, @TokensIn, @TokensOut, @CacheReadTokens, @CacheWriteTokens, @Cost, @LatencyMs, @StopReason, @TraceId);
+                @FallbackReason, @TokensIn, @TokensOut, @CacheReadTokens, @CacheWriteTokens, @Cost, @LatencyMs, @StopReason, @TraceId, @AgentCode);
         """, new
     {
         TenantId, u.UserId, u.LegalEntityId, u.ConversationId, u.Feature, u.ProfileCode, u.ProviderCode, u.Model, u.FallbackFromModel,
         u.FallbackReason, u.TokensIn, u.TokensOut, u.CacheReadTokens, u.CacheWriteTokens, u.Cost, u.LatencyMs, StopReason = Cut(u.StopReason, 30),
-        u.TraceId,
+        u.TraceId, u.AgentCode,
     });
 
     public Task GuardrailAsync(long? conversationId, long? userId, string ruleCode, string action, string? detail, string? traceId) => ExecAsync("""
@@ -40,4 +40,8 @@ public sealed class AiStore(IDbSession db, IDataContextAccessor ctx) : Repositor
 
 public sealed record UsageEntry(long? UserId, long? LegalEntityId, long? ConversationId, string Feature, string ProfileCode, string ProviderCode,
     string Model, string? FallbackFromModel, string? FallbackReason, int TokensIn, int TokensOut, int CacheReadTokens, int CacheWriteTokens,
-    decimal Cost, int LatencyMs, string StopReason, string TraceId);
+    decimal Cost, int LatencyMs, string StopReason, string TraceId)
+{
+    /// <summary>ADR-099: the agent (or GENERAL) the call was made for; null for calls made before V162 or outside an agent.</summary>
+    public string? AgentCode { get; init; }
+}

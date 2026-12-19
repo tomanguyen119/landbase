@@ -507,7 +507,10 @@
     "CF_LOCKED_AFTER_SIGN": "Trường này đã khoá vì hợp đồng đã ký.",
     "AUTOMATION_FIELD_NOT_ALLOWED": "Tự động hoá chỉ được cập nhật mức ưu tiên, nhãn hoặc ghi chú của lead.",
     "SOD_PORTAL_ACCOUNT_CREATOR": "Người đã tạo tài khoản cổng của nhà cung cấp không được duyệt thay đổi tài khoản ngân hàng của nhà cung cấp đó.",
-    "PUR_BANK_CHANGE_PENDING": "Nhà cung cấp đang có một đề nghị đổi tài khoản chờ duyệt."
+    "PUR_BANK_CHANGE_PENDING": "Nhà cung cấp đang có một đề nghị đổi tài khoản chờ duyệt.",
+    "AI_PROMPT_DRAFT_EXISTS": "Tác tử này đang có một bản nháp; hãy sửa hoặc bỏ bản nháp đó.",
+    "AI_PROMPT_UNSAFE_TEXT": "Prompt có câu yêu cầu trợ lý bỏ qua quy tắc hệ thống; hãy sửa lại.",
+    "AI_PROMPT_VERSION_FROZEN": "Phiên bản đã xác nhận không sửa được; hãy tạo phiên bản mới."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -2907,7 +2910,9 @@
       "models": "Mô hình",
       "profiles": "Hồ sơ sử dụng",
       "budgets": "Ngân sách & sử dụng",
-      "policies": "Chính sách dữ liệu"
+      "policies": "Chính sách dữ liệu",
+      "agents": "Tác tử & prompt",
+      "usageReport": "Chi phí theo tác tử"
     },
     "killSwitch": "Công tắc AI toàn doanh nghiệp",
     "on": "AI đang BẬT.",
@@ -5046,5 +5051,176 @@
     "title": "Hướng dẫn sử dụng",
     "index": "Mục lục hướng dẫn",
     "notFound": "Không tìm thấy hướng dẫn này."
+  },
+  "aiAgents": {
+    "promptVersion": "(prompt v{{version}})",
+    "askTitle": "Hỏi {{agent}} về bản ghi này",
+    "agents": {
+      "GENERAL": "Trợ lý chung",
+      "EXECUTIVE": "Trợ lý điều hành",
+      "INVESTMENT": "Trợ lý đầu tư & quỹ đất",
+      "LEGAL": "Trợ lý pháp lý",
+      "PROJECT": "Trợ lý dự án",
+      "PROPERTY": "Trợ lý sản phẩm",
+      "CRM": "Trợ lý khách hàng",
+      "SALES": "Trợ lý kinh doanh",
+      "CONTRACT": "Trợ lý hợp đồng",
+      "COLLECTION": "Trợ lý thu tiền",
+      "CFO": "Trợ lý tài chính (CFO)",
+      "ACCOUNTING": "Trợ lý kế toán",
+      "CUSTOMER_SERVICE": "Trợ lý chăm sóc khách hàng",
+      "PROCUREMENT": "Trợ lý mua sắm",
+      "HANDOVER": "Trợ lý bàn giao"
+    },
+    "actions": {
+      "projectProgress": {
+        "label": "Phân tích tiến độ dự án",
+        "question": "Phân tích tiến độ của dự án này: mốc thi công, ngân sách đã dùng và các điểm cần chú ý."
+      },
+      "projectInventory": {
+        "label": "Tồn kho dự án",
+        "question": "Tóm tắt tồn kho của dự án này theo phân khu, loại sản phẩm và trạng thái bán hàng."
+      },
+      "propertyStatus": {
+        "label": "Phân tích sản phẩm",
+        "question": "Tóm tắt tình trạng sản phẩm này: trạng thái bán hàng, pháp lý, thi công, bàn giao và giá đang áp dụng."
+      },
+      "customerAnalysis": {
+        "label": "Phân tích khách hàng",
+        "question": "Phân tích khách hàng này: các cơ hội, giao dịch, công nợ và yêu cầu chăm sóc gần đây."
+      },
+      "leadAnalysis": {
+        "label": "Phân tích lead",
+        "question": "Phân tích lead này: nguồn, mức độ quan tâm, lịch sử chăm sóc và bước tiếp theo nên làm."
+      },
+      "opportunityAnalysis": {
+        "label": "Phân tích cơ hội",
+        "question": "Phân tích cơ hội bán hàng này: giai đoạn, giá trị, rủi ro và bước tiếp theo nên làm."
+      },
+      "transactionStatus": {
+        "label": "Tình hình giao dịch",
+        "question": "Tóm tắt giao dịch này: trạng thái, báo giá, đặt cọc, hợp đồng và các việc còn chờ."
+      },
+      "quotationExplain": {
+        "label": "Giải thích báo giá",
+        "question": "Giải thích báo giá này: giá niêm yết, chiết khấu, VAT, phí bảo trì và lịch thanh toán."
+      },
+      "contractCheck": {
+        "label": "Kiểm tra hợp đồng",
+        "question": "Kiểm tra hợp đồng này: các phiên bản, kết quả kiểm tra gần nhất, phương thức thanh toán và phụ lục còn chờ."
+      },
+      "scheduleStatus": {
+        "label": "Tình hình thanh toán",
+        "question": "Tóm tắt lịch thanh toán này: các đợt đã thu, đợt sắp đến hạn và đợt quá hạn."
+      },
+      "ticketSummary": {
+        "label": "Tóm tắt yêu cầu",
+        "question": "Tóm tắt yêu cầu chăm sóc này và gợi ý hướng xử lý."
+      },
+      "handoverReadiness": {
+        "label": "Kiểm tra sẵn sàng bàn giao",
+        "question": "Căn này đã sẵn sàng bàn giao chưa? Liệt kê lỗi tồn tại và việc còn thiếu."
+      },
+      "handoverPlan": {
+        "label": "Phân tích kế hoạch bàn giao",
+        "question": "Tóm tắt kế hoạch bàn giao này: số căn theo trạng thái, lỗi tồn tại và rủi ro chậm."
+      },
+      "orderStatus": {
+        "label": "Tình hình đơn mua",
+        "question": "Tóm tắt đơn mua này: giá trị, nhận hàng, nghiệm thu và các việc còn chờ."
+      },
+      "supplierReview": {
+        "label": "Đánh giá nhà cung cấp",
+        "question": "Tóm tắt nhà cung cấp này: các đơn mua gần đây, giá trị và tình trạng giao hàng."
+      },
+      "assetReview": {
+        "label": "Phân tích tài sản",
+        "question": "Tóm tắt tài sản này: nguyên giá, khấu hao, giá trị còn lại và trạng thái."
+      },
+      "parcelReview": {
+        "label": "Phân tích thửa đất",
+        "question": "Tóm tắt thửa đất này: pháp lý, diện tích, phương án đầu tư liên quan và việc còn thiếu."
+      },
+      "caseReview": {
+        "label": "Phân tích phương án đầu tư",
+        "question": "Tóm tắt phương án đầu tư này: tổng mức đầu tư, doanh thu và lợi nhuận dự kiến, giả định chính."
+      },
+      "journalExplain": {
+        "label": "Giải thích bút toán",
+        "question": "Giải thích bút toán này: nguồn phát sinh, các dòng nợ / có và trạng thái."
+      },
+      "campaignPerformance": {
+        "label": "Hiệu quả chiến dịch",
+        "question": "Phân tích hiệu quả chiến dịch này: chi phí, số lead, chi phí / lead và tỷ lệ chuyển đổi."
+      },
+      "agencyPerformance": {
+        "label": "Hiệu quả đại lý",
+        "question": "Phân tích hiệu quả của đại lý theo hợp đồng này: phân bổ giỏ hàng, giao dịch và hoa hồng."
+      },
+      "legalDocument": {
+        "label": "Tóm tắt văn bản pháp lý",
+        "question": "Tóm tắt văn bản pháp lý này và thời hạn hiệu lực. Không kết luận điều kiện mở bán."
+      }
+    },
+    "list": "Tác tử AI",
+    "hint": "Mỗi câu hỏi được giao cho một tác tử theo màn hình đang mở, nút hỏi nhanh hoặc từ khóa. Tác tử chỉ đọc, gợi ý, soạn nháp; không duyệt, không ghi dữ liệu.",
+    "agent": "Tác tử",
+    "version": "Phiên bản",
+    "level": "Mức hành động tối đa",
+    "tools": "Công cụ",
+    "pick": "Chọn một tác tử để xem lịch sử phiên bản.",
+    "hasDraft": "có bản nháp",
+    "history": "Lịch sử phiên bản – {{code}}",
+    "editDraft": "Sửa bản nháp v{{version}}",
+    "confirm": "Xác nhận áp dụng",
+    "discard": "Bỏ bản nháp",
+    "newDraft": "Tạo phiên bản mới",
+    "confirmHint": "Xác nhận cần quyền quản lý prompt AI và xác thực lại mật khẩu. Phiên bản đã xác nhận không sửa được; mỗi câu trả lời ghi lại phiên bản đã dùng.",
+    "confirmedAt": "xác nhận {{at}}",
+    "role": "Vai trò",
+    "scope": "Phạm vi",
+    "systemPrompt": "Hướng dẫn (prompt)",
+    "promptHint": "Hướng dẫn được thêm sau quy tắc hệ thống cố định; câu yêu cầu bỏ qua quy tắc sẽ bị từ chối.",
+    "permissions": "Quyền cần có (một trong các quyền, cách nhau dấu phẩy)",
+    "memory": "Ghi nhớ hội thoại",
+    "guardrails": "Giới hạn (mỗi dòng một ý)",
+    "lexicon": "Từ khóa định tuyến (cách nhau dấu phẩy)",
+    "contextTypes": "Loại màn hình (ví dụ ctr.Contract)",
+    "displayName": "Tên hiển thị",
+    "changeNote": "Ghi chú thay đổi",
+    "saveDraft": "Lưu bản nháp",
+    "cancel": "Hủy",
+    "source": {
+      "CODE": "gốc sản phẩm",
+      "ADMIN": "do quản trị sửa"
+    },
+    "status": {
+      "DRAFT": "Bản nháp",
+      "ACTIVE": "Đang áp dụng",
+      "RETIRED": "Đã thay thế"
+    },
+    "levels": {
+      "READ": "Chỉ đọc",
+      "SUGGEST": "Gợi ý",
+      "DRAFT": "Soạn nháp"
+    },
+    "memoryPolicies": {
+      "CONVERSATION": "Theo cuộc trò chuyện",
+      "NONE": "Không ghi nhớ"
+    },
+    "usageTitle": "Chi phí AI theo tác tử / người dùng / pháp nhân",
+    "groupBy": "Nhóm theo",
+    "groups": {
+      "agent": "Tác tử",
+      "user": "Người dùng",
+      "legalEntity": "Pháp nhân",
+      "feature": "Tính năng",
+      "model": "Mô hình",
+      "day": "Ngày"
+    },
+    "filterAgent": "Lọc theo tác tử (mã)",
+    "tokens": "Token vào / ra",
+    "errors": "Lỗi",
+    "total": "Tổng"
   }
 }

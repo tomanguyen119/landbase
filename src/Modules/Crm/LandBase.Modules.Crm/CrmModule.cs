@@ -100,6 +100,9 @@ public static class CrmModule
         services.AddScoped<ICustomFieldEntityAccess, CustomerCustomFieldAccess>();
         services.AddScoped<ICustomFieldEntityAccess, LeadCustomFieldAccess>();
         services.AddScoped<IAiTool, LeadListTool>();
+        services.AddScoped<IAiContextEntityResolver, CustomerContextResolver>();
+        services.AddScoped<IAiContextEntityResolver, LeadContextResolver>();
+        services.AddScoped<IAiContextEntityResolver, OpportunityContextResolver>();
         services.AddScoped<ICustomerDirectory, CustomerDirectory>();
         services.AddScoped<ICustomerDocumentData, CustomerDocumentData>();   // ADR-085
         services.AddScoped<ILeadStatistics, LeadStatistics>();

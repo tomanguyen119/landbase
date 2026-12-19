@@ -470,7 +470,7 @@ internal static class DocumentEndpoints
 internal static class AiEndpoints
 {
     public sealed record ContextBody(string Type, long Id);
-    public sealed record ChatBody(long? ConversationId, string Message, ContextBody? Context, string? Channel);
+    public sealed record ChatBody(long? ConversationId, string Message, ContextBody? Context, string? Channel, string? Agent);
     public sealed record EnabledBody(bool Enabled, string? Reason);
     public sealed record StatusBody(string Status);
 
@@ -481,7 +481,7 @@ internal static class AiEndpoints
         // Non-streaming in slice 1; the reply says which tools were used and whether a fallback model answered.
         ai.MapPost("/chat", async (ChatBody b, HttpContext http, ChatService chat) =>
             Envelope.Ok(http, await chat.SendAsync(new ChatRequest(b.ConversationId, b.Message,
-                b.Context is null ? null : new AiEntityRef(b.Context.Type, b.Context.Id), b.Channel), http.TraceIdentifier, http.RequestAborted)));
+                b.Context is null ? null : new AiEntityRef(b.Context.Type, b.Context.Id), b.Channel, b.Agent), http.TraceIdentifier, http.RequestAborted)));
         // Whether AI drafts (ADR-072) can run for the caller now: screens hide the "draft" buttons otherwise. No reason is given.
         ai.MapGet("/drafts/availability", async (HttpContext http, IAiDrafter drafter) =>
             Envelope.Ok(http, new { available = await drafter.IsAvailableAsync(DataClass.Confidential, http.RequestAborted) }));
@@ -517,6 +517,30 @@ internal static class AiEndpoints
         admin.MapPut("/budgets", async (BudgetRequest b, HttpContext http, AiAdministration a) =>
             Envelope.Ok(http, await a.SetBudgetAsync(b, http.RequestAborted)));
         admin.MapGet("/usage", async (string periodMonth, HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.UsageAsync(periodMonth)));
+        // ADR-099: usage and cost by agent / user / legal entity / feature / model / day, with filters.
+        admin.MapGet("/usage/report", async (string? periodMonth, string? groupBy, string? agentCode, long? userId, long? legalEntityId, string? feature,
+            HttpContext http, AiAdministration a) =>
+            Envelope.Ok(http, await a.UsageReportAsync(new UsageReportQuery(periodMonth, groupBy, agentCode, userId, legalEntityId, feature))));
+
+        // ADR-099: agent definitions / prompts, versioned. Changing them needs ai.prompt.manage (critical, step-up).
+        admin.MapGet("/agents", async (HttpContext http, AgentPromptAdministration a) => Envelope.Ok(http, await a.ListAsync()));
+        admin.MapGet("/agents/tools", (HttpContext http, AgentPromptAdministration a) => Envelope.Ok(http, a.ToolOptions()));
+        admin.MapGet("/agents/{code}/versions", async (string code, HttpContext http, AgentPromptAdministration a) =>
+            Envelope.Ok(http, await a.VersionsAsync(code)));
+        admin.MapPost("/agents/{code}/drafts", async (string code, AgentPromptRequest b, HttpContext http, AgentPromptAdministration a) =>
+        {
+            var d = await a.CreateDraftAsync(code, b, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/ai/admin/agent-prompts/{d.Id}", d);
+        });
+        admin.MapPut("/agent-prompts/{id:long}", async (long id, AgentPromptRequest b, HttpContext http, AgentPromptAdministration a) =>
+            Envelope.Ok(http, await a.UpdateDraftAsync(id, b, http.RequestAborted)));
+        admin.MapPost("/agent-prompts/{id:long}/confirm", async (long id, HttpContext http, AgentPromptAdministration a) =>
+            Envelope.Ok(http, await a.ConfirmAsync(id, http.RequestAborted)));
+        admin.MapPost("/agent-prompts/{id:long}/discard", async (long id, HttpContext http, AgentPromptAdministration a) =>
+        {
+            await a.DiscardDraftAsync(id, http.RequestAborted);
+            return Envelope.Ok(http, new { id, discarded = true });
+        });
         admin.MapGet("/data-policies", async (HttpContext http, AiAdministration a) => Envelope.Ok(http, await a.ListDataPoliciesAsync()));
         admin.MapPost("/data-policies", async (DataPolicyRequest b, HttpContext http, AiAdministration a) =>
         {

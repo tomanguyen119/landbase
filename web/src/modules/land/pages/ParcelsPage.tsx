@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, Card, cx, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { AdminUnitPicker } from '../../../domain-ui/AdminUnitPicker';
+import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parcelActions, useCreateParcel, useParcelAction, useParcels } from '../api';
@@ -63,6 +64,7 @@ export function ParcelsPage() {
                         if (reason.trim()) act.mutate({ id: p.id, action: a, rowVersion: p.rowVersion, reason });
                       }}>{t(`land.act.${a}`)}</Button>
                     ))}
+                    <AiAskButtons compact entity={{ type: 'land.Parcel', id: p.id, label: p.parcelCode }} />
                   </td>
                 </tr>
               ))}

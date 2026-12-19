@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, Card, cx, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { billions, caseActions, useCaseAction, useCases, useCreateCase, useParcels } from '../api';
@@ -48,6 +49,7 @@ export function CasesPage() {
                         act.mutate({ id: c.id, action: a, rowVersion: c.rowVersion, reason });
                       }}>{t(`ivm.act.${a}`)}</Button>
                     ))}
+                    <AiAskButtons compact entity={{ type: 'ivm.InvestmentCase', id: c.id, label: c.caseNo }} />
                   </td>
                 </tr>
               ))}

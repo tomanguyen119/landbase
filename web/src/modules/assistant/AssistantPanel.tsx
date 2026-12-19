@@ -1,8 +1,8 @@
 import { Bot, History, Plus, Send, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, cx } from '../../design-system';
-import { useAiContextStore } from '../../platform/ai-context/aiContextStore';
+import { useAiContextStore, type AiEntityRef } from '../../platform/ai-context/aiContextStore';
 import { useCan } from '../../platform/permissions/useCan';
 import { formatDateTime } from '../../platform/format';
 import { isRefusal, loadMessages, toTurns, useChat, useConversations, type ChatTurn } from './api';
@@ -15,7 +15,10 @@ export function AssistantPanel() {
   const { t } = useTranslation();
   const can = useCan('ai.assistant.use');
   const entity = useAiContextStore((s) => s.entity);
-  const [open, setOpen] = useState(false);
+  const open = useAiContextStore((s) => s.open);
+  const setOpen = useAiContextStore((s) => s.setOpen);
+  const pending = useAiContextStore((s) => s.pending);
+  const take = useAiContextStore((s) => s.take);
   const [text, setText] = useState('');
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -23,6 +26,14 @@ export function AssistantPanel() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const chat = useChat();
   const conversations = useConversations(open && showHistory);
+
+  // A contextual button (ADR-099) asked a preset question: send it once, for its agent and record.
+  useEffect(() => {
+    if (!can || !pending || chat.isPending) return;
+    const p = take();
+    if (p) send(p.question, p.agent, p.entity ?? entity);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending?.nonce, can, chat.isPending]);
   if (!can) return null;
 
   const openConversation = async (id: number) => {
@@ -41,23 +52,23 @@ export function AssistantPanel() {
     setShowHistory(false);
   };
 
-  const send = () => {
-    const message = text.trim();
+  function send(preset?: string, agent?: string, about: AiEntityRef | null = entity) {
+    const message = (preset ?? text).trim();
     if (!message || chat.isPending) return;
     setTurns((x) => [...x, { role: 'user', text: message }]);
-    setText('');
+    if (preset === undefined) setText('');
     chat.mutate(
-      { conversationId, message, context: entity ? { type: entity.type, id: entity.id } : null },
+      { conversationId, message, context: about ? { type: about.type, id: about.id } : null, agent: agent ?? null },
       {
         onSuccess: (r) => {
           setConversationId(r.conversationId);
           setTurns((x) => [...x, { role: 'assistant', text: r.answer, status: r.status, toolsUsed: r.toolsUsed, notices: r.notices,
-            agentName: r.agent && r.agent !== 'GENERAL' ? r.agentName : undefined }]);
+            agentName: r.agent && r.agent !== 'GENERAL' ? r.agentName : undefined, promptVersion: r.promptVersion }]);
         },
         onError: (e) => setTurns((x) => [...x, { role: 'assistant', text: e instanceof Error ? e.message : t('ai.error'), status: 'ERROR' }]),
       },
     );
-  };
+  }
 
   return (
     <>
@@ -117,7 +128,12 @@ export function AssistantPanel() {
             {turns.length === 0 && <p className="text-sm text-ink-subtle">{t('ai.hint')}</p>}
             {turns.map((m, i) => (
               <div key={i} className={cx('rounded-md px-3 py-2 text-sm', m.role === 'user' ? 'ml-8 bg-primary-soft' : 'mr-8 bg-surface-2')}>
-                {m.agentName && <div className="mb-1 text-xs font-medium text-ink-subtle">{t('ai.agent', { name: m.agentName })}</div>}
+                {m.agentName && (
+                  <div className="mb-1 text-xs font-medium text-ink-subtle">
+                    {t('ai.agent', { name: m.agentName })}
+                    {m.promptVersion != null && <span className="ml-1 font-normal">{t('aiAgents.promptVersion', { version: m.promptVersion })}</span>}
+                  </div>
+                )}
                 {isRefusal(m.status) && <div className="mb-1 text-xs font-medium text-danger">{t(`ai.status.${m.status}`)}</div>}
                 <div className="whitespace-pre-wrap">{m.text}</div>
                 {m.toolsUsed && m.toolsUsed.length > 0 && (

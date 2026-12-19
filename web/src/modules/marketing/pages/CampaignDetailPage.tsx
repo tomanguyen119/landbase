@@ -7,6 +7,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { businessToday, MktStatus } from './shared';
 import { campaignActions, needsReason, useAddCost, useCampaign, useCampaignAction, useVoidCost } from '../api';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /** One campaign: lead / cost figures, lifecycle, recorded costs (voided, never edited). */
 export function CampaignDetailPage() {
@@ -43,6 +44,7 @@ export function CampaignDetailPage() {
           {catalogueLabel(channels.data, c.channel)} · {formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}
           {c.utmCampaign && <span className="font-mono text-xs">utm: {c.utmCampaign}</span>}</span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'mkt.Campaign', id, label: `${c.campaignCode} – ${c.campaignName}` }} />
       {[act, add, voidCost].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       {c.statusReason && <p className="mb-3 text-sm text-ink-muted">{t('mkt.reason')}: {c.statusReason}</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -6,6 +6,7 @@ import { formatDate, formatDateTime, formatVnd } from '../../../platform/format'
 import { useCan } from '../../../platform/permissions/useCan';
 import { journalActions, needsReason, useJournal, useJournalAction, useReverseJournal } from '../api';
 import { businessToday, GlStatus, money } from './shared';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 /** One journal entry: lines, two-person steps (submit → post by someone else), reversal of a posted entry. */
 export function JournalDetailPage() {
@@ -45,6 +46,7 @@ export function JournalDetailPage() {
           {j.reversedByEntryId && <Link className="text-primary underline" to={`/app/gl/entries/${j.reversedByEntryId}`}>{t('gl.reversedBy')}</Link>}
         </span>
       </PageHeader>
+      <AiContextActions entity={{ type: 'gl.JournalEntry', id, label: j.entryNo }} />
       {[act, reverse].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       {j.statusReason && <p className="mb-3 text-sm text-ink-muted">{t('gl.reason')}: {j.statusReason}</p>}
       {j.status === 'SUBMITTED' && canPost && <p className="mb-3 text-xs text-ink-muted">{t('gl.postHint')}</p>}

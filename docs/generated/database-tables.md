@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 180 bảng · 964 khóa ngoại · 676 unique/index · 819 CHECK · 166 bảng có RLS
+**Tổng quan:** 181 bảng · 968 khóa ngoại · 680 unique/index · 825 CHECK · 167 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1500,6 +1500,7 @@ Tin nhắn; nội dung lưu theo DataPolicy.ContentLogging. RLS: tenant.
 | GroundingStatus | nvarchar(30) |  | 'NOT_APPLICABLE' | NOT_APPLICABLE · PASSED · FAILED |
 | TraceId | nvarchar(64) | ✓ |  |  |
 | AgentCode | nvarchar(50) | ✓ |  |  |
+| PromptVersion | int | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ### `ai.ToolExecution` <sub>log</sub>
@@ -1545,7 +1546,44 @@ Mỗi lần gọi mô hình: token, chi phí, độ trễ, dự phòng. RLS: ten
 | LatencyMs | int |  |  |  |
 | StopReason | nvarchar(30) |  |  |  |
 | TraceId | nvarchar(64) |  |  |  |
+| AgentCode | nvarchar(50) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `ai.AgentPrompt` <sub>ten</sub>
+Định nghĩa tác tử AI có phiên bản (ADR-099): vai trò, phạm vi, prompt hệ thống, công cụ được dùng, quyền cần có, mức hành động tối đa (READ/SUGGEST/DRAFT), chính sách bộ nhớ, rào chắn. Bản 1 sinh từ mã nguồn (prompt sản phẩm, không phải dữ liệu nghiệp vụ); sửa = bản nháp mới, người có quyền ai.prompt.manage (xác thực lại) xác nhận ⇒ ACTIVE, bản cũ RETIRED. Hội thoại ghi số phiên bản đã dùng. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| AgentCode | nvarchar(50) |  |  |  |
+| VersionNo | int |  |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · ACTIVE · RETIRED |
+| DisplayName | nvarchar(255) |  |  |  |
+| RoleText | nvarchar(1000) |  |  |  |
+| ScopeText | nvarchar(2000) |  |  |  |
+| SystemPrompt | nvarchar(max) |  |  |  |
+| ToolCodes | nvarchar(4000) |  |  |  |
+| RequiredPermissions | nvarchar(1000) | ✓ |  |  |
+| MaxActionLevel | nvarchar(30) |  | 'SUGGEST' | READ · SUGGEST · DRAFT |
+| MemoryPolicy | nvarchar(30) |  | 'CONVERSATION' | CONVERSATION · NONE |
+| Guardrails | nvarchar(4000) | ✓ |  |  |
+| Lexicon | nvarchar(4000) | ✓ |  |  |
+| ContextTypes | nvarchar(1000) | ✓ |  |  |
+| Source | nvarchar(30) |  | 'ADMIN' | CODE · ADMIN |
+| ChangeNote | nvarchar(1000) | ✓ |  |  |
+| ConfirmedBy | bigint | ✓ |  | → `core.AppUser` |
+| ConfirmedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, AgentCode, VersionNo); (TenantId, AgentCode) WHERE IsDeleted = 0 AND Status = 'ACTIVE'
+
+**Check:** `VersionNo > 0`; `Status = 'DRAFT' OR Source = 'CODE' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL)`
 
 ### `ai.GuardrailEvent` <sub>log</sub>
 Sự kiện bảo vệ: chặn, che PII, nghi chèn lệnh, yêu cầu thao tác bị cấm. RLS: tenant.
