@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Legal.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,11 @@ public static class LegalModule
     {
         services.AddScoped<LegalDocumentService>();
         services.AddScoped<SalesGateService>();
+        // ADR-099 AI read tools and screen context
+        services.AddScoped<IAiTool, LegalDocumentListTool>();
+        services.AddScoped<IAiTool, LegalDeadlineListTool>();
+        services.AddScoped<IAiTool, SalesGateOverviewTool>();
+        services.AddScoped<IAiContextEntityResolver, LegalDocumentContextResolver>();
         services.AddScoped<IWorkflowDocumentHandler, SalesGateWorkflowHandler>();
         return services;
     }

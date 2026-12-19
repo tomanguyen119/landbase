@@ -80,7 +80,7 @@ public sealed class AiDraftService(ICurrentUser me, IPermissionChecker permissio
         var user = $"[Ngày hiện tại (giờ Việt Nam): {clock.BusinessToday:yyyy-MM-dd}]\n\n# Việc cần làm\n{r.Task}\n\n# Dữ liệu\n{fences}";
         var call = new LlmCall(SystemPrompt, [], [new LlmMessage(LlmRole.User, [new TextContent(user)])], session.MaxOutputTokens, session.Effort,
             r.Feature, traceId);
-        var g = await gateway.CompleteAsync(new GatewayCall(session, r.DataClass, call, me.UserId, r.LegalEntityId, null), ct);
+        var g = await gateway.CompleteAsync(new GatewayCall(session, r.DataClass, call, me.UserId, r.LegalEntityId, null, r.AgentCode), ct);
 
         string status, text;
         if (g.Result.StopReason == "refusal")

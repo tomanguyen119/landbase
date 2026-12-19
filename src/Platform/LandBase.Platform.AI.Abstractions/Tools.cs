@@ -97,4 +97,43 @@ public static class AiToolInput
 
     public static DateOnly? Date(JsonElement input, string name) =>
         Str(input, name, 10) is { } s ? DateOnly.ParseExact(s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    /// <summary>ADR-099: the number of rows a list tool returns – "limit" from the model, never above <see cref="AiToolOutput.MaxRows"/>.</summary>
+    public static int Limit(JsonElement input, int defaultRows = 20) =>
+        (int)Math.Min(Long(input, "limit") ?? defaultRows, AiToolOutput.MaxRows);
+
+    /// <summary>The "limit" property every list tool accepts (merged into its schema by <see cref="AiToolOutput.ListSchema"/>).</summary>
+    public const string LimitProperty = "\"limit\":{\"type\":\"integer\",\"description\":\"Số dòng tối đa (mặc định 20, tối đa 50)\"}";
+}
+
+/// <summary>
+/// Output helpers for list tools (ADR-099): every list is cut at a row limit and says so (total, returned, truncated), so the model never
+/// believes it saw everything when it did not. Results carry ids and facts only.
+/// </summary>
+public static class AiToolOutput
+{
+    /// <summary>Hard ceiling on rows a tool hands to the model in one call.</summary>
+    public const int MaxRows = 50;
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    public static JsonObject Page(long total, IEnumerable<JsonNode?> items, int limit)
+    {
+        var rows = items.Take(Math.Min(limit, MaxRows)).ToArray();
+        return new JsonObject
+        {
+            ["total"] = total, ["returned"] = rows.Length, ["limit"] = limit, ["truncated"] = total > rows.Length, ["items"] = new JsonArray(rows),
+        };
+    }
+
+    public static JsonNode? Node<T>(T value) => JsonSerializer.SerializeToNode(value, Json);
+
+    /// <summary>An object schema with the given properties plus "limit"; no other property is accepted.</summary>
+    public static JsonElement ListSchema(string properties) =>
+        AiToolInput.Schema("{\"type\":\"object\",\"properties\":{" + (properties.Length == 0 ? "" : properties + ",") + AiToolInput.LimitProperty +
+                           "},\"additionalProperties\":false}");
 }

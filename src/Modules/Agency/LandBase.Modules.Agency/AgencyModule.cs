@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Agency.Commission;
 using LandBase.Modules.Accounting.Contracts;
 using LandBase.Modules.Agency.Contracts;
@@ -50,6 +51,10 @@ public static class AgencyModule
     {
         services.AddScoped<PartnerService>();
         services.AddScoped<DistributionService>();
+        // ADR-099 AI read tools and screen context
+        services.AddScoped<IAiTool, AgencyPerformanceTool>();
+        services.AddScoped<IAiTool, CommissionStatementListTool>();
+        services.AddScoped<IAiContextEntityResolver, AgencyContractContextResolver>();
         services.AddScoped<AgencyPortal>();
         services.AddScoped<IAgencyDirectory, AgencyDirectory>();
         services.AddScoped<IWorkflowDocumentHandler, ContractWorkflowHandler>();

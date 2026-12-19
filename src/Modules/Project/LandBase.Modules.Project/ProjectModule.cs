@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -91,6 +92,8 @@ public static class ProjectModule
     {
         services.AddScoped<IProjectAccess, ProjectAccessResolver>();
         services.AddScoped<IProjectDirectory, ProjectDirectory>();
+        // ADR-099 screen context
+        services.AddScoped<IAiContextEntityResolver, ProjectContextResolver>();
         services.AddScoped<ProjectService>();
         services.AddScoped<ICustomFieldEntityAccess, ProjectCustomFieldAccess>();
         services.AddScoped<ISubdivisionSalesGateWriter, SubdivisionSalesGateWriter>();

@@ -42,6 +42,8 @@ public static class ProcurementModule
         services.AddScoped<PurchaseService>();
         services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, GoodsReceiptPostingSource>();
         services.AddScoped<IAiTool, OrderListTool>();
+        services.AddScoped<IAiContextEntityResolver, PurchaseOrderContextResolver>();
+        services.AddScoped<IAiContextEntityResolver, SupplierContextResolver>();
         services.AddScoped<IProcurementCommitments, ProcurementCommitments>();
         services.AddScoped<ISupplierDirectory, SupplierDirectory>();
         services.AddScoped<VendorPortal>();

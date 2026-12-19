@@ -71,6 +71,8 @@ public static class SalesModule
         services.AddScoped<CustomerPortalSales>();
         services.AddScoped<AgencyPortalSales>();
         services.AddScoped<IAiTool, TransactionListTool>();
+        services.AddScoped<IAiContextEntityResolver, TransactionContextResolver>();
+        services.AddScoped<IAiContextEntityResolver, QuotationContextResolver>();
         services.AddScoped<QuotationService>();
         services.AddScoped<ISalesPaymentMethodChange>(sp => sp.GetRequiredService<QuotationService>());   // ADR-090
         services.AddScoped<DefaultPaymentMethodRepricer>();

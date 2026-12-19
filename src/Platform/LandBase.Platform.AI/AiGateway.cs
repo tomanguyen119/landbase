@@ -42,7 +42,9 @@ public sealed record AiSession(string ProfileCode, string? Effort, int MaxOutput
         c > ProfileMaxDataClass || PolicyFor(c) is not { } p ? [] : Candidates.Where(m => p.AllowedResidency.Contains(m.DataResidency)).ToList();
 }
 
-public sealed record GatewayCall(AiSession Session, DataClass DataClass, LlmCall Call, long? UserId, long? LegalEntityId, long? ConversationId);
+/// <param name="AgentCode">ADR-099: the agent the call is made for (usage and cost by agent); GENERAL for the general assistant.</param>
+public sealed record GatewayCall(AiSession Session, DataClass DataClass, LlmCall Call, long? UserId, long? LegalEntityId, long? ConversationId,
+    string? AgentCode = null);
 
 public sealed record GatewayResult(LlmResult Result, string ProviderCode, string ModelKey, bool FallbackUsed);
 
@@ -154,7 +156,7 @@ public sealed class AiGateway(IDbSession db, IEnumerable<ILlmProvider> providers
                 await store.LogUsageAsync(new UsageEntry(g.UserId, g.LegalEntityId, g.ConversationId, call.Feature, g.Session.ProfileCode,
                     m.Binding.ProviderCode, result.ModelServed, fromModel, fromModel is null ? null : fallbackReason, result.Usage.InputTokens,
                     result.Usage.OutputTokens, result.Usage.CacheReadTokens, result.Usage.CacheWriteTokens, cost, (int)sw.ElapsedMilliseconds,
-                    result.StopReason, call.TraceId));
+                    result.StopReason, call.TraceId) { AgentCode = g.AgentCode });
                 if (result.StopReason == "refusal" && i + 1 < candidates.Count && candidates[i + 1].OnConditions.Contains("REFUSAL"))
                 {
                     lastRefusal = result; refusedBy = m; fallbackReason = "REFUSAL";
@@ -169,7 +171,7 @@ public sealed class AiGateway(IDbSession db, IEnumerable<ILlmProvider> providers
                 var condition = cls switch { LlmErrorClass.Transient => "TRANSIENT", LlmErrorClass.RateLimit => "RATE_LIMIT", _ => null };
                 await store.LogUsageAsync(new UsageEntry(g.UserId, g.LegalEntityId, g.ConversationId, call.Feature, g.Session.ProfileCode,
                     m.Binding.ProviderCode, m.Binding.ModelKey, fromModel, fromModel is null ? null : fallbackReason, 0, 0, 0, 0, 0m,
-                    (int)sw.ElapsedMilliseconds, "ERROR_" + cls.ToString().ToUpperInvariant(), call.TraceId));
+                    (int)sw.ElapsedMilliseconds, "ERROR_" + cls.ToString().ToUpperInvariant(), call.TraceId) { AgentCode = g.AgentCode });
                 logger.LogWarning("AI call failed: {Provider} {Model} {ErrorClass} ({Type}) trace {TraceId}", m.Binding.ProviderCode, m.Binding.ModelKey, cls,
                     ex.GetType().Name, call.TraceId);
                 if (condition is null)

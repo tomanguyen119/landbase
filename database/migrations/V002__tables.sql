@@ -1399,6 +1399,7 @@ CREATE TABLE [ai].[Message] (
     [GroundingStatus] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_Message_GroundingStatus] DEFAULT ('NOT_APPLICABLE'),
     [TraceId] nvarchar(64) NULL,
     [AgentCode] nvarchar(50) NULL,
+    [PromptVersion] int NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_Message_CreatedAt] DEFAULT (sysutcdatetime()),
     CONSTRAINT [CK_ai_Message_Role] CHECK ([Role] IN (N'USER', N'ASSISTANT')),
     CONSTRAINT [CK_ai_Message_GroundingStatus] CHECK ([GroundingStatus] IN (N'NOT_APPLICABLE', N'PASSED', N'FAILED'))
@@ -1443,7 +1444,44 @@ CREATE TABLE [ai].[UsageLog] (
     [LatencyMs] int NOT NULL,
     [StopReason] nvarchar(30) NOT NULL,
     [TraceId] nvarchar(64) NOT NULL,
+    [AgentCode] nvarchar(50) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_UsageLog_CreatedAt] DEFAULT (sysutcdatetime())
+);
+GO
+IF OBJECT_ID(N'ai.AgentPrompt', N'U') IS NULL
+CREATE TABLE [ai].[AgentPrompt] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ai_AgentPrompt] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [AgentCode] nvarchar(50) NOT NULL,
+    [VersionNo] int NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_AgentPrompt_Status] DEFAULT ('DRAFT'),
+    [DisplayName] nvarchar(255) NOT NULL,
+    [RoleText] nvarchar(1000) NOT NULL,
+    [ScopeText] nvarchar(2000) NOT NULL,
+    [SystemPrompt] nvarchar(max) NOT NULL,
+    [ToolCodes] nvarchar(4000) NOT NULL,
+    [RequiredPermissions] nvarchar(1000) NULL,
+    [MaxActionLevel] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_AgentPrompt_MaxActionLevel] DEFAULT ('SUGGEST'),
+    [MemoryPolicy] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_AgentPrompt_MemoryPolicy] DEFAULT ('CONVERSATION'),
+    [Guardrails] nvarchar(4000) NULL,
+    [Lexicon] nvarchar(4000) NULL,
+    [ContextTypes] nvarchar(1000) NULL,
+    [Source] nvarchar(30) NOT NULL CONSTRAINT [DF_ai_AgentPrompt_Source] DEFAULT ('ADMIN'),
+    [ChangeNote] nvarchar(1000) NULL,
+    [ConfirmedBy] bigint NULL,
+    [ConfirmedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ai_AgentPrompt_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ai_AgentPrompt_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ai_AgentPrompt_Status] CHECK ([Status] IN (N'DRAFT', N'ACTIVE', N'RETIRED')),
+    CONSTRAINT [CK_ai_AgentPrompt_MaxActionLevel] CHECK ([MaxActionLevel] IN (N'READ', N'SUGGEST', N'DRAFT')),
+    CONSTRAINT [CK_ai_AgentPrompt_MemoryPolicy] CHECK ([MemoryPolicy] IN (N'CONVERSATION', N'NONE')),
+    CONSTRAINT [CK_ai_AgentPrompt_Source] CHECK ([Source] IN (N'CODE', N'ADMIN')),
+    CONSTRAINT [CK_ai_AgentPrompt_1] CHECK (VersionNo > 0),
+    CONSTRAINT [CK_ai_AgentPrompt_2] CHECK (Status = 'DRAFT' OR Source = 'CODE' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL))
 );
 GO
 IF OBJECT_ID(N'ai.GuardrailEvent', N'U') IS NULL

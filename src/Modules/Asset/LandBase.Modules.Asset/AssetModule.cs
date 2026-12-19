@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Asset.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,9 @@ public static class AssetModule
     public static IServiceCollection AddAssetModule(this IServiceCollection services)
     {
         services.AddScoped<AssetService>();
+        // ADR-099 AI read tool and screen context
+        services.AddScoped<IAiTool, AssetListTool>();
+        services.AddScoped<IAiContextEntityResolver, AssetContextResolver>();
         services.AddScoped<DepreciationService>();
         services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, DepreciationPostingSource>();
         services.AddScoped<IWorkflowDocumentHandler, DisposalWorkflowHandler>();

@@ -32,6 +32,7 @@ public static class AccountingModule
         services.AddScoped<LedgerService>();
         services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSourceStatus, PostingSourceStatus>();   // ADR-080
         services.AddScoped<IAiTool, TrialBalanceTool>();
+        services.AddScoped<IAiContextEntityResolver, JournalEntryContextResolver>();
         return services;
     }
 }

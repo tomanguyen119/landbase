@@ -444,6 +444,15 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_ToolExecution_OnBe
 GO
 IF OBJECT_ID(N'ai.FK_ai_UsageLog_TenantId', N'F') IS NULL ALTER TABLE [ai].[UsageLog] ADD CONSTRAINT [FK_ai_UsageLog_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_UsageLog_1' AND object_id = OBJECT_ID(N'ai.UsageLog')) CREATE NONCLUSTERED INDEX [IX_ai_UsageLog_1] ON [ai].[UsageLog] ([TenantId], [CreatedAt]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_UsageLog_2' AND object_id = OBJECT_ID(N'ai.UsageLog')) CREATE NONCLUSTERED INDEX [IX_ai_UsageLog_2] ON [ai].[UsageLog] ([TenantId], [AgentCode], [CreatedAt]);
+GO
+IF OBJECT_ID(N'ai.FK_ai_AgentPrompt_TenantId', N'F') IS NULL ALTER TABLE [ai].[AgentPrompt] ADD CONSTRAINT [FK_ai_AgentPrompt_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_AgentPrompt_ConfirmedBy', N'F') IS NULL ALTER TABLE [ai].[AgentPrompt] ADD CONSTRAINT [FK_ai_AgentPrompt_ConfirmedBy] FOREIGN KEY ([ConfirmedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_AgentPrompt_CreatedBy', N'F') IS NULL ALTER TABLE [ai].[AgentPrompt] ADD CONSTRAINT [FK_ai_AgentPrompt_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'ai.FK_ai_AgentPrompt_UpdatedBy', N'F') IS NULL ALTER TABLE [ai].[AgentPrompt] ADD CONSTRAINT [FK_ai_AgentPrompt_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_AgentPrompt_1' AND object_id = OBJECT_ID(N'ai.AgentPrompt')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_AgentPrompt_1] ON [ai].[AgentPrompt] ([TenantId], [AgentCode], [VersionNo]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_ai_AgentPrompt_2' AND object_id = OBJECT_ID(N'ai.AgentPrompt')) CREATE UNIQUE NONCLUSTERED INDEX [UX_ai_AgentPrompt_2] ON [ai].[AgentPrompt] ([TenantId], [AgentCode]) WHERE IsDeleted = 0 AND Status = 'ACTIVE';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_AgentPrompt_ConfirmedBy' AND object_id = OBJECT_ID(N'ai.AgentPrompt')) CREATE NONCLUSTERED INDEX [IX_ai_AgentPrompt_ConfirmedBy] ON [ai].[AgentPrompt] ([ConfirmedBy]);
 GO
 IF OBJECT_ID(N'ai.FK_ai_GuardrailEvent_TenantId', N'F') IS NULL ALTER TABLE [ai].[GuardrailEvent] ADD CONSTRAINT [FK_ai_GuardrailEvent_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ai_GuardrailEvent_1' AND object_id = OBJECT_ID(N'ai.GuardrailEvent')) CREATE NONCLUSTERED INDEX [IX_ai_GuardrailEvent_1] ON [ai].[GuardrailEvent] ([TenantId], [CreatedAt]);

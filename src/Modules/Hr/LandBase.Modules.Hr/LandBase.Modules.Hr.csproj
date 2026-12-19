@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\LandBase.Modules.Hr.Contracts\LandBase.Modules.Hr.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />
+    <ProjectReference Include="..\..\..\Platform\LandBase.Platform.AI.Abstractions\LandBase.Platform.AI.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LandBase.UnitTests" />

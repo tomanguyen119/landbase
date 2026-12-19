@@ -21,7 +21,11 @@ public sealed record AiDraftSource(string Name, string Json, bool Trusted)
 /// name the record the draft is for (written to the audit log as a suggestion).
 /// </summary>
 public sealed record AiDraftRequest(string Feature, string SubjectEntity, long SubjectId, long? LegalEntityId, string Task,
-    IReadOnlyList<AiDraftSource> Sources, DataClass DataClass, int MaxChars = 2000);
+    IReadOnlyList<AiDraftSource> Sources, DataClass DataClass, int MaxChars = 2000)
+{
+    /// <summary>ADR-099: the agent the usage is attributed to (cost by agent), e.g. CUSTOMER_SERVICE for a ticket reply draft.</summary>
+    public string? AgentCode { get; init; }
+}
 
 /// <param name="Status">DRAFTED | MODEL_REFUSED | INCOMPLETE (cut at the output limit).</param>
 public sealed record AiDraft(string Text, string Status, string? Model, bool FallbackUsed, IReadOnlyList<string> Notices, string TraceId);

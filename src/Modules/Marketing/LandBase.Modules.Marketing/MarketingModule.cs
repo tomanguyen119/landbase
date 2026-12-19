@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Marketing.Contracts;
 using LandBase.Platform.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +25,9 @@ public static class MarketingModule
     public static IServiceCollection AddMarketingModule(this IServiceCollection services)
     {
         services.AddScoped<CampaignService>();
+        // ADR-099 AI read tool and screen context
+        services.AddScoped<IAiTool, CampaignPerformanceTool>();
+        services.AddScoped<IAiContextEntityResolver, CampaignContextResolver>();
         services.AddScoped<IMarketingDirectory, MarketingDirectory>();
         return services;
     }

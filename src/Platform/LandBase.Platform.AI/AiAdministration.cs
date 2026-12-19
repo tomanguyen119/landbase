@@ -32,6 +32,10 @@ public sealed record DataPolicyDto(long Id, string DataClass, string AllowedResi
     int ConversationRetentionDays, string? Note, string Status, long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt,
     long? ApprovedBy, DateTime? ApprovedAt);
 public sealed record UsageSummaryDto(string PeriodMonth, string Feature, string Model, int Calls, long TokensIn, long TokensOut, decimal Cost);
+/// <summary>ADR-099 usage report: one row per value of the grouping (agent, user, legal entity, feature, model, day) within the filters.</summary>
+public sealed record UsageReportRow(string Key, string Label, int Calls, long TokensIn, long TokensOut, decimal Cost, int Errors);
+public sealed record UsageReport(string PeriodMonth, string GroupBy, int Calls, long TokensIn, long TokensOut, decimal Cost, IReadOnlyList<UsageReportRow> Rows);
+public sealed record UsageReportQuery(string? PeriodMonth, string? GroupBy, string? AgentCode, long? UserId, long? LegalEntityId, string? Feature);
 
 /// <summary>
 /// Configuration of the AI platform (09 §2). Turning AI on/off, providers, models, profiles and budgets need ai.admin.manage (critical,
@@ -40,7 +44,7 @@ public sealed record UsageSummaryDto(string PeriodMonth, string Feature, string 
 /// host secret.
 /// </summary>
 public sealed partial class AiAdministration(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IWorkflowEngine workflow, IAuditLog audit,
-    AiSecrets secrets, IClock clock) : RepositoryBase(db)
+    AiSecrets secrets, IClock clock, IUserDirectory users, ILegalEntityDirectory legalEntities) : RepositoryBase(db)
 {
     public static readonly IReadOnlyList<string> DataClasses = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "SECRET"];
     private static readonly string[] Residencies = ["VN", "FOREIGN", "SELF_HOSTED"];
@@ -305,6 +309,66 @@ public sealed partial class AiAdministration(IDbSession db, ICurrentUser me, IPe
             GROUP BY Feature, Model ORDER BY Feature, Model;
             """, new { periodMonth, from, to })).ToList();
     }
+
+    public static readonly IReadOnlyList<string> UsageGroupings = ["agent", "user", "legalEntity", "feature", "model", "day"];
+
+    /// <summary>
+    /// Usage and cost of a month (Vietnam time) grouped by agent, user, legal entity, feature, model or day, with optional filters (ADR-099).
+    /// Reads ai.UsageLog only (one row per model attempt, errors included with zero cost); names come from the identity / legal entity
+    /// directories. Calls made before V162 have no agent: they are grouped under "(chưa ghi nhận)".
+    /// </summary>
+    public async Task<UsageReport> UsageReportAsync(UsageReportQuery q)
+    {
+        permissions.Ensure(PlatformPermissions.AiUsageView);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var period = q.PeriodMonth ?? clock.BusinessToday.ToString("yyyy-MM", inv);
+        if (!Period().IsMatch(period)) throw ValidationException.For("periodMonth", "Định dạng yyyy-MM.");
+        var groupBy = q.GroupBy ?? "agent";
+        var column = groupBy switch
+        {
+            "agent" => "ISNULL(AgentCode, N'')", "user" => "ISNULL(CAST(UserId AS nvarchar(20)), N'')",
+            "legalEntity" => "ISNULL(CAST(LegalEntityId AS nvarchar(20)), N'')", "feature" => "Feature", "model" => "Model",
+            "day" => "CONVERT(nvarchar(10), CAST(DATEADD(HOUR, 7, CreatedAt) AS date), 23)",
+            _ => throw ValidationException.For("groupBy", string.Join(", ", UsageGroupings)),
+        };
+        var first = DateOnly.ParseExact(period + "-01", "yyyy-MM-dd", inv);
+        var from = first.ToDateTime(TimeOnly.MinValue).AddHours(-7);
+        var to = first.AddMonths(1).ToDateTime(TimeOnly.MinValue).AddHours(-7);
+        var agent = string.IsNullOrWhiteSpace(q.AgentCode) ? null : q.AgentCode.Trim().ToUpperInvariant();
+        var feature = string.IsNullOrWhiteSpace(q.Feature) ? null : q.Feature.Trim().ToUpperInvariant();
+        var rows = (await QueryAsync<UsageAggregate>($"""
+            SELECT {column} AS GroupKey, COUNT(*) AS Calls, SUM(CAST(TokensIn AS bigint)) AS TokensIn, SUM(CAST(TokensOut AS bigint)) AS TokensOut,
+                   SUM(Cost) AS Cost, SUM(CASE WHEN StopReason LIKE 'ERROR[_]%' THEN 1 ELSE 0 END) AS Errors
+            FROM ai.UsageLog
+            WHERE CreatedAt >= @from AND CreatedAt < @to AND (@agent IS NULL OR AgentCode = @agent) AND (@userId IS NULL OR UserId = @userId)
+              AND (@legalEntityId IS NULL OR LegalEntityId = @legalEntityId) AND (@feature IS NULL OR Feature = @feature)
+            GROUP BY {column} ORDER BY SUM(Cost) DESC, {column};
+            """, new { from, to, agent, userId = q.UserId, legalEntityId = q.LegalEntityId, feature })).ToList();
+
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (groupBy == "user")
+        {
+            var ids = rows.Select(r => long.TryParse(r.GroupKey, inv, out var id) ? id : 0).Where(id => id > 0).ToList();
+            foreach (var u in await users.GetUsersAsync(ids)) labels[u.Id.ToString(inv)] = $"{u.FullName} ({u.UserName})";
+        }
+        else if (groupBy == "legalEntity")
+        {
+            foreach (var r in rows.Where(r => r.GroupKey.Length > 0))
+                if (await legalEntities.GetAsync(long.Parse(r.GroupKey, inv)) is { } le) labels[r.GroupKey] = le.ShortName ?? le.LegalName;
+        }
+        else if (groupBy == "agent")
+        {
+            foreach (var a in AgentCatalog.All) labels[a.Code] = a.Name;
+            labels[AgentCatalog.General] = AgentCatalog.GeneralName;
+        }
+
+        var result = rows.Select(r => new UsageReportRow(r.GroupKey, r.GroupKey.Length == 0 ? "(chưa ghi nhận)" : labels.GetValueOrDefault(r.GroupKey, r.GroupKey),
+            r.Calls, r.TokensIn, r.TokensOut, r.Cost, r.Errors)).ToList();
+        return new UsageReport(period, groupBy, result.Sum(r => r.Calls), result.Sum(r => r.TokensIn), result.Sum(r => r.TokensOut), result.Sum(r => r.Cost),
+            result);
+    }
+
+    private sealed record UsageAggregate(string GroupKey, int Calls, long TokensIn, long TokensOut, decimal Cost, int Errors);
 
     // ------------------------------------------------------------------ data policy (BQ-45)
 

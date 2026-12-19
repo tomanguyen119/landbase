@@ -31,6 +31,9 @@ public static class LandModule
     {
         services.AddScoped<ParcelService>();
         services.AddScoped<IAiTool, ParcelListTool>();
+        services.AddScoped<IAiTool, InvestmentCaseListTool>();
+        services.AddScoped<IAiContextEntityResolver, InvestmentCaseContextResolver>();
+        services.AddScoped<IAiContextEntityResolver, ParcelContextResolver>();
         services.AddScoped<InvestmentService>();
         services.AddScoped<IWorkflowDocumentHandler, CaseWorkflowHandler>();
         return services;

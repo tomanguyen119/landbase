@@ -1,3 +1,4 @@
+using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Contract.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -63,6 +64,10 @@ public static class ContractModule
     {
         services.AddScoped<IAutomationTriggerSource, ContractAutomationTriggers>();   // ADR-081 automation triggers
         services.AddScoped<TemplateService>();
+        // ADR-099 AI read tools and screen context
+        services.AddScoped<IAiTool, ContractListTool>();
+        services.AddScoped<IAiTool, ContractDetailTool>();
+        services.AddScoped<IAiContextEntityResolver, ContractContextResolver>();
         services.AddScoped<ContractChecker>();
         services.AddScoped<ContractService>();
         services.AddScoped<PaymentMethodChangeService>();   // ADR-090
