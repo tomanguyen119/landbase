@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
 import { logout } from '../../platform/auth/session';
+import { HelpLink } from '../../platform/help/HelpLink';
 
 /** Vendor portal shell (ADR-046): a separate, simple layout – no internal navigation, legal-entity switcher or assistant. */
 export function VendorShell() {
@@ -19,6 +20,7 @@ export function VendorShell() {
           <NavLink to="/vendor/security" className={link}>{t('auth.security')}</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2 text-sm">
+          <HelpLink />
           <button className="flex items-center gap-1 rounded px-2 py-1 hover:bg-white/10" onClick={async () => {
             await logout();
             nav('/auth/login', { replace: true });
