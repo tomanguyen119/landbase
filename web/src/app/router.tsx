@@ -162,6 +162,7 @@ export const router = createBrowserRouter([
           { path: 'legal-document-types', lazy: async () => ({ Component: (await import('../modules/legal/pages/LegalDocumentTypesPage')).LegalDocumentTypesPage }) },
           { path: 'property-types', lazy: async () => ({ Component: (await import('../modules/property/pages/PropertyTypesPage')).PropertyTypesPage }) },
           { path: 'admin/legal-entities', lazy: async () => ({ Component: (await import('../modules/admin/pages/LegalEntitiesPage')).LegalEntitiesPage }) },
+          { path: 'admin/audit-log', lazy: async () => ({ Component: (await import('../modules/admin/pages/AuditLogPage')).AuditLogPage }) },
           { path: 'admin/users', lazy: async () => ({ Component: (await import('../modules/admin/pages/UsersPage')).UsersPage }) },
           { path: 'admin/roles', lazy: async () => ({ Component: (await import('../modules/admin/pages/RolesPage')).RolesPage }) },
           { path: 'admin/rules', lazy: async () => ({ Component: (await import('../modules/admin/pages/RulesPage')).RulesPage }) },

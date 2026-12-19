@@ -56,7 +56,7 @@ public sealed record StatusCatalogDto(IReadOnlyList<StatusDimensionDto> Dimensio
 /// manual override where the configuration allows a COMMAND from M06). Statuses are never edited as fields: every change goes through
 /// <see cref="IPropertyStatusService"/>. Data scope: the project of the property must be within the permission's scope (else 404).
 /// </summary>
-public sealed class PropertyService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
+public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
     IProjectDirectory projects, IPropertyStatusService statuses, IAuditLog audit, ICustomFieldQuery customFields) : RepositoryBase(db)
 {
     public const string EntityName = "prop.Property";
@@ -211,36 +211,43 @@ public sealed class PropertyService(IDbSession db, ICurrentUser me, IPermissionC
         var code = Code(r.PropertyCode, "propertyCode");
         return await Db.InTransactionAsync(async () =>
         {
-            long id;
-            try
-            {
-                // prop.Property has a trigger (V105): OUTPUT must go INTO a table variable.
-                id = await ScalarAsync<long>("""
-                    DECLARE @ids TABLE (Id bigint);
-                    INSERT prop.Property (TenantId, LegalEntityId, ProjectId, PhaseId, SubdivisionId, PropertyCode, PropertyTypeId, FloorNo, UnitNo,
-                        Direction, ViewDescription, Bedrooms, Bathrooms, NetAreaM2, GrossAreaM2, LandAreaM2, ConstructionAreaM2, FloorAreaM2,
-                        PriceAreaBasis, LandUseTerm, LandUseExpiry, ForeignBuyerEligible, AttributesJson, CreatedBy)
-                    OUTPUT inserted.Id INTO @ids
-                    VALUES (@TenantId, @LegalEntityId, @ProjectId, @PhaseId, @SubdivisionId, @code, @PropertyTypeId, @FloorNo, @UnitNo,
-                        @Direction, @ViewDescription, @Bedrooms, @Bathrooms, @NetAreaM2, @GrossAreaM2, @LandAreaM2, @ConstructionAreaM2, @FloorAreaM2,
-                        @PriceAreaBasis, @LandUseTerm, @LandUseExpiry, @ForeignBuyerEligible, @AttributesJson, @UserId);
-                    SELECT Id FROM @ids;
-                    """, new
-                {
-                    me.TenantId, project.LegalEntityId, r.ProjectId, r.PhaseId, r.SubdivisionId, code, r.PropertyTypeId, v.FloorNo, v.UnitNo,
-                    v.Direction, v.ViewDescription, r.Bedrooms, r.Bathrooms, r.NetAreaM2, r.GrossAreaM2, r.LandAreaM2, r.ConstructionAreaM2,
-                    r.FloorAreaM2, v.PriceAreaBasis, v.LandUseTerm, r.LandUseExpiry, ForeignBuyerEligible = r.ForeignBuyerEligible ?? true,
-                    v.AttributesJson, me.UserId,
-                });
-            }
-            catch (SqlException e) when (e.Number is 2601 or 2627)
-            {
-                throw new ConflictException($"Mã sản phẩm '{code}' đã tồn tại trong dự án.", "PROP_CODE_DUPLICATE");
-            }
-            await audit.WriteAsync("CREATE", EntityName, id, after: new { code, r.ProjectId, r.SubdivisionId, r.PropertyTypeId, r.NetAreaM2 },
-                legalEntityId: project.LegalEntityId, ct: ct);
+            var id = await InsertAsync(project.LegalEntityId, r, v, code, null, ct);
             return (await LoadRowAsync(id))!.ToDto();
         }, ct: ct);
+    }
+
+    /// <summary>Inserts one validated property and audits it (inside the caller's transaction). <paramref name="source"/>: null or "IMPORT".</summary>
+    private async Task<long> InsertAsync(long legalEntityId, PropertyRequest r, Validated v, string code, string? source, CancellationToken ct)
+    {
+        long id;
+        try
+        {
+            // prop.Property has a trigger (V105): OUTPUT must go INTO a table variable.
+            id = await ScalarAsync<long>("""
+                DECLARE @ids TABLE (Id bigint);
+                INSERT prop.Property (TenantId, LegalEntityId, ProjectId, PhaseId, SubdivisionId, PropertyCode, PropertyTypeId, FloorNo, UnitNo,
+                    Direction, ViewDescription, Bedrooms, Bathrooms, NetAreaM2, GrossAreaM2, LandAreaM2, ConstructionAreaM2, FloorAreaM2,
+                    PriceAreaBasis, LandUseTerm, LandUseExpiry, ForeignBuyerEligible, AttributesJson, CreatedBy)
+                OUTPUT inserted.Id INTO @ids
+                VALUES (@TenantId, @LegalEntityId, @ProjectId, @PhaseId, @SubdivisionId, @code, @PropertyTypeId, @FloorNo, @UnitNo,
+                    @Direction, @ViewDescription, @Bedrooms, @Bathrooms, @NetAreaM2, @GrossAreaM2, @LandAreaM2, @ConstructionAreaM2, @FloorAreaM2,
+                    @PriceAreaBasis, @LandUseTerm, @LandUseExpiry, @ForeignBuyerEligible, @AttributesJson, @UserId);
+                SELECT Id FROM @ids;
+                """, new
+            {
+                me.TenantId, LegalEntityId = legalEntityId, r.ProjectId, r.PhaseId, r.SubdivisionId, code, r.PropertyTypeId, v.FloorNo, v.UnitNo,
+                v.Direction, v.ViewDescription, r.Bedrooms, r.Bathrooms, r.NetAreaM2, r.GrossAreaM2, r.LandAreaM2, r.ConstructionAreaM2,
+                r.FloorAreaM2, v.PriceAreaBasis, v.LandUseTerm, r.LandUseExpiry, ForeignBuyerEligible = r.ForeignBuyerEligible ?? true,
+                v.AttributesJson, me.UserId,
+            });
+        }
+        catch (SqlException e) when (e.Number is 2601 or 2627)
+        {
+            throw new ConflictException($"Mã sản phẩm '{code}' đã tồn tại trong dự án.", "PROP_CODE_DUPLICATE");
+        }
+        await audit.WriteAsync("CREATE", EntityName, id, after: new { code, r.ProjectId, r.SubdivisionId, r.PropertyTypeId, r.NetAreaM2, source },
+            legalEntityId: legalEntityId, ct: ct);
+        return id;
     }
 
     /// <summary>Updates the attributes; statuses are not fields (10 §4). Area/type are frozen once a transaction exists.</summary>

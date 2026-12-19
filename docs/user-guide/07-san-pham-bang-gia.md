@@ -16,6 +16,7 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 |---|---|
 | Xem bảng hàng, trạng thái sản phẩm | `prop.property.view` |
 | Tạo / sửa sản phẩm | `prop.property.manage` |
+| Nhập sản phẩm hàng loạt từ tệp | `prop.property.import` (nhạy cảm) |
 | Khóa / mở khóa quỹ căn | `prop.property.lock` |
 | Mở bán (cổng ≥ Giữ chỗ và có giá hiệu lực) | `prop.property.release` |
 | Mở bán lại căn đã hủy | `prop.property.rerelease` (trọng yếu, xác thực lại) |
@@ -33,7 +34,7 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 | Màn hình | Đường dẫn |
 |---|---|
 | **Bảng hàng** | Sản phẩm & Bảng giá → **Bảng hàng** (`/app/inventory`, `/app/inventory/{projectId}`) |
-| **Danh sách sản phẩm**, chi tiết sản phẩm | Sản phẩm & Bảng giá → **Danh sách sản phẩm** (`/app/properties`, `/app/properties/{id}`) |
+| **Danh sách sản phẩm**, chi tiết sản phẩm, **Nhập sản phẩm từ tệp** | Sản phẩm & Bảng giá → **Danh sách sản phẩm** (`/app/properties`, `/app/properties/{id}`) |
 | **Bảng giá**, phiên bản bảng giá | Sản phẩm & Bảng giá → **Bảng giá** (`/app/price-lists`, `/app/price-list-versions/{id}`) |
 | **Chính sách bán hàng** | Sản phẩm & Bảng giá → **Chính sách bán hàng** (`/app/sales-policies`) |
 | **Khuyến mãi & mô phỏng** | Sản phẩm & Bảng giá → **Khuyến mãi & mô phỏng** (`/app/promotions`) |
@@ -55,7 +56,17 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
    **Cơ sở tính giá** (hoặc **Theo loại sản phẩm**), **Phòng ngủ**, **Phòng tắm**, **Hướng**, **View / tầm nhìn**; tích **Người nước ngoài được mua** nếu có.
 3. Bấm **Lưu**. Sửa sau: chi tiết sản phẩm → **Sửa sản phẩm** (căn đang có giao dịch không đổi được loại, diện tích, cơ sở tính giá).
 
-Nhập sản phẩm hàng loạt chưa có (quyền `prop.property.import` đã khai báo nhưng chưa có chức năng).
+### Nhập sản phẩm từ tệp
+1. Mở **Danh sách sản phẩm**, bấm **Nhập từ tệp** (cần `prop.property.import`). Bấm **Tải tệp mẫu** để lấy tệp CSV có sẵn tiêu đề cột.
+2. Điền mỗi căn một dòng: **Mã sản phẩm**, **Mã phân khu**, **Mã loại sản phẩm** (bắt buộc); **Tầng**, **Số căn**, **Hướng** (N, S, E, W, NE, NW, SE, SW),
+   **View**, **Phòng ngủ**, **Phòng tắm**, các diện tích (**Diện tích thông thủy**, **tim tường**, **đất**, **xây dựng**, **sàn** – số, dấu phẩy thập phân
+   được), **Cơ sở tính giá** (NET, GROSS, LAND, FLOOR, LUMPSUM; trống = theo loại sản phẩm), **Thời hạn sử dụng đất** (Lâu dài / Có thời hạn),
+   **Ngày hết hạn sử dụng đất** (dd/MM/yyyy), **Người nước ngoài được mua** (Có / Không). Lưu dạng .xlsx hoặc .csv, tối đa 2.000 dòng, 5 MB.
+3. Chọn dự án, chọn tệp, bấm **Kiểm tra**. Hệ thống kiểm tra từng dòng như khi thêm từng căn (phân khu và loại theo mã, diện tích theo cơ sở tính giá,
+   mã không trùng trong dự án và trong tệp) và **chưa lưu gì**.
+4. Sửa tệp đến khi không còn dòng lỗi, chọn lại tệp, **Kiểm tra** lại, rồi bấm **Tạo sản phẩm**: mọi dòng được tạo cùng lúc; nếu có lỗi thì không dòng nào
+   được tạo. Sản phẩm mới ở trạng thái ban đầu (**Chưa mở bán**); giá, mở bán và giai đoạn làm sau trên màn hình. Tệp chỉ **thêm mới**: căn đã có mã
+   thì báo lỗi (sửa căn cũ ở chi tiết sản phẩm).
 
 ### Xem bảng hàng
 1. Mở **Bảng hàng**, **Chọn dự án**, chọn **Phân khu / tòa** (hoặc **Tất cả phân khu**).
@@ -122,6 +133,7 @@ Nhập sản phẩm hàng loạt chưa có (quyền `prop.property.import` đã 
 | `PROP_CODE_DUPLICATE` | Mã đã tồn tại trong dự án. | Dùng mã khác. |
 | `PROP_TYPE_CODE_DUPLICATE` | Mã loại sản phẩm đã tồn tại. | Dùng mã khác. |
 | `PROP_TYPE_IN_USE` | Loại đã có sản phẩm: không đổi nhóm sản phẩm. | Tạo loại mới cho nhóm khác. |
+| `PROP_IMPORT_HAS_ERRORS` | Tệp còn dòng lỗi: kiểm tra lại, sửa tệp rồi nhập lại (không dòng nào được tạo). | Bấm **Kiểm tra**, sửa các dòng lỗi trong tệp. |
 | `PROP_HAS_ACTIVE_TRANSACTION` | Căn đang có giao dịch: không đổi loại, diện tích hoặc cơ sở tính giá. | Chờ giao dịch kết thúc / hủy. |
 | `PROP_STATUS_STALE` | Trạng thái căn vừa thay đổi. Hãy tải lại. | Tải lại. |
 | `PROP_PRICELIST_NOT_DRAFT` | Chỉ sửa được phiên bản nháp. | Tạo phiên bản mới. |
