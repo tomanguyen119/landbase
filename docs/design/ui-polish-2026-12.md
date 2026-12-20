@@ -63,10 +63,28 @@ liên kết "Mở dashboard" có mũi tên.
 - Không đổi bảng màu trạng thái sản phẩm (08 §2.2) – chỉ đổi cách tô ô.
 - Bảng rộng nhiều cột vẫn cuộn ngang trong thẻ (không dính tiêu đề) để không cắt cột.
 
-## 7. Còn yếu (cho vòng sau)
+## 7. Vòng 2
 
-- Các trang chi tiết khác (hợp đồng, giao dịch, sản phẩm) vẫn là lưới thẻ cũ; nên áp cùng mẫu đầu trang + `<dl>` hai cột + dòng thời
-  gian cho "Dấu vết xử lý".
-- Form thêm mới trong trang chi tiết (giấy tờ, kênh liên hệ) còn xếp hàng ngang chật; nên gom vào hộp thoại.
-- ~130 bảng khác vẫn dùng `<thead>` trần – đã đẹp hơn nhờ lớp nền, nhưng chưa có danh sách thẻ trên điện thoại.
-- Thanh trên điện thoại vẫn 5 biểu tượng; nên gom Hướng dẫn / giao diện / bảo mật vào menu tài khoản.
+- **Mẫu trang chi tiết** (hợp đồng, giao dịch, sản phẩm, khách hàng, lead, kế hoạch bàn giao): `PageHeader` có `back`, trạng thái và
+  dòng phụ; `KeyFigures` (2–5 số liệu thật trong một thẻ chia ô, xuống 2 cột trên điện thoại); lịch sử là `Timeline` dùng chung
+  (chấm theo sắc thái, tên người thay cho `#id`, ghi chú trong hộp nhạt). Hộp duyệt và `ApprovalTrail` cũng dùng `Timeline`.
+- **Thao tác trên trang đọc**: form thêm (giấy tờ, kênh liên hệ, đồng ý, hoạt động) mở bằng nút "+ Thêm" ở đầu thẻ (`AddInDialog`);
+  thao tác phụ và phá hủy vào `OverflowMenu` ("…"); "Ngừng dùng", "Rút đồng ý", "Đánh dấu mất", "Hủy kế hoạch" là nút nhạt chữ đỏ.
+  Nút AI của bản ghi được đưa vào vùng thao tác của `PageHeader` (portal) thay cho một hàng riêng.
+- **Danh sách trên điện thoại**: `MobileCardList` (dưới `md`) cho giao dịch, hợp đồng, công nợ, sản phẩm; hộp duyệt hiện danh sách
+  *hoặc* chi tiết, màn rộng tự mở việc đầu tiên.
+- **Bảng hàng**: nhóm theo khối/tháp khi chọn "Tất cả phân khu"; bên phải là "Cơ cấu trạng thái" (số đếm thật của lưới) hoặc chi
+  tiết căn đang chọn kèm giá đang áp dụng; trên điện thoại ô nhỏ hơn, chi tiết căn là bottom sheet, hàng cuộn có mờ cạnh.
+- **KPI không có so sánh**: nếu ô là một phần chặt của KPI khác trên cùng dashboard (cùng dataset, cùng phép đo cộng được, cùng bộ lọc
+  dashboard, điều kiện là tập con thực sự) thì hiện thanh tỉ lệ "51,6 % của Tổng sản phẩm (366)"; nếu không, hiện phạm vi bộ lọc thời
+  gian. Không có con số nào được ước lượng.
+- **Thanh trên điện thoại**: Hướng dẫn, giao diện, bảo mật, đăng xuất gom vào menu tài khoản. Trang chủ chào bằng tên người dùng.
+- **Dashboard**: một nút chính (Sửa bố cục) + menu "…" (đặt làm trang chủ, tạo bản sao, xóa); bộ lọc 2 hàng trên điện thoại.
+
+## 8. Còn yếu (cho vòng sau)
+
+- Nhãn hành động lịch sử duyệt (`REMIND`, `ESCALATE`), mã loại sản phẩm (`CH`, `NP`) và mã luật kiểm tra hợp đồng vẫn là mã thô –
+  thuộc phần việc nhãn / i18n (nhánh S3).
+- Thẻ "Cơ hội bán hàng" trống vẫn chiếm nhiều chỗ; `EmptyState` cần cỡ gọn cho vùng lớn.
+- Ô bảng hàng ở chế độ tối còn đậm; nên giảm tông nền.
+- Các bảng ngoài 5 danh sách chính chưa có thẻ trên điện thoại (dùng `MobileCardList` khi chạm tới).
