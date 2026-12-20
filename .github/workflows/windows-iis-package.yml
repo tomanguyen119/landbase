@@ -5,6 +5,11 @@ name: windows-iis-package
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths:
+      - "deploy/windows-iis/**"
+      - "src/Hosts/**"
+      - ".github/workflows/windows-iis-package.yml"
   pull_request:
     paths:
       - "deploy/windows-iis/**"
