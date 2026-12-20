@@ -1179,6 +1179,7 @@
       "firstContactDue": "Hạn liên hệ đầu",
       "firstContacted": "Liên hệ đầu lúc",
       "overdue": "quá hạn",
+      "overdueFor": "quá hạn {{time}}",
       "noSla": "Không có SLA",
       "assigned": "Phụ trách",
       "note": "Ghi chú",

@@ -5,7 +5,7 @@ import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/cu
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Avatar, Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
-import { formatDateTime, formatNumber } from '../../../platform/format';
+import { elapsedSince, formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
@@ -163,9 +163,7 @@ export function LeadsPage() {
                   <td className="px-4 py-2.5 font-mono">{l.phoneMasked ?? l.emailMasked ?? '—'}</td>
                   <td className="px-4 py-2.5">{catalogueLabel(sources.data, l.sourceChannel)}</td>
                   <td className="px-4 py-2.5"><CrmStatus status={l.status} t={t} /></td>
-                  <td className={cx('px-3 py-2', l.isOverdue && 'font-medium text-danger')}>
-                    {l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : '—'}{l.isOverdue && ` · ${t('crm.lead.overdue')}`}
-                  </td>
+                  <td className="px-4 py-2.5"><DueCell due={l.firstContactDueAt} overdue={l.isOverdue} /></td>
                 </tr>
               ))}
             </tbody>
@@ -181,5 +179,26 @@ export function LeadsPage() {
       )}
       {creating && <CreateLeadDialog onClose={() => setCreating(false)} />}
     </>
+  );
+}
+
+/**
+ * First-contact deadline: the date in the normal ink, and only when it has passed a small dot with how long ago ("quá hạn 3 giờ") – amber in the
+ * first day, red after – so a list of fresh leads does not read as a wall of red.
+ */
+function DueCell({ due, overdue }: { due: string | null; overdue: boolean }) {
+  const { t } = useTranslation();
+  if (!due) return <span className="text-ink-subtle">—</span>;
+  const late = overdue ? elapsedSince(due) : null;
+  return (
+    <span className="flex flex-col leading-tight">
+      <span className="tabular-nums text-ink-muted">{formatDateTime(due)}</span>
+      {overdue && (
+        <span className={cx('mt-0.5 inline-flex items-center gap-1.5 text-xs', late && late.hours >= 24 ? 'text-danger-fg' : 'text-warning-fg')}>
+          <span aria-hidden className={cx('h-1.5 w-1.5 rounded-full', late && late.hours >= 24 ? 'bg-danger' : 'bg-warning')} />
+          {late ? t('crm.lead.overdueFor', { time: late.text }) : t('crm.lead.overdue')}
+        </span>
+      )}
+    </span>
   );
 }
