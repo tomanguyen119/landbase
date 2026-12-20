@@ -1,14 +1,14 @@
 import type { TFunction } from 'i18next';
-import { cx } from '../../../design-system';
+import { Badge, type Tone } from '../../../design-system';
+import { formatNumber } from '../../../platform/format';
 
-export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 export const businessToday = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
-export const money = (v: number) => (v === 0 ? '' : v.toLocaleString('vi-VN'));
+/** Debit / credit cell of a book: zero stays blank (accounting convention), otherwise "1.250.000". */
+export const money = (v: number) => (v === 0 ? '' : formatNumber(v));
 
-const tone: Record<string, string> = {
-  DRAFT: 'bg-surface-2 text-ink-muted', SUBMITTED: 'bg-warning-soft text-warning', POSTED: 'bg-success-soft text-success', CANCELLED: 'bg-surface-2 text-ink-muted',
-  OPEN: 'bg-success-soft text-success', LOCKED: 'bg-surface-2 text-ink-muted', ACTIVE: 'bg-success-soft text-success', INACTIVE: 'bg-surface-2 text-ink-muted',
+const tone: Record<string, Tone> = {
+  DRAFT: 'neutral', SUBMITTED: 'warning', POSTED: 'success', CANCELLED: 'neutral', OPEN: 'success', LOCKED: 'neutral', ACTIVE: 'success', INACTIVE: 'neutral',
 };
 export function GlStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`gl.status.${status}`, { defaultValue: status })}</span>;
+  return <Badge tone={tone[status] ?? 'neutral'} size="sm">{t(`gl.status.${status}`, { defaultValue: status })}</Badge>;
 }

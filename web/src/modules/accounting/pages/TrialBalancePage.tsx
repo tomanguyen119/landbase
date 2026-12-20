@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Badge, Card, DatePicker, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
-import { useTrialBalance } from '../api';
-import { businessToday, inputCls, money } from './shared';
+import { LedgerTable } from '../components/LedgerTable';
+import { useTrialBalance, type TrialBalance } from '../api';
+import { businessToday, money } from './shared';
 
 /** Trial balance of posted entries: opening, movement in the range, closing, per account. */
 export function TrialBalancePage() {
@@ -11,38 +12,36 @@ export function TrialBalancePage() {
   const [to, setTo] = useState(businessToday());
   const [from, setFrom] = useState(`${businessToday().slice(0, 7)}-01`);
   const q = useTrialBalance(from, to);
+  const dc = (prefix: string, d: (r: Row) => number, c: (r: Row) => number) => [
+    { key: `${prefix}d`, header: t('gl.debit'), numeric: true, cell: (r: Row) => money(d(r)) },
+    { key: `${prefix}c`, header: t('gl.credit'), numeric: true, cell: (r: Row) => money(c(r)) },
+  ];
   return (
     <>
-      <PageHeader title={t('gl.trialBalance')}><p className="text-sm text-ink-muted">{t('gl.tbHint')}</p></PageHeader>
-      <div className="mb-3 flex gap-2">
-        <input type="date" className={inputCls} aria-label={t('gl.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input type="date" className={inputCls} aria-label={t('gl.to')} value={to} onChange={(e) => setTo(e.target.value)} />
-      </div>
-      <Card>
+      <PageHeader title={t('gl.trialBalance')} description={t('gl.tbHint')} toolbar={
+        <div className="flex flex-wrap items-end gap-3">
+          <DatePicker className="w-44" label={t('gl.from')} value={from} onChange={setFrom} />
+          <DatePicker className="w-44" label={t('gl.to')} value={to} onChange={setTo} />
+        </div>} />
+      <Card padding={q.data && q.data.rows.length > 0 ? 'none' : 'md'} footer={q.data && q.data.rows.length > 0 ? (
+        <div role="status" className="mr-auto">
+          <Badge tone={q.data.balanced ? 'success' : 'danger'} dot>{q.data.balanced ? t('gl.tbBalanced') : t('gl.tbUnbalanced')}</Badge>
+        </div>) : undefined}>
         {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.rows.length === 0 ? <EmptyState>{t('gl.tbEmpty')}</EmptyState> : (
-          <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-ink-muted"><th rowSpan={2}>{t('gl.account')}</th><th colSpan={2} className="text-center">{t('gl.opening')}</th>
-                  <th colSpan={2} className="text-center">{t('gl.movement')}</th><th colSpan={2} className="text-center">{t('gl.closing')}</th></tr>
-                <tr className="text-right text-ink-muted">{[1, 2, 3].flatMap((n) => [<th key={`d${n}`}>{t('gl.debit')}</th>, <th key={`c${n}`}>{t('gl.credit')}</th>])}</tr>
-              </thead>
-              <tbody>
-                {q.data.rows.map((r) => (
-                  <tr key={r.accountId} className="border-t border-line text-right tabular-nums">
-                    <td className="text-left"><span className="font-mono">{r.accountCode}</span> {r.accountName}</td>
-                    <td>{money(r.openingDebit)}</td><td>{money(r.openingCredit)}</td><td>{money(r.periodDebit)}</td><td>{money(r.periodCredit)}</td>
-                    <td>{money(r.closingDebit)}</td><td>{money(r.closingCredit)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr className="border-t border-line font-semibold text-right tabular-nums"><td className="text-left">{t('gl.total')}</td><td /><td />
-                <td>{formatVnd(q.data.totalPeriodDebit)}</td><td>{formatVnd(q.data.totalPeriodCredit)}</td><td /><td /></tr></tfoot>
-            </table>
-            <p className={q.data.balanced ? 'mt-2 text-sm text-success' : 'mt-2 text-sm text-danger'}>{q.data.balanced ? t('gl.tbBalanced') : t('gl.tbUnbalanced')}</p>
-          </>
+          <LedgerTable<Row> caption={t('gl.trialBalance')} rows={q.data.rows} rowKey={(r) => r.accountId}
+            groups={[{ key: 'a', label: '', span: 1 }, { key: 'o', label: t('gl.opening'), span: 2 }, { key: 'm', label: t('gl.movement'), span: 2 },
+              { key: 'c', label: t('gl.closing'), span: 2 }]}
+            columns={[
+              { key: 'account', header: t('gl.account'), cell: (r) => <><span className="num font-mono">{r.accountCode}</span> {r.accountName}</> },
+              ...dc('o', (r) => r.openingDebit, (r) => r.openingCredit),
+              ...dc('p', (r) => r.periodDebit, (r) => r.periodCredit),
+              ...dc('c', (r) => r.closingDebit, (r) => r.closingCredit),
+            ]}
+            totals={[{ key: 'total', cells: { account: t('gl.total'), pd: formatVnd(q.data.totalPeriodDebit), pc: formatVnd(q.data.totalPeriodCredit) } }]} />
         )}
       </Card>
     </>
   );
 }
+
+type Row = TrialBalance['rows'][number];

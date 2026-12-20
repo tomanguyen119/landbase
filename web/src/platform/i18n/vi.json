@@ -2318,7 +2318,7 @@
       "cancel": "Hủy",
       "reverse": "Lập bút toán đảo"
     },
-    "reverseAsk": "Ngày của bút toán đảo (yyyy-mm-dd):",
+    "reverseAsk": "Ngày của bút toán đảo",
     "reversalOf": "Đảo của bút toán gốc",
     "reversedBy": "Đã có bút toán đảo",
     "postHint": "Ghi sổ là thao tác của người thứ hai (không phải người lập / trình), cần xác thực lại. Bút toán đã ghi sổ không sửa – sai thì lập bút toán đảo.",
@@ -2369,7 +2369,10 @@
     "ruleStatus": {
       "ACTIVE": "Đang dùng",
       "INACTIVE": "Đã ngưng"
-    }
+    },
+    "journalsHint": "Bút toán thủ công và bút toán nháp tự động; trình ghi sổ rồi người khác ghi sổ (bốn mắt).",
+    "accountAdded": "Đã thêm tài khoản.",
+    "ruleSaved": "Đã lưu quy tắc hạch toán."
   },
   "pur": {
     "suppliersTitle": "Nhà cung cấp",
@@ -2470,8 +2473,15 @@
       "bankAccountName": "Tên chủ tài khoản",
       "reason": "Lý do / căn cứ (công văn của nhà cung cấp)",
       "hint": "Thay đổi chỉ có hiệu lực khi người khác duyệt; người đã tạo tài khoản cổng của nhà cung cấp này không được duyệt.",
-      "request": "Gửi đề nghị thay đổi"
-    }
+      "request": "Gửi đề nghị thay đổi",
+      "approved": "Đã duyệt thay đổi tài khoản ngân hàng.",
+      "requested": "Đã gửi đề nghị thay đổi – chờ người khác duyệt."
+    },
+    "requestsHint": "Đề nghị mua của các dự án trong phạm vi; đề nghị được duyệt qua quy trình rồi mới lập đơn mua.",
+    "suppliersHint": "Nhà cung cấp của pháp nhân; nhà cung cấp bị khóa không được phát hành đơn mới.",
+    "actions": "Thao tác",
+    "supplierAdded": "Đã thêm nhà cung cấp.",
+    "receivedOk": "Đã ghi nhận nhập kho."
   },
   "bud": {
     "title": "Ngân sách dự án",
@@ -2515,7 +2525,9 @@
       "CANCELLED": "Đã hủy"
     },
     "noCostCode": "(chưa gắn mã)",
-    "notInBudget": "không có trong ngân sách"
+    "notInBudget": "không có trong ngân sách",
+    "titleHint": "Các phiên bản ngân sách theo dự án, so với đơn mua đã phát hành; phiên bản mới được duyệt qua quy trình.",
+    "statusLabel": "Trạng thái"
   },
   "ast": {
     "title": "Sổ tài sản",
@@ -2594,7 +2606,18 @@
     "depStart": "Bắt đầu khấu hao",
     "residual": "Giá trị thu hồi",
     "saveDep": "Lưu khai báo",
-    "depLocked": "Tài sản đã được khấu hao – không đổi khai báo."
+    "depLocked": "Tài sản đã được khấu hao – không đổi khai báo.",
+    "titleHint": "Tài sản của pháp nhân đang làm việc: nguyên giá, vị trí, người giữ, điều chuyển và thanh lý.",
+    "transferred": "Đã điều chuyển tài sản.",
+    "disposalRequested": "Đã trình duyệt thanh lý.",
+    "depSaved": "Đã lưu thiết lập khấu hao.",
+    "total": "Tổng",
+    "statusValue": {
+      "ACTIVE": "Đang sử dụng",
+      "PENDING_DISPOSAL": "Chờ thanh lý",
+      "DISPOSED": "Đã thanh lý"
+    },
+    "runCancelAsk": "Lý do hủy bảng khấu hao (tối thiểu 5 ký tự):"
   },
   "ops": {
     "title": "Mốc tiến độ thi công",
@@ -5545,7 +5568,12 @@
       "OVERPAYMENT": "Nộp thừa",
       "PAYMENT_METHOD_CHANGE": "Đổi phương thức thanh toán",
       "OTHER": "Khác"
-    }
+    },
+    "settingsSaved": "Đã lưu thiết lập công nợ phải trả.",
+    "reversed": "Đã đảo phiếu chi.",
+    "paid": "Đã ghi nhận thanh toán.",
+    "accountCreated": "Đã tạo quỹ / tài khoản ngân hàng.",
+    "refundCreated": "Đã tạo đề nghị hoàn tiền (bản nháp)."
   },
   "targets": {
     "title": "Kế hoạch chỉ tiêu",
