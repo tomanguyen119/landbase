@@ -30,13 +30,13 @@ export function NotificationBell() {
   const unread = q.data?.unread ?? 0;
   return (
     <div className="relative">
-      <button className="relative rounded p-1.5 hover:bg-white/10" aria-label={t('notify.title')} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white" aria-label={t('notify.title')} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Bell className="h-4 w-4" aria-hidden />
-        {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-danger px-1 text-[10px] leading-4 text-white">{badge(unread)}</span>}
+        {unread > 0 && <span className="absolute right-0.5 top-0.5 min-w-[1.125rem] rounded-full bg-danger px-1 text-center text-[9px] font-semibold leading-[1.125rem] text-white ring-2 ring-navy tabular-nums">{badge(unread)}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-1 w-80 rounded border border-line bg-surface text-ink shadow-lg" role="dialog" aria-label={t('notify.title')}>
-          <div className="flex items-center justify-between border-b border-line px-3 py-2 text-sm">
+        <div className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-2xl shadow-navy/20" role="dialog" aria-label={t('notify.title')}>
+          <div className="flex items-center justify-between border-b border-line px-4 py-3 text-sm">
             <span>
               <strong>{t('notify.title')}</strong>
               <span className="ml-2 text-[10px] text-ink-muted" data-testid="realtime-status">{t(`realtime.${stream}`)}</span>
@@ -47,7 +47,7 @@ export function NotificationBell() {
             {q.isError && <li className="p-3 text-danger">{t('notify.error')}</li>}
             {q.data?.items.length === 0 && <li className="p-3 text-ink-muted">{t('notify.empty')}</li>}
             {q.data?.items.map((n) => (
-              <li key={n.id} className={n.readAt ? 'border-b border-line p-2' : 'border-b border-line bg-primary-soft p-2'}>
+              <li key={n.id} className={n.readAt ? 'border-b border-line px-4 py-2.5 transition-colors hover:bg-surface-2' : 'border-b border-line bg-primary-soft/60 px-4 py-2.5 transition-colors hover:bg-primary-soft'}>
                 <button className="w-full text-left" onClick={() => { if (!n.readAt) read.mutate(n.id); }}>
                   <div className="font-medium">{n.title}</div>
                   {n.body && <div className="text-xs">{n.body}</div>}

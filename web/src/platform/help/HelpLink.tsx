@@ -9,9 +9,9 @@ export function HelpLink() {
   const { pathname } = useLocation();
   return (
     <Link to={`${helpBase(pathname)}/${guideFor(pathname)}`} target="_blank" rel="noopener"
-      className="flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10" title={t('help.link')}>
+      className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white sm:px-2.5" title={t('help.link')}>
       <CircleHelp className="h-4 w-4" aria-hidden />
-      <span className="hidden sm:inline">{t('help.link')}</span>
+      <span className="hidden lg:inline">{t('help.link')}</span>
     </Link>
   );
 }

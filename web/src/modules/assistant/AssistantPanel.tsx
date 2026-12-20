@@ -74,19 +74,19 @@ export function AssistantPanel() {
   return (
     <>
       <button
-        className="flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10"
+        className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white sm:px-2.5"
         aria-expanded={open}
         aria-controls="ai-panel"
         onClick={() => setOpen(!open)}
       >
         <Bot className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline">{t('ai.open')}</span>
+        <span className="hidden lg:inline">{t('ai.open')}</span>
       </button>
       {open && (
         <aside
           id="ai-panel"
           aria-label={t('ai.title')}
-          className="fixed bottom-0 right-0 top-12 z-40 flex w-full max-w-md flex-col border-l border-line bg-surface text-ink shadow-lg"
+          className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-md flex-col border-l border-line bg-surface text-ink shadow-lg"
         >
           <div className="flex items-center gap-2 border-b border-line px-3 py-2">
             <Bot className="h-4 w-4 text-primary" aria-hidden />
@@ -160,7 +160,7 @@ export function AssistantPanel() {
             }}
           >
             <textarea
-              className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-line bg-surface px-2 py-1.5 text-sm"
+              className="min-h-[2.5rem] flex-1 resize-none rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm"
               aria-label={t('ai.input')}
               placeholder={t('ai.input')}
               maxLength={4000}

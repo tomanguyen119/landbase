@@ -33,7 +33,7 @@ export function LegalEntitySwitcher() {
       <select
         value={current ?? ''}
         onChange={(e) => void change(e.target.value)}
-        className="w-full min-w-0 max-w-[16rem] rounded-md border border-white/30 bg-navy px-2 py-1 text-white"
+        className="h-9 w-full min-w-0 max-w-[16rem] rounded-lg border border-white/15 bg-navy pl-3 text-sm font-medium text-white transition-colors hover:border-white/30"
       >
         <option value="">{t('shell.defaultEntity')}</option>
         {canAll && <option value="ALL">{t('shell.allEntities')}</option>}
