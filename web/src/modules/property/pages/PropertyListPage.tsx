@@ -7,7 +7,7 @@ import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { formatArea, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useProjectOptions, useProperties } from '../api';
+import { useProjectOptions, useProperties, usePropertyTypeName } from '../api';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { PropertyForm } from './PropertyForm';
@@ -16,6 +16,7 @@ import { PropertyImportDialog } from './PropertyImportDialog';
 const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 export function PropertyListPage() {
+  const typeName = usePropertyTypeName();
   const { t } = useTranslation();
   const [projectId, setProjectId] = useState('');
   const [salesStatus, setSalesStatus] = useState('');
@@ -101,7 +102,7 @@ export function PropertyListPage() {
                       {p.propertyCode}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{p.propertyTypeCode}</td>
+                  <td className="px-3 py-2">{typeName(p.propertyTypeCode)}</td>
                   <td className="px-3 py-2">{p.floorNo ?? '—'}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatArea(p.netAreaM2)}</td>
                   <td className="px-3 py-2"><StatusBadge dimension="SALES" code={p.statuses.sales} /></td>

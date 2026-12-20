@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import { Button, Card, Dialog, EmptyState, ErrorState, Loading, PageHeader, Timeline, cx } from '../../../design-system';
-import { formatDateTime, formatNumber } from '../../../platform/format';
+import { formatDateTime, formatVnd } from '../../../platform/format';
 import { documentLink, useActTask, useInstance, useMyTasks, type TaskAction, type TaskItem } from '../api';
 
 const docLabel = (t: TFunction, type: string): string => t(`approval.documentTypes.${type}`, { defaultValue: type });
@@ -65,7 +65,7 @@ function TaskDetail({ task, inbox }: { task: TaskItem; inbox: boolean }) {
           {task.stepNo}. {task.stepName}
         </dd>
         <dt className="text-ink-muted">{t('approval.amount')}</dt>
-        <dd className="tabular-nums">{formatNumber(task.amount)}</dd>
+        <dd className="tabular-nums">{formatVnd(task.amount)}</dd>
         <dt className="text-ink-muted">{t('approval.submittedAt')}</dt>
         <dd>{formatDateTime(task.submittedAt)}</dd>
         <dt className="text-ink-muted">{t('approval.dueAt')}</dt>

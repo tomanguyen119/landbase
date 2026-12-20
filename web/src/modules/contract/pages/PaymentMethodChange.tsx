@@ -12,6 +12,7 @@ import {
 } from '../api';
 import { canChangePaymentMethod, pairInstallments } from '../logic';
 import { CtrStatus, inputCls } from './shared';
+import { useRuleNames } from '../../../domain-ui/serverText';
 import { DateInput } from '../../../design-system/DateInput';
 
 /**
@@ -140,9 +141,10 @@ function OverdueList({ items }: { items: PmcOverdueInstallment[] | null | undefi
 /** ADR-094 (BQ-187 / BQ-197): the legal ceilings on the new price – stage, % reached, ceiling, legal reference. */
 function LegalCaps({ caps }: { caps: PmcCapCheck }) {
   const { t } = useTranslation();
+  const ruleNames = useRuleNames();
   return (
     <div className="text-xs">
-      <p className="font-semibold">{t('paymentMethodChange.legalCaps.title', { rule: caps.ruleCode, no: caps.ruleVersionNo })}
+      <p className="font-semibold">{t('paymentMethodChange.legalCaps.title', { rule: ruleNames[caps.ruleCode] ?? caps.ruleCode, no: caps.ruleVersionNo })}
         {caps.foreignInvestedSeller && ` · ${t('paymentMethodChange.legalCaps.foreign')}`}</p>
       <table className="w-full">
         <tbody>

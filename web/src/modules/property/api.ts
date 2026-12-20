@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PropertyStatuses } from '../../domain-ui/PropertyStatusStrip';
 import { http } from '../../platform/http/client';
@@ -436,6 +437,12 @@ export const PROPERTY_CATEGORIES = ['APARTMENT', 'SHOPHOUSE', 'TOWNHOUSE', 'VILL
 /** Categories the server treats as residential when the box is left to the default (PropertyService.SaveTypeAsync). */
 export const RESIDENTIAL_CATEGORIES: readonly string[] = ['APARTMENT', 'TOWNHOUSE', 'VILLA', 'CONDOTEL', 'OFFICETEL'];
 export type PropertyTypeInput = { typeCode: string; typeName: string; category: string; isResidential: boolean; defaultAreaBasis: string; status: string; rowVersion?: string };
+/** Display name of a property type code ("CH" → "Căn hộ"), from the tenant's type list; the code itself while loading or when unknown. */
+export function usePropertyTypeName() {
+  const q = usePropertyTypes();
+  return useCallback((code: string | null | undefined) => (code ? q.data?.find((x) => x.typeCode === code)?.typeName ?? code : '—'), [q.data]);
+}
+
 export function useSavePropertyType() {
   const qc = useQueryClient();
   return useMutation({

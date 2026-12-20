@@ -9,7 +9,7 @@ import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { useUserNames } from '../../../domain-ui/UserPicker';
 import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property } from '../api';
+import { manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property, usePropertyTypeName } from '../api';
 import { PropertyForm } from './PropertyForm';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
@@ -176,6 +176,7 @@ function PriceCard({ id }: { id: number }) {
 }
 
 export function PropertyDetailPage() {
+  const typeName = usePropertyTypeName();
   const { t } = useTranslation();
   const id = Number(useParams().id);
   const q = useProperty(id);
@@ -218,7 +219,7 @@ export function PropertyDetailPage() {
       >
         <span className="flex flex-wrap items-center gap-2 text-sm">
           <StatusBadge dimension="SALES" code={p.statuses.sales} />
-          {p.propertyTypeCode} · {t('property.statusVersion')} {p.statusVersion}
+          {typeName(p.propertyTypeCode)} · {t('property.statusVersion')} {p.statusVersion}
         </span>
       </PageHeader>
       <KeyFigures items={[
@@ -234,7 +235,7 @@ export function PropertyDetailPage() {
         <Card title={t('property.detail')}>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
             <dt className="text-ink-muted">{t('property.type')}</dt>
-            <dd>{p.propertyTypeCode}</dd>
+            <dd>{typeName(p.propertyTypeCode)}</dd>
             <dt className="text-ink-muted">{t('property.floor')}</dt>
             <dd>{p.floorNo ?? '—'}</dd>
             <dt className="text-ink-muted">{t('property.netArea')}</dt>

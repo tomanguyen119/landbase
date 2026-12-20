@@ -11,9 +11,10 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { formatArea, formatNumber, formatVnd } from '../../../platform/format';
-import { pivotSummary, useActivePrice, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, useSubdivisionOptions } from '../api';
+import { pivotSummary, useActivePrice, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, useSubdivisionOptions, usePropertyTypeName } from '../api';
 
 function SummaryTable({ projectId, dimension }: { projectId: number; dimension: string }) {
+  const typeName = usePropertyTypeName();
   const { t } = useTranslation();
   const q = useInventorySummary(projectId, dimension);
   if (q.isPending) return <Loading />;
@@ -31,7 +32,7 @@ function SummaryTable({ projectId, dimension }: { projectId: number; dimension: 
         <tbody>
           {p.rows.map((r) => (
             <tr key={r.key} className="border-b border-line">
-              <td className="py-1 pr-2">{r.subdivisionCode}</td><td className="py-1 pr-2">{r.propertyTypeCode}</td>
+              <td className="py-1 pr-2">{r.subdivisionCode}</td><td className="py-1 pr-2">{typeName(r.propertyTypeCode)}</td>
               {p.statuses.map((s) => <td key={s} className="py-1 pr-2 tabular-nums">{r.counts[s] ? formatNumber(r.counts[s]) : '—'}</td>)}
               <td className="py-1 text-right font-medium tabular-nums">{formatNumber(r.total)}</td>
             </tr>
@@ -89,6 +90,7 @@ function MixPanel({ dimension, counts, total }: { dimension: string; counts: Rec
 }
 
 function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
+  const typeName = usePropertyTypeName();
   const { t } = useTranslation();
   const q = useProperty(id);
   const canSeePrice = useCan('prop.pricelist.view');
@@ -112,7 +114,7 @@ function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
       ) : (
         <div className="flex flex-col gap-3 text-sm">
           <div className="text-ink-muted">
-            {q.data.propertyTypeCode} · {formatArea(q.data.netAreaM2)}
+            {typeName(q.data.propertyTypeCode)} · {formatArea(q.data.netAreaM2)}
             {q.data.bedrooms !== null && ` · ${q.data.bedrooms} PN`}
             {q.data.direction && ` · ${q.data.direction}`}
           </div>

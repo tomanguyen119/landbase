@@ -19,6 +19,7 @@ import {
   useUpsertPriceLines,
   type PriceLine,
   type PriceVersion,
+  usePropertyTypeName,
 } from '../api';
 import { fromLocalInput, toLocalInput } from './PriceListsPage';
 
@@ -30,6 +31,7 @@ const parseMoney = (s: string) => {
 };
 
 function AddLinesDialog({ v, subdivisionId, existing, onClose }: { v: PriceVersion; subdivisionId: number | null; existing: Set<number>; onClose: () => void }) {
+  const typeName = usePropertyTypeName();
   const { t } = useTranslation();
   const q = useProperties({ projectId: v.projectId, subdivisionId: subdivisionId ?? undefined, pageSize: 500 });
   const m = useUpsertPriceLines();
@@ -76,7 +78,7 @@ function AddLinesDialog({ v, subdivisionId, existing, onClose }: { v: PriceVersi
                 <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} />
                 <span className="font-mono text-xs">{p.propertyCode}</span>
                 <span className="text-ink-muted">
-                  {p.propertyTypeCode} · {p.priceAreaBasis} · {formatArea(p.netAreaM2 ?? p.landAreaM2 ?? p.grossAreaM2)}
+                  {typeName(p.propertyTypeCode)} · {p.priceAreaBasis} · {formatArea(p.netAreaM2 ?? p.landAreaM2 ?? p.grossAreaM2)}
                 </span>
               </label>
             ))}

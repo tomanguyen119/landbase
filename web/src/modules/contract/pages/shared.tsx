@@ -5,6 +5,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate } from '../../../platform/format';
 import { useLegalEntityStore } from '../../../platform/legal-entity/legalEntityStore';
 import type { ContractCheck } from '../api';
+import { useServerText } from '../../../domain-ui/serverText';
 import { checkSummary } from '../logic';
 
 export const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
@@ -34,6 +35,7 @@ export function CtrStatus({ status, t }: { status: string; t: TFunction }) {
 /** The latest run of the ten checks (03 §2.5 #3): FAIL blocks review, approval and signing; WARN needs a legal note. */
 export function ChecksTable({ checks }: { checks: ContractCheck[] }) {
   const { t } = useTranslation();
+  const serverText = useServerText();
   if (checks.length === 0) return <p className="text-sm text-ink-muted">{t('ctr.check.none')}</p>;
   const s = checkSummary(checks);
   const first = checks[0]!;
@@ -49,7 +51,7 @@ export function ChecksTable({ checks }: { checks: ContractCheck[] }) {
             <tr key={c.checkCode} className="border-t border-line align-top">
               <td className="px-3 py-1 font-medium">{t(`ctr.check.code.${c.checkCode}`, { defaultValue: c.checkCode })}</td>
               <td className="px-3 py-1"><CtrStatus status={c.result} t={t} /></td>
-              <td className="px-3 py-1 text-ink-muted">{c.message}</td>
+              <td className="px-3 py-1 text-ink-muted">{serverText(c.message)}</td>
             </tr>
           ))}
         </tbody>
