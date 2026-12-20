@@ -21,7 +21,7 @@ Không đổi: số chuỗi tối đa 8 (gộp "Khác"), không trục kép, nú
 
 ## 2. Vỏ ứng dụng (`shells/internal`, `design-system/index.tsx`, `app/index.css`)
 
-- Thanh trên cao 56 px, dính đầu trang; nút biểu tượng 36 px có hover/focus; huy hiệu thông báo nhỏ, viền navy ("99+" giữ nguyên);
+- Thanh trên cao 56 px, dính đầu trang; nút biểu tượng 36 px có hover/focus; huy hiệu thông báo nhỏ (14 px), đỏ dịu, viền navy, tối đa "9+" (số chính xác nằm trong nhãn nút và bảng thông báo);
   nhãn chữ Hướng dẫn / Trợ lý AI / Đăng xuất chỉ hiện từ `lg`.
 - Thanh bên dính, cuộn riêng; tiêu đề nhóm viết thường (bớt "la hét"), mục đang chọn: nền navy nhạt + vạch gold bên trái;
   trên điện thoại là ngăn kéo phủ có nền mờ, chứa cả bộ chọn pháp nhân.
