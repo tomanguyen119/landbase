@@ -66,7 +66,7 @@ function PoliciesTab() {
         <>
         <MobileCardList className="-mx-5" items={q.data.map((p) => ({
           key: p.id,
-          title: <button type="button" className="text-left text-primary hover:underline" onClick={() => setOpen(p)}>{p.policyName}</button>,
+          title: <button type="button" className="text-left text-link hover:underline" onClick={() => setOpen(p)}>{p.policyName}</button>,
           subtitle: `${p.policyCode} · v${p.versionNo} · ${p.effectiveTo ? `${formatDate(p.effectiveFrom)} – ${formatDate(p.effectiveTo)}` : t('commission.policy.openEnded', { from: formatDate(p.effectiveFrom) })}`,
           trailing: <CmStatus status={p.status} t={t} />,
           detail: (manage && p.status === 'DRAFT') || (manage && (p.status === 'ACTIVE' || p.status === 'RETIRED')) || (approve && p.status === 'ACTIVE') ? (
