@@ -1,6 +1,6 @@
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { palette } from '../design-system/tokens';
+import { palette, semantic } from '../design-system/tokens';
 import { formatArea } from '../platform/format';
 import { useTheme } from '../platform/theme';
 import { resolveStatusMeta, useStatusCatalog, type StatusMeta } from './propertyStatus';
@@ -10,13 +10,23 @@ export type GridCellView = { propertyId: number; propertyCode: string; unitNo: s
 
 /**
  * Cell look of a status: the status swatch with a 15 % wash of its border hue over the pale background, so the status reads at a glance across a
- * whole tower (the label colour still clears 4.5:1 on the wash – checked against every palette token in tokens.test.ts).
+ * whole tower. In dark mode the deep swatch backgrounds turn a tower into a wall of colour, so the cell sits on the card surface with a quieter
+ * 12 % wash and a hairline border, and the coloured label and left accent carry the status. The label still clears 4.5:1 on either wash
+ * (checked against every palette token in tokens.test.ts).
  */
+export const CELL_WASH = { light: 0x26, dark: 0x1f } as const;
 export function cellStyle(meta: StatusMeta, mode: 'light' | 'dark'): React.CSSProperties {
   const base = swatchStyle(meta, mode);
   const s = palette[meta.token][mode];
-  const wash = `linear-gradient(${s.border}26, ${s.border}26)`;
-  return { ...base, backgroundImage: base.backgroundImage ? `${base.backgroundImage}, ${wash}` : wash, borderColor: `${s.border}99`, borderLeftColor: s.border };
+  const a = CELL_WASH[mode].toString(16);
+  const wash = `linear-gradient(${s.border}${a}, ${s.border}${a})`;
+  return {
+    ...base,
+    ...(mode === 'dark' ? { backgroundColor: semantic.surface!.dark } : {}),
+    backgroundImage: base.backgroundImage ? `${base.backgroundImage}, ${wash}` : wash,
+    borderColor: mode === 'dark' ? `${s.border}66` : `${s.border}99`,
+    borderLeftColor: s.border,
+  };
 }
 
 type Floor = { floorNo: string; cells: GridCellView[] };
