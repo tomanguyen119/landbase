@@ -3632,3 +3632,148 @@ do workflow CI kiểm chứng; nếu sai, hậu quả là lỗi 50665 (đóng an
 
 **README row.**
 | 3 | ADR-106: **Chạy được trên SQL Server 2014 Standard** – tự phát hiện (`Database:SqlCompatibility` = auto / legacy / modern), RLS mô phỏng bằng view `WITH CHECK OPTION` trên bảng ẩn ở schema `<schema>_data` (cùng hàm vị từ, cùng bảo đảm cách ly tenant + pháp nhân), ngữ cảnh phiên bằng bảng + nonce `CONTEXT_INFO`, migration viết lại khi áp (tệp và checksum không đổi, một transaction), hàm JSON T-SQL thay thế; SQL 2016+ giữ nguyên RLS gốc; đường nâng cấp 2014 → RLS gốc bằng migrator; toàn bộ kiểm thử chạy ở cả hai chế độ + workflow CI trên SQL 2014 Express thật; tài liệu `docs/operations/SQL2014.md` | Xong |
+
+
+## ADR-108 – LandCore Design System: token theo bảng màu mới, thang đo, theme Sáng / Tối / Theo hệ thống, thư viện thành phần
+
+> Bản chờ gộp: người tích hợp chép mục này vào `docs/design/00-ADR.md` và thêm dòng ở mục "README row" vào bảng tiến độ trong `README.md`.
+> Chỉ frontend: không đổi API, CSDL, quyền, route.
+
+**Bối cảnh.** Chương trình chuyển đổi giao diện LandCore (Apple-inspired, map-first) cần một design system chung trước khi các đợt sau chuyển
+từng module. Kiến trúc token đã có (tokens.ts → CSS variable → tên ngữ nghĩa Tailwind, kiểm tra WCAG AA) và hơn 200 màn hình dùng tên token hiện có.
+Kiểm tra (audit) phát hiện thêm: (1) CSP production `style-src 'self'` chặn thẻ `<style>` mà `applyTokens()` / `ensureChartStyles()` chèn lúc chạy –
+biến màu trống trên production; (2) ~257 chỗ dùng `text-success / -warning / -danger` làm **chữ** chỉ đạt 3,07–4,41:1.
+
+**Quyết định.**
+- **Token**: giữ nguyên mọi khoá cũ, gán lại giá trị theo bảng màu của chủ sản phẩm (sáng: nền #F5F6F8, bề mặt #FFFFFF, primary #2563EB /
+  #1D4ED8, chữ #17191C, viền #E5E7EB; tối: nền #101318, bề mặt #191E26, nổi #232A35, chữ #F5F7FA / #9AA4B2, viền #343D49). Thêm khoá:
+  `surface-elevated`, `on-primary`, `on-navy`, `on-danger`, `focus`, `map-accent` (+ `-soft`, `-fg`), `overlay`. navy = mực thương hiệu đậm;
+  gold giảm vai trò; teal = màu nhấn bản đồ #0EA5A4. Primary tối #6B9BFA (cùng sắc), chữ trên nút primary tối = `on-primary` #0B0F15.
+- **AA trước, sắc độ giữ nguyên**: màu không đạt 4,5:1 ở cặp ứng dụng đang dùng được chỉnh **chỉ độ sáng**: chữ phụ #747B86 → #666C76
+  (`ink-muted`) / #717782 (`ink-subtle`); success #16A36A → #117D52; warning #E9A23B → #986111; danger #DC4545 → #D22828; info → #0273AE.
+  Màu cơ sở trạng thái đạt ≥ 4,5:1 làm chữ trên surface, canvas, surface-2 và tint `-soft` của nó, cả hai chế độ; các cặp này nằm trong
+  `textPairs` nên test chặn hồi quy. Giá trị gốc lưu trong `brandReference`. map-accent giữ #0EA5A4 (chỉ cho nét / vùng, ≥ 3:1).
+- **CSP**: biến token + biến biểu đồ phát hành dạng CSS tĩnh `design-system/tokens.css` (sinh từ `tokensCss()` + `chartCss()`, `index.css` import);
+  `tokensCss.test.ts` bắt tệp lỗi thời và bắt mọi lời gọi `applyTokens()` / `ensureChartStyles()` lúc chạy (hai hàm giữ cho kiểm thử / tương thích).
+  Không nới CSP.
+- **Thang đo** (mở rộng Tailwind, không xoá mặc định): chữ display / title / title-sm / headline / body / callout / caption / footnote (Inter cho mọi
+  cấp, bỏ Sora; dòng ≥ 1,33 cho dấu tiếng Việt), `.num` (chữ số dạng bảng), bo góc sm 6 / md 10 / lg 14 / xl 20, bóng `shadow-card / -popover /
+  -overlay` (có bản tối), chuyển động `duration-fast/base/slow` + `ease-standard/emphasized/exit` + keyframes, tắt dưới `prefers-reduced-motion`;
+  `.glass` (chỉ thanh trên và panel bản đồ, tự về nền đặc khi giảm trong suốt / không hỗ trợ blur), `.focus-ring`.
+- **Theme**: `useTheme` có `preference` (light / dark / system) + `resolved`; giữ `mode` và `toggle()`; theo `prefers-color-scheme` khi chọn hệ thống;
+  khoá lưu cũ `landbase-theme` (phiên bản 1) với chuyển đổi giá trị `{ mode }` cũ. `ThemeMenu` (Sáng / Tối / Theo hệ thống) cho shell.
+- **Thành phần** (mỗi cái một tệp, export từ `design-system/index.tsx`; mọi export cũ giữ tên và props): Button (size sm/md/lg, soft) + IconButton,
+  Card, PageHeader (description / breadcrumb / eyebrow / toolbar), EmptyState (icon / title / description / action), ErrorState, Skeleton, Input,
+  Textarea, Select, SearchInput, DatePicker (ISO), Checkbox, Switch, Badge, Avatar, Tabs, SegmentedControl, Dialog (bẫy focus), Drawer / Sheet,
+  Popover, Tooltip, Toolbar, FilterBar, Pagination, DataTable (cột có kiểu, sắp xếp, header dính, số căn phải, bấm dòng, trạng thái, cửa sổ hoá
+  > 500 dòng không thư viện), Toast (provider + `useToast`, aria-live), NotificationItem, DashboardWidget / Delta / Stat (dùng KpiCard). Không thêm
+  thư viện npm. `DesignSystemGallery` hiển thị mọi thành phần ở sáng và tối (chưa gắn route).
+- Tài liệu: `docs/design/ui-transformation/10-DESIGN-SYSTEM.md`.
+
+**Không làm.**
+- Không đổi tên / xoá token, không đổi API, CSDL, quyền, route; không chuyển màn hình module (đợt sau).
+- Không nới CSP (`'unsafe-inline'`).
+- Viền ô nhập `line-strong` chưa đạt 3:1 (WCAG 1.4.11) – giữ như trước để không làm nặng giao diện; ô nhập có nhãn và vòng focus đạt 3:1.
+  Cần quyết định thiết kế riêng.
+- Chưa có script đặt theme trước lần vẽ đầu (CSP cấm script nội tuyến); có thể chớp sáng ngắn khi tải ở chế độ tối.
+- Biểu đồ: bảng 8 màu ADR-077 được kiểm trên nền tối cũ #0E2240; nền tối mới #191E26 có độ sáng tương tự, chưa chạy lại bộ kiểm dataviz.
+
+**README row.**
+
+| UI-1 | ADR-108: **LandCore Design System** – token theo bảng màu mới (giữ mọi khoá, thêm surface-elevated / on-primary / focus / map-accent / overlay, chỉnh độ sáng tối thiểu cho AA), CSS token tĩnh an toàn với CSP, thang chữ Inter / bo góc / bóng mềm / chuyển động, theme Sáng / Tối / Theo hệ thống, 30+ thành phần (DataTable, Drawer / Sheet, Toast, Tabs, Popover, FilterBar, DashboardWidget …) + thư viện sống | Xong |
+
+
+## ADR-109: Khung ứng dụng nội bộ LandCore (Application Shell & Navigation)
+
+**Bối cảnh.** Khung cũ (08 §4.1) là thanh đầu trang màu navy + menu 9 nhóm theo chuỗi giá trị cũ. Chủ sản phẩm yêu cầu giao diện LandCore
+"Apple-inspired": nền sáng, menu trắng có nhóm, tìm nhanh, thu gọn, đường dẫn trang, bố cục điện thoại; thứ tự menu theo danh sách của chủ sản phẩm
+(Dashboard, Bản đồ, Quỹ đất / Thửa đất, Quy hoạch, Pháp lý, Dự án, Khách hàng, Giao dịch, Hợp đồng, Tài liệu, Báo cáo, AI Intelligence, Administration).
+Chỉ thay frontend: không đổi API, CSDL, quyền, đường dẫn.
+
+**Quyết định.**
+- **Menu 12 nhóm** (`navigation.ts`): Tổng quan (Trang chủ, Hộp duyệt, Ủy quyền duyệt; **chỗ cho Bản đồ `/app/map`** do phân hệ GIS thêm) · Đất đai & Quỹ đất
+  · Pháp lý · Dự án & Sản phẩm · Khách hàng & Giao dịch · Hợp đồng & Công nợ · Bàn giao & CSKH · Tài liệu & Báo cáo · AI Intelligence (trang quản trị AI, quyền
+  giữ nguyên) · Thi công & Mua sắm · Tài chính & Kế toán · Quản trị hệ thống. **Mọi mục giữ nguyên `to`, khoá nhãn, quyền** – kiểm thử đóng băng 70 mục
+  trước thay đổi (`navigation.test.ts`). Nhóm có biểu tượng (dùng cho cột thu gọn). Khoá i18n nhóm mới trong `nav.*`; các khoá nhóm cũ
+  (`projectGroup`, `productGroup`, `salesGroup`, `contractGroup`) còn trong vi.json nhưng không dùng; `accountingGroup` đổi chữ thành "Tài chính & Kế toán".
+- **Menu bên trái** (trắng, `design-system/shell/Sidebar.tsx`): logo, **Không gian làm việc** (= bộ chọn pháp nhân hiện có, giữ nguyên logic, chỉ đổi
+  kiểu qua lớp CSS bọc ngoài), ô tìm chức năng (tìm không dấu `searchNavigation` như cũ), nhóm đóng / mở (nhớ trong `landcore-menu-open`), mục đang
+  xem tô `primary-soft` + vạch `primary` + `aria-current="page"`.
+- **Thu gọn thành cột biểu tượng** (`landcore-sidebar-rail` trong localStorage; chưa chọn → máy tính bảng < 1024 px thu gọn, máy tính mở rộng): một nút
+  mỗi nhóm có chú thích (tooltip) khi rê chuột / focus, bấm mở bảng nổi các mục của nhóm (focus vào mục đầu, Esc đóng và trả focus). Khi thu gọn, ô
+  Không gian làm việc chuyển lên thanh đầu trang.
+- **Thanh đầu trang kính mờ** (`Topbar.tsx`: nền `surface` trong suốt + `backdrop-blur`, sticky, cao 48 px để khớp bảng Trợ lý AI): nút **Tìm nhanh**
+  (Ctrl/⌘ + K), **Hướng dẫn**, **Trợ lý AI**, **Thông báo** (các thành phần có sẵn, không sửa – đổi màu hover bằng lớp bọc), nút giao diện sáng / tối
+  (`useTheme().toggle` – **chỗ đánh dấu cho ThemeMenu sáng / tối / hệ thống** của nhóm design system), menu **Tài khoản của tôi** (Bảo mật tài khoản,
+  Đổi mật khẩu `/auth/change-password`, Đăng xuất – dùng lại `logout()`), mẫu "menu button": ↑ ↓, Esc.
+- **Tìm nhanh** (`CommandPalette.tsx`): chức năng = `searchNavigation` trên menu đã lọc quyền; **Thao tác nhanh** chỉ gồm thứ đã có: mở Trợ lý AI (cần
+  `ai.assistant.use`), hướng dẫn màn hình này, Bảo mật tài khoản, Đổi mật khẩu, đổi giao diện, thu gọn menu, Đăng xuất. ↑ ↓ Enter Esc, focus trả về chỗ cũ.
+- **Đường dẫn trang** tự sinh (`shellModel.breadcrumbFor`): nhóm › mục menu › "Chi tiết"; trang chi tiết nằm ngoài đường dẫn của mục (phiên bản bảng giá,
+  HĐ đại lý, hạng mục bàn giao, đơn mua) gắn về mục cha; Bảo mật / Hướng dẫn một bước.
+- **Độ rộng nội dung** (`contentWidth`): bản đồ `/app/map` tràn màn hình (không lề, không đường dẫn), Bảo mật / Hướng dẫn hẹp (`max-w-4xl`), còn lại rộng
+  (`max-w-[1600px]`), lề 16 / 24 / 32 px theo cỡ màn hình. Biểu mẫu dài tự giới hạn trong trang của nó.
+- **Điện thoại < 640 px**: không có menu bên trái; thanh dưới cùng (kính mờ, chừa vùng an toàn) gồm Tổng quan, Bản đồ (chỉ khi menu có `/app/map` cho
+  người dùng), Phê duyệt (`/app/approvals`), Thông báo (chuông có sẵn, bảng mở phía trên thanh, chỉ gắn một chuông để không mở hai luồng SSE), Menu → trang
+  toàn màn hình (không gian làm việc, tìm, menu nhóm). Nội dung chừa 96 px đáy; không cuộn ngang ở 390 px.
+- **Truy cập**: liên kết "Bỏ qua tới nội dung chính", landmark `nav` / `header` / `main`, `aria-current`, `aria-expanded`, Esc đóng mọi lớp phủ, đổi trang
+  đưa focus về `main`, hiệu ứng chỉ `motion-safe:`; màu chỉ qua token (thêm `rgb(var(--primary))` cho vạch mục đang chọn, không hex mới).
+- Thành phần mới trong `web/src/design-system/shell/` (mỗi thành phần một tệp): `Sidebar`, `Topbar`, `Breadcrumb`, `CommandPalette`, `MobileTabBar`,
+  `useMediaQuery`. Logic thuần trong `web/src/shells/internal/shellModel.ts`.
+
+**Không làm.**
+- Không thêm chức năng / đường dẫn mới, không đổi quyền, không ẩn mục nào với người đang thấy; không có trang "Thông báo" riêng (chưa có) – dùng chuông.
+- Không sửa `NotificationBell`, `AssistantPanel`, `HelpLink`, `LegalEntitySwitcher`, `design-system/index.tsx` (đang được nhóm khác viết lại): đổi kiểu
+  bằng lớp CSS bọc ngoài; khi các thành phần đó được làm lại, bỏ các lớp bọc (`topbarToolsCls`, `workspaceCls`, lớp bọc chuông trên thanh dưới).
+- Không làm lại khung cổng khách hàng / đại lý / nhà cung cấp (tuỳ chọn, để đợt sau).
+- Không có "Quy hoạch" riêng trong menu: chưa có màn hình; chờ phân hệ GIS / quy hoạch.
+- Không hiển thị tên người dùng (hồ sơ `/me` không có tên) – menu tài khoản ghi "Người dùng #id".
+
+**README row.**
+| 3 | ADR-109: **Khung ứng dụng LandCore** – menu trắng 12 nhóm theo thứ tự của chủ sản phẩm (giữ nguyên 70 mục, đường dẫn, quyền – kiểm thử đóng băng), không gian làm việc (pháp nhân), tìm không dấu, thu gọn thành cột biểu tượng có chú thích (nhớ trên trình duyệt, máy tính bảng mặc định thu gọn), thanh đầu trang kính mờ, **Tìm nhanh Ctrl/⌘ + K** (chức năng theo quyền + thao tác nhanh có sẵn), menu tài khoản, đường dẫn trang tự sinh, độ rộng nội dung theo loại trang, điện thoại: thanh dưới cùng (Tổng quan / Bản đồ / Phê duyệt / Thông báo / Menu) + menu toàn màn hình; bàn phím, Esc, focus, giảm chuyển động | Xong |
+
+
+### ADR-110: Không gian làm việc Bản đồ (GIS Workspace) – MapLibre, chính sách hệ tọa độ, không dữ liệu giả
+
+**Bối cảnh.** Chủ sản phẩm yêu cầu trải nghiệm "map-first" cho LandCore. Kiểm tra mã nguồn: không có thư viện bản đồ, không có API nào trả hình học,
+`land.Parcel` không có ranh giới / tọa độ, `prop.Property.GeoJson` có cột nhưng không mã nào đọc, không lưu hệ tọa độ ở đâu, không có dữ liệu quy hoạch.
+Đợt chuyển đổi giao diện chỉ làm frontend (không đổi API / CSDL). Chi tiết: `docs/design/ui-transformation/12-GIS-WORKSPACE.md`.
+
+**Quyết định.**
+- Màn hình mới **Bản đồ** `/app/map` (route lazy), menu nhóm Tổng quan sau Bảng điều hành, hiện với một trong `land.parcel.view`, `prj.project.view`,
+  `prop.property.view`. Module `web/src/modules/gis`.
+- Thư viện **MapLibre GL JS** (BSD-3, không cần API key) – phụ thuộc mới duy nhất `maplibre-gl`. Nạp bằng `import()` trong `engine/index.ts`: bundle chính
+  không chứa mã bản đồ (652,67 → 663,12 kB chỉ do chuỗi vi.json), chunk engine ~1 MB (gzip 266 kB) chỉ tải khi mở bản đồ.
+  Mọi thành phần chỉ dùng giao diện `MapEngine`; kiểm thử thay bằng engine giả (jsdom không có WebGL).
+- Worker MapLibre được đóng gói thành tệp `.js` cùng nguồn (`?worker&url`, `setWorkerUrl`), CSS đóng gói → **CSP không đổi** (không `blob:`, không
+  `unsafe-inline`, không `unsafe-eval`). Tránh `.mjs` vì nginx (mime.types 1.30) và IIS không có kiểu MIME cho `.mjs`.
+- **Chính sách hệ tọa độ**: chỉ vẽ dữ liệu có nguồn khai báo `EPSG:4326` / `CRS84` và mọi tọa độ trong phạm vi kinh/vĩ độ; còn lại bị loại và đếm
+  ("Không hiển thị được: N đối tượng (hệ tọa độ chưa xác nhận)"). Không chuyển đổi tọa độ ở trình duyệt; VN-2000 chờ máy chủ chuyển đổi theo quy trình
+  được duyệt. Thanh trạng thái luôn ghi "WGS 84 (EPSG:4326)".
+- **Hợp đồng dữ liệu** `SpatialSource` (id, nhóm lớp, quyền, `crs`, kiểu hình học, `idProperty`, `minZoom`, `maxFeatures`, `fetch(bbox)`); danh sách nguồn
+  sản xuất `SPATIAL_SOURCES` **rỗng có chủ đích** – bảng lớp hiện trạng thái rỗng trung thực trỏ tới CR-UI-001. Tải theo bbox, trần 50 000 đối tượng,
+  `feature-state` cho chọn, gom cụm điểm; đường lên vector tiles nằm trong CR-UI-001.
+- **Bản đồ nền** đọc lúc chạy từ `/map-config.json` (mẫu `web/public/map-config.example.json`), bắt buộc attribution, URL https / cùng máy chủ; không cấu hình
+  → nền trung tính. Không viết cứng dịch vụ bên thứ ba. Vận hành thêm máy chủ ô bản đồ vào `img-src` + `connect-src` (hướng dẫn cài đặt IIS, chú thích nginx).
+- **Dùng được ngay**: tìm thửa theo mã / tên / số GCN / địa chỉ hồ sơ (`GET /land/parcels?q=`), **bảng thông tin thửa** 12 mục từ API đọc có sẵn
+  (land, prj, lgl theo dự án, ivm, doc, core/audit-log) – mục không có dữ liệu ghi "Chưa có dữ liệu" + lý do; đi tới tọa độ (thập phân / độ-phút-giây,
+  kiểm tra phạm vi); đo khoảng cách / diện tích trắc địa (haversine, Chamberlain–Duquette, mặt cầu R = 6 371 008,8 m, ghi rõ chỉ tham khảo); vẽ vùng truy vấn
+  (không lưu); xuất PNG có ghi nguồn + hệ tọa độ; toàn màn hình; thước tỷ lệ.
+- Trợ lý AI: bảng thông tin khai báo ngữ cảnh `land.Parcel` (resolver có sẵn) và dùng nút hỏi có sẵn; nhãn "suy luận, cần xác minh".
+- Module không import module khác (08 §8.1): gọi lại cùng endpoint GET; không thay đổi fetcher của module land / legal / project.
+- Kiểm thử (vitest): bộ kiểm tra CRS, toán đo, phân tích tọa độ, thước tỷ lệ, cấu hình bản đồ nền, hiển thị lớp theo quyền + dữ liệu, bộ tải bbox,
+  công cụ vẽ, bảng thông tin thửa (fetcher giả, kiểm tra không gọi API khi thiếu quyền), trang bản đồ với engine giả (giải phóng engine khi rời trang).
+- Hướng dẫn sử dụng `docs/user-guide/30-ban-do.md`.
+
+**Không làm.**
+- Không đổi API, CSDL, migration, quyền; không đọc `prop.Property.GeoJson`; không tự gán hệ tọa độ; không dữ liệu mẫu trong mã sản xuất.
+- Không màn hình quy hoạch (Agent 10 chỉ phân tích – danh sách trường sổ quy hoạch ở 12-GIS-WORKSPACE.md §9, CR-UI-002).
+- Không tìm địa chỉ bằng dịch vụ định vị bên ngoài (geocoder); không lưu hình vẽ; không đo theo ellipsoid / VN-2000.
+- Không sửa deploy.ps1 để giữ `map-config.json` / CSP qua các lần nâng cấp IIS (ghi trong hướng dẫn; đề nghị chủ sở hữu deploy).
+- Chưa kiểm chứng trên trình duyệt thật với WebGL (môi trường agent không có trình duyệt); Pester IIS không chạy được (giá trị CSP giữ nguyên nên kiểm thử
+  "cùng CSP với nginx" vẫn đúng).
+
+**Câu hỏi nghiệp vụ (chờ đánh số).** Nhà cung cấp bản đồ nền và giấy phép; hệ tọa độ dữ liệu nguồn (VN-2000 múi, kinh tuyến trục, tham số và người duyệt
+chuyển đổi); nguồn dữ liệu địa chính; ai được xem thông tin chủ sử dụng trên bản đồ; nguồn chính thức và người xác minh sổ quy hoạch; có cần lưu vùng vẽ không.
+
+**README row.**
+| 3 | ADR-110: **Bản đồ (GIS Workspace)** `/app/map` – MapLibre GL nạp lười (bundle chính không đổi mã), bảng lớp chỉ hiện nguồn có thật + có quyền (hiện chưa có: trạng thái rỗng trỏ CR-UI-001), chính sách hệ tọa độ (chỉ WGS 84 khai báo, không chuyển đổi, đếm đối tượng bị loại), bản đồ nền cấu hình lúc chạy `/map-config.json`, tìm thửa + bảng thông tin thửa 12 mục từ API có sẵn, đi tới tọa độ (thập phân / độ-phút-giây), đo khoảng cách / diện tích trắc địa, vẽ vùng (không lưu), xuất PNG; CSP không đổi; quy hoạch chỉ phân tích (CR-UI-002) | Xong (frontend) |
