@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarClock, FileBarChart2, FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, FileBarChart2, FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
 import { Button, Card, cx, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { OverflowMenu } from '../../../design-system/OverflowMenu';
 import { errorMessage } from '../../../platform/http/errorMessage';
@@ -148,16 +148,14 @@ export function ReportStudioPage() {
               <p className="mt-1 text-xs text-ink-muted">{ds.description}</p>
 
               <h3 className="mt-3 text-sm font-medium">{t('reportStudio.dimensions')}</h3>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {ds.columns.filter((c) => c.dimension).map((c) => {
                   const cur = selectedDim(c.key);
                   return (
                     <span key={c.key} className="flex items-center gap-1 text-sm">
-                      <label className="flex items-center gap-1">
-                        <input type="checkbox" checked={cur !== undefined} onChange={() => toggleDim(c.key, c.type === 'DATE' ? 'month' : null)} />{c.label}
-                      </label>
+                      <ToggleChip checked={cur !== undefined} onChange={() => toggleDim(c.key, c.type === 'DATE' ? 'month' : null)}>{c.label}</ToggleChip>
                       {c.type === 'DATE' && cur !== undefined && (
-                        <select aria-label={t('reportStudio.bucketLabel', { name: c.label })} className="rounded border border-line bg-surface px-1 text-xs"
+                        <select aria-label={t('reportStudio.bucketLabel', { name: c.label })} className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs"
                           value={parseDim(cur).bucket ?? ''} onChange={(e) => rebucket(c.key, (e.target.value || null) as Bucket | null)}>
                           <option value="">{t('reportStudio.bucket.none')}</option>
                           {BUCKETS.map((b) => <option key={b} value={b}>{t(`reportStudio.bucket.${b}`)}</option>)}
@@ -169,18 +167,21 @@ export function ReportStudioPage() {
               </div>
 
               <h3 className="mt-3 text-sm font-medium">{t('reportStudio.measures')}</h3>
-              <div className="flex flex-col gap-1">
-                {ds.columns.filter((c) => c.aggregations.length > 0).map((c) => (
-                  <div key={c.key} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="min-w-36">{c.label}</span>
-                    {c.aggregations.map((a) => (
-                      <label key={a} className="flex items-center gap-1">
-                        <input type="checkbox" checked={query.measures.some((m) => m.column === c.key && m.agg === a)} onChange={() => toggleMeasure(c.key, a)} />
-                        {t(`reportStudio.agg.${a}`)}
-                      </label>
-                    ))}
-                  </div>
-                ))}
+              <div className="mt-1.5 divide-y divide-line overflow-hidden rounded-lg border border-line">
+                {ds.columns.filter((c) => c.aggregations.length > 0).map((c) => {
+                  const on = query.measures.some((m) => m.column === c.key);
+                  return (
+                    <div key={c.key} role="group" aria-label={c.label} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-sm', on && 'bg-primary-soft/40')}>
+                      <span className={cx('min-w-32 flex-1', on ? 'font-medium text-ink' : 'text-ink-muted')}>{c.label}</span>
+                      <span className="flex flex-wrap gap-1">
+                        {c.aggregations.map((a) => (
+                          <ToggleChip key={a} size="sm" checked={query.measures.some((m) => m.column === c.key && m.agg === a)} onChange={() => toggleMeasure(c.key, a)}>
+                            {t(`reportStudio.agg.${a}`)}</ToggleChip>
+                        ))}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
               <CalculatedEditor query={query} measureLabel={measureLabel} onChange={(calculated) => set({ ...query, calculated })} />
@@ -519,5 +520,24 @@ function CodeSelect({ column, value, onChange }: { column: DatasetColumn; value:
     <select aria-label={t('reportStudio.filterValue')} className={input} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="" />{options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
     </select>
+  );
+}
+
+/**
+ * A checkbox drawn as a chip: outlined when off, brand-tinted with a tick when on. The real checkbox stays in the label (visually hidden), so
+ * keyboard, screen readers and forms behave exactly as before.
+ */
+function ToggleChip({ checked, onChange, children, size = 'md', disabled }: { checked: boolean; onChange: () => void; children: ReactNode;
+  size?: 'sm' | 'md'; disabled?: boolean }) {
+  return (
+    <label className={cx('inline-flex cursor-pointer select-none items-center gap-1 rounded-full border transition-colors',
+      'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal/50',
+      size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-sm',
+      checked ? 'border-primary/30 bg-primary-soft font-medium text-primary-dark' : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink',
+      disabled && 'pointer-events-none opacity-50')}>
+      <input type="checkbox" className="sr-only" checked={checked} onChange={onChange} disabled={disabled} />
+      {checked && <Check className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden />}
+      {children}
+    </label>
   );
 }
