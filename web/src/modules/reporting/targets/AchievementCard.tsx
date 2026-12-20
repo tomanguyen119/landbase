@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Field, Loading } from '../../../design-system';
-import { BarChart, formatFull, type CategoryData } from '../../../design-system/charts';
+import { BarChart, ChartFrame, formatFull, type CategoryData } from '../../../design-system/charts';
 import { useProjectOptions } from '../api';
 import { PERIOD_TYPES, useAchievement, useTargetMetrics, type Achievement, type PeriodType } from './api';
 import { formatAchievement } from './TargetBadge';
@@ -54,7 +54,7 @@ export function AchievementCard() {
       {!metric || !from || !to ? <EmptyState>{t('targets.pick')}</EmptyState> : q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
         <>
           <p className="mb-2 text-xs text-ink-subtle">{q.data.definition}</p>
-          <div className="h-64"><BarChart data={achievementChart(q.data, { actual: t('targets.actual'), plan: t('targets.plan') })} title={q.data.metricName} /></div>
+          <div className="h-64"><ChartFrame><BarChart data={achievementChart(q.data, { actual: t('targets.actual'), plan: t('targets.plan') })} title={q.data.metricName} /></ChartFrame></div>
           <table className="mt-3 w-full text-sm">
             <thead><tr className="text-left text-ink-muted"><th>{t('targets.periodCol')}</th><th className="text-right">{t('targets.actual')}</th>
               <th className="text-right">{t('targets.plan')}</th><th className="text-right">{t('targets.achieved')}</th><th className="text-right">{t('targets.variance')}</th></tr></thead>
