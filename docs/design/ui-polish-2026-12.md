@@ -105,3 +105,15 @@ liên kết "Mở dashboard" có mũi tên.
 - **Lead**: dải nguồn / phụ trách / liên hệ đầu (thời gian phản hồi đo thật hoặc hạn SLA) / hoạt động.
 - **Nhỏ**: `initials()` bỏ ngoặc và dấu câu; một bảng giá thì bỏ cột chọn; trạng thái sản phẩm thành hàng một cột, badge không
   xuống dòng; hướng tách khỏi phòng ngủ; "Lỗi đang mở" chỉ hiện khi > 0; thẻ "Các bên" hẹp, lịch sử trạng thái rộng.
+
+## 10. Vòng 5
+
+- **Khách hàng 360** (`modules/crm/customer360.ts`, `pages/Customer360.tsx`): dải giao dịch / hợp đồng / tổng giá trị HĐ /
+  đã thanh toán / còn phải thu; hợp đồng có thanh "đã thu" theo lịch thanh toán hiện hành; giao dịch; dòng thời gian chăm sóc
+  (sắp tới / đã làm); tài liệu (file tạo từ mẫu + bản ký của hợp đồng). Đọc qua endpoint của module sở hữu, mỗi thẻ theo quyền xem.
+- **Cổng**: tab điện thoại chia đều, nhãn ngắn, không cuộn / không cắt; tiền KPI dạng gọn ("11,7 tỷ ₫"); giỏ hàng đại lý dạng
+  ô nhóm theo hợp đồng.
+- **Chi tiết giao dịch / lead**: cột rộng cho chứng từ (báo giá, đặt cọc, tài liệu) hoặc dòng thời gian; cột hẹp cho các bên /
+  thông tin – không còn khoảng trống bên cạnh thẻ một dòng.
+- **Điện thoại**: KPI hai ô một hàng (`pairSmallTiles`), tiêu đề xuống 2 dòng; Bảng hàng: select toàn chiều rộng, Sơ đồ / Tổng hợp
+  dạng segmented, chú giải một hàng vuốt sát mép; kế hoạch bàn giao có thanh tiến độ trong danh sách.

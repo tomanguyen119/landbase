@@ -38,7 +38,7 @@ export function HandoverPlansPage() {
               title: p.planName,
               subtitle: `${p.planNo} · ${formatDate(p.plannedStart)} – ${formatDate(p.plannedEnd)}`,
               trailing: <HdoStatus status={p.status} t={t} />,
-              detail: t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) }),
+              detail: <Progress done={p.handedOverCount} total={p.itemCount} pct={planProgress(p)} label={t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })} />,
             }))} />
             <table className="hidden md:table w-full text-sm">
               <thead className="bg-surface-2 text-left text-ink-muted">
@@ -56,7 +56,7 @@ export function HandoverPlansPage() {
                     <td className="px-3 py-2"><Link className="font-mono text-link underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link></td>
                     <td className="px-3 py-2">{p.planName}</td>
                     <td className="px-3 py-2">{formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}</td>
-                    <td className="px-3 py-2 text-right">{t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })}</td>
+                    <td className="px-3 py-2"><Progress done={p.handedOverCount} total={p.itemCount} pct={planProgress(p)} label={t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })} /></td>
                     <td className="px-3 py-2"><HdoStatus status={p.status} t={t} /></td>
                   </tr>
                 ))}
@@ -117,5 +117,19 @@ function CreatePlanDialog({ onClose }: { onClose: () => void }) {
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** Handed-over share as a thin bar with the "6/9 căn (67%)" figure beside it; an empty plan shows only the figure. */
+function Progress({ done, total, pct, label }: { done: number; total: number; pct: number; label: string }) {
+  return (
+    <span className="flex min-w-40 items-center justify-start gap-2.5 md:justify-end">
+      {total > 0 && (
+        <span className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <span className="block h-full rounded-full bg-success" style={{ width: `${Math.max(pct, done > 0 ? 3 : 0)}%` }} />
+        </span>
+      )}
+      <span className="whitespace-nowrap text-xs tabular-nums text-ink-muted">{label}</span>
+    </span>
   );
 }
