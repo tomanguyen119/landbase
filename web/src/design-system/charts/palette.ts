@@ -1,18 +1,28 @@
 import { semantic } from '../tokens';
 
 /**
- * Chart palette (ADR-077). Eight categorical slots in a fixed, CVD-checked order (blue, orange, aqua, yellow, magenta, green, violet, red),
- * one step per mode – the dark steps are selected for the LandCore dark surface (#0E2240), not flipped. Validated with the dataviz validator:
- * light on #FFFFFF – adjacent CVD ΔE ≥ 11.8, normal-vision ΔE ≥ 20.5, four light slots below 3:1 ⇒ every chart ships a table view and
- * selective direct labels; dark on #0E2240 – all checks pass (CVD ΔE ≥ 10.1, contrast ≥ 3:1).
- * Slots are assigned by series order and never cycled: a ninth series folds into "Khác". Text never wears a series colour.
+ * Chart palette (ADR-077, re-stepped brand-led in the 2026-12 UI polish). Eight categorical slots in a fixed, CVD-checked order — ocean blue
+ * (navy family), gold, teal-green, coral, violet, green, rose, bronze — one step per mode; the dark steps are selected for the LandCore dark
+ * surface (#0E2240), not flipped. Validated with the dataviz validator (adjacent pairlist; slot 8 ↔ slot 1 also checked for the donut wrap):
+ * light on #FFFFFF – lightness band, chroma, adjacent CVD ΔE ≥ 9.7, normal-vision ΔE ≥ 20.8 all pass; one light slot (gold) is below 3:1 ⇒ every
+ * chart still ships a table view and selective direct labels; dark on #0E2240 – all checks pass (CVD ΔE ≥ 8.7, contrast ≥ 3:1). The first three
+ * slots also pass all-pairs in both modes. Slots are assigned by series order and never cycled: a ninth series folds into "Khác". Text never
+ * wears a series colour.
  */
-export const SERIES_LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const;
-export const SERIES_DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'] as const;
+export const SERIES_LIGHT = ['#1f5ea8', '#d4993a', '#13a083', '#e2614e', '#7a58d6', '#4a9a35', '#d75c99', '#9a7b2c'] as const;
+export const SERIES_DARK = ['#4a86dd', '#c98f3a', '#1aa088', '#e5675a', '#9479e8', '#4f9f3c', '#d8619f', '#a58838'] as const;
+/**
+ * Single-series accent: a chart with one series is not categorical, so it wears the brand data colour (deep teal on light, the brand teal token
+ * on dark) instead of slot 1. Light #0F6F99 is 5.6:1 on white, dark = token `teal` (8.2:1 on the dark surface).
+ */
+export const BRAND_LIGHT = '#0f6f99';
+export const BRAND_DARK = semantic.teal!.dark;
 export const MAX_SERIES = SERIES_LIGHT.length;
 
 /** CSS custom property of categorical slot i (0-based). */
 export const seriesVar = (i: number) => `var(--chart-${(i % MAX_SERIES) + 1})`;
+/** Colour of series i in a chart with `count` series: the brand accent when it is the only one. */
+export const markVar = (i: number, count: number) => (count === 1 ? 'var(--chart-brand)' : seriesVar(i));
 
 const rgb = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -22,7 +32,7 @@ const rgb = (hex: string) => {
 /** Series colours plus chart chrome (grid = line, axis = line-strong, de-emphasis = ink-subtle) from the brand tokens, light and dark. */
 export function chartCss(): string {
   const block = (series: readonly string[], mode: 'light' | 'dark') =>
-    series.map((c, i) => `--chart-${i + 1}: ${c};`).join(' ') +
+    series.map((c, i) => `--chart-${i + 1}: ${c};`).join(' ') + ` --chart-brand: ${mode === 'light' ? BRAND_LIGHT : BRAND_DARK};` +
     ` --chart-grid: rgb(${rgb(semantic.line![mode])}); --chart-axis: rgb(${rgb(semantic['line-strong']![mode])});` +
     ` --chart-surface: rgb(${rgb(semantic.surface![mode])}); --chart-muted: rgb(${rgb(semantic['ink-subtle']![mode])});`;
   return `.lb-chart { ${block(SERIES_LIGHT, 'light')} } .dark .lb-chart { ${block(SERIES_DARK, 'dark')} }` +

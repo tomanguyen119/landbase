@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { contrast, semantic } from '../tokens';
 import {
   BarChart, barDomain, ChartFrame, chartCss, deltaPct, formatCategory, formatCompact, formatFull, formatPct, KpiCard, LineChart, linePath,
-  lineValues, niceTicks, PieChart, pieSlices, SERIES_DARK, SERIES_LIGHT, TableWidget, type CategoryData,
+  lineValues, niceTicks, PieChart, pieSlices, SERIES_DARK, SERIES_LIGHT, smoothPath, TableWidget, BRAND_DARK, BRAND_LIGHT, type CategoryData,
 } from '.';
 
 afterEach(cleanup);
@@ -45,8 +45,13 @@ describe('chart palette', () => {
     expect(new Set(SERIES_DARK).size).toBe(8);
     for (const c of SERIES_DARK) expect(contrast(c, semantic.surface!.dark)).toBeGreaterThanOrEqual(3);
     const css = chartCss();
-    expect(css).toContain('.lb-chart { --chart-1: #257de0;');
-    expect(css).toContain('.dark .lb-chart { --chart-1: #338ced;');
+    expect(css).toContain('.lb-chart { --chart-1: #1f5ea8;');
+    expect(css).toContain('.dark .lb-chart { --chart-1: #4a86dd;');
+  });
+  it('gives a single series the brand accent, ≥ 3:1 on the chart surface in both modes', () => {
+    expect(contrast(BRAND_LIGHT, semantic.surface!.light)).toBeGreaterThanOrEqual(3);
+    expect(contrast(BRAND_DARK, semantic.surface!.dark)).toBeGreaterThanOrEqual(3);
+    expect(chartCss()).toContain(`--chart-brand: ${BRAND_LIGHT};`);
   });
 });
 
@@ -76,6 +81,11 @@ describe('LineChart', () => {
   it('breaks the line at nulls, stacks running totals and steps the crosshair with the keyboard', () => {
     expect(linePath([{ x: 0, y: 0 }, null, { x: 2, y: 2 }, { x: 3, y: 3 }])).toBe('M0.0,0.0M2.0,2.0L3.0,3.0');
     expect(lineValues(data, true)).toEqual([[3, 5, 0], [4, 7, 4]]);
+    // smoothing: breaks at nulls like linePath, passes through every point and stays flat at a local extreme (no overshoot)
+    expect(smoothPath([{ x: 0, y: 0 }, null, { x: 2, y: 2 }, { x: 3, y: 3 }])).toBe('M0.0,0.0M2.0,2.0L3.0,3.0');
+    const d = smoothPath([{ x: 0, y: 10 }, { x: 10, y: 0 }, { x: 20, y: 10 }]);
+    expect(d).toMatch(/^M0\.0,10\.0C.* 10\.0,0\.0C.* 20\.0,10\.0$/);
+    expect(d).toContain('6.7,0.0 10.0,0.0');   // horizontal tangent at the minimum
     render(<LineChart data={data} area />);
     const overlay = screen.getByTestId('line-overlay');
     fireEvent.focus(overlay);

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Download, Table2 } from 'lucide-react';
+import { BarChart3, ChartColumn, ChartLine, ChartPie, Download, Table2, TableProperties, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
@@ -67,6 +67,9 @@ type CardProps = {
   label: LabelFn; datasets?: Dataset[]; subtitle?: string; onExport?: () => Promise<void>; controls?: ReactNode; inaccessible?: boolean;
 };
 
+const TYPE_ICON: Record<WidgetType, LucideIcon> = { KPI: TrendingUp, BAR: ChartColumn, LINE: ChartLine, PIE: ChartPie, TABLE: TableProperties };
+const iconBtn = 'rounded-md p-1.5 text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
+
 /** Card around a widget: title, ignored-filter note, table-view toggle (every chart has one), CSV export, loading / error / empty states. */
 export function WidgetCard({ title, type, query, label, datasets, subtitle, onExport, controls, inaccessible }: CardProps) {
   const { t } = useTranslation();
@@ -75,29 +78,38 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
   const data = query.data;
   const ignored = (data?.ignoredFilters ?? []) as DashFilterKind[];
   const empty = !!data && data.result.rowCount === 0;
+  // KPI tiles get an icon chip: a wallet for money, otherwise the widget kind; the chip carries no data, the title names the measure
+  const Chip = type === 'KPI' && data && data.result.columns.some((c) => c.type === 'MONEY') ? Wallet : TYPE_ICON[type] ?? ChartColumn;
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-lg border border-line bg-surface" aria-label={title}>
-      <header className="flex items-start justify-between gap-2 px-3 pt-2">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold" title={title}>{title}</h3>
+    <section className="lb-card flex h-full min-h-0 flex-col rounded-xl border border-line bg-surface" aria-label={title}>
+      <header className="flex items-start justify-between gap-2 px-4 pt-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          {type === 'KPI' && (
+            <span aria-hidden className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-dark ring-1 ring-inset ring-line">
+              <Chip className="h-3.5 w-3.5" />
+            </span>
+          )}
+          <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold text-ink" title={title}>{title}</h3>
           {(subtitle || ignored.length > 0 || data?.result.truncated || (data?.comparison && data.comparison.status !== 'OK')) && (
-            <p className="truncate text-[11px] text-ink-subtle">
+            <p className="truncate text-xs text-ink-subtle">
               {[subtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
                 data?.result.truncated && t('dashboards.truncated', { n: data.result.limit }),
                 data?.comparison && data.comparison.status !== 'OK' && t(`dashboards.compare.${data.comparison.status}`)].filter(Boolean).join(' · ')}
             </p>
           )}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {type !== 'TABLE' && type !== 'KPI' && data && !empty && (
-            <button type="button" className="rounded p-1 text-ink-muted hover:bg-surface-2" aria-pressed={table}
+            <button type="button" className={iconBtn} aria-pressed={table}
               aria-label={table ? t('dashboards.showChart') : t('dashboards.showTable')} title={table ? t('dashboards.showChart') : t('dashboards.showTable')}
               onClick={() => setTable((v) => !v)}>
               {table ? <BarChart3 className="h-4 w-4" aria-hidden /> : <Table2 className="h-4 w-4" aria-hidden />}
             </button>
           )}
           {onExport && data && (
-            <button type="button" className="rounded p-1 text-ink-muted hover:bg-surface-2" aria-label={t('dashboards.exportCsv')} title={t('dashboards.exportCsv')}
+            <button type="button" className={iconBtn} aria-label={t('dashboards.exportCsv')} title={t('dashboards.exportCsv')}
               onClick={() => { setExportError(null); onExport().catch(setExportError); }}>
               <Download className="h-4 w-4" aria-hidden />
             </button>
@@ -106,7 +118,7 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
         </div>
       </header>
       {exportError !== null && <p role="alert" className="px-3 text-xs text-danger-fg">{errorMessage(exportError)}</p>}
-      <div className="min-h-0 flex-1 p-3 pt-1">
+      <div className="min-h-0 flex-1 px-4 pb-3 pt-2">
         {inaccessible ? (
           <ChartFrame error={new Error('noAccess')} errorText={() => t('dashboards.noAccess')}>{null}</ChartFrame>
         ) : (
