@@ -2,10 +2,11 @@ import { Ban, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { AddInDialog, Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatDateTime } from '../../../platform/format';
+import { AddInDialog, Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, MobileCardList, PageHeader } from '../../../design-system';
+import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useCan } from '../../../platform/permissions/useCan';
+import { CustomerActivitiesCard, CustomerContractsCard, CustomerDealsCard, CustomerDocumentsCard, CustomerKeyFigures, useCustomer360 } from './Customer360';
 import {
   CONSENT_CHANNELS, useAddContact, useAddIdentity, useOpportunities, useConsents, useConsentPurposes, useCustomer, useDeactivateContact, useGrantConsent, useReveal, useWithdrawConsent,
   OPEN_STAGES, useCloseOpportunity, useReopenOpportunity, type ContactPoint, type Opportunity, type RevealKind,
@@ -154,7 +155,16 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
   return (<>
     <Card title={t('crm.opportunity.title')}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? <EmptyState compact>{t('app.none')}</EmptyState> : (
-        <table className="w-full text-sm">
+        <>
+        <MobileCardList className="-mx-5 -my-3" items={q.data.map((o) => ({
+          key: o.id, title: o.opportunityCode,
+          subtitle: [t(`crm.opportunity.stages.${o.stage}`, { defaultValue: o.stage }), o.lostReasonCode && lostReasonLabel(reasons.data, o.lostReasonCode),
+            o.closedAt ? formatDate(o.closedAt) : o.expectedCloseDate ? formatDate(o.expectedCloseDate) : null].filter(Boolean).join(' · '),
+          trailing: <span className="text-sm font-medium tabular-nums">{o.expectedValue === null ? '—' : formatVnd(o.expectedValue)}</span>,
+          detail: <span className="flex flex-wrap items-center gap-2"><OpportunityActions o={o} onLost={() => setLosing(o)} onReopen={() => setReopening(o)} />
+            <AiAskButtons compact entity={{ type: 'crm.Opportunity', id: o.id, label: o.opportunityCode }} /></span>,
+        }))} />
+        <table className="hidden w-full text-sm md:table">
           <thead><tr className="text-left text-ink-muted"><th>{t('crm.opportunity.code')}</th><th>{t('crm.opportunity.stage')}</th>
             <th className="text-right">{t('crm.opportunity.value')}</th><th>{t('crm.opportunity.close')}</th><th>{t('crm.createdAt')}</th><th /></tr></thead>
           <tbody>{q.data.map((o) => (
@@ -170,6 +180,7 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
                 <AiAskButtons compact entity={{ type: 'crm.Opportunity', id: o.id, label: o.opportunityCode }} /></td></tr>
           ))}</tbody>
         </table>
+        </>
       )}
     </Card>
     {losing && (
@@ -296,6 +307,7 @@ export function CustomerDetailPage() {
   const canPii = useCan('crm.customer.pii.view');
   const canConsents = useCan('crm.consent.view');
   const canOpp = useCan('crm.opportunity.view');
+  const c360 = useCustomer360(id);
   const deactivate = useDeactivateContact(id);
   const [target, setTarget] = useState<RevealTarget | null>(null);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
@@ -339,6 +351,17 @@ export function CustomerDetailPage() {
         </span>
       )} />
       <AiContextActions entity={{ type: 'crm.Customer', id, label: `${c.customerCode} – ${c.fullName}` }} />
+      {/* customer 360: money and deals first, the care timeline beside them; profile and identity details below */}
+      <CustomerKeyFigures c={c360} />
+      <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        {(c360.can.deals) && (
+          <div className="grid min-w-0 gap-4 lg:col-span-2">
+            <CustomerContractsCard c={c360} />
+            <CustomerDealsCard c={c360} />
+          </div>
+        )}
+        <CustomerActivitiesCard c={c360} className={c360.can.deals ? undefined : 'lg:col-span-3'} />
+      </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t('crm.customer.profile')}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
@@ -375,13 +398,15 @@ export function CustomerDetailPage() {
           {c.contactPoints.length === 0 ? <EmptyState compact>{t('app.none')}</EmptyState> : (
             <ul className="-my-2 divide-y divide-line text-sm">
               {c.contactPoints.map((cp) => (
-                <li key={cp.id} className={`flex min-h-12 flex-wrap items-center gap-3 py-2 ${cp.isActive ? '' : 'opacity-50'}`}>
-                  <span className="w-24 text-ink-muted">{t(`crm.channel.${cp.channel}`)}</span>
-                  {value('CONTACT_POINT', cp.id, cp.valueMasked, canReveal(cp) && cp.isActive, t(`crm.channel.${cp.channel}`))}
-                  {cp.isPrimary && <span className="lb-pill bg-primary-soft text-primary dark:text-teal">{t('crm.contact.primary')}</span>}
-                  {!cp.isActive && <span className="text-xs">{t('crm.contact.inactive')}</span>}
+                <li key={cp.id} className={`flex min-h-12 items-center gap-3 py-2 ${cp.isActive ? '' : 'opacity-50'}`}>
+                  <span className="w-20 shrink-0 text-ink-muted sm:w-24">{t(`crm.channel.${cp.channel}`)}</span>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                    {value('CONTACT_POINT', cp.id, cp.valueMasked, canReveal(cp) && cp.isActive, t(`crm.channel.${cp.channel}`))}
+                    {cp.isPrimary && <span className="lb-pill bg-primary-soft text-primary dark:text-teal">{t('crm.contact.primary')}</span>}
+                    {!cp.isActive && <span className="text-xs">{t('crm.contact.inactive')}</span>}
+                  </span>
                   {canUpdate && cp.isActive && (
-                    <Button variant="ghost" className="ml-auto !min-h-8 !px-2 text-xs hover:!text-danger-fg" loading={deactivate.isPending && deactivate.variables === cp.id}
+                    <Button variant="ghost" className="shrink-0 !min-h-8 !px-2 text-xs hover:!text-danger-fg" loading={deactivate.isPending && deactivate.variables === cp.id}
                       title={t('crm.contact.deactivate')} onClick={() => deactivate.mutate(cp.id)}>
                       <Ban className="h-3.5 w-3.5" aria-hidden />
                       <span className="sr-only sm:not-sr-only">{t('crm.contact.deactivate')}</span>
@@ -394,6 +419,7 @@ export function CustomerDetailPage() {
           {deactivate.isError && <ErrorState error={deactivate.error} />}
         </Card>
         {canOpp && <div className="lg:col-span-2"><OpportunitiesCard customerId={id} /></div>}
+        <CustomerDocumentsCard c={c360} className="lg:col-span-2" />
         {canConsents && <div className="lg:col-span-2"><ConsentsCard customerId={id} /></div>}
         <CustomFieldsSection entityType="CUSTOMER" entityId={id} className="lg:col-span-2" />
       </div>
