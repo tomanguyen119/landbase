@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, CalendarRange, Minus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarRange, Database, Minus } from 'lucide-react';
 import { useId } from 'react';
 import { deltaPct, formatCompact, formatFull, formatPct, type Unit } from './format';
 
@@ -9,6 +9,8 @@ type Props = {
   scope?: string;
   /** This value as a part of a larger figure on the same view (e.g. units on sale of all units) – a share bar replaces the scope footer. */
   share?: { of: number | null; label: string };
+  /** Where the figure comes from (e.g. the dataset name) – fills the footer when the card has no comparison, share, scope or trend to show. */
+  note?: string;
 };
 
 /**
@@ -52,7 +54,7 @@ export function Sparkline({ values, width = 120, height = 36 }: { values: (numbe
  * whether up is good, always with an arrow icon and the text, never colour alone – and an optional sparkline. Without a comparison or a trend
  * the full value is spelled out under the headline so the tile still reads complete.
  */
-export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, periodLabel, previousLabel, scope, share }: Props) {
+export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, periodLabel, previousLabel, scope, share, note }: Props) {
   const delta = deltaPct(value, previous);
   const good = delta === null || delta === 0 ? null : (delta > 0) === (goodWhen === 'UP');
   const Icon = delta === null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight;
@@ -98,6 +100,10 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
         ) : !hasTrend && scope ? (
           <div className="inline-flex min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-muted" data-testid="kpi-scope">
             <CalendarRange className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{scope}</span>
+          </div>
+        ) : !hasTrend && note ? (
+          <div className="flex min-w-0 flex-1 items-start gap-1.5 border-t border-line pt-2 text-xs leading-snug text-ink-subtle" data-testid="kpi-note">
+            <Database className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden /><span className="line-clamp-2" title={note}>{note}</span>
           </div>
         ) : <span />}
         {hasTrend && <div className="shrink-0"><Sparkline values={trend!} width={84} /></div>}

@@ -32,6 +32,15 @@ export function formatDateTime(v: string | null | undefined) {
 }
 
 /**
+ * A company name without its legal form, for chart legends and axes where width is short: "Công ty TNHH Thang máy Á Châu" → "Thang máy Á Châu",
+ * "Công ty Cổ phần …", "Công ty CP …", "CTCP …", "Công ty TNHH MTV …". Anything else is returned as it is.
+ */
+export function shortCompanyName(name: string): string {
+  const s = name.replace(/^\s*(?:(?:công\s+ty|cty)\s+(?:tnhh|cổ\s+phần|cp)(?:\s+(?:một\s+thành\s+viên|mtv|hai\s+thành\s+viên(?:\s+trở\s+lên)?))?|ctcp)\s+/iu, '');
+  return s.length > 0 ? s : name;
+}
+
+/**
  * Aging bucket codes (receivable and payable aging, Report Studio, dashboards – thresholds are tenant settings, so the codes are built from
  * them): "NOT_DUE" → "Chưa đến hạn", "D0_30" → "0–30 ngày", "D31_60" → "31–60 ngày", "D181_PLUS" → "Trên 180 ngày",
  * "NO_DUE_DATE" → "Chưa có hạn". null for anything else.

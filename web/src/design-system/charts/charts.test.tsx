@@ -6,6 +6,8 @@ import {
   lineValues, niceTicks, PieChart, pieSlices, SERIES_DARK, SERIES_LIGHT, smoothPath, TableWidget, BRAND_DARK, BRAND_LIGHT, type CategoryData,
 } from '.';
 
+import { legendShort } from './PieChart';
+
 afterEach(cleanup);
 
 const data: CategoryData = {
@@ -96,6 +98,11 @@ describe('LineChart', () => {
 });
 
 describe('PieChart', () => {
+  it('cuts a long "CODE – Name" legend label to its code', () => {
+    expect(legendShort('SRR – Saigon Riverside Residences')).toBe('SRR');
+    expect(legendShort('S1 – Khu A')).toBe('S1 – Khu A');
+    expect(legendShort('Đang mở bán')).toBe('Đang mở bán');
+  });
   it('folds past eight slices into "Khác" and drops non-positive values', () => {
     const items = Array.from({ length: 10 }, (_, i) => ({ label: `S${i}`, value: 10 - i }));
     const s = pieSlices([...items, { label: 'Âm', value: -1 }]);

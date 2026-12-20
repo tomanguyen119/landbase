@@ -26,6 +26,15 @@ function arc(cx: number, cy: number, r: number, r0: number, a0: number, a1: numb
 const pct = (v: number) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(v)} %`;
 
 /**
+ * A "CODE – Name" label (projects, subdivisions) is cut to its code in the two-column legend, where the name would be cut mid-word anyway; the
+ * full label stays in the row's title and the slice tooltip.
+ */
+export function legendShort(label: string): string {
+  const m = /^(\S{2,12}) – ./.exec(label);
+  return m && label.length > 16 ? m[1]! : label;
+}
+
+/**
  * Pie / donut for one measure over one dimension: 2px surface gap between slices, the total and its caption in the donut hole, a legend list in
  * slice order (largest first) with value and share, a tooltip per slice (pointer and keyboard); hovering a slice or its legend row highlights both.
  */
@@ -80,7 +89,7 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
           <li key={`${i}-${s.label}`} className="flex items-center gap-2 rounded px-1 py-0.5 transition-opacity duration-150" style={{ opacity: fade(i) }}
             onPointerEnter={() => setHover(i)}>
             <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[3px]" style={{ background: s.color ?? seriesVar(i) }} />
-            <span className="min-w-0 flex-1 truncate text-ink-muted" title={formatCategory(s.label)}>{formatCategory(s.label)}</span>
+            <span className="min-w-0 flex-1 truncate text-ink-muted" title={formatCategory(s.label)}>{wide ? formatCategory(s.label) : legendShort(formatCategory(s.label))}</span>
             <span className="shrink-0 tabular-nums text-ink">{formatCompact(s.value, unit)}</span>
             {wide && <span className="w-11 shrink-0 text-right tabular-nums text-ink-subtle">{pct((s.value / total) * 100)}</span>}
           </li>

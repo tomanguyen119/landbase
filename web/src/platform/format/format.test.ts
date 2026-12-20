@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agingBucketLabel, elapsedSince, formatArea, formatRelative, formatDate, formatDateTime, formatVnd } from '.';
+import { agingBucketLabel, shortCompanyName, elapsedSince, formatArea, formatRelative, formatDate, formatDateTime, formatVnd } from '.';
 
 describe('platform/format', () => {
   it('formats VND with dot separators', () => expect(formatVnd(3250000000)).toBe('3.250.000.000\u00a0₫'));
@@ -30,5 +30,17 @@ describe('elapsedSince', () => {
     expect(elapsedSince('2026-12-21T02:00:00', now)?.text).toBe('3 giờ');
     expect(elapsedSince('2026-12-19T04:00:00', now)).toMatchObject({ text: '2 ngày' });
     expect(elapsedSince('2026-12-22T00:00:00', now)).toBeNull();
+  });
+});
+
+describe('shortCompanyName', () => {
+  it('drops the legal form only', () => {
+    expect(shortCompanyName('Công ty TNHH Thang máy Á Châu')).toBe('Thang máy Á Châu');
+    expect(shortCompanyName('Công ty Cổ phần Xây dựng Hòa Bình')).toBe('Xây dựng Hòa Bình');
+    expect(shortCompanyName('Công ty CP Thiết bị Điện')).toBe('Thiết bị Điện');
+    expect(shortCompanyName('CTCP Cảnh quan Xanh')).toBe('Cảnh quan Xanh');
+    expect(shortCompanyName('Công ty TNHH MTV Dịch vụ ABC')).toBe('Dịch vụ ABC');
+    expect(shortCompanyName('Hộ kinh doanh Minh Anh')).toBe('Hộ kinh doanh Minh Anh');
+    expect(shortCompanyName('Công ty TNHH')).toBe('Công ty TNHH');
   });
 });

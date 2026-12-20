@@ -3,12 +3,11 @@ import { BarChart3, ChartColumn, ChartLine, ChartPie, Download, Table2, TablePro
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { cx } from '../../../design-system';
 import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
 import { TargetBadge } from '../targets/TargetBadge';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { http } from '../../../platform/http/client';
-import { agingBucketLabel } from '../../../platform/format';
+import { agingBucketLabel, shortCompanyName } from '../../../platform/format';
 import { useProjectOptions } from '../api';
 import type { Dataset, ResultColumn } from '../studio';
 import { downloadWidgetCsv, useWidgetData, useWidgetPreview, type DashFilter, type DashFilterKind, type Visual, type WidgetData,
@@ -51,6 +50,8 @@ export function useLabels(): LabelFn {
     if (c.key === 'ProjectId') return pmap.get(Number(v)) ?? `#${String(v)}`;
     if (c.key === 'LegalEntityId') return lmap.get(Number(v)) ?? `#${String(v)}`;
     if (c.key === 'CostCode') return costs.data?.get(String(v)) ?? String(v);
+    // legends and axes are narrow: "Công ty TNHH Thang máy …" reads as "Thang máy …"
+    if (/(Supplier|Vendor|Contractor|Agency|Partner)Name$/.test(c.key)) return shortCompanyName(String(v));
     if (typeof v === 'boolean') return v ? t('dashboards.yes') : t('dashboards.no');
     if (c.type === 'DATE' || c.type === 'MONTH') return formatCategory(String(v));
     if (c.type === 'ID') return `#${String(v)}`;
@@ -85,8 +86,8 @@ export function shareBase(w: Widget, all: readonly Widget[]): Widget | null {
 }
 
 /** The chart for a widget's data (no frame). */
-export function WidgetBody({ type, title, data, label: baseLabel, datasets, filter, share }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
-  datasets?: Dataset[]; filter?: DashFilter; share?: { of: number | null; label: string } }) {
+export function WidgetBody({ type, title, data, label: baseLabel, datasets, filter, share, note }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
+  datasets?: Dataset[]; filter?: DashFilter; share?: { of: number | null; label: string }; note?: string }) {
   const { t } = useTranslation();
   const { result, visual } = data;
   const label = useMemo(() => withResultLabels(baseLabel, result), [baseLabel, result]);
@@ -99,7 +100,7 @@ export function WidgetBody({ type, title, data, label: baseLabel, datasets, filt
       const k = toKpiWithComparison(result, visual, data.comparison);
       return (
         <div className="flex h-full flex-col">
-          <div className="min-h-0 flex-1"><KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} scope={kpiScope(data, filter, t)} share={share} /></div>
+          <div className="min-h-0 flex-1"><KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} scope={kpiScope(data, filter, t)} share={share} note={note} /></div>
           <TargetBadge target={data.target} unit={k.unit} />
         </div>
       );
@@ -129,6 +130,8 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
   const ignored = (data?.ignoredFilters ?? []) as DashFilterKind[];
   const empty = !!data && data.result.rowCount === 0;
   // KPI tiles get an icon chip: a wallet for money, otherwise the widget kind; the chip carries no data, the title names the measure
+  // a KPI names its source in the card footer, where there is room for it, instead of a truncated line under the title
+  const headSubtitle = type === 'KPI' ? undefined : subtitle;
   const Chip = type === 'KPI' && data && data.result.columns.some((c) => c.type === 'MONEY') ? Wallet : TYPE_ICON[type] ?? ChartColumn;
   return (
     <section className="lb-card flex h-full min-h-0 flex-col rounded-xl border border-line bg-surface" aria-label={title}>
@@ -141,11 +144,9 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
           )}
           <div className="min-w-0">
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink" title={title}>{title}</h3>
-          {(subtitle || ignored.length > 0 || data?.result.truncated || (data?.comparison && data.comparison.status !== 'OK')) && (
-            // a KPI's subtitle (its dataset) yields its line to a two-line title below 2xl; warnings always show
-            <p className={cx('truncate text-xs text-ink-subtle', type === 'KPI' && ignored.length === 0 && !data?.result.truncated
-              && !(data?.comparison && data.comparison.status !== 'OK') && 'hidden 2xl:block')}>
-              {[subtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
+          {(headSubtitle || ignored.length > 0 || data?.result.truncated || (data?.comparison && data.comparison.status !== 'OK')) && (
+            <p className="truncate text-xs text-ink-subtle">
+              {[headSubtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
                 data?.result.truncated && t('dashboards.truncated', { n: data.result.limit }),
                 data?.comparison && data.comparison.status !== 'OK' && t(`dashboards.compare.${data.comparison.status}`)].filter(Boolean).join(' · ')}
             </p>
@@ -177,7 +178,7 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
           <ChartFrame loading={query.isPending && !data} error={!data ? query.error : null} empty={empty} refetching={query.isFetching && !!data}
             onRetry={() => void query.refetch()} errorText={errorMessage}>
             {data && (table ? (() => { const tb = toTable(data.result, withResultLabels(label, data.result)); return <TableWidget columns={tb.columns} rows={tb.rows} caption={title} />; })()
-              : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} filter={filter} share={share} />)}
+              : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} filter={filter} share={share} note={type === 'KPI' ? subtitle : undefined} />)}
           </ChartFrame>
         )}
       </div>
