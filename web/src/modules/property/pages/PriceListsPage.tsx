@@ -1,11 +1,13 @@
-import { Plus } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
-import { formatDateTime, formatVnd } from '../../../platform/format';
+import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
+import { formatCompact, formatFull } from '../../../design-system/charts';
+import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useCreatePriceVersion, usePriceList, usePriceLists, useProjectOptions, useSavePriceList, useSubdivisionOptions, type PriceList } from '../api';
+import { useCreatePriceVersion, usePriceLines, usePriceList, usePriceLists, useProjectOptions, useSavePriceList, useSubdivisionOptions, type PriceList, type PriceVersion } from '../api';
 
 const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
@@ -133,7 +135,9 @@ function ListVersions({ id, canManage }: { id: number; canManage: boolean }) {
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const l = q.data;
+  const shown = l.versions?.find((v) => v.status === 'ACTIVE') ?? l.versions?.[0];
   return (
+    <div className="flex flex-col gap-4">
     <Card
       title={`${l.priceListCode} · ${l.priceListName}`}
       actions={
@@ -167,15 +171,15 @@ function ListVersions({ id, canManage }: { id: number; canManage: boolean }) {
             </thead>
             <tbody>
               {l.versions.map((v) => (
-                <tr key={v.id} className={cx('border-t border-line', v.status === 'ACTIVE' && 'bg-success-soft')}>
+                <tr key={v.id} className="border-t border-line">
                   <td className="px-3 py-2">
-                    <Link className="text-primary hover:underline" to={`/app/price-list-versions/${v.id}`}>
+                    <Link className="font-medium text-primary hover:underline" to={`/app/price-list-versions/${v.id}`}>
                       v{v.versionNo}
                     </Link>
                   </td>
                   <td className="px-3 py-2 tabular-nums">{formatDateTime(v.effectiveFrom)}</td>
                   <td className="px-3 py-2 tabular-nums">{formatDateTime(v.effectiveTo)}</td>
-                  <td className="px-3 py-2">{t(`price.versionStatuses.${v.status}`)}</td>
+                  <td className="px-3 py-2"><span className={cx('lb-pill', v.status === 'ACTIVE' ? 'bg-success-soft text-success-fg' : v.status === 'REJECTED' ? 'bg-danger-soft text-danger-fg' : v.status === 'PENDING_APPROVAL' ? 'bg-warning-soft text-warning-fg' : 'bg-surface-2 text-ink-muted')}>{t(`price.versionStatuses.${v.status}`)}</span></td>
                   <td className="px-3 py-2 text-right tabular-nums">{v.lineCount}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{v.masked ? '•••' : formatVnd(v.totalPrice)}</td>
                 </tr>
@@ -186,6 +190,81 @@ function ListVersions({ id, canManage }: { id: number; canManage: boolean }) {
       )}
       {creating && <VersionForm list={l} onClose={() => setCreating(false)} />}
       {editing && <ListForm projectId={l.projectId} list={l} onClose={() => setEditing(false)} />}
+    </Card>
+    {shown && <VersionLines version={shown} />}
+    </div>
+  );
+}
+
+const kpi = 'rounded-xl border border-line bg-surface px-4 py-3';
+
+/**
+ * The lines of the version in force (else the newest one): a strip of key figures – total value, units, average price per m², price range –
+ * then every line with its unit, area, unit price, total and sales status. Read from the version's own lines endpoint; masked versions
+ * (no price permission) show no amounts.
+ */
+function VersionLines({ version: v }: { version: PriceVersion }) {
+  const { t } = useTranslation();
+  const q = usePriceLines(v.id);
+  return (
+    <Card title={<span className="flex items-center gap-2">{t('price.linesOf', { no: v.versionNo })}
+      <span className={cx('lb-pill', v.status === 'ACTIVE' ? 'bg-success-soft text-success-fg' : 'bg-surface-2 text-ink-muted')}>{t(`price.versionStatuses.${v.status}`)}</span></span>}
+      actions={<Link className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" to={`/app/price-list-versions/${v.id}`}>{t('price.openVersion')}<ArrowRight className="h-4 w-4" aria-hidden /></Link>}>
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? (
+        <EmptyState compact>{t('price.noLines')}</EmptyState>
+      ) : (() => {
+        const lines = q.data;
+        const total = lines.reduce((a, l) => a + l.totalPrice, 0);
+        const areaLines = lines.filter((l) => l.area && l.area > 0);
+        const area = areaLines.reduce((a, l) => a + (l.area ?? 0), 0);
+        const perM2 = area > 0 ? areaLines.reduce((a, l) => a + l.priceExVat, 0) / area : null;
+        const prices = lines.map((l) => l.totalPrice).filter((x) => x > 0);
+        const min = prices.length ? Math.min(...prices) : null, max = prices.length ? Math.max(...prices) : null;
+        return (
+          <>
+            {!v.masked && (
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className={kpi}><div className="text-xs text-ink-muted">{t('price.total')}</div>
+                  <div className="mt-1 font-display text-xl font-semibold tabular-nums text-ink" title={formatFull(total, 'VND')}>{formatCompact(total, 'VND', true)}</div></div>
+                <div className={kpi}><div className="text-xs text-ink-muted">{t('price.unitCount')}</div>
+                  <div className="mt-1 font-display text-xl font-semibold tabular-nums text-ink">{lines.length}</div></div>
+                <div className={kpi}><div className="text-xs text-ink-muted">{t('price.avgPerM2')}</div>
+                  <div className="mt-1 font-display text-xl font-semibold tabular-nums text-ink" title={perM2 === null ? undefined : formatFull(perM2, 'VND')}>
+                    {perM2 === null ? '—' : formatCompact(perM2, 'VND', true)}</div></div>
+                <div className={kpi}><div className="text-xs text-ink-muted">{t('price.range')}</div>
+                  <div className="mt-1 font-display text-xl font-semibold tabular-nums text-ink">
+                    {min === null || max === null ? '—' : <span className="whitespace-nowrap">{formatCompact(min, 'VND')}<span className="mx-1 text-ink-subtle">–</span>{formatCompact(max, 'VND', true)}</span>}</div></div>
+              </div>
+            )}
+            <div className="-mx-5 -mb-5 max-h-[34rem] overflow-auto border-t border-line">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 z-[1] bg-surface-2 text-left text-xs text-ink-muted">
+                  <tr className="[&>th]:whitespace-nowrap [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+                    <th className="!pl-5">{t('property.code')}</th>
+                    <th className="text-right">{t('price.area')}</th>
+                    <th className="text-right">{t('price.unitPriceExVat')}</th>
+                    <th className="text-right">{t('price.maintenance')}</th>
+                    <th className="text-right">{t('price.totalPrice')}</th>
+                    <th className="!pr-5">{t('price.salesStatus')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l) => (
+                    <tr key={l.id} className="border-t border-line [&>td]:whitespace-nowrap [&>td]:px-3 [&>td]:py-2">
+                      <td className="!pl-5"><Link className="font-mono text-primary hover:underline" to={`/app/properties/${l.propertyId}`}>{l.propertyCode}</Link></td>
+                      <td className="text-right tabular-nums">{formatArea(l.area)}</td>
+                      <td className="text-right tabular-nums text-ink-muted">{v.masked ? '•••' : l.priceAreaBasis === 'LUMPSUM' ? '—' : formatVnd(l.unitPriceExVat)}</td>
+                      <td className="text-right tabular-nums text-ink-muted">{v.masked ? '•••' : formatVnd(l.maintenanceFee)}</td>
+                      <td className="text-right font-medium tabular-nums">{v.masked ? '•••' : formatVnd(l.totalPrice)}</td>
+                      <td className="!pr-5"><StatusBadge dimension="SALES" code={l.salesStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        );
+      })()}
     </Card>
   );
 }
@@ -234,13 +313,14 @@ export function PriceListsPage() {
       ) : lists.data.length === 0 ? (
         <EmptyState>{t('price.noLists')}</EmptyState>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <ul className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-2 text-sm">
+        (() => { const openId = listId ?? lists.data[0]?.id; return (
+        <div className="grid items-start gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          <ul className="lb-card flex h-fit flex-col gap-1 rounded-xl border border-line bg-surface p-2 text-sm lg:sticky lg:top-20">
             {lists.data.map((l) => (
               <li key={l.id}>
                 <button
                   type="button"
-                  className={cx('w-full rounded-md px-3 py-2 text-left hover:bg-surface-2', l.id === listId && 'bg-surface-2 font-medium')}
+                  className={cx('w-full rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2', l.id === (listId ?? lists.data[0]?.id) && 'bg-primary-soft font-medium hover:bg-primary-soft')}
                   onClick={() => setParams({ projectId: String(projectId), listId: String(l.id) })}
                 >
                   <span className="font-mono text-xs">{l.priceListCode}</span> · {l.priceListName}
@@ -252,8 +332,8 @@ export function PriceListsPage() {
               </li>
             ))}
           </ul>
-          <div className="lg:col-span-2">{listId === null ? <EmptyState>{t('price.chooseList')}</EmptyState> : <ListVersions key={listId} id={listId} canManage={canManage} />}</div>
-        </div>
+          <div className="lg:col-span-2 xl:col-span-3">{openId === undefined ? <EmptyState>{t('price.chooseList')}</EmptyState> : <ListVersions key={openId} id={openId} canManage={canManage} />}</div>
+        </div>); })()
       )}
       {creating && projectId !== null && <ListForm projectId={projectId} list={null} onClose={() => setCreating(false)} />}
     </>

@@ -32,7 +32,8 @@ const pct = (v: number) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDi
 export function PieChart({ items, unit, donut = false, title }: { items: Slice[]; unit: Unit; donut?: boolean; title?: string }) {
   const [ref, size] = useSize<HTMLDivElement>();
   const [box, boxSize] = useSize<HTMLDivElement>();
-  // legend beside the donut only when both fit without cutting a status name; else two columns under it
+  // legend beside the donut only when both fit without cutting a status name; else two columns under it, without the
+  // share column (the share stays in the tooltip and in the donut hole on hover)
   const wide = boxSize.width >= 400;
   const [hover, setHover] = useState<number | null>(null);
   const close = useCallback(() => setHover(null), []);
@@ -81,7 +82,7 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
             <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[3px]" style={{ background: s.color ?? seriesVar(i) }} />
             <span className="min-w-0 flex-1 truncate text-ink-muted" title={formatCategory(s.label)}>{formatCategory(s.label)}</span>
             <span className="shrink-0 tabular-nums text-ink">{formatCompact(s.value, unit)}</span>
-            <span className="w-11 shrink-0 text-right tabular-nums text-ink-subtle">{pct((s.value / total) * 100)}</span>
+            {wide && <span className="w-11 shrink-0 text-right tabular-nums text-ink-subtle">{pct((s.value / total) * 100)}</span>}
           </li>
         ))}
       </ul>
