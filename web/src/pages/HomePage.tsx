@@ -26,7 +26,7 @@ export function HomePage() {
       {perms.includes('rpt.dashboard.view') && <div className="mt-6"><DashboardPanel canViewProjects={perms.includes('prj.project.view')} /></div>}
       <footer className="mt-6 border-t border-line pt-3 text-caption text-ink-muted">
         <p>{t('home.hint')}</p>
-        {me && <p className="mt-1 text-footnote text-ink-subtle" data-testid="home-signed-in">
+        {me && <p className="mt-1 text-footnote text-ink-muted" data-testid="home-signed-in">
           {t('home.signedInAs', { type: t(`home.userType.${me.userType}`, { defaultValue: t('home.userType.OTHER') }) })}</p>}
       </footer>
     </>

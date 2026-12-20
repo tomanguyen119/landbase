@@ -34,6 +34,12 @@ describe('breadcrumbFor (ADR-109)', () => {
     expect(breadcrumbFor('/app/admin/users', tr).map((c) => c.label)).toEqual(['«nav.adminGroup»', '«nav.adminUsers»']);
     expect(breadcrumbFor('/app/notifications', tr)).toEqual([{ label: '«notify.title»' }]);
   });
+  it('does not repeat a step when the menu entry has the same text as its group (QA: "Quản trị hệ thống › Quản trị hệ thống")', () => {
+    const same = (k: string) => (k === 'nav.adminGroup' || k === 'admin.home.title' ? 'Quản trị hệ thống' : `«${k}»`);
+    expect(breadcrumbFor('/app/admin', same)).toEqual([{ label: 'Quản trị hệ thống' }]);
+    expect(breadcrumbFor('/app/admin/security', same)).toEqual([{ label: 'Quản trị hệ thống', to: '/app/admin' }, { label: '«admin.security.title»' }]);
+    expect(breadcrumbFor('/app/admin/users', same)).toEqual([{ label: 'Quản trị hệ thống' }, { label: '«nav.adminUsers»' }]);
+  });
   it('follows a menu entry added later (e.g. the map)', () => {
     const withMap: NavGroup[] = [{ ...navigation[0]!, items: [...navigation[0]!.items, { to: '/app/map', label: 'gis.title', icon: navigation[0]!.items[0]!.icon, perms: [] }] }];
     expect(breadcrumbFor('/app/map', tr, withMap)).toEqual([{ label: '«nav.overview»' }, { label: '«gis.title»' }]);

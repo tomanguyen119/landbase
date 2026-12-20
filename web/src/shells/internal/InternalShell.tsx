@@ -147,8 +147,9 @@ export function InternalShell() {
     notifications: {
       key: 'notifications', label: t('notify.title'), icon: Bell,
       slot: (
-        // The bell keeps its own logic; its panel opens above the tab bar, full width.
-        <span className="[&>.relative]:static [&_[role=dialog]]:bottom-full [&_[role=dialog]]:left-2 [&_[role=dialog]]:right-2 [&_[role=dialog]]:top-auto [&_[role=dialog]]:mb-2 [&_[role=dialog]]:mt-0 [&_[role=dialog]]:w-auto [&_[role=dialog]]:rounded-xl [&_button>svg]:h-5 [&_button>svg]:w-5">
+        // The bell keeps its own logic; its panel opens above the tab bar, full width. Negative margin cancels the button padding so the label
+        // lines up with the other tabs (QA).
+        <span className="flex [&>.relative]:static [&_[role=dialog]]:bottom-full [&_[role=dialog]]:left-2 [&_[role=dialog]]:right-2 [&_[role=dialog]]:top-auto [&_[role=dialog]]:mb-2 [&_[role=dialog]]:mt-0 [&_[role=dialog]]:w-auto [&_[role=dialog]]:rounded-xl [&_button>svg]:h-5 [&_button>svg]:w-5 [&>.relative>button]:-my-1.5">
           <NotificationBell />
         </span>
       ),

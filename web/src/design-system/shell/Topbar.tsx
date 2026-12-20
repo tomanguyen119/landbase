@@ -37,7 +37,7 @@ export const TopbarButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<H
 export function TopbarSearchButton({ label, shortcut, onClick, className }: { label: string; shortcut: string; onClick: () => void; className?: string }) {
   return (
     <button type="button" onClick={onClick} aria-keyshortcuts="Control+K Meta+K"
-      className={cx('flex h-8 min-w-0 items-center gap-2 rounded-lg border border-line bg-surface-2/80 px-2.5 text-sm text-ink-subtle outline-none hover:border-line-strong hover:text-ink-muted focus-visible:ring-2 focus-visible:ring-primary/60', className)}>
+      className={cx('flex h-8 min-w-0 items-center gap-2 rounded-lg border border-line bg-surface-2/80 px-2.5 text-sm text-ink-muted outline-none hover:border-line-strong hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/60', className)}>
       <Search className="h-4 w-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       <kbd className="hidden shrink-0 rounded border border-line bg-surface px-1 text-[10px] font-medium md:inline">{shortcut}</kbd>

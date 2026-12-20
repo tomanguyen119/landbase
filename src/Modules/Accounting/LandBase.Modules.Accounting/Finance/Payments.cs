@@ -203,7 +203,7 @@ public sealed class PaymentService(IDbSession db, ICurrentUser me, IPermissionCh
         var rows = (await QueryAsync<PaymentRequestListItem>("""
             SELECT r.Id, r.LegalEntityId, r.RequestNo, r.PayeeType, r.PayeeName, r.ProjectId, r.CostCode, r.Purpose, r.Amount, r.Method, r.DueDate, r.BudgetCheck,
                    r.Status, r.CreatedAt
-            """ + where + " ORDER BY r.Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;", p)).ToList();
+            """ + " " + where + " ORDER BY r.Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;", p)).ToList();
         return new PagedResult<PaymentRequestListItem>(rows, page, pageSize, total);
     }
 

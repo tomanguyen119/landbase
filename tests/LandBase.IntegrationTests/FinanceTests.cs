@@ -96,6 +96,9 @@ public sealed partial class SalesTests
         await TenantScenario.Ok(ActAsync(chief, "PAYMENT_REQUEST", pr.Id, "APPROVE", "Đồng ý chi"), Ok);
         pr = await TenantScenario.Ok(acc.Get($"/api/v1/fin/payment-requests/{pr.Id}"), Ok);
         Assert.Equal("APPROVED", Status(pr));
+        // the list (regression: the SELECT and FROM parts were joined without a space)
+        var list = await TenantScenario.Ok(acc.Get("/api/v1/fin/payment-requests?status=APPROVED&q=" + Uri.EscapeDataString(pr.Data.GetProperty("requestNo").GetString()!)), Ok);
+        Assert.Contains(list.Data.GetProperty("items").EnumerateArray(), x => x.GetProperty("id").GetInt64() == pr.Id);
         var aging = await TenantScenario.Ok(acc.Get("/api/v1/fin/payables/aging"), Ok);
         Assert.Equal(110_000_000m, aging.Data.GetProperty("total").GetDecimal());
 
