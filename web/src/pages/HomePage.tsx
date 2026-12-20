@@ -13,7 +13,9 @@ export function HomePage() {
   const perms = me?.permissions ?? [];
   return (
     <>
-      <PageHeader title={t('home.welcome')} />
+      <PageHeader title={t('home.welcome')}>
+        <span className="inline-block first-letter:uppercase">{new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</span>
+      </PageHeader>
       {perms.includes('rpt.report.view') && <Suspense fallback={null}><HomeDashboard /></Suspense>}
       {perms.includes('rpt.dashboard.view') && <div className="mb-4"><DashboardPanel canViewProjects={perms.includes('prj.project.view')} /></div>}
       <Card>

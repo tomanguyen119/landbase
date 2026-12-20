@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -14,9 +15,10 @@ export function HomeDashboard() {
   if (!can || id === null || !d.data) return null;
   return (
     <section className="mb-4" aria-label={d.data.name}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-base font-semibold">{d.data.name}</h2>
-        <Link to={`/app/dashboards/${d.data.id}`} className="text-sm text-primary-dark underline-offset-2 hover:underline">{t('dashboards.open')}</Link>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold tracking-tight">{d.data.name}</h2>
+        <Link to={`/app/dashboards/${d.data.id}`} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-primary-dark transition-colors hover:bg-primary-soft">
+          {t('dashboards.open')}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
       </div>
       <DashboardView dashboard={d.data} />
     </section>

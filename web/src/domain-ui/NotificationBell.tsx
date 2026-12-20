@@ -32,7 +32,7 @@ export function NotificationBell() {
     <div className="relative">
       <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white" aria-label={t('notify.title')} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Bell className="h-4 w-4" aria-hidden />
-        {unread > 0 && <span className="absolute right-0.5 top-0.5 min-w-[1.125rem] rounded-full bg-danger px-1 text-center text-[9px] font-semibold leading-[1.125rem] text-white ring-2 ring-navy tabular-nums">{badge(unread)}</span>}
+        {unread > 0 && <span className="absolute right-0 top-0.5 min-w-4 rounded-full bg-danger px-1 text-center text-[9px] font-semibold leading-4 text-white ring-2 ring-navy tabular-nums">{badge(unread)}</span>}
       </button>
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-2xl shadow-navy/20" role="dialog" aria-label={t('notify.title')}>
