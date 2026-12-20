@@ -37,6 +37,7 @@ export const GUIDES: Guide[] = [
   { slug: '27-cong-khach-hang', title: 'Cổng khách hàng' },
   { slug: '28-cong-dai-ly', title: 'Cổng đại lý' },
   { slug: '29-cong-no-phai-tra-quy-ngan-hang', title: 'Công nợ phải trả, thanh toán, quỹ & ngân hàng, hoàn tiền' },
+  { slug: '30-ban-do', title: 'Bản đồ (GIS): lớp dữ liệu, tra cứu thửa, tọa độ, đo đạc' },
 ];
 
 /**
@@ -51,6 +52,7 @@ export const ROUTE_GUIDES: ReadonlyArray<readonly [string, string]> = [
   ['/app/documents', '01-chuc-nang-chung'],
   ['/app/report-studio', '21-bao-cao-bi'],
   ['/app/dashboards', '21-bao-cao-bi'],
+  ['/app/map', '30-ban-do'],
   ['/app/projects', '05-du-an'],
   ['/app/land', '04-dat-dai-dau-tu'],
   ['/app/ivm', '04-dat-dai-dau-tu'],

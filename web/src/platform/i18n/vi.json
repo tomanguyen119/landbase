@@ -5957,5 +5957,217 @@
       "certificateDocument": "Tài liệu GCN (đã tải lên)",
       "feasibilityDocument": "Tài liệu BCKT (đã tải lên)"
     }
+  },
+  "gis": {
+    "title": "Bản đồ",
+    "description": "Không gian làm việc bản đồ: lớp dữ liệu, tra cứu thửa đất, tọa độ, đo đạc trên màn hình (WGS 84).",
+    "canvasLabel": "Bản đồ tương tác. Dùng phím mũi tên để di chuyển, + và − để phóng to, thu nhỏ.",
+    "loadingMap": "Đang tải bản đồ…",
+    "loadingConfig": "Đang đọc cấu hình bản đồ…",
+    "noWebgl": "Trình duyệt hoặc máy tính này không hỗ trợ WebGL nên không vẽ được bản đồ. Tra cứu thửa đất và tọa độ vẫn dùng được qua ô tìm kiếm.",
+    "mapError": "Không khởi tạo được bản đồ. Tải lại trang; nếu vẫn lỗi, báo quản trị hệ thống.",
+    "groups": {
+      "PARCEL": "Thửa đất",
+      "ADMIN_BOUNDARY": "Ranh giới hành chính",
+      "PLANNING": "Quy hoạch",
+      "TRANSPORT": "Giao thông",
+      "BUILDING": "Công trình",
+      "PROJECT": "Dự án",
+      "INFRASTRUCTURE": "Hạ tầng",
+      "TERRAIN": "Địa hình",
+      "IMAGERY": "Ảnh vệ tinh",
+      "THEMATIC": "Lớp chuyên ngành"
+    },
+    "layers": {
+      "title": "Lớp dữ liệu",
+      "panel": "Bảng lớp dữ liệu và bản đồ nền",
+      "loading": "Đang tải…",
+      "zoomIn": "Phóng to tới mức {{zoom}} để xem",
+      "error": "Không tải được lớp này",
+      "count": "{{count}} đối tượng trong khung nhìn",
+      "truncated": "Hiển thị {{count}} đối tượng đầu tiên – phóng to để xem đủ",
+      "emptyTitle": "Chưa có dữ liệu không gian",
+      "emptyBody": "Máy chủ LandCore hiện chưa lưu ranh giới thửa đất, dự án hay quy hoạch kèm hệ tọa độ, nên chưa có lớp nào để vẽ. Bản đồ không hiển thị dữ liệu mẫu.",
+      "emptyCr": "Lớp dữ liệu sẽ xuất hiện khi Yêu cầu thay đổi CR-UI-001 (API dữ liệu không gian) được triển khai. Trong lúc chờ: tìm thửa theo mã, đi tới tọa độ và đo khoảng cách, diện tích vẫn dùng được."
+    },
+    "basemap": {
+      "title": "Bản đồ nền",
+      "none": "Chưa cấu hình bản đồ nền (tệp map-config.json do bộ phận vận hành đặt).",
+      "neutral": "Nền trung tính (không có bản đồ nền)",
+      "neutralNote": "Đang dùng nền trung tính: chưa có bản đồ nền được cấu hình. Tọa độ và phép đo vẫn chính xác theo WGS 84.",
+      "problems": "{{count}} mục cấu hình bản đồ nền không hợp lệ đã bị bỏ qua – báo quản trị hệ thống.",
+      "kinds": {
+        "street": "Đường phố",
+        "satellite": "Vệ tinh",
+        "cadastral": "Địa chính",
+        "other": "Khác"
+      }
+    },
+    "legend": {
+      "title": "Chú giải",
+      "selected": "Đối tượng đang chọn",
+      "sketch": "Hình vẽ / đo (không lưu)",
+      "marker": "Vị trí tìm kiếm"
+    },
+    "toolbar": {
+      "label": "Công cụ bản đồ",
+      "layers": "Ẩn/hiện bảng lớp dữ liệu",
+      "tools": "Chế độ thao tác",
+      "view": "Khung nhìn",
+      "zoomIn": "Phóng to",
+      "zoomOut": "Thu nhỏ",
+      "fullscreen": "Toàn màn hình",
+      "export": "Xuất ảnh PNG khung nhìn hiện tại"
+    },
+    "tools": {
+      "pan": "Di chuyển bản đồ",
+      "select": "Chọn đối tượng",
+      "multiselect": "Chọn nhiều đối tượng",
+      "drawPolygon": "Vẽ vùng để truy vấn",
+      "measureDistance": "Đo khoảng cách",
+      "measureArea": "Đo diện tích"
+    },
+    "search": {
+      "label": "Tìm thửa đất theo mã, tên, số GCN, địa chỉ hoặc tọa độ",
+      "placeholder": "Mã thửa, địa chỉ hoặc tọa độ (vĩ độ, kinh độ)…",
+      "parcels": "Thửa đất trong sổ thửa",
+      "coordinates": "Đi tới tọa độ",
+      "noPermission": "Cần quyền xem sổ thửa đất (land.parcel.view) để tìm thửa.",
+      "tooShort": "Nhập ít nhất 2 ký tự.",
+      "none": "Không tìm thấy thửa nào khớp “{{q}}”.",
+      "more": "Còn {{count}} kết quả nữa – gõ cụ thể hơn.",
+      "addressNote": "Tìm theo địa chỉ dùng địa chỉ ghi trong hồ sơ thửa, không dùng dịch vụ định vị địa chỉ bên ngoài."
+    },
+    "coords": {
+      "hint": "Hệ WGS 84. Nhập độ thập phân (21,0285) hoặc độ-phút-giây (21°01'42,6\"N). Không nhập tọa độ VN-2000 (mét).",
+      "lat": "Vĩ độ",
+      "lon": "Kinh độ",
+      "latPlaceholder": "ví dụ 21,0285 hoặc 21°01'42,6\"N",
+      "lonPlaceholder": "ví dụ 105,8542 hoặc 105°51'15\"E",
+      "go": "Đi tới",
+      "errors": {
+        "EMPTY": "Chưa nhập giá trị.",
+        "FORMAT": "Sai định dạng. Dùng độ thập phân hoặc độ-phút-giây.",
+        "RANGE": "Ngoài phạm vi (vĩ độ −90…90, kinh độ −180…180). Tọa độ VN-2000 (mét) không dùng được ở đây.",
+        "MINUTES": "Phút phải nhỏ hơn 60.",
+        "SECONDS": "Giây phải nhỏ hơn 60.",
+        "HEMISPHERE": "Ký hiệu bán cầu không hợp lệ (vĩ độ: N/S, kinh độ: E/W)."
+      }
+    },
+    "status": {
+      "crsHint": "Tọa độ con trỏ theo hệ WGS 84 kinh độ/vĩ độ, không phải VN-2000.",
+      "lon": "Kinh độ",
+      "lat": "Vĩ độ",
+      "noPointer": "Di chuột trên bản đồ để xem tọa độ",
+      "showDms": "Hiện độ-phút-giây",
+      "showDecimal": "Hiện độ thập phân",
+      "zoom": "Mức thu phóng {{zoom}}",
+      "scale": "Thước tỷ lệ {{label}}"
+    },
+    "panel": {
+      "close": "Đóng bảng thông tin",
+      "parcel": "Thông tin thửa đất",
+      "search": "Kết quả tìm kiếm",
+      "point": "Vị trí tọa độ",
+      "features": "{{count}} đối tượng đã chọn"
+    },
+    "point": {
+      "crs": "Hệ tọa độ",
+      "note": "Điểm đánh dấu chỉ để định vị trên màn hình, không được lưu."
+    },
+    "features": {
+      "source": "Lớp {{source}} · mã {{id}} (dữ liệu nguồn)"
+    },
+    "measure": {
+      "help": {
+        "distance": "Bấm lên bản đồ để thêm điểm; bấm đúp, Enter hoặc “Hoàn tất” để kết thúc. Backspace xóa điểm cuối, Esc hủy.",
+        "area": "Bấm lên bản đồ để thêm đỉnh vùng; bấm đúp, Enter hoặc “Hoàn tất” để khép vùng. Backspace xóa đỉnh cuối, Esc hủy."
+      },
+      "empty": "Chưa có điểm nào.",
+      "length": "Chiều dài",
+      "segments": "Số đoạn",
+      "area": "Diện tích",
+      "areaM2": "Diện tích (m²)",
+      "perimeter": "Chu vi",
+      "finish": "Hoàn tất",
+      "undo": "Xóa điểm cuối",
+      "clear": "Xóa hình",
+      "inside": "{{count}} đối tượng đang tải có điểm đại diện nằm trong vùng vẽ.",
+      "disclaimer": "Đo trên mặt cầu theo WGS 84, sai số dưới khoảng 0,5 %. Chỉ để tham khảo, không thay số liệu đo đạc địa chính. Hình vẽ không được lưu (chưa có API lưu hình học)."
+    },
+    "notices": {
+      "rejected": "Không hiển thị được: {{count}} đối tượng (hệ tọa độ chưa xác nhận).",
+      "tileError": "Một phần bản đồ nền hoặc dữ liệu không tải được. Kiểm tra kết nối hoặc cấu hình bản đồ nền.",
+      "fullscreen": "Trình duyệt không cho phép chế độ toàn màn hình.",
+      "exportFailed": "Không xuất được ảnh. Bản đồ nền phải cho phép tải chéo nguồn (CORS)."
+    },
+    "parcel": {
+      "title": "Thửa {{code}}",
+      "noPermission": "Cần quyền xem sổ thửa đất (land.parcel.view).",
+      "openRegister": "Mở sổ thửa đất",
+      "noData": "Chưa có dữ liệu",
+      "sections": {
+        "info": "Thông tin thửa",
+        "area": "Diện tích",
+        "location": "Vị trí",
+        "landUse": "Loại đất",
+        "owner": "Chủ sở hữu",
+        "legal": "Hồ sơ pháp lý",
+        "planning": "Quy hoạch",
+        "projects": "Dự án liên quan",
+        "transactions": "Giao dịch",
+        "history": "Lịch sử biến động",
+        "documents": "Tài liệu",
+        "ai": "Trợ lý AI"
+      },
+      "code": "Mã thửa",
+      "name": "Tên khu đất",
+      "certificateNo": "Số GCN",
+      "legalStatus": "Tình trạng pháp lý",
+      "verifiedAt": "Xác minh lúc",
+      "statusReason": "Lý do",
+      "note": "Ghi chú",
+      "sourceRegister": "Nguồn: sổ thửa đất (dữ liệu do người dùng nhập và xác minh).",
+      "recordedArea": "Theo hồ sơ",
+      "geometricArea": "Theo hình học",
+      "geometricAreaHint": "Dùng công cụ đo diện tích để đo trên bản đồ (tham khảo).",
+      "areaSource": "Diện tích theo hồ sơ là số liệu nhập từ giấy tờ; hệ thống không tự tính lại.",
+      "mapSheet": "Số tờ bản đồ",
+      "parcelNo": "Số thửa",
+      "address": "Địa chỉ",
+      "ward": "Xã / Phường / Đặc khu",
+      "oldDistrict": "Quận / huyện (cũ)",
+      "province": "Tỉnh / Thành phố",
+      "landUsePurpose": "Mục đích sử dụng (mã)",
+      "useTerm": "Thời hạn sử dụng",
+      "expired": "hết hiệu lực",
+      "more": "Còn {{count}} giấy tờ khác.",
+      "legalSource": "Nguồn: hồ sơ pháp lý của dự án chứa thửa (sổ pháp lý lưu theo dự án, không riêng từng thửa).",
+      "openLegal": "Mở hồ sơ pháp lý",
+      "cases": "Phương án đầu tư có thửa này",
+      "historySource": "Nguồn: nhật ký hoạt động (ai thay đổi gì, khi nào).",
+      "documentSource": "Nguồn: tài liệu GCN gắn với thửa; mở bằng liên kết tải có thời hạn.",
+      "aiNote": "Câu trả lời của trợ lý là suy luận, cần xác minh với dữ liệu nguồn ở các mục trên. AI không kết luận tình trạng pháp lý và không sửa dữ liệu.",
+      "actions": {
+        "CREATE": "Tạo thửa",
+        "UPDATE": "Sửa thửa",
+        "VERIFY": "Xác minh",
+        "DISPUTE": "Đánh dấu tranh chấp"
+      },
+      "reasons": {
+        "owner": "sổ thửa đất chưa lưu chủ sử dụng đất; ai được xem thông tin chủ sở hữu trên bản đồ còn chờ quyết định nghiệp vụ.",
+        "planning": "chưa có sổ quy hoạch có nguồn, số quyết định và trạng thái xác minh (Yêu cầu thay đổi CR-UI-002). Không hiển thị thông tin quy hoạch không có căn cứ.",
+        "transactions": "dữ liệu giao dịch gắn với sản phẩm, chưa có liên kết giữa thửa đất và giao dịch.",
+        "noGeometry": "thửa chưa có ranh giới / tọa độ trên bản đồ (Yêu cầu thay đổi CR-UI-001 (API dữ liệu không gian)).",
+        "noGeometryShort": "chưa có ranh giới thửa để tính",
+        "noProject": "thửa chưa gắn với dự án.",
+        "permission": "cần quyền {{perm}}.",
+        "noLegalDocs": "dự án chưa có giấy tờ pháp lý nào được ghi nhận.",
+        "noCases": "chưa có phương án đầu tư nào gắn thửa này.",
+        "noHistory": "chưa có thay đổi nào được ghi nhật ký.",
+        "noDocument": "thửa chưa gắn tài liệu GCN.",
+        "aiPermission": "cần quyền dùng trợ lý AI (ai.assistant.use)."
+      }
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, ScrollText, type LucideIcon } from 'lucide-react';
+import { Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, ScrollText, MapPinned, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -12,6 +12,8 @@ export const navigation: NavGroup[] = [
     label: 'nav.overview',
     items: [
       { to: '/app', label: 'nav.home', icon: LayoutDashboard, perms: [] },
+      // ADR-110: GIS workspace; visible with any data permission the map can show (GIS_MENU_PERMISSIONS in modules/gis/data/registry.ts).
+      { to: '/app/map', label: 'gis.title', icon: MapPinned, perms: ['land.parcel.view', 'prj.project.view', 'prop.property.view'], keywords: 'ban do gis thua dat toa do do dien tich khoang cach quy hoach lop du lieu' },
       { to: '/app/approvals', label: 'nav.approvals', icon: CheckSquare, perms: [], keywords: 'duyet phe duyet hop thu' },
       { to: '/app/delegations', label: 'nav.delegations', icon: UserCheck, perms: [], keywords: 'uy quyen duyet vang mat' },
       { to: '/app/documents', label: 'nav.documents', icon: FolderOpen, perms: ['doc.document.view'], keywords: 'tai lieu ho so file' },

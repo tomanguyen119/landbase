@@ -272,6 +272,19 @@ Thời điểm ghi theo **UTC** (giờ Việt Nam − 7). Máy chủ mới / m�
 đang chạy chỉ với `-ForceOverwrite -TailLog` (gõ lại tên CSDL để xác nhận), sau khi đã dừng pool và dịch vụ Worker.
 Kho tệp: chép ngược `DocumentsBackupDir` về `D:\LandCoreData\documents` bằng `robocopy /E`.
 
+## Bản đồ nền cho màn hình Bản đồ (tuỳ chọn, ADR-110)
+
+Không cấu hình gì thì màn hình **Bản đồ** (`/app/map`) dùng nền trung tính; tra cứu thửa, tọa độ, đo đạc vẫn chạy. Muốn có bản đồ nền:
+
+1. Chỉ dùng dịch vụ bản đồ doanh nghiệp **có giấy phép**; ghi đúng dòng ghi nguồn (attribution) nhà cung cấp yêu cầu.
+2. Lấy mẫu `api\wwwroot\map-config.example.json` của bản đang chạy, sửa thành `map-config.json` (id, name, kind, type raster/vector, `tiles` có
+   `{z}/{x}/{y}` hoặc `style`, `attribution`, `maxZoom`; URL phải là `https://`). Đặt tệp vào `api\wwwroot\` của bản đang chạy.
+3. Thêm **đúng** tên máy chủ ô bản đồ (và máy chủ style / sprite / glyph nếu là bản đồ vector) vào `img-src` và `connect-src` của
+   `Content-Security-Policy` trong `api\web.config` của bản đang chạy, ví dụ `img-src 'self' data: blob: https://tiles.nhacungcap.vn;
+   connect-src 'self' https://tiles.nhacungcap.vn`. Không thêm `https:` hay `*`. Bản Docker/Nginx: sửa `headers-web.conf.template` giống hệt.
+4. Mỗi lần **nâng cấp**, bản mới là thư mục mới: chép lại `map-config.json` và sửa lại CSP như bước 2–3 (cho đến khi deploy.ps1 tự giữ cấu hình này).
+5. Kiểm tra: mở **Bản đồ**, chọn bản đồ nền; F12 → Console không có lỗi CSP.
+
 ## Nâng cấp phiên bản
 
 1. Đọc ghi chú phát hành (migration mới, thiết lập mới, thời gian dừng dự kiến). Báo người dùng; chọn giờ ít người dùng.

@@ -88,6 +88,8 @@ export const router = createBrowserRouter([
           { index: true, element: <HomePage /> },
           { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
+          // ADR-110: GIS workspace (MapLibre is a further lazy chunk inside it).
+          { path: 'map', lazy: async () => ({ Component: (await import('../modules/gis/pages/MapWorkspacePage')).MapWorkspacePage }) },
           { path: 'projects', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectListPage')).ProjectListPage }) },
           { path: 'projects/:id', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectDetailPage')).ProjectDetailPage }) },
           { path: 'inventory', lazy: async () => ({ Component: (await import('../modules/property/pages/InventoryPage')).InventoryPage }) },

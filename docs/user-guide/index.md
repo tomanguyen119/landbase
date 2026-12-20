@@ -19,6 +19,7 @@ Trong ứng dụng, bấm **Hướng dẫn** ở đầu trang để mở hướn
 - [Đất đai và phương án đầu tư](04-dat-dai-dau-tu.md)
 - [Dự án](05-du-an.md)
 - [Pháp lý và cổng bán hàng](06-phap-ly.md)
+- [Bản đồ (GIS): lớp dữ liệu, tra cứu thửa, tọa độ, đo đạc](30-ban-do.md)
 
 ## Sản phẩm và kinh doanh
 
