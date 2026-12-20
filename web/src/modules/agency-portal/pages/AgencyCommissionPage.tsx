@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } from '../../../design-system';
+import { Button, Card, EmptyState, ErrorState, KeyFigures, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { CmStatus, LineTable } from '../../../domain-ui/CommissionLines';
 import { useMyLines, useMyStatement, useMyStatements, useRespond } from '../api';
@@ -14,6 +14,18 @@ export function AgencyCommissionPage() {
   return (
     <>
       <PageHeader title={t('commission.portal.title')} />
+      {lines.data && lines.data.length > 0 && (() => {
+        // sums of my own lines by state (amounts before VAT, as on the lines); reversed lines are left out
+        const sum = (...st: string[]) => lines.data.filter((l) => st.includes(l.status)).reduce((a, l) => a + l.amount, 0);
+        const n = (...st: string[]) => lines.data.filter((l) => st.includes(l.status)).length;
+        return (
+          <KeyFigures items={[
+            { label: t('commission.status.EARNED'), value: formatVnd(sum('EARNED', 'IN_STATEMENT')), emphasis: true, hint: t('agencyPortal.lineCount', { count: n('EARNED', 'IN_STATEMENT') }) },
+            { label: t('commission.status.PAID'), value: formatVnd(sum('PAID')), hint: t('agencyPortal.lineCount', { count: n('PAID') }) },
+            { label: t('commission.status.PENDING'), value: formatVnd(sum('PENDING')), hint: t('agencyPortal.lineCount', { count: n('PENDING') }) },
+          ]} />
+        );
+      })()}
       <p className="mb-3 text-sm text-ink-muted">{t('commission.portal.hint')}</p>
       <Card title={t('commission.statement.list')}>
         {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> : statements.data.length === 0

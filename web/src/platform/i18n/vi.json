@@ -2740,7 +2740,19 @@
     "send": "Gửi yêu cầu",
     "reply": "Gửi tin nhắn",
     "you": "Bạn",
-    "staff": "Chủ đầu tư"
+    "staff": "Chủ đầu tư",
+    "kpiOwed": "Còn phải thanh toán",
+    "kpiPaid": "Đã thanh toán",
+    "kpiPaidHint": "{{pct}} tổng giá trị",
+    "kpiNext": "Đợt tới hạn kế tiếp",
+    "kpiNone": "Không có đợt đang chờ",
+    "kpiUnits": "Căn của tôi",
+    "kpiUnitsHint": "{{count}} giao dịch",
+    "dueIn": "còn {{count}} ngày",
+    "dueToday": "đến hạn hôm nay",
+    "overdueBy": "quá hạn {{count}} ngày",
+    "ownership": "{{pct}}% sở hữu",
+    "noSchedule": "Chưa có lịch"
   },
   "agencyPortal": {
     "title": "Cổng đại lý",
@@ -2768,7 +2780,14 @@
       "CONTRACT_SIGNED": "Đã ký hợp đồng"
     },
     "notAvailable": "Chưa / không mở bán",
-    "commission": "Hoa hồng"
+    "commission": "Hoa hồng",
+    "kpiContracts": "Hợp đồng hiệu lực",
+    "kpiUnits": "Căn được phân",
+    "kpiAvailable": "Đang mở bán",
+    "kpiAvailableHint": "{{pct}} giỏ hàng",
+    "kpiSold": "Đã giữ chỗ / cọc / ký",
+    "exclusiveTag": "Độc quyền",
+    "lineCount": "{{count}} dòng hoa hồng"
   },
   "portalAccount": {
     "open": "Mở tài khoản cổng",

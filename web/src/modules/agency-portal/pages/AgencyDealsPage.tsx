@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
+import { SalesStagePill } from '../../../domain-ui/StatusPills';
 import { useAgencyDeals } from '../api';
 
 /** Deals sold through my agency (ADR-044): unit, customer name, status. Holds and deposits are still made by the developer's sales staff. */
@@ -16,7 +17,7 @@ export function AgencyDealsPage() {
             <>
             <MobileCardList className="-mx-5 -my-3" items={q.data.map((d) => ({
               key: d.id, title: d.customerName ?? d.transactionNo, subtitle: `${d.transactionNo} · ${d.propertyCode ?? `#${d.propertyId}`}`,
-              trailing: <span className="text-xs text-ink-muted">{t(`sal.status.${d.status}`, { defaultValue: d.status })}</span>,
+              trailing: <SalesStagePill status={d.status}>{t(`sal.status.${d.status}`, { defaultValue: d.status })}</SalesStagePill>,
               detail: formatDate(d.statusChangedAt),
             }))} />
             <table className="hidden md:table w-full text-sm">
@@ -26,8 +27,9 @@ export function AgencyDealsPage() {
               <tbody>
                 {q.data.map((d) => (
                   <tr key={d.id} className="border-t border-line">
-                    <td className="font-mono">{d.transactionNo}</td><td>{d.propertyCode ?? `#${d.propertyId}`}</td><td>{d.customerName ?? '–'}</td>
-                    <td>{t(`sal.status.${d.status}`, { defaultValue: d.status })}</td><td>{formatDate(d.statusChangedAt)}</td>
+                    <td className="font-mono">{d.transactionNo}</td><td>{d.propertyCode ?? `#${d.propertyId}`}</td><td className="font-medium">{d.customerName ?? '–'}</td>
+                    <td><SalesStagePill status={d.status}>{t(`sal.status.${d.status}`, { defaultValue: d.status })}</SalesStagePill></td>
+                    <td className="whitespace-nowrap text-ink-muted">{formatDate(d.statusChangedAt)}</td>
                   </tr>
                 ))}
               </tbody>

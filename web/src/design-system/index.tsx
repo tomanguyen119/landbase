@@ -236,7 +236,7 @@ export function KeyFigures({ items, className }: { items: { label: ReactNode; va
       {items.map((it, i) => (
         <div key={i} className={cx('min-w-0 bg-surface px-4 py-3.5 sm:px-5', items.length % 2 === 1 && i === items.length - 1 && 'col-span-2 sm:col-span-1')}>
           <dt className="truncate text-xs font-medium !text-ink-subtle">{it.label}</dt>
-          <dd className={cx('mt-1 break-words font-display font-semibold tabular-nums tracking-tight sm:truncate', it.emphasis ? 'text-lg sm:text-xl' : 'text-base sm:text-lg')}>{it.value}</dd>
+          <dd className={cx('mt-1 break-words font-display font-semibold tabular-nums tracking-tight sm:truncate', it.emphasis ? 'text-base sm:text-xl' : 'text-base sm:text-lg')}>{it.value}</dd>
           {it.hint && <div className="mt-0.5 truncate text-xs text-ink-subtle">{it.hint}</div>}
         </div>
       ))}

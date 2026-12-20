@@ -57,5 +57,14 @@ export function outstandingByDeal(items: PortalInstallment[]): Map<number, numbe
   return m;
 }
 
+/** The earliest installment still owing that has a date, with the days left until it falls due (negative: overdue). */
+export function nextDue(items: PortalInstallment[], today: string): { item: PortalInstallment & { dueDate: string }; days: number } | null {
+  const open = items.filter((i): i is PortalInstallment & { dueDate: string } => i.outstanding > 0 && !!i.dueDate)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const first = open[0];
+  if (!first) return null;
+  return { item: first, days: Math.round((Date.parse(first.dueDate.slice(0, 10)) - Date.parse(today)) / 86_400_000) };
+}
+
 /** The ticket can still take a message from the customer. */
 export const canReply = (status: string) => status !== 'CLOSED' && status !== 'CANCELLED';
