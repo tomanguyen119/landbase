@@ -138,6 +138,52 @@ export function ReportStudioPage() {
       {list.length === 0 ? <EmptyState>{t('reportStudio.noDataset')}</EmptyState> : query && ds && (
         <div className="grid items-start gap-4 lg:grid-cols-[1fr_2fr]">
           <div className="flex flex-col gap-4">
+            {/* saved reports first: opening one is the common start, and the result beside it is then in view without scrolling */}
+            <Card title={t('reportStudio.saved')}>
+              {saved.isPending ? <Loading /> : saved.isError ? <ErrorState error={saved.error} /> : saved.data.length === 0 ? (
+                <EmptyState>{t('reportStudio.noSaved')}</EmptyState>
+              ) : (
+                <>
+                <ul className="-mx-2 flex flex-col gap-0.5 text-sm">
+                  {saved.data.map((r) => {
+                    const exp = (fmt: 'csv' | 'xlsx') => { setExportError(null); downloadReport(r.id, r.name, fmt, false, withCodes).catch(setExportError); };
+                    return (
+                      <li key={r.id} className={cx('group flex items-center gap-1 rounded-lg pr-1 transition-colors',
+                        opened?.id === r.id ? 'bg-primary-soft' : 'hover:bg-surface-2')}>
+                        <button type="button" aria-current={opened?.id === r.id || undefined}
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                          onClick={() => open(r)}>
+                          <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-subtle ring-1 ring-inset ring-line group-hover:bg-surface">
+                            <FileBarChart2 className="h-4 w-4" /></span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium text-ink">{r.name}</span>
+                            <span className="block truncate text-xs text-ink-subtle">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
+                              {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
+                          </span>
+                        </button>
+                        <OverflowMenu label={t('reportStudio.reportActions', { name: r.name })} items={[
+                          canExport && { key: 'csv', label: t('reportStudio.exportCsv'), icon: FileText, onSelect: () => exp('csv') },
+                          canExport && { key: 'xlsx', label: t('reportStudio.exportXlsx'), icon: FileSpreadsheet, onSelect: () => exp('xlsx') },
+                          r.isOwner && manage && canExport && { key: 'schedule', label: t('reportStudio.schedule.open'), icon: CalendarClock, onSelect: () => setScheduling(r) },
+                          r.isOwner && manage && { key: 'delete', label: t('reportStudio.delete'), icon: Trash2, danger: true, separated: true, onSelect: () => {
+                            if (window.confirm(t('reportStudio.confirmDelete', { name: r.name })))
+                              del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => { if (opened?.id === r.id) setOpened(null); } });
+                          } },
+                        ]} />
+                      </li>
+                    );
+                  })}
+                </ul>
+                {canExport && (
+                  <label className="mt-3 flex items-start gap-2 border-t border-line pt-3 text-xs text-ink-muted">
+                    <input type="checkbox" className="mt-0.5" checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} />{t('reportStudio.exportWithCodes')}</label>
+                )}
+                </>
+              )}
+              {exportError !== null && <p className="mt-2 text-sm text-danger">{errorMessage(exportError)}</p>}
+              {del.isError && <p className="mt-2 text-sm text-danger">{errorMessage(del.error)}</p>}
+            </Card>
+
             <Card title={t('reportStudio.design')}>
               <label className="mb-1 block text-sm font-medium" htmlFor="rs-dataset">{t('reportStudio.dataset')}</label>
               <select id="rs-dataset" className={`${input} w-full`} value={query.dataset} onChange={(e) => {
@@ -280,51 +326,6 @@ export function ReportStudioPage() {
                 {manage && <Button disabled={query.dimensions.length === 0 && query.measures.length === 0} onClick={() => setSaving(true)}>
                   {opened?.isOwner ? t('reportStudio.update') : t('reportStudio.save')}</Button>}
               </div>
-            </Card>
-
-            <Card title={t('reportStudio.saved')}>
-              {saved.isPending ? <Loading /> : saved.isError ? <ErrorState error={saved.error} /> : saved.data.length === 0 ? (
-                <EmptyState>{t('reportStudio.noSaved')}</EmptyState>
-              ) : (
-                <>
-                <ul className="-mx-2 flex flex-col gap-0.5 text-sm">
-                  {saved.data.map((r) => {
-                    const exp = (fmt: 'csv' | 'xlsx') => { setExportError(null); downloadReport(r.id, r.name, fmt, false, withCodes).catch(setExportError); };
-                    return (
-                      <li key={r.id} className={cx('group flex items-center gap-1 rounded-lg pr-1 transition-colors',
-                        opened?.id === r.id ? 'bg-primary-soft' : 'hover:bg-surface-2')}>
-                        <button type="button" aria-current={opened?.id === r.id || undefined}
-                          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-teal"
-                          onClick={() => open(r)}>
-                          <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-subtle ring-1 ring-inset ring-line group-hover:bg-surface">
-                            <FileBarChart2 className="h-4 w-4" /></span>
-                          <span className="min-w-0">
-                            <span className="block truncate font-medium text-ink">{r.name}</span>
-                            <span className="block truncate text-xs text-ink-subtle">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
-                              {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
-                          </span>
-                        </button>
-                        <OverflowMenu label={t('reportStudio.reportActions', { name: r.name })} items={[
-                          canExport && { key: 'csv', label: t('reportStudio.exportCsv'), icon: FileText, onSelect: () => exp('csv') },
-                          canExport && { key: 'xlsx', label: t('reportStudio.exportXlsx'), icon: FileSpreadsheet, onSelect: () => exp('xlsx') },
-                          r.isOwner && manage && canExport && { key: 'schedule', label: t('reportStudio.schedule.open'), icon: CalendarClock, onSelect: () => setScheduling(r) },
-                          r.isOwner && manage && { key: 'delete', label: t('reportStudio.delete'), icon: Trash2, danger: true, separated: true, onSelect: () => {
-                            if (window.confirm(t('reportStudio.confirmDelete', { name: r.name })))
-                              del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => { if (opened?.id === r.id) setOpened(null); } });
-                          } },
-                        ]} />
-                      </li>
-                    );
-                  })}
-                </ul>
-                {canExport && (
-                  <label className="mt-3 flex items-start gap-2 border-t border-line pt-3 text-xs text-ink-muted">
-                    <input type="checkbox" className="mt-0.5" checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} />{t('reportStudio.exportWithCodes')}</label>
-                )}
-                </>
-              )}
-              {exportError !== null && <p className="mt-2 text-sm text-danger">{errorMessage(exportError)}</p>}
-              {del.isError && <p className="mt-2 text-sm text-danger">{errorMessage(del.error)}</p>}
             </Card>
           </div>
 

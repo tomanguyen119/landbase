@@ -46,7 +46,9 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
   const fitsOne = !horizontal && Math.max(0, ...labels.map(textW)) + 4 <= colBand;
   const twoLines = !horizontal && !fitsOne && Math.max(0, ...wrapped.map(([a, b]) => Math.max(a.length, b.length) * 5.2)) + 3 <= colBand;   // two lines at 10px
   const m = horizontal
-    ? { l: Math.min(200, Math.round(size.width * 0.34)), r: single ? 60 : 12, t: 4, b: 22 }
+    // bar charts give the category axis what its longest label needs, up to 260px or 40 % of the width – names like "SRR – Saigon Riverside
+    // Residences" read whole instead of being cut at a fixed 200px
+    ? { l: Math.round(Math.max(64, Math.min(260, size.width * 0.4, Math.max(0, ...labels.map((l) => l.length)) * 6.4 + 14))), r: single ? 60 : 12, t: 4, b: 22 }
     : { l: 52, r: 8, t: single ? 18 : 8, b: twoLines ? 36 : 24 };
   const pw = Math.max(10, size.width - m.l - m.r), ph = Math.max(10, size.height - m.t - m.b);
   const band = (horizontal ? ph : pw) / Math.max(1, n);
@@ -117,7 +119,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
             <text key={`l${b.key}`} x={b.label.x} y={b.label.y} textAnchor={b.label.anchor} className="fill-ink-muted text-[11px] font-medium tabular-nums">{b.label.text}</text>
           ))}
           {labels.map((l, i) => i % labelEvery === 0 && (horizontal
-            ? <text key={i} x={m.l - 6} y={m.t + band * i + band / 2 + 4} textAnchor="end" className="fill-ink-muted text-xs">{fitLabel(l, (m.l - 10) * 0.9)}</text>
+            ? <text key={i} x={m.l - 6} y={m.t + band * i + band / 2 + 4} textAnchor="end" className="fill-ink-muted text-xs"><title>{l}</title>{fitLabel(l, m.l - 10)}</text>
             : twoLines
               ? <text key={i} x={m.l + band * i + band / 2} y={size.height - 18} textAnchor="middle" className="fill-ink-subtle text-[10px] tabular-nums">
                   <tspan x={m.l + band * i + band / 2}>{wrapped[i]![0]}</tspan><tspan x={m.l + band * i + band / 2} dy={12}>{wrapped[i]![1]}</tspan></text>

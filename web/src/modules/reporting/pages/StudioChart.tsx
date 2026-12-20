@@ -1,4 +1,4 @@
-import { BarChart3, ChartLine, ChartPie, Gauge, Table2 } from 'lucide-react';
+import { BarChart3, ChartLine, ChartPie, Gauge, Info, Table2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartFrame } from '../../../design-system/charts';
@@ -16,6 +16,7 @@ const ICONS: Record<StudioChartType, typeof Table2> = { TABLE: Table2, BAR: BarC
 export function StudioChart({ result, label, title, table }: { result: StudioResult; label: LabelFn; title: string; table: ReactNode }) {
   const { t } = useTranslation();
   const choices = useMemo(() => chartChoices(result), [result]);
+  const unfit = STUDIO_CHART_TYPES.filter((ct) => !choices.includes(ct));
   const [type, setType] = useState<StudioChartType>(() => keepChart(null, result));
   const [showTable, setShowTable] = useState(true);
   useEffect(() => setType((cur) => keepChart(cur, result)), [result]);
@@ -25,18 +26,22 @@ export function StudioChart({ result, label, title, table }: { result: StudioRes
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
       <div role="radiogroup" aria-label={t('reportStudio.chartType')} className="inline-flex flex-wrap gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
-        {STUDIO_CHART_TYPES.map((ct) => {
+        {/* only the types that fit the result are offered; the others are named in the hint beside the group, not shown as dead buttons */}
+        {STUDIO_CHART_TYPES.filter((ct) => choices.includes(ct)).map((ct) => {
           const Icon = ICONS[ct];
-          const ok = choices.includes(ct);
           return (
-            <button key={ct} type="button" role="radio" aria-checked={type === ct} disabled={!ok} title={ok ? undefined : t('reportStudio.chartUnfit')}
-              onClick={() => setType(ct)}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal ${type === ct ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink'} disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:text-ink-muted`}>
+            <button key={ct} type="button" role="radio" aria-checked={type === ct} onClick={() => setType(ct)}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal ${type === ct ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink'}`}>
               <Icon className="h-3.5 w-3.5" aria-hidden />{t(`reportStudio.chartTypes.${ct}`)}
             </button>
           );
         })}
       </div>
+        {unfit.length > 0 && (
+          <span className="inline-flex items-center gap-1 text-xs text-ink-subtle" title={t('reportStudio.chartUnfit')} data-testid="chart-unfit">
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />{t('reportStudio.chartUnavailable', { list: unfit.map((ct) => t(`reportStudio.chartTypes.${ct}`)).join(', ') })}
+          </span>
+        )}
         {type !== 'TABLE' && (
           <button type="button" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}
             className="ml-auto rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink">

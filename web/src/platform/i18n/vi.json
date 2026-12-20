@@ -3646,6 +3646,7 @@
     },
     "chartType": "Kiểu biểu đồ",
     "chartUnfit": "Kiểu biểu đồ này không hợp với kết quả hiện tại (số chiều / chỉ số)",
+    "chartUnavailable": "Không hợp với kết quả này: {{list}}",
     "chartTypes": {
       "TABLE": "Bảng",
       "BAR": "Cột",
