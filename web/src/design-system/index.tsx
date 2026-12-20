@@ -230,9 +230,9 @@ export function KeyFigures({ items, className }: { items: { label: ReactNode; va
     <dl className={cx('lb-card mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]', className)}
       style={{ '--n': items.length } as CSSProperties}>
       {items.map((it, i) => (
-        <div key={i} className={cx('min-w-0 bg-surface px-5 py-3.5', items.length % 2 === 1 && i === items.length - 1 && 'col-span-2 sm:col-span-1')}>
+        <div key={i} className={cx('min-w-0 bg-surface px-4 py-3.5 sm:px-5', items.length % 2 === 1 && i === items.length - 1 && 'col-span-2 sm:col-span-1')}>
           <dt className="truncate text-xs font-medium !text-ink-subtle">{it.label}</dt>
-          <dd className={cx('mt-1 truncate font-display font-semibold tabular-nums tracking-tight', it.emphasis ? 'text-xl' : 'text-lg')}>{it.value}</dd>
+          <dd className={cx('mt-1 break-words font-display font-semibold tabular-nums tracking-tight sm:truncate', it.emphasis ? 'text-lg sm:text-xl' : 'text-base sm:text-lg')}>{it.value}</dd>
           {it.hint && <div className="mt-0.5 truncate text-xs text-ink-subtle">{it.hint}</div>}
         </div>
       ))}
@@ -258,6 +258,45 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+export type MobileCard = { key: string | number; title: ReactNode; subtitle?: ReactNode; trailing?: ReactNode; leading?: ReactNode;
+  detail?: ReactNode; to?: string; onClick?: () => void; selected?: boolean };
+/**
+ * Phone layout for a list table: below md the table is hidden (`hidden md:table`) and each row becomes a card —
+ * title + one secondary line on the left, the status pill (or amount) on the right, an optional detail line below.
+ */
+export function MobileCardList({ items, className }: { items: MobileCard[]; className?: string }) {
+  return (
+    <ul className={cx('divide-y divide-line md:hidden', className)}>
+      {items.map((it) => {
+        const body = (
+          <>
+            {it.leading}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-ink">{it.title}</span>
+                  {it.subtitle && <span className="mt-0.5 block truncate text-xs text-ink-muted tabular-nums">{it.subtitle}</span>}
+                </span>
+                {it.trailing && <span className="shrink-0 text-right">{it.trailing}</span>}
+              </span>
+              {it.detail && <span className="mt-1.5 block text-xs text-ink-muted tabular-nums">{it.detail}</span>}
+            </span>
+          </>
+        );
+        const cls = cx('flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors active:bg-surface-2',
+          it.selected && 'bg-primary-soft');
+        return (
+          <li key={it.key}>
+            {it.to ? <Link to={it.to} className={cls}>{body}</Link>
+              : it.onClick ? <button type="button" onClick={it.onClick} aria-pressed={it.selected} className={cls}>{body}</button>
+              : <div className={cls}>{body}</div>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

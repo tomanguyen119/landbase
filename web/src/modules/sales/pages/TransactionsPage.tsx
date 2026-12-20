@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, EmptyState, ErrorState, Loading, PageHeader, MobileCardList } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useTransactions } from '../api';
 import { SalStatus, inputCls } from './shared';
@@ -19,7 +19,7 @@ export function TransactionsPage() {
     <>
       <PageHeader title={t('sal.transaction.list')} />
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-        <input type="search" aria-label={t('sal.transaction.search')} placeholder={t('sal.transaction.search')} className={`${inputCls} w-64`} value={search}
+        <input type="search" aria-label={t('sal.transaction.search')} placeholder={t('sal.transaction.search')} className={`${inputCls} w-full sm:w-64`} value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         <select aria-label={t('sal.statusLabel')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="">{t('sal.all')}</option>
@@ -31,7 +31,14 @@ export function TransactionsPage() {
         <EmptyState>{t('sal.transaction.empty')}</EmptyState>
       ) : (
         <div className="lb-table-wrap">
-          <table className="w-full text-sm">
+          <MobileCardList items={q.data.items.map((x) => ({
+            key: x.id, to: `/app/transactions/${x.id}`,
+            title: x.customerName ?? `#${x.primaryCustomerId}`,
+            subtitle: `${x.transactionNo} · ${x.propertyCode ?? `#${x.propertyId}`}`,
+            trailing: <SalStatus status={x.status} t={t} />,
+            detail: formatDateTime(x.statusChangedAt),
+          }))} />
+          <table className="hidden w-full text-sm md:table">
             <thead className="bg-surface-2 text-left text-ink-muted">
               <tr>
                 {['transaction.no', 'property', 'customer', 'statusLabel', 'transaction.changedAt'].map((h) => <th key={h} className="px-3 py-2 font-medium">{t(`sal.${h}`)}</th>)}

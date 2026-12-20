@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { formatArea, formatNumber } from '../../../platform/format';
@@ -76,7 +76,13 @@ export function PropertyListPage() {
         <EmptyState>{t('property.emptyList')}</EmptyState>
       ) : (
         <div className="lb-table-wrap">
-          <table className="w-full text-sm">
+          <MobileCardList items={q.data.items.map((p) => ({
+            key: p.id, to: `/app/properties/${p.id}`,
+            title: p.propertyCode,
+            subtitle: [p.propertyTypeCode, p.floorNo && p.floorNo !== '-' ? `${t('property.floor')} ${p.floorNo}` : null, p.netAreaM2 ? formatArea(p.netAreaM2) : null].filter(Boolean).join(' · '),
+            trailing: <StatusBadge dimension="SALES" code={p.statuses.sales} />,
+          }))} />
+          <table className="hidden w-full text-sm md:table">
             <thead className="bg-surface-2 text-left text-ink-muted">
               <tr>
                 <th className="px-3 py-2 font-medium">{t('property.code')}</th>

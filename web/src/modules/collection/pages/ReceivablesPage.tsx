@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import { Button, Dialog, EmptyState, ErrorState, Loading, MobileCardList, PageHeader, cx } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
@@ -51,7 +51,19 @@ export function ReceivablesPage() {
           </div>
           {q.data.items.length === 0 ? <EmptyState>{t('col.receivable.empty')}</EmptyState> : (
             <div className="lb-table-wrap">
-              <table className="w-full text-sm">
+              <MobileCardList items={q.data.items.map((i) => ({
+                key: i.id,
+                title: <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.seqNo}. {i.installmentName}</Link>,
+                subtitle: `${i.transactionNo ?? i.transactionId} · ${i.dueDate ? formatDate(i.dueDate) : '—'}`,
+                trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span><ColStatus status={i.status} t={t} /></span>,
+                detail: (i.daysPastDue > 0 || (canDraft && i.dueDate)) ? (
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-danger">{i.daysPastDue > 0 ? t('col.receivable.daysPastDue', { days: i.daysPastDue }) : ''}</span>
+                    {canDraft && i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}
+                  </span>
+                ) : undefined,
+              }))} />
+              <table className="hidden w-full text-sm md:table">
                 <thead className="bg-surface-2 text-left text-ink-muted">
                   <tr>
                     <th className="px-3 py-2 font-medium">{t('col.receipt.transaction')}</th>

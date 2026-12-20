@@ -3,7 +3,7 @@ import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, EmptyState, ErrorState, Loading, PageHeader, MobileCardList } from '../../../design-system';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { CONTRACT_STATUSES, useContracts } from '../api';
 import { CtrStatus, inputCls } from './shared';
@@ -31,7 +31,13 @@ export function ContractsPage() {
       ) : (
         <>
           <div className="lb-table-wrap">
-            <table className="w-full text-sm">
+            <MobileCardList items={q.data.items.map((c) => ({
+              key: c.id, to: `/app/contracts/${c.id}`,
+              title: c.contractNo,
+              subtitle: `${c.transactionNo} · ${formatDate(c.signedDate ?? c.expectedSignDate)}`,
+              trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(c.contractValueIncVat)}</span><CtrStatus status={c.status} t={t} /></span>,
+            }))} />
+            <table className="hidden w-full text-sm md:table">
               <thead className="bg-surface-2 text-left text-ink-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">{t('ctr.contract.no')}</th>
