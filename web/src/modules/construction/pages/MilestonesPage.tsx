@@ -7,8 +7,8 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { milestoneActions, useCreateMilestone, useMilestoneAction, useMilestones, useProjectOptions, type Milestone } from '../api';
 
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
-const tone: Record<string, string> = { PLANNED: 'bg-surface-2 text-ink-muted', REPORTED: 'bg-warning-soft text-warning', CONFIRMED: 'bg-success-soft text-success',
+const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
+const tone: Record<string, string> = { PLANNED: 'bg-surface-2 text-ink-muted', REPORTED: 'bg-warning-soft text-warning-fg', CONFIRMED: 'bg-success-soft text-success-fg',
   CANCELLED: 'bg-surface-2 text-ink-muted' };
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
@@ -60,7 +60,7 @@ export function MilestonesPage() {
                       <td>{m.plannedDate ? formatDate(m.plannedDate) : '–'}</td>
                       <td>{m.reachedDate ? formatDate(m.reachedDate) : '–'}{m.evidenceDocumentId && <div className="text-xs text-ink-muted">{t('ops.evidence')} #{m.evidenceDocumentId}</div>}</td>
                       <td>{m.status === 'CONFIRMED' ? m.installmentsDated : ''}</td>
-                      <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[m.status])}>{t(`ops.status.${m.status}`)}</span></td>
+                      <td><span className={cx('lb-pill', tone[m.status])}>{t(`ops.status.${m.status}`)}</span></td>
                       <td className="flex flex-wrap gap-1">
                         {milestoneActions(m, me, can).map((a) => (
                           <Button key={a} variant={a === 'confirm' ? 'primary' : undefined} loading={act.isPending} onClick={() => run(m, a)}>{t(`ops.act.${a}`)}</Button>

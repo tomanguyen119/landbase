@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { cumulativeNet, useCashFlow, useProjectOptions } from '../api';
 
-const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const money = (v: number | null) => (v === null ? '—' : new Intl.NumberFormat('vi-VN').format(v));
 
 /** Expected cash flow (ADR-052): outstanding installments in, open purchase orders out; each side only with its permission. */

@@ -5,7 +5,7 @@ import { UserPicker } from '../../../domain-ui/UserPicker';
 import { useAssignLead, type Lead } from '../api';
 import { reassignTarget } from '../reassign';
 
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /**
  * ADR-104: hand a lead to another salesperson (crm.lead.assign). The picker lists only active internal users of the tenant – the same rule the

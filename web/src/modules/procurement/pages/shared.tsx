@@ -3,17 +3,17 @@ import { cx } from '../../../design-system';
 import { CostCodePicker } from '../../../platform/pickers';
 import type { ItemInput } from '../api';
 
-export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+export const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 export const businessToday = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 export const emptyItem = (): ItemInput => ({ description: '', unit: '', quantity: '', unitPrice: '' });
 
 const tone: Record<string, string> = {
-  DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success', CLOSED: 'bg-surface-2 text-ink-muted',
-  CANCELLED: 'bg-surface-2 text-ink-muted', ISSUED: 'bg-primary-soft text-primary-dark', PARTIALLY_RECEIVED: 'bg-warning-soft text-warning',
-  RECEIVED: 'bg-success-soft text-success', ACTIVE: 'bg-success-soft text-success', BLOCKED: 'bg-danger-soft text-danger',
+  DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning-fg', APPROVED: 'bg-success-soft text-success-fg', CLOSED: 'bg-surface-2 text-ink-muted',
+  CANCELLED: 'bg-surface-2 text-ink-muted', ISSUED: 'bg-primary-soft text-primary-dark', PARTIALLY_RECEIVED: 'bg-warning-soft text-warning-fg',
+  RECEIVED: 'bg-success-soft text-success-fg', ACTIVE: 'bg-success-soft text-success-fg', BLOCKED: 'bg-danger-soft text-danger-fg',
 };
 export function PurStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`pur.status.${status}`, { defaultValue: status })}</span>;
+  return <span className={cx('lb-pill', tone[status] ?? 'bg-surface-2')}>{t(`pur.status.${status}`, { defaultValue: status })}</span>;
 }
 
 /** Editable item rows (description, unit, quantity, unit price, cost code – searched in the budgets of the project, free text allowed; ADR-105). */

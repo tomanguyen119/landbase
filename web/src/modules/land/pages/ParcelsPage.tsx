@@ -9,7 +9,7 @@ import { parcelActions, useParcelAction, useParcels, type Parcel } from '../api'
 import { EditParcelDialog, NewParcelForm, inputCls } from './ParcelEditor';
 
 export { inputCls };
-const tone: Record<string, string> = { UNVERIFIED: 'bg-warning-soft text-warning', VERIFIED: 'bg-success-soft text-success', DISPUTED: 'bg-danger-soft text-danger' };
+const tone: Record<string, string> = { UNVERIFIED: 'bg-warning-soft text-warning-fg', VERIFIED: 'bg-success-soft text-success-fg', DISPUTED: 'bg-danger-soft text-danger-fg' };
 
 /** Land parcels; legal data verified by a second person against the original certificate. */
 export function ParcelsPage() {
@@ -47,7 +47,7 @@ export function ParcelsPage() {
                   <td>{[p.mapSheetNo && `${t('land.sheet')} ${p.mapSheetNo}`, p.parcelNo && `${t('land.parcel')} ${p.parcelNo}`, p.ward, p.district && t('bizGaps.parcel.oldDistrict', { district: p.district }), p.province].filter(Boolean).join(', ')}
                     {p.addressCodeStatus === 'INVALID' && <div className="text-xs text-danger">{t(`adminUnit.problems.${p.addressCodeProblem ?? 'PROVINCE_UNKNOWN'}`)}</div>}</td>
                   <td className="text-right tabular-nums">{p.areaM2.toLocaleString('vi-VN')}</td><td className="font-mono">{p.landUsePurpose}</td><td>{p.certificateNo ?? '–'}</td>
-                  <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[p.legalStatus])}>{t(`land.status.${p.legalStatus}`)}</span>
+                  <td><span className={cx('lb-pill', tone[p.legalStatus])}>{t(`land.status.${p.legalStatus}`)}</span>
                     {p.statusReason && <div className="text-xs text-ink-muted">{p.statusReason}</div>}</td>
                   <td className="flex gap-1">
                     {canManage && <Button onClick={() => setEditing(p)}>{t('bizGaps.edit')}</Button>}

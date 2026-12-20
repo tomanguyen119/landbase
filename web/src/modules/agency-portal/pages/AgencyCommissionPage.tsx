@@ -58,7 +58,7 @@ function MyStatement({ id, onClose }: { id: number; onClose: () => void }) {
           {q.data.status === 'SUBMITTED' && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex flex-1 flex-col gap-1 text-sm"><span>{t('commission.portal.note')}</span>
-                <input className="rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm" value={note} maxLength={1000}
+                <input className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm" value={note} maxLength={1000}
                   onChange={(e) => setNote(e.target.value)} />
               </label>
               <Button variant="primary" loading={respond.isPending} onClick={() => respond.mutate({ id, action: 'confirm', note: note || undefined })}>

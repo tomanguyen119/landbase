@@ -72,7 +72,7 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
           <tbody>{detail.versions.map((v) => (
             <tr key={v.id} className="border-t border-line align-top">
               <td className="whitespace-nowrap">v{v.versionNo}{v.sourceVersionId !== null && <span className="block text-xs text-ink-muted">{t('formula.rolledBackFrom', { id: v.sourceVersionId })}</span>}</td>
-              <td><span className={cx('rounded px-1.5 py-0.5 text-xs', statusCls[v.status])}>{t(`formula.status${v.status}`)}</span>
+              <td><span className={cx('lb-pill', statusCls[v.status])}>{t(`formula.status${v.status}`)}</span>
                 {v.approvedAt && <span className="mt-1 block text-xs text-ink-muted">{t('formula.confirmedAt', { at: v.approvedAt.slice(0, 16).replace('T', ' '), by: v.approvedBy ?? '' })}</span>}
                 {v.returnNote && <span className="mt-1 block text-xs text-danger-fg">{v.returnNote}</span>}
                 {v.expireReason && <span className="mt-1 block text-xs text-ink-muted">{t('formula.expireReasonShown', { reason: v.expireReason })}</span>}</td>

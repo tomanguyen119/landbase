@@ -12,7 +12,7 @@ import { CaseComparisonCard } from './CaseComparisonCard';
 import { inputCls } from './ParcelsPage';
 import { DocumentPicker } from '../../../platform/pickers';
 
-const tone: Record<string, string> = { DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success',
+const tone: Record<string, string> = { DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning-fg', APPROVED: 'bg-success-soft text-success-fg',
   CANCELLED: 'bg-surface-2 text-ink-muted' };
 
 /** Investment cases: figures typed from the feasibility study, approved through workflow INVESTMENT_CASE (never by the author). */
@@ -48,7 +48,7 @@ export function CasesPage() {
                   <td className="font-mono"><Link className="text-primary underline" to={`/app/ivm/cases/${c.id}/analytics`}>{c.caseNo}</Link></td><td>{c.title}{c.statusReason && <div className="text-xs text-ink-muted">{c.statusReason}</div>}</td>
                   <td className="text-right tabular-nums">{formatVnd(c.totalInvestment)}</td><td className="text-right tabular-nums">{formatVnd(c.expectedProfit)}</td>
                   <td className="text-right">{c.irrPct != null ? `${c.irrPct}%` : '–'}</td>
-                  <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[c.status])}>{t(`ivm.status.${c.status}`)}</span></td>
+                  <td><span className={cx('lb-pill', tone[c.status])}>{t(`ivm.status.${c.status}`)}</span></td>
                   <td className="flex gap-1">
                     {caseEditable(c.status, canManage) && <Button onClick={() => setEditing(c)}>{t('bizGaps.edit')}</Button>}
                     {caseActions(c.status, canManage).map((a) => (

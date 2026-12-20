@@ -5,7 +5,7 @@ import type { DashFilter } from './api';
 import { DATE_PRESETS, presetRange, type DatePreset } from './transform';
 import { useMyLegalEntities } from './widgets';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 export type FilterState = { preset: DatePreset; from: string; to: string; projectId: string; legalEntityId: string; refreshMin: number };
 export const initialFilter: FilterState = { preset: 'ALL', from: '', to: '', projectId: '', legalEntityId: '', refreshMin: 0 };
 export const REFRESH_OPTIONS = [0, 1, 5, 15];

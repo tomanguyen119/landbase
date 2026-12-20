@@ -3,15 +3,15 @@ import { cx } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import type { VendorInvoice } from '../api';
 
-export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+export const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 export const businessToday = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 
 const tone: Record<string, string> = {
-  SUBMITTED: 'bg-warning-soft text-warning', ACCEPTED: 'bg-success-soft text-success', REJECTED: 'bg-danger-soft text-danger',
-  CONFIRMED: 'bg-success-soft text-success', DECLINED: 'bg-danger-soft text-danger',
+  SUBMITTED: 'bg-warning-soft text-warning-fg', ACCEPTED: 'bg-success-soft text-success-fg', REJECTED: 'bg-danger-soft text-danger-fg',
+  CONFIRMED: 'bg-success-soft text-success-fg', DECLINED: 'bg-danger-soft text-danger-fg',
 };
 export function Badge({ code, label }: { code: string; label: string }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[code] ?? 'bg-surface-2')}>{label}</span>;
+  return <span className={cx('lb-pill', tone[code] ?? 'bg-surface-2')}>{label}</span>;
 }
 
 /** Invoices as the supplier sees them: declared amounts, review status and the reason of a rejection. */

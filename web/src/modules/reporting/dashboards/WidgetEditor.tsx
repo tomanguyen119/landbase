@@ -9,7 +9,7 @@ import type { LabelFn } from './transform';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useTargetMetrics } from '../targets/api';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
 export const DEFAULT_SIZE: Record<WidgetType, { w: number; h: number }> = { KPI: { w: 3, h: 2 }, BAR: { w: 6, h: 4 }, LINE: { w: 6, h: 4 },
   PIE: { w: 4, h: 4 }, TABLE: { w: 6, h: 4 } };

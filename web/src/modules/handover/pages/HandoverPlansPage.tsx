@@ -31,7 +31,7 @@ export function HandoverPlansPage() {
         <EmptyState>{t('hdo.plan.empty')}</EmptyState>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <div className="lb-table-wrap">
             <table className="w-full text-sm">
               <thead className="bg-surface-2 text-left text-ink-muted">
                 <tr>

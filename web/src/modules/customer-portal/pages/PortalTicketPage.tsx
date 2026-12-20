@@ -41,7 +41,7 @@ export function PortalTicketPage() {
               e.preventDefault();
               reply.mutate({ id: x.id, content: text }, { onSuccess: () => setText('') });
             }}>
-              <textarea className="rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm" rows={3} maxLength={4000} required value={text}
+              <textarea className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm" rows={3} maxLength={4000} required value={text}
                 onChange={(e) => setText(e.target.value)} aria-label={t('portal.reply')} />
               {reply.isError && <ErrorState error={reply.error} />}
               <Button type="submit" loading={reply.isPending}>{t('portal.reply')}</Button>

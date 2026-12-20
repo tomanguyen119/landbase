@@ -7,7 +7,7 @@ import { useLegalEntityStore } from '../../../platform/legal-entity/legalEntityS
 import type { ContractCheck } from '../api';
 import { checkSummary } from '../logic';
 
-export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+export const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** Today in the business time zone (UTC+7), for defaults only. */
 export const businessToday = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -21,14 +21,14 @@ export function useWorkingLegalEntity(): number | null {
 }
 
 const tone: Record<string, string> = {
-  DRAFT: 'bg-surface-2 text-ink-muted', LEGAL_REVIEW: 'bg-info-soft text-info', PENDING_APPROVAL: 'bg-warning-soft text-warning',
-  APPROVED: 'bg-info-soft text-info', SIGNED: 'bg-success-soft text-success', CANCELLED: 'bg-surface-2 text-ink-muted', REJECTED: 'bg-danger-soft text-danger',
-  RETIRED: 'bg-surface-2 text-ink-muted', ACTIVE: 'bg-success-soft text-success', REVOKED: 'bg-surface-2 text-ink-muted',
-  PASS: 'bg-success-soft text-success', WARN: 'bg-warning-soft text-warning', FAIL: 'bg-danger-soft text-danger',
+  DRAFT: 'bg-surface-2 text-ink-muted', LEGAL_REVIEW: 'bg-info-soft text-info-fg', PENDING_APPROVAL: 'bg-warning-soft text-warning-fg',
+  APPROVED: 'bg-info-soft text-info-fg', SIGNED: 'bg-success-soft text-success-fg', CANCELLED: 'bg-surface-2 text-ink-muted', REJECTED: 'bg-danger-soft text-danger-fg',
+  RETIRED: 'bg-surface-2 text-ink-muted', ACTIVE: 'bg-success-soft text-success-fg', REVOKED: 'bg-surface-2 text-ink-muted',
+  PASS: 'bg-success-soft text-success-fg', WARN: 'bg-warning-soft text-warning-fg', FAIL: 'bg-danger-soft text-danger-fg',
 };
 
 export function CtrStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`ctr.status.${status}`, { defaultValue: status })}</span>;
+  return <span className={cx('lb-pill', tone[status] ?? 'bg-surface-2')}>{t(`ctr.status.${status}`, { defaultValue: status })}</span>;
 }
 
 /** The latest run of the ten checks (03 §2.5 #3): FAIL blocks review, approval and signing; WARN needs a legal note. */

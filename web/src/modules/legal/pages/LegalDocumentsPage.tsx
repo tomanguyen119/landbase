@@ -15,7 +15,7 @@ import {
   type LegalDocument,
 } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const STATUSES = ['DRAFT', 'VERIFIED', 'EXPIRED', 'SUPERSEDED', 'REVOKED'] as const;
 
 function DocumentForm({ doc, projectId, onClose }: { doc: LegalDocument | null; projectId: number; onClose: () => void }) {
@@ -251,7 +251,7 @@ export function LegalDocumentsPage() {
         <EmptyState>{t('legal.noDocuments')}</EmptyState>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <div className="lb-table-wrap">
             <table className="w-full text-sm">
               <thead className="bg-surface-2 text-left text-ink-muted">
                 <tr>

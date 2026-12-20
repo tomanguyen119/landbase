@@ -214,6 +214,7 @@
   "property": {
     "inventory": "Bảng hàng",
     "chooseProject": "Chọn dự án",
+    "chooseProjectHint": "Chọn một dự án ở ô phía trên để xem sơ đồ căn theo tầng, tô màu theo trạng thái kinh doanh, thanh toán, pháp lý…",
     "allSubdivisions": "Tất cả phân khu",
     "colorBy": "Tô màu theo",
     "floor": "Tầng",

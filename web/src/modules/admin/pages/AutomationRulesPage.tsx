@@ -21,7 +21,7 @@ const statusCls: Record<string, string> = {
 };
 function Badge({ code }: { code: string }) {
   const { t } = useTranslation();
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', statusCls[code] ?? 'bg-surface-2 text-ink-muted')}>{t(`automations.status.${code}`, code)}</span>;
+  return <span className={cx('lb-pill', statusCls[code] ?? 'bg-surface-2 text-ink-muted')}>{t(`automations.status.${code}`, code)}</span>;
 }
 
 /** ADR-081: list of automation rules, the visual builder (event → conditions → actions), dry-run and the execution log. */

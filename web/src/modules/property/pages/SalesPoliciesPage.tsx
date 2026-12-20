@@ -10,7 +10,7 @@ import {
   useValidatePolicy, type SalesPolicy,
 } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const area = 'min-h-32 rounded-md border border-line-strong bg-surface px-2 py-1.5 font-mono text-xs';
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -30,7 +30,7 @@ const statusTone: Record<string, string> = {
 };
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation();
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs', statusTone[status])}>{t(`policy.statuses.${status}`, { defaultValue: status })}</span>;
+  return <span className={cx('lb-pill', statusTone[status])}>{t(`policy.statuses.${status}`, { defaultValue: status })}</span>;
 }
 
 function PolicyForm({ projectId, policy, onClose }: { projectId: number; policy: SalesPolicy | null; onClose: () => void }) {

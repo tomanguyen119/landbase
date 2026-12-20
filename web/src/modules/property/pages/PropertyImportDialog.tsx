@@ -4,7 +4,7 @@ import { Button, Dialog, ErrorState } from '../../../design-system';
 import { useProjectOptions } from '../api';
 import { canCommit, downloadImportTemplate, usePropertyImport } from '../importApi';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** ADR-103: "Nhập sản phẩm từ tệp" – check the file (nothing stored), then create every row at once. */
 export function PropertyImportDialog({ defaultProjectId, onClose }: { defaultProjectId: number | null; onClose: () => void }) {

@@ -10,9 +10,9 @@ import {
   type ImportResult, type PeriodType, type TargetLine, type TargetPlan,
 } from './api';
 
-const tone: Record<string, string> = { DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success',
+const tone: Record<string, string> = { DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning-fg', APPROVED: 'bg-success-soft text-success-fg',
   SUPERSEDED: 'bg-surface-2 text-ink-subtle', CANCELLED: 'bg-surface-2 text-ink-muted' };
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const placeholder: Record<PeriodType, string> = { MONTH: '2027-01', QUARTER: '2027-Q1', YEAR: '2027' };
 
 /** Plans / targets (ADR-102): versioned, imported from Excel, approved through workflow TARGET_PLAN; only approved targets feed "vs target". */
@@ -38,7 +38,7 @@ export function TargetsPage() {
                   <td className="font-mono"><button className="text-primary underline" onClick={() => { setOpenId(p.id); setCreating(false); }}>{p.planCode}</button></td>
                   <td>v{p.versionNo}</td><td>{p.title}{p.statusReason && <div className="text-xs text-ink-muted">{p.statusReason}</div>}</td>
                   <td>{t(`targets.period.${p.periodType}`)}</td><td className="text-right tabular-nums">{p.lineCount}</td>
-                  <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[p.status])}>{t(`targets.planStatus.${p.status}`)}</span></td>
+                  <td><span className={cx('lb-pill', tone[p.status])}>{t(`targets.planStatus.${p.status}`)}</span></td>
                   <td className="flex gap-1">
                     {planActions(p.status, canManage).map((a) => (
                       <Button key={a} variant={a === 'submit' ? 'primary' : undefined} loading={act.isPending} onClick={() => {

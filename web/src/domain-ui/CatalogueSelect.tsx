@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { activeItems, useCatalogue } from '../platform/catalogue/catalogue';
 
-const selectCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const selectCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /**
  * Dropdown fed by a tenant catalogue (ADR-082). Shows active items; the current value stays selectable even when it has since been deactivated,

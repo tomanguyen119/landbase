@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { filterUnits, useCommunes, useProvinces, type AdminUnit } from '../platform/admin-units/adminUnits';
 
-const selectCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const selectCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 export type AdminUnitValue = { provinceCode: string; communeCode: string; province?: AdminUnit; commune?: AdminUnit };
 

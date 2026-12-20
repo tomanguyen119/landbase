@@ -27,12 +27,12 @@ export type Statement = {
 };
 
 const tone: Record<string, string> = {
-  DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', ACTIVE: 'bg-success-soft text-success', RETIRED: 'bg-surface-2 text-ink-muted',
-  PENDING: 'bg-surface-2 text-ink-muted', EARNED: 'bg-success-soft text-success', IN_STATEMENT: 'bg-warning-soft text-warning', PAID: 'bg-success-soft text-success',
-  REVERSED: 'bg-danger-soft text-danger', SUBMITTED: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success', CANCELLED: 'bg-surface-2 text-ink-muted',
+  DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning-fg', ACTIVE: 'bg-success-soft text-success-fg', RETIRED: 'bg-surface-2 text-ink-muted',
+  PENDING: 'bg-surface-2 text-ink-muted', EARNED: 'bg-success-soft text-success-fg', IN_STATEMENT: 'bg-warning-soft text-warning-fg', PAID: 'bg-success-soft text-success-fg',
+  REVERSED: 'bg-danger-soft text-danger-fg', SUBMITTED: 'bg-warning-soft text-warning-fg', APPROVED: 'bg-success-soft text-success-fg', CANCELLED: 'bg-surface-2 text-ink-muted',
 };
 export function CmStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`commission.status.${status}`, { defaultValue: status })}</span>;
+  return <span className={cx('lb-pill', tone[status] ?? 'bg-surface-2')}>{t(`commission.status.${status}`, { defaultValue: status })}</span>;
 }
 
 

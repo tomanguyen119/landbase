@@ -5,7 +5,7 @@ import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from
 import { formatDateTime } from '../../../platform/format';
 import { PORTAL_CATEGORIES, useMyTickets, useOpenTicket } from '../api';
 
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** My requests (ADR-043): list and a form to open one. Staff triage, answer and close it; the customer confirms the closing with them. */
 export function PortalTicketsPage() {

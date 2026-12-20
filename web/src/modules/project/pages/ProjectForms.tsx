@@ -5,7 +5,7 @@ import { Button, Dialog, ErrorState, Field } from '../../../design-system';
 import { AdminUnitPicker } from '../../../domain-ui/AdminUnitPicker';
 import { PROJECT_TYPES, SUBDIVISION_TYPES, useSaveProject, useSaveSubdivision, type Phase, type Project, type Subdivision } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v));
 const opt = (s: string) => s.trim() || null;

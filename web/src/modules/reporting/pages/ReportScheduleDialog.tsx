@@ -6,7 +6,7 @@ import {
   useColleagues, useDeleteSchedule, useReportSchedule, useRunSchedule, useSaveSchedule, type ExportFormat, type Frequency, type SavedReport,
 } from '../studio';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const dateTime = (iso: string | null) => (iso ? new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—');
 
 /**

@@ -29,7 +29,7 @@ export function AchievementCard() {
   const [to, setTo] = useState('');
   const [projectId, setProjectId] = useState<number | undefined>();
   const q = useAchievement({ metric: metric || undefined, periodType, from: from || undefined, to: to || undefined, projectId });
-  const sel = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+  const sel = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
   const unit = q.data?.unit === 'VND' ? 'VND' : 'NUMBER';
   return (
     <Card title={t('targets.achievementTitle')}>

@@ -30,7 +30,7 @@ function ActDialog({ task, action, onClose }: { task: TaskItem; action: TaskActi
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t('approval.comment')}
           {needsComment && <span className="text-xs font-normal text-ink-muted">{t('approval.commentRequired')}</span>}
-          <textarea className="min-h-20 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm" maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
+          <textarea className="min-h-20 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm" maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
         </label>
         {action === 'APPROVE' && <p className="text-xs text-ink-muted">{t('approval.approveHint')}</p>}
         {m.isError && <ErrorState error={m.error} />}

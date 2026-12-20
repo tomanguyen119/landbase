@@ -9,20 +9,20 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { RECEIPT_CHANNELS, type Receipt, type ReceiptAllocation, useAllocate, useCreateReceipt, useReceiptAction, useReverseAllocation, useSchedules } from '../api';
 import { allocationError, canReverse, receiptActions, receiptInputError } from '../logic';
 
-export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+export const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** Today in the business time zone (UTC+7), for defaults only. */
 export const businessToday = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 
 const tone: Record<string, string> = {
-  PENDING_CONFIRMATION: 'bg-warning-soft text-warning', CONFIRMED: 'bg-success-soft text-success', CANCELLED: 'bg-surface-2 text-ink-muted',
-  ACTIVE: 'bg-info-soft text-info', CLOSED: 'bg-surface-2 text-ink-muted', SUPERSEDED: 'bg-surface-2 text-ink-muted',
-  NOT_DUE: 'bg-surface-2 text-ink-muted', DUE: 'bg-warning-soft text-warning', PARTIALLY_PAID: 'bg-info-soft text-info', PAID: 'bg-success-soft text-success',
-  OVERDUE: 'bg-danger-soft text-danger', WAIVED: 'bg-surface-2 text-ink-muted',
+  PENDING_CONFIRMATION: 'bg-warning-soft text-warning-fg', CONFIRMED: 'bg-success-soft text-success-fg', CANCELLED: 'bg-surface-2 text-ink-muted',
+  ACTIVE: 'bg-info-soft text-info-fg', CLOSED: 'bg-surface-2 text-ink-muted', SUPERSEDED: 'bg-surface-2 text-ink-muted',
+  NOT_DUE: 'bg-surface-2 text-ink-muted', DUE: 'bg-warning-soft text-warning-fg', PARTIALLY_PAID: 'bg-info-soft text-info-fg', PAID: 'bg-success-soft text-success-fg',
+  OVERDUE: 'bg-danger-soft text-danger-fg', WAIVED: 'bg-surface-2 text-ink-muted',
 };
 
 export function ColStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`col.status.${status}`, { defaultValue: status })}</span>;
+  return <span className={cx('lb-pill', tone[status] ?? 'bg-surface-2')}>{t(`col.status.${status}`, { defaultValue: status })}</span>;
 }
 
 /** Records money received (pending): a second person confirms it against the bank statement or the cash count. */

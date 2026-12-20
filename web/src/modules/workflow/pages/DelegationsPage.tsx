@@ -7,7 +7,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { delegationInForce, useCancelDelegation, useColleagues, useCreateDelegation, useDelegations, useWfDocumentTypes, type Colleague } from '../api';
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
-const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /**
  * Delegating my approvals while I am away (ADR-011): from the start date new approval tasks go to the colleague – only if they hold the

@@ -6,7 +6,7 @@ import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useDismissDuplicate, useDuplicates, useMarkLeadDuplicate, useMergeCustomers } from '../api';
 
-const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /**
  * Suspected duplicates (ADR-016): open both records, then either dismiss the pair or – for leads – mark the newer one as a duplicate of the

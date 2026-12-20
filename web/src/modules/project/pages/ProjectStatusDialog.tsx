@@ -4,7 +4,7 @@ import { Button, Dialog, ErrorState } from '../../../design-system';
 import { useChangeProjectStatus, type Project } from '../api';
 import { projectStatusTargets, statusReasonValid } from '../status';
 
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** ADR-104: change the status of a project with a written reason (the API requires it; the change is audited). */
 export function ProjectStatusDialog({ project, onClose }: { project: Project; onClose: () => void }) {

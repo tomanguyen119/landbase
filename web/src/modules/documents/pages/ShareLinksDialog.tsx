@@ -4,7 +4,7 @@ import { Button, Dialog, EmptyState, ErrorState, Field, Loading } from '../../..
 import { formatDateTime } from '../../../platform/format';
 import { absoluteShareUrl, type CreatedShareLink, type Doc, shareDurations, useCreateShareLink, useRevokeShareLink, useShareLinks } from '../api';
 
-const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** "Chia sẻ ra ngoài" (ADR-070): create a time-limited link to one version – shown once with a copy button – and manage existing links. */
 export function ShareLinksDialog({ doc, open, onClose }: { doc: Doc; open: boolean; onClose: () => void }) {

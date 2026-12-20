@@ -16,7 +16,7 @@ import { StudioChart } from './StudioChart';
 import { AgingSettingCard } from './AgingSettingCard';
 import { AchievementCard } from '../targets/AchievementCard';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
 const emptyQuery = (dataset: string): StudioQuery => ({ dataset, dimensions: [], measures: [], filters: [], sort: [], limit: 1000 });
 

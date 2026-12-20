@@ -24,13 +24,13 @@ export function RemindersPage() {
         <form className="grid max-w-xl gap-2" onSubmit={(e) => { e.preventDefault(); send.mutate(channel === 'SMS' ? { daysAhead: days, channel, smsText } : { daysAhead: days, channel, templateId }); }}>
           <Field label={t('remind.daysAhead')} type="number" min={0} max={60} value={days} onChange={(e) => setDays(Math.max(0, Math.min(60, Number(e.target.value) || 0)))} />
           <label className="text-sm">{t('remind.channel')}
-            <select className="mt-1 block w-full rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm" value={channel} onChange={(e) => setChannel(e.target.value as 'SMS' | 'ZALO')}>
+            <select className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm" value={channel} onChange={(e) => setChannel(e.target.value as 'SMS' | 'ZALO')}>
               <option value="SMS">SMS brandname</option><option value="ZALO">Zalo OA (ZNS)</option>
             </select>
           </label>
           {channel === 'SMS' ? (
             <label className="text-sm">{t('remind.smsText')}
-              <textarea className="mt-1 block w-full rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm" rows={3} value={smsText} onChange={(e) => setSmsText(e.target.value)} />
+              <textarea className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm" rows={3} value={smsText} onChange={(e) => setSmsText(e.target.value)} />
             </label>
           ) : <Field label={t('remind.templateId')} required value={templateId} onChange={(e) => setTemplateId(e.target.value)} />}
           <p className="text-xs text-ink-muted">{channel === 'SMS' ? t('remind.smsHint') : t('remind.zaloHint')}</p>

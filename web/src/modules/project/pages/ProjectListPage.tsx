@@ -50,7 +50,7 @@ export function ProjectListPage() {
       ) : q.data.items.length === 0 ? (
         <EmptyState>{t('project.empty')}</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <div className="lb-table-wrap">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-ink-muted">
               <tr>

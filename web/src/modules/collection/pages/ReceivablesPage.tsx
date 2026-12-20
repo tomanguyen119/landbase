@@ -50,7 +50,7 @@ export function ReceivablesPage() {
             <span>{t('col.receivable.overdue')}: <b className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger')}>{formatVnd(q.data.totals.overdueOutstanding)}</b></span>
           </div>
           {q.data.items.length === 0 ? <EmptyState>{t('col.receivable.empty')}</EmptyState> : (
-            <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+            <div className="lb-table-wrap">
               <table className="w-full text-sm">
                 <thead className="bg-surface-2 text-left text-ink-muted">
                   <tr>

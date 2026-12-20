@@ -5,7 +5,7 @@ import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeade
 import { useCan } from '../../../platform/permissions/useCan';
 import { AREA_BASES, PROPERTY_CATEGORIES, RESIDENTIAL_CATEGORIES, usePropertyTypes, useSavePropertyType, type PropertyType } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** ADR-104: product types (loại sản phẩm) – create, edit and stop using a type. A type in use keeps its category (PROP_TYPE_IN_USE). */
 export function PropertyTypesPage() {

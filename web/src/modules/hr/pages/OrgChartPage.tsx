@@ -8,7 +8,7 @@ import {
   type Department, type DepartmentForm, type Employee, type EmployeeForm,
 } from '../api';
 
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const th = 'text-left text-ink-muted';
 
 /** Picks an internal colleague by name (at least two letters); shows the current choice. */

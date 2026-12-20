@@ -20,7 +20,7 @@ import {
   type SalesGateView,
 } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const CHECK_STATUSES = ['PENDING', 'SATISFIED', 'NOT_APPLICABLE', 'REJECTED'] as const;
 
 function PrepareDialog({ check, projectId, subdivisionId, onClose }: { check: GateCheck; projectId: number; subdivisionId: number; onClose: () => void }) {

@@ -10,7 +10,7 @@ import {
   type CashFlow, type CashFlowLine, type GridRow, type PeriodUnit, type Scenario, type ScenarioMetrics, type Snapshot,
 } from '../analytics';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const num = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
 const optNum = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
 
@@ -90,7 +90,7 @@ function Schedule({ id, cf }: { id: number; cf: CashFlow }) {
             {grid.map((r, ri) => (
               <tr key={`${r.direction}|${r.categoryCode}`} className="border-t border-line">
                 <td className="sticky left-0 bg-surface pr-2">
-                  <span className={cx('mr-1 rounded px-1 text-xs', r.direction === 'INFLOW' ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning')}>
+                  <span className={cx('mr-1 rounded px-1 text-xs', r.direction === 'INFLOW' ? 'bg-success-soft text-success-fg' : 'bg-warning-soft text-warning-fg')}>
                     {t(`ivmAnalytics.dir.${r.direction}`)}</span>
                   <span className="font-mono">{r.categoryCode}</span>
                   {cf.unbudgetedCodes.includes(r.categoryCode) && <span className="ml-1 text-xs text-warning" title={t('ivmAnalytics.unbudgeted')}>⚠</span>}

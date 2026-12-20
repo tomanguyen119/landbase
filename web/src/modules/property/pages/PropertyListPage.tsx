@@ -13,7 +13,7 @@ import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/cu
 import { PropertyForm } from './PropertyForm';
 import { PropertyImportDialog } from './PropertyImportDialog';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 export function PropertyListPage() {
   const { t } = useTranslation();
@@ -75,7 +75,7 @@ export function PropertyListPage() {
       ) : q.data.items.length === 0 ? (
         <EmptyState>{t('property.emptyList')}</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <div className="lb-table-wrap">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-ink-muted">
               <tr>

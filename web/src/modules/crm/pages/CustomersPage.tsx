@@ -1,8 +1,8 @@
-import { Plus } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Avatar, Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CONSENT_CHANNELS, useCreateCustomer, useCustomers } from '../api';
@@ -126,35 +126,35 @@ export function CustomersPage() {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : q.data.items.length === 0 ? (
-        <EmptyState>{t('crm.customer.empty')}</EmptyState>
+        <EmptyState icon={Users} title={t('crm.customer.empty')} action={canCreate && <Button variant="primary" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden />{t('crm.customer.create')}</Button>} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <div className="lb-table-wrap lb-table-sticky">
           <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-ink-muted">
+            <thead className="text-left text-ink-muted">
               <tr>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.code')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.fullName')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.phone')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.idNumber')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.tags.title')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.status')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.createdAt')}</th>
+                <th className="px-4 py-2.5">{t('crm.customer.code')}</th>
+                <th className="px-4 py-2.5">{t('crm.customer.fullName')}</th>
+                <th className="px-4 py-2.5">{t('crm.customer.phone')}</th>
+                <th className="px-4 py-2.5">{t('crm.customer.idNumber')}</th>
+                <th className="px-4 py-2.5">{t('crm.tags.title')}</th>
+                <th className="px-4 py-2.5">{t('crm.customer.status')}</th>
+                <th className="px-4 py-2.5">{t('crm.createdAt')}</th>
               </tr>
             </thead>
             <tbody>
               {q.data.items.map((c) => (
                 <tr key={c.id} className="border-t border-line">
-                  <td className="px-3 py-2 font-mono">
+                  <td className="px-4 py-2.5 font-mono">
                     <Link className="text-primary underline-offset-2 hover:underline" to={`/app/customers/${c.id}`}>
                       {c.customerCode}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{c.fullName}</td>
-                  <td className="px-3 py-2 font-mono">{c.phoneMasked ?? '—'}</td>
-                  <td className="px-3 py-2 font-mono">{c.idNumberMasked ?? '—'}</td>
-                  <td className="px-3 py-2"><TagChips codes={c.tags ?? []} /></td>
-                  <td className="px-3 py-2"><CrmStatus status={c.status} t={t} /></td>
-                  <td className="px-3 py-2">{formatDate(c.createdAt)}</td>
+                  <td className="px-4 py-2.5"><span className="flex items-center gap-2.5"><Avatar name={c.fullName} /><span className="font-medium text-ink">{c.fullName}</span></span></td>
+                  <td className="px-4 py-2.5 font-mono">{c.phoneMasked ?? '—'}</td>
+                  <td className="px-4 py-2.5 font-mono">{c.idNumberMasked ?? '—'}</td>
+                  <td className="px-4 py-2.5"><TagChips codes={c.tags ?? []} /></td>
+                  <td className="px-4 py-2.5"><CrmStatus status={c.status} t={t} /></td>
+                  <td className="px-4 py-2.5">{formatDate(c.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

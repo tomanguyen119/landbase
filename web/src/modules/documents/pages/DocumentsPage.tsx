@@ -7,7 +7,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { DOC_CATEGORIES, fileSize, openDocument, useDocument, useDocuments, useNewVersion } from '../api';
 import { ShareLinksDialog } from './ShareLinksDialog';
 
-const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** Document library of the working legal entity: search, versions, new version, download through a signed link (ADR-051). */
 export function DocumentsPage() {

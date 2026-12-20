@@ -1,10 +1,10 @@
-import { Plus } from 'lucide-react';
+import { Plus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { Avatar, Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
@@ -125,30 +125,30 @@ export function LeadsPage() {
       </div>
       <CustomFieldFilterBar entityType="LEAD" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
-        <EmptyState>{t('crm.lead.empty')}</EmptyState>
+        <EmptyState icon={UserPlus} title={t('crm.lead.empty')} action={canCreate && <Button variant="primary" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden />{t('crm.lead.create')}</Button>} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <div className="lb-table-wrap lb-table-sticky">
           <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-ink-muted">
+            <thead className="text-left text-ink-muted">
               <tr>
-                <th className="px-3 py-2 font-medium">{t('crm.lead.code')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.fullName')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.phone')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.lead.source')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.lead.status')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.lead.firstContactDue')}</th>
+                <th className="px-4 py-2.5">{t('crm.lead.code')}</th>
+                <th className="px-4 py-2.5">{t('crm.customer.fullName')}</th>
+                <th className="px-4 py-2.5">{t('crm.customer.phone')}</th>
+                <th className="px-4 py-2.5">{t('crm.lead.source')}</th>
+                <th className="px-4 py-2.5">{t('crm.lead.status')}</th>
+                <th className="px-4 py-2.5">{t('crm.lead.firstContactDue')}</th>
               </tr>
             </thead>
             <tbody>
               {q.data.items.map((l) => (
                 <tr key={l.id} className="border-t border-line">
-                  <td className="px-3 py-2 font-mono">
+                  <td className="px-4 py-2.5 font-mono">
                     <Link className="text-primary underline-offset-2 hover:underline" to={`/app/leads/${l.id}`}>{l.leadCode}</Link>
                   </td>
-                  <td className="px-3 py-2">{l.fullName}</td>
-                  <td className="px-3 py-2 font-mono">{l.phoneMasked ?? l.emailMasked ?? '—'}</td>
-                  <td className="px-3 py-2">{catalogueLabel(sources.data, l.sourceChannel)}</td>
-                  <td className="px-3 py-2"><CrmStatus status={l.status} t={t} /></td>
+                  <td className="px-4 py-2.5"><span className="flex items-center gap-2.5"><Avatar name={l.fullName} /><span className="font-medium text-ink">{l.fullName}</span></span></td>
+                  <td className="px-4 py-2.5 font-mono">{l.phoneMasked ?? l.emailMasked ?? '—'}</td>
+                  <td className="px-4 py-2.5">{catalogueLabel(sources.data, l.sourceChannel)}</td>
+                  <td className="px-4 py-2.5"><CrmStatus status={l.status} t={t} /></td>
                   <td className={cx('px-3 py-2', l.isOverdue && 'font-medium text-danger')}>
                     {l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : '—'}{l.isOverdue && ` · ${t('crm.lead.overdue')}`}
                   </td>

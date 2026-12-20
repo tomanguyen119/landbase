@@ -7,7 +7,7 @@ import { formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreatePriceVersion, usePriceList, usePriceLists, useProjectOptions, useSavePriceList, useSubdivisionOptions, type PriceList } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
 /** datetime-local value (local time) ↔ ISO instant. */
 export const toLocalInput = (iso: string) => {

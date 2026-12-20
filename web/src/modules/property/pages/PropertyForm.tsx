@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { Button, Dialog, ErrorState, Field } from '../../../design-system';
 import { AREA_BASES, usePropertyTypes, useProjectOptions, useSaveProperty, useSubdivisionOptions, type Property } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const DIRECTIONS = ['N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW'] as const;
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v));

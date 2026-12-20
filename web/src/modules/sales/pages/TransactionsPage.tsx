@@ -30,7 +30,7 @@ export function TransactionsPage() {
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
         <EmptyState>{t('sal.transaction.empty')}</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <div className="lb-table-wrap">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-ink-muted">
               <tr>

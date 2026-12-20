@@ -4,7 +4,7 @@ import { formatNumber, formatVnd } from '../../../platform/format';
 import type { QuotePolicyLine } from '../api';
 import { benefitTerms, resultTone, splitLines } from '../promotions';
 
-const toneCls = { success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-warning', muted: 'bg-surface-2 text-ink-muted' } as const;
+const toneCls = { success: 'bg-success-soft text-success-fg', warning: 'bg-warning-soft text-warning-fg', muted: 'bg-surface-2 text-ink-muted' } as const;
 
 /** Every policy the calculator looked at: what was applied (base, amount) and why the others were not (ADR-083 explanation). */
 export function PromotionLines({ lines }: { lines: QuotePolicyLine[] }) {
@@ -34,7 +34,7 @@ export function PromotionLines({ lines }: { lines: QuotePolicyLine[] }) {
                 {l.stackGroup && <div className="text-xs text-ink-muted">{t('promotions.group', { group: l.stackGroup })}</div>}
               </td>
               <td className="py-1 pr-2">
-                <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', toneCls[resultTone(l.result)])}>
+                <span className={cx('lb-pill', toneCls[resultTone(l.result)])}>
                   {t(`promotions.result.${l.result}`, { defaultValue: l.result })}
                 </span>
                 {l.benefit && <div className="mt-1 text-xs">{t(`promotions.benefit.${l.benefit.kind}`, { defaultValue: l.benefit.kind })}</div>}
