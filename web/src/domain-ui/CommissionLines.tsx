@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button, cx } from '../design-system';
+import { Badge, Button, DataTable, cx, type DataColumn, type Tone } from '../design-system';
 import { formatDate, formatVnd } from '../platform/format';
 
 /** Agency commission lines and statements as both the internal screens and the agency portal show them (ADR-076). Amounts are VND before VAT. */
@@ -26,47 +26,42 @@ export type Statement = {
   createdBy: number | null; createdAt: string; rowVersion: string; lines: Line[]; units: UnitTotal[];
 };
 
-const tone: Record<string, string> = {
-  DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', ACTIVE: 'bg-success-soft text-success', RETIRED: 'bg-surface-2 text-ink-muted',
-  PENDING: 'bg-surface-2 text-ink-muted', EARNED: 'bg-success-soft text-success', IN_STATEMENT: 'bg-warning-soft text-warning', PAID: 'bg-success-soft text-success',
-  REVERSED: 'bg-danger-soft text-danger', SUBMITTED: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success', CANCELLED: 'bg-surface-2 text-ink-muted',
+const tone: Record<string, Tone> = {
+  DRAFT: 'neutral', PENDING_APPROVAL: 'warning', ACTIVE: 'success', RETIRED: 'neutral', PENDING: 'neutral', EARNED: 'success', IN_STATEMENT: 'warning',
+  PAID: 'success', REVERSED: 'danger', SUBMITTED: 'warning', APPROVED: 'success', CANCELLED: 'neutral',
 };
 export function CmStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`commission.status.${status}`, { defaultValue: status })}</span>;
+  return <Badge tone={tone[status] ?? 'neutral'} dot>{t(`commission.status.${status}`, { defaultValue: status })}</Badge>;
 }
 
-
+/** "Đặt cọc 30%" – the earning stage as people read it; a period key or the reason for other lines. */
+export function stageLabel(l: Line, t: TFunction): string {
+  if (!l.stageKey) return l.periodKey ?? l.reason ?? '–';
+  const pct = /_\d+$/.test(l.stageKey) ? ` ${l.stageKey.split('_').at(-1)}%` : '';
+  return t(`commission.stageKey.${l.stageKey.replace(/_\d+$/, '')}`, { defaultValue: l.stageKey }) + pct;
+}
 
 /** showPartner=false where every line has the same partner (one statement, the agency's own portal). Scrolls sideways on a phone. */
 export function LineTable({ lines, onEvidence, onRemove, showPartner = true }: { lines: Line[]; onEvidence?: (l: Line) => void; onRemove?: (l: Line) => void;
   showPartner?: boolean }) {
   const { t } = useTranslation();
-  return (
-    <div className="shrink-0 overflow-x-auto">
-    <table className="w-full text-sm">
-      <thead><tr className="text-left text-ink-muted">
-        <th>{t('commission.lines.deal')}</th>{showPartner && <th>{t('commission.partner')}</th>}<th>{t('commission.lines.type')}</th><th>{t('commission.lines.stage')}</th>
-        <th>{t('commission.lines.policy')}</th><th>{t('commission.lines.earnedOn')}</th><th>{t('commission.statusLabel')}</th>
-        <th className="text-right">{t('commission.amount')}</th><th />
-      </tr></thead>
-      <tbody>
-        {lines.map((l) => (
-          <tr key={l.id} className="border-t border-line">
-            <td className="font-mono">{l.transactionNo ?? '–'}</td>{showPartner && <td>{l.partnerName}</td>}<td className="whitespace-nowrap">{t(`commission.lineType.${l.lineType}`)}</td>
-            <td>{l.stageKey ? t(`commission.stageKey.${l.stageKey.replace(/_\d+$/, '')}`, { defaultValue: l.stageKey }) + (/_\d+$/.test(l.stageKey) ? ` ${l.stageKey.split('_').at(-1)}%` : '')
-              : l.periodKey ?? l.reason ?? '–'}</td>
-            <td className="whitespace-nowrap">{l.policyCode ? `${l.policyCode} v${l.policyVersionNo}` : '–'}</td><td className="whitespace-nowrap">{formatDate(l.earnedOn)}</td>
-            <td className="whitespace-nowrap"><CmStatus status={l.status} t={t} />{l.statementNo && <span className="ml-1 font-mono text-xs">{l.statementNo}</span>}</td>
-            <td className={cx('whitespace-nowrap text-right tabular-nums', l.amount < 0 && 'text-danger')}>{formatVnd(l.amount)}</td>
-            <td className="flex gap-1 py-1">
-              {onEvidence && l.evidenceJson !== '{}' && <Button onClick={() => onEvidence(l)}>{t('commission.lines.evidence')}</Button>}
-              {onRemove && l.lineType === 'MANUAL' && l.status === 'IN_STATEMENT' && <Button onClick={() => onRemove(l)}>{t('commission.remove')}</Button>}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    </div>
-  );
+  const columns: DataColumn<Line>[] = [
+    { key: 'deal', header: t('commission.lines.deal'), cell: (l) => <span className="num">{l.transactionNo ?? '–'}</span> },
+    ...(showPartner ? [{ key: 'partner', header: t('commission.partner'), cell: (l: Line) => l.partnerName }] : []),
+    { key: 'type', header: t('commission.lines.type'), cell: (l) => <span className="whitespace-nowrap">{t(`commission.lineType.${l.lineType}`)}</span> },
+    { key: 'stage', header: t('commission.lines.stage'), cell: (l) => stageLabel(l, t) },
+    { key: 'policy', header: t('commission.lines.policy'), cell: (l) => <span className="num whitespace-nowrap">{l.policyCode ? `${l.policyCode} v${l.policyVersionNo}` : '–'}</span> },
+    { key: 'earnedOn', header: t('commission.lines.earnedOn'), numeric: true, cell: (l) => formatDate(l.earnedOn) },
+    { key: 'status', header: t('commission.statusLabel'), cell: (l) => (
+      <span className="flex items-center gap-1.5 whitespace-nowrap"><CmStatus status={l.status} t={t} />{l.statementNo && <span className="num text-caption">{l.statementNo}</span>}</span>
+    ) },
+    { key: 'amount', header: t('commission.amount'), numeric: true, cell: (l) => <span className={cx(l.amount < 0 && 'text-danger')}>{formatVnd(l.amount)}</span> },
+    { key: 'actions', header: <span className="sr-only">{t('commission.lines.evidence')}</span>, align: 'right', cell: (l) => (
+      <span className="flex justify-end gap-1">
+        {onEvidence && l.evidenceJson !== '{}' && <Button size="sm" variant="ghost" onClick={() => onEvidence(l)}>{t('commission.lines.evidence')}</Button>}
+        {onRemove && l.lineType === 'MANUAL' && l.status === 'IN_STATEMENT' && <Button size="sm" variant="ghost" onClick={() => onRemove(l)}>{t('commission.remove')}</Button>}
+      </span>
+    ) },
+  ];
+  return <DataTable className="shrink-0" caption={t('commission.lines.title')} columns={columns} rows={lines} rowKey={(l) => l.id} density="compact" />;
 }
-

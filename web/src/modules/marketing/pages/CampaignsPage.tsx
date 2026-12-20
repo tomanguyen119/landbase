@@ -1,17 +1,21 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { Link, useNavigate } from 'react-router';
+import {
+  Button, Card, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, PageHeader, Select, type DataColumn,
+} from '../../../design-system';
+import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
-import { businessToday, inputCls, MktStatus } from './shared';
-import { CAMPAIGN_STATUSES, useCampaigns, useCreateCampaign, useProjectOptions } from '../api';
+import { businessToday, MktStatus } from './shared';
+import { CAMPAIGN_STATUSES, useCampaigns, useCreateCampaign, useProjectOptions, type Campaign } from '../api';
 
 /** Marketing campaigns (M07 slice 1, ADR-026): leads and recorded cost per campaign; costs are management figures, not accounting entries. */
 export function CampaignsPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const manage = useCan('mkt.campaign.manage');
   const [status, setStatus] = useState('');
   const [channel, setChannel] = useState('');
@@ -19,44 +23,35 @@ export function CampaignsPage() {
   const list = useCampaigns({ status: status || undefined, channel: channel || undefined, q: q || undefined });
   const channels = useCatalogue(CATALOGUES.leadSource);
   const [open, setOpen] = useState(false);
+  const columns: DataColumn<Campaign>[] = [
+    { key: 'code', header: t('mkt.code'), cell: (c) => <Link className="num text-primary hover:underline" to={`/app/campaigns/${c.id}`}>{c.campaignCode}</Link> },
+    { key: 'name', header: t('mkt.name'), cell: (c) => <span className="text-ink">{c.campaignName}</span> },
+    { key: 'channel', header: t('mkt.channel'), cell: (c) => catalogueLabel(channels.data, c.channel) },
+    { key: 'period', header: t('mkt.period'), cell: (c) => <span className="num whitespace-nowrap">{formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}</span> },
+    { key: 'cost', header: t('mkt.cost'), numeric: true, cell: (c) => formatVnd(c.stats.costTotal) },
+    { key: 'leads', header: t('mkt.leads'), numeric: true, cell: (c) => formatNumber(c.stats.leads) },
+    { key: 'cpl', header: t('mkt.cpl'), numeric: true, cell: (c) => (c.stats.costPerLead == null ? '–' : formatVnd(c.stats.costPerLead)) },
+    { key: 'status', header: t('mkt.statusLabel'), cell: (c) => <MktStatus status={c.status} t={t} /> },
+  ];
+  const active = [
+    ...(status ? [{ key: 'status', label: t(`mkt.status.${status}`), onRemove: () => setStatus('') }] : []),
+    ...(channel ? [{ key: 'channel', label: catalogueLabel(channels.data, channel), onRemove: () => setChannel('') }] : []),
+  ];
   return (
     <>
-      <PageHeader title={t('mkt.title')} actions={manage && <Button variant="primary" onClick={() => setOpen(true)}>{t('mkt.create')}</Button>} />
-      <p className="mb-3 text-sm text-ink-muted">{t('mkt.hint')}</p>
-      <Card>
-        <div className="mb-3 flex flex-wrap gap-2">
-          <input aria-label={t('mkt.search')} placeholder={t('mkt.search')} className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label={t('mkt.statusLabel')} className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">{t('mkt.allStatuses')}</option>
-            {CAMPAIGN_STATUSES.map((s) => <option key={s} value={s}>{t(`mkt.status.${s}`)}</option>)}
-          </select>
-          <select aria-label={t('mkt.channel')} className={inputCls} value={channel} onChange={(e) => setChannel(e.target.value)}>
-            <option value="">{t('mkt.allChannels')}</option>
-            {(channels.data ?? []).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-          </select>
-        </div>
-        {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.items.length === 0 ? (
-          <EmptyState>{t('mkt.empty')}</EmptyState>
-        ) : (
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-ink-muted">
-              <th>{t('mkt.code')}</th><th>{t('mkt.name')}</th><th>{t('mkt.channel')}</th><th>{t('mkt.period')}</th><th className="text-right">{t('mkt.cost')}</th>
-              <th className="text-right">{t('mkt.leads')}</th><th className="text-right">{t('mkt.cpl')}</th><th>{t('mkt.statusLabel')}</th>
-            </tr></thead>
-            <tbody>
-              {list.data.items.map((c) => (
-                <tr key={c.id} className="border-t border-line">
-                  <td><Link className="font-mono text-primary hover:underline" to={`/app/campaigns/${c.id}`}>{c.campaignCode}</Link></td>
-                  <td>{c.campaignName}</td><td>{catalogueLabel(channels.data, c.channel)}</td>
-                  <td>{formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}</td>
-                  <td className="text-right tabular-nums">{formatVnd(c.stats.costTotal)}</td>
-                  <td className="text-right tabular-nums">{c.stats.leads}</td>
-                  <td className="text-right tabular-nums">{c.stats.costPerLead == null ? '–' : formatVnd(c.stats.costPerLead)}</td>
-                  <td><MktStatus status={c.status} t={t} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <PageHeader title={t('mkt.title')} description={t('mkt.hint')}
+        actions={manage && <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setOpen(true)}>{t('mkt.create')}</Button>} />
+      <FilterBar className="mb-3" search={q} onSearch={setQ} searchLabel={t('mkt.search')} resultCount={list.data?.total ?? null} active={active}
+        onClearAll={active.length > 1 ? () => { setStatus(''); setChannel(''); } : undefined}>
+        <Select label={t('mkt.statusLabel')} hideLabel className="w-full sm:w-44" value={status} onChange={(e) => setStatus(e.target.value)}
+          placeholder={t('mkt.allStatuses')} options={CAMPAIGN_STATUSES.map((s) => ({ value: s, label: t(`mkt.status.${s}`) }))} />
+        <Select label={t('mkt.channel')} hideLabel className="w-full sm:w-44" value={channel} onChange={(e) => setChannel(e.target.value)}
+          placeholder={t('mkt.allChannels')} options={(channels.data ?? []).map((c) => ({ value: c.code, label: c.label }))} />
+      </FilterBar>
+      <Card padding="none">
+        {list.isError ? <div className="p-4"><ErrorState error={list.error} onRetry={() => void list.refetch()} /></div> : (
+          <DataTable caption={t('mkt.title')} columns={columns} rows={list.data?.items ?? []} rowKey={(c) => c.id} loading={list.isPending}
+            onRowClick={(c) => navigate(`/app/campaigns/${c.id}`)} rowLabel={(c) => `${c.campaignCode} · ${c.campaignName}`} empty={t('mkt.empty')} />
         )}
       </Card>
       {open && <CampaignDialog onClose={() => setOpen(false)} />}
@@ -72,35 +67,30 @@ function CampaignDialog({ onClose }: { onClose: () => void }) {
     endDate: '', plannedBudget: '', note: '' });
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value }) });
   return (
-    <Dialog open title={t('mkt.create')} onClose={onClose}>
+    <Dialog open title={t('mkt.create')} onClose={onClose} size="lg">
       <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
         m.mutate({ projectId: v.projectId ? Number(v.projectId) : undefined, campaignCode: v.campaignCode, campaignName: v.campaignName, channel: v.channel,
           utmCampaign: v.utmCampaign || undefined, startDate: v.startDate, endDate: v.endDate || undefined,
           plannedBudget: v.plannedBudget ? Number(v.plannedBudget) : undefined, note: v.note || undefined }, { onSuccess: onClose });
       }}>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('mkt.code')} required {...f('campaignCode')} />
-          <Field label={t('mkt.utm')} {...f('utmCampaign')} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Input label={t('mkt.code')} required {...f('campaignCode')} />
+          <Input label={t('mkt.utm')} {...f('utmCampaign')} />
         </div>
-        <Field label={t('mkt.name')} required {...f('campaignName')} />
-        <div className="grid grid-cols-2 gap-3">
-          <CatalogueSelect typeCode={CATALOGUES.leadSource} label={t('mkt.channel')} className="grid gap-1 text-sm" value={v.channel}
+        <Input label={t('mkt.name')} required {...f('campaignName')} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <CatalogueSelect typeCode={CATALOGUES.leadSource} label={t('mkt.channel')} className="flex flex-col gap-1 text-sm font-medium" value={v.channel}
             onChange={(channel) => setV({ ...v, channel })} required />
-          <label className="text-sm"><span className="mb-1 block">{t('mkt.project')}</span>
-            <select className={`${inputCls} w-full`} {...f('projectId')}>
-              <option value="">{t('mkt.noProject')}</option>
-              {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.projectCode} · {p.projectName}</option>)}
-            </select>
-          </label>
-          <Field label={t('mkt.start')} type="date" required {...f('startDate')} />
-          <Field label={t('mkt.end')} type="date" {...f('endDate')} />
+          <Select label={t('mkt.project')} {...f('projectId')} placeholder={t('mkt.noProject')}
+            options={(projects.data?.items ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} · ${p.projectName}` }))} />
+          <DatePicker label={t('mkt.start')} required value={v.startDate} onChange={(startDate) => setV({ ...v, startDate })} />
+          <DatePicker label={t('mkt.end')} value={v.endDate} onChange={(endDate) => setV({ ...v, endDate })} />
         </div>
-        <Field label={t('mkt.budget')} type="number" min={0} {...f('plannedBudget')} />
-        <Field label={t('mkt.note')} {...f('note')} />
-        <p className="text-xs text-ink-muted">{t('mkt.budgetHint')}</p>
+        <Input label={t('mkt.budget')} type="number" min={0} numeric suffix="₫" hint={t('mkt.budgetHint')} {...f('plannedBudget')} />
+        <Input label={t('mkt.note')} {...f('note')} />
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending}>{t('mkt.create')}</Button>
         </div>

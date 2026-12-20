@@ -27,7 +27,7 @@ chiến dịch và **Chi phí / lead**. Chi phí ở đây là **số quản tr�
 3. Chiến dịch ở trạng thái **Nháp**. Ngân sách chỉ để theo dõi; duyệt ngân sách và chi trả theo quy trình tài chính.
 
 ### Chạy và điều khiển chiến dịch
-1. Mở chi tiết, bấm **Chạy chiến dịch**. Khi cần: **Tạm dừng**, **Chạy lại**, **Kết thúc**, **Hủy** (nhập lý do tối thiểu 5 ký tự).
+1. Mở chi tiết, bấm **Chạy chiến dịch**. Khi cần: **Tạm dừng**, **Chạy lại**, **Kết thúc**, **Hủy** (**Tạm dừng** và **Hủy** mở hộp thoại hỏi lý do, tối thiểu 5 ký tự).
 2. Lead chỉ gắn được với chiến dịch đang chạy.
 
 ### Ghi chi phí
