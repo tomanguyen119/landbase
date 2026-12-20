@@ -49,7 +49,10 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
   const groupW = stacked || single ? thick : thick * sCount + GAP * (sCount - 1);
   const value = (v: number) => (horizontal ? m.l + (pw * (v - lo)) / (hi - lo) : m.t + (ph * (hi - v)) / (hi - lo));
   const base = value(0);
-  const directLabels = single && n <= 14 && band >= (horizontal ? 14 : 30);
+  // direct value labels only when every one fits: on a column chart each label must fit its band (no "945 triệu902 triệu"); a bar chart
+  // needs room after the longest bar. Otherwise the values stay in the tooltip and the table view.
+  const widest = single ? Math.max(0, ...(data.series[0]?.values ?? []).map((v) => (v === null ? 0 : formatCompact(v, data.unit).length * 6.4))) : 0;
+  const directLabels = single && n <= 14 && (horizontal ? band >= 14 && widest <= m.r + 4 : band >= 30 && widest <= band - 6);
 
   const bars: { key: string; i: number; d: string; slot: number; label?: { x: number; y: number; text: string; anchor: 'start' | 'middle' } }[] = [];
   data.categories.forEach((_, i) => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StudioResult } from '../studio';
 import type { Visual } from './api';
 import { bottom, compact, flow, keyStep, move, overlaps, resize, type Box } from './layout';
-import { presetRange, toCategoryData, toKpi, toSlices, toTable } from './transform';
+import { agingRank, presetRange, toCategoryData, toKpi, toSlices, toTable } from './transform';
 
 const V = (v: Partial<Visual> = {}): Visual => ({ x: null, series: null, measures: [], orientation: 'VERTICAL', stacked: false, area: false,
   donut: false, goodWhen: 'UP', dateColumn: null, ...v });
@@ -81,5 +81,23 @@ describe('grid layout', () => {
   it('bottom and reading-order flow', () => {
     expect(bottom(boxes)).toBe(5);
     expect(flow([boxes[2]!, boxes[1]!, boxes[0]!]).map((b) => b.key)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('aging axes and status colours', () => {
+  const aging: StudioResult = { dataset: 'RECEIVABLE_AGING', rowCount: 4, truncated: false, limit: 100,
+    columns: [{ key: 'AgingBucket', label: 'Tuổi nợ', type: 'TEXT', kind: 'DIMENSION' }, { key: 'sum_Outstanding', label: 'Dư nợ', type: 'MONEY', kind: 'MEASURE' }],
+    rows: [['D31_60', 2], ['NOT_DUE', 9], ['D181_PLUS', 1], ['D0_30', 5]] };
+  it('orders aging buckets naturally whatever the query order', () => {
+    expect(toCategoryData(aging, V(), label).categories).toEqual(['L:NOT_DUE', 'L:D0_30', 'L:D31_60', 'L:D181_PLUS']);
+    expect(agingRank('OVERDUE')).toBeNull();
+  });
+  it('gives sales status series and slices their status colour, other dimensions none', () => {
+    const inv: StudioResult = { dataset: 'INVENTORY', rowCount: 2, truncated: false, limit: 100,
+      columns: [{ key: 'SalesStatus', label: 'Trạng thái', type: 'TEXT', kind: 'DIMENSION' }, { key: 'count_Id', label: 'Số', type: 'NUMBER', kind: 'MEASURE' }],
+      rows: [['CONTRACT_SIGNED', 3], ['AVAILABLE', 5]] };
+    const s = toSlices(inv, V({ x: 'SalesStatus' }), label).items;
+    expect(s.map((x) => x.color)).toEqual(['var(--status-indigo)', 'var(--status-green)']);
+    expect(toSlices(aging, V(), label).items.every((x) => x.color === undefined)).toBe(true);
   });
 });

@@ -11,6 +11,13 @@ export const unitOf = (c: ResultColumn | undefined): Unit => (c?.type === 'MONEY
 const isTime = (c: ResultColumn | undefined) => c?.type === 'DATE' || c?.type === 'MONTH';
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const raw = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+/** Natural order of aging bucket codes (Chưa đến hạn, 0–30, 31–60 … Trên 180, Chưa có hạn); null for anything else. */
+export function agingRank(code: string): number | null {
+  if (code === 'NOT_DUE') return -1;
+  if (code === 'NO_DUE_DATE') return Number.MAX_SAFE_INTEGER;
+  const m = /^D(\d+)_(?:\d+|PLUS)$/.exec(code);
+  return m ? Number(m[1]) : null;
+}
 /** Status colour of a value of a status column (same token as the inventory tile), undefined otherwise – the chart then uses its slot. */
 const statusColor = (dataset: string, c: ResultColumn | undefined, v: unknown) => {
   const token = c && v !== null && v !== undefined ? statusTokenFor(dataset, c.key, String(v)) : null;
@@ -42,6 +49,7 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
     if (!xLabel.has(k)) { keys.push(k); xLabel.set(k, xc ? label(xc, r[xi]) : k); }
   }
   if (isTime(xc)) keys.sort();
+  else if (keys.length > 1 && keys.every((k) => agingRank(k) !== null)) keys.sort((a, b) => agingRank(a)! - agingRank(b)!);
   const pos = new Map(keys.map((k, i) => [k, i]));
   const categories = keys.map((k) => xLabel.get(k)!);
 

@@ -27,7 +27,7 @@ export const markVar = (i: number, count: number) => (count === 1 ? 'var(--chart
 /**
  * Status colour of a mark (bar segment, slice, line) whose series is a known status code: the same palette token as the inventory grid tile and
  * the status pill (08 §2.2), so "Đang mở bán" is green in every chart and on the Bảng hàng. The mark wears the token's border step (the tile's
- * accent), light and dark. Categorical slots stay for series that are not statuses (projects, channels…).
+ * accent) deepened a little towards its label colour so neighbouring segments read calm rather than neon, light and dark. Categorical slots stay for series that are not statuses (projects, channels…).
  */
 export const statusVar = (token: PaletteToken) => `var(--status-${token})`;
 
@@ -42,7 +42,7 @@ export function chartCss(): string {
     series.map((c, i) => `--chart-${i + 1}: ${c};`).join(' ') + ` --chart-brand: ${mode === 'light' ? BRAND_LIGHT : BRAND_DARK};` +
     ` --chart-grid: rgb(${rgb(semantic.line![mode])}); --chart-axis: rgb(${rgb(semantic['line-strong']![mode])});` +
     ` --chart-surface: rgb(${rgb(semantic.surface![mode])}); --chart-muted: rgb(${rgb(semantic['ink-subtle']![mode])});` +
-    Object.entries(palette).map(([k, v]) => ` --status-${k}: ${v[mode].border};`).join('');
+    Object.entries(palette).map(([k, v]) => ` --status-${k}: color-mix(in oklab, ${v[mode].border} ${mode === 'light' ? 82 : 88}%, ${v[mode].fg});`).join('');
   return `.lb-chart { ${block(SERIES_LIGHT, 'light')} } .dark .lb-chart { ${block(SERIES_DARK, 'dark')} }` +
     ' @media (forced-colors: active) { .lb-chart [data-mark] { forced-color-adjust: auto; stroke: CanvasText; } }';
 }

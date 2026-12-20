@@ -31,6 +31,9 @@ const pct = (v: number) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDi
  */
 export function PieChart({ items, unit, donut = false, title }: { items: Slice[]; unit: Unit; donut?: boolean; title?: string }) {
   const [ref, size] = useSize<HTMLDivElement>();
+  const [box, boxSize] = useSize<HTMLDivElement>();
+  // legend beside the donut only when both fit without cutting a status name; else two columns under it
+  const wide = boxSize.width >= 400;
   const [hover, setHover] = useState<number | null>(null);
   const close = useCallback(() => setHover(null), []);
   useEscape(hover !== null, close);
@@ -43,8 +46,8 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
 
   const fade = (i: number) => (hover === null || hover === i ? 1 : 0.4);
   return (
-    <div className="flex h-full flex-col gap-3 sm:flex-row sm:items-center">
-      <div ref={ref} className="relative min-h-32 min-w-0 flex-1 self-stretch overflow-hidden" onPointerLeave={close}>
+    <div ref={box} className={`flex h-full gap-3 ${wide ? 'flex-row items-center' : 'flex-col'}`}>
+      <div ref={ref} className="relative min-h-32 min-w-[7.5rem] flex-1 self-stretch overflow-hidden" onPointerLeave={close}>
         <svg width={size.width} height={size.height} role="img" aria-label={`${title ?? 'Biểu đồ tròn'}: ${slices.length} phần, tổng ${formatFull(total, unit)}`}>
           {arcs.map((s, i) => (
             <path key={s.label} data-mark="slice" d={arc(cx, cy, r, donut ? r * 0.66 : 0, s.a0, s.a1)} tabIndex={0} role="graphics-symbol"
@@ -71,14 +74,14 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
             rows={[{ label: pct((arcs[hover].value / total) * 100), value: formatFull(arcs[hover].value, unit), slot: hover, color: arcs[hover].color }]} />
         )}
       </div>
-      <ul className="grid min-w-0 grid-cols-1 gap-1 text-xs sm:w-[48%] sm:max-w-72" aria-label="Chú giải" onPointerLeave={close}>
+      <ul className={`grid min-w-0 gap-x-4 gap-y-1 text-xs ${wide ? 'w-[60%] max-w-80 shrink-0 grid-cols-1' : 'grid-cols-2'}`} aria-label="Chú giải" onPointerLeave={close}>
         {arcs.map((s, i) => (
           <li key={`${i}-${s.label}`} className="flex items-center gap-2 rounded px-1 py-0.5 transition-opacity duration-150" style={{ opacity: fade(i) }}
             onPointerEnter={() => setHover(i)}>
             <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[3px]" style={{ background: s.color ?? seriesVar(i) }} />
             <span className="min-w-0 flex-1 truncate text-ink-muted" title={formatCategory(s.label)}>{formatCategory(s.label)}</span>
-            <span className="tabular-nums text-ink">{formatCompact(s.value, unit)}</span>
-            <span className="w-12 text-right tabular-nums text-ink-subtle">{pct((s.value / total) * 100)}</span>
+            <span className="shrink-0 tabular-nums text-ink">{formatCompact(s.value, unit)}</span>
+            <span className="w-11 shrink-0 text-right tabular-nums text-ink-subtle">{pct((s.value / total) * 100)}</span>
           </li>
         ))}
       </ul>
