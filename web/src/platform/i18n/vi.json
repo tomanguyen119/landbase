@@ -625,7 +625,8 @@
       "NO_DOCUMENT": "Chưa gắn giấy tờ",
       "DOCUMENT_NOT_VERIFIED": "Giấy tờ chưa xác minh/không còn hiệu lực",
       "DOCUMENT_EXPIRED": "Giấy tờ đã hết hạn",
-      "NOT_CONFIRMED": "Chưa có người xác nhận"
+      "NOT_CONFIRMED": "Chưa có người xác nhận",
+      "RULE_NOT_CONFIGURED": "Chưa có quy tắc hồ sơ"
     },
     "decisionStatuses": {
       "PENDING_APPROVAL": "Chờ duyệt",
@@ -672,7 +673,52 @@
       "verify": "Xác minh rằng giấy tờ khớp bản gốc. Người xác minh phải khác người nhập; giấy tờ phải có tệp scan và còn hạn.",
       "revoke": "Thu hồi giấy tờ (ví dụ cơ quan cấp đã hủy). Các mục cổng bán hàng dùng giấy tờ này sẽ không còn đạt.",
       "supersede": "Đánh dấu giấy tờ đã được thay bằng giấy tờ khác."
-    }
+    },
+    "documentsIntro": "Giấy tờ pháp lý của dự án: nhập ở trạng thái nháp kèm tệp scan, người thứ hai xác minh rồi mới dùng được cho cổng bán hàng.",
+    "expiryBadge": {
+      "expired": "Quá hạn",
+      "soon": "Sắp hết hạn"
+    },
+    "timeline": {
+      "title": "Dòng thời gian",
+      "issued": "Cơ quan cấp ký ban hành",
+      "effective": "Bắt đầu hiệu lực",
+      "created": "Nhập vào hệ thống",
+      "verified": "Đã xác minh",
+      "expires": "Hết hạn",
+      "expired": "Đã hết hạn",
+      "superseded": "Đã được thay thế",
+      "supersededBy": "bằng giấy tờ #{{id}}",
+      "revoked": "Đã thu hồi",
+      "byUser": "người dùng #{{id}}",
+      "noDate": "Hệ thống chưa lưu ngày",
+      "hint": "Chỉ hiển thị các mốc có trong dữ liệu giấy tờ; hệ thống chưa lưu ngày thu hồi / thay thế."
+    },
+    "saved": "Đã lưu giấy tờ",
+    "actionDone": {
+      "verify": "Đã xác minh giấy tờ",
+      "revoke": "Đã thu hồi giấy tờ"
+    },
+    "actionsColumn": "Thao tác",
+    "openDetail": "Xem chi tiết giấy tờ {{no}}",
+    "noExpiry": "Không có thời hạn",
+    "fileYes": "Đã có tệp scan",
+    "fileNo": "Chưa có tệp scan",
+    "missing": {
+      "title": "Hồ sơ còn thiếu để mở mức {{level}}",
+      "hint": "Danh sách do máy chủ tính từ danh mục hồ sơ và quy tắc đã duyệt."
+    },
+    "levelsTitle": "Mức hồ sơ đáp ứng",
+    "levelReady": "đã đủ hồ sơ",
+    "levelNotReady": "chưa đủ hồ sơ",
+    "warningsTitle": "Cảnh báo",
+    "preparedToast": "Đã lưu mục hồ sơ",
+    "confirmedToast": "Đã xác nhận mục hồ sơ",
+    "syncedToast": "Đã bổ sung mục theo quy tắc",
+    "decisionSubmitted": "Đã trình quyết định",
+    "typeSaved": "Đã lưu loại giấy tờ",
+    "typeDeactivated": "Đã ngừng dùng loại {{code}}",
+    "typeActivated": "Đã dùng lại loại {{code}}"
   },
   "price": {
     "lists": "Bảng giá",
@@ -3168,6 +3214,45 @@
       "INTERNAL": "Nội bộ",
       "LEGAL_CONFIDENTIAL": "Mật pháp lý",
       "PII": "Dữ liệu cá nhân"
+    },
+    "intro": "Tài liệu của pháp nhân đang làm việc. Phiên bản chỉ thêm, không ghi đè; tải xuống qua link có hạn vài phút và được ghi nhật ký.",
+    "searchScope": "Chỉ tìm theo tiêu đề – chưa tìm được trong nội dung tệp.",
+    "noneSearch": "Không có tài liệu nào có tiêu đề khớp từ khóa.",
+    "openDetail": "Xem chi tiết tài liệu {{title}}",
+    "actions": "Thao tác",
+    "details": "Chi tiết tài liệu",
+    "info": "Thông tin",
+    "noVersions": "Tài liệu chưa có phiên bản tệp.",
+    "current": "Hiện hành",
+    "statusLabel": "Trạng thái",
+    "status": {
+      "ACTIVE": "Đang dùng",
+      "ARCHIVED": "Đã lưu trữ"
+    },
+    "fileType": "Loại tệp",
+    "description": "Mô tả",
+    "uploaded": "Đã tải tài liệu lên",
+    "versionUploaded": "Đã tải phiên bản mới",
+    "openFailed": "Không mở được tài liệu",
+    "drop": {
+      "title": "Kéo thả tệp vào đây",
+      "browse": "Chọn tệp",
+      "replace": "Chọn tệp khác",
+      "camera": "Chụp ảnh",
+      "remove": "Bỏ tệp {{name}}",
+      "hint": "Loại tệp và dung lượng được máy chủ kiểm tra khi tải lên."
+    },
+    "preview": {
+      "title": "Xem trước",
+      "show": "Xem trước",
+      "imageAlt": "Ảnh xem trước {{name}}",
+      "audited": "Xem trước dùng link tải có hạn và được ghi nhật ký như một lượt tải.",
+      "loadFailed": "Không hiển thị được ảnh (link có thể đã hết hạn) – bấm Xem trước để thử lại.",
+      "pdfTitle": "Chưa xem PDF ngay trong trang được",
+      "pdfUnsupported": "Máy chủ hiện trả tệp dưới dạng tải xuống và chính sách bảo mật chặn khung nhúng (đề xuất CR-UI-011). Bấm “Tải xuống” để mở tệp.",
+      "noneTitle": "Không xem trước được loại tệp này",
+      "notSupported": "Chỉ xem trước ảnh. Bấm “Tải xuống” để mở tệp.",
+      "versionLabel": "Xem trước phiên bản {{version}}"
     }
   },
   "cashFlow": {
@@ -3308,7 +3393,8 @@
       "EXPIRED": "Hết hạn",
       "REVOKED": "Đã thu hồi",
       "LIMIT_REACHED": "Hết lượt tải"
-    }
+    },
+    "revoked": "Đã thu hồi link"
   },
   "hr": {
     "title": "Sơ đồ tổ chức",

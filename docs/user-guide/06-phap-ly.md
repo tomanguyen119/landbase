@@ -43,10 +43,13 @@ Mọi bước xác minh, xác nhận, duyệt đều chỉ người thật làm 
 ### Xác minh hoặc thu hồi giấy tờ
 1. Người thứ hai lọc **Trạng thái**, chọn giấy tờ, đối chiếu bản gốc.
 2. Bấm **Xác minh** (giấy tờ phải có tệp scan và còn hạn), hoặc **Thu hồi** kèm **Lý do** khi cơ quan cấp đã hủy.
-3. Lọc **Sắp hết hạn (60 ngày)** để theo dõi gia hạn.
+3. Lọc **Sắp hết hạn (60 ngày)** để theo dõi gia hạn. Cột **Hết hạn** đánh dấu **Quá hạn** (đỏ) và **Sắp hết hạn** (còn ≤ 30 ngày, vàng) – chỉ với giấy tờ có ngày hết hạn.
+4. Bấm vào một dòng (hoặc Enter) để mở chi tiết giấy tờ: trạng thái, thông tin và **Dòng thời gian** (ngày cấp, hiệu lực, nhập, xác minh, hết hạn).
+   Hệ thống chưa lưu ngày thu hồi / thay thế nên các mốc này hiện không có ngày.
 
 ### Chuẩn bị và xác nhận hồ sơ mở bán
 1. Mở **Cổng bán hàng**, **Chọn dự án**, **Chọn phân khu / tòa**. Xem **Trạng thái cổng**, **Mức hiện tại**, **Hồ sơ đáp ứng đến mức**.
+   Khung **Hồ sơ còn thiếu để mở mức …** liệt kê các mục máy chủ tính là chưa đạt cho mức kế tiếp (thiếu mục, chưa gắn giấy tờ, giấy tờ hết hạn, chưa xác nhận…).
 2. Bấm **Bổ sung mục theo quy tắc** để tạo **Danh mục hồ sơ** theo quy tắc đã duyệt.
 3. Trên từng mục, bấm **Chuẩn bị**: chọn **Tình trạng** (Đạt / Không áp dụng / Không đạt), **Giấy tờ** (chọn giấy tờ đã xác minh), **Ghi chú**, bấm **Lưu**.
    Mọi thay đổi xóa xác nhận cũ.
