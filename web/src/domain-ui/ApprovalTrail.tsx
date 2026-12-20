@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, ErrorState, Loading, Timeline } from '../design-system';
 import { useCan } from '../platform/permissions/useCan';
 import { formatDateTime } from '../platform/format';
+import { collapseHistory, withCount } from './approvalHistory';
 import { http } from '../platform/http/client';
 
 type Trail = {
@@ -52,9 +53,9 @@ export function ApprovalTrail({ documentType, documentId }: { documentType: stri
           {q.data.history.length > 0 && (
             <details className="group"><summary className="cursor-pointer text-ink-muted hover:text-ink">{t('approval.history')}</summary>
               <div className="mt-3">
-                <Timeline items={q.data.history.map((h) => ({
+                <Timeline items={collapseHistory(q.data.history).map((h) => ({
                   key: String(h.id),
-                  title: t(`approval.historyActions.${h.action}`, { defaultValue: h.action }),
+                  title: withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count),
                   meta: [h.actorName, formatDateTime(h.createdAt)].filter(Boolean).join(' · '),
                   note: h.comment ?? undefined,
                 }))} />

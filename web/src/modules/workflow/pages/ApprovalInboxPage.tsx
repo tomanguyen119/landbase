@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button, Card, Dialog, EmptyState, ErrorState, Loading, PageHeader, Timeline, cx } from '../../../design-system';
+import { collapseHistory, withCount } from '../../../domain-ui/approvalHistory';
 import { formatDateTime, formatVnd } from '../../../platform/format';
 import { documentLink, useActTask, useInstance, useMyTasks, type TaskAction, type TaskItem } from '../api';
 
@@ -91,9 +92,9 @@ function TaskDetail({ task, inbox }: { task: TaskItem; inbox: boolean }) {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
-        <Timeline items={q.data.history.map((h) => ({
+        <Timeline items={collapseHistory(q.data.history).map((h) => ({
           key: String(h.id),
-          title: t(`approval.historyActions.${h.action}`, { defaultValue: h.action }),
+          title: withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count),
           meta: h.actorName ? `${h.actorName} · ${formatDateTime(h.createdAt)}` : formatDateTime(h.createdAt),
           note: h.comment ?? undefined,
           tone: /APPROV/.test(h.action) ? 'success' : /REJECT/.test(h.action) ? 'danger' : /RETURN|ESCALAT|REMIND/.test(h.action) ? 'warning' : 'default',
