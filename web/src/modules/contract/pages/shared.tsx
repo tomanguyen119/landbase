@@ -1,6 +1,9 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cx } from '../../../design-system';
+import { palette } from '../../../design-system/tokens';
+import { defaults } from '../../../domain-ui/propertyStatus';
+import { useTheme } from '../../../platform/theme';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate } from '../../../platform/format';
 import { useLegalEntityStore } from '../../../platform/legal-entity/legalEntityStore';
@@ -28,8 +31,14 @@ const tone: Record<string, string> = {
   PASS: 'bg-success-soft text-success-fg', WARN: 'bg-warning-soft text-warning-fg', FAIL: 'bg-danger-soft text-danger-fg',
 };
 
+/** A signed contract wears the "Đã ký hợp đồng" token of the unit and transaction (indigo, 08 §2.2), so one state has one colour everywhere. */
 export function CtrStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('lb-pill', tone[status] ?? 'bg-surface-2')}>{t(`ctr.status.${status}`, { defaultValue: status })}</span>;
+  const mode = useTheme((m) => m.mode);
+  const signed = status === 'SIGNED' ? palette[defaults.SALES.CONTRACT_SIGNED!.token][mode] : null;
+  return (
+    <span className={cx('lb-pill', !signed && (tone[status] ?? 'bg-surface-2'))} style={signed ? { color: signed.fg, backgroundColor: signed.bg } : undefined}>
+      {t(`ctr.status.${status}`, { defaultValue: status })}</span>
+  );
 }
 
 /** The latest run of the ten checks (03 §2.5 #3): FAIL blocks review, approval and signing; WARN needs a legal note. */

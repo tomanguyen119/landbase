@@ -42,15 +42,20 @@ export function ContractDetailPage() {
   const run = (s: ContractStep) => step.mutate({ id: c.id, rowVersion: c.rowVersion, step: s });
   const current = c.versions.find((v) => v.versionNo === c.currentVersionNo);
   const who = (id: number | null | undefined) => (id ? names.data?.[id] ?? `#${id}` : '—');
-  const trail: TimelineItem[] = [
-    { key: 'created', title: t('ctr.trail.created'), meta: `${who(c.createdBy)} · ${formatDateTime(c.createdAt)}` },
-    ...(c.legalReviewedAt ? [{ key: 'legal', title: t('ctr.trail.legal'), meta: `${who(c.legalReviewedBy)} · ${formatDateTime(c.legalReviewedAt)}`,
+  // in time order (stable, so steps recorded at the same moment keep their lifecycle order); the cancellation, which has no time here, last
+  const dated: (TimelineItem & { at?: string | null })[] = [
+    { key: 'created', at: c.createdAt, title: t('ctr.trail.created'), meta: `${who(c.createdBy)} · ${formatDateTime(c.createdAt)}` },
+    ...(c.legalReviewedAt ? [{ key: 'legal', at: c.legalReviewedAt, title: t('ctr.trail.legal'), meta: `${who(c.legalReviewedBy)} · ${formatDateTime(c.legalReviewedAt)}`,
       note: c.legalReviewNote ?? undefined }] : []),
-    ...(c.approvedAt ? [{ key: 'approved', title: `${t('ctr.trail.approved')} (v${c.approvedVersionNo})`, meta: `${who(c.approvedBy)} · ${formatDateTime(c.approvedAt)}`,
+    ...(c.approvedAt ? [{ key: 'approved', at: c.approvedAt, title: `${t('ctr.trail.approved')} (v${c.approvedVersionNo})`, meta: `${who(c.approvedBy)} · ${formatDateTime(c.approvedAt)}`,
       tone: 'success' as const }] : []),
-    ...(c.signedRecordedAt ? [{ key: 'recorded', title: t('ctr.trail.recorded'), meta: `${who(c.signedRecordedBy)} · ${formatDateTime(c.signedRecordedAt)}` }] : []),
-    ...(c.signedVerifiedAt ? [{ key: 'verified', title: t('ctr.trail.verified'), meta: `${who(c.signedVerifiedBy)} · ${formatDateTime(c.signedVerifiedAt)}`,
+    ...(c.signedRecordedAt ? [{ key: 'recorded', at: c.signedRecordedAt, title: t('ctr.trail.recorded'), meta: `${who(c.signedRecordedBy)} · ${formatDateTime(c.signedRecordedAt)}` }] : []),
+    ...(c.signedVerifiedAt ? [{ key: 'verified', at: c.signedVerifiedAt, title: t('ctr.trail.verified'), meta: `${who(c.signedVerifiedBy)} · ${formatDateTime(c.signedVerifiedAt)}`,
       tone: 'success' as const }] : []),
+  ];
+  const time = (x: { at?: string | null }) => (x.at ? new Date(x.at).getTime() : Number.MAX_SAFE_INTEGER);
+  const trail: TimelineItem[] = [
+    ...dated.map((x, i) => ({ x, i })).sort((a, b) => time(a.x) - time(b.x) || a.i - b.i).map(({ x: { at: _at, ...item } }) => item),
     ...(c.cancelReason ? [{ key: 'cancelled', title: t('ctr.trail.cancelled'), note: c.cancelReason, tone: 'danger' as const }] : []),
   ];
   return (
