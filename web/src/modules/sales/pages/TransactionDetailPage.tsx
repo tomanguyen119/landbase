@@ -251,7 +251,8 @@ export function TransactionDetailPage() {
       ]} />
       <AiContextActions entity={{ type: 'sal.Transaction', id, label: tx.transactionNo }} />
       {tx.closeReason && <p className="mb-3 text-sm text-ink-muted">{t('sal.transaction.closeReason')}: {tx.closeReason}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* parties are usually one buyer: a narrow card that sizes to its rows, the status history takes the wide column */}
+      <div className="grid items-start gap-4 lg:grid-cols-3">
         <Card title={t('sal.transaction.parties')}>
           <ul className="flex flex-col gap-3 text-sm">
             {tx.parties.filter((p) => !p.validTo).map((p) => (
@@ -266,10 +267,10 @@ export function TransactionDetailPage() {
             ))}
           </ul>
           {canParties && tx.isActive && ['HOLD', 'BOOKED', 'DEPOSITED'].includes(tx.status) && (
-            <Button className="mt-2" onClick={() => setDialog('parties')}>{t('sal.parties.edit')}</Button>
+            <Button className="mt-4" onClick={() => setDialog('parties')}>{t('sal.parties.edit')}</Button>
           )}
         </Card>
-        <Card title={t('sal.transaction.timeline')}>
+        <Card className="lg:col-span-2" title={t('sal.transaction.timeline')}>
           {timeline.data ? (
             <Timeline items={timeline.data.map((x) => ({
               key: String(x.id),

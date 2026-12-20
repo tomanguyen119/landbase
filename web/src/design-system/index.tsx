@@ -209,7 +209,8 @@ export function PageHeader({ title, actions, children, back, leading }: { title:
 
 /** Initials of a person's name: first and last word – "Nguyễn Văn An" → "NA"; one word → its first two letters. */
 export function initials(name: string | null | undefined): string {
-  const w = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  // letters only: a bracketed suffix ("(mẫu)") and punctuation never become an initial
+  const w = (name ?? '').replace(/\([^)]*\)?/g, ' ').split(/\s+/).map((x) => x.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
   if (w.length === 0) return '?';
   if (w.length === 1) return w[0]!.slice(0, 2).toUpperCase();
   return (w[0]![0]! + w[w.length - 1]![0]!).toUpperCase();

@@ -21,7 +21,7 @@ export function StatusBadge({ dimension, code, compact }: { dimension: string; c
   const Icon = meta.icon;
   return (
     <span
-      className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-medium"
       style={swatchStyle(meta, mode)}
       title={compact ? meta.label : undefined}
       data-status={code}

@@ -12,18 +12,18 @@ export const statusOf = (s: PropertyStatuses, dimension: string): string =>
 export function PropertyStatusStrip({ statuses, compact }: { statuses: PropertyStatuses; compact?: boolean }) {
   const { data } = useStatusCatalog();
   return (
-    <dl className={compact ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}>
+    <dl className={compact ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-1 divide-y divide-line'}>
       {DIMENSIONS.map((d) => {
         const Icon = dimensionIcon[d];
         const name = data?.dimensions.find((x) => x.code === d)?.name ?? d;
         return (
           <div key={d} className={compact ? 'flex items-center justify-between gap-2 rounded-md border border-line px-3 py-2'
-            : 'flex min-w-0 flex-col items-start gap-1.5 rounded-md border border-line px-3 py-2'}>
-            <dt className="flex items-center gap-2 text-sm text-ink-muted">
+            : 'flex min-w-0 items-center justify-between gap-3 py-2 first:pt-0 last:pb-0'}>
+            <dt className="flex min-w-0 items-center gap-2 text-sm text-ink-muted">
               <Icon className="h-4 w-4 shrink-0" aria-hidden />
               {name}
             </dt>
-            <dd className="max-w-full">
+            <dd className="shrink-0">
               <StatusBadge dimension={d} code={statusOf(statuses, d)} />
             </dd>
           </div>

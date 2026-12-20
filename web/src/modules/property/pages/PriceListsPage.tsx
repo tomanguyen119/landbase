@@ -313,7 +313,10 @@ export function PriceListsPage() {
       ) : lists.data.length === 0 ? (
         <EmptyState>{t('price.noLists')}</EmptyState>
       ) : (
-        (() => { const openId = listId ?? lists.data[0]?.id; return (
+        (() => { const openId = listId ?? lists.data[0]?.id; return lists.data.length === 1 ? (
+          // one price list: no picker column, the list's own card (titled with its code and name) takes the full width
+          <ListVersions key={openId} id={lists.data[0]!.id} canManage={canManage} />
+        ) : (
         <div className="grid items-start gap-4 lg:grid-cols-3 xl:grid-cols-4">
           <ul className="lb-card flex h-fit flex-col gap-1 rounded-xl border border-line bg-surface p-2 text-sm lg:sticky lg:top-20">
             {lists.data.map((l) => (
@@ -323,7 +326,7 @@ export function PriceListsPage() {
                   className={cx('w-full rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2', l.id === (listId ?? lists.data[0]?.id) && 'bg-primary-soft font-medium hover:bg-primary-soft')}
                   onClick={() => setParams({ projectId: String(projectId), listId: String(l.id) })}
                 >
-                  <span className="font-mono text-xs">{l.priceListCode}</span> · {l.priceListName}
+                  <div className="truncate" title={`${l.priceListCode} · ${l.priceListName}`}><span className="font-mono text-xs">{l.priceListCode}</span> · {l.priceListName}</div>
                   <div className="text-xs text-ink-muted">
                     {t(`price.listStatuses.${l.status}`)}
                     {l.activeVersionNo !== null && ` · ${t('price.activeVersion', { no: l.activeVersionNo })}`}

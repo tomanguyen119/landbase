@@ -228,12 +228,13 @@ export function PropertyDetailPage() {
         { label: t('property.netArea'), value: formatArea(p.netAreaM2) },
         { label: t('property.grossArea'), value: formatArea(p.grossAreaM2) },
         { label: t('property.floor'), value: p.floorNo ?? '—' },
-        { label: t('property.bedrooms'), value: p.bedrooms ?? '—', hint: p.direction ?? undefined },
+        { label: t('property.bedrooms'), value: p.bedrooms ?? '—' },
+        ...(p.direction ? [{ label: t('property.direction'), value: p.direction }] : []),
       ]} />
       <AiContextActions entity={{ type: 'prop.Property', id: p.id, label: p.propertyCode }} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={t('property.detail')}>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+          <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-2.5 text-sm">
             <dt className="text-ink-muted">{t('property.type')}</dt>
             <dd>{typeName(p.propertyTypeCode)}</dd>
             <dt className="text-ink-muted">{t('property.floor')}</dt>
@@ -254,8 +255,13 @@ export function PropertyDetailPage() {
             <dd>{p.direction ?? '—'}</dd>
             <dt className="text-ink-muted">{t('property.viewDescription')}</dt>
             <dd>{p.viewDescription ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('property.openDefects')}</dt>
-            <dd>{p.openDefectCount}</dd>
+            {/* open defects only when there are any: a zero row is noise on every healthy unit */}
+            {p.openDefectCount > 0 && (
+              <>
+                <dt className="text-ink-muted">{t('property.openDefects')}</dt>
+                <dd className="font-medium text-danger-fg">{p.openDefectCount}</dd>
+              </>
+            )}
             {p.lockReason && (
               <>
                 <dt className="text-ink-muted">{t('property.lockReason')}</dt>
