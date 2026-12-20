@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { Button, Dialog, ErrorState, Field } from '../../../design-system';
 import { AdminUnitPicker } from '../../../domain-ui/AdminUnitPicker';
 import { PROJECT_TYPES, SUBDIVISION_TYPES, useSaveProject, useSaveSubdivision, type Phase, type Project, type Subdivision } from '../api';
+import { DateField } from '../../../design-system/DateInput';
 
 const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -99,8 +100,8 @@ export function ProjectForm({ project, onClose }: { project: Project | null; onC
           <Field label={t('project.landArea')} type="number" step="0.01" min="0" value={f.landAreaM2} onChange={set('landAreaM2')} />
           <Field label={t('project.grossFloorArea')} type="number" step="0.01" min="0" value={f.grossFloorAreaM2} onChange={set('grossFloorAreaM2')} />
           <Field label={t('project.plannedUnits')} type="number" min="0" value={f.plannedUnits} onChange={set('plannedUnits')} />
-          <Field label={t('project.startDate')} type="date" value={f.startDate} onChange={set('startDate')} />
-          <Field label={t('project.handover')} type="date" value={f.expectedHandoverDate} onChange={set('expectedHandoverDate')} />
+          <DateField label={t('project.startDate')} value={f.startDate} onChange={set('startDate')} />
+          <DateField label={t('project.handover')} value={f.expectedHandoverDate} onChange={set('expectedHandoverDate')} />
         </div>
         <Field label={t('project.address')} maxLength={500} value={f.address} onChange={set('address')} />
         <Field label={t('project.description')} maxLength={4000} value={f.description} onChange={set('description')} />

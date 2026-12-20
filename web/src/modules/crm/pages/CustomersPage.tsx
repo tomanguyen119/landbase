@@ -10,6 +10,7 @@ import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { TagChips, TagFilter } from './closeAndTags';
+import { DateField } from '../../../design-system/DateInput';
 
 const ID_TYPES = ['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER'] as const;
 
@@ -46,7 +47,7 @@ function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
       <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={submit} autoComplete="off">
         <Select label={t('crm.customer.type')} value={f.customerType} onChange={set('customerType')} options={['INDIVIDUAL', 'ORGANIZATION']} t={t} prefix="crm.customerType" />
         <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => set('fullName')(e.target.value)} required maxLength={255} />
-        <Field label={t('crm.customer.dateOfBirth')} type="date" value={f.dateOfBirth} onChange={(e) => set('dateOfBirth')(e.target.value)} />
+        <DateField label={t('crm.customer.dateOfBirth')} value={f.dateOfBirth} onChange={(e) => set('dateOfBirth')(e.target.value)} />
         <Select label={t('crm.customer.gender')} value={f.gender} onChange={set('gender')} options={['M', 'F', 'O']} t={t} prefix="crm.gender" allowEmpty="—" />
         <Field label={t('crm.customer.phone')} value={f.phone} onChange={(e) => set('phone')(e.target.value)} inputMode="tel" />
         <Field label={t('crm.customer.email')} type="email" value={f.email} onChange={(e) => set('email')(e.target.value)} />

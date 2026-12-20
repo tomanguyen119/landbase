@@ -13,6 +13,7 @@ import {
 } from '../automationRulesApi';
 import { inputCls, th } from './shared';
 import { UserPicker, useUserNames } from '../../../domain-ui/UserPicker';
+import { TypedInput } from '../../../design-system/DateInput';
 
 const statusCls: Record<string, string> = {
   ACTIVE: 'bg-success-soft text-success-fg', DONE: 'bg-success-soft text-success-fg', PAUSED: 'bg-warning-soft text-warning-fg',
@@ -325,7 +326,7 @@ function LeafEditor({ leaf, trigger, catalog, onChange, onRemove }: { leaf: Leaf
     if (list)
       return <input aria-label={t('automations.value')} className={inputCls} placeholder={t('automations.listHint')} value={((leaf.value as unknown[]) ?? []).join(', ')}
         onChange={(e) => onChange({ ...leaf, value: e.target.value.split(',').map((s) => s.trim()).filter(Boolean).map((s) => (numeric ? Number(s) : s)) })} />;
-    return <input aria-label={t('automations.value')} className={inputCls} type={field.type === 'DATE' ? 'date' : numeric ? 'number' : 'text'} value={String(leaf.value ?? '')}
+    return <TypedInput aria-label={t('automations.value')} className={inputCls} type={field.type === 'DATE' ? 'date' : numeric ? 'number' : 'text'} value={String(leaf.value ?? '')}
       onChange={(e) => onChange({ ...leaf, value: numeric ? Number(e.target.value) : e.target.value })} />;
   };
   return (

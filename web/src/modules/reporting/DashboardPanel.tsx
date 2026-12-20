@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Field, Loading } from '../../design-system';
+import { Card, EmptyState, ErrorState, Loading } from '../../design-system';
 import { formatKpi, KPI_GROUPS, useDashboard, useProjectOptions } from './api';
 import { TargetBadge } from './targets/TargetBadge';
+import { DateField } from '../../design-system/DateInput';
 
 /** ADR-025: read-only KPI cards; every number is one defined metric, hidden (not zeroed) when its source permission is missing. */
 export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }) {
@@ -25,8 +26,8 @@ export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }
             </select>
           </label>
         )}
-        <Field label={t('rpt.from')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Field label={t('rpt.to')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateField label={t('rpt.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateField label={t('rpt.to')} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       {q.isLoading && <Loading />}
       {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}

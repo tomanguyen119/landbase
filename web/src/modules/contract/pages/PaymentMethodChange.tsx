@@ -12,6 +12,7 @@ import {
 } from '../api';
 import { canChangePaymentMethod, pairInstallments } from '../logic';
 import { CtrStatus, inputCls } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 /**
  * ADR-090: "Đổi phương thức thanh toán" of a deal – the server recomputes (same calculator and policies, same price basis), shows before / after,
@@ -98,7 +99,7 @@ function SignDialog({ x, pending, error, onClose, onOk }: { x: PaymentMethodChan
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-muted">{t('paymentMethodChange.recordSignedHint')}</p>
         <label className="flex flex-col gap-1 text-sm">{t('paymentMethodChange.signedDate')}
-          <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         {check.isError && <ErrorState error={check.error} />}
         {checked && (

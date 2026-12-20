@@ -6,6 +6,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { parseMoney, useCandidates, useCashAccounts, useCashBook, useConfirmMatch, useCreateCashAccount, useIgnoreLine, useImportStatement, useStatement,
   useStatements, useUnmatchLine, type StatementImport, type StatementLine } from '../api';
 import { businessToday, FinBadge, inputCls } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 /**
  * Cash books and bank accounts (ADR-097): book balance from the opening balance (receipts in, payments out), bank statements imported from a CSV /
@@ -68,7 +69,7 @@ function NewAccountCard() {
           <label className="block">{t('fin.bankAccountNo')}<input className={`${inputCls} w-full`} value={f.bankAccountNo} onChange={set('bankAccountNo')} /></label>
         </>}
         <label className="block">{t('fin.openingBalance')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.openingBalance} onChange={set('openingBalance')} /></label>
-        <label className="block">{t('fin.openingDate')}<input type="date" className={`${inputCls} w-full`} value={f.openingDate} onChange={set('openingDate')} /></label>
+        <label className="block">{t('fin.openingDate')}<DateInput className={`${inputCls} w-full`} value={f.openingDate} onChange={set('openingDate')} /></label>
         <Button type="submit" variant="primary" disabled={!f.accountCode || !f.accountName || create.isPending}>{t('fin.save')}</Button>
       </form>
     </Card>

@@ -6,6 +6,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { useAssignments, useAssignRole, useLegalEntities, useRoles } from '../api';
 import { isExpired, toNewApiClient, useApiClients, useCreateApiClient, useRevokeApiClient, useRevokeAssignment, type ApiClient, type CreatedApiClient } from '../apiKeysApi';
 import { inputCls, th } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 /**
  * Partner API keys (ADR-069): each key has its own service account limited to the chosen legal entities; what it may do comes from the roles
@@ -68,7 +69,7 @@ export function ApiKeysPage() {
                 onChange={(e) => setF({ ...f, le: e.target.checked ? [...f.le, l.id] : f.le.filter((x) => x !== l.id) })} />{l.legalEntityCode} – {l.legalName}</label>
             ))}
           </fieldset>
-          <Field label={t('apiKeys.expiryDate')} type="date" value={f.expiry} onChange={(e) => setF({ ...f, expiry: e.target.value })} />
+          <DateField label={t('apiKeys.expiryDate')} value={f.expiry} onChange={(e) => setF({ ...f, expiry: e.target.value })} />
           <p className="text-xs text-ink-muted">{t('apiKeys.expiryHint')}</p>
           {create.isError && <ErrorState error={create.error} />}
           <Button variant="primary" type="submit" disabled={!f.name.trim() || f.le.length === 0} loading={create.isPending}>{t('apiKeys.create')}</Button>

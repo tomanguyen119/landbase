@@ -8,6 +8,7 @@ import { type ContractTemplate, type NumberWordsOptions, TEMPLATE_KINDS, useCrea
 import { MergeTemplateDialog, FieldReferenceDialog, PreviewDialog } from './MergeTemplates';
 import { templateActions } from '../logic';
 import { CtrStatus, FileInput, businessToday, inputCls, useWorkingLegalEntity } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Contract templates (files written by legal), approved by someone other than the author through workflow CONTRACT_TEMPLATE. */
 export function ContractTemplatesPage() {
@@ -160,8 +161,8 @@ function TemplateDialog({ onClose }: { onClose: () => void }) {
         <select aria-label={t('ctr.template.kind')} className={inputCls} value={f.kind} onChange={set('kind')}>
           {TEMPLATE_KINDS.map((k) => <option key={k} value={k}>{t(`ctr.kind.${k}`)}</option>)}
         </select>
-        <Field label={t('ctr.template.effectiveFrom')} type="date" value={f.from} onChange={set('from')} required />
-        <Field label={t('ctr.template.effectiveTo')} type="date" value={f.to} onChange={set('to')} />
+        <DateField label={t('ctr.template.effectiveFrom')} value={f.from} onChange={set('from')} required />
+        <DateField label={t('ctr.template.effectiveTo')} value={f.to} onChange={set('to')} />
         <FileInput label={t('ctr.template.file')} onChange={setFile} />
         <p className="text-xs text-ink-muted">{t('ctr.template.hint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}

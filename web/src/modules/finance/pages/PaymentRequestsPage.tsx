@@ -8,6 +8,7 @@ import { METHODS, parseMoney, REQUEST_STATUSES, requestActions, toAllocations, u
   usePaymentRequests, useRequestAction, useReversePayment } from '../api';
 import { CostCodePicker, ProjectPicker, SupplierPicker, type SupplierRow } from '../../../platform/pickers';
 import { businessToday, FinBadge, inputCls } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 /**
  * Payment requests → payments (ADR-097). A supplier request is allocated to accepted invoices and goes only to the supplier's approved bank account;
@@ -159,7 +160,7 @@ function RequestDetail({ id }: { id: number }) {
         <div className="mt-3 flex flex-wrap items-end gap-2 text-sm">
           <label>{t('fin.payFrom')}<select className={`${inputCls} ml-1`} value={p.cashAccountId} onChange={(e) => setP({ ...p, cashAccountId: e.target.value })}>
             <option value="">—</option>{usable.map((a) => <option key={a.id} value={a.id}>{a.accountCode} – {a.accountName}</option>)}</select></label>
-          <label>{t('fin.date')}<input type="date" className={`${inputCls} ml-1`} value={p.paymentDate} onChange={(e) => setP({ ...p, paymentDate: e.target.value })} /></label>
+          <label>{t('fin.date')}<DateInput className={`${inputCls} ml-1`} value={p.paymentDate} onChange={(e) => setP({ ...p, paymentDate: e.target.value })} /></label>
           <label>{t('fin.bankReference')}<input className={`${inputCls} ml-1`} value={p.bankReference} onChange={(e) => setP({ ...p, bankReference: e.target.value })} /></label>
           <Button type="button" variant="primary" disabled={!p.cashAccountId || pay.isPending}
             onClick={() => pay.mutate({ id: d.id, cashAccountId: Number(p.cashAccountId), paymentDate: p.paymentDate, bankReference: p.bankReference || undefined,

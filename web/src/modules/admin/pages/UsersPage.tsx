@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, formatRelative } from '../../../platform/fo
 import { useCan } from '../../../platform/permissions/useCan';
 import { toScope, usePortalAccountReview, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useResetPassword, useRoles, useUsers, type User } from '../api';
 import { inputCls, th } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Users of the tenant (M20): create internal users, lock / unlock, assign roles with a scope. Critical roles go through approval. */
 export function UsersPage() {
@@ -137,7 +138,7 @@ function AssignmentsDialog({ user, onClose }: { user: User; onClose: () => void 
           <label key={l.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.le.includes(l.id)}
             onChange={(e) => setF({ ...f, le: e.target.checked ? [...f.le, l.id] : f.le.filter((x) => x !== l.id) })} />{l.legalEntityCode}</label>
         ))}
-        <Field label={t('admin.validFrom')} type="date" value={f.validFrom} onChange={(e) => setF({ ...f, validFrom: e.target.value })} />
+        <DateField label={t('admin.validFrom')} value={f.validFrom} onChange={(e) => setF({ ...f, validFrom: e.target.value })} />
         {assign.isError && <ErrorState error={assign.error} />}
         <Button variant="primary" type="submit" disabled={!f.roleId || (!f.all && f.le.length === 0)} loading={assign.isPending}>{t('admin.assign')}</Button>
       </form>

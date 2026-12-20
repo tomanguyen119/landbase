@@ -8,6 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { UserPicker } from '../../../platform/pickers';
 import { SIGNING_SCOPES, type SigningAuthority, useCreateSigningAuthority, useSigningAuthorities, useSigningAuthorityAction } from '../api';
 import { CtrStatus, FileInput, businessToday, inputCls, useWorkingLegalEntity } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Who may sign which documents for the legal entity, up to what amount (maker–checker; nobody authorises themselves). */
 export function SigningAuthoritiesPage() {
@@ -111,8 +112,8 @@ function AuthorityDialog({ onClose }: { onClose: () => void }) {
         </select>
         <Field label={t('ctr.authority.maxAmount')} inputMode="numeric" value={f.maxAmount} onChange={(e) => setF({ ...f, maxAmount: e.target.value.replace(/[^\d]/g, '') })} />
         <Field label={t('ctr.authority.docNo')} value={f.docNo} onChange={set('docNo')} maxLength={100} required />
-        <Field label={t('ctr.template.effectiveFrom')} type="date" value={f.from} onChange={set('from')} required />
-        <Field label={t('ctr.template.effectiveTo')} type="date" value={f.to} onChange={set('to')} />
+        <DateField label={t('ctr.template.effectiveFrom')} value={f.from} onChange={set('from')} required />
+        <DateField label={t('ctr.template.effectiveTo')} value={f.to} onChange={set('to')} />
         <FileInput label={t('ctr.authority.file')} onChange={setFile} />
         <p className="text-xs text-ink-muted">{t('ctr.authority.hint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}

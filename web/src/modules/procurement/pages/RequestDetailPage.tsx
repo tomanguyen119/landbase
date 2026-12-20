@@ -7,6 +7,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { itemsTotal, requestActions, toItems, useCreateOrder, useOrders, useRequest, useRequestAction, useSuppliers, type ItemInput } from '../api';
 import { businessToday, inputCls, ItemsEditor, PurStatus } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
+import { DateInput } from '../../../design-system/DateInput';
 
 /** One purchase request: items, approval state, its orders, and a new order (approved requests only, within the estimate). */
 export function RequestDetailPage() {
@@ -77,7 +78,7 @@ export function RequestDetailPage() {
                 <option value="">{t('pur.supplier')}</option>
                 {(suppliers.data ?? []).filter((s) => s.status === 'ACTIVE').map((s) => <option key={s.id} value={s.id}>{s.supplierCode} – {s.supplierName}</option>)}
               </select>
-              <input type="date" className={inputCls} aria-label={t('pur.orderDate')} value={o.orderDate} onChange={(e) => setO({ ...o, orderDate: e.target.value })} />
+              <DateInput className={inputCls} aria-label={t('pur.orderDate')} value={o.orderDate} onChange={(e) => setO({ ...o, orderDate: e.target.value })} />
               <input className={inputCls} inputMode="numeric" placeholder={t('pur.vat')} aria-label={t('pur.vat')} value={o.vatAmount} onChange={(e) => setO({ ...o, vatAmount: e.target.value })} />
               <input className={inputCls} placeholder={t('pur.terms')} aria-label={t('pur.terms')} value={o.terms} onChange={(e) => setO({ ...o, terms: e.target.value })} />
               <input className={inputCls} type="number" min={0} max={365} placeholder={t('pur.paymentTermDays')} aria-label={t('pur.paymentTermDays')}

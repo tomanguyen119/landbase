@@ -5,6 +5,7 @@ import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, RULE_ENTITY_TYPES, usePreviewRule, useRuleCoverage, useRuleEvaluations, useRuleDefinitions, useRuleStep, useRuleVersions } from '../api';
 import { inputCls, th } from './shared';
+import { DateField, DateInput } from '../../../design-system/DateInput';
 
 /**
  * Business Rule Registry (ADR-005): every legal / financial rule the system applies is a versioned value entered by the business with its legal
@@ -96,7 +97,7 @@ export function RulesPage() {
                     {value === null && <span className="text-xs text-danger">{t('admin.badJson')}</span>}
                   </label>
                   <Field label={t('admin.legalReference')} required value={f.legalReference} onChange={(e) => setF({ ...f, legalReference: e.target.value })} />
-                  <Field label={t('admin.validFrom')} type="date" required value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} />
+                  <DateField label={t('admin.validFrom')} required value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} />
                   <Field label={t('admin.changeNote')} value={f.changeNote} onChange={(e) => setF({ ...f, changeNote: e.target.value })} />
                   {create.isError && <ErrorState error={create.error} />}
                   {create.isSuccess && <p className="text-sm text-success">{t('admin.draftSaved')}</p>}
@@ -181,7 +182,7 @@ function PreviewCard({ ruleCode }: { ruleCode: string }) {
           <option value="">{t('admin.tenant')}</option>
           {les.data?.map((l) => <option key={l.id} value={l.id}>{l.legalEntityCode} – {l.legalName}</option>)}
         </select>
-        <input type="date" className={inputCls} aria-label={t('admin.effective')} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
+        <DateInput className={inputCls} aria-label={t('admin.effective')} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
         <Button type="submit" loading={preview.isPending}>{t('admin.previewRun')}</Button>
       </form>
       {preview.isError && <ErrorState error={preview.error} />}

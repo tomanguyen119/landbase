@@ -4,6 +4,7 @@ import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../desi
 import { formatVnd } from '../../../platform/format';
 import { useTrialBalance } from '../api';
 import { businessToday, inputCls, money } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 /** Trial balance of posted entries: opening, movement in the range, closing, per account. */
 export function TrialBalancePage() {
@@ -15,8 +16,8 @@ export function TrialBalancePage() {
     <>
       <PageHeader title={t('gl.trialBalance')}><p className="text-sm text-ink-muted">{t('gl.tbHint')}</p></PageHeader>
       <div className="mb-3 flex gap-2">
-        <input type="date" className={inputCls} aria-label={t('gl.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input type="date" className={inputCls} aria-label={t('gl.to')} value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateInput className={inputCls} aria-label={t('gl.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateInput className={inputCls} aria-label={t('gl.to')} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       <Card>
         {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.rows.length === 0 ? <EmptyState>{t('gl.tbEmpty')}</EmptyState> : (

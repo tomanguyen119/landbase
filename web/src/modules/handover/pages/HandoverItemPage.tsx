@@ -17,6 +17,7 @@ import { DefectsCard } from './DefectsCard';
 import { InspectionCard } from './InspectionCard';
 import { HdoStatus, businessToday, inputCls } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateField } from '../../../design-system/DateInput';
 
 type DialogKind = 'prepare' | 'schedule' | 'notify' | 'finishInspection' | 'minutes' | 'refuse' | 'postpone' | 'cancelAppointment' | null;
 
@@ -327,7 +328,7 @@ function NoteDialog({ item, kind, onClose }: { item: HandoverItem; kind: 'finish
       }}>
         <Field label={needReason ? t('hdo.reason') : t('hdo.item.inspectionNote')} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000}
           required={needReason} />
-        {kind === 'postpone' && <Field label={t('hdo.item.postponedUntil')} type="date" min={businessToday()} value={until} onChange={(e) => setUntil(e.target.value)} />}
+        {kind === 'postpone' && <DateField label={t('hdo.item.postponedUntil')} min={businessToday()} value={until} onChange={(e) => setUntil(e.target.value)} />}
         {m.isError && <ErrorState error={m.error} />}
         <Actions onClose={onClose} pending={m.isPending} disabled={needReason && text.trim().length < 5} label={t(`hdo.action.${kind}`)} />
       </form>
@@ -368,7 +369,7 @@ function MinutesDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
         }
       }}>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t('hdo.minutes.date')} type="date" max={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
+          <DateField label={t('hdo.minutes.date')} max={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
           <UserPicker label={t('pickers.label.developerSigner')} value={signer ? Number(signer) : null} onChange={(v) => setSigner(v === null ? '' : String(v))} required />
           <Field label={t('hdo.minutes.area')} type="number" step="0.01" min={0} value={area} onChange={(e) => setArea(e.target.value)} />
           <Field label={t('hdo.minutes.keys')} type="number" min={0} value={keys} onChange={(e) => setKeys(e.target.value)} />

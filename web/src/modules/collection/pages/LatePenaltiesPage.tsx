@@ -12,6 +12,7 @@ import {
   usePenaltyProjects, useRunPenaltyNotices,
 } from '../penaltyApi';
 import { businessToday, inputCls } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 type Tab = 'policies' | 'overdue' | 'notices';
 
@@ -173,8 +174,8 @@ function PolicyDialog({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('latePenalty.contractTemplateCode')} maxLength={50} {...f('contractTemplateCode')} />
           <Field label={t('latePenalty.clauseReference')} maxLength={200} {...f('clauseReference')} />
-          <Field label={t('latePenalty.effectiveFrom')} type="date" required {...f('effectiveFrom')} />
-          <Field label={t('latePenalty.effectiveTo')} type="date" {...f('effectiveTo')} />
+          <DateField label={t('latePenalty.effectiveFrom')} required {...f('effectiveFrom')} />
+          <DateField label={t('latePenalty.effectiveTo')} {...f('effectiveTo')} />
         </div>
         <Field label={t('latePenalty.legalReference')} maxLength={500} {...f('legalReference')} />
         <Field label={t('latePenalty.note')} maxLength={1000} {...f('note')} />
@@ -237,7 +238,7 @@ function PreviewDialog({ transactionId, transactionNo, onClose }: { transactionI
   return (
     <Dialog open title={t('latePenalty.previewTitle', { no: transactionNo ?? `#${transactionId}` })} onClose={onClose}>
       <div className="mb-3 flex flex-wrap items-end gap-2 text-sm">
-        <Field label={t('latePenalty.asOf')} type="date" max={businessToday()} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+        <DateField label={t('latePenalty.asOf')} max={businessToday()} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
         <label className="grid gap-1">{t('latePenalty.trialPolicy')}
           <select className={inputCls} value={policyId} onChange={(e) => setPolicyId(e.target.value)}>
             <option value="">{t('latePenalty.approvedPolicies')}</option>

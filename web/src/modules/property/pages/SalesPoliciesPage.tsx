@@ -9,6 +9,7 @@ import {
   POLICY_TYPES, usePolicyPreview, useProjectOptions, useProperties, useSalesPolicies, useSalesPolicy, useSalesPolicyAction, useSaveSalesPolicy,
   useValidatePolicy, type SalesPolicy,
 } from '../api';
+import { DateField } from '../../../design-system/DateInput';
 
 const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const area = 'min-h-32 rounded-md border border-line-strong bg-surface px-2 py-1.5 font-mono text-xs';
@@ -88,8 +89,8 @@ function PolicyForm({ projectId, policy, onClose }: { projectId: number; policy:
             </select>
           </label>
           <Field label={t('policy.priority')} inputMode="numeric" value={priority} onChange={(e) => setPriority(e.target.value)} />
-          <Field label={t('policy.effectiveFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Field label={t('policy.effectiveTo')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateField label={t('policy.effectiveFrom')} required value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateField label={t('policy.effectiveTo')} value={to} onChange={(e) => setTo(e.target.value)} />
           <Field label={t('policy.stackGroup')} maxLength={50} value={group} onChange={(e) => setGroup(e.target.value)} />
           <Field label={t('policy.maxValuePct')} inputMode="decimal" value={maxPct} onChange={(e) => setMaxPct(e.target.value)} />
         </div>
@@ -278,7 +279,7 @@ function PreviewCard({ projectId, drafts }: { projectId: number; drafts: SalesPo
             </select>
           </label>
           <Field label={t('policy.listPrice')} inputMode="numeric" value={listPrice} onChange={(e) => setListPrice(e.target.value)} />
-          <Field label={t('policy.quoteDate')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField label={t('policy.quoteDate')} value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t('policy.facts')}

@@ -8,6 +8,7 @@ import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/cata
 import { businessToday, MktStatus } from './shared';
 import { campaignActions, needsReason, useAddCost, useCampaign, useCampaignAction, useVoidCost } from '../api';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateField } from '../../../design-system/DateInput';
 
 /** One campaign: lead / cost figures, lifecycle, recorded costs (voided, never edited). */
 export function CampaignDetailPage() {
@@ -87,7 +88,7 @@ export function CampaignDetailPage() {
             add.mutate({ id: c.id, costDate: cost.costDate, amount: Number(cost.amount), description: cost.description, vendorName: cost.vendorName || undefined },
               { onSuccess: () => setCost({ ...cost, amount: '', description: '', vendorName: '' }) });
           }}>
-            <Field label={t('mkt.costDate')} type="date" required value={cost.costDate} max={businessToday()} onChange={(e) => setCost({ ...cost, costDate: e.target.value })} />
+            <DateField label={t('mkt.costDate')} required value={cost.costDate} max={businessToday()} onChange={(e) => setCost({ ...cost, costDate: e.target.value })} />
             <Field label={t('mkt.amount')} type="number" min={1} step={1} required value={cost.amount} onChange={(e) => setCost({ ...cost, amount: e.target.value })} />
             <Field label={t('mkt.description')} required value={cost.description} onChange={(e) => setCost({ ...cost, description: e.target.value })} />
             <Field label={t('mkt.vendor')} value={cost.vendorName} onChange={(e) => setCost({ ...cost, vendorName: e.target.value })} />

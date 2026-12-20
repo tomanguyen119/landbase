@@ -5,6 +5,7 @@ import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-s
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { remaining, useConfirmOrder, useDeclineOrder, useVendorOrder, type VendorOrderDetail } from '../api';
 import { Badge, businessToday, inputCls, InvoiceTable } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 /** Confirm (optional promised date, note) or decline (reason) an issued order – once; the answer cannot be changed here (ADR-075). */
 function ResponseCard({ d }: { d: VendorOrderDetail }) {
@@ -28,7 +29,7 @@ function ResponseCard({ d }: { d: VendorOrderDetail }) {
         <div className="grid gap-4 md:grid-cols-2">
           <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); confirm.mutate({ id: d.order.id, promisedDate: promised, note }); }}>
             <label className="grid gap-1 text-sm">{t('vendorPortal.promisedDate')}
-              <input type="date" className={inputCls} min={businessToday()} value={promised} onChange={(e) => setPromised(e.target.value)} />
+              <DateInput className={inputCls} min={businessToday()} value={promised} onChange={(e) => setPromised(e.target.value)} />
             </label>
             <label className="grid gap-1 text-sm">{t('vendorPortal.note')}
               <textarea className={inputCls} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />

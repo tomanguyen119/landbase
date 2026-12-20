@@ -6,6 +6,7 @@ import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { ENTRY_STATUSES, totals, toLines, useAccounts, useCreateJournal, useJournals, type LineInput } from '../api';
 import { businessToday, GlStatus, inputCls } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 const emptyLine = (): LineInput => ({ accountId: '', debit: '', credit: '', description: '' });
 
@@ -62,7 +63,7 @@ export function JournalsPage() {
             create.mutate({ ...form, lines: toLines(lines) }, { onSuccess: (j) => nav(`/app/gl/entries/${j.id}`) });
           }}>
             <div className="mb-2 flex flex-wrap gap-2">
-              <input type="date" className={inputCls} aria-label={t('gl.date')} value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} required />
+              <DateInput className={inputCls} aria-label={t('gl.date')} value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} required />
               <input className={`${inputCls} flex-1`} placeholder={t('gl.description')} aria-label={t('gl.description')} value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })} required maxLength={1000} />
             </div>

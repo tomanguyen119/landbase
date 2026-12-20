@@ -9,6 +9,7 @@ import {
   BASES, CLAWBACK_MODES, TRIGGERS, type Component, type Policy, type PolicyInput, type Rules, type SimDealInput, type Stage, useCreatePolicy,
   useSimulate, useUpdatePolicy, validatePolicy,
 } from '../commission/api';
+import { DateField } from '../../../design-system/DateInput';
 
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
 const ids = (s: string) => s.split(/[\s,;]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n > 0);
@@ -57,8 +58,8 @@ export function PolicyEditor({ policy, onClose }: { policy: Policy | null; onClo
             <Field label={t('commission.policy.code')} required value={v.policyCode} disabled={policy !== null}
               onChange={(e) => setV({ ...v, policyCode: e.target.value })} />
             <Field label={t('commission.policy.name')} required value={v.policyName} onChange={(e) => setV({ ...v, policyName: e.target.value })} />
-            <Field label={t('commission.policy.from')} type="date" required value={v.effectiveFrom} onChange={(e) => setV({ ...v, effectiveFrom: e.target.value })} />
-            <Field label={t('commission.policy.to')} type="date" value={v.effectiveTo ?? ''} onChange={(e) => setV({ ...v, effectiveTo: e.target.value || null })} />
+            <DateField label={t('commission.policy.from')} required value={v.effectiveFrom} onChange={(e) => setV({ ...v, effectiveFrom: e.target.value })} />
+            <DateField label={t('commission.policy.to')} value={v.effectiveTo ?? ''} onChange={(e) => setV({ ...v, effectiveTo: e.target.value || null })} />
             <Field label={t('commission.policy.priority')} type="number" min={0} max={1000} required value={v.priority}
               onChange={(e) => setV({ ...v, priority: Number(e.target.value) })} />
             <label className="flex flex-col gap-1 text-sm"><span className="font-medium">{t('commission.policy.clawback')}</span>
@@ -154,9 +155,9 @@ export function PolicyEditor({ policy, onClose }: { policy: Policy | null; onClo
                   </select>
                 </label>
                 {rules.period.kind === 'CUSTOM' && <>
-                  <Field label={t('commission.period.from')} type="date" value={rules.period.from ?? ''}
+                  <DateField label={t('commission.period.from')} value={rules.period.from ?? ''}
                     onChange={(e) => setRules({ period: { ...rules.period!, from: e.target.value } })} />
-                  <Field label={t('commission.period.to')} type="date" value={rules.period.to ?? ''}
+                  <DateField label={t('commission.period.to')} value={rules.period.to ?? ''}
                     onChange={(e) => setRules({ period: { ...rules.period!, to: e.target.value } })} />
                 </>}
               </>}
@@ -294,7 +295,7 @@ function Simulator({ policyId }: { policyId: number }) {
           <Field label={t('commission.scope.propertyType')} value={d.propertyType ?? ''} onChange={(e) => set(i, { propertyType: e.target.value.toUpperCase() || undefined })} />
           <Field label={t('commission.sim.listPrice')} type="number" min={0} value={d.listPriceExVat} onChange={(e) => set(i, { listPriceExVat: Number(e.target.value) })} />
           <Field label={t('commission.sim.discount')} type="number" min={0} value={d.discountTotal ?? ''} onChange={(e) => set(i, { discountTotal: num(e.target.value) })} />
-          <Field label={t('commission.sim.countDate')} type="date" value={d.countDate ?? ''} onChange={(e) => set(i, { countDate: e.target.value || undefined })} />
+          <DateField label={t('commission.sim.countDate')} value={d.countDate ?? ''} onChange={(e) => set(i, { countDate: e.target.value || undefined })} />
           <Button type="button" onClick={() => setDeals(deals.filter((_, j) => j !== i))}>{t('commission.remove')}</Button>
         </div>
       ))}

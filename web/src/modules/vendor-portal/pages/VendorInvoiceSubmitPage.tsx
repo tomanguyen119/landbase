@@ -5,6 +5,7 @@ import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-s
 import { formatVnd } from '../../../platform/format';
 import { INVOICE_FILE_ACCEPT, invoiceTotal, parseDong, useSubmitInvoice, useVendorOrders, type InvoiceForm } from '../api';
 import { businessToday, inputCls } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 const INVOICEABLE = ['ISSUED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED'];
 
@@ -45,7 +46,7 @@ export function VendorInvoiceSubmitPage() {
               <input className={inputCls} value={f.invoiceNo} maxLength={50} required onChange={(e) => set({ invoiceNo: e.target.value })} />
             </label>
             <label className="grid gap-1 text-sm">{t('vendorPortal.invoiceDate')}
-              <input type="date" className={inputCls} value={f.invoiceDate} max={businessToday()} required onChange={(e) => set({ invoiceDate: e.target.value })} />
+              <DateInput className={inputCls} value={f.invoiceDate} max={businessToday()} required onChange={(e) => set({ invoiceDate: e.target.value })} />
             </label>
             <label className="grid gap-1 text-sm">{t('vendorPortal.amountBeforeTax')}
               <input className={`${inputCls} text-right`} inputMode="numeric" value={f.amountBeforeTax} required

@@ -8,6 +8,7 @@ import { formatDate, formatDateTime, formatVnd } from '../../../platform/format'
 import { useCan } from '../../../platform/permissions/useCan';
 import { RECEIPT_CHANNELS, type Receipt, type ReceiptAllocation, useAllocate, useCreateReceipt, useReceiptAction, useReverseAllocation, useSchedules } from '../api';
 import { allocationError, canReverse, receiptActions, receiptInputError } from '../logic';
+import { DateField } from '../../../design-system/DateInput';
 
 export const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
@@ -51,7 +52,7 @@ export function ReceiptDialog({ transactionId, onClose }: { transactionId: numbe
         {channel === 'BANK_TRANSFER' && (
           <Field label={t('col.receipt.bankReference')} value={bankReference} onChange={(e) => setBankReference(e.target.value)} maxLength={100} required />
         )}
-        <Field label={t('col.receipt.receivedDate')} type="date" max={businessToday()} value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} required />
+        <DateField label={t('col.receipt.receivedDate')} max={businessToday()} value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} required />
         <Field label={t('col.receipt.description')} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
         <p className="text-xs text-ink-muted">{t('col.receipt.hint')}</p>
         {error && amount && <p className="text-xs text-danger">{t(error)}</p>}

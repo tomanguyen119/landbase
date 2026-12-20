@@ -12,6 +12,7 @@ import { PayeeProfileDialog } from './CommissionTax';
 import {
   BASES, CONTRACT_STATUSES, type Partner, useContracts, useCreateContract, useProjectOptions, useCreatePartner, usePartnerAction, usePartners,
 } from '../api';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Agency partners and distribution contracts (M10 slice 1, ADR-024). Contracts are approved in the approval inbox. */
 export function AgencyPage() {
@@ -176,8 +177,8 @@ function ContractDialog({ partners, onClose }: { partners: Partner[]; onClose: (
           </select>
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t('agy.contract.from')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Field label={t('agy.contract.to')} type="date" required value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateField label={t('agy.contract.from')} required value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateField label={t('agy.contract.to')} required value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
         <fieldset className="flex flex-col gap-2 rounded border border-line p-2">
           <legend className="px-1 text-sm font-medium">{t('agy.terms.title')}</legend>

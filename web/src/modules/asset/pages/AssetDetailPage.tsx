@@ -9,6 +9,7 @@ import { assetActions, parseVnd, useAsset, useAssetDepreciation, useDisposal, us
 import { AstStatus, inputCls } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateInput } from '../../../design-system/DateInput';
 
 /** One asset: data, movement log, transfer (location / custodian / project), disposal request through workflow. */
 export function AssetDetailPage() {
@@ -104,7 +105,7 @@ export function AssetDetailPage() {
             setup.mutate({ id: a.id, rowVersion: a.rowVersion, usefulLifeMonths: Number(ds.life), depreciationStartDate: ds.start, residualValue: parseVnd(ds.residual) || 0 });
           }}>
             <label>{t('ast.usefulLife')}<input className={`${inputCls} ml-1 w-20`} inputMode="numeric" value={ds.life} onChange={(e) => setDs({ ...ds, life: e.target.value })} /></label>
-            <label>{t('ast.depStart')}<input type="date" className={`${inputCls} ml-1`} value={ds.start} onChange={(e) => setDs({ ...ds, start: e.target.value })} /></label>
+            <label>{t('ast.depStart')}<DateInput className={`${inputCls} ml-1`} value={ds.start} onChange={(e) => setDs({ ...ds, start: e.target.value })} /></label>
             <label>{t('ast.residual')}<input className={`${inputCls} ml-1 w-32`} inputMode="numeric" value={ds.residual} onChange={(e) => setDs({ ...ds, residual: e.target.value })} /></label>
             <Button type="submit" loading={setup.isPending} disabled={!ds.life || !ds.start}>{t('ast.saveDep')}</Button>
           </form>

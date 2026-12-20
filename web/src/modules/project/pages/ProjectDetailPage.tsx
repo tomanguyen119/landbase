@@ -12,6 +12,7 @@ import { projectStatusTargets } from '../status';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateField } from '../../../design-system/DateInput';
 
 type RowActions = { onEdit?: (s: Subdivision) => void; gateLink: boolean };
 
@@ -248,8 +249,8 @@ function PhaseForm({ projectId, phase, onClose }: { projectId: number; phase: Ph
         <Field label={t('project.phaseCode')} required value={f.phaseCode} onChange={(e) => setF({ ...f, phaseCode: e.target.value })} />
         <Field label={t('project.phaseName')} required value={f.phaseName} onChange={(e) => setF({ ...f, phaseName: e.target.value })} />
         <Field label={t('project.sortOrder')} inputMode="numeric" value={f.sortOrder} onChange={(e) => setF({ ...f, sortOrder: e.target.value.replace(/\D/g, '') })} />
-        <Field label={t('project.plannedStart')} type="date" value={f.plannedStart} onChange={(e) => setF({ ...f, plannedStart: e.target.value })} />
-        <Field label={t('project.plannedEnd')} type="date" value={f.plannedEnd} onChange={(e) => setF({ ...f, plannedEnd: e.target.value })} />
+        <DateField label={t('project.plannedStart')} value={f.plannedStart} onChange={(e) => setF({ ...f, plannedStart: e.target.value })} />
+        <DateField label={t('project.plannedEnd')} value={f.plannedEnd} onChange={(e) => setF({ ...f, plannedEnd: e.target.value })} />
         <label className="grid gap-1 text-sm font-medium">{t('project.status')}
           <select className="rounded border border-line bg-surface px-2 py-1.5" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
             {PHASE_STATUSES.map((x) => <option key={x} value={x}>{t(`project.phaseStatus.${x}`)}</option>)}

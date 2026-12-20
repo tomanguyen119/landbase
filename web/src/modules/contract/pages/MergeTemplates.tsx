@@ -6,6 +6,7 @@ import { type ContractTemplate, SALE_KINDS, previewTemplate, useDocumentFields, 
 import { RECORD_HINT_KEY, fieldRows, templateFileProblem } from '../docgenLogic';
 import { businessToday, inputCls, useWorkingLegalEntity } from './shared';
 import { ContractPicker, SalesTransactionPicker } from '../../../platform/pickers';
+import { DateField } from '../../../design-system/DateInput';
 
 /**
  * Upload of a .docx merge template (ADR-085). The server lists unknown fields, refuses sensitive custom fields, macro-enabled files and files
@@ -51,8 +52,8 @@ export function MergeTemplateDialog({ onClose }: { onClose: () => void }) {
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={handwriting} onChange={(e) => setHandwriting(e.target.checked)} />
             {t('docgen.upload.allowHandwriting')}</label>
         )}
-        <Field label={t('ctr.template.effectiveFrom')} type="date" value={f.from} onChange={set('from')} required />
-        <Field label={t('ctr.template.effectiveTo')} type="date" value={f.to} onChange={set('to')} />
+        <DateField label={t('ctr.template.effectiveFrom')} value={f.from} onChange={set('from')} required />
+        <DateField label={t('ctr.template.effectiveTo')} value={f.to} onChange={set('to')} />
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{t('docgen.upload.file')}</span>
           <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="text-sm"

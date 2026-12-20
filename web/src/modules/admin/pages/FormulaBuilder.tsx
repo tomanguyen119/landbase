@@ -10,6 +10,7 @@ import {
 import { FormulaSimulatorPanel } from './FormulaSimulatorPanel';
 import { inputCls, th } from './shared';
 import { LegalEntityPicker, ProjectPicker } from '../../../platform/pickers';
+import { DateField } from '../../../design-system/DateInput';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const statusCls: Record<string, string> = {
@@ -118,7 +119,7 @@ function RetireDialog({ version, onClose, onOk }: { version: FormulaVersion; onC
         <p className="text-sm text-ink-muted">{t('formula.retireHint')}</p>
         <label className="block text-sm">{t('formula.retireReason')}
           <textarea className={inputCls} rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-        <Field label={t('formula.retireFrom')} type="date" min={today()} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateField label={t('formula.retireFrom')} min={today()} value={from} onChange={(e) => setFrom(e.target.value)} />
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t('app.cancel')}</Button>
           <Button variant="primary" disabled={reason.trim().length === 0 || from < today()} onClick={() => onOk(reason.trim(), from)}>{t('formula.expire')}</Button>
@@ -135,7 +136,7 @@ function RollbackDialog({ version, onClose, onOk }: { version: FormulaVersion; o
     <Dialog open title={t('formula.rollbackTitle', { no: version.versionNo })} onClose={onClose}>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-muted">{t('formula.rollbackHint')}</p>
-        <Field label={t('formula.effectiveFrom')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateField label={t('formula.effectiveFrom')} value={from} onChange={(e) => setFrom(e.target.value)} />
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t('app.cancel')}</Button>
           <Button variant="primary" onClick={() => onOk(from)}>{t('formula.rollback')}</Button>
@@ -230,8 +231,8 @@ function VersionEditor({ detail, catalog, version, onClose }: { detail: FormulaD
             </p>
           )}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Field label={t('formula.effectiveFrom')} type="date" value={d.effectiveFrom} onChange={set('effectiveFrom')} />
-            <Field label={t('formula.effectiveTo')} type="date" value={d.effectiveTo} onChange={set('effectiveTo')} />
+            <DateField label={t('formula.effectiveFrom')} value={d.effectiveFrom} onChange={set('effectiveFrom')} />
+            <DateField label={t('formula.effectiveTo')} value={d.effectiveTo} onChange={set('effectiveTo')} />
             <Field label={t('formula.decimals')} type="number" min={-12} max={10} value={d.resultDecimals} onChange={set('resultDecimals')} placeholder={t('formula.noRounding')} />
             <label className="flex flex-col gap-1 text-sm font-medium">{t('formula.rounding')}
               <select className={inputCls} value={d.roundingMode} onChange={set('roundingMode')}>

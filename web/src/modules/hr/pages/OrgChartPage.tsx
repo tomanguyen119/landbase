@@ -7,6 +7,7 @@ import {
   departmentTree, descendantsOf, useColleagues, useDepartments, useEmployees, usePositions, useSaveDepartment, useSaveEmployee, useSavePosition,
   type Department, type DepartmentForm, type Employee, type EmployeeForm,
 } from '../api';
+import { DateField } from '../../../design-system/DateInput';
 
 const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const th = 'text-left text-ink-muted';
@@ -180,7 +181,7 @@ function EmployeesCard({ manage }: { manage: boolean }) {
           </label>
           <UserPicker label={t('hr.manager')} value={f.managerUserId} valueName={names.manager}
             onChange={(id, n) => { setF({ ...f, managerUserId: id }); setNames({ ...names, manager: n }); }} />
-          <Field label={t('hr.startDate')} type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
+          <DateField label={t('hr.startDate')} required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
           {edit && (
             <label className="grid gap-1 text-sm">{t('hr.statusLabel')}
               <select className={inputCls} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as EmployeeForm['status'] })}>
@@ -189,7 +190,7 @@ function EmployeesCard({ manage }: { manage: boolean }) {
             </label>
           )}
           {edit && f.status === 'LEFT' && (
-            <Field label={t('hr.leftDate')} type="date" required value={f.leftDate ?? ''} onChange={(e) => setF({ ...f, leftDate: e.target.value || null })} />
+            <DateField label={t('hr.leftDate')} required value={f.leftDate ?? ''} onChange={(e) => setF({ ...f, leftDate: e.target.value || null })} />
           )}
           {save.isError && <div className="md:col-span-3"><ErrorState error={save.error} /></div>}
           <div className="flex gap-2 md:col-span-3">

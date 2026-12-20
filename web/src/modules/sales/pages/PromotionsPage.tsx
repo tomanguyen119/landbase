@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { type PromotionSimulation, useAgencyPartnerOptions, useCustomerOptions, usePlanOptions, usePromotionPolicies, usePromotionProjects, usePromotionUnits, usePromotionUsage, useSimulatePromotions } from '../api';
 import { remainingUnitsText } from '../promotions';
 import { PromotionLines } from './PromotionLines';
 import { inputCls } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 const MAX_UNITS = 20;
 
@@ -105,8 +106,8 @@ function Simulator({ projectId }: { projectId: number }) {
               {(partners.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.partnerCode} – {p.partnerName}</option>)}
             </select>
           )}
-          <Field label={t('promotions.quoteDate')} type="date" value={quoteDate} onChange={(e) => { setQuoteDate(e.target.value); simulate.reset(); }} />
-          <Field label={t('promotions.signDate')} type="date" value={signDate} onChange={(e) => { setSignDate(e.target.value); simulate.reset(); }} />
+          <DateField label={t('promotions.quoteDate')} value={quoteDate} onChange={(e) => { setQuoteDate(e.target.value); simulate.reset(); }} />
+          <DateField label={t('promotions.signDate')} value={signDate} onChange={(e) => { setSignDate(e.target.value); simulate.reset(); }} />
           {draftOptions.length > 0 && (
             <fieldset>
               <legend className="mb-1 font-medium">{t('promotions.drafts')}</legend>
@@ -196,8 +197,8 @@ function Usage({ projectId }: { projectId: number }) {
   return (
     <Card title={t('promotions.usageTitle')}>
       <div className="mb-3 flex flex-wrap gap-3">
-        <Field label={t('promotions.from')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Field label={t('promotions.to')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateField label={t('promotions.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateField label={t('promotions.to')} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? (
         <EmptyState>{t('promotions.noUsage')}</EmptyState>

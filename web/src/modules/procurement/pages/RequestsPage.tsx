@@ -6,6 +6,7 @@ import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { itemsTotal, toItems, useCreateRequest, useProjectOptions, useRequests, type ItemInput } from '../api';
 import { emptyItem, inputCls, ItemsEditor, PurStatus } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 const STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'CLOSED', 'CANCELLED'];
 
@@ -60,7 +61,7 @@ export function RequestsPage() {
                 {(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
               </select>
               <input className={inputCls} placeholder={t('pur.title')} aria-label={t('pur.title')} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required />
-              <input type="date" className={inputCls} aria-label={t('pur.neededBy')} value={f.neededBy} onChange={(e) => setF({ ...f, neededBy: e.target.value })} />
+              <DateInput className={inputCls} aria-label={t('pur.neededBy')} value={f.neededBy} onChange={(e) => setF({ ...f, neededBy: e.target.value })} />
             </div>
             <ItemsEditor rows={rows} onChange={setRows} t={t} projectId={f.projectId ? Number(f.projectId) : null} />
             <div className="mt-2 flex items-center gap-2">

@@ -6,6 +6,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { CostCodePicker, ProjectPicker, PurchaseOrderPicker, SupplierPicker } from '../../../platform/pickers';
 import { parseMoney, useAging, useApInvoices, useRecordInvoice, useSaveSettings, useSettings, useSupplierLedger } from '../api';
 import { businessToday, FinBadge, inputCls } from './shared';
+import { DateInput } from '../../../design-system/DateInput';
 
 /**
  * Payables (ADR-097): supplier / contractor invoices with their live 3-way match, invoices recorded by staff (against an order, or a contract of a
@@ -152,10 +153,10 @@ function RecordInvoiceCard() {
           <label className="block">{t('fin.contractRef')}<input className={`${inputCls} w-full`} value={f.contractRef} onChange={set('contractRef')} /></label>
           <ProjectPicker label={t('pickers.label.project')} value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} />
           <CostCodePicker label={t('fin.costCode')} projectId={f.projectId} value={f.costCode} onChange={(v) => setF({ ...f, costCode: v })} />
-          <label className="block">{t('fin.dueDate')}<input type="date" className={`${inputCls} w-full`} value={f.dueDate} onChange={set('dueDate')} /></label>
+          <label className="block">{t('fin.dueDate')}<DateInput className={`${inputCls} w-full`} value={f.dueDate} onChange={set('dueDate')} /></label>
         </>}
         <label className="block">{t('fin.invoiceNo')}<input className={`${inputCls} w-full`} value={f.invoiceNo} onChange={set('invoiceNo')} /></label>
-        <label className="block">{t('fin.invoiceDate')}<input type="date" className={`${inputCls} w-full`} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
+        <label className="block">{t('fin.invoiceDate')}<DateInput className={`${inputCls} w-full`} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
         <label className="block">{t('fin.amountBeforeTax')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.amountBeforeTax} onChange={set('amountBeforeTax')} /></label>
         <label className="block">{t('fin.vatAmount')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.vatAmount} onChange={set('vatAmount')} /></label>
         <p>{t('fin.total')}: <strong>{formatVnd(before + vat)}</strong></p>

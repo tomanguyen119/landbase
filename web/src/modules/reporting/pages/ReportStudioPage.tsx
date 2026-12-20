@@ -18,6 +18,7 @@ import { ScheduleDialog } from './ReportScheduleDialog';
 import { StudioChart } from './StudioChart';
 import { AgingSettingCard } from './AgingSettingCard';
 import { AchievementCard } from '../targets/AchievementCard';
+import { TypedInput } from '../../../design-system/DateInput';
 
 const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
@@ -211,10 +212,10 @@ export function ReportStudioPage() {
                         <option value="" />{(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
                       </select>
                     ) : (
-                      <input aria-label={t('reportStudio.filterValue')} className={input} type={r.op === 'in' || r.op === 'contains' ? 'text' : kind}
+                      <TypedInput aria-label={t('reportStudio.filterValue')} className={input} type={r.op === 'in' || r.op === 'contains' ? 'text' : kind}
                         placeholder={r.op === 'in' ? t('reportStudio.inHint') : undefined} value={r.raw} onChange={(e) => upd({ raw: e.target.value })} />
                     )}
-                    {r.op === 'between' && <input aria-label={t('reportStudio.filterValueTo')} className={input} type={kind} value={r.raw2}
+                    {r.op === 'between' && <TypedInput aria-label={t('reportStudio.filterValueTo')} className={input} type={kind} value={r.raw2}
                       onChange={(e) => upd({ raw2: e.target.value })} />}
                     <Button onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('reportStudio.remove')}</Button>
                   </div>

@@ -6,6 +6,7 @@ import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { type AdminUnitImport, type CountCheck, exportUnits, useImport, useImportAction, useImportRows, useImports, usePreviewImport, useReleases } from '../adminUnitsApi';
 import { inputCls, th } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 /**
  * "Đơn vị hành chính" (ADR-093): the national list in force (34 tỉnh / thành phố, xã / phường / đặc khu – two tiers since 01/7/2025), where each
@@ -146,7 +147,7 @@ function UploadDialog({ onClose, onPreviewed }: { onClose: () => void; onPreview
         </label>
         <Field label={t('adminUnit.sourceDocument')} required maxLength={200} placeholder="19/2025/QĐ-TTg" value={f.sourceDocument} onChange={set('sourceDocument')} />
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={t('adminUnit.effectiveFrom')} type="date" required value={f.effectiveFrom} onChange={set('effectiveFrom')} />
+          <DateField label={t('adminUnit.effectiveFrom')} required value={f.effectiveFrom} onChange={set('effectiveFrom')} />
           <Field label={t('adminUnit.expectedProvinces')} type="number" min="1" required value={f.expectedProvinceCount} onChange={set('expectedProvinceCount')} />
           <Field label={t('adminUnit.expectedCommunes')} type="number" min="1" value={f.expectedCommuneCount} onChange={set('expectedCommuneCount')} />
         </div>

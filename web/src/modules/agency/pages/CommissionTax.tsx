@@ -10,6 +10,7 @@ import {
   PAYEE_TYPES, PAYMENT_METHODS, type AccountingEvent, type StatementWithTax, downloadCsv, missingParameters, useAccountingSync, useDeferred, useMarkPaidWithMethod,
   usePayeeProfile, usePitRegister, useRecognised, useRecordInvoice, useSavePayeeProfile, useTaxParameters, validatePayeeProfile,
 } from '../commission/tax';
+import { DateField } from '../../../design-system/DateInput';
 
 const useWorkingLe = () => useAuthStore((s) => s.me?.workingLegalEntityIds?.[0]);
 const warnCls = 'rounded border border-warning bg-warning-soft p-2 text-sm text-warning';
@@ -78,7 +79,7 @@ export function StatementTaxBlock({ s }: { s: StatementWithTax }) {
             }}>
               <Field label={t('commission.tax.invoiceSeries')} required maxLength={20} value={inv.invoiceSeries} onChange={(e) => setInv({ ...inv, invoiceSeries: e.target.value })} />
               <Field label={t('commission.tax.invoiceNo')} required maxLength={20} value={inv.invoiceNo} onChange={(e) => setInv({ ...inv, invoiceNo: e.target.value })} />
-              <Field label={t('commission.tax.invoiceDate')} type="date" required max={businessToday()} value={inv.invoiceDate}
+              <DateField label={t('commission.tax.invoiceDate')} required max={businessToday()} value={inv.invoiceDate}
                 onChange={(e) => setInv({ ...inv, invoiceDate: e.target.value })} />
               <Field label={t('commission.tax.lookupCode')} maxLength={100} value={inv.lookupCode} onChange={(e) => setInv({ ...inv, lookupCode: e.target.value })} />
               <Field label={t('commission.tax.amountExVat')} type="number" step={1} required value={inv.amountExVat} onChange={(e) => setInv({ ...inv, amountExVat: e.target.value })} />
@@ -137,7 +138,7 @@ export function StatementTaxBlock({ s }: { s: StatementWithTax }) {
           paid.mutate({ id: s.id, rowVersion: s.rowVersion, ...pay });
         }}>
           <Field label={t('commission.statement.paidRef')} required value={pay.paymentReference} onChange={(e) => setPay({ ...pay, paymentReference: e.target.value })} />
-          <Field label={t('commission.statement.paidDate')} type="date" required max={businessToday()} value={pay.paidDate}
+          <DateField label={t('commission.statement.paidDate')} required max={businessToday()} value={pay.paidDate}
             onChange={(e) => setPay({ ...pay, paidDate: e.target.value })} />
           <label className="flex flex-col gap-1"><span className="font-medium">{t('commission.tax.paymentMethod')}</span>
             <select className={inputCls} value={pay.paymentMethod} onChange={(e) => setPay({ ...pay, paymentMethod: e.target.value })}>
@@ -198,8 +199,8 @@ export function ReportsTab() {
       <Card title={t('commission.tax.reports')} actions={manage && le && (
         <Button loading={sync.isPending} onClick={() => sync.mutate({ legalEntityId: le })}>{t('commission.tax.sync')}</Button>)}>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label={t('commission.lines.from')} type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
-          <Field label={t('commission.lines.to')} type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+          <DateField label={t('commission.lines.from')} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+          <DateField label={t('commission.lines.to')} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
         </div>
         <p className="mt-2 text-xs text-ink-muted">{t('commission.tax.reportsHint')}</p>
         {sync.data && <p className="mt-2 text-sm">{t('commission.tax.syncDone', { created: sync.data.created, recognised: sync.data.recognised })}

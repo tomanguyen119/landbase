@@ -9,6 +9,7 @@ import {
 import { FormulaBuilder } from './FormulaBuilder';
 import { FormulaSimulatorPanel } from './FormulaSimulatorPanel';
 import { inputCls, th } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 type Tab = 'formulas' | 'variables' | 'simulator' | 'snapshots';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -159,7 +160,7 @@ function SamplesDialog({ catalog, onClose, onCreated }: { catalog: FormulaCatalo
             {code === s.code && (
               <div className="mt-3 flex flex-wrap items-end gap-2">
                 <Field label={t('formula.code')} value={formulaCode} onChange={(e) => setFormulaCode(e.target.value.toUpperCase())} />
-                <Field label={t('formula.effectiveFrom')} type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+                <DateField label={t('formula.effectiveFrom')} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
                 <Button variant="primary" loading={copy.isPending} disabled={!formulaCode.trim()}
                   onClick={() => copy.mutate({ code: s.code, formulaCode, effectiveFrom }, { onSuccess: (d) => onCreated(d.id) })}>
                   {t('formula.copyAsDraft')}

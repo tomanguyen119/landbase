@@ -1,10 +1,12 @@
 import { MoreHorizontal, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
 
 export type MenuItem = {
-  key: string; label: ReactNode; onSelect: () => void; icon?: LucideIcon; danger?: boolean; disabled?: boolean;
+  /** A lucide icon component, or an already rendered icon element. */
+  key: string; label: ReactNode; onSelect: () => void; icon?: LucideIcon | ReactNode; danger?: boolean; disabled?: boolean;
   /** Thin rule above this item (groups destructive actions at the bottom). */
   separated?: boolean;
 };
@@ -14,8 +16,10 @@ export type MenuItem = {
  * scrolling table card never clips it), keeps focus inside: ↑ / ↓ / Home / End move, Enter / Space choose, Escape / Tab / a click outside
  * close and return focus to the button. Renders nothing when no item is given (the row then shows no empty control).
  */
-export function OverflowMenu({ items, label, trigger, align = 'end' }: { items: (MenuItem | false | null | undefined)[]; label: string;
+export function OverflowMenu({ items, label: labelProp, trigger, align = 'end' }: { items: (MenuItem | false | null | undefined)[]; label?: string;
   trigger?: ReactNode; align?: 'start' | 'end' }) {
+  const { t } = useTranslation();
+  const label = labelProp ?? t('app.moreActions');
   const list = items.filter((x): x is MenuItem => !!x);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left?: number; right?: number; up: boolean }>({ top: 0, up: false });
@@ -83,7 +87,8 @@ export function OverflowMenu({ items, label, trigger, align = 'end' }: { items: 
                   'disabled:cursor-not-allowed disabled:opacity-50',
                   it.danger ? 'text-danger-fg hover:bg-danger-soft focus-visible:bg-danger-soft' : 'text-ink hover:bg-surface-2 focus-visible:bg-surface-2')}
                 onClick={() => { close(); it.onSelect(); }}>
-                {it.icon && <it.icon className={cx('h-4 w-4 shrink-0', it.danger ? 'text-danger-fg' : 'text-ink-subtle')} aria-hidden />}
+                {isValidElement(it.icon) ? it.icon : it.icon ? (() => { const Icon = it.icon as LucideIcon;
+                  return <Icon className={cx('h-4 w-4 shrink-0', it.danger ? 'text-danger-fg' : 'text-ink-subtle')} aria-hidden />; })() : null}
                 {it.label}
               </button>
             </div>

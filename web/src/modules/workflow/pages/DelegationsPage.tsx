@@ -5,6 +5,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { delegationInForce, useCancelDelegation, useColleagues, useCreateDelegation, useDelegations, useWfDocumentTypes, type Colleague } from '../api';
+import { DateField } from '../../../design-system/DateInput';
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
@@ -63,8 +64,8 @@ export function DelegationsPage() {
               </select>
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <Field label={t('wf.startDate')} type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
-              <Field label={t('wf.endDate')} type="date" required value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} />
+              <DateField label={t('wf.startDate')} required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
+              <DateField label={t('wf.endDate')} required value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} />
             </div>
             <Field label={t('wf.reason')} maxLength={500} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
             {create.isError && <ErrorState error={create.error} />}

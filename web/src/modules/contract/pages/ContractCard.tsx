@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading } from '../../../design-system';
+import { Button, Card, Dialog, EmptyState, ErrorState, Loading } from '../../../design-system';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -9,6 +9,7 @@ import { UserPicker } from '../../../platform/pickers';
 import { useContracts, useCreateContract, useSigningAuthorities, useTemplates } from '../api';
 import { canDraftContract } from '../logic';
 import { CtrStatus, FileInput, businessToday, inputCls } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Sale contracts of a transaction (slot under the deal page, ADR-020); drafting starts here once the deposit is paid. */
 export function ContractCard({ transactionId, isActive, status }: { transactionId: number; isActive: boolean; status?: string }) {
@@ -84,7 +85,7 @@ function DraftDialog({ transactionId, onClose }: { transactionId: number; onClos
         ) : (
           <UserPicker label={t('pickers.label.contractSigner')} value={signer ? Number(signer) : null} onChange={(v) => setSigner(v === null ? '' : String(v))} required />
         )}
-        <Field label={t('ctr.contract.expectedSignDate')} type="date" min={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
+        <DateField label={t('ctr.contract.expectedSignDate')} min={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
         <FileInput label={t('ctr.contract.file')} onChange={setFile} />
         <p className="text-xs text-ink-muted">{t('ctr.contract.draftHint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}

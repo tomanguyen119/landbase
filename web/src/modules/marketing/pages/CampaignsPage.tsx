@@ -8,6 +8,7 @@ import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { businessToday, inputCls, MktStatus } from './shared';
 import { CAMPAIGN_STATUSES, useCampaigns, useCreateCampaign, useProjectOptions } from '../api';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Marketing campaigns (M07 slice 1, ADR-026): leads and recorded cost per campaign; costs are management figures, not accounting entries. */
 export function CampaignsPage() {
@@ -93,8 +94,8 @@ function CampaignDialog({ onClose }: { onClose: () => void }) {
               {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.projectCode} · {p.projectName}</option>)}
             </select>
           </label>
-          <Field label={t('mkt.start')} type="date" required {...f('startDate')} />
-          <Field label={t('mkt.end')} type="date" {...f('endDate')} />
+          <DateField label={t('mkt.start')} required {...f('startDate')} />
+          <DateField label={t('mkt.end')} {...f('endDate')} />
         </div>
         <Field label={t('mkt.budget')} type="number" min={0} {...f('plannedBudget')} />
         <Field label={t('mkt.note')} {...f('note')} />

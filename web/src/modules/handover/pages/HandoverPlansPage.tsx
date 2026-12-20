@@ -8,6 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { PLAN_STATUSES, useCreatePlan, usePlans, useProjectOptions } from '../api';
 import { planProgress } from '../logic';
 import { HdoStatus, businessToday, inputCls } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Handover plans of the working legal entity (M21, ADR-022). A plan is approved in the approval inbox before units are added. */
 export function HandoverPlansPage() {
@@ -104,8 +105,8 @@ function CreatePlanDialog({ onClose }: { onClose: () => void }) {
         </label>
         <Field label={t('hdo.plan.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={255} required />
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t('hdo.plan.start')} type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
-          <Field label={t('hdo.plan.end')} type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} required />
+          <DateField label={t('hdo.plan.start')} value={start} onChange={(e) => setStart(e.target.value)} required />
+          <DateField label={t('hdo.plan.end')} min={start} value={end} onChange={(e) => setEnd(e.target.value)} required />
         </div>
         <Field label={t('hdo.plan.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
         <p className="text-xs text-ink-muted">{t('hdo.plan.createHint')}</p>

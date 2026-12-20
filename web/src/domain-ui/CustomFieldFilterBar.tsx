@@ -2,6 +2,7 @@ import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../design-system';
 import { isFilterable, isRangeType, useCustomFieldDefinitions, type CustomFieldEntityType, type CustomFieldFilterState } from './customFields';
+import { TypedInput } from '../design-system/DateInput';
 
 const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
@@ -48,9 +49,9 @@ export function CustomFieldFilterBar({ entityType, filters, onChange }: {
             )}
             {def && !f.empty && isRangeType(def.dataType) && (
               <>
-                <input className={`${select} w-32`} type={def.dataType === 'DATE' ? 'date' : 'text'} inputMode="decimal" aria-label={t('customFields.from')}
+                <TypedInput className={`${select} w-32`} type={def.dataType === 'DATE' ? 'date' : 'text'} inputMode="decimal" aria-label={t('customFields.from')}
                   placeholder={t('customFields.from')} value={f.min} onChange={(e) => update(i, { min: e.target.value })} />
-                <input className={`${select} w-32`} type={def.dataType === 'DATE' ? 'date' : 'text'} inputMode="decimal" aria-label={t('customFields.to')}
+                <TypedInput className={`${select} w-32`} type={def.dataType === 'DATE' ? 'date' : 'text'} inputMode="decimal" aria-label={t('customFields.to')}
                   placeholder={t('customFields.to')} value={f.max} onChange={(e) => update(i, { max: e.target.value })} />
               </>
             )}

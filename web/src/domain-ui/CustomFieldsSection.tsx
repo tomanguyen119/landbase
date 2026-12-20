@@ -9,6 +9,7 @@ import {
   changedValues, groupFields, toDraft, useCustomFieldValues, useSaveCustomFieldValues, validateDraft,
   type CustomFieldEntityType, type CustomFieldItem, type DraftValue,
 } from './customFields';
+import { DateInput } from '../design-system/DateInput';
 
 const inputCls = 'w-full rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink focus:outline focus:outline-2 focus:outline-primary';
 
@@ -137,7 +138,7 @@ function FieldInput({ f, value, error, onChange }: { f: CustomFieldItem; value: 
       input = <input {...common} className={inputCls} inputMode="decimal" value={text} onChange={(e) => onChange(e.target.value)} />;
       break;
     case 'DATE':
-      input = <input {...common} type="date" className={inputCls} value={text} onChange={(e) => onChange(e.target.value)} />;
+      input = <DateInput {...common} className={inputCls} value={text} onChange={(e) => onChange(e.target.value)} />;
       break;
     case 'BOOLEAN':
       input = (

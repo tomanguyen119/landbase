@@ -6,6 +6,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { useUsers } from '../api';
 import { showValue, useAuditEntry, useAuditLog, type AuditLogFilter } from '../adminGapsApi';
 import { inputCls, th } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 const PAGE_SIZE = 50;
 
@@ -29,8 +30,8 @@ export function AuditLogPage() {
       <p className="mb-3 text-sm text-ink-muted">{t('adminGaps.auditHint')}</p>
       <Card>
         <form className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-7" onSubmit={(e) => { e.preventDefault(); apply(); }}>
-          <Field label={t('adminGaps.from')} type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
-          <Field label={t('adminGaps.to')} type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+          <DateField label={t('adminGaps.from')} value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+          <DateField label={t('adminGaps.to')} value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
           {canUsers && users.data ? (
             <label className="grid gap-1 text-sm font-medium">{t('adminGaps.user')}
               <select className={inputCls} value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value })}>

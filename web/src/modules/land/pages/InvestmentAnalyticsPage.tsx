@@ -10,6 +10,7 @@ import {
   fromGrid, parseSteps, pct, periodCount, SCENARIOS, toGrid, useCaseAnalytics, useCashFlow, useCompute, useImportCashFlow, useSaveCashFlow,
   type CashFlow, type CashFlowLine, type GridRow, type PeriodUnit, type Scenario, type ScenarioMetrics, type Snapshot,
 } from '../analytics';
+import { TypedInput } from '../../../design-system/DateInput';
 
 const input = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const num = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
@@ -75,7 +76,7 @@ function Schedule({ id, cf }: { id: number; cf: CashFlow }) {
           {([['startDate', 'date', 'startDate'], ['discount', 'text', 'discount'], ['finance', 'text', 'finance'], ['reinvest', 'text', 'reinvest'],
             ['units', 'text', 'unitsTotal']] as const).map(([k, type, label]) => (
             <label key={k} className="text-sm"><span className="mb-1 block text-ink-muted">{t(`ivmAnalytics.${label}`)}</span>
-              <input className={cx(input, 'w-full')} type={type} value={s[k]} disabled={!editable} inputMode={type === 'text' ? 'decimal' : undefined}
+              <TypedInput className={cx(input, 'w-full')} type={type} value={s[k]} disabled={!editable} inputMode={type === 'text' ? 'decimal' : undefined}
                 onChange={(e) => { setS({ ...s, [k]: e.target.value }); setDirty(true); }} /></label>
           ))}
         </div>

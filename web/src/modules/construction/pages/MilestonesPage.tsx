@@ -6,6 +6,7 @@ import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { milestoneActions, useCreateMilestone, useMilestoneAction, useMilestones, useProjectOptions, type Milestone } from '../api';
+import { DateInput } from '../../../design-system/DateInput';
 
 const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const tone: Record<string, string> = { PLANNED: 'bg-surface-2 text-ink-muted', REPORTED: 'bg-warning-soft text-warning-fg', CONFIRMED: 'bg-success-soft text-success-fg',
@@ -84,7 +85,7 @@ export function MilestonesPage() {
                   onChange={(e) => setF({ ...f, milestoneCode: e.target.value })} />
                 <input className={inputCls} placeholder={t('ops.name')} aria-label={t('ops.name')} value={f.milestoneName} required
                   onChange={(e) => setF({ ...f, milestoneName: e.target.value })} />
-                <input type="date" className={inputCls} aria-label={t('ops.planned')} value={f.plannedDate} onChange={(e) => setF({ ...f, plannedDate: e.target.value })} />
+                <DateInput className={inputCls} aria-label={t('ops.planned')} value={f.plannedDate} onChange={(e) => setF({ ...f, plannedDate: e.target.value })} />
                 <Button variant="primary" type="submit" loading={create.isPending}>{t('ops.add')}</Button>
               </form>
             </Card>

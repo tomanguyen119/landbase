@@ -16,6 +16,7 @@ import {
 import { PolicyEditor } from './PolicyEditor';
 import { ReportsTab, StatementTaxBlock, TaxParamBanner } from './CommissionTax';
 import type { StatementWithTax } from '../commission/tax';
+import { DateField, DateInput } from '../../../design-system/DateInput';
 
 const TABS = ['policies', 'lines', 'statements', 'reports'] as const;
 
@@ -138,8 +139,8 @@ function LinesTab() {
           <option value="">{t('commission.all')}</option>
           {LINE_TYPES.map((s) => <option key={s} value={s}>{t(`commission.lineType.${s}`)}</option>)}
         </select>
-        <input aria-label={t('commission.lines.from')} type="date" className={inputCls} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
-        <input aria-label={t('commission.lines.to')} type="date" className={inputCls} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
+        <DateInput aria-label={t('commission.lines.from')} className={inputCls} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+        <DateInput aria-label={t('commission.lines.to')} className={inputCls} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
       </div>
       {recalc.data && <p className="mb-2 text-sm">{t('commission.recalcDone', { created: recalc.data.created, updated: recalc.data.updated,
         reversed: recalc.data.reversed })}{recalc.data.issues.map((i) => <span key={i.transactionId} className="ml-2 text-warning">{i.transactionNo}: {i.message}</span>)}</p>}
@@ -234,8 +235,8 @@ function GenerateDialog({ partners, onClose, onCreated }: { partners: { id: numb
           </select>
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t('commission.lines.from')} type="date" required value={v.periodFrom} onChange={(e) => setV({ ...v, periodFrom: e.target.value })} />
-          <Field label={t('commission.lines.to')} type="date" required value={v.periodTo} onChange={(e) => setV({ ...v, periodTo: e.target.value })} />
+          <DateField label={t('commission.lines.from')} required value={v.periodFrom} onChange={(e) => setV({ ...v, periodFrom: e.target.value })} />
+          <DateField label={t('commission.lines.to')} required value={v.periodTo} onChange={(e) => setV({ ...v, periodTo: e.target.value })} />
         </div>
         <p className="text-xs text-ink-muted">{t('commission.statement.generateHint')}</p>
         {m.isError && <ErrorState error={m.error} />}

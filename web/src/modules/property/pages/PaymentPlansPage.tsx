@@ -13,6 +13,7 @@ import {
 } from '../api';
 import { DUE_TERM_PLACEHOLDERS, unknownPlaceholders } from '../dueTerms';
 import { StatusBadge } from './SalesPoliciesPage';
+import { DateField, DateInput } from '../../../design-system/DateInput';
 
 const select = 'rounded-md border border-line-strong bg-surface px-1.5 py-1 text-sm';
 const cell = 'w-full rounded-md border border-line-strong bg-surface px-1.5 py-1 text-sm';
@@ -111,7 +112,7 @@ function LinesEditor({ projectId, lines, onChange }: { projectId: number; lines:
                 {l.triggerType === 'DAYS_AFTER_SIGNING' && (
                   <input className={cell} aria-label={t('plan.daysOffset')} inputMode="numeric" value={l.daysOffset ?? ''} onChange={(e) => set(i, { daysOffset: Number(e.target.value) || 0 })} />
                 )}
-                {l.triggerType === 'FIXED_DATE' && <input className={cell} type="date" aria-label={t('plan.fixedDate')} value={l.fixedDate ?? ''} onChange={(e) => set(i, { fixedDate: e.target.value })} />}
+                {l.triggerType === 'FIXED_DATE' && <DateInput className={cell} aria-label={t('plan.fixedDate')} value={l.fixedDate ?? ''} onChange={(e) => set(i, { fixedDate: e.target.value })} />}
                 {l.triggerType === 'MILESTONE' && (
                   <input className={cell} aria-label={t('plan.milestone')} maxLength={50} value={l.milestoneCode ?? ''} onChange={(e) => set(i, { milestoneCode: e.target.value.toUpperCase() })} />
                 )}
@@ -213,8 +214,8 @@ function PlanForm({ projectId, plan, onClose }: { projectId: number; plan: Payme
             </select>
           </label>
           <Field label={t('plan.description')} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
-          <Field label={t('policy.effectiveFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Field label={t('policy.effectiveTo')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateField label={t('policy.effectiveFrom')} required value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateField label={t('policy.effectiveTo')} value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t('plan.penaltyPolicy')}
@@ -315,7 +316,7 @@ function WhatIf({ plan }: { plan: PaymentPlan }) {
         <Field label={t('plan.vat')} inputMode="numeric" value={vat} onChange={(e) => setVat(e.target.value)} />
         <Field label={t('plan.fee')} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} />
         <Field label={t('plan.deposit')} inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
-        <Field label={t('plan.signDate')} type="date" value={sign} onChange={(e) => setSign(e.target.value)} />
+        <DateField label={t('plan.signDate')} value={sign} onChange={(e) => setSign(e.target.value)} />
         <div className="sm:col-span-5 flex justify-end">
           <Button type="submit" loading={m.isPending}>
             {t('plan.runWhatIf')}

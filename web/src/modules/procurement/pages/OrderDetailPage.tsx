@@ -8,6 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { invoiceReviewActions, openInvoiceFile, orderActions, useOrder, useOrderAction, useOrderVendorActivity, useReceive, useReviewInvoice } from '../api';
 import { businessToday, inputCls, PurStatus } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateInput } from '../../../design-system/DateInput';
 
 /** One purchase order: issue by a second person, receipts line by line, cancel / close. */
 export function OrderDetailPage() {
@@ -66,7 +67,7 @@ export function OrderDetailPage() {
           </table>
           {receivable && (
             <div className="mt-2 flex gap-2">
-              <input type="date" className={inputCls} aria-label={t('pur.receivedDate')} value={date} max={businessToday()} onChange={(e) => setDate(e.target.value)} />
+              <DateInput className={inputCls} aria-label={t('pur.receivedDate')} value={date} max={businessToday()} onChange={(e) => setDate(e.target.value)} />
               <Button variant="primary" type="submit" loading={receive.isPending}>{t('pur.receive')}</Button>
             </div>
           )}

@@ -14,6 +14,7 @@ import {
   useSubdivisionOptions,
   type LegalDocument,
 } from '../api';
+import { DateField } from '../../../design-system/DateInput';
 
 const select = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 const STATUSES = ['DRAFT', 'VERIFIED', 'EXPIRED', 'SUPERSEDED', 'REVOKED'] as const;
@@ -117,9 +118,9 @@ function DocumentForm({ doc, projectId, onClose }: { doc: LegalDocument | null; 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('legal.documentNo')} required maxLength={100} value={f.documentNo} onChange={set('documentNo')} />
           <Field label={t('legal.issuedBy')} required maxLength={300} value={f.issuedBy} onChange={set('issuedBy')} />
-          <Field label={t('legal.issuedDate')} type="date" required value={f.issuedDate} onChange={set('issuedDate')} />
-          <Field label={t('legal.effectiveFrom')} type="date" value={f.effectiveFrom} onChange={set('effectiveFrom')} />
-          <Field label={t('legal.expiry')} type="date" required={type?.hasExpiry === true} value={f.expiryDate} onChange={set('expiryDate')} />
+          <DateField label={t('legal.issuedDate')} required value={f.issuedDate} onChange={set('issuedDate')} />
+          <DateField label={t('legal.effectiveFrom')} value={f.effectiveFrom} onChange={set('effectiveFrom')} />
+          <DateField label={t('legal.expiry')} required={type?.hasExpiry === true} value={f.expiryDate} onChange={set('expiryDate')} />
         </div>
         <Field label={t('legal.summary')} maxLength={2000} value={f.summary} onChange={set('summary')} />
         <label className="flex flex-col gap-1 text-sm font-medium">

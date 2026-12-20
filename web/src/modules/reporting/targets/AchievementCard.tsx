@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Field, Loading } from '../../../design-system';
+import { Card, EmptyState, ErrorState, Loading } from '../../../design-system';
 import { BarChart, ChartFrame, formatFull, type CategoryData } from '../../../design-system/charts';
 import { useProjectOptions } from '../api';
 import { PERIOD_TYPES, useAchievement, useTargetMetrics, type Achievement, type PeriodType } from './api';
 import { formatAchievement } from './TargetBadge';
+import { DateField } from '../../../design-system/DateInput';
 
 /** Actual vs plan per period as chart data (two series, same unit). */
 export function achievementChart(a: Achievement, labels: { actual: string; plan: string }): CategoryData {
@@ -48,8 +49,8 @@ export function AchievementCard() {
             <option value="">{t('targets.wholeEntity')}</option>
             {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.projectCode} · {p.projectName}</option>)}
           </select></label>
-        <Field label={t('rpt.from')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Field label={t('rpt.to')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateField label={t('rpt.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateField label={t('rpt.to')} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       {!metric || !from || !to ? <EmptyState>{t('targets.pick')}</EmptyState> : q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
         <>
