@@ -96,7 +96,7 @@ function QuotationRow({ q, canCreate, canAccept }: { q: Quotation; canCreate: bo
       </td>
       <td className="px-3 py-2 text-right">{formatVnd(q.totalPrice)}</td>
       <td className="px-3 py-2 text-right">{q.discountPctOfList}%</td>
-      <td className="px-3 py-2">{formatDateTime(q.validUntil)}{q.isExpired && ` · ${t('sal.quotation.expired')}`}</td>
+      <td className="whitespace-nowrap px-3 py-2">{formatDateTime(q.validUntil)}{q.isExpired && ` · ${t('sal.quotation.expired')}`}</td>
       <td className="px-3 py-2"><SalStatus status={q.status} t={t} /></td>
       <td className="px-3 py-2">
         <span className="flex flex-wrap justify-end gap-2">
@@ -251,76 +251,80 @@ export function TransactionDetailPage() {
       ]} />
       <AiContextActions entity={{ type: 'sal.Transaction', id, label: tx.transactionNo }} />
       {tx.closeReason && <p className="mb-3 text-sm text-ink-muted">{t('sal.transaction.closeReason')}: {tx.closeReason}</p>}
-      {/* parties are usually one buyer: a narrow card that sizes to its rows, the status history takes the wide column */}
+      {/* money documents (quotes, deposits, generated files) in the wide column; who and when (parties, status history) beside them */}
       <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Card title={t('sal.transaction.parties')}>
-          <ul className="flex flex-col gap-3 text-sm">
-            {tx.parties.filter((p) => !p.validTo).map((p) => (
-              <li key={p.id} className="flex items-center gap-3">
-                <Avatar name={p.customerName} size="md" />
-                <span className="min-w-0 flex-1">
-                  <Link className="block truncate font-medium text-ink hover:underline" to={`/app/customers/${p.customerId}`}>{p.customerName ?? `#${p.customerId}`}</Link>
-                  <span className="text-xs text-ink-muted">{t(`sal.partyRole.${p.partyRole}`, { defaultValue: p.partyRole })}</span>
-                </span>
-                {p.ownershipPct !== null && <span className="text-sm font-medium tabular-nums text-ink">{p.ownershipPct}%</span>}
-              </li>
-            ))}
-          </ul>
-          {canParties && tx.isActive && ['HOLD', 'BOOKED', 'DEPOSITED'].includes(tx.status) && (
-            <Button className="mt-4" onClick={() => setDialog('parties')}>{t('sal.parties.edit')}</Button>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          {canViewQuotes && (
+            <Card title={t('sal.quotation.list')}
+              actions={open && canCreateQuote && <Button onClick={() => setDialog('quote')}>{t('sal.quotation.create')}</Button>}>
+              {quotations.isPending ? <Loading /> : quotations.isError ? <ErrorState error={quotations.error} /> : quotations.data.items.length === 0 ? (
+                <EmptyState>{t('sal.quotation.empty')}</EmptyState>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead className="text-left text-ink-muted">
+                    <tr>{['quotation.no', 'price.total', 'price.discount', 'quotation.validUntil', 'statusLabel', ''].map((h) => <th key={h} className="px-3 py-2 font-medium">{h && t(`sal.${h}`)}</th>)}</tr>
+                  </thead>
+                  <tbody>{quotations.data.items.map((x) => <QuotationRow key={x.id} q={x} canCreate={canCreateQuote} canAccept={canAccept} />)}</tbody>
+                </table>
+              )}
+            </Card>
           )}
-        </Card>
-        <Card className="lg:col-span-2" title={t('sal.transaction.timeline')}>
-          {timeline.data ? (
-            <Timeline items={timeline.data.map((x) => ({
-              key: String(x.id),
-              title: x.fromStatus ? `${t(`sal.status.${x.fromStatus}`)} → ${t(`sal.status.${x.toStatus}`)}` : t(`sal.status.${x.toStatus}`),
-              meta: formatDateTime(x.createdAt),
-              note: x.reason ?? undefined,
-              tone: ['CANCELLED', 'EXPIRED', 'LOST'].includes(x.toStatus) ? 'danger' as const : ['CONTRACT_SIGNED', 'DEPOSITED'].includes(x.toStatus) ? 'success' as const : 'default' as const,
-            }))} />
-          ) : <Loading />}
-        </Card>
+          {canViewDeposits && (
+            <Card title={t('sal.deposit.list')}
+              actions={open && canDeposit && tx.acceptedQuotationId !== null && <Button variant="primary" onClick={() => setDialog('deposit')}>{t('sal.deposit.create')}</Button>}>
+              {deposits.isPending ? <Loading /> : deposits.isError ? <ErrorState error={deposits.error} /> : deposits.data.items.length === 0 ? (
+                <EmptyState>{t('sal.deposit.empty')}</EmptyState>
+              ) : (
+                <ul className="divide-y divide-line text-sm">
+                  {deposits.data.items.map((d) => (
+                    <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                      <span className="font-mono font-medium text-ink">{d.depositNo}</span>
+                      <span className="font-semibold tabular-nums">{formatVnd(d.amount)}</span>
+                      <span className="text-ink-muted">{t('sal.deposit.dueDate')} <span className="tabular-nums text-ink">{formatDate(d.dueDate)}</span></span>
+                      <span className="text-ink-muted">{t('sal.deposit.signBy')} <span className="tabular-nums text-ink">{formatDate(d.signContractBy)}</span></span>
+                      <span className="ml-auto flex items-center gap-2"><SalStatus status={d.status} t={t} />
+                        {d.isOverdue && <span className="lb-pill bg-danger-soft text-danger-fg">{t('sal.deposit.overdue')}</span>}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+          {canViewDeposits && deposits.data && deposits.data.items.length > 0 && (
+            <GeneratedDocumentsCard documentType="DEPOSIT_AGREEMENT" recordId={tx.id} />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+            <Card title={t('sal.transaction.parties')}>
+              <ul className="flex flex-col gap-3 text-sm">
+                {tx.parties.filter((p) => !p.validTo).map((p) => (
+                  <li key={p.id} className="flex items-center gap-3">
+                    <Avatar name={p.customerName} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <Link className="block truncate font-medium text-ink hover:underline" to={`/app/customers/${p.customerId}`}>{p.customerName ?? `#${p.customerId}`}</Link>
+                      <span className="text-xs text-ink-muted">{t(`sal.partyRole.${p.partyRole}`, { defaultValue: p.partyRole })}</span>
+                    </span>
+                    {p.ownershipPct !== null && <span className="text-sm font-medium tabular-nums text-ink">{p.ownershipPct}%</span>}
+                  </li>
+                ))}
+              </ul>
+              {canParties && tx.isActive && ['HOLD', 'BOOKED', 'DEPOSITED'].includes(tx.status) && (
+                <Button className="mt-4" onClick={() => setDialog('parties')}>{t('sal.parties.edit')}</Button>
+              )}
+            </Card>
+            <Card title={t('sal.transaction.timeline')}>
+              {timeline.data ? (
+                <Timeline items={timeline.data.map((x) => ({
+                  key: String(x.id),
+                  title: x.fromStatus ? `${t(`sal.status.${x.fromStatus}`)} → ${t(`sal.status.${x.toStatus}`)}` : t(`sal.status.${x.toStatus}`),
+                  meta: formatDateTime(x.createdAt),
+                  note: x.reason ?? undefined,
+                  tone: ['CANCELLED', 'EXPIRED', 'LOST'].includes(x.toStatus) ? 'danger' as const : ['CONTRACT_SIGNED', 'DEPOSITED'].includes(x.toStatus) ? 'success' as const : 'default' as const,
+                }))} />
+              ) : <Loading />}
+            </Card>
+        </div>
       </div>
-      {canViewQuotes && (
-        <Card className="mt-4" title={t('sal.quotation.list')}
-          actions={open && canCreateQuote && <Button onClick={() => setDialog('quote')}>{t('sal.quotation.create')}</Button>}>
-          {quotations.isPending ? <Loading /> : quotations.isError ? <ErrorState error={quotations.error} /> : quotations.data.items.length === 0 ? (
-            <EmptyState>{t('sal.quotation.empty')}</EmptyState>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-ink-muted">
-                <tr>{['quotation.no', 'price.total', 'price.discount', 'quotation.validUntil', 'statusLabel', ''].map((h) => <th key={h} className="px-3 py-2 font-medium">{h && t(`sal.${h}`)}</th>)}</tr>
-              </thead>
-              <tbody>{quotations.data.items.map((x) => <QuotationRow key={x.id} q={x} canCreate={canCreateQuote} canAccept={canAccept} />)}</tbody>
-            </table>
-          )}
-        </Card>
-      )}
-      {canViewDeposits && (
-        <Card className="mt-4" title={t('sal.deposit.list')}
-          actions={open && canDeposit && tx.acceptedQuotationId !== null && <Button variant="primary" onClick={() => setDialog('deposit')}>{t('sal.deposit.create')}</Button>}>
-          {deposits.isPending ? <Loading /> : deposits.isError ? <ErrorState error={deposits.error} /> : deposits.data.items.length === 0 ? (
-            <EmptyState>{t('sal.deposit.empty')}</EmptyState>
-          ) : (
-            <ul className="divide-y divide-line text-sm">
-              {deposits.data.items.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
-                  <span className="font-mono font-medium text-ink">{d.depositNo}</span>
-                  <span className="font-semibold tabular-nums">{formatVnd(d.amount)}</span>
-                  <span className="text-ink-muted">{t('sal.deposit.dueDate')} <span className="tabular-nums text-ink">{formatDate(d.dueDate)}</span></span>
-                  <span className="text-ink-muted">{t('sal.deposit.signBy')} <span className="tabular-nums text-ink">{formatDate(d.signContractBy)}</span></span>
-                  <span className="ml-auto flex items-center gap-2"><SalStatus status={d.status} t={t} />
-                    {d.isOverdue && <span className="lb-pill bg-danger-soft text-danger-fg">{t('sal.deposit.overdue')}</span>}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      )}
-      {canViewDeposits && deposits.data && deposits.data.items.length > 0 && (
-        <GeneratedDocumentsCard documentType="DEPOSIT_AGREEMENT" recordId={tx.id} className="mt-4" />
-      )}
       <Slot name="sales.transaction.detail" props={{ transactionId: tx.id, isActive: tx.isActive, status: tx.status, projectId: tx.projectId }} />
       <ChangeRequestsCard tx={tx} />
       {dialog === 'quote' && <QuotationDialog tx={tx} onClose={() => setDialog(null)} />}
