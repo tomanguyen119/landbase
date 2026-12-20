@@ -36,6 +36,7 @@ Các vùng của màn hình:
   Giao thông, Công trình, Dự án, Hạ tầng, Địa hình, Ảnh vệ tinh, Lớp chuyên ngành – chỉ nhóm có dữ liệu thật mới hiện), **Chú giải**.
 - **Thanh công cụ**: ô tìm kiếm; **Di chuyển bản đồ**, **Chọn đối tượng**, **Chọn nhiều đối tượng**, **Vẽ vùng để truy vấn**, **Đo khoảng cách**,
   **Đo diện tích**; **Phóng to**, **Thu nhỏ**, **Toàn màn hình**, **Xuất ảnh PNG khung nhìn hiện tại**.
+- Nút tròn **Vị trí của tôi** ở góc dưới bên phải bản đồ (dễ bấm trên điện thoại).
 - **Bảng thông tin** bên phải (không che bản đồ, đóng bằng nút X hoặc Esc). Trên điện thoại bảng thông tin trượt lên từ cạnh dưới.
 - **Thanh trạng thái**: nhãn "WGS 84 (EPSG:4326)", kinh độ/vĩ độ tại con trỏ (bấm **Hiện độ-phút-giây** để đổi cách hiển thị), mức thu phóng,
   thước tỷ lệ.
@@ -59,6 +60,15 @@ Tìm theo địa chỉ dùng địa chỉ ghi trong hồ sơ thửa, không dùn
 2. Bản đồ bay tới điểm và đặt dấu **Vị trí tìm kiếm**; bảng **Vị trí tọa độ** hiện giá trị thập phân và độ-phút-giây.
 3. Chấp nhận độ thập phân (dấu chấm hoặc dấu phẩy) và độ-phút-giây với ký hiệu N/S/E/W. Giá trị ngoài phạm vi (ví dụ tọa độ VN-2000 tính bằng mét)
    bị từ chối, không được đoán hay chuyển đổi.
+
+### Xem vị trí của tôi (ngoài hiện trường)
+1. Bấm nút **Vị trí của tôi** (góc dưới bên phải bản đồ). Chỉ khi bấm nút, trình duyệt mới hỏi quyền **Vị trí**; chọn **Cho phép**.
+2. Bản đồ bay tới vị trí của bạn: một chấm xanh và **vòng tròn độ chính xác** (bán kính = sai số thiết bị báo, ví dụ ±12 m).
+3. Bảng **Vị trí của tôi** hiện vĩ độ, kinh độ (WGS 84, đúng như thiết bị cung cấp, không chuyển đổi), **Độ chính xác**, **Thời điểm đọc**.
+   Sai số trên 100 m có cảnh báo – ra chỗ thoáng rồi bấm lại.
+4. **Vị trí chỉ hiển thị trên máy của bạn, không được gửi về máy chủ LandCore** và không được lưu. Bấm **Ẩn vị trí của tôi** (hoặc đóng bảng) để
+   xóa chấm vị trí. Muốn cập nhật vị trí mới, bấm lại nút.
+5. Vị trí thiết bị chỉ để định hướng, không thay số liệu đo đạc địa chính.
 
 ### Đo khoảng cách, đo diện tích
 1. Bấm **Đo khoảng cách** (hoặc **Đo diện tích**), rồi bấm lên bản đồ để thêm điểm.
@@ -98,6 +108,12 @@ Tìm theo địa chỉ dùng địa chỉ ghi trong hồ sơ thửa, không dùn
 | Một phần bản đồ nền hoặc dữ liệu không tải được | Mất mạng, máy chủ ô bản đồ lỗi hoặc chưa được thêm vào CSP. | Kiểm tra mạng; vận hành kiểm tra CSP. |
 | Không xuất được ảnh | Máy chủ ô bản đồ không cho tải chéo nguồn (CORS). | Dùng bản đồ nền khác hoặc nền trung tính. |
 | Trình duyệt … không hỗ trợ WebGL | Máy hoặc trình duyệt tắt tăng tốc đồ họa. | Bật tăng tốc phần cứng hoặc dùng trình duyệt khác; tìm thửa vẫn dùng được. |
+| Bạn đã chặn quyền truy cập vị trí | Đã bấm **Chặn** khi trình duyệt hỏi, hoặc trang bị tắt quyền Vị trí. | Mở cài đặt trang web của trình duyệt (biểu tượng ổ khóa cạnh địa chỉ), cho phép **Vị trí**, bấm lại **Vị trí của tôi**. Trên điện thoại kiểm tra thêm quyền Vị trí của trình duyệt trong Cài đặt máy. |
+| Máy chủ LandCore đang tắt quyền định vị cho trang này | Cấu hình bảo mật máy chủ (tiêu đề Permissions-Policy) chưa cho phép định vị. | Báo quản trị hệ thống (xem Thiết lập); không cần đổi cài đặt trình duyệt. |
+| Không xác định được vị trí lúc này | Thiết bị tắt định vị, không có GPS / mạng. | Bật định vị (GPS) trên máy, ra chỗ thoáng, thử lại. |
+| Hết thời gian chờ tín hiệu vị trí (15 giây) | Tín hiệu GPS yếu (trong nhà, tầng hầm). | Ra chỗ thoáng, thử lại. |
+| Trình duyệt chỉ cho phép định vị qua kết nối an toàn (HTTPS) | Đang mở LandCore bằng http://. | Mở bằng địa chỉ https://; vận hành bật HTTPS. |
+| Trình duyệt hoặc thiết bị này không hỗ trợ định vị | Trình duyệt cũ hoặc bị chặn bởi chính sách công ty. | Dùng trình duyệt khác; tìm thửa, tọa độ vẫn dùng được. |
 | Ngoài phạm vi (vĩ độ −90…90, kinh độ −180…180) | Nhập tọa độ sai hoặc nhập VN-2000 (mét). | Nhập WGS 84 độ thập phân hoặc độ-phút-giây. |
 
 ## Thiết lập cần làm trước
@@ -108,6 +124,8 @@ Tìm theo địa chỉ dùng địa chỉ ghi trong hồ sơ thửa, không dùn
   cùng máy chủ. Không có tệp → nền trung tính.
 - **CSP**: thêm đúng tên máy chủ ô bản đồ (và máy chủ style, sprite, glyph của bản đồ vector) vào `img-src` và `connect-src` trong
   `deploy/nginx/templates/snippets/headers-web.conf.template` và `deploy/windows-iis/web.config` (hai tệp phải giống nhau). Không mở CSP cho mọi nguồn.
+- **Vị trí của tôi**: máy chủ web phải cho phép định vị cho chính trang LandCore – tiêu đề `Permissions-Policy` dùng `geolocation=(self)` (không dùng
+  `geolocation=()`), trong cả `deploy/nginx/templates/snippets/headers-web.conf.template` và `deploy/windows-iis/web.config`; trang phải chạy HTTPS.
 - Phân quyền xem dữ liệu như các màn hình gốc (sổ thửa, dự án, pháp lý, tài liệu, nhật ký).
 
 ## Câu hỏi nghiệp vụ còn mở

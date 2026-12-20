@@ -7,6 +7,7 @@ import { cx, Loading } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useLegalEntityStore } from '../../../platform/legal-entity/legalEntityStore';
 import { LayerPanel } from '../components/LayerPanel';
+import { LocateControl, LocationPanel } from '../components/LocateControl';
 import { MapCanvas } from '../components/MapCanvas';
 import { MapLegend } from '../components/MapLegend';
 import { MapToolbar } from '../components/MapToolbar';
@@ -19,6 +20,7 @@ import { layerGroups, permittedSources, SPATIAL_SOURCES } from '../data/registry
 import type { Feature, SpatialSource } from '../data/types';
 import type { Hit, MapEngine, ViewState } from '../engine/types';
 import { looksLikeCoordinates, parseLatLonPair } from '../geo/coords';
+import { locate, zoomForAccuracy, type MyLocation } from '../geo/locate';
 import type { LonLat } from '../geo/measure';
 import { featuresInPolygon, isSketchTool, measure, sketchFeatures, type Tool } from '../state/sketch';
 
@@ -32,6 +34,7 @@ type Panel =
   | { kind: 'point'; lon: number; lat: number }
   | { kind: 'features'; hits: Hit[] }
   | { kind: 'measure' }
+  | { kind: 'location' }
   | null;
 
 /**
@@ -66,6 +69,8 @@ export function MapWorkspacePage({ sources: sourcesOverride }: { sources?: reado
   const [panel, setPanel] = useState<Panel>(() => { const q = searchParams.get('parcel')?.trim(); return q ? { kind: 'search', q } : null; });
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [myLocation, setMyLocation] = useState<MyLocation | null>(null);
+  const [locating, setLocating] = useState(false);
   const featuresRef = useRef<Record<string, Feature[]>>({});
 
   const basemaps = config.data?.basemaps ?? [];
@@ -211,6 +216,28 @@ export function MapWorkspacePage({ sources: sourcesOverride }: { sources?: reado
     engine?.flyTo([lon, lat]);
     setPanel({ kind: 'point', lon, lat });
   };
+  // "Vị trí của tôi": the browser is asked only now (user gesture); the position is drawn locally and never sent to the server.
+  const locateMe = async () => {
+    setLocating(true);
+    const r = await locate();
+    setLocating(false);
+    if (!r.ok) {
+      setNotice(t(`gis.locate.errors.${r.reason}`));
+      return;
+    }
+    const loc: MyLocation = { lon: r.lon, lat: r.lat, accuracy: r.accuracy, timestamp: r.timestamp };
+    setMyLocation(loc);
+    setNotice(null);
+    engine?.setLocation?.({ lngLat: [loc.lon, loc.lat], accuracyM: loc.accuracy });
+    engine?.flyTo([loc.lon, loc.lat], zoomForAccuracy(loc.accuracy));
+    setPanel({ kind: 'location' });
+  };
+  const hideLocation = () => {
+    setMyLocation(null);
+    engine?.setLocation?.(null);
+    setPanel(null);
+  };
+
   const search = (q: string) => {
     if (looksLikeCoordinates(q)) {
       const p = parseLatLonPair(q);
@@ -247,7 +274,7 @@ export function MapWorkspacePage({ sources: sourcesOverride }: { sources?: reado
   };
 
   const panelTitle = !panel ? '' : panel.kind === 'parcel' ? t('gis.panel.parcel') : panel.kind === 'search' ? t('gis.panel.search')
-    : panel.kind === 'point' ? t('gis.panel.point') : panel.kind === 'features' ? t('gis.panel.features', { count: panel.hits.length })
+    : panel.kind === 'point' ? t('gis.panel.point') : panel.kind === 'location' ? t('gis.locate.title') : panel.kind === 'features' ? t('gis.panel.features', { count: panel.hits.length })
       : t(`gis.tools.${tool}`);
 
   return (
@@ -292,6 +319,9 @@ export function MapWorkspacePage({ sources: sourcesOverride }: { sources?: reado
               </p>
             )}
           </div>
+          <div className="pointer-events-none absolute bottom-3 right-3 z-10">
+            <LocateControl onLocate={() => void locateMe()} locating={locating} active={!!myLocation} />
+          </div>
         </div>
         {panel && (
           <div className={cx('absolute inset-x-0 bottom-0 z-30 max-h-[70%] overflow-hidden rounded-t-xl border-t border-line shadow-xl',
@@ -300,6 +330,7 @@ export function MapWorkspacePage({ sources: sourcesOverride }: { sources?: reado
               {panel.kind === 'parcel' && <ParcelInfoPanel parcelId={panel.id} hasGeometry={panel.hasGeometry} />}
               {panel.kind === 'search' && <SearchResults q={panel.q} onOpen={(id) => setPanel({ kind: 'parcel', id, hasGeometry: false })} onCoordinates={goTo} />}
               {panel.kind === 'point' && <PointPanel lon={panel.lon} lat={panel.lat} />}
+              {panel.kind === 'location' && myLocation && <LocationPanel location={myLocation} onHide={hideLocation} />}
               {panel.kind === 'features' && <FeaturesPanel hits={panel.hits} />}
               {panel.kind === 'measure' && <MeasurePanel tool={tool} result={result} finished={finished} inside={inside} onFinish={finish} onUndo={undo} onClear={clearSketch} />}
             </InfoPanel>

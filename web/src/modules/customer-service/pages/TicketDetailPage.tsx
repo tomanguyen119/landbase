@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, Checkbox, controlCls, ErrorState, Input, Loading, PageHeader, Select, useConfirm, useToast } from '../../../design-system';
+import { PHONE_QUERY, useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { useAiContext } from '../../../platform/ai-context/aiContextStore';
-import { CsStatus, inputCls, Overdue } from './shared';
+import { CsStatus, Overdue } from './shared';
 import { AiDraftButton, AiDraftNotices, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { AiAskButtons } from '../../../domain-ui/AiContextActions';
+import { ActionBar } from '../components/ActionBar';
 import { CHANNELS, isOpen, stepNeedsText, ticketSteps, useAiDraftReply, useAssignTicket, useCloseTicket, useComment, useTicket, useTicketStep } from '../api';
 
 /** One ticket: details and deadlines, the service flow, replies / internal notes, closing with the customer's confirmation. */
@@ -34,27 +36,38 @@ export function TicketDetailPage() {
   const draft = useAiDraftReply();
   const [fromAi, setFromAi] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState({ channel: 'HOTLINE', rating: '', feedback: '' });
+  const ask = useConfirm();
+  const toast = useToast();
+  const phone = useMediaQuery(PHONE_QUERY);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const x = q.data;
-  const row = (k: string, v: React.ReactNode) => <><dt className="text-ink-muted">{t(k)}</dt><dd>{v ?? '–'}</dd></>;
+  const row = (k: string, v: React.ReactNode) => <><dt className="text-ink-muted">{t(k)}</dt><dd className="mb-1.5 sm:mb-0">{v ?? '–'}</dd></>;
+  const done = (label: string) => () => toast.show({ tone: 'success', title: t('cs.mobile.done', { action: label }) });
+  const showAssign = isOpen(x.status) && x.status !== 'RESOLVED' && !!me && x.assignedUserId !== me.userId;
+  const steps = ticketSteps(x.status);
+  const buttons = manage && (showAssign || steps.length > 0) && (
+    <>
+      {showAssign && me && (
+        <Button loading={assign.isPending} onClick={() => assign.mutate({ id: x.id, assignedUserId: me.userId, rowVersion: x.rowVersion }, { onSuccess: done(t('cs.assignMe')) })}>
+          {t('cs.assignMe')}
+        </Button>
+      )}
+      {steps.map((a) => (
+        <Button key={a} variant={a === 'resolve' ? 'primary' : undefined} loading={step.isPending} onClick={async () => {
+          const content = stepNeedsText(a)
+            ? (await ask.prompt({ title: t(`cs.act.${a}`), label: t(`cs.ask.${a}`), confirmLabel: t(`cs.act.${a}`), cancelLabel: t('app.close'), maxLength: 4000, tone: a === 'cancel' ? 'danger' : 'default' })) ?? ''
+            : undefined;
+          if (stepNeedsText(a) && !content?.trim()) return;
+          step.mutate({ id: x.id, action: a, rowVersion: x.rowVersion, content }, { onSuccess: done(t(`cs.act.${a}`)) });
+        }}>{t(`cs.act.${a}`)}</Button>
+      ))}
+    </>
+  );
   return (
     <>
-      <PageHeader title={`${x.ticketNo} · ${x.subject}`} actions={manage && (
-        <span className="flex gap-2">
-          {isOpen(x.status) && x.status !== 'RESOLVED' && me && x.assignedUserId !== me.userId && (
-            <Button loading={assign.isPending} onClick={() => assign.mutate({ id: x.id, assignedUserId: me.userId, rowVersion: x.rowVersion })}>{t('cs.assignMe')}</Button>
-          )}
-          {ticketSteps(x.status).map((a) => (
-            <Button key={a} variant={a === 'resolve' ? 'primary' : undefined} loading={step.isPending} onClick={() => {
-              const content = stepNeedsText(a) ? window.prompt(t(`cs.ask.${a}`)) ?? '' : undefined;
-              if (stepNeedsText(a) && !content?.trim()) return;
-              step.mutate({ id: x.id, action: a, rowVersion: x.rowVersion, content });
-            }}>{t(`cs.act.${a}`)}</Button>
-          ))}
-        </span>
-      )}>
-        <span className="flex items-center gap-2 text-sm"><CsStatus status={x.status} t={t} />
+      <PageHeader title={`${x.ticketNo} · ${x.subject}`} actions={!phone && buttons}>
+        <span className="flex flex-wrap items-center gap-2 text-sm"><CsStatus status={x.status} t={t} />
           {t(`cs.categoryValue.${x.category}`)}{x.subCategoryCode && ` / ${catalogueLabel(categories.data, x.subCategoryCode)}`} · {t(`cs.priorityValue.${x.priority}`)} · {x.customerName ?? `#${x.customerId}`}
           <Overdue show={x.responseOverdue} label={t('cs.responseOverdue')} /><Overdue show={x.resolutionOverdue} label={t('cs.resolutionOverdueLabel')} /></span>
       </PageHeader>
@@ -63,7 +76,7 @@ export function TicketDetailPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('cs.info')}>
           <p className="mb-3 whitespace-pre-wrap text-sm">{x.description}</p>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+          <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(9rem,auto)_1fr]">
             {row('cs.channel', t(`cs.channelValue.${x.channel}`))}
             {row('cs.property', x.propertyCode)}
             {row('cs.assignee', x.assignedUserId ? `#${x.assignedUserId}` : null)}
@@ -78,25 +91,21 @@ export function TicketDetailPage() {
         </Card>
         {manage && x.status === 'RESOLVED' && (
           <Card title={t('cs.closeTitle')}>
-            <p className="mb-2 text-xs text-ink-muted">{t('cs.closeHint')}</p>
-            <form className="flex flex-col gap-2" onSubmit={(e) => {
+            <p className="mb-2 text-caption text-ink-muted">{t('cs.closeHint')}</p>
+            <form className="flex flex-col gap-3" onSubmit={(e) => {
               e.preventDefault();
               close.mutate({ id: x.id, rowVersion: x.rowVersion, confirmationChannel: confirm.channel, customerRating: confirm.rating ? Number(confirm.rating) : undefined,
-                customerFeedback: confirm.feedback || undefined });
+                customerFeedback: confirm.feedback || undefined }, { onSuccess: done(t('cs.close')) });
             }}>
-              <label className="text-sm">{t('cs.confirmationChannel')}
-                <select className={`${inputCls} ml-2`} value={confirm.channel} onChange={(e) => setConfirm({ ...confirm, channel: e.target.value })}>
-                  {CHANNELS.map((c) => <option key={c} value={c}>{t(`cs.channelValue.${c}`)}</option>)}
-                </select>
-              </label>
-              <label className="text-sm">{t('cs.rating')}
-                <select className={`${inputCls} ml-2`} value={confirm.rating} onChange={(e) => setConfirm({ ...confirm, rating: e.target.value })}>
-                  <option value="">–</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-              </label>
-              <input aria-label={t('cs.feedback')} placeholder={t('cs.feedback')} className={inputCls} value={confirm.feedback}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Select label={t('cs.confirmationChannel')} value={confirm.channel} onChange={(e) => setConfirm({ ...confirm, channel: e.target.value })}
+                  options={CHANNELS.map((c) => ({ value: c, label: t(`cs.channelValue.${c}`) }))} />
+                <Select label={t('cs.rating')} value={confirm.rating} onChange={(e) => setConfirm({ ...confirm, rating: e.target.value })} placeholder="–"
+                  options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }))} />
+              </div>
+              <Input label={t('cs.feedback')} hideLabel placeholder={t('cs.feedback')} value={confirm.feedback}
                 onChange={(e) => setConfirm({ ...confirm, feedback: e.target.value })} />
-              <Button type="submit" variant="primary" loading={close.isPending}>{t('cs.close')}</Button>
+              <Button type="submit" variant="primary" className="min-h-11 sm:min-h-8" loading={close.isPending}>{t('cs.close')}</Button>
             </form>
           </Card>
         )}
@@ -105,7 +114,7 @@ export function TicketDetailPage() {
         <ol className="flex flex-col gap-2 text-sm">
           {x.activities.map((a) => (
             <li key={a.id} className="border-l-2 border-line pl-3">
-              <span className="text-xs text-ink-muted">{formatDateTime(a.createdAt)} · #{a.createdBy} · {t(`cs.action.${a.actionType}`)}
+              <span className="text-caption text-ink-muted"><span className="num">{formatDateTime(a.createdAt)}</span> · #{a.createdBy} · {t(`cs.action.${a.actionType}`)}
                 {a.toStatus && a.fromStatus && ` (${t(`cs.status.${a.fromStatus}`)} → ${t(`cs.status.${a.toStatus}`)})`}
                 {a.isInternal ? ` · ${t('cs.internal')}` : ` · ${t('cs.toCustomer')}`}</span>
               {a.content && <p className="whitespace-pre-wrap">{a.content}</p>}
@@ -115,25 +124,30 @@ export function TicketDetailPage() {
         {manage && isOpen(x.status) && (
           <form className="mt-3 flex flex-col gap-2" onSubmit={(e) => {
             e.preventDefault();
-            comment.mutate({ id: x.id, content: text, isInternal: internal }, { onSuccess: () => { setText(''); setFromAi(null); } });
+            comment.mutate({ id: x.id, content: text, isInternal: internal }, { onSuccess: () => {
+              setText('');
+              setFromAi(null);
+              toast.show({ tone: 'success', title: t('cs.mobile.done', { action: t('cs.addComment') }) });
+            } });
           }}>
-            {fromAi && <label htmlFor="cs-reply" className="text-sm font-medium text-warning">{t('aiDraft.label')}</label>}
+            {fromAi && <label htmlFor="cs-reply" className="text-sm font-medium text-warning-fg">{t('aiDraft.label')}</label>}
             {fromAi && <AiDraftNotices notices={fromAi} />}
             <textarea id="cs-reply" aria-label={t('cs.comment')} required maxLength={4000}
-              className={`${inputCls} min-h-16 ${fromAi ? 'min-h-40 border-warning' : ''}`} value={text} onChange={(e) => setText(e.target.value)} />
-            <div className="flex items-center gap-3">
+              className={`${controlCls} min-h-16 ${fromAi ? 'min-h-40 border-warning' : ''}`} value={text} onChange={(e) => setText(e.target.value)} />
+            <div className="flex flex-wrap items-center gap-3">
               {canDraft && (
-                <AiDraftButton label={t('aiDraft.ticketReply')} loading={draft.isPending} onClick={() => {
-                  if (text.trim() && !window.confirm(t('aiDraft.replaceConfirm'))) return;
+                <AiDraftButton label={t('aiDraft.ticketReply')} loading={draft.isPending} onClick={async () => {
+                  if (text.trim() && !(await ask.confirm({ title: t('aiDraft.replaceConfirm') }))) return;
                   draft.mutate(x.id, { onSuccess: (r) => { setText(r.draft); setInternal(false); setFromAi(r.notices); } });
                 }} />
               )}
-              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />{t('cs.internal')}</label>
-              <Button type="submit" loading={comment.isPending}>{t('cs.addComment')}</Button>
+              <Checkbox label={t('cs.internal')} checked={internal} onChange={(e) => setInternal(e.target.checked)} />
+              <Button type="submit" className="ml-auto min-h-11 sm:min-h-8" loading={comment.isPending}>{t('cs.addComment')}</Button>
             </div>
           </form>
         )}
       </Card>
+      {phone && buttons && <ActionBar label={t('cs.mobile.actions')}>{buttons}</ActionBar>}
     </>
   );
 }

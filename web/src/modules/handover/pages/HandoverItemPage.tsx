@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, DatePicker, Dialog, ErrorState, Input, Loading, PageHeader, Select, Textarea, useConfirm, useToast } from '../../../design-system';
+import { PHONE_QUERY, useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
@@ -15,7 +16,8 @@ import {
 import { type ItemAction, groupResults, itemActions } from '../logic';
 import { DefectsCard } from './DefectsCard';
 import { InspectionCard } from './InspectionCard';
-import { HdoStatus, businessToday, inputCls } from './shared';
+import { ActionBar } from '../components/FieldKit';
+import { HdoStatus, businessToday } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
 type DialogKind = 'prepare' | 'schedule' | 'notify' | 'finishInspection' | 'minutes' | 'refuse' | 'postpone' | 'cancelAppointment' | null;
@@ -37,40 +39,50 @@ export function HandoverItemPage() {
   const confirm = useConfirmCheck();
   const voidMinutes = useVoidMinutes();
   const [dialog, setDialog] = useState<DialogKind>(null);
+  const ask = useConfirm();
+  const toast = useToast();
+  const phone = useMediaQuery(PHONE_QUERY);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const i = q.data;
   const actions = itemActions(i, me?.userId ?? null, perms);
-  const run = (s: ItemStep) => step.mutate({ id: i.id, rowVersion: i.rowVersion, step: s });
-  const simple = (a: ItemAction, kind: 'invite' | 'start-inspection' | 'recheck' | 'complete', ask?: string) =>
+  const done = (a: string) => () => toast.show({ tone: 'success', title: t('hdo.mobile.done', { action: t(`hdo.action.${a}`) }) });
+  const run = (a: ItemAction, s: ItemStep) => step.mutate({ id: i.id, rowVersion: i.rowVersion, step: s }, { onSuccess: done(a) });
+  const simple = (a: ItemAction, kind: 'invite' | 'start-inspection' | 'recheck' | 'complete', question?: string) =>
     actions.includes(a) && (
       <Button key={a} variant={a === 'complete' ? 'primary' : undefined} loading={step.isPending}
-        onClick={() => { if (!ask || window.confirm(ask)) run({ kind, body: {} }); }}>{t(`hdo.action.${a}`)}</Button>
+        onClick={async () => {
+          if (question && !(await ask.confirm({ title: question, confirmLabel: t(`hdo.action.${a}`) }))) return;
+          run(a, { kind, body: {} });
+        }}>{t(`hdo.action.${a}`)}</Button>
     );
   const open = (a: Exclude<DialogKind, null>) => actions.includes(a) && <Button key={a} onClick={() => setDialog(a)}>{t(`hdo.action.${a}`)}</Button>;
+  // Same buttons, same order, same rules: in the header on tablet / desktop, in the sticky bottom bar on phones.
+  const buttons = actions.length > 0 && (
+    <>
+      {open('prepare')}
+      {actions.includes('confirm') && i.latestCheck && (
+        <Button variant="primary" loading={confirm.isPending}
+          onClick={async () => {
+            if (await ask.confirm({ title: t('hdo.check.confirmAsk'), confirmLabel: t('hdo.action.confirm') })) confirm.mutate(i.latestCheck!.id, { onSuccess: done('confirm') });
+          }}>{t('hdo.action.confirm')}</Button>
+      )}
+      {simple('invite', 'invite')}
+      {open('schedule')}
+      {open('notify')}
+      {simple('startInspection', 'start-inspection')}
+      {open('finishInspection')}
+      {open('minutes')}
+      {simple('complete', 'complete', t('hdo.complete.ask'))}
+      {open('postpone')}
+      {open('cancelAppointment')}
+      {open('refuse')}
+      {simple('recheck', 'recheck')}
+    </>
+  );
   return (
     <>
-      <PageHeader title={`${t('hdo.item.title')} ${i.propertyCode ?? `#${i.propertyId}`}`}
-        actions={
-          <span className="flex flex-wrap gap-2">
-            {open('prepare')}
-            {actions.includes('confirm') && i.latestCheck && (
-              <Button variant="primary" loading={confirm.isPending}
-                onClick={() => { if (window.confirm(t('hdo.check.confirmAsk'))) confirm.mutate(i.latestCheck!.id); }}>{t('hdo.action.confirm')}</Button>
-            )}
-            {simple('invite', 'invite')}
-            {open('schedule')}
-            {open('notify')}
-            {simple('startInspection', 'start-inspection')}
-            {open('finishInspection')}
-            {open('minutes')}
-            {simple('complete', 'complete', t('hdo.complete.ask'))}
-            {open('postpone')}
-            {open('cancelAppointment')}
-            {open('refuse')}
-            {simple('recheck', 'recheck')}
-          </span>
-        }>
+      <PageHeader title={`${t('hdo.item.title')} ${i.propertyCode ?? `#${i.propertyId}`}`} actions={!phone && buttons}>
         <span className="flex flex-wrap items-center gap-2 text-sm">
           <HdoStatus status={i.status} t={t} />
           {t('hdo.item.plan')} <Link className="text-primary underline-offset-2 hover:underline" to={`/app/handover-plans/${i.planId}`}>{i.planNo}</Link>
@@ -87,7 +99,7 @@ export function HandoverItemPage() {
           {i.latestCheck ? <CheckView c={i.latestCheck} /> : <p className="text-sm text-ink-muted">{t('hdo.check.none')}</p>}
         </Card>
         <Card title={t('hdo.item.progress')}>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+          <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(8rem,auto)_1fr] [&_dd]:mb-1.5 sm:[&_dd]:mb-0">
             {i.plannedDate && <><dt className="text-ink-muted">{t('hdo.item.plannedDate')}</dt><dd>{formatDate(i.plannedDate)}</dd></>}
             {i.appointmentAt && <><dt className="text-ink-muted">{t('hdo.item.appointment')}</dt><dd>{formatDateTime(i.appointmentAt)} · {i.appointmentLocation}</dd></>}
             {i.noticeSentAt && <><dt className="text-ink-muted">{t('hdo.item.notice')}</dt>
@@ -115,8 +127,9 @@ export function HandoverItemPage() {
                 · {t('hdo.minutes.recordedBy')} #{m.createdBy}
                 {m.voidReason && <span className="text-ink-muted">· {m.voidReason}</span>}
                 {m.status === 'SIGNED' && i.status === 'MINUTES_DRAFTING' && perms.minutes && (
-                  <Button loading={voidMinutes.isPending} onClick={() => {
-                    const reason = window.prompt(t('hdo.minutes.voidAsk'));
+                  <Button loading={voidMinutes.isPending} onClick={async () => {
+                    const reason = await ask.prompt({ title: t('hdo.minutes.void'), label: t('hdo.minutes.voidAsk'), confirmLabel: t('hdo.minutes.void'), tone: 'danger',
+                      maxLength: 1000 });
                     if (reason && reason.trim().length >= 5) voidMinutes.mutate({ minutesId: m.id, reason: reason.trim() });
                   }}>{t('hdo.minutes.void')}</Button>
                 )}
@@ -148,6 +161,7 @@ export function HandoverItemPage() {
           </ul>
         </Card>
       </div>
+      {phone && buttons && <ActionBar label={t('hdo.mobile.actions')}>{buttons}</ActionBar>}
       {dialog === 'prepare' && <PrepareDialog item={i} onClose={() => setDialog(null)} />}
       {dialog === 'schedule' && <ScheduleDialog item={i} onClose={() => setDialog(null)} />}
       {dialog === 'notify' && <NotifyDialog item={i} onClose={() => setDialog(null)} />}
@@ -164,26 +178,24 @@ function CheckView({ c }: { c: EligibilityCheck }) {
     <>
       <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
         #{c.checkNo} <HdoStatus status={c.outcome} t={t} /> <HdoStatus status={c.status} t={t} /> {t('hdo.check.asOf', { date: formatDate(c.asOfDate) })}
-        {c.shortfallAmount > 0 && <span className="font-medium text-danger">{t('hdo.check.shortfall')} {formatVnd(c.shortfallAmount)}</span>}
+        {c.shortfallAmount > 0 && <span className="num font-medium text-danger-fg">{t('hdo.check.shortfall')} {formatVnd(c.shortfallAmount)}</span>}
       </p>
       {groupResults(c.results).map(([group, rows]) => (
         <div key={group} className="mb-2">
-          <div className="text-xs font-semibold uppercase text-ink-muted">{t(`hdo.group.${group}`)}</div>
-          <table className="w-full text-sm">
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.requirementCode} className="border-t border-line align-top">
-                  <td className="px-2 py-1">{t(`hdo.req.${r.requirementCode}`, { defaultValue: r.requirementCode })}
-                    <span className="ml-1 text-xs text-ink-muted">({t(`hdo.mode.${r.evaluationMode}`)})</span></td>
-                  <td className="px-2 py-1"><HdoStatus status={r.result} t={t} /></td>
-                  <td className="px-2 py-1 text-ink-muted">{r.message ?? r.note}{r.evidenceDocumentId && ` · #${r.evidenceDocumentId}`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="text-caption font-semibold uppercase text-ink-muted">{t(`hdo.group.${group}`)}</div>
+          <ul className="text-sm">
+            {rows.map((r) => (
+              <li key={r.requirementCode} className="flex flex-col gap-1 border-t border-line py-1.5 sm:grid sm:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)] sm:items-start sm:gap-3">
+                <span>{t(`hdo.req.${r.requirementCode}`, { defaultValue: r.requirementCode })}
+                  <span className="ml-1 text-caption text-ink-muted">({t(`hdo.mode.${r.evaluationMode}`)})</span></span>
+                <span><HdoStatus status={r.result} t={t} /></span>
+                <span className="text-ink-muted">{r.message ?? r.note}{r.evidenceDocumentId && ` · #${r.evidenceDocumentId}`}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       ))}
-      {c.status === 'DRAFT' && <p className="text-xs text-ink-muted">{t('hdo.check.draftHint')}</p>}
+      {c.status === 'DRAFT' && <p className="text-caption text-ink-muted">{t('hdo.check.draftHint')}</p>}
     </>
   );
 }
@@ -196,7 +208,7 @@ function useStep(item: HandoverItem, onClose: () => void) {
 function Actions({ onClose, pending, disabled, label }: { onClose: () => void; pending: boolean; disabled?: boolean; label: string }) {
   const { t } = useTranslation();
   return (
-    <div className="flex justify-end gap-2">
+    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&_button]:min-h-11 sm:[&_button]:min-h-8">
       <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
       <Button type="submit" variant="primary" loading={pending} disabled={disabled}>{label}</Button>
     </div>
@@ -232,15 +244,14 @@ function PrepareDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
         }
         m.mutate({ itemId: item.id, manual: input }, { onSuccess: onClose });
       }}>
-        <p className="text-xs text-ink-muted">{t('hdo.check.prepareHint')}</p>
+        <p className="text-caption text-ink-muted">{t('hdo.check.prepareHint')}</p>
         {manual.map((r) => (
-          <fieldset key={r.code} className="flex flex-col gap-2 rounded-md border border-line p-2">
+          <fieldset key={r.code} className="flex flex-col gap-2 rounded-md border border-line p-3">
             <legend className="px-1 text-sm font-medium">{r.name}</legend>
-            <select aria-label={r.name} className={inputCls} value={values[r.code]?.result ?? 'NOT_CHECKED'} onChange={(e) => set(r.code, { result: e.target.value })}>
-              {['NOT_CHECKED', 'PASS', 'FAIL', 'NOT_APPLICABLE'].map((x) => <option key={x} value={x}>{t(`hdo.status.${x}`)}</option>)}
-            </select>
-            <Field label={t('hdo.check.note')} value={values[r.code]?.note ?? ''} onChange={(e) => set(r.code, { note: e.target.value })} maxLength={1000} />
-            <input type="file" aria-label={t('hdo.check.evidence')} accept=".pdf,.png,.jpg,.jpeg" className="text-sm"
+            <Select label={r.name} hideLabel value={values[r.code]?.result ?? 'NOT_CHECKED'} onChange={(e) => set(r.code, { result: e.target.value })}
+              options={['NOT_CHECKED', 'PASS', 'FAIL', 'NOT_APPLICABLE'].map((x) => ({ value: x, label: t(`hdo.status.${x}`) }))} />
+            <Input label={t('hdo.check.note')} value={values[r.code]?.note ?? ''} onChange={(e) => set(r.code, { note: e.target.value })} maxLength={1000} />
+            <input type="file" aria-label={t('hdo.check.evidence')} accept=".pdf,.png,.jpg,.jpeg" className="text-sm file:mr-2 file:min-h-10 file:rounded-md file:border file:border-line-strong file:bg-surface file:px-3 file:text-sm"
               onChange={(e) => set(r.code, { file: e.target.files?.[0] ?? null })} />
           </fieldset>
         ))}
@@ -263,8 +274,8 @@ function ScheduleDialog({ item, onClose }: { item: HandoverItem; onClose: () => 
         e.preventDefault();
         send({ kind: 'schedule', body: { appointmentAt: new Date(at).toISOString(), location: location.trim() } });
       }}>
-        <Field label={t('hdo.item.appointment')} type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} required />
-        <Field label={t('hdo.item.location')} value={location} onChange={(e) => setLocation(e.target.value)} maxLength={255} required />
+        <Input label={t('hdo.item.appointment')} type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} required className="num" />
+        <Input label={t('hdo.item.location')} value={location} onChange={(e) => setLocation(e.target.value)} maxLength={255} required />
         {m.isError && <ErrorState error={m.error} />}
         <Actions onClose={onClose} pending={m.isPending} disabled={!at || !location.trim()} label={t('hdo.action.schedule')} />
       </form>
@@ -293,15 +304,15 @@ function NotifyDialog({ item, onClose }: { item: HandoverItem; onClose: () => vo
           setUploadError(err);
         }
       }}>
-        <select aria-label={t('hdo.item.channel')} className={inputCls} value={channel} onChange={(e) => setChannel(e.target.value)}>
-          {NOTICE_CHANNELS.map((c) => <option key={c} value={c}>{t(`hdo.channel.${c}`)}</option>)}
-        </select>
-        <Field label={t('hdo.item.sentAt')} type="datetime-local" value={sentAt} onChange={(e) => setSentAt(e.target.value)} required />
+        <Select label={t('hdo.item.channel')} value={channel} onChange={(e) => setChannel(e.target.value)}
+          options={NOTICE_CHANNELS.map((c) => ({ value: c, label: t(`hdo.channel.${c}`) }))} />
+        <Input label={t('hdo.item.sentAt')} type="datetime-local" value={sentAt} onChange={(e) => setSentAt(e.target.value)} required />
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{t('hdo.item.noticeCopy')}</span>
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="text-sm file:mr-2 file:min-h-10 file:rounded-md file:border file:border-line-strong file:bg-surface file:px-3 file:text-sm"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
-        <p className="text-xs text-ink-muted">{t('hdo.item.noticeHint')}</p>
+        <p className="text-caption text-ink-muted">{t('hdo.item.noticeHint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}
         {m.isError && <ErrorState error={m.error} />}
         <Actions onClose={onClose} pending={m.isPending} disabled={!file || !sentAt} label={t('hdo.action.notify')} />
@@ -325,9 +336,9 @@ function NoteDialog({ item, kind, onClose }: { item: HandoverItem; kind: 'finish
         else if (kind === 'postpone') send({ kind: 'postpone', body: { reason: v, postponedUntil: until || undefined } });
         else send({ kind: kind === 'refuse' ? 'refuse' : 'cancel-appointment', body: { reason: v } });
       }}>
-        <Field label={needReason ? t('hdo.reason') : t('hdo.item.inspectionNote')} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000}
-          required={needReason} />
-        {kind === 'postpone' && <Field label={t('hdo.item.postponedUntil')} type="date" min={businessToday()} value={until} onChange={(e) => setUntil(e.target.value)} />}
+        <Textarea label={needReason ? t('hdo.reason') : t('hdo.item.inspectionNote')} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000}
+          required={needReason} rows={3} />
+        {kind === 'postpone' && <DatePicker label={t('hdo.item.postponedUntil')} min={businessToday()} value={until} onChange={setUntil} />}
         {m.isError && <ErrorState error={m.error} />}
         <Actions onClose={onClose} pending={m.isPending} disabled={needReason && text.trim().length < 5} label={t(`hdo.action.${kind}`)} />
       </form>
@@ -367,25 +378,26 @@ function MinutesDialog({ item, onClose }: { item: HandoverItem; onClose: () => v
           setUploadError(err);
         }
       }}>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('hdo.minutes.date')} type="date" max={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <DatePicker label={t('hdo.minutes.date')} max={businessToday()} value={date} onChange={setDate} required />
           <UserPicker label={t('pickers.label.developerSigner')} value={signer ? Number(signer) : null} onChange={(v) => setSigner(v === null ? '' : String(v))} required />
-          <Field label={t('hdo.minutes.area')} type="number" step="0.01" min={0} value={area} onChange={(e) => setArea(e.target.value)} />
-          <Field label={t('hdo.minutes.keys')} type="number" min={0} value={keys} onChange={(e) => setKeys(e.target.value)} />
-          <Field label={t('hdo.minutes.electric')} type="number" step="0.01" min={0} value={electric} onChange={(e) => setElectric(e.target.value)} />
-          <Field label={t('hdo.minutes.water')} type="number" step="0.01" min={0} value={water} onChange={(e) => setWater(e.target.value)} />
-          <Field label={t('hdo.minutes.cards')} type="number" min={0} value={cards} onChange={(e) => setCards(e.target.value)} />
+          <Input label={t('hdo.minutes.area')} type="number" inputMode="decimal" numeric suffix="m²" step="0.01" min={0} value={area} onChange={(e) => setArea(e.target.value)} />
+          <Input label={t('hdo.minutes.keys')} type="number" inputMode="numeric" numeric min={0} value={keys} onChange={(e) => setKeys(e.target.value)} />
+          <Input label={t('hdo.minutes.electric')} type="number" inputMode="decimal" numeric step="0.01" min={0} value={electric} onChange={(e) => setElectric(e.target.value)} />
+          <Input label={t('hdo.minutes.water')} type="number" inputMode="decimal" numeric step="0.01" min={0} value={water} onChange={(e) => setWater(e.target.value)} />
+          <Input label={t('hdo.minutes.cards')} type="number" inputMode="numeric" numeric min={0} value={cards} onChange={(e) => setCards(e.target.value)} />
         </div>
-        <Field label={t('hdo.minutes.customerOpinion')} value={opinion} onChange={(e) => setOpinion(e.target.value)} maxLength={4000} />
+        <Textarea label={t('hdo.minutes.customerOpinion')} value={opinion} onChange={(e) => setOpinion(e.target.value)} maxLength={4000} rows={2} />
         {openDefects > 0 && (
-          <Field label={t('hdo.minutes.remediation', { n: openDefects })} value={remediation} onChange={(e) => setRemediation(e.target.value)}
-            maxLength={4000} required />
+          <Textarea label={t('hdo.minutes.remediation', { n: openDefects })} value={remediation} onChange={(e) => setRemediation(e.target.value)}
+            maxLength={4000} required rows={2} />
         )}
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{t('hdo.minutes.file')}</span>
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="text-sm file:mr-2 file:min-h-10 file:rounded-md file:border file:border-line-strong file:bg-surface file:px-3 file:text-sm"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
-        <p className="text-xs text-ink-muted">{t('hdo.minutes.hint')}</p>
+        <p className="text-caption text-ink-muted">{t('hdo.minutes.hint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}
         {m.isError && <ErrorState error={m.error} />}
         <Actions onClose={onClose} pending={m.isPending} disabled={!file || !signer || (openDefects > 0 && !remediation.trim())} label={t('hdo.action.minutes')} />

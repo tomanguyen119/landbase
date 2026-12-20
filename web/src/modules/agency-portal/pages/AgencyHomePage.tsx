@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Badge, Card, DataTable, EmptyState, ErrorState, Loading, PageHeader, Switch, type DataColumn } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
-import { sortUnits, useAgencyContracts, useAgencyUnits } from '../api';
+import { type AgencyContract, type AgencyUnit, sortUnits, useAgencyContracts, useAgencyUnits } from '../api';
 
 /** Agency portal home (ADR-044): my distribution contracts and the units allocated to me with their sales status. Read only. */
 export function AgencyHomePage() {
@@ -12,50 +12,33 @@ export function AgencyHomePage() {
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   if (contracts.isPending) return <Loading />;
   if (contracts.isError) return <ErrorState error={contracts.error} onRetry={() => void contracts.refetch()} />;
+  const contractCols: DataColumn<AgencyContract>[] = [
+    { key: 'no', header: t('agencyPortal.contractNo'), cell: (c) => <span className="font-mono">{c.contractNo}</span> },
+    { key: 'validity', header: t('agencyPortal.validity'), cell: (c) => <span className="num whitespace-nowrap">{formatDate(c.validFrom)} – {formatDate(c.validTo)}</span> },
+    { key: 'holds', header: t('agencyPortal.maxHolds'), numeric: true, cell: (c) => c.maxActiveHolds ?? '–' },
+    { key: 'status', header: t('col.statusLabel'), cell: (c) => c.inForce
+      ? <Badge tone="success">{t('agencyPortal.inForce')}</Badge> : <Badge>{t(`agy.status.${c.status}`, { defaultValue: c.status })}</Badge> },
+  ];
+  const unitCols: DataColumn<AgencyUnit>[] = [
+    { key: 'unit', header: t('portal.unit'), cell: (u) => <span className="font-medium">{u.propertyCode}</span> },
+    { key: 'status', header: t('col.statusLabel'), cell: (u) => (
+      <Badge tone={u.available ? 'success' : 'neutral'}>{t(`agencyPortal.salesStatus.${u.salesStatus}`, { defaultValue: t('agencyPortal.notAvailable') })}</Badge>
+    ) },
+    { key: 'contract', header: t('agencyPortal.contractNo'), cell: (u) => <span className="font-mono">{u.contractNo}</span> },
+    { key: 'exclusive', header: t('agencyPortal.exclusive'), align: 'center', cell: (u) => (u.isExclusive ? '✓' : '') },
+  ];
   return (
     <>
       <PageHeader title={t('agencyPortal.home')} />
       <div className="grid gap-4">
-        <Card title={t('agencyPortal.contracts')}>
-          {contracts.data.length === 0 ? <EmptyState>{t('agencyPortal.noContracts')}</EmptyState> : (
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-ink-muted">
-                <th>{t('agencyPortal.contractNo')}</th><th>{t('agencyPortal.validity')}</th><th>{t('agencyPortal.maxHolds')}</th><th>{t('col.statusLabel')}</th>
-              </tr></thead>
-              <tbody>
-                {contracts.data.map((c) => (
-                  <tr key={c.id} className="border-t border-line">
-                    <td className="font-mono">{c.contractNo}</td><td>{formatDate(c.validFrom)} – {formatDate(c.validTo)}</td><td>{c.maxActiveHolds ?? '–'}</td>
-                    <td>{c.inForce ? t('agencyPortal.inForce') : t(`agy.status.${c.status}`, { defaultValue: c.status })}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+        <Card title={t('agencyPortal.contracts')} padding="none">
+          {contracts.data.length === 0 ? <EmptyState size="sm">{t('agencyPortal.noContracts')}</EmptyState>
+            : <DataTable caption={t('agencyPortal.contracts')} columns={contractCols} rows={contracts.data} rowKey={(c) => c.id} />}
         </Card>
-        <Card title={t('agencyPortal.units')} actions={(
-          <label className="flex items-center gap-1 text-sm">
-            <input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} />{t('agencyPortal.onlyAvailable')}
-          </label>
-        )}>
-          <p className="mb-2 text-xs text-ink-muted">{t('agencyPortal.unitsHint')}</p>
-          {units.isPending ? <Loading /> : units.isError ? <ErrorState error={units.error} /> : units.data.length === 0
-            ? <EmptyState>{t('agencyPortal.noUnits')}</EmptyState> : (
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-ink-muted">
-                  <th>{t('portal.unit')}</th><th>{t('col.statusLabel')}</th><th>{t('agencyPortal.contractNo')}</th><th>{t('agencyPortal.exclusive')}</th>
-                </tr></thead>
-                <tbody>
-                  {sortUnits(units.data, onlyAvailable).map((u) => (
-                    <tr key={u.propertyId} className="border-t border-line">
-                      <td className="font-medium">{u.propertyCode}</td>
-                      <td className={u.available ? 'text-success' : 'text-ink-muted'}>{t(`agencyPortal.salesStatus.${u.salesStatus}`, { defaultValue: t('agencyPortal.notAvailable') })}</td>
-                      <td className="font-mono">{u.contractNo}</td><td>{u.isExclusive ? '✓' : ''}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+        <Card title={t('agencyPortal.units')} description={t('agencyPortal.unitsHint')} padding="none"
+          actions={<Switch size="sm" label={t('agencyPortal.onlyAvailable')} checked={onlyAvailable} onChange={setOnlyAvailable} />}>
+          <DataTable caption={t('agencyPortal.units')} columns={unitCols} rows={units.data ? sortUnits(units.data, onlyAvailable) : []} rowKey={(u) => u.propertyId}
+            loading={units.isPending} error={units.isError ? units.error : undefined} empty={t('agencyPortal.noUnits')} />
         </Card>
       </div>
     </>

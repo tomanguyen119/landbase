@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, ErrorState, Field, Loading } from '../../../design-system';
+import { Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, Input, Loading, Select, useConfirm, useToast, type DataColumn } from '../../../design-system';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  SEVERITIES, type HandoverItem, useChecklistTemplates, useDefectCategories, useInspection, useInspectionAction, useRecordResults, useStartInspection,
+  SEVERITIES, type HandoverItem, type InspectionSummary, useChecklistTemplates, useDefectCategories, useInspection, useInspectionAction, useRecordResults, useStartInspection,
 } from '../api';
 import {
   RESULT_VALUES, draftChanged, draftOf, draftProblem, inspectionKinds, missingMandatory, purposeOfKind, resultPayload, type Inspection, type ResultDraft,
 } from '../inspection';
-import { HdoStatus, inputCls } from './shared';
+import { PhotoPicker, ToggleGroup, type ToggleOption } from '../components/FieldKit';
+import { HdoStatus } from './shared';
 
 /**
  * ADR-104: checklist inspections of a handover unit – start one from an active template, record pass / fail / not applicable with a value, note and
@@ -23,27 +24,23 @@ export function InspectionCard({ item }: { item: HandoverItem }) {
   const [openId, setOpenId] = useState<number | null>(null);
   const kinds = inspectionKinds(item.status);
   const hasOpen = item.inspections.some((x) => x.status === 'IN_PROGRESS');
+  const columns: DataColumn<InspectionSummary>[] = [
+    { key: 'no', header: t('bizGaps.inspection.no'), cell: (x) => <span className="font-mono">{x.inspectionNo}</span> },
+    { key: 'kind', header: t('bizGaps.inspection.kind'), value: (x) => t(`hdo.inspection.kind.${x.inspectionKind}`, { defaultValue: x.inspectionKind }) },
+    { key: 'started', header: t('bizGaps.inspection.startedAt'), cell: (x) => <span className="num whitespace-nowrap">{formatDateTime(x.startedAt)}</span> },
+    { key: 'status', header: t('bizGaps.status'), cell: (x) => <HdoStatus status={x.outcome ?? x.status} t={t} /> },
+    { key: 'open', header: <span className="sr-only">{t('bizGaps.inspection.view')}</span>, align: 'right', cell: (x) => (
+      <Button variant={x.status === 'IN_PROGRESS' && canPerform ? 'primary' : 'secondary'} className="min-h-11 sm:min-h-8" onClick={() => setOpenId(x.id)}>
+        {x.status === 'IN_PROGRESS' && canPerform ? t('bizGaps.inspection.record') : t('bizGaps.inspection.view')}
+      </Button>
+    ) },
+  ];
   return (
-    <Card className="mt-4" title={t('bizGaps.inspection.title')}
+    <Card className="mt-4" title={t('bizGaps.inspection.title')} padding={item.inspections.length === 0 ? 'md' : 'none'}
       actions={canPerform && item.isActive && kinds.length > 0 && !hasOpen && <Button onClick={() => setStarting(true)}>{t('bizGaps.inspection.start')}</Button>}>
       {item.inspections.length === 0 ? <p className="text-sm text-ink-muted">{t('bizGaps.inspection.none')}</p> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-ink-muted"><th className="py-1">{t('bizGaps.inspection.no')}</th><th>{t('bizGaps.inspection.kind')}</th>
-            <th>{t('bizGaps.inspection.startedAt')}</th><th>{t('bizGaps.status')}</th><th /></tr></thead>
-          <tbody>
-            {item.inspections.map((x) => (
-              <tr key={x.id} className="border-t border-line">
-                <td className="py-1 font-mono">{x.inspectionNo}</td>
-                <td>{t(`hdo.inspection.kind.${x.inspectionKind}`, { defaultValue: x.inspectionKind })}</td>
-                <td>{formatDateTime(x.startedAt)}</td>
-                <td><HdoStatus status={x.outcome ?? x.status} t={t} /></td>
-                <td className="text-right">
-                  <Button onClick={() => setOpenId(x.id)}>{x.status === 'IN_PROGRESS' && canPerform ? t('bizGaps.inspection.record') : t('bizGaps.inspection.view')}</Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable caption={t('bizGaps.inspection.title')} columns={columns} rows={item.inspections} rowKey={(x) => x.id}
+          onRowClick={(x) => setOpenId(x.id)} rowLabel={(x) => x.inspectionNo} />
       )}
       {starting && <StartDialog item={item} kinds={kinds} onClose={() => setStarting(false)} onStarted={(id) => { setStarting(false); setOpenId(id); }} />}
       {openId !== null && <InspectionDialog id={openId} item={item} canPerform={canPerform} onClose={() => setOpenId(null)} />}
@@ -65,21 +62,15 @@ function StartDialog({ item, kinds, onClose, onStarted }: { item: HandoverItem; 
         e.preventDefault();
         m.mutate({ itemId: item.id, templateId: Number(templateId), inspectionKind: kind, note: note.trim() || undefined }, { onSuccess: (r) => onStarted(r.id) });
       }}>
-        <label className="flex flex-col gap-1 text-sm font-medium">{t('bizGaps.inspection.kind')}
-          <select className={inputCls} value={kind} onChange={(e) => { setKind(e.target.value); setTemplateId(''); }}>
-            {kinds.map((k) => <option key={k} value={k}>{t(`hdo.inspection.kind.${k}`)}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">{t('bizGaps.inspection.template')}
-          <select className={inputCls} value={templateId} required onChange={(e) => setTemplateId(e.target.value)}>
-            <option value="">{templates.isPending ? t('app.loading') : t('bizGaps.choose')}</option>
-            {options.map((x) => <option key={x.id} value={x.id}>{x.templateCode} v{x.versionNo} – {x.templateName}</option>)}
-          </select>
-          {templates.data && options.length === 0 && <span className="text-xs text-danger">{t('bizGaps.inspection.noTemplate')}</span>}
-        </label>
-        <Field label={t('bizGaps.note')} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+        <Select label={t('bizGaps.inspection.kind')} value={kind} onChange={(e) => { setKind(e.target.value); setTemplateId(''); }}
+          options={kinds.map((k) => ({ value: k, label: t(`hdo.inspection.kind.${k}`) }))} />
+        <Select label={t('bizGaps.inspection.template')} value={templateId} required onChange={(e) => setTemplateId(e.target.value)}
+          placeholder={templates.isPending ? t('app.loading') : t('bizGaps.choose')}
+          options={options.map((x) => ({ value: String(x.id), label: `${x.templateCode} v${x.versionNo} – ${x.templateName}` }))}
+          error={templates.data && options.length === 0 ? t('bizGaps.inspection.noTemplate') : undefined} />
+        <Input label={t('bizGaps.note')} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!templateId}>{t('bizGaps.inspection.start')}</Button>
         </div>
@@ -101,6 +92,8 @@ function InspectionDialog({ id, item, canPerform, onClose }: { id: number; item:
 
 function InspectionForm({ inspection: x, item, editable, onClose }: { inspection: Inspection; item: HandoverItem; editable: boolean; onClose: () => void }) {
   const { t } = useTranslation();
+  const ask = useConfirm();
+  const toast = useToast();
   const save = useRecordResults();
   const act = useInspectionAction();
   const categories = useDefectCategories();
@@ -112,6 +105,10 @@ function InspectionForm({ inspection: x, item, editable, onClose }: { inspection
   const problems = changed.map((r) => [r, draftProblem(r, drafts[r.templateItemId]!)] as const).filter(([, p]) => p !== null);
   const missing = missingMandatory(x.results);
   const set = (itemId: number, patch: Partial<ResultDraft>) => setDrafts((d) => ({ ...d, [itemId]: { ...d[itemId]!, ...patch } }));
+  const setPhotos = (itemId: number, list: File[]) => {
+    setFiles((f) => ({ ...f, [itemId]: list }));
+    set(itemId, { photos: list.length });
+  };
   const saveAll = async () => {
     setErr(null);
     setBusy(true);
@@ -124,119 +121,112 @@ function InspectionForm({ inspection: x, item, editable, onClose }: { inspection
       }
       await save.mutateAsync({ id: x.id, rowVersion: x.rowVersion, results });
       setFiles({});
+      toast.show({ tone: 'success', title: t('hdo.mobile.saved', { n: results.length }) });
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
+  const resultOptions: ToggleOption[] = RESULT_VALUES.map((v) => ({ value: v, label: t(`bizGaps.inspection.results.${v}`),
+    tone: v === 'PASS' ? 'success' : v === 'FAIL' ? 'danger' : 'neutral' }));
+  const areas = [...new Set(x.results.map((r) => r.areaCode))];
+  const checkedCount = x.results.filter((r) => { const d = drafts[r.templateItemId]!; return d.result !== '' && d.result !== 'NOT_CHECKED'; }).length;
   return (
     <div className="flex flex-col gap-3">
       <p className="flex flex-wrap items-center gap-2 text-sm">
-        <HdoStatus status={x.outcome ?? x.status} t={t} /> {t(`hdo.inspection.kind.${x.inspectionKind}`, { defaultValue: x.inspectionKind })} · {formatDateTime(x.startedAt)}
+        <HdoStatus status={x.outcome ?? x.status} t={t} /> {t(`hdo.inspection.kind.${x.inspectionKind}`, { defaultValue: x.inspectionKind })} · <span className="num">{formatDateTime(x.startedAt)}</span>
         {x.cancelReason && <span className="text-ink-muted">· {x.cancelReason}</span>}
+        <span className="num ml-auto text-caption text-ink-muted" data-testid="hdo-checked-count">{t('hdo.mobile.progress', { done: checkedCount, total: x.results.length })}</span>
       </p>
-      <div className="max-h-[60vh] overflow-auto">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-surface"><tr className="text-left text-ink-muted">
-            <th className="py-1">{t('hdoTpl.area')}</th><th>{t('hdoTpl.itemName')}</th><th>{t('bizGaps.inspection.result')}</th>
-            <th>{t('bizGaps.inspection.value')}</th><th>{t('bizGaps.note')}</th><th>{t('hdoTpl.photo')}</th>
-          </tr></thead>
-          <tbody>
-            {x.results.map((r) => {
+      {/* One card per checklist item, grouped by area: large result toggles, value, note and photos – one column on phones. */}
+      <div className="-mx-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-1 overscroll-contain">
+        {areas.map((area) => (
+          <section key={area} aria-label={`${t('hdoTpl.area')} ${area}`} className="flex flex-col gap-2">
+            <h3 className="sticky top-0 z-10 bg-surface-elevated/95 py-1 font-mono text-caption font-semibold uppercase text-ink-muted backdrop-blur">{t('hdoTpl.area')} {area}</h3>
+            {x.results.filter((r) => r.areaCode === area).map((r) => {
               const d = drafts[r.templateItemId]!;
               const locked = !editable || r.defectId !== null;
               const problem = draftChanged(r, d) ? draftProblem(r, d) : null;
               return (
-                <tr key={r.templateItemId} className="border-t border-line align-top">
-                  <td className="py-1 font-mono text-xs">{r.areaCode}</td>
-                  <td>
-                    {r.itemName}{r.isMandatory && <span className="text-danger"> *</span>}
-                    <div className="font-mono text-xs text-ink-muted">{r.itemCode}</div>
-                    {r.defectNo && <div className="text-xs text-danger">{t('bizGaps.inspection.defectRaised', { no: r.defectNo })}</div>}
-                    {problem && <div className="text-xs text-danger">{t(`bizGaps.inspection.problems.${problem}`)}</div>}
-                  </td>
-                  <td>
-                    <select className={inputCls} aria-label={`${t('bizGaps.inspection.result')} ${r.itemCode}`} value={d.result} disabled={locked}
-                      onChange={(e) => set(r.templateItemId, { result: e.target.value })}>
-                      <option value="">—</option>
-                      {RESULT_VALUES.map((v) => <option key={v} value={v}>{t(`bizGaps.inspection.results.${v}`)}</option>)}
-                    </select>
-                    {editable && !locked && d.result === 'FAIL' && (
-                      <label className="mt-1 flex items-center gap-1 text-xs">
-                        <input type="checkbox" checked={d.defect.raise} onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, raise: e.target.checked } })} />
-                        {t('bizGaps.inspection.raiseDefect')}
-                      </label>
-                    )}
-                    {d.defect.raise && d.result === 'FAIL' && !locked && (
-                      <div className="mt-1 flex flex-col gap-1">
-                        <select className={inputCls} aria-label={t('hdo.defect.category')} value={d.defect.categoryCode}
-                          onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, categoryCode: e.target.value } })}>
-                          <option value="">{t('bizGaps.inspection.categoryFromTemplate')}</option>
-                          {categories.data?.map((c) => <option key={c.id} value={c.categoryCode}>{c.categoryCode} – {c.categoryName}</option>)}
-                        </select>
-                        <select className={inputCls} aria-label={t('hdo.defect.severity')} value={d.defect.severity}
-                          onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, severity: e.target.value } })}>
-                          <option value="">{t('bizGaps.inspection.severityFromCategory')}</option>
-                          {SEVERITIES.map((s) => <option key={s} value={s}>{t(`hdo.severity.${s}`)}</option>)}
-                        </select>
-                        <label className="flex items-center gap-1 text-xs">
-                          <input type="checkbox" checked={d.defect.blocksHandover}
-                            onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, blocksHandover: e.target.checked } })} />
-                          {t('hdo.defect.blocksHandover')}
-                        </label>
-                      </div>
-                    )}
-                  </td>
-                  <td>
+                <article key={r.templateItemId} aria-label={`${r.itemCode} ${r.itemName}`}
+                  className={problem ? 'rounded-lg border border-danger/50 bg-surface p-3' : 'rounded-lg border border-line bg-surface p-3'}>
+                  <div className="mb-2 flex flex-wrap items-start gap-x-2 gap-y-1">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-ink">{r.itemName}{r.isMandatory && <span className="text-danger-fg" aria-label={t('hdoTpl.mandatory')}> *</span>}</p>
+                      <p className="font-mono text-caption text-ink-muted">{r.itemCode}</p>
+                    </div>
+                    {r.photoRequired !== 'NEVER' && <Badge size="sm" tone="info">{t('hdoTpl.photo')}: {t(`hdoTpl.photoRule.${r.photoRequired}`)}</Badge>}
+                    {r.photoDocumentIds.length > 0 && <Badge size="sm">{t('bizGaps.inspection.photos', { n: r.photoDocumentIds.length })}</Badge>}
+                  </div>
+                  {r.defectNo && <p className="mb-2 text-caption text-danger-fg">{t('bizGaps.inspection.defectRaised', { no: r.defectNo })}</p>}
+                  <ToggleGroup label={`${t('bizGaps.inspection.result')} ${r.itemCode}`} hideLabel value={d.result} options={resultOptions} disabled={locked}
+                    onChange={(v) => set(r.templateItemId, { result: v })} />
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {r.resultType === 'NUMBER' && (
-                      <input className={`${inputCls} w-24`} inputMode="decimal" aria-label={`${t('bizGaps.inspection.value')} ${r.itemCode}`} value={d.numericValue} disabled={locked}
-                        placeholder={[r.minValue, r.maxValue].some((v) => v != null) ? `${r.minValue ?? '…'}–${r.maxValue ?? '…'} ${r.unit ?? ''}` : r.unit ?? ''}
+                      <Input label={`${t('bizGaps.inspection.value')} ${r.itemCode}`} hideLabel inputMode="decimal" numeric value={d.numericValue} disabled={locked}
+                        suffix={r.unit ?? undefined}
+                        placeholder={[r.minValue, r.maxValue].some((v) => v != null) ? `${r.minValue ?? '…'}–${r.maxValue ?? '…'}` : t('bizGaps.inspection.value')}
                         onChange={(e) => set(r.templateItemId, { numericValue: e.target.value })} />
                     )}
                     {r.resultType === 'TEXT' && (
-                      <input className={inputCls} aria-label={`${t('bizGaps.inspection.value')} ${r.itemCode}`} value={d.textValue} disabled={locked} maxLength={1000}
-                        onChange={(e) => set(r.templateItemId, { textValue: e.target.value })} />
+                      <Input label={`${t('bizGaps.inspection.value')} ${r.itemCode}`} hideLabel value={d.textValue} disabled={locked} maxLength={1000}
+                        placeholder={t('bizGaps.inspection.value')} onChange={(e) => set(r.templateItemId, { textValue: e.target.value })} />
                     )}
-                  </td>
-                  <td>
-                    <input className={inputCls} aria-label={`${t('bizGaps.note')} ${r.itemCode}`} value={d.note} disabled={locked} maxLength={1000}
+                    <Input label={`${t('bizGaps.note')} ${r.itemCode}`} hideLabel value={d.note} disabled={locked} maxLength={1000} placeholder={t('bizGaps.note')}
                       onChange={(e) => set(r.templateItemId, { note: e.target.value })} />
-                  </td>
-                  <td className="text-xs">
-                    {r.photoDocumentIds.length > 0 && <div>{t('bizGaps.inspection.photos', { n: r.photoDocumentIds.length })}</div>}
-                    {r.photoRequired !== 'NEVER' && <div className="text-ink-muted">{t(`hdoTpl.photoRule.${r.photoRequired}`)}</div>}
-                    {!locked && (
-                      <input type="file" accept="image/*" multiple aria-label={`${t('hdoTpl.photo')} ${r.itemCode}`} onChange={(e) => {
-                        const list = Array.from(e.target.files ?? []);
-                        setFiles((f) => ({ ...f, [r.templateItemId]: list }));
-                        set(r.templateItemId, { photos: list.length });
-                      }} />
-                    )}
-                  </td>
-                </tr>
+                  </div>
+                  {editable && !locked && d.result === 'FAIL' && (
+                    <div className="mt-2 flex flex-col gap-2 rounded-md bg-surface-2 p-2">
+                      <Checkbox label={t('bizGaps.inspection.raiseDefect')} checked={d.defect.raise}
+                        onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, raise: e.target.checked } })} />
+                      {d.defect.raise && (
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <Select label={t('hdo.defect.category')} value={d.defect.categoryCode} placeholder={t('bizGaps.inspection.categoryFromTemplate')}
+                            options={(categories.data ?? []).map((c) => ({ value: c.categoryCode, label: `${c.categoryCode} – ${c.categoryName}` }))}
+                            onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, categoryCode: e.target.value } })} />
+                          <Select label={t('hdo.defect.severity')} value={d.defect.severity} placeholder={t('bizGaps.inspection.severityFromCategory')}
+                            options={SEVERITIES.map((sv) => ({ value: sv, label: t(`hdo.severity.${sv}`) }))}
+                            onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, severity: e.target.value } })} />
+                          <Checkbox className="sm:col-span-2" label={t('hdo.defect.blocksHandover')} checked={d.defect.blocksHandover}
+                            onChange={(e) => set(r.templateItemId, { defect: { ...d.defect, blocksHandover: e.target.checked } })} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {!locked && (
+                    <div className="mt-2">
+                      <PhotoPicker compact label={`${t('hdoTpl.photo')} ${r.itemCode}`} accept="image/*" files={files[r.templateItemId] ?? []}
+                        onChange={(list) => setPhotos(r.templateItemId, list)} />
+                    </div>
+                  )}
+                  {problem && <p role="status" className="mt-2 text-caption text-danger-fg">{t(`bizGaps.inspection.problems.${problem}`)}</p>}
+                </article>
               );
             })}
-          </tbody>
-        </table>
+          </section>
+        ))}
       </div>
       {(err || save.isError) && <ErrorState error={err ?? save.error} />}
       {act.isError && <ErrorState error={act.error} />}
-      {editable && missing.length > 0 && <p className="text-xs text-ink-muted">{t('bizGaps.inspection.missing', { n: missing.length })}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
+      {editable && missing.length > 0 && <p className="text-caption text-ink-muted">{t('bizGaps.inspection.missing', { n: missing.length })}</p>}
+      <div className="flex flex-col-reverse gap-2 border-t border-line pt-3 sm:flex-row sm:flex-wrap sm:justify-end [&_button]:min-h-11 sm:[&_button]:min-h-8">
         <Button type="button" onClick={onClose}>{t('app.close')}</Button>
         {editable && (
           <>
-            <Button loading={act.isPending} onClick={() => {
-              const reason = window.prompt(t('bizGaps.inspection.cancelAsk')) ?? '';
+            <Button loading={act.isPending} onClick={async () => {
+              const reason = (await ask.prompt({ title: t('bizGaps.inspection.cancel'), label: t('bizGaps.inspection.cancelAsk'), confirmLabel: t('bizGaps.inspection.cancel'),
+                tone: 'danger', maxLength: 1000 })) ?? '';
               if (reason.trim()) act.mutate({ id: x.id, action: 'cancel', rowVersion: x.rowVersion, reason: reason.trim() });
             }}>{t('bizGaps.inspection.cancel')}</Button>
             <Button loading={busy} disabled={changed.length === 0 || problems.length > 0} onClick={() => void saveAll()}>
               {t('bizGaps.inspection.save', { n: changed.length })}
             </Button>
-            <Button variant="primary" loading={act.isPending} disabled={changed.length > 0 || missing.length > 0} onClick={() => {
-              if (window.confirm(t('bizGaps.inspection.completeAsk'))) act.mutate({ id: x.id, action: 'complete', rowVersion: x.rowVersion });
+            <Button variant="primary" loading={act.isPending} disabled={changed.length > 0 || missing.length > 0} onClick={async () => {
+              if (await ask.confirm({ title: t('bizGaps.inspection.completeAsk'), confirmLabel: t('bizGaps.inspection.complete') }))
+                act.mutate({ id: x.id, action: 'complete', rowVersion: x.rowVersion },
+                  { onSuccess: () => toast.show({ tone: 'success', title: t('hdo.mobile.done', { action: t('bizGaps.inspection.complete') }) }) });
             }}>{t('bizGaps.inspection.complete')}</Button>
           </>
         )}
       </div>
-      {editable && <p className="text-xs text-ink-muted">{t('bizGaps.inspection.hint', { unit: item.propertyCode ?? `#${item.propertyId}` })}</p>}
+      {editable && <p className="text-caption text-ink-muted">{t('bizGaps.inspection.hint', { unit: item.propertyCode ?? `#${item.propertyId}` })}</p>}
     </div>
   );
 }

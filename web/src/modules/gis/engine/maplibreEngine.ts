@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { Basemap } from '../data/mapConfig';
 import type { FeatureCollection, GeometryKind } from '../data/types';
+import { locationFeatures } from '../geo/locate';
 import type { EngineEvents, EngineOptions, Hit, MapEngine, MapTheme, ViewState } from './types';
 
 setWorkerUrl(new URL(workerUrl, window.location.href).href);
@@ -12,6 +13,7 @@ type DataLayer = { data: FeatureCollection; kind: GeometryKind; idProperty: stri
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const SKETCH = 'gis-sketch';
 const MARKER = 'gis-marker';
+const LOCATION = 'gis-location';
 const ATTRIBUTION = 'gis-attribution';
 const layerIds = (id: string, kind: GeometryKind) =>
   kind === 'polygon' ? [`${id}-fill`, `${id}-line`] : kind === 'line' ? [`${id}-line`] : [`${id}-cluster`, `${id}-point`];
@@ -33,6 +35,7 @@ export function createMaplibreEngine(container: HTMLElement, options: EngineOpti
   const layers = new Map<string, DataLayer>();
   let sketch: FeatureCollection = EMPTY;
   let marker: [number, number] | null = null;
+  let location: { lngLat: [number, number]; accuracyM: number } | null = null;
   const listeners = new Map<keyof EngineEvents, Set<(p: unknown) => void>>();
   const emit = <K extends keyof EngineEvents>(e: K, p: EngineEvents[K]) => listeners.get(e)?.forEach((cb) => cb(p));
 
@@ -76,6 +79,14 @@ export function createMaplibreEngine(container: HTMLElement, options: EngineOpti
         paint: { 'line-color': theme.warning, 'line-width': 2, 'line-dasharray': [2, 1] } });
       map.addLayer({ id: `${SKETCH}-point`, type: 'circle', source: SKETCH, filter: ['==', ['geometry-type'], 'Point'],
         paint: { 'circle-color': theme.surface, 'circle-stroke-color': theme.warning, 'circle-stroke-width': 2, 'circle-radius': 4 } });
+    }
+    if (!map.getSource(LOCATION)) {
+      // The device position (drawn only, never sent anywhere): a translucent accuracy circle and a dot with a halo.
+      map.addSource(LOCATION, { type: 'geojson', data: locationFeatures(location) as never });
+      map.addLayer({ id: `${LOCATION}-accuracy`, type: 'fill', source: LOCATION, filter: ['==', ['get', 'kind'], 'accuracy'],
+        paint: { 'fill-color': theme.primary, 'fill-opacity': 0.12, 'fill-outline-color': theme.primary } });
+      map.addLayer({ id: `${LOCATION}-dot`, type: 'circle', source: LOCATION, filter: ['==', ['get', 'kind'], 'position'],
+        paint: { 'circle-color': theme.primary, 'circle-radius': 6, 'circle-stroke-color': theme.surface, 'circle-stroke-width': 3 } });
     }
     if (!map.getSource(MARKER)) {
       map.addSource(MARKER, { type: 'geojson', data: markerData() as never });
@@ -203,6 +214,10 @@ export function createMaplibreEngine(container: HTMLElement, options: EngineOpti
       marker = p;
       (map.getSource(MARKER) as GeoJSONSource | undefined)?.setData(markerData() as never);
     },
+    setLocation(l) {
+      location = l;
+      (map.getSource(LOCATION) as GeoJSONSource | undefined)?.setData(locationFeatures(l) as never);
+    },
     setDrawingMode(on) {
       if (on) map.doubleClickZoom.disable();
       else map.doubleClickZoom.enable();
@@ -241,8 +256,8 @@ export function createMaplibreEngine(container: HTMLElement, options: EngineOpti
         for (const lid of layerIds(id, l.kind)) if (map.getLayer(lid)) map.removeLayer(lid);
         if (map.getSource(id)) map.removeSource(id);
       }
-      for (const lid of [`${SKETCH}-fill`, `${SKETCH}-line`, `${SKETCH}-point`, MARKER]) if (map.getLayer(lid)) map.removeLayer(lid);
-      for (const sid of [SKETCH, MARKER]) if (map.getSource(sid)) map.removeSource(sid);
+      for (const lid of [`${SKETCH}-fill`, `${SKETCH}-line`, `${SKETCH}-point`, `${LOCATION}-accuracy`, `${LOCATION}-dot`, MARKER]) if (map.getLayer(lid)) map.removeLayer(lid);
+      for (const sid of [SKETCH, LOCATION, MARKER]) if (map.getSource(sid)) map.removeSource(sid);
       addOverlay();
     },
     resize() {

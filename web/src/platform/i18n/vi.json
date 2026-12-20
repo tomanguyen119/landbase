@@ -2074,6 +2074,19 @@
         "resume": "Tiếp tục",
         "cancel": "Hủy lỗi"
       }
+    },
+    "mobile": {
+      "actions": "Thao tác bàn giao",
+      "takePhoto": "Chụp ảnh",
+      "chooseFiles": "Chọn tệp",
+      "chosen": "{{n}} tệp đã chọn",
+      "removeFile": "Bỏ tệp {{name}}",
+      "removeItem": "Xóa hạng mục dòng {{n}}",
+      "progress": "Đã kiểm {{done}}/{{total}}",
+      "saved": "Đã lưu kết quả {{n}} hạng mục.",
+      "done": "Đã thực hiện: {{action}}.",
+      "planCreated": "Đã tạo kế hoạch {{no}}.",
+      "defectAdded": "Đã ghi nhận lỗi {{no}}."
     }
   },
   "agy": {
@@ -2356,6 +2369,11 @@
       "PORTAL": "Cổng khách hàng",
       "STAFF": "Nhân viên ghi nhận",
       "OTHER": "Khác"
+    },
+    "mobile": {
+      "actions": "Thao tác yêu cầu",
+      "created": "Đã tạo yêu cầu {{no}}.",
+      "done": "Đã thực hiện: {{action}}."
     }
   },
   "ai": {
@@ -3147,7 +3165,11 @@
     "send": "Gửi yêu cầu",
     "reply": "Gửi tin nhắn",
     "you": "Bạn",
-    "staff": "Chủ đầu tư"
+    "staff": "Chủ đầu tư",
+    "mobile": {
+      "sent": "Đã gửi yêu cầu {{no}}. Nhân viên sẽ phản hồi tại đây.",
+      "replied": "Đã gửi tin nhắn."
+    }
   },
   "agencyPortal": {
     "title": "Cổng đại lý",
@@ -3175,7 +3197,10 @@
       "CONTRACT_SIGNED": "Đã ký hợp đồng"
     },
     "notAvailable": "Chưa / không mở bán",
-    "commission": "Hoa hồng"
+    "commission": "Hoa hồng",
+    "mobile": {
+      "done": "Đã gửi: {{action}}."
+    }
   },
   "portalAccount": {
     "open": "Mở tài khoản cổng",
@@ -3358,6 +3383,10 @@
       "reject": "Từ chối",
       "rejectAsk": "Lý do từ chối hóa đơn (nhà cung cấp sẽ thấy):",
       "hint": "Số tiền do nhà cung cấp kê khai. Chấp nhận chỉ xác nhận chứng từ đầy đủ – không ghi sổ, không tạo công nợ, không thanh toán."
+    },
+    "mobile": {
+      "done": "Đã gửi: {{action}}.",
+      "invoiceSent": "Đã gửi hóa đơn {{no}}."
     }
   },
   "mfa": {
@@ -6792,6 +6821,25 @@
         "noHistory": "chưa có thay đổi nào được ghi nhật ký.",
         "noDocument": "thửa chưa gắn tài liệu GCN.",
         "aiPermission": "cần quyền dùng trợ lý AI (ai.assistant.use)."
+      }
+    },
+    "locate": {
+      "button": "Vị trí của tôi",
+      "locating": "Đang xác định vị trí của bạn…",
+      "title": "Vị trí của tôi",
+      "accuracy": "Độ chính xác",
+      "readAt": "Thời điểm đọc",
+      "lowAccuracy": "Độ chính xác thấp (sai số trên 100 m) – thường do đang ở trong nhà hoặc thiết bị không có GPS. Ra chỗ thoáng rồi bấm lại nút Vị trí của tôi.",
+      "privacy": "Vị trí chỉ hiển thị trên máy của bạn và không được gửi về máy chủ LandCore.",
+      "disclaimer": "Tọa độ do thiết bị cung cấp (GPS, Wi-Fi, mạng di động) theo WGS 84, chỉ để định hướng ngoài hiện trường – không thay cho số liệu đo đạc địa chính.",
+      "hide": "Ẩn vị trí của tôi",
+      "errors": {
+        "denied": "Bạn đã chặn quyền truy cập vị trí. Mở cài đặt trang web của trình duyệt, cho phép “Vị trí” rồi bấm lại nút Vị trí của tôi.",
+        "unavailable": "Không xác định được vị trí lúc này (không có tín hiệu GPS hoặc mạng). Thử lại ở nơi thoáng hơn.",
+        "timeout": "Hết thời gian chờ tín hiệu vị trí (15 giây). Thử lại ở nơi thoáng hơn.",
+        "unsupported": "Trình duyệt hoặc thiết bị này không hỗ trợ định vị.",
+        "insecure": "Trình duyệt chỉ cho phép định vị qua kết nối an toàn (HTTPS). Hãy mở LandCore bằng địa chỉ https://.",
+        "policy": "Máy chủ LandCore đang tắt quyền định vị cho trang này (Permissions-Policy). Báo quản trị hệ thống; bạn không cần đổi cài đặt trình duyệt."
       }
     }
   }

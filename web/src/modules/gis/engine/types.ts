@@ -35,6 +35,8 @@ export interface MapEngine {
   /** Drawing / measuring overlay (nothing is saved). */
   setSketch(data: FeatureCollection): void;
   setMarker(lngLat: [number, number] | null): void;
+  /** "Vị trí của tôi": the device position and its accuracy circle (metres); null hides it. Optional so older fakes keep compiling. */
+  setLocation?(location: { lngLat: [number, number]; accuracyM: number } | null): void;
   /** Disables double-click zoom and shows a crosshair while a drawing tool is active. */
   setDrawingMode(on: boolean): void;
   hitTest(point: ScreenPoint): Hit[];

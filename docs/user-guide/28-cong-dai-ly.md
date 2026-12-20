@@ -22,6 +22,10 @@ xác nhận hoặc khiếu nại bảng kê hoa hồng. **Giữ chỗ / đặt c
 
 ## Các thao tác chính
 
+> Trên điện thoại, menu của cổng là thanh thẻ cố định ở cuối màn hình (các mục của cổng đại lý); trên máy tính menu nằm ở thanh trên cùng.
+> Mở một bảng kê hoa hồng sẽ hiện chi tiết trong bảng bên phải; nút xác nhận / khiếu nại nằm ở cuối bảng đó.
+
+
 ### Mở tài khoản cổng cho đại lý (nhân viên)
 1. Mở Khách hàng & Giao dịch → **Đại lý & HĐ phân phối**, chọn đối tác đang hoạt động.
 2. Bấm **Mở tài khoản cổng**: tên đăng nhập, Email, **Họ tên hiển thị**, **Mật khẩu ban đầu**; bấm **Tạo tài khoản**. Gửi thông tin qua kênh an toàn.

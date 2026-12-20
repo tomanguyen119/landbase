@@ -22,7 +22,7 @@ function makeEngine(): MapEngine {
   const rec = (name: string) => (...args: unknown[]) => { fake.calls.push(`${name}:${JSON.stringify(args[0] ?? null)}`); };
   return {
     setBasemap: rec('setBasemap'), setData: rec('setData'), removeData: rec('removeData'), setVisible: rec('setVisible'), setSelection: () => {},
-    setSketch: () => {}, setMarker: rec('setMarker'), setDrawingMode: () => {}, hitTest: () => [], getView: () => view, zoomBy: rec('zoomBy'),
+    setSketch: () => {}, setMarker: rec('setMarker'), setLocation: rec('setLocation'), setDrawingMode: () => {}, hitTest: () => [], getView: () => view, zoomBy: rec('zoomBy'),
     flyTo: rec('flyTo'), fitBounds: () => {}, setTheme: () => {}, resize: () => {}, exportPng: async () => new Blob(), destroy: rec('destroy'),
     on: <K extends keyof EngineEvents>(e: K, cb: (p: EngineEvents[K]) => void) => {
       (fake.listeners[e] ??= []).push(cb as (p: unknown) => void);
@@ -30,6 +30,11 @@ function makeEngine(): MapEngine {
     },
   };
 }
+// jsdom has no navigator.geolocation: tests install one (or remove it) per case.
+const setGeo = (value: unknown) => {
+  if (value === undefined) delete (navigator as unknown as Record<string, unknown>).geolocation;
+  else Object.defineProperty(navigator, 'geolocation', { value, configurable: true });
+};
 const emit = (e: string, p: unknown) => act(() => { for (const cb of fake.listeners[e] ?? []) cb(p); });
 
 function renderPage(sources?: SpatialSource[]) {
@@ -46,7 +51,7 @@ describe('GIS workspace (ADR-110)', () => {
     http.get.mockReset();
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })));
   });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); useAuthStore.setState({ me: null }); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); setGeo(undefined); useAuthStore.setState({ me: null }); });
 
   it('without spatial data shows the honest empty state, the neutral canvas note and the WGS 84 label', async () => {
     me(['land.parcel.view']);
@@ -111,6 +116,54 @@ describe('GIS workspace (ADR-110)', () => {
     emit('dblclick', { lngLat: [1, 0], point: { x: 10, y: 0 }, shiftKey: false });
     expect(screen.getByTestId('gis-measure-value').textContent).toBe('111,2 km');
     expect(screen.getByText(/không được lưu/)).toBeTruthy();
+  });
+
+  it('asks for the device position only when "Vị trí của tôi" is tapped, draws it locally and never sends it', async () => {
+    me([]);
+    const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { longitude: 105.8542, latitude: 21.0285, accuracy: 35 }, timestamp: Date.now() } as GeolocationPosition));
+    setGeo({ getCurrentPosition });
+    renderPage();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Phóng to' })).toHaveProperty('disabled', false));
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    const fetchCalls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Vị trí của tôi' }));
+    const info = await screen.findByTestId('gis-location-panel');
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(fake.calls).toContain('setLocation:{"lngLat":[105.8542,21.0285],"accuracyM":35}');
+    expect(fake.calls).toContain('flyTo:[105.8542,21.0285]');
+    expect(within(info).getByTestId('gis-location-accuracy').textContent).toBe('±35 m');
+    expect(within(info).getByText(/không được gửi về máy chủ/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Vị trí của tôi' }).getAttribute('aria-pressed')).toBe('true');
+    // Privacy: no request carries the position.
+    expect(http.post).not.toHaveBeenCalled();
+    expect(http.put).not.toHaveBeenCalled();
+    expect(http.get).not.toHaveBeenCalled();
+    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(fetchCalls);
+    fireEvent.click(within(info).getByRole('button', { name: 'Ẩn vị trí của tôi' }));
+    expect(fake.calls).toContain('setLocation:null');
+    expect(screen.queryByTestId('gis-location-panel')).toBeNull();
+  });
+
+  it.each([
+    [1, /chặn quyền truy cập vị trí/],
+    [2, /Không xác định được vị trí/],
+    [3, /Hết thời gian chờ/],
+  ])('explains a geolocation error (code %i) in Vietnamese', async (code, message) => {
+    me([]);
+    setGeo({ getCurrentPosition: (_ok: PositionCallback, err: PositionErrorCallback) => err({ code } as GeolocationPositionError) });
+    renderPage();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Phóng to' })).toHaveProperty('disabled', false));
+    fireEvent.click(screen.getByRole('button', { name: 'Vị trí của tôi' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(message);
+    expect(fake.calls.some((c) => c.startsWith('setLocation:{'))).toBe(false);
+  });
+
+  it('says so when the browser has no geolocation', async () => {
+    me([]);
+    setGeo(undefined);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Vị trí của tôi' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/không hỗ trợ định vị/);
   });
 
   it('frees the map engine on unmount', async () => {
