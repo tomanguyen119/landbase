@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, KeyFigures, Loading, MobileCardList, PageHeader } from '../../../design-system';
+import { formatCompact } from '../../../design-system/charts';
 import { InstallmentPill, SalesStagePill, TonePill } from '../../../domain-ui/StatusPills';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
@@ -27,16 +28,20 @@ export function PortalHomePage() {
   const role = (d: (typeof deals.data)[number]) => t(`portal.roleValue.${d.partyRole}`, { defaultValue: d.partyRole })
     + (d.ownershipPct != null && d.ownershipPct < 100 ? ` · ${t('portal.ownership', { pct: d.ownershipPct })}` : '');
   const dueText = (days: number) => (days > 0 ? t('portal.dueIn', { count: days }) : days === 0 ? t('portal.dueToday') : t('portal.overdueBy', { count: -days }));
-  const owedCell = (id: number) => (owed.has(id) ? formatVnd(owed.get(id) ?? 0) : t('portal.noSchedule'));
+  const owedCell = (id: number) => (!owed.has(id) ? t('portal.noSchedule') : (owed.get(id) ?? 0) > 0 ? formatVnd(owed.get(id) ?? 0) : t('portal.paidUp'));
+  // the role column only earns its place when the roles differ (co-owners, shares); a list of "Người mua" says nothing
+  const showRole = new Set(deals.data.map(role)).size > 1;
+  // KPI money reads "12,21 tỷ ₫"; the exact amount is on hover and, for what is owed, on the line below
+  const money = (v: number) => <span title={formatVnd(v)}>{formatCompact(v, 'VND', true)}</span>;
   return (
     <>
       <PageHeader title={t('portal.home')} />
       {inst.data && (
         <KeyFigures items={[
-          { label: t('portal.kpiOwed'), value: formatVnd(totalOwed), emphasis: true },
-          { label: t('portal.kpiPaid'), value: formatVnd(totalPaid),
+          { label: t('portal.kpiOwed'), value: money(totalOwed), emphasis: true, hint: <span className="tabular-nums">{formatVnd(totalOwed)}</span> },
+          { label: t('portal.kpiPaid'), value: money(totalPaid),
             hint: totalDue > 0 ? t('portal.kpiPaidHint', { pct: `${((totalPaid / totalDue) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} %` }) : undefined },
-          next ? { label: t('portal.kpiNext'), value: formatVnd(next.item.outstanding),
+          next ? { label: t('portal.kpiNext'), value: money(next.item.outstanding),
             hint: <span title={`${next.item.installmentName} · ${formatDate(next.item.dueDate)}`}><span className={next.days < 0 ? 'font-medium text-danger-fg' : 'font-medium text-ink-muted'}>{dueText(next.days)}</span> · {formatDate(next.item.dueDate)}</span> }
             : { label: t('portal.kpiNext'), value: '—', hint: t('portal.kpiNone') },
           { label: t('portal.kpiUnits'), value: String(new Set(deals.data.map((d) => d.propertyId)).size),
@@ -49,20 +54,20 @@ export function PortalHomePage() {
             <>
             <MobileCardList className="-mx-5 -my-3" items={deals.data.map((d) => ({
               key: d.id, title: d.propertyCode ?? `#${d.propertyId}`,
-              subtitle: `${d.transactionNo} · ${role(d)}`,
+              subtitle: showRole ? `${d.transactionNo} · ${role(d)}` : d.transactionNo,
               trailing: <SalesStagePill status={d.status}>{t(`sal.status.${d.status}`, { defaultValue: d.status })}</SalesStagePill>,
               detail: `${t('portal.owed')}: ${owedCell(d.id)}`,
             }))} />
             <div className="hidden overflow-x-auto md:block"><table className="w-full text-sm">
               <thead><tr className="text-left text-ink-muted">
-                <th>{t('portal.unit')}</th><th>{t('portal.dealNo')}</th><th>{t('portal.role')}</th><th>{t('col.statusLabel')}</th><th className="text-right">{t('portal.owed')}</th>
+                <th>{t('portal.unit')}</th><th>{t('portal.dealNo')}</th>{showRole && <th>{t('portal.role')}</th>}<th>{t('col.statusLabel')}</th><th className="text-right">{t('portal.owed')}</th>
               </tr></thead>
               <tbody>
                 {deals.data.map((d) => (
                   <tr key={d.id} className="border-t border-line">
                     <td className="font-medium">{d.propertyCode ?? `#${d.propertyId}`}</td>
                     <td className="font-mono">{d.transactionNo}</td>
-                    <td className="whitespace-nowrap">{role(d)}</td>
+                    {showRole && <td className="whitespace-nowrap">{role(d)}</td>}
                     <td><SalesStagePill status={d.status}>{t(`sal.status.${d.status}`, { defaultValue: d.status })}</SalesStagePill></td>
                     <td className={owed.get(d.id) ? 'whitespace-nowrap text-right font-medium tabular-nums' : 'whitespace-nowrap text-right text-ink-subtle tabular-nums'}>{owedCell(d.id)}</td>
                   </tr>

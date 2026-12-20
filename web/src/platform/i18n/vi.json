@@ -47,6 +47,7 @@
     }
   },
   "shell": {
+    "tab": { "assets": "Tài sản", "support": "Hỗ trợ", "security": "Bảo mật", "cart": "Giỏ hàng", "deals": "Giao dịch", "commission": "Hoa hồng", "orders": "Đơn hàng", "invoices": "Hóa đơn" },
     "legalEntity": "Pháp nhân",
     "allEntities": "Toàn tập đoàn",
     "defaultEntity": "Mặc định",
@@ -2801,7 +2802,8 @@
     "dueToday": "đến hạn hôm nay",
     "overdueBy": "quá hạn {{count}} ngày",
     "ownership": "{{pct}}% sở hữu",
-    "noSchedule": "Chưa có lịch"
+    "noSchedule": "Chưa có lịch",
+    "paidUp": "Đã trả đủ"
   },
   "agencyPortal": {
     "title": "Cổng đại lý",
@@ -2836,7 +2838,10 @@
     "kpiAvailableHint": "{{pct}} giỏ hàng",
     "kpiSold": "Đã giữ chỗ / cọc / ký",
     "exclusiveTag": "Độc quyền",
-    "lineCount": "{{count}} dòng hoa hồng"
+    "lineCount": "{{count}} dòng hoa hồng",
+    "kpiContractsHint": "hiệu lực đến {{date}}",
+    "kpiUnitsHint": "theo {{count}} hợp đồng",
+    "groupCount": "{{count}} căn"
   },
   "portalAccount": {
     "open": "Mở tài khoản cổng",

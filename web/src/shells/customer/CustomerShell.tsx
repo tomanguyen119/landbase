@@ -5,8 +5,8 @@ import { PortalShell } from '../portal/PortalShell';
 export function CustomerShell() {
   const { t } = useTranslation();
   return <PortalShell title={t('portal.title')} home="/portal" links={[
-    { to: '/portal', label: t('portal.home'), end: true },
-    { to: '/portal/tickets', label: t('portal.tickets') },
-    { to: '/portal/security', label: t('auth.security') },
+    { to: '/portal', label: t('portal.home'), short: t('shell.tab.assets'), end: true },
+    { to: '/portal/tickets', label: t('portal.tickets'), short: t('shell.tab.support') },
+    { to: '/portal/security', label: t('auth.security'), short: t('shell.tab.security') },
   ]} />;
 }

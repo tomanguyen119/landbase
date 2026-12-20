@@ -5,8 +5,8 @@ import { PortalShell } from '../portal/PortalShell';
 export function VendorShell() {
   const { t } = useTranslation();
   return <PortalShell title={t('vendorPortal.title')} home="/vendor" links={[
-    { to: '/vendor', label: t('vendorPortal.orders'), end: true },
-    { to: '/vendor/invoices', label: t('vendorPortal.invoices') },
-    { to: '/vendor/security', label: t('auth.security') },
+    { to: '/vendor', label: t('vendorPortal.orders'), short: t('shell.tab.orders'), end: true },
+    { to: '/vendor/invoices', label: t('vendorPortal.invoices'), short: t('shell.tab.invoices') },
+    { to: '/vendor/security', label: t('auth.security'), short: t('shell.tab.security') },
   ]} />;
 }

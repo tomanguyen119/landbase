@@ -1,28 +1,24 @@
 import { LogOut } from 'lucide-react';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
 import { Logo } from '../../design-system/Logo';
 import { logout } from '../../platform/auth/session';
 import { HelpLink } from '../../platform/help/HelpLink';
 
-export type PortalLink = { to: string; label: string; end?: boolean };
+/** `short` is the phone tab label: the tabs share the row equally and never scroll or clip. */
+export type PortalLink = { to: string; label: string; short?: string; end?: boolean };
 
 /**
  * Shared frame of the customer / agency / vendor portals: navy bar with the LandCore mark and the portal name; the sections sit in the bar on
- * wide screens and in a second, sideways-scrolling tab row on phones (never wrapping into clipped lines).
+ * wide screens and in a second row of equal-width tabs with short labels on phones (nothing scrolls or clips).
  */
 export function PortalShell({ title, home, links }: { title: string; home: string; links: PortalLink[] }) {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const { pathname } = useLocation();
-  const tabs = useRef<HTMLElement>(null);
-  // keep the current section visible in the phone tab row
-  useEffect(() => { tabs.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }, [pathname]);
-  const pill = ({ isActive }: { isActive: boolean }) => cx('whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors duration-150',
+    const pill = ({ isActive }: { isActive: boolean }) => cx('whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors duration-150',
     isActive ? 'bg-white/15 font-medium text-white' : 'text-white/75 hover:bg-white/10 hover:text-white');
-  const tab = ({ isActive }: { isActive: boolean }) => cx('shrink-0 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-2 text-sm transition-colors duration-150',
+  const tab = ({ isActive }: { isActive: boolean }) => cx('min-w-0 flex-1 truncate whitespace-nowrap border-b-2 px-1 pb-2.5 pt-2 text-center text-sm transition-colors duration-150',
     isActive ? 'border-gold font-medium text-white' : 'border-transparent text-white/70 hover:text-white');
   return (
     <div className="flex min-h-screen flex-col">
@@ -46,9 +42,9 @@ export function PortalShell({ title, home, links }: { title: string; home: strin
             </button>
           </div>
         </div>
-        <nav ref={tabs} aria-label={t('shell.menu')}
-          className="lb-scroll flex gap-5 overflow-x-auto scroll-px-4 px-4 pr-8 [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] md:hidden">
-          {links.map((l) => <NavLink key={l.to} to={l.to} end={l.end} className={tab}>{l.label}</NavLink>)}
+        <nav aria-label={t('shell.menu')}
+          className="flex gap-2 px-3 md:hidden">
+          {links.map((l) => <NavLink key={l.to} to={l.to} end={l.end} className={tab} aria-label={l.short ? l.label : undefined}>{l.short ?? l.label}</NavLink>)}
         </nav>
       </header>
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 p-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] md:p-6">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, KeyFigures, Loading, MobileCardList, PageHeader } from '../../../design-system';
+import { Card, EmptyState, ErrorState, KeyFigures, Loading, MobileCardList, PageHeader, cx } from '../../../design-system';
 import { SalesStagePill, TonePill } from '../../../domain-ui/StatusPills';
 import { formatDate, formatNumber } from '../../../platform/format';
 import type { AgencyContract, AgencyUnit } from '../api';
@@ -17,7 +17,11 @@ export function AgencyHomePage() {
   const all = units.data ?? [];
   const available = all.filter((u) => u.available).length;
   const taken = all.filter((u) => ['HOLD', 'BOOKED', 'DEPOSITED', 'CONTRACT_SIGNED'].includes(u.salesStatus)).length;
-  const anyExclusive = all.some((u) => u.isExclusive);
+  const inForce = contracts.data.filter((c) => c.inForce);
+  const lastEnd = inForce.map((c) => c.validTo).sort().at(-1);
+  // the cart as tiles grouped by contract (one header per contract instead of the contract number on every row)
+  const shown = sortUnits(all, onlyAvailable);
+  const groups = [...new Set(all.map((u) => u.contractNo))].map((no) => ({ no, units: shown.filter((u) => u.contractNo === no), total: all.filter((u) => u.contractNo === no).length }));
   const unitPill = (u: AgencyUnit) => (
     <SalesStagePill status={t(`agencyPortal.salesStatus.${u.salesStatus}`, { defaultValue: '' }) ? u.salesStatus : ''}>
       {t(`agencyPortal.salesStatus.${u.salesStatus}`, { defaultValue: t('agencyPortal.notAvailable') })}</SalesStagePill>
@@ -28,11 +32,14 @@ export function AgencyHomePage() {
     <>
       <PageHeader title={t('agencyPortal.home')} />
       <KeyFigures items={[
-        { label: t('agencyPortal.kpiContracts'), value: formatNumber(contracts.data.filter((c) => c.inForce).length) },
-        { label: t('agencyPortal.kpiUnits'), value: units.data ? formatNumber(all.length) : '…', emphasis: true },
+        { label: t('agencyPortal.kpiContracts'), value: formatNumber(inForce.length),
+          hint: lastEnd ? t('agencyPortal.kpiContractsHint', { date: formatDate(lastEnd) }) : undefined },
+        { label: t('agencyPortal.kpiUnits'), value: units.data ? formatNumber(all.length) : '…', emphasis: true,
+          hint: units.data ? t('agencyPortal.kpiUnitsHint', { count: groups.length }) : undefined },
         { label: t('agencyPortal.kpiAvailable'), value: units.data ? formatNumber(available) : '…',
           hint: all.length > 0 ? t('agencyPortal.kpiAvailableHint', { pct: `${((available / all.length) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} %` }) : undefined },
-        { label: t('agencyPortal.kpiSold'), value: units.data ? formatNumber(taken) : '…' },
+        { label: t('agencyPortal.kpiSold'), value: units.data ? formatNumber(taken) : '…',
+          hint: all.length > 0 ? t('agencyPortal.kpiAvailableHint', { pct: `${((taken / all.length) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} %` }) : undefined },
       ]} />
       <div className="grid gap-4">
         <Card title={t('agencyPortal.contracts')}>
@@ -66,26 +73,29 @@ export function AgencyHomePage() {
           <p className="mb-2 text-xs text-ink-muted">{t('agencyPortal.unitsHint')}</p>
           {units.isPending ? <Loading /> : units.isError ? <ErrorState error={units.error} /> : units.data.length === 0
             ? <EmptyState>{t('agencyPortal.noUnits')}</EmptyState> : (
-              <>
-              <MobileCardList className="-mx-5" items={sortUnits(units.data, onlyAvailable).map((u) => ({
-                key: `${u.propertyCode}-${u.contractNo}`, title: u.propertyCode, subtitle: u.isExclusive ? `${u.contractNo} · ${t('agencyPortal.exclusiveTag')}` : u.contractNo,
-                trailing: unitPill(u),
-              }))} />
-              <table className="hidden md:table w-full text-sm">
-                <thead><tr className="text-left text-ink-muted">
-                  <th>{t('portal.unit')}</th><th>{t('col.statusLabel')}</th><th>{t('agencyPortal.contractNo')}</th>{anyExclusive && <th>{t('agencyPortal.exclusive')}</th>}
-                </tr></thead>
-                <tbody>
-                  {sortUnits(units.data, onlyAvailable).map((u) => (
-                    <tr key={u.propertyId} className="border-t border-line">
-                      <td className="font-medium">{u.propertyCode}</td>
-                      <td>{unitPill(u)}</td>
-                      <td className="font-mono">{u.contractNo}</td>{anyExclusive && <td>{u.isExclusive && <TonePill tone="info">{t('agencyPortal.exclusiveTag')}</TonePill>}</td>}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </>
+              <div className="flex flex-col gap-5">
+                {groups.filter((g) => g.units.length > 0).map((g) => (
+                  <section key={g.no} aria-label={g.no}>
+                    {groups.length > 1 && (
+                      <h3 className="mb-2 flex items-baseline gap-2 text-sm font-semibold text-ink">
+                        <span className="font-mono">{g.no}</span>
+                        <span className="text-xs font-normal text-ink-muted">{t('agencyPortal.groupCount', { count: g.total })}</span>
+                      </h3>
+                    )}
+                    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+                      {g.units.map((u) => (
+                        <li key={u.propertyId} className={cx('flex min-w-0 flex-col gap-1.5 rounded-lg border border-line bg-surface px-3 py-2.5', !u.available && 'bg-surface-2/60')}>
+                          <span className="flex items-center justify-between gap-1">
+                            <span className="truncate text-sm font-medium tabular-nums text-ink">{u.propertyCode}</span>
+                            {u.isExclusive && <span className="shrink-0 text-[11px] font-medium text-info-fg" title={t('agencyPortal.exclusive')}>{t('agencyPortal.exclusiveTag')}</span>}
+                          </span>
+                          <span>{unitPill(u)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
             )}
         </Card>
       </div>
