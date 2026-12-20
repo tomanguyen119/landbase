@@ -7,7 +7,7 @@ export const formatArea = (v: number | null | undefined) => (v === null || v ===
 
 /** VND: integer amounts, "." thousands separator, "₫" suffix. */
 export const formatVnd = (v: number | null | undefined) =>
-  v === null || v === undefined ? '—' : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(v)} ₫`;
+  v === null || v === undefined ? '—' : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(v)}\u00a0₫`;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

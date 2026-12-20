@@ -5627,6 +5627,7 @@
     "finance": "Lãi suất vay cho MIRR (%/năm)",
     "reinvest": "Lãi suất tái đầu tư cho MIRR (%/năm)",
     "units": "{{n}} sản phẩm",
+    "unitsTotal": "Tổng số sản phẩm",
     "unit": {
       "MONTH": "tháng",
       "QUARTER": "quý",

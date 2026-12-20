@@ -15,14 +15,14 @@ const data: CategoryData = {
 };
 
 describe('chart formatting (vi-VN)', () => {
-  it('compacts VND as tỷ / triệu and keeps counts whole', () => {
-    expect(formatCompact(12_500_000_000, 'VND')).toBe('12,5 tỷ');
-    expect(formatCompact(12_500_000_000, 'VND', true)).toBe('12,5 tỷ ₫');
-    expect(formatCompact(350_000_000, 'VND')).toBe('350 triệu');
-    expect(formatCompact(2_400_000, 'VND')).toBe('2,4 triệu');
+  it('compacts VND as tỷ / triệu (non-breaking) and keeps counts whole', () => {
+    expect(formatCompact(12_500_000_000, 'VND')).toBe('12,5\u00a0tỷ');
+    expect(formatCompact(12_500_000_000, 'VND', true)).toBe('12,5\u00a0tỷ\u00a0₫');
+    expect(formatCompact(350_000_000, 'VND')).toBe('350\u00a0triệu');
+    expect(formatCompact(2_400_000, 'VND')).toBe('2,4\u00a0triệu');
     expect(formatCompact(12_480)).toBe('12.480');
     expect(formatCompact(null)).toBe('—');
-    expect(formatFull(1_234_567.6, 'VND')).toBe('1.234.568 ₫');
+    expect(formatFull(1_234_567.6, 'VND')).toBe('1.234.568\u00a0₫');
     expect(formatFull(2.5)).toBe('2,5');
   });
   it('computes deltas and clean ticks', () => {
@@ -72,8 +72,8 @@ describe('BarChart', () => {
     const one: CategoryData = { categories: ['A', 'B'], series: [{ key: 's', label: 'Số', values: [1_500_000_000, 300_000_000] }], unit: 'VND' };
     const { container } = render(<BarChart data={one} orientation="HORIZONTAL" />);
     expect(screen.queryByLabelText('Chú giải')).toBeNull();
-    expect(container.textContent).toContain('1,5 tỷ');
-    expect(container.textContent).toContain('300 triệu');
+    expect(container.textContent).toContain('1,5\u00a0tỷ');
+    expect(container.textContent).toContain('300\u00a0triệu');
   });
 });
 
@@ -110,7 +110,7 @@ describe('PieChart', () => {
 describe('KpiCard and states', () => {
   it('colours the delta by direction × goodWhen and always shows icon + text', () => {
     const { rerender } = render(<KpiCard value={1_200_000_000} previous={1_000_000_000} unit="VND" trend={[1, 2, 3]} />);
-    expect(screen.getByTestId('kpi-value').textContent).toContain('1,2 tỷ ₫');
+    expect(screen.getByTestId('kpi-value').textContent).toContain('1,2\u00a0tỷ\u00a0₫');
     expect(screen.getByTestId('kpi-delta').className).toContain('text-success-fg');
     expect(screen.getByTestId('kpi-delta').textContent).toContain('+20 %');
     rerender(<KpiCard value={1_200_000_000} previous={1_000_000_000} unit="VND" goodWhen="DOWN" />);
@@ -124,6 +124,6 @@ describe('KpiCard and states', () => {
     rerender(<ChartFrame empty>x</ChartFrame>);
     expect(screen.getByText(/Không có dữ liệu/)).toBeTruthy();
     rerender(<TableWidget columns={[{ key: 'a', label: 'Dự án' }, { key: 'b', label: 'Dư nợ', numeric: true, unit: 'VND' }]} rows={[['P1', 2_500_000]]} />);
-    expect(screen.getByRole('table').textContent).toContain('2.500.000 ₫');
+    expect(screen.getByRole('table').textContent).toContain('2.500.000\u00a0₫');
   });
 });

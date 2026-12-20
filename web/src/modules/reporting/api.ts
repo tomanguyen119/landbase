@@ -23,7 +23,7 @@ export function useProjectOptions(enabled = true) {
 
 export function formatKpi(k: Kpi): string {
   if (k.value === null) return '—';
-  if (k.unit === 'VND') return `${new Intl.NumberFormat('vi-VN').format(k.value)} ₫`;
+  if (k.unit === 'VND') return `${new Intl.NumberFormat('vi-VN').format(k.value)}\u00a0₫`;
   if (k.unit === 'PERCENT') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(k.value)} %`;
   return new Intl.NumberFormat('vi-VN').format(k.value);
 }

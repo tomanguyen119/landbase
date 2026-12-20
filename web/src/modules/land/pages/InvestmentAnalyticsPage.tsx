@@ -69,8 +69,9 @@ function Schedule({ id, cf }: { id: number; cf: CashFlow }) {
           <select className={input} value={s.periodUnit} disabled={!editable} onChange={(e) => { setS({ ...s, periodUnit: e.target.value }); setDirty(true); }}>
             <option value="">—</option>{(['MONTH', 'QUARTER', 'YEAR'] as PeriodUnit[]).map((u) => <option key={u} value={u}>{t(`ivmAnalytics.unit.${u}`)}</option>)}
           </select></label>
-        {([['startDate', 'date'], ['discount', 'text'], ['finance', 'text'], ['reinvest', 'text'], ['units', 'text']] as const).map(([k, type]) => (
-          <label key={k} className="text-sm"><span className="mb-1 block text-ink-muted">{t(`ivmAnalytics.${k}`)}</span>
+        {([['startDate', 'date', 'startDate'], ['discount', 'text', 'discount'], ['finance', 'text', 'finance'], ['reinvest', 'text', 'reinvest'],
+          ['units', 'text', 'unitsTotal']] as const).map(([k, type, label]) => (
+          <label key={k} className="text-sm"><span className="mb-1 block text-ink-muted">{t(`ivmAnalytics.${label}`)}</span>
             <input className={cx(input, 'w-full')} type={type} value={s[k]} disabled={!editable} inputMode={type === 'text' ? 'decimal' : undefined}
               onChange={(e) => { setS({ ...s, [k]: e.target.value }); setDirty(true); }} /></label>
         ))}
@@ -82,24 +83,30 @@ function Schedule({ id, cf }: { id: number; cf: CashFlow }) {
         ))}
       </div>
       <div className="mt-2 overflow-x-auto">
-        <table className="text-sm">
-          <thead><tr className="text-left text-ink-muted"><th className="sticky left-0 bg-surface pr-2">{t('ivmAnalytics.category')}</th>
-            {Array.from({ length: periods }, (_, p) => <th key={p} className="px-1 text-right">{t('ivmAnalytics.period', { n: p })}</th>)}</tr></thead>
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-xs text-ink-muted"><th className="sticky left-0 bg-surface py-2 pr-2 font-medium">{t('ivmAnalytics.category')}</th>
+            {Array.from({ length: periods }, (_, p) => <th key={p} className="whitespace-nowrap px-1 py-2 text-right font-medium">{t('ivmAnalytics.period', { n: p })}</th>)}</tr></thead>
           <tbody>
             {grid.length === 0 && <tr><td colSpan={periods + 1} className="py-2 text-ink-subtle">{t('ivmAnalytics.emptyGrid')}</td></tr>}
             {grid.map((r, ri) => (
               <tr key={`${r.direction}|${r.categoryCode}`} className="border-t border-line">
-                <td className="sticky left-0 bg-surface pr-2">
+                <td className="sticky left-0 whitespace-nowrap bg-surface py-2 pr-3">
                   <span className={cx('mr-1 rounded px-1 text-xs', r.direction === 'INFLOW' ? 'bg-success-soft text-success-fg' : 'bg-warning-soft text-warning-fg')}>
                     {t(`ivmAnalytics.dir.${r.direction}`)}</span>
-                  <span className="font-mono">{r.categoryCode}</span>
+                  {(() => {
+                    // line name first (the line's own description, else the budget code's), the code as a muted suffix
+                    const name = r.description ?? cf.costCodes.find((c) => c.code === r.categoryCode)?.description;
+                    return name
+                      ? <><span className="font-medium text-ink">{name}</span><span className="ml-1.5 font-mono text-xs text-ink-subtle">{r.categoryCode}</span></>
+                      : <span className="font-mono">{r.categoryCode}</span>;
+                  })()}
                   {cf.unbudgetedCodes.includes(r.categoryCode) && <span className="ml-1 text-xs text-warning" title={t('ivmAnalytics.unbudgeted')}>⚠</span>}
                 </td>
                 {r.amounts.map((a, pi) => (
-                  <td key={pi} className="px-1">{editable
+                  <td key={pi} className="whitespace-nowrap px-1 py-2 text-right">{editable
                     ? <input className={cx(input, 'w-32 text-right')} inputMode="numeric" value={a ? String(a) : ''} aria-label={`${r.categoryCode} ${t('ivmAnalytics.period', { n: pi })}`}
                         onChange={(e) => setCell(ri, pi, num(e.target.value))} />
-                    : <span className="tabular-nums">{a ? formatFull(a, 'VND') : ''}</span>}</td>
+                    : a ? <span className="tabular-nums" title={formatFull(a, 'VND')}>{formatCompact(a, 'VND', true)}</span> : <span className="text-ink-subtle">–</span>}</td>
                 ))}
               </tr>
             ))}
