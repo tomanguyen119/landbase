@@ -1,17 +1,22 @@
-import { Plus } from 'lucide-react';
+import { Plus, Scale } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import {
+  Button, Card, Checkbox, DataTable, Dialog, EmptyState, ErrorState, FormField, Input, Loading, PageHeader, Select, Skeleton, controlCls, cx, useToast,
+  type DataColumn,
+} from '../../../design-system';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  POLICY_TYPES, usePolicyPreview, useProjectOptions, useProperties, useSalesPolicies, useSalesPolicy, useSalesPolicyAction, useSaveSalesPolicy,
-  useValidatePolicy, type SalesPolicy,
+  POLICY_TYPES, usePolicyPreview, useProperties, useSalesPolicies, useSalesPolicy, useSalesPolicyAction, useSaveSalesPolicy,
+  useValidatePolicy, type PolicyLineResult, type SalesPolicy,
 } from '../api';
+import { CatalogStatusBadge } from '../components/CatalogStatusBadge';
+import { MasterList } from '../components/MasterList';
+import { ProjectSelect } from '../components/ProjectSelect';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
-const area = 'min-h-32 rounded-md border border-line-strong bg-surface px-2 py-1.5 font-mono text-xs';
+const area = cx(controlCls, 'min-h-32 font-mono text-caption leading-relaxed');
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
@@ -24,18 +29,10 @@ function parse(text: string): { value?: unknown; error?: string } {
   }
 }
 
-const statusTone: Record<string, string> = {
-  APPROVED: 'bg-success-soft text-success-fg', PENDING_APPROVAL: 'bg-warning-soft text-warning-fg', REJECTED: 'bg-danger-soft text-danger-fg',
-  RETIRED: 'bg-surface-2 text-ink-muted', DRAFT: 'bg-surface-2',
-};
-export function StatusBadge({ status }: { status: string }) {
-  const { t } = useTranslation();
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs', statusTone[status])}>{t(`policy.statuses.${status}`, { defaultValue: status })}</span>;
-}
-
 function PolicyForm({ projectId, policy, onClose }: { projectId: number; policy: SalesPolicy | null; onClose: () => void }) {
   const { t } = useTranslation();
   const m = useSaveSalesPolicy();
+  const toast = useToast();
   const check = useValidatePolicy();
   const [code, setCode] = useState(policy?.policyCode ?? '');
   const [name, setName] = useState(policy?.policyName ?? '');
@@ -55,7 +52,7 @@ function PolicyForm({ projectId, policy, onClose }: { projectId: number; policy:
   const k = parse(calculation);
   const invalid = !code.trim() || !name.trim() || !from || !!c.error || !!k.error || !/^\d+$/.test(priority);
   return (
-    <Dialog open title={policy ? t('policy.edit') : t('policy.new')} onClose={onClose}>
+    <Dialog open size="lg" title={policy ? t('policy.edit') : t('policy.new')} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -70,50 +67,37 @@ function PolicyForm({ projectId, policy, onClose }: { projectId: number; policy:
                 description: description.trim() || null, condition: c.value, calculation: k.value, rowVersion: policy?.rowVersion,
               },
             },
-            { onSuccess: onClose },
+            { onSuccess: () => { toast.show({ title: t('policy.saved'), tone: 'success' }); onClose(); } },
           );
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('policy.code')} required maxLength={50} value={code} disabled={!!policy} onChange={(e) => setCode(e.target.value)} />
-          <Field label={t('policy.name')} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('policy.type')}
-            <select className={select} value={type} onChange={(e) => setType(e.target.value)}>
-              {POLICY_TYPES.map((p) => (
-                <option key={p} value={p}>
-                  {t(`policy.types.${p}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field label={t('policy.priority')} inputMode="numeric" value={priority} onChange={(e) => setPriority(e.target.value)} />
-          <Field label={t('policy.effectiveFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Field label={t('policy.effectiveTo')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          <Field label={t('policy.stackGroup')} maxLength={50} value={group} onChange={(e) => setGroup(e.target.value)} />
-          <Field label={t('policy.maxValuePct')} inputMode="decimal" value={maxPct} onChange={(e) => setMaxPct(e.target.value)} />
+          <Input label={t('policy.code')} required maxLength={50} value={code} disabled={!!policy} onChange={(e) => setCode(e.target.value)} />
+          <Input label={t('policy.name')} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
+          <Select label={t('policy.type')} value={type} onChange={(e) => setType(e.target.value)}
+            options={POLICY_TYPES.map((p) => ({ value: p, label: t(`policy.types.${p}`) }))} />
+          <Input label={t('policy.priority')} inputMode="numeric" numeric value={priority} onChange={(e) => setPriority(e.target.value)} />
+          <Input label={t('policy.effectiveFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input label={t('policy.effectiveTo')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Input label={t('policy.stackGroup')} maxLength={50} value={group} onChange={(e) => setGroup(e.target.value)} />
+          <Input label={t('policy.maxValuePct')} inputMode="decimal" numeric suffix="%" value={maxPct} onChange={(e) => setMaxPct(e.target.value)} />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={stackable} onChange={(e) => setStackable(e.target.checked)} />
-          {t('policy.stackable')}
-        </label>
-        <Field label={t('policy.description')} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t('policy.condition')}
-          <textarea className={area} spellCheck={false} value={condition} onChange={(e) => setCondition(e.target.value)} />
-          {c.error && <span className="text-xs text-danger-fg">{t('policy.jsonError', { message: c.error })}</span>}
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t('policy.calculation')}
-          <textarea className={area} spellCheck={false} value={calculation} onChange={(e) => setCalculation(e.target.value)} />
-          {k.error && <span className="text-xs text-danger-fg">{t('policy.jsonError', { message: k.error })}</span>}
-        </label>
-        <p className="text-xs text-ink-muted">{t('policy.dslHint')}</p>
-        {check.isSuccess && <p className="text-sm text-success-fg">{t('policy.dslValid')}</p>}
+        <Checkbox label={t('policy.stackable')} checked={stackable} onChange={(e) => setStackable(e.target.checked)} />
+        <Input label={t('policy.description')} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <div className="grid gap-3 md:grid-cols-2">
+          <FormField label={t('policy.condition')} error={c.error ? t('policy.jsonError', { message: c.error }) : undefined}>
+            {(a) => <textarea {...a} className={area} spellCheck={false} value={condition} onChange={(e) => setCondition(e.target.value)} />}
+          </FormField>
+          <FormField label={t('policy.calculation')} error={k.error ? t('policy.jsonError', { message: k.error }) : undefined}>
+            {(a) => <textarea {...a} className={area} spellCheck={false} value={calculation} onChange={(e) => setCalculation(e.target.value)} />}
+          </FormField>
+        </div>
+        <p className="text-caption text-ink-muted">{t('policy.dslHint')}</p>
+        {check.isSuccess && <p role="status" className="text-sm font-medium text-success-fg">{t('policy.dslValid')}</p>}
         {check.isError && <ErrorState error={check.error} />}
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
-          <Button type="button" disabled={!!c.error || !!k.error} loading={check.isPending} onClick={() => check.mutate({ condition: c.value, calculation: k.value })}>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+          <Button type="button" className="mr-auto" disabled={!!c.error || !!k.error} loading={check.isPending} onClick={() => check.mutate({ condition: c.value, calculation: k.value })}>
             {t('policy.check')}
           </Button>
           <Button type="button" onClick={onClose}>
@@ -131,6 +115,7 @@ function PolicyForm({ projectId, policy, onClose }: { projectId: number; policy:
 function RetireDialog({ policy, onClose }: { policy: SalesPolicy; onClose: () => void }) {
   const { t } = useTranslation();
   const m = useSalesPolicyAction();
+  const toast = useToast();
   const [reason, setReason] = useState('');
   return (
     <Dialog open title={t('policy.retire')} onClose={onClose}>
@@ -139,13 +124,15 @@ function RetireDialog({ policy, onClose }: { policy: SalesPolicy; onClose: () =>
         onSubmit={(e) => {
           e.preventDefault();
           if (!reason.trim()) return;
-          m.mutate({ id: policy.id, action: 'retire', rowVersion: policy.rowVersion, reason: reason.trim() }, { onSuccess: onClose });
+          m.mutate({ id: policy.id, action: 'retire', rowVersion: policy.rowVersion, reason: reason.trim() }, {
+            onSuccess: () => { toast.show({ title: t('policy.retired'), tone: 'success' }); onClose(); },
+          });
         }}
       >
-        <p className="text-sm">{t('policy.retireHint')}</p>
-        <Field label={t('policy.retireReason')} required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <p className="text-sm text-ink-muted">{t('policy.retireHint')}</p>
+        <Input label={t('policy.retireReason')} required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
           <Button type="button" onClick={onClose}>
             {t('app.cancel')}
           </Button>
@@ -162,41 +149,45 @@ function PolicyDetail({ id, onVersion }: { id: number; onVersion: (id: number) =
   const { t } = useTranslation();
   const q = useSalesPolicy(id);
   const act = useSalesPolicyAction();
+  const toast = useToast();
   const canManage = useCan('prop.salespolicy.manage');
   const canApprove = useCan('prop.salespolicy.approve');
   const [editing, setEditing] = useState(false);
   const [retiring, setRetiring] = useState(false);
-  if (q.isPending) return <Loading />;
+  if (q.isPending) return <Card><Skeleton lines={6} /></Card>;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const p = q.data;
   return (
     <Card
-      title={`${p.policyCode} v${p.versionNo} · ${p.policyName}`}
+      title={<span><span className="num font-mono text-caption text-ink-muted">{p.policyCode} v{p.versionNo}</span> · {p.policyName}</span>}
       actions={
-        <div className="flex flex-wrap gap-2">
-          {canManage && p.status === 'DRAFT' && <Button onClick={() => setEditing(true)}>{t('policy.edit')}</Button>}
+        <div className="flex flex-wrap justify-end gap-2">
+          {canManage && p.status === 'DRAFT' && <Button size="sm" onClick={() => setEditing(true)}>{t('policy.edit')}</Button>}
           {canManage && p.status === 'DRAFT' && (
-            <Button variant="primary" loading={act.isPending} onClick={() => act.mutate({ id: p.id, action: 'submit', rowVersion: p.rowVersion })}>
+            <Button size="sm" variant="primary" loading={act.isPending}
+              onClick={() => act.mutate({ id: p.id, action: 'submit', rowVersion: p.rowVersion }, { onSuccess: () => toast.show({ title: t('policy.submitted'), tone: 'success' }) })}>
               {t('policy.submit')}
             </Button>
           )}
           {canManage && p.status !== 'DRAFT' && p.status !== 'PENDING_APPROVAL' && (
-            <Button loading={act.isPending} onClick={() => act.mutate({ id: p.id, action: 'versions' }, { onSuccess: (r) => onVersion(r.id) })}>
+            <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ id: p.id, action: 'versions' }, {
+              onSuccess: (r) => { toast.show({ title: t('policy.versionCreated'), tone: 'success' }); onVersion(r.id); },
+            })}>
               {t('policy.newVersion')}
             </Button>
           )}
           {canApprove && p.status === 'APPROVED' && (
-            <Button variant="danger" onClick={() => setRetiring(true)}>
+            <Button size="sm" variant="danger" onClick={() => setRetiring(true)}>
               {t('policy.retire')}
             </Button>
           )}
         </div>
       }
     >
-      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+      <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4 [&>dt]:text-caption">
         <dt className="text-ink-muted">{t('policy.status')}</dt>
         <dd>
-          <StatusBadge status={p.status} />
+          <CatalogStatusBadge status={p.status} />
         </dd>
         <dt className="text-ink-muted">{t('policy.type')}</dt>
         <dd>{t(`policy.types.${p.policyType}`)}</dd>
@@ -205,14 +196,14 @@ function PolicyDetail({ id, onVersion }: { id: number; onVersion: (id: number) =
           {formatDate(p.effectiveFrom)} – {p.effectiveTo ? formatDate(p.effectiveTo) : '∞'}
         </dd>
         <dt className="text-ink-muted">{t('policy.priority')}</dt>
-        <dd>{p.priority}</dd>
+        <dd className="num">{p.priority}</dd>
         <dt className="text-ink-muted">{t('policy.stackable')}</dt>
         <dd>
           {p.stackable ? t('policy.yes') : t('policy.no')}
           {p.stackGroup && ` · ${p.stackGroup}`}
         </dd>
         <dt className="text-ink-muted">{t('policy.maxValuePct')}</dt>
-        <dd>{p.maxValuePct ?? '—'}</dd>
+        <dd className="num">{p.maxValuePct ?? '—'}</dd>
         <dt className="text-ink-muted">{t('policy.approvedAt')}</dt>
         <dd>{formatDateTime(p.approvedAt)}</dd>
         {p.retireReason && (
@@ -225,12 +216,12 @@ function PolicyDetail({ id, onVersion }: { id: number; onVersion: (id: number) =
       {p.description && <p className="mb-3 text-sm">{p.description}</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <div>
-          <h3 className="mb-1 text-sm font-semibold">{t('policy.condition')}</h3>
-          <pre className="overflow-x-auto rounded-md bg-surface-2 p-2 text-xs">{pretty(p.condition)}</pre>
+          <h3 className="mb-1 text-caption font-semibold text-ink">{t('policy.condition')}</h3>
+          <pre className="max-h-72 overflow-auto rounded-md border border-line bg-surface-2 p-3 font-mono text-footnote scrollbar-thin">{pretty(p.condition)}</pre>
         </div>
         <div>
-          <h3 className="mb-1 text-sm font-semibold">{t('policy.calculation')}</h3>
-          <pre className="overflow-x-auto rounded-md bg-surface-2 p-2 text-xs">{pretty(p.calculation)}</pre>
+          <h3 className="mb-1 text-caption font-semibold text-ink">{t('policy.calculation')}</h3>
+          <pre className="max-h-72 overflow-auto rounded-md border border-line bg-surface-2 p-3 font-mono text-footnote scrollbar-thin">{pretty(p.calculation)}</pre>
         </div>
       </div>
       {act.isError && <ErrorState error={act.error} />}
@@ -252,6 +243,20 @@ function PreviewCard({ projectId, drafts }: { projectId: number; drafts: SalesPo
   const f = parse(facts);
   const price = listPrice.replace(/[\s,.]/g, '');
   const invalid = !!f.error || (!propertyId && !price);
+  const columns: DataColumn<PolicyLineResult>[] = [
+    { key: 'order', header: '#', numeric: true, width: '3rem', cell: (l) => l.applyOrder },
+    { key: 'code', header: t('policy.code'), cell: (l) => <span className="num font-mono text-caption">{l.policyCode} v{l.versionNo}</span> },
+    {
+      key: 'result', header: t('policy.result'),
+      cell: (l) => (
+        <span className={l.result === 'APPLIED' ? 'font-medium text-success-fg' : 'text-ink-muted'}>
+          {t(`policy.results.${l.result}`, { defaultValue: l.result })}
+          {l.capped && ` · ${t('policy.capped')}`}
+        </span>
+      ),
+    },
+    { key: 'amount', header: t('policy.amount'), numeric: true, cell: (l) => (l.result === 'APPLIED' ? formatVnd(l.amount) : '—') },
+  ];
   return (
     <Card title={t('policy.preview')}>
       <form
@@ -266,84 +271,47 @@ function PreviewCard({ projectId, drafts }: { projectId: number; drafts: SalesPo
         }}
       >
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('policy.property')}
-            <select className={select} value={propertyId} onChange={(e) => setPropertyId(e.target.value)}>
-              <option value="">—</option>
-              {props.data?.items.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.propertyCode}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field label={t('policy.listPrice')} inputMode="numeric" value={listPrice} onChange={(e) => setListPrice(e.target.value)} />
-          <Field label={t('policy.quoteDate')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Select label={t('policy.property')} value={propertyId} onChange={(e) => setPropertyId(e.target.value)} placeholder="—"
+            options={(props.data?.items ?? []).map((p) => ({ value: String(p.id), label: p.propertyCode }))} />
+          <Input label={t('policy.listPrice')} inputMode="numeric" numeric value={listPrice} onChange={(e) => setListPrice(e.target.value)} />
+          <Input label={t('policy.quoteDate')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t('policy.facts')}
-          <textarea className={area} spellCheck={false} value={facts} onChange={(e) => setFacts(e.target.value)} />
-          {f.error && <span className="text-xs text-danger-fg">{t('policy.jsonError', { message: f.error })}</span>}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={withDrafts} disabled={drafts.length === 0} onChange={(e) => setWithDrafts(e.target.checked)} />
-          {t('policy.includeDrafts', { count: drafts.length })}
-        </label>
-        <div className="flex justify-end">
+        <FormField label={t('policy.facts')} error={f.error ? t('policy.jsonError', { message: f.error }) : undefined}>
+          {(a) => <textarea {...a} className={area} spellCheck={false} value={facts} onChange={(e) => setFacts(e.target.value)} />}
+        </FormField>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Checkbox label={t('policy.includeDrafts', { count: drafts.length })} checked={withDrafts} disabled={drafts.length === 0}
+            onChange={(e) => setWithDrafts(e.target.checked)} />
           <Button type="submit" variant="primary" loading={m.isPending} disabled={invalid}>
             {t('policy.runPreview')}
           </Button>
         </div>
       </form>
-      {m.isError && <ErrorState error={m.error} />}
+      {m.isError && <div className="mt-3"><ErrorState error={m.error} /></div>}
       {m.data && (
-        <div className="mt-3 flex flex-col gap-2 text-sm">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 text-sm">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
-              <div className="text-ink-muted">{t('policy.listPrice')}</div>
-              <div className="tabular-nums">{formatVnd(m.data.listPriceExVat)}</div>
+              <dt className="text-caption text-ink-muted">{t('policy.listPrice')}</dt>
+              <dd className="num">{formatVnd(m.data.listPriceExVat)}</dd>
             </div>
             <div>
-              <div className="text-ink-muted">{t('policy.discount')}</div>
-              <div className="tabular-nums">
-                {formatVnd(m.data.result.discountTotal)} ({m.data.result.discountPctOfList}%)
-              </div>
+              <dt className="text-caption text-ink-muted">{t('policy.discount')}</dt>
+              <dd className="num">{formatVnd(m.data.result.discountTotal)} ({m.data.result.discountPctOfList}%)</dd>
             </div>
             <div>
-              <div className="text-ink-muted">{t('policy.net')}</div>
-              <div className="font-semibold tabular-nums">{formatVnd(m.data.result.netPriceExVat)}</div>
+              <dt className="text-caption text-ink-muted">{t('policy.net')}</dt>
+              <dd className="num text-headline text-ink">{formatVnd(m.data.result.netPriceExVat)}</dd>
             </div>
             <div>
-              <div className="text-ink-muted">{t('policy.benefits')}</div>
-              <div className="tabular-nums">{formatVnd(m.data.result.nonPriceBenefitTotal)}</div>
+              <dt className="text-caption text-ink-muted">{t('policy.benefits')}</dt>
+              <dd className="num">{formatVnd(m.data.result.nonPriceBenefitTotal)}</dd>
             </div>
+          </dl>
+          <div className="rounded-md border border-line">
+            <DataTable caption={t('policy.previewCaption')} columns={columns} rows={m.data.result.lines} rowKey={(l) => l.policyId} density="compact" />
           </div>
-          <table className="w-full">
-            <thead className="text-left text-ink-muted">
-              <tr>
-                <th className="px-2 py-1 font-medium">#</th>
-                <th className="px-2 py-1 font-medium">{t('policy.code')}</th>
-                <th className="px-2 py-1 font-medium">{t('policy.result')}</th>
-                <th className="px-2 py-1 text-right font-medium">{t('policy.amount')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {m.data.result.lines.map((l) => (
-                <tr key={`${l.policyId}`} className={cx('border-t border-line', l.result === 'APPLIED' && 'bg-success-soft')}>
-                  <td className="px-2 py-1 tabular-nums">{l.applyOrder}</td>
-                  <td className="px-2 py-1 font-mono text-xs">
-                    {l.policyCode} v{l.versionNo}
-                  </td>
-                  <td className="px-2 py-1">
-                    {t(`policy.results.${l.result}`, { defaultValue: l.result })}
-                    {l.capped && ` · ${t('policy.capped')}`}
-                  </td>
-                  <td className="px-2 py-1 text-right tabular-nums">{l.result === 'APPLIED' ? formatVnd(l.amount) : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-xs text-ink-muted">{m.data.note}</p>
+          <p className="text-caption text-ink-muted">{m.data.note}</p>
         </div>
       )}
     </Card>
@@ -357,7 +325,6 @@ export function SalesPoliciesPage() {
   const id = params.get('id') ? Number(params.get('id')) : null;
   const selected = useSalesPolicy(id);
   const projectId = params.get('projectId') ? Number(params.get('projectId')) : (selected.data?.projectId ?? null);
-  const projects = useProjectOptions();
   const list = useSalesPolicies(projectId);
   const canManage = useCan('prop.salespolicy.manage');
   const [creating, setCreating] = useState(false);
@@ -374,64 +341,41 @@ export function SalesPoliciesPage() {
     <>
       <PageHeader
         title={t('policy.title')}
-        actions={
-          canManage &&
-          projectId !== null && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
-              {t('policy.new')}
-            </Button>
-          )
-        }
+        description={t('policy.pageDescription')}
+        actions={canManage && projectId !== null && (
+          <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>{t('policy.new')}</Button>
+        )}
+        toolbar={<ProjectSelect value={projectId === null ? '' : String(projectId)} onChange={(v) => go({ projectId: v ? Number(v) : null, id: null })} />}
       />
-      <div className="mb-3 flex flex-wrap gap-2">
-        <select className={select} aria-label={t('property.chooseProject')} value={projectId ?? ''} onChange={(e) => go({ projectId: e.target.value ? Number(e.target.value) : null, id: null })}>
-          <option value="">{t('property.chooseProject')}</option>
-          {projects.data?.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.projectCode} · {p.projectName}
-            </option>
-          ))}
-        </select>
-      </div>
       {projectId === null ? (
-        <EmptyState>{t('policy.chooseProjectHint')}</EmptyState>
+        <EmptyState icon={<Scale />} description={t('policy.chooseProjectHint')} />
       ) : list.isPending ? (
         <Loading />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-5">
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             {list.data.length === 0 ? (
-              <EmptyState>{t('policy.none')}</EmptyState>
+              <EmptyState icon={<Scale />} description={t('policy.none')} />
             ) : (
-              <ul className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-2 text-sm">
-                {list.data.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className={cx('w-full rounded-md px-3 py-2 text-left hover:bg-surface-2', p.id === id && 'bg-surface-2')}
-                      onClick={() => go({ id: p.id })}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs">
-                          {p.policyCode} v{p.versionNo}
-                        </span>
-                        <StatusBadge status={p.status} />
-                      </div>
-                      <div>{p.policyName}</div>
-                      <div className="text-xs text-ink-muted">
-                        {t('policy.priority')} {p.priority} · {formatDate(p.effectiveFrom)} – {p.effectiveTo ? formatDate(p.effectiveTo) : '∞'}
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <MasterList items={list.data} label={t('policy.listLabel')} selectedId={id} itemKey={(p) => p.id} onSelect={(p) => go({ id: p.id })}
+                render={(p) => (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="num font-mono text-caption text-ink-muted">{p.policyCode} v{p.versionNo}</span>
+                      <CatalogStatusBadge status={p.status} />
+                    </div>
+                    <div className="font-medium text-ink">{p.policyName}</div>
+                    <div className="num text-caption text-ink-muted">
+                      {t('policy.priority')} {p.priority} · {formatDate(p.effectiveFrom)} – {p.effectiveTo ? formatDate(p.effectiveTo) : '∞'}
+                    </div>
+                  </>
+                )} />
             )}
           </div>
-          <div className="flex flex-col gap-4 lg:col-span-3">
-            {id === null ? <EmptyState>{t('policy.choose')}</EmptyState> : <PolicyDetail key={id} id={id} onVersion={(v) => go({ id: v })} />}
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
+            {id === null ? <EmptyState description={t('policy.choose')} /> : <PolicyDetail key={id} id={id} onVersion={(v) => go({ id: v })} />}
             <PreviewCard projectId={projectId} drafts={drafts} />
           </div>
         </div>

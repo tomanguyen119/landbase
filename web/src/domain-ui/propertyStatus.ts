@@ -76,3 +76,18 @@ export function usePropertyStatusMeta(dimension: string, code: string): StatusMe
   const { data } = useStatusCatalog();
   return resolveStatusMeta(data, dimension, code);
 }
+
+export type LegendEntry = { code: string; label: string; count: number };
+
+/**
+ * Legend of a lens (bảng hàng): every status of the dimension in catalogue order with its count (0 when none), then any code the grid
+ * returned that the catalogue does not know (shown as itself, never hidden).
+ */
+export function legendEntries(catalog: StatusCatalog | undefined, dimension: string, counts: Record<string, number>): LegendEntry[] {
+  const statuses = [...(catalog?.dimensions.find((d) => d.code === dimension)?.statuses ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  const known = new Set(statuses.map((s) => s.code));
+  return [
+    ...statuses.map((s) => ({ code: s.code, label: s.labelVi, count: counts[s.code] ?? 0 })),
+    ...Object.keys(counts).filter((c) => !known.has(c)).sort().map((c) => ({ code: c, label: c, count: counts[c] ?? 0 })),
+  ];
+}

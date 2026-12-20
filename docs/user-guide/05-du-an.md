@@ -19,7 +19,18 @@ Hồ sơ dự án là gốc của sản phẩm, bảng giá, giao dịch, hợp 
 | Màn hình | Đường dẫn |
 |---|---|
 | Danh sách **Dự án** | Dự án & Sản phẩm → **Dự án** (`/app/projects`) |
-| Chi tiết dự án: thông tin, **Giai đoạn**, **Phân khu / tòa**, **Thành viên**, nút **Đổi trạng thái**, **Mở bảng hàng** | `/app/projects/{id}` |
+| Chi tiết dự án: số liệu chính và các thẻ **Tổng quan**, **Giai đoạn & phân khu**, **Pháp lý**, **Đầu tư & ngân sách**, **Thành viên**, nút **Đổi trạng thái**, **Mở bảng hàng** | `/app/projects/{id}` |
+
+Trên trang chi tiết dự án:
+
+- **Tổng quan**: thông tin chung, tiến độ (số giai đoạn đã hoàn thành và cơ cấu trạng thái bán của các căn, nếu bạn được xem bảng hàng), tóm tắt cổng bán hàng.
+- **Giai đoạn & phân khu**: danh sách giai đoạn và cây phân khu / tòa, nút sửa và liên kết **Cổng bán hàng**.
+- **Pháp lý**: số phân khu theo từng mức cổng bán hàng; **Hồ sơ pháp lý của dự án** (cần quyền xem hồ sơ pháp lý).
+- **Đầu tư & ngân sách**: **Phương án đầu tư của dự án** (cần quyền xem phương án đầu tư) – số liệu lấy từ phương án đã duyệt gần nhất, các phương án không cộng dồn; so sánh ngân sách (cần quyền xem ngân sách).
+  Cơ cấu vốn và giá trị đã giải ngân chưa có dữ liệu (đề xuất CR-UI-013).
+- **Thành viên**: chỉ hiện với người có quyền quản lý thành viên dự án.
+
+Thẻ đang mở được ghi trên đường dẫn (`?tab=legal`…), có thể gửi liên kết cho người khác. Trong danh sách dự án, chọn một dòng bằng chuột hoặc phím **Enter** để mở chi tiết.
 
 ## Các thao tác chính
 
@@ -50,7 +61,7 @@ Hồ sơ dự án là gốc của sản phẩm, bảng giá, giao dịch, hợp 
 3. Dự án đã **Hoàn thành** hoặc **Đã hủy** không đổi trạng thái được nữa (nút không hiện). Lý do và trạng thái trước / sau được ghi nhật ký.
 
 ### Xóa dự án, thêm / bỏ thành viên
-Chỉ có qua API (`DELETE /api/v1/prj/projects/{id}`, `POST`/`DELETE …/members`). Màn hình chi tiết chỉ hiển thị danh sách **Thành viên**.
+Chỉ có qua API (`DELETE /api/v1/prj/projects/{id}`, `POST`/`DELETE …/members`). Màn hình chi tiết chỉ hiển thị danh sách **Thành viên** (thẻ này chỉ hiện với người có quyền quản lý thành viên dự án).
 
 ## Phê duyệt và kiểm soát bốn mắt
 

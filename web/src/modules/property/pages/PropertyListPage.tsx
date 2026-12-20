@@ -1,119 +1,90 @@
-import { Plus } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
-import { StatusBadge } from '../../../domain-ui/StatusBadge';
-import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
-import { formatArea, formatNumber } from '../../../platform/format';
-import { useCan } from '../../../platform/permissions/useCan';
-import { useProjectOptions, useProperties } from '../api';
+import { Link, useNavigate } from 'react-router';
+import { Button, Card, DataTable, FilterBar, PageHeader, Pagination, Select, type DataColumn } from '../../../design-system';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
+import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
+import { StatusBadge } from '../../../domain-ui/StatusBadge';
+import { formatArea } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
+import { useProperties, type Property } from '../api';
+import { ProjectSelect } from '../components/ProjectSelect';
 import { PropertyForm } from './PropertyForm';
 import { PropertyImportDialog } from './PropertyImportDialog';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const PAGE_SIZE = 50;
 
 export function PropertyListPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [projectId, setProjectId] = useState('');
   const [salesStatus, setSalesStatus] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const projects = useProjectOptions();
   const canManage = useCan('prop.property.manage');
   const [creating, setCreating] = useState(false);
   const canImport = useCan('prop.property.import');
   const [importing, setImporting] = useState(false);
   const { data: catalog } = useStatusCatalog();
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
-  const q = useProperties({ projectId: projectId || undefined, salesStatus: salesStatus || undefined, search: search.trim() || undefined, page, pageSize: 50,
+  const q = useProperties({ projectId: projectId || undefined, salesStatus: salesStatus || undefined, search: search.trim() || undefined, page, pageSize: PAGE_SIZE,
     ...filterParams(cf) });
-  const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
+  const salesDim = catalog?.dimensions.find((d) => d.code === 'SALES');
+  const salesName = salesDim?.name ?? 'SALES';
+  const handoverName = catalog?.dimensions.find((d) => d.code === 'HANDOVER')?.name ?? 'HANDOVER';
+
+  const columns: DataColumn<Property>[] = [
+    {
+      key: 'code', header: t('property.code'), width: '10rem',
+      cell: (p) => <Link className="num font-mono text-caption font-medium text-primary hover:underline" to={`/app/properties/${p.id}`}>{p.propertyCode}</Link>,
+    },
+    { key: 'type', header: t('property.type'), cell: (p) => p.propertyTypeCode },
+    { key: 'floor', header: t('property.floor'), cell: (p) => <span className="num">{p.floorNo ?? '—'}</span> },
+    { key: 'area', header: t('property.netArea'), numeric: true, cell: (p) => formatArea(p.netAreaM2) },
+    { key: 'sales', header: salesName, cell: (p) => <StatusBadge dimension="SALES" code={p.statuses.sales} /> },
+    { key: 'handover', header: handoverName, cell: (p) => <StatusBadge dimension="HANDOVER" code={p.statuses.handover} /> },
+  ];
 
   return (
     <>
       <PageHeader
         title={t('property.list')}
+        description={t('property.listDescription')}
         actions={
           <>
-            {canImport && <Button onClick={() => setImporting(true)}>{t('adminGaps.importButton')}</Button>}
-            {canManage && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                <Plus className="h-4 w-4" aria-hidden />
-                {t('property.create')}
-              </Button>
-            )}
+            {canImport && <Button icon={<Upload className="h-4 w-4" aria-hidden />} onClick={() => setImporting(true)}>{t('adminGaps.importButton')}</Button>}
+            {canManage && <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>{t('property.create')}</Button>}
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap gap-2">
-        <select className={select} aria-label={t('property.chooseProject')} value={projectId} onChange={(e) => { setProjectId(e.target.value); setPage(1); }}>
-          <option value="">{t('property.chooseProject')}</option>
-          {projects.data?.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.projectCode} · {p.projectName}
-            </option>
-          ))}
-        </select>
-        <select className={select} aria-label={catalog?.dimensions.find((d) => d.code === 'SALES')?.name ?? 'SALES'} value={salesStatus} onChange={(e) => { setSalesStatus(e.target.value); setPage(1); }}>
-          <option value="">{catalog?.dimensions.find((d) => d.code === 'SALES')?.name ?? 'SALES'}</option>
-          {catalog?.dimensions.find((d) => d.code === 'SALES')?.statuses.map((s) => (
-            <option key={s.code} value={s.code}>
-              {s.labelVi}
-            </option>
-          ))}
-        </select>
-        <input type="search" className={select} aria-label={t('property.code')} placeholder={t('property.code')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-      </div>
+      <FilterBar className="mb-3" search={search} onSearch={(v) => { setSearch(v); setPage(1); }} searchLabel={t('property.code')} resultCount={q.data?.total ?? null}>
+        <ProjectSelect value={projectId} onChange={(v) => { setProjectId(v); setPage(1); }} className="w-full sm:w-72" />
+        <Select label={salesName} hideLabel className="w-full sm:w-56" value={salesStatus} placeholder={salesName}
+          onChange={(e) => { setSalesStatus(e.target.value); setPage(1); }}
+          options={(salesDim?.statuses ?? []).map((s) => ({ value: s.code, label: s.labelVi }))} />
+      </FilterBar>
       <CustomFieldFilterBar entityType="PROPERTY" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
-      {q.isPending ? (
-        <Loading />
-      ) : q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : q.data.items.length === 0 ? (
-        <EmptyState>{t('property.emptyList')}</EmptyState>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-ink-muted">
-              <tr>
-                <th className="px-3 py-2 font-medium">{t('property.code')}</th>
-                <th className="px-3 py-2 font-medium">{t('property.type')}</th>
-                <th className="px-3 py-2 font-medium">{t('property.floor')}</th>
-                <th className="px-3 py-2 text-right font-medium">{t('property.netArea')}</th>
-                <th className="px-3 py-2 font-medium">{catalog?.dimensions.find((d) => d.code === 'SALES')?.name ?? 'SALES'}</th>
-                <th className="px-3 py-2 font-medium">{catalog?.dimensions.find((d) => d.code === 'HANDOVER')?.name ?? 'HANDOVER'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.items.map((p) => (
-                <tr key={p.id} className="border-t border-line hover:bg-surface-2">
-                  <td className="px-3 py-2">
-                    <Link className="font-mono text-xs text-primary hover:underline" to={`/app/properties/${p.id}`}>
-                      {p.propertyCode}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2">{p.propertyTypeCode}</td>
-                  <td className="px-3 py-2">{p.floorNo ?? '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatArea(p.netAreaM2)}</td>
-                  <td className="px-3 py-2"><StatusBadge dimension="SALES" code={p.statuses.sales} /></td>
-                  <td className="px-3 py-2"><StatusBadge dimension="HANDOVER" code={p.statuses.handover} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-muted">
-            <span>{formatNumber(q.data.total)}</span>
-            <span className="flex items-center gap-2">
-              <Button variant="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</Button>
-              {page}/{pages}
-              <Button variant="ghost" disabled={page >= pages} onClick={() => setPage(page + 1)}>›</Button>
-            </span>
+      <Card padding="none">
+        <DataTable
+          caption={t('property.list')}
+          columns={columns}
+          rows={q.data?.items ?? []}
+          rowKey={(p) => p.id}
+          loading={q.isPending}
+          error={q.isError ? q.error : undefined}
+          onRetry={() => void q.refetch()}
+          onRowClick={(p) => navigate(`/app/properties/${p.id}`)}
+          rowLabel={(p) => p.propertyCode}
+          empty={t('property.emptyList')}
+        />
+        {q.data && q.data.total > 0 && (
+          <div className="border-t border-line px-3 py-2">
+            <Pagination page={page} pageSize={q.data.pageSize || PAGE_SIZE} total={q.data.total} onPageChange={setPage} />
           </div>
-        </div>
-      )}
+        )}
+      </Card>
       {importing && <PropertyImportDialog defaultProjectId={projectId ? Number(projectId) : null} onClose={() => setImporting(false)} />}
       {creating && <PropertyForm property={null} defaultProjectId={projectId ? Number(projectId) : null} onClose={() => setCreating(false)} />}
     </>

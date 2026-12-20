@@ -1,13 +1,15 @@
-import { Plus } from 'lucide-react';
+import { Pencil, Plus, Tags } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
-import { formatDateTime, formatVnd } from '../../../platform/format';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import {
+  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Skeleton, Textarea, useToast, type DataColumn, type Tone,
+} from '../../../design-system';
+import { formatDateTime, formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useCreatePriceVersion, usePriceList, usePriceLists, useProjectOptions, useSavePriceList, useSubdivisionOptions, type PriceList } from '../api';
-
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+import { useCreatePriceVersion, usePriceList, usePriceLists, useSavePriceList, useSubdivisionOptions, type PriceList, type PriceVersion } from '../api';
+import { MasterList } from '../components/MasterList';
+import { ProjectSelect } from '../components/ProjectSelect';
 
 /** datetime-local value (local time) ↔ ISO instant. */
 export const toLocalInput = (iso: string) => {
@@ -16,8 +18,14 @@ export const toLocalInput = (iso: string) => {
 };
 export const fromLocalInput = (v: string) => new Date(v).toISOString();
 
+const VERSION_TONES: Record<string, Tone> = {
+  DRAFT: 'neutral', PENDING_APPROVAL: 'warning', APPROVED: 'info', ACTIVE: 'success', SUPERSEDED: 'neutral', REJECTED: 'danger',
+};
+export const versionTone = (s: string): Tone => VERSION_TONES[s] ?? 'neutral';
+
 function ListForm({ projectId, list, onClose }: { projectId: number; list: PriceList | null; onClose: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const subs = useSubdivisionOptions(projectId);
   const m = useSavePriceList();
   const [code, setCode] = useState(list?.priceListCode ?? '');
@@ -37,40 +45,22 @@ function ListForm({ projectId, list, onClose }: { projectId: number; list: Price
               id: list?.id,
               body: { projectId, priceListCode: code.trim().toUpperCase(), priceListName: name.trim(), subdivisionId: sub ? Number(sub) : null, status, rowVersion: list?.rowVersion },
             },
-            { onSuccess: onClose },
+            { onSuccess: () => { toast.show({ title: t('price.saved'), tone: 'success' }); onClose(); } },
           );
         }}
       >
-        <Field label={t('price.code')} required maxLength={50} value={code} disabled={!!list} onChange={(e) => setCode(e.target.value)} />
-        <Field label={t('price.name')} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t('price.scope')}
-          <select className={select} value={sub} onChange={(e) => setSub(e.target.value)}>
-            <option value="">{t('price.wholeProject')}</option>
-            {subs.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.subdivisionCode} · {s.subdivisionName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Input label={t('price.code')} required maxLength={50} value={code} disabled={!!list} onChange={(e) => setCode(e.target.value)} />
+        <Input label={t('price.name')} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+        <Select label={t('price.scope')} value={sub} onChange={(e) => setSub(e.target.value)} placeholder={t('price.wholeProject')}
+          options={(subs.data ?? []).map((s) => ({ value: String(s.id), label: `${s.subdivisionCode} · ${s.subdivisionName}` }))} />
         {list && (
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('price.listStatus')}
-            <select className={select} value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="ACTIVE">{t('price.listStatuses.ACTIVE')}</option>
-              <option value="INACTIVE">{t('price.listStatuses.INACTIVE')}</option>
-            </select>
-          </label>
+          <Select label={t('price.listStatus')} value={status} onChange={(e) => setStatus(e.target.value)}
+            options={['ACTIVE', 'INACTIVE'].map((s) => ({ value: s, label: t(`price.listStatuses.${s}`) }))} />
         )}
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
-          <Button type="button" onClick={onClose}>
-            {t('app.cancel')}
-          </Button>
-          <Button type="submit" variant="primary" loading={m.isPending} disabled={invalid}>
-            {t('app.save')}
-          </Button>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={invalid}>{t('app.save')}</Button>
         </div>
       </form>
     </Dialog>
@@ -79,6 +69,7 @@ function ListForm({ projectId, list, onClose }: { projectId: number; list: Price
 
 function VersionForm({ list, onClose }: { list: PriceList; onClose: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const m = useCreatePriceVersion();
   const [from, setFrom] = useState(toLocalInput(new Date().toISOString()));
   const [note, setNote] = useState('');
@@ -93,32 +84,18 @@ function VersionForm({ list, onClose }: { list: PriceList; onClose: () => void }
           if (!from) return;
           m.mutate(
             { listId: list.id, effectiveFrom: fromLocalInput(from), pricingNote: note.trim() || null, copyFromVersionId: copy ? Number(copy) : null },
-            { onSuccess: onClose },
+            { onSuccess: () => { toast.show({ title: t('price.saved'), tone: 'success' }); onClose(); } },
           );
         }}
       >
-        <Field label={t('price.effectiveFrom')} type="datetime-local" required value={from} onChange={(e) => setFrom(e.target.value)} />
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t('price.copyFrom')}
-          <select className={select} value={copy} onChange={(e) => setCopy(e.target.value)}>
-            <option value="">{t('price.emptyVersion')}</option>
-            {list.versions?.map((v) => (
-              <option key={v.id} value={v.id}>
-                v{v.versionNo} · {t(`price.versionStatuses.${v.status}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Field label={t('price.note')} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-        <p className="text-xs text-ink-muted">{t('price.versionHint')}</p>
+        <Input label={t('price.effectiveFrom')} type="datetime-local" required value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Select label={t('price.copyFrom')} value={copy} onChange={(e) => setCopy(e.target.value)} placeholder={t('price.emptyVersion')}
+          options={(list.versions ?? []).map((v) => ({ value: String(v.id), label: `v${v.versionNo} · ${t(`price.versionStatuses.${v.status}`)}` }))} />
+        <Textarea label={t('price.note')} maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} hint={t('price.versionHint')} />
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
-          <Button type="button" onClick={onClose}>
-            {t('app.cancel')}
-          </Button>
-          <Button type="submit" variant="primary" loading={m.isPending} disabled={!from}>
-            {t('app.save')}
-          </Button>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={m.isPending} disabled={!from}>{t('app.save')}</Button>
         </div>
       </form>
     </Dialog>
@@ -127,63 +104,43 @@ function VersionForm({ list, onClose }: { list: PriceList; onClose: () => void }
 
 function ListVersions({ id, canManage }: { id: number; canManage: boolean }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const q = usePriceList(id);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
-  if (q.isPending) return <Loading />;
+  if (q.isPending) return <Card><Skeleton lines={5} /></Card>;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const l = q.data;
+  const columns: DataColumn<PriceVersion>[] = [
+    {
+      key: 'version', header: t('price.version'), width: '6rem',
+      cell: (v) => <Link className="num font-medium text-primary hover:underline" to={`/app/price-list-versions/${v.id}`}>v{v.versionNo}</Link>,
+    },
+    { key: 'from', header: t('price.effectiveFrom'), cell: (v) => <span className="num whitespace-nowrap">{formatDateTime(v.effectiveFrom)}</span> },
+    { key: 'to', header: t('price.effectiveTo'), cell: (v) => <span className="num whitespace-nowrap">{formatDateTime(v.effectiveTo)}</span> },
+    { key: 'status', header: t('price.status'), cell: (v) => <Badge size="sm" tone={versionTone(v.status)} dot>{t(`price.versionStatuses.${v.status}`)}</Badge> },
+    { key: 'lines', header: t('price.lines'), numeric: true, cell: (v) => formatNumber(v.lineCount) },
+    { key: 'total', header: t('price.total'), numeric: true, cell: (v) => (v.masked ? '•••' : formatVnd(v.totalPrice)) },
+  ];
   return (
     <Card
-      title={`${l.priceListCode} · ${l.priceListName}`}
+      padding="none"
+      title={<span><span className="num font-mono text-caption text-ink-muted">{l.priceListCode}</span> · {l.priceListName}</span>}
+      description={`${t(`price.listStatuses.${l.status}`)}${l.activeVersionNo !== null ? ` · ${t('price.activeVersion', { no: l.activeVersionNo })}` : ''}`}
       actions={
         canManage && (
-          <div className="flex gap-2">
-            <Button onClick={() => setEditing(true)}>{t('price.editList')}</Button>
+          <>
+            <Button size="sm" icon={<Pencil className="h-3.5 w-3.5" aria-hidden />} onClick={() => setEditing(true)}>{t('price.editList')}</Button>
             {l.status === 'ACTIVE' && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                <Plus className="h-4 w-4" aria-hidden />
-                {t('price.newVersion')}
-              </Button>
+              <Button size="sm" variant="primary" icon={<Plus className="h-3.5 w-3.5" aria-hidden />} onClick={() => setCreating(true)}>{t('price.newVersion')}</Button>
             )}
-          </div>
+          </>
         )
       }
     >
-      {!l.versions || l.versions.length === 0 ? (
-        <EmptyState>{t('price.noVersions')}</EmptyState>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-ink-muted">
-              <tr>
-                <th className="px-3 py-2 font-medium">{t('price.version')}</th>
-                <th className="px-3 py-2 font-medium">{t('price.effectiveFrom')}</th>
-                <th className="px-3 py-2 font-medium">{t('price.effectiveTo')}</th>
-                <th className="px-3 py-2 font-medium">{t('price.status')}</th>
-                <th className="px-3 py-2 text-right font-medium">{t('price.lines')}</th>
-                <th className="px-3 py-2 text-right font-medium">{t('price.total')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {l.versions.map((v) => (
-                <tr key={v.id} className={cx('border-t border-line', v.status === 'ACTIVE' && 'bg-success-soft')}>
-                  <td className="px-3 py-2">
-                    <Link className="text-primary hover:underline" to={`/app/price-list-versions/${v.id}`}>
-                      v{v.versionNo}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">{formatDateTime(v.effectiveFrom)}</td>
-                  <td className="px-3 py-2 tabular-nums">{formatDateTime(v.effectiveTo)}</td>
-                  <td className="px-3 py-2">{t(`price.versionStatuses.${v.status}`)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{v.lineCount}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{v.masked ? '•••' : formatVnd(v.totalPrice)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable caption={t('price.versionsCaption')} columns={columns} rows={l.versions ?? []} rowKey={(v) => v.id}
+        onRowClick={(v) => navigate(`/app/price-list-versions/${v.id}`)} rowLabel={(v) => `${l.priceListCode} v${v.versionNo}`}
+        selectedKey={l.versions?.find((v) => v.status === 'ACTIVE')?.id ?? null} empty={t('price.noVersions')} />
       {creating && <VersionForm list={l} onClose={() => setCreating(false)} />}
       {editing && <ListForm projectId={l.projectId} list={l} onClose={() => setEditing(false)} />}
     </Card>
@@ -196,7 +153,6 @@ export function PriceListsPage() {
   const [params, setParams] = useSearchParams();
   const projectId = params.get('projectId') ? Number(params.get('projectId')) : null;
   const listId = params.get('listId') ? Number(params.get('listId')) : null;
-  const projects = useProjectOptions();
   const lists = usePriceLists(projectId);
   const canManage = useCan('prop.pricelist.manage');
   const [creating, setCreating] = useState(false);
@@ -205,54 +161,36 @@ export function PriceListsPage() {
     <>
       <PageHeader
         title={t('price.lists')}
-        actions={
-          canManage &&
-          projectId !== null && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
-              {t('price.newList')}
-            </Button>
-          )
-        }
+        description={t('price.listsDescription')}
+        actions={canManage && projectId !== null && (
+          <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>{t('price.newList')}</Button>
+        )}
+        toolbar={<ProjectSelect value={projectId === null ? '' : String(projectId)} onChange={(v) => setParams(v ? { projectId: v } : {})} />}
       />
-      <div className="mb-3 flex flex-wrap gap-2">
-        <select className={select} aria-label={t('property.chooseProject')} value={projectId ?? ''} onChange={(e) => setParams(e.target.value ? { projectId: e.target.value } : {})}>
-          <option value="">{t('property.chooseProject')}</option>
-          {projects.data?.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.projectCode} · {p.projectName}
-            </option>
-          ))}
-        </select>
-      </div>
       {projectId === null ? (
-        <EmptyState>{t('price.chooseProjectHint')}</EmptyState>
+        <EmptyState icon={<Tags />} description={t('price.chooseProjectHint')} />
       ) : lists.isPending ? (
         <Loading />
       ) : lists.isError ? (
         <ErrorState error={lists.error} onRetry={() => void lists.refetch()} />
       ) : lists.data.length === 0 ? (
-        <EmptyState>{t('price.noLists')}</EmptyState>
+        <EmptyState icon={<Tags />} description={t('price.noLists')} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
-          <ul className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-2 text-sm">
-            {lists.data.map((l) => (
-              <li key={l.id}>
-                <button
-                  type="button"
-                  className={cx('w-full rounded-md px-3 py-2 text-left hover:bg-surface-2', l.id === listId && 'bg-surface-2 font-medium')}
-                  onClick={() => setParams({ projectId: String(projectId), listId: String(l.id) })}
-                >
-                  <span className="font-mono text-xs">{l.priceListCode}</span> · {l.priceListName}
-                  <div className="text-xs text-ink-muted">
-                    {t(`price.listStatuses.${l.status}`)}
-                    {l.activeVersionNo !== null && ` · ${t('price.activeVersion', { no: l.activeVersionNo })}`}
-                  </div>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="lg:col-span-2">{listId === null ? <EmptyState>{t('price.chooseList')}</EmptyState> : <ListVersions key={listId} id={listId} canManage={canManage} />}</div>
+          <MasterList items={lists.data} label={t('price.lists')} selectedId={listId} itemKey={(l) => l.id}
+            onSelect={(l) => setParams({ projectId: String(projectId), listId: String(l.id) })}
+            render={(l) => (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate"><span className="num font-mono text-caption">{l.priceListCode}</span> · {l.priceListName}</span>
+                  <Badge size="sm" tone={l.status === 'ACTIVE' ? 'success' : 'neutral'}>{t(`price.listStatuses.${l.status}`)}</Badge>
+                </div>
+                {l.activeVersionNo !== null && <div className="text-caption text-ink-muted">{t('price.activeVersion', { no: l.activeVersionNo })}</div>}
+              </>
+            )} />
+          <div className="min-w-0 lg:col-span-2">
+            {listId === null ? <EmptyState description={t('price.chooseList')} /> : <ListVersions key={listId} id={listId} canManage={canManage} />}
+          </div>
         </div>
       )}
       {creating && projectId !== null && <ListForm projectId={projectId} list={null} onClose={() => setCreating(false)} />}

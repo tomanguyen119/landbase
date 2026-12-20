@@ -1,89 +1,76 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Link, useNavigate } from 'react-router';
+import { Badge, Button, Card, DataTable, FilterBar, PageHeader, Pagination, type DataColumn } from '../../../design-system';
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useProjects } from '../api';
+import { useProjects, type Project } from '../api';
+import { projectStatusTone } from '../status';
 import { ProjectForm } from './ProjectForms';
+
+const PAGE_SIZE = 50;
 
 export function ProjectListPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const canCreate = useCan('prj.project.create');
   const [creating, setCreating] = useState(false);
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
-  const q = useProjects({ search: search.trim() || undefined, ...filterParams(cf) });
+  // page is sent only beyond the first page, so the first request stays exactly as before.
+  const q = useProjects({ search: search.trim() || undefined, ...(page > 1 ? { page } : {}), ...filterParams(cf) });
+
+  const columns: DataColumn<Project>[] = [
+    { key: 'code', header: t('project.code'), value: (p) => p.projectCode, cell: (p) => <span className="num font-mono text-caption">{p.projectCode}</span>, width: '9rem' },
+    {
+      key: 'name', header: t('project.name'), value: (p) => p.projectName,
+      cell: (p) => <Link className="font-medium text-primary hover:underline" to={`/app/projects/${p.id}`}>{p.projectName}</Link>,
+    },
+    { key: 'type', header: t('project.type'), value: (p) => t(`project.types.${p.projectType}`, { defaultValue: p.projectType }) },
+    { key: 'province', header: t('project.province'), cell: (p) => <AdminUnitLabel code={p.provinceCode} name={p.provinceName} status={p.addressCodeStatus} /> },
+    { key: 'units', header: t('project.plannedUnits'), numeric: true, value: (p) => p.plannedUnits, cell: (p) => formatNumber(p.plannedUnits) },
+    { key: 'handover', header: t('project.handover'), value: (p) => p.expectedHandoverDate, cell: (p) => <span className="num">{formatDate(p.expectedHandoverDate)}</span> },
+    {
+      key: 'status', header: t('project.status'),
+      cell: (p) => <Badge tone={projectStatusTone(p.status)} dot>{t(`bizGaps.projectStatuses.${p.status}`, { defaultValue: p.status })}</Badge>,
+    },
+  ];
 
   return (
     <>
       <PageHeader
         title={t('project.list')}
-        actions={
-          canCreate && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
-              {t('project.create')}
-            </Button>
-          )
-        }
+        description={t('project.listDescription')}
+        actions={canCreate && <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>{t('project.create')}</Button>}
       />
-      <div className="mb-3">
-        <input
-          type="search"
-          aria-label={t('project.search')}
-          placeholder={t('project.search')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full max-w-sm rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm"
+      <FilterBar search={search} onSearch={(v) => { setSearch(v); setPage(1); }} searchLabel={t('project.search')}
+        className="mb-3"
+        actions={q.data && <span className="num text-caption text-ink-muted" aria-live="polite">{t('project.countLabel', { count: q.data.total, n: formatNumber(q.data.total) })}</span>} />
+      <CustomFieldFilterBar entityType="PROJECT" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
+      <Card padding="none">
+        <DataTable
+          caption={t('project.list')}
+          columns={columns}
+          rows={q.data?.items ?? []}
+          rowKey={(p) => p.id}
+          loading={q.isPending}
+          error={q.isError ? q.error : undefined}
+          onRetry={() => void q.refetch()}
+          onRowClick={(p) => navigate(`/app/projects/${p.id}`)}
+          rowLabel={(p) => `${p.projectCode} – ${p.projectName}`}
+          empty={t('project.empty')}
         />
-      </div>
-      <CustomFieldFilterBar entityType="PROJECT" filters={cf} onChange={setCf} />
-      {q.isPending ? (
-        <Loading />
-      ) : q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : q.data.items.length === 0 ? (
-        <EmptyState>{t('project.empty')}</EmptyState>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-ink-muted">
-              <tr>
-                <th className="px-3 py-2 font-medium">{t('project.code')}</th>
-                <th className="px-3 py-2 font-medium">{t('project.name')}</th>
-                <th className="px-3 py-2 font-medium">{t('project.type')}</th>
-                <th className="px-3 py-2 font-medium">{t('project.province')}</th>
-                <th className="px-3 py-2 text-right font-medium">{t('project.plannedUnits')}</th>
-                <th className="px-3 py-2 font-medium">{t('project.handover')}</th>
-                <th className="px-3 py-2 font-medium">{t('project.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.items.map((p) => (
-                <tr key={p.id} className="border-t border-line hover:bg-surface-2">
-                  <td className="px-3 py-2 font-mono text-xs">{p.projectCode}</td>
-                  <td className="px-3 py-2">
-                    <Link className="text-primary hover:underline" to={`/app/projects/${p.id}`}>
-                      {p.projectName}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2">{p.projectType}</td>
-                  <td className="px-3 py-2"><AdminUnitLabel code={p.provinceCode} name={p.provinceName} status={p.addressCodeStatus} /></td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatNumber(p.plannedUnits)}</td>
-                  <td className="px-3 py-2">{formatDate(p.expectedHandoverDate)}</td>
-                  <td className="px-3 py-2">{p.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="border-t border-line px-3 py-2 text-xs text-ink-muted">{formatNumber(q.data.total)}</div>
-        </div>
-      )}
+        {q.data && q.data.total > PAGE_SIZE && (
+          <div className="border-t border-line px-3 py-2">
+            <Pagination page={page} pageSize={PAGE_SIZE} total={q.data.total} onPageChange={setPage} />
+          </div>
+        )}
+      </Card>
       {creating && <ProjectForm project={null} onClose={() => setCreating(false)} />}
     </>
   );

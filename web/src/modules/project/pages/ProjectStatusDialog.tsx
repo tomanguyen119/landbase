@@ -1,37 +1,43 @@
+import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog, ErrorState } from '../../../design-system';
+import { Badge, Button, Dialog, ErrorState, Select, Textarea, useToast } from '../../../design-system';
 import { useChangeProjectStatus, type Project } from '../api';
-import { projectStatusTargets, statusReasonValid } from '../status';
-
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+import { projectStatusTargets, projectStatusTone, statusReasonValid } from '../status';
 
 /** ADR-104: change the status of a project with a written reason (the API requires it; the change is audited). */
 export function ProjectStatusDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const m = useChangeProjectStatus(project.id);
   const targets = projectStatusTargets(project.status);
   const [status, setStatus] = useState(targets[0] ?? '');
   const [reason, setReason] = useState('');
+  const label = (s: string) => t(`bizGaps.projectStatuses.${s}`, { defaultValue: s });
   return (
     <Dialog open title={t('bizGaps.project.changeStatus')} onClose={onClose}>
       <form className="grid gap-3" onSubmit={(e) => {
         e.preventDefault();
-        m.mutate({ status, reason: reason.trim(), rowVersion: project.rowVersion }, { onSuccess: onClose });
+        m.mutate({ status, reason: reason.trim(), rowVersion: project.rowVersion }, {
+          onSuccess: () => { toast.show({ title: t('project.statusChanged'), tone: 'success' }); onClose(); },
+        });
       }}>
-        <p className="text-sm text-ink-muted">{t('bizGaps.project.current', { status: t(`bizGaps.projectStatuses.${project.status}`, { defaultValue: project.status }) })}</p>
-        <label className="grid gap-1 text-sm font-medium">{t('bizGaps.project.newStatus')}
-          <select className={inputCls} value={status} required onChange={(e) => setStatus(e.target.value)}>
-            {targets.map((s) => <option key={s} value={s}>{t(`bizGaps.projectStatuses.${s}`)}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm font-medium">{t('bizGaps.reason')}
-          <textarea className={inputCls} rows={3} maxLength={1000} required value={reason} onChange={(e) => setReason(e.target.value)} />
-        </label>
-        {(status === 'COMPLETED' || status === 'CANCELLED') && <p className="text-xs text-danger">{t('bizGaps.project.terminalWarning')}</p>}
-        <p className="text-xs text-ink-muted">{t('bizGaps.project.statusHint')}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+          {t('project.currentStatus')}
+          <Badge tone={projectStatusTone(project.status)} dot>{label(project.status)}</Badge>
+        </p>
+        <Select label={t('bizGaps.project.newStatus')} value={status} required onChange={(e) => setStatus(e.target.value)}
+          options={targets.map((s) => ({ value: s, label: label(s) }))} />
+        <Textarea label={t('bizGaps.reason')} rows={3} maxLength={1000} required value={reason} onChange={(e) => setReason(e.target.value)}
+          hint={t('bizGaps.project.statusHint')} />
+        {(status === 'COMPLETED' || status === 'CANCELLED') && (
+          <p role="note" className="flex items-start gap-2 rounded-md border border-danger/20 bg-danger-soft p-2 text-caption text-danger-fg">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            {t('bizGaps.project.terminalWarning')}
+          </p>
+        )}
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!status || !statusReasonValid(reason)}>{t('app.save')}</Button>
         </div>

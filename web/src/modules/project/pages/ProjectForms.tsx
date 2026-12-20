@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { Button, Dialog, ErrorState, Field } from '../../../design-system';
+import { Button, DatePicker, Dialog, ErrorState, Input, Select, Textarea, useToast } from '../../../design-system';
 import { AdminUnitPicker } from '../../../domain-ui/AdminUnitPicker';
-import { PROJECT_TYPES, SUBDIVISION_TYPES, useSaveProject, useSaveSubdivision, type Phase, type Project, type Subdivision } from '../api';
+import {
+  PHASE_STATUSES, PROJECT_TYPES, SUBDIVISION_TYPES, useSavePhase, useSaveProject, useSaveSubdivision, type Phase, type Project, type Subdivision,
+} from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v));
 const opt = (s: string) => s.trim() || null;
@@ -13,7 +14,7 @@ const opt = (s: string) => s.trim() || null;
 function Actions({ pending, disabled, onClose }: { pending: boolean; disabled: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex justify-end gap-2">
+    <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
       <Button type="button" onClick={onClose}>
         {t('app.cancel')}
       </Button>
@@ -27,6 +28,7 @@ function Actions({ pending, disabled, onClose }: { pending: boolean; disabled: b
 export function ProjectForm({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const m = useSaveProject();
   const [f, setF] = useState({
     projectCode: project?.projectCode ?? '',
@@ -47,9 +49,9 @@ export function ProjectForm({ project, onClose }: { project: Project | null; onC
   const invalid = !f.projectCode.trim() || !f.projectName.trim() || !f.projectType || !f.provinceCode.trim();
 
   return (
-    <Dialog open title={project ? t('project.edit') : t('project.create')} onClose={onClose}>
+    <Dialog open size="lg" title={project ? t('project.edit') : t('project.create')} onClose={onClose}>
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (invalid) return;
@@ -74,36 +76,32 @@ export function ProjectForm({ project, onClose }: { project: Project | null; onC
                 rowVersion: project?.rowVersion,
               },
             },
-            { onSuccess: (p) => (project ? onClose() : navigate(`/app/projects/${p.id}`)) },
+            {
+              onSuccess: (p) => {
+                toast.show({ title: t('project.saved'), tone: 'success' });
+                if (project) onClose(); else navigate(`/app/projects/${p.id}`);
+              },
+            },
           );
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('project.code')} required maxLength={50} disabled={!!project} value={f.projectCode} onChange={set('projectCode')} />
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('project.type')}
-            <select className={select} value={f.projectType} required onChange={set('projectType')}>
-              <option value="">{t('project.chooseType')}</option>
-              {PROJECT_TYPES.map((x) => (
-                <option key={x} value={x}>
-                  {t(`project.types.${x}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field label={t('project.name')} required maxLength={255} value={f.projectName} onChange={set('projectName')} />
-          <Field label={t('project.shortName')} maxLength={100} value={f.shortName} onChange={set('shortName')} />
+          <Input label={t('project.code')} required maxLength={50} disabled={!!project} value={f.projectCode} onChange={set('projectCode')} />
+          <Select label={t('project.type')} required value={f.projectType} onChange={set('projectType')} placeholder={t('project.chooseType')}
+            options={PROJECT_TYPES.map((x) => ({ value: x, label: t(`project.types.${x}`) }))} />
+          <Input label={t('project.name')} required maxLength={255} value={f.projectName} onChange={set('projectName')} />
+          <Input label={t('project.shortName')} maxLength={100} value={f.shortName} onChange={set('shortName')} />
           <AdminUnitPicker required provinceLabel={t('project.province')} communeLabel={t('project.ward')}
             value={{ provinceCode: f.provinceCode, communeCode: f.wardCode }}
             onChange={(v) => setF({ ...f, provinceCode: v.provinceCode, wardCode: v.communeCode })} />
-          <Field label={t('project.landArea')} type="number" step="0.01" min="0" value={f.landAreaM2} onChange={set('landAreaM2')} />
-          <Field label={t('project.grossFloorArea')} type="number" step="0.01" min="0" value={f.grossFloorAreaM2} onChange={set('grossFloorAreaM2')} />
-          <Field label={t('project.plannedUnits')} type="number" min="0" value={f.plannedUnits} onChange={set('plannedUnits')} />
-          <Field label={t('project.startDate')} type="date" value={f.startDate} onChange={set('startDate')} />
-          <Field label={t('project.handover')} type="date" value={f.expectedHandoverDate} onChange={set('expectedHandoverDate')} />
+          <Input label={t('project.landArea')} type="number" step="0.01" min="0" numeric suffix="m²" value={f.landAreaM2} onChange={set('landAreaM2')} />
+          <Input label={t('project.grossFloorArea')} type="number" step="0.01" min="0" numeric suffix="m²" value={f.grossFloorAreaM2} onChange={set('grossFloorAreaM2')} />
+          <Input label={t('project.plannedUnits')} type="number" min="0" numeric value={f.plannedUnits} onChange={set('plannedUnits')} />
+          <DatePicker label={t('project.startDate')} value={f.startDate} onChange={(v) => setF({ ...f, startDate: v })} />
+          <DatePicker label={t('project.handover')} value={f.expectedHandoverDate} onChange={(v) => setF({ ...f, expectedHandoverDate: v })} />
         </div>
-        <Field label={t('project.address')} maxLength={500} value={f.address} onChange={set('address')} />
-        <Field label={t('project.description')} maxLength={4000} value={f.description} onChange={set('description')} />
+        <Input label={t('project.address')} maxLength={500} value={f.address} onChange={set('address')} />
+        <Textarea label={t('project.description')} maxLength={4000} value={f.description} onChange={set('description')} />
         {m.isError && <ErrorState error={m.error} />}
         <Actions pending={m.isPending} disabled={invalid} onClose={onClose} />
       </form>
@@ -125,6 +123,7 @@ export function SubdivisionForm({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const m = useSaveSubdivision(projectId);
   const [f, setF] = useState({
     subdivisionCode: subdivision?.subdivisionCode ?? '',
@@ -142,9 +141,9 @@ export function SubdivisionForm({
   const invalid = !f.subdivisionCode.trim() || !f.subdivisionName.trim() || !f.subdivisionType;
 
   return (
-    <Dialog open title={subdivision ? t('project.editSubdivision') : t('project.createSubdivision')} onClose={onClose}>
+    <Dialog open size="lg" title={subdivision ? t('project.editSubdivision') : t('project.createSubdivision')} onClose={onClose}>
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (invalid) return;
@@ -165,63 +164,59 @@ export function SubdivisionForm({
                 rowVersion: subdivision?.rowVersion,
               },
             },
-            { onSuccess: onClose },
+            { onSuccess: () => { toast.show({ title: t('project.subdivisionSaved'), tone: 'success' }); onClose(); } },
           );
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('project.subdivisionCode')} required maxLength={50} value={f.subdivisionCode} onChange={set('subdivisionCode')} />
-          <Field label={t('project.subdivisionName')} required maxLength={255} value={f.subdivisionName} onChange={set('subdivisionName')} />
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('project.type')}
-            <select className={select} value={f.subdivisionType} required onChange={set('subdivisionType')}>
-              <option value="">{t('project.chooseType')}</option>
-              {SUBDIVISION_TYPES.map((x) => (
-                <option key={x} value={x}>
-                  {t(`project.subdivisionTypes.${x}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('project.parent')}
-            <select className={select} value={f.parentSubdivisionId} onChange={set('parentSubdivisionId')}>
-              <option value="">—</option>
-              {all
-                .filter((s) => s.id !== subdivision?.id)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.subdivisionCode} · {s.subdivisionName}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('project.phase')}
-            <select className={select} value={f.phaseId} onChange={set('phaseId')}>
-              <option value="">—</option>
-              {phases.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.phaseCode} · {p.phaseName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('project.status')}
-            <select className={select} value={f.status} onChange={set('status')}>
-              <option value="ACTIVE">{t('project.subdivisionStatuses.ACTIVE')}</option>
-              <option value="INACTIVE">{t('project.subdivisionStatuses.INACTIVE')}</option>
-            </select>
-          </label>
-          <Field label={t('project.floors')} type="number" min="0" value={f.floorsAbove} onChange={set('floorsAbove')} />
-          <Field label={t('project.floorsBelow')} type="number" min="0" value={f.floorsBelow} onChange={set('floorsBelow')} />
-          <Field label={t('project.landArea')} type="number" step="0.01" min="0" value={f.landAreaM2} onChange={set('landAreaM2')} />
-          <Field label={t('project.sortOrder')} type="number" value={f.sortOrder} onChange={set('sortOrder')} />
+          <Input label={t('project.subdivisionCode')} required maxLength={50} value={f.subdivisionCode} onChange={set('subdivisionCode')} />
+          <Input label={t('project.subdivisionName')} required maxLength={255} value={f.subdivisionName} onChange={set('subdivisionName')} />
+          <Select label={t('project.type')} required value={f.subdivisionType} onChange={set('subdivisionType')} placeholder={t('project.chooseType')}
+            options={SUBDIVISION_TYPES.map((x) => ({ value: x, label: t(`project.subdivisionTypes.${x}`) }))} />
+          <Select label={t('project.parent')} value={f.parentSubdivisionId} onChange={set('parentSubdivisionId')} placeholder="—"
+            options={all.filter((s) => s.id !== subdivision?.id).map((s) => ({ value: String(s.id), label: `${s.subdivisionCode} · ${s.subdivisionName}` }))} />
+          <Select label={t('project.phase')} value={f.phaseId} onChange={set('phaseId')} placeholder="—"
+            options={phases.map((p) => ({ value: String(p.id), label: `${p.phaseCode} · ${p.phaseName}` }))} />
+          <Select label={t('project.status')} value={f.status} onChange={set('status')}
+            options={['ACTIVE', 'INACTIVE'].map((s) => ({ value: s, label: t(`project.subdivisionStatuses.${s}`) }))} />
+          <Input label={t('project.floors')} type="number" min="0" numeric value={f.floorsAbove} onChange={set('floorsAbove')} />
+          <Input label={t('project.floorsBelow')} type="number" min="0" numeric value={f.floorsBelow} onChange={set('floorsBelow')} />
+          <Input label={t('project.landArea')} type="number" step="0.01" min="0" numeric suffix="m²" value={f.landAreaM2} onChange={set('landAreaM2')} />
+          <Input label={t('project.sortOrder')} type="number" numeric value={f.sortOrder} onChange={set('sortOrder')} />
         </div>
-        <p className="text-xs text-ink-muted">{t('project.gateNotEditable')}</p>
+        <p className="text-caption text-ink-muted">{t('project.gateNotEditable')}</p>
         {m.isError && <ErrorState error={m.error} />}
         <Actions pending={m.isPending} disabled={invalid} onClose={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+export function PhaseForm({ projectId, phase, onClose }: { projectId: number; phase: Phase | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const m = useSavePhase(projectId);
+  const [f, setF] = useState({ phaseCode: phase?.phaseCode ?? '', phaseName: phase?.phaseName ?? '', sortOrder: String(phase?.sortOrder ?? ''),
+    plannedStart: phase?.plannedStart ?? '', plannedEnd: phase?.plannedEnd ?? '', status: phase?.status ?? 'PLANNED' });
+  return (
+    <Dialog open title={phase ? t('project.editPhase') : t('project.addPhase')} onClose={onClose}>
+      <form className="grid gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate({ id: phase?.id, body: { phaseCode: f.phaseCode.trim(), phaseName: f.phaseName.trim(), sortOrder: f.sortOrder ? Number(f.sortOrder) : undefined,
+          plannedStart: f.plannedStart || null, plannedEnd: f.plannedEnd || null, status: f.status, rowVersion: phase?.rowVersion } },
+        { onSuccess: () => { toast.show({ title: t('project.phaseSaved'), tone: 'success' }); onClose(); } });
+      }}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input label={t('project.phaseCode')} required value={f.phaseCode} onChange={(e) => setF({ ...f, phaseCode: e.target.value })} />
+          <Input label={t('project.phaseName')} required value={f.phaseName} onChange={(e) => setF({ ...f, phaseName: e.target.value })} />
+          <DatePicker label={t('project.plannedStart')} value={f.plannedStart} onChange={(v) => setF({ ...f, plannedStart: v })} />
+          <DatePicker label={t('project.plannedEnd')} value={f.plannedEnd} onChange={(v) => setF({ ...f, plannedEnd: v })} />
+          <Input label={t('project.sortOrder')} inputMode="numeric" numeric value={f.sortOrder} onChange={(e) => setF({ ...f, sortOrder: e.target.value.replace(/\D/g, '') })} />
+          <Select label={t('project.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}
+            options={PHASE_STATUSES.map((x) => ({ value: x, label: t(`project.phaseStatus.${x}`) }))} />
+        </div>
+        {m.isError && <ErrorState error={m.error} />}
+        <Actions pending={m.isPending} disabled={false} onClose={onClose} />
       </form>
     </Dialog>
   );
