@@ -1,69 +1,54 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, Select, useToast, type DataColumn } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
-import { formatDate, formatNumber } from '../../../platform/format';
+import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { PLAN_STATUSES, useCreatePlan, usePlans, useProjectOptions } from '../api';
+import { PLAN_STATUSES, type HandoverPlan, useCreatePlan, usePlans, useProjectOptions } from '../api';
 import { planProgress } from '../logic';
-import { HdoStatus, businessToday, inputCls } from './shared';
+import { HdoStatus, businessToday } from './shared';
 
 /** Handover plans of the working legal entity (M21, ADR-022). A plan is approved in the approval inbox before units are added. */
 export function HandoverPlansPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const canManage = useCan('hdo.plan.manage');
   const q = usePlans({ status: status || undefined, page });
+  const columns: DataColumn<HandoverPlan>[] = [
+    { key: 'no', header: t('hdo.plan.no'), cell: (p) => <Link className="font-mono text-primary underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link> },
+    { key: 'name', header: t('hdo.plan.name'), value: (p) => p.planName },
+    { key: 'period', header: t('hdo.plan.period'), cell: (p) => <span className="num whitespace-nowrap">{formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}</span> },
+    { key: 'progress', header: t('hdo.plan.progress'), numeric: true,
+      cell: (p) => t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) }) },
+    { key: 'status', header: t('hdo.statusLabel'), cell: (p) => <HdoStatus status={p.status} t={t} /> },
+  ];
   return (
     <>
-      <PageHeader title={t('hdo.plan.list')} actions={canManage && <Button variant="primary" onClick={() => setCreating(true)}>{t('hdo.plan.create')}</Button>} />
-      <p className="mb-3 text-sm text-ink-muted">{t('hdo.plan.pageHint')}</p>
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-        <select aria-label={t('hdo.statusLabel')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">{t('hdo.all')}</option>
-          {PLAN_STATUSES.map((s) => <option key={s} value={s}>{t(`hdo.status.${s}`)}</option>)}
-        </select>
-      </div>
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
-        <EmptyState>{t('hdo.plan.empty')}</EmptyState>
-      ) : (
-        <>
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-2 text-left text-ink-muted">
-                <tr>
-                  <th className="px-3 py-2 font-medium">{t('hdo.plan.no')}</th>
-                  <th className="px-3 py-2 font-medium">{t('hdo.plan.name')}</th>
-                  <th className="px-3 py-2 font-medium">{t('hdo.plan.period')}</th>
-                  <th className="px-3 py-2 text-right font-medium">{t('hdo.plan.progress')}</th>
-                  <th className="px-3 py-2 font-medium">{t('hdo.statusLabel')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {q.data.items.map((p) => (
-                  <tr key={p.id} className="border-t border-line">
-                    <td className="px-3 py-2"><Link className="font-mono text-primary underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link></td>
-                    <td className="px-3 py-2">{p.planName}</td>
-                    <td className="px-3 py-2">{formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}</td>
-                    <td className="px-3 py-2 text-right">{t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })}</td>
-                    <td className="px-3 py-2"><HdoStatus status={p.status} t={t} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <PageHeader title={t('hdo.plan.list')} description={t('hdo.plan.pageHint')}
+        actions={canManage && <Button variant="primary" onClick={() => setCreating(true)}>{t('hdo.plan.create')}</Button>}
+        toolbar={(
+          <FilterBar resultCount={q.data?.total} className="w-full"
+            active={status ? [{ key: 'status', label: t(`hdo.status.${status}`), onRemove: () => { setStatus(''); setPage(1); } }] : []}
+            onClearAll={() => { setStatus(''); setPage(1); }}>
+            <Select label={t('hdo.statusLabel')} hideLabel className="w-full sm:w-56" value={status} placeholder={t('hdo.all')}
+              options={PLAN_STATUSES.map((s) => ({ value: s, label: t(`hdo.status.${s}`) }))}
+              onChange={(e) => { setStatus(e.target.value); setPage(1); }} />
+          </FilterBar>
+        )} />
+      <Card padding="none">
+        <DataTable caption={t('hdo.plan.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(p) => p.id} loading={q.isPending}
+          error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('hdo.plan.empty')}
+          onRowClick={(p) => void navigate(`/app/handover-plans/${p.id}`)} rowLabel={(p) => `${p.planNo} – ${p.planName}`} />
+        {q.data && q.data.total > 0 && (
+          <div className="border-t border-line px-3 py-2">
+            <Pagination page={page} pageSize={q.data.pageSize} total={q.data.total} onPageChange={setPage} />
           </div>
-          <div className="mt-3 flex items-center justify-between text-sm text-ink-muted">
-            <span>{t('hdo.total', { value: formatNumber(q.data.total) })}</span>
-            <span className="flex gap-2">
-              <Button disabled={page <= 1} onClick={() => setPage((x) => x - 1)}>‹</Button>
-              <Button disabled={page * q.data.pageSize >= q.data.total} onClick={() => setPage((x) => x + 1)}>›</Button>
-            </span>
-          </div>
-        </>
-      )}
+        )}
+      </Card>
       {creating && <CreatePlanDialog onClose={() => setCreating(false)} />}
     </>
   );
@@ -72,6 +57,7 @@ export function HandoverPlansPage() {
 function CreatePlanDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const me = useAuthStore((s) => s.me);
   const projects = useProjectOptions();
   const m = useCreatePlan();
@@ -86,24 +72,23 @@ function CreatePlanDialog({ onClose }: { onClose: () => void }) {
         e.preventDefault();
         if (!me) return;
         m.mutate({ projectId: Number(projectId), planName: name.trim(), plannedStart: start, plannedEnd: end, ownerUserId: me.userId,
-          note: note.trim() || undefined }, { onSuccess: (p) => { onClose(); void navigate(`/app/handover-plans/${p.id}`); } });
+          note: note.trim() || undefined }, { onSuccess: (p) => {
+          toast.show({ tone: 'success', title: t('hdo.mobile.planCreated', { no: p.planNo }) });
+          onClose();
+          void navigate(`/app/handover-plans/${p.id}`);
+        } });
       }}>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">{t('hdo.plan.project')}</span>
-          <select className={inputCls} value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
-            <option value="">—</option>
-            {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
-          </select>
-        </label>
-        <Field label={t('hdo.plan.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={255} required />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('hdo.plan.start')} type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
-          <Field label={t('hdo.plan.end')} type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} required />
+        <Select label={t('hdo.plan.project')} value={projectId} onChange={(e) => setProjectId(e.target.value)} required placeholder="—"
+          options={(projects.data?.items ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} – ${p.projectName}` }))} />
+        <Input label={t('hdo.plan.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={255} required />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <DatePicker label={t('hdo.plan.start')} value={start} onChange={setStart} required />
+          <DatePicker label={t('hdo.plan.end')} min={start} value={end} onChange={setEnd} required />
         </div>
-        <Field label={t('hdo.plan.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
-        <p className="text-xs text-ink-muted">{t('hdo.plan.createHint')}</p>
+        <Input label={t('hdo.plan.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+        <p className="text-caption text-ink-muted">{t('hdo.plan.createHint')}</p>
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!projectId || !name.trim() || !end}>{t('hdo.plan.create')}</Button>
         </div>

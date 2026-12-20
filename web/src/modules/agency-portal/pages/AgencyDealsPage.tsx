@@ -1,32 +1,25 @@
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Card, DataTable, PageHeader, type DataColumn } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
-import { useAgencyDeals } from '../api';
+import { type AgencyDeal, useAgencyDeals } from '../api';
 
 /** Deals sold through my agency (ADR-044): unit, customer name, status. Holds and deposits are still made by the developer's sales staff. */
 export function AgencyDealsPage() {
   const { t } = useTranslation();
   const q = useAgencyDeals();
+  const columns: DataColumn<AgencyDeal>[] = [
+    { key: 'no', header: t('portal.dealNo'), cell: (d) => <span className="font-mono">{d.transactionNo}</span> },
+    { key: 'unit', header: t('portal.unit'), value: (d) => d.propertyCode ?? `#${d.propertyId}` },
+    { key: 'customer', header: t('agencyPortal.customer'), value: (d) => d.customerName ?? '–' },
+    { key: 'status', header: t('col.statusLabel'), value: (d) => t(`sal.status.${d.status}`, { defaultValue: d.status }) },
+    { key: 'since', header: t('agencyPortal.since'), cell: (d) => <span className="num whitespace-nowrap">{formatDate(d.statusChangedAt)}</span> },
+  ];
   return (
     <>
       <PageHeader title={t('agencyPortal.deals')} />
-      <Card>
-        {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0
-          ? <EmptyState>{t('agencyPortal.noDeals')}</EmptyState> : (
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-ink-muted">
-                <th>{t('portal.dealNo')}</th><th>{t('portal.unit')}</th><th>{t('agencyPortal.customer')}</th><th>{t('col.statusLabel')}</th><th>{t('agencyPortal.since')}</th>
-              </tr></thead>
-              <tbody>
-                {q.data.map((d) => (
-                  <tr key={d.id} className="border-t border-line">
-                    <td className="font-mono">{d.transactionNo}</td><td>{d.propertyCode ?? `#${d.propertyId}`}</td><td>{d.customerName ?? '–'}</td>
-                    <td>{t(`sal.status.${d.status}`, { defaultValue: d.status })}</td><td>{formatDate(d.statusChangedAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+      <Card padding="none">
+        <DataTable caption={t('agencyPortal.deals')} columns={columns} rows={q.data ?? []} rowKey={(d) => d.id} loading={q.isPending}
+          error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('agencyPortal.noDeals')} />
       </Card>
     </>
   );

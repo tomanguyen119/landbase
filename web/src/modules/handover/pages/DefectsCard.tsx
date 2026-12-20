@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, ErrorState, Field } from '../../../design-system';
+import { Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, Input, Select, Textarea, useToast, type DataColumn } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { UserPicker } from '../../../platform/pickers';
 import {
-  type DefectAction, type HandoverItem, OPEN_DEFECT, SEVERITIES, useCreateDefect, useDefect, useDefectAction, useDefectCategories,
+  type DefectAction, type DefectSummary, type HandoverItem, OPEN_DEFECT, SEVERITIES, useCreateDefect, useDefect, useDefectAction, useDefectCategories,
 } from '../api';
-import { HdoStatus, inputCls } from './shared';
+import { PhotoPicker } from '../components/FieldKit';
+import { HdoStatus } from './shared';
 
 /** Steps a defect offers by status (ADR-023). The server re-checks: the verifier is never the last fixer, photos are required. */
 export function defectActions(status: string, manage: boolean, verify: boolean): DefectAction[] {
@@ -37,39 +38,38 @@ export function DefectsCard({ item }: { item: HandoverItem }) {
   const [openId, setOpenId] = useState<number | null>(null);
   const open = item.defects.filter((d) => OPEN_DEFECT.includes(d.status)).length;
   const canAdd = manage && item.isActive && item.status !== 'HANDED_OVER' && item.status !== 'HANDED_OVER_WITH_DEFECTS';
+  const columns: DataColumn<DefectSummary>[] = [
+    { key: 'no', header: t('hdo.defect.no'), cell: (d) => (
+      <button type="button" className="inline-flex min-h-11 items-center font-mono text-primary hover:underline sm:min-h-0" onClick={() => setOpenId(d.id)}>{d.defectNo}</button>
+    ) },
+    { key: 'category', header: t('hdo.defect.category'), value: (d) => d.categoryCode },
+    { key: 'severity', header: t('hdo.defect.severity'), cell: (d) => (
+      <span className="flex flex-wrap items-center gap-1">{t(`hdo.severity.${d.severity}`, { defaultValue: d.severity })}
+        {d.blocksHandover && <Badge size="sm" tone="danger" dot>{t('hdo.defect.blocking')}</Badge>}</span>
+    ) },
+    { key: 'description', header: t('hdo.defect.description'), value: (d) => d.description, className: 'min-w-[12rem]' },
+    { key: 'due', header: t('hdo.defect.due'), cell: (d) => <span className="num whitespace-nowrap">{d.dueDate ? formatDate(d.dueDate) : '–'}</span> },
+    { key: 'status', header: t('hdo.statusLabel'), cell: (d) => <HdoStatus status={d.status} t={t} /> },
+  ];
   return (
-    <Card className="mt-4" title={`${t('hdo.defect.title')} (${t('hdo.defect.openCount', { n: open })})`}>
+    <Card className="mt-4" title={`${t('hdo.defect.title')} (${t('hdo.defect.openCount', { n: open })})`}
+      actions={canAdd && <Button variant="primary" onClick={() => setAdding(true)}>{t('hdo.defect.add')}</Button>}>
       {item.inspections.length > 0 && (
         <ul className="mb-3 flex flex-col gap-1 text-sm">
           {item.inspections.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center gap-2">
               <span className="font-mono">{x.inspectionNo}</span> {t(`hdo.inspection.kind.${x.inspectionKind}`, { defaultValue: x.inspectionKind })}
-              <HdoStatus status={x.outcome ?? x.status} t={t} /> {formatDateTime(x.startedAt)}
+              <HdoStatus status={x.outcome ?? x.status} t={t} /> <span className="num">{formatDateTime(x.startedAt)}</span>
             </li>
           ))}
         </ul>
       )}
       {item.defects.length === 0 ? <p className="text-sm text-ink-muted">{t('hdo.defect.none')}</p> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-ink-muted">
-            <th>{t('hdo.defect.no')}</th><th>{t('hdo.defect.category')}</th><th>{t('hdo.defect.severity')}</th><th>{t('hdo.defect.description')}</th>
-            <th>{t('hdo.defect.due')}</th><th>{t('hdo.statusLabel')}</th>
-          </tr></thead>
-          <tbody>
-            {item.defects.map((d) => (
-              <tr key={d.id} className="border-t border-line">
-                <td><button type="button" className="font-mono text-primary hover:underline" onClick={() => setOpenId(d.id)}>{d.defectNo}</button></td>
-                <td>{d.categoryCode}</td>
-                <td>{t(`hdo.severity.${d.severity}`, { defaultValue: d.severity })}{d.blocksHandover && <span className="ml-1 text-danger">● {t('hdo.defect.blocking')}</span>}</td>
-                <td>{d.description}</td>
-                <td>{d.dueDate ? formatDate(d.dueDate) : '–'}</td>
-                <td><HdoStatus status={d.status} t={t} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="-mx-4">
+          <DataTable caption={t('hdo.defect.title')} columns={columns} rows={item.defects} rowKey={(d) => d.id}
+            onRowClick={(d) => setOpenId(d.id)} rowLabel={(d) => `${d.defectNo} – ${d.description}`} />
+        </div>
       )}
-      {canAdd && <div className="mt-3"><Button onClick={() => setAdding(true)}>{t('hdo.defect.add')}</Button></div>}
       {adding && <NewDefectDialog item={item} onClose={() => setAdding(false)} />}
       {openId !== null && <DefectDialog id={openId} manage={manage} verify={verify} onClose={() => setOpenId(null)} />}
     </Card>
@@ -80,6 +80,7 @@ function NewDefectDialog({ item, onClose }: { item: HandoverItem; onClose: () =>
   const { t } = useTranslation();
   const cats = useDefectCategories();
   const m = useCreateDefect();
+  const toast = useToast();
   const [category, setCategory] = useState('');
   const [severity, setSeverity] = useState<string>('MINOR');
   const [blocks, setBlocks] = useState(false);
@@ -95,36 +96,26 @@ function NewDefectDialog({ item, onClose }: { item: HandoverItem; onClose: () =>
         try {
           const photoDocumentIds = await uploadAll(files, `${t('hdo.defect.title')} ${item.propertyCode ?? item.propertyId}`);
           m.mutate({ itemId: item.id, categoryCode: category, severity, description, blocksHandover: blocks, locationArea: area.trim() || undefined,
-            photoDocumentIds }, { onSuccess: onClose });
+            photoDocumentIds }, { onSuccess: (d) => { toast.show({ tone: 'success', title: t('hdo.mobile.defectAdded', { no: d.defectNo }) }); onClose(); } });
         } catch (x) { setErr(x); }
       }}>
-        <label className="flex flex-col gap-1 text-sm"><span className="font-medium">{t('hdo.defect.category')}</span>
-          <select className={inputCls} value={category} required onChange={(e) => {
+        <Select label={t('hdo.defect.category')} value={category} required placeholder=""
+          options={(cats.data ?? []).map((c) => ({ value: c.categoryCode, label: `${c.categoryCode} – ${c.categoryName}` }))}
+          onChange={(e) => {
             setCategory(e.target.value);
             const c = cats.data?.find((x) => x.categoryCode === e.target.value);
             if (c) setSeverity(c.defaultSeverity);
-          }}>
-            <option value="" />
-            {cats.data?.map((c) => <option key={c.id} value={c.categoryCode}>{c.categoryCode} – {c.categoryName}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm"><span className="font-medium">{t('hdo.defect.severity')}</span>
-          <select className={inputCls} value={severity} onChange={(e) => setSeverity(e.target.value)}>
-            {SEVERITIES.map((s) => <option key={s} value={s}>{t(`hdo.severity.${s}`)}</option>)}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={blocks} onChange={(e) => setBlocks(e.target.checked)} /> {t('hdo.defect.blocksHandover')}
-        </label>
-        <Field label={t('hdo.defect.description')} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} required />
-        <Field label={t('hdo.defect.location')} value={area} onChange={(e) => setArea(e.target.value)} maxLength={50} />
-        <label className="flex flex-col gap-1 text-sm"><span className="font-medium">{t('hdo.defect.photosBefore')}</span>
-          <input type="file" multiple accept=".png,.jpg,.jpeg" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
-        </label>
-        <p className="text-xs text-ink-muted">{t('hdo.defect.hint')}</p>
+          }} />
+        <Select label={t('hdo.defect.severity')} value={severity} onChange={(e) => setSeverity(e.target.value)}
+          options={SEVERITIES.map((s) => ({ value: s, label: t(`hdo.severity.${s}`) }))} />
+        <Checkbox label={t('hdo.defect.blocksHandover')} checked={blocks} onChange={(e) => setBlocks(e.target.checked)} />
+        <Textarea label={t('hdo.defect.description')} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} required rows={3} />
+        <Input label={t('hdo.defect.location')} value={area} onChange={(e) => setArea(e.target.value)} maxLength={50} />
+        <PhotoPicker label={t('hdo.defect.photosBefore')} accept=".png,.jpg,.jpeg" files={files} onChange={setFiles} />
+        <p className="text-caption text-ink-muted">{t('hdo.defect.hint')}</p>
         {err !== null && <ErrorState error={err} />}
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&_button]:min-h-11 sm:[&_button]:min-h-8">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!category || !description.trim()}>{t('hdo.defect.add')}</Button>
         </div>
@@ -138,6 +129,7 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
   const me = useAuthStore((s) => s.me);
   const q = useDefect(id);
   const m = useDefectAction();
+  const toast = useToast();
   const [note, setNote] = useState('');
   const [assignee, setAssignee] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -150,7 +142,11 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
     try {
       const photoDocumentIds = (action === 'fix' || action === 'close') && files.length > 0 ? await uploadAll(files, d.defectNo) : undefined;
       m.mutate({ id: d.id, action, body: { rowVersion: d.rowVersion, note: note.trim() || undefined, pass, photoDocumentIds,
-        responsibleUserId: action === 'assign' && assignee ? Number(assignee) : undefined } }, { onSuccess: () => { setNote(''); setFiles([]); } });
+        responsibleUserId: action === 'assign' && assignee ? Number(assignee) : undefined } }, { onSuccess: () => {
+        setNote('');
+        setFiles([]);
+        toast.show({ tone: 'success', title: t('hdo.mobile.done', { action: t(`hdo.defect.act.${action === 'verify' ? (pass ? 'verifyPass' : 'verifyFail') : action}`) }) });
+      } });
     } catch (x) { setErr(x); }
   };
   return (
@@ -159,23 +155,22 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
       {d && (
         <div className="flex flex-col gap-3 text-sm">
           <p><HdoStatus status={d.status} t={t} /> {d.description}</p>
-          <ul className="flex flex-col gap-1 text-xs text-ink-muted">
+          <ul className="flex flex-col gap-1 text-caption text-ink-muted">
             {d.actions.map((a) => <li key={a.seqNo}>{formatDateTime(a.createdAt)} · {a.actionType} → {a.toStatus} · #{a.performedBy}{a.note && ` · ${a.note}`}</li>)}
           </ul>
-          {d.photos.length > 0 && <p className="text-xs">{t('hdo.defect.photos')}: {d.photos.map((p) => `${p.phase} #${p.documentId}`).join(', ')}</p>}
+          {d.photos.length > 0 && <p className="text-caption">{t('hdo.defect.photos')}: {d.photos.map((p) => `${p.phase} #${p.documentId}`).join(', ')}</p>}
           {acts.length > 0 && (
             <>
-              <Field label={t('hdo.defect.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+              <Textarea label={t('hdo.defect.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={2} />
               {acts.includes('assign') && <UserPicker label={t('pickers.label.assignee')} value={assignee ? Number(assignee) : null}
                 onChange={(v) => setAssignee(v === null ? '' : String(v))} />}
               {(acts.includes('fix') || acts.includes('close')) && (
-                <label className="flex flex-col gap-1"><span className="font-medium">{t(acts.includes('fix') ? 'hdo.defect.photosAfter' : 'hdo.defect.photosEvidence')}</span>
-                  <input type="file" multiple accept=".png,.jpg,.jpeg,.pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
-                </label>
+                <PhotoPicker label={t(acts.includes('fix') ? 'hdo.defect.photosAfter' : 'hdo.defect.photosEvidence')} accept=".png,.jpg,.jpeg,.pdf"
+                  files={files} onChange={setFiles} />
               )}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 [&_button]:min-h-11 sm:[&_button]:min-h-8">
                 {acts.map((a) => a === 'verify' ? (
-                  <span key={a} className="flex gap-2">
+                  <span key={a} className="flex flex-wrap gap-2">
                     <Button variant="primary" loading={m.isPending} onClick={() => void run('verify', true)}>{t('hdo.defect.act.verifyPass')}</Button>
                     <Button loading={m.isPending} onClick={() => void run('verify', false)}>{t('hdo.defect.act.verifyFail')}</Button>
                   </span>

@@ -58,6 +58,7 @@ Gửi thông báo hay ghi nhận biên bản **không** làm căn thành đã b�
 3. Xử lý lỗi: **Giao xử lý** → **Bắt đầu sửa** → **Báo đã sửa** (bắt buộc **Ảnh sau khắc phục**) → người khác **Nghiệm thu đạt** / **Nghiệm thu không đạt** → **Đóng lỗi** khi khách xác nhận.
    Ghi nhầm: người khác người ghi **Hủy lỗi**. Lỗi đã nằm trong biên bản không hủy được, phải khắc phục và đóng.
 4. Khách không nhận: **Khách từ chối nhận** với lý do.
+   Trên điện thoại, **Ảnh hiện trạng** / **Ảnh sau khắc phục** có nút **Chụp ảnh** để chụp trực tiếp bằng camera.
 
 ### Ghi kết quả kiểm tra theo checklist
 1. Trên **Bàn giao căn**, phần **Kiểm tra theo checklist**, bấm **Bắt đầu kiểm tra theo checklist** (cần `hdo.inspection.perform`): chọn **Loại kiểm tra**
@@ -69,6 +70,10 @@ Gửi thông báo hay ghi nhận biên bản **không** làm căn thành đã b�
 3. Bấm **Lưu kết quả** (lưu được nhiều lần; chỉ dòng đã đổi được gửi). Hạng mục đã sinh lỗi không sửa kết quả được nữa.
 4. Khi mọi hạng mục bắt buộc (dấu *) đã có kết quả, bấm **Hoàn tất kiểm tra**: kết quả **Đạt**, **Đạt, còn lỗi** hoặc **Không đạt** (còn lỗi chặn chưa đóng). Sau khi hoàn tất không sửa được.
 5. Bắt đầu nhầm: **Hủy lần kiểm tra** với lý do (kết quả và lỗi đã ghi được giữ).
+
+> **Trên điện thoại (hiện trường):** mỗi hạng mục là một thẻ, **Kết quả** chọn bằng nút bấm lớn; số **Đã kiểm x/y** hiện ở đầu danh sách.
+> Ở ô ảnh có hai nút: **Chụp ảnh** (mở camera sau) và **Chọn tệp** (chọn từ máy); ảnh được tải lên như khi chọn tệp trên máy tính.
+> Các nút thao tác của căn (**Lưu kết quả**, **Hoàn tất kiểm tra**, …) nằm trên thanh cố định ở cuối màn hình.
 
 ### Ghi nhận biên bản và hoàn tất bàn giao
 1. Bấm **Ghi nhận biên bản đã ký**: **Ngày bàn giao**, **Người ký phía chủ đầu tư** (gõ tên để tìm) (phải có thẩm quyền ký biên bản bàn giao còn hiệu lực – xem **Thẩm quyền ký**),

@@ -23,6 +23,9 @@ thông báo phạt chậm thanh toán đã phát hành, bàn giao, và gửi **y
 
 ## Các thao tác chính
 
+> Trên điện thoại, menu của cổng là thanh thẻ cố định ở cuối màn hình (**Tài sản của tôi**, **Yêu cầu hỗ trợ**, **Bảo mật tài khoản**); trên máy tính menu nằm ở thanh trên cùng.
+
+
 ### Mở tài khoản cổng cho khách (nhân viên)
 1. Mở hồ sơ khách (Khách hàng & Giao dịch → **Khách hàng** → chi tiết), khách phải đang hoạt động.
 2. Bấm **Mở tài khoản cổng**: tên đăng nhập, Email, **Họ tên hiển thị**, **Mật khẩu ban đầu**; bấm **Tạo tài khoản** (xác thực lại).

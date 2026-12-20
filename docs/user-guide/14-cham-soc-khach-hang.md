@@ -34,6 +34,7 @@ Trạng thái: Mới → Đã phân công → Đang xử lý ↔ Chờ khách �
 3. Ở **Trao đổi**: nhập nội dung; tích **Nội bộ** nếu chỉ nhân viên được thấy (không tích = gửi khách, khách thấy trên cổng); bấm **Thêm**.
    **Soạn trả lời** tạo bản nháp do AI gợi ý – kiểm tra trước khi gửi.
 4. Có kết quả: **Đã giải quyết**, nhập kết quả gửi khách.
+   Trên điện thoại, các nút thao tác ticket nằm trên thanh cố định ở cuối màn hình; nội dung cần nhập hiện trong hộp thoại.
 
 ### Đóng, mở lại, hủy
 1. Khi khách xác nhận kết quả: nhập **Kênh khách xác nhận**, **Khách đánh giá**, **Ý kiến khách**, bấm **Đóng ticket**.
