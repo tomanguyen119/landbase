@@ -70,7 +70,7 @@ export function InventoryGrid({
         aria-label={`${c.propertyCode} – ${meta.label}`}
         aria-pressed={selected}
         title={c.propertyCode}
-        className="flex h-[3.75rem] w-[5.5rem] flex-col justify-between rounded-lg border border-l-[3px] px-2 py-1.5 text-left transition-[transform,box-shadow,filter] duration-150 hover:-translate-y-px hover:shadow-md hover:brightness-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal"
+        className="flex h-14 w-[4.75rem] flex-col sm:h-[3.75rem] sm:w-[5.5rem] justify-between rounded-lg border border-l-[3px] px-1.5 py-1.5 text-left sm:px-2 transition-[transform,box-shadow,filter] duration-150 hover:-translate-y-px hover:shadow-md hover:brightness-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal"
         style={{ ...cellStyle(meta, mode), outline: selected ? `2px solid ${palette[meta.token][mode].fg}` : undefined, outlineOffset: selected ? 1 : undefined }}
       >
         <span className="flex w-full items-center justify-between gap-1 leading-none">
@@ -78,7 +78,7 @@ export function InventoryGrid({
           <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold">
             {c.openDefectCount > 0 && <AlertCircle className="h-3 w-3" aria-hidden />}
             <Icon className="h-3 w-3" aria-hidden />
-            {meta.short}
+            <span className="hidden sm:inline">{meta.short}</span>
           </span>
         </span>
         <span className="text-[11px] leading-none tabular-nums opacity-80">{formatArea(c.netAreaM2)}</span>
@@ -96,8 +96,8 @@ export function InventoryGrid({
       <tbody>
         {fs.map((f) => (
           <tr key={f.floorNo} className="hover:bg-transparent">
-            <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-surface py-0 pl-1 pr-3 text-right align-middle text-[11px] font-medium uppercase tracking-wide text-ink-subtle tabular-nums">
-              {noFloor(f.floorNo) ? '—' : <>{t('property.floor')} <span className="text-xs font-semibold normal-case text-ink-muted">{f.floorNo}</span></>}
+            <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-surface py-0 pl-1 pr-1.5 text-right sm:pr-3 align-middle text-[11px] font-medium uppercase tracking-wide text-ink-subtle tabular-nums">
+              {noFloor(f.floorNo) ? '—' : <><span className="sr-only sm:not-sr-only">{t('property.floor')} </span><span className="text-xs font-semibold normal-case text-ink-muted">{f.floorNo}</span></>}
             </th>
             {f.cells.map((c) => <td key={c.propertyId} className="p-0">{cell(c)}</td>)}
           </tr>
@@ -107,10 +107,10 @@ export function InventoryGrid({
   );
 
   if (!grouped) return (
-    <div className="lb-card lb-scroll w-fit max-w-full overflow-x-auto rounded-xl border border-line bg-surface p-2">{body(floors, t('property.inventory'))}</div>
+    <div className="lb-card w-fit max-w-full overflow-hidden rounded-xl border border-line bg-surface p-2"><div className="lb-scroll overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] sm:[mask-image:none]">{body(floors, t('property.inventory'))}</div></div>
   );
   return (
-    <div className="flex flex-wrap items-start gap-4">
+    <div className="flex flex-col items-start gap-4">
       {blocks.map((b) => {
         const name = blockNames?.[b.code];
         const caption = `${t('property.block')} ${b.code}${name ? ` – ${name}` : ''}`;
@@ -123,7 +123,7 @@ export function InventoryGrid({
               </h3>
               <span className="shrink-0 text-xs text-ink-muted">{t('property.total', { count: b.count })}</span>
             </header>
-            <div className="lb-scroll overflow-x-auto p-2">{body(b.floors, caption)}</div>
+            <div className="lb-scroll overflow-x-auto p-2 [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] sm:[mask-image:none]">{body(b.floors, caption)}</div>
           </section>
         );
       })}

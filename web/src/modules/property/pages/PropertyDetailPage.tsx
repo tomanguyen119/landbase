@@ -217,7 +217,7 @@ export function PropertyDetailPage() {
         }
       >
         <span className="flex flex-wrap items-center gap-2 text-sm">
-          <StatusBadge dimension="sales" code={p.statuses.sales} />
+          <StatusBadge dimension="SALES" code={p.statuses.sales} />
           {p.propertyTypeCode} · {t('property.statusVersion')} {p.statusVersion}
         </span>
       </PageHeader>

@@ -4,11 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
 import { InventoryGrid } from '../../../domain-ui/InventoryGrid';
-import { DIMENSIONS, dimensionIcon, useStatusCatalog } from '../../../domain-ui/propertyStatus';
+import { DIMENSIONS, dimensionIcon, resolveStatusMeta, useStatusCatalog } from '../../../domain-ui/propertyStatus';
+import { palette } from '../../../design-system/tokens';
+import { useTheme } from '../../../platform/theme';
+import { useCan } from '../../../platform/permissions/useCan';
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
-import { formatArea, formatNumber } from '../../../platform/format';
-import { pivotSummary, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, useSubdivisionOptions } from '../api';
+import { formatArea, formatNumber, formatVnd } from '../../../platform/format';
+import { pivotSummary, useActivePrice, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, useSubdivisionOptions } from '../api';
 
 function SummaryTable({ projectId, dimension }: { projectId: number; dimension: string }) {
   const { t } = useTranslation();
@@ -46,11 +49,56 @@ function SummaryTable({ projectId, dimension }: { projectId: number; dimension: 
 
 const select = 'h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm';
 
+const panelCls = 'lb-card self-start border border-line bg-surface p-5 lg:sticky lg:top-20 lg:min-w-80 lg:max-w-md lg:flex-1 lg:rounded-xl';
+
+/** Status mix of the units on screen (real counts from the grid), shown beside the grid until a unit is picked. */
+function MixPanel({ dimension, counts, total }: { dimension: string; counts: Record<string, number>; total: number }) {
+  const { t } = useTranslation();
+  const { data: catalog } = useStatusCatalog();
+  const mode = useTheme((x) => x.mode);
+  const statuses = (catalog?.dimensions.find((d) => d.code === dimension)?.statuses ?? []).filter((s) => (counts[s.code] ?? 0) > 0);
+  if (total === 0) return null;
+  return (
+    <aside aria-label={t('property.mix')} className={cx(panelCls, 'hidden lg:block')}>
+      <h2 className="text-sm font-semibold text-ink">{t('property.mix')}</h2>
+      <p className="mt-1 font-display text-3xl font-semibold tracking-tight tabular-nums text-ink">
+        {formatNumber(total)} <span className="text-sm font-medium text-ink-muted">{t('property.units')}</span>
+      </p>
+      <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+        {statuses.map((s) => (
+          <span key={s.code} className="h-full border-r-2 border-surface last:border-r-0"
+            style={{ width: `${((counts[s.code] ?? 0) / total) * 100}%`, background: palette[resolveStatusMeta(catalog, dimension, s.code).token][mode].border }} />
+        ))}
+      </div>
+      <ul className="mt-4 flex flex-col gap-2 text-sm">
+        {statuses.map((s) => {
+          const meta = resolveStatusMeta(catalog, dimension, s.code);
+          return (
+            <li key={s.code} className="flex items-center gap-2.5">
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: palette[meta.token][mode].border }} />
+              <span className="min-w-0 flex-1 truncate text-ink-muted">{meta.label}</span>
+              <span className="font-semibold tabular-nums text-ink">{formatNumber(counts[s.code])}</span>
+              <span className="w-12 text-right text-xs tabular-nums text-ink-subtle">{(((counts[s.code] ?? 0) / total) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} %</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-5 border-t border-line pt-4 text-xs text-ink-subtle">{t('property.pickUnitHint')}</p>
+    </aside>
+  );
+}
+
 function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
   const { t } = useTranslation();
   const q = useProperty(id);
+  const canSeePrice = useCan('prop.pricelist.view');
+  const price = useActivePrice(id, canSeePrice);
   return (
-    <aside aria-label={t('property.detail')} className="lb-card w-full shrink-0 self-start rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-20 lg:w-80">
+    <>
+    {/* phones: a bottom sheet over the grid (the grid is long; a panel below it would be off-screen) */}
+    <div aria-hidden className="fixed inset-0 z-30 bg-navy/30 lg:hidden" onClick={onClose} />
+    <aside aria-label={t('property.detail')}
+      className={cx(panelCls, 'fixed inset-x-0 bottom-0 z-40 max-h-[70vh] overflow-y-auto rounded-t-2xl pb-safe shadow-2xl lg:static lg:max-h-none lg:overflow-visible lg:shadow-none')}>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold">{q.data?.propertyCode ?? '…'}</h2>
         <button aria-label={t('app.close')} onClick={onClose} className="rounded p-1 text-ink-muted hover:bg-surface-2">
@@ -73,6 +121,13 @@ function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
               {t('property.lockReason')}: {q.data.lockReason}
             </div>
           )}
+          {canSeePrice && price.data && (
+            <div className="rounded-lg bg-surface-2 px-3 py-2.5">
+              <div className="text-xs text-ink-subtle">{t('price.totalPrice')}</div>
+              <div className="font-display text-xl font-semibold tracking-tight tabular-nums text-ink">{formatVnd(price.data.totalPrice)}</div>
+              <div className="text-xs text-ink-muted tabular-nums">{t('price.unitPriceExVat')}: {formatVnd(price.data.unitPriceExVat)}</div>
+            </div>
+          )}
           <PropertyStatusStrip statuses={q.data.statuses} compact />
           <Link to={`/app/properties/${id}`} className="inline-flex items-center gap-1 text-primary hover:underline">
             {t('property.openDetail')}
@@ -81,6 +136,7 @@ function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
         </div>
       )}
     </aside>
+    </>
   );
 }
 
@@ -144,7 +200,7 @@ export function InventoryPage() {
       ) : (
         <>
           <div role="tablist" aria-label={t('property.colorBy')}
-            className="lb-scroll -mx-4 mb-4 flex items-center gap-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+            className="lb-scroll -mx-4 mb-4 flex items-center gap-1 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none]">
             <span className="mr-3 inline-flex shrink-0 rounded-lg border border-line bg-surface-2 p-0.5">
               {(['grid', 'summary'] as const).map((v) => (
                 <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
@@ -187,7 +243,7 @@ export function InventoryPage() {
           )}
 
           <div className="flex flex-col gap-4 lg:flex-row">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 lg:max-w-max">
               {grid.isPending ? (
                 <Loading />
               ) : grid.isError ? (
@@ -201,7 +257,8 @@ export function InventoryPage() {
                 </>
               )}
             </div>
-            {selected !== null && <PropertyPanel id={selected} onClose={() => setSelected(null)} />}
+            {selected !== null ? <PropertyPanel id={selected} onClose={() => setSelected(null)} />
+              : grid.data && grid.data.floors.length > 0 && <MixPanel dimension={lens} counts={grid.data.counts} total={total} />}
           </div>
           </>)}
         </>
