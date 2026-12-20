@@ -226,7 +226,7 @@ export function InternalShell() {
           </div>
         </TopbarFrame>
 
-        <main id="main" ref={main} tabIndex={-1} className={cx('min-w-0 flex-1 outline-none', phone && 'pb-24')}>
+        <main id="main" ref={main} tabIndex={-1} className={cx('min-w-0 flex-1 outline-none', phone && width !== 'bleed' && 'pb-24')}>
           {width === 'bleed' ? <Outlet /> : (
             <div className={cx('mx-auto w-full px-4 py-4 sm:px-6 sm:py-6 lg:px-8', width === 'narrow' ? 'max-w-4xl' : 'max-w-[1600px]')}>
               {crumbs.length > 1 && <div className="mb-3"><Breadcrumb items={crumbs} label={t('shell2.breadcrumb')} /></div>}

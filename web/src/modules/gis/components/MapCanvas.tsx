@@ -44,7 +44,8 @@ export function MapCanvas({ initialView, basemap, onReady }: { initialView: MapV
 
   return (
     <div className="relative h-full w-full">
-      <div ref={ref} className="absolute inset-0" data-testid="gis-map" />
+      {/* maplibre-gl.css sets .maplibregl-map { position: relative } on the container; keep it inside an absolute wrapper and size it with h-full. */}
+      <div className="absolute inset-0"><div ref={ref} className="h-full w-full" data-testid="gis-map" /></div>
       {state === 'loading' && <div className="absolute inset-0 flex items-center justify-center"><Loading label={t('gis.loadingMap')} /></div>}
       {(state === 'nowebgl' || state === 'error') && (
         <div role="alert" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-ink-muted">

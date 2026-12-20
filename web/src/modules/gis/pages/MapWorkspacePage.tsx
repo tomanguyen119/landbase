@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Info, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
 import { cx, Loading } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useLegalEntityStore } from '../../../platform/legal-entity/legalEntityStore';
@@ -60,7 +61,9 @@ export function MapWorkspacePage({ sources: sourcesOverride }: { sources?: reado
   const [points, setPoints] = useState<LonLat[]>([]);
   const [finished, setFinished] = useState(false);
   const [selection, setSelection] = useState<Hit[]>([]);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [searchParams] = useSearchParams();
+  // /app/map?parcel=<code> (link from the parcel register): open the parcel search for that code.
+  const [panel, setPanel] = useState<Panel>(() => { const q = searchParams.get('parcel')?.trim(); return q ? { kind: 'search', q } : null; });
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const featuresRef = useRef<Record<string, Feature[]>>({});
@@ -248,7 +251,7 @@ export function MapWorkspacePage({ sources: sourcesOverride }: { sources?: reado
       : t(`gis.tools.${tool}`);
 
   return (
-    <div ref={rootRef} className="-m-4 flex h-[calc(100dvh-3rem)] min-h-[32rem] flex-col overflow-hidden bg-canvas md:-m-6" data-testid="gis-workspace">
+    <div ref={rootRef} className="flex h-[calc(100dvh-3rem-4.5rem-env(safe-area-inset-bottom))] min-h-[28rem] flex-col overflow-hidden bg-canvas sm:h-[calc(100dvh-3rem)]" data-testid="gis-workspace">
       <div className="border-b border-line bg-surface px-3 py-2">
         <h1 className="font-display text-base font-semibold">{t('gis.title')}</h1>
         <p className="truncate text-xs text-ink-muted">{t('gis.description')}</p>
