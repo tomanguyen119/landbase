@@ -196,7 +196,8 @@ export function InventoryPage() {
                 <EmptyState>{t('property.emptyGrid')}</EmptyState>
               ) : (
                 <>
-                  <InventoryGrid floors={grid.data.floors} dimension={lens} onSelect={setSelected} selectedId={selected} />
+                  <InventoryGrid floors={grid.data.floors} dimension={lens} onSelect={setSelected} selectedId={selected}
+                    blockNames={Object.fromEntries((subdivisions.data ?? []).map((s) => [s.subdivisionCode, s.subdivisionName]))} />
                 </>
               )}
             </div>
