@@ -1,10 +1,9 @@
 import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { cx, EmptyState, focusRing } from '../../../design-system';
+import { EmptyState } from './Feedback';
+import { cx, focusRing } from './utils';
 
 /**
- * Dense accounting table (wave 2, module-local – proposed for promotion to the design system).
- * Modules may not import each other (architecture.test.ts), so finance, accounting, budget, asset and procurement each hold an identical copy;
- * LedgerTable.test.tsx (accounting) keeps the copies byte-identical until the component moves to design-system/.
+ * Dense ledger table (promoted from finance, accounting, budget, asset and procurement in wave 3, a01-consolidation).
  * DataTable covers lists; books need more: grouped headers (Nợ / Có under "Đầu kỳ", "Phát sinh", "Cuối kỳ"), an opening-balance row, a totals
  * row in <tfoot>, an optional detail row under a line, and editable cells. Numbers are right-aligned in tabular figures (`num`); rows are
  * never re-sorted (a book keeps its order). Clickable rows are keyboard reachable (Tab, Enter), as in DataTable.

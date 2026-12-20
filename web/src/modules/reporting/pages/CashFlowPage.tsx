@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Card, cx, DataTable, EmptyState, ErrorState, FilterBar, Select, Skeleton, type DataColumn, PageHeader } from '../../../design-system';
+import {
+  Badge, Card, ChartCard, cx, DataTable, EmptyState, ErrorState, FilterBar, PageHeader, Select, Skeleton, type DataColumn,
+} from '../../../design-system';
 import { BarChart, ChartFrame, formatCategory } from '../../../design-system/charts';
 import { formatDate, formatNumber } from '../../../platform/format';
 import { cumulativeNet, useCashFlow, useProjectOptions } from '../api';
-import { ChartCard } from '../components/ChartCard';
 
 const money = (v: number | null) => formatNumber(v);
 type Row = { key: string; month: string | null; inflow: number | null; outflow: number | null; net: number | null; cumulative: number | null; overdue?: boolean };

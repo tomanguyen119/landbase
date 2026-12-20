@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
-  Button, Card, DataTable, DatePicker, Dialog, EmptyState, ErrorState, Loading, PageHeader, Textarea, useToast, type DataColumn,
+  ActionBar, Button, Card, DataTable, DatePicker, Dialog, EmptyState, ErrorState, Loading, PageHeader, Textarea, useToast, type DataColumn,
 } from '../../../design-system';
 import { PHONE_QUERY, useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { formatDate, formatDateTime } from '../../../platform/format';
@@ -11,7 +11,6 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { SalesTransactionPicker } from '../../../platform/pickers';
 import { type HandoverItem, type HandoverPlan, useAddItem, useItems, usePlan, usePlanAction } from '../api';
 import { planActions } from '../logic';
-import { ActionBar } from '../components/FieldKit';
 import { HdoStatus } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
@@ -108,7 +107,7 @@ export function HandoverPlanDetailPage() {
       {dialog === 'add' && <AddItemDialog plan={p} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelPlanDialog plan={p} onClose={() => setDialog(null)} />}
       <div className="mt-4"><ApprovalTrail documentType="HANDOVER_PLAN" documentId={id} /></div>
-      {phone && buttons && <ActionBar label={t('hdo.mobile.actions')}>{buttons}</ActionBar>}
+      {phone && buttons && <ActionBar label={t('hdo.mobile.actions')} testId="hdo-action-bar">{buttons}</ActionBar>}
     </>
   );
 }

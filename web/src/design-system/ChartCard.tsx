@@ -1,9 +1,10 @@
 import { BarChart3, Table2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cx, IconButton } from '../../../design-system';
+import { IconButton } from './Button';
+import { cx } from './utils';
 
-/** Same header geometry for every chart card of the reporting screens (home, cash flow, targets, dashboard widgets). */
+/** Same header geometry for every chart card (home, cash flow, targets, dashboard widgets). */
 export const chartCardCls = 'flex min-w-0 flex-col rounded-lg border border-line bg-surface shadow-card';
 
 export function ChartCardHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
@@ -19,7 +20,7 @@ export function ChartCardHeader({ title, subtitle, actions }: { title: ReactNode
 }
 
 /**
- * Chart card (candidate for promotion to the design system): title + source / period line, actions, and – when `table` is given – a
+ * Chart card (promoted from modules/reporting in wave 3, a01-consolidation): title + source / period line, actions, and – when `table` is given – a
  * chart ⇄ table switch (every chart keeps a table view, ADR-077). The body has a fixed height so the layout does not jump while loading.
  */
 export function ChartCard({ title, subtitle, actions, table, children, bodyClassName = 'h-64', className, footer }: {
@@ -34,7 +35,7 @@ export function ChartCard({ title, subtitle, actions, table, children, bodyClass
         <>
           {actions}
           {table && (
-            <IconButton size="sm" variant="ghost" pressed={showTable} label={showTable ? t('dashboards.showChart') : t('dashboards.showTable')}
+            <IconButton size="sm" variant="ghost" pressed={showTable} label={showTable ? t('ds.chart.showChart') : t('ds.chart.showTable')}
               icon={showTable ? <BarChart3 aria-hidden /> : <Table2 aria-hidden />} onClick={() => setShowTable((v) => !v)} />
           )}
         </>

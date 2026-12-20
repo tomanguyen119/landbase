@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, Card, DataTable, DatePicker, ErrorState, FilterBar, Input, PageHeader, Select } from '../../../design-system';
+import { Button, Card, DataTable, DatePicker, ErrorState, FilterBar, Input, LedgerTable, PageHeader, Select } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { LedgerTable } from '../components/LedgerTable';
 import { ENTRY_STATUSES, totals, toLines, useAccounts, useCreateJournal, useJournals, type Journal, type LineInput } from '../api';
 import { businessToday, GlStatus } from './shared';
 

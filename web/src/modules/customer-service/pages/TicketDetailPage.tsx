@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { Button, Card, Checkbox, controlCls, ErrorState, Input, Loading, PageHeader, Select, useConfirm, useToast } from '../../../design-system';
+import {
+  ActionBar, Button, Card, Checkbox, controlCls, ErrorState, Input, Loading, PageHeader, Select, useConfirm, useToast,
+} from '../../../design-system';
 import { PHONE_QUERY, useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
@@ -11,7 +13,6 @@ import { useAiContext } from '../../../platform/ai-context/aiContextStore';
 import { CsStatus, Overdue } from './shared';
 import { AiDraftButton, AiDraftNotices, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { AiAskButtons } from '../../../domain-ui/AiContextActions';
-import { ActionBar } from '../components/ActionBar';
 import { CHANNELS, isOpen, stepNeedsText, ticketSteps, useAiDraftReply, useAssignTicket, useCloseTicket, useComment, useTicket, useTicketStep } from '../api';
 
 /** One ticket: details and deadlines, the service flow, replies / internal notes, closing with the customer's confirmation. */
@@ -147,7 +148,7 @@ export function TicketDetailPage() {
           </form>
         )}
       </Card>
-      {phone && buttons && <ActionBar label={t('cs.mobile.actions')}>{buttons}</ActionBar>}
+      {phone && buttons && <ActionBar label={t('cs.mobile.actions')} testId="cs-action-bar">{buttons}</ActionBar>}
     </>
   );
 }

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, DatePicker, ErrorState, Input, Loading, PageHeader, Select, useConfirm } from '../../../design-system';
-import { LedgerTable } from '../components/LedgerTable';
+import { Button, Card, DatePicker, ErrorState, Input, LedgerTable, Loading, PageHeader, Select, useConfirm } from '../../../design-system';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { itemsTotal, requestActions, toItems, useCreateOrder, useOrders, useRequest, useRequestAction, useSuppliers, type ItemInput } from '../api';

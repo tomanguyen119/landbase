@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPinned } from 'lucide-react';
 import {
-  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, SearchInput, Skeleton, cx, focusRing, useConfirm,
+  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, SearchInput, Select, Skeleton, cx, focusRing, useConfirm,
   type DataColumn, type Tone,
 } from '../../../design-system';
 import { type AdminUnit, filterUnits, useCommunes, useProvinces } from '../../../platform/admin-units/adminUnits';
@@ -10,7 +10,7 @@ import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { type AdminUnitImport, type AdminUnitRelease, type CountCheck, exportUnits, useImport, useImportAction, useImportRows, useImports, usePreviewImport, useReleases } from '../adminUnitsApi';
 import { AdminEyebrow } from '../components/Settings';
-import { inputCls, th } from './shared';
+import { th } from './shared';
 
 /**
  * "Đơn vị hành chính" (ADR-093): the national list in force (34 tỉnh / thành phố, xã / phường / đặc khu – two tiers since 01/7/2025), where each
@@ -220,9 +220,8 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
           ) : (
             <div>
               <div className="mb-2 flex gap-2">
-                <select className={inputCls} aria-label={t('adminUnit.changeKind')} value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}>
-                  {KINDS.map((k) => <option key={k} value={k}>{t(`adminUnit.kinds.${k || 'ALL_CHANGES'}`)}</option>)}
-                </select>
+                <Select hideLabel label={t('adminUnit.changeKind')} value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}
+                  options={KINDS.map((k) => ({ value: k, label: t(`adminUnit.kinds.${k || 'ALL_CHANGES'}`) }))} />
                 {rows.data && rows.data.total > rows.data.pageSize && (
                   <>
                     <Button disabled={page === 1} onClick={() => setPage(page - 1)}>‹</Button>

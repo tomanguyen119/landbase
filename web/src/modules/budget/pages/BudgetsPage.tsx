@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select } from '../../../design-system';
+import { Button, Card, DataTable, EmptyState, ErrorState, Input, LedgerTable, Loading, PageHeader, Select } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { LedgerTable } from '../components/LedgerTable';
 import { duplicateCode, linesTotal, toLines, useBudgets, useComparison, useCreateBudget, useProjectOptions, type Budget, type LineInput } from '../api';
 import { BudStatus, emptyLine, LinesEditor } from './shared';
 

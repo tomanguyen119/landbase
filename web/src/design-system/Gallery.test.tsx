@@ -15,7 +15,11 @@ describe('DesignSystemGallery', () => {
     expect(dark.className).toBe('dark');
     for (const pane of [light, dark]) {
       const w = within(pane);
-      expect(w.getAllByRole('table').length).toBe(2);
+      expect(w.getAllByRole('table').length).toBe(3);
+      expect(w.getByRole('table', { name: 'Sổ mẫu' })).toBeTruthy();
+      expect(w.getByRole('list', { name: 'Lịch sử (mẫu)' })).toBeTruthy();
+      expect(w.getByRole('region', { name: 'Nguyễn Văn An' })).toBeTruthy();
+      expect(w.getByRole('group', { name: 'Kết quả kiểm tra (mẫu)' })).toBeTruthy();
       expect(w.getByRole('tablist', { name: 'Hồ sơ' })).toBeTruthy();
       expect(w.getByRole('radiogroup', { name: 'Giao diện' })).toBeTruthy();
       expect(w.getByRole('toolbar', { name: 'Công cụ bản đồ' })).toBeTruthy();

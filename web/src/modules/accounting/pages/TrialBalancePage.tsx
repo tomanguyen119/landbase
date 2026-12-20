@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Card, DatePicker, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Badge, Card, DatePicker, EmptyState, ErrorState, LedgerTable, Loading, PageHeader } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
-import { LedgerTable } from '../components/LedgerTable';
 import { useTrialBalance, type TrialBalance } from '../api';
 import { businessToday, money } from './shared';
 

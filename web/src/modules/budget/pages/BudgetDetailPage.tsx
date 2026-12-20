@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, ErrorState, Loading, PageHeader, useConfirm } from '../../../design-system';
+import { Button, Card, ErrorState, LedgerTable, Loading, PageHeader, useConfirm } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { LedgerTable } from '../components/LedgerTable';
 import { budgetActions, useBudget, useBudgetAction } from '../api';
 import { BudStatus } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';

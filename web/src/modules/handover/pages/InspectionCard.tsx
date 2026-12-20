@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, Input, Loading, Select, useConfirm, useToast, type DataColumn } from '../../../design-system';
+import {
+  Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, Input, Loading, PhotoPicker, Select, ToggleGroup, useConfirm, useToast,
+  type DataColumn, type ToggleOption,
+} from '../../../design-system';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -10,7 +13,6 @@ import {
 import {
   RESULT_VALUES, draftChanged, draftOf, draftProblem, inspectionKinds, missingMandatory, purposeOfKind, resultPayload, type Inspection, type ResultDraft,
 } from '../inspection';
-import { PhotoPicker, ToggleGroup, type ToggleOption } from '../components/FieldKit';
 import { HdoStatus } from './shared';
 
 /**

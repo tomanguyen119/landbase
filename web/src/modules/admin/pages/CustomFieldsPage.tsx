@@ -9,7 +9,6 @@ import {
   useScopeProjects, useScopePropertyTypes, type DefinitionDraft, type ScopeOption,
 } from '../customFieldsApi';
 import { AdminEyebrow } from '../components/Settings';
-import { inputCls } from './shared';
 
 /**
  * "Trường dữ liệu tùy chỉnh" (ADR-079): fields per entity type with drag-and-drop order and an option editor. The code and, once values exist,
@@ -155,9 +154,9 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
             <legend className="mb-1 text-sm font-medium text-ink">{t('customFields.options')}</legend>
             {d.options.map((o, i) => (
               <div key={i} className="flex items-center gap-1">
-                <input className={`${inputCls} w-28 font-mono`} aria-label={t('customFields.optionCode')} placeholder={t('customFields.optionCode')} value={o.code}
+                <Input hideLabel className="w-28 font-mono" label={t('customFields.optionCode')} placeholder={t('customFields.optionCode')} value={o.code}
                   disabled={!o.isNew} onChange={(e) => setOption(i, { code: e.target.value.toUpperCase() })} />
-                <input className={`${inputCls} flex-1`} aria-label={t('customFields.optionLabel')} placeholder={t('customFields.optionLabel')} value={o.label}
+                <Input hideLabel className="flex-1" label={t('customFields.optionLabel')} placeholder={t('customFields.optionLabel')} value={o.label}
                   onChange={(e) => setOption(i, { label: e.target.value, ...(o.isNew && (o.code === '' || o.code === codeFromLabel(o.label)) ? { code: codeFromLabel(e.target.value) } : {}) })} />
                 <Checkbox label={<span className="text-caption">{t('customFields.active')}</span>} checked={o.isActive} onChange={(e) => setOption(i, { isActive: e.target.checked })} />
                 <IconButton size="sm" label={t('customFields.moveUp')} icon={<ArrowUp />} disabled={i === 0} onClick={() => set({ options: move(d.options, i, i - 1) })} />

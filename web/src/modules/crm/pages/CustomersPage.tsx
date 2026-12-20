@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import {
-  Button, Card, Checkbox, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, SearchInput,
+  Button, Card, Checkbox, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, PersonCell, SearchInput,
   type DataColumn,
 } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
@@ -13,7 +13,6 @@ import { CrmStatus, Select, duplicateCandidates, splitCodes } from './shared';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { TagChips, TagFilter } from './closeAndTags';
-import { PersonCell } from '../components/ContactCard';
 
 const ID_TYPES = ['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER'] as const;
 const PAGE_SIZE = 50;

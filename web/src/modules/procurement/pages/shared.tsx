@@ -1,8 +1,7 @@
 import type { TFunction } from 'i18next';
-import { Badge, Input, type Tone } from '../../../design-system';
+import { Badge, Input, LedgerTable, type Tone } from '../../../design-system';
 import { CostCodePicker } from '../../../platform/pickers';
 import type { ItemInput } from '../api';
-import { LedgerTable } from '../components/LedgerTable';
 
 export const businessToday = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 export const emptyItem = (): ItemInput => ({ description: '', unit: '', quantity: '', unitPrice: '' });

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { Avatar, cx } from '../../../design-system';
+import { Avatar } from './Badge';
+import { cx } from './utils';
 
 export type ContactLine = { key: string; icon?: ReactNode; label: string; value: ReactNode };
 
 /**
- * Contact card for agency partners (wave 2). Same component as modules/crm/components/ContactCard (modules may not import each other,
- * 08 §8.1) – both are proposed for promotion to the design system as one component: avatar initials, name, a code / type line, status badges and the
+ * Contact card (promoted from modules/crm and modules/agency in wave 3, a01-consolidation): avatar initials, name, a code / type line, status badges and the
  * contact lines exactly as the API returns them (masked values stay masked – revealing is the caller's job).
  */
 export function ContactCard({ name, subtitle, badges, lines, actions, className }: {
@@ -41,14 +41,14 @@ export function ContactCard({ name, subtitle, badges, lines, actions, className 
   );
 }
 
-/** Partner as people recognise it: avatar initials, name and code. */
-export function PartnerCell({ name, code }: { name: string; code: string }) {
+/** A person or partner as people recognise them in a table cell: avatar initials, name and an optional code / type line. */
+export function PersonCell({ name, sub }: { name: string; sub?: string | null }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar name={name} size="sm" />
       <span className="min-w-0">
         <span className="block truncate text-ink">{name}</span>
-        <span className="num block truncate text-caption text-ink-muted">{code}</span>
+        {sub && <span className="num block truncate text-caption text-ink-muted">{sub}</span>}
       </span>
     </span>
   );

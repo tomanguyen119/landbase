@@ -4,16 +4,23 @@ import { Sparkline } from './charts/KpiCard';
 import { Avatar, Badge, type Tone } from './Badge';
 import { Button, IconButton } from './Button';
 import { Card } from './Card';
+import { ChartCard } from './ChartCard';
+import { ContactCard } from './ContactCard';
 import { DataTable, type DataColumn } from './DataTable';
+import { DetailRows, DetailSection, SourceNote } from './DetailSection';
 import { Dialog, Drawer, Sheet } from './Dialog';
 import { EmptyState, Skeleton } from './Feedback';
 import { Checkbox, DatePicker, Input, SearchInput, Select, Switch, Textarea } from './Field';
 import { FilterBar } from './FilterBar';
+import { LedgerTable } from './LedgerTable';
 import { PageHeader } from './PageHeader';
+import { PhotoPicker } from './PhotoPicker';
 import { Pagination } from './Pagination';
 import { Popover } from './Popover';
 import { SegmentedControl } from './SegmentedControl';
 import { Tabs } from './Tabs';
+import { Timeline } from './Timeline';
+import { ToggleGroup } from './ToggleGroup';
 import { ThemeMenu } from './ThemeMenu';
 import { ToastProvider, useToast } from './Toast';
 import { Toolbar, ToolbarSeparator } from './Toolbar';
@@ -64,6 +71,8 @@ function Showcase({ mode }: { mode: 'light' | 'dark' }) {
   const [dialog, setDialog] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [toggle, setToggle] = useState('PASS');
+  const [files, setFiles] = useState<File[]>([]);
   return (
     <div className={mode === 'dark' ? 'dark' : 'light'} data-testid={`gallery-${mode}`}>
       <div className="flex flex-col gap-8 bg-canvas p-6 text-ink">
@@ -144,6 +153,47 @@ function Showcase({ mode }: { mode: 'light' | 'dark' }) {
           <Card padding="none"><DataTable caption="Bảng mẫu" columns={COLUMNS} rows={SAMPLE_ROWS} rowKey={(r) => r.code} onRowClick={() => {}} /></Card>
           <Pagination page={page} pageSize={20} total={245} onPageChange={setPage} />
           <Card padding="none"><DataTable caption="Bảng trống" columns={COLUMNS} rows={[]} rowKey={(r) => r.code} /></Card>
+        </Section>
+
+        <Section title="Sổ, dòng thời gian, thẻ liên hệ">
+          <Card padding="none">
+            <LedgerTable<SampleRow> caption="Sổ mẫu" rows={SAMPLE_ROWS} rowKey={(r) => r.code}
+              groups={[{ key: 'a', label: '', span: 1 }, { key: 'v', label: 'Giá trị (mẫu)', span: 2 }]}
+              columns={[
+                { key: 'code', header: 'Mã (mẫu)', cell: (r) => r.code },
+                { key: 'area', header: 'Diện tích', numeric: true, cell: (r) => formatArea(r.area) },
+                { key: 'price', header: 'Giá', numeric: true, cell: (r) => formatVnd(r.price) },
+              ]}
+              totals={[{ key: 't', cells: { code: 'Cộng (mẫu)', area: formatArea(464.25) } }]} />
+          </Card>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card title="Dòng thời gian">
+              <Timeline label="Lịch sử (mẫu)" items={[
+                { key: 1, title: 'Tạo hồ sơ (mẫu)', meta: <span className="num">01/12/2026 09:00</span> },
+                { key: 2, title: 'Đã duyệt (mẫu)', tone: 'success', meta: <span className="num">02/12/2026 14:30</span>, body: 'Ghi chú mẫu' },
+              ]} />
+              <Timeline className="mt-4" variant="icon" label="Mốc (mẫu)" items={[
+                { key: 1, title: 'Ban hành (mẫu)', icon: <Bell />, meta: <span className="num">10/01/2025</span> },
+                { key: 2, title: 'Hết hiệu lực (mẫu)', icon: <Layers />, tone: 'warning', meta: 'Chưa có ngày' },
+              ]} />
+            </Card>
+            <Card title="Xem nhanh">
+              <DetailSection id="sample" title="Thông tin (mẫu)">
+                <DetailRows rows={[['Mã', 'MẪU-01'], ['Diện tích', formatArea(120.5)], ['Ghi chú', null]]} />
+                <SourceNote>Nguồn: dữ liệu mẫu</SourceNote>
+              </DetailSection>
+            </Card>
+          </div>
+          <ContactCard name="Nguyễn Văn An" subtitle="Khách hàng cá nhân (mẫu)" badges={<Badge tone="success" dot>Đang hoạt động</Badge>}
+            lines={[{ key: 'p', label: 'Điện thoại', value: '09xx xxx 123' }, { key: 'e', label: 'Email', value: 'an***@mẫu.vn' }]} />
+          <ChartCard title="Biểu đồ (mẫu)" subtitle="Dữ liệu mẫu" bodyClassName="h-24" table={<p className="text-caption">Bảng số liệu mẫu</p>}>
+            <Skeleton lines={2} />
+          </ChartCard>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ToggleGroup label="Kết quả kiểm tra (mẫu)" value={toggle} onChange={setToggle}
+              options={[{ value: 'PASS', label: 'Đạt', tone: 'success' }, { value: 'FAIL', label: 'Không đạt', tone: 'danger' }, { value: 'NA', label: 'Không áp dụng' }]} />
+            <PhotoPicker label="Ảnh hiện trường (mẫu)" accept="image/*" files={files} onChange={setFiles} />
+          </div>
         </Section>
 
         <Section title="Bảng điều khiển & thông báo">

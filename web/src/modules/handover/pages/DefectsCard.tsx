@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, Input, Select, Textarea, useToast, type DataColumn } from '../../../design-system';
+import {
+  Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, Input, PhotoPicker, Select, Textarea, useToast, type DataColumn,
+} from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime } from '../../../platform/format';
@@ -9,7 +11,6 @@ import { UserPicker } from '../../../platform/pickers';
 import {
   type DefectAction, type DefectSummary, type HandoverItem, OPEN_DEFECT, SEVERITIES, useCreateDefect, useDefect, useDefectAction, useDefectCategories,
 } from '../api';
-import { PhotoPicker } from '../components/FieldKit';
 import { HdoStatus } from './shared';
 
 /** Steps a defect offers by status (ADR-023). The server re-checks: the verifier is never the last fixer, photos are required. */

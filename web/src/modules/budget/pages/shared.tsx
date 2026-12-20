@@ -1,8 +1,7 @@
 import type { TFunction } from 'i18next';
-import { Badge, Input, type Tone } from '../../../design-system';
+import { Badge, Input, LedgerTable, type Tone } from '../../../design-system';
 import type { LineInput } from '../api';
 import { CostCodePicker } from '../../../platform/pickers';
-import { LedgerTable } from '../components/LedgerTable';
 
 export const emptyLine = (): LineInput => ({ costCode: '', description: '', amount: '' });
 

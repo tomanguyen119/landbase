@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { cx, focusRing } from '../../../design-system';
+import { cx, focusRing } from './utils';
+
+export type ButtonLinkVariant = 'primary' | 'secondary' | 'ghost';
 
 /**
- * A router link that looks like a design-system Button (primary / secondary / ghost). Proposed for promotion to the design system
- * (wave 2, a13; same component as modules/project/components/ButtonLink): several screens need "open X" actions that must stay real links (middle-click, copy address).
+ * A router link that looks like a Button (primary / secondary / ghost). "Open X" actions stay real links (middle-click, copy address).
+ * Promoted from modules/project and modules/property in wave 3 (a01-consolidation).
  */
 export function ButtonLink({ to, children, variant = 'secondary', icon, className }: {
-  to: string; children: ReactNode; variant?: 'primary' | 'secondary' | 'ghost'; icon?: ReactNode; className?: string;
+  to: string; children: ReactNode; variant?: ButtonLinkVariant; icon?: ReactNode; className?: string;
 }) {
   return (
     <Link to={to} className={cx(

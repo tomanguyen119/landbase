@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import {
-  Badge, Button, Card, Checkbox, DataTable, DatePicker, Dialog, EmptyState, ErrorState, IconButton, Input, Loading, PageHeader, Select as DsSelect, Tabs, useToast,
-  type DataColumn,
+  Badge, Button, Card, Checkbox, ContactCard, DataTable, DatePicker, Dialog, EmptyState, ErrorState, IconButton, Input, Loading, PageHeader,
+  Select as DsSelect, Tabs, useToast, type ContactLine, type DataColumn,
 } from '../../../design-system';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
@@ -14,7 +14,6 @@ import {
   OPEN_STAGES, useCloseOpportunity, useReopenOpportunity, type Consent, type ContactPoint, type Opportunity, type RevealKind,
 } from '../api';
 import { CrmStatus, Select, duplicateCandidates } from './shared';
-import { ContactCard, type ContactLine } from '../components/ContactCard';
 import { CustomerRelations } from './CustomerRelations';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { CATALOGUES, useCatalogue } from '../../../platform/catalogue/catalogue';

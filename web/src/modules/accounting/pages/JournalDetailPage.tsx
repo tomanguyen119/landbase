@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, DatePicker, Dialog, ErrorState, Loading, PageHeader, useConfirm } from '../../../design-system';
+import { Button, Card, DatePicker, Dialog, ErrorState, LedgerTable, Loading, PageHeader, useConfirm } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { LedgerTable } from '../components/LedgerTable';
 import { journalActions, needsReason, useJournal, useJournalAction, useReverseJournal } from '../api';
 import { businessToday, GlStatus, money } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';

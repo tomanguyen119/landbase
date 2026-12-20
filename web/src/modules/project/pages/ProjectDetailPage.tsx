@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
-  Badge, Button, Card, DataTable, EmptyState, ErrorState, IconButton, Loading, PageHeader, Skeleton, Tabs, type DataColumn, type TabItem,
+  Badge, Button, ButtonLink, Card, DataTable, EmptyState, ErrorState, IconButton, Loading, PageHeader, Skeleton, Tabs, Timeline, type DataColumn,
+  type TabItem,
 } from '../../../design-system';
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
@@ -15,7 +16,6 @@ import {
   headlineCase, useMembers, useProject, useProjectBudget, useProjectInvestmentCases, useProjectLegalDocuments, useSubdivisionTree, type Member,
   type Phase, type ProjectInvestmentCase, type ProjectLegalDocument, type Subdivision,
 } from '../api';
-import { ButtonLink } from '../components/ButtonLink';
 import { SalesMix } from '../components/SalesMix';
 import { gateLevelCounts, gateTone, phaseProgress, phaseStatusTone, projectStatusTargets, projectStatusTone, type StatusTone } from '../status';
 import { PhaseForm, ProjectForm, SubdivisionForm } from './ProjectForms';
@@ -59,18 +59,12 @@ function PhaseTimeline({ phases }: { phases: Phase[] }) {
   const { t } = useTranslation();
   if (phases.length === 0) return <p className="text-sm text-ink-muted">{t('project.noPhases')}</p>;
   return (
-    <ol className="relative ml-1.5 flex flex-col gap-3 border-l border-line pl-4">
-      {[...phases].sort((a, b) => a.sortOrder - b.sortOrder).map((ph) => (
-        <li key={ph.id} className="relative">
-          <span aria-hidden className="absolute -left-[1.3rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-primary" />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium text-ink"><span className="num font-mono text-caption text-ink-muted">{ph.phaseCode}</span> · {ph.phaseName}</span>
-            <Badge size="sm" tone={phaseStatusTone(ph.status)}>{t(`project.phaseStatus.${ph.status}`, { defaultValue: ph.status })}</Badge>
-          </div>
-          <div className="num text-caption text-ink-muted">{formatDate(ph.plannedStart)} – {formatDate(ph.plannedEnd)}</div>
-        </li>
-      ))}
-    </ol>
+    <Timeline label={t('project.phases')} items={[...phases].sort((a, b) => a.sortOrder - b.sortOrder).map((ph) => ({
+      key: ph.id,
+      title: <span><span className="num font-mono text-caption text-ink-muted">{ph.phaseCode}</span> · {ph.phaseName}</span>,
+      aside: <Badge size="sm" tone={phaseStatusTone(ph.status)}>{t(`project.phaseStatus.${ph.status}`, { defaultValue: ph.status })}</Badge>,
+      meta: <span className="num">{formatDate(ph.plannedStart)} – {formatDate(ph.plannedEnd)}</span>,
+    }))} />
   );
 }
 
