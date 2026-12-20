@@ -103,11 +103,11 @@ describe('visibleNavigation', () => {
     expect(paths([])).toEqual(['/app', '/app/approvals', '/app/delegations']);
   });
   it('shows the product group with prop.property.view', () => {
-    expect(paths(['prop.property.view'])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/inventory', '/app/properties']);
+    expect(paths(['prop.property.view'])).toEqual(['/app', '/app/map', '/app/approvals', '/app/delegations', '/app/inventory', '/app/properties']);
   });
   it('shows legal and price list entries only with their permissions', () => {
     expect(paths(['prj.project.view', 'lgl.salesgate.view', 'prop.pricelist.view'])).toEqual([
-      '/app', '/app/approvals', '/app/delegations', '/app/sales-gate', '/app/projects', '/app/price-lists',
+      '/app', '/app/map', '/app/approvals', '/app/delegations', '/app/sales-gate', '/app/projects', '/app/price-lists',
     ]);
   });
   it('shows sales policies and payment plans with their view permissions', () => {

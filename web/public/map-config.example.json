@@ -1,0 +1,35 @@
+{
+  "$comment": "Ví dụ cấu hình bản đồ nền cho LandCore (ADR-110). Đổi tên thành map-config.json, đặt cạnh index.html. Chỉ dùng dịch vụ bản đồ mà doanh nghiệp có giấy phép; ghi đúng attribution; thêm máy chủ ô bản đồ vào CSP (img-src, connect-src). Các URL dưới đây là chỗ giữ chỗ, KHÔNG phải dịch vụ thật.",
+  "initialView": { "center": [105.85, 21.03], "zoom": 11 },
+  "basemaps": [
+    {
+      "id": "street",
+      "name": "Bản đồ đường phố",
+      "kind": "street",
+      "type": "raster",
+      "tiles": ["https://tiles.example.invalid/street/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "maxZoom": 19,
+      "attribution": "© Nhà cung cấp bản đồ theo hợp đồng"
+    },
+    {
+      "id": "satellite",
+      "name": "Ảnh vệ tinh",
+      "kind": "satellite",
+      "type": "raster",
+      "tiles": ["https://tiles.example.invalid/satellite/{z}/{x}/{y}.jpg"],
+      "tileSize": 256,
+      "maxZoom": 18,
+      "attribution": "© Nhà cung cấp ảnh vệ tinh theo hợp đồng"
+    },
+    {
+      "id": "vector-style",
+      "name": "Bản đồ vector",
+      "kind": "street",
+      "type": "vector",
+      "style": "https://tiles.example.invalid/styles/basic/style.json",
+      "maxZoom": 20,
+      "attribution": "© Nhà cung cấp bản đồ theo hợp đồng"
+    }
+  ]
+}
