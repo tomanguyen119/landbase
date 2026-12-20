@@ -1,6 +1,6 @@
 import { Logo } from '../../design-system/Logo';
-import { ChevronDown, LogOut, Menu, Moon, Search, ShieldCheck, Sun } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronDown, CircleHelp, CircleUserRound, LogOut, Menu, Moon, Search, ShieldCheck, Sun } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
@@ -13,6 +13,7 @@ import { useTheme } from '../../platform/theme';
 import { AssistantPanel } from '../../modules/assistant/AssistantPanel';
 import { searchNavigation, visibleNavigation } from './navigation';
 import { HelpLink } from '../../platform/help/HelpLink';
+import { guideFor, helpBase } from '../../platform/help/guides';
 
 const MENU_KEY = 'landcore-menu-open';
 
@@ -40,6 +41,10 @@ export function InternalShell() {
     return next;
   });
 
+  const signOut = async () => {
+    await logout();
+    nav('/auth/login', { replace: true });
+  };
   const iconBtn = 'flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white';
   return (
     <div className="flex min-h-screen flex-col">
@@ -54,27 +59,25 @@ export function InternalShell() {
         <div className="mx-1 hidden h-5 w-px bg-white/15 sm:block" aria-hidden />
         <div className="hidden min-w-0 sm:block"><LegalEntitySwitcher /></div>
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
-          <HelpLink />
+          <span className="hidden sm:contents"><HelpLink /></span>
           <AssistantPanel />
           <NotificationBell />
-          <button className={iconBtn} aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>
+          <button className={cx(iconBtn, 'hidden sm:flex')} aria-label={mode === 'dark' ? t('shell.lightMode') : t('shell.darkMode')} title={mode === 'dark' ? t('shell.lightMode') : t('shell.darkMode')} onClick={toggle}>
             {mode === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
           </button>
-          <Link to="/app/security" className={iconBtn} aria-label={t('auth.security')} title={t('auth.security')}>
+          <Link to="/app/security" className={cx(iconBtn, 'hidden sm:flex')} aria-label={t('auth.security')} title={t('auth.security')}>
             <ShieldCheck className="h-4 w-4" aria-hidden />
           </Link>
           <div className="mx-1 hidden h-5 w-px bg-white/15 sm:block" aria-hidden />
           <button
-            className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white sm:px-2.5"
+            className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white sm:flex"
             aria-label={t('auth.logout')}
-            onClick={async () => {
-              await logout();
-              nav('/auth/login', { replace: true });
-            }}
+            onClick={signOut}
           >
             <LogOut className="h-4 w-4" aria-hidden />
             <span className="hidden lg:inline">{t('auth.logout')}</span>
           </button>
+          <AccountMenu className="sm:hidden" mode={mode} onToggleTheme={toggle} onSignOut={signOut} iconBtn={iconBtn} />
         </div>
       </header>
       <div className="flex flex-1">
@@ -137,6 +140,50 @@ export function InternalShell() {
         </main>
       </div>
       <StepUpDialog />
+    </div>
+  );
+}
+
+/** Phones: help, theme, security and sign-out grouped behind one account button so the app bar keeps room for the logo, AI and alerts. */
+function AccountMenu({ className, mode, onToggleTheme, onSignOut, iconBtn }: { className?: string; mode: 'light' | 'dark'; onToggleTheme: () => void;
+  onSignOut: () => void; iconBtn: string }) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const item = 'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-ink transition-colors hover:bg-surface-2';
+  return (
+    <div ref={ref} className={cx('relative', className)}>
+      <button className={iconBtn} aria-label={t('shell.account')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <CircleUserRound className="h-5 w-5" aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" aria-label={t('shell.account')}
+          className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-line bg-surface py-1 text-ink shadow-2xl shadow-navy/20">
+          <Link role="menuitem" className={item} to={`${helpBase(pathname)}/${guideFor(pathname)}`} target="_blank" rel="noopener" onClick={() => setOpen(false)}>
+            <CircleHelp className="h-4 w-4 text-ink-subtle" aria-hidden />{t('help.link')}
+          </Link>
+          <button role="menuitem" className={item} onClick={() => { onToggleTheme(); setOpen(false); }}>
+            {mode === 'dark' ? <Sun className="h-4 w-4 text-ink-subtle" aria-hidden /> : <Moon className="h-4 w-4 text-ink-subtle" aria-hidden />}
+            {mode === 'dark' ? t('shell.lightMode') : t('shell.darkMode')}
+          </button>
+          <Link role="menuitem" className={item} to="/app/security" onClick={() => setOpen(false)}>
+            <ShieldCheck className="h-4 w-4 text-ink-subtle" aria-hidden />{t('auth.security')}
+          </Link>
+          <div className="my-1 h-px bg-line" aria-hidden />
+          <button role="menuitem" className={cx(item, 'text-danger-fg')} onClick={() => { setOpen(false); onSignOut(); }}>
+            <LogOut className="h-4 w-4" aria-hidden />{t('auth.logout')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
