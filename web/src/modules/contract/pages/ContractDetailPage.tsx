@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import {
+  Button, Card, DataTable, DatePicker, Dialog, ErrorState, Input, Loading, PageHeader, Select, useConfirm, useToast, type DataColumn,
+} from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { type Contract, type ContractStep, useContract, useContractStep } from '../api';
+import { type Contract, type ContractStep, type ContractVersion, useContract, useContractStep } from '../api';
 import { contractActions, legalNoteRequired } from '../logic';
-import { ChecksTable, CtrStatus, FileInput, businessToday, inputCls } from './shared';
+import { ChecksTable, CtrStatus, FileInput, businessToday } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
@@ -30,6 +32,7 @@ export function ContractDetailPage() {
     signRecord: useCan('ctr.contract.sign.record'), signVerify: useCan('ctr.contract.sign.verify'),
   };
   const step = useContractStep();
+  const { confirm } = useConfirm();
   const [dialog, setDialog] = useState<'version' | 'review' | 'record' | 'cancel' | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -51,7 +54,9 @@ export function ContractDetailPage() {
             {actions.includes('recordSigned') && <Button onClick={() => setDialog('record')}>{t('ctr.action.recordSigned')}</Button>}
             {actions.includes('verifySigned') && (
               <Button variant="primary" loading={step.isPending}
-                onClick={() => { if (window.confirm(t('ctr.action.verifyAsk'))) run({ kind: 'verify-signed', body: {} }); }}>{t('ctr.action.verifySigned')}</Button>
+                onClick={async () => {
+                  if (await confirm({ title: t('ctr.action.verifyAsk'), confirmLabel: t('ctr.action.verifySigned') })) run({ kind: 'verify-signed', body: {} });
+                }}>{t('ctr.action.verifySigned')}</Button>
             )}
             {actions.includes('cancel') && <Button onClick={() => setDialog('cancel')}>{t('ctr.action.cancel')}</Button>}
           </span>
@@ -64,20 +69,21 @@ export function ContractDetailPage() {
       </PageHeader>
       <AiContextActions entity={{ type: 'ctr.Contract', id, label: c.contractNo }} />
       {step.isError && <div className="mb-3"><ErrorState error={step.error} /></div>}
-      {c.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('ctr.contract.pendingHint')}</p>}
+      {c.status === 'PENDING_APPROVAL' && <p className="mb-3 rounded-md border border-line bg-warning-soft px-3 py-2 text-sm text-warning-fg">{t('ctr.contract.pendingHint')}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('ctr.contract.values')}>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-            <dt className="text-ink-muted">{t('ctr.contract.valueExVat')}</dt><dd className="text-right">{formatVnd(c.contractValueExVat)}</dd>
-            <dt className="text-ink-muted">{t('ctr.contract.landValue')}</dt><dd className="text-right">{formatVnd(c.landValueDeductible)}</dd>
-            <dt className="text-ink-muted">{t('ctr.contract.vat')}</dt><dd className="text-right">{formatVnd(c.vatAmount)}</dd>
-            <dt className="font-medium">{t('ctr.contract.valueIncVat')}</dt><dd className="text-right font-medium">{formatVnd(c.contractValueIncVat)}</dd>
-            <dt className="text-ink-muted">{t('ctr.contract.maintenanceFee')}</dt><dd className="text-right">{formatVnd(c.maintenanceFee)}</dd>
-            <dt className="text-ink-muted">{t('ctr.contract.expectedSignDate')}</dt><dd className="text-right">{formatDate(c.expectedSignDate)}</dd>
-            {c.signedDate && <><dt className="text-ink-muted">{t('ctr.contract.signedDate')}</dt><dd className="text-right">{formatDate(c.signedDate)}</dd></>}
-            {c.effectiveDate && <><dt className="text-ink-muted">{t('ctr.contract.effectiveDate')}</dt><dd className="text-right">{formatDate(c.effectiveDate)}</dd></>}
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm [&_dd]:num [&_dd]:whitespace-nowrap [&_dd]:text-right [&_dd]:text-ink">
+            <dt className="text-ink-muted">{t('ctr.contract.valueExVat')}</dt><dd>{formatVnd(c.contractValueExVat)}</dd>
+            <dt className="text-ink-muted">{t('ctr.contract.landValue')}</dt><dd>{formatVnd(c.landValueDeductible)}</dd>
+            <dt className="text-ink-muted">{t('ctr.contract.vat')}</dt><dd>{formatVnd(c.vatAmount)}</dd>
+            <dt className="border-t border-line pt-1 font-semibold text-ink">{t('ctr.contract.valueIncVat')}</dt>
+            <dd className="border-t border-line pt-1 font-semibold">{formatVnd(c.contractValueIncVat)}</dd>
+            <dt className="text-ink-muted">{t('ctr.contract.maintenanceFee')}</dt><dd>{formatVnd(c.maintenanceFee)}</dd>
+            <dt className="text-ink-muted">{t('ctr.contract.expectedSignDate')}</dt><dd>{formatDate(c.expectedSignDate)}</dd>
+            {c.signedDate && <><dt className="text-ink-muted">{t('ctr.contract.signedDate')}</dt><dd>{formatDate(c.signedDate)}</dd></>}
+            {c.effectiveDate && <><dt className="text-ink-muted">{t('ctr.contract.effectiveDate')}</dt><dd>{formatDate(c.effectiveDate)}</dd></>}
           </dl>
-          <p className="mt-2 text-xs text-ink-muted">{t('ctr.contract.valuesHint')}</p>
+          <p className="mt-2 text-caption text-ink-muted">{t('ctr.contract.valuesHint')}</p>
           {c.paymentMethod && (
             <div className="mt-3 border-t border-line pt-2">
               <PaymentMethodSummary methodName={c.paymentMethod.planName} penalty={c.paymentMethod.penalty} />
@@ -85,48 +91,27 @@ export function ContractDetailPage() {
           )}
         </Card>
         <Card title={t('ctr.contract.trail')}>
-          <ul className="text-sm">
-            <li>{t('ctr.trail.created')}: #{c.createdBy} · {formatDateTime(c.createdAt)}</li>
-            {c.legalReviewedAt && <li>{t('ctr.trail.legal')}: #{c.legalReviewedBy} · {formatDateTime(c.legalReviewedAt)}</li>}
+          <ol className="relative flex flex-col gap-2 border-l border-line pl-4 text-sm">
+            <TrailStep label={t('ctr.trail.created')} by={c.createdBy} at={c.createdAt} />
+            {c.legalReviewedAt && <TrailStep label={t('ctr.trail.legal')} by={c.legalReviewedBy} at={c.legalReviewedAt} />}
             {c.legalReviewNote && <li className="text-ink-muted">{t('ctr.trail.note')}: {c.legalReviewNote}</li>}
-            {c.approvedAt && <li>{t('ctr.trail.approved')}: #{c.approvedBy} · {formatDateTime(c.approvedAt)} (v{c.approvedVersionNo})</li>}
-            {c.signedRecordedAt && <li>{t('ctr.trail.recorded')}: #{c.signedRecordedBy} · {formatDateTime(c.signedRecordedAt)}</li>}
-            {c.signedVerifiedAt && <li>{t('ctr.trail.verified')}: #{c.signedVerifiedBy} · {formatDateTime(c.signedVerifiedAt)}</li>}
+            {c.approvedAt && <TrailStep label={t('ctr.trail.approved')} by={c.approvedBy} at={c.approvedAt} extra={`(v${c.approvedVersionNo})`} />}
+            {c.signedRecordedAt && <TrailStep label={t('ctr.trail.recorded')} by={c.signedRecordedBy} at={c.signedRecordedAt} />}
+            {c.signedVerifiedAt && <TrailStep label={t('ctr.trail.verified')} by={c.signedVerifiedBy} at={c.signedVerifiedAt} />}
             {c.cancelReason && <li className="text-ink-muted">{t('ctr.trail.cancelled')}: {c.cancelReason}</li>}
-          </ul>
+          </ol>
         </Card>
       </div>
       <Card className="mt-4" title={t('ctr.check.title')}><ChecksTable checks={c.latestChecks} /></Card>
-      {current && (
-        <Card className="mt-4" title={t('ctr.version.schedule', { version: current.versionNo })}>
-          <table className="w-full text-sm">
-            <thead className="text-left text-ink-muted">
-              <tr>
-                <th className="px-3 py-1 font-medium">{t('ctr.version.installment')}</th>
-                <th className="px-3 py-1 font-medium">{t('ctr.version.dueDate')}</th>
-                <th className="px-3 py-1 text-right font-medium">{t('ctr.version.amountDue')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {current.snapshot.schedule.map((i) => (
-                <tr key={i.seqNo} className="border-t border-line">
-                  <td className="px-3 py-1">{i.seqNo}. {i.lineName}{i.coveredByDeposit && <span className="ml-1 text-xs text-ink-muted">({t('ctr.version.covered')})</span>}</td>
-                  <td className="px-3 py-1">{i.dueDate ? formatDate(i.dueDate) : (i.dueTermText ?? t(`ctr.trigger.${i.triggerType}`, { defaultValue: i.triggerType }))}</td>
-                  <td className="px-3 py-1 text-right">{formatVnd(i.amountDue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-ink-muted">{t('ctr.version.depositNote', { amount: formatVnd(current.snapshot.depositsPaid) })}</p>
-        </Card>
-      )}
+      {current && <ScheduleCard version={current} />}
       <Card className="mt-4" title={t('ctr.version.list')}>
-        <ul className="text-sm">
+        <ul className="flex flex-col divide-y divide-line text-sm">
           {c.versions.map((v) => (
-            <li key={v.versionNo} className="border-t border-line py-1 first:border-t-0">
-              v{v.versionNo}{v.versionKind === 'PAYMENT_METHOD_AMENDMENT' && ` · ${t('paymentMethodChange.amendmentVersion')}`} · {formatDateTime(v.createdAt)} · {t('ctr.version.file')} #{v.documentId} (v{v.documentVersionNo}) · {v.snapshot.templateCode} v
+            <li key={v.versionNo} className="py-2 first:pt-0 last:pb-0">
+              <span className="num font-medium text-ink">v{v.versionNo}</span>
+              {v.versionKind === 'PAYMENT_METHOD_AMENDMENT' && ` · ${t('paymentMethodChange.amendmentVersion')}`} · <span className="num">{formatDateTime(v.createdAt)}</span> · {t('ctr.version.file')} #{v.documentId} (v{v.documentVersionNo}) · {v.snapshot.templateCode} v
               {v.snapshot.templateVersionNo}{v.changeNote && ` · ${v.changeNote}`}
-              <div className="font-mono text-xs text-ink-muted" title="SHA-256">{v.contentSha256}</div>
+              <div className="break-all font-mono text-caption text-ink-muted" title="SHA-256">{v.contentSha256}</div>
             </li>
           ))}
         </ul>
@@ -144,9 +129,45 @@ export function ContractDetailPage() {
   );
 }
 
+/** One step of the contract trail: who (user id) and when, exactly as stored on the contract. */
+function TrailStep({ label, by, at, extra }: { label: string; by: number | null; at: string; extra?: string }) {
+  return (
+    <li className="relative">
+      <span aria-hidden className="absolute -left-[1.3125rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-primary" />
+      <span className="font-medium text-ink">{label}</span>: #{by} · <time className="num text-ink-muted" dateTime={at}>{formatDateTime(at)}</time>{extra && ` ${extra}`}
+    </li>
+  );
+}
+
+type ScheduleLine = ContractVersion['snapshot']['schedule'][number];
+
+/** The payment schedule frozen in the current version's data snapshot (nothing recomputed here). */
+function ScheduleCard({ version }: { version: ContractVersion }) {
+  const { t } = useTranslation();
+  const columns: DataColumn<ScheduleLine>[] = [
+    { key: 'installment', header: t('ctr.version.installment'), cell: (i) => (
+      <>{i.seqNo}. {i.lineName}{i.coveredByDeposit && <span className="ml-1 text-caption text-ink-muted">({t('ctr.version.covered')})</span>}</>
+    ) },
+    { key: 'dueDate', header: t('ctr.version.dueDate'), numeric: true,
+      cell: (i) => (i.dueDate ? formatDate(i.dueDate) : (i.dueTermText ?? t(`ctr.trigger.${i.triggerType}`, { defaultValue: i.triggerType }))) },
+    { key: 'amountDue', header: t('ctr.version.amountDue'), numeric: true, cell: (i) => formatVnd(i.amountDue) },
+  ];
+  return (
+    <Card className="mt-4" padding="none" title={t('ctr.version.schedule', { version: version.versionNo })}
+      footer={<p className="mr-auto text-caption text-ink-muted">{t('ctr.version.depositNote', { amount: formatVnd(version.snapshot.depositsPaid) })}</p>}>
+      <DataTable caption={t('ctr.version.schedule', { version: version.versionNo })} columns={columns} rows={version.snapshot.schedule}
+        rowKey={(i) => i.seqNo} density="compact" />
+    </Card>
+  );
+}
+
 function useStepDialog(c: Contract, onClose: () => void) {
+  const { t } = useTranslation();
+  const toast = useToast();
   const m = useContractStep();
-  return { m, send: (s: ContractStep) => m.mutate({ id: c.id, rowVersion: c.rowVersion, step: s }, { onSuccess: onClose }) };
+  return { m, send: (s: ContractStep) => m.mutate({ id: c.id, rowVersion: c.rowVersion, step: s }, {
+    onSuccess: () => { toast.show({ tone: 'success', title: t('ctr.contract.stepDone', { no: c.contractNo }) }); onClose(); },
+  }) };
 }
 
 function VersionDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
@@ -171,11 +192,11 @@ function VersionDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
         send({ kind: 'versions', body: { documentId, expectedSignDate: date, changeNote: note.trim() } });
       }}>
         <FileInput label={t('ctr.contract.file')} onChange={setFile} />
-        <Field label={t('ctr.contract.expectedSignDate')} type="date" min={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
-        <Field label={t('ctr.version.changeNote')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} required />
+        <DatePicker label={t('ctr.contract.expectedSignDate')} min={businessToday()} value={date} onChange={setDate} required />
+        <Input label={t('ctr.version.changeNote')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} required />
         {uploadError !== null && <ErrorState error={uploadError} />}
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!note.trim()}>{t('ctr.action.newVersion')}</Button>
         </div>
@@ -193,15 +214,12 @@ function ReviewDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
   return (
     <Dialog open title={t('ctr.action.legalReview')} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); send({ kind: 'legal-review', body: { decision, note: note.trim() || undefined } }); }}>
-        <select aria-label={t('ctr.review.decision')} className={inputCls} value={decision}
-          onChange={(e) => setDecision(e.target.value as 'APPROVE' | 'REQUEST_CHANGES')}>
-          <option value="APPROVE">{t('ctr.review.APPROVE')}</option>
-          <option value="REQUEST_CHANGES">{t('ctr.review.REQUEST_CHANGES')}</option>
-        </select>
-        <Field label={t('ctr.review.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} required={needNote} />
-        <p className="text-xs text-ink-muted">{t('ctr.review.hint')}</p>
+        <Select label={t('ctr.review.decision')} value={decision} onChange={(e) => setDecision(e.target.value as 'APPROVE' | 'REQUEST_CHANGES')}
+          options={[{ value: 'APPROVE', label: t('ctr.review.APPROVE') }, { value: 'REQUEST_CHANGES', label: t('ctr.review.REQUEST_CHANGES') }]} />
+        <Input label={t('ctr.review.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} required={needNote} />
+        <p className="text-caption text-ink-muted">{t('ctr.review.hint')}</p>
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={needNote && !note.trim()}>{t('ctr.review.send')}</Button>
         </div>
@@ -229,12 +247,12 @@ function RecordDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
           setUploadError(err);
         }
       }}>
-        <Field label={t('ctr.contract.signedDate')} type="date" max={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
+        <DatePicker label={t('ctr.contract.signedDate')} max={businessToday()} value={date} onChange={setDate} required />
         <FileInput label={t('ctr.contract.signedCopy')} onChange={setFile} />
-        <p className="text-xs text-ink-muted">{t('ctr.record.hint')}</p>
+        <p className="text-caption text-ink-muted">{t('ctr.record.hint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!file}>{t('ctr.action.recordSigned')}</Button>
         </div>
@@ -250,10 +268,10 @@ function CancelDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
   return (
     <Dialog open title={t('ctr.action.cancel')} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); send({ kind: 'cancel', body: { reason: reason.trim() } }); }}>
-        <Field label={t('ctr.cancel.reason')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} required />
-        <p className="text-xs text-ink-muted">{t('ctr.cancel.hint')}</p>
+        <Input label={t('ctr.cancel.reason')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} required />
+        <p className="text-caption text-ink-muted">{t('ctr.cancel.hint')}</p>
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={reason.trim().length < 5}>{t('ctr.action.cancel')}</Button>
         </div>

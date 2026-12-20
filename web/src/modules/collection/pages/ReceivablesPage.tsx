@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import { Link, useNavigate } from 'react-router';
+import { Button, Checkbox, DataTable, Dialog, ErrorState, FilterBar, PageHeader, Pagination, Select, cx, type DataColumn } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
-import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
-import { OPEN_INSTALLMENT_STATUSES, useAiDraftReminder, useInstallments, type ReminderDraft } from '../api';
-import { ColStatus, inputCls } from './shared';
+import { formatDate, formatVnd } from '../../../platform/format';
+import { OPEN_INSTALLMENT_STATUSES, useAiDraftReminder, useInstallments, type InstallmentAging, type ReminderDraft } from '../api';
+import { ColStatus } from './shared';
 
 /**
  * Receivables by installment (ADR-021): open installments of current schedules in the user's projects, oldest due first, with days past due.
@@ -14,6 +14,7 @@ import { ColStatus, inputCls } from './shared';
  */
 export function ReceivablesPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [status, setStatus] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -29,78 +30,68 @@ export function ReceivablesPage() {
     setCopied(false);
     draft.mutate(id, { onSuccess: (r) => { setResult(r); setText(r.draft); } });
   };
+  const columns: DataColumn<InstallmentAging>[] = [
+    { key: 'transaction', header: t('col.receipt.transaction'), cell: (i) => (
+      <>
+        <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
+        <div className="num text-caption text-ink-muted">{i.scheduleNo}</div>
+      </>
+    ) },
+    { key: 'name', header: t('col.installment.name'), cell: (i) => `${i.seqNo}. ${i.installmentName}` },
+    { key: 'dueDate', header: t('col.installment.dueDate'), numeric: true, cell: (i) => (
+      <>
+        {i.dueDate ? formatDate(i.dueDate) : '—'}
+        {i.daysPastDue > 0 && <div className="text-caption text-danger-fg">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
+      </>
+    ) },
+    { key: 'due', header: t('col.installment.due'), numeric: true, cell: (i) => formatVnd(i.amountDue) },
+    { key: 'paid', header: t('col.installment.paid'), numeric: true, cell: (i) => formatVnd(i.amountPaid) },
+    { key: 'outstanding', header: t('col.installment.outstanding'), numeric: true, cell: (i) => <span className="font-medium text-ink">{formatVnd(i.outstanding)}</span> },
+    { key: 'status', header: t('col.statusLabel'), cell: (i) => <ColStatus status={i.status} t={t} /> },
+    ...(canDraft ? [{ key: 'ai', header: <span className="sr-only">{t('aiDraft.reminder')}</span>, align: 'right' as const, cell: (i: InstallmentAging) => (
+      i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />
+    ) }] : []),
+  ];
   return (
     <>
-      <PageHeader title={t('col.receivable.title')} />
-      <p className="mb-3 text-sm text-ink-muted">{t('col.receivable.hint')}</p>
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-        <select aria-label={t('col.statusLabel')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">{t('col.all')}</option>
-          {OPEN_INSTALLMENT_STATUSES.map((s) => <option key={s} value={s}>{t(`col.status.${s}`)}</option>)}
-        </select>
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={overdueOnly} onChange={(e) => { setOverdueOnly(e.target.checked); setPage(1); }} />
-          {t('col.receivable.overdueOnly')}
-        </label>
-      </div>
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
+      <PageHeader title={t('col.receivable.title')} description={t('col.receivable.hint')} />
+      <FilterBar className="mb-3" resultCount={q.data?.total ?? null}>
+        <Select label={t('col.statusLabel')} hideLabel className="w-48" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}
+          placeholder={t('col.all')} options={OPEN_INSTALLMENT_STATUSES.map((s) => ({ value: s, label: t(`col.status.${s}`) }))} />
+        <Checkbox label={t('col.receivable.overdueOnly')} checked={overdueOnly} onChange={(e) => { setOverdueOnly(e.target.checked); setPage(1); }} />
+      </FilterBar>
+      {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
         <>
-          <div className="mb-3 flex flex-wrap gap-6 text-sm">
-            <span>{t('col.receivable.outstanding')}: <b>{formatVnd(q.data.totals.outstanding)}</b></span>
-            <span>{t('col.receivable.overdue')}: <b className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger')}>{formatVnd(q.data.totals.overdueOutstanding)}</b></span>
-          </div>
-          {q.data.items.length === 0 ? <EmptyState>{t('col.receivable.empty')}</EmptyState> : (
-            <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-              <table className="w-full text-sm">
-                <thead className="bg-surface-2 text-left text-ink-muted">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">{t('col.receipt.transaction')}</th>
-                    <th className="px-3 py-2 font-medium">{t('col.installment.name')}</th>
-                    <th className="px-3 py-2 font-medium">{t('col.installment.dueDate')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('col.installment.due')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('col.installment.paid')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('col.installment.outstanding')}</th>
-                    <th className="px-3 py-2 font-medium">{t('col.statusLabel')}</th>
-                    {canDraft && <th className="px-3 py-2"><span className="sr-only">{t('aiDraft.reminder')}</span></th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {q.data.items.map((i) => (
-                    <tr key={i.id} className="border-t border-line">
-                      <td className="px-3 py-2">
-                        <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
-                        <div className="font-mono text-xs text-ink-muted">{i.scheduleNo}</div>
-                      </td>
-                      <td className="px-3 py-2">{i.seqNo}. {i.installmentName}</td>
-                      <td className="px-3 py-2">
-                        {i.dueDate ? formatDate(i.dueDate) : '—'}
-                        {i.daysPastDue > 0 && <div className="text-xs text-danger">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
-                      </td>
-                      <td className="px-3 py-2 text-right">{formatVnd(i.amountDue)}</td>
-                      <td className="px-3 py-2 text-right">{formatVnd(i.amountPaid)}</td>
-                      <td className="px-3 py-2 text-right font-medium">{formatVnd(i.outstanding)}</td>
-                      <td className="px-3 py-2"><ColStatus status={i.status} t={t} /></td>
-                      {canDraft && (
-                        <td className="px-3 py-2">
-                          {i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+            <div className="rounded-lg border border-line bg-surface p-4 shadow-card">
+              <div className="text-caption text-ink-muted">{t('col.receivable.outstanding')}</div>
+              <div className="num mt-1 text-title-sm text-ink">{q.data ? formatVnd(q.data.totals.outstanding) : '—'}</div>
             </div>
-          )}
+            <div className="rounded-lg border border-line bg-surface p-4 shadow-card">
+              <div className="text-caption text-ink-muted">{t('col.receivable.overdue')}</div>
+              <div className={cx('num mt-1 text-title-sm', q.data && q.data.totals.overdueOutstanding > 0 ? 'text-danger' : 'text-ink')}>
+                {q.data ? formatVnd(q.data.totals.overdueOutstanding) : '—'}
+              </div>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+            <DataTable caption={t('col.receivable.title')} columns={columns} rows={q.data?.items ?? []} rowKey={(i) => i.id} loading={q.isPending}
+              empty={t('col.receivable.empty')} onRowClick={(i) => navigate(`/app/transactions/${i.transactionId}`)}
+              rowLabel={(i) => `${i.transactionNo ?? i.transactionId} – ${i.seqNo}. ${i.installmentName}`} />
+            {q.data && q.data.total > 0 && (
+              <Pagination className="border-t border-line px-3 py-2" page={page} pageSize={q.data.pageSize} total={q.data.total} onPageChange={setPage} />
+            )}
+          </div>
           {draft.isError && <div className="mt-3"><ErrorState error={draft.error} /></div>}
           <Dialog open={result !== null} title={t('aiDraft.reminderTitle', { name: result?.installmentName ?? '', no: result?.contractNo ?? result?.transactionNo ?? '' })}
             onClose={() => setResult(null)}>
             {result && (
               <div className="flex flex-col gap-3">
                 <p className="text-sm text-ink-muted">
-                  {formatVnd(result.amountOutstanding)} · {formatDate(result.dueDate)} · {t('aiDraft.reminderHint')}
+                  <span className="num">{formatVnd(result.amountOutstanding)} · {formatDate(result.dueDate)}</span> · {t('aiDraft.reminderHint')}
                 </p>
                 <AiDraftTextarea id="col-reminder-draft" value={text} onChange={setText} notices={result.notices} />
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                   <Button onClick={() => setResult(null)}>{t('aiDraft.close')}</Button>
                   <Button variant="primary" disabled={!text.trim()} onClick={() => {
                     void navigator.clipboard?.writeText(text).then(() => setCopied(true));
@@ -109,13 +100,6 @@ export function ReceivablesPage() {
               </div>
             )}
           </Dialog>
-          <div className="mt-3 flex items-center justify-between text-sm text-ink-muted">
-            <span>{t('col.total', { value: formatNumber(q.data.total) })}</span>
-            <span className="flex gap-2">
-              <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</Button>
-              <Button disabled={page * q.data.pageSize >= q.data.total} onClick={() => setPage((p) => p + 1)}>›</Button>
-            </span>
-          </div>
         </>
       )}
     </>

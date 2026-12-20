@@ -38,7 +38,7 @@ export function FormulaPriceNote({ code, versionNo, snapshotId, trace, inputs, c
   return (
     <div className={className ?? 'text-xs text-ink-muted'}>
       <span>{t('formula.priceBy', { code, version: versionNo ?? '' })}</span>
-      {canOpen && <Button variant="ghost" onClick={() => setOpen(true)}>{t('formula.showSteps')}</Button>}
+      {canOpen && <Button variant="ghost" size="sm" className="ml-1" onClick={() => setOpen(true)}>{t('formula.showSteps')}</Button>}
       {open && (
         <Dialog open size="wide" title={t('formula.priceBy', { code, version: versionNo ?? '' })} onClose={() => setOpen(false)}>
           {snapshotId != null && canView
@@ -59,9 +59,9 @@ function SnapshotSteps({ id }: { id: number }) {
   const s = q.data;
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <p className="text-xs text-ink-muted">{t('formula.snapshotOf', { id: s.id, date: s.asOfDate })}</p>
-      <code className="block whitespace-pre-wrap break-all rounded bg-surface-2 p-2 text-xs">{s.expression}</code>
-      <p>{t('formula.result')}: <span className="tabular-nums font-semibold">{formatFormulaValue(s.resultValue, s.resultType)}</span></p>
+      <p className="text-caption text-ink-muted">{t('formula.snapshotOf', { id: s.id, date: s.asOfDate })}</p>
+      <code className="block whitespace-pre-wrap break-all rounded-md bg-surface-2 p-3 text-caption">{s.expression}</code>
+      <p>{t('formula.result')}: <span className="num font-semibold text-ink">{formatFormulaValue(s.resultValue, s.resultType)}</span></p>
       <Steps trace={s.trace} inputs={s.inputs} truncated={s.traceTruncated} />
     </div>
   );
@@ -72,24 +72,36 @@ function Steps({ trace, inputs, truncated }: { trace: FormulaTraceStepView[]; in
   return (
     <div className="flex flex-col gap-2">
       {inputs && Object.keys(inputs).length > 0 && (
-        <table className="w-full text-xs">
-          <thead><tr className="text-left text-ink-muted"><th>{t('formula.variable')}</th><th className="text-right">{t('formula.value')}</th><th>{t('formula.origin')}</th></tr></thead>
-          <tbody>{Object.entries(inputs).map(([k, v]) => (
-            <tr key={k} className="border-t border-line"><td className="font-mono">{k}</td><td className="text-right tabular-nums">{formatFormulaValue(v.value, v.type)}</td><td>{v.origin}</td></tr>
+        <div className="overflow-x-auto rounded-md border border-line scrollbar-thin">
+          <table className="w-full text-caption [&_td]:px-3 [&_td]:py-1 [&_th]:px-3 [&_th]:py-1.5">
+            <caption className="sr-only">{t('formula.variable')}</caption>
+            <thead className="bg-surface-2"><tr className="text-left text-ink-muted">
+              <th scope="col" className="font-medium">{t('formula.variable')}</th><th scope="col" className="text-right font-medium">{t('formula.value')}</th>
+              <th scope="col" className="font-medium">{t('formula.origin')}</th>
+            </tr></thead>
+            <tbody>{Object.entries(inputs).map(([k, v]) => (
+              <tr key={k} className="border-t border-line"><td className="font-mono">{k}</td><td className="num whitespace-nowrap text-right">{formatFormulaValue(v.value, v.type)}</td><td>{v.origin}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-md border border-line scrollbar-thin">
+        <table className="w-full text-caption [&_td]:py-1 [&_th]:py-1.5">
+          <caption className="sr-only">{t('formula.step')}</caption>
+          <thead className="bg-surface-2"><tr className="text-left text-ink-muted">
+            <th scope="col" className="px-3 font-medium">#</th><th scope="col" className="px-3 font-medium">{t('formula.step')}</th>
+            <th scope="col" className="px-3 text-right font-medium">{t('formula.value')}</th>
+          </tr></thead>
+          <tbody>{trace.map((s, i) => (
+            <tr key={i} className="border-t border-line">
+              <td className="num px-3 text-ink-muted">{i + 1}</td>
+              <td className="pr-3 font-mono" style={{ paddingLeft: `${0.75 + s.depth}rem` }}>{s.depth > 0 && <span className="text-ink-muted">{s.formulaCode}: </span>}{s.text}</td>
+              <td className="num whitespace-nowrap px-3 text-right">{formatFormulaValue(s.value, s.type)}</td>
+            </tr>
           ))}</tbody>
         </table>
-      )}
-      <table className="w-full text-xs">
-        <thead><tr className="text-left text-ink-muted"><th>#</th><th>{t('formula.step')}</th><th className="text-right">{t('formula.value')}</th></tr></thead>
-        <tbody>{trace.map((s, i) => (
-          <tr key={i} className="border-t border-line">
-            <td className="text-ink-muted">{i + 1}</td>
-            <td className="font-mono" style={{ paddingLeft: `${s.depth}rem` }}>{s.depth > 0 && <span className="text-ink-muted">{s.formulaCode}: </span>}{s.text}</td>
-            <td className="text-right tabular-nums">{formatFormulaValue(s.value, s.type)}</td>
-          </tr>
-        ))}</tbody>
-      </table>
-      {truncated && <p className="text-xs text-ink-muted">{t('formula.traceTruncated')}</p>}
+      </div>
+      {truncated && <p className="text-caption text-ink-muted">{t('formula.traceTruncated')}</p>}
     </div>
   );
 }

@@ -30,13 +30,13 @@ export function PaymentMethodSummary({ methodName, penalty, className }: { metho
   return (
     <dl className={className ?? 'grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'}>
       <dt className="text-ink-muted">{t('plan.method')}</dt>
-      <dd>{methodName ?? '—'}</dd>
+      <dd className="text-ink">{methodName ?? '—'}</dd>
       <dt className="text-ink-muted">{t('latePenalty.methodPenalty')}</dt>
-      <dd>
+      <dd className="text-ink">
         {penalty ? (
           <>
             {text(penalty)}
-            <span className="block text-xs text-ink-muted">
+            <span className="num block text-caption text-ink-muted">
               {penalty.policyName} v{penalty.versionNo}
               {penalty.effectiveFrom && ` · ${formatDate(penalty.effectiveFrom)} – ${penalty.effectiveTo ? formatDate(penalty.effectiveTo) : '∞'}`}
             </span>

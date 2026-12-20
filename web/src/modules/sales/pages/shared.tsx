@@ -1,19 +1,15 @@
 import type { TFunction } from 'i18next';
-import { cx } from '../../../design-system';
+import { Badge, type Tone } from '../../../design-system';
 
-export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
-
-const tone: Record<string, string> = {
-  ACTIVE: 'bg-info-soft text-info', HOLD: 'bg-info-soft text-info', BOOKED: 'bg-success-soft text-success', DEPOSITED: 'bg-success-soft text-success',
-  CONVERTED: 'bg-success-soft text-success', ISSUED: 'bg-info-soft text-info', ACCEPTED: 'bg-success-soft text-success', PAID: 'bg-success-soft text-success',
-  PENDING_APPROVAL: 'bg-warning-soft text-warning', PENDING_PAYMENT: 'bg-warning-soft text-warning', DRAFT: 'bg-surface-2 text-ink-muted',
-  EXPIRED: 'bg-surface-2 text-ink-muted', RELEASED: 'bg-surface-2 text-ink-muted', SUPERSEDED: 'bg-surface-2 text-ink-muted',
-  CANCELLED: 'bg-surface-2 text-ink-muted', REJECTED: 'bg-danger-soft text-danger', APPROVED: 'bg-success-soft text-success',
-  COMPLETED: 'bg-success-soft text-success', SWAPPED_OUT: 'bg-surface-2 text-ink-muted',
+/** Status → badge tone (meaning is always in the text; the tone only reinforces it). */
+const tone: Record<string, Tone> = {
+  ACTIVE: 'info', HOLD: 'info', BOOKED: 'success', DEPOSITED: 'success', CONVERTED: 'success', ISSUED: 'info', ACCEPTED: 'success', PAID: 'success',
+  PENDING_APPROVAL: 'warning', PENDING_PAYMENT: 'warning', DRAFT: 'neutral', EXPIRED: 'neutral', RELEASED: 'neutral', SUPERSEDED: 'neutral',
+  CANCELLED: 'neutral', REJECTED: 'danger', APPROVED: 'success', COMPLETED: 'success', SWAPPED_OUT: 'neutral',
 };
 
 export function SalStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`sal.status.${status}`, { defaultValue: status })}</span>;
+  return <Badge tone={tone[status] ?? 'neutral'} dot>{t(`sal.status.${status}`, { defaultValue: status })}</Badge>;
 }
 
 /** Remaining hold time as h:mm (or "—" once over); the server decides expiry, this is only a display. */

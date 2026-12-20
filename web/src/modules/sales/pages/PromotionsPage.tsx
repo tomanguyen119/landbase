@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import {
+  Button, Card, Checkbox, DataTable, DatePicker, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Tabs, type DataColumn,
+} from '../../../design-system';
 import { formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { type PromotionSimulation, useAgencyPartnerOptions, useCustomerOptions, usePlanOptions, usePromotionPolicies, usePromotionProjects, usePromotionUnits, usePromotionUsage, useSimulatePromotions } from '../api';
+import { type PromotionSimulation, type PromotionUsageRow, useAgencyPartnerOptions, useCustomerOptions, usePlanOptions, usePromotionPolicies, usePromotionProjects, usePromotionUnits, usePromotionUsage, useSimulatePromotions } from '../api';
 import { remainingUnitsText } from '../promotions';
+import { MoneyList } from '../components/MoneyList';
 import { PromotionLines } from './PromotionLines';
-import { inputCls } from './shared';
 
 const MAX_UNITS = 20;
 
@@ -21,22 +23,15 @@ export function PromotionsPage() {
   const [tab, setTab] = useState<'simulate' | 'usage'>('simulate');
   return (
     <>
-      <PageHeader title={t('promotions.title')}>
-        <p className="text-sm text-ink-muted">{t('promotions.subtitle')}</p>
-      </PageHeader>
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-        <select aria-label={t('promotions.project')} className={inputCls} value={projectId ?? ''} onChange={(e) => setProjectId(Number(e.target.value) || null)}>
-          <option value="">{t('promotions.pickProject')}</option>
-          {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
-        </select>
-        <div className="flex gap-1" role="tablist">
-          {(['simulate', 'usage'] as const).map((x) => (
-            <Button key={x} role="tab" aria-selected={tab === x} variant={tab === x ? 'primary' : 'secondary'} onClick={() => setTab(x)}>{t(`promotions.tab.${x}`)}</Button>
-          ))}
-        </div>
-      </div>
-      {projectId === null ? <EmptyState>{t('promotions.pickProjectHint')}</EmptyState>
-        : tab === 'simulate' ? <Simulator key={projectId} projectId={projectId} /> : <Usage projectId={projectId} />}
+      <PageHeader title={t('promotions.title')} description={t('promotions.subtitle')} toolbar={(
+        <Select label={t('promotions.project')} hideLabel className="w-full sm:w-80" value={projectId ?? ''} onChange={(e) => setProjectId(Number(e.target.value) || null)}
+          placeholder={t('promotions.pickProject')} options={(projects.data ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} – ${p.projectName}` }))} />
+      )} />
+      <Tabs label={t('promotions.title')} value={tab} onChange={setTab}
+        items={(['simulate', 'usage'] as const).map((x) => ({ id: x, label: t(`promotions.tab.${x}`) }))}>
+        {projectId === null ? <EmptyState>{t('promotions.pickProjectHint')}</EmptyState>
+          : tab === 'simulate' ? <Simulator key={projectId} projectId={projectId} /> : <Usage projectId={projectId} />}
+      </Tabs>
     </>
   );
 }
@@ -74,52 +69,40 @@ function Simulator({ projectId }: { projectId: number }) {
           <fieldset>
             <legend className="mb-1 font-medium">{t('promotions.units', { count: picked.length, max: MAX_UNITS })}</legend>
             {units.isPending ? <Loading /> : units.isError ? <ErrorState error={units.error} /> : (
-              <div className="max-h-48 overflow-auto rounded border border-line p-2">
+              <div className="flex max-h-48 flex-col gap-1 overflow-auto rounded-md border border-line p-2 scrollbar-thin">
                 {units.data.items.map((u) => (
-                  <label key={u.id} className="flex items-center gap-2">
-                    <input type="checkbox" checked={picked.includes(u.id)} disabled={!picked.includes(u.id) && picked.length >= MAX_UNITS}
-                      onChange={() => { setPicked(toggle(picked, u.id)); simulate.reset(); }} />
-                    {u.propertyCode}
-                  </label>
+                  <Checkbox key={u.id} label={u.propertyCode} checked={picked.includes(u.id)} disabled={!picked.includes(u.id) && picked.length >= MAX_UNITS}
+                    onChange={() => { setPicked(toggle(picked, u.id)); simulate.reset(); }} />
                 ))}
               </div>
             )}
           </fieldset>
-          <select aria-label={t('promotions.plan')} className={inputCls} value={planId ?? ''} onChange={(e) => { setPlanId(Number(e.target.value) || null); simulate.reset(); }}>
-            <option value="">{t('promotions.pickPlan')}</option>
-            {(plans.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.planCode} – {x.planName} ({t(`plan.types.${x.planType}`, { defaultValue: x.planType })})</option>)}
-          </select>
-          <input type="search" aria-label={t('promotions.customerSearch')} placeholder={t('promotions.customerSearch')} className={inputCls} value={search}
+          <Select label={t('promotions.plan')} value={planId ?? ''} onChange={(e) => { setPlanId(Number(e.target.value) || null); simulate.reset(); }}
+            placeholder={t('promotions.pickPlan')}
+            options={(plans.data ?? []).map((x) => ({ value: String(x.id), label: `${x.planCode} – ${x.planName} (${t(`plan.types.${x.planType}`, { defaultValue: x.planType })})` }))} />
+          <Input type="search" label={t('promotions.customerSearch')} hideLabel placeholder={t('promotions.customerSearch')} value={search}
             onChange={(e) => setSearch(e.target.value)} />
-          <select aria-label={t('promotions.customer')} className={inputCls} value={customerId ?? ''} onChange={(e) => { setCustomerId(Number(e.target.value) || null); simulate.reset(); }}>
-            <option value="">{t('promotions.noCustomer')}</option>
-            {(customers.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.customerCode} – {c.fullName}</option>)}
-          </select>
-          <select aria-label={t('promotions.channel')} className={inputCls} value={channel} onChange={(e) => { setChannel(e.target.value as 'DIRECT' | 'AGENCY'); simulate.reset(); }}>
-            <option value="DIRECT">{t('promotions.channelDirect')}</option>
-            <option value="AGENCY">{t('promotions.channelAgency')}</option>
-          </select>
+          <Select label={t('promotions.customer')} value={customerId ?? ''} onChange={(e) => { setCustomerId(Number(e.target.value) || null); simulate.reset(); }}
+            placeholder={t('promotions.noCustomer')} options={(customers.data ?? []).map((c) => ({ value: String(c.id), label: `${c.customerCode} – ${c.fullName}` }))} />
+          <Select label={t('promotions.channel')} value={channel} onChange={(e) => { setChannel(e.target.value as 'DIRECT' | 'AGENCY'); simulate.reset(); }}
+            options={[{ value: 'DIRECT', label: t('promotions.channelDirect') }, { value: 'AGENCY', label: t('promotions.channelAgency') }]} />
           {channel === 'AGENCY' && (
-            <select aria-label={t('promotions.partner')} className={inputCls} value={partnerId ?? ''} onChange={(e) => { setPartnerId(Number(e.target.value) || null); simulate.reset(); }}>
-              <option value="">{t('promotions.pickPartner')}</option>
-              {(partners.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.partnerCode} – {p.partnerName}</option>)}
-            </select>
+            <Select label={t('promotions.partner')} value={partnerId ?? ''} onChange={(e) => { setPartnerId(Number(e.target.value) || null); simulate.reset(); }}
+              placeholder={t('promotions.pickPartner')} options={(partners.data?.items ?? []).map((p) => ({ value: String(p.id), label: `${p.partnerCode} – ${p.partnerName}` }))} />
           )}
-          <Field label={t('promotions.quoteDate')} type="date" value={quoteDate} onChange={(e) => { setQuoteDate(e.target.value); simulate.reset(); }} />
-          <Field label={t('promotions.signDate')} type="date" value={signDate} onChange={(e) => { setSignDate(e.target.value); simulate.reset(); }} />
+          <DatePicker label={t('promotions.quoteDate')} value={quoteDate} onChange={(v) => { setQuoteDate(v); simulate.reset(); }} />
+          <DatePicker label={t('promotions.signDate')} value={signDate} onChange={(v) => { setSignDate(v); simulate.reset(); }} />
           {draftOptions.length > 0 && (
-            <fieldset>
+            <fieldset className="flex flex-col gap-1">
               <legend className="mb-1 font-medium">{t('promotions.drafts')}</legend>
               {draftOptions.map((p) => (
-                <label key={p.id} className="flex items-center gap-2">
-                  <input type="checkbox" checked={drafts.includes(p.id)} onChange={() => { setDrafts(toggle(drafts, p.id)); simulate.reset(); }} />
-                  {p.policyCode} v{p.versionNo} – {p.policyName}
-                </label>
+                <Checkbox key={p.id} label={`${p.policyCode} v${p.versionNo} – ${p.policyName}`} checked={drafts.includes(p.id)}
+                  onChange={() => { setDrafts(toggle(drafts, p.id)); simulate.reset(); }} />
               ))}
             </fieldset>
           )}
           <Button variant="primary" disabled={!ready} loading={simulate.isPending} onClick={run}>{t('promotions.run')}</Button>
-          <p className="text-xs text-ink-muted">{t('promotions.readOnly')}</p>
+          <p className="text-caption text-ink-muted">{t('promotions.readOnly')}</p>
         </div>
       </Card>
       <div className="flex min-w-0 flex-col gap-4">
@@ -136,45 +119,45 @@ function SimulationResult({ r, codes }: { r: PromotionSimulation; codes: Record<
   return (
     <>
       <Card title={t('promotions.total', { count: r.units.length })}>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-          <dt>{t('sal.price.list')}</dt><dd className="text-right">{formatVnd(r.listPriceExVat)}</dd>
-          <dt>{t('sal.price.discount')}</dt><dd className="text-right">−{formatVnd(r.discountTotal)}</dd>
-          <dt>{t('sal.price.net')}</dt><dd className="text-right">{formatVnd(r.netPriceExVat)}</dd>
-          <dt className="font-semibold">{t('sal.price.total')}</dt><dd className="text-right font-semibold">{formatVnd(r.totalPrice)}</dd>
-          <dt>{t('promotions.benefits')}</dt><dd className="text-right">{formatVnd(r.nonPriceBenefitTotal)}</dd>
-        </dl>
-        {r.warnings.map((w) => <p key={w} className="mt-1 text-xs text-warning">{w}</p>)}
-        <p className="mt-2 text-xs text-ink-muted">{r.note}</p>
+        <MoneyList columns={2} rows={[
+          { key: 'list', label: t('sal.price.list'), value: formatVnd(r.listPriceExVat) },
+          { key: 'discount', label: t('sal.price.discount'), value: `−${formatVnd(r.discountTotal)}` },
+          { key: 'net', label: t('sal.price.net'), value: formatVnd(r.netPriceExVat) },
+          { key: 'total', label: t('sal.price.total'), value: formatVnd(r.totalPrice), strong: true },
+          { key: 'benefits', label: t('promotions.benefits'), value: formatVnd(r.nonPriceBenefitTotal) },
+        ]} />
+        {r.warnings.map((w) => <p key={w} className="mt-1 text-caption text-warning-fg">{w}</p>)}
+        <p className="mt-2 text-caption text-ink-muted">{r.note}</p>
       </Card>
       {r.units.map((u) => (
         <Card key={u.propertyId} title={codes[u.propertyId] ?? `#${u.propertyId}`}>
-          {u.pricing === null ? <p className="text-sm text-danger">{t(`errors.${u.errorCode}`, { defaultValue: u.error ?? u.errorCode ?? '' })}</p> : (
+          {u.pricing === null ? <p className="text-sm text-danger-fg">{t(`errors.${u.errorCode}`, { defaultValue: u.error ?? u.errorCode ?? '' })}</p> : (
             <div className="flex flex-col gap-3">
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                <dt>{t('sal.price.list')}</dt><dd className="text-right">{formatVnd(u.pricing.priceExVat)}</dd>
-                <dt>{t('sal.price.discount')}</dt><dd className="text-right">−{formatVnd(u.pricing.discountTotal)} ({u.pricing.discountPctOfList}%)</dd>
-                <dt>{t('sal.price.net')}</dt><dd className="text-right">{formatVnd(u.pricing.netPriceExVat)}</dd>
-                <dt>{t('sal.price.vat')}</dt><dd className="text-right">{formatVnd(u.pricing.vatAmount)}</dd>
-                <dt>{t('sal.price.fund')}</dt><dd className="text-right">{formatVnd(u.pricing.maintenanceFee)}</dd>
-                <dt className="font-semibold">{t('sal.price.total')}</dt><dd className="text-right font-semibold">{formatVnd(u.pricing.totalPrice)}</dd>
-              </dl>
+              <MoneyList columns={2} rows={[
+                { key: 'list', label: t('sal.price.list'), value: formatVnd(u.pricing.priceExVat) },
+                { key: 'discount', label: t('sal.price.discount'), value: `−${formatVnd(u.pricing.discountTotal)} (${u.pricing.discountPctOfList}%)` },
+                { key: 'net', label: t('sal.price.net'), value: formatVnd(u.pricing.netPriceExVat) },
+                { key: 'vat', label: t('sal.price.vat'), value: formatVnd(u.pricing.vatAmount) },
+                { key: 'fund', label: t('sal.price.fund'), value: formatVnd(u.pricing.maintenanceFee) },
+                { key: 'total', label: t('sal.price.total'), value: formatVnd(u.pricing.totalPrice), strong: true },
+              ]} />
               {u.pricing.exceedsMaxTotal && (
-                <p className="text-sm text-warning">{t('promotions.exceedsMax', { pct: u.pricing.maxTotalDiscountPct, role: t(`sal.level.${u.pricing.exceedApproverRole}`, { defaultValue: u.pricing.exceedApproverRole ?? '' }) })}</p>
+                <p className="text-sm text-warning-fg">{t('promotions.exceedsMax', { pct: u.pricing.maxTotalDiscountPct, role: t(`sal.level.${u.pricing.exceedApproverRole}`, { defaultValue: u.pricing.exceedApproverRole ?? '' }) })}</p>
               )}
               {u.discountApproval?.requiresApproval && (
-                <p className="text-sm text-warning">{t('sal.quotation.needsApproval', { role: t(`sal.level.${u.discountApproval.approverRole}`) })}</p>
+                <p className="text-sm text-warning-fg">{t('sal.quotation.needsApproval', { role: t(`sal.level.${u.discountApproval.approverRole}`) })}</p>
               )}
-              {u.discountApproval?.exceedsLimit && <p className="text-sm text-danger">{t('promotions.exceedsLimit')}</p>}
+              {u.discountApproval?.exceedsLimit && <p className="text-sm text-danger-fg">{t('promotions.exceedsLimit')}</p>}
               <PromotionLines lines={u.pricing.policies} />
               <details className="text-sm">
-                <summary className="cursor-pointer text-ink-muted">{t('promotions.schedule')}</summary>
+                <summary className="cursor-pointer rounded-sm text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">{t('promotions.schedule')}</summary>
                 <table className="mt-1 w-full">
                   <tbody>
                     {u.pricing.schedule.map((i) => (
                       <tr key={i.seqNo} className="border-t border-line">
                         <td className="py-1 pr-2">{i.seqNo}. {i.lineName}</td>
-                        <td className="py-1 pr-2 text-right">{formatVnd(i.amountDue)}</td>
-                        <td className="py-1 text-ink-muted">{i.dueDate ?? t(`plan.triggers.${i.triggerType}`, { defaultValue: i.triggerType })}</td>
+                        <td className="num whitespace-nowrap py-1 pr-2 text-right">{formatVnd(i.amountDue)}</td>
+                        <td className="num py-1 text-ink-muted">{i.dueDate ?? t(`plan.triggers.${i.triggerType}`, { defaultValue: i.triggerType })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -193,42 +176,28 @@ function Usage({ projectId }: { projectId: number }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const q = usePromotionUsage(projectId, from, to);
+  const columns: DataColumn<PromotionUsageRow>[] = [
+    { key: 'policy', header: t('promotions.col.policy'), cell: (r) => <><div className="font-medium">{r.policyCode}</div><div className="text-caption text-ink-muted">{r.policyName}</div></> },
+    { key: 'reserved', header: t('promotions.col.reserved'), numeric: true, cell: (r) => formatNumber(r.reservedUnits) },
+    { key: 'confirmed', header: t('promotions.col.confirmed'), numeric: true, cell: (r) => formatNumber(r.confirmedUnits) },
+    { key: 'released', header: t('promotions.col.released'), numeric: true, cell: (r) => formatNumber(r.releasedUnits) },
+    { key: 'reservedAmount', header: t('promotions.col.reservedAmount'), numeric: true, cell: (r) => formatVnd(r.reservedAmount) },
+    { key: 'confirmedAmount', header: t('promotions.col.confirmedAmount'), numeric: true, cell: (r) => formatVnd(r.confirmedAmount) },
+    { key: 'remaining', header: t('promotions.col.remaining'), numeric: true, cell: (r) => (
+      <>
+        {remainingUnitsText(r.quota, r.remainingUnits) ?? '—'}
+        {r.remainingAmount !== null && <div className="text-caption text-ink-muted">{formatVnd(r.remainingAmount)}</div>}
+      </>
+    ) },
+  ];
   return (
-    <Card title={t('promotions.usageTitle')}>
-      <div className="mb-3 flex flex-wrap gap-3">
-        <Field label={t('promotions.from')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Field label={t('promotions.to')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+    <Card title={t('promotions.usageTitle')} padding="none" footer={<p className="mr-auto text-caption text-ink-muted">{t('promotions.usageNote')}</p>}>
+      <div className="flex flex-wrap gap-3 p-4">
+        <DatePicker label={t('promotions.from')} value={from} onChange={setFrom} />
+        <DatePicker label={t('promotions.to')} value={to} onChange={setTo} />
       </div>
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? (
-        <EmptyState>{t('promotions.noUsage')}</EmptyState>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-ink-muted">
-              <tr>{['policy', 'reserved', 'confirmed', 'released', 'reservedAmount', 'confirmedAmount', 'remaining'].map((h) => (
-                <th key={h} className="px-2 py-1 font-medium">{t(`promotions.col.${h}`)}</th>))}
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.map((r) => (
-                <tr key={r.policyCode} className="border-t border-line">
-                  <td className="px-2 py-1"><div className="font-medium">{r.policyCode}</div><div className="text-xs text-ink-muted">{r.policyName}</div></td>
-                  <td className="px-2 py-1 text-right">{formatNumber(r.reservedUnits)}</td>
-                  <td className="px-2 py-1 text-right">{formatNumber(r.confirmedUnits)}</td>
-                  <td className="px-2 py-1 text-right">{formatNumber(r.releasedUnits)}</td>
-                  <td className="px-2 py-1 text-right">{formatVnd(r.reservedAmount)}</td>
-                  <td className="px-2 py-1 text-right">{formatVnd(r.confirmedAmount)}</td>
-                  <td className="px-2 py-1 text-right">
-                    {remainingUnitsText(r.quota, r.remainingUnits) ?? '—'}
-                    {r.remainingAmount !== null && <div className="text-xs text-ink-muted">{formatVnd(r.remainingAmount)}</div>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="mt-2 text-xs text-ink-muted">{t('promotions.usageNote')}</p>
+      <DataTable caption={t('promotions.usageTitle')} columns={columns} rows={q.data ?? []} rowKey={(r) => r.policyCode} loading={q.isPending}
+        error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('promotions.noUsage')} />
     </Card>
   );
 }

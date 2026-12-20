@@ -1348,7 +1348,11 @@
       "hint": "Kênh trực tiếp, không thu tiền giữ chỗ. Thời gian giữ, số giữ chỗ tối đa và gia hạn theo quy tắc SAL_HOLD_POLICY đã duyệt; khách hàng phải có đồng ý xử lý dữ liệu cho giao dịch.",
       "channel": "Kênh bán",
       "direct": "Bán trực tiếp",
-      "viaAgency": "Qua đại lý {{name}}"
+      "viaAgency": "Qua đại lý {{name}}",
+      "description": "Các căn đang được giữ cho khách hàng. Thời hạn giữ chỗ do máy chủ quyết định theo chính sách đã duyệt.",
+      "placed": "Đã giữ chỗ {{no}}",
+      "releaseDone": "Đã hủy giữ chỗ {{no}}",
+      "extendDone": "Đã gia hạn giữ chỗ {{no}}"
     },
     "transaction": {
       "list": "Giao dịch",
@@ -1359,7 +1363,8 @@
       "changedAt": "Cập nhật trạng thái",
       "parties": "Các bên giao dịch",
       "timeline": "Lịch sử trạng thái",
-      "closeReason": "Lý do đóng giao dịch"
+      "closeReason": "Lý do đóng giao dịch",
+      "description": "Toàn bộ giao dịch bán hàng: giữ chỗ, báo giá, đặt cọc và lịch sử trạng thái."
     },
     "quotation": {
       "list": "Báo giá",
@@ -1378,7 +1383,8 @@
       "expired": "đã hết hạn",
       "empty": "Chưa có báo giá.",
       "needsApproval": "Chiết khấu cần {{role}} duyệt trước khi phát hành.",
-      "capsFailed": "Lịch thanh toán vượt trần thu tiền đã duyệt (COL_PAYMENT_CAPS): không lập được báo giá."
+      "capsFailed": "Lịch thanh toán vượt trần thu tiền đã duyệt (COL_PAYMENT_CAPS): không lập được báo giá.",
+      "saved": "Đã lưu nháp báo giá {{no}}"
     },
     "price": {
       "list": "Giá niêm yết (chưa VAT)",
@@ -1397,7 +1403,9 @@
       "signBy": "Hạn ký hợp đồng",
       "empty": "Chưa có phiếu đặt cọc.",
       "overdue": "Quá hạn nộp",
-      "hint": "Số tiền và các hạn theo SAL_DEPOSIT_POLICY đã duyệt; cổng mở bán phải ở mức Đặt cọc. Tiền nộp chỉ được ghi nhận qua thu tiền, không nhập tay tại đây."
+      "hint": "Số tiền và các hạn theo SAL_DEPOSIT_POLICY đã duyệt; cổng mở bán phải ở mức Đặt cọc. Tiền nộp chỉ được ghi nhận qua thu tiền, không nhập tay tại đây.",
+      "saved": "Đã lập phiếu đặt cọc {{no}}",
+      "no": "Số phiếu cọc"
     },
     "cancelType": {
       "CUSTOMER_REQUEST": "Khách hàng yêu cầu",
@@ -1410,7 +1418,10 @@
       "empty": "Chưa có đề nghị hủy hay đổi căn.",
       "submit": "Trình duyệt",
       "discard": "Bỏ đề nghị",
-      "inboxHint": "Đề nghị được duyệt trong Hộp duyệt; người lập và người bán của giao dịch không tự duyệt."
+      "inboxHint": "Đề nghị được duyệt trong Hộp duyệt; người lập và người bán của giao dịch không tự duyệt.",
+      "saved": "Đã lưu nháp đề nghị {{no}}",
+      "no": "Số đề nghị",
+      "what": "Nội dung"
     },
     "cancellation": {
       "title": "Hủy giao dịch",
@@ -1438,7 +1449,16 @@
         "duplicate": "Một khách hàng không lặp lại cùng vai trò.",
         "share": "Tỷ lệ sở hữu chỉ cho người mua / đồng sở hữu, trên 0 đến 100.",
         "sum": "Tổng tỷ lệ sở hữu phải bằng 100%."
-      }
+      },
+      "remove": "Bỏ {{name}}"
+    },
+    "actions": "Thao tác",
+    "reasonMin": "Lý do phải có ít nhất 5 ký tự; lý do ngắn hơn sẽ không được gửi.",
+    "timeline": {
+      "empty": "Chưa có thay đổi trạng thái.",
+      "to": "chuyển sang",
+      "by": "Người thực hiện #{{id}}",
+      "source": "Chứng từ: {{type}} #{{id}}"
     }
   },
   "col": {
@@ -1507,7 +1527,10 @@
       "errAmount": "Số tiền phải là số nguyên VND lớn hơn 0.",
       "errBankRef": "Chuyển khoản phải có mã giao dịch ngân hàng.",
       "errDate": "Ngày nhận tiền không được sau hôm nay.",
-      "unallocatedOnly": "Chỉ phiếu còn tiền chưa phân bổ"
+      "unallocatedOnly": "Chỉ phiếu còn tiền chưa phân bổ",
+      "saved": "Đã ghi nhận phiếu thu {{no}}",
+      "savedHint": "Phiếu thu chờ người thứ hai xác nhận.",
+      "payer": "Người nộp"
     },
     "allocate": {
       "action": "Phân bổ",
@@ -1528,7 +1551,9 @@
         "RULE": "tự động – theo quy tắc",
         "MANUAL": "phân bổ tay",
         "REVERSAL": "đảo phân bổ"
-      }
+      },
+      "saved": "Đã phân bổ tiền của phiếu thu {{no}}",
+      "linesLabel": "Phân bổ vào các đợt"
     },
     "receivable": {
       "title": "Công nợ theo đợt",
@@ -1538,7 +1563,9 @@
       "overdue": "Quá hạn",
       "empty": "Không có đợt còn phải thu.",
       "daysPastDue": "quá hạn {{days}} ngày"
-    }
+    },
+    "actions": "Thao tác",
+    "reasonMin": "Lý do phải có ít nhất 5 ký tự; lý do ngắn hơn sẽ không được gửi."
   },
   "ctr": {
     "statusLabel": "Trạng thái",
@@ -1613,7 +1640,10 @@
       "valuesHint": "Chép từ báo giá đã chấp nhận; không thay đổi được.",
       "trail": "Dấu vết xử lý",
       "pendingHint": "Hợp đồng đang chờ duyệt trong Hộp duyệt (người soạn, người rà soát pháp lý và người bán không duyệt).",
-      "signedCopy": "Bản hợp đồng đã ký (scan)"
+      "signedCopy": "Bản hợp đồng đã ký (scan)",
+      "stepDone": "Đã cập nhật hợp đồng {{no}}",
+      "dateColumn": "Ngày ký",
+      "created": "Đã lập hợp đồng {{no}}"
     },
     "trail": {
       "created": "Soạn",
@@ -1696,7 +1726,8 @@
       "submit": "Trình duyệt",
       "discard": "Bỏ",
       "retire": "Ngừng dùng",
-      "reason": "Lý do (tối thiểu 5 ký tự)"
+      "reason": "Lý do (tối thiểu 5 ký tự)",
+      "saved": "Đã lưu mẫu {{code}}"
     },
     "authority": {
       "list": "Thẩm quyền ký",
@@ -1716,8 +1747,11 @@
       "revoke": "Thu hồi",
       "revokeReason": "Lý do thu hồi (tối thiểu 5 ký tự)",
       "pageHint": "Người lập và người duyệt phải khác nhau; không ai tự ủy quyền cho mình. Kiểm tra hợp đồng dùng danh sách này.",
-      "hint": "Thẩm quyền chỉ có hiệu lực sau khi người khác duyệt."
-    }
+      "hint": "Thẩm quyền chỉ có hiệu lực sau khi người khác duyệt.",
+      "saved": "Đã lưu thẩm quyền ký, chờ người khác duyệt"
+    },
+    "actions": "Thao tác",
+    "reasonMin": "Lý do phải có ít nhất 5 ký tự; lý do ngắn hơn sẽ không được gửi."
   },
   "hdo": {
     "all": "Tất cả",
@@ -3242,7 +3276,9 @@
     "installment": "Đợt",
     "dueDate": "Hạn",
     "amount": "Còn phải thu",
-    "sentAt": "Đã nhắc lúc"
+    "sentAt": "Đã nhắc lúc",
+    "description": "Xem các đợt sắp đến hạn và gửi một tin nhắc cho mỗi đợt qua kênh đã kết nối.",
+    "compose": "Soạn và gửi nhắc hạn"
   },
   "auto": {
     "title": "Tự động hoá tin nhắn SMS / Zalo",
@@ -4736,7 +4772,8 @@
       "OTHER": "Ưu đãi khác"
     },
     "conditional": "Ưu đãi có điều kiện",
-    "displaySeqNo": "Trình bày trừ vào đợt {{seq}} (chỉ để hiển thị – vẫn giảm trên tổng giá bán)"
+    "displaySeqNo": "Trình bày trừ vào đợt {{seq}} (chỉ để hiển thị – vẫn giảm trên tổng giá bán)",
+    "linesCaption": "Các chính sách bán hàng đã xét"
   },
   "docgen": {
     "type": {
@@ -4869,7 +4906,9 @@
       "FIRST": "Đợt đầu (gồm cọc)",
       "BEFORE_HANDOVER": "Tổng thu trước bàn giao",
       "BEFORE_CERTIFICATE": "Tổng thu trước khi cấp giấy chứng nhận"
-    }
+    },
+    "submitted": "Đã gửi đề nghị đổi phương thức thanh toán để duyệt",
+    "compareCaption": "So sánh các đợt thanh toán trước và sau khi đổi"
   },
   "formula": {
     "title": "Công thức tính động",
