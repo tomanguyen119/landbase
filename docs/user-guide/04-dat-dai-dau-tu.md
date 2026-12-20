@@ -21,21 +21,36 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Sổ thửa đất** | Đất đai & Quỹ đất → **Sổ thửa đất** (`/app/land/parcels`) |
+| **Sổ thửa đất** – thẻ **Danh sách thửa**: bảng **Mã thửa**, **Số tờ**, **Số thửa**, **Diện tích (m²)**, **Mục đích SD (mã)**, **Vị trí**, **Số GCN**, **Tình trạng pháp lý**, **Ngày xác minh**, **Dự án**; bấm (hoặc Enter) trên một dòng để mở bảng **xem nhanh** bên phải | Đất đai & Quỹ đất → **Sổ thửa đất** (`/app/land/parcels`) |
+| **Quản lý quỹ đất** – thẻ thứ hai của **Sổ thửa đất**: tổng số thửa, tổng diện tích theo hồ sơ (m², ha), diện tích đã xác minh / tranh chấp, nhóm theo mục đích sử dụng, tình trạng pháp lý, dự án, tỉnh / thành phố; số thửa thuộc phương án đầu tư | `/app/land/parcels?view=bank` |
 | **Phương án đầu tư** | Đất đai & Quỹ đất → **Phương án đầu tư** (`/app/ivm/cases`) |
 
 ## Các thao tác chính
 
+### Xem nhanh một thửa và mở trên bản đồ
+1. Trong **Danh sách thửa**, bấm vào dòng thửa (hoặc dùng Tab tới dòng rồi bấm Enter). Bảng **Thửa …** mở bên phải, danh sách vẫn giữ nguyên.
+2. Các mục: **Thông tin thửa**, **Diện tích**, **Vị trí**, **Loại đất**, **Pháp lý và xác minh**, **Dự án liên quan** (kèm phương án đầu tư có thửa),
+   **Lịch sử biến động** (từ nhật ký hoạt động, cần `core.audit.view`), **Tài liệu** (GCN, cần `doc.document.view`), **Trợ lý AI**. Mục nào chưa có dữ liệu
+   hoặc bạn chưa có quyền xem thì hiện "Chưa có dữ liệu – …" kèm lý do.
+3. Bấm **Xem trên bản đồ** để mở **Bản đồ** (`/app/map`). Sổ thửa đất chưa lưu ranh giới / tọa độ (CR-UI-001), nên trên bản đồ hãy tìm thửa theo mã.
+4. Ở cuối bảng có **Sửa**, **Xác minh**, **Đánh dấu tranh chấp** như trên dòng (theo quyền).
+
+### Xem quỹ đất (Quản lý quỹ đất)
+1. Mở **Sổ thửa đất**, chọn thẻ **Quản lý quỹ đất**.
+2. Số liệu tính từ sổ thửa đất bạn được xem: diện tích theo hồ sơ (không theo hình học), nhóm theo mục đích sử dụng, tình trạng pháp lý, dự án, tỉnh / thành phố.
+3. **Giá trị quỹ đất**, **Tình trạng khai thác** và **Chủ sở hữu / người sử dụng đất** hiện "Chưa có dữ liệu": máy chủ chưa lưu các thông tin này
+   (Yêu cầu thay đổi CR-UI-003, CR-UI-003b). Hệ thống không ước tính.
+
 ### Thêm thửa đất
-1. Mở **Sổ thửa đất**, bấm **Thêm thửa đất**.
+1. Mở **Sổ thửa đất**, bấm **Thêm thửa đất** (góc trên bên phải; mở hộp thoại).
 2. Nhập **Mã thửa**, **Tên khu đất**; chọn **Tỉnh / Thành phố** và **Xã / Phường / Đặc khu** theo danh mục hành chính 2 cấp (từ 01/07/2025).
 3. Nhập **Số tờ bản đồ**, **Số thửa**, **Diện tích (m²)**, **Mục đích SD (mã)**, **Thời hạn SD**, **Số GCN**, **Tài liệu GCN** (gõ tên để tìm tài liệu đã tải lên **Tài liệu**).
 4. Bấm **Lưu**. Thửa mới ở trạng thái **Chưa xác minh**.
 
 ### Xác minh hoặc đánh dấu tranh chấp
 1. Người thứ hai (không phải người nhập) mở **Sổ thửa đất**, lọc **Tình trạng pháp lý**.
-2. Đối chiếu giấy tờ gốc, bấm **Xác minh** và xác nhận "Xác nhận đã đối chiếu thửa … với giấy tờ gốc?".
-3. Nếu có tranh chấp: bấm **Đánh dấu tranh chấp**, nhập lý do (tối thiểu 5 ký tự).
+2. Đối chiếu giấy tờ gốc, bấm **Xác minh**; hộp thoại hỏi "Xác nhận đã đối chiếu thửa … với giấy tờ gốc?" – bấm **Xác minh** để xác nhận hoặc **Hủy**.
+3. Nếu có tranh chấp: bấm **Đánh dấu tranh chấp**, nhập lý do (tối thiểu 5 ký tự) trong hộp thoại; nút xác nhận chỉ bật khi đã nhập lý do.
 4. Sửa thông tin pháp lý của thửa đã xác minh làm thửa phải xác minh lại (xem **Sửa thửa đất**).
 
 ### Sửa thửa đất
@@ -53,14 +68,14 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 3. Phương án **Chờ duyệt**, **Đã duyệt** hoặc **Đã hủy** bị khóa: không có nút **Sửa**.
 
 ### Lập và trình phương án đầu tư
-1. Mở **Phương án đầu tư**, bấm **Lập phương án**.
+1. Mở **Phương án đầu tư**, bấm **Lập phương án** (góc trên bên phải; mở hộp thoại).
 2. Nhập **Tên phương án**, **Tổng mức đầu tư (tỷ)**, **Doanh thu (tỷ)**, **Lợi nhuận (tỷ)**, **IRR (%)**, **Hoàn vốn (tháng)**, **Giả định chính**,
    **Tài liệu BCKT** (gõ tên để tìm báo cáo khả thi đã tải lên); chọn **Thửa đất của phương án**. Bấm **Lưu nháp**.
 3. Bấm **Trình duyệt**. Cần ít nhất một thửa và báo cáo khả thi.
-4. Người duyệt xử lý trong **Hộp duyệt**. Phương án nháp / chờ duyệt có thể **Hủy** (kèm lý do).
+4. Người duyệt xử lý trong **Hộp duyệt**. Phương án nháp / chờ duyệt có thể **Hủy** (nhập lý do trong hộp thoại).
 
 ### Phân tích hiệu quả đầu tư (NPV, IRR, hoàn vốn)
-1. Trong danh sách phương án đầu tư, bấm vào **mã phương án** để mở màn hình **Phân tích đầu tư** (`/app/ivm/cases/{id}/analytics`).
+1. Trong danh sách phương án đầu tư, bấm vào **mã phương án** (hoặc vào dòng, hoặc Enter trên dòng) để mở màn hình **Phân tích đầu tư** (`/app/ivm/cases/{id}/analytics`).
 2. Nhập thiết lập: đơn vị kỳ, ngày bắt đầu, **suất chiết khấu** (năm), lãi vay và lãi tái đầu tư (nếu muốn MIRR), tổng số căn.
 3. Nhập dòng tiền theo kịch bản (cơ sở / lạc quan / bi quan), kỳ, thu / chi, hạng mục, số tiền – trên lưới hoặc nhập Excel/CSV. Hạng mục chi dùng mã chi phí ngân sách; mã chưa có trong ngân sách được đánh dấu.
 4. Bấm **Tính**: NPV, IRR (báo rõ khi không có nghiệm hoặc nhiều nghiệm), MIRR, hoàn vốn, hoàn vốn chiết khấu, lợi nhuận, biên lợi nhuận, ROI, nhu cầu vốn đỉnh, điểm hòa vốn; bảng độ nhạy giá × tốc độ bán do người dùng nhập bước.
@@ -97,3 +112,5 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 - BQ-150 – danh mục mục đích sử dụng đất, hình thức giao / thuê, hồ sơ đủ để xác minh.
 - BQ-151 – hệ thống có tự tính tổng mức đầu tư, dòng tiền, IRR, NPV (hiện nhập tay; đang làm ở ADR-102).
 - BQ-152 – có chặn trình / duyệt phương án khi thửa chưa xác minh hoặc đang tranh chấp.
+- Quản lý quỹ đất: giá trị quỹ đất (giá gốc hay định giá, ai định giá, kỳ nào), danh mục tình trạng khai thác, và "chủ sở hữu" là người sử dụng đất của thửa
+  nguồn hay chủ sở hữu sản phẩm sau bán – chờ quyết định nghiệp vụ (CR-UI-003, CR-UI-003b).

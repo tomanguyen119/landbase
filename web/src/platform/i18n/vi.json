@@ -2626,7 +2626,23 @@
       "REPORTED": "Chờ xác nhận",
       "CONFIRMED": "Đã xác nhận",
       "CANCELLED": "Đã hủy"
-    }
+    },
+    "description": "Mốc tiến độ thi công của dự án: lập kế hoạch, báo cáo đạt kèm biên bản nghiệm thu, người thứ hai xác nhận.",
+    "statusCol": "Trạng thái",
+    "actions": "Thao tác",
+    "reportTitle": "Báo cáo đạt mốc {{code}}",
+    "reasonTitle": {
+      "send-back": "Trả lại mốc {{code}}",
+      "cancel": "Hủy mốc {{code}}"
+    },
+    "toast": {
+      "report": "Đã báo cáo đạt mốc {{code}}.",
+      "confirm": "Đã xác nhận mốc {{code}}.",
+      "send-back": "Đã trả lại mốc {{code}}.",
+      "cancel": "Đã hủy mốc {{code}}.",
+      "created": "Đã thêm mốc {{code}}."
+    },
+    "evidenceLabel": "Biên bản nghiệm thu (tài liệu đã tải lên mục Tài liệu)"
   },
   "land": {
     "title": "Sổ thửa đất",
@@ -2662,6 +2678,101 @@
       "UNVERIFIED": "Chưa xác minh",
       "VERIFIED": "Đã xác minh",
       "DISPUTED": "Tranh chấp"
+    },
+    "description": "Thửa đất / khu đất của pháp nhân: vị trí, diện tích, mục đích sử dụng, giấy chứng nhận; thông tin pháp lý do người thứ hai xác minh với giấy tờ gốc.",
+    "viewTabs": "Chế độ xem sổ thửa đất",
+    "tabs": {
+      "list": "Danh sách thửa",
+      "bank": "Quản lý quỹ đất"
+    },
+    "caption": "Danh sách thửa đất",
+    "mapSheetShort": "Số tờ",
+    "parcelNoShort": "Số thửa",
+    "verification": "Ngày xác minh",
+    "project": "Dự án",
+    "actions": "Thao tác",
+    "openDetail": "Xem nhanh thửa {{code}}",
+    "disputeTitle": "Đánh dấu tranh chấp thửa {{code}}",
+    "toast": {
+      "created": "Đã thêm thửa đất {{code}}.",
+      "updated": "Đã lưu thửa đất {{code}}.",
+      "verified": "Đã xác minh thửa {{code}}.",
+      "disputed": "Đã đánh dấu tranh chấp thửa {{code}}."
+    },
+    "detail": {
+      "title": "Thửa {{code}}",
+      "viewOnMap": "Xem trên bản đồ",
+      "noData": "Chưa có dữ liệu",
+      "sections": {
+        "info": "Thông tin thửa",
+        "area": "Diện tích",
+        "location": "Vị trí",
+        "landUse": "Loại đất",
+        "legal": "Pháp lý và xác minh",
+        "projects": "Dự án liên quan",
+        "history": "Lịch sử biến động",
+        "documents": "Tài liệu",
+        "ai": "Trợ lý AI"
+      },
+      "sourceRegister": "Nguồn: sổ thửa đất (dữ liệu do người dùng nhập và xác minh).",
+      "recordedArea": "Theo hồ sơ",
+      "areaSource": "Diện tích theo hồ sơ là số liệu nhập từ giấy tờ; hệ thống không tự tính lại.",
+      "ward": "Xã / Phường / Đặc khu",
+      "oldDistrict": "Quận / huyện (cũ)",
+      "province": "Tỉnh / Thành phố",
+      "noGeometry": "Sổ thửa đất chưa lưu ranh giới / tọa độ của thửa (Yêu cầu thay đổi CR-UI-001); bản đồ chỉ tìm được thửa theo mã.",
+      "verifiedAt": "Xác minh lúc",
+      "statusReason": "Lý do",
+      "projectId": "Dự án #{{id}}",
+      "cases": "Phương án đầu tư có thửa này",
+      "historySource": "Nguồn: nhật ký hoạt động (ai thay đổi gì, khi nào).",
+      "documentSource": "Nguồn: tài liệu GCN gắn với thửa; mở bằng liên kết tải có thời hạn.",
+      "aiNote": "Câu trả lời của trợ lý là suy luận, cần xác minh với dữ liệu nguồn ở các mục trên. AI không kết luận tình trạng pháp lý và không sửa dữ liệu.",
+      "actions": {
+        "CREATE": "Tạo thửa",
+        "UPDATE": "Sửa thửa",
+        "VERIFY": "Xác minh",
+        "DISPUTE": "Đánh dấu tranh chấp"
+      },
+      "reasons": {
+        "noProject": "thửa chưa gắn với dự án.",
+        "permission": "cần quyền {{perm}}.",
+        "noCases": "chưa có phương án đầu tư nào gắn thửa này.",
+        "noHistory": "chưa có thay đổi nào được ghi nhật ký.",
+        "noDocument": "thửa chưa gắn tài liệu GCN."
+      }
+    },
+    "bank": {
+      "hectares": "{{n}} ha",
+      "emptyTitle": "Chưa có quỹ đất",
+      "notRecorded": "Chưa ghi",
+      "noProject": "Chưa gắn dự án",
+      "areaM2": "Diện tích (m²)",
+      "count": "Số thửa",
+      "share": "Tỷ trọng DT",
+      "parcels": "Số thửa trong quỹ đất",
+      "totalArea": "Tổng diện tích theo hồ sơ",
+      "verifiedArea": "Diện tích đã xác minh",
+      "disputedArea": "Diện tích đang tranh chấp",
+      "parcelsShare": "{{n}} thửa · {{pct}} % diện tích",
+      "byPurpose": "Theo mục đích sử dụng đất",
+      "byPurposeHint": "Diện tích theo mã mục đích sử dụng ghi trên hồ sơ (10 nhóm lớn nhất).",
+      "byStatus": "Theo tình trạng pháp lý",
+      "byStatusHint": "Tỷ trọng diện tích: chưa xác minh, đã xác minh, tranh chấp.",
+      "byProject": "Theo dự án",
+      "byProvince": "Theo tỉnh / thành phố",
+      "inCases": "Thửa thuộc phương án đầu tư",
+      "inCasesHint": "Thửa được chọn trong ít nhất một phương án đầu tư (mọi trạng thái).",
+      "parcelsUnit": "thửa",
+      "missingTitle": "Chưa có dữ liệu trên máy chủ",
+      "value": "Giá trị quỹ đất",
+      "valueReason": "sổ thửa đất chưa lưu giá trị (giá gốc, định giá) của thửa; hệ thống không ước tính.",
+      "exploitation": "Tình trạng khai thác",
+      "exploitationReason": "sổ thửa đất chưa lưu tình trạng khai thác (đang nghiên cứu, đã giải phóng mặt bằng, đang xây dựng…).",
+      "owner": "Chủ sở hữu / người sử dụng đất",
+      "ownerReason": "sổ thửa đất chưa lưu người sử dụng đất bên ngoài và đồng sở hữu.",
+      "cr": "Yêu cầu thay đổi {{cr}}",
+      "footnote": "Số liệu tính trên trình duyệt từ sổ thửa đất bạn được xem (diện tích theo hồ sơ, không theo hình học); 1 ha = 10.000 m²."
     }
   },
   "ivm": {
@@ -2688,6 +2799,16 @@
       "PENDING_APPROVAL": "Chờ duyệt",
       "APPROVED": "Đã duyệt",
       "CANCELLED": "Đã hủy"
+    },
+    "description": "Phương án đầu tư gắn thửa đất và báo cáo khả thi; trình duyệt qua quy trình, người lập không tự duyệt.",
+    "statusCol": "Trạng thái",
+    "openAnalytics": "Mở phân tích đầu tư {{no}}",
+    "cancelTitle": "Hủy phương án {{no}}",
+    "toast": {
+      "submit": "Đã trình duyệt phương án {{no}}.",
+      "cancel": "Đã hủy phương án {{no}}.",
+      "created": "Đã lưu nháp phương án {{no}}.",
+      "updated": "Đã lưu phương án {{no}}."
     }
   },
   "portal": {
@@ -5695,7 +5816,13 @@
     "compareTitle": "So sánh phương án (kịch bản cơ sở)",
     "compareNote": "Dùng kết quả đã duyệt nếu có, nếu không dùng lần tính gần nhất.",
     "manualIrr": "IRR nhập tay (cũ)",
-    "manualIrrHint": "Trường nhập tay giữ làm lịch sử; chỉ số dùng chính thức là kết quả tính từ dòng tiền."
+    "manualIrrHint": "Trường nhập tay giữ làm lịch sử; chỉ số dùng chính thức là kết quả tính từ dòng tiền.",
+    "description": "Dòng tiền dự kiến theo kịch bản và kết quả tính NPV, IRR, hoàn vốn, độ nhạy.",
+    "scenarioTabs": "Kịch bản dòng tiền",
+    "gridCaption": "Dòng tiền kịch bản {{scenario}}",
+    "addRowConfirm": "Thêm dòng",
+    "saved": "Đã lưu dòng tiền.",
+    "computed": "Đã tính kết quả."
   },
   "bizGaps": {
     "edit": "Sửa",

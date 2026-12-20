@@ -1,36 +1,36 @@
 import { useTranslation } from 'react-i18next';
-import { Card, ErrorState, Loading } from '../../../design-system';
+import { Badge, Card, DataTable, type DataColumn } from '../../../design-system';
 import { formatFull } from '../../../design-system/charts';
-import { pct, useCompareCases } from '../analytics';
+import { formatNumber } from '../../../platform/format';
+import { pct, useCompareCases, type CaseComparison } from '../analytics';
 
 /** Base-scenario metrics of the selected cases side by side (approved snapshot when frozen, else the latest one) – ADR-102. */
 export function CaseComparisonCard({ ids }: { ids: number[] }) {
   const { t } = useTranslation();
   const q = useCompareCases(ids);
+  const none = <span className="text-caption text-ink-subtle">—</span>;
+  const columns: DataColumn<CaseComparison>[] = [
+    { key: 'no', header: t('ivm.caseNo'), value: (c) => c.caseNo,
+      cell: (c) => <><span className="font-mono">{c.caseNo}</span><div className="text-caption text-ink-muted">{c.title}</div>
+        {!c.base && <div className="text-caption text-ink-subtle">{t('ivmAnalytics.noSnapshot')}</div>}</> },
+    { key: 'discount', header: t('ivmAnalytics.discount'), numeric: true, value: (c) => c.discountRatePct, cell: (c) => (c.base ? pct(c.discountRatePct) : none) },
+    { key: 'npv', header: 'NPV', numeric: true, sortable: true, value: (c) => c.base?.npv ?? null, cell: (c) => (c.base ? formatFull(c.base.npv, 'VND') : none) },
+    { key: 'irr', header: 'IRR', numeric: true, sortable: true, value: (c) => c.base?.irrAnnualPct ?? null,
+      cell: (c) => (!c.base ? none : c.base.irrStatus === 'OK' ? pct(c.base.irrAnnualPct) : t(`ivmAnalytics.irr.${c.base.irrStatus}`, { roots: '' })) },
+    { key: 'payback', header: t('ivmAnalytics.metric.payback'), numeric: true, value: (c) => c.base?.paybackYears ?? null,
+      cell: (c) => (!c.base ? none : c.base.paybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: formatNumber(c.base.paybackYears) })) },
+    { key: 'breakEven', header: t('ivmAnalytics.metric.breakEven'), numeric: true, value: (c) => c.base?.breakEvenSellThroughPct ?? null,
+      cell: (c) => (c.base ? pct(c.base.breakEvenSellThroughPct) : none) },
+    { key: 'peak', header: t('ivmAnalytics.metric.peakFunding'), numeric: true, sortable: true, value: (c) => c.base?.peakFunding ?? null,
+      cell: (c) => (c.base ? formatFull(c.base.peakFunding, 'VND') : none) },
+    { key: 'state', header: <span className="sr-only">{t('ivm.statusCol')}</span>, headerLabel: t('ivm.statusCol'),
+      cell: (c) => <div className="flex flex-col gap-1">{c.frozen && <Badge size="sm" tone="success">{t('ivmAnalytics.frozen')}</Badge>}
+        {c.stale && <Badge size="sm" tone="warning">{t('ivmAnalytics.stale')}</Badge>}</div> },
+  ];
   return (
-    <Card title={t('ivmAnalytics.compareTitle')} className="mt-4">
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-ink-muted"><th>{t('ivm.caseNo')}</th><th className="text-right">{t('ivmAnalytics.discount')}</th>
-            <th className="text-right">NPV</th><th className="text-right">IRR</th><th className="text-right">{t('ivmAnalytics.metric.payback')}</th>
-            <th className="text-right">{t('ivmAnalytics.metric.breakEven')}</th><th className="text-right">{t('ivmAnalytics.metric.peakFunding')}</th><th /></tr></thead>
-          <tbody>{q.data.map((c) => (
-            <tr key={c.caseId} className="border-t border-line">
-              <td className="font-mono">{c.caseNo}<div className="text-xs text-ink-muted">{c.title}</div></td>
-              {c.base ? (
-                <>
-                  <td className="text-right">{pct(c.discountRatePct)}</td><td className="text-right tabular-nums">{formatFull(c.base.npv, 'VND')}</td>
-                  <td className="text-right">{c.base.irrStatus === 'OK' ? pct(c.base.irrAnnualPct) : t(`ivmAnalytics.irr.${c.base.irrStatus}`, { roots: '' })}</td>
-                  <td className="text-right">{c.base.paybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: c.base.paybackYears.toLocaleString('vi-VN') })}</td>
-                  <td className="text-right">{pct(c.base.breakEvenSellThroughPct)}</td><td className="text-right tabular-nums">{formatFull(c.base.peakFunding, 'VND')}</td>
-                </>
-              ) : <td colSpan={6} className="text-right text-xs text-ink-subtle">{t('ivmAnalytics.noSnapshot')}</td>}
-              <td className="text-xs">{c.frozen && <span className="text-success">{t('ivmAnalytics.frozen')}</span>}{c.stale && <span className="text-warning">{t('ivmAnalytics.stale')}</span>}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      )}
-      <p className="mt-2 text-xs text-ink-muted">{t('ivmAnalytics.compareNote')}</p>
+    <Card title={t('ivmAnalytics.compareTitle')} className="mt-4" padding="none" footer={<p className="mr-auto text-caption text-ink-muted">{t('ivmAnalytics.compareNote')}</p>}>
+      <DataTable caption={t('ivmAnalytics.compareTitle')} columns={columns} rows={q.data ?? []} rowKey={(c) => c.caseId} loading={q.isPending}
+        error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} />
     </Card>
   );
 }

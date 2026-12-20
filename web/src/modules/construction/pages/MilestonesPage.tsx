@@ -1,15 +1,17 @@
+import { HardHat, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { Button, Card, cx, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import {
+  Badge, Button, Card, DataTable, DatePicker, Dialog, EmptyState, ErrorState, Input, PageHeader, Select, useConfirm, useToast, type DataColumn, type Tone,
+} from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { DocumentPicker } from '../../../platform/pickers';
 import { useAuthStore } from '../../../platform/auth/authStore';
-import { milestoneActions, useCreateMilestone, useMilestoneAction, useMilestones, useProjectOptions, type Milestone } from '../api';
+import { milestoneActions, useCreateMilestone, useMilestoneAction, useMilestones, useProjectOptions, type Milestone, type MilestoneAction } from '../api';
 
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
-const tone: Record<string, string> = { PLANNED: 'bg-surface-2 text-ink-muted', REPORTED: 'bg-warning-soft text-warning', CONFIRMED: 'bg-success-soft text-success',
-  CANCELLED: 'bg-surface-2 text-ink-muted' };
+const tone: Record<string, Tone> = { PLANNED: 'neutral', REPORTED: 'warning', CONFIRMED: 'success', CANCELLED: 'neutral' };
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 /** Construction milestones of a project: plan, report with the acceptance record, confirm by a second person (dates MILESTONE installments). */
@@ -23,74 +25,109 @@ export function MilestonesPage() {
   const can = { manage: useCan('ops.milestone.manage'), report: useCan('ops.milestone.report'), confirm: useCan('ops.milestone.confirm') };
   const create = useCreateMilestone();
   const act = useMilestoneAction();
-  const [f, setF] = useState({ milestoneCode: '', milestoneName: '', plannedDate: '' });
-  const run = (m: Milestone, action: ReturnType<typeof milestoneActions>[number]) => {
-    if (action === 'report') {
-      const reachedDate = window.prompt(t('ops.reachedAsk'), today()) ?? '';
-      const doc = Number(window.prompt(t('ops.evidenceAsk')) ?? '');
-      if (!reachedDate || !doc) return;
-      act.mutate({ id: m.id, action, rowVersion: m.rowVersion, reachedDate, evidenceDocumentId: doc });
-    } else if (action === 'confirm') {
-      if (window.confirm(t('ops.confirmAsk', { code: m.milestoneCode }))) act.mutate({ id: m.id, action, rowVersion: m.rowVersion });
-    } else {
-      const reason = window.prompt(t('ops.reasonAsk')) ?? '';
-      if (reason.trim()) act.mutate({ id: m.id, action, rowVersion: m.rowVersion, reason });
+  const { confirm, prompt } = useConfirm();
+  const toast = useToast();
+  const [reporting, setReporting] = useState<Milestone | null>(null);
+  const [adding, setAdding] = useState(false);
+  const done = (m: Milestone, action: MilestoneAction) => toast.show({ tone: 'success', title: t(`ops.toast.${action}`, { code: m.milestoneCode }) });
+
+  const run = async (m: Milestone, action: MilestoneAction) => {
+    if (action === 'report') { setReporting(m); return; }
+    if (action === 'confirm') {
+      if (await confirm({ title: t('ops.confirmAsk', { code: m.milestoneCode }), confirmLabel: t('ops.act.confirm') }))
+        act.mutate({ id: m.id, action, rowVersion: m.rowVersion }, { onSuccess: () => done(m, action) });
+      return;
     }
+    const reason = (await prompt({ title: t(`ops.reasonTitle.${action}`, { code: m.milestoneCode }), label: t('ops.reasonAsk'), required: true,
+      tone: action === 'cancel' ? 'danger' : 'default', confirmLabel: t(`ops.act.${action}`) })) ?? '';
+    if (reason.trim()) act.mutate({ id: m.id, action, rowVersion: m.rowVersion, reason }, { onSuccess: () => done(m, action) });
   };
+
+  const columns: DataColumn<Milestone>[] = [
+    { key: 'code', header: t('ops.code'), sortable: true, value: (m) => m.milestoneCode, cell: (m) => <span className="font-mono">{m.milestoneCode}</span> },
+    { key: 'name', header: t('ops.name'), sortable: true, value: (m) => m.milestoneName,
+      cell: (m) => <>{m.milestoneName}{m.statusReason && <div className="text-caption text-ink-muted">{t('ops.reason')}: {m.statusReason}</div>}</> },
+    { key: 'planned', header: t('ops.planned'), numeric: true, sortable: true, value: (m) => m.plannedDate, cell: (m) => (m.plannedDate ? formatDate(m.plannedDate) : '–') },
+    { key: 'reached', header: t('ops.reached'), numeric: true, sortable: true, value: (m) => m.reachedDate,
+      cell: (m) => <>{m.reachedDate ? formatDate(m.reachedDate) : '–'}{m.evidenceDocumentId && <div className="text-caption text-ink-muted">{t('ops.evidence')} #{m.evidenceDocumentId}</div>}</> },
+    { key: 'dated', header: t('ops.dated'), numeric: true, value: (m) => (m.status === 'CONFIRMED' ? m.installmentsDated : null),
+      cell: (m) => (m.status === 'CONFIRMED' ? m.installmentsDated : '') },
+    { key: 'status', header: t('ops.statusCol'), sortable: true, value: (m) => m.status,
+      cell: (m) => <Badge dot tone={tone[m.status] ?? 'neutral'}>{t(`ops.status.${m.status}`)}</Badge> },
+    { key: 'actions', header: <span className="sr-only">{t('ops.actions')}</span>, headerLabel: t('ops.actions'),
+      cell: (m) => (
+        <div className="flex flex-wrap gap-1">
+          {milestoneActions(m, me, can).map((a) => (
+            <Button key={a} size="sm" variant={a === 'confirm' ? 'primary' : 'secondary'} loading={act.isPending} onClick={() => void run(m, a)}>{t(`ops.act.${a}`)}</Button>
+          ))}
+        </div>
+      ) },
+  ];
+
   return (
     <>
-      <PageHeader title={t('ops.title')} />
-      <select className={`${inputCls} mb-3`} aria-label={t('ops.project')} value={projectId ?? ''} onChange={(e) => setSp(e.target.value ? { projectId: e.target.value } : {})}>
-        <option value="">{t('ops.chooseProject')}</option>
-        {(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
-      </select>
+      <PageHeader title={t('ops.title')} description={t('ops.description')}
+        actions={can.manage && projectId ? <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setAdding(true)}>{t('ops.new')}</Button> : undefined}
+        toolbar={(
+          <Select hideLabel label={t('ops.project')} className="w-full sm:w-96" value={projectId ? String(projectId) : ''} placeholder={t('ops.chooseProject')}
+            options={(projects.data?.items ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} – ${p.projectName}` }))}
+            onChange={(e) => setSp(e.target.value ? { projectId: e.target.value } : {})} />
+        )} />
       {[act, create].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
-      {!projectId ? <EmptyState>{t('ops.chooseProject')}</EmptyState> : (
-        <>
-          <Card>
-            {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? <EmptyState>{t('ops.none')}</EmptyState> : (
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-ink-muted"><th>{t('ops.code')}</th><th>{t('ops.name')}</th><th>{t('ops.planned')}</th><th>{t('ops.reached')}</th>
-                  <th>{t('ops.dated')}</th><th /><th /></tr></thead>
-                <tbody>
-                  {list.data.map((m) => (
-                    <tr key={m.id} className="border-t border-line align-top">
-                      <td className="font-mono">{m.milestoneCode}</td>
-                      <td>{m.milestoneName}{m.statusReason && <div className="text-xs text-ink-muted">{t('ops.reason')}: {m.statusReason}</div>}</td>
-                      <td>{m.plannedDate ? formatDate(m.plannedDate) : '–'}</td>
-                      <td>{m.reachedDate ? formatDate(m.reachedDate) : '–'}{m.evidenceDocumentId && <div className="text-xs text-ink-muted">{t('ops.evidence')} #{m.evidenceDocumentId}</div>}</td>
-                      <td>{m.status === 'CONFIRMED' ? m.installmentsDated : ''}</td>
-                      <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[m.status])}>{t(`ops.status.${m.status}`)}</span></td>
-                      <td className="flex flex-wrap gap-1">
-                        {milestoneActions(m, me, can).map((a) => (
-                          <Button key={a} variant={a === 'confirm' ? 'primary' : undefined} loading={act.isPending} onClick={() => run(m, a)}>{t(`ops.act.${a}`)}</Button>
-                        ))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <p className="mt-2 text-xs text-ink-muted">{t('ops.note')}</p>
-          </Card>
-          {can.manage && (
-            <Card title={t('ops.new')} className="mt-4">
-              <form className="grid gap-2 sm:grid-cols-4" onSubmit={(e) => {
-                e.preventDefault();
-                create.mutate({ projectId, milestoneCode: f.milestoneCode, milestoneName: f.milestoneName, plannedDate: f.plannedDate || undefined },
-                  { onSuccess: () => setF({ milestoneCode: '', milestoneName: '', plannedDate: '' }) });
-              }}>
-                <input className={`${inputCls} font-mono`} placeholder={t('ops.code')} aria-label={t('ops.code')} value={f.milestoneCode} required
-                  onChange={(e) => setF({ ...f, milestoneCode: e.target.value })} />
-                <input className={inputCls} placeholder={t('ops.name')} aria-label={t('ops.name')} value={f.milestoneName} required
-                  onChange={(e) => setF({ ...f, milestoneName: e.target.value })} />
-                <input type="date" className={inputCls} aria-label={t('ops.planned')} value={f.plannedDate} onChange={(e) => setF({ ...f, plannedDate: e.target.value })} />
-                <Button variant="primary" type="submit" loading={create.isPending}>{t('ops.add')}</Button>
-              </form>
-            </Card>
-          )}
-        </>
+      {!projectId ? <Card><EmptyState icon={<HardHat />} title={t('ops.chooseProject')} description={t('ops.note')} /></Card> : (
+        <Card padding="none" footer={<p className="mr-auto text-caption text-ink-muted">{t('ops.note')}</p>}>
+          <DataTable caption={t('ops.title')} columns={columns} rows={list.data ?? []} rowKey={(m) => m.id} loading={list.isPending}
+            error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('ops.none')} />
+        </Card>
+      )}
+      {reporting && (
+        <ReportDialog milestone={reporting} busy={act.isPending} onClose={() => setReporting(null)}
+          onSubmit={(reachedDate, doc) => act.mutate({ id: reporting.id, action: 'report', rowVersion: reporting.rowVersion, reachedDate, evidenceDocumentId: doc },
+            { onSuccess: () => { done(reporting, 'report'); setReporting(null); } })} />
+      )}
+      {adding && projectId && (
+        <NewMilestoneDialog busy={create.isPending} onClose={() => setAdding(false)}
+          onSubmit={(f) => create.mutate({ projectId, milestoneCode: f.milestoneCode, milestoneName: f.milestoneName, plannedDate: f.plannedDate || undefined },
+            { onSuccess: () => { toast.show({ tone: 'success', title: t('ops.toast.created', { code: f.milestoneCode }) }); setAdding(false); } })} />
       )}
     </>
+  );
+}
+
+/** "Báo cáo đạt": reached date + acceptance record (the same two values the browser prompts asked for; both required). */
+function ReportDialog({ milestone, busy, onClose, onSubmit }: { milestone: Milestone; busy: boolean; onClose: () => void; onSubmit: (date: string, doc: number) => void }) {
+  const { t } = useTranslation();
+  const [date, setDate] = useState(today());
+  const [doc, setDoc] = useState<number | null>(null);
+  return (
+    <Dialog open title={t('ops.reportTitle', { code: milestone.milestoneCode })} description={milestone.milestoneName} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (date && doc) onSubmit(date, doc); }}>
+        <DatePicker label={t('ops.reached')} value={date} onChange={setDate} required />
+        <DocumentPicker label={t('ops.evidenceLabel')} required value={doc} onChange={setDoc} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button type="submit" variant="primary" disabled={!date || !doc} loading={busy}>{t('ops.act.report')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+type NewForm = { milestoneCode: string; milestoneName: string; plannedDate: string };
+function NewMilestoneDialog({ busy, onClose, onSubmit }: { busy: boolean; onClose: () => void; onSubmit: (f: NewForm) => void }) {
+  const { t } = useTranslation();
+  const [f, setF] = useState<NewForm>({ milestoneCode: '', milestoneName: '', plannedDate: '' });
+  return (
+    <Dialog open title={t('ops.new')} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSubmit(f); }}>
+        <Input label={t('ops.code')} className="[&_input]:font-mono" value={f.milestoneCode} required onChange={(e) => setF({ ...f, milestoneCode: e.target.value })} />
+        <Input label={t('ops.name')} value={f.milestoneName} required onChange={(e) => setF({ ...f, milestoneName: e.target.value })} />
+        <DatePicker label={t('ops.planned')} value={f.plannedDate} onChange={(v) => setF({ ...f, plannedDate: v })} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button variant="primary" type="submit" loading={busy}>{t('ops.add')}</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
