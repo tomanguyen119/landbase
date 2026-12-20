@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, Dialog, EmptyState, ErrorState, KeyFigures, Loading, MobileCardList, PageHeader, cx } from '../../../design-system';
+import { formatCompact } from '../../../design-system/charts';
 import { useTransactionParties } from '../../../domain-ui/transactionParties';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
@@ -32,6 +33,12 @@ export function ReceivablesPage() {
     setCopied(false);
     draft.mutate(id, { onSuccess: (r) => { setResult(r); setText(r.draft); } });
   };
+  // key figures: "374 tỷ ₫" on a phone, where the full amount would wrap, the exact amount from sm up and in the title
+  const money = (v: number) => (
+    <span title={formatVnd(v)}><span className="sm:hidden">{formatCompact(v, 'VND', true)}</span><span className="hidden sm:inline">{formatVnd(v)}</span></span>
+  );
+  // only open installments are listed, so "đã thu" is mostly empty: the column shows only when a row on this page has a part payment
+  const anyPaid = !!q.data?.items.some((i) => i.amountPaid > 0);
   return (
     <>
       <PageHeader title={t('col.receivable.title')} />
@@ -49,8 +56,8 @@ export function ReceivablesPage() {
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
         <>
           <KeyFigures items={[
-            { label: t('col.receivable.outstanding'), value: formatVnd(q.data.totals.outstanding), emphasis: true },
-            { label: t('col.receivable.overdue'), value: <span className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger-fg')}>{formatVnd(q.data.totals.overdueOutstanding)}</span> },
+            { label: t('col.receivable.outstanding'), value: money(q.data.totals.outstanding), emphasis: true },
+            { label: t('col.receivable.overdue'), value: <span className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger-fg')}>{money(q.data.totals.overdueOutstanding)}</span> },
             { label: t('col.receivable.count'), value: formatNumber(q.data.totals.count) },
           ]} />
           {q.data.items.length === 0 ? <EmptyState>{t('col.receivable.empty')}</EmptyState> : (
@@ -62,7 +69,7 @@ export function ReceivablesPage() {
                 trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span><ColStatus status={i.status} t={t} /></span>,
                 detail: (i.daysPastDue > 0 || (canDraft && i.dueDate)) ? (
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-danger-fg">{i.daysPastDue > 0 ? t('col.receivable.daysPastDue', { days: i.daysPastDue }) : ''}</span>
+                    <span className="text-xs text-ink-muted">{i.daysPastDue > 0 ? t('col.receivable.daysPastDue', { days: i.daysPastDue }) : ''}</span>
                     {canDraft && i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}
                   </span>
                 ) : undefined,
@@ -75,7 +82,7 @@ export function ReceivablesPage() {
                     <th className="px-3 py-2 font-medium">{t('col.installment.name')}</th>
                     <th className="px-3 py-2 font-medium">{t('col.installment.dueDate')}</th>
                     <th className="px-3 py-2 text-right font-medium">{t('col.installment.due')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('col.installment.paid')}</th>
+                    {anyPaid && <th className="px-3 py-2 text-right font-medium">{t('col.installment.paid')}</th>}
                     <th className="px-3 py-2 text-right font-medium">{t('col.installment.outstanding')}</th>
                     <th className="px-3 py-2 font-medium">{t('col.statusLabel')}</th>
                     {canDraft && <th className="px-3 py-2"><span className="sr-only">{t('aiDraft.reminder')}</span></th>}
@@ -97,11 +104,10 @@ export function ReceivablesPage() {
                       <td className="px-3 py-2">{i.seqNo}. {i.installmentName}</td>
                       <td className="px-3 py-2">
                         {i.dueDate ? formatDate(i.dueDate) : '—'}
-                        {i.daysPastDue > 0 && <div className="text-xs text-danger-fg">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
+                        {i.daysPastDue > 0 && <div className="text-xs text-ink-muted tabular-nums">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatVnd(i.amountDue)}</td>
-                      {/* Only open installments are listed, so "đã thu" is usually nothing yet: a muted dash instead of a column of 0 ₫. */}
-                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{i.amountPaid > 0 ? formatVnd(i.amountPaid) : <span className="text-ink-subtle">—</span>}</td>
+                      {anyPaid && <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{i.amountPaid > 0 ? formatVnd(i.amountPaid) : <span className="text-ink-subtle">—</span>}</td>}
                       <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatVnd(i.outstanding)}</td>
                       <td className="px-3 py-2"><ColStatus status={i.status} t={t} /></td>
                       {canDraft && (
