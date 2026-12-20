@@ -134,7 +134,7 @@ function OpportunityActions({ o, onLost, onReopen }: { o: Opportunity; onLost: (
     return (
       <span className="flex flex-wrap justify-end gap-1">
         <Button loading={close.isPending} onClick={() => close.mutate({ id: o.id, outcome: 'WON', rowVersion: o.rowVersion })}>{t('crm.opportunity.closeWon')}</Button>
-        <Button variant="ghost" className="text-danger-fg" onClick={onLost}>{t('crm.opportunity.closeLost')}</Button>
+        <Button variant="ghost" className="!text-danger-fg" onClick={onLost}>{t('crm.opportunity.closeLost')}</Button>
         {close.isError && <ErrorState error={close.error} />}
       </span>
     );
@@ -255,7 +255,7 @@ function ConsentsCard({ customerId }: { customerId: number }) {
                 <td className="py-1">{c.withdrawnAt ? `${formatDateTime(c.withdrawnAt)} · ${c.withdrawnChannel}` : '—'}</td>
                 <td className="py-1 text-right">
                   {canManage && !c.withdrawnAt && (
-                    <Button variant="ghost" className="!min-h-8 !px-2 text-xs text-ink-muted hover:text-danger-fg" onClick={() => setWithdrawing(c.id)}>{t('crm.consent.withdraw')}</Button>
+                    <Button variant="ghost" className="!min-h-8 !px-2 text-xs hover:!text-danger-fg" onClick={() => setWithdrawing(c.id)}>{t('crm.consent.withdraw')}</Button>
                   )}
                 </td>
               </tr>
@@ -380,7 +380,7 @@ export function CustomerDetailPage() {
                   {cp.isPrimary && <span className="lb-pill bg-primary-soft text-primary dark:text-teal">{t('crm.contact.primary')}</span>}
                   {!cp.isActive && <span className="text-xs">{t('crm.contact.inactive')}</span>}
                   {canUpdate && cp.isActive && (
-                    <Button variant="ghost" className="ml-auto !min-h-8 !px-2 text-xs text-ink-muted hover:text-danger-fg" loading={deactivate.isPending && deactivate.variables === cp.id}
+                    <Button variant="ghost" className="ml-auto !min-h-8 !px-2 text-xs hover:!text-danger-fg" loading={deactivate.isPending && deactivate.variables === cp.id}
                       title={t('crm.contact.deactivate')} onClick={() => deactivate.mutate(cp.id)}>
                       <Ban className="h-3.5 w-3.5" aria-hidden />
                       <span className="sr-only sm:not-sr-only">{t('crm.contact.deactivate')}</span>
