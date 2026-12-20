@@ -2,10 +2,11 @@ import { Lock, Pencil, Rocket, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, KeyFigures, Loading, PageHeader, Timeline } from '../../../design-system';
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
+import { useUserNames } from '../../../domain-ui/UserPicker';
 import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property } from '../api';
@@ -187,6 +188,10 @@ export function PropertyDetailPage() {
   const [editing, setEditing] = useState(false);
   const { data: catalog } = useStatusCatalog();
   const dimName = (d: string) => catalog?.dimensions.find((x) => x.code === d)?.name ?? d;
+  const price = useActivePrice(id, canSeePrice);
+  const names = useUserNames((history.data ?? []).map((h) => (h.changedByType === 'USER' ? h.changedBy : null)));
+  const actor = (h: { changedBy: number | null; changedByType: string }) =>
+    h.changedByType === 'USER' && h.changedBy !== null ? names.data?.[h.changedBy] ?? `#${h.changedBy}` : t('property.systemActor');
 
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -196,6 +201,7 @@ export function PropertyDetailPage() {
     <>
       <PageHeader
         title={p.propertyCode}
+        back={{ to: `/app/inventory/${p.projectId}`, label: t('property.inventory') }}
         actions={
           <div className="flex flex-wrap gap-2">
             {canManage && (
@@ -210,11 +216,19 @@ export function PropertyDetailPage() {
           </div>
         }
       >
-        <Link className="text-primary hover:underline" to={`/app/inventory/${p.projectId}`}>
-          {t('property.inventory')}
-        </Link>{' '}
-        · {p.propertyTypeCode} · {t('property.statusVersion')} {p.statusVersion}
+        <span className="flex flex-wrap items-center gap-2 text-sm">
+          <StatusBadge dimension="sales" code={p.statuses.sales} />
+          {p.propertyTypeCode} · {t('property.statusVersion')} {p.statusVersion}
+        </span>
       </PageHeader>
+      <KeyFigures items={[
+        ...(canSeePrice && price.data ? [{ label: t('price.totalPrice'), value: formatVnd(price.data.totalPrice), emphasis: true,
+          hint: `${price.data.priceListCode} · v${price.data.versionNo}` }] : []),
+        { label: t('property.netArea'), value: formatArea(p.netAreaM2) },
+        { label: t('property.grossArea'), value: formatArea(p.grossAreaM2) },
+        { label: t('property.floor'), value: p.floorNo ?? '—' },
+        { label: t('property.bedrooms'), value: p.bedrooms ?? '—', hint: p.direction ?? undefined },
+      ]} />
       <AiContextActions entity={{ type: 'prop.Property', id: p.id, label: p.propertyCode }} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={t('property.detail')}>
@@ -262,35 +276,20 @@ export function PropertyDetailPage() {
           ) : history.data.length === 0 ? (
             <EmptyState>{t('property.noHistory')}</EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-ink-muted">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">{t('property.at')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.statuses')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.from')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.to')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.reason')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.changedBy')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.data.map((h) => (
-                    <tr key={h.id} className="border-t border-line align-top">
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDateTime(h.effectiveAt)}</td>
-                      <td className="px-3 py-2">{dimName(h.dimension)}</td>
-                      <td className="px-3 py-2"><StatusBadge dimension={h.dimension} code={h.fromStatus} /></td>
-                      <td className="px-3 py-2"><StatusBadge dimension={h.dimension} code={h.toStatus} /></td>
-                      <td className="px-3 py-2">{h.reason ?? '—'}</td>
-                      <td className="px-3 py-2 text-ink-muted">
-                        {h.sourceModule} · {h.triggerKind} · {h.changedByType}
-                        {h.changedBy !== null && ` #${h.changedBy}`}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Timeline items={history.data.map((h) => ({
+              key: String(h.id),
+              title: (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-ink-muted">{dimName(h.dimension)}:</span>
+                  <StatusBadge dimension={h.dimension} code={h.fromStatus} />
+                  <span aria-hidden className="text-ink-subtle">→</span>
+                  <span className="sr-only">{t('property.to')}</span>
+                  <StatusBadge dimension={h.dimension} code={h.toStatus} />
+                </span>
+              ),
+              meta: `${actor(h)} · ${formatDateTime(h.effectiveAt)}`,
+              note: h.reason ?? undefined,
+            }))} />
           )}
         </Card>
       </div>

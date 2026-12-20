@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Link, useParams } from 'react-router';
+import { Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, KeyFigures, Loading, PageHeader, Timeline } from '../../../design-system';
 import { FormulaPriceNote } from '../../../domain-ui/FormulaPriceNote';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
@@ -231,18 +231,37 @@ export function TransactionDetailPage() {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const tx = q.data;
   const open = tx.isActive && tx.status === 'HOLD';
+  const accepted = quotations.data?.items.find((x) => x.id === tx.acceptedQuotationId);
+  // deposits that still stand: cancelled or refunded slips do not count towards the figure
+  const liveDeposits = deposits.data?.items.filter((d) => d.status !== 'CANCELLED' && d.status !== 'REFUNDED');
   return (
     <>
-      <PageHeader title={`${t('sal.transaction.title')} ${tx.transactionNo}`}>
-        <span className="flex items-center gap-2 text-sm"><SalStatus status={tx.status} t={t} />{tx.propertyCode} · {tx.customerName}</span>
+      <PageHeader title={`${t('sal.transaction.title')} ${tx.transactionNo}`} back={{ to: '/app/transactions', label: t('sal.transaction.list') }}>
+        <span className="flex flex-wrap items-center gap-2 text-sm"><SalStatus status={tx.status} t={t} />{tx.propertyCode} · {tx.customerName}</span>
       </PageHeader>
+      <KeyFigures items={[
+        { label: t('sal.property'), value: <Link className="text-primary-dark hover:underline" to={`/app/properties/${tx.propertyId}`}>{tx.propertyCode ?? `#${tx.propertyId}`}</Link> },
+        { label: t('sal.customer'), value: <Link className="text-primary-dark hover:underline" to={`/app/customers/${tx.primaryCustomerId}`}>{tx.customerName ?? `#${tx.primaryCustomerId}`}</Link> },
+        { label: t('sal.acceptedTotal'), emphasis: true,
+          value: accepted ? formatVnd(accepted.totalPrice) : <span className="text-base font-medium text-ink-subtle">{t('sal.noAcceptedQuote')}</span>,
+          hint: accepted?.quotationNo },
+        ...(canViewDeposits && liveDeposits ? [{ label: t('sal.depositTotal'), value: formatVnd(liveDeposits.reduce((a, d) => a + d.amount, 0)),
+          hint: t('sal.depositCount', { count: liveDeposits.length }) }] : []),
+      ]} />
       <AiContextActions entity={{ type: 'sal.Transaction', id, label: tx.transactionNo }} />
       {tx.closeReason && <p className="mb-3 text-sm text-ink-muted">{t('sal.transaction.closeReason')}: {tx.closeReason}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('sal.transaction.parties')}>
-          <ul className="text-sm">
+          <ul className="flex flex-col gap-3 text-sm">
             {tx.parties.filter((p) => !p.validTo).map((p) => (
-              <li key={p.id}>{t(`sal.partyRole.${p.partyRole}`, { defaultValue: p.partyRole })}: {p.customerName ?? `#${p.customerId}`}{p.ownershipPct !== null && ` (${p.ownershipPct}%)`}</li>
+              <li key={p.id} className="flex items-center gap-3">
+                <Avatar name={p.customerName} size="md" />
+                <span className="min-w-0 flex-1">
+                  <Link className="block truncate font-medium text-ink hover:underline" to={`/app/customers/${p.customerId}`}>{p.customerName ?? `#${p.customerId}`}</Link>
+                  <span className="text-xs text-ink-muted">{t(`sal.partyRole.${p.partyRole}`, { defaultValue: p.partyRole })}</span>
+                </span>
+                {p.ownershipPct !== null && <span className="text-sm font-medium tabular-nums text-ink">{p.ownershipPct}%</span>}
+              </li>
             ))}
           </ul>
           {canParties && tx.isActive && ['HOLD', 'BOOKED', 'DEPOSITED'].includes(tx.status) && (
@@ -251,11 +270,13 @@ export function TransactionDetailPage() {
         </Card>
         <Card title={t('sal.transaction.timeline')}>
           {timeline.data ? (
-            <ol className="text-sm">
-              {timeline.data.map((x) => (
-                <li key={x.id}>{formatDateTime(x.createdAt)} · {x.fromStatus ? `${t(`sal.status.${x.fromStatus}`)} → ` : ''}{t(`sal.status.${x.toStatus}`)}{x.reason && ` · ${x.reason}`}</li>
-              ))}
-            </ol>
+            <Timeline items={timeline.data.map((x) => ({
+              key: String(x.id),
+              title: x.fromStatus ? `${t(`sal.status.${x.fromStatus}`)} → ${t(`sal.status.${x.toStatus}`)}` : t(`sal.status.${x.toStatus}`),
+              meta: formatDateTime(x.createdAt),
+              note: x.reason ?? undefined,
+              tone: ['CANCELLED', 'EXPIRED', 'LOST'].includes(x.toStatus) ? 'danger' as const : ['CONTRACT_SIGNED', 'DEPOSITED'].includes(x.toStatus) ? 'success' as const : 'default' as const,
+            }))} />
           ) : <Loading />}
         </Card>
       </div>
@@ -280,12 +301,15 @@ export function TransactionDetailPage() {
           {deposits.isPending ? <Loading /> : deposits.isError ? <ErrorState error={deposits.error} /> : deposits.data.items.length === 0 ? (
             <EmptyState>{t('sal.deposit.empty')}</EmptyState>
           ) : (
-            <ul className="text-sm">
+            <ul className="divide-y divide-line text-sm">
               {deposits.data.items.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono">{d.depositNo}</span>{formatVnd(d.amount)} · {t('sal.deposit.dueDate')} {formatDate(d.dueDate)} ·
-                  {t('sal.deposit.signBy')} {formatDate(d.signContractBy)} <SalStatus status={d.status} t={t} />
-                  {d.isOverdue && <span className="text-danger">{t('sal.deposit.overdue')}</span>}
+                <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                  <span className="font-mono font-medium text-ink">{d.depositNo}</span>
+                  <span className="font-semibold tabular-nums">{formatVnd(d.amount)}</span>
+                  <span className="text-ink-muted">{t('sal.deposit.dueDate')} <span className="tabular-nums text-ink">{formatDate(d.dueDate)}</span></span>
+                  <span className="text-ink-muted">{t('sal.deposit.signBy')} <span className="tabular-nums text-ink">{formatDate(d.signContractBy)}</span></span>
+                  <span className="ml-auto flex items-center gap-2"><SalStatus status={d.status} t={t} />
+                    {d.isOverdue && <span className="lb-pill bg-danger-soft text-danger-fg">{t('sal.deposit.overdue')}</span>}</span>
                 </li>
               ))}
             </ul>

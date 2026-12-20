@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowLeft, Inbox, Loader2, X, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../platform/http/errorMessage';
 import { isHttpError } from '../platform/http/errors';
@@ -218,6 +218,46 @@ export function Avatar({ name, size = 'sm' }: { name: string | null | undefined;
     <span aria-hidden className={cx('inline-flex shrink-0 select-none items-center justify-center rounded-full bg-primary-soft font-semibold tracking-wide text-primary-dark ring-1 ring-inset ring-line', dims)}>
       {initials(name)}
     </span>
+  );
+}
+
+/**
+ * Key figures under a detail header: 2–5 labelled values (amounts, dates, counts) in one hairline card, divided into equal cells; wraps to
+ * two columns on phones. Values use tabular figures; `hint` is a short secondary line (e.g. "gồm VAT").
+ */
+export function KeyFigures({ items, className }: { items: { label: ReactNode; value: ReactNode; hint?: ReactNode; emphasis?: boolean }[]; className?: string }) {
+  return (
+    <dl className={cx('lb-card mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]', className)}
+      style={{ '--n': items.length } as CSSProperties}>
+      {items.map((it, i) => (
+        <div key={i} className={cx('min-w-0 bg-surface px-5 py-3.5', items.length % 2 === 1 && i === items.length - 1 && 'col-span-2 sm:col-span-1')}>
+          <dt className="truncate text-xs font-medium !text-ink-subtle">{it.label}</dt>
+          <dd className={cx('mt-1 truncate font-display font-semibold tabular-nums tracking-tight', it.emphasis ? 'text-xl' : 'text-lg')}>{it.value}</dd>
+          {it.hint && <div className="mt-0.5 truncate text-xs text-ink-subtle">{it.hint}</div>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export type TimelineItem = { key: string; title: ReactNode; meta?: ReactNode; note?: ReactNode; tone?: 'default' | 'success' | 'warning' | 'danger' };
+/** Vertical timeline (oldest first): a dot per event on a hairline rail, the event, who / when, and an optional quoted note. */
+export function Timeline({ items }: { items: TimelineItem[] }) {
+  const dot = { default: 'bg-primary/70 dark:bg-teal', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger' };
+  return (
+    <ol className="relative">
+      {items.map((it, i) => (
+        <li key={it.key} className="relative flex gap-3 pb-4 last:pb-0">
+          {i < items.length - 1 && <span aria-hidden className="absolute bottom-0 left-[5px] top-4 w-px bg-line" />}
+          <span aria-hidden className={cx('mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-surface', dot[it.tone ?? 'default'])} />
+          <div className="min-w-0 text-sm">
+            <div className="font-medium text-ink">{it.title}</div>
+            {it.meta && <div className="mt-0.5 text-xs text-ink-muted tabular-nums">{it.meta}</div>}
+            {it.note && <div className="mt-1.5 rounded-lg bg-surface-2 px-3 py-2 text-xs leading-relaxed text-ink-muted">{it.note}</div>}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 

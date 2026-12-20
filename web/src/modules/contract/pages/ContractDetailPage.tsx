@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, Dialog, ErrorState, Field, KeyFigures, Loading, PageHeader, Timeline, type TimelineItem } from '../../../design-system';
+import { useUserNames } from '../../../domain-ui/UserPicker';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
@@ -30,6 +31,8 @@ export function ContractDetailPage() {
     signRecord: useCan('ctr.contract.sign.record'), signVerify: useCan('ctr.contract.sign.verify'),
   };
   const step = useContractStep();
+  const d = q.data;
+  const names = useUserNames(d ? [d.createdBy, d.legalReviewedBy, d.approvedBy, d.signedRecordedBy, d.signedVerifiedBy] : []);
   const [dialog, setDialog] = useState<'version' | 'review' | 'record' | 'cancel' | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -37,9 +40,21 @@ export function ContractDetailPage() {
   const actions = contractActions(c, me?.userId ?? null, perms);
   const run = (s: ContractStep) => step.mutate({ id: c.id, rowVersion: c.rowVersion, step: s });
   const current = c.versions.find((v) => v.versionNo === c.currentVersionNo);
+  const who = (id: number | null | undefined) => (id ? names.data?.[id] ?? `#${id}` : '—');
+  const trail: TimelineItem[] = [
+    { key: 'created', title: t('ctr.trail.created'), meta: `${who(c.createdBy)} · ${formatDateTime(c.createdAt)}` },
+    ...(c.legalReviewedAt ? [{ key: 'legal', title: t('ctr.trail.legal'), meta: `${who(c.legalReviewedBy)} · ${formatDateTime(c.legalReviewedAt)}`,
+      note: c.legalReviewNote ?? undefined }] : []),
+    ...(c.approvedAt ? [{ key: 'approved', title: `${t('ctr.trail.approved')} (v${c.approvedVersionNo})`, meta: `${who(c.approvedBy)} · ${formatDateTime(c.approvedAt)}`,
+      tone: 'success' as const }] : []),
+    ...(c.signedRecordedAt ? [{ key: 'recorded', title: t('ctr.trail.recorded'), meta: `${who(c.signedRecordedBy)} · ${formatDateTime(c.signedRecordedAt)}` }] : []),
+    ...(c.signedVerifiedAt ? [{ key: 'verified', title: t('ctr.trail.verified'), meta: `${who(c.signedVerifiedBy)} · ${formatDateTime(c.signedVerifiedAt)}`,
+      tone: 'success' as const }] : []),
+    ...(c.cancelReason ? [{ key: 'cancelled', title: t('ctr.trail.cancelled'), note: c.cancelReason, tone: 'danger' as const }] : []),
+  ];
   return (
     <>
-      <PageHeader title={`${t('ctr.contract.title')} ${c.contractNo}`}
+      <PageHeader title={`${t('ctr.contract.title')} ${c.contractNo}`} back={{ to: '/app/contracts', label: t('ctr.contract.list') }}
         actions={
           <span className="flex flex-wrap gap-2">
             {actions.includes('runChecks') && <Button loading={step.isPending} onClick={() => run({ kind: 'checks/run', body: { submitForReview: false } })}>{t('ctr.action.runChecks')}</Button>}
@@ -62,12 +77,18 @@ export function ContractDetailPage() {
           <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link>
         </span>
       </PageHeader>
+      <KeyFigures items={[
+        { label: t('ctr.contract.valueIncVat'), value: formatVnd(c.contractValueIncVat), emphasis: true },
+        { label: t('ctr.contract.valueExVat'), value: formatVnd(c.contractValueExVat) },
+        { label: c.signedDate ? t('ctr.contract.signedDate') : t('ctr.contract.expectedSignDate'), value: formatDate(c.signedDate ?? c.expectedSignDate) },
+        { label: t('ctr.version.list'), value: `v${c.currentVersionNo}`, hint: current ? formatDateTime(current.createdAt) : undefined },
+      ]} />
       <AiContextActions entity={{ type: 'ctr.Contract', id, label: c.contractNo }} />
       {step.isError && <div className="mb-3"><ErrorState error={step.error} /></div>}
       {c.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('ctr.contract.pendingHint')}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('ctr.contract.values')}>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             <dt className="text-ink-muted">{t('ctr.contract.valueExVat')}</dt><dd className="text-right">{formatVnd(c.contractValueExVat)}</dd>
             <dt className="text-ink-muted">{t('ctr.contract.landValue')}</dt><dd className="text-right">{formatVnd(c.landValueDeductible)}</dd>
             <dt className="text-ink-muted">{t('ctr.contract.vat')}</dt><dd className="text-right">{formatVnd(c.vatAmount)}</dd>
@@ -85,15 +106,7 @@ export function ContractDetailPage() {
           )}
         </Card>
         <Card title={t('ctr.contract.trail')}>
-          <ul className="text-sm">
-            <li>{t('ctr.trail.created')}: #{c.createdBy} · {formatDateTime(c.createdAt)}</li>
-            {c.legalReviewedAt && <li>{t('ctr.trail.legal')}: #{c.legalReviewedBy} · {formatDateTime(c.legalReviewedAt)}</li>}
-            {c.legalReviewNote && <li className="text-ink-muted">{t('ctr.trail.note')}: {c.legalReviewNote}</li>}
-            {c.approvedAt && <li>{t('ctr.trail.approved')}: #{c.approvedBy} · {formatDateTime(c.approvedAt)} (v{c.approvedVersionNo})</li>}
-            {c.signedRecordedAt && <li>{t('ctr.trail.recorded')}: #{c.signedRecordedBy} · {formatDateTime(c.signedRecordedAt)}</li>}
-            {c.signedVerifiedAt && <li>{t('ctr.trail.verified')}: #{c.signedVerifiedBy} · {formatDateTime(c.signedVerifiedAt)}</li>}
-            {c.cancelReason && <li className="text-ink-muted">{t('ctr.trail.cancelled')}: {c.cancelReason}</li>}
-          </ul>
+          <Timeline items={trail} />
         </Card>
       </div>
       <Card className="mt-4" title={t('ctr.check.title')}><ChecksTable checks={c.latestChecks} /></Card>

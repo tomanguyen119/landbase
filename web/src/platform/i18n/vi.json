@@ -51,6 +51,9 @@
     "defaultEntity": "Mặc định",
     "entity": "Pháp nhân #{{id}}",
     "menu": "Menu",
+    "account": "Tài khoản",
+    "lightMode": "Giao diện sáng",
+    "darkMode": "Giao diện tối",
     "skip": "Bỏ qua tới nội dung chính"
   },
   "nav": {
@@ -218,6 +221,7 @@
     "allSubdivisions": "Tất cả phân khu",
     "colorBy": "Tô màu theo",
     "floor": "Tầng",
+    "block": "Khối",
     "total": "Tổng {{count}} căn",
     "emptyGrid": "Dự án chưa có sản phẩm trong phạm vi của bạn.",
     "detail": "Chi tiết sản phẩm",
@@ -234,6 +238,7 @@
     },
     "statuses": "Trạng thái",
     "history": "Lịch sử trạng thái",
+    "systemActor": "Hệ thống",
     "noHistory": "Chưa có thay đổi trạng thái.",
     "lock": "Khóa nội bộ",
     "unlock": "Mở khóa",
@@ -1300,6 +1305,10 @@
     "mine": "Của tôi",
     "property": "Căn",
     "customer": "Khách hàng",
+    "acceptedTotal": "Giá trị báo giá đã chấp nhận",
+    "noAcceptedQuote": "Chưa có báo giá chấp nhận",
+    "depositTotal": "Tiền cọc hiệu lực",
+    "depositCount": "{{count}} phiếu đặt cọc",
     "note": "Ghi chú",
     "reason": "Lý do (ít nhất 5 ký tự)",
     "total": "{{value}} bản ghi",
@@ -3698,6 +3707,9 @@
       "PROJECT": "Dự án",
       "LEGAL_ENTITY": "Pháp nhân"
     },
+    "scopeAllTime": "Bộ lọc thời gian: Toàn bộ",
+    "scopeFrom": "Từ {{d}}",
+    "scopeTo": "Đến {{d}}",
     "preset": {
       "ALL": "Toàn bộ",
       "THIS_MONTH": "Tháng này",
