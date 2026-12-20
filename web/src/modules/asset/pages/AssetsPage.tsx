@@ -42,7 +42,7 @@ export function AssetsPage() {
             <tbody>
               {list.data.items.map((a) => (
                 <tr key={a.id} className="border-t border-line">
-                  <td><Link className="font-mono text-primary underline" to={`/app/ast/assets/${a.id}`}>{a.assetCode}</Link></td><td>{a.assetName}</td>
+                  <td><Link className="font-mono text-link underline" to={`/app/ast/assets/${a.id}`}>{a.assetCode}</Link></td><td>{a.assetName}</td>
                   <td className="font-mono text-xs">{a.category}</td><td>{formatDate(a.acquisitionDate)}</td>
                   <td className="text-right tabular-nums">{formatVnd(a.acquisitionCost)}</td><td>{a.location}</td><td><AstStatus status={a.status} t={t} /></td>
                 </tr>

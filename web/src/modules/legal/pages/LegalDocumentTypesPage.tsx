@@ -22,7 +22,7 @@ export function LegalDocumentTypesPage() {
       <PageHeader title={t('bizGaps.docTypes.title')} actions={canManage && (
         <Button variant="primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden />{t('bizGaps.docTypes.create')}</Button>
       )}>
-        <Link className="text-sm text-primary underline" to="/app/legal-documents">{t('nav.legalDocuments')}</Link>
+        <Link className="text-sm text-link underline" to="/app/legal-documents">{t('nav.legalDocuments')}</Link>
       </PageHeader>
       <label className="mb-3 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> {t('bizGaps.showInactive')}

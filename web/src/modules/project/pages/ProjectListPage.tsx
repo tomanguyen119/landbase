@@ -75,7 +75,7 @@ export function ProjectListPage() {
                 <tr key={p.id} className="border-t border-line hover:bg-surface-2">
                   <td className="px-3 py-2 font-mono text-xs">{p.projectCode}</td>
                   <td className="px-3 py-2">
-                    <Link className="text-primary hover:underline" to={`/app/projects/${p.id}`}>
+                    <Link className="text-link hover:underline" to={`/app/projects/${p.id}`}>
                       {p.projectName}
                     </Link>
                   </td>

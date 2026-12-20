@@ -31,7 +31,7 @@ export function BudgetDetailPage() {
         </span>
       }>
         <span className="flex items-center gap-2 text-sm"><BudStatus status={b.status} t={t} />{t('bud.total')} {formatVnd(b.totalAmount)} ·
-          <Link className="text-primary underline" to={`/app/bud/budgets?projectId=${b.projectId}`}>{t('bud.backToProject')}</Link></span>
+          <Link className="text-link underline" to={`/app/bud/budgets?projectId=${b.projectId}`}>{t('bud.backToProject')}</Link></span>
       </PageHeader>
       {act.isError && <div className="mb-3"><ErrorState error={act.error} /></div>}
       {b.statusReason && <p className="mb-3 text-sm text-ink-muted">{t('bud.reason')}: {b.statusReason}</p>}

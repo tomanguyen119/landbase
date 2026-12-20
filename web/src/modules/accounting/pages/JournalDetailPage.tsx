@@ -42,8 +42,8 @@ export function JournalDetailPage() {
         </span>
       }>
         <span className="flex flex-wrap items-center gap-2 text-sm"><GlStatus status={j.status} t={t} />{formatDate(j.entryDate)} · {t('gl.period')} {j.periodCode}
-          {j.reversalOfEntryId && <Link className="text-primary underline" to={`/app/gl/entries/${j.reversalOfEntryId}`}>{t('gl.reversalOf')}</Link>}
-          {j.reversedByEntryId && <Link className="text-primary underline" to={`/app/gl/entries/${j.reversedByEntryId}`}>{t('gl.reversedBy')}</Link>}
+          {j.reversalOfEntryId && <Link className="text-link underline" to={`/app/gl/entries/${j.reversalOfEntryId}`}>{t('gl.reversalOf')}</Link>}
+          {j.reversedByEntryId && <Link className="text-link underline" to={`/app/gl/entries/${j.reversedByEntryId}`}>{t('gl.reversedBy')}</Link>}
         </span>
       </PageHeader>
       <AiContextActions entity={{ type: 'gl.JournalEntry', id, label: j.entryNo }} />

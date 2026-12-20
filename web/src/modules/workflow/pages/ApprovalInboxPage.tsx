@@ -72,7 +72,7 @@ function TaskDetail({ task, inbox }: { task: TaskItem; inbox: boolean }) {
         <dd className={cx(task.isOverdue && 'font-medium text-danger-fg')}>{formatDateTime(task.dueAt)}</dd>
       </dl>
       {link ? (
-        <Link className="text-sm text-primary hover:underline" to={link}>
+        <Link className="text-sm text-link hover:underline" to={link}>
           {t('approval.openDocument')}
         </Link>
       ) : (

@@ -33,7 +33,7 @@ export function CasesPage() {
   );
   return (
     <>
-      <PageHeader title={t('land.casesTitle')}><Link className="text-sm text-primary underline" to="/app/land/parcels">{t('land.title')}</Link></PageHeader>
+      <PageHeader title={t('land.casesTitle')}><Link className="text-sm text-link underline" to="/app/land/parcels">{t('land.title')}</Link></PageHeader>
       {act.isError && <div className="mb-3"><ErrorState error={act.error} /></div>}
       <Card>
         {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? <EmptyState>{t('ivm.none')}</EmptyState> : (
@@ -45,7 +45,7 @@ export function CasesPage() {
                 <tr key={c.id} className="border-t border-line align-top">
                   <td><input type="checkbox" aria-label={`${t('ivmAnalytics.compare')} ${c.caseNo}`} checked={compare.includes(c.id)}
                     onChange={(e) => setCompare(e.target.checked ? [...compare, c.id].slice(-10) : compare.filter((x) => x !== c.id))} /></td>
-                  <td className="font-mono"><Link className="text-primary underline" to={`/app/ivm/cases/${c.id}/analytics`}>{c.caseNo}</Link></td><td>{c.title}{c.statusReason && <div className="text-xs text-ink-muted">{c.statusReason}</div>}</td>
+                  <td className="font-mono"><Link className="text-link underline" to={`/app/ivm/cases/${c.id}/analytics`}>{c.caseNo}</Link></td><td>{c.title}{c.statusReason && <div className="text-xs text-ink-muted">{c.statusReason}</div>}</td>
                   <td className="text-right tabular-nums">{formatVnd(c.totalInvestment)}</td><td className="text-right tabular-nums">{formatVnd(c.expectedProfit)}</td>
                   <td className="text-right">{c.irrPct != null ? `${c.irrPct}%` : '–'}</td>
                   <td><span className={cx('lb-pill', tone[c.status])}>{t(`ivm.status.${c.status}`)}</span></td>

@@ -12,6 +12,7 @@ export default {
         line: { DEFAULT: v('line'), strong: v('line-strong') },
         ink: { DEFAULT: v('ink'), muted: v('ink-muted'), subtle: v('ink-subtle') },
         primary: { DEFAULT: v('primary'), dark: v('primary-dark'), soft: v('primary-soft') },
+        link: v('link'),
         navy: v('navy'),
         gold: v('gold'),
         teal: v('teal'),

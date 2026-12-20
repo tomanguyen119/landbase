@@ -32,7 +32,7 @@ export function AgencyCommissionPage() {
               <tbody>
                 {statements.data.map((s) => (
                   <tr key={s.id} className="border-t border-line">
-                    <td><button type="button" className="font-mono text-primary hover:underline" onClick={() => setOpen(s.id)}>{s.statementNo}</button></td>
+                    <td><button type="button" className="font-mono text-link hover:underline" onClick={() => setOpen(s.id)}>{s.statementNo}</button></td>
                     <td>{formatDate(s.periodFrom)} – {formatDate(s.periodTo)}</td><td className="text-right">{formatVnd(s.totalAmount)}</td>
                     <td><CmStatus status={s.status} t={t} /></td><td>{s.agencyResponse ? t(`commission.response.${s.agencyResponse}`) : '–'}</td>
                   </tr>

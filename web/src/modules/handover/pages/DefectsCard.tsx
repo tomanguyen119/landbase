@@ -59,7 +59,7 @@ export function DefectsCard({ item }: { item: HandoverItem }) {
           <tbody>
             {item.defects.map((d) => (
               <tr key={d.id} className="border-t border-line">
-                <td><button type="button" className="font-mono text-primary hover:underline" onClick={() => setOpenId(d.id)}>{d.defectNo}</button></td>
+                <td><button type="button" className="font-mono text-link hover:underline" onClick={() => setOpenId(d.id)}>{d.defectNo}</button></td>
                 <td>{d.categoryCode}</td>
                 <td>{t(`hdo.severity.${d.severity}`, { defaultValue: d.severity })}{d.blocksHandover && <span className="ml-1 text-danger">● {t('hdo.defect.blocking')}</span>}</td>
                 <td>{d.description}</td>

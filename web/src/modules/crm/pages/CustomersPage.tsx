@@ -64,7 +64,7 @@ function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
               <div className="mt-2 flex flex-col gap-1 text-sm">
                 <span>{t('crm.duplicate.candidates')}</span>
                 {candidates.map((id) => (
-                  <Link key={id} className="text-primary underline" to={`/app/customers/${id}`}>
+                  <Link key={id} className="text-link underline" to={`/app/customers/${id}`}>
                     #{id}
                   </Link>
                 ))}
@@ -160,7 +160,7 @@ export function CustomersPage() {
               {q.data.items.map((c) => (
                 <tr key={c.id} className="border-t border-line">
                   <td className="px-4 py-2.5 font-mono">
-                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/customers/${c.id}`}>
+                    <Link className="text-link underline-offset-2 hover:underline" to={`/app/customers/${c.id}`}>
                       {c.customerCode}
                     </Link>
                   </td>

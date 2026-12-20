@@ -35,7 +35,7 @@ export function TargetsPage() {
             <tbody>
               {list.data.map((p) => (
                 <tr key={p.id} className="border-t border-line align-top">
-                  <td className="font-mono"><button className="text-primary underline" onClick={() => { setOpenId(p.id); setCreating(false); }}>{p.planCode}</button></td>
+                  <td className="font-mono"><button className="text-link underline" onClick={() => { setOpenId(p.id); setCreating(false); }}>{p.planCode}</button></td>
                   <td>v{p.versionNo}</td><td>{p.title}{p.statusReason && <div className="text-xs text-ink-muted">{p.statusReason}</div>}</td>
                   <td>{t(`targets.period.${p.periodType}`)}</td><td className="text-right tabular-nums">{p.lineCount}</td>
                   <td><span className={cx('lb-pill', tone[p.status])}>{t(`targets.planStatus.${p.status}`)}</span></td>

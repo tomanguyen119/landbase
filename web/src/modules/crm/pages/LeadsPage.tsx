@@ -74,7 +74,7 @@ function CreateLeadDialog({ onClose }: { onClose: () => void }) {
             {candidates && candidates.length > 0 && (
               <div className="mt-2 flex flex-col gap-1 text-sm">
                 <span>{t('crm.duplicate.openLeads')}</span>
-                {candidates.map((id) => <Link key={id} className="text-primary underline" to={`/app/leads/${id}`}>#{id}</Link>)}
+                {candidates.map((id) => <Link key={id} className="text-link underline" to={`/app/leads/${id}`}>#{id}</Link>)}
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={allowDuplicate} onChange={(e) => setAllowDuplicate(e.target.checked)} />
                   {t('crm.duplicate.createAnyway')}
@@ -157,7 +157,7 @@ export function LeadsPage() {
               {q.data.items.map((l) => (
                 <tr key={l.id} className="border-t border-line">
                   <td className="px-4 py-2.5 font-mono">
-                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/leads/${l.id}`}>{l.leadCode}</Link>
+                    <Link className="text-link underline-offset-2 hover:underline" to={`/app/leads/${l.id}`}>{l.leadCode}</Link>
                   </td>
                   <td className="px-4 py-2.5"><span className="flex items-center gap-2.5"><Avatar name={l.fullName} /><span className="font-medium text-ink">{l.fullName}</span></span></td>
                   <td className="px-4 py-2.5 font-mono">{l.phoneMasked ?? l.emailMasked ?? '—'}</td>

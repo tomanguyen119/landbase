@@ -127,7 +127,7 @@ export function ReceiptTable({ items, showTransaction }: { items: Receipt[]; sho
               </td>
               {showTransaction && (
                 <td className="px-3 py-2">
-                  {r.transactionId && <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${r.transactionId}`}>{r.transactionNo}</Link>}
+                  {r.transactionId && <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${r.transactionId}`}>{r.transactionNo}</Link>}
                 </td>
               )}
               <td className="px-3 py-2">{t(`col.channel.${r.receiptChannel}`)}{r.bankReference && <div className="font-mono text-xs">{r.bankReference}</div>}</td>

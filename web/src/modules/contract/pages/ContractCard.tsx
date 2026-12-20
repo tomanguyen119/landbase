@@ -28,7 +28,7 @@ export function ContractCard({ transactionId, isActive, status }: { transactionI
         <ul className="text-sm">
           {contracts.data.items.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-2">
-              <Link className="font-mono text-primary underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`}>{c.contractNo}</Link>
+              <Link className="font-mono text-link underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`}>{c.contractNo}</Link>
               <CtrStatus status={c.status} t={t} /> {formatVnd(c.contractValueIncVat)}
               {c.signedDate ? ` · ${t('ctr.contract.signedDate')} ${formatDate(c.signedDate)}` : ` · ${t('ctr.contract.expectedSignDate')} ${formatDate(c.expectedSignDate)}`}
             </li>

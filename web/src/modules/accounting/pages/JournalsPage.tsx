@@ -28,7 +28,7 @@ export function JournalsPage() {
   return (
     <>
       <PageHeader title={t('gl.journalsTitle')}>
-        <Link className="text-sm text-primary underline" to="/app/gl/trial-balance">{t('gl.trialBalance')}</Link>
+        <Link className="text-sm text-link underline" to="/app/gl/trial-balance">{t('gl.trialBalance')}</Link>
       </PageHeader>
       <div className="mb-3 flex flex-wrap gap-2">
         <select className={inputCls} aria-label={t('gl.statusLabel')} value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -45,7 +45,7 @@ export function JournalsPage() {
             <tbody>
               {list.data.items.map((j) => (
                 <tr key={j.id} className="border-t border-line">
-                  <td><Link className="font-mono text-primary underline" to={`/app/gl/entries/${j.id}`}>{j.entryNo}</Link></td>
+                  <td><Link className="font-mono text-link underline" to={`/app/gl/entries/${j.id}`}>{j.entryNo}</Link></td>
                   <td>{formatDate(j.entryDate)}</td><td>{j.description}{j.sourceType === 'REVERSAL' && <span className="ml-1 text-xs text-ink-muted">({t('gl.reversal')})</span>}
                     {j.sourceNo && <span className="ml-1 text-xs text-ink-muted">({t(`gl.sourceValue.${j.sourceType}`, { defaultValue: j.sourceType })} {j.sourceNo})</span>}</td>
                   <td className="text-right tabular-nums">{formatVnd(j.totalDebit)}</td><td><GlStatus status={j.status} t={t} /></td>

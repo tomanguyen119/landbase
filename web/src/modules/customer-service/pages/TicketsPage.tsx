@@ -56,7 +56,7 @@ export function TicketsPage() {
             <tbody>
               {list.data.items.map((x) => (
                 <tr key={x.id} className="border-t border-line">
-                  <td><Link className="font-mono text-primary hover:underline" to={`/app/tickets/${x.id}`}>{x.ticketNo}</Link></td>
+                  <td><Link className="font-mono text-link hover:underline" to={`/app/tickets/${x.id}`}>{x.ticketNo}</Link></td>
                   <td>{x.subject}{x.propertyCode && <span className="ml-1 text-xs text-ink-muted">· {x.propertyCode}</span>}</td>
                   <td>{x.customerName ?? `#${x.customerId}`}</td><td>{t(`cs.categoryValue.${x.category}`)}</td><td>{t(`cs.priorityValue.${x.priority}`)}</td>
                   <td>{x.resolutionDueAt ? formatDateTime(x.resolutionDueAt) : '–'}</td>

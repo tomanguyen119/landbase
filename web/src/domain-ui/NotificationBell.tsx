@@ -41,7 +41,7 @@ export function NotificationBell() {
               <strong>{t('notify.title')}</strong>
               <span className="ml-2 text-[10px] text-ink-muted" data-testid="realtime-status">{t(`realtime.${stream}`)}</span>
             </span>
-            {unread > 0 && <button className="text-xs text-primary hover:underline" onClick={() => readAll.mutate()}>{t('notify.readAll')}</button>}
+            {unread > 0 && <button className="text-xs text-link hover:underline" onClick={() => readAll.mutate()}>{t('notify.readAll')}</button>}
           </div>
           <ul className="max-h-96 overflow-auto text-sm">
             {q.isError && <li className="p-3 text-danger">{t('notify.error')}</li>}

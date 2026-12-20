@@ -61,13 +61,13 @@ export function DepreciationPage() {
                     }}>{t(`ast.runAct.${a}`)}</Button>
                   ))}
                 </div>
-                {run.data.status === 'CONFIRMED' && <p className="mb-2 text-sm"><Link className="text-primary underline" to="/app/gl/auto-posting">{t('ast.toJournal')}</Link></p>}
+                {run.data.status === 'CONFIRMED' && <p className="mb-2 text-sm"><Link className="text-link underline" to="/app/gl/auto-posting">{t('ast.toJournal')}</Link></p>}
                 <table className="w-full text-sm">
                   <thead><tr className="text-left text-ink-muted"><th>{t('ast.asset')}</th><th className="text-right">{t('ast.monthIndex')}</th>
                     <th className="text-right">{t('ast.amount')}</th><th className="text-right">{t('ast.accumulatedAfter')}</th></tr></thead>
                   <tbody>{run.data.lines.map((l) => (
                     <tr key={l.id} className="border-t border-line">
-                      <td><Link className="text-primary" to={`/app/ast/assets/${l.assetId}`}>{l.assetCode}</Link> {l.assetName}</td>
+                      <td><Link className="text-link" to={`/app/ast/assets/${l.assetId}`}>{l.assetCode}</Link> {l.assetName}</td>
                       <td className="text-right">{l.monthIndex}</td><td className="text-right tabular-nums">{formatVnd(l.amount)}</td>
                       <td className="text-right tabular-nums">{formatVnd(l.accumulatedAfter)}</td>
                     </tr>

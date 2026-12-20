@@ -24,7 +24,7 @@ export function DuplicatesPage() {
   const canMerge = useCan('crm.customer.merge');
   const [pending, setPending] = useState<{ id: number; survivorId: number; retiredId: number } | null>(null);
   const [reason, setReason] = useState('');
-  const link = (entityType: string, id: number) => <Link className="text-primary hover:underline" to={`/app/${entityType === 'LEAD' ? 'leads' : 'customers'}/${id}`}>#{id}</Link>;
+  const link = (entityType: string, id: number) => <Link className="text-link hover:underline" to={`/app/${entityType === 'LEAD' ? 'leads' : 'customers'}/${id}`}>#{id}</Link>;
   return (
     <>
       <PageHeader title={t('crmDup.title')} />

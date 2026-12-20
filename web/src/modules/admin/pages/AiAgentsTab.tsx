@@ -31,7 +31,7 @@ export function AiAgentsTab() {
           <tbody>
             {agents.data.map((a) => (
               <tr key={a.code} className={selected === a.code ? 'bg-primary-soft' : undefined}>
-                <td><button className="text-left text-primary hover:underline" onClick={() => setSelected(a.code)}>{a.name}</button>
+                <td><button className="text-left text-link hover:underline" onClick={() => setSelected(a.code)}>{a.name}</button>
                   <div className="text-xs text-ink-muted">{a.code}</div></td>
                 <td>v{a.activeVersion} <span className="text-xs text-ink-muted">{t(`aiAgents.source.${a.source}`)}</span>
                   {a.draftId && <span className="ml-1 text-xs text-warning">{t('aiAgents.hasDraft')}</span>}</td>

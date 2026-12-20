@@ -65,7 +65,7 @@ export function BudgetsPage() {
                 <tbody>
                   {list.data.map((b) => (
                     <tr key={b.id} className="border-t border-line">
-                      <td><Link className="font-mono text-primary underline" to={`/app/bud/budgets/${b.id}`}>{b.budgetNo}</Link></td><td>v{b.versionNo}</td><td>{b.title}</td>
+                      <td><Link className="font-mono text-link underline" to={`/app/bud/budgets/${b.id}`}>{b.budgetNo}</Link></td><td>v{b.versionNo}</td><td>{b.title}</td>
                       <td className="text-right tabular-nums">{formatVnd(b.totalAmount)}</td><td><BudStatus status={b.status} t={t} /></td>
                     </tr>
                   ))}

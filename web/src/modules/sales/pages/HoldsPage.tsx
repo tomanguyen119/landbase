@@ -117,7 +117,7 @@ export function HoldsPage() {
               {q.data.items.map((h) => (
                 <tr key={h.id} className="border-t border-line">
                   <td className="px-3 py-2 font-mono">
-                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.holdNo}</Link>
+                    <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.holdNo}</Link>
                   </td>
                   <td className="px-3 py-2">{h.propertyCode ?? `#${h.propertyId}`}</td>
                   <td className="px-3 py-2">{h.customerName ?? `#${h.customerId}`}</td>

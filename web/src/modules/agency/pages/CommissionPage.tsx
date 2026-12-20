@@ -88,7 +88,7 @@ function PoliciesTab() {
           <tbody>
             {q.data.map((p) => (
               <tr key={p.id} className="border-t border-line">
-                <td><button type="button" className="font-mono text-primary hover:underline" onClick={() => setOpen(p)}>{p.policyCode}</button></td>
+                <td><button type="button" className="font-mono text-link hover:underline" onClick={() => setOpen(p)}>{p.policyCode}</button></td>
                 <td>{p.policyName}</td><td>v{p.versionNo}</td><td className="whitespace-nowrap">{p.effectiveTo ? `${formatDate(p.effectiveFrom)} – ${formatDate(p.effectiveTo)}`
                   : t('commission.policy.openEnded', { from: formatDate(p.effectiveFrom) })}</td>
                 <td>{p.priority}</td><td><CmStatus status={p.status} t={t} /></td>
@@ -197,7 +197,7 @@ function StatementsTab() {
           <tbody>
             {q.data.items.map((s) => (
               <tr key={s.id} className="border-t border-line">
-                <td><button type="button" className="font-mono text-primary hover:underline" onClick={() => setOpen(s.id)}>{s.statementNo}</button></td>
+                <td><button type="button" className="font-mono text-link hover:underline" onClick={() => setOpen(s.id)}>{s.statementNo}</button></td>
                 <td>{s.partnerName}</td><td>{formatDate(s.periodFrom)} – {formatDate(s.periodTo)}</td><td className="text-right">{formatVnd(s.totalAmount)}</td>
                 <td><CmStatus status={s.status} t={t} /></td>
                 <td>{s.agencyResponse ? t(`commission.response.${s.agencyResponse}`) : '–'}</td>

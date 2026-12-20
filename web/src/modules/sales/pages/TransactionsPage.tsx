@@ -48,7 +48,7 @@ export function TransactionsPage() {
               {q.data.items.map((x) => (
                 <tr key={x.id} className="border-t border-line">
                   <td className="px-3 py-2 font-mono">
-                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${x.id}`}>{x.transactionNo}</Link>
+                    <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${x.id}`}>{x.transactionNo}</Link>
                   </td>
                   <td className="px-3 py-2">{x.propertyCode ?? `#${x.propertyId}`}</td>
                   <td className="px-3 py-2">{x.customerName ?? `#${x.primaryCustomerId}`}</td>

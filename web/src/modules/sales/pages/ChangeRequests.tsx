@@ -113,7 +113,7 @@ function SwapRow({ w, txId, canCreate }: { w: UnitSwap; txId: number; canCreate:
     <li className="flex flex-wrap items-center gap-2 border-t border-line py-2 text-sm">
       <span className="font-mono">{w.swapNo}</span>
       <span>{t('sal.swap.title')} {w.fromPropertyCode} → {w.toPropertyCode}</span>
-      <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${otherId}`}>{otherNo}</Link>
+      <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${otherId}`}>{otherNo}</Link>
       {w.toTotalPrice !== null && <span>{formatVnd(w.toTotalPrice)}</span>}
       <SalStatus status={w.status} t={t} />
       {w.status === 'DRAFT' && w.fromTransactionId === txId && (

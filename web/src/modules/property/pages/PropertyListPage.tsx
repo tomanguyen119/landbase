@@ -98,7 +98,7 @@ export function PropertyListPage() {
               {q.data.items.map((p) => (
                 <tr key={p.id} className="border-t border-line hover:bg-surface-2">
                   <td className="px-3 py-2">
-                    <Link className="font-mono text-xs text-primary hover:underline" to={`/app/properties/${p.id}`}>
+                    <Link className="font-mono text-xs text-link hover:underline" to={`/app/properties/${p.id}`}>
                       {p.propertyCode}
                     </Link>
                   </td>

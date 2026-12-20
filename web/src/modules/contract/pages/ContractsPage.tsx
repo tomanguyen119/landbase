@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, EmptyState, ErrorState, Loading, PageHeader, MobileCardList } from '../../../design-system';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
-import { CONTRACT_STATUSES, useContracts } from '../api';
+import { CONTRACT_STATUSES, useContractParties, useContracts } from '../api';
+import { useCan } from '../../../platform/permissions/useCan';
 import { CtrStatus, inputCls } from './shared';
 
 /** Sale contracts of the working legal entity; by default those still in progress. */
@@ -15,6 +16,8 @@ export function ContractsPage() {
   const [page, setPage] = useState(1);
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
   const q = useContracts({ status: status || undefined, page, ...filterParams(cf) });
+  const parties = useContractParties(useCan('sal.transaction.view'));
+  const party = (txId: number) => parties.data?.[txId];
   return (
     <>
       <PageHeader title={t('ctr.contract.list')} />
@@ -34,26 +37,34 @@ export function ContractsPage() {
             <MobileCardList items={q.data.items.map((c) => ({
               key: c.id, to: `/app/contracts/${c.id}`,
               title: c.contractNo,
-              subtitle: `${c.transactionNo} · ${formatDate(c.signedDate ?? c.expectedSignDate)}`,
+              subtitle: [party(c.transactionId)?.customerName, party(c.transactionId)?.propertyCode, formatDate(c.signedDate ?? c.expectedSignDate)]
+                .filter(Boolean).join(' · '),
               trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(c.contractValueIncVat)}</span><CtrStatus status={c.status} t={t} /></span>,
             }))} />
             <table className="hidden w-full text-sm md:table">
               <thead className="bg-surface-2 text-left text-ink-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">{t('ctr.contract.no')}</th>
+                  <th className="px-3 py-2 font-medium">{t('ctr.contract.buyer')}</th>
                   <th className="px-3 py-2 font-medium">{t('ctr.contract.transaction')}</th>
                   <th className="px-3 py-2 text-right font-medium">{t('ctr.contract.valueIncVat')}</th>
-                  <th className="px-3 py-2 font-medium">{t('ctr.contract.expectedSignDate')}</th>
+                  <th className="px-3 py-2 font-medium">{t('ctr.contract.signedOrExpected')}</th>
                   <th className="px-3 py-2 font-medium">{t('ctr.statusLabel')}</th>
                 </tr>
               </thead>
               <tbody>
                 {q.data.items.map((c) => (
                   <tr key={c.id} className="border-t border-line">
-                    <td className="px-3 py-2"><Link className="font-mono text-primary underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`}>{c.contractNo}</Link></td>
-                    <td className="px-3 py-2"><Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link></td>
-                    <td className="px-3 py-2 text-right">{formatVnd(c.contractValueIncVat)}</td>
-                    <td className="px-3 py-2">{formatDate(c.signedDate ?? c.expectedSignDate)}</td>
+                    <td className="px-3 py-2"><Link className="font-mono text-link underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`}>{c.contractNo}</Link></td>
+                    <td className="px-3 py-2">
+                      {party(c.transactionId)?.customerName ? (
+                        <><div className="font-medium text-ink">{party(c.transactionId)?.customerName}</div>
+                          <div className="text-xs text-ink-muted tabular-nums">{party(c.transactionId)?.propertyCode}</div></>
+                      ) : <span className="text-ink-subtle">—</span>}
+                    </td>
+                    <td className="px-3 py-2"><Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link></td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatVnd(c.contractValueIncVat)}</td>
+                    <td className="px-3 py-2 tabular-nums">{formatDate(c.signedDate ?? c.expectedSignDate)}</td>
                     <td className="px-3 py-2"><CtrStatus status={c.status} t={t} /></td>
                   </tr>
                 ))}

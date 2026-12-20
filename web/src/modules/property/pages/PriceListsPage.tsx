@@ -173,7 +173,7 @@ function ListVersions({ id, canManage }: { id: number; canManage: boolean }) {
               {l.versions.map((v) => (
                 <tr key={v.id} className="border-t border-line">
                   <td className="px-3 py-2">
-                    <Link className="font-medium text-primary hover:underline" to={`/app/price-list-versions/${v.id}`}>
+                    <Link className="font-medium text-link hover:underline" to={`/app/price-list-versions/${v.id}`}>
                       v{v.versionNo}
                     </Link>
                   </td>
@@ -209,7 +209,7 @@ function VersionLines({ version: v }: { version: PriceVersion }) {
   return (
     <Card title={<span className="flex items-center gap-2">{t('price.linesOf', { no: v.versionNo })}
       <span className={cx('lb-pill', v.status === 'ACTIVE' ? 'bg-success-soft text-success-fg' : 'bg-surface-2 text-ink-muted')}>{t(`price.versionStatuses.${v.status}`)}</span></span>}
-      actions={<Link className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" to={`/app/price-list-versions/${v.id}`}>{t('price.openVersion')}<ArrowRight className="h-4 w-4" aria-hidden /></Link>}>
+      actions={<Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to={`/app/price-list-versions/${v.id}`}>{t('price.openVersion')}<ArrowRight className="h-4 w-4" aria-hidden /></Link>}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? (
         <EmptyState compact>{t('price.noLines')}</EmptyState>
       ) : (() => {
@@ -251,7 +251,7 @@ function VersionLines({ version: v }: { version: PriceVersion }) {
                 <tbody>
                   {lines.map((l) => (
                     <tr key={l.id} className="border-t border-line [&>td]:whitespace-nowrap [&>td]:px-3 [&>td]:py-2">
-                      <td className="!pl-5"><Link className="font-mono text-primary hover:underline" to={`/app/properties/${l.propertyId}`}>{l.propertyCode}</Link></td>
+                      <td className="!pl-5"><Link className="font-mono text-link hover:underline" to={`/app/properties/${l.propertyId}`}>{l.propertyCode}</Link></td>
                       <td className="text-right tabular-nums">{formatArea(l.area)}</td>
                       <td className="text-right tabular-nums text-ink-muted">{v.masked ? '•••' : l.priceAreaBasis === 'LUMPSUM' ? '—' : formatVnd(l.unitPriceExVat)}</td>
                       <td className="text-right tabular-nums text-ink-muted">{v.masked ? '•••' : formatVnd(l.maintenanceFee)}</td>

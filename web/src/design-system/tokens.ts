@@ -17,6 +17,8 @@ export const semantic: Record<string, Pair> = {
   primary: { light: '#0B1F3B', dark: '#5EC8E5' },
   'primary-dark': { light: '#081629', dark: '#A5E3F2' },
   'primary-soft': { light: '#E5EAF1', dark: '#0B2A44' },
+  /** Links in tables and text: the brand teal, deepened in light mode to clear 4.5:1 on every surface. */
+  link: { light: '#0B6B8C', dark: '#5EC8E5' },
   navy: { light: '#0B1F3B', dark: '#06142A' },
   gold: { light: '#D4AF6B', dark: '#D4AF6B' },
   teal: { light: '#5EC8E5', dark: '#5EC8E5' },
@@ -40,7 +42,7 @@ export const semantic: Record<string, Pair> = {
 export const textPairs: Array<[fg: string, bg: string]> = [
   ['ink', 'canvas'], ['ink', 'surface'], ['ink', 'surface-2'], ['ink-muted', 'surface'], ['ink-muted', 'canvas'],
   ['success-fg', 'success-soft'], ['warning-fg', 'warning-soft'], ['danger-fg', 'danger-soft'], ['info-fg', 'info-soft'],
-  ['primary-dark', 'primary-soft'],
+  ['primary-dark', 'primary-soft'], ['link', 'surface'], ['link', 'surface-2'], ['link', 'canvas'],
 ];
 
 /** Palette for property status colour tokens (08 §2.2): fg/bg/border, light and dark. Tenants pick a token, never a free hex value. */

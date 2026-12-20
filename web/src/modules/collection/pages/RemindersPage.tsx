@@ -53,7 +53,7 @@ export function RemindersPage() {
               <tbody>
                 {q.data.map((c) => (
                   <tr key={c.installmentId} className="border-t border-line">
-                    <td><Link className="text-primary hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo ?? `#${c.transactionId}`}</Link></td>
+                    <td><Link className="text-link hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo ?? `#${c.transactionId}`}</Link></td>
                     <td>{c.customerName ?? '—'}</td><td>{c.installmentName}</td><td>{formatDate(c.dueDate)}</td>
                     <td className="text-right">{formatVnd(c.amountOutstanding)}</td><td>{c.reminderSentAt ? formatDateTime(c.reminderSentAt) : '—'}</td>
                   </tr>

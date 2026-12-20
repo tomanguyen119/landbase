@@ -131,7 +131,7 @@ function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
             </div>
           )}
           <PropertyStatusStrip statuses={q.data.statuses} compact />
-          <Link to={`/app/properties/${id}`} className="inline-flex items-center gap-1 text-primary hover:underline">
+          <Link to={`/app/properties/${id}`} className="inline-flex items-center gap-1 text-link hover:underline">
             {t('property.openDetail')}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </Link>

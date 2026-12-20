@@ -23,7 +23,7 @@ export function VendorOrdersPage() {
               <tbody>
                 {q.data.map((o) => (
                   <tr key={o.id} className="border-t border-line">
-                    <td className="font-mono"><Link className="text-primary hover:underline" to={`/vendor/orders/${o.id}`}>{o.orderNo}</Link></td>
+                    <td className="font-mono"><Link className="text-link hover:underline" to={`/vendor/orders/${o.id}`}>{o.orderNo}</Link></td>
                     <td>{formatDate(o.orderDate)}</td><td>{formatDate(o.expectedDate)}</td><td className="text-right">{formatVnd(o.totalAmount)}</td>
                     <td>{t(`pur.status.${o.status}`, { defaultValue: o.status })}</td>
                     <td>{o.vendorResponse ? <Badge code={o.vendorResponse} label={t(`vendorPortal.responseStatus.${o.vendorResponse}`)} />

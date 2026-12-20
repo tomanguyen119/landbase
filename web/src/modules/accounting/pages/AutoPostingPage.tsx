@@ -63,7 +63,7 @@ export function AutoPostingPage() {
               {result && (
                 <div className="mt-3 space-y-1 text-sm">
                   <p>{t('gl.prepared', { created: result.created, already: result.alreadyJournalised, period: result.periodCode })}</p>
-                  {result.created > 0 && <p><Link className="text-primary underline" to={`/app/gl/entries?status=DRAFT&periodCode=${result.periodCode}`}>{t('gl.reviewDrafts')}</Link></p>}
+                  {result.created > 0 && <p><Link className="text-link underline" to={`/app/gl/entries?status=DRAFT&periodCode=${result.periodCode}`}>{t('gl.reviewDrafts')}</Link></p>}
                   {result.missingRules.map((m) => (
                     <p key={`${m.sourceType}-${m.variant}`} className="text-warning">{t('gl.missingRule', { source: t(`gl.sourceValue.${m.sourceType}`, { defaultValue: m.sourceType }),
                       variant: m.variant ?? '—', count: m.documents, amount: formatVnd(m.amount) })}</p>

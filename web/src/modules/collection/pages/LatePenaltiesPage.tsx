@@ -354,7 +354,7 @@ function NoticeRow({ n, open, onToggle, actions, busy, onAct }: {
   return (
     <>
       <tr className="border-t border-line">
-        <td><button type="button" className="font-mono text-primary hover:underline" onClick={onToggle}>{n.noticeNo}</button></td>
+        <td><button type="button" className="font-mono text-link hover:underline" onClick={onToggle}>{n.noticeNo}</button></td>
         <td className="font-mono">{n.transactionNo ?? `#${n.transactionId}`}</td><td>{formatDate(n.periodTo)}</td>
         <td className="text-right tabular-nums">
           {formatVnd(n.totalAmount)}

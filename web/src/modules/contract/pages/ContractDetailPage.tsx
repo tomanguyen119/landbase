@@ -75,7 +75,7 @@ export function ContractDetailPage() {
         <span className="flex flex-wrap items-center gap-2 text-sm">
           <CtrStatus status={c.status} t={t} />
           {t(`ctr.kind.${c.contractKind}`)} · {t('ctr.contract.transaction')}{' '}
-          <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link>
+          <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link>
         </span>
       </PageHeader>
       <KeyFigures items={[

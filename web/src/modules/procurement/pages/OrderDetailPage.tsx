@@ -41,7 +41,7 @@ export function OrderDetailPage() {
         </span>
       }>
         <span className="flex flex-wrap items-center gap-2 text-sm"><PurStatus status={o.status} t={t} />{formatDate(o.orderDate)} ·
-          <Link className="text-primary underline" to={`/app/pur/requests/${o.requestId}`}>{o.requestNo}</Link>
+          <Link className="text-link underline" to={`/app/pur/requests/${o.requestId}`}>{o.requestNo}</Link>
           · {t('pur.subTotal')} {formatVnd(o.subTotal)} · {t('pur.vat')} {formatVnd(o.vatAmount)} · <b>{formatVnd(o.totalAmount)}</b>
           {o.paymentTermDays != null && <> · {t('pur.paymentTermShow', { n: o.paymentTermDays })}</>}</span>
       </PageHeader>
@@ -106,7 +106,7 @@ function VendorActivityCard({ orderId }: { orderId: number }) {
             <th className="text-right">{t('vendorPortal.total')}</th><th>{t('vendorPortal.invoiceStatusLabel')}</th><th /></tr></thead>
           <tbody>{invoices.map((i) => (
             <tr key={i.id} className="border-t border-line align-top">
-              <td className="font-mono"><button type="button" className="text-primary underline" onClick={() => void openInvoiceFile(i.documentId)}>{i.invoiceNo}</button></td>
+              <td className="font-mono"><button type="button" className="text-link underline" onClick={() => void openInvoiceFile(i.documentId)}>{i.invoiceNo}</button></td>
               <td>{formatDate(i.invoiceDate)}</td><td className="text-right tabular-nums">{formatVnd(i.amountBeforeTax)}</td>
               <td className="text-right tabular-nums">{formatVnd(i.vatAmount)}</td><td className="text-right tabular-nums">{formatVnd(i.totalAmount)}</td>
               <td>{t(`vendorPortal.invoiceStatus.${i.status}`)}{i.reviewReason && <div className="text-xs text-ink-muted">{i.reviewReason}</div>}

@@ -41,7 +41,7 @@ function FragmentRow({ s, depth, actions }: { s: Subdivision; depth: number; act
         <td className="whitespace-nowrap px-3 py-2 text-right">
           {actions.gateLink && (
             <Link
-              className="inline-flex items-center gap-1 text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-link hover:underline"
               to={`/app/sales-gate?projectId=${s.projectId}&subdivisionId=${s.id}`}
             >
               <ShieldCheck className="h-4 w-4" aria-hidden />

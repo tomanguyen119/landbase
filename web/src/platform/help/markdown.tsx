@@ -103,8 +103,8 @@ function inline(text: string, helpBase: string): ReactNode[] {
     else {
       const target = linkTarget(m[4]!, helpBase);
       const label = inline(m[3]!, helpBase);
-      out.push(target.internal ? <Link key={k++} to={target.to} className="text-primary underline">{label}</Link>
-        : target.to ? <a key={k++} href={target.to} className="text-primary underline" {...(target.to.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{label}</a>
+      out.push(target.internal ? <Link key={k++} to={target.to} className="text-link underline">{label}</Link>
+        : target.to ? <a key={k++} href={target.to} className="text-link underline" {...(target.to.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{label}</a>
           : <span key={k++}>{label}</span>);
     }
     last = m.index! + m[0].length;

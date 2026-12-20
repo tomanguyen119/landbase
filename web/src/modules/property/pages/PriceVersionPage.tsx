@@ -229,7 +229,7 @@ function LinesTable({ v, lines, editable }: { v: PriceVersion; lines: PriceLine[
               return (
                 <tr key={l.id} className="border-t border-line">
                   <td className="px-2 py-1.5">
-                    <Link className="font-mono text-xs text-primary hover:underline" to={`/app/properties/${l.propertyId}`}>
+                    <Link className="font-mono text-xs text-link hover:underline" to={`/app/properties/${l.propertyId}`}>
                       {l.propertyCode}
                     </Link>
                   </td>
@@ -335,7 +335,7 @@ export function PriceVersionPage() {
           </div>
         }
       >
-        <Link className="text-primary hover:underline" to={`/app/price-lists?projectId=${v.projectId}&listId=${v.priceListId}`}>
+        <Link className="text-link hover:underline" to={`/app/price-lists?projectId=${v.projectId}&listId=${v.priceListId}`}>
           {list.data?.priceListName ?? t('price.lists')}
         </Link>{' '}
         · {t(`price.versionStatuses.${v.status}`)}

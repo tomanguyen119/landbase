@@ -4,7 +4,7 @@ import { EmptyState } from '../design-system';
 export function NotFoundPage() {
   return (
     <EmptyState>
-      404 · <Link className="text-primary hover:underline" to="/app">LandCore</Link>
+      404 · <Link className="text-link hover:underline" to="/app">LandCore</Link>
     </EmptyState>
   );
 }

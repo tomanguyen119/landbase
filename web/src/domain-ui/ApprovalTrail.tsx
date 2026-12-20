@@ -43,7 +43,7 @@ export function ApprovalTrail({ documentType, documentId }: { documentType: stri
                 {x.stepNo}. {x.stepName}
                 <span className="text-xs font-normal text-ink-muted">{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</span>
                 {canReassign && q.data?.status === 'PENDING' && x.status === 'PENDING' && moving !== x.id &&
-                  <button type="button" className="text-xs font-normal text-primary underline" onClick={() => setMoving(x.id)}>{t('approval.reassign')}</button>}
+                  <button type="button" className="text-xs font-normal text-link underline" onClick={() => setMoving(x.id)}>{t('approval.reassign')}</button>}
               </span>
             ),
             meta: [x.assigneeName, x.actedAt && formatDateTime(x.actedAt)].filter(Boolean).join(' · ') || undefined,

@@ -81,7 +81,7 @@ export function HandoverPlanDetailPage() {
             <tbody>
               {items.data.items.map((i) => (
                 <tr key={i.id} className="border-t border-line">
-                  <td className="px-3 py-1"><Link className="text-primary underline-offset-2 hover:underline" to={`/app/handover-items/${i.id}`}>{i.propertyCode ?? `#${i.propertyId}`}</Link>
+                  <td className="px-3 py-1"><Link className="text-link underline-offset-2 hover:underline" to={`/app/handover-items/${i.id}`}>{i.propertyCode ?? `#${i.propertyId}`}</Link>
                     {i.attemptNo > 1 && <span className="ml-1 text-xs text-ink-muted">({t('hdo.item.attempt', { n: i.attemptNo })})</span>}</td>
                   <td className="px-3 py-1">{i.transactionNo}</td>
                   <td className="px-3 py-1">{i.appointmentAt ? formatDateTime(i.appointmentAt) : formatDate(i.plannedDate)}</td>

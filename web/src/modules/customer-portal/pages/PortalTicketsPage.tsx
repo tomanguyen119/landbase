@@ -23,7 +23,7 @@ export function PortalTicketsPage() {
               <ul className="divide-y divide-line text-sm">
                 {q.data.map((x) => (
                   <li key={x.id} className="py-2">
-                    <Link to={`/portal/tickets/${x.id}`} className="font-medium text-primary hover:underline">{x.ticketNo} · {x.subject}</Link>
+                    <Link to={`/portal/tickets/${x.id}`} className="font-medium text-link hover:underline">{x.ticketNo} · {x.subject}</Link>
                     <div className="text-xs text-ink-muted">
                       {t(`cs.categoryValue.${x.category}`)} · {t(`cs.status.${x.status}`, { defaultValue: x.status })} · {formatDateTime(x.createdAt)}
                     </div>

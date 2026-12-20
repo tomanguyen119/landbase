@@ -18,7 +18,7 @@ export function AiEvalPage() {
   const latest = useLatestEvalRun(mode);
   return (
     <>
-      <PageHeader title={t('aiEval.title')} actions={<Link className="text-sm text-primary hover:underline" to="/app/admin/ai">{t('aiEval.back')}</Link>} />
+      <PageHeader title={t('aiEval.title')} actions={<Link className="text-sm text-link hover:underline" to="/app/admin/ai">{t('aiEval.back')}</Link>} />
       <p className="mb-3 text-sm text-ink-muted">{t('aiEval.hint')}</p>
       <div className="mb-3 flex flex-wrap gap-1" role="tablist">
         {EVAL_MODES.map((m) => (

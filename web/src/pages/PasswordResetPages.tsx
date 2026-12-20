@@ -41,7 +41,7 @@ export function ForgotPasswordPage() {
             <Button variant="primary" type="submit" loading={busy}>{t('auth.forgot.submit')}</Button>
           </>
         )}
-        <Link to="/auth/login" className="text-sm text-primary hover:underline">{t('auth.forgot.back')}</Link>
+        <Link to="/auth/login" className="text-sm text-link hover:underline">{t('auth.forgot.back')}</Link>
       </form>
     </main>
   );
@@ -91,7 +91,7 @@ export function ResetPasswordPage() {
             <Button variant="primary" type="submit" loading={busy} disabled={mismatch}>{t('auth.reset.submit')}</Button>
           </>
         )}
-        <Link to="/auth/login" className="text-sm text-primary hover:underline">{t('auth.forgot.back')}</Link>
+        <Link to="/auth/login" className="text-sm text-link hover:underline">{t('auth.forgot.back')}</Link>
       </form>
     </main>
   );

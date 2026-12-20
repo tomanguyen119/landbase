@@ -1602,6 +1602,8 @@
       "ON_CERTIFICATE": "Khi nhận sổ"
     },
     "contract": {
+      "buyer": "Khách hàng · Căn",
+      "signedOrExpected": "Ngày ký / dự kiến",
       "list": "Hợp đồng mua bán",
       "title": "Hợp đồng",
       "create": "Soạn hợp đồng",

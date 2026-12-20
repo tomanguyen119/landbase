@@ -47,7 +47,7 @@ export function CampaignsPage() {
             <tbody>
               {list.data.items.map((c) => (
                 <tr key={c.id} className="border-t border-line">
-                  <td><Link className="font-mono text-primary hover:underline" to={`/app/campaigns/${c.id}`}>{c.campaignCode}</Link></td>
+                  <td><Link className="font-mono text-link hover:underline" to={`/app/campaigns/${c.id}`}>{c.campaignCode}</Link></td>
                   <td>{c.campaignName}</td><td>{catalogueLabel(channels.data, c.channel)}</td>
                   <td>{formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}</td>
                   <td className="text-right tabular-nums">{formatVnd(c.stats.costTotal)}</td>

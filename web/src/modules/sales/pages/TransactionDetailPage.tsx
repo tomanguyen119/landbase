@@ -241,8 +241,8 @@ export function TransactionDetailPage() {
         <span className="flex flex-wrap items-center gap-2 text-sm"><SalStatus status={tx.status} t={t} />{tx.propertyCode} · {tx.customerName}</span>
       </PageHeader>
       <KeyFigures items={[
-        { label: t('sal.property'), value: <Link className="text-primary-dark hover:underline" to={`/app/properties/${tx.propertyId}`}>{tx.propertyCode ?? `#${tx.propertyId}`}</Link> },
-        { label: t('sal.customer'), value: <Link className="text-primary-dark hover:underline" to={`/app/customers/${tx.primaryCustomerId}`}>{tx.customerName ?? `#${tx.primaryCustomerId}`}</Link> },
+        { label: t('sal.property'), value: <Link className="text-link hover:underline" to={`/app/properties/${tx.propertyId}`}>{tx.propertyCode ?? `#${tx.propertyId}`}</Link> },
+        { label: t('sal.customer'), value: <Link className="text-link hover:underline" to={`/app/customers/${tx.primaryCustomerId}`}>{tx.customerName ?? `#${tx.primaryCustomerId}`}</Link> },
         { label: t('sal.acceptedTotal'), emphasis: true,
           value: accepted ? formatVnd(accepted.totalPrice) : <span className="text-base font-medium text-ink-subtle">{t('sal.noAcceptedQuote')}</span>,
           hint: accepted?.quotationNo },

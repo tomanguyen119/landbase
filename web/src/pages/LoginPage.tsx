@@ -51,7 +51,7 @@ export function LoginPage() {
         <Button variant="primary" type="submit" loading={busy}>
           {t('auth.submit')}
         </Button>
-        <Link to="/auth/forgot-password" className="text-center text-sm text-primary hover:underline">{t('auth.forgot.link')}</Link>
+        <Link to="/auth/forgot-password" className="text-center text-sm text-link hover:underline">{t('auth.forgot.link')}</Link>
       </form>
     </main>
   );

@@ -86,7 +86,7 @@ function FormulaList({ catalog, onOpen }: { catalog: FormulaCatalog; onOpen: (id
           </tr></thead>
           <tbody>{list.data.map((f) => (
             <tr key={f.id} className={cx('cursor-pointer border-t border-line hover:bg-surface-2', !f.isActive && 'text-ink-muted')} onClick={() => onOpen(f.id)}>
-              <td className="font-mono"><button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => onOpen(f.id)}>{f.code}</button></td>
+              <td className="font-mono"><button type="button" className="text-link underline-offset-2 hover:underline" onClick={() => onOpen(f.id)}>{f.code}</button></td>
               <td>{f.name}</td>
               <td className="text-xs">{groupName(f.groupCode)}</td>
               <td className="text-xs">{f.resultType}{f.unit ? ` · ${f.unit}` : ''}</td>

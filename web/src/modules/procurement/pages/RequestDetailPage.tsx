@@ -60,7 +60,7 @@ export function RequestDetailPage() {
         {(orders.data?.items ?? []).length === 0 ? <p className="text-sm text-ink-muted">{t('pur.noOrders')}</p> : (
           <ul className="space-y-1 text-sm">
             {orders.data!.items.map((x) => (
-              <li key={x.id} className="flex gap-2"><Link className="font-mono text-primary underline" to={`/app/pur/orders/${x.id}`}>{x.orderNo}</Link>
+              <li key={x.id} className="flex gap-2"><Link className="font-mono text-link underline" to={`/app/pur/orders/${x.id}`}>{x.orderNo}</Link>
                 {x.supplierName} · {formatVnd(x.totalAmount)} <PurStatus status={x.status} t={t} /></li>
             ))}
           </ul>

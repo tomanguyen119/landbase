@@ -24,7 +24,7 @@ export function RequestsPage() {
   return (
     <>
       <PageHeader title={t('pur.requestsTitle')}>
-        <span className="flex gap-3 text-sm"><Link className="text-primary underline" to="/app/pur/suppliers">{t('pur.suppliersTitle')}</Link></span>
+        <span className="flex gap-3 text-sm"><Link className="text-link underline" to="/app/pur/suppliers">{t('pur.suppliersTitle')}</Link></span>
       </PageHeader>
       <select className={`${inputCls} mb-3`} aria-label={t('pur.statusLabel')} value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="">{t('pur.allStatuses')}</option>
@@ -38,7 +38,7 @@ export function RequestsPage() {
             <tbody>
               {list.data.items.map((r) => (
                 <tr key={r.id} className="border-t border-line">
-                  <td><Link className="font-mono text-primary underline" to={`/app/pur/requests/${r.id}`}>{r.requestNo}</Link></td><td>{r.title}</td>
+                  <td><Link className="font-mono text-link underline" to={`/app/pur/requests/${r.id}`}>{r.requestNo}</Link></td><td>{r.title}</td>
                   <td className="text-right tabular-nums">{formatVnd(r.estimatedAmount)}</td><td className="text-right tabular-nums">{formatVnd(r.orderedAmount)}</td>
                   <td><PurStatus status={r.status} t={t} /></td>
                 </tr>

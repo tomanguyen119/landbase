@@ -53,7 +53,7 @@ export function ReceivablesPage() {
             <div className="lb-table-wrap">
               <MobileCardList items={q.data.items.map((i) => ({
                 key: i.id,
-                title: <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.seqNo}. {i.installmentName}</Link>,
+                title: <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.seqNo}. {i.installmentName}</Link>,
                 subtitle: `${i.transactionNo ?? i.transactionId} · ${i.dueDate ? formatDate(i.dueDate) : '—'}`,
                 trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span><ColStatus status={i.status} t={t} /></span>,
                 detail: (i.daysPastDue > 0 || (canDraft && i.dueDate)) ? (
@@ -80,7 +80,7 @@ export function ReceivablesPage() {
                   {q.data.items.map((i) => (
                     <tr key={i.id} className="border-t border-line">
                       <td className="px-3 py-2">
-                        <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
+                        <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
                         <div className="font-mono text-xs text-ink-muted">{i.scheduleNo}</div>
                       </td>
                       <td className="px-3 py-2">{i.seqNo}. {i.installmentName}</td>

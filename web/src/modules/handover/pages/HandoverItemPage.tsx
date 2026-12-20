@@ -77,9 +77,9 @@ export function HandoverItemPage() {
         }>
         <span className="flex flex-wrap items-center gap-2 text-sm">
           <HdoStatus status={i.status} t={t} />
-          {t('hdo.item.plan')} <Link className="text-primary underline-offset-2 hover:underline" to={`/app/handover-plans/${i.planId}`}>{i.planNo}</Link>
-          · {t('hdo.item.transaction')} <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo}</Link>
-          · {t('hdo.item.contract')} <Link className="text-primary underline-offset-2 hover:underline" to={`/app/contracts/${i.contractId}`}>{i.contractNo ?? `#${i.contractId}`}</Link>
+          {t('hdo.item.plan')} <Link className="text-link underline-offset-2 hover:underline" to={`/app/handover-plans/${i.planId}`}>{i.planNo}</Link>
+          · {t('hdo.item.transaction')} <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo}</Link>
+          · {t('hdo.item.contract')} <Link className="text-link underline-offset-2 hover:underline" to={`/app/contracts/${i.contractId}`}>{i.contractNo ?? `#${i.contractId}`}</Link>
           {i.attemptNo > 1 && <> · {t('hdo.item.attempt', { n: i.attemptNo })}</>}
         </span>
       </PageHeader>

@@ -41,7 +41,7 @@ export function UserPicker({ id, value, currentName, onChange, className, label 
       <div className="flex items-center gap-2 text-sm">
         <span data-testid="user-picker-current">{name ?? '—'}</span>
         {value !== null && (
-          <button type="button" className="text-xs text-primary underline" onClick={() => { setPicked(null); onChange(null); }}>{t('customFields.clearUser')}</button>
+          <button type="button" className="text-xs text-link underline" onClick={() => { setPicked(null); onChange(null); }}>{t('customFields.clearUser')}</button>
         )}
       </div>
       <input id={id} className={className} placeholder={t('customFields.searchUser')} aria-label={`${label} – ${t('customFields.searchUser')}`}

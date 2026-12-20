@@ -85,7 +85,7 @@ export function AgencyPage() {
             <tbody>
               {contracts.data.items.map((c) => (
                 <tr key={c.id} className="border-t border-line">
-                  <td><Link className="font-mono text-primary hover:underline" to={`/app/agency-contracts/${c.id}`}>{c.contractNo}</Link></td>
+                  <td><Link className="font-mono text-link hover:underline" to={`/app/agency-contracts/${c.id}`}>{c.contractNo}</Link></td>
                   <td>{c.partnerName}</td><td>{formatDate(c.validFrom)} – {formatDate(c.validTo)}</td><td><AgyStatus status={c.status} t={t} /></td>
                 </tr>
               ))}

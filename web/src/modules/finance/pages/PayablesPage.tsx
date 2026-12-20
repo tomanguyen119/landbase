@@ -77,7 +77,7 @@ function AgingCard({ onSupplier }: { onSupplier: (id: number) => void }) {
               {aging.data.buckets.map((b) => <th key={b} className="text-right">{t(`fin.bucket.${b}`, { defaultValue: agingBucketLabel(b) ?? b })}</th>)}<th className="text-right">{t('fin.total')}</th></tr></thead>
             <tbody>{aging.data.rows.map((r) => (
               <tr key={r.supplierId} className="border-t border-line">
-                <td><button type="button" className="text-primary underline" onClick={() => onSupplier(r.supplierId)}>{r.supplierName}</button></td>
+                <td><button type="button" className="text-link underline" onClick={() => onSupplier(r.supplierId)}>{r.supplierName}</button></td>
                 {aging.data.buckets.map((b) => <td key={b} className="text-right">{r.buckets[b] ? formatVnd(r.buckets[b]) : ''}</td>)}
                 <td className="text-right font-medium">{formatVnd(r.total)}</td>
               </tr>

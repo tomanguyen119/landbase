@@ -53,7 +53,7 @@ export function HandoverPlansPage() {
               <tbody>
                 {q.data.items.map((p) => (
                   <tr key={p.id} className="border-t border-line">
-                    <td className="px-3 py-2"><Link className="font-mono text-primary underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link></td>
+                    <td className="px-3 py-2"><Link className="font-mono text-link underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link></td>
                     <td className="px-3 py-2">{p.planName}</td>
                     <td className="px-3 py-2">{formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}</td>
                     <td className="px-3 py-2 text-right">{t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })}</td>

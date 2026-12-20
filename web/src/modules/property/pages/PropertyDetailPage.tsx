@@ -155,7 +155,7 @@ function PriceCard({ id }: { id: number }) {
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
           <dt className="text-ink-muted">{t('price.list')}</dt>
           <dd>
-            <Link className="text-primary hover:underline" to={`/app/price-list-versions/${q.data.priceListVersionId}`}>
+            <Link className="text-link hover:underline" to={`/app/price-list-versions/${q.data.priceListVersionId}`}>
               {q.data.priceListCode} · v{q.data.versionNo}
             </Link>
           </dd>

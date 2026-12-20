@@ -25,7 +25,7 @@ export function ParcelsPage() {
   return (
     <>
       <PageHeader title={t('land.title')}>
-        <Link className="text-sm text-primary underline" to="/app/ivm/cases">{t('land.casesTitle')}</Link>
+        <Link className="text-sm text-link underline" to="/app/ivm/cases">{t('land.casesTitle')}</Link>
       </PageHeader>
       <div className="mb-3 flex gap-2">
         <select className={inputCls} aria-label={t('land.legalStatus')} value={status} onChange={(e) => setStatus(e.target.value)}>
