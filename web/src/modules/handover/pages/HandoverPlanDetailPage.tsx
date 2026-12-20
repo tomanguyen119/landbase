@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, MobileCardList, PageHeader, Timeline, type TimelineItem } from '../../../design-system';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, KeyFigures, Loading, MobileCardList, PageHeader, Timeline, type TimelineItem } from '../../../design-system';
 import { useUserNames } from '../../../domain-ui/UserPicker';
-import { formatDate, formatDateTime } from '../../../platform/format';
+import { formatDate, formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { SalesTransactionPicker } from '../../../platform/pickers';
 import { type HandoverPlan, useAddItem, useItems, usePlan, usePlanAction } from '../api';
@@ -21,7 +21,7 @@ export function HandoverPlanDetailPage() {
   const items = useItems({ planId: id });
   const canManage = useCan('hdo.plan.manage');
   const action = usePlanAction();
-  const names = useUserNames(q.data ? [q.data.createdBy, q.data.approvedBy] : []);
+  const names = useUserNames(q.data ? [q.data.createdBy, q.data.approvedBy, q.data.ownerUserId] : []);
   const [dialog, setDialog] = useState<'add' | 'cancel' | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -34,6 +34,8 @@ export function HandoverPlanDetailPage() {
       meta: [who(p.approvedBy), formatDateTime(p.approvedAt)].filter(Boolean).join(' · ') }] : []),
     ...(p.closeReason ? [{ key: 'cancelled', title: t('hdo.trail.cancelled'), tone: 'danger' as const, note: p.closeReason }] : []),
   ];
+  const pct = p.itemCount > 0 ? Math.round((p.handedOverCount / p.itemCount) * 100) : 0;
+  const days = Math.round((Date.parse(p.plannedEnd) - Date.parse(p.plannedStart)) / 86_400_000) + 1;
   return (
     <>
       <PageHeader title={`${t('hdo.plan.title')} ${p.planNo}`}
@@ -55,10 +57,18 @@ export function HandoverPlanDetailPage() {
       <AiContextActions entity={{ type: 'hdo.HandoverPlan', id, label: p.planNo }} />
       {action.isError && <div className="mb-3"><ErrorState error={action.error} /></div>}
       {p.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('hdo.plan.pendingHint')}</p>}
-      <Card title={t('hdo.plan.trail')}>
-        <Timeline items={trail} />
-      </Card>
-      <Card className="mt-4" title={t('hdo.item.list')}>
+      <KeyFigures items={[
+        { label: t('hdo.plan.kpiUnits'), value: formatNumber(p.itemCount),
+          hint: p.itemCount > p.handedOverCount ? t('hdo.plan.kpiUnitsHint', { count: p.itemCount - p.handedOverCount }) : undefined },
+        { label: t('hdo.plan.kpiDone'), value: formatNumber(p.handedOverCount), emphasis: true },
+        { label: t('hdo.plan.kpiPct'), value: `${pct} %`,
+          hint: <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" role="presentation">
+            <span className="block h-full rounded-full bg-success" style={{ width: `${Math.max(pct, p.handedOverCount > 0 ? 2 : 0)}%` }} /></span> },
+        { label: t('hdo.plan.kpiPeriod'), value: `${formatDate(p.plannedStart)} – ${formatDate(p.plannedEnd)}`,
+          hint: t('hdo.plan.kpiDays', { count: days, owner: who(p.ownerUserId) || '—' }) },
+      ]} />
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <Card className="lg:col-span-2" title={t('hdo.item.list')}>
         {items.isPending ? <Loading /> : items.isError ? <ErrorState error={items.error} /> : items.data.items.length === 0 ? (
           <EmptyState>{t('hdo.item.empty')}</EmptyState>
         ) : (
@@ -72,20 +82,20 @@ export function HandoverPlanDetailPage() {
           <table className="hidden md:table w-full text-sm">
             <thead className="text-left text-ink-muted">
               <tr>
-                <th className="px-3 py-1 font-medium">{t('hdo.item.property')}</th>
-                <th className="px-3 py-1 font-medium">{t('hdo.item.transaction')}</th>
-                <th className="px-3 py-1 font-medium">{t('hdo.item.plannedDate')}</th>
-                <th className="px-3 py-1 font-medium">{t('hdo.statusLabel')}</th>
+                <th className="px-3 py-2 font-medium">{t('hdo.item.property')}</th>
+                <th className="px-3 py-2 font-medium">{t('hdo.item.transaction')}</th>
+                <th className="px-3 py-2 font-medium">{t('hdo.item.plannedDate')}</th>
+                <th className="px-3 py-2 font-medium">{t('hdo.statusLabel')}</th>
               </tr>
             </thead>
             <tbody>
               {items.data.items.map((i) => (
                 <tr key={i.id} className="border-t border-line">
-                  <td className="px-3 py-1"><Link className="text-link underline-offset-2 hover:underline" to={`/app/handover-items/${i.id}`}>{i.propertyCode ?? `#${i.propertyId}`}</Link>
+                  <td className="px-3 py-2.5"><Link className="text-link underline-offset-2 hover:underline" to={`/app/handover-items/${i.id}`}>{i.propertyCode ?? `#${i.propertyId}`}</Link>
                     {i.attemptNo > 1 && <span className="ml-1 text-xs text-ink-muted">({t('hdo.item.attempt', { n: i.attemptNo })})</span>}</td>
-                  <td className="px-3 py-1">{i.transactionNo}</td>
-                  <td className="px-3 py-1">{i.appointmentAt ? formatDateTime(i.appointmentAt) : formatDate(i.plannedDate)}</td>
-                  <td className="px-3 py-1"><HdoStatus status={i.status} t={t} /></td>
+                  <td className="px-3 py-2.5">{i.transactionNo}</td>
+                  <td className="px-3 py-2.5">{i.appointmentAt ? formatDateTime(i.appointmentAt) : formatDate(i.plannedDate)}</td>
+                  <td className="px-3 py-2.5"><HdoStatus status={i.status} t={t} /></td>
                 </tr>
               ))}
             </tbody>
@@ -93,9 +103,15 @@ export function HandoverPlanDetailPage() {
           </>
         )}
       </Card>
+      <div className="grid min-w-0 gap-4">
+        <Card title={t('hdo.plan.trail')}>
+          <Timeline items={trail} />
+        </Card>
+        <ApprovalTrail documentType="HANDOVER_PLAN" documentId={id} />
+      </div>
+      </div>
       {dialog === 'add' && <AddItemDialog plan={p} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelPlanDialog plan={p} onClose={() => setDialog(null)} />}
-      <div className="mt-4"><ApprovalTrail documentType="HANDOVER_PLAN" documentId={id} /></div>
     </>
   );
 }

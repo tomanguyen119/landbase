@@ -1800,6 +1800,12 @@
       "submit": "Trình duyệt",
       "cancel": "Hủy kế hoạch",
       "pendingHint": "Kế hoạch đang chờ duyệt trong Hộp duyệt.",
+      "kpiUnits": "Số căn trong kế hoạch",
+      "kpiUnitsHint": "còn {{count}} căn chờ bàn giao",
+      "kpiDone": "Đã bàn giao",
+      "kpiPct": "Hoàn thành",
+      "kpiPeriod": "Kỳ bàn giao",
+      "kpiDays": "{{count}} ngày · phụ trách {{owner}}",
       "trail": "Lịch sử kế hoạch"
     },
     "trail": {
