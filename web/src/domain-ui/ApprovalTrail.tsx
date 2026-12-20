@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ErrorState, Loading } from '../design-system';
+import { Button, Card, ErrorState, Loading, Timeline } from '../design-system';
 import { useCan } from '../platform/permissions/useCan';
 import { formatDateTime } from '../platform/format';
 import { http } from '../platform/http/client';
@@ -30,27 +30,37 @@ export function ApprovalTrail({ documentType, documentId }: { documentType: stri
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? (
         <p className="text-sm text-ink-muted">{t('approval.notSubmitted')}</p>
       ) : (
-        <div className="grid gap-2 text-sm">
-          <p>{t(`approval.instanceStatus.${q.data.status}`, { defaultValue: q.data.status })} · {q.data.submittedByName ?? '—'} · {formatDateTime(q.data.submittedAt)}</p>
-          <ul className="grid gap-1">{q.data.tasks.map((x) => (
-            <li key={x.id} className="flex flex-wrap gap-2">
-              <span className="text-ink-muted">{x.stepNo}. {x.stepName}</span><span>{x.assigneeName ?? '—'}</span>
-              <span>{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</span>
-              {x.actedAt && <span className="text-ink-muted">{formatDateTime(x.actedAt)}</span>}
-              {x.comment && <span className="text-ink-muted">“{x.comment}”</span>}
-              {canReassign && q.data?.status === 'PENDING' && x.status === 'PENDING' && moving !== x.id &&
-                <button type="button" className="text-xs text-primary underline" onClick={() => setMoving(x.id)}>{t('approval.reassign')}</button>}
-              {moving === x.id && <ReassignForm taskId={x.id} onDone={() => { setMoving(null); void q.refetch(); }} />}
-            </li>
-          ))}</ul>
-          <details><summary className="cursor-pointer text-ink-muted">{t('approval.history')}</summary>
-            <ol className="mt-1 grid gap-1">{q.data.history.map((h) => (
-              <li key={h.id} className="border-l-2 border-line pl-2">
-                {t(`approval.historyActions.${h.action}`, { defaultValue: h.action })} · {h.actorName ?? '—'} · <span className="text-ink-muted">{formatDateTime(h.createdAt)}</span>
-                {h.comment && <div className="text-ink-muted">“{h.comment}”</div>}
-              </li>
-            ))}</ol>
-          </details>
+        <div className="grid gap-4 text-sm">
+          <p className="text-ink-muted">
+            <span className="font-medium text-ink">{t(`approval.instanceStatus.${q.data.status}`, { defaultValue: q.data.status })}</span>
+            {q.data.submittedByName && <> · {q.data.submittedByName}</>} · <span className="tabular-nums">{formatDateTime(q.data.submittedAt)}</span>
+          </p>
+          <Timeline items={q.data.tasks.map((x) => ({
+            key: String(x.id),
+            tone: /APPROV/.test(x.status) ? 'success' as const : /REJECT/.test(x.status) ? 'danger' as const : /RETURN/.test(x.status) ? 'warning' as const : 'default' as const,
+            title: (
+              <span className="flex flex-wrap items-center gap-2">
+                {x.stepNo}. {x.stepName}
+                <span className="text-xs font-normal text-ink-muted">{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</span>
+                {canReassign && q.data?.status === 'PENDING' && x.status === 'PENDING' && moving !== x.id &&
+                  <button type="button" className="text-xs font-normal text-primary underline" onClick={() => setMoving(x.id)}>{t('approval.reassign')}</button>}
+              </span>
+            ),
+            meta: [x.assigneeName, x.actedAt && formatDateTime(x.actedAt)].filter(Boolean).join(' · ') || undefined,
+            note: moving === x.id ? <ReassignForm taskId={x.id} onDone={() => { setMoving(null); void q.refetch(); }} /> : x.comment ?? undefined,
+          }))} />
+          {q.data.history.length > 0 && (
+            <details className="group"><summary className="cursor-pointer text-ink-muted hover:text-ink">{t('approval.history')}</summary>
+              <div className="mt-3">
+                <Timeline items={q.data.history.map((h) => ({
+                  key: String(h.id),
+                  title: t(`approval.historyActions.${h.action}`, { defaultValue: h.action }),
+                  meta: [h.actorName, formatDateTime(h.createdAt)].filter(Boolean).join(' · '),
+                  note: h.comment ?? undefined,
+                }))} />
+              </div>
+            </details>
+          )}
         </div>
       )}
     </Card>

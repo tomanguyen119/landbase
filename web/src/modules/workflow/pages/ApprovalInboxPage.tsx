@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -54,24 +54,8 @@ function TaskDetail({ task, inbox }: { task: TaskItem; inbox: boolean }) {
   const [action, setAction] = useState<TaskAction | null>(null);
   const link = documentLink(task.documentType, task.documentId);
   return (
-    <Card
-      title={task.title}
-      actions={
-        inbox &&
-        task.status === 'PENDING' && (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setAction('RETURN')}>{t('approval.actions.RETURN')}</Button>
-            <Button variant="danger" onClick={() => setAction('REJECT')}>
-              {t('approval.actions.REJECT')}
-            </Button>
-            <Button variant="primary" onClick={() => setAction('APPROVE')}>
-              {t('approval.actions.APPROVE')}
-            </Button>
-          </div>
-        )
-      }
-    >
-      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+    <Card title={task.title}>
+      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-4">
         <dt className="text-ink-muted">{t('approval.documentType')}</dt>
         <dd>{docLabel(t, task.documentType)}</dd>
         <dt className="text-ink-muted">{t('approval.documentNo')}</dt>
@@ -94,7 +78,15 @@ function TaskDetail({ task, inbox }: { task: TaskItem; inbox: boolean }) {
       ) : (
         <p className="text-sm text-ink-muted">{t('approval.noDocumentScreen')}</p>
       )}
-      <h3 className="mb-1 mt-4 text-sm font-semibold">{t('approval.history')}</h3>
+      {inbox && task.status === 'PENDING' && (
+        // the decision sits right under the facts it is about; reject and return are secondary, approve is the one primary button
+        <div className="-mx-5 mt-4 flex flex-wrap items-center justify-end gap-2 border-y border-line bg-surface-2/50 px-5 py-3">
+          <Button variant="ghost" onClick={() => setAction('RETURN')}>{t('approval.actions.RETURN')}</Button>
+          <Button className="!text-danger-fg" onClick={() => setAction('REJECT')}>{t('approval.actions.REJECT')}</Button>
+          <Button variant="primary" onClick={() => setAction('APPROVE')}>{t('approval.actions.APPROVE')}</Button>
+        </div>
+      )}
+      <h3 className="mb-3 mt-5 text-sm font-semibold">{t('approval.history')}</h3>
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (
@@ -124,6 +116,12 @@ export function ApprovalInboxPage() {
   const set = (next: Record<string, string>) => setParams({ box, ...next });
   const task = q.data?.items.find((x) => x.taskId === selected) ?? null;
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
+  // two-pane on large screens: open the first task instead of an empty right pane (phones keep the list until a task is tapped)
+  const first = q.data?.items[0]?.taskId;
+  useEffect(() => {
+    if (selected === null && first !== undefined && window.matchMedia?.('(min-width: 1024px)').matches)
+      setParams({ box, page: String(page), task: String(first) }, { replace: true });
+  }, [selected, first, box, page, setParams]);
 
   return (
     <>

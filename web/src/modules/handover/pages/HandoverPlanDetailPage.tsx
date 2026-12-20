@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, Timeline, type TimelineItem } from '../../../design-system';
+import { useUserNames } from '../../../domain-ui/UserPicker';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { SalesTransactionPicker } from '../../../platform/pickers';
@@ -19,11 +20,19 @@ export function HandoverPlanDetailPage() {
   const items = useItems({ planId: id });
   const canManage = useCan('hdo.plan.manage');
   const action = usePlanAction();
+  const names = useUserNames(q.data ? [q.data.createdBy, q.data.approvedBy] : []);
   const [dialog, setDialog] = useState<'add' | 'cancel' | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const p = q.data;
   const actions = planActions(p, canManage);
+  const who = (uid: number | null | undefined) => (uid ? names.data?.[uid] ?? `#${uid}` : '');
+  const trail: TimelineItem[] = [
+    { key: 'created', title: t('hdo.trail.created'), meta: [who(p.createdBy), formatDateTime(p.createdAt)].filter(Boolean).join(' · '), note: p.note ?? undefined },
+    ...(p.approvedAt ? [{ key: 'approved', title: t('hdo.trail.approved'), tone: 'success' as const,
+      meta: [who(p.approvedBy), formatDateTime(p.approvedAt)].filter(Boolean).join(' · ') }] : []),
+    ...(p.closeReason ? [{ key: 'cancelled', title: t('hdo.trail.cancelled'), tone: 'danger' as const, note: p.closeReason }] : []),
+  ];
   return (
     <>
       <PageHeader title={`${t('hdo.plan.title')} ${p.planNo}`}
@@ -35,7 +44,7 @@ export function HandoverPlanDetailPage() {
               </Button>
             )}
             {actions.includes('addItem') && <Button variant="primary" onClick={() => setDialog('add')}>{t('hdo.item.add')}</Button>}
-            {actions.includes('cancel') && <Button onClick={() => setDialog('cancel')}>{t('hdo.plan.cancel')}</Button>}
+            {actions.includes('cancel') && <Button variant="ghost" className="!text-danger-fg" onClick={() => setDialog('cancel')}>{t('hdo.plan.cancel')}</Button>}
           </span>
         }>
         <span className="flex flex-wrap items-center gap-2 text-sm">
@@ -46,12 +55,7 @@ export function HandoverPlanDetailPage() {
       {action.isError && <div className="mb-3"><ErrorState error={action.error} /></div>}
       {p.status === 'PENDING_APPROVAL' && <p className="mb-3 text-sm text-ink-muted">{t('hdo.plan.pendingHint')}</p>}
       <Card title={t('hdo.plan.trail')}>
-        <ul className="text-sm">
-          <li>{t('hdo.trail.created')}: #{p.createdBy} · {formatDateTime(p.createdAt)}</li>
-          {p.approvedAt && <li>{t('hdo.trail.approved')}: #{p.approvedBy} · {formatDateTime(p.approvedAt)}</li>}
-          {p.note && <li className="text-ink-muted">{p.note}</li>}
-          {p.closeReason && <li className="text-ink-muted">{t('hdo.trail.cancelled')}: {p.closeReason}</li>}
-        </ul>
+        <Timeline items={trail} />
       </Card>
       <Card className="mt-4" title={t('hdo.item.list')}>
         {items.isPending ? <Loading /> : items.isError ? <ErrorState error={items.error} /> : items.data.items.length === 0 ? (
