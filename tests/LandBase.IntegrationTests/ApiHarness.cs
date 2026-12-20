@@ -23,6 +23,7 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Database:ConnectionString", db.RuntimeConnectionString);
+        if (Sql2014Guard.Legacy) builder.UseSetting("Database:SqlCompatibility", "legacy");   // ADR-106
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("RateLimit:AuthPerMinute", "100000");
         builder.UseSetting("ApiKeys:PermitPerMinute", "100000");

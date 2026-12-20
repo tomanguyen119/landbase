@@ -47,6 +47,13 @@ public sealed class SqlFixture : IAsyncLifetime
             await master.ExecuteAsync($"CREATE LOGIN [{RuntimeLogin}] WITH PASSWORD = N'{_runtimePassword}', CHECK_POLICY = OFF;");
             await master.ExecuteAsync($"CREATE LOGIN [{SystemLogin}] WITH PASSWORD = N'{_systemPassword}', CHECK_POLICY = OFF;");
         }
+        if (Sql2014Guard.Legacy)
+        {
+            // ADR-106: legacy mode on a newer server = a database at compatibility level 120 (SQL Server 2014), migrated in legacy mode
+            await using var master = new SqlConnection(new SqlConnectionStringBuilder(_admin) { InitialCatalog = "master" }.ConnectionString);
+            await master.OpenAsync();
+            await master.ExecuteAsync($"CREATE DATABASE [{DatabaseName}]; ALTER DATABASE [{DatabaseName}] SET COMPATIBILITY_LEVEL = 120;");
+        }
         AppliedOnFirstRun = await Runner().RunAsync();
         LandBase.Platform.Jobs.JobStorageSetup.Install(AdminDbConnectionString); // as LandBase.Migrator does after the migrations
         Data = await SeedAsync();
@@ -58,7 +65,7 @@ public sealed class SqlFixture : IAsyncLifetime
     public DatabaseOptions Options(string? connectionString = null) => new()
     {
         ConnectionString = connectionString ?? RuntimeConnectionString, MigrationConnectionString = AdminDbConnectionString,
-        RuntimeUser = RuntimeLogin, SystemUser = SystemLogin,
+        RuntimeUser = RuntimeLogin, SystemUser = SystemLogin, SqlCompatibility = Sql2014Guard.Legacy ? "legacy" : null,
     };
 
     /// <summary>A unit of work as the API would open it: runtime login + data context.</summary>
@@ -92,9 +99,9 @@ public sealed class SqlFixture : IAsyncLifetime
     {
         await using var conn = new SqlConnection(AdminDbConnectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("""
-            EXEC sys.sp_set_session_context N'TenantId', @t;
-            EXEC sys.sp_set_session_context N'LegalEntityIds', @le;
+        await conn.ExecuteAsync($"""
+            EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t;
+            EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;
             """, new { t = tenantId, le = string.Join(',', legalEntityIds) });
         return await work(conn);
     }

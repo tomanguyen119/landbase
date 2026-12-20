@@ -17,6 +17,7 @@ WORKDIR /src
 COPY global.json Directory.Build.props ./
 # Migrations are embedded resources of LandBase.Platform.Data (single source of truth: database/migrations).
 COPY database/migrations database/migrations
+COPY database/compat database/compat
 COPY src src
 # Writable folders the non-root user needs (created here: the runtime image has no shell).
 RUN mkdir -p /rootfs/data/documents

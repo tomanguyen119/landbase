@@ -62,7 +62,7 @@ public sealed class SalesGatePriceListTests(SqlFixture db)
     {
         var c = new SqlConnection(db.RuntimeConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+        await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
             new { tenantId, le = legalEntityId.ToString() });
         return c;
     }
@@ -254,7 +254,7 @@ public sealed class SalesGatePriceListTests(SqlFixture db)
         await using (var s0 = new SqlConnection(db.SystemConnectionString))
         {
             await s0.OpenAsync();
-            await s0.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+            await s0.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
             tenantId = await s0.ExecuteScalarAsync<long>("SELECT Id FROM core.Tenant WHERE TenantCode = @Code", new { t.Code });
         }
         await using (var rt = await RuntimeAsync(tenantId, t.LegalEntityId))
@@ -303,7 +303,7 @@ public sealed class SalesGatePriceListTests(SqlFixture db)
         await TenantScenario.Ok(ActAsync(director, "SALES_GATE", close.Id, "APPROVE"), Ok);
         await using var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         Assert.Equal("CLOSED", await sys.ExecuteScalarAsync<string>("SELECT SalesGateLevel FROM prj.Subdivision WHERE Id = @tower", new { tower }));
         Assert.Equal(2, await sys.ExecuteScalarAsync<int>(
             "SELECT COUNT(*) FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType = 'Subdivision.SalesGateChanged'", new { tenantId }));

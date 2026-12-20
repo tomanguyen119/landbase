@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -371,7 +372,7 @@ public sealed partial class SalesTests
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { tenantId, le = t.LegalEntityId.ToString() });
             async Task Throws(int number, string sql, object? p = null) =>
                 Assert.Equal(number, (await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync(sql, p))).Number);
@@ -406,7 +407,7 @@ public sealed partial class SalesTests
 
         await using var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType LIKE 'Contract.%'",
             new { tenantId })).ToList();
         Assert.Equal(["Contract.Approved", "Contract.Signed"], events.Order().ToList());
@@ -414,8 +415,8 @@ public sealed partial class SalesTests
             SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType IN ('Receipt.Allocated', 'Allocation.Reversed')
             """, new { tenantId })).ToList();
         Assert.Equal(["Allocation.Reversed", "Allocation.Reversed", "Receipt.Allocated"], colEvents.Order().ToList());
-        var changes = (await sys.QueryAsync<string>("""
-            SELECT JSON_VALUE(PayloadJson, '$.toStatus') FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType = 'Transaction.StatusChanged'
+        var changes = (await sys.QueryAsync<string>($"""
+            SELECT {SqlCompat.JsonValue("PayloadJson", "$.toStatus")} FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType = 'Transaction.StatusChanged'
             """, new { tenantId })).ToList();
         Assert.Contains("CONTRACT_SIGNED", changes);
         Assert.Equal(2, changes.Count(x => x == "CONTRACT_DRAFTING"));

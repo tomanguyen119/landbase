@@ -267,7 +267,7 @@ public sealed class WorkflowTests(SqlFixture db)
         await using var conn = new SqlConnection(db.RuntimeConnectionString);
         await conn.OpenAsync();
         var tenantId = (await t.Admin.Get("/api/v1/auth/me")).Data.GetProperty("tenantId").GetInt64();
-        await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId, @read_only = 1", new { tenantId });
+        await conn.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId, @read_only = 1", new { tenantId });
         Assert.True(await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM wf.WorkflowHistory") > 0);
         await Assert.ThrowsAsync<SqlException>(() => conn.ExecuteAsync("UPDATE wf.WorkflowHistory SET Comment = N'x'"));
         await Assert.ThrowsAsync<SqlException>(() => conn.ExecuteAsync("DELETE FROM wf.WorkflowHistory"));

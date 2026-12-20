@@ -80,7 +80,7 @@ public sealed class ApiTests(SqlFixture db)
         // Every step left an audit record in the tenant.
         await using var conn = new SqlConnection(db.SystemConnectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await conn.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var actions = (await conn.QueryAsync<string>(
             "SELECT Action FROM core.AuditLog WHERE EntityName = 'core.BusinessRuleVersion' AND EntityId = @id ORDER BY Id", new { id })).ToList();
         Assert.Equal(["CREATE", "SUBMIT", "APPROVE"], actions);

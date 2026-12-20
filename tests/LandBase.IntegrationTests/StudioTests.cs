@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -148,7 +149,7 @@ public sealed class StudioTests(SqlFixture db)
         await using (var sys = new SqlConnection(db.SystemConnectionString))
         {
             await sys.OpenAsync();
-            await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+            await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
             var actions = (await sys.QueryAsync<string>("SELECT Action FROM core.AuditLog WHERE EntityName = 'rpt.SavedReport' AND EntityId = @Id ORDER BY Id",
                 new { saved.Id })).ToList();
             Assert.Equal(["CREATE", "UPDATE", "EXPORT"], actions);

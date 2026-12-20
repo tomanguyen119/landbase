@@ -447,14 +447,14 @@ public sealed class FormulaAdministration(IDbSession db, IDataContextAccessor ct
         var usages = new List<FormulaUsage>();
         foreach (var source in usageSources)
             usages.AddRange(await source.UsagesAsync(v.FormulaCode, v.ScopeLegalEntityId, v.ScopeProjectId, from, ct));
-        usages.AddRange((await QueryAsync<(string FormulaCode, string Name, int VersionNo, long? ScopeLegalEntityId, long? ScopeProjectId)>("""
+        usages.AddRange((await QueryAsync<(string FormulaCode, string Name, int VersionNo, long? ScopeLegalEntityId, long? ScopeProjectId)>($"""
             SELECT f.FormulaCode, f.Name, v.VersionNo, v.ScopeLegalEntityId, v.ScopeProjectId
             FROM core.FormulaVersion v JOIN core.Formula f ON f.Id = v.FormulaId
             WHERE v.Status = 'APPROVED' AND v.IsDeleted = 0 AND f.Id <> @FormulaId AND v.ReferencesJson IS NOT NULL
               AND (v.EffectiveTo IS NULL OR v.EffectiveTo >= @from)
               AND (@le IS NULL OR v.ScopeLegalEntityId IS NULL OR v.ScopeLegalEntityId = @le)
               AND (@prj IS NULL OR v.ScopeProjectId IS NULL OR v.ScopeProjectId = @prj)
-              AND EXISTS (SELECT 1 FROM OPENJSON(v.ReferencesJson) j WHERE j.value = @code)
+              AND EXISTS (SELECT 1 FROM {SqlCompat.OpenJson("v.ReferencesJson")} j WHERE j.value = @code)
             ORDER BY f.FormulaCode, v.VersionNo;
             """, new { v.FormulaId, from, le = v.ScopeLegalEntityId, prj = v.ScopeProjectId, code = v.FormulaCode }))
             .Select(x => new FormulaUsage("FORMULA", $"{x.FormulaCode} v{x.VersionNo}", $"Công thức {x.Name} ({x.FormulaCode} v{x.VersionNo}) tham chiếu",

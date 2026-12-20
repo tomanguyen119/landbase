@@ -139,14 +139,14 @@ public sealed class CommissionAccounting(IDbSession db, IDataContextAccessor ctx
     /// <summary>Units the partner sold in a bonus period (their stage lines counted in it), weighted by net price before VAT, as the recalculation
     /// recorded it in the line evidence (ADR-076).</summary>
     private async Task<List<PeriodUnit>> PeriodUnitsAsync(long partnerId, long legalEntityId, string periodKey) =>
-        (await QueryAsync<PeriodUnit>("""
+        (await QueryAsync<PeriodUnit>($"""
             SELECT l.TransactionId, MAX(l.TransactionNo) AS TransactionNo, MAX(l.ProjectId) AS ProjectId, MAX(l.PropertyId) AS PropertyId,
-                   MAX(TRY_CAST(JSON_VALUE(l.EvidenceJson, '$.base.components.netPriceExVat') AS decimal(19, 4))) AS NetPrice
+                   MAX(TRY_CAST({SqlCompat.JsonValue("l.EvidenceJson", "$.base.components.netPriceExVat")} AS decimal(19, 4))) AS NetPrice
             FROM agy.CommissionLine l
             WHERE l.PartnerId = @partnerId AND l.LegalEntityId = @legalEntityId AND l.LineType = 'STAGE' AND l.TransactionId IS NOT NULL
-              AND l.Status <> 'REVERSED' AND l.IsDeleted = 0 AND JSON_VALUE(l.EvidenceJson, '$.periodKey') = @periodKey
+              AND l.Status <> 'REVERSED' AND l.IsDeleted = 0 AND {SqlCompat.JsonValue("l.EvidenceJson", "$.periodKey")} = @periodKey
             GROUP BY l.TransactionId
-            HAVING MAX(TRY_CAST(JSON_VALUE(l.EvidenceJson, '$.base.components.netPriceExVat') AS decimal(19, 4))) > 0
+            HAVING MAX(TRY_CAST({SqlCompat.JsonValue("l.EvidenceJson", "$.base.components.netPriceExVat")} AS decimal(19, 4))) > 0
             ORDER BY l.TransactionId;
             """, new { partnerId, legalEntityId, periodKey })).ToList();
 

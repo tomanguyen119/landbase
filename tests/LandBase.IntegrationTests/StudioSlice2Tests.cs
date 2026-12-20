@@ -387,9 +387,9 @@ public sealed class StudioSlice2Tests(SqlFixture db)
         await using (var sys = new SqlConnection(db.SystemConnectionString))
         {
             await sys.OpenAsync();
-            await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
-            var formats = (await sys.QueryAsync<string>("""
-                SELECT JSON_VALUE(AfterJson, '$.format') FROM core.AuditLog WHERE EntityName = 'rpt.SavedReport' AND EntityId = @Id AND Action = 'EXPORT' ORDER BY Id
+            await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
+            var formats = (await sys.QueryAsync<string>($"""
+                SELECT {SqlCompat.JsonValue("AfterJson", "$.format")} FROM core.AuditLog WHERE EntityName = 'rpt.SavedReport' AND EntityId = @Id AND Action = 'EXPORT' ORDER BY Id
                 """, new { saved.Id })).ToList();
             Assert.Equal(["XLSX", "CSV"], formats);
         }

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -41,7 +42,7 @@ public sealed class CrmLostReasonTagTests(SqlFixture db)
     {
         var c = new SqlConnection(db.SystemConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         return c;
     }
 
@@ -56,9 +57,9 @@ public sealed class CrmLostReasonTagTests(SqlFixture db)
     private async Task<List<string>> StatusEventsAsync(long tenantId, long leadId)
     {
         await using var c = await SystemAsync();
-        return (await c.QueryAsync<string>("""
-                SELECT CONCAT(JSON_VALUE(PayloadJson, '$.fromStatus'), '>', JSON_VALUE(PayloadJson, '$.toStatus')) FROM core.OutboxMessage
-                WHERE TenantId = @tenantId AND EventType = 'Lead.StatusChanged' AND JSON_VALUE(PayloadJson, '$.leadId') = @leadId ORDER BY Id;
+        return (await c.QueryAsync<string>($"""
+                SELECT CONCAT({SqlCompat.JsonValue("PayloadJson", "$.fromStatus")}, '>', {SqlCompat.JsonValue("PayloadJson", "$.toStatus")}) FROM core.OutboxMessage
+                WHERE TenantId = @tenantId AND EventType = 'Lead.StatusChanged' AND {SqlCompat.JsonValue("PayloadJson", "$.leadId")} = @leadId ORDER BY Id;
                 """, new { tenantId, leadId = leadId.ToString() })).ToList();
     }
 

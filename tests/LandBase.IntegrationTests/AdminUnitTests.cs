@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -112,7 +113,7 @@ public sealed class AdminUnitTests(SqlFixture db)
         {
             await admin.OpenAsync();
             var tenantId = await admin.ExecuteScalarAsync<long>("SELECT Id FROM core.Tenant WHERE TenantCode = @Code", new { t.Code });
-            await admin.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await admin.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { tenantId, le = t.LegalEntityId.ToString() });
             Assert.Equal(1, await admin.ExecuteAsync("UPDATE prj.Project SET ProvinceCode = 'HCM', WardCode = '123' WHERE Id = @Id", new { p.Id }));
         }
@@ -276,7 +277,7 @@ public sealed class AdminUnitTests(SqlFixture db)
         await using (var admin = new SqlConnection(db.SystemConnectionString))
         {
             await admin.OpenAsync();
-            await admin.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+            await admin.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
             var actions = (await admin.QueryAsync<string>("SELECT Action FROM core.AuditLog WHERE EntityName = 'core.AdminUnitImport' AND EntityId = @Id ORDER BY Id",
                 new { pv.Id })).ToList();
             Assert.Equal(new[] { "PREVIEW", "COMMIT" }, actions);

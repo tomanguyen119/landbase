@@ -177,8 +177,8 @@ public sealed class OutboxTests(SqlFixture db)
     {
         await using var conn = new SqlConnection(db.SystemConnectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
-        return await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.OutboxMessage WHERE JSON_VALUE(PayloadJson, '$.marker') = @marker", new { marker });
+        await conn.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
+        return await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM core.OutboxMessage WHERE {SqlCompat.JsonValue("PayloadJson", "$.marker")} = @marker", new { marker });
     }
 
     [SkippableFact]

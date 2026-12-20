@@ -1,6 +1,7 @@
 using System.Net;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -121,7 +122,7 @@ public sealed class MarketingTests(SqlFixture db)
             tenantId = await adm.ExecuteScalarAsync<long>("SELECT Id FROM core.Tenant WHERE TenantCode = @Code", new { t.Code });
         await using var sql = new SqlConnection(db.RuntimeConnectionString);
         await sql.OpenAsync();
-        await sql.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+        await sql.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
             new { tenantId, le = t.LegalEntityId.ToString() });
         var e1 = await Assert.ThrowsAsync<SqlException>(() => sql.ExecuteAsync("UPDATE mkt.CampaignCost SET Amount = 1 WHERE Id = @wrong;", new { wrong }));
         Assert.Equal(230, e1.Number);

@@ -37,6 +37,8 @@ public sealed class MigrationTests(SqlFixture db)
     public async Task Runtime_account_cannot_change_schema_security_or_logs(string sql)
     {
         Skip.IfNot(db.Available, $"{SqlFixture.EnvVar} not set");
+        // SQL Server 2014 has no security policies (ADR-106): the legacy counterparts are in SqlServer2014CompatTests
+        Skip.If(SqlCompat.Legacy && sql.Contains("SECURITY POLICY"), "no security policies in SQL Server 2014 mode");
         await using var conn = new SqlConnection(db.RuntimeConnectionString);
         await conn.OpenAsync();
         var ex = await Assert.ThrowsAsync<SqlException>(() => conn.ExecuteAsync(sql));
@@ -47,6 +49,7 @@ public sealed class MigrationTests(SqlFixture db)
     public async Task Every_table_with_TenantId_has_a_policy_or_a_documented_exemption()
     {
         Skip.IfNot(db.Available, $"{SqlFixture.EnvVar} not set");
+        Skip.If(SqlCompat.Legacy, "SQL Server 2014 mode: SqlServer2014CompatTests.Every_table_with_TenantId_is_behind_a_filtering_view_or_exempt");
         await using var conn = new SqlConnection(db.AdminDbConnectionString);
         var unprotected = (await conn.QueryAsync<string>("""
             SELECT s.name + '.' + t.name
@@ -99,14 +102,14 @@ public sealed class RowLevelSecurityTests(SqlFixture db)
         await using var s = db.Session(DataContext.ForUser(S.TenantA, S.MakerA, [S.Le1]));
         var insertOther = await Assert.ThrowsAsync<SqlException>(() => s.Connection.ExecuteAsync(
             "INSERT core.LegalEntity(TenantId, LegalEntityCode, LegalName, EntityType) VALUES (@t, 'X', 'X', 'OTHER')", new { t = S.TenantB }));
-        Assert.Equal(33504, insertOther.Number); // block predicate violated
+        Assert.Equal(SqlCompat.RowSecurityViolationError, insertOther.Number); // block predicate violated (2014: WITH CHECK OPTION)
         var insertOtherLe = await Assert.ThrowsAsync<SqlException>(() => s.Connection.ExecuteAsync(
             "INSERT core.SigningAuthority(TenantId, LegalEntityId, UserId, DocumentScope, ValidFrom) VALUES (@t, @le, @u, 'ALL', '2026-01-01')",
             new { t = S.TenantA, le = S.Le2, u = S.MakerA }));
-        Assert.Equal(33504, insertOtherLe.Number);
+        Assert.Equal(SqlCompat.RowSecurityViolationError, insertOtherLe.Number);
         var moveOut = await Assert.ThrowsAsync<SqlException>(() => s.Connection.ExecuteAsync(
             "UPDATE core.LegalEntity SET TenantId = @t WHERE Id = @id", new { t = S.TenantB, id = S.Le1 }));
-        Assert.Equal(33504, moveOut.Number);
+        Assert.Equal(SqlCompat.RowSecurityViolationError, moveOut.Number);
     }
 
     [SkippableFact]
@@ -129,7 +132,7 @@ public sealed class RowLevelSecurityTests(SqlFixture db)
             Assert.Equal(["LE3"], await Codes(DataContext.ForUser(S.TenantB, S.UserB, [S.Le3])));
             await using var conn = new SqlConnection(db.RuntimeConnectionString);
             await conn.OpenAsync();
-            Assert.Null(await conn.ExecuteScalarAsync<object>("SELECT SESSION_CONTEXT(N'TenantId')"));
+            Assert.Null(await conn.ExecuteScalarAsync<object>($"SELECT {SqlCompat.SessionContext("TenantId")}"));
         }
     }
 
@@ -148,8 +151,8 @@ public sealed class RowLevelSecurityTests(SqlFixture db)
         Skip.IfNot(db.Available, $"{SqlFixture.EnvVar} not set");
         await using var s = db.Session(DataContext.ForUser(S.TenantA, S.MakerA, [S.Le1]));
         var ex = await Assert.ThrowsAsync<SqlException>(() => s.Connection.ExecuteAsync(
-            "EXEC sys.sp_set_session_context N'TenantId', @t", new { t = S.TenantB }));
-        Assert.Equal(15664, ex.Number); // read-only key
+            $"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t", new { t = S.TenantB }));
+        Assert.Equal(SqlCompat.ReadOnlySessionContextError, ex.Number); // read-only key
         Assert.Equal(["LE1", "LE2"], (await s.Connection.QueryAsync<string>("SELECT LegalEntityCode FROM core.LegalEntity ORDER BY 1")).ToList());
     }
 }

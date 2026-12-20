@@ -27,6 +27,8 @@ var dbOptions = builder.Configuration.GetSection(DatabaseOptions.Section).Get<Da
 var runOnce = Array.IndexOf(args, "--run") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 
 builder.Services.AddLandBaseData(dbOptions);
+// ADR-106: SQL Server 2014 statements when the database needs them (Database:SqlCompatibility = auto | legacy | modern).
+SqlCompatDetector.Configure(dbOptions);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddLandBaseUserDirectory();
 builder.Services.AddLandBaseNotifications();

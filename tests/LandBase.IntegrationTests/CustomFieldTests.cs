@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -163,7 +164,7 @@ public sealed class CustomFieldTests(SqlFixture db)
         {
             await c.OpenAsync();
             var tenantId = await c.ExecuteScalarAsync<long>("SELECT Id FROM core.Tenant WHERE TenantCode = @Code", new { t.Code });
-            await c.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId;", new { tenantId });
+            await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId;", new { tenantId });
             var audits = (await c.QueryAsync<string>("""
                 SELECT AfterJson FROM core.AuditLog WHERE Action = 'CUSTOM_FIELDS_UPDATE' AND EntityName = 'prop.Property' AND EntityId = @p1 ORDER BY Id;
                 """, new { p1 })).ToList();
@@ -250,7 +251,7 @@ public sealed class CustomFieldTests(SqlFixture db)
         {
             await c.OpenAsync();
             var otherTenant = await c.ExecuteScalarAsync<long>("SELECT TOP 1 Id FROM core.Tenant WHERE TenantCode = @Code", new { other.Code });
-            await c.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @otherTenant; EXEC sys.sp_set_session_context N'LegalEntityIds', N'0';",
+            await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @otherTenant; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', N'0';",
                 new { otherTenant });
             Assert.Equal(0, await c.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.CustomFieldValue WHERE EntityId IN @ids", new { ids = new[] { p1, p2, p3 } }));
             // The runtime login cannot attach a value to another tenant's field, nor delete a definition.

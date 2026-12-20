@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -109,7 +110,7 @@ public sealed class DocumentShareTests(SqlFixture db)
         var tenantId = await TenantIdAsync(t.Code);
         await using var conn = new SqlConnection(db.AdminDbConnectionString);
         await conn.OpenAsync();                                                                // keep the session context for RLS
-        await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId", new { tenantId });
+        await conn.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId", new { tenantId });
         Assert.Equal(SHA256.HashData(Encoding.ASCII.GetBytes(token)),
             await conn.ExecuteScalarAsync<byte[]>("SELECT TokenHash FROM doc.ShareLink WHERE Id = @linkId", new { linkId }));
         Assert.Equal(0, await conn.ExecuteScalarAsync<int>("""
@@ -131,7 +132,7 @@ public sealed class DocumentShareTests(SqlFixture db)
         // The access log is append-only for the application account.
         await using var runtime = new SqlConnection(db.RuntimeConnectionString);
         await runtime.OpenAsync();
-        await runtime.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId", new { tenantId });
+        await runtime.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId", new { tenantId });
         var ex = await Assert.ThrowsAsync<SqlException>(() => runtime.ExecuteAsync("UPDATE doc.ShareLinkAccess SET Result = 'SERVED' WHERE ShareLinkId = @linkId",
             new { linkId }));
         Assert.Contains("permission was denied", ex.Message);

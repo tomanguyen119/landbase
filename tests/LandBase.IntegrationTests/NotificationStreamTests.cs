@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -43,7 +44,7 @@ public sealed class NotificationStreamTests(SqlFixture db)
         {
             await conn.OpenAsync(budget.Token);
             await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(budget.Token);
-            await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId;", new { tenantId }, tx);
+            await conn.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId;", new { tenantId }, tx);
             await conn.ExecuteAsync("""
                 INSERT core.Notification (TenantId, UserId, Category, Title) VALUES (@tenantId, @u, 'TEST', N'Chưa ghi nhận');
                 """, new { tenantId, u = t.MakerId }, tx);
@@ -159,8 +160,8 @@ public sealed class NotificationStreamTests(SqlFixture db)
     private async Task<long> InsertAsync(long tenantId, long userId, string title, string? body = null)
     {
         await using var conn = new SqlConnection(db.AdminDbConnectionString);
-        return await conn.ExecuteScalarAsync<long>("""
-            EXEC sys.sp_set_session_context N'TenantId', @tenantId;
+        return await conn.ExecuteScalarAsync<long>($"""
+            EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId;
             INSERT core.Notification (TenantId, UserId, Category, Title, Body) OUTPUT inserted.Id VALUES (@tenantId, @userId, 'TEST', @title, @body);
             """, new { tenantId, userId, title, body });
     }

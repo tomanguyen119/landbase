@@ -69,8 +69,8 @@ public static class CustomFieldFilterSql
     /// <param name="idColumn">e.g. <c>p.Id</c>.</param>
     /// <param name="parameter">e.g. <c>@CfIds</c> holding <see cref="ICustomFieldQuery.MatchingIdsJsonAsync"/>.</param>
     public static string Where(string idColumn, string parameter) =>
-        $"((JSON_QUERY({parameter}, '$.in') IS NULL OR {idColumn} IN (SELECT CAST([value] AS bigint) FROM OPENJSON({parameter}, '$.in'))) " +
-        $"AND {idColumn} NOT IN (SELECT CAST([value] AS bigint) FROM OPENJSON({parameter}, '$.out')))";
+        $"(({SqlCompat.JsonQuery(parameter, "$.in")} IS NULL OR {idColumn} IN (SELECT CAST([value] AS bigint) FROM {SqlCompat.OpenJson(parameter, "$.in")} j)) " +
+        $"AND {idColumn} NOT IN (SELECT CAST([value] AS bigint) FROM {SqlCompat.OpenJson(parameter, "$.out")} j))";
 }
 
 public static class CustomFieldFilterParser

@@ -21,6 +21,7 @@ Quy ước cột **Bí mật**:
 | `Database:RuntimeUser` | Migrator | – | – | `DB_RUNTIME_USER` | Tên login runtime để migrator gắn vào `landbase_runtime`. |
 | `Database:SystemUser` | Migrator | – | – | `DB_SYSTEM_USER` | Tên login Worker để gắn vào `landbase_system`. |
 | `Database:CommandTimeoutSeconds` | API, Worker | – | 30 | `DB_COMMAND_TIMEOUT_SECONDS` | Thời gian chờ mỗi câu lệnh SQL. |
+| `Database:SqlCompatibility` | API, Worker, Migrator | – | `auto` | `Database__SqlCompatibility` | `auto` \| `legacy` \| `modern`. `auto`: SQL Server 2014 (hoặc mức tương thích < 130) → chế độ tương thích SQL 2014, ngược lại RLS gốc. Xem `SQL2014.md` (ADR-106). |
 
 Chuỗi kết nối nên có `Encrypt=True`. `TrustServerCertificate=True` chỉ chấp nhận được khi SQL Server ở cùng mạng nội bộ Docker; với SQL Server
 ở máy khác hãy cài chứng chỉ hợp lệ và bỏ tuỳ chọn này.

@@ -583,8 +583,8 @@ public sealed class DynamicDashboardService(IDbSession db, ICurrentUser me, IPer
         {d}.OwnerUserId = @UserId OR {d}.Visibility = 'SHARED_ALL'
         OR ({d}.Visibility = 'SHARED_TARGETED' AND EXISTS (SELECT 1 FROM rpt.DashboardShare s WHERE s.DashboardId = {d}.Id AND (
               (s.TargetType = 'USER' AND s.TargetId = @UserId)
-           OR (s.TargetType = 'ROLE' AND s.TargetId IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@roleIds)))
-           OR (s.TargetType = 'DEPARTMENT' AND s.TargetId IN (SELECT CAST([value] AS bigint) FROM OPENJSON(@departmentIds))))))
+           OR (s.TargetType = 'ROLE' AND s.TargetId IN (SELECT CAST([value] AS bigint) FROM {SqlCompat.OpenJson("@roleIds")} j))
+           OR (s.TargetType = 'DEPARTMENT' AND s.TargetId IN (SELECT CAST([value] AS bigint) FROM {SqlCompat.OpenJson("@departmentIds")} j)))))
         """;
 
     private async Task<object> VisibleArgsAsync(CancellationToken ct)

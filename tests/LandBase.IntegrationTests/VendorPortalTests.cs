@@ -1,6 +1,7 @@
 using System.Net;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -156,7 +157,7 @@ public sealed partial class SalesTests
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { tenantId, le = t.LegalEntityId.ToString() });
             Assert.Equal(0, await rt.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM gl.JournalEntry;"));
             Assert.Equal(4, await rt.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pur.SupplierInvoice;"));
