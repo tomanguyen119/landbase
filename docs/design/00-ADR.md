@@ -3777,3 +3777,32 @@ chuyển đổi); nguồn dữ liệu địa chính; ai được xem thông tin 
 
 **README row.**
 | 3 | ADR-110: **Bản đồ (GIS Workspace)** `/app/map` – MapLibre GL nạp lười (bundle chính không đổi mã), bảng lớp chỉ hiện nguồn có thật + có quyền (hiện chưa có: trạng thái rỗng trỏ CR-UI-001), chính sách hệ tọa độ (chỉ WGS 84 khai báo, không chuyển đổi, đếm đối tượng bị loại), bản đồ nền cấu hình lúc chạy `/map-config.json`, tìm thửa + bảng thông tin thửa 12 mục từ API có sẵn, đi tới tọa độ (thập phân / độ-phút-giây), đo khoảng cách / diện tích trắc địa, vẽ vùng (không lưu), xuất PNG; CSP không đổi; quy hoạch chỉ phân tích (CR-UI-002) | Xong (frontend) |
+
+
+### ADR-111: Chuyển đổi giao diện các module nghiệp vụ (đợt 2) và hiệu năng frontend (đợt 3)
+
+**Bối cảnh.** Sau ADR-108 (hệ thiết kế), ADR-109 (khung ứng dụng) và ADR-110 (bản đồ), các màn hình nghiệp vụ vẫn dùng bảng/biểu mẫu tự viết,
+`window.confirm` / `window.prompt` và màu cứng. Yêu cầu: làm lại giao diện trên mã hiện có, không đổi API, CSDL, route, logic quyền, không dữ liệu giả.
+
+**Quyết định.**
+- **Hộp thoại xác nhận chung** `ConfirmProvider` / `useConfirm` (design-system/Confirm.tsx) thay `window.confirm` / `window.prompt`; lý do bắt buộc nhập
+  qua `prompt({ required })`. `ToastProvider` + `ConfirmProvider` gắn ở `main.tsx`.
+- **Các module chuyển sang hệ thiết kế** (DataTable, FilterBar, Badge trạng thái, EmptyState/ErrorState, Dialog/Drawer, Input/Select): pháp lý & tài liệu
+  (FileDropzone có máy ảnh, ngăn chi tiết tài liệu), đất đai/quỹ đất/hồ sơ đầu tư/thi công, dự án/sản phẩm/bảng hàng, CRM/marketing/đại lý,
+  bán hàng/hợp đồng/thu tiền, tài chính/kế toán/ngân sách/tài sản/mua sắm, trang chủ điều hành/báo cáo/biểu đồ, trợ lý AI (thẻ câu trả lời tách
+  **dữ liệu nguồn / suy luận / cần người xác minh**), bàn giao/CSKH/cổng khách hàng-đại lý (di động, định vị GPS chỉ khi người dùng cấp quyền), quản trị
+  (trang chủ quản trị `/app/admin`, Trung tâm bảo mật `/app/admin/security`), hộp duyệt, ủy quyền, trang đăng nhập (`AuthLayout`).
+  Chi tiết từng nhóm: `docs/design/ui-transformation/modules/*.md`.
+- **Route mới chỉ thêm, không đổi route cũ**: `/app/admin`, `/app/admin/security`, `/app/notifications` – đều đọc API có sẵn, có breadcrumb, mục hướng dẫn.
+  Mục menu "Quản trị hệ thống" hiện khi người dùng có ít nhất một quyền của nhóm quản trị (chỉ UX; máy chủ vẫn kiểm tra từng yêu cầu).
+- **Nhãn số liệu không suy diễn**: chỉ số nào chưa có định nghĩa nghiệp vụ được chốt thì chỉ hiển thị số thô (không tính %), ghi vào BQ-244..255.
+  Nhu cầu dữ liệu mới được viết thành Change Request: CR-UI-003b, 011, 013, 016, 017 (cùng CR-UI-001..004 của đợt 1) – chưa thực hiện backend.
+- **Hiệu năng (đợt 3)**: chunk vào 720 KiB → 47 KiB (tách vendor-react / vendor-data / i18n-vi / icons có hash ổn định), trang chủ và 404 nạp lười,
+  gộp các GET giống nhau đang chạy cùng lúc (không cache, không gộp khi có AbortSignal hay POST/PUT/DELETE), DataTable sắp xếp 5 000 dòng nhanh ~6 lần
+  (một `Intl.Collator`, đọc giá trị một lần), bản đồ gộp `pointermove` theo khung hình và bỏ phản hồi đến muộn. Báo cáo: `20-PERFORMANCE-REPORT.md`.
+- **Triển khai**: `Permissions-Policy` đổi `geolocation=()` → `geolocation=(self)` (nginx template + IIS web.config) để nút "Vị trí của tôi" hoạt động –
+  đã commit, **chưa deploy production, chờ phê duyệt** (BQ-255).
+
+**Hệ quả.** Không đổi hợp đồng API, lược đồ CSDL, dữ liệu hình học, hệ tọa độ hay logic quyền. Một số thành phần còn bản sao cục bộ do quy tắc module
+không import lẫn nhau – được gom về design-system ở đợt hợp nhất (Agent 01). Chưa làm: tách vi.json theo namespace (~245 KiB trên đường đăng nhập),
+loader kiểm tra phiên trước khi tải khung, phân trang máy chủ cho `/land/parcels` và các danh sách chỉ hiện trang đầu.

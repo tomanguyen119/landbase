@@ -280,6 +280,18 @@
 | BQ-241 | Sổ quy hoạch: danh mục chỉ tiêu (mật độ, tầng cao, HSSDĐ, khoảng lùi…) theo QCVN 01:2021/BXD hay tenant tự cấu hình; nguồn chính thức được chấp nhận; có theo dõi quy hoạch đang lấy ý kiến/điều chỉnh; có lưu bản vẽ gốc (CR-UI-002) | Đề xuất: chỉ tiêu cấu hình được, mỗi giá trị bắt buộc văn bản nguồn + ngày + người xác minh | Pháp lý, Phát triển dự án |
 | BQ-242 | Có lưu vùng vẽ trên bản đồ (vd. vùng nghiên cứu đầu tư) không – cần API và quyền riêng; hiện vùng vẽ chỉ để đo/tra cứu, không lưu (ADR-110) | Đề xuất: chưa lưu cho tới khi có nhu cầu cụ thể | Đầu tư |
 | BQ-243 | OCR tài liệu: được dùng OCR đám mây cho tài liệu INTERNAL hay bắt buộc tự host; có OCR hồi tố tài liệu cũ; văn bản trích xuất lưu theo vòng đời tài liệu gốc (CR-UI-004) | Đề xuất: tự host Tesseract tiếng Việt, hồi tố theo lô ngoài giờ, xóa cùng tài liệu gốc | CNTT, Pháp lý |
+| BQ-244 | Giấy tờ pháp lý: ngưỡng "Sắp hết hạn" (hiện 30 ngày trên danh sách, bộ lọc 60 ngày) – thống nhất một ngưỡng hay cấu hình theo doanh nghiệp | Đề xuất: cấu hình theo doanh nghiệp, mặc định 30 ngày | Pháp lý |
+| BQ-245 | Nhật ký tài liệu: có tách "xem trước" và "tải xuống" không (hiện xem trước ghi như DOWNLOAD); có cho xem PDF trong trang (CR-UI-011) với tài liệu LEGAL_CONFIDENTIAL / PII | Đề xuất: tách VIEW/DOWNLOAD; tài liệu mật chỉ xem trong trang, không tải, có watermark | Pháp lý, CNTT |
+| BQ-246 | Giấy tờ bị thu hồi / thay thế: lưu ngày và người thu hồi/thay thế để dòng thời gian đầy đủ (cần thay đổi backend) | Chờ quyết định | Pháp lý |
+| BQ-247 | Thửa đã xác minh rồi bị đánh dấu tranh chấp: có hiện ngày xác minh cũ; thửa tranh chấp/chưa xác minh có tính vào tổng quỹ đất trang chủ (hiện tính tất cả, tách theo tình trạng) | Chờ quyết định | Pháp lý, Đầu tư |
+| BQ-248 | Trang chủ điều hành: 4 chỉ số đầu (doanh số ký, thực thu, nợ quá hạn, sản phẩm còn trống) có đúng ưu tiên; trạng thái nào là "dự án đang triển khai"; trạng thái bán nào là "đã bán" để tính % tiêu thụ | Đề xuất: cấu hình được; chưa tính % tới khi chốt | Ban điều hành, Kinh doanh |
+| BQ-249 | Tổng mức đầu tư hiển thị trên dự án: phương án đầu tư đã duyệt gần nhất (đang dùng) hay số liệu riêng; tiến độ dự án theo giai đoạn (hiện) hay theo khối lượng (CR-UI-013) | Chờ quyết định | Đầu tư, Kế toán |
+| BQ-250 | Khách hàng: tab Quan hệ có gồm giao dịch khách là đồng mua; có cần API /ctr/contracts?customerId (hiện xem HĐ phải có quyền xem giao dịch) | Chờ quyết định – thay đổi API cần Change Request | Kinh doanh |
+| BQ-251 | Ngân sách: hàng Tổng dùng số tổng dự án do máy chủ trả – kế toán xác nhận tổng các dòng theo mã chi phí (kể cả dòng không mã) luôn bằng tổng dự án; có cần phân trang thật cho đề nghị thanh toán / bút toán (hiện chỉ trang đầu) | Chờ Kế toán trưởng | Kế toán |
+| BQ-252 | AI: ai được xem nhật ký từng yêu cầu AI theo người dùng (CR-UI-016); đơn vị tiền tệ của chi phí sử dụng; trợ lý có được đọc nội dung tài liệu để tóm tắt (liên quan BQ-45) | Đề xuất: quyền riêng + audit; hiển thị USD theo hóa đơn nhà cung cấp; chưa đọc nội dung | CNTT, Bảo mật |
+| BQ-253 | Hiện trường di động: máy chủ có nhận ảnh HEIC (hiện chỉ png/jpg); có lưu vị trí GPS vào lỗi/kiểm tra (hiện vị trí không rời thiết bị – cần Change Request API) | Đề xuất: chuyển HEIC→JPEG ở trình duyệt; chưa lưu vị trí | Bàn giao, CNTT |
+| BQ-254 | Trung tâm bảo mật: có đếm tài khoản cổng (khách/đại lý/NCC) không (hiện chỉ nội bộ); phím tắt duyệt A/R/T chỉ mở hộp thoại, người dùng vẫn phải xác nhận – mức bảo vệ này có đủ | Đề xuất: giữ như hiện tại | Bảo mật |
+| BQ-255 | Phê duyệt thay đổi triển khai Permissions-Policy geolocation=(self) để nút "Vị trí của tôi" hoạt động (đã commit, CHƯA deploy production) | Chờ phê duyệt | CNTT, Bảo mật |
 
 
 ## Quyết định đã nhận (18/12/2026)
