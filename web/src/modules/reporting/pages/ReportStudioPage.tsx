@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { errorMessage } from '../../../platform/http/errorMessage';
+import { agingBucketLabel, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions } from '../api';
 import {
@@ -102,10 +103,11 @@ export function ReportStudioPage() {
     if (server !== undefined) return server;
     if (col.key === 'ProjectId' && typeof v === 'number') return projectName.get(v) ?? `#${v}`;
     if (typeof v === 'boolean') return v ? t('reportStudio.yes') : t('reportStudio.no');
-    if (typeof v === 'number') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v)}${col.type === 'PERCENT' ? ' %' : ''}`;
+    if (typeof v === 'number' && col.type === 'MONEY') return formatVnd(v);
+    if (typeof v === 'number') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v)}${col.type === 'PERCENT' ? '\u00a0%' : ''}`;
     // Same status/channel labels as the chart above the table (AVAILABLE → Đang mở bán), never the raw code when a label exists.
     const valueKey = `dashboards.value.${String(v)}`;
-    return i18n.exists(valueKey) ? t(valueKey) : String(v);
+    return i18n.exists(valueKey) ? t(valueKey) : agingBucketLabel(String(v)) ?? String(v);
   };
   const colLabel = (key: string) => ds?.columns.find((c) => c.key === key)?.label ?? key;
   const measureLabel = (k: string) => {
@@ -493,7 +495,7 @@ function CodeSelect({ column, value, onChange }: { column: DatasetColumn; value:
   const cat = useCatalogue(column.catalogue ?? '', !!column.catalogue);
   const options: { code: string; label: string }[] = column.catalogue
     ? (cat.data ?? []).map((i) => ({ code: i.code, label: i.isActive ? i.label : `${i.label} (${t('reportStudio.inactive')})` }))
-    : (column.values ?? []).map((v) => ({ code: v, label: column.valueLabels?.[v] ?? (v === '' ? t('reportStudio.emptyValue') : v) }));
+    : (column.values ?? []).map((v) => ({ code: v, label: column.valueLabels?.[v] ?? (v === '' ? t('reportStudio.emptyValue') : agingBucketLabel(v) ?? v) }));
   return (
     <select aria-label={t('reportStudio.filterValue')} className={input} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="" />{options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}

@@ -7,6 +7,7 @@ import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, Tab
 import { TargetBadge } from '../targets/TargetBadge';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { http } from '../../../platform/http/client';
+import { agingBucketLabel } from '../../../platform/format';
 import { useProjectOptions } from '../api';
 import type { Dataset, ResultColumn } from '../studio';
 import { downloadWidgetCsv, useWidgetData, useWidgetPreview, type DashFilter, type DashFilterKind, type Visual, type WidgetData,
@@ -33,7 +34,7 @@ export function useLabels(): LabelFn {
     if (c.type === 'DATE' || c.type === 'MONTH') return formatCategory(String(v));
     if (c.type === 'ID') return `#${String(v)}`;
     const key = `dashboards.value.${String(v)}`;
-    return i18n.exists(key) ? t(key) : String(v);
+    return i18n.exists(key) ? t(key) : agingBucketLabel(String(v)) ?? String(v);
   }, [pmap, lmap, t, i18n]);
 }
 

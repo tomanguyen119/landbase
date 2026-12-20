@@ -30,3 +30,18 @@ export function formatDateTime(v: string | null | undefined) {
   );
   return `${parts.day}/${parts.month}/${parts.year} ${pad(Number(parts.hour) % 24)}:${parts.minute}`;
 }
+
+/**
+ * Aging bucket codes (receivable and payable aging, Report Studio, dashboards – thresholds are tenant settings, so the codes are built from
+ * them): "NOT_DUE" → "Chưa đến hạn", "D0_30" → "0–30 ngày", "D31_60" → "31–60 ngày", "D181_PLUS" → "Trên 180 ngày",
+ * "NO_DUE_DATE" → "Chưa có hạn". null for anything else.
+ */
+export function agingBucketLabel(code: string | null | undefined): string | null {
+  if (!code) return null;
+  if (code === 'NOT_DUE') return 'Chưa đến hạn';
+  if (code === 'NO_DUE_DATE') return 'Chưa có hạn';
+  const range = /^D(\d+)_(\d+)$/.exec(code);
+  if (range) return `${range[1]}–${range[2]}\u00a0ngày`;
+  const plus = /^D(\d+)_PLUS$/.exec(code);
+  return plus ? `Trên ${Number(plus[1]) - 1}\u00a0ngày` : null;
+}

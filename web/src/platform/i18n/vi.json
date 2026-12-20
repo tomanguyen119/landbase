@@ -787,7 +787,9 @@
       "CANCEL": "Hủy",
       "WITHDRAW": "Rút lại",
       "COMPLETE": "Hoàn tất",
-      "REASSIGN": "Quản trị chuyển người duyệt"
+      "REASSIGN": "Quản trị chuyển người duyệt",
+      "REMIND": "Nhắc duyệt quá hạn (hệ thống)",
+      "ESCALATE": "Chuyển cấp trên (hệ thống)"
     },
     "taskStatuses": {
       "PENDING": "Chờ xử lý",
@@ -827,6 +829,7 @@
       "UNIT_SWAP": "Đổi căn"
     },
     "trail": "Lịch sử phê duyệt",
+    "system": "Hệ thống",
     "notSubmitted": "Chứng từ chưa được trình duyệt.",
     "instanceStatus": {
       "PENDING": "Đang chờ duyệt",

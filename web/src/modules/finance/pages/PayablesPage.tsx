@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { agingBucketLabel, formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CostCodePicker, ProjectPicker, PurchaseOrderPicker, SupplierPicker } from '../../../platform/pickers';
 import { parseMoney, useAging, useApInvoices, useRecordInvoice, useSaveSettings, useSettings, useSupplierLedger } from '../api';
@@ -73,7 +73,7 @@ function AgingCard({ onSupplier }: { onSupplier: (id: number) => void }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-ink-muted"><th>{t('fin.supplier')}</th>
-              {aging.data.buckets.map((b) => <th key={b} className="text-right">{t(`fin.bucket.${b}`, { defaultValue: b })}</th>)}<th className="text-right">{t('fin.total')}</th></tr></thead>
+              {aging.data.buckets.map((b) => <th key={b} className="text-right">{t(`fin.bucket.${b}`, { defaultValue: agingBucketLabel(b) ?? b })}</th>)}<th className="text-right">{t('fin.total')}</th></tr></thead>
             <tbody>{aging.data.rows.map((r) => (
               <tr key={r.supplierId} className="border-t border-line">
                 <td><button type="button" className="text-primary underline" onClick={() => onSupplier(r.supplierId)}>{r.supplierName}</button></td>

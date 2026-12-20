@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, ErrorState } from '../../../design-system';
+import { agingBucketLabel } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parseThresholds, useAgingSetting, useSaveAgingSetting } from '../studio';
 
@@ -24,7 +25,7 @@ export function AgingSettingCard() {
           onClick={() => parsed && save.mutate({ thresholds: parsed }, { onSuccess: () => setText(null) })}>{t('app.save')}</Button>
       </div>
       {!parsed && <p className="mt-1 text-xs text-danger">{t('reportStudio.aging.invalid')}</p>}
-      <p className="mt-2 text-xs text-ink-muted">{t('reportStudio.aging.buckets', { list: q.data.buckets.join(' · ') })}
+      <p className="mt-2 text-xs text-ink-muted">{t('reportStudio.aging.buckets', { list: q.data.buckets.map((b) => agingBucketLabel(b) ?? b).join(' · ') })}
         {q.data.isDefault ? ` · ${t('reportStudio.aging.isDefault')}` : ''}</p>
       {save.isError && <ErrorState error={save.error} />}
     </Card>
