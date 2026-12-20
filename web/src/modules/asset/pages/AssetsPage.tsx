@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
+import { TypedInput } from '../../../design-system/DateInput';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parseVnd, useAssets, useRegisterAsset } from '../api';
 import { AstStatus, inputCls } from './shared';
@@ -20,7 +21,7 @@ export function AssetsPage() {
   const reg = useRegisterAsset();
   const [f, setF] = useState({ assetCode: '', assetName: '', category: '', serialNo: '', acquisitionDate: '', acquisitionCost: '', location: '' });
   const field = (k: keyof typeof f, type = 'text') => (
-    <input type={type} className={inputCls} placeholder={t(`ast.${k}`)} aria-label={t(`ast.${k}`)} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}
+    <TypedInput type={type} className={inputCls} placeholder={t(`ast.${k}`)} aria-label={t(`ast.${k}`)} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}
       required={['assetCode', 'assetName', 'category', 'acquisitionDate', 'acquisitionCost'].includes(k)} />
   );
   return (
@@ -29,7 +30,7 @@ export function AssetsPage() {
       <div className="mb-3 flex gap-2">
         <select className={inputCls} aria-label={t('ast.statusLabel')} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('ast.allStatuses')}</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{t(`ast.status.${s}`)}</option>)}
+          {STATUSES.map((s) => <option key={s} value={s}>{t(`ast.statuses.${s}`)}</option>)}
         </select>
         <input className={inputCls} placeholder={t('ast.search')} aria-label={t('ast.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>

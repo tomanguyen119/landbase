@@ -6,6 +6,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, RULE_ENTITY_TYPES, usePreviewRule, useRuleCoverage, useRuleEvaluations, useRuleDefinitions, useRuleStep, useRuleVersions } from '../api';
 import { inputCls, th } from './shared';
 import { DateField, DateInput } from '../../../design-system/DateInput';
+import { RuleValueView } from './RuleValueView';
 
 /**
  * Business Rule Registry (ADR-005): every legal / financial rule the system applies is a versioned value entered by the business with its legal
@@ -36,7 +37,7 @@ export function RulesPage() {
                 <li key={d.ruleCode}>
                   <button className={`w-full rounded px-2 py-1 text-left ${d.ruleCode === code ? 'bg-primary-soft font-medium' : 'hover:bg-surface-2'}`}
                     onClick={() => { setCode(d.ruleCode); create.reset(); }}>
-                    <div className="font-mono text-xs">{d.ruleCode}</div><div>{d.name}</div>
+                    <div>{d.name}</div><div className="font-mono text-[11px] text-ink-muted">{d.ruleCode}</div>
                   </button>
                 </li>
               ))}
@@ -56,14 +57,14 @@ export function RulesPage() {
                 <table className="w-full text-sm">
                   <thead><tr className={th}><th>#</th><th>{t('admin.scope')}</th><th>{t('admin.effective')}</th><th>{t('admin.value')}</th><th>{t('admin.status')}</th><th /></tr></thead>
                   <tbody>{versions.data.map((v) => (
-                    <tr key={v.id} className="border-t border-line align-top">
+                    <tr key={v.id} className="border-t border-line [&>td]:py-2 [&>td]:align-top">
                       <td>{v.versionNo}</td>
                       <td>{v.scopeLegalEntityId ? les.data?.find((l) => l.id === v.scopeLegalEntityId)?.legalEntityCode ?? v.scopeLegalEntityId : t('admin.tenant')}
                         {v.scopeProjectId && ` / P${v.scopeProjectId}`}</td>
                       <td>{formatDate(v.effectiveFrom)}{v.effectiveTo && ` – ${formatDate(v.effectiveTo)}`}</td>
-                      <td className="max-w-xs"><code className="break-all text-xs">{v.valueJson}</code>
+                      <td className="min-w-[16rem] max-w-md py-1.5"><RuleValueView json={v.valueJson} />
                         {v.legalReference && <div className="text-xs text-ink-muted">{v.legalReference}</div>}</td>
-                      <td>{v.status}</td>
+                      <td><span className={`lb-pill ${v.status === 'APPROVED' || v.status === 'ACTIVE' ? 'bg-success-soft text-success-fg' : v.status === 'PENDING_APPROVAL' ? 'bg-warning-soft text-warning-fg' : 'bg-surface-2 text-ink-muted'}`}>{t(`admin.ruleStatus.${v.status}`, { defaultValue: v.status })}</span></td>
                       <td className="flex gap-1 py-1">
                         {ruleActions(v.status).filter((a) => (a === 'approve' || a === 'reject' ? approve : manage)).map((a) => (
                           <Button key={a} loading={step.isPending} onClick={() => {
@@ -189,7 +190,7 @@ function PreviewCard({ ruleCode }: { ruleCode: string }) {
       {preview.data && preview.data.ruleCode === ruleCode && (
         <div className="mt-2 text-sm">
           <p>{t('admin.previewResult', { no: preview.data.versionNo })} – {preview.data.reason}</p>
-          <code className="break-all text-xs">{preview.data.valueJson}</code>
+          <div className="mt-1 rounded-lg border border-line p-2"><RuleValueView json={preview.data.valueJson} /></div>
           {preview.data.legalReference && <p className="text-xs text-ink-muted">{preview.data.legalReference}</p>}
         </div>
       )}

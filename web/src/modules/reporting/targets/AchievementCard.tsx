@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Loading } from '../../../design-system';
-import { BarChart, ChartFrame, formatFull, type CategoryData } from '../../../design-system/charts';
+import { BarChart, ChartFrame, formatCategory, formatFull, type CategoryData } from '../../../design-system/charts';
 import { useProjectOptions } from '../api';
-import { PERIOD_TYPES, useAchievement, useTargetMetrics, type Achievement, type PeriodType } from './api';
+import { PERIOD_TYPES, useAchievement, useTargetMetrics, useTargetPlan, useTargetPlans, type Achievement, type PeriodType } from './api';
 import { formatAchievement } from './TargetBadge';
 import { DateField } from '../../../design-system/DateInput';
 
@@ -24,10 +24,17 @@ export function AchievementCard() {
   const { t } = useTranslation();
   const metrics = useTargetMetrics();
   const projects = useProjectOptions();
-  const [metric, setMetric] = useState('');
+  const [picked, setMetric] = useState('');
+  // Open on something useful: the first metric the approved plan sets an entity-wide target for (else the first metric), over the current year,
+  // so the card compares actual with plan before anyone touches the filters.
+  const approved = useTargetPlans('APPROVED');
+  const plan = useTargetPlan(approved.data?.[0]?.id ?? null);
+  const planned = new Set(plan.data?.lines.filter((l) => l.projectId == null && l.departmentId == null).map((l) => l.metricCode));
+  const metric = picked || (metrics.data?.find((m) => planned.has(m.code)) ?? metrics.data?.[0])?.code || '';
   const [periodType, setPeriodType] = useState<PeriodType>('MONTH');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const year = new Date().getFullYear();
+  const [from, setFrom] = useState(`${year}-01-01`);
+  const [to, setTo] = useState(`${year}-12-31`);
   const [projectId, setProjectId] = useState<number | undefined>();
   const q = useAchievement({ metric: metric || undefined, periodType, from: from || undefined, to: to || undefined, projectId });
   const sel = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
@@ -60,13 +67,13 @@ export function AchievementCard() {
             <thead><tr className="text-left text-ink-muted"><th>{t('targets.periodCol')}</th><th className="text-right">{t('targets.actual')}</th>
               <th className="text-right">{t('targets.plan')}</th><th className="text-right">{t('targets.achieved')}</th><th className="text-right">{t('targets.variance')}</th></tr></thead>
             <tbody>
-              {[...q.data.rows.map((r) => ({ key: r.period, label: r.period, actual: r.actual, c: r.comparison })),
+              {[...q.data.rows.map((r) => ({ key: r.period, label: formatCategory(r.period), actual: r.actual, c: r.comparison })),
                 { key: 'total', label: t('targets.total'), actual: q.data.totalActual, c: q.data.total }].map((r) => (
                 <tr key={r.key} className={r.key === 'total' ? 'border-t-2 border-line font-semibold' : 'border-t border-line'}>
                   <td>{r.label}</td><td className="text-right tabular-nums">{formatFull(r.actual, unit)}</td>
                   {r.c.status === 'OK' ? (
                     <><td className="text-right tabular-nums">{formatFull(r.c.target, unit)}</td><td className="text-right tabular-nums">{formatAchievement(r.c.achievementPct)}</td>
-                      <td className="text-right tabular-nums">{formatFull(r.c.variance, unit)}</td></>
+                      <td className={`text-right tabular-nums ${(r.c.variance ?? 0) < 0 ? 'text-danger-fg' : (r.c.variance ?? 0) > 0 ? 'text-success-fg' : ''}`}>{(r.c.variance ?? 0) > 0 && '+'}{formatFull(r.c.variance, unit)}</td></>
                   ) : <td colSpan={3} className="text-right text-xs text-ink-subtle">{t(`targets.status.${r.c.status}`)}</td>}
                 </tr>
               ))}
