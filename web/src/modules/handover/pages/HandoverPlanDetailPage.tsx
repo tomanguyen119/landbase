@@ -11,6 +11,7 @@ import { planActions } from '../logic';
 import { HdoStatus } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateField } from '../../../design-system/DateInput';
 
 /** A handover plan: its approval, the units in it and their handover status. */
 export function HandoverPlanDetailPage() {
@@ -114,7 +115,7 @@ function AddItemDialog({ plan, onClose }: { plan: HandoverPlan; onClose: () => v
       }}>
         <SalesTransactionPicker label={t('pickers.label.dealToHandOver')} projectId={plan.projectId} value={tx ? Number(tx) : null}
           onChange={(v) => setTx(v === null ? '' : String(v))} required />
-        <Field label={t('hdo.item.plannedDate')} type="date" min={plan.plannedStart} max={plan.plannedEnd} value={date} onChange={(e) => setDate(e.target.value)} />
+        <DateField label={t('hdo.item.plannedDate')} min={plan.plannedStart} max={plan.plannedEnd} value={date} onChange={(e) => setDate(e.target.value)} />
         <p className="text-xs text-ink-muted">{t('hdo.item.addHint')}</p>
         {m.isError && <ErrorState error={m.error} />}
         <div className="flex justify-end gap-2">

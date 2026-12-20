@@ -4,6 +4,7 @@ import { useProjectOptions } from '../api';
 import type { DashFilter } from './api';
 import { DATE_PRESETS, presetRange, type DatePreset } from './transform';
 import { useMyLegalEntities } from './widgets';
+import { DateInput } from '../../../design-system/DateInput';
 
 const input = 'h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink sm:w-auto';
 export type FilterState = { preset: DatePreset; from: string; to: string; projectId: string; legalEntityId: string; refreshMin: number };
@@ -32,9 +33,9 @@ export function FilterBar({ value, onChange, onRefresh, refreshing }: { value: F
       {value.preset === 'CUSTOM' && (
         <>
           <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-subtle">{t('dashboards.from')}
-            <input type="date" className={input} value={value.from} onChange={(e) => set({ from: e.target.value })} /></label>
+            <DateInput className={input} value={value.from} onChange={(e) => set({ from: e.target.value })} /></label>
           <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-subtle">{t('dashboards.to')}
-            <input type="date" className={input} value={value.to} onChange={(e) => set({ to: e.target.value })} /></label>
+            <DateInput className={input} value={value.to} onChange={(e) => set({ to: e.target.value })} /></label>
         </>
       )}
       <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-subtle">{t('dashboards.filter.PROJECT')}

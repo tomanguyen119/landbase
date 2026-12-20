@@ -16,6 +16,7 @@ import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { PaymentMethodChangeCard } from './PaymentMethodChange';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateField } from '../../../design-system/DateInput';
 
 /**
  * A sale contract (ADR-020): values from the accepted quotation, versions (file + hashed data snapshot), the latest checks, and the steps the
@@ -184,7 +185,7 @@ function VersionDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
         send({ kind: 'versions', body: { documentId, expectedSignDate: date, changeNote: note.trim() } });
       }}>
         <FileInput label={t('ctr.contract.file')} onChange={setFile} />
-        <Field label={t('ctr.contract.expectedSignDate')} type="date" min={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
+        <DateField label={t('ctr.contract.expectedSignDate')} min={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
         <Field label={t('ctr.version.changeNote')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} required />
         {uploadError !== null && <ErrorState error={uploadError} />}
         {m.isError && <ErrorState error={m.error} />}
@@ -242,7 +243,7 @@ function RecordDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
           setUploadError(err);
         }
       }}>
-        <Field label={t('ctr.contract.signedDate')} type="date" max={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
+        <DateField label={t('ctr.contract.signedDate')} max={businessToday()} value={date} onChange={(e) => setDate(e.target.value)} required />
         <FileInput label={t('ctr.contract.signedCopy')} onChange={setFile} />
         <p className="text-xs text-ink-muted">{t('ctr.record.hint')}</p>
         {uploadError !== null && <ErrorState error={uploadError} />}

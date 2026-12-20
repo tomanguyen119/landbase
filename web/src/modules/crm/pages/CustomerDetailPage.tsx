@@ -15,6 +15,7 @@ import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { CATALOGUES, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { CustomerTagEditor, LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 import { AiAskButtons, AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateInput } from '../../../design-system/DateInput';
 
 const HIDE_AFTER_MS = 60_000;
 const WITHDRAW_CHANNELS = ['HOTLINE', 'EMAIL', 'PAPER', 'APP', 'OTHER'] as const;
@@ -111,7 +112,7 @@ function AddIdentityForm({ customerId, onDone }: { customerId: number; onDone: (
       <label className="flex flex-col gap-1 text-sm font-medium">{t('crm.customer.idNumber')}
         <input className={`${inputCls} w-full`} value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value })} required autoFocus /></label>
       <label className="flex flex-col gap-1 text-sm font-medium">{t('crm.customer.issued')}
-        <input type="date" className={`${inputCls} w-full`} value={f.issuedDate} onChange={(e) => setF({ ...f, issuedDate: e.target.value })} /></label>
+        <DateInput className={`${inputCls} w-full`} value={f.issuedDate} onChange={(e) => setF({ ...f, issuedDate: e.target.value })} /></label>
       <label className="flex flex-col gap-1 text-sm font-medium">{t('crm.identity.place')}
         <input className={`${inputCls} w-full`} value={f.issuedPlace} onChange={(e) => setF({ ...f, issuedPlace: e.target.value })} /></label>
       {m.isError && <div className="sm:col-span-2"><ErrorState error={m.error} /></div>}

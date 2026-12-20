@@ -17,6 +17,7 @@ import { ChangeRequestsCard } from './ChangeRequests';
 import { PromotionLines } from './PromotionLines';
 import { SalStatus, businessDatePlus, inputCls, quotationActions } from './shared';
 import { AiAskButtons, AiContextActions } from '../../../domain-ui/AiContextActions';
+import { DateField } from '../../../design-system/DateInput';
 
 /** A quotation is always computed by the server (M06 calculator); the preview is never what gets stored. */
 function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
@@ -36,7 +37,7 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
           <option value="">{t('sal.quotation.pickPlan')}</option>
           {(plans.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.planCode} – {x.planName}</option>)}
         </select>
-        <Field label={t('sal.quotation.expectedSignDate')} type="date" value={signDate} onChange={(e) => { setSignDate(e.target.value); calc.reset(); }} />
+        <DateField label={t('sal.quotation.expectedSignDate')} value={signDate} onChange={(e) => { setSignDate(e.target.value); calc.reset(); }} />
         <Button disabled={!input} loading={calc.isPending} onClick={() => input && calc.mutate(input)}>{t('sal.quotation.calculate')}</Button>
         {calc.isError && <ErrorState error={calc.error} />}
         {p && (
@@ -140,8 +141,8 @@ function DepositDialog({ tx, onClose }: { tx: Transaction; onClose: () => void }
         m.mutate({ transactionId: tx.id, amount: value, dueDate, signContractBy: signBy }, { onSuccess: onClose });
       }}>
         <Field label={t('sal.deposit.amount')} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="numeric" required />
-        <Field label={t('sal.deposit.dueDate')} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
-        <Field label={t('sal.deposit.signBy')} type="date" value={signBy} onChange={(e) => setSignBy(e.target.value)} required />
+        <DateField label={t('sal.deposit.dueDate')} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
+        <DateField label={t('sal.deposit.signBy')} value={signBy} onChange={(e) => setSignBy(e.target.value)} required />
         <p className="text-xs text-ink-muted">{t('sal.deposit.hint')}</p>
         {m.isError && <ErrorState error={m.error} />}
         <div className="flex justify-end gap-2">

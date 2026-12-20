@@ -16,8 +16,10 @@ export type MenuItem = {
  * scrolling table card never clips it), keeps focus inside: ↑ / ↓ / Home / End move, Enter / Space choose, Escape / Tab / a click outside
  * close and return focus to the button. Renders nothing when no item is given (the row then shows no empty control).
  */
-export function OverflowMenu({ items, label: labelProp, trigger, align = 'end' }: { items: (MenuItem | false | null | undefined)[]; label?: string;
-  trigger?: ReactNode; align?: 'start' | 'end' }) {
+export function OverflowMenu({ items, label: labelProp, trigger, align = 'end', variant = 'quiet' }: { items: (MenuItem | false | null | undefined)[];
+  label?: string; trigger?: ReactNode; align?: 'start' | 'end';
+  /** quiet: bare icon (table rows, lists); button: outlined like a secondary Button (page headers, beside other buttons). */
+  variant?: 'quiet' | 'button' }) {
   const { t } = useTranslation();
   const label = labelProp ?? t('app.moreActions');
   const list = items.filter((x): x is MenuItem => !!x);
@@ -70,7 +72,10 @@ export function OverflowMenu({ items, label: labelProp, trigger, align = 'end' }
   return (
     <>
       <button ref={btn} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
-        className={cx('inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg px-1.5 text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink',
+        className={cx('inline-flex items-center justify-center gap-1.5 rounded-lg transition-colors duration-150',
+          variant === 'button'
+            ? 'h-9 min-w-9 border border-line-strong bg-surface px-2 text-ink shadow-[0_1px_1px_0_rgb(11_31_59/0.04)] hover:bg-surface-2 dark:shadow-none'
+            : 'h-8 min-w-8 px-1.5 text-ink-subtle hover:bg-surface-2 hover:text-ink',
           'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal', open && 'bg-surface-2 text-ink')}
         onClick={() => setOpen((v) => !v)}>
         {trigger ?? <MoreHorizontal className="h-4 w-4" aria-hidden />}
