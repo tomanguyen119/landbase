@@ -39,9 +39,15 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
   const single = sCount === 1;
   const labels = data.categories.map(formatCategory);
 
+  // column charts show every category label when it fits its band – on one line, or wrapped onto two at the middle space ("31–60" / "ngày") –
+  // and only thin out labels (every 2nd, 3rd…) when even two lines would collide
+  const colBand = Math.max(1, (size.width - 60) / Math.max(1, n));
+  const wrapped = labels.map(splitLabel);
+  const fitsOne = !horizontal && Math.max(0, ...labels.map(textW)) + 4 <= colBand;
+  const twoLines = !horizontal && !fitsOne && Math.max(0, ...wrapped.map(([a, b]) => Math.max(a.length, b.length) * 5.2)) + 3 <= colBand;   // two lines at 10px
   const m = horizontal
     ? { l: Math.min(200, Math.round(size.width * 0.34)), r: single ? 60 : 12, t: 4, b: 22 }
-    : { l: 52, r: 8, t: single ? 18 : 8, b: 24 };
+    : { l: 52, r: 8, t: single ? 18 : 8, b: twoLines ? 36 : 24 };
   const pw = Math.max(10, size.width - m.l - m.r), ph = Math.max(10, size.height - m.t - m.b);
   const band = (horizontal ? ph : pw) / Math.max(1, n);
   const groupSpan = band * 0.72;
@@ -82,7 +88,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
     });
   });
 
-  const labelEvery = Math.max(1, Math.ceil((horizontal ? 14 : 64) / Math.max(1, band)));
+  const labelEvery = fitsOne || twoLines ? 1 : Math.max(1, Math.ceil((horizontal ? 14 : 64) / Math.max(1, band)));
   const summary = `${title ?? 'Biểu đồ cột'}: ${n} nhóm, ${sCount} chuỗi`;
   const show = (i: number, x: number, y: number) => setHover({ i, x, y });
 
@@ -112,7 +118,10 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
           ))}
           {labels.map((l, i) => i % labelEvery === 0 && (horizontal
             ? <text key={i} x={m.l - 6} y={m.t + band * i + band / 2 + 4} textAnchor="end" className="fill-ink-muted text-xs">{fitLabel(l, (m.l - 10) * 0.9)}</text>
-            : <text key={i} x={m.l + band * i + band / 2} y={size.height - 6} textAnchor="middle" className="fill-ink-subtle text-[11px] tabular-nums">
+            : twoLines
+              ? <text key={i} x={m.l + band * i + band / 2} y={size.height - 18} textAnchor="middle" className="fill-ink-subtle text-[10px] tabular-nums">
+                  <tspan x={m.l + band * i + band / 2}>{wrapped[i]![0]}</tspan><tspan x={m.l + band * i + band / 2} dy={12}>{wrapped[i]![1]}</tspan></text>
+              : <text key={i} x={m.l + band * i + band / 2} y={size.height - 6} textAnchor="middle" className="fill-ink-subtle text-[11px] tabular-nums">
                 {fitLabel(l, band * labelEvery - 4)}</text>))}
           {data.categories.map((_, i) => (
             <rect key={`h${i}`} data-testid="bar-hit" tabIndex={0} role="graphics-symbol"
@@ -131,4 +140,15 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
       </div>
     </div>
   );
+}
+
+/** Approximate rendered width of an 11px axis label. */
+const textW = (s: string) => s.length * 5.7;
+/** A label split at the space that keeps its longer line shortest (["31–60", "ngày"]); a label without a space stays on the first line. */
+function splitLabel(l: string): [string, string] {
+  const spaces = [...l].map((c, i) => (c === ' ' || c === '\u00a0' ? i : -1)).filter((i) => i > 0);
+  if (spaces.length === 0) return [l, ''];
+  const longer = (i: number) => Math.max(i, l.length - i - 1);
+  const cut = spaces.reduce((best, i) => (longer(i) < longer(best) ? i : best));
+  return [l.slice(0, cut), l.slice(cut + 1)];
 }

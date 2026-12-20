@@ -18,6 +18,14 @@ export const SERIES_DARK = ['#4a86dd', '#c98f3a', '#1aa088', '#e5675a', '#9479e8
 export const BRAND_LIGHT = '#0f6f99';
 export const BRAND_DARK = semantic.teal!.dark;
 export const MAX_SERIES = SERIES_LIGHT.length;
+/**
+ * Neutral categorical scale for parts of a whole that are places, not states (projects, subdivisions, blocks): navy → brand blue → teal → slate,
+ * so a project donut next to status charts never borrows a status hue (no red, amber or green that would read as "quá hạn" or "đang mở bán").
+ */
+export const NEUTRAL_LIGHT = ['#123f6e', '#1f5ea8', '#2f86c4', '#2aa3b8', '#6cc1d6', '#5b6f8c', '#8fa3bf', '#b9c7da'] as const;
+export const NEUTRAL_DARK = ['#3c78c8', '#4f95e0', '#5EC8E5', '#2fb0c2', '#93dbee', '#7d8fad', '#a6b4cc', '#53647f'] as const;
+/** CSS custom property of neutral slot i (0-based). */
+export const neutralVar = (i: number) => `var(--chart-n${(i % NEUTRAL_LIGHT.length) + 1})`;
 
 /** CSS custom property of categorical slot i (0-based). */
 export const seriesVar = (i: number) => `var(--chart-${(i % MAX_SERIES) + 1})`;
@@ -39,7 +47,8 @@ const rgb = (hex: string) => {
 /** Series colours plus chart chrome (grid = line, axis = line-strong, de-emphasis = ink-subtle) from the brand tokens, light and dark. */
 export function chartCss(): string {
   const block = (series: readonly string[], mode: 'light' | 'dark') =>
-    series.map((c, i) => `--chart-${i + 1}: ${c};`).join(' ') + ` --chart-brand: ${mode === 'light' ? BRAND_LIGHT : BRAND_DARK};` +
+    series.map((c, i) => `--chart-${i + 1}: ${c};`).join(' ') +
+    ' ' + (mode === 'light' ? NEUTRAL_LIGHT : NEUTRAL_DARK).map((c, i) => `--chart-n${i + 1}: ${c};`).join(' ') + ` --chart-brand: ${mode === 'light' ? BRAND_LIGHT : BRAND_DARK};` +
     ` --chart-grid: rgb(${rgb(semantic.line![mode])}); --chart-axis: rgb(${rgb(semantic['line-strong']![mode])});` +
     ` --chart-surface: rgb(${rgb(semantic.surface![mode])}); --chart-muted: rgb(${rgb(semantic['ink-subtle']![mode])});` +
     Object.entries(palette).map(([k, v]) => ` --status-${k}: color-mix(in oklab, ${v[mode].border} ${mode === 'light' ? 82 : 88}%, ${v[mode].fg});`).join('');

@@ -46,7 +46,6 @@ export function agingBucketLabel(code: string | null | undefined): string | null
   return plus ? `Trên ${Number(plus[1]) - 1}\u00a0ngày` : null;
 }
 
-/** "vừa xong", "12 phút trước", "3 giờ trước", "2 ngày trước" for a UTC instant within a week; older ones as dd/MM/yyyy. */
 /** How long ago a moment passed, as a bare duration ("25 phút", "3 giờ", "2 ngày"), for "quá hạn …"; null when it has not passed yet. */
 export function elapsedSince(v: string | null | undefined, now: Date = new Date()): { text: string; hours: number } | null {
   if (!v) return null;
@@ -57,6 +56,7 @@ export function elapsedSince(v: string | null | undefined, now: Date = new Date(
   return { text, hours: s / 3600 };
 }
 
+/** "vừa xong", "12 phút trước", "3 giờ trước", "2 ngày trước" for a UTC instant within a week; older ones as dd/MM/yyyy. */
 export function formatRelative(v: string | null | undefined, now: Date = new Date()) {
   if (!v) return '—';
   const d = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(v) ? v : `${v}Z`);

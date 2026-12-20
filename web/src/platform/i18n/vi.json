@@ -3766,6 +3766,7 @@
       "LEGAL_ENTITY": "Pháp nhân"
     },
     "scopeAllTime": "Bộ lọc thời gian: Toàn bộ",
+    "scopeNotFiltered": "Không theo bộ lọc thời gian",
     "scopeFrom": "Từ {{d}}",
     "scopeTo": "Đến {{d}}",
     "preset": {
