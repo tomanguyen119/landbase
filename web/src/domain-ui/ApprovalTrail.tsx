@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ErrorState, Loading } from '../design-system';
+import { Badge, Button, Card, ErrorState, Input, Skeleton, controlCls, cx, focusRing, type Tone } from '../design-system';
 import { useCan } from '../platform/permissions/useCan';
 import { formatDateTime } from '../platform/format';
 import { http } from '../platform/http/client';
@@ -27,26 +27,44 @@ export function ApprovalTrail({ documentType, documentId }: { documentType: stri
   });
   return (
     <Card title={t('approval.trail')}>
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? (
+      {q.isPending ? <Skeleton lines={3} /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? (
         <p className="text-sm text-ink-muted">{t('approval.notSubmitted')}</p>
       ) : (
-        <div className="grid gap-2 text-sm">
-          <p>{t(`approval.instanceStatus.${q.data.status}`, { defaultValue: q.data.status })} · {q.data.submittedByName ?? '—'} · {formatDateTime(q.data.submittedAt)}</p>
-          <ul className="grid gap-1">{q.data.tasks.map((x) => (
-            <li key={x.id} className="flex flex-wrap gap-2">
-              <span className="text-ink-muted">{x.stepNo}. {x.stepName}</span><span>{x.assigneeName ?? '—'}</span>
-              <span>{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</span>
-              {x.actedAt && <span className="text-ink-muted">{formatDateTime(x.actedAt)}</span>}
-              {x.comment && <span className="text-ink-muted">“{x.comment}”</span>}
-              {canReassign && q.data?.status === 'PENDING' && x.status === 'PENDING' && moving !== x.id &&
-                <button type="button" className="text-xs text-primary underline" onClick={() => setMoving(x.id)}>{t('approval.reassign')}</button>}
-              {moving === x.id && <ReassignForm taskId={x.id} onDone={() => { setMoving(null); void q.refetch(); }} />}
+        <div className="grid gap-3 text-sm">
+          <p className="flex flex-wrap items-center gap-2">
+            <Badge tone={trailTone(q.data.status)} dot>{t(`approval.instanceStatus.${q.data.status}`, { defaultValue: q.data.status })}</Badge>
+            <span>{q.data.submittedByName ?? '—'}</span>
+            <span className="num text-caption text-ink-muted">{formatDateTime(q.data.submittedAt)}</span>
+          </p>
+          <ol className="grid gap-0">{q.data.tasks.map((x, i) => (
+            <li key={x.id} className="relative flex gap-3 pb-3 last:pb-0">
+              {i < q.data!.tasks.length - 1 && <span aria-hidden className="absolute left-3 top-6 h-[calc(100%-1.25rem)] w-px bg-line" />}
+              <span aria-hidden className={cx('num z-[1] flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption font-semibold',
+                x.status === 'PENDING' ? 'bg-primary-soft text-primary-dark' : 'bg-surface-2 text-ink-muted')}>{x.stepNo}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{x.stepName}</span>
+                  <Badge size="sm" tone={trailTone(x.status)}>{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</Badge>
+                </div>
+                <div className="flex flex-wrap gap-x-2 text-caption text-ink-muted">
+                  <span className="text-ink">{x.assigneeName ?? '—'}</span>
+                  {x.actedAt && <span className="num">{formatDateTime(x.actedAt)}</span>}
+                </div>
+                {x.comment && <p className="text-ink-muted">“{x.comment}”</p>}
+                {canReassign && q.data?.status === 'PENDING' && x.status === 'PENDING' && moving !== x.id && (
+                  <button type="button" className={cx('self-start rounded text-caption font-medium text-primary hover:underline', focusRing)} onClick={() => setMoving(x.id)}>
+                    {t('approval.reassign')}
+                  </button>
+                )}
+                {moving === x.id && <ReassignForm taskId={x.id} onDone={() => { setMoving(null); void q.refetch(); }} />}
+              </div>
             </li>
-          ))}</ul>
-          <details><summary className="cursor-pointer text-ink-muted">{t('approval.history')}</summary>
-            <ol className="mt-1 grid gap-1">{q.data.history.map((h) => (
+          ))}</ol>
+          <details className="rounded-lg border border-line px-3 py-2">
+            <summary className={cx('cursor-pointer rounded text-ink-muted', focusRing)}>{t('approval.history')}</summary>
+            <ol className="mt-2 grid gap-1.5">{q.data.history.map((h) => (
               <li key={h.id} className="border-l-2 border-line pl-2">
-                {t(`approval.historyActions.${h.action}`, { defaultValue: h.action })} · {h.actorName ?? '—'} · <span className="text-ink-muted">{formatDateTime(h.createdAt)}</span>
+                {t(`approval.historyActions.${h.action}`, { defaultValue: h.action })} · {h.actorName ?? '—'} · <span className="num text-caption text-ink-muted">{formatDateTime(h.createdAt)}</span>
                 {h.comment && <div className="text-ink-muted">“{h.comment}”</div>}
               </li>
             ))}</ol>
@@ -55,6 +73,15 @@ export function ApprovalTrail({ documentType, documentId }: { documentType: stri
       )}
     </Card>
   );
+}
+
+/** Badge colour of an instance or task status. */
+export function trailTone(status: string): Tone {
+  if (status === 'APPROVED') return 'success';
+  if (status === 'REJECTED') return 'danger';
+  if (status === 'PENDING') return 'warning';
+  if (status === 'RETURNED') return 'info';
+  return 'neutral';
 }
 
 type Colleague = { id: number; userName: string; fullName: string };
@@ -72,20 +99,19 @@ function ReassignForm({ taskId, onDone }: { taskId: number; onDone: () => void }
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wf'] }); onDone(); },
   });
   return (
-    <form className="mt-1 grid w-full gap-1 rounded border border-line p-2" onSubmit={(e) => { e.preventDefault(); if (to) move.mutate(); }}>
-      <input className="rounded border border-line bg-surface px-2 py-1" placeholder={t('approval.reassignSearch')} aria-label={t('approval.reassignSearch')}
+    <form className="mt-1 grid w-full gap-2 rounded-lg border border-line bg-surface-2/50 p-3" onSubmit={(e) => { e.preventDefault(); if (to) move.mutate(); }}>
+      <input className={controlCls} placeholder={t('approval.reassignSearch')} aria-label={t('approval.reassignSearch')}
         value={to ? `${to.fullName} (${to.userName})` : search} onChange={(e) => { setTo(null); setSearch(e.target.value); }} />
       {!to && (people.data ?? []).length > 0 && (
-        <ul className="rounded border border-line">{people.data!.map((c) => (
-          <li key={c.id}><button type="button" className="w-full px-2 py-1 text-left hover:bg-surface-2" onClick={() => setTo(c)}>{c.fullName} ({c.userName})</button></li>
+        <ul className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface">{people.data!.map((c) => (
+          <li key={c.id}><button type="button" className={cx('w-full px-3 py-1.5 text-left hover:bg-surface-2', focusRing)} onClick={() => setTo(c)}>{c.fullName} ({c.userName})</button></li>
         ))}</ul>
       )}
-      <input className="rounded border border-line bg-surface px-2 py-1" required placeholder={t('approval.reassignReason')} aria-label={t('approval.reassignReason')}
-        value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Input label={t('approval.reassignReason')} hideLabel required placeholder={t('approval.reassignReason')} value={reason} onChange={(e) => setReason(e.target.value)} />
       {move.isError && <ErrorState error={move.error} />}
       <div className="flex gap-2">
-        <Button variant="primary" type="submit" disabled={!to || !reason.trim()} loading={move.isPending}>{t('approval.reassignConfirm')}</Button>
-        <Button type="button" onClick={onDone}>{t('app.cancel')}</Button>
+        <Button variant="primary" size="sm" type="submit" disabled={!to || !reason.trim()} loading={move.isPending}>{t('approval.reassignConfirm')}</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onDone}>{t('app.cancel')}</Button>
       </div>
     </form>
   );

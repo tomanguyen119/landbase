@@ -47,6 +47,7 @@ export const GUIDES: Guide[] = [
 export const ROUTE_GUIDES: ReadonlyArray<readonly [string, string]> = [
   ['/app', '02-bang-dieu-hanh'],
   ['/app/security', '01-chuc-nang-chung'],
+  ['/app/notifications', '01-chuc-nang-chung'],
   ['/app/approvals', '01-chuc-nang-chung'],
   ['/app/delegations', '01-chuc-nang-chung'],
   ['/app/documents', '01-chuc-nang-chung'],

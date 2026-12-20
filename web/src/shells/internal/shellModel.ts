@@ -13,11 +13,15 @@ const PARENTS: ReadonlyArray<readonly [string, string]> = [
   ['/app/pur/orders', '/app/pur/requests'],
 ];
 /** Detail pages with their own title (instead of the generic "Chi tiết"). */
-const DETAIL_LABELS: ReadonlyArray<readonly [string, string]> = [['/app/admin/ai/eval', 'aiEval.title']];
+const DETAIL_LABELS: ReadonlyArray<readonly [string, string]> = [
+  ['/app/admin/ai/eval', 'aiEval.title'],
+  ['/app/admin/security', 'admin.security.title'],
+];
 /** Shell pages outside the menu. */
 const STANDALONE: ReadonlyArray<readonly [string, string]> = [
   ['/app/security', 'auth.security'],
   ['/app/help', 'help.title'],
+  ['/app/notifications', 'notify.title'],
 ];
 
 const under = (path: string, to: string) => path === to || (to !== '/app' && path.startsWith(`${to}/`));

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cx, focusRing } from '../design-system';
 import { http } from '../platform/http/client';
 
 export type DirectoryUser = { id: number; userName: string; fullName: string };
@@ -41,7 +42,7 @@ export function UserPicker({ id, value, currentName, onChange, className, label 
       <div className="flex items-center gap-2 text-sm">
         <span data-testid="user-picker-current">{name ?? '—'}</span>
         {value !== null && (
-          <button type="button" className="text-xs text-primary underline" onClick={() => { setPicked(null); onChange(null); }}>{t('customFields.clearUser')}</button>
+          <button type="button" className={cx('rounded text-caption font-medium text-primary hover:underline', focusRing)} onClick={() => { setPicked(null); onChange(null); }}>{t('customFields.clearUser')}</button>
         )}
       </div>
       <input id={id} className={className} placeholder={t('customFields.searchUser')} aria-label={`${label} – ${t('customFields.searchUser')}`}
@@ -55,7 +56,7 @@ export function UserPicker({ id, value, currentName, onChange, className, label 
           {people.data.map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.userName})</option>)}
         </select>
       )}
-      {people.data && people.data.length === 0 && <span className="text-xs text-ink-muted">{t('customFields.noUser')}</span>}
+      {people.data && people.data.length === 0 && <span className="text-caption text-ink-muted">{t('customFields.noUser')}</span>}
     </div>
   );
 }

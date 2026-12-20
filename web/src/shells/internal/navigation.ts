@@ -138,6 +138,7 @@ export const navigation: NavGroup[] = [
     label: 'nav.adminGroup',
     icon: Settings2,
     items: [
+      { to: '/app/admin', label: 'admin.home.title', icon: Settings2, perms: ['core.user.view', 'core.role.view', 'core.legalentity.view', 'core.audit.view', 'core.rule.view', 'core.customfield.manage', 'core.catalogue.manage', 'core.formula.view', 'core.adminunit.import', 'hr.org.view', 'wf.definition.view', 'core.messaging.manage', 'automation.rule.view', 'core.apiclient.manage'], keywords: 'quan tri he thong trang chu cai dat bao mat' },
       { to: '/app/admin/users', label: 'nav.adminUsers', icon: UserCog, perms: ['core.user.view'], keywords: 'nguoi dung tai khoan khoa quan tri' },
       { to: '/app/admin/roles', label: 'nav.adminRoles', icon: ShieldHalf, perms: ['core.role.view'], keywords: 'vai tro quyen phan quyen' },
       { to: '/app/admin/legal-entities', label: 'nav.adminLes', icon: Settings2, perms: ['core.legalentity.view'], keywords: 'phap nhan cong ty' },

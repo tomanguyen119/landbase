@@ -1,11 +1,11 @@
-import { Logo } from '../design-system/Logo';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, ErrorState, Field } from '../design-system';
+import { Button, ErrorState, Input } from '../design-system';
 import { isAppRoute } from '../platform/auth/home';
-import { isHttpError } from '../platform/http/errors';
 import { login } from '../platform/auth/session';
+import { isHttpError } from '../platform/http/errors';
+import { AuthLayout } from './AuthLayout';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -33,27 +33,20 @@ export function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-sm">
-        <div>
-          <div className="mb-3"><Logo tone="dark" /></div>
-          <p className="mb-2 text-caption text-ink-muted">{t('auth.brandLine')}</p>
-          <h1 className="text-lg font-semibold">{t('auth.title')}</h1>
-        </div>
-        <Field label={t('auth.tenant')} autoComplete="organization" required value={form.tenantCode} onChange={(e) => setForm({ ...form, tenantCode: e.target.value })} />
-        <Field label={t('auth.username')} autoComplete="username" required value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} />
-        <Field label={t('auth.passwordLabel')} type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        {needOtp && (
-          <Field label={t('auth.otpLabel')} title={t('auth.otpHint')} placeholder="123456" autoComplete="one-time-code" maxLength={11} required autoFocus
-            value={form.otpCode} onChange={(e) => setForm({ ...form, otpCode: e.target.value.replace(/[^0-9A-Za-z-]/g, '') })} />
-        )}
-        {needOtp && <p className="-mt-2 text-xs text-ink-muted">{t('auth.otpHint')}</p>}
-        {error !== null && <ErrorState error={error} />}
-        <Button variant="primary" type="submit" loading={busy}>
-          {t('auth.submit')}
-        </Button>
-        <Link to="/auth/forgot-password" className="text-center text-sm text-primary hover:underline">{t('auth.forgot.link')}</Link>
-      </form>
-    </main>
+    <AuthLayout title={t('auth.title')} description={t('auth.brand.welcome')} onSubmit={submit}>
+      <Input label={t('auth.tenant')} autoComplete="organization" required value={form.tenantCode} onChange={(e) => setForm({ ...form, tenantCode: e.target.value })} />
+      <Input label={t('auth.username')} autoComplete="username" required value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} />
+      <Input label={t('auth.passwordLabel')} type="password" autoComplete="current-password" required value={form.password}
+        onChange={(e) => setForm({ ...form, password: e.target.value })} />
+      {needOtp && (
+        <Input label={t('auth.otpLabel')} hint={t('auth.otpHint')} placeholder="123456" autoComplete="one-time-code" inputMode="text" maxLength={11} required autoFocus
+          value={form.otpCode} onChange={(e) => setForm({ ...form, otpCode: e.target.value.replace(/[^0-9A-Za-z-]/g, '') })} />
+      )}
+      {error !== null && <ErrorState error={error} />}
+      <Button variant="primary" size="lg" type="submit" loading={busy}>
+        {t('auth.submit')}
+      </Button>
+      <Link to="/auth/forgot-password" className="self-center rounded-sm text-sm text-primary hover:underline">{t('auth.forgot.link')}</Link>
+    </AuthLayout>
   );
 }

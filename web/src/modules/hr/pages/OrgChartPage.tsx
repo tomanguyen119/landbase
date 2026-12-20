@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import {
+  Badge, Button, Card, Checkbox, DataTable, DatePicker, ErrorState, Field, PageHeader, SearchInput, Select, Tabs, controlCls, cx, focusRing, type DataColumn,
+} from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { Link } from 'react-router';
 import {
   departmentTree, descendantsOf, useColleagues, useDepartments, useEmployees, usePositions, useSaveDepartment, useSaveEmployee, useSavePosition,
-  type Department, type DepartmentForm, type Employee, type EmployeeForm,
+  type Department, type DepartmentForm, type Employee, type EmployeeForm, type Position, type TreeRow,
 } from '../api';
-
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
-const th = 'text-left text-ink-muted';
 
 /** Picks an internal colleague by name (at least two letters); shows the current choice. */
 function UserPicker({ label, value, valueName, onChange }: { label: string; value: number | null; valueName?: string | null;
@@ -18,14 +18,14 @@ function UserPicker({ label, value, valueName, onChange }: { label: string; valu
   const [q, setQ] = useState('');
   const people = useColleagues(q);
   return (
-    <label className="grid gap-1 text-sm">{label}
-      <div className="flex items-center gap-2">
-        <span className="min-w-24 text-xs">{value ? (valueName ?? `#${value}`) : t('hr.none')}</span>
-        {value != null && <Button type="button" onClick={() => onChange(null, null)}>{t('hr.clear')}</Button>}
+    <label className="grid gap-1 text-sm font-medium text-ink">{label}
+      <div className="flex items-center gap-2 font-normal">
+        <span className="min-w-24 text-caption text-ink-muted">{value ? (valueName ?? `#${value}`) : t('hr.none')}</span>
+        {value != null && <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null, null)}>{t('hr.clear')}</Button>}
       </div>
-      <input className={inputCls} placeholder={t('hr.searchUser')} aria-label={`${label} – ${t('hr.searchUser')}`} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className={controlCls} placeholder={t('hr.searchUser')} aria-label={`${label} – ${t('hr.searchUser')}`} value={q} onChange={(e) => setQ(e.target.value)} />
       {people.data && people.data.length > 0 && (
-        <select className={inputCls} aria-label={label} value="" onChange={(e) => {
+        <select className={controlCls} aria-label={label} value="" onChange={(e) => {
           const p = people.data.find((x) => x.id === Number(e.target.value));
           if (p) { onChange(p.id, p.fullName); setQ(''); }
         }}>
@@ -54,25 +54,22 @@ function DepartmentsCard({ manage }: { manage: boolean }) {
       sortOrder: d.sortOrder, isActive: d.isActive } : emptyDept);
     setHeadName(d?.headName ?? null);
   };
+  const deptColumns: DataColumn<TreeRow>[] = [
+    { key: 'name', header: t('hr.department'), cell: (d) => (
+      <span style={{ paddingLeft: `${d.depth * 1.25}rem` }} className="inline-block">
+        {d.depth > 0 && <span className="text-ink-subtle" aria-hidden>└ </span>}<span className="font-mono text-caption text-ink-muted">{d.departmentCode}</span> {d.departmentName}
+      </span>
+    ) },
+    { key: 'head', header: t('hr.head'), cell: (d) => d.headName ?? <span className="text-ink-muted">{t('hr.none')}</span> },
+    { key: 'count', header: t('hr.employeeCount'), numeric: true, value: (d) => d.employeeCount },
+    { key: 'state', header: <span className="sr-only">{t('hr.active')}</span>, cell: (d) => !d.isActive && <Badge size="sm">{t('hr.inactive')}</Badge> },
+    { key: 'edit', header: <span className="sr-only">{t('hr.edit')}</span>, align: 'right', cell: (d) => manage && <Button size="sm" variant="ghost" onClick={() => open(d)}>{t('hr.edit')}</Button> },
+  ];
   return (
-    <Card title={t('hr.departments')} actions={manage && <Button onClick={() => open(null)}>{t('hr.newDepartment')}</Button>}>
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : tree.length === 0 ? (
-        <EmptyState>{t('hr.noDepartments')}</EmptyState>
-      ) : (
-        <table className="w-full text-sm">
-          <thead><tr className={th}><th>{t('hr.department')}</th><th>{t('hr.head')}</th><th className="text-right">{t('hr.employeeCount')}</th><th /><th /></tr></thead>
-          <tbody>{tree.map((d) => (
-            <tr key={d.id} className="border-t border-line">
-              <td style={{ paddingLeft: `${d.depth * 1.25}rem` }}>
-                {d.depth > 0 && <span className="text-ink-muted">└ </span>}<span className="font-mono text-xs">{d.departmentCode}</span> {d.departmentName}
-              </td>
-              <td>{d.headName ?? <span className="text-ink-muted">{t('hr.none')}</span>}</td>
-              <td className="text-right tabular-nums">{d.employeeCount}</td>
-              <td>{!d.isActive && <span className="text-xs text-ink-muted">{t('hr.inactive')}</span>}</td>
-              <td>{manage && <Button onClick={() => open(d)}>{t('hr.edit')}</Button>}</td>
-            </tr>))}</tbody>
-        </table>
-      )}
+    <Card title={t('hr.departments')} padding="sm" actions={manage && <Button onClick={() => open(null)}>{t('hr.newDepartment')}</Button>}>
+      <DataTable caption={t('hr.departments')} columns={deptColumns} rows={tree} rowKey={(d) => d.id} loading={list.isPending}
+        error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('hr.noDepartments')}
+        onRowClick={manage ? (d) => open(d) : undefined} rowLabel={(d) => `${d.departmentCode} ${d.departmentName}`} selectedKey={edit?.id} />
       {manage && (
         <form className="mt-3 grid gap-2 border-t border-line pt-3 md:grid-cols-3" onSubmit={(e) => {
           e.preventDefault();
@@ -81,20 +78,12 @@ function DepartmentsCard({ manage }: { manage: boolean }) {
           <div className="text-sm font-medium md:col-span-3">{edit ? `${t('hr.editDepartment')} ${edit.departmentCode}` : t('hr.newDepartment')}</div>
           <Field label={t('hr.code')} required disabled={!!edit} value={f.departmentCode} onChange={(e) => setF({ ...f, departmentCode: e.target.value })} />
           <Field label={t('hr.name')} required value={f.departmentName} onChange={(e) => setF({ ...f, departmentName: e.target.value })} />
-          <label className="grid gap-1 text-sm">{t('hr.parent')}
-            <select className={inputCls} value={f.parentDepartmentId ?? ''} onChange={(e) => setF({ ...f, parentDepartmentId: Number(e.target.value) || null })}>
-              <option value="">{t('hr.rootDepartment')}</option>
-              {tree.filter((d) => !blocked.has(d.id) && d.isActive).map((d) => (
-                <option key={d.id} value={d.id}>{'— '.repeat(d.depth)}{d.departmentCode} {d.departmentName}</option>))}
-            </select>
-          </label>
+          <Select label={t('hr.parent')} value={String(f.parentDepartmentId ?? '')} onChange={(e) => setF({ ...f, parentDepartmentId: Number(e.target.value) || null })}
+            options={[{ value: '', label: t('hr.rootDepartment') }, ...tree.filter((d) => !blocked.has(d.id) && d.isActive).map((d) => (
+              { value: String(d.id), label: `${'— '.repeat(d.depth)}${d.departmentCode} ${d.departmentName}` }))]} />
           <UserPicker label={t('hr.head')} value={f.headUserId} valueName={headName} onChange={(id, n) => { setF({ ...f, headUserId: id }); setHeadName(n); }} />
           <Field label={t('hr.sortOrder')} type="number" value={f.sortOrder} onChange={(e) => setF({ ...f, sortOrder: Number(e.target.value) || 0 })} />
-          {edit && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />{t('hr.active')}
-            </label>
-          )}
+          {edit && <div className="flex items-end"><Checkbox label={t('hr.active')} checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /></div>}
           {save.isError && <div className="md:col-span-3"><ErrorState error={save.error} /></div>}
           <div className="flex gap-2 md:col-span-3">
             <Button variant="primary" type="submit" loading={save.isPending}>{t('hr.save')}</Button>
@@ -128,33 +117,28 @@ function EmployeesCard({ manage }: { manage: boolean }) {
       startDate: e.startDate, status: e.status, leftDate: e.leftDate } : emptyEmp);
     setNames({ user: e?.fullName ?? null, manager: e?.managerName ?? null });
   };
+  const empColumns: DataColumn<Employee>[] = [
+    { key: 'code', header: t('hr.employeeCode'), sortable: true, value: (e) => e.employeeCode, cell: (e) => <span className="font-mono text-caption">{e.employeeCode}</span> },
+    { key: 'name', header: t('hr.fullName'), sortable: true, value: (e) => e.fullName ?? '' },
+    { key: 'dept', header: t('hr.department'), value: (e) => e.departmentName ?? '' },
+    { key: 'pos', header: t('hr.position'), value: (e) => e.positionName ?? '' },
+    { key: 'mgr', header: t('hr.manager'), value: (e) => e.managerName ?? '' },
+    { key: 'start', header: t('hr.startDate'), cell: (e) => <span className="num">{formatDate(e.startDate)}</span> },
+    { key: 'status', header: t('hr.statusLabel'), cell: (e) => <Badge size="sm" tone={e.status === 'ACTIVE' ? 'success' : 'neutral'}>{t(`hr.status.${e.status}`)}</Badge> },
+    { key: 'edit', header: <span className="sr-only">{t('hr.edit')}</span>, align: 'right', cell: (e) => manage && <Button size="sm" variant="ghost" onClick={() => open(e)}>{t('hr.edit')}</Button> },
+  ];
   return (
-    <Card title={t('hr.employees')} actions={manage && <Button onClick={() => open(null)}>{t('hr.newEmployee')}</Button>}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <select className={inputCls} aria-label={t('hr.department')} value={dept} onChange={(e) => setDept(e.target.value)}>
-          <option value="">{t('hr.allDepartments')}</option>
-          {tree.map((d) => <option key={d.id} value={d.id}>{'— '.repeat(d.depth)}{d.departmentName}</option>)}
-        </select>
-        <select className={inputCls} aria-label={t('hr.statusLabel')} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">{t('hr.allStatuses')}</option>
-          <option value="ACTIVE">{t('hr.status.ACTIVE')}</option><option value="LEFT">{t('hr.status.LEFT')}</option>
-        </select>
-        <input className={inputCls} placeholder={t('hr.searchCode')} aria-label={t('hr.searchCode')} value={q} onChange={(e) => setQ(e.target.value)} />
+    <Card title={t('hr.employees')} padding="sm" actions={manage && <Button onClick={() => open(null)}>{t('hr.newEmployee')}</Button>}>
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <Select label={t('hr.department')} hideLabel className="w-full sm:w-60" value={dept} onChange={(e) => setDept(e.target.value)}
+          options={[{ value: '', label: t('hr.allDepartments') }, ...tree.map((d) => ({ value: String(d.id), label: `${'— '.repeat(d.depth)}${d.departmentName}` }))]} />
+        <Select label={t('hr.statusLabel')} hideLabel className="w-full sm:w-44" value={status} onChange={(e) => setStatus(e.target.value)}
+          options={[{ value: '', label: t('hr.allStatuses') }, { value: 'ACTIVE', label: t('hr.status.ACTIVE') }, { value: 'LEFT', label: t('hr.status.LEFT') }]} />
+        <SearchInput value={q} onChange={setQ} label={t('hr.searchCode')} placeholder={t('hr.searchCode')} className="w-full sm:w-64" />
       </div>
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : list.data.items.length === 0 ? (
-        <EmptyState>{t('hr.noEmployees')}</EmptyState>
-      ) : (
-        <table className="w-full text-sm">
-          <thead><tr className={th}><th>{t('hr.employeeCode')}</th><th>{t('hr.fullName')}</th><th>{t('hr.department')}</th><th>{t('hr.position')}</th>
-            <th>{t('hr.manager')}</th><th>{t('hr.startDate')}</th><th>{t('hr.statusLabel')}</th><th /></tr></thead>
-          <tbody>{list.data.items.map((e) => (
-            <tr key={e.id} className="border-t border-line">
-              <td className="font-mono text-xs">{e.employeeCode}</td><td>{e.fullName}</td><td>{e.departmentName}</td><td>{e.positionName}</td>
-              <td>{e.managerName}</td><td>{formatDate(e.startDate)}</td><td>{t(`hr.status.${e.status}`)}</td>
-              <td>{manage && <Button onClick={() => open(e)}>{t('hr.edit')}</Button>}</td>
-            </tr>))}</tbody>
-        </table>
-      )}
+      <DataTable caption={t('hr.employees')} columns={empColumns} rows={list.data?.items ?? []} rowKey={(e) => e.id} loading={list.isPending}
+        error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('hr.noEmployees')}
+        onRowClick={manage ? (e) => open(e) : undefined} rowLabel={(e) => `${e.employeeCode} ${e.fullName ?? ''}`} selectedKey={edit?.id} />
       {manage && (
         <form className="mt-3 grid gap-2 border-t border-line pt-3 md:grid-cols-3" onSubmit={(e) => {
           e.preventDefault();
@@ -165,31 +149,20 @@ function EmployeesCard({ manage }: { manage: boolean }) {
             <UserPicker label={t('hr.user')} value={f.userId} valueName={names.user} onChange={(id, n) => { setF({ ...f, userId: id }); setNames({ ...names, user: n }); }} />
           )}
           <Field label={t('hr.employeeCode')} required value={f.employeeCode} onChange={(e) => setF({ ...f, employeeCode: e.target.value })} />
-          <label className="grid gap-1 text-sm">{t('hr.department')}
-            <select className={inputCls} required value={f.departmentId ?? ''} onChange={(e) => setF({ ...f, departmentId: Number(e.target.value) || null })}>
-              <option value="" />
-              {tree.filter((d) => d.isActive || d.id === f.departmentId).map((d) => (
-                <option key={d.id} value={d.id}>{'— '.repeat(d.depth)}{d.departmentCode} {d.departmentName}</option>))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">{t('hr.position')}
-            <select className={inputCls} value={f.positionId ?? ''} onChange={(e) => setF({ ...f, positionId: Number(e.target.value) || null })}>
-              <option value="">{t('hr.none')}</option>
-              {positions.data?.filter((p) => p.isActive || p.id === f.positionId).map((p) => <option key={p.id} value={p.id}>{p.positionName}</option>)}
-            </select>
-          </label>
+          <Select label={t('hr.department')} required placeholder="" value={String(f.departmentId ?? '')} onChange={(e) => setF({ ...f, departmentId: Number(e.target.value) || null })}
+            options={tree.filter((d) => d.isActive || d.id === f.departmentId).map((d) => (
+              { value: String(d.id), label: `${'— '.repeat(d.depth)}${d.departmentCode} ${d.departmentName}` }))} />
+          <Select label={t('hr.position')} value={String(f.positionId ?? '')} onChange={(e) => setF({ ...f, positionId: Number(e.target.value) || null })}
+            options={[{ value: '', label: t('hr.none') }, ...(positions.data ?? []).filter((p) => p.isActive || p.id === f.positionId).map((p) => ({ value: String(p.id), label: p.positionName }))]} />
           <UserPicker label={t('hr.manager')} value={f.managerUserId} valueName={names.manager}
             onChange={(id, n) => { setF({ ...f, managerUserId: id }); setNames({ ...names, manager: n }); }} />
-          <Field label={t('hr.startDate')} type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
+          <DatePicker label={t('hr.startDate')} hint="" required value={f.startDate} onChange={(v) => setF({ ...f, startDate: v })} />
           {edit && (
-            <label className="grid gap-1 text-sm">{t('hr.statusLabel')}
-              <select className={inputCls} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as EmployeeForm['status'] })}>
-                <option value="ACTIVE">{t('hr.status.ACTIVE')}</option><option value="LEFT">{t('hr.status.LEFT')}</option>
-              </select>
-            </label>
+            <Select label={t('hr.statusLabel')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as EmployeeForm['status'] })}
+              options={[{ value: 'ACTIVE', label: t('hr.status.ACTIVE') }, { value: 'LEFT', label: t('hr.status.LEFT') }]} />
           )}
           {edit && f.status === 'LEFT' && (
-            <Field label={t('hr.leftDate')} type="date" required value={f.leftDate ?? ''} onChange={(e) => setF({ ...f, leftDate: e.target.value || null })} />
+            <DatePicker label={t('hr.leftDate')} hint="" required value={f.leftDate ?? ''} onChange={(v) => setF({ ...f, leftDate: v || null })} />
           )}
           {save.isError && <div className="md:col-span-3"><ErrorState error={save.error} /></div>}
           <div className="flex gap-2 md:col-span-3">
@@ -207,26 +180,23 @@ function PositionsCard({ manage }: { manage: boolean }) {
   const list = usePositions();
   const save = useSavePosition();
   const [f, setF] = useState({ positionCode: '', positionName: '', description: '' });
+  const posColumns: DataColumn<Position>[] = [
+    { key: 'code', header: t('hr.code'), sortable: true, value: (p) => p.positionCode, cell: (p) => <span className="font-mono text-caption">{p.positionCode}</span> },
+    { key: 'name', header: t('hr.name'), sortable: true, value: (p) => p.positionName, cell: (p) => (
+      <span className={p.isActive ? undefined : 'text-ink-muted'}>{p.positionName}{p.description && <span className="block text-caption text-ink-muted">{p.description}</span>}</span>
+    ) },
+    { key: 'count', header: t('hr.employeeCount'), numeric: true, value: (p) => p.employeeCount },
+    { key: 'toggle', header: <span className="sr-only">{t('hr.activate')}</span>, align: 'right', cell: (p) => manage && (
+      <Button size="sm" variant="ghost" loading={save.isPending && save.variables?.id === p.id} onClick={() => save.mutate({ id: p.id, rowVersion: p.rowVersion, positionCode: p.positionCode,
+        positionName: p.positionName, description: p.description, isActive: !p.isActive })}>
+        {p.isActive ? t('hr.deactivate') : t('hr.activate')}
+      </Button>
+    ) },
+  ];
   return (
-    <Card title={t('hr.positions')}>
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : list.data.length === 0 ? (
-        <EmptyState>{t('hr.noPositions')}</EmptyState>
-      ) : (
-        <table className="w-full text-sm">
-          <thead><tr className={th}><th>{t('hr.code')}</th><th>{t('hr.name')}</th><th className="text-right">{t('hr.employeeCount')}</th><th /></tr></thead>
-          <tbody>{list.data.map((p) => (
-            <tr key={p.id} className="border-t border-line">
-              <td className="font-mono text-xs">{p.positionCode}</td><td>{p.positionName}<div className="text-xs text-ink-muted">{p.description}</div></td>
-              <td className="text-right tabular-nums">{p.employeeCount}</td>
-              <td>{manage && (
-                <Button loading={save.isPending} onClick={() => save.mutate({ id: p.id, rowVersion: p.rowVersion, positionCode: p.positionCode,
-                  positionName: p.positionName, description: p.description, isActive: !p.isActive })}>
-                  {p.isActive ? t('hr.deactivate') : t('hr.activate')}
-                </Button>)}
-              </td>
-            </tr>))}</tbody>
-        </table>
-      )}
+    <Card title={t('hr.positions')} padding="sm">
+      <DataTable caption={t('hr.positions')} columns={posColumns} rows={list.data ?? []} rowKey={(p) => p.id} loading={list.isPending}
+        error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('hr.noPositions')} />
       {manage && (
         <form className="mt-3 grid gap-2 border-t border-line pt-3 md:grid-cols-4" onSubmit={(e) => {
           e.preventDefault();
@@ -249,18 +219,14 @@ export function OrgChartPage() {
   const manage = useCan('hr.org.manage');
   const [tab, setTab] = useState<'departments' | 'employees' | 'positions'>('departments');
   return (
-    <>
-      <PageHeader title={t('hr.title')}>
-        <p className="text-sm text-ink-muted">{t('hr.subtitle')}</p>
-      </PageHeader>
-      <div className="mb-3 flex gap-2" role="tablist">
-        {(['departments', 'employees', 'positions'] as const).map((k) => (
-          <Button key={k} role="tab" aria-selected={tab === k} variant={tab === k ? 'primary' : 'secondary'} onClick={() => setTab(k)}>{t(`hr.${k}`)}</Button>
-        ))}
-      </div>
-      {tab === 'departments' && <DepartmentsCard manage={manage} />}
-      {tab === 'employees' && <EmployeesCard manage={manage} />}
-      {tab === 'positions' && <PositionsCard manage={manage} />}
-    </>
+    <div className="flex flex-col gap-4">
+      <PageHeader eyebrow={<Link to="/app/admin" className={cx('rounded-sm text-caption font-medium text-primary hover:underline', focusRing)}>{t('admin.home.title')}</Link>} title={t('hr.title')} description={t('hr.subtitle')} />
+      <Tabs label={t('hr.title')} value={tab} onChange={setTab}
+        items={(['departments', 'employees', 'positions'] as const).map((k) => ({ id: k, label: t(`hr.${k}`) }))}>
+        {tab === 'departments' && <DepartmentsCard manage={manage} />}
+        {tab === 'employees' && <EmployeesCard manage={manage} />}
+        {tab === 'positions' && <PositionsCard manage={manage} />}
+      </Tabs>
+    </div>
   );
 }

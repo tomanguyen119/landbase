@@ -1,27 +1,28 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import {
+  Badge as DsBadge, Button, Card, DataTable, EmptyState, ErrorState, Loading, PageHeader, SegmentedControl, Skeleton, cx, useConfirm, type DataColumn, type Tone,
+} from '../../../design-system';
+import { AdminEyebrow } from '../components/Settings';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   allowedActions, availableCommands, defaultValue, depth, emptyDraft, fromVersion, insertPlaceholder, isGroup, listOps, newLeaf, noValueOps,
   unknownPlaceholders, LEAD_PRIORITIES, SETTABLE_FIELDS, useCatalog, useSaveSendingSettings, useSendingSettings, type SendingSettings, type SettableField, useCreateRule, useDryRun, useExecutions, useRejectRule, useRule, useRuleCommand, useRules, useTemplates,
-  useUpdateRule, type Action, type ActionType, type Catalog, type ExecutionStatus, type Group, type Leaf, type Rule, type RuleDraft, type RuleStatus,
+  useUpdateRule, type Action, type RuleListItem, type ActionType, type Catalog, type ExecutionStatus, type Group, type Leaf, type Rule, type RuleDraft, type RuleStatus,
   type Trigger,
 } from '../automationRulesApi';
 import { inputCls, th } from './shared';
 import { UserPicker, useUserNames } from '../../../domain-ui/UserPicker';
 
-const statusCls: Record<string, string> = {
-  ACTIVE: 'bg-success-soft text-success-fg', DONE: 'bg-success-soft text-success-fg', PAUSED: 'bg-warning-soft text-warning-fg',
-  PENDING: 'bg-warning-soft text-warning-fg', SUBMITTED: 'bg-warning-soft text-warning-fg', FAILED: 'bg-danger-soft text-danger-fg',
-  REJECTED: 'bg-danger-soft text-danger-fg',
+const statusTone: Record<string, Tone> = {
+  ACTIVE: 'success', DONE: 'success', PAUSED: 'warning', PENDING: 'warning', SUBMITTED: 'warning', FAILED: 'danger', REJECTED: 'danger',
 };
 function Badge({ code }: { code: string }) {
   const { t } = useTranslation();
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', statusCls[code] ?? 'bg-surface-2 text-ink-muted')}>{t(`automations.status.${code}`, code)}</span>;
+  return <DsBadge size="sm" tone={statusTone[code] ?? 'neutral'}>{t(`automations.status.${code}`, code)}</DsBadge>;
 }
 
 /** ADR-081: list of automation rules, the visual builder (event → conditions → actions), dry-run and the execution log. */
@@ -33,47 +34,35 @@ export function AutomationRulesPage() {
   const catalog = useCatalog();
   const rules = useRules(status);
   const triggers = useMemo(() => new Map((catalog.data?.triggers ?? []).map((x) => [x.code, x])), [catalog.data]);
+  const columns: DataColumn<RuleListItem>[] = [
+    { key: 'name', header: t('automations.name'), sortable: true, value: (r) => r.name, cell: (r) => <span className="font-medium">{r.name}</span> },
+    { key: 'trigger', header: t('automations.trigger'), value: (r) => (r.triggerCode ? triggers.get(r.triggerCode)?.label ?? r.triggerCode : '—') },
+    { key: 'status', header: t('automations.statusLabel'), cell: (r) => <Badge code={r.status} /> },
+    { key: 'version', header: t('automations.version'), cell: (r) => (
+      <span className="inline-flex items-center gap-1">v{r.latestVersionNo}{r.latestVersionStatus && r.latestVersionStatus !== 'ACTIVE' && <Badge code={r.latestVersionStatus} />}</span>
+    ) },
+    { key: 'stats', header: t('automations.last24h'), cell: (r) => <span className="num">{t('automations.stats', { done: formatNumber(r.done24h), failed: formatNumber(r.failed24h) })}</span> },
+  ];
+  const filters = [undefined, 'ACTIVE', 'DRAFT', 'PAUSED'] as const;
   return (
-    <>
-      <PageHeader title={t('automations.title')} actions={canManage && (
+    <div className="flex flex-col gap-4">
+      <PageHeader eyebrow={<AdminEyebrow />} title={t('automations.title')} description={t('automations.intro')} actions={canManage && (
         <Button variant="primary" onClick={() => setSelected('new')}><Plus className="h-4 w-4" aria-hidden />{t('automations.new')}</Button>
       )} />
-      <p className="mb-4 max-w-4xl text-sm text-ink-muted">{t('automations.intro')}</p>
-      <div className="mb-3 flex gap-1" role="tablist">
-        {([undefined, 'ACTIVE', 'DRAFT', 'PAUSED'] as const).map((s) => (
-          <Button key={s ?? 'all'} variant={status === s ? 'primary' : 'ghost'} role="tab" aria-selected={status === s} onClick={() => setStatus(s)}>
-            {s ? t(`automations.status.${s}`) : t('automations.all')}
-          </Button>
-        ))}
-      </div>
-      {rules.isPending || catalog.isPending ? <Loading /> : rules.isError ? <ErrorState error={rules.error} onRetry={() => void rules.refetch()} />
-        : catalog.isError ? <ErrorState error={catalog.error} /> : (
-        <Card className="mb-4">
-          {rules.data.length === 0 ? <EmptyState>{t('automations.empty')}</EmptyState> : (
-            <table className="w-full text-sm">
-              <thead><tr>
-                <th className={cx(th, 'p-2')}>{t('automations.name')}</th><th className={th}>{t('automations.trigger')}</th>
-                <th className={th}>{t('automations.statusLabel')}</th><th className={th}>{t('automations.version')}</th><th className={th}>{t('automations.last24h')}</th>
-              </tr></thead>
-              <tbody>
-                {rules.data.map((r) => (
-                  <tr key={r.id} className={cx('cursor-pointer border-t border-line hover:bg-surface-2', selected === r.id && 'bg-surface-2')} onClick={() => setSelected(r.id)}>
-                    <td className="p-2 font-medium">{r.name}</td>
-                    <td>{r.triggerCode ? triggers.get(r.triggerCode)?.label ?? r.triggerCode : '—'}</td>
-                    <td><Badge code={r.status} /></td>
-                    <td>v{r.latestVersionNo}{r.latestVersionStatus && r.latestVersionStatus !== 'ACTIVE' && <> · <Badge code={r.latestVersionStatus} /></>}</td>
-                    <td>{t('automations.stats', { done: formatNumber(r.done24h), failed: formatNumber(r.failed24h) })}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+      <SegmentedControl label={t('automations.statusLabel')} value={status ?? 'all'} onChange={(v) => setStatus(v === 'all' ? undefined : v as RuleStatus)}
+        options={filters.map((s) => ({ value: s ?? 'all', label: s ? t(`automations.status.${s}`) : t('automations.all') }))} />
+      {catalog.isPending ? <Card><Skeleton lines={5} /></Card> : catalog.isError ? <ErrorState error={catalog.error} /> : (
+        <Card padding="sm">
+          <DataTable caption={t('automations.title')} columns={columns} rows={rules.data ?? []} rowKey={(r) => r.id}
+            loading={rules.isPending} error={rules.isError ? rules.error : undefined} onRetry={() => void rules.refetch()}
+            empty={t('automations.empty')} onRowClick={(r) => setSelected(r.id)} rowLabel={(r) => r.name}
+            selectedKey={typeof selected === 'number' ? selected : undefined} />
         </Card>
       )}
       {catalog.data && selected === 'new' && <RuleEditor key="new" catalog={catalog.data} onSaved={(r) => setSelected(r.id)} />}
       {catalog.data && typeof selected === 'number' && <RuleDetail key={selected} id={selected} catalog={catalog.data} />}
       <SendingSettingsCard />
-    </>
+    </div>
   );
 }
 
@@ -93,7 +82,7 @@ function SendingSettingsCard() {
         onChange={(e) => setDraft({ ...v, [k]: Number(e.target.value) })} /></label>
   );
   return (
-    <Card title={t('automations.sending.title')} className="mt-4">
+    <Card title={t('automations.sending.title')}>
       <p className="mb-2 text-xs text-ink-muted">{t('automations.sending.hint')}</p>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         {num('quietFromHour', 18, 22)}
@@ -134,6 +123,7 @@ function LifecycleCard({ rule }: { rule: Rule }) {
   const command = useRuleCommand();
   const reject = useRejectRule();
   const [reason, setReason] = useState('');
+  const { confirm } = useConfirm();
   const commands = availableCommands(rule, { userId: me?.userId ?? 0, canManage, canActivate });
   const latest = rule.versions[0];
   const selfSubmitted = latest?.status === 'SUBMITTED' && canActivate && !commands.includes('activate');
@@ -154,7 +144,10 @@ function LifecycleCard({ rule }: { rule: Rule }) {
         <div className="flex flex-wrap items-end gap-2">
           {commands.map((c) => (
             <Button key={c} variant={c === 'activate' ? 'primary' : 'secondary'} loading={command.isPending}
-              onClick={() => { if (c !== 'activate' || window.confirm(t('automations.activateConfirm'))) command.mutate({ id: rule.id, command: c }); }}>
+              onClick={async () => {
+                if (c !== 'activate' || await confirm({ title: t('automations.cmd.activate'), message: t('automations.activateConfirm'), confirmLabel: t('automations.cmd.activate') }))
+                  command.mutate({ id: rule.id, command: c });
+              }}>
               {t(`automations.cmd.${c}`)}
             </Button>
           ))}

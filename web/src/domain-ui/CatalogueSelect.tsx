@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import { controlCls } from '../design-system';
 import { activeItems, useCatalogue } from '../platform/catalogue/catalogue';
 
-const selectCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const selectCls = controlCls.replace('block w-full ', '');
 
 /**
  * Dropdown fed by a tenant catalogue (ADR-082). Shows active items; the current value stays selectable even when it has since been deactivated,
@@ -25,7 +26,7 @@ export function CatalogueSelect({ typeCode, label, value, onChange, parentCode, 
         {value && !current && !q.isPending && !q.data?.some((i) => i.code === value) && <option value={value}>{value}</option>}
         {options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
       </select>
-      {q.isError && <span className="text-xs text-danger">{t('catalogues.loadFailed')}</span>}
+      {q.isError && <span className="text-caption text-danger-fg">{t('catalogues.loadFailed')}</span>}
     </label>
   );
 }

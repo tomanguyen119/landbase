@@ -44,7 +44,16 @@
       "submit": "Đặt mật khẩu",
       "done": "Đã đặt mật khẩu mới. Mọi phiên đăng nhập cũ đã bị đăng xuất; hãy đăng nhập lại."
     },
-    "brandLine": "Nền tảng trí tuệ đất đai & bất động sản – Land & Real Estate Intelligence Platform"
+    "brandLine": "Nền tảng trí tuệ đất đai & bất động sản – Land & Real Estate Intelligence Platform",
+    "brand": {
+      "tagline": "Land & Real Estate Intelligence Platform",
+      "headline": "Quản trị đất đai và bất động sản trên một nền tảng",
+      "lead": "Quỹ đất, thửa đất, pháp lý, dự án và giao dịch – thống nhất dữ liệu, bản đồ và quy trình phê duyệt.",
+      "poweredBy": "Powered by xFlow AI",
+      "welcome": "Chào mừng bạn trở lại"
+    },
+    "changeVoluntary": "Nhập mật khẩu hiện tại và mật khẩu mới.",
+    "changed": "Đã đổi mật khẩu"
   },
   "shell": {
     "legalEntity": "Pháp nhân",
@@ -1030,7 +1039,15 @@
     "reassign": "Chuyển người duyệt",
     "reassignSearch": "Tìm người duyệt mới (≥ 2 ký tự)",
     "reassignReason": "Lý do chuyển (bắt buộc)",
-    "reassignConfirm": "Chuyển"
+    "reassignConfirm": "Chuyển",
+    "delegated": "Được ủy quyền",
+    "description": "Các chứng từ đang chờ bạn duyệt. Mở một dòng để xem chi tiết và duyệt, từ chối hoặc trả lại.",
+    "shortcuts": "Phím tắt: A duyệt · R từ chối · T trả lại · Esc đóng",
+    "done": {
+      "APPROVE": "Đã duyệt",
+      "REJECT": "Đã từ chối",
+      "RETURN": "Đã trả lại"
+    }
   },
   "policy": {
     "title": "Chính sách bán hàng",
@@ -3467,6 +3484,80 @@
     "userStatuses": {
       "ACTIVE": "Đang hoạt động",
       "INACTIVE": "Ngừng hoạt động"
+    },
+    "actions": "Thao tác",
+    "critical": "Quyền nhạy cảm",
+    "saved": "Đã lưu thay đổi",
+    "searchPermissions": "Tìm quyền theo mã hoặc tên",
+    "searchRules": "Tìm quy tắc",
+    "searchUsers": "Tìm theo tên đăng nhập, họ tên hoặc email",
+    "userCreated": "Đã tạo người dùng",
+    "usersHint": "Tài khoản nội bộ, đối tác và khách hàng; gán vai trò, khoá/mở khoá, đặt lại mật khẩu và xác thực hai lớp.",
+    "rolesHint": "Mỗi vai trò là một tập quyền. Vai trò có quyền nhạy cảm nên bắt buộc xác thực hai lớp.",
+    "lesHint": "Các công ty (pháp nhân) dùng chung hệ thống; dữ liệu nghiệp vụ được tách theo pháp nhân.",
+    "workflowsHint": "Các bước phê duyệt theo loại chứng từ; mỗi bước chọn người duyệt theo vai trò, trưởng phòng hoặc người quản lý.",
+    "home": {
+      "title": "Quản trị hệ thống",
+      "description": "Mọi màn hình quản trị bạn được phép mở, sắp theo nhóm. Gõ để tìm nhanh, không cần dấu.",
+      "search": "Tìm cài đặt",
+      "noMatch": "Không có mục quản trị nào khớp với từ khoá.",
+      "sections": {
+        "security": "Bảo mật",
+        "access": "Người dùng và quyền truy cập",
+        "organization": "Tổ chức",
+        "monitoring": "Giám sát",
+        "business": "Cấu hình nghiệp vụ",
+        "automation": "Quy trình và tự động hoá",
+        "ai": "Trí tuệ nhân tạo",
+        "other": "Khác"
+      },
+      "desc": {
+        "admin_users": "Tài khoản, khoá/mở khoá, đặt lại mật khẩu",
+        "admin_roles": "Vai trò, quyền và yêu cầu xác thực hai lớp",
+        "admin_api_keys": "Khoá API của đối tác tích hợp",
+        "admin_legal_entities": "Các công ty dùng chung hệ thống",
+        "hr_org": "Phòng ban, nhân viên, chức danh",
+        "admin_admin_units": "Danh mục tỉnh và xã/phường",
+        "admin_audit_log": "Ai đã làm gì, khi nào, trước và sau",
+        "admin_rules": "Tham số nghiệp vụ có phiên bản và phê duyệt",
+        "admin_formulas": "Công thức tính giá, thuế, chiết khấu",
+        "admin_catalogues": "Danh mục dùng chung có thể tuỳ biến",
+        "admin_custom_fields": "Trường dữ liệu bổ sung cho từng loại hồ sơ",
+        "admin_workflows": "Các bước phê duyệt theo loại chứng từ",
+        "admin_automation_rules": "Khi có sự kiện, kiểm tra điều kiện rồi thực hiện hành động",
+        "admin_automations": "Tin nhắn tự động theo lịch",
+        "admin_messaging": "Kết nối SMS và Zalo OA",
+        "admin_ai": "Cấu hình trợ lý AI"
+      }
+    },
+    "security": {
+      "title": "Trung tâm bảo mật",
+      "short": "Xác thực hai lớp, tài khoản bị khoá, khoá API",
+      "keywords": "bao mat xac thuc hai lop mfa mat khau khoa tai khoan api nhat ky",
+      "description": "Tình trạng bảo mật tính từ dữ liệu hiện có của hệ thống. Mỗi mục mở ra màn hình để xử lý.",
+      "mine": "Tài khoản của tôi",
+      "on": "Đang bật",
+      "off": "Đang tắt",
+      "loadFailed": "Không tải được",
+      "passwordHint": "Đổi mật khẩu đăng nhập của bạn",
+      "stepUp": "Xác thực bổ sung còn hiệu lực đến",
+      "accounts": "Tài khoản nội bộ",
+      "accountsHint": "Chỉ tính người dùng nội bộ. Bấm vào một dòng để mở danh sách người dùng.",
+      "internalUsers": "Người dùng nội bộ",
+      "locked": "Đang bị khoá",
+      "withoutMfa": "Chưa bật xác thực hai lớp",
+      "mustChange": "Phải đổi mật khẩu",
+      "neverSignedIn": "Chưa đăng nhập lần nào",
+      "access": "Quyền truy cập",
+      "mfaRoles": "Vai trò bắt buộc xác thực hai lớp",
+      "ofTotal": "{{n}} / {{total}}",
+      "keysActive": "Khoá API đang hoạt động",
+      "keysExpired": "Khoá API đã hết hạn",
+      "keysExpiredHint": "Nên thu hồi hoặc thay khoá mới",
+      "keysRevoked": "Khoá API đã thu hồi",
+      "recent": "Hoạt động gần đây",
+      "openAudit": "Mở nhật ký hoạt động",
+      "recentHint": "Các thay đổi mới nhất trong nhật ký hoạt động."
     }
   },
   "vendorPortal": {
@@ -3559,13 +3650,28 @@
     "recoverySaved": "Tôi đã lưu các mã",
     "recoveryLeft": "Còn {{n}} mã khôi phục chưa dùng.",
     "recoveryNew": "Tạo mã khôi phục mới",
-    "requiredByRole": "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật ngay bên dưới để tiếp tục sử dụng hệ thống."
+    "requiredByRole": "Vai trò của bạn bắt buộc xác thực hai bước. Hãy bật ngay bên dưới để tiếp tục sử dụng hệ thống.",
+    "badgeOn": "Đang bật",
+    "badgeOff": "Chưa bật",
+    "pageHint": "Xác thực hai lớp, mật khẩu và cách nhận thông báo của bạn."
   },
   "notify": {
     "title": "Thông báo",
     "readAll": "Đánh dấu đã đọc hết",
     "empty": "Chưa có thông báo.",
-    "error": "Không tải được thông báo."
+    "error": "Không tải được thông báo.",
+    "pageHint": "Toàn bộ thông báo gửi cho bạn, mới nhất ở trên. Mở một thông báo để đánh dấu đã đọc.",
+    "allRead": "Đã đánh dấu tất cả là đã đọc",
+    "filter": "Lọc thông báo",
+    "all": "Tất cả",
+    "unread": "Chưa đọc",
+    "noUnread": "Không có thông báo chưa đọc",
+    "emptyHint": "Thông báo về phê duyệt, nhắc hạn và tự động hoá sẽ xuất hiện ở đây.",
+    "today": "Hôm nay",
+    "yesterday": "Hôm qua",
+    "openApprovals": "Mở hộp phê duyệt",
+    "more": "Xem thêm",
+    "limit": "Đang hiển thị {{n}} thông báo gần nhất – giới hạn của hệ thống."
   },
   "wf": {
     "delegations": "Ủy quyền duyệt",
@@ -3589,7 +3695,9 @@
     "expired": "Đã hết hạn",
     "upcoming": "Sắp hiệu lực",
     "cancelled": "Đã hủy",
-    "cancelDelegation": "Hủy ủy quyền"
+    "cancelDelegation": "Hủy ủy quyền",
+    "createdToast": "Đã ủy quyền cho {{name}}",
+    "cancelledToast": "Đã hủy ủy quyền"
   },
   "aiAdmin": {
     "title": "Quản trị AI",
@@ -3912,7 +4020,10 @@
     "time": "Thời gian",
     "result": "Kết quả",
     "statusSent": "Đã gửi",
-    "statusFailed": "Lỗi"
+    "statusFailed": "Lỗi",
+    "description": "Kết nối kênh SMS và Zalo OA, gửi thử và xem nhật ký gửi.",
+    "on": "Đã kết nối",
+    "off": "Chưa kết nối"
   },
   "remind": {
     "title": "Nhắc hạn thanh toán qua SMS / Zalo",
@@ -3963,7 +4074,10 @@
     "save": "Lưu",
     "runNow": "Chạy ngay",
     "runConfirm": "Gửi tin ngay cho các khách đến hạn hôm nay? Mỗi khách vẫn chỉ nhận một lần.",
-    "runResult": "Đã gửi {{sent}}, lỗi {{failed}}, bỏ qua {{skipped}}"
+    "runResult": "Đã gửi {{sent}}, lỗi {{failed}}, bỏ qua {{skipped}}",
+    "on": "Đang bật",
+    "off": "Đang tắt",
+    "saved": "Đã lưu cài đặt"
   },
   "realtime": {
     "live": "Cập nhật tức thời",
@@ -4281,7 +4395,8 @@
     "done": "Đã lưu khoá",
     "rolesHint": "Vai trò được gán trong phạm vi các pháp nhân của khoá. Vai trò có quyền trọng yếu chờ quản trị thứ hai duyệt. Quyền cần xác thực lại hoặc chỉ dành cho người (duyệt, phê duyệt) không bao giờ có hiệu lực với khoá.",
     "unassign": "Gỡ",
-    "unassignConfirm": "Gỡ vai trò {{role}} khỏi khoá này?"
+    "unassignConfirm": "Gỡ vai trò {{role}} khỏi khoá này?",
+    "revokedToast": "Đã thu hồi khoá “{{name}}”"
   },
   "aiDraft": {
     "label": "Bản nháp do AI gợi ý – kiểm tra trước khi gửi",
@@ -4630,7 +4745,8 @@
     "scopeNone": "Không có mục nào để chọn",
     "processingPurpose": "Mục đích xử lý dữ liệu",
     "lockAfterSign": "Khoá sau khi hợp đồng đã ký",
-    "emptyFilter": "Chưa nhập"
+    "emptyFilter": "Chưa nhập",
+    "order": "Thứ tự"
   },
   "commission": {
     "title": "Hoa hồng đại lý",
@@ -5201,7 +5317,8 @@
     "loading": "Đang tải…",
     "loadFailed": "Không tải được danh mục.",
     "outcome": "Kết quả",
-    "subCategory": "Phân loại chi tiết"
+    "subCategory": "Phân loại chi tiết",
+    "deleted": "Đã xoá mục {{code}}"
   },
   "latePenalty": {
     "title": "Phạt chậm thanh toán",
@@ -5839,7 +5956,12 @@
     "link": "Hướng dẫn",
     "title": "Hướng dẫn sử dụng",
     "index": "Mục lục hướng dẫn",
-    "notFound": "Không tìm thấy hướng dẫn này."
+    "notFound": "Không tìm thấy hướng dẫn này.",
+    "page404": {
+      "title": "Không tìm thấy trang",
+      "hint": "Đường dẫn không tồn tại hoặc đã được thay đổi.",
+      "home": "Về trang chủ"
+    }
   },
   "aiAgents": {
     "promptVersion": "(prompt v{{version}})",

@@ -1,9 +1,9 @@
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../design-system';
+import { Button, controlCls } from '../design-system';
 import { isFilterable, isRangeType, useCustomFieldDefinitions, type CustomFieldEntityType, type CustomFieldFilterState } from './customFields';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = controlCls.replace('block w-full ', '');
 
 /**
  * Filter rows on custom fields for a list page (ADR-079). The parent keeps the rows and sends {@link filterParams} with the list query; the

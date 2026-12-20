@@ -28,6 +28,12 @@ describe('breadcrumbFor (ADR-109)', () => {
     expect(breadcrumbFor('/app/security', tr)).toEqual([{ label: '«auth.security»' }]);
     expect(breadcrumbFor('/app/nowhere', tr)).toEqual([]);
   });
+  it('covers the administration home, the Security Center and the notifications page', () => {
+    expect(breadcrumbFor('/app/admin', tr).map((c) => c.label)).toEqual(['«nav.adminGroup»', '«admin.home.title»']);
+    expect(breadcrumbFor('/app/admin/security', tr).map((c) => c.label)).toEqual(['«nav.adminGroup»', '«admin.home.title»', '«admin.security.title»']);
+    expect(breadcrumbFor('/app/admin/users', tr).map((c) => c.label)).toEqual(['«nav.adminGroup»', '«nav.adminUsers»']);
+    expect(breadcrumbFor('/app/notifications', tr)).toEqual([{ label: '«notify.title»' }]);
+  });
   it('follows a menu entry added later (e.g. the map)', () => {
     const withMap: NavGroup[] = [{ ...navigation[0]!, items: [...navigation[0]!.items, { to: '/app/map', label: 'gis.title', icon: navigation[0]!.items[0]!.icon, perms: [] }] }];
     expect(breadcrumbFor('/app/map', tr, withMap)).toEqual([{ label: '«nav.overview»' }, { label: '«gis.title»' }]);

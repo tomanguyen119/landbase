@@ -1,14 +1,15 @@
 import { ArrowDown, ArrowUp, GripVertical, Lock, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Badge, Button, Card, Checkbox, Dialog, EmptyState, ErrorState, IconButton, Input, Loading, PageHeader, Select, Skeleton, Tabs, cx } from '../../../design-system';
 import type { CustomFieldDefinition, CustomFieldEntityType, CustomFieldType } from '../../../domain-ui/customFields';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   codeFromLabel, emptyDraft, idList, move, toBody, toDraft, toggleId, useAdminDefinitions, useCustomFieldMeta, useReorderDefinitions, useSaveDefinition,
   useScopeProjects, useScopePropertyTypes, type DefinitionDraft, type ScopeOption,
 } from '../customFieldsApi';
-import { inputCls, th } from './shared';
+import { AdminEyebrow } from '../components/Settings';
+import { inputCls } from './shared';
 
 /**
  * "Trường dữ liệu tùy chỉnh" (ADR-079): fields per entity type with drag-and-drop order and an option editor. The code and, once values exist,
@@ -33,68 +34,74 @@ export function CustomFieldsPage() {
     reorder.mutate({ entityType, fieldIds: next.map((d) => d.id) });
   };
 
-  return (
-    <>
-      <PageHeader title={t('customFields.title')} actions={<Button variant="primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden />{t('customFields.create')}</Button>}>
-        <p className="text-sm text-ink-muted">{t('customFields.hint')}</p>
-      </PageHeader>
-      <div role="tablist" aria-label={t('customFields.entityType')} className="mb-3 flex flex-wrap gap-2">
-        {(meta.data?.entityTypes ?? []).map((e) => (
-          <Button key={e.entityType} role="tab" aria-selected={e.entityType === entityType} variant={e.entityType === entityType ? 'primary' : 'secondary'}
-            onClick={() => setEntityType(e.entityType)}>
-            {e.label}
-          </Button>
-        ))}
-      </div>
-      {meta.isError && <ErrorState error={meta.error} />}
-      <Card>
-        {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : order.length === 0
-          ? <EmptyState>{t('customFields.empty')}</EmptyState> : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className={th}>
-                <th className="w-16" /><th>{t('customFields.label')}</th><th>{t('customFields.code')}</th><th>{t('customFields.type')}</th>
-                <th>{t('customFields.group')}</th><th>{t('customFields.flags')}</th><th>{t('customFields.usage')}</th><th />
+  const cell = 'px-3 py-2 align-middle';
+  const head = 'sticky top-0 border-b border-line bg-surface/95 px-3 py-2 text-left text-caption font-medium text-ink-muted';
+  const table = list.isPending ? <div className="p-4"><Skeleton lines={5} /></div> : list.isError ? <div className="p-3"><ErrorState error={list.error} onRetry={() => void list.refetch()} /></div>
+    : order.length === 0 ? <EmptyState size="sm">{t('customFields.empty')}</EmptyState> : (
+      // Hand-written table: rows are draggable (DataTable has no drag-and-drop); arrow buttons give the same reordering by keyboard.
+      <div className="overflow-x-auto scrollbar-thin">
+        <table className="w-full border-separate border-spacing-0 text-sm">
+          <caption className="sr-only">{t('customFields.title')}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={cx(head, 'w-24')}><span className="sr-only">{t('customFields.order')}</span></th>
+              <th scope="col" className={head}>{t('customFields.label')}</th><th scope="col" className={head}>{t('customFields.code')}</th>
+              <th scope="col" className={head}>{t('customFields.type')}</th><th scope="col" className={head}>{t('customFields.group')}</th>
+              <th scope="col" className={head}>{t('customFields.flags')}</th><th scope="col" className={cx(head, 'text-right')}>{t('customFields.usage')}</th>
+              <th scope="col" className={head}><span className="sr-only">{t('customFields.edit')}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.map((d, i) => (
+              <tr key={d.id} draggable onDragStart={() => setDragIndex(i)} onDragOver={(e) => e.preventDefault()}
+                onDrop={() => { if (dragIndex !== null) commitOrder(move(order, dragIndex, i)); setDragIndex(null); }}
+                className={cx('border-b border-line transition-colors hover:bg-surface-2 [&>td]:border-b [&>td]:border-line', !d.isActive && 'text-ink-muted', dragIndex === i && 'opacity-50')}>
+                <td className={cx(cell, 'whitespace-nowrap')}>
+                  <span className="inline-flex items-center gap-0.5">
+                    <GripVertical className="h-4 w-4 cursor-grab text-ink-subtle" aria-hidden />
+                    <IconButton size="sm" label={t('customFields.moveUp')} icon={<ArrowUp />} disabled={i === 0} onClick={() => commitOrder(move(order, i, i - 1))} />
+                    <IconButton size="sm" label={t('customFields.moveDown')} icon={<ArrowDown />} disabled={i === order.length - 1} onClick={() => commitOrder(move(order, i, i + 1))} />
+                  </span>
+                </td>
+                <td className={cell}>{d.label}{d.isSensitive && <Lock className="ml-1 inline h-3 w-3" aria-label={t('customFields.sensitive')} />}</td>
+                <td className={cx(cell, 'font-mono text-caption')}>{d.fieldCode}</td>
+                <td className={cell}>{t(`customFields.types.${d.dataType}`)}</td>
+                <td className={cell}>{d.groupName ?? '—'}</td>
+                <td className={cell}>
+                  <span className="flex flex-wrap gap-1">
+                    {d.isRequired && <Badge size="sm" tone="primary">{t('customFields.required')}</Badge>}
+                    {!d.isActive && <Badge size="sm">{t('customFields.inactive')}</Badge>}
+                    {(d.scopeProjectIds.length > 0 || d.scopePropertyTypeIds.length > 0) && <Badge size="sm" tone="info">{t('customFields.scoped')}</Badge>}
+                    {!d.isRequired && d.isActive && d.scopeProjectIds.length === 0 && d.scopePropertyTypeIds.length === 0 && <span className="text-ink-subtle">—</span>}
+                  </span>
+                </td>
+                <td className={cx(cell, 'num text-right')}>{d.valueCount}</td>
+                <td className={cx(cell, 'text-right')}><Button size="sm" variant="ghost" onClick={() => setEditing(d)}>{t('customFields.edit')}</Button></td>
               </tr>
-            </thead>
-            <tbody>
-              {order.map((d, i) => (
-                <tr key={d.id} draggable onDragStart={() => setDragIndex(i)} onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => { if (dragIndex !== null) commitOrder(move(order, dragIndex, i)); setDragIndex(null); }}
-                  className={`border-t border-line ${d.isActive ? '' : 'text-ink-muted'}`}>
-                  <td className="whitespace-nowrap py-1">
-                    <GripVertical className="inline h-4 w-4 cursor-grab text-ink-muted" aria-hidden />
-                    <button type="button" className="p-0.5" aria-label={t('customFields.moveUp')} disabled={i === 0} onClick={() => commitOrder(move(order, i, i - 1))}>
-                      <ArrowUp className="h-3 w-3" aria-hidden />
-                    </button>
-                    <button type="button" className="p-0.5" aria-label={t('customFields.moveDown')} disabled={i === order.length - 1}
-                      onClick={() => commitOrder(move(order, i, i + 1))}>
-                      <ArrowDown className="h-3 w-3" aria-hidden />
-                    </button>
-                  </td>
-                  <td className="py-1">{d.label}{d.isSensitive && <Lock className="ml-1 inline h-3 w-3" aria-label={t('customFields.sensitive')} />}</td>
-                  <td className="py-1 font-mono text-xs">{d.fieldCode}</td>
-                  <td className="py-1">{t(`customFields.types.${d.dataType}`)}</td>
-                  <td className="py-1">{d.groupName ?? '—'}</td>
-                  <td className="py-1 text-xs">
-                    {[d.isRequired && t('customFields.required'), !d.isActive && t('customFields.inactive'),
-                      (d.scopeProjectIds.length > 0 || d.scopePropertyTypeIds.length > 0) && t('customFields.scoped')].filter(Boolean).join(' · ') || '—'}
-                  </td>
-                  <td className="py-1 tabular-nums">{d.valueCount}</td>
-                  <td className="py-1 text-right"><Button variant="ghost" onClick={() => setEditing(d)}>{t('customFields.edit')}</Button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {reorder.isError && <ErrorState error={reorder.error} />}
-      </Card>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader eyebrow={<AdminEyebrow />} title={t('customFields.title')} description={t('customFields.hint')}
+        actions={<Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setEditing('new')}>{t('customFields.create')}</Button>} />
+      {meta.isError && <ErrorState error={meta.error} />}
+      <Tabs label={t('customFields.entityType')} value={entityType} onChange={setEntityType}
+        items={(meta.data?.entityTypes ?? []).map((e) => ({ id: e.entityType, label: e.label }))}>
+        <Card padding="none">
+          {table}
+          {reorder.isError && <div className="p-3"><ErrorState error={reorder.error} /></div>}
+        </Card>
+      </Tabs>
       {editing !== null && (
         <DefinitionDialog entityType={entityType} definition={editing === 'new' ? null : editing} presets={meta.data?.presets ?? []}
           scopes={meta.data?.entityTypes.find((e) => e.entityType === entityType)?.supportedScopes ?? []}
           dataTypes={meta.data?.dataTypes ?? []} onClose={() => setEditing(null)} />
       )}
-    </>
+    </div>
   );
 }
 
@@ -116,63 +123,54 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
     set({ options: d.options.map((o, j) => (j === i ? { ...o, ...patch } : o)) });
 
   return (
-    <Dialog open title={isNew ? t('customFields.create') : t('customFields.editTitle', { code: definition.fieldCode })} onClose={onClose}>
+    <Dialog open size="lg" title={isNew ? t('customFields.create') : t('customFields.editTitle', { code: definition.fieldCode })} onClose={onClose}>
       <form className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto pr-1"
         onSubmit={(e) => { e.preventDefault(); save.mutate({ id: definition?.id ?? null, body: toBody(entityType, d, definition?.rowVersion) }, { onSuccess: onClose }); }}>
-        <Field label={t('customFields.label')} required value={d.label} maxLength={200}
+        <Input label={t('customFields.label')} required value={d.label} maxLength={200}
           onChange={(e) => set({ label: e.target.value, ...(isNew && (d.fieldCode === '' || d.fieldCode === codeFromLabel(d.label)) ? { fieldCode: codeFromLabel(e.target.value) } : {}) })} />
-        <Field label={t('customFields.code')} required value={d.fieldCode} disabled={!isNew} maxLength={50} onChange={(e) => set({ fieldCode: e.target.value.toUpperCase() })} />
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t('customFields.type')}
-          <select className={inputCls} value={d.dataType} disabled={typeLocked} onChange={(e) => set({ dataType: e.target.value as CustomFieldType })}>
-            {dataTypes.map((dt) => <option key={dt} value={dt}>{t(`customFields.types.${dt}`)}</option>)}
-          </select>
-          {typeLocked && <span className="text-xs font-normal text-ink-muted">{t('customFields.typeLocked')}</span>}
-        </label>
-        <Field label={t('customFields.group')} value={d.groupName} maxLength={100} onChange={(e) => set({ groupName: e.target.value })} />
-        <Field label={t('customFields.helpText')} value={d.helpText} maxLength={500} onChange={(e) => set({ helpText: e.target.value })} />
-        <Field label={t('customFields.processingPurpose')} required value={d.processingPurpose} maxLength={500}
+        <Input label={t('customFields.code')} required value={d.fieldCode} disabled={!isNew} maxLength={50} onChange={(e) => set({ fieldCode: e.target.value.toUpperCase() })} />
+        <Select label={t('customFields.type')} value={d.dataType} disabled={typeLocked} hint={typeLocked ? t('customFields.typeLocked') : undefined}
+          onChange={(e) => set({ dataType: e.target.value as CustomFieldType })}
+          options={dataTypes.map((dt) => ({ value: dt, label: t(`customFields.types.${dt}`) }))} />
+        <Input label={t('customFields.group')} value={d.groupName} maxLength={100} onChange={(e) => set({ groupName: e.target.value })} />
+        <Input label={t('customFields.helpText')} value={d.helpText} maxLength={500} onChange={(e) => set({ helpText: e.target.value })} />
+        <Input label={t('customFields.processingPurpose')} required value={d.processingPurpose} maxLength={500}
           onChange={(e) => set({ processingPurpose: e.target.value })} />
         {numeric && (
           <div className="grid grid-cols-3 gap-2">
-            <Field label={t('customFields.decimals')} inputMode="numeric" value={d.decimals} onChange={(e) => set({ decimals: e.target.value })} />
-            <Field label={t('customFields.min')} inputMode="decimal" value={d.minValue} onChange={(e) => set({ minValue: e.target.value })} />
-            <Field label={t('customFields.max')} inputMode="decimal" value={d.maxValue} onChange={(e) => set({ maxValue: e.target.value })} />
+            <Input numeric label={t('customFields.decimals')} inputMode="numeric" value={d.decimals} onChange={(e) => set({ decimals: e.target.value })} />
+            <Input label={t('customFields.min')} inputMode="decimal" value={d.minValue} onChange={(e) => set({ minValue: e.target.value })} />
+            <Input label={t('customFields.max')} inputMode="decimal" value={d.maxValue} onChange={(e) => set({ maxValue: e.target.value })} />
           </div>
         )}
         {(d.dataType === 'TEXT' || d.dataType === 'LONG_TEXT') && (
-          <Field label={t('customFields.maxLength')} inputMode="numeric" value={d.maxLength} onChange={(e) => set({ maxLength: e.target.value })} />
+          <Input label={t('customFields.maxLength')} inputMode="numeric" value={d.maxLength} onChange={(e) => set({ maxLength: e.target.value })} />
         )}
         {d.dataType === 'TEXT' && (
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('customFields.preset')}
-            <select className={inputCls} value={d.validationPreset} onChange={(e) => set({ validationPreset: e.target.value })}>
-              <option value="">{t('customFields.noPreset')}</option>
-              {presets.map((p) => <option key={p} value={p}>{t(`customFields.presets.${p}`, { defaultValue: p })}</option>)}
-            </select>
-          </label>
+          <Select label={t('customFields.preset')} value={d.validationPreset} onChange={(e) => set({ validationPreset: e.target.value })}
+            options={[{ value: '', label: t('customFields.noPreset') }, ...presets.map((p) => ({ value: p, label: t(`customFields.presets.${p}`, { defaultValue: p }) }))]} />
         )}
         {hasOptions && (
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium">{t('customFields.options')}</legend>
+            <legend className="mb-1 text-sm font-medium text-ink">{t('customFields.options')}</legend>
             {d.options.map((o, i) => (
               <div key={i} className="flex items-center gap-1">
                 <input className={`${inputCls} w-28 font-mono`} aria-label={t('customFields.optionCode')} placeholder={t('customFields.optionCode')} value={o.code}
                   disabled={!o.isNew} onChange={(e) => setOption(i, { code: e.target.value.toUpperCase() })} />
                 <input className={`${inputCls} flex-1`} aria-label={t('customFields.optionLabel')} placeholder={t('customFields.optionLabel')} value={o.label}
                   onChange={(e) => setOption(i, { label: e.target.value, ...(o.isNew && (o.code === '' || o.code === codeFromLabel(o.label)) ? { code: codeFromLabel(e.target.value) } : {}) })} />
-                <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={o.isActive} onChange={(e) => setOption(i, { isActive: e.target.checked })} />{t('customFields.active')}</label>
-                <button type="button" className="p-1" aria-label={t('customFields.moveUp')} disabled={i === 0} onClick={() => set({ options: move(d.options, i, i - 1) })}><ArrowUp className="h-3 w-3" aria-hidden /></button>
-                <button type="button" className="p-1 disabled:opacity-40" aria-label={t('customFields.removeOption')} disabled={o.usageCount > 0}
+                <Checkbox label={<span className="text-caption">{t('customFields.active')}</span>} checked={o.isActive} onChange={(e) => setOption(i, { isActive: e.target.checked })} />
+                <IconButton size="sm" label={t('customFields.moveUp')} icon={<ArrowUp />} disabled={i === 0} onClick={() => set({ options: move(d.options, i, i - 1) })} />
+                <IconButton size="sm" label={t('customFields.removeOption')} icon={<Trash2 />} disabled={o.usageCount > 0}
                   title={o.usageCount > 0 ? t('customFields.optionInUse', { n: o.usageCount }) : undefined}
-                  onClick={() => set({ options: d.options.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" aria-hidden /></button>
+                  onClick={() => set({ options: d.options.filter((_, j) => j !== i) })} />
               </div>
             ))}
             <div><Button type="button" variant="ghost" onClick={() => set({ options: [...d.options, { code: '', label: '', isActive: true, usageCount: 0, isNew: true }] })}>
               <Plus className="h-4 w-4" aria-hidden />{t('customFields.addOption')}</Button></div>
           </fieldset>
         )}
-        <Field label={t('customFields.defaultValue')} value={d.defaultValue} placeholder={t('customFields.defaultHint')} onChange={(e) => set({ defaultValue: e.target.value })} />
+        <Input label={t('customFields.defaultValue')} value={d.defaultValue} placeholder={t('customFields.defaultHint')} onChange={(e) => set({ defaultValue: e.target.value })} />
         {scopes.includes('PROJECT') && (
           <ScopePicker label={t('customFields.scopeProjects')} value={d.scopeProjectIds} options={projects.data ?? []} loading={projects.isPending}
             onChange={(v) => set({ scopeProjectIds: v })} />
@@ -181,16 +179,15 @@ function DefinitionDialog({ entityType, definition, presets, scopes, dataTypes, 
           <ScopePicker label={t('customFields.scopePropertyTypes')} value={d.scopePropertyTypeIds} options={types.data ?? []} loading={types.isPending}
             onChange={(v) => set({ scopePropertyTypeIds: v })} />
         )}
-        <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex items-center gap-1"><input type="checkbox" checked={d.isRequired} onChange={(e) => set({ isRequired: e.target.checked })} />{t('customFields.required')}</label>
-          <label className="flex items-center gap-1"><input type="checkbox" checked={d.isSensitive} onChange={(e) => set({ isSensitive: e.target.checked })} />{t('customFields.sensitive')}</label>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <Checkbox label={t('customFields.required')} checked={d.isRequired} onChange={(e) => set({ isRequired: e.target.checked })} />
+          <Checkbox label={t('customFields.sensitive')} checked={d.isSensitive} onChange={(e) => set({ isSensitive: e.target.checked })} />
           {entityType === 'CONTRACT' && (
-            <label className="flex items-center gap-1"><input type="checkbox" checked={d.lockAfterSign} onChange={(e) => set({ lockAfterSign: e.target.checked })} />
-              {t('customFields.lockAfterSign')}</label>
+            <Checkbox label={t('customFields.lockAfterSign')} checked={d.lockAfterSign} onChange={(e) => set({ lockAfterSign: e.target.checked })} />
           )}
-          <label className="flex items-center gap-1"><input type="checkbox" checked={d.isActive} onChange={(e) => set({ isActive: e.target.checked })} />{t('customFields.active')}</label>
+          <Checkbox label={t('customFields.active')} checked={d.isActive} onChange={(e) => set({ isActive: e.target.checked })} />
         </div>
-        <p className="text-xs text-ink-muted">{t('customFields.piiWarning')}</p>
+        <p className="rounded-md border border-warning/40 bg-warning-soft p-2 text-caption text-warning-fg">{t('customFields.piiWarning')}</p>
         {save.isError && <ErrorState error={save.error} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>{t('app.cancel')}</Button>
@@ -210,8 +207,8 @@ export function ScopePicker({ label, value, options, loading, onChange }: { labe
   const all = [...options, ...ids.filter((id) => !known.has(id)).map((id) => ({ id, label: `#${id}` }))];
   return (
     <fieldset className="flex flex-col gap-1 text-sm">
-      <legend className="font-medium">{label}</legend>
-      <span className="text-xs text-ink-muted">{ids.length === 0 ? t('customFields.scopeAll') : t('customFields.scopeCount', { n: ids.length })}</span>
+      <legend className="font-medium text-ink">{label}</legend>
+      <span className="text-caption text-ink-muted">{ids.length === 0 ? t('customFields.scopeAll') : t('customFields.scopeCount', { n: ids.length })}</span>
       {loading ? <Loading /> : all.length === 0 ? <span className="text-xs text-ink-muted">{t('customFields.scopeNone')}</span> : (
         <div className="grid max-h-40 grid-cols-1 gap-x-4 overflow-y-auto sm:grid-cols-2">
           {all.map((o) => (
