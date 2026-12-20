@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatDateTime } from '../../../platform/format';
+import { KeyRound, Lock, LockOpen, ShieldCheck, ShieldOff, UserCog } from 'lucide-react';
+import { Avatar, Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { OverflowMenu } from '../../../design-system/OverflowMenu';
+import { formatDate, formatDateTime, formatRelative } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { toScope, usePortalAccountReview, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useResetPassword, useRoles, useUsers, type User } from '../api';
 import { inputCls, th } from './shared';
@@ -26,23 +28,50 @@ export function UsersPage() {
       <PageHeader title={t('admin.users')} actions={manage && <Button variant="primary" onClick={() => { create.reset(); setF(empty); setOpen(true); }}>{t('admin.create')}</Button>} />
       <Card>
         {users.isPending ? <Loading /> : users.isError ? <ErrorState error={users.error} onRetry={() => void users.refetch()} /> : (
+          <div className="-mx-5 -mt-5 overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className={th}><th>{t('auth.username')}</th><th>{t('admin.name')}</th><th>Email</th><th>{t('admin.type')}</th><th>{t('admin.status')}</th><th>{t('admin.lastLogin')}</th><th>{t('mfa.mfaCol')}</th><th /></tr></thead>
+            <thead className="bg-surface-2 text-left text-xs text-ink-muted"><tr>
+              <th className="px-5 py-2.5 font-medium">{t('admin.user')}</th><th className="px-3 py-2.5 font-medium">Email</th>
+              <th className="px-3 py-2.5 font-medium">{t('admin.type')}</th><th className="px-3 py-2.5 font-medium">{t('admin.status')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('admin.lastLogin')}</th><th className="px-3 py-2.5 text-center font-medium">{t('mfa.mfaCol')}</th>
+              <th className="w-12 px-3 py-2.5"><span className="sr-only">{t('admin.rowActions', { name: '' })}</span></th></tr></thead>
             <tbody>{users.data.map((u) => (
               <tr key={u.id} className="border-t border-line">
-                <td className="font-mono">{u.userName}{u.isTenantAdmin && <span className="ml-1 text-xs text-primary">admin</span>}</td><td>{u.fullName}</td><td>{u.email}</td>
-                <td>{u.userType}</td><td>{u.isLocked ? <span className="text-danger">{t('admin.locked')}</span> : u.status}</td><td>{formatDateTime(u.lastLoginAt)}</td><td>{u.mfaEnabled ? '✓' : '–'}</td>
-                <td className="flex gap-1 py-1">
-                  {canAssign && u.userType === 'INTERNAL' && <Button onClick={() => setSel(u)}>{t('admin.roles')}</Button>}
-                  {manage && <Button loading={lock.isPending} onClick={() => lock.mutate({ id: u.id, locked: !u.isLocked })}>{u.isLocked ? t('admin.unlock') : t('admin.lock')}</Button>}
-                  {manage && u.userType !== 'SYSTEM' && <Button loading={resetPw.isPending} onClick={() => {
-                    const temporaryPassword = window.prompt(t('admin.resetPasswordAsk', { user: u.userName }));
-                    if (temporaryPassword) resetPw.mutate({ id: u.id, temporaryPassword });
-                  }}>{t('admin.resetPassword')}</Button>}
-                  {manage && u.mfaEnabled && <Button loading={resetMfa.isPending} onClick={() => { if (window.confirm(t('mfa.resetConfirm'))) resetMfa.mutate(u.id); }}>{t('mfa.reset')}</Button>}
+                <td className="px-5 py-2.5">
+                  <div className="flex items-center gap-3">
+                    <Avatar name={u.fullName} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 font-medium text-ink">{u.fullName}
+                        {u.isTenantAdmin && <span className="lb-pill bg-ai-soft text-ai">{t('admin.tenantAdmin')}</span>}</div>
+                      <div className="font-mono text-xs text-ink-subtle">{u.userName}</div>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-3 py-2.5 text-ink-muted">{u.email}</td>
+                <td className="whitespace-nowrap px-3 py-2.5">{t(`admin.userTypes.${u.userType}`, { defaultValue: u.userType })}</td>
+                <td className="px-3 py-2.5">{u.isLocked
+                  ? <span className="lb-pill bg-danger-soft text-danger-fg">{t('admin.locked')}</span>
+                  : <span className={u.status === 'ACTIVE' ? 'lb-pill bg-success-soft text-success-fg' : 'lb-pill bg-surface-2 text-ink-muted'}>
+                      {t(`admin.userStatuses.${u.status}`, { defaultValue: u.status })}</span>}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink-muted" title={formatDateTime(u.lastLoginAt)}>{formatRelative(u.lastLoginAt)}</td>
+                <td className="px-3 py-2.5 text-center">{u.mfaEnabled
+                  ? <ShieldCheck className="inline h-4 w-4 text-success" aria-label={t('admin.mfaOn')} />
+                  : <span className="text-ink-subtle">–</span>}</td>
+                <td className="px-3 py-1.5 text-right">
+                  <OverflowMenu label={t('admin.rowActions', { name: u.fullName })} items={[
+                    canAssign && u.userType === 'INTERNAL' && { key: 'roles', label: t('admin.roles'), icon: UserCog, onSelect: () => setSel(u) },
+                    manage && u.userType !== 'SYSTEM' && { key: 'pw', label: t('admin.resetPassword'), icon: KeyRound, onSelect: () => {
+                      const temporaryPassword = window.prompt(t('admin.resetPasswordAsk', { user: u.userName }));
+                      if (temporaryPassword) resetPw.mutate({ id: u.id, temporaryPassword });
+                    } },
+                    manage && u.mfaEnabled && { key: 'mfa', label: t('mfa.reset'), icon: ShieldOff, onSelect: () => { if (window.confirm(t('mfa.resetConfirm'))) resetMfa.mutate(u.id); } },
+                    manage && { key: 'lock', label: u.isLocked ? t('admin.unlock') : t('admin.lock'), icon: u.isLocked ? LockOpen : Lock, danger: !u.isLocked,
+                      separated: true, disabled: lock.isPending, onSelect: () => lock.mutate({ id: u.id, locked: !u.isLocked }) },
+                  ]} />
                 </td>
               </tr>))}</tbody>
           </table>
+          </div>
         )}
         {lock.isError && <ErrorState error={lock.error} />}
         {resetMfa.isError && <ErrorState error={resetMfa.error} />}
@@ -130,7 +159,7 @@ function PortalReviewCard() {
       <div className="mb-2 flex gap-2">
         <select className={inputCls} aria-label={t('admin.type')} value={type} onChange={(e) => setType(e.target.value)}>
           <option value="">{t('admin.portalReview.allTypes')}</option>
-          {['CUSTOMER', 'AGENCY', 'VENDOR'].map((x) => <option key={x} value={x}>{x}</option>)}
+          {['CUSTOMER', 'AGENCY', 'VENDOR'].map((x) => <option key={x} value={x}>{t(`admin.userTypes.${x}`)}</option>)}
         </select>
         {!open && <Button onClick={() => setOpen(true)}>{t('admin.portalReview.load')}</Button>}
       </div>
@@ -140,7 +169,7 @@ function PortalReviewCard() {
             <th>{t('admin.portalReview.createdBy')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.portalReview.idleDays')}</th></tr></thead>
           <tbody>{q.data.map((u) => (
             <tr key={u.id} className="border-t border-line">
-              <td className="font-mono">{u.userName}</td><td>{u.fullName}</td><td>{u.userType}</td><td>#{u.partnerId ?? u.customerId ?? '–'}</td>
+              <td className="font-mono">{u.userName}</td><td>{u.fullName}</td><td>{t(`admin.userTypes.${u.userType}`, { defaultValue: u.userType })}</td><td>#{u.partnerId ?? u.customerId ?? '–'}</td>
               <td>{u.createdByName ?? (u.createdBy ? `#${u.createdBy}` : '–')} · {formatDate(u.createdAt)}</td>
               <td>{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : t('admin.portalReview.never')}</td>
               <td>{u.isLocked ? t('admin.locked') : u.daysSinceLastLogin ?? '–'}</td>

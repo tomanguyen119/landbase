@@ -45,3 +45,17 @@ export function agingBucketLabel(code: string | null | undefined): string | null
   const plus = /^D(\d+)_PLUS$/.exec(code);
   return plus ? `Trên ${Number(plus[1]) - 1}\u00a0ngày` : null;
 }
+
+/** "vừa xong", "12 phút trước", "3 giờ trước", "2 ngày trước" for a UTC instant within a week; older ones as dd/MM/yyyy. */
+export function formatRelative(v: string | null | undefined, now: Date = new Date()) {
+  if (!v) return '—';
+  const d = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(v) ? v : `${v}Z`);
+  if (Number.isNaN(d.getTime())) return v;
+  const s = Math.round((now.getTime() - d.getTime()) / 1000);
+  if (s < 0 || s >= 7 * 86400) return formatDateTime(v).slice(0, 10);
+  if (s < 60) return 'vừa xong';
+  const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'always' });
+  if (s < 3600) return rtf.format(-Math.floor(s / 60), 'minute');
+  if (s < 86400) return rtf.format(-Math.floor(s / 3600), 'hour');
+  return rtf.format(-Math.floor(s / 86400), 'day');
+}

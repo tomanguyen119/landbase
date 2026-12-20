@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agingBucketLabel, formatArea, formatDate, formatDateTime, formatVnd } from '.';
+import { agingBucketLabel, formatArea, formatRelative, formatDate, formatDateTime, formatVnd } from '.';
 
 describe('platform/format', () => {
   it('formats VND with dot separators', () => expect(formatVnd(3250000000)).toBe('3.250.000.000\u00a0₫'));
@@ -9,6 +9,13 @@ describe('platform/format', () => {
   it('labels aging buckets built from the tenant thresholds', () => {
     expect(['NOT_DUE', 'D0_30', 'D31_60', 'D181_PLUS', 'NO_DUE_DATE', 'OVERDUE'].map(agingBucketLabel))
       .toEqual(['Chưa đến hạn', '0–30\u00a0ngày', '31–60\u00a0ngày', 'Trên 180\u00a0ngày', 'Chưa có hạn', null]);
+  });
+  it('formats recent instants relative to now, older ones as a date', () => {
+    const now = new Date('2026-12-20T12:00:00Z');
+    expect(formatRelative('2026-12-20T11:59:30Z', now)).toBe('vừa xong');
+    expect(formatRelative('2026-12-20T09:00:00Z', now)).toBe('3 giờ trước');
+    expect(formatRelative('2026-12-18T12:00:00Z', now)).toBe('2 ngày trước');
+    expect(formatRelative('2026-11-01T12:00:00Z', now)).toBe('01/11/2026');
   });
   it('shows a dash for missing values', () => {
     expect(formatVnd(null)).toBe('—');
