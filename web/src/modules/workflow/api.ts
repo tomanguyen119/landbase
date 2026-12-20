@@ -55,6 +55,19 @@ export function documentLink(documentType: string, documentId: number): string |
       return `/app/sales-policies?id=${documentId}`;
     case 'PAYMENT_PLAN_TEMPLATE':
       return `/app/payment-plans?id=${documentId}`;
+    // the workflow document id is the record's own id for these (each module's IWorkflowDocumentHandler loads it by that id)
+    case 'SALE_CONTRACT':
+      return `/app/contracts/${documentId}`;
+    case 'HANDOVER_PLAN':
+      return `/app/handover-plans/${documentId}`;
+    case 'AGENCY_CONTRACT':
+      return `/app/agency-contracts/${documentId}`;
+    case 'BUDGET':
+      return `/app/bud/budgets/${documentId}`;
+    case 'PURCHASE_REQUEST':
+      return `/app/pur/requests/${documentId}`;
+    case 'INVESTMENT_CASE':
+      return `/app/ivm/cases/${documentId}/analytics`;
     default:
       return null;
   }

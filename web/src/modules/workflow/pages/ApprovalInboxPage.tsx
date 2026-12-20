@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button, Card, Dialog, EmptyState, ErrorState, Loading, PageHeader, Timeline, cx } from '../../../design-system';
 import { formatDateTime, formatVnd } from '../../../platform/format';
 import { documentLink, useActTask, useInstance, useMyTasks, type TaskAction, type TaskItem } from '../api';
@@ -55,28 +55,27 @@ function TaskDetail({ task, inbox }: { task: TaskItem; inbox: boolean }) {
   const link = documentLink(task.documentType, task.documentId);
   return (
     <Card title={task.title}>
-      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-4">
-        <dt className="text-ink-muted">{t('approval.documentType')}</dt>
-        <dd>{docLabel(t, task.documentType)}</dd>
-        <dt className="text-ink-muted">{t('approval.documentNo')}</dt>
-        <dd className="font-mono">{task.documentNo ?? '—'}</dd>
-        <dt className="text-ink-muted">{t('approval.step')}</dt>
-        <dd>
-          {task.stepNo}. {task.stepName}
-        </dd>
-        <dt className="text-ink-muted">{t('approval.amount')}</dt>
-        <dd className="tabular-nums">{formatVnd(task.amount)}</dd>
-        <dt className="text-ink-muted">{t('approval.submittedAt')}</dt>
-        <dd>{formatDateTime(task.submittedAt)}</dd>
-        <dt className="text-ink-muted">{t('approval.dueAt')}</dt>
-        <dd className={cx(task.isOverdue && 'font-medium text-danger-fg')}>{formatDateTime(task.dueAt)}</dd>
+      {/* every document type gets the same fact sheet: label over value, one line each, so nothing wraps mid-fact */}
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line text-sm sm:grid-cols-3">
+        {[
+          { k: 'type', label: t('approval.documentType'), value: docLabel(t, task.documentType) },
+          { k: 'no', label: t('approval.documentNo'), value: task.documentNo ?? '—', mono: true },
+          { k: 'step', label: t('approval.step'), value: `${task.stepNo}. ${task.stepName}` },
+          { k: 'amount', label: t('approval.amount'), value: task.amount == null ? '—' : formatVnd(task.amount), num: true },
+          { k: 'by', label: t('approval.submittedBy'), value: q.data?.submittedByName ?? '—', sub: formatDateTime(task.submittedAt) },
+          { k: 'due', label: t('approval.dueAt'), value: task.dueAt ? formatDateTime(task.dueAt) : '—', danger: task.isOverdue },
+        ].map((f) => (
+          <div key={f.k} className="min-w-0 bg-surface px-3 py-2.5">
+            <dt className="truncate text-xs text-ink-subtle">{f.label}</dt>
+            <dd className={cx('mt-0.5 truncate font-medium', f.danger ? 'text-danger-fg' : 'text-ink', f.mono && 'font-mono text-[13px]', f.num && 'tabular-nums')} title={String(f.value)}>{f.value}</dd>
+            {f.sub && <dd className="truncate text-xs tabular-nums text-ink-subtle">{f.sub}</dd>}
+          </div>
+        ))}
       </dl>
-      {link ? (
-        <Link className="text-sm text-link hover:underline" to={link}>
-          {t('approval.openDocument')}
+      {link && (
+        <Link className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to={link}>
+          {t('approval.openDocument')} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
-      ) : (
-        <p className="text-sm text-ink-muted">{t('approval.noDocumentScreen')}</p>
       )}
       {inbox && task.status === 'PENDING' && (
         // the decision sits right under the facts it is about; reject and return are secondary, approve is the one primary button
