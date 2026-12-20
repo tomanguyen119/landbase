@@ -217,6 +217,9 @@
     }
   },
   "property": {
+    "allProjects": "Tất cả dự án",
+    "area": "Diện tích",
+    "landShort": "đất",
     "inventory": "Bảng hàng",
     "chooseProject": "Chọn dự án",
     "chooseProjectHint": "Chọn một dự án ở ô phía trên để xem sơ đồ căn theo tầng, tô màu theo trạng thái kinh doanh, thanh toán, pháp lý…",

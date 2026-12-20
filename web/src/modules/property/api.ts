@@ -5,7 +5,7 @@ import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
-export type ProjectOption = { id: number; projectCode: string; projectName: string; legalEntityId?: number };
+export type ProjectOption = { id: number; projectCode: string; projectName: string; legalEntityId?: number; plannedUnits?: number | null };
 export type SubdivisionOption = { id: number; subdivisionCode: string; subdivisionName: string; salesGateLevel: string };
 
 export type Property = {
@@ -88,10 +88,10 @@ export function useInventorySummary(projectId: number | null, dimension: string)
   });
 }
 
-export function useProperties(params: Record<string, string | number | undefined>) {
+export function useProperties(params: Record<string, string | number | undefined>, enabled = true) {
   const le = useLe();
   return useQuery({
-    queryKey: ['prop', 'properties', le, params],
+    queryKey: ['prop', 'properties', le, params], enabled,
     queryFn: ({ signal }) => http.get<Paged<Property>>('/prop/properties', params, signal),
   });
 }
