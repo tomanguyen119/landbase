@@ -1,4 +1,5 @@
-import { RefreshCw } from 'lucide-react';
+import { ChevronDown, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectOptions } from '../api';
 import type { DashFilter } from './api';
@@ -23,8 +24,36 @@ export function FilterBar({ value, onChange, onRefresh, refreshing }: { value: F
   const projects = useProjectOptions();
   const les = useMyLegalEntities();
   const set = (p: Partial<FilterState>) => onChange({ ...value, ...p });
+  const [open, setOpen] = useState(false);
+  const refreshBtn = (
+    <button type="button" onClick={onRefresh} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink" aria-label={t('dashboards.refreshNow')}
+      title={t('dashboards.refreshNow')}>
+      <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
+    </button>
+  );
+  // phone summary: what is filtered, in words, so the collapsed bar still says what the numbers cover
+  const project = (projects.data?.items ?? []).find((p) => String(p.id) === value.projectId);
+  const le = (les.data ?? []).find((l) => String(l.id) === value.legalEntityId);
+  const summary = [
+    value.preset === 'CUSTOM' ? `${value.from || '…'} – ${value.to || '…'}` : t(`dashboards.preset.${value.preset}`),
+    project ? project.projectCode : t('dashboards.allProjects'),
+    le ? le.shortName ?? le.legalName : null,
+    value.refreshMin > 0 ? t('dashboards.refreshEvery', { n: value.refreshMin }) : null,
+  ].filter(Boolean).join(' · ');
   return (
-    <div className="mb-4 grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3" role="search" aria-label={t('dashboards.filters')}>
+    <>
+    {/* phones: one row — a "Bộ lọc" chip carrying the active-filter summary, plus refresh now */}
+    <div className="mb-3 flex items-center gap-2 sm:hidden">
+      <button type="button" aria-expanded={open} aria-controls="lb-dash-filters" onClick={() => setOpen((o) => !o)}
+        className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-left text-sm text-ink transition-colors duration-150 hover:bg-surface-2">
+        <SlidersHorizontal className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />
+        <span className="shrink-0 font-medium">{t('dashboards.filterChip')}</span>
+        <span className="min-w-0 truncate text-ink-muted">· {summary}</span>
+        <ChevronDown className={`ml-auto h-4 w-4 shrink-0 text-ink-subtle transition-transform duration-150 ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {refreshBtn}
+    </div>
+    <div id="lb-dash-filters" className={`mb-4 grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3 ${open ? 'grid' : 'hidden'}`} role="search" aria-label={t('dashboards.filters')}>
       <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-subtle">{t('dashboards.filter.DATE')}
         <select className={input} value={value.preset} onChange={(e) => set({ preset: e.target.value as DatePreset })}>
           {DATE_PRESETS.map((p) => <option key={p} value={p}>{t(`dashboards.preset.${p}`)}</option>)}
@@ -52,18 +81,16 @@ export function FilterBar({ value, onChange, onRefresh, refreshing }: { value: F
           </select>
         </label>
       )}
-      {/* auto-refresh and "refresh now" share one cell, so the bar is two rows on a phone, not three */}
+      {/* auto-refresh and "refresh now" share one cell; on phones refresh-now lives on the chip row instead */}
       <div className="flex min-w-0 items-end gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-ink-subtle">{t('dashboards.autoRefresh')}
           <select className={input} value={value.refreshMin} onChange={(e) => set({ refreshMin: Number(e.target.value) })}>
             {REFRESH_OPTIONS.map((m) => <option key={m} value={m}>{m === 0 ? t('dashboards.refreshOff') : t('dashboards.refreshEvery', { n: m })}</option>)}
           </select>
         </label>
-        <button type="button" onClick={onRefresh} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink" aria-label={t('dashboards.refreshNow')}
-          title={t('dashboards.refreshNow')}>
-          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
-        </button>
+        <span className="hidden sm:contents">{refreshBtn}</span>
       </div>
     </div>
+    </>
   );
 }

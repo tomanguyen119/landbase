@@ -3750,6 +3750,7 @@
     "preview": "Xem trước (số liệu theo quyền của bạn)",
     "previewHint": "Chọn chiều hoặc chỉ số để xem trước.",
     "filters": "Bộ lọc dashboard",
+    "filterChip": "Bộ lọc",
     "filter": {
       "DATE": "Thời gian",
       "PROJECT": "Dự án",
