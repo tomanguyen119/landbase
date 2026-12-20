@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import {Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { AddInDialog, Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, OverflowMenu, PageHeader, Timeline, cx, type OverflowItem } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -121,7 +121,7 @@ function ConvertDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   );
 }
 
-function ActivityForm({ leadId }: { leadId: number }) {
+function ActivityForm({ leadId, onDone }: { leadId: number; onDone: () => void }) {
   const { t } = useTranslation();
   const m = useCreateActivity();
   const [type, setType] = useState('CALL');
@@ -129,20 +129,23 @@ function ActivityForm({ leadId }: { leadId: number }) {
   const [done, setDone] = useState(true);
   const [outcome, setOutcome] = useState('');
   return (
-    <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => {
+    <form className="flex flex-col gap-3" onSubmit={(e) => {
       e.preventDefault();
       m.mutate({ leadId, activityType: type, subject: subject.trim(), done, outcomeCode: done && outcome ? outcome : undefined },
-        { onSuccess: () => { setSubject(''); setOutcome(''); } });
+        { onSuccess: () => { setSubject(''); setOutcome(''); onDone(); } });
     }}>
       <CatalogueSelect typeCode={CATALOGUES.activityType} label={t('crm.activity.type')} value={type} onChange={setType} required />
       <label className="flex flex-col gap-1 text-sm font-medium">
         {t('crm.activity.subject')}
-        <input className={`${inputCls} w-72`} value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
+        <input className={`${inputCls} w-full`} value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
       </label>
       <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />{t('crm.activity.done')}</label>
       {done && <CatalogueSelect typeCode={CATALOGUES.activityOutcome} label={t('catalogues.outcome')} value={outcome} onChange={setOutcome} allowEmpty="—" />}
-      <Button type="submit" loading={m.isPending} disabled={!subject.trim()}>{t('crm.activity.add')}</Button>
-      {m.isError && <div className="w-full"><ErrorState error={m.error} /></div>}
+      {m.isError && <ErrorState error={m.error} />}
+      <div className="flex justify-end gap-2">
+        <Button type="button" onClick={onDone}>{t('app.cancel')}</Button>
+        <Button type="submit" variant="primary" loading={m.isPending} disabled={!subject.trim()}>{t('crm.activity.add')}</Button>
+      </div>
     </form>
   );
 }
@@ -172,10 +175,37 @@ export function LeadDetailPage() {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const l = q.data;
   const open = !['CONVERTED', 'DUPLICATE'].includes(l.status);
+  const next = canUpdate && l.status !== 'LOST' ? LEAD_NEXT[l.status] ?? [] : [];
+  // one clear way forward in the header; reassign / unqualified / lost / reopen live in the "…" menu
+  const forward = next.filter((s) => s === 'QUALIFIED');
+  const more: OverflowItem[] = [
+    ...(canAssign ? [{ key: 'reassign', label: t('bizGaps.lead.reassign'), onSelect: () => setReassigning(true) }] : []),
+    ...(canUpdate && canReopen && (l.status === 'LOST' || l.status === 'UNQUALIFIED') ? [{ key: 'reopen', label: t('crm.lost.reopen'), onSelect: () => setReopening(true) }] : []),
+    ...next.filter((s) => s !== 'QUALIFIED').map((s) => ({ key: s, label: t(`crm.lead.to.${s}`), danger: s === 'LOST',
+      onSelect: () => (s === 'LOST' ? setLosing(true) : setTo(s)) })),
+  ];
   return (
     <>
-      <PageHeader title={`${l.leadCode} · ${l.fullName}`} actions={<CrmStatus status={l.status} t={t} />}
-        back={{ to: '/app/leads', label: t('crm.lead.list') }} leading={<Avatar name={l.fullName} size="lg" />} />
+      <PageHeader title={`${l.leadCode} · ${l.fullName}`}
+        back={{ to: '/app/leads', label: t('crm.lead.list') }} leading={<Avatar name={l.fullName} size="lg" />}
+        actions={open && (
+          <>
+            {canAssign && me && l.assignedUserId !== me.userId && (
+              <Button loading={assign.isPending} onClick={() => assign.mutate({ assignedUserId: me.userId, rowVersion: l.rowVersion })}>{t('crm.lead.assignToMe')}</Button>
+            )}
+            {forward.map((s) => <Button key={s} variant={canConvert && l.status === 'QUALIFIED' ? 'secondary' : 'primary'} onClick={() => setTo(s)}>{t(`crm.lead.to.${s}`)}</Button>)}
+            {canConvert && l.status === 'QUALIFIED' && <Button variant="primary" onClick={() => setConverting(true)}>{t('crm.lead.convert')}</Button>}
+            <OverflowMenu items={more} />
+          </>
+        )}>
+        <span className="flex flex-wrap items-center gap-2">
+          <CrmStatus status={l.status} t={t} />
+          {!open && <span>{t('crm.lead.closed')}</span>}
+          {l.status === 'NEW' && <span className="text-xs">{t('crm.lead.newHint')}</span>}
+          {(l.status === 'LOST' || l.status === 'UNQUALIFIED') && !(canUpdate && canReopen) && <span className="text-xs">{t('crm.lost.reopenNoPermission')}</span>}
+        </span>
+      </PageHeader>
+      {assign.isError && <div className="mb-4"><ErrorState error={assign.error} /></div>}
       <AiContextActions entity={{ type: 'crm.Lead', id, label: `${l.leadCode} – ${l.fullName}` }} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('crm.lead.info')}>
@@ -197,37 +227,17 @@ export function LeadDetailPage() {
             {l.note && (<><dt className="text-ink-muted">{t('crm.lead.note')}</dt><dd className="whitespace-pre-wrap">{l.note}</dd></>)}
           </dl>
         </Card>
-        <Card title={t('crm.lead.actions')}>
-          {!open ? <p className="text-sm text-ink-muted">{t('crm.lead.closed')}</p> : (
-            <div className="flex flex-wrap gap-2">
-              {canAssign && me && l.assignedUserId !== me.userId && (
-                <Button loading={assign.isPending} onClick={() => assign.mutate({ assignedUserId: me.userId, rowVersion: l.rowVersion })}>{t('crm.lead.assignToMe')}</Button>
-              )}
-              {canAssign && <Button onClick={() => setReassigning(true)}>{t('bizGaps.lead.reassign')}</Button>}
-              {canUpdate && l.status !== 'LOST' && (LEAD_NEXT[l.status] ?? []).map((s) => (
-                <Button key={s} variant={s === 'LOST' ? 'danger' : 'secondary'} onClick={() => (s === 'LOST' ? setLosing(true) : setTo(s))}>{t(`crm.lead.to.${s}`)}</Button>
-              ))}
-              {canUpdate && canReopen && (l.status === 'LOST' || l.status === 'UNQUALIFIED') && <Button onClick={() => setReopening(true)}>{t('crm.lost.reopen')}</Button>}
-              {canConvert && l.status === 'QUALIFIED' && <Button variant="primary" onClick={() => setConverting(true)}>{t('crm.lead.convert')}</Button>}
-            </div>
-          )}
-          {l.status === 'NEW' && <p className="mt-2 text-xs text-ink-muted">{t('crm.lead.newHint')}</p>}
-          {(l.status === 'LOST' || l.status === 'UNQUALIFIED') && !(canUpdate && canReopen) && <p className="mt-2 text-xs text-ink-muted">{t('crm.lost.reopenNoPermission')}</p>}
-          {assign.isError && <ErrorState error={assign.error} />}
-        </Card>
-        <Card title={t('crm.activity.title')} className="lg:col-span-2">
+        <Card title={t('crm.activity.title')} actions={canActivity && open && (
+          <AddInDialog label={t('crm.activity.add')}>{(done) => <ActivityForm leadId={l.id} onDone={done} />}</AddInDialog>
+        )}>
           {l.activities.length === 0 ? <EmptyState>{t('crm.activity.empty')}</EmptyState> : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {l.activities.map((a) => (
-                <li key={a.id} className="flex flex-wrap gap-3 border-b border-line pb-1">
-                  <span className="w-28 text-ink-muted">{catalogueLabel(activityTypes.data, a.activityType)}</span>
-                  <span className="flex-1">{a.subject}</span>
-                  <span className="text-ink-muted">{a.doneAt ? formatDateTime(a.doneAt) : t('crm.activity.pending')}</span>
-                </li>
-              ))}
-            </ul>
+            <Timeline items={l.activities.map((a) => ({
+              key: String(a.id),
+              title: a.subject,
+              meta: `${catalogueLabel(activityTypes.data, a.activityType)} · ${a.doneAt ? formatDateTime(a.doneAt) : t('crm.activity.pending')}`,
+              tone: a.doneAt ? 'success' as const : 'warning' as const,
+            }))} />
           )}
-          {canActivity && open && <ActivityForm leadId={l.id} />}
         </Card>
         <CustomFieldsSection entityType="LEAD" entityId={l.id} className="lg:col-span-2" />
       </div>

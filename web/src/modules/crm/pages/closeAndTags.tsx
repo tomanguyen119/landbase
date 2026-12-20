@@ -126,16 +126,16 @@ export function CustomerTagEditor({ customerId, codes }: { customerId: number; c
         ))}
       </div>
       {canEdit && (
-        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
-          e.preventDefault();
-          if (pick) add.mutate(pick, { onSuccess: () => setPick('') });
-        }}>
-          <select aria-label={t('crm.tags.add')} className={inputCls} value={pick} onChange={(e) => setPick(e.target.value)} disabled={tags.isPending}>
-            <option value="">{options.length ? t('crm.tags.choose') : t('crm.tags.noMore')}</option>
+        // a quiet "+ Gắn thẻ" pill: choosing a tag adds it at once (no resting select + disabled button in the read view)
+        <label className="relative inline-flex w-fit">
+          <span className="sr-only">{t('crm.tags.add')}</span>
+          <select className="!h-7 cursor-pointer appearance-none rounded-full border !border-dashed border-line-strong bg-transparent !py-0 !pl-3 text-xs font-medium text-ink-muted hover:text-ink"
+            value={pick} disabled={tags.isPending || add.isPending || options.length === 0}
+            onChange={(e) => { const v = e.target.value; if (!v) return; setPick(v); add.mutate(v, { onSettled: () => setPick('') }); }}>
+            <option value="">{options.length ? `+ ${t('crm.tags.add')}` : t('crm.tags.noMore')}</option>
             {options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
           </select>
-          <Button type="submit" disabled={!pick} loading={add.isPending}>{t('crm.tags.add')}</Button>
-        </form>
+        </label>
       )}
       {add.isError && <ErrorState error={add.error} />}
       {remove.isError && <ErrorState error={remove.error} />}
