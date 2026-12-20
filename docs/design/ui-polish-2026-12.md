@@ -88,3 +88,20 @@ liên kết "Mở dashboard" có mũi tên.
 - Thẻ "Cơ hội bán hàng" trống vẫn chiếm nhiều chỗ; `EmptyState` cần cỡ gọn cho vùng lớn.
 - Ô bảng hàng ở chế độ tối còn đậm; nên giảm tông nền.
 - Các bảng ngoài 5 danh sách chính chưa có thẻ trên điện thoại (dùng `MobileCardList` khi chạm tới).
+
+## 9. Vòng 4 (sau review 7,7/10)
+
+- **Cổng khách hàng / đại lý**: dải số liệu từ dữ liệu thật (còn phải trả, đã trả, đợt tới hạn kế tiếp – đỏ khi quá hạn,
+  số căn; hợp đồng hiệu lực, căn được phân, đang mở bán, đã giữ chỗ / cọc / ký; hoa hồng theo trạng thái). Pill trạng thái dùng
+  chung `domain-ui/StatusPills.tsx` (giai đoạn bán theo bảng màu `defaults.SALES`, đợt thanh toán, tone). Bảng cuộn trong thẻ.
+- **Dashboard trên điện thoại**: bộ lọc gọn thành chip "Bộ lọc · <tóm tắt>" (mở / đóng, `aria-expanded`) + nút làm mới.
+  Lưới KPI 2 cột trên điện thoại đã thử và bỏ: tiêu đề thẻ KPI bị cắt (thẻ KPI thuộc nhánh S3).
+- **Bảng hàng**: nút Sơ đồ / Tổng hợp lên hàng chọn dự án; 7 tab "Tô màu theo" một hàng ở mọi độ rộng; chú giải vuốt ngang
+  trên điện thoại, tổng số căn ghim bên phải.
+- **Kế hoạch bàn giao**: dải số căn / đã bàn giao / % hoàn thành (thanh tiến độ) / kỳ bàn giao; danh sách căn bên trái,
+  lịch sử + phê duyệt bên phải.
+- **Hộp duyệt**: một bảng thông tin chung cho mọi loại hồ sơ (nhãn trên, giá trị dưới, không xuống dòng), bỏ câu "chưa có
+  màn hình chi tiết"; "Mở hồ sơ gốc" thêm hợp đồng mua bán, kế hoạch bàn giao, HĐ đại lý, ngân sách, đề nghị mua, phương án đầu tư.
+- **Lead**: dải nguồn / phụ trách / liên hệ đầu (thời gian phản hồi đo thật hoặc hạn SLA) / hoạt động.
+- **Nhỏ**: `initials()` bỏ ngoặc và dấu câu; một bảng giá thì bỏ cột chọn; trạng thái sản phẩm thành hàng một cột, badge không
+  xuống dòng; hướng tách khỏi phòng ngủ; "Lỗi đang mở" chỉ hiện khi > 0; thẻ "Các bên" hẹp, lịch sử trạng thái rộng.
