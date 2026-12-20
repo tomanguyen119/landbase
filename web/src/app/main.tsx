@@ -8,6 +8,7 @@ import { syncThemeClass, useTheme } from '../platform/theme';
 import '@fontsource-variable/inter';
 import './index.css';
 import { router } from './router';
+import { ConfirmProvider, ToastProvider } from '../design-system';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,7 +26,11 @@ function App() {
   useEffect(() => syncThemeClass(mode), [mode]);
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <ConfirmProvider>
+          <RouterProvider router={router} />
+        </ConfirmProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

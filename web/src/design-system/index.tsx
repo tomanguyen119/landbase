@@ -25,4 +25,5 @@ export { DataTable, sortRows, type DataColumn, type DataTableProps, type SortDir
 export { ToastProvider, useToast, type ToastInput, type ToastTone } from './Toast';
 export { DashboardWidget, Delta, NotificationItem, Stat } from './Widgets';
 export { ThemeMenu } from './ThemeMenu';
+export { ConfirmProvider, useConfirm, type ConfirmOptions, type PromptOptions } from './Confirm';
 export { useFocusTrap, useOutsidePointer } from './useFocusTrap';
