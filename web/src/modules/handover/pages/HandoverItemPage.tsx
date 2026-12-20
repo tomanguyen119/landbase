@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, DatePicker, Dialog, ErrorState, Input, Loading, PageHeader, Select, Textarea, useConfirm, useToast } from '../../../design-system';
+import {
+  ActionBar, Button, Card, DatePicker, Dialog, ErrorState, Input, Loading, PageHeader, Select, Textarea, useConfirm, useToast,
+} from '../../../design-system';
 import { PHONE_QUERY, useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { useAuthStore } from '../../../platform/auth/authStore';
@@ -16,7 +18,6 @@ import {
 import { type ItemAction, groupResults, itemActions } from '../logic';
 import { DefectsCard } from './DefectsCard';
 import { InspectionCard } from './InspectionCard';
-import { ActionBar } from '../components/FieldKit';
 import { HdoStatus, businessToday } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
@@ -161,7 +162,7 @@ export function HandoverItemPage() {
           </ul>
         </Card>
       </div>
-      {phone && buttons && <ActionBar label={t('hdo.mobile.actions')}>{buttons}</ActionBar>}
+      {phone && buttons && <ActionBar label={t('hdo.mobile.actions')} testId="hdo-action-bar">{buttons}</ActionBar>}
       {dialog === 'prepare' && <PrepareDialog item={i} onClose={() => setDialog(null)} />}
       {dialog === 'schedule' && <ScheduleDialog item={i} onClose={() => setDialog(null)} />}
       {dialog === 'notify' && <NotifyDialog item={i} onClose={() => setDialog(null)} />}

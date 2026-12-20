@@ -1,7 +1,7 @@
 import { Banknote, Factory, UserRound } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, DataTable, EmptyState, ErrorState, Loading, type DataColumn } from '../../../design-system';
+import { Card, DashboardWidget, DataTable, EmptyState, ErrorState, Loading, type DataColumn } from '../../../design-system';
 import { BarChart, PieChart, type CategoryData } from '../../../design-system/charts';
 import { formatNumber } from '../../../platform/format';
 import { useParcels } from '../api';
@@ -87,13 +87,12 @@ export function LandBankOverview() {
   );
 }
 
+/** A land-bank figure on the design-system KPI tile (DashboardWidget); `sub` is the hectare / share line. */
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <section className="flex min-w-0 flex-col gap-1 rounded-lg border border-line bg-surface p-4 shadow-card">
-      <h3 className="truncate text-caption font-medium text-ink-muted">{label}</h3>
-      <p className="num truncate text-title font-semibold text-ink">{value}</p>
+    <DashboardWidget title={label} value={value}>
       {sub && <p className="num text-caption text-ink-muted">{sub}</p>}
-    </section>
+    </DashboardWidget>
   );
 }
 

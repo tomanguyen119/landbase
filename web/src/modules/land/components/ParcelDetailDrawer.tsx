@@ -2,7 +2,7 @@ import { ExternalLink, FileText, MapPinned, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, cx, Drawer, ErrorState, focusRing, Loading } from '../../../design-system';
+import { Button, cx, DetailRows, DetailSection, Drawer, ErrorState, focusRing, Loading, SourceNote } from '../../../design-system';
 import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -10,7 +10,7 @@ import type { Parcel } from '../api';
 import { mapLinkFor, openDocument, PARCEL_ENTITY, useCaseLinks, useCertificateDocument, useParcelHistory, type ProjectRef } from '../detailApi';
 import { toHectares } from '../landBank';
 import { ParcelStatusBadge } from './badges';
-import { DetailRows, DetailSection, NoData, SourceNote } from './DetailSection';
+import { NoData } from './NoData';
 
 /** Sections of the parcel quick view, in display order – the same order as the GIS parcel information panel where data exists. */
 export const DETAIL_SECTIONS = ['info', 'area', 'location', 'landUse', 'legal', 'projects', 'history', 'documents', 'ai'] as const;

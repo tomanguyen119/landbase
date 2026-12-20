@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Badge, Button, Card, DataTable, ErrorState, Input, Loading, PageHeader, useConfirm, type Tone } from '../../../design-system';
+import { Badge, Button, Card, DataTable, ErrorState, Input, LedgerTable, Loading, PageHeader, useConfirm, type Tone } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
-import { LedgerTable } from '../components/LedgerTable';
 import { runActions, useDepreciationRun, useDepreciationRuns, usePrepareRun, useRunAction, type DepreciationRun } from '../api';
 
 const runTone: Record<string, Tone> = { DRAFT: 'neutral', CONFIRMED: 'success', CANCELLED: 'neutral' };

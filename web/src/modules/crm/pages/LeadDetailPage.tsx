@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CircleCheck, Clock } from 'lucide-react';
 import {
-  Badge, Button, Card, Checkbox, Dialog, EmptyState, ErrorState, Input, Loading, PageHeader, SegmentedControl, cx, useToast,
+  Badge, Button, Card, Checkbox, ContactCard, cx, Dialog, EmptyState, ErrorState, Input, Loading, PageHeader, SegmentedControl, useToast,
 } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
@@ -14,7 +14,6 @@ import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/cata
 import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useCloseLeadLost, useConvertLead, useCreateActivity, useLead, useLeadStatus, useReopenLead, type Lead } from '../api';
 import { LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 import { CrmStatus, Select, duplicateCandidates, splitCodes } from './shared';
-import { ContactCard } from '../components/ContactCard';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 import { useUserNames } from '../../../domain-ui/UserPicker';

@@ -5,7 +5,8 @@ import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/cu
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import {
-  Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, Select, Textarea, type DataColumn,
+  Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, PersonCell, Select, Textarea,
+  type DataColumn,
 } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -13,7 +14,6 @@ import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { useCampaignOptions, useCreateLead, useLeads, useProjectOptions, type LeadListItem } from '../api';
 import { CrmStatus, duplicateCandidates } from './shared';
-import { PersonCell } from '../components/ContactCard';
 
 const PAGE_SIZE = 50;
 const STATUSES = ['NEW', 'CONTACTING', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED', 'DUPLICATE', 'LOST'] as const;

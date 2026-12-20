@@ -2,12 +2,13 @@ import { AlertTriangle, ArrowRight, Bell, CheckSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Badge, cx, DashboardWidget, EmptyState, ErrorState, focusRing, NotificationItem, Skeleton } from '../../../design-system';
+import {
+  Badge, ChartCard, chartCardCls, ChartCardHeader, cx, DashboardWidget, EmptyState, ErrorState, focusRing, NotificationItem, Skeleton,
+} from '../../../design-system';
 import { BarChart, ChartFrame, formatCompact, PieChart, TableWidget, type CategoryData } from '../../../design-system/charts';
 import { formatArea, formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { formatKpi, useCashFlow, useDashboard, useProjectOptions, type Kpi } from '../api';
-import { ChartCard, chartCardCls, ChartCardHeader } from '../components/ChartCard';
 import { TargetBadge } from '../targets/TargetBadge';
 import { countByStatus, foldBuckets, summarizeParcels, useApprovalInbox, useNotificationsPreview, useParcelPortfolio } from './api';
 

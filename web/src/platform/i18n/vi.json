@@ -6890,6 +6890,20 @@
     },
     "notification": {
       "unread": "Chưa đọc"
+    },
+    "prompt": {
+      "minLength": "Nhập ít nhất {{count}} ký tự.",
+      "tooShort": "Cần ít nhất {{count}} ký tự (đã nhập {{length}})."
+    },
+    "photo": {
+      "takePhoto": "Chụp ảnh",
+      "chooseFiles": "Chọn tệp",
+      "chosen": "{{n}} tệp đã chọn",
+      "removeFile": "Bỏ tệp {{name}}"
+    },
+    "chart": {
+      "showTable": "Xem dạng bảng",
+      "showChart": "Xem biểu đồ"
     }
   },
   "gis": {

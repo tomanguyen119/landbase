@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../platform/i18n';
 import { ConfirmProvider, useConfirm } from './Confirm';
 
@@ -33,5 +33,31 @@ describe('ConfirmProvider', () => {
     act(() => { p = api.prompt({ title: 'Lần hai', label: 'Ghi chú' }); });
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await expect(p).resolves.toBeNull();
+  });
+
+  it('prompt with minLength keeps confirm disabled and explains until the trimmed text is long enough', async () => {
+    setup();
+    let p!: Promise<string | null>;
+    act(() => { p = api.prompt({ title: 'Từ chối', label: 'Lý do', minLength: 10 }); });
+    const ok = screen.getByRole('button', { name: 'Xác nhận' }) as HTMLButtonElement;
+    expect(screen.getByText('Nhập ít nhất 10 ký tự.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '  ngắn   ' } });
+    expect(ok.disabled).toBe(true);
+    expect(screen.getByText('Cần ít nhất 10 ký tự (đã nhập 4).')).toBeTruthy();
+    expect(screen.getByRole('textbox').getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: ' hồ sơ thiếu chữ ký ' } });
+    expect(ok.disabled).toBe(false);
+    fireEvent.click(ok);
+    await expect(p).resolves.toBe('hồ sơ thiếu chữ ký');
+  });
+
+  it('without a provider, text shorter than minLength from window.prompt counts as cancelled', async () => {
+    let fb!: ReturnType<typeof useConfirm>;
+    function GrabFallback() { fb = useConfirm(); return null; }
+    render(<GrabFallback />);
+    const spy = vi.spyOn(window, 'prompt').mockReturnValueOnce('ngắn').mockReturnValueOnce(' đủ dài rồi đây ');
+    await expect(fb.prompt({ title: 'T', label: 'L', minLength: 6 })).resolves.toBeNull();
+    await expect(fb.prompt({ title: 'T', label: 'L', minLength: 6 })).resolves.toBe('đủ dài rồi đây');
+    spy.mockRestore();
   });
 });

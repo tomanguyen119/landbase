@@ -1,7 +1,7 @@
 import { Lock, Pencil } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ErrorState, Skeleton, controlCls } from '../design-system';
+import { Button, Card, Checkbox, controlCls, cx, ErrorState, FormField, Skeleton } from '../design-system';
 import { formatNumber, formatVnd } from '../platform/format';
 import { isHttpError } from '../platform/http/errors';
 import { UserPicker } from './UserPicker';
@@ -9,8 +9,6 @@ import {
   changedValues, groupFields, toDraft, useCustomFieldValues, useSaveCustomFieldValues, validateDraft,
   type CustomFieldEntityType, type CustomFieldItem, type DraftValue,
 } from './customFields';
-
-const inputCls = controlCls;
 
 /**
  * Custom fields of one record (ADR-079): read view, edit with client-side checks and the server's per-field messages. Renders nothing when the
@@ -121,79 +119,64 @@ function display(f: CustomFieldItem): string {
   return f.displayValue ?? String(f.value);
 }
 
+/**
+ * One custom field in the design-system FormField (label, required mark, help text, error, ids). The required mark is visual only: the
+ * section validates with validateDraft and the server's messages, as before (no native `required`).
+ */
 function FieldInput({ f, value, error, onChange }: { f: CustomFieldItem; value: DraftValue; error?: string; onChange: (v: DraftValue) => void }) {
   const { t } = useTranslation();
-  const id = useId();
   const text = Array.isArray(value) ? value.join(',') : value;
-  const common = { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error || f.helpText ? `${id}-hint` : undefined };
   const activeOrHeld = (code: string, isActive: boolean) => isActive || (Array.isArray(f.value) ? f.value.includes(code) : f.value === code);
-  let input;
-  switch (f.dataType) {
-    case 'LONG_TEXT':
-      input = <textarea {...common} className={inputCls} rows={3} maxLength={f.maxLength ?? undefined} value={text} onChange={(e) => onChange(e.target.value)} />;
-      break;
-    case 'NUMBER':
-    case 'MONEY':
-      input = <input {...common} className={inputCls} inputMode="decimal" value={text} onChange={(e) => onChange(e.target.value)} />;
-      break;
-    case 'DATE':
-      input = <input {...common} type="date" className={inputCls} value={text} onChange={(e) => onChange(e.target.value)} />;
-      break;
-    case 'BOOLEAN':
-      input = (
-        <select {...common} className={inputCls} value={text} onChange={(e) => onChange(e.target.value)}>
-          <option value="">—</option>
-          <option value="true">{t('customFields.yes')}</option>
-          <option value="false">{t('customFields.no')}</option>
-        </select>
-      );
-      break;
-    case 'SELECT':
-      input = (
-        <select {...common} className={inputCls} value={text} onChange={(e) => onChange(e.target.value)}>
-          <option value="">—</option>
-          {f.options.filter((o) => activeOrHeld(o.code, o.isActive)).map((o) => (
-            <option key={o.code} value={o.code}>{o.label}{o.isActive ? '' : ` (${t('customFields.inactive')})`}</option>
-          ))}
-        </select>
-      );
-      break;
-    case 'MULTI_SELECT': {
-      const selected = Array.isArray(value) ? value : [];
-      input = (
-        <div id={id} role="group" aria-labelledby={`${id}-label`} className="flex flex-wrap gap-x-3 gap-y-1">
-          {f.options.filter((o) => activeOrHeld(o.code, o.isActive)).map((o) => (
-            <label key={o.code} className="flex items-center gap-1 text-sm">
-              <input type="checkbox" checked={selected.includes(o.code)}
+  const control = (a: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => {
+    switch (f.dataType) {
+      case 'LONG_TEXT':
+        return <textarea {...a} className={controlCls} rows={3} maxLength={f.maxLength ?? undefined} value={text} onChange={(e) => onChange(e.target.value)} />;
+      case 'NUMBER':
+      case 'MONEY':
+        return <input {...a} className={cx(controlCls, 'num')} inputMode="decimal" value={text} onChange={(e) => onChange(e.target.value)} />;
+      case 'DATE':
+        return <input {...a} type="date" className={controlCls} value={text} onChange={(e) => onChange(e.target.value)} />;
+      case 'BOOLEAN':
+        return (
+          <select {...a} className={controlCls} value={text} onChange={(e) => onChange(e.target.value)}>
+            <option value="">—</option>
+            <option value="true">{t('customFields.yes')}</option>
+            <option value="false">{t('customFields.no')}</option>
+          </select>
+        );
+      case 'SELECT':
+        return (
+          <select {...a} className={controlCls} value={text} onChange={(e) => onChange(e.target.value)}>
+            <option value="">—</option>
+            {f.options.filter((o) => activeOrHeld(o.code, o.isActive)).map((o) => (
+              <option key={o.code} value={o.code}>{o.label}{o.isActive ? '' : ` (${t('customFields.inactive')})`}</option>
+            ))}
+          </select>
+        );
+      case 'MULTI_SELECT': {
+        const selected = Array.isArray(value) ? value : [];
+        return (
+          <div id={a.id} role="group" aria-label={f.label} aria-describedby={a['aria-describedby']} className="flex flex-wrap gap-x-3 gap-y-1">
+            {f.options.filter((o) => activeOrHeld(o.code, o.isActive)).map((o) => (
+              <Checkbox key={o.code} label={o.label} checked={selected.includes(o.code)}
                 onChange={(e) => onChange(e.target.checked ? [...selected, o.code] : selected.filter((c) => c !== o.code))} />
-              {o.label}
-            </label>
-          ))}
-        </div>
-      );
-      break;
+            ))}
+          </div>
+        );
+      }
+      case 'USER':
+        return (
+          <UserPicker id={a.id} className={controlCls} label={f.label} value={text && Number.isInteger(Number(text)) ? Number(text) : null}
+            currentName={String(f.value ?? '') === text ? f.displayValue : null} onChange={(u) => onChange(u === null ? '' : String(u))} />
+        );
+      default:
+        return <input {...a} className={controlCls} maxLength={f.maxLength ?? undefined} value={text} onChange={(e) => onChange(e.target.value)} />;
     }
-    case 'USER':
-      input = (
-        <UserPicker id={id} className={inputCls} label={f.label} value={text && Number.isInteger(Number(text)) ? Number(text) : null}
-          currentName={String(f.value ?? '') === text ? f.displayValue : null} onChange={(u) => onChange(u === null ? '' : String(u))} />
-      );
-      break;
-    default:
-      input = <input {...common} className={inputCls} maxLength={f.maxLength ?? undefined} value={text} onChange={(e) => onChange(e.target.value)} />;
-  }
+  };
   return (
-    <div className={f.dataType === 'LONG_TEXT' || f.dataType === 'MULTI_SELECT' ? 'flex flex-col gap-1 sm:col-span-2' : 'flex flex-col gap-1'}>
-      <label id={`${id}-label`} htmlFor={id} className="text-sm font-medium">
-        {f.label}
-        {f.isRequired && <span className="text-danger-fg"> *</span>}
-      </label>
-      {input}
-      {(error || f.helpText) && (
-        <span id={`${id}-hint`} className={error ? 'text-xs text-danger-fg' : 'text-xs text-ink-muted'}>
-          {error ?? f.helpText}
-        </span>
-      )}
-    </div>
+    <FormField label={f.label} required={f.isRequired} hint={f.helpText ?? undefined} error={error}
+      className={f.dataType === 'LONG_TEXT' || f.dataType === 'MULTI_SELECT' ? 'sm:col-span-2' : undefined}>
+      {control}
+    </FormField>
   );
 }

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Mail, MapPin, Phone, UserRound } from 'lucide-react';
 import {
-  Button, Card, DataTable, DatePicker, Dialog, Drawer, ErrorState, Input, PageHeader, Select, useConfirm, useToast, type DataColumn,
+  Button, Card, ContactCard, DataTable, DatePicker, Dialog, Drawer, ErrorState, Input, PageHeader, PersonCell, Select, useConfirm, useToast,
+  type DataColumn,
 } from '../../../design-system';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime, formatNumber } from '../../../platform/format';
@@ -11,7 +12,6 @@ import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AgyStatus, businessToday } from './shared';
-import { ContactCard, PartnerCell } from '../components/ContactCard';
 import { PayeeProfileDialog } from './CommissionTax';
 import {
   BASES, CONTRACT_STATUSES, type AgencyContract, type Partner, useContracts, useCreateContract, useProjectOptions, useCreatePartner, usePartnerAction, usePartners,
@@ -31,7 +31,7 @@ export function AgencyPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected = partners.data?.items.find((p) => p.id === selectedId) ?? null;
   const partnerColumns: DataColumn<Partner>[] = [
-    { key: 'partner', header: t('agy.partner.name'), cell: (p) => <PartnerCell name={p.partnerName} code={p.partnerCode} /> },
+    { key: 'partner', header: t('agy.partner.name'), cell: (p) => <PersonCell name={p.partnerName} sub={p.partnerCode} /> },
     { key: 'tax', header: t('agy.partner.taxCode'), cell: (p) => <span className="num">{p.taxCode}</span> },
     { key: 'rep', header: t('agy.partner.representative'), cell: (p) => p.representative ?? '–' },
     { key: 'contracts', header: t('agy.partner.contracts'), numeric: true, cell: (p) => formatNumber(p.activeContracts) },
@@ -42,7 +42,7 @@ export function AgencyPage() {
   ];
   const contractColumns: DataColumn<AgencyContract>[] = [
     { key: 'no', header: t('agy.contract.no'), cell: (c) => <Link className="num text-primary hover:underline" to={`/app/agency-contracts/${c.id}`}>{c.contractNo}</Link> },
-    { key: 'partner', header: t('agy.partner.name'), cell: (c) => <PartnerCell name={c.partnerName} code={c.partnerCode} /> },
+    { key: 'partner', header: t('agy.partner.name'), cell: (c) => <PersonCell name={c.partnerName} sub={c.partnerCode} /> },
     { key: 'period', header: t('agy.contract.period'), numeric: true, cell: (c) => `${formatDate(c.validFrom)} – ${formatDate(c.validTo)}` },
     { key: 'status', header: t('agy.statusLabel'), cell: (c) => <AgyStatus status={c.status} t={t} /> },
   ];

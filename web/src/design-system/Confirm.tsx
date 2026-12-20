@@ -22,6 +22,8 @@ export type PromptOptions = ConfirmOptions & {
   /** Default true: the confirm button stays disabled until something is typed. */
   required?: boolean;
   maxLength?: number;
+  /** Minimum length of the trimmed text; the confirm button stays disabled and a hint says how many characters are needed. */
+  minLength?: number;
 };
 type Api = { confirm: (o: ConfirmOptions) => Promise<boolean>; prompt: (o: PromptOptions) => Promise<string | null> };
 
@@ -31,7 +33,9 @@ const fallback: Api = {
   confirm: async (o) => window.confirm(o.title),
   prompt: async (o) => {
     const v = window.prompt(o.label || o.title, o.defaultValue ?? '');
-    return v == null ? null : v.trim();
+    if (v == null) return null;
+    // The browser dialog cannot validate: text shorter than minLength counts as cancelled, never as a valid answer.
+    return o.minLength && v.trim().length > 0 && v.trim().length < o.minLength ? null : v.trim();
   },
 };
 
@@ -65,7 +69,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const p = pending;
   const required = p?.kind === 'prompt' && (p.opts.required ?? true);
-  const blocked = required && text.trim().length === 0;
+  const minLength = p?.kind === 'prompt' ? p.opts.minLength ?? 0 : 0;
+  const length = text.trim().length;
+  const tooShort = minLength > 0 && length > 0 && length < minLength;
+  const blocked = (required && length === 0) || tooShort;
   return (
     <Ctx.Provider value={{ confirm, prompt }}>
       {children}
@@ -83,7 +90,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           {p.opts.message && <div className="text-body text-ink-muted">{p.opts.message}</div>}
           {p.kind === 'prompt' && (
             <div className={p.opts.message ? 'mt-3' : ''}>
-              <Textarea ref={inputRef} label={p.opts.label} required={required} rows={3} maxLength={p.opts.maxLength}
+              <Textarea ref={inputRef} label={p.opts.label} required={required} rows={3} maxLength={p.opts.maxLength} minLength={p.opts.minLength}
+                hint={minLength > 0 ? t('ds.prompt.minLength', { count: minLength }) : undefined}
+                error={tooShort ? t('ds.prompt.tooShort', { count: minLength, length }) : undefined}
                 value={text} onChange={(e) => setText(e.target.value)} />
             </div>
           )}

@@ -27,3 +27,13 @@ export { DashboardWidget, Delta, NotificationItem, Stat } from './Widgets';
 export { ThemeMenu } from './ThemeMenu';
 export { ConfirmProvider, useConfirm, type ConfirmOptions, type PromptOptions } from './Confirm';
 export { useFocusTrap, useOutsidePointer } from './useFocusTrap';
+// Wave 3 (a01-consolidation): components promoted from module-local copies.
+export { ActionBar } from './ActionBar';
+export { ButtonLink, type ButtonLinkVariant } from './ButtonLink';
+export { ChartCard, chartCardCls, ChartCardHeader } from './ChartCard';
+export { ContactCard, PersonCell, type ContactLine } from './ContactCard';
+export { DetailRows, DetailSection, SourceNote } from './DetailSection';
+export { LedgerTable, type LedgerColumn, type LedgerGroup, type LedgerSummary, type LedgerTableProps } from './LedgerTable';
+export { PhotoPicker } from './PhotoPicker';
+export { Timeline, type TimelineItem, type TimelineTone } from './Timeline';
+export { ToggleGroup, type ToggleOption } from './ToggleGroup';

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, DataTable, DatePicker, Drawer, ErrorState, FilterBar, Input, Loading, PageHeader, Select, useToast } from '../../../design-system';
+import {
+  Button, Card, DataTable, DatePicker, Drawer, ErrorState, FilterBar, Input, LedgerTable, Loading, PageHeader, Select, useToast,
+} from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { LedgerTable } from '../components/LedgerTable';
 import { METHODS, parseMoney, REQUEST_STATUSES, requestActions, toAllocations, useCashAccounts, useCreateRequest, useOpenInvoices, usePay, usePaymentRequest,
   usePaymentRequests, useRequestAction, useReversePayment, type PaymentRequestListItem } from '../api';
 import { CostCodePicker, ProjectPicker, SupplierPicker, type SupplierRow } from '../../../platform/pickers';

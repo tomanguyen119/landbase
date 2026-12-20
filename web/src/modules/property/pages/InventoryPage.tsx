@@ -3,7 +3,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import {
-  Card, DataTable, Drawer, EmptyState, ErrorState, FilterBar, Loading, PageHeader, SegmentedControl, Select, Skeleton, type ActiveFilter, type DataColumn,
+  ButtonLink, Card, DataTable, Drawer, EmptyState, ErrorState, FilterBar, Loading, PageHeader, SegmentedControl, Select, Skeleton,
+  type ActiveFilter, type DataColumn,
 } from '../../../design-system';
 import { InventoryGrid, type GridCellView, type GridDensity } from '../../../domain-ui/InventoryGrid';
 import { DIMENSIONS, dimensionIcon, resolveStatusMeta, useStatusCatalog } from '../../../domain-ui/propertyStatus';
@@ -11,7 +12,6 @@ import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { formatArea, formatNumber } from '../../../platform/format';
 import { pivotSummary, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, useSubdivisionOptions, type SummaryPivot } from '../api';
-import { ButtonLink } from '../components/ButtonLink';
 import { InventoryLegend } from '../components/InventoryLegend';
 import { ProjectSelect } from '../components/ProjectSelect';
 

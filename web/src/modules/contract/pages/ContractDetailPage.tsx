@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import {
-  Button, Card, DataTable, DatePicker, Dialog, ErrorState, Input, Loading, PageHeader, Select, useConfirm, useToast, type DataColumn,
+  Button, Card, DataTable, DatePicker, Dialog, ErrorState, Input, Loading, PageHeader, Select, Timeline, useConfirm, useToast, type DataColumn,
+  type TimelineItem,
 } from '../../../design-system';
+import type { TFunction } from 'i18next';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
@@ -91,15 +93,7 @@ export function ContractDetailPage() {
           )}
         </Card>
         <Card title={t('ctr.contract.trail')}>
-          <ol className="relative flex flex-col gap-2 border-l border-line pl-4 text-sm">
-            <TrailStep label={t('ctr.trail.created')} by={c.createdBy} at={c.createdAt} />
-            {c.legalReviewedAt && <TrailStep label={t('ctr.trail.legal')} by={c.legalReviewedBy} at={c.legalReviewedAt} />}
-            {c.legalReviewNote && <li className="text-ink-muted">{t('ctr.trail.note')}: {c.legalReviewNote}</li>}
-            {c.approvedAt && <TrailStep label={t('ctr.trail.approved')} by={c.approvedBy} at={c.approvedAt} extra={`(v${c.approvedVersionNo})`} />}
-            {c.signedRecordedAt && <TrailStep label={t('ctr.trail.recorded')} by={c.signedRecordedBy} at={c.signedRecordedAt} />}
-            {c.signedVerifiedAt && <TrailStep label={t('ctr.trail.verified')} by={c.signedVerifiedBy} at={c.signedVerifiedAt} />}
-            {c.cancelReason && <li className="text-ink-muted">{t('ctr.trail.cancelled')}: {c.cancelReason}</li>}
-          </ol>
+          <Timeline label={t('ctr.contract.trail')} items={trailItems(c, t)} />
         </Card>
       </div>
       <Card className="mt-4" title={t('ctr.check.title')}><ChecksTable checks={c.latestChecks} /></Card>
@@ -129,14 +123,20 @@ export function ContractDetailPage() {
   );
 }
 
-/** One step of the contract trail: who (user id) and when, exactly as stored on the contract. */
-function TrailStep({ label, by, at, extra }: { label: string; by: number | null; at: string; extra?: string }) {
-  return (
-    <li className="relative">
-      <span aria-hidden className="absolute -left-[1.3125rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-primary" />
-      <span className="font-medium text-ink">{label}</span>: #{by} · <time className="num text-ink-muted" dateTime={at}>{formatDateTime(at)}</time>{extra && ` ${extra}`}
-    </li>
-  );
+/** The contract trail: who (user id) and when, exactly as stored on the contract; notes and the cancel reason as stored. */
+function trailItems(c: Contract, t: TFunction): TimelineItem[] {
+  const step = (key: string, label: string, by: number | null, at: string, extra?: string): TimelineItem => ({
+    key, title: label, meta: <span>#{by} · <time className="num" dateTime={at}>{formatDateTime(at)}</time>{extra && ` ${extra}`}</span>,
+  });
+  const note = (key: string, text: string): TimelineItem => ({ key, title: <span className="font-normal text-ink-muted">{text}</span>, tone: 'neutral' });
+  const out: TimelineItem[] = [step('created', t('ctr.trail.created'), c.createdBy, c.createdAt)];
+  if (c.legalReviewedAt) out.push(step('legal', t('ctr.trail.legal'), c.legalReviewedBy, c.legalReviewedAt));
+  if (c.legalReviewNote) out.push(note('legalNote', `${t('ctr.trail.note')}: ${c.legalReviewNote}`));
+  if (c.approvedAt) out.push(step('approved', t('ctr.trail.approved'), c.approvedBy, c.approvedAt, `(v${c.approvedVersionNo})`));
+  if (c.signedRecordedAt) out.push(step('recorded', t('ctr.trail.recorded'), c.signedRecordedBy, c.signedRecordedAt));
+  if (c.signedVerifiedAt) out.push(step('verified', t('ctr.trail.verified'), c.signedVerifiedBy, c.signedVerifiedAt));
+  if (c.cancelReason) out.push(note('cancelled', `${t('ctr.trail.cancelled')}: ${c.cancelReason}`));
+  return out;
 }
 
 type ScheduleLine = ContractVersion['snapshot']['schedule'][number];

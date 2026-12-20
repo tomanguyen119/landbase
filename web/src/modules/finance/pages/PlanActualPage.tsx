@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, ErrorState, Input, Loading, PageHeader } from '../../../design-system';
+import { Card, ErrorState, Input, LedgerTable, Loading, PageHeader } from '../../../design-system';
 import { formatNumber } from '../../../platform/format';
 import { CostCodePicker, ProjectPicker } from '../../../platform/pickers';
-import { LedgerTable } from '../components/LedgerTable';
 import { usePlanActual } from '../api';
 
 /** Plan vs actual cash flow (ADR-097): planned installments / purchase orders (ADR-052) next to confirmed receipts and payments, by month. */

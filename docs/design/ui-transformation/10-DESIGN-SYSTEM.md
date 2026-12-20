@@ -161,6 +161,15 @@ tương ứng. `ThemeMenu` (Sáng / Tối / Theo hệ thống) để shell đặ
 | `DashboardWidget`, `Delta`, `Stat` | widget: `title`, `subtitle` (nguồn / kỳ), `value`, `delta`, `sparkline`, trạng thái ChartFrame; Stat bọc `KpiCard` | mũi tên + chữ, không chỉ màu |
 | `ThemeMenu` | `size`, `iconOnly` | radiogroup "Giao diện" |
 | `useFocusTrap`, `useOutsidePointer` | hook dùng chung cho lớp phủ tự viết | |
+| `ConfirmProvider` / `useConfirm` | `confirm({ title, message, tone })`, `prompt({ …, label, required, maxLength, minLength })` | Dialog; `minLength` khoá nút xác nhận, gợi ý + lỗi qua `aria-describedby` |
+| `LedgerTable<T>` (wave 3) | `columns` (`numeric`), `rows`, `rowKey`, `caption`, `groups` (tiêu đề nhóm), `leading` / `totals` (dòng đầu kỳ / cộng trong `tfoot`), `detail`, `onRowClick`, `selectedKey` | caption ẩn, Enter mở dòng, không sắp xếp lại sổ |
+| `Timeline` (wave 3) | `items` (`title`, `meta`, `body`, `aside`, `tone`, `icon`), `label`, `variant` dot · icon, `empty` | `ol` có tên; không tự định dạng / suy diễn dữ liệu |
+| `ContactCard`, `PersonCell` (wave 3) | `name`, `subtitle`, `badges`, `lines`, `actions`; PersonCell `name`, `sub` | vùng có tên; giá trị che giữ nguyên |
+| `ButtonLink` (wave 3) | `to`, `variant` primary · secondary · ghost, `icon` | liên kết thật (chuột giữa, sao chép địa chỉ); cần Router |
+| `ActionBar` (wave 3) | `label`, `testId`, `children` | `role=toolbar`, nút 44px, dính đáy trên điện thoại |
+| `ChartCard`, `ChartCardHeader`, `chartCardCls` (wave 3) | `title`, `subtitle`, `actions`, `table` (chuyển biểu đồ ⇄ bảng), `footer`, `bodyClassName` | nút chuyển có `aria-pressed` |
+| `DetailSection`, `DetailRows`, `SourceNote` (wave 3) | `id`, `title`; rows `[nhãn, giá trị]` (trống → "—") | section gắn tiêu đề |
+| `PhotoPicker`, `ToggleGroup` (wave 3) | PhotoPicker `label`, `files`, `onChange`, `accept`, `hint`, `compact`; ToggleGroup `label`, `value`, `options` (`tone`), `onChange` | input file gốc (camera sau); radio gốc 44px |
 
 Biểu đồ (`design-system/charts`, ADR-077) và `Combobox` (ADR-105) giữ nguyên API.
 
