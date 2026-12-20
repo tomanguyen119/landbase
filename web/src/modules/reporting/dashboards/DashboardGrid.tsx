@@ -5,6 +5,20 @@ import { COLS, flow, keyStep, move, resize, type Box } from './layout';
 
 export const ROW_H = 76, GAP = 12;
 
+/** Phone layout: 1 = half width (a small tile paired with its neighbour), 2 = full width. Runs of small tiles pair up; an odd last one goes full. */
+export function pairSmallTiles(order: Box[]): Map<string, 1 | 2> {
+  const small = (b: Box) => b.w <= 3 && b.h <= 2;
+  const span = new Map<string, 1 | 2>();
+  for (let i = 0; i < order.length;) {
+    if (!small(order[i]!)) { span.set(order[i]!.key, 2); i++; continue; }
+    let j = i;
+    while (j < order.length && small(order[j]!)) j++;
+    for (let k = i; k < j; k++) span.set(order[k]!.key, (j - i) % 2 === 1 && k === j - 1 ? 2 : 1);
+    i = j;
+  }
+  return span;
+}
+
 function useNarrow(query = '(max-width: 767px)') {
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches);
   useEffect(() => {
@@ -47,7 +61,25 @@ export function DashboardGrid({ boxes, editing, onChange, render }: { boxes: Box
   const end = () => { drag.current = null; setLive(null); };
 
   if (narrow && !editing) {
-    return <div className="flex flex-col gap-3">{flow(boxes).map((b) => <div key={b.key} style={{ height: b.h * ROW_H + (b.h - 1) * GAP }}>{render(b.key)}</div>)}</div>;
+    // phones: reading order; runs of small tiles (KPI cards: ≤ 3 columns, ≤ 2 rows) pair up two per row (a lone one takes the full width).
+    // A paired tile drops its decorative icon chip and lets its title wrap to two lines instead of truncating; it grows to fit.
+    const order = flow(boxes);
+    const span = pairSmallTiles(order);
+    return (
+      <div className="grid grid-cols-2 gap-3">
+        {order.map((b) => {
+          const half = span.get(b.key) === 1;
+          const h = b.h * ROW_H + (b.h - 1) * GAP;
+          return (
+            <div key={b.key} style={half ? { minHeight: h } : { height: h }}
+              className={half ? 'col-span-1 flex min-w-0 [&_h3]:line-clamp-2 [&_h3]:whitespace-normal [&_header>div>span[aria-hidden]]:hidden [&_section]:w-full [&_[data-testid=kpi-delta-box]>div+div]:hidden'
+                : 'col-span-2 min-w-0'}>
+              {render(b.key)}
+            </div>
+          );
+        })}
+      </div>
+    );
   }
   return (
     <div ref={ref} className="grid" style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`, gridAutoRows: `${ROW_H}px`, gap: GAP }}

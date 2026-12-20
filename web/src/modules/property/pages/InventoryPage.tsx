@@ -182,7 +182,7 @@ export function InventoryPage() {
           </select>
         </label>
         {projectId !== null && (
-          <select className={cx(select, 'min-w-0 flex-1 sm:flex-none')} aria-label={t('project.subdivisions')} value={subdivisionId ?? ''} onChange={(e) => setSubdivisionId(e.target.value ? Number(e.target.value) : null)}>
+          <select className={cx(select, 'w-full min-w-0 sm:w-auto')} aria-label={t('project.subdivisions')} value={subdivisionId ?? ''} onChange={(e) => setSubdivisionId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">{t('property.allSubdivisions')}</option>
             {subdivisions.data?.map((s) => (
               <option key={s.id} value={s.id}>
@@ -192,10 +192,10 @@ export function InventoryPage() {
           </select>
         )}
         {projectId !== null && (
-          <span className="ml-auto inline-flex shrink-0 rounded-lg border border-line bg-surface-2 p-0.5">
+          <span className="flex w-full shrink-0 rounded-lg border border-line bg-surface-2 p-0.5 sm:ml-auto sm:inline-flex sm:w-auto">
             {(['grid', 'summary'] as const).map((v) => (
               <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
-                className={cx('whitespace-nowrap rounded-md px-3 py-1 text-sm transition-colors duration-150', view === v ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-muted hover:text-ink')}>
+                className={cx('flex-1 whitespace-nowrap rounded-md px-3 py-1 text-sm transition-colors duration-150 sm:flex-none', view === v ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-muted hover:text-ink')}>
                 {t(`property.view.${v}`)}
               </button>
             ))}
@@ -233,10 +233,10 @@ export function InventoryPage() {
 
           {view === 'summary' ? <SummaryTable projectId={projectId} dimension={lens} /> : (<>
           {grid.data && (
-            // phones: the legend is one swipeable row (it wrapped to three); the unit total stays pinned on the right
-            <div className="mb-3 flex items-center gap-3 sm:items-start">
+            // phones: unit total on its own line, then the legend as one edge-to-edge swipeable row; wider screens: legend then total on the right
+            <div className="mb-3 flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
               <div aria-label={t('property.legend')}
-                className="lb-scroll -ml-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 pl-4 [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] sm:ml-0 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pl-0 sm:[mask-image:none]">
+                className="lb-scroll -mx-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none]">
                 {dimStatuses
                   .filter((s) => (grid.data.counts[s.code] ?? 0) > 0)
                   .map((s) => (
@@ -246,7 +246,7 @@ export function InventoryPage() {
                     </span>
                   ))}
               </div>
-              <span className="shrink-0 whitespace-nowrap text-sm text-ink-muted sm:pt-0.5">{t('property.total', { count: total })}</span>
+              <span className="order-first shrink-0 whitespace-nowrap text-xs text-ink-muted sm:order-none sm:pt-0.5 sm:text-sm">{t('property.total', { count: total })}</span>
             </div>
           )}
 
