@@ -3575,3 +3575,60 @@ Ràng buộc nền tảng tại 12/2026: SQL Server 2014 hết hỗ trợ mở r
 **README row.**
 
 | 3b | ADR-107: **Cài đặt Windows Server 2016 + IIS + SQL Server 2014** – gói zip có phiên bản (API in-process ANCM, Worker là Windows Service, Migrator, SPA + trợ giúp, SHA256SUMS, release.json) build trên Linux CI; `install-iis.ps1` (pool AlwaysRunning, HTTPS theo thumbprint, header / CSP như Nginx, SSE không buffer, ẩn endpoint nội bộ), bí mật trong tệp có ACL riêng cho pool / dịch vụ + chuỗi migration DPAPI, `deploy.ps1` (backup COPY_ONLY, migrator login riêng, kiểm tra sức khỏe, tự quay lại tệp), job SQL Agent full / diff / log + chép ngoài máy + khôi phục / diễn tập, log JSON xoay vòng + Event Log, hướng dẫn tiếng Việt | Xong (chưa chạy thử trên WS2016 thật) |
+
+
+## ADR-106 – Chạy trên SQL Server 2014 Standard: chế độ tương thích với RLS mô phỏng bằng view
+
+> Bản chờ gộp: người tích hợp chép mục này vào `docs/design/00-ADR.md` và thêm dòng ở mục "README row" bên dưới vào bảng tiến độ trong
+> `README.md`. Không có migration mới (V165 không dùng), không đổi mô hình dữ liệu; tệp migration cũ và checksum giữ nguyên.
+
+**Bối cảnh.** Một chủ đầu tư phải chạy production trên SQL Server 2014 Standard (12.x SP3, Windows Server 2016) và chưa nâng cấp được. LandCore dựa vào
+tính năng 2016+: Row-Level Security (`SECURITY POLICY`, ADR-004/005), `SESSION_CONTEXT` / `sp_set_session_context`, `OPENJSON` / `JSON_VALUE` /
+`JSON_QUERY` / `ISJSON`, `STRING_SPLIT`, `CREATE OR ALTER`. Yêu cầu: SQL 2016+ giữ nguyên hành vi (RLS gốc, mọi kiểm thử xanh), thêm chế độ SQL 2014 với
+cùng bảo đảm an ninh – cách ly tenant + pháp nhân, login runtime không vượt rào được, `IsSystem` chỉ có hiệu lực với vai trò `landbase_system`.
+
+**Quyết định.**
+- **Phát hiện chế độ** (`Database:SqlCompatibility` = `auto` | `legacy` | `modern`, mặc định `auto`): SQL 2014 khi phiên bản máy chủ < 13, mức tương thích
+  CSDL < 130, hoặc CSDL đã migrate ở chế độ SQL 2014 (có `sec.SessionContext`). Migrator quyết định cho CSDL; API / Worker phát hiện một lần lúc khởi
+  động (`SqlCompatDetector`) và đặt `SqlCompat.Legacy` cho cả tiến trình. Migrator từ chối: `modern` trên máy chủ cần 2014, `legacy` trên CSDL có RLS gốc.
+- **Ngữ cảnh phiên bằng bảng + `CONTEXT_INFO` làm nonce**: `sec.usp_set_data_context` / `sec.usp_set_session_context` ghi ngữ cảnh vào `sec.SessionContext`
+  (khoá `@@SPID`, nonce ngẫu nhiên 16 byte cũng đặt vào `CONTEXT_INFO`, `login_time` của phiên) và `sec.SessionValue`; vị từ chỉ tin dòng có
+  `Spid = @@SPID AND Nonce = CONTEXT_INFO()`. Khoá chỉ đọc không đổi được (50664 ~ 15664); xoá `CONTEXT_INFO` để mở lại ngữ cảnh chỉ đọc bị chặn bằng
+  `login_time` (50665; ứng dụng thử lại tối đa 5 lần cho trường hợp trùng tick 3,33 ms khi kết nối mới trên cùng SPID). Không dùng riêng `CONTEXT_INFO`
+  vì mọi login tự đặt được giá trị đó. Login runtime bị `DENY` mọi thao tác trên bảng ngữ cảnh. `sp_reset_connection` xoá `CONTEXT_INFO` và làm mới
+  `login_time` nên ngữ cảnh không rò qua pool (kiểm thử riêng).
+- **RLS mô phỏng**: lệnh `SECURITY POLICY` của migration được viết thành danh mục `sec.LegacyRlsPolicy` / `sec.LegacyRlsPredicate`. Bảng có chính sách
+  chuyển sang schema bóng `<schema>_data` (cùng chủ, giữ trigger / chỉ mục), view cùng tên ở schema gốc lọc bằng **chính hàm và cột** của chính sách,
+  `WITH CHECK OPTION` thay BLOCK AFTER INSERT/UPDATE (chỉ chấp nhận 0 hoặc cả 2; vị từ khác hoặc thiếu → migrator dừng). Quyền đối tượng chép từ bảng
+  sang view; view khác được `sp_refreshview`. Đã kiểm thử qua view: `SCOPE_IDENTITY`, `OUTPUT inserted.*`, `rowversion`, `MERGE`, trigger, gợi ý khoá.
+- **Migration**: một batch được viết lại khi áp (`LegacyMigrationRewriter`): `CREATE OR ALTER` → khung + `ALTER`, `ISJSON` → `dbo.LandBaseIsJson`,
+  `SESSION_CONTEXT` → `sec.fn_session_context`, `sp_set_session_context` → `sec.usp_set_session_context`, hai hàm RLS của V004 → bản đọc bảng ngữ cảnh (chỉ
+  khi nội dung gốc khớp đúng bản đã đối chiếu). Tệp và checksum không đổi. Ở chế độ SQL 2014: gỡ view → áp migration → dựng lại view → kiểm tra mọi bảng
+  được bảo vệ, **trong một transaction**.
+- **Câu lệnh ứng dụng**: chỉ những câu dùng hàm 2016+ đổi sang trợ giúp `SqlCompat` (`SessionContext`, `JsonValue`, `JsonQuery`, `OpenJson`,
+  `SetSessionContextProcedure`) – chế độ thường sinh **đúng câu lệnh cũ**; chế độ 2014 dùng hàm T-SQL `dbo.LandBase*Json*`. Dữ liệu hàng loạt (nhập
+  đơn vị hành chính) dùng tham số XML (`SqlCompatXml`, theo Conbase).
+- **Đường nâng cấp**: trên 2016+ ở mức tương thích ≥ 130, migrator với `SqlCompatibility = modern` chuyển CSDL SQL 2014 sang RLS gốc trong một transaction
+  (bảng về schema gốc, hàm V004 gốc, `SECURITY POLICY` dựng từ danh mục, CHECK về `ISJSON`, xoá đối tượng mô phỏng; giữ `sec.fn_session_context` /
+  `sec.usp_set_session_context` làm vỏ gọi hàm gốc). `auto` không tự chuyển.
+- **Kiểm thử**: `LANDBASE_TEST_SQLCOMPAT=legacy` chạy toàn bộ kiểm thử tích hợp với CSDL mức tương thích 120 và bộ chặn `Sql2014Guard` (mọi lệnh SqlClient
+  gửi đi có hàm 2016+ ngoài chuỗi / chú thích → lỗi). Kiểm thử RLS chạy ở cả hai chế độ; `SqlServer2014CompatTests` (chỉ chế độ 2014),
+  `SqlServer2014UpgradeTests` (cả hai), unit `SqlCompatTests` (mọi batch migration sạch sau khi viết lại). Workflow `.github/workflows/sql-server-compat.yml`
+  chạy toàn bộ trên SQL Server 2014 Express thật và 2022 Express (Windows).
+- Tài liệu vận hành: `docs/operations/SQL2014.md` (cách hoạt động, giới hạn, rủi ro, nâng cấp); `CONFIGURATION.md` thêm `Database:SqlCompatibility`.
+
+**Không làm.**
+- Không hỗ trợ SQL Server cũ hơn 2014, không hỗ trợ Azure SQL / Managed Instance ở chế độ 2014.
+- Không đưa CSDL đã có RLS gốc về chế độ 2014 (SQL Server cũng không khôi phục được bản sao lưu từ phiên bản mới hơn).
+- Không dùng tính năng Enterprise của 2014 (In-Memory OLTP, nén dữ liệu, xây chỉ mục ONLINE); migration có các tùy chọn này bị kiểm thử đơn vị chặn.
+- Không viết lại `STRING_SPLIT`, `STRING_AGG`, `DROP … IF EXISTS`… trong migration: migration mới phải viết theo cú pháp 2014 (kiểm thử đơn vị báo ngay).
+- Không phân tích JSON đầy đủ trong CHECK constraint ở chế độ 2014 (`dbo.LandBaseIsJson` chỉ kiểm tra dạng `{…}` / `[…]`).
+- Không đo hiệu năng trên máy SQL 2014 thật; chưa chạy được workflow Windows trong môi trường phát triển (chỉ Linux + SQL 2022 docker).
+- Không tự động chuyển đổi khi `auto` gặp CSDL SQL 2014 trên máy chủ mới.
+
+**Rủi ro chấp nhận.** SQL Server 2014 hết hỗ trợ mở rộng từ 09/07/2024 (không bản vá bảo mật): chỉ chạy trong mạng nội bộ, không mở 1433 ra Internet, đặt
+hạn nâng cấp. Cơ chế ngữ cảnh dựa vào việc `sp_reset_connection` xoá `CONTEXT_INFO` và làm mới `login_time` – kiểm chứng trên 2022 (mức 120); trên 2014 thật
+do workflow CI kiểm chứng; nếu sai, hậu quả là lỗi 50665 (đóng an toàn), không lộ dữ liệu.
+
+**README row.**
+| 3 | ADR-106: **Chạy được trên SQL Server 2014 Standard** – tự phát hiện (`Database:SqlCompatibility` = auto / legacy / modern), RLS mô phỏng bằng view `WITH CHECK OPTION` trên bảng ẩn ở schema `<schema>_data` (cùng hàm vị từ, cùng bảo đảm cách ly tenant + pháp nhân), ngữ cảnh phiên bằng bảng + nonce `CONTEXT_INFO`, migration viết lại khi áp (tệp và checksum không đổi, một transaction), hàm JSON T-SQL thay thế; SQL 2016+ giữ nguyên RLS gốc; đường nâng cấp 2014 → RLS gốc bằng migrator; toàn bộ kiểm thử chạy ở cả hai chế độ + workflow CI trên SQL 2014 Express thật; tài liệu `docs/operations/SQL2014.md` | Xong |
