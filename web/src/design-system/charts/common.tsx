@@ -48,7 +48,7 @@ export function ChartFrame({ loading, error, refetching, empty, onRetry, errorTe
     <div role="alert" className={cx('flex h-full min-h-24 flex-col items-center justify-center gap-2 p-2 text-center text-sm text-danger-fg', className)}>
       <AlertTriangle className="h-5 w-5" aria-hidden />
       <span>{errorText ? errorText(error) : 'Không tải được dữ liệu.'}</span>
-      {onRetry && <button type="button" className="rounded border border-line-strong px-2 py-0.5 text-xs text-ink hover:bg-surface-2" onClick={onRetry}>Thử lại</button>}
+      {onRetry && <button type="button" className="rounded-md border border-line-strong px-2 py-0.5 text-xs text-ink hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" onClick={onRetry}>Thử lại</button>}
     </div>
   );
   if (empty) return (
@@ -62,14 +62,14 @@ export function ChartFrame({ loading, error, refetching, empty, onRetry, errorTe
 /** Legend: the mark beside the name (rect for bars / slices, short line for lines); the text keeps the ink colour. */
 export function Legend({ items, kind = 'rect' }: { items: { label: string; slot: number; value?: string }[]; kind?: 'rect' | 'line' }) {
   return (
-    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted" aria-label="Chú giải">
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-ink-muted" aria-label="Chú giải">
       {items.map((it) => (
         <li key={`${it.slot}-${it.label}`} className="flex items-center gap-1.5">
           {kind === 'rect'
             ? <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: seriesVar(it.slot) }} />
             : <span aria-hidden className="inline-block h-0.5 w-3 rounded" style={{ background: seriesVar(it.slot) }} />}
           <span>{it.label}</span>
-          {it.value && <span className="tabular-nums text-ink">{it.value}</span>}
+          {it.value && <span className="num text-ink">{it.value}</span>}
         </li>
       ))}
     </ul>
@@ -79,15 +79,15 @@ export function Legend({ items, kind = 'rect' }: { items: { label: string; slot:
 export type TooltipRow = { label: string; value: string; slot: number };
 /** Tooltip: value first (strong), series name after, keyed by a short line of the series colour. Positioned inside the chart box. */
 export function Tooltip({ title, rows, x, y, width }: { title: string; rows: TooltipRow[]; x: number; y: number; width: number }) {
-  const left = Math.min(Math.max(4, x + 12), Math.max(4, width - 184));
+  const left = Math.min(Math.max(4, x + 12), Math.max(4, width - 220));
   return (
-    <div role="tooltip" className="pointer-events-none absolute z-10 w-44 rounded-md border border-line bg-surface p-2 text-xs shadow-lg"
+    <div role="tooltip" className="pointer-events-none absolute z-10 w-52 rounded-lg border border-line bg-surface-elevated px-2.5 py-2 text-caption shadow-popover"
       style={{ left, top: Math.max(4, y - 8) }}>
-      <div className="mb-1 font-medium text-ink">{title}</div>
+      <div className="mb-1 border-b border-line pb-1 font-medium text-ink">{title}</div>
       {rows.map((r) => (
-        <div key={`${r.slot}-${r.label}`} className="flex items-center gap-1.5">
+        <div key={`${r.slot}-${r.label}`} className="flex items-center gap-1.5 py-px">
           <span aria-hidden className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: seriesVar(r.slot) }} />
-          <span className="font-semibold tabular-nums text-ink">{r.value}</span>
+          <span className="num font-semibold text-ink">{r.value}</span>
           <span className="truncate text-ink-muted">{r.label}</span>
         </div>
       ))}

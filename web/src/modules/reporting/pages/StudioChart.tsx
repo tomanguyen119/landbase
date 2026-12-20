@@ -1,6 +1,7 @@
 import { BarChart3, ChartLine, ChartPie, Gauge, Table2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button, SegmentedControl } from '../../../design-system';
 import { ChartFrame } from '../../../design-system/charts';
 import { WidgetBody } from '../dashboards/widgets';
 import type { LabelFn } from '../dashboards/transform';
@@ -23,27 +24,21 @@ export function StudioChart({ result, label, title, table }: { result: StudioRes
   const data = useMemo(() => ({ result: { ...result, rows: result.rows.slice(0, 500) }, visual, appliedFilters: [], ignoredFilters: [] }), [result, visual]);
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label={t('reportStudio.chartType')} className="flex flex-wrap gap-1">
-        {STUDIO_CHART_TYPES.map((ct) => {
-          const Icon = ICONS[ct];
-          const ok = choices.includes(ct);
-          return (
-            <button key={ct} type="button" role="radio" aria-checked={type === ct} disabled={!ok} title={ok ? undefined : t('reportStudio.chartUnfit')}
-              onClick={() => setType(ct)}
-              className={`flex items-center gap-1 rounded border px-2 py-1 text-xs ${type === ct ? 'border-primary bg-primary/10 text-primary' : 'border-line text-ink-muted'} disabled:opacity-40`}>
-              <Icon className="h-3.5 w-3.5" aria-hidden />{t(`reportStudio.chartTypes.${ct}`)}
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl size="sm" label={t('reportStudio.chartType')} value={type} onChange={setType} className="max-w-full overflow-x-auto"
+          options={STUDIO_CHART_TYPES.map((ct) => {
+            const Icon = ICONS[ct];
+            const ok = choices.includes(ct);
+            return { value: ct, disabled: !ok, icon: <Icon aria-hidden />, label: <span title={ok ? undefined : t('reportStudio.chartUnfit')}>{t(`reportStudio.chartTypes.${ct}`)}</span> };
+          })} />
         {type !== 'TABLE' && (
-          <button type="button" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}
-            className="ml-auto rounded border border-line px-2 py-1 text-xs text-ink-muted">
+          <Button size="sm" variant="ghost" className="ml-auto" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}>
             {showTable ? t('reportStudio.hideTable') : t('reportStudio.showTable')}
-          </button>
+          </Button>
         )}
       </div>
       {type !== 'TABLE' && result.rows.length > 0 && (
-        <div className={type === 'KPI' ? 'h-32 max-w-sm' : 'h-80'} data-testid="studio-chart">
+        <div className={type === 'KPI' ? 'h-32 max-w-sm rounded-lg border border-line p-3' : 'h-80'} data-testid="studio-chart">
           <ChartFrame>
             <WidgetBody type={type} title={title} data={data} label={label} />
           </ChartFrame>

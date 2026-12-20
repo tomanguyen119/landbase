@@ -41,7 +41,7 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
   return (
     <div className="lb-chart flex h-full flex-col justify-between gap-1">
       <div>
-        <div className="text-3xl font-semibold leading-tight text-ink" title={formatFull(value, unit)} data-testid="kpi-value">
+        <div className="num text-title font-semibold tracking-tight text-ink sm:text-3xl sm:leading-tight" title={formatFull(value, unit)} data-testid="kpi-value">
           {formatCompact(value, unit, true)}
         </div>
         {periodLabel && <div className="text-xs text-ink-subtle">{periodLabel}</div>}
@@ -51,7 +51,7 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
           <div className="min-w-0 text-xs" data-testid="kpi-delta-box">
             <div className={`flex items-center gap-1 whitespace-nowrap ${good === null ? 'text-ink-muted' : good ? 'text-success-fg' : 'text-danger-fg'}`} data-testid="kpi-delta">
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="font-medium tabular-nums">{delta === null ? '—' : formatPct(delta)}</span>
+              <span className="num font-medium">{delta === null ? '—' : formatPct(delta)}</span>
             </div>
             <div className="truncate text-ink-muted">so với {previousLabel ?? 'kỳ trước'} ({formatCompact(previous, unit)})</div>
           </div>

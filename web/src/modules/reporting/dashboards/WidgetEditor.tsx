@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, cx, dialogOverlayCls } from '../../../design-system';
+import { Button, controlCls, cx, dialogOverlayCls, IconButton } from '../../../design-system';
 import { filterValue, type Agg, type Dataset, type FilterOp, type Measure, type SavedReport, type StudioQuery } from '../studio';
 import { WIDGET_TYPES, type DashFilter, type Visual, type WidgetInput, type WidgetType } from './api';
 import { PreviewWidget } from './widgets';
@@ -9,7 +9,7 @@ import type { LabelFn } from './transform';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useTargetMetrics } from '../targets/api';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const input = cx(controlCls, 'inline-block w-auto px-2');
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
 export const DEFAULT_SIZE: Record<WidgetType, { w: number; h: number }> = { KPI: { w: 3, h: 2 }, BAR: { w: 6, h: 4 }, LINE: { w: 6, h: 4 },
   PIE: { w: 4, h: 4 }, TABLE: { w: 6, h: 4 } };
@@ -100,10 +100,10 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
   return (
     <div className={cx(dialogOverlayCls, 'items-start')}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={initial ? t('dashboards.editWidget') : t('dashboards.addWidget')}
-        className="w-full max-w-5xl rounded-lg border border-line bg-surface shadow-xl">
+        className="w-full max-w-5xl rounded-xl border border-line bg-surface-elevated shadow-overlay">
         <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <h2 className="text-sm font-semibold">{initial ? t('dashboards.editWidget') : t('dashboards.addWidget')}</h2>
-          <button aria-label={t('app.close')} onClick={onClose} className="rounded p-1 text-ink-muted hover:bg-surface-2"><X className="h-4 w-4" aria-hidden /></button>
+          <h2 className="text-headline text-ink">{initial ? t('dashboards.editWidget') : t('dashboards.addWidget')}</h2>
+          <IconButton label={t('app.close')} onClick={onClose} icon={<X aria-hidden />} />
         </header>
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div className="flex flex-col gap-3 text-sm">
@@ -142,7 +142,7 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
                         {ds.columns.filter((c) => c.dimension).map((c) => (
                           <label key={c.key} className="flex items-center gap-1">
                             <input type="checkbox" checked={dims.includes(c.key)} onChange={() => toggleDim(c.key)} />
-                            {c.label}{dims.includes(c.key) && <span className="text-[11px] text-ink-subtle">({dims.indexOf(c.key) + 1})</span>}
+                            {c.label}{dims.includes(c.key) && <span className="text-footnote text-ink-subtle">({dims.indexOf(c.key) + 1})</span>}
                           </label>
                         ))}
                       </div>
@@ -191,8 +191,8 @@ export function WidgetEditor({ initial, datasets, reports, filter, label, onSave
                                 placeholder={r.op === 'in' ? 'A,B' : col?.type === 'DATE' ? 'yyyy-MM-dd' : col?.type === 'MONTH' ? 'yyyy-MM' : ''} />
                             )}
                             {r.op === 'between' && <input aria-label={t('dashboards.filterValue2')} className={`${input} w-32`} value={r.raw2} onChange={(e) => set({ raw2: e.target.value })} />}
-                            <button type="button" aria-label={t('dashboards.removeFilter')} className="rounded p-1 text-ink-muted hover:bg-surface-2"
-                              onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" aria-hidden /></button>
+                            <IconButton size="sm" label={t('dashboards.removeFilter')} icon={<X aria-hidden />}
+                              onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} />
                           </div>
                         );
                       })}

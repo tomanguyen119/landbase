@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ErrorState } from '../../../design-system';
+import { Button, Card, ErrorState, Input, useToast } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parseThresholds, useAgingSetting, useSaveAgingSetting } from '../studio';
 
@@ -10,21 +10,21 @@ export function AgingSettingCard() {
   const canEdit = useCan('core.rule.manage');
   const q = useAgingSetting();
   const save = useSaveAgingSetting();
+  const toast = useToast().show;
   const [text, setText] = useState<string | null>(null);
   if (!canEdit || q.isPending || q.isError) return null;
   const value = text ?? q.data.thresholds.join(', ');
   const parsed = parseThresholds(value);
   return (
     <Card title={t('reportStudio.aging.title')} className="mt-4">
-      <p className="mb-2 text-xs text-ink-muted">{t('reportStudio.aging.hint')}</p>
+      <p className="mb-3 text-caption text-ink-muted">{t('reportStudio.aging.hint')}</p>
       <div className="flex flex-wrap items-end gap-2 text-sm">
-        <label className="flex flex-col gap-1">{t('reportStudio.aging.thresholds')}
-          <input className="rounded-md border border-line-strong bg-surface px-2 py-1.5" value={value} onChange={(e) => setText(e.target.value)} /></label>
+        <Input label={t('reportStudio.aging.thresholds')} className="w-full sm:w-72" value={value} onChange={(e) => setText(e.target.value)}
+          error={!parsed ? t('reportStudio.aging.invalid') : undefined} />
         <Button variant="primary" disabled={!parsed || text === null} loading={save.isPending}
-          onClick={() => parsed && save.mutate({ thresholds: parsed }, { onSuccess: () => setText(null) })}>{t('app.save')}</Button>
+          onClick={() => parsed && save.mutate({ thresholds: parsed }, { onSuccess: () => { setText(null); toast({ tone: 'success', title: t('reportStudio.aging.savedToast') }); } })}>{t('app.save')}</Button>
       </div>
-      {!parsed && <p className="mt-1 text-xs text-danger">{t('reportStudio.aging.invalid')}</p>}
-      <p className="mt-2 text-xs text-ink-muted">{t('reportStudio.aging.buckets', { list: q.data.buckets.join(' · ') })}
+      <p className="num mt-2 text-caption text-ink-muted">{t('reportStudio.aging.buckets', { list: q.data.buckets.join(' · ') })}
         {q.data.isDefault ? ` · ${t('reportStudio.aging.isDefault')}` : ''}</p>
       {save.isError && <ErrorState error={save.error} />}
     </Card>

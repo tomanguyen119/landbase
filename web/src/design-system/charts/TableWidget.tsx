@@ -15,15 +15,15 @@ export function TableWidget({ columns, rows, caption }: { columns: TableColumn[]
       <table className="w-full text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="sticky top-0 bg-surface">
-          <tr className="border-b border-line text-left text-xs text-ink-muted">
-            {columns.map((c) => <th key={c.key} scope="col" className={`px-2 py-1 font-medium ${c.numeric ? 'text-right' : ''}`}>{c.label}</th>)}
+          <tr className="border-b border-line text-left text-caption text-ink-muted">
+            {columns.map((c) => <th key={c.key} scope="col" className={`px-2 py-1.5 font-medium ${c.numeric ? 'text-right' : ''}`}>{c.label}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-b border-line/60 last:border-0">
+            <tr key={i} className="border-b border-line/60 last:border-0 hover:bg-surface-2/60">
               {columns.map((c, j) => (
-                <td key={c.key} className={`px-2 py-1 ${c.numeric ? 'text-right tabular-nums' : ''}`}>{cell(c, r[j])}</td>
+                <td key={c.key} className={`px-2 py-1.5 ${c.numeric ? 'num text-right' : ''}`}>{cell(c, r[j])}</td>
               ))}
             </tr>
           ))}
