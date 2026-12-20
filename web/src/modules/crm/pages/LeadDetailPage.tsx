@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { CircleCheck, Clock } from 'lucide-react';
+import {
+  Badge, Button, Card, Checkbox, Dialog, EmptyState, ErrorState, Input, Loading, PageHeader, SegmentedControl, cx, useToast,
+} from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -10,7 +13,8 @@ import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useCloseLeadLost, useConvertLead, useCreateActivity, useLead, useLeadStatus, useReopenLead, type Lead } from '../api';
 import { LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
-import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
+import { CrmStatus, Select, duplicateCandidates, splitCodes } from './shared';
+import { ContactCard } from '../components/ContactCard';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 import { useUserNames } from '../../../domain-ui/UserPicker';
@@ -31,9 +35,9 @@ function StatusDialog({ lead, to, onClose }: { lead: Lead; to: string; onClose: 
       }}>
         {needsCode && <CatalogueSelect typeCode={CATALOGUES.unqualifiedReason} label={t('crm.lead.unqualifiedReason')} value={code} onChange={setCode}
           allowEmpty={t('crm.lead.unqualifiedReasonPick')} required />}
-        <Field label={needsCode ? t('crm.lost.note') : t('crm.lead.reason')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
+        <Input label={needsCode ? t('crm.lost.note') : t('crm.lead.reason')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={needsCode && !code}>{t('app.confirm')}</Button>
         </div>
@@ -86,33 +90,29 @@ function ConvertDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
             },
           { onSuccess: (r) => navigate(`/app/customers/${r.customerId}`) });
       }}>
-        <div className="flex gap-4 text-sm">
-          <label className="flex items-center gap-1"><input type="radio" checked={mode === 'new'} onChange={() => setMode('new')} />{t('crm.lead.newCustomer')}</label>
-          <label className="flex items-center gap-1"><input type="radio" checked={mode === 'existing'} onChange={() => setMode('existing')} />{t('crm.lead.existingCustomer')}</label>
-        </div>
+        <SegmentedControl label={t('crm.lead.convert')} value={mode} onChange={setMode} fullWidth
+          options={[{ value: 'new', label: t('crm.lead.newCustomer') }, { value: 'existing', label: t('crm.lead.existingCustomer') }]} />
         {mode === 'existing' ? (
           <CustomerPicker label={t('pickers.label.customer')} value={f.customerId ? Number(f.customerId) : null}
             onChange={(v) => setF({ ...f, customerId: v === null ? '' : String(v) })} required />
         ) : (
           <>
-            <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required />
-            <p className="text-xs text-ink-muted">{t('crm.lead.contactsFromLead')}</p>
-            <Field label={t('crm.consent.purposes')} value={f.purposes} onChange={(e) => setF({ ...f, purposes: e.target.value })} placeholder="CONTRACT" />
-            <Field label={t('crm.consent.policyVersion')} value={f.policyVersion} onChange={(e) => setF({ ...f, policyVersion: e.target.value })} />
+            <Input label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required />
+            <p className="text-caption text-ink-muted">{t('crm.lead.contactsFromLead')}</p>
+            <Input label={t('crm.consent.purposes')} value={f.purposes} onChange={(e) => setF({ ...f, purposes: e.target.value })} placeholder="CONTRACT" />
+            <Input label={t('crm.consent.policyVersion')} value={f.policyVersion} onChange={(e) => setF({ ...f, policyVersion: e.target.value })} />
             <Select label={t('crm.consent.channel')} value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={CONSENT_CHANNELS} t={t} prefix="crm.consentChannel" />
           </>
         )}
         {lead.projectId && (
-          <Field label={t('crm.lead.expectedValue')} value={f.expectedValue} onChange={(e) => setF({ ...f, expectedValue: e.target.value })} inputMode="numeric" />
+          <Input label={t('crm.lead.expectedValue')} numeric value={f.expectedValue} onChange={(e) => setF({ ...f, expectedValue: e.target.value })} inputMode="numeric" />
         )}
         {m.isError && <ErrorState error={m.error} />}
         {candidates && candidates.length > 0 && mode === 'new' && (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
-            {t('crm.duplicate.confirmDifferent')} ({candidates.map((c) => `#${c}`).join(', ')})
-          </label>
+          <Checkbox checked={confirm} onChange={(e) => setConfirm(e.target.checked)}
+            label={`${t('crm.duplicate.confirmDifferent')} (${candidates.map((c) => `#${c}`).join(', ')})`} />
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending}>{t('crm.lead.convert')}</Button>
         </div>
@@ -123,23 +123,21 @@ function ConvertDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
 
 function ActivityForm({ leadId }: { leadId: number }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const m = useCreateActivity();
   const [type, setType] = useState('CALL');
   const [subject, setSubject] = useState('');
   const [done, setDone] = useState(true);
   const [outcome, setOutcome] = useState('');
   return (
-    <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => {
+    <form className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4" onSubmit={(e) => {
       e.preventDefault();
       m.mutate({ leadId, activityType: type, subject: subject.trim(), done, outcomeCode: done && outcome ? outcome : undefined },
-        { onSuccess: () => { setSubject(''); setOutcome(''); } });
+        { onSuccess: () => { setSubject(''); setOutcome(''); toast.show({ tone: 'success', title: t('crm.activity.added') }); } });
     }}>
       <CatalogueSelect typeCode={CATALOGUES.activityType} label={t('crm.activity.type')} value={type} onChange={setType} required />
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        {t('crm.activity.subject')}
-        <input className={`${inputCls} w-72`} value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
-      </label>
-      <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />{t('crm.activity.done')}</label>
+      <Input label={t('crm.activity.subject')} className="w-full sm:w-72" value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
+      <Checkbox className="pb-2" label={t('crm.activity.done')} checked={done} onChange={(e) => setDone(e.target.checked)} />
       {done && <CatalogueSelect typeCode={CATALOGUES.activityOutcome} label={t('catalogues.outcome')} value={outcome} onChange={setOutcome} allowEmpty="—" />}
       <Button type="submit" loading={m.isPending} disabled={!subject.trim()}>{t('crm.activity.add')}</Button>
       {m.isError && <div className="w-full"><ErrorState error={m.error} /></div>}
@@ -174,32 +172,34 @@ export function LeadDetailPage() {
   const open = !['CONVERTED', 'DUPLICATE'].includes(l.status);
   return (
     <>
-      <PageHeader title={`${l.leadCode} · ${l.fullName}`} actions={<CrmStatus status={l.status} t={t} />}>
-        <Link className="text-sm text-primary underline" to="/app/leads">{t('app.back')}</Link>
-      </PageHeader>
+      <PageHeader title={`${l.leadCode} · ${l.fullName}`} description={t('crm.lead.detailHint')} />
       <AiContextActions entity={{ type: 'crm.Lead', id, label: `${l.leadCode} – ${l.fullName}` }} />
+      <ContactCard className="mb-4" name={l.fullName} subtitle={<span className="num">{l.leadCode}</span>}
+        badges={<><CrmStatus status={l.status} t={t} />{l.isOverdue && <Badge tone="danger">{t('crm.lead.overdue')}</Badge>}</>}
+        lines={[
+          { key: 'phone', label: t('crm.customer.phone'), value: <span className="num">{l.phoneMasked ?? '—'}</span> },
+          { key: 'email', label: t('crm.customer.email'), value: <span className="num">{l.emailMasked ?? '—'}</span> },
+          { key: 'source', label: t('crm.lead.source'), value: catalogueLabel(sources.data, l.sourceChannel) },
+          { key: 'assigned', label: t('crm.lead.assigned'), value: l.assignedUserId ? names.data?.[l.assignedUserId] ?? `#${l.assignedUserId}` : '—' },
+        ]} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('crm.lead.info')}>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <dt className="text-ink-muted">{t('crm.customer.phone')}</dt><dd className="font-mono">{l.phoneMasked ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.customer.email')}</dt><dd className="font-mono">{l.emailMasked ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.source')}</dt><dd>{catalogueLabel(sources.data, l.sourceChannel)}</dd>
+          <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
             <dt className="text-ink-muted">{t('crm.lead.firstContactDue')}</dt>
-            <dd className={cx(l.isOverdue && 'font-medium text-danger')}>{l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : t('crm.lead.noSla')}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd>{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.assigned')}</dt><dd>{l.assignedUserId ? names.data?.[l.assignedUserId] ?? `#${l.assignedUserId}` : '—'}</dd>
+            <dd className={cx('num', l.isOverdue && 'font-medium text-danger')}>{l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : t('crm.lead.noSla')}</dd>
+            <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd className="num">{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
             {l.lostReasonCode && (<><dt className="text-ink-muted">{t('crm.lost.reason')}</dt><dd>{lostReasonLabel(lostReasons.data, l.lostReasonCode)}</dd></>)}
             {l.unqualifiedReasonCode && (<><dt className="text-ink-muted">{t('crm.lead.unqualifiedReason')}</dt><dd>{catalogueLabel(unqualifiedReasons.data, l.unqualifiedReasonCode)}</dd></>)}
-            {!!l.reopenCount && (<><dt className="text-ink-muted">{t('crm.lead.reopenCount')}</dt><dd className={cx(l.reopenCount > 2 && 'font-medium text-danger')}>{l.reopenCount}</dd></>)}
+            {!!l.reopenCount && (<><dt className="text-ink-muted">{t('crm.lead.reopenCount')}</dt><dd className={cx('num', l.reopenCount > 2 && 'font-medium text-danger')}>{l.reopenCount}</dd></>)}
             {l.priority && (<><dt className="text-ink-muted">{t('crm.lead.priority')}</dt><dd>{t(`crm.lead.priorities.${l.priority}`)}</dd></>)}
             {l.statusReason && (<><dt className="text-ink-muted">{l.lostReasonCode || l.unqualifiedReasonCode ? t('crm.lost.note') : t('crm.lead.reason')}</dt><dd>{l.statusReason}</dd></>)}
-            {l.customerId && (<><dt className="text-ink-muted">{t('crm.lead.customer')}</dt><dd><Link className="text-primary underline" to={`/app/customers/${l.customerId}`}>#{l.customerId}</Link></dd></>)}
-            {l.duplicateOfLeadId && (<><dt className="text-ink-muted">{t('crm.lead.duplicateOf')}</dt><dd><Link className="text-primary underline" to={`/app/leads/${l.duplicateOfLeadId}`}>#{l.duplicateOfLeadId}</Link></dd></>)}
+            {l.customerId && (<><dt className="text-ink-muted">{t('crm.lead.customer')}</dt><dd><Link className="num text-primary underline" to={`/app/customers/${l.customerId}`}>#{l.customerId}</Link></dd></>)}
+            {l.duplicateOfLeadId && (<><dt className="text-ink-muted">{t('crm.lead.duplicateOf')}</dt><dd><Link className="num text-primary underline" to={`/app/leads/${l.duplicateOfLeadId}`}>#{l.duplicateOfLeadId}</Link></dd></>)}
             {l.note && (<><dt className="text-ink-muted">{t('crm.lead.note')}</dt><dd className="whitespace-pre-wrap">{l.note}</dd></>)}
           </dl>
         </Card>
         <Card title={t('crm.lead.actions')}>
-          {!open ? <p className="text-sm text-ink-muted">{t('crm.lead.closed')}</p> : (
+          {!open ? <EmptyState size="sm">{t('crm.lead.closed')}</EmptyState> : (
             <div className="flex flex-wrap gap-2">
               {canAssign && me && l.assignedUserId !== me.userId && (
                 <Button loading={assign.isPending} onClick={() => assign.mutate({ assignedUserId: me.userId, rowVersion: l.rowVersion })}>{t('crm.lead.assignToMe')}</Button>
@@ -212,21 +212,24 @@ export function LeadDetailPage() {
               {canConvert && l.status === 'QUALIFIED' && <Button variant="primary" onClick={() => setConverting(true)}>{t('crm.lead.convert')}</Button>}
             </div>
           )}
-          {l.status === 'NEW' && <p className="mt-2 text-xs text-ink-muted">{t('crm.lead.newHint')}</p>}
-          {(l.status === 'LOST' || l.status === 'UNQUALIFIED') && !(canUpdate && canReopen) && <p className="mt-2 text-xs text-ink-muted">{t('crm.lost.reopenNoPermission')}</p>}
+          {l.status === 'NEW' && <p className="mt-3 text-caption text-ink-muted">{t('crm.lead.newHint')}</p>}
+          {(l.status === 'LOST' || l.status === 'UNQUALIFIED') && !(canUpdate && canReopen) && <p className="mt-3 text-caption text-ink-muted">{t('crm.lost.reopenNoPermission')}</p>}
           {assign.isError && <ErrorState error={assign.error} />}
         </Card>
         <Card title={t('crm.activity.title')} className="lg:col-span-2">
-          {l.activities.length === 0 ? <EmptyState>{t('crm.activity.empty')}</EmptyState> : (
-            <ul className="flex flex-col gap-2 text-sm">
+          {l.activities.length === 0 ? <EmptyState size="sm">{t('crm.activity.empty')}</EmptyState> : (
+            <ol className="flex flex-col divide-y divide-line text-sm">
               {l.activities.map((a) => (
-                <li key={a.id} className="flex flex-wrap gap-3 border-b border-line pb-1">
+                <li key={a.id} className="flex flex-wrap items-center gap-3 py-2">
+                  <span aria-hidden className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', a.doneAt ? 'bg-success-soft text-success-fg' : 'bg-surface-2 text-ink-muted')}>
+                    {a.doneAt ? <CircleCheck className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                  </span>
                   <span className="w-28 text-ink-muted">{catalogueLabel(activityTypes.data, a.activityType)}</span>
-                  <span className="flex-1">{a.subject}</span>
-                  <span className="text-ink-muted">{a.doneAt ? formatDateTime(a.doneAt) : t('crm.activity.pending')}</span>
+                  <span className="min-w-0 flex-1 text-ink">{a.subject}</span>
+                  <span className="num text-caption text-ink-muted">{a.doneAt ? formatDateTime(a.doneAt) : t('crm.activity.pending')}</span>
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
           {canActivity && open && <ActivityForm leadId={l.id} />}
         </Card>

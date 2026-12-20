@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 
@@ -196,4 +196,44 @@ export const useRemoveCustomerTag = (id: number) =>
 export function useOpportunities(customerId: number, enabled: boolean) {
   return useQuery({ queryKey: ['crm', 'opportunities', customerId], enabled,
     queryFn: ({ signal }) => http.get<Opportunity[]>('/crm/opportunities', { customerId }, signal) });
+}
+
+/**
+ * Relationships of a customer (wave 2): only what existing list APIs already return, read through those APIs (08 §8.1 – no import of the
+ * sales / contract / customer-service modules). Transactions and tickets filter by customerId; contracts are listed per transaction of the
+ * customer (the contract list filters by transactionId only). Each part is asked for only when the user holds that list's view permission.
+ */
+export const RELATION_PAGE = 20;
+export type RelatedTransaction = { id: number; transactionNo: string; propertyCode: string | null; status: string; isActive: boolean; createdAt: string };
+export type RelatedContract = { id: number; contractNo: string; transactionId: number; transactionNo: string | null; status: string;
+  contractValueIncVat: number; signedDate: string | null };
+export type RelatedTicket = { id: number; ticketNo: string; subject: string; category: string; status: string; createdAt: string;
+  responseOverdue: boolean; resolutionOverdue: boolean };
+
+export function useCustomerTransactions(customerId: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({ queryKey: ['crm', 'rel', 'transactions', le, customerId], enabled,
+    queryFn: ({ signal }) => http.get<Paged<RelatedTransaction>>('/sal/transactions', { customerId, pageSize: RELATION_PAGE }, signal) });
+}
+export function useCustomerTickets(customerId: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({ queryKey: ['crm', 'rel', 'tickets', le, customerId], enabled,
+    queryFn: ({ signal }) => http.get<Paged<RelatedTicket>>('/cs/tickets', { customerId, pageSize: RELATION_PAGE }, signal) });
+}
+/** Contracts of the given transactions (one list call per transaction, at most RELATION_PAGE transactions). */
+export function useCustomerContracts(transactionIds: number[], enabled: boolean) {
+  const le = useLe();
+  const results = useQueries({
+    queries: transactionIds.map((transactionId) => ({
+      queryKey: ['crm', 'rel', 'contracts', le, transactionId], enabled,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        http.get<Paged<RelatedContract>>('/ctr/contracts', { transactionId, pageSize: 50 }, signal),
+    })),
+  });
+  return {
+    items: results.flatMap((r) => r.data?.items ?? []),
+    isPending: enabled && results.some((r) => r.isPending),
+    error: results.find((r) => r.isError)?.error ?? null,
+    refetch: () => { for (const r of results) void r.refetch(); },
+  };
 }

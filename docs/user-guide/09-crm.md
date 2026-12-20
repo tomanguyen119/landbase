@@ -53,24 +53,32 @@
 ### Thêm khách hàng
 1. Mở **Khách hàng**, bấm **Thêm khách hàng**: **Họ tên**, **Điện thoại**, **Email**, **Mục đích đồng ý** (mã, cách nhau dấu phẩy, khớp quy tắc `CRM_CONSENT_PURPOSES`).
 2. Nếu có "Khách hàng có thể trùng", kiểm tra trước khi lưu.
-3. Trong chi tiết: **Thêm giấy tờ** (**Loại giấy tờ**, **Số giấy tờ**, ngày cấp, **Nơi cấp**), **Thêm liên hệ** (**Kênh**, **Giá trị**), **Ngừng dùng** liên hệ cũ.
+3. Chi tiết khách hàng mở đầu bằng thẻ liên hệ (ảnh chữ viết tắt, mã, trạng thái, điện thoại / email chính dạng che, **Thẻ khách hàng**), bên dưới là các thẻ
+   **Hồ sơ**, **Quan hệ** và **Đồng ý dữ liệu cá nhân**. Trong thẻ **Hồ sơ**: **Thêm giấy tờ** (**Loại giấy tờ**, **Số giấy tờ**, ngày cấp, **Nơi cấp**),
+   **Thêm liên hệ** (**Kênh**, **Giá trị**), **Ngừng dùng** liên hệ cũ.
 4. **Mở tài khoản cổng** cho khách (xem [Cổng khách hàng](27-cong-khach-hang.md)).
 
 ### Xem dữ liệu cá nhân đầy đủ
 1. Bấm biểu tượng xem cạnh giá trị bị che, nhập **Lý do xem (ghi nhật ký)**, bấm **Xem**.
 2. Giá trị tự ẩn sau 60 giây; mỗi lần xem tính vào hạn mức 20 lần/giờ.
 
+### Xem quan hệ của khách hàng
+1. Trong chi tiết khách hàng, mở thẻ **Quan hệ**: **Giao dịch**, **Hợp đồng**, **Yêu cầu CSKH** đúng như các danh sách giao dịch, hợp đồng, chăm sóc khách hàng
+   trả về cho khách này (tối đa 20 bản ghi mỗi nhóm), bấm số để mở bản ghi; bên dưới là **Cơ hội bán hàng**.
+2. Nhóm bạn không có quyền xem hiển thị "Bạn không có quyền xem mục này." – hệ thống không hỏi dữ liệu đó. Hợp đồng được tìm theo từng giao dịch nên cần cả quyền xem giao dịch.
+3. Màn hình không có sổ chủ sở hữu / người sử dụng đất: chức năng này chờ nâng cấp máy chủ (CR-UI-003).
+
 ### Ghi nhận / rút đồng ý xử lý dữ liệu cá nhân
-1. Trong chi tiết khách hàng, phần **Đồng ý xử lý dữ liệu cá nhân**: chọn mục đích, **Hình thức ghi nhận**, bấm **Ghi nhận đồng ý**.
+1. Trong chi tiết khách hàng, thẻ **Đồng ý dữ liệu cá nhân** (phần **Đồng ý xử lý dữ liệu cá nhân**): chọn mục đích, **Hình thức ghi nhận**, bấm **Ghi nhận đồng ý**.
 2. Khách rút: bấm **Rút đồng ý**, chọn **Kênh khách rút đồng ý**. Rút đồng ý không hoàn tác.
 
 ### Quản lý cơ hội
-1. Phần **Cơ hội bán hàng**: theo dõi **Giai đoạn**, **Giá trị dự kiến**, **Dự kiến chốt**.
+1. Phần **Cơ hội bán hàng** (thẻ **Quan hệ**): theo dõi **Giai đoạn**, **Giá trị dự kiến**, **Dự kiến chốt**.
 2. **Đóng – thành công** chỉ được khi cơ hội đã có giao dịch đặt cọc; **Đóng – thất bại** cần lý do; **Mở lại** cần quyền mở lại.
 
 ### Xử lý nghi trùng
 1. Mở **Nghi trùng**, lọc **Loại** (Lead / Khách hàng). Xem **Bản ghi 1**, **Bản ghi 2**, **Trùng theo**, **Điểm**.
-2. Chọn **Không trùng**, **Đánh dấu lead mới hơn là trùng**, hoặc **Giữ #…** rồi **Gộp** (nhập **Lý do gộp**).
+2. Chọn **Không trùng**, **Đánh dấu lead mới hơn là trùng**, hoặc **Giữ #…** rồi trong hộp thoại **Gộp hồ sơ khách hàng** nhập **Lý do gộp** và bấm **Gộp**.
 3. Chỉ gộp được khi hồ sơ bị gộp chưa có giao dịch, báo giá, giấy tờ hay tài khoản cổng.
 
 ## Phê duyệt và kiểm soát bốn mắt

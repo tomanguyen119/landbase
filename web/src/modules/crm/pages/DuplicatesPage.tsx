@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import {
+  Badge, Button, Card, DataTable, Dialog, ErrorState, FilterBar, PageHeader, Select, Textarea, useToast, type DataColumn,
+} from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { useDismissDuplicate, useDuplicates, useMarkLeadDuplicate, useMergeCustomers } from '../api';
-
-const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+import { useDismissDuplicate, useDuplicates, useMarkLeadDuplicate, useMergeCustomers, type DuplicateCandidate } from '../api';
 
 /**
  * Suspected duplicates (ADR-016): open both records, then either dismiss the pair or – for leads – mark the newer one as a duplicate of the
@@ -15,6 +15,7 @@ const select = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
  */
 export function DuplicatesPage() {
   const { t } = useTranslation();
+  const toast = useToast();
   const [type, setType] = useState('');
   const [status, setStatus] = useState('OPEN');
   const q = useDuplicates(type, status);
@@ -24,64 +25,69 @@ export function DuplicatesPage() {
   const canMerge = useCan('crm.customer.merge');
   const [pending, setPending] = useState<{ id: number; survivorId: number; retiredId: number } | null>(null);
   const [reason, setReason] = useState('');
-  const link = (entityType: string, id: number) => <Link className="text-primary hover:underline" to={`/app/${entityType === 'LEAD' ? 'leads' : 'customers'}/${id}`}>#{id}</Link>;
+  const link = (entityType: string, id: number) => (
+    <Link className="num text-primary hover:underline" to={`/app/${entityType === 'LEAD' ? 'leads' : 'customers'}/${id}`}>#{id}</Link>
+  );
+  const done = (title: string) => () => toast.show({ tone: 'success', title });
+  const columns: DataColumn<DuplicateCandidate>[] = [
+    { key: 'type', header: t('crmDup.type'), cell: (d) => <Badge tone={d.entityType === 'LEAD' ? 'info' : 'primary'}>{t(`crmDup.${d.entityType}`)}</Badge> },
+    { key: 'first', header: t('crmDup.first'), cell: (d) => link(d.entityType, d.leftId) },
+    { key: 'second', header: t('crmDup.second'), cell: (d) => link(d.entityType, d.rightId) },
+    { key: 'keys', header: t('crmDup.matchKeys'), cell: (d) => <span className="num text-caption">{d.matchKeys}</span> },
+    { key: 'score', header: t('crmDup.score'), numeric: true, value: (d) => d.score },
+    { key: 'found', header: t('crmDup.found'), numeric: true, cell: (d) => formatDateTime(d.createdAt) },
+    { key: 'actions', header: <span className="sr-only">{t('crm.lead.actions')}</span>, align: 'right', cell: (d) => d.status === 'OPEN' && (
+      <span className="flex flex-wrap justify-end gap-1">
+        {d.entityType === 'LEAD' && (
+          <Button size="sm" loading={mark.isPending} onClick={() => mark.mutate({ duplicateId: Math.max(d.leftId, d.rightId), originalId: Math.min(d.leftId, d.rightId) },
+            { onSuccess: done(t('crmDup.marked')) })}>
+            {t('crmDup.markNewer')}</Button>
+        )}
+        {d.entityType === 'CUSTOMER' && canMerge && [d.leftId, d.rightId].map((keep) => (
+          <Button key={keep} size="sm" onClick={() => { setPending({ id: d.id, survivorId: keep, retiredId: keep === d.leftId ? d.rightId : d.leftId }); setReason(''); }}>
+            {t('crmDup.keep', { id: keep })}</Button>
+        ))}
+        <Button size="sm" variant="ghost" loading={dismiss.isPending} onClick={() => dismiss.mutate(d.id, { onSuccess: done(t('crmDup.dismissed')) })}>{t('crmDup.dismiss')}</Button>
+      </span>
+    ) },
+  ];
   return (
     <>
-      <PageHeader title={t('crmDup.title')} />
-      <Card>
-        <div className="mb-3 flex gap-2">
-          <select className={select} aria-label={t('crmDup.type')} value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">{t('crmDup.allTypes')}</option><option value="LEAD">{t('crmDup.LEAD')}</option><option value="CUSTOMER">{t('crmDup.CUSTOMER')}</option>
-          </select>
-          <select className={select} aria-label={t('col.statusLabel')} value={status} onChange={(e) => setStatus(e.target.value)}>
-            {['OPEN', 'MERGED', 'DISMISSED'].map((s) => <option key={s} value={s}>{t(`crmDup.status.${s}`)}</option>)}
-          </select>
+      <PageHeader title={t('crmDup.title')} description={t('crmDup.hint')} />
+      <FilterBar className="mb-3" resultCount={q.data?.length ?? null}>
+        <Select label={t('crmDup.type')} hideLabel className="w-full sm:w-44" value={type} onChange={(e) => setType(e.target.value)} placeholder={t('crmDup.allTypes')}
+          options={[{ value: 'LEAD', label: t('crmDup.LEAD') }, { value: 'CUSTOMER', label: t('crmDup.CUSTOMER') }]} />
+        <Select label={t('col.statusLabel')} hideLabel className="w-full sm:w-44" value={status} onChange={(e) => setStatus(e.target.value)}
+          options={['OPEN', 'MERGED', 'DISMISSED'].map((s) => ({ value: s, label: t(`crmDup.status.${s}`) }))} />
+      </FilterBar>
+      {(mark.isError || dismiss.isError) && (
+        <div className="mb-3 flex flex-col gap-2">
+          {mark.isError && <ErrorState error={mark.error} />}
+          {dismiss.isError && <ErrorState error={dismiss.error} />}
         </div>
-        {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0
-          ? <EmptyState>{t('crmDup.none')}</EmptyState> : (
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-ink-muted"><th>{t('crmDup.type')}</th><th>{t('crmDup.first')}</th><th>{t('crmDup.second')}</th>
-                <th>{t('crmDup.matchKeys')}</th><th className="text-right">{t('crmDup.score')}</th><th>{t('crmDup.found')}</th><th /></tr></thead>
-              <tbody>
-                {q.data.map((d) => (
-                  <tr key={d.id} className="border-t border-line">
-                    <td>{t(`crmDup.${d.entityType}`)}</td><td>{link(d.entityType, d.leftId)}</td><td>{link(d.entityType, d.rightId)}</td>
-                    <td>{d.matchKeys}</td><td className="text-right">{d.score}</td><td>{formatDateTime(d.createdAt)}</td>
-                    <td className="flex gap-1 py-1">{d.status === 'OPEN' && (
-                      <>
-                        {d.entityType === 'LEAD' && (
-                          <Button loading={mark.isPending} onClick={() => mark.mutate({ duplicateId: Math.max(d.leftId, d.rightId), originalId: Math.min(d.leftId, d.rightId) })}>
-                            {t('crmDup.markNewer')}</Button>
-                        )}
-                        {d.entityType === 'CUSTOMER' && canMerge && [d.leftId, d.rightId].map((keep) => (
-                          <Button key={keep} onClick={() => { setPending({ id: d.id, survivorId: keep, retiredId: keep === d.leftId ? d.rightId : d.leftId }); setReason(''); }}>
-                            {t('crmDup.keep', { id: keep })}</Button>
-                        ))}
-                        <Button loading={dismiss.isPending} onClick={() => dismiss.mutate(d.id)}>{t('crmDup.dismiss')}</Button>
-                      </>
-                    )}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        {pending && (
-          <div className="mt-3 rounded border border-line p-3 text-sm">
-            <p className="mb-2">{t('crmDup.mergeConfirm', { keep: pending.survivorId, retire: pending.retiredId })}</p>
-            <label className="mb-2 block">{t('crmDup.mergeReason')}
-              <input className="mt-1 w-full rounded border border-line bg-surface px-2 py-1.5" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
-            </label>
-            <div className="flex gap-2">
-              <Button variant="primary" disabled={!reason.trim()} loading={merge.isPending}
-                onClick={() => merge.mutate({ ...pending, reason: reason.trim() }, { onSuccess: () => setPending(null) })}>{t('crmDup.merge')}</Button>
-              <Button onClick={() => setPending(null)}>{t('app.cancel')}</Button>
-            </div>
-          </div>
+      )}
+      <Card padding="none">
+        {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : (
+          <DataTable caption={t('crmDup.title')} columns={columns} rows={q.data ?? []} rowKey={(d) => d.id} loading={q.isPending} empty={t('crmDup.none')} />
         )}
-        {merge.isError && <ErrorState error={merge.error} />}
-        {mark.isError && <ErrorState error={mark.error} />}
-        {dismiss.isError && <ErrorState error={dismiss.error} />}
       </Card>
+      {pending && (
+        <Dialog open title={t('crmDup.mergeTitle')} onClose={() => { merge.reset(); setPending(null); }}>
+          <form className="flex flex-col gap-3" onSubmit={(e) => {
+            e.preventDefault();
+            if (!reason.trim()) return;
+            merge.mutate({ ...pending, reason: reason.trim() }, { onSuccess: () => { setPending(null); toast.show({ tone: 'success', title: t('crmDup.merged') }); } });
+          }}>
+            <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-fg">{t('crmDup.mergeConfirm', { keep: pending.survivorId, retire: pending.retiredId })}</p>
+            <Textarea label={t('crmDup.mergeReason')} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+            {merge.isError && <ErrorState error={merge.error} />}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" onClick={() => { merge.reset(); setPending(null); }}>{t('app.cancel')}</Button>
+              <Button type="submit" variant="primary" disabled={!reason.trim()} loading={merge.isPending}>{t('crmDup.merge')}</Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
     </>
   );
 }

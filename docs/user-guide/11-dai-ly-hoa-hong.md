@@ -35,8 +35,10 @@ Hệ thống **không chuyển tiền** và **không tự ghi sổ**: kế toán
 
 ### Đăng ký và kích hoạt đối tác
 1. Mở **Đại lý & HĐ phân phối**, bấm **Đăng ký đối tác**: nhập mã, tên, **Mã số thuế**, **Người đại diện**, **Điện thoại**, **Email**, **Địa chỉ**; bấm **Lưu**. Đối tác ở trạng thái nháp.
-2. Người khác người đăng ký bấm **Kích hoạt** (xác thực lại). Mã số thuế không sửa được sau khi kích hoạt. Khi cần: **Tạm ngưng**, **Chấm dứt**.
-3. Bấm **Hồ sơ thuế**: chọn loại người nhận (doanh nghiệp / cá nhân / nhân viên), **MST**, **Mã nhân viên (HROnline)**, tệp **Giấy tờ tùy thân / đăng ký thuế**,
+2. Bấm vào một đối tác trong danh sách (hoặc chọn dòng rồi nhấn Enter) để mở bảng bên phải: thẻ liên hệ (**Người đại diện**, **Điện thoại**, **Email**, **Địa chỉ**)
+   và các thao tác. Người khác người đăng ký bấm **Kích hoạt** (xác thực lại). Mã số thuế không sửa được sau khi kích hoạt. Khi cần: **Tạm ngưng**, **Chấm dứt**
+   (nhập lý do trong hộp thoại).
+3. Trong bảng đối tác, bấm **Hồ sơ thuế**: chọn loại người nhận (doanh nghiệp / cá nhân / nhân viên), **MST**, **Mã nhân viên (HROnline)**, tệp **Giấy tờ tùy thân / đăng ký thuế**,
    **Cam kết TNCN (mẫu 08/CK-TNCN)**; với cá nhân tích **Tôi đã đọc cảnh báo pháp lý trên**. Bấm **Lưu nháp**.
 4. Đối tác đang hoạt động: **Mở tài khoản cổng** cho đại lý (xem [Cổng đại lý](28-cong-dai-ly.md)).
 

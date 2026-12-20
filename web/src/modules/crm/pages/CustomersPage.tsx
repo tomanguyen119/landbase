@@ -2,16 +2,21 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatNumber } from '../../../platform/format';
+import {
+  Button, Card, Checkbox, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, SearchInput,
+  type DataColumn,
+} from '../../../design-system';
+import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { CONSENT_CHANNELS, useCreateCustomer, useCustomers } from '../api';
-import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
+import { CONSENT_CHANNELS, useCreateCustomer, useCustomers, type CustomerListItem } from '../api';
+import { CrmStatus, Select, duplicateCandidates, splitCodes } from './shared';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { TagChips, TagFilter } from './closeAndTags';
+import { PersonCell } from '../components/ContactCard';
 
 const ID_TYPES = ['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER'] as const;
+const PAGE_SIZE = 50;
 
 /** Creating a customer (06 §3.9): raw values only go in; consent purposes and policy version must match the approved CRM_CONSENT_PURPOSES. */
 function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
@@ -42,20 +47,20 @@ function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
     );
   };
   return (
-    <Dialog open title={t('crm.customer.create')} onClose={onClose}>
+    <Dialog open title={t('crm.customer.create')} onClose={onClose} size="lg">
       <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={submit} autoComplete="off">
         <Select label={t('crm.customer.type')} value={f.customerType} onChange={set('customerType')} options={['INDIVIDUAL', 'ORGANIZATION']} t={t} prefix="crm.customerType" />
-        <Field label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => set('fullName')(e.target.value)} required maxLength={255} />
-        <Field label={t('crm.customer.dateOfBirth')} type="date" value={f.dateOfBirth} onChange={(e) => set('dateOfBirth')(e.target.value)} />
+        <Input label={t('crm.customer.fullName')} value={f.fullName} onChange={(e) => set('fullName')(e.target.value)} required maxLength={255} />
+        <DatePicker label={t('crm.customer.dateOfBirth')} value={f.dateOfBirth} onChange={set('dateOfBirth')} />
         <Select label={t('crm.customer.gender')} value={f.gender} onChange={set('gender')} options={['M', 'F', 'O']} t={t} prefix="crm.gender" allowEmpty="—" />
-        <Field label={t('crm.customer.phone')} value={f.phone} onChange={(e) => set('phone')(e.target.value)} inputMode="tel" />
-        <Field label={t('crm.customer.email')} type="email" value={f.email} onChange={(e) => set('email')(e.target.value)} />
+        <Input label={t('crm.customer.phone')} value={f.phone} onChange={(e) => set('phone')(e.target.value)} inputMode="tel" />
+        <Input label={t('crm.customer.email')} type="email" value={f.email} onChange={(e) => set('email')(e.target.value)} />
         <Select label={t('crm.customer.idType')} value={f.idType} onChange={set('idType')} options={ID_TYPES} t={t} prefix="crm.idType" />
-        <Field label={t('crm.customer.idNumber')} value={f.idNumber} onChange={(e) => set('idNumber')(e.target.value)} />
-        <Field label={t('crm.consent.purposes')} value={f.purposes} onChange={(e) => set('purposes')(e.target.value)} placeholder="CONTRACT, MARKETING" />
-        <Field label={t('crm.consent.policyVersion')} value={f.policyVersion} onChange={(e) => set('policyVersion')(e.target.value)} />
+        <Input label={t('crm.customer.idNumber')} value={f.idNumber} onChange={(e) => set('idNumber')(e.target.value)} />
+        <Input label={t('crm.consent.purposes')} value={f.purposes} onChange={(e) => set('purposes')(e.target.value)} placeholder="CONTRACT, MARKETING" />
+        <Input label={t('crm.consent.policyVersion')} value={f.policyVersion} onChange={(e) => set('policyVersion')(e.target.value)} />
         <Select label={t('crm.consent.channel')} value={f.consentChannel} onChange={set('consentChannel')} options={CONSENT_CHANNELS} t={t} prefix="crm.consentChannel" />
-        <p className="text-xs text-ink-muted sm:col-span-2">{t('crm.consent.hint')}</p>
+        <p className="text-caption text-ink-muted sm:col-span-2">{t('crm.consent.hint')}</p>
         {m.isError && (
           <div className="sm:col-span-2">
             <ErrorState error={m.error} />
@@ -63,20 +68,17 @@ function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
               <div className="mt-2 flex flex-col gap-1 text-sm">
                 <span>{t('crm.duplicate.candidates')}</span>
                 {candidates.map((id) => (
-                  <Link key={id} className="text-primary underline" to={`/app/customers/${id}`}>
+                  <Link key={id} className="num text-primary underline" to={`/app/customers/${id}`}>
                     #{id}
                   </Link>
                 ))}
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
-                  {t('crm.duplicate.confirmDifferent')}
-                </label>
+                <Checkbox label={t('crm.duplicate.confirmDifferent')} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
               </div>
             )}
           </div>
         )}
-        <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button type="button" onClick={onClose}>
+        <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
             {t('app.cancel')}
           </Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!f.fullName.trim()}>
@@ -90,6 +92,7 @@ function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
 
 export function CustomersPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const canCreate = useCan('crm.customer.create');
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState('');
@@ -98,76 +101,57 @@ export function CustomersPage() {
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [tagMatch, setTagMatch] = useState<'ANY' | 'ALL'>('ANY');
-  const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: 50, ...filterParams(cf),
+  const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: PAGE_SIZE, ...filterParams(cf),
     tags: tags.length ? tags.join(',') : undefined, tagMatch: tags.length > 1 ? tagMatch : undefined });
+  const columns: DataColumn<CustomerListItem>[] = [
+    { key: 'code', header: t('crm.customer.code'), width: '8rem', cell: (c) => (
+      <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/customers/${c.id}`}>{c.customerCode}</Link>
+    ) },
+    { key: 'name', header: t('crm.customer.fullName'), cell: (c) => <PersonCell name={c.fullName} sub={t(`crm.customerType.${c.customerType}`, { defaultValue: c.customerType })} /> },
+    { key: 'phone', header: t('crm.customer.phone'), cell: (c) => <span className="num">{c.phoneMasked ?? '—'}</span> },
+    { key: 'id', header: t('crm.customer.idNumber'), cell: (c) => <span className="num">{c.idNumberMasked ?? '—'}</span> },
+    { key: 'tags', header: t('crm.tags.title'), cell: (c) => <TagChips codes={c.tags ?? []} /> },
+    { key: 'status', header: t('crm.customer.status'), cell: (c) => <CrmStatus status={c.status} t={t} /> },
+    { key: 'createdAt', header: t('crm.createdAt'), numeric: true, cell: (c) => formatDate(c.createdAt) },
+  ];
+  const resetPage = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(1); };
+  const filtered = !!(search.trim() || phone.trim() || tags.length || cf.length);
   return (
     <>
       <PageHeader
         title={t('crm.customer.list')}
+        description={t('crm.customer.listHint')}
         actions={
           canCreate && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
+            <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>
               {t('crm.customer.create')}
             </Button>
           )
         }
       />
-      <div className="mb-3 flex flex-wrap gap-2">
-        <input type="search" aria-label={t('crm.customer.search')} placeholder={t('crm.customer.search')} className={`${inputCls} w-64`} value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-        <input type="search" aria-label={t('crm.customer.phoneExact')} placeholder={t('crm.customer.phoneExact')} className={`${inputCls} w-56`} value={phone}
-          onChange={(e) => { setPhone(e.target.value); setPage(1); }} />
+      <div className="mb-3 flex flex-col gap-2">
+        <FilterBar search={search} onSearch={resetPage(setSearch)} searchLabel={t('crm.customer.search')}
+          resultCount={q.data?.total ?? null}>
+          <SearchInput value={phone} onChange={resetPage(setPhone)} label={t('crm.customer.phoneExact')} placeholder={t('crm.customer.phoneExact')}
+            inputMode="tel" className="w-full sm:w-56" />
+        </FilterBar>
+        <TagFilter value={tags} match={tagMatch} onChange={(v, m) => { setTags(v); setTagMatch(m); setPage(1); }} />
+        <CustomFieldFilterBar entityType="CUSTOMER" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       </div>
-      <TagFilter value={tags} match={tagMatch} onChange={(v, m) => { setTags(v); setTagMatch(m); setPage(1); }} />
-      <CustomFieldFilterBar entityType="CUSTOMER" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
-      {q.isPending ? (
-        <Loading />
-      ) : q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : q.data.items.length === 0 ? (
-        <EmptyState>{t('crm.customer.empty')}</EmptyState>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-ink-muted">
-              <tr>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.code')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.fullName')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.phone')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.idNumber')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.tags.title')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.customer.status')}</th>
-                <th className="px-3 py-2 font-medium">{t('crm.createdAt')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.items.map((c) => (
-                <tr key={c.id} className="border-t border-line">
-                  <td className="px-3 py-2 font-mono">
-                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/customers/${c.id}`}>
-                      {c.customerCode}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2">{c.fullName}</td>
-                  <td className="px-3 py-2 font-mono">{c.phoneMasked ?? '—'}</td>
-                  <td className="px-3 py-2 font-mono">{c.idNumberMasked ?? '—'}</td>
-                  <td className="px-3 py-2"><TagChips codes={c.tags ?? []} /></td>
-                  <td className="px-3 py-2"><CrmStatus status={c.status} t={t} /></td>
-                  <td className="px-3 py-2">{formatDate(c.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-muted">
-            <span>{t('crm.total', { count: q.data.total, value: formatNumber(q.data.total) })}</span>
-            <span className="flex gap-2">
-              <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</Button>
-              <Button disabled={page * q.data.pageSize >= q.data.total} onClick={() => setPage((p) => p + 1)}>›</Button>
-            </span>
+      <Card padding="none">
+        {q.isError ? (
+          <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>
+        ) : (
+          <DataTable caption={t('crm.customer.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(c) => c.id} loading={q.isPending}
+            onRowClick={(c) => navigate(`/app/customers/${c.id}`)} rowLabel={(c) => `${c.customerCode} · ${c.fullName}`}
+            empty={filtered ? t('crm.customer.emptyFiltered') : t('crm.customer.empty')} />
+        )}
+        {q.data && q.data.total > 0 && (
+          <div className="border-t border-line px-3 py-2">
+            <Pagination page={page} pageSize={q.data.pageSize || PAGE_SIZE} total={q.data.total} onPageChange={setPage} />
           </div>
-        </div>
-      )}
+        )}
+      </Card>
       {creating && <CreateCustomerDialog onClose={() => setCreating(false)} />}
     </>
   );

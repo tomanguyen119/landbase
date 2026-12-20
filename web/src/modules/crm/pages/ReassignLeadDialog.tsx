@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog, ErrorState } from '../../../design-system';
+import { Button, Dialog, ErrorState, controlCls } from '../../../design-system';
 import { UserPicker } from '../../../domain-ui/UserPicker';
 import { useAssignLead, type Lead } from '../api';
 import { reassignTarget } from '../reassign';
-
-const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 
 /**
  * ADR-104: hand a lead to another salesperson (crm.lead.assign). The picker lists only active internal users of the tenant – the same rule the
@@ -25,12 +23,12 @@ export function ReassignLeadDialog({ lead, currentName, onClose }: { lead: Lead;
         <p className="text-sm text-ink-muted">{t('bizGaps.lead.currentAssignee', { name: currentName ?? '—' })}</p>
         <div className="flex flex-col gap-1 text-sm font-medium">
           <span>{t('bizGaps.lead.newAssignee')}</span>
-          <UserPicker value={userId} onChange={setUserId} className={inputCls} label={t('bizGaps.lead.newAssignee')} />
+          <UserPicker value={userId} onChange={setUserId} className={controlCls} label={t('bizGaps.lead.newAssignee')} />
         </div>
-        {userId !== null && target === null && <p className="text-xs text-danger">{t('bizGaps.lead.sameAssignee')}</p>}
-        <p className="text-xs text-ink-muted">{t('bizGaps.lead.reassignHint')}</p>
+        {userId !== null && target === null && <p className="text-caption text-danger">{t('bizGaps.lead.sameAssignee')}</p>}
+        <p className="text-caption text-ink-muted">{t('bizGaps.lead.reassignHint')}</p>
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={target === null}>{t('bizGaps.lead.reassignConfirm')}</Button>
         </div>

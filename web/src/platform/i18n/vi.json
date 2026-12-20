@@ -1318,7 +1318,11 @@
       "profile": "Hồ sơ",
       "identities": "Giấy tờ định danh",
       "contacts": "Kênh liên hệ",
-      "issued": "cấp ngày"
+      "issued": "cấp ngày",
+      "detailHint": "Dữ liệu cá nhân hiển thị dạng che; xem đầy đủ cần quyền, lý do và được ghi nhật ký.",
+      "emptyFiltered": "Không có khách hàng khớp bộ lọc.",
+      "listHint": "Hồ sơ khách hàng của pháp nhân đang làm việc. Số điện thoại và giấy tờ hiển thị dạng che.",
+      "sections": "Các phần của hồ sơ khách hàng"
     },
     "contact": {
       "channel": "Kênh",
@@ -1326,7 +1330,9 @@
       "add": "Thêm liên hệ",
       "primary": "chính",
       "inactive": "đã ngừng dùng",
-      "deactivate": "Ngừng dùng"
+      "deactivate": "Ngừng dùng",
+      "added": "Đã thêm kênh liên hệ.",
+      "deactivated": "Đã ngừng dùng kênh liên hệ."
     },
     "consent": {
       "title": "Đồng ý xử lý dữ liệu cá nhân",
@@ -1345,7 +1351,11 @@
       "hint": "Mục đích và phiên bản chính sách phải khớp quy tắc CRM_CONSENT_PURPOSES đã được phê duyệt cho pháp nhân.",
       "choosePurpose": "— Chọn mục đích —",
       "notConfigured": "Pháp nhân của khách hàng chưa có quy tắc CRM_CONSENT_PURPOSES được phê duyệt, nên chưa thể ghi nhận đồng ý. Liên hệ quản trị để cấu hình.",
-      "requiredFor": "Bắt buộc cho: {{actions}}"
+      "requiredFor": "Bắt buộc cho: {{actions}}",
+      "granted": "Đã ghi nhận đồng ý.",
+      "tab": "Đồng ý dữ liệu cá nhân",
+      "withdrawn": "Đã ghi nhận rút đồng ý.",
+      "withdrawnBadge": "đã rút"
     },
     "reveal": {
       "title": "Xem dữ liệu đầy đủ",
@@ -1408,7 +1418,9 @@
         "NORMAL": "Bình thường",
         "HIGH": "Cao",
         "URGENT": "Khẩn"
-      }
+      },
+      "detailHint": "Thông tin liên hệ hiển thị dạng che.",
+      "listHint": "Khách tiềm năng từ mọi nguồn; hạn liên hệ đầu theo SLA của pháp nhân."
     },
     "activity": {
       "title": "Hoạt động",
@@ -1417,11 +1429,13 @@
       "subject": "Nội dung",
       "done": "Đã hoàn thành",
       "add": "Ghi hoạt động",
-      "pending": "chưa làm"
+      "pending": "chưa làm",
+      "added": "Đã ghi hoạt động."
     },
     "identity": {
       "add": "Thêm giấy tờ",
-      "place": "Nơi cấp"
+      "place": "Nơi cấp",
+      "added": "Đã thêm giấy tờ."
     },
     "opportunity": {
       "title": "Cơ hội bán hàng",
@@ -1477,6 +1491,18 @@
       "HANDOVER_REMINDER": "Nhắc bàn giao",
       "AUTOMATION_SERVICE": "Tự động hoá chăm sóc",
       "AUTOMATION_MARKETING": "Tự động hoá tiếp thị"
+    },
+    "relations": {
+      "title": "Quan hệ",
+      "hint": "Chỉ hiển thị những gì danh sách giao dịch, hợp đồng và chăm sóc khách hàng trả về cho khách hàng này, theo quyền của bạn.",
+      "transactions": "Giao dịch",
+      "contracts": "Hợp đồng",
+      "tickets": "Yêu cầu CSKH",
+      "noPermission": "Bạn không có quyền xem mục này.",
+      "none": "Chưa có.",
+      "firstOnly": "Chỉ hiện {{count}} bản ghi đầu tiên.",
+      "contractsNeedTx": "Hợp đồng được tìm theo từng giao dịch của khách hàng nên cần cả quyền xem giao dịch.",
+      "overdue": "Quá hạn"
     }
   },
   "sal": {
@@ -2215,7 +2241,12 @@
       "activate": "Kích hoạt",
       "suspend": "Tạm ngưng",
       "terminate": "Chấm dứt",
-      "hint": "Đối tác mới ở trạng thái nháp; người khác người đăng ký kích hoạt. Mã số thuế không sửa được sau khi kích hoạt."
+      "hint": "Đối tác mới ở trạng thái nháp; người khác người đăng ký kích hoạt. Mã số thuế không sửa được sau khi kích hoạt.",
+      "activatedAt": "Kích hoạt lúc",
+      "created": "Đã đăng ký đối tác (nháp).",
+      "createdAt": "Đăng ký lúc",
+      "listHint": "Chọn một đối tác để xem thẻ liên hệ và các thao tác.",
+      "stepDone": "Đã thực hiện: {{action}}."
     },
     "contract": {
       "list": "Hợp đồng phân phối",
@@ -2239,7 +2270,9 @@
         "suspend": "Tạm ngưng",
         "resume": "Tiếp tục",
         "terminate": "Chấm dứt"
-      }
+      },
+      "actDone": "Đã thực hiện: {{action}}.",
+      "created": "Đã lập hợp đồng phân phối (nháp)."
     },
     "terms": {
       "title": "Điều khoản hoa hồng (theo HĐ đã ký)",
@@ -2265,7 +2298,10 @@
       "property": "Căn (ID)",
       "subdivision": "Phân khu",
       "id": "ID",
-      "add": "Phân giỏ"
+      "add": "Phân giỏ",
+      "added": "Đã phân giỏ.",
+      "empty": "Chưa phân giỏ căn hay phân khu nào.",
+      "revoked": "Đã thu hồi phân giỏ."
     },
     "statusLabel": "Trạng thái",
     "all": "Tất cả",
@@ -2372,7 +2408,11 @@
       "HOTLINE": "Hotline",
       "IMPORT": "Nhập file",
       "OTHER": "Khác"
-    }
+    },
+    "actDone": "Đã thực hiện: {{action}}.",
+    "costAdded": "Đã ghi chi phí.",
+    "costVoided": "Đã hủy dòng chi phí.",
+    "figures": "Số liệu chiến dịch"
   },
   "cs": {
     "title": "Yêu cầu & khiếu nại khách hàng",
@@ -3693,7 +3733,12 @@
     "keep": "Giữ #{{id}}",
     "merge": "Gộp",
     "mergeReason": "Lý do gộp (lưu vào nhật ký)",
-    "mergeConfirm": "Giữ hồ sơ #{{keep}}, chuyển hồ sơ #{{retire}} sang \"Đã gộp\". Chỉ gộp được khi hồ sơ bị gộp chưa có giao dịch, báo giá, cơ hội, ticket, bàn giao, phiếu thu, giấy tờ tùy thân hay tài khoản cổng. Kênh liên hệ và đồng ý không được chuyển sang hồ sơ giữ lại."
+    "mergeConfirm": "Giữ hồ sơ #{{keep}}, chuyển hồ sơ #{{retire}} sang \"Đã gộp\". Chỉ gộp được khi hồ sơ bị gộp chưa có giao dịch, báo giá, cơ hội, ticket, bàn giao, phiếu thu, giấy tờ tùy thân hay tài khoản cổng. Kênh liên hệ và đồng ý không được chuyển sang hồ sơ giữ lại.",
+    "dismissed": "Đã đánh dấu không trùng.",
+    "hint": "Mở cả hai hồ sơ để so sánh trước khi xử lý. Khách hàng không bao giờ được gộp tự động.",
+    "marked": "Đã đánh dấu lead mới hơn là trùng.",
+    "mergeTitle": "Gộp hồ sơ khách hàng",
+    "merged": "Đã gộp hồ sơ."
   },
   "hdoTpl": {
     "title": "Mẫu checklist kiểm tra bàn giao",
@@ -4705,7 +4750,8 @@
       "newVersion": "Tạo phiên bản mới",
       "retire": "Ngừng áp dụng",
       "approveHint": "Chính sách được duyệt trong Hộp duyệt; người lập không tự duyệt. Chính sách đang áp dụng không sửa được, muốn đổi thì tạo phiên bản mới.",
-      "openEnded": "từ {{from}}"
+      "openEnded": "từ {{from}}",
+      "versionCreated": "Đã tạo phiên bản nháp mới."
     },
     "scope": {
       "title": "Phạm vi áp dụng",
@@ -4802,7 +4848,10 @@
       "paidDate": "Ngày chi",
       "markPaid": "Ghi nhận đã chi",
       "paidHint": "Chỉ ghi nhận số chứng từ và ngày chi do kế toán đã thực hiện; hệ thống không chuyển tiền.",
-      "approveHint": "Bảng kê được duyệt trong Hộp duyệt bởi người khác người lập và người gửi. Không duyệt được khi đại lý đang khiếu nại."
+      "approveHint": "Bảng kê được duyệt trong Hộp duyệt bởi người khác người lập và người gửi. Không duyệt được khi đại lý đang khiếu nại.",
+      "lineCount": "Số dòng",
+      "markedPaid": "Đã ghi nhận chi trả.",
+      "unit": "Căn"
     },
     "response": {
       "CONFIRMED": "Đã xác nhận",
@@ -4942,7 +4991,9 @@
       "pitEstimateHint": "Số dự kiến lúc trình – thuế TNCN được chốt theo tham số hiệu lực tại ngày chi thực tế.",
       "pitEstimated": "Dự kiến lúc trình: {{amount}}",
       "pitSplitWarning": "Cảnh báo: cùng cá nhân có nhiều lần chi dưới ngưỡng trong tháng, cộng lại đạt ngưỡng khấu trừ – kế toán trưởng xem xét (hệ thống không tự khấu trừ)."
-    }
+    },
+    "actions": "Thao tác",
+    "submitted": "Đã gửi duyệt – người khác duyệt trong Hộp duyệt."
   },
   "automations": {
     "title": "Quy tắc tự động hoá",

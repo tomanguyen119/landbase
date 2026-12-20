@@ -1,12 +1,11 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog, ErrorState, Field, cx } from '../../../design-system';
+import { Button, Dialog, ErrorState, Input, Select, cx, focusRing } from '../../../design-system';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, activeItems, catalogueLabel, useCatalogue, type CatalogueItem } from '../../../platform/catalogue/catalogue';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useAddCustomerTag, useRemoveCustomerTag } from '../api';
-import { inputCls } from './shared';
 
 /** The code sent for a two-level lost reason: the detail item when one is chosen, else the group (ADR-088). */
 export function lostReasonCode(group: string, detail: string): string {
@@ -46,9 +45,9 @@ export function LostDialog({ title, pending, error, onSubmit, onClose }: {
           <CatalogueSelect typeCode={CATALOGUES.lostReason} label={t('crm.lost.detail')} value={detail} parentCode={group}
             allowEmpty={t('crm.lost.noDetail')} onChange={setDetail} />
         )}
-        <Field label={t('crm.lost.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+        <Input label={t('crm.lost.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
         {error != null && <ErrorState error={error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="danger" loading={pending} disabled={!group}>{t('crm.lost.confirm')}</Button>
         </div>
@@ -67,9 +66,9 @@ export function ReopenDialog({ title, hint, reasonRequired, pending, error, onSu
     <Dialog open title={title} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSubmit(reason.trim() || null); }}>
         <p className="text-sm text-ink-muted">{hint}</p>
-        <Field label={t('crm.lost.reopenReason')} value={reason} onChange={(e) => setReason(e.target.value)} required={reasonRequired} maxLength={1000} />
+        <Input label={t('crm.lost.reopenReason')} value={reason} onChange={(e) => setReason(e.target.value)} required={reasonRequired} maxLength={1000} />
         {error != null && <ErrorState error={error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={pending} disabled={reasonRequired && !reason.trim()}>{t('crm.lost.reopen')}</Button>
         </div>
@@ -84,12 +83,13 @@ export function TagChip({ item, code, onRemove, removeLabel }: {
 }) {
   const { t } = useTranslation();
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs', item && !item.isActive && 'opacity-70')}
+    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface px-2 py-0.5 text-caption text-ink', item && !item.isActive && 'opacity-70')}
       title={item && !item.isActive ? `${item.label} (${t('catalogues.inactive')})` : undefined}>
+      {/* The tenant's own colour (catalogue data, not a design value) – the label always carries the meaning. */}
       <span aria-hidden className="h-2 w-2 rounded-full bg-ink-muted" style={item?.colorHex ? { backgroundColor: item.colorHex } : undefined} />
       {item?.label ?? code}
       {onRemove && (
-        <button type="button" className="ml-0.5 rounded-full text-ink-muted hover:text-danger" aria-label={removeLabel} onClick={onRemove}>
+        <button type="button" className={cx('ml-0.5 rounded-full text-ink-muted hover:text-danger', focusRing)} aria-label={removeLabel} onClick={onRemove}>
           <X className="h-3 w-3" aria-hidden />
         </button>
       )}
@@ -130,10 +130,8 @@ export function CustomerTagEditor({ customerId, codes }: { customerId: number; c
           e.preventDefault();
           if (pick) add.mutate(pick, { onSuccess: () => setPick('') });
         }}>
-          <select aria-label={t('crm.tags.add')} className={inputCls} value={pick} onChange={(e) => setPick(e.target.value)} disabled={tags.isPending}>
-            <option value="">{options.length ? t('crm.tags.choose') : t('crm.tags.noMore')}</option>
-            {options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
-          </select>
+          <Select label={t('crm.tags.add')} hideLabel className="w-full sm:w-56" value={pick} onChange={(e) => setPick(e.target.value)} disabled={tags.isPending}
+            placeholder={options.length ? t('crm.tags.choose') : t('crm.tags.noMore')} options={options.map((o) => ({ value: o.code, label: o.label }))} />
           <Button type="submit" disabled={!pick} loading={add.isPending}>{t('crm.tags.add')}</Button>
         </form>
       )}
@@ -152,13 +150,14 @@ export function TagFilter({ value, match, onChange }: {
   const items = tags.data ?? [];
   if (items.length === 0) return null;
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={t('crm.tags.filter')}>
-      <span className="text-ink-muted">{t('crm.tags.filter')}:</span>
+    <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={t('crm.tags.filter')}>
+      <span className="text-caption text-ink-muted">{t('crm.tags.filter')}:</span>
       {items.map((i) => {
         const on = value.includes(i.code);
         return (
           <button key={i.code} type="button" aria-pressed={on}
-            className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-primary bg-primary-soft text-primary' : 'border-line bg-surface')}
+            className={cx('rounded-full border px-2.5 py-0.5 text-caption transition-colors duration-fast', focusRing,
+              on ? 'border-primary bg-primary-soft text-primary-dark' : 'border-line bg-surface text-ink hover:bg-surface-2')}
             onClick={() => onChange(on ? value.filter((c) => c !== i.code) : [...value, i.code], match)}>
             <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full bg-ink-muted" style={i.colorHex ? { backgroundColor: i.colorHex } : undefined} />
             {i.label}{!i.isActive && ` (${t('catalogues.inactive')})`}
@@ -166,10 +165,8 @@ export function TagFilter({ value, match, onChange }: {
         );
       })}
       {value.length > 1 && (
-        <select aria-label={t('crm.tags.match')} className={inputCls} value={match} onChange={(e) => onChange([...value], e.target.value as 'ANY' | 'ALL')}>
-          <option value="ANY">{t('crm.tags.matchAny')}</option>
-          <option value="ALL">{t('crm.tags.matchAll')}</option>
-        </select>
+        <Select label={t('crm.tags.match')} hideLabel className="w-40" value={match} onChange={(e) => onChange([...value], e.target.value as 'ANY' | 'ALL')}
+          options={[{ value: 'ANY', label: t('crm.tags.matchAny') }, { value: 'ALL', label: t('crm.tags.matchAll') }]} />
       )}
     </div>
   );
