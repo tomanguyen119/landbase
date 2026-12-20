@@ -1,4 +1,4 @@
-import { semantic } from '../tokens';
+import { palette, semantic, type PaletteToken } from '../tokens';
 
 /**
  * Chart palette (ADR-077, re-stepped brand-led in the 2026-12 UI polish). Eight categorical slots in a fixed, CVD-checked order — ocean blue
@@ -24,6 +24,13 @@ export const seriesVar = (i: number) => `var(--chart-${(i % MAX_SERIES) + 1})`;
 /** Colour of series i in a chart with `count` series: the brand accent when it is the only one. */
 export const markVar = (i: number, count: number) => (count === 1 ? 'var(--chart-brand)' : seriesVar(i));
 
+/**
+ * Status colour of a mark (bar segment, slice, line) whose series is a known status code: the same palette token as the inventory grid tile and
+ * the status pill (08 §2.2), so "Đang mở bán" is green in every chart and on the Bảng hàng. The mark wears the token's border step (the tile's
+ * accent), light and dark. Categorical slots stay for series that are not statuses (projects, channels…).
+ */
+export const statusVar = (token: PaletteToken) => `var(--status-${token})`;
+
 const rgb = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
@@ -34,7 +41,8 @@ export function chartCss(): string {
   const block = (series: readonly string[], mode: 'light' | 'dark') =>
     series.map((c, i) => `--chart-${i + 1}: ${c};`).join(' ') + ` --chart-brand: ${mode === 'light' ? BRAND_LIGHT : BRAND_DARK};` +
     ` --chart-grid: rgb(${rgb(semantic.line![mode])}); --chart-axis: rgb(${rgb(semantic['line-strong']![mode])});` +
-    ` --chart-surface: rgb(${rgb(semantic.surface![mode])}); --chart-muted: rgb(${rgb(semantic['ink-subtle']![mode])});`;
+    ` --chart-surface: rgb(${rgb(semantic.surface![mode])}); --chart-muted: rgb(${rgb(semantic['ink-subtle']![mode])});` +
+    Object.entries(palette).map(([k, v]) => ` --status-${k}: ${v[mode].border};`).join('');
   return `.lb-chart { ${block(SERIES_LIGHT, 'light')} } .dark .lb-chart { ${block(SERIES_DARK, 'dark')} }` +
     ' @media (forced-colors: active) { .lb-chart [data-mark] { forced-color-adjust: auto; stroke: CanvasText; } }';
 }

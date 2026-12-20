@@ -94,15 +94,15 @@ export function LineChart({ data, area = false, stacked = false, title }: Props)
 
   return (
     <div className="flex h-full flex-col gap-1">
-      {!single && <Legend kind={area ? 'rect' : 'line'} items={data.series.map((s, i) => ({ label: s.label, slot: i }))} />}
+      {!single && <Legend kind={area ? 'rect' : 'line'} items={data.series.map((s, i) => ({ label: s.label, slot: i, color: s.color }))} />}
       <div ref={ref} className="relative min-h-0 flex-1" onPointerLeave={close}>
         <svg width={size.width} height={size.height} role="img" aria-label={`${title ?? 'Biểu đồ đường'}: ${n} kỳ, ${data.series.length} chuỗi`}
           className="block overflow-visible">
           <defs>
             {data.series.map((_, si) => (
               <linearGradient key={si} id={`${gid}-g${si}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={markVar(si, data.series.length)} stopOpacity={stacked ? 0.35 : single ? 0.24 : 0.16} />
-                <stop offset="100%" stopColor={markVar(si, data.series.length)} stopOpacity={stacked ? 0.12 : 0} />
+                <stop offset="0%" stopColor={(data.series[si]?.color ?? markVar(si, data.series.length))} stopOpacity={stacked ? 0.35 : single ? 0.24 : 0.16} />
+                <stop offset="100%" stopColor={(data.series[si]?.color ?? markVar(si, data.series.length))} stopOpacity={stacked ? 0.12 : 0} />
               </linearGradient>
             ))}
           </defs>
@@ -119,12 +119,12 @@ export function LineChart({ data, area = false, stacked = false, title }: Props)
           {(area || single) && data.series.map((_, si) => <path key={`a${si}`} d={areaPath(si)} style={{ fill: `url(#${gid}-g${si})` }} />)}
           {data.series.map((s, si) => (
             <path key={s.key} data-mark="line" d={smoothPath(pts[si]!)} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round"
-              style={{ stroke: markVar(si, data.series.length) }} />
+              style={{ stroke: (data.series[si]?.color ?? markVar(si, data.series.length)) }} />
           ))}
           {idx !== null && <line x1={x(idx)} x2={x(idx)} y1={m.t} y2={m.t + ph} strokeDasharray="3 3" style={{ stroke: 'var(--chart-axis)' }} />}
           {data.series.map((s, si) => {
             const e = idx === null ? last(si) : pts[si]![idx] ? { i: idx, p: pts[si]![idx]! } : null;
-            return e && <circle key={`d${s.key}`} cx={e.p.x} cy={e.p.y} r={4} strokeWidth={2} style={{ fill: markVar(si, data.series.length), stroke: 'var(--chart-surface)' }} />;
+            return e && <circle key={`d${s.key}`} cx={e.p.x} cy={e.p.y} r={4} strokeWidth={2} style={{ fill: (data.series[si]?.color ?? markVar(si, data.series.length)), stroke: 'var(--chart-surface)' }} />;
           })}
           {single && idx === null && (() => {
             const e = last(0);
@@ -142,7 +142,7 @@ export function LineChart({ data, area = false, stacked = false, title }: Props)
         </svg>
         {idx !== null && (
           <Tooltip title={labels[idx] ?? ''} x={x(idx)} y={m.t} width={size.width}
-            rows={data.series.map((s, si) => ({ label: s.label, value: formatFull(s.values[idx], data.unit), slot: si, color: markVar(si, data.series.length) }))} />
+            rows={data.series.map((s, si) => ({ label: s.label, value: formatFull(s.values[idx], data.unit), slot: si, color: (data.series[si]?.color ?? markVar(si, data.series.length)) }))} />
         )}
       </div>
     </div>

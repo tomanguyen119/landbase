@@ -85,7 +85,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
 
   return (
     <div className="flex h-full flex-col gap-1">
-      {!single && <Legend items={data.series.map((s, i) => ({ label: s.label, slot: i }))} />}
+      {!single && <Legend items={data.series.map((s, i) => ({ label: s.label, slot: i, color: s.color }))} />}
       <div ref={ref} className="relative min-h-0 flex-1" onPointerLeave={close}>
         <svg width={size.width} height={size.height} role="img" aria-label={summary} className="block overflow-visible">
           {ticks.map((t) => {
@@ -103,7 +103,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
             ? <line x1={base} x2={base} y1={m.t} y2={m.t + ph} style={{ stroke: 'var(--chart-axis)' }} />
             : <line x1={m.l} x2={m.l + pw} y1={base} y2={base} style={{ stroke: 'var(--chart-axis)' }} />)}
           {bars.map((b) => <path key={b.key} d={b.d} data-mark="bar" className="transition-opacity duration-150"
-            style={{ fill: markVar(b.slot, sCount), opacity: hover && hover.i !== b.i ? 0.45 : 1 }} />)}
+            style={{ fill: data.series[b.slot]?.color ?? markVar(b.slot, sCount), opacity: hover && hover.i !== b.i ? 0.45 : 1 }} />)}
           {bars.map((b) => b.label && (
             <text key={`l${b.key}`} x={b.label.x} y={b.label.y} textAnchor={b.label.anchor} className="fill-ink-muted text-[11px] font-medium tabular-nums">{b.label.text}</text>
           ))}
@@ -123,7 +123,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
         </svg>
         {hover && (
           <Tooltip title={labels[hover.i] ?? ''} x={hover.x} y={hover.y} width={size.width}
-            rows={data.series.map((s, si) => ({ label: s.label, value: formatFull(s.values[hover.i], data.unit), slot: si, color: markVar(si, sCount) }))} />
+            rows={data.series.map((s, si) => ({ label: s.label, value: formatFull(s.values[hover.i], data.unit), slot: si, color: s.color ?? markVar(si, sCount) }))} />
         )}
       </div>
     </div>

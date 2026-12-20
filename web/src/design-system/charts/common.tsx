@@ -6,8 +6,11 @@ import type { Unit } from './format';
 
 ensureChartStyles();
 
-/** Category data shared by bar, line and pie: one value per category per series (null = no value). */
-export type ChartSeries = { key: string; label: string; values: (number | null)[] };
+/**
+ * Category data shared by bar, line and pie: one value per category per series (null = no value). `color` pins a series to a meaning (a status
+ * colour – statusVar) instead of its categorical slot.
+ */
+export type ChartSeries = { key: string; label: string; values: (number | null)[]; color?: string };
 export type CategoryData = { categories: string[]; series: ChartSeries[]; unit: Unit };
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');

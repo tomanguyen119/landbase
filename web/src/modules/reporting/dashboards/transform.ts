@@ -1,5 +1,6 @@
 import type { CategoryData, ChartSeries, Slice, TableColumn, Unit } from '../../../design-system/charts';
-import { formatCategory, MAX_SERIES } from '../../../design-system/charts';
+import { formatCategory, MAX_SERIES, statusVar } from '../../../design-system/charts';
+import { statusTokenFor } from '../../../domain-ui/propertyStatus';
 import type { ResultColumn, StudioResult } from '../studio';
 import type { Comparison, Visual } from './api';
 
@@ -10,6 +11,11 @@ export const unitOf = (c: ResultColumn | undefined): Unit => (c?.type === 'MONEY
 const isTime = (c: ResultColumn | undefined) => c?.type === 'DATE' || c?.type === 'MONTH';
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const raw = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+/** Status colour of a value of a status column (same token as the inventory tile), undefined otherwise – the chart then uses its slot. */
+const statusColor = (dataset: string, c: ResultColumn | undefined, v: unknown) => {
+  const token = c && v !== null && v !== undefined ? statusTokenFor(dataset, c.key, String(v)) : null;
+  return token ? statusVar(token) : undefined;
+};
 
 function measureCols(result: StudioResult, visual: Visual): number[] {
   const all = result.columns.map((c, i) => (c.kind === 'MEASURE' ? i : -1)).filter((i) => i >= 0);
@@ -53,7 +59,7 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
     }
     const order = (k: string) => { const i = seriesOrder?.indexOf(k) ?? -1; return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
     let series: ChartSeries[] = [...by.entries()].sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
-      .map(([key, s]) => ({ key, label: s.label, values: s.values }));
+      .map(([key, s]) => ({ key, label: s.label, values: s.values, color: statusColor(result.dataset, sc, key) }));
     if (series.length > MAX_SERIES) {
       const total = (s: ChartSeries) => s.values.reduce<number>((a, v) => a + Math.abs(v ?? 0), 0);
       const keep = new Set([...series].sort((a, b) => total(b) - total(a)).slice(0, MAX_SERIES - 1).map((s) => s.key));
@@ -75,7 +81,8 @@ export function toSlices(result: StudioResult, visual: Visual, label: LabelFn): 
   const xi = dimIndex(result, visual.x);
   const mi = measureCols(result, visual)[0]!;
   return { unit: unitOf(result.columns[mi]),
-    items: result.rows.map((r) => ({ label: label(result.columns[xi]!, r[xi]), value: num(r[mi]) ?? 0 })) };
+    items: result.rows.map((r) => ({ label: label(result.columns[xi]!, r[xi]), value: num(r[mi]) ?? 0,
+      color: statusColor(result.dataset, result.columns[xi], r[xi]) })) };
 }
 
 export type Kpi = { value: number | null; previous: number | null; trend?: (number | null)[]; unit: Unit; periodLabel?: string; previousLabel?: string };

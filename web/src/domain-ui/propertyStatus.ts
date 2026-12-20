@@ -34,7 +34,7 @@ export const defaults: Record<Dimension, Record<string, Default>> = {
     HOLD: { token: 'amber', short: 'GC', icon: Clock },
     BOOKED: { token: 'orange', short: 'DK', icon: Bookmark },
     DEPOSITED: { token: 'purple', short: 'DC', icon: HandCoins },
-    CONTRACT_SIGNED: { token: 'rose', short: 'HĐ', icon: FileCheck2 },
+    CONTRACT_SIGNED: { token: 'indigo', short: 'HĐ', icon: FileCheck2 },   // a won sale: deep indigo, never the red of overdue / error
     LIQUIDATING: { token: 'red', short: 'TL', icon: FileX2, pattern: 'dashed' },
     CANCELLED: { token: 'stone', short: 'HY', icon: Ban, pattern: 'struck' },
   },
@@ -75,4 +75,23 @@ export function resolveStatusMeta(catalog: StatusCatalog | undefined, dimension:
 export function usePropertyStatusMeta(dimension: string, code: string): StatusMeta {
   const { data } = useStatusCatalog();
   return resolveStatusMeta(data, dimension, code);
+}
+
+/** Installment status tones (08 §2.2: NOT_DUE neutral, DUE info, PARTIALLY_PAID warning, PAID success, OVERDUE danger, WAIVED / CANCELLED neutral). */
+const installment: Record<string, PaletteToken> = { NOT_DUE: 'slate', DUE: 'sky', PARTIALLY_PAID: 'amber', PAID: 'green', OVERDUE: 'red', WAIVED: 'stone', CANCELLED: 'stone' };
+
+/**
+ * Palette token of a status value in a report / dashboard column – one status → colour map for charts and the inventory grid. The property
+ * dimension named by the column key (SalesStatus, PaymentStatus, HandoverStatus…), handover items' Status, and installment statuses
+ * (INSTALLMENTS / RECEIVABLE_AGING). null when the column is not a known status column or the code is unknown: the chart keeps its slot.
+ */
+export function statusTokenFor(dataset: string, columnKey: string, code: string): PaletteToken | null {
+  const byDim = (d: string) => (defaults as Record<string, Record<string, Default>>)[d]?.[code]?.token ?? null;
+  const dim = /^(Sales|Payment|Construction|Handover|Legal|Occupancy|Warranty)Status$/.exec(columnKey)?.[1]?.toUpperCase();
+  if (dim) return byDim(dim);
+  if (columnKey !== 'Status') return null;
+  if (dataset === 'INSTALLMENTS' || dataset === 'RECEIVABLE_AGING') return installment[code] ?? null;
+  if (dataset === 'HANDOVER_ITEMS') return byDim('HANDOVER');
+  if (dataset === 'AGENCY_SALES') return byDim('SALES');
+  return null;
 }

@@ -1,5 +1,8 @@
 import type { TFunction } from 'i18next';
 import { cx } from '../../../design-system';
+import { palette } from '../../../design-system/tokens';
+import { defaults } from '../../../domain-ui/propertyStatus';
+import { useTheme } from '../../../platform/theme';
 
 export const inputCls = 'rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm';
 
@@ -12,8 +15,14 @@ const tone: Record<string, string> = {
   COMPLETED: 'bg-success-soft text-success-fg', SWAPPED_OUT: 'bg-surface-2 text-ink-muted',
 };
 
+/** Transaction stages that are also the unit's sales status wear the unit's palette token (08 §2.2), so a pill matches its Bảng hàng tile. */
+const SALES_STAGES = new Set(['HOLD', 'BOOKED', 'DEPOSITED', 'CONTRACT_SIGNED']);
+
 export function SalStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('lb-pill', tone[status] ?? 'bg-surface-2')}>{t(`sal.status.${status}`, { defaultValue: status })}</span>;
+  const mode = useTheme((m) => m.mode);
+  const token = SALES_STAGES.has(status) ? defaults.SALES[status]?.token : undefined;
+  const style = token ? { color: palette[token][mode].fg, backgroundColor: palette[token][mode].bg } : undefined;
+  return <span className={cx('lb-pill', !style && (tone[status] ?? 'bg-surface-2'))} style={style}>{t(`sal.status.${status}`, { defaultValue: status })}</span>;
 }
 
 /** Remaining hold time as h:mm (or "—" once over); the server decides expiry, this is only a display. */

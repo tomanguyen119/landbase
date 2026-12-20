@@ -3,7 +3,8 @@ import { Tooltip, useEscape, useSize } from './common';
 import { formatCategory, formatCompact, formatFull, type Unit } from './format';
 import { MAX_SERIES, seriesVar } from './palette';
 
-export type Slice = { label: string; value: number };
+/** `color` pins a slice to a meaning (statusVar) instead of its slot. */
+export type Slice = { label: string; value: number; color?: string };
 
 /** Positive slices, largest first; past eight the smallest fold into "Khác" so no slot is ever cycled. */
 export function pieSlices(items: Slice[], max = MAX_SERIES): Slice[] {
@@ -49,7 +50,7 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
             <path key={s.label} data-mark="slice" d={arc(cx, cy, r, donut ? r * 0.66 : 0, s.a0, s.a1)} tabIndex={0} role="graphics-symbol"
               aria-label={`${formatCategory(s.label)}: ${formatFull(s.value, unit)} (${pct((s.value / total) * 100)})`}
               strokeWidth={2} strokeLinejoin="round" className="outline-none transition-opacity duration-150 focus-visible:opacity-80"
-              style={{ fill: seriesVar(i), stroke: 'var(--chart-surface)', opacity: fade(i) }}
+              style={{ fill: s.color ?? seriesVar(i), stroke: 'var(--chart-surface)', opacity: fade(i) }}
               onPointerMove={() => setHover(i)} onFocus={() => setHover(i)} onBlur={close} />
           ))}
           {donut && (
@@ -67,14 +68,14 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
         </svg>
         {hover !== null && arcs[hover] && (
           <Tooltip title={formatCategory(arcs[hover].label)} x={cx} y={8} width={size.width}
-            rows={[{ label: pct((arcs[hover].value / total) * 100), value: formatFull(arcs[hover].value, unit), slot: hover }]} />
+            rows={[{ label: pct((arcs[hover].value / total) * 100), value: formatFull(arcs[hover].value, unit), slot: hover, color: arcs[hover].color }]} />
         )}
       </div>
       <ul className="grid min-w-0 grid-cols-1 gap-1 text-xs sm:w-[48%] sm:max-w-72" aria-label="Chú giải" onPointerLeave={close}>
         {arcs.map((s, i) => (
           <li key={`${i}-${s.label}`} className="flex items-center gap-2 rounded px-1 py-0.5 transition-opacity duration-150" style={{ opacity: fade(i) }}
             onPointerEnter={() => setHover(i)}>
-            <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[3px]" style={{ background: seriesVar(i) }} />
+            <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[3px]" style={{ background: s.color ?? seriesVar(i) }} />
             <span className="min-w-0 flex-1 truncate text-ink-muted" title={formatCategory(s.label)}>{formatCategory(s.label)}</span>
             <span className="tabular-nums text-ink">{formatCompact(s.value, unit)}</span>
             <span className="w-12 text-right tabular-nums text-ink-subtle">{pct((s.value / total) * 100)}</span>

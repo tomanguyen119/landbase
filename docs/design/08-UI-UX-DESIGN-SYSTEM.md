@@ -101,7 +101,7 @@ ConBase (`primary`, `canvas`, `surface`, `line`, `ink`, `success`…), nên mã 
 | `HOLD` | Đang giữ chỗ | GC | `Clock` | `amber` | `#92400E` / `#FFFBEB` / `#F59E0B` | `#FCD34D` / `#3B2604` |
 | `BOOKED` | Đã đăng ký mua | DK | `Bookmark` | `orange` | `#9A3412` / `#FFF7ED` / `#F97316` | `#FDBA74` / `#431407` |
 | `DEPOSITED` | Đã đặt cọc | DC | `HandCoins` | `purple` | `#6B21A8` / `#FAF5FF` / `#A855F7` | `#D8B4FE` / `#2E1065` |
-| `CONTRACT_SIGNED` | Đã ký HĐ | HĐ | `FileCheck2` | `rose` | `#9F1239` / `#FFF1F2` / `#F43F5E` | `#FDA4AF` / `#4C0519` |
+| `CONTRACT_SIGNED` | Đã ký HĐ | HĐ | `FileCheck2` | `indigo` (2026-12: trước là `rose` – đỏ/hồng chỉ cho quá hạn / lỗi) | `#3730A3` / `#EEF2FF` / `#6366F1` | `#A5B4FC` / `#1E1B4B` |
 | `LIQUIDATING` | Đang thanh lý HĐ | TL | `FileX2` | `red` (+ viền nét đứt) | `#991B1B` / `#FEF2F2` / `#EF4444` | `#FCA5A5` / `#450A0A` |
 | `CANCELLED` | Đã hủy | HY | `Ban` | `stone` (+ chữ gạch) | `#57534E` / `#F5F5F4` / `#A8A29E` | `#D6D3D1` / `#292524` |
 
