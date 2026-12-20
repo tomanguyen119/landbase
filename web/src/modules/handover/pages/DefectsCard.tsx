@@ -32,6 +32,9 @@ const uploadAll = async (files: File[], title: string) =>
 /** Punch list of one handover attempt: inspections done, defects recorded and their remediation. */
 export function DefectsCard({ item }: { item: HandoverItem }) {
   const { t } = useTranslation();
+  // the category's name from the tenant catalogue ("Thấm dột"), the code only while the catalogue loads or lacks it
+  const cats = useDefectCategories();
+  const catName = (code: string) => cats.data?.find((c) => c.categoryCode === code)?.categoryName ?? code;
   const manage = useCan('hdo.defect.manage');
   const verify = useCan('hdo.defect.verify');
   const [adding, setAdding] = useState(false);
@@ -60,7 +63,7 @@ export function DefectsCard({ item }: { item: HandoverItem }) {
             {item.defects.map((d) => (
               <tr key={d.id} className="border-t border-line">
                 <td><button type="button" className="font-mono text-link hover:underline" onClick={() => setOpenId(d.id)}>{d.defectNo}</button></td>
-                <td>{d.categoryCode}</td>
+                <td>{catName(d.categoryCode)}</td>
                 <td>{t(`hdo.severity.${d.severity}`, { defaultValue: d.severity })}{d.blocksHandover && <span className="ml-1 text-danger">● {t('hdo.defect.blocking')}</span>}</td>
                 <td>{d.description}</td>
                 <td>{d.dueDate ? formatDate(d.dueDate) : '–'}</td>
@@ -144,6 +147,8 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const d = q.data;
+  const cats = useDefectCategories();
+  const category = d ? cats.data?.find((c) => c.categoryCode === d.categoryCode)?.categoryName ?? d.categoryCode : '';
   const who = useUserLabel(d?.actions.map((a) => a.performedBy) ?? []);
   const acts = d ? defectActions(d.status, manage, verify).filter((a) => !(a === 'verify' && me?.userId === d.lastFixedBy)) : [];
   const run = async (action: DefectAction, pass?: boolean) => {
@@ -156,7 +161,7 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
     } catch (x) { setErr(x); }
   };
   return (
-    <Dialog open title={d ? `${d.defectNo} · ${d.categoryCode}` : t('hdo.defect.title')} onClose={onClose}>
+    <Dialog open title={d ? `${d.defectNo} · ${category}` : t('hdo.defect.title')} onClose={onClose}>
       {q.isError && <ErrorState error={q.error} />}
       {d && (
         <div className="flex flex-col gap-3 text-sm">
@@ -164,7 +169,7 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
           <ul className="flex flex-col gap-1 text-xs text-ink-muted">
             {d.actions.map((a) => <li key={a.seqNo}>{formatDateTime(a.createdAt)} · {t(`hdo.defect.act.${a.actionType.toLowerCase()}`, { defaultValue: a.actionType })} → {t(`hdo.status.${a.toStatus}`, { defaultValue: a.toStatus })} · {who(a.performedBy)}{a.note && ` · ${a.note}`}</li>)}
           </ul>
-          {d.photos.length > 0 && <p className="text-xs">{t('hdo.defect.photos')}: {d.photos.map((p) => `${p.phase} #${p.documentId}`).join(', ')}</p>}
+          {d.photos.length > 0 && <p className="text-xs">{t('hdo.defect.photos')}: {d.photos.map((p) => `${t(`hdo.defect.phase.${p.phase}`, { defaultValue: p.phase })} #${p.documentId}`).join(', ')}</p>}
           {acts.length > 0 && (
             <>
               <Field label={t('hdo.defect.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />

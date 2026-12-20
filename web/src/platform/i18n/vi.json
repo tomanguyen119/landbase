@@ -1362,7 +1362,10 @@
       "COMPLETED": "Hoàn tất",
       "SWAPPED_OUT": "Đã đổi sang căn khác",
       "CONTRACT_DRAFTING": "Đang soạn hợp đồng",
-      "CONTRACT_SIGNED": "Đã ký hợp đồng"
+      "CONTRACT_SIGNED": "Đã ký hợp đồng",
+      "HANDED_OVER": "Đã bàn giao",
+      "CERTIFIED": "Đã cấp giấy chứng nhận",
+      "TERMINATED": "Đã chấm dứt"
     },
     "statusLabel": "Trạng thái",
     "all": "Tất cả",
@@ -1925,7 +1928,8 @@
       "FIN_REQUIRED_ITEMS": "Đã thu đủ các khoản bắt buộc",
       "TECH_CONSTRUCTION_DONE": "Đã nghiệm thu kỹ thuật",
       "TECH_INTERNAL_QC": "Kiểm tra nội bộ đạt",
-      "DOC_HANDOVER_PACKAGE": "Bộ hồ sơ bàn giao"
+      "DOC_HANDOVER_PACKAGE": "Bộ hồ sơ bàn giao",
+      "TECH_NO_BLOCKING_DEFECT": "Không còn lỗi chặn bàn giao"
     },
     "channel": {
       "PAPER": "Văn bản giấy",
@@ -2003,6 +2007,7 @@
       "photosBefore": "Ảnh hiện trạng",
       "photosAfter": "Ảnh sau khắc phục (bắt buộc)",
       "photosEvidence": "Ảnh/biên bản xác nhận của khách",
+      "phase": { "BEFORE": "hiện trạng", "AFTER": "sau khắc phục", "EVIDENCE": "xác nhận của khách" },
       "photos": "Ảnh",
       "note": "Ghi chú",
       "assignee": "Người phụ trách (ID)",

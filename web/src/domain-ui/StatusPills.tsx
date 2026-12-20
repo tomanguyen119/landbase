@@ -8,9 +8,13 @@ import { defaults } from './propertyStatus';
  * Status pills for screens outside the modules that own the statuses (customer / agency portals): a sales stage wears the unit's palette
  * token, so "Đã ký hợp đồng" is the same indigo as its Bảng hàng tile; other states use the semantic tones. The label is passed in.
  */
+/** Deal (transaction) stages past the unit's own sales states: a handed-over or certified deal is still a won sale (indigo); the draft
+ * contract stage sits with the deposit (purple). Ended deals keep the neutral pill. */
+const DEAL_STAGE: Record<string, PaletteToken> = { CONTRACT_DRAFTING: 'purple', HANDED_OVER: 'indigo', CERTIFIED: 'indigo', COMPLETED: 'indigo' };
+
 export function SalesStagePill({ status, children }: { status: string; children: ReactNode }) {
   const mode = useTheme((m) => m.mode);
-  const token = (defaults.SALES as Record<string, { token: PaletteToken } | undefined>)[status]?.token;
+  const token = (defaults.SALES as Record<string, { token: PaletteToken } | undefined>)[status]?.token ?? DEAL_STAGE[status];
   const style = token ? { color: palette[token][mode].fg, backgroundColor: palette[token][mode].bg } : undefined;
   return <span className={cx('lb-pill', !style && 'bg-surface-2 text-ink-muted')} style={style}>{children}</span>;
 }
