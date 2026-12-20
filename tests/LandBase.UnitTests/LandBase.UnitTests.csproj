@@ -10,6 +10,13 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="xunit" Version="2.5.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <!-- ADR-107: OnPremHosting (linked source of the API / Worker hosts) -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\Hosts\Shared\OnPremHosting.cs" Link="OnPremHosting.cs" />
   </ItemGroup>
 
   <ItemGroup>

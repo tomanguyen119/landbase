@@ -21,7 +21,16 @@ using Microsoft.Data.SqlClient;
 //   (no flag)        run the job server
 //   --run <job-id>   run one registered job once and exit (operators, smoke tests)
 //   --healthcheck    container HEALTHCHECK: exit 0 when this container's job server has a recent heartbeat (ADR-101)
-var builder = Host.CreateApplicationBuilder(args.Where(a => a is not ("--run" or "--healthcheck")).ToArray());
+// ADR-107: as a Windows Service the working directory is System32 – use the program folder as content root.
+var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+{
+    Args = args.Where(a => a is not ("--run" or "--healthcheck")).ToArray(),
+    ContentRootPath = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
+});
+// ADR-107: secrets file and JSON log files (off unless configured); Windows Service lifetime + Event Log when started by the SCM (no-op otherwise).
+LandBase.Hosting.OnPremHosting.AddSecretsFile(builder.Configuration);
+LandBase.Hosting.OnPremHosting.AddJsonFileLogging(builder.Logging, builder.Configuration, "worker");
+builder.Services.AddWindowsService(o => o.ServiceName = builder.Configuration["Hosting:ServiceName"] is { Length: > 0 } n ? n : "LandCoreWorker");
 if (args.Contains("--healthcheck")) return await WorkerOperations.HealthCheckAsync(builder.Configuration);
 var dbOptions = builder.Configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 var runOnce = Array.IndexOf(args, "--run") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;

@@ -23,6 +23,8 @@ public sealed class OperationsTests(SqlFixture db)
     public async Task Readiness_reports_each_dependency_and_a_scanner_outage_is_degraded_not_unready()
     {
         Skip.IfNot(db.Available, Skip_);
+        // The installer creates the document folder (deploy scripts); the test must not depend on an earlier upload having created it.
+        Directory.CreateDirectory(db.Api.StorageRoot);
         var http = db.Api.CreateClient();
         var (status, body, _) = await GetJson(http, "/health/ready");
         Assert.Equal(HttpStatusCode.OK, status);
