@@ -1,10 +1,20 @@
 # Bảng điều hành
 
-Trang chủ của ứng dụng nội bộ (`/app`, menu Tổng quan → **Trang chủ**) gồm ba phần, hiện theo quyền của người xem:
+Trang chủ của ứng dụng nội bộ (`/app`, menu Tổng quan → **Trang chủ**) có tiêu đề **Tổng quan điều hành** và gồm các phần sau, mỗi phần chỉ
+hiện khi bạn có quyền xem nguồn dữ liệu của nó (không có quyền thì phần đó bị ẩn, không hiện số 0):
 
-1. **Dashboard trang chủ** – dashboard động mà bạn chọn **Đặt làm trang chủ** (xem [Báo cáo tự thiết kế và dashboard động](21-bao-cao-bi.md)).
-2. **Bảng điều hành** – các chỉ số (KPI) chuẩn theo từ điển chỉ số, lọc theo dự án và kỳ.
-3. Thẻ chào mừng: "Các module đã triển khai hiện trên menu theo quyền của bạn".
+1. **Chỉ số chính** – hàng thẻ đầu trang: Doanh số ký (trước VAT), Tiền thực thu (theo HĐ), Nợ quá hạn, Sản phẩm đang mở bán còn trống (kỳ mặc định:
+   từ đầu tháng đến hôm nay), cùng **Số thửa đất**, **Tổng diện tích quỹ đất** (ha, tính từ diện tích đã nhập trong sổ thửa đất) và
+   **Giá trị quỹ đất** – thẻ này ghi "Chưa có dữ liệu" vì sổ thửa đất chưa lưu giá trị / định giá (đề xuất nâng cấp CR-UI-017). Các thẻ không có
+   mũi tên tăng/giảm vì máy chủ chưa trả số kỳ trước.
+2. **Dòng tiền dự kiến 6 tháng tới** – thu dự kiến và chi đã cam kết theo tháng (như màn hình **Dòng tiền dự kiến**), có nút xem dạng bảng.
+3. **Chờ tôi duyệt** – năm việc đầu trong hộp thư duyệt, tổng số việc, nhãn **Quá hạn**; bấm để mở hộp thư duyệt.
+4. **Thông báo chưa đọc** – các thông báo chưa đọc của chuông thông báo (đánh dấu đã đọc trong chuông).
+5. **Quỹ đất** – diện tích theo tình trạng pháp lý và theo tỉnh / thành phố, cộng từ sổ thửa đất (`land.parcel.view`).
+6. **Dự án** – số dự án theo trạng thái (`prj.project.view`; tính trên tối đa 200 dự án đầu, màn hình ghi rõ khi danh sách dài hơn).
+7. **Dashboard trang chủ** – dashboard động mà bạn chọn **Đặt làm trang chủ** (xem [Báo cáo tự thiết kế và dashboard động](21-bao-cao-bi.md)).
+8. **Bảng điều hành** – toàn bộ chỉ số (KPI) chuẩn theo từ điển chỉ số, lọc theo dự án và kỳ.
+9. Chân trang: "Các module đã triển khai hiện trên menu theo quyền của bạn" và loại tài khoản bạn đang đăng nhập.
 
 ## Ai sử dụng
 
@@ -12,7 +22,9 @@ Trang chủ của ứng dụng nội bộ (`/app`, menu Tổng quan → **Trang 
 |---|---|---|
 | Ban điều hành, giám đốc kinh doanh, kế toán trưởng | `rpt.dashboard.view` | **Bảng điều hành** với các chỉ số mà họ có quyền xem nguồn dữ liệu |
 | Người dùng có quyền báo cáo | `rpt.report.view` | Dashboard đã đặt làm trang chủ |
-| Lọc theo dự án | `prj.project.view` | Ô **Dự án** trong bảng điều hành |
+| Lọc theo dự án | `prj.project.view` | Ô **Dự án** trong bảng điều hành; phần **Dự án** theo trạng thái |
+| Người xem sổ thửa đất | `land.parcel.view` | Thẻ **Số thửa đất**, **Tổng diện tích quỹ đất** và phần **Quỹ đất** |
+| Mọi người dùng nội bộ | – | **Chờ tôi duyệt**, **Thông báo chưa đọc** |
 
 Mỗi chỉ số cần **thêm** quyền xem nguồn dữ liệu của nó (ví dụ chỉ số thu tiền cần quyền xem công nợ). Chỉ số không đủ quyền bị ẩn và
 màn hình báo "{{count}} chỉ số bị ẩn vì bạn không có quyền xem nguồn dữ liệu".
@@ -79,6 +91,7 @@ Khi không có chỉ số nào: "Bạn chưa có quyền xem nguồn dữ liệu
 - Gán người dùng vào dự án (thành viên dự án) nếu vai trò giới hạn theo dự án được giao.
 - Tạo dashboard động mẫu cho ban điều hành và chia sẻ cho vai trò / phòng ban (xem [21-bao-cao-bi.md](21-bao-cao-bi.md)).
 - Chưa có màn hình nhập **kế hoạch / chỉ tiêu** để so sánh "so với kế hoạch" (đang làm ở ADR-102).
+- **Giá trị quỹ đất** chưa có nguồn dữ liệu (CR-UI-017): trang chủ chỉ hiện thông báo "Chưa có dữ liệu", không ước tính.
 
 ## Câu hỏi nghiệp vụ còn mở
 

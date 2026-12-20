@@ -49,7 +49,7 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
               onPointerMove={() => setHover(i)} onFocus={() => setHover(i)} onBlur={close} />
           ))}
           {donut && (
-            <text x={cx} y={cy + 5} textAnchor="middle" className="fill-ink text-sm font-semibold">{formatCompact(total, unit)}</text>
+            <text x={cx} y={cy + 5} textAnchor="middle" className="num fill-ink text-sm font-semibold">{formatCompact(total, unit)}</text>
           )}
         </svg>
         {hover !== null && arcs[hover] && (

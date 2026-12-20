@@ -7,7 +7,8 @@ export type Kpi = { code: string; group: string; name: string; definition: strin
   /** ADR-102: plan vs actual when the viewer may see targets and the metric can have one. */
   target?: TargetComparison | null };
 export type Dashboard = { from: string; to: string; asOf: string; projectId: number | null; kpis: Kpi[]; hiddenCount: number };
-export type ProjectOption = { id: number; projectCode: string; projectName: string };
+/** GET /prj/projects (first 200): the picker fields plus the lifecycle status the home counts (the response also carries the total). */
+export type ProjectOption = { id: number; projectCode: string; projectName: string; status?: string };
 export const KPI_GROUPS = ['INVENTORY', 'SALES', 'CRM', 'COLLECTION', 'HANDOVER'] as const;
 
 export function useDashboard(params: { projectId?: number; from?: string; to?: string }, enabled = true) {
@@ -18,7 +19,7 @@ export function useDashboard(params: { projectId?: number; from?: string; to?: s
 export function useProjectOptions(enabled = true) {
   const le = useLegalEntityStore((s) => s.current);
   return useQuery({ queryKey: ['rpt', 'projects', le], enabled,
-    queryFn: ({ signal }) => http.get<{ items: ProjectOption[] }>('/prj/projects', { pageSize: 200 }, signal) });
+    queryFn: ({ signal }) => http.get<{ items: ProjectOption[]; total?: number }>('/prj/projects', { pageSize: 200 }, signal) });
 }
 
 export function formatKpi(k: Kpi): string {

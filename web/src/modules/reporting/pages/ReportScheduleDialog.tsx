@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog, ErrorState, Loading } from '../../../design-system';
+import { Badge, Button, Checkbox, DataTable, Dialog, ErrorState, Loading, SearchInput, Select, useConfirm } from '../../../design-system';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import {
   useColleagues, useDeleteSchedule, useReportSchedule, useRunSchedule, useSaveSchedule, type ExportFormat, type Frequency, type SavedReport,
 } from '../studio';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 const dateTime = (iso: string | null) => (iso ? new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—');
 
 /**
@@ -19,6 +18,7 @@ export function ScheduleDialog({ report, onClose }: { report: SavedReport; onClo
   const save = useSaveSchedule(report.id);
   const remove = useDeleteSchedule(report.id);
   const runNow = useRunSchedule(report.id);
+  const { confirm } = useConfirm();
   const [frequency, setFrequency] = useState<Frequency>('WEEKLY');
   const [dayOfWeek, setDayOfWeek] = useState(1);
   const [dayOfMonth, setDayOfMonth] = useState(1);
@@ -37,61 +37,43 @@ export function ScheduleDialog({ report, onClose }: { report: SavedReport; onClo
   const err = save.error ?? remove.error ?? runNow.error;
 
   return (
-    <Dialog open title={t('reportStudio.schedule.title', { name: report.name })} onClose={onClose}>
+    <Dialog open size="lg" title={t('reportStudio.schedule.title', { name: report.name })} onClose={onClose}>
       {view.isPending ? <Loading /> : view.isError ? <ErrorState error={view.error} onRetry={() => void view.refetch()} /> : (
         <div className="flex flex-col gap-3 text-sm">
           <p className="text-xs text-ink-muted">{t('reportStudio.schedule.hint')}</p>
-          <div className="flex flex-wrap items-end gap-2">
-            <label>{t('reportStudio.schedule.frequency')}
-              <select className={`${input} ml-1`} value={frequency} onChange={(e) => setFrequency(e.target.value as Frequency)}>
-                {(['DAILY', 'WEEKLY', 'MONTHLY'] as const).map((f) => <option key={f} value={f}>{t(`reportStudio.schedule.frequencies.${f}`)}</option>)}
-              </select>
-            </label>
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-4">
+            <Select label={t('reportStudio.schedule.frequency')} value={frequency} onChange={(e) => setFrequency(e.target.value as Frequency)}
+              options={(['DAILY', 'WEEKLY', 'MONTHLY'] as const).map((f) => ({ value: f, label: t(`reportStudio.schedule.frequencies.${f}`) }))} />
             {frequency === 'WEEKLY' && (
-              <label>{t('reportStudio.schedule.dayOfWeek')}
-                <select className={`${input} ml-1`} value={dayOfWeek} onChange={(e) => setDayOfWeek(Number(e.target.value))}>
-                  {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{t(`reportStudio.schedule.weekdays.${d}`)}</option>)}
-                </select>
-              </label>
+              <Select label={t('reportStudio.schedule.dayOfWeek')} value={dayOfWeek} onChange={(e) => setDayOfWeek(Number(e.target.value))}
+                options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: t(`reportStudio.schedule.weekdays.${d}`) }))} />
             )}
             {frequency === 'MONTHLY' && (
-              <label>{t('reportStudio.schedule.dayOfMonth')}
-                <select className={`${input} ml-1`} value={dayOfMonth} onChange={(e) => setDayOfMonth(Number(e.target.value))}>
-                  {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </label>
+              <Select label={t('reportStudio.schedule.dayOfMonth')} value={dayOfMonth} onChange={(e) => setDayOfMonth(Number(e.target.value))}
+                options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
             )}
-            <label>{t('reportStudio.schedule.hour')}
-              <select className={`${input} ml-1`} value={sendHour} onChange={(e) => setSendHour(Number(e.target.value))}>
-                {Array.from({ length: 24 }, (_, i) => i).map((h) => <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>)}
-              </select>
-            </label>
-            <label>{t('reportStudio.schedule.format')}
-              <select className={`${input} ml-1`} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
-                <option value="XLSX">Excel (.xlsx)</option><option value="CSV">CSV</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-1">
-              <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />{t('reportStudio.schedule.enabled')}
-            </label>
+            <Select label={t('reportStudio.schedule.hour')} value={sendHour} onChange={(e) => setSendHour(Number(e.target.value))}
+              options={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }))} />
+            <Select label={t('reportStudio.schedule.format')} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}
+              options={[{ value: 'XLSX', label: 'Excel (.xlsx)' }, { value: 'CSV', label: 'CSV' }]} />
           </div>
+          <Checkbox label={t('reportStudio.schedule.enabled')} checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />
 
           <div>
-            <h3 className="font-medium">{t('reportStudio.schedule.recipients')}</h3>
+            <h3 className="font-medium text-ink">{t('reportStudio.schedule.recipients')}</h3>
             <ul className="my-1 flex flex-wrap gap-1">
               {recipients.map((r) => (
-                <li key={r.userId} className="flex items-center gap-1 rounded border border-line px-2 py-0.5">
+                <li key={r.userId} className="flex items-center gap-1 rounded-full border border-line bg-surface py-0.5 pl-2.5 pr-1">
                   {r.fullName ?? `#${r.userId}`}
-                  <button type="button" className="text-ink-muted hover:text-danger" aria-label={t('reportStudio.schedule.removeRecipient', { name: r.fullName ?? r.userId })}
+                  <button type="button" className="rounded-full px-1 text-ink-muted hover:bg-surface-2 hover:text-danger-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" aria-label={t('reportStudio.schedule.removeRecipient', { name: r.fullName ?? r.userId })}
                     onClick={() => setRecipients(recipients.filter((x) => x.userId !== r.userId))}>×</button>
                 </li>
               ))}
               {recipients.length === 0 && <li className="text-xs text-ink-muted">{t('reportStudio.schedule.noRecipient')}</li>}
             </ul>
-            <input aria-label={t('reportStudio.schedule.searchUser')} placeholder={t('reportStudio.schedule.searchUser')} className={`${input} w-full`}
-              value={search} onChange={(e) => setSearch(e.target.value)} />
+            <SearchInput label={t('reportStudio.schedule.searchUser')} placeholder={t('reportStudio.schedule.searchUser')} value={search} onChange={setSearch} />
             {(people.data ?? []).filter((p) => !recipients.some((r) => r.userId === p.id)).slice(0, 8).map((p) => (
-              <button key={p.id} type="button" className="block w-full px-2 py-1 text-left hover:bg-surface-2" onClick={() => {
+              <button key={p.id} type="button" className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" onClick={() => {
                 setRecipients([...recipients, { userId: p.id, fullName: p.fullName }]); setSearch('');
               }}>{p.fullName} <span className="text-xs text-ink-muted">{p.userName}</span></button>
             ))}
@@ -100,10 +82,11 @@ export function ScheduleDialog({ report, onClose }: { report: SavedReport; onClo
           {s && <p className="text-xs text-ink-muted">{t('reportStudio.schedule.next', { at: dateTime(s.nextRunAt) })}
             {s.lastRunAt && ` · ${t('reportStudio.schedule.last', { at: dateTime(s.lastRunAt) })}`}</p>}
           {runNow.data && <p className="text-xs">{t('reportStudio.schedule.runResult', runNow.data)}</p>}
-          {err && <p className="text-danger">{errorMessage(err)}</p>}
+          {err && <p role="alert" className="text-danger-fg">{errorMessage(err)}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            {s && <Button loading={remove.isPending} onClick={() => {
-              if (window.confirm(t('reportStudio.schedule.confirmDelete'))) remove.mutate(undefined, { onSuccess: () => setRecipients([]) });
+            {s && <Button variant="danger" loading={remove.isPending} onClick={async () => {
+              if (await confirm({ title: t('reportStudio.schedule.confirmDelete'), tone: 'danger', confirmLabel: t('reportStudio.schedule.delete') }))
+                remove.mutate(undefined, { onSuccess: () => setRecipients([]) });
             }}>{t('reportStudio.schedule.delete')}</Button>}
             {s && <Button loading={runNow.isPending} onClick={() => runNow.mutate(undefined)}>{t('reportStudio.schedule.runNow')}</Button>}
             <Button onClick={onClose}>{t('reportStudio.cancel')}</Button>
@@ -113,28 +96,17 @@ export function ScheduleDialog({ report, onClose }: { report: SavedReport; onClo
             })}>{t('reportStudio.schedule.save')}</Button>
           </div>
 
-          <h3 className="font-medium">{t('reportStudio.schedule.log')}</h3>
+          <h3 className="font-medium text-ink">{t('reportStudio.schedule.log')}</h3>
           {(view.data?.deliveries ?? []).length === 0 ? <p className="text-xs text-ink-muted">{t('reportStudio.schedule.noLog')}</p> : (
-            <div className="max-h-64 overflow-auto">
-              <table className="w-full text-xs">
-                <thead><tr className="text-left text-ink-muted">
-                  <th>{t('reportStudio.schedule.runAt')}</th><th>{t('reportStudio.schedule.recipient')}</th><th>{t('reportStudio.schedule.status')}</th>
-                  <th>{t('reportStudio.schedule.reason')}</th><th className="text-right">{t('reportStudio.schedule.rows')}</th>
-                </tr></thead>
-                <tbody>
-                  {view.data!.deliveries.map((d) => (
-                    <tr key={d.id} className="border-t border-line">
-                      <td>{dateTime(d.runAt)}{d.isManual && ` (${t('reportStudio.schedule.manual')})`}</td>
-                      <td>{d.recipientName ?? `#${d.recipientUserId}`}</td>
-                      <td className={d.status === 'SENT' ? 'text-success' : d.status === 'FAILED' ? 'text-danger' : ''}>
-                        {t(`reportStudio.schedule.statuses.${d.status}`)}</td>
-                      <td>{d.reason ? t(`reportStudio.schedule.reasons.${d.reason}`, { defaultValue: d.reason }) : ''}</td>
-                      <td className="text-right tabular-nums">{d.rowCount ?? ''}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable caption={t('reportStudio.schedule.log')} density="compact" maxHeight="16rem" rows={view.data!.deliveries} rowKey={(d) => d.id} columns={[
+              { key: 'at', header: t('reportStudio.schedule.runAt'), cell: (d) => <span className="num">{dateTime(d.runAt)}{d.isManual && ` (${t('reportStudio.schedule.manual')})`}</span> },
+              { key: 'to', header: t('reportStudio.schedule.recipient'), cell: (d) => d.recipientName ?? `#${d.recipientUserId}` },
+              { key: 'st', header: t('reportStudio.schedule.status'), cell: (d) => (
+                <Badge size="sm" tone={d.status === 'SENT' ? 'success' : d.status === 'FAILED' ? 'danger' : 'neutral'}>{t(`reportStudio.schedule.statuses.${d.status}`)}</Badge>
+              ) },
+              { key: 'why', header: t('reportStudio.schedule.reason'), cell: (d) => (d.reason ? t(`reportStudio.schedule.reasons.${d.reason}`, { defaultValue: d.reason }) : '') },
+              { key: 'n', header: t('reportStudio.schedule.rows'), numeric: true, cell: (d) => d.rowCount ?? '' },
+            ]} />
           )}
         </div>
       )}

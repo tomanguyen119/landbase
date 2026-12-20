@@ -68,8 +68,8 @@ export function LineChart({ data, area = false, stacked = false, title }: Props)
           className="block overflow-visible">
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={m.l} x2={m.l + pw} y1={y(t)} y2={y(t)} style={{ stroke: t === 0 ? 'var(--chart-axis)' : 'var(--chart-grid)' }} />
-              <text x={m.l - 6} y={y(t) + 4} textAnchor="end" className="fill-ink-muted text-[11px] tabular-nums">{formatCompact(t, data.unit)}</text>
+              <line x1={m.l} x2={m.l + pw} y1={y(t)} y2={y(t)} style={{ stroke: t === 0 ? 'var(--chart-axis)' : 'var(--chart-grid)' }} strokeWidth={1} shapeRendering="crispEdges" />
+              <text x={m.l - 6} y={y(t) + 4} textAnchor="end" className="fill-ink-muted text-[11px] num">{formatCompact(t, data.unit)}</text>
             </g>
           ))}
           {labels.map((l, i) => i % labelEvery === 0 && (
@@ -87,7 +87,7 @@ export function LineChart({ data, area = false, stacked = false, title }: Props)
           })}
           {single && idx === null && (() => {
             const e = last(0);
-            return e && <text x={e.p.x + 8} y={e.p.y + 4} className="fill-ink text-[11px] font-medium tabular-nums">{formatCompact(data.series[0]!.values[e.i], data.unit)}</text>;
+            return e && <text x={e.p.x + 8} y={e.p.y + 4} className="fill-ink text-[11px] font-medium num">{formatCompact(data.series[0]!.values[e.i], data.unit)}</text>;
           })()}
           <rect data-testid="line-overlay" x={m.l} y={m.t} width={pw} height={ph} fill="transparent" tabIndex={0}
             aria-label={idx === null ? 'Dùng phím ← → để xem từng kỳ' : `${labels[idx]}: ${data.series.map((s) => `${s.label} ${formatFull(s.values[idx], data.unit)}`).join('; ')}`}

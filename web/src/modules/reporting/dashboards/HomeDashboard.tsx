@@ -13,10 +13,10 @@ export function HomeDashboard() {
   const d = useDashboard(id);
   if (!can || id === null || !d.data) return null;
   return (
-    <section className="mb-4" aria-label={d.data.name}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-base font-semibold">{d.data.name}</h2>
-        <Link to={`/app/dashboards/${d.data.id}`} className="text-sm text-primary-dark underline-offset-2 hover:underline">{t('dashboards.open')}</Link>
+    <section aria-label={d.data.name}>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-headline text-ink">{d.data.name}</h2>
+        <Link to={`/app/dashboards/${d.data.id}`} className="rounded-sm text-sm font-medium text-primary-dark underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">{t('dashboards.open')}</Link>
       </div>
       <DashboardView dashboard={d.data} />
     </section>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { BarChart3 } from 'lucide-react';
+import { Button, Card, Checkbox, controlCls, cx, DataTable, Dialog, EmptyState, ErrorState, focusRing, Input, Loading, PageHeader, Select, Textarea, useConfirm, useToast } from '../../../design-system';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions } from '../api';
@@ -16,7 +17,8 @@ import { StudioChart } from './StudioChart';
 import { AgingSettingCard } from './AgingSettingCard';
 import { AchievementCard } from '../targets/AchievementCard';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+/** Inline (auto-width) design-system control for the compact query-builder rows. */
+const input = cx(controlCls, 'inline-block w-auto px-2');
 type FilterRow = { column: string; op: FilterOp; raw: string; raw2: string };
 const emptyQuery = (dataset: string): StudioQuery => ({ dataset, dimensions: [], measures: [], filters: [], sort: [], limit: 1000 });
 
@@ -42,6 +44,8 @@ export function ReportStudioPage() {
   const projects = useProjectOptions();
   const run = useRunQuery();
   const del = useDeleteReport();
+  const { confirm } = useConfirm();
+  const toast = useToast().show;
   const [query, setQuery] = useState<StudioQuery | null>(null);
   const [rows, setRows] = useState<FilterRow[]>([]);
   const [opened, setOpened] = useState<SavedReport | null>(null);
@@ -128,31 +132,24 @@ export function ReportStudioPage() {
 
   return (
     <>
-      <PageHeader title={t('reportStudio.title')} />
-      <p className="mb-3 text-sm text-ink-muted">{t('reportStudio.hint')}</p>
-      {list.length === 0 ? <EmptyState>{t('reportStudio.noDataset')}</EmptyState> : query && ds && (
+      <PageHeader title={t('reportStudio.title')} description={t('reportStudio.hint')} />
+      {list.length === 0 ? <Card><EmptyState>{t('reportStudio.noDataset')}</EmptyState></Card> : query && ds && (
         <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
           <div className="flex flex-col gap-4">
             <Card title={t('reportStudio.design')}>
-              <label className="mb-1 block text-sm font-medium" htmlFor="rs-dataset">{t('reportStudio.dataset')}</label>
-              <select id="rs-dataset" className={`${input} w-full`} value={query.dataset} onChange={(e) => {
+              <Select id="rs-dataset" label={t('reportStudio.dataset')} hint={ds.description} value={query.dataset} onChange={(e) => {
                 setQuery(emptyQuery(e.target.value)); setRows([]); setOpened(null); run.reset();
-              }}>
-                {list.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
-              </select>
-              <p className="mt-1 text-xs text-ink-muted">{ds.description}</p>
+              }} options={list.map((d) => ({ value: d.code, label: d.name }))} />
 
-              <h3 className="mt-3 text-sm font-medium">{t('reportStudio.dimensions')}</h3>
+              <h3 className="mb-1.5 mt-4 text-caption font-semibold uppercase tracking-wide text-ink-muted">{t('reportStudio.dimensions')}</h3>
               <div className="flex flex-wrap gap-x-3 gap-y-1">
                 {ds.columns.filter((c) => c.dimension).map((c) => {
                   const cur = selectedDim(c.key);
                   return (
                     <span key={c.key} className="flex items-center gap-1 text-sm">
-                      <label className="flex items-center gap-1">
-                        <input type="checkbox" checked={cur !== undefined} onChange={() => toggleDim(c.key, c.type === 'DATE' ? 'month' : null)} />{c.label}
-                      </label>
+                      <Checkbox label={c.label} checked={cur !== undefined} onChange={() => toggleDim(c.key, c.type === 'DATE' ? 'month' : null)} />
                       {c.type === 'DATE' && cur !== undefined && (
-                        <select aria-label={t('reportStudio.bucketLabel', { name: c.label })} className="rounded border border-line bg-surface px-1 text-xs"
+                        <select aria-label={t('reportStudio.bucketLabel', { name: c.label })} className={cx(controlCls, 'h-7 w-auto px-1.5 py-0 text-caption')}
                           value={parseDim(cur).bucket ?? ''} onChange={(e) => rebucket(c.key, (e.target.value || null) as Bucket | null)}>
                           <option value="">{t('reportStudio.bucket.none')}</option>
                           {BUCKETS.map((b) => <option key={b} value={b}>{t(`reportStudio.bucket.${b}`)}</option>)}
@@ -163,16 +160,14 @@ export function ReportStudioPage() {
                 })}
               </div>
 
-              <h3 className="mt-3 text-sm font-medium">{t('reportStudio.measures')}</h3>
+              <h3 className="mb-1.5 mt-4 text-caption font-semibold uppercase tracking-wide text-ink-muted">{t('reportStudio.measures')}</h3>
               <div className="flex flex-col gap-1">
                 {ds.columns.filter((c) => c.aggregations.length > 0).map((c) => (
                   <div key={c.key} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="min-w-36">{c.label}</span>
+                    <span className="min-w-36 text-ink">{c.label}</span>
                     {c.aggregations.map((a) => (
-                      <label key={a} className="flex items-center gap-1">
-                        <input type="checkbox" checked={query.measures.some((m) => m.column === c.key && m.agg === a)} onChange={() => toggleMeasure(c.key, a)} />
-                        {t(`reportStudio.agg.${a}`)}
-                      </label>
+                      <Checkbox key={a} label={t(`reportStudio.agg.${a}`)} aria-label={`${t(`reportStudio.agg.${a}`)} – ${c.label}`}
+                        checked={query.measures.some((m) => m.column === c.key && m.agg === a)} onChange={() => toggleMeasure(c.key, a)} />
                     ))}
                   </div>
                 ))}
@@ -180,13 +175,13 @@ export function ReportStudioPage() {
 
               <CalculatedEditor query={query} measureLabel={measureLabel} onChange={(calculated) => set({ ...query, calculated })} />
 
-              <h3 className="mt-3 text-sm font-medium">{t('reportStudio.filters')}</h3>
+              <h3 className="mb-1.5 mt-4 text-caption font-semibold uppercase tracking-wide text-ink-muted">{t('reportStudio.filters')}</h3>
               {rows.map((r, i) => {
                 const col = ds.columns.find((c) => c.key === r.column) ?? ds.columns[0]!;
                 const upd = (p: Partial<FilterRow>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
                 const kind = col.type === 'DATE' ? 'date' : col.type === 'MONTH' ? 'month' : ['ID', 'MONEY', 'NUMBER'].includes(col.type) ? 'number' : 'text';
                 return (
-                  <div key={i} className="mb-1 flex flex-wrap items-center gap-1">
+                  <div key={i} className="mb-1.5 flex flex-wrap items-center gap-1.5">
                     <select aria-label={t('reportStudio.filterColumn')} className={input} value={r.column} onChange={(e) => {
                       const c = ds.columns.find((x) => x.key === e.target.value)!;
                       upd({ column: c.key, op: c.filterOps[0]!, raw: '', raw2: '' });
@@ -212,17 +207,17 @@ export function ReportStudioPage() {
                     )}
                     {r.op === 'between' && <input aria-label={t('reportStudio.filterValueTo')} className={input} type={kind} value={r.raw2}
                       onChange={(e) => upd({ raw2: e.target.value })} />}
-                    <Button onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('reportStudio.remove')}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('reportStudio.remove')}</Button>
                   </div>
                 );
               })}
-              <Button onClick={() => {
+              <Button size="sm" onClick={() => {
                 const c = ds.columns.find((x) => x.dimension)!;
                 setRows([...rows, { column: c.key, op: c.filterOps[0]!, raw: '', raw2: '' }]);
               }}>{t('reportStudio.addFilter')}</Button>
 
               <div className="mt-3 flex flex-wrap items-end gap-2">
-                <label className="text-sm">{t('reportStudio.sort')}
+                <label className="text-sm text-ink">{t('reportStudio.sort')}
                   <select className={`${input} ml-1`} value={query.sort[0]?.key ?? ''} onChange={(e) => set({ ...query,
                     sort: e.target.value ? [{ key: e.target.value, dir: query.sort[0]?.dir ?? 'desc' }] : [] })}>
                     <option value="">{t('reportStudio.sortDefault')}</option>
@@ -235,20 +230,18 @@ export function ReportStudioPage() {
                     <option value="desc">{t('reportStudio.desc')}</option><option value="asc">{t('reportStudio.asc')}</option>
                   </select>
                 )}
-                <label className="text-sm">{t('reportStudio.limit')}
-                  <input className={`${input} ml-1 w-24`} type="number" min={1} max={MAX_LIMIT} value={query.limit}
+                <label className="text-sm text-ink">{t('reportStudio.limit')}
+                  <input className={cx(input, 'num ml-1 w-24')} type="number" min={1} max={MAX_LIMIT} value={query.limit}
                     onChange={(e) => setQuery({ ...query, limit: Math.min(MAX_LIMIT, Math.max(1, Number(e.target.value) || 1)) })} />
                 </label>
               </div>
               <div className="mt-3 flex flex-wrap items-end gap-2">
-                <label className="flex items-center gap-1 text-sm">
-                  <input type="checkbox" checked={!!query.top} disabled={query.dimensions.length === 0 || valueKeys.length === 0 || !!query.pivot}
-                    onChange={(e) => set({ ...query, top: e.target.checked ? { key: valueKeys[0]!, n: 10, dir: 'desc' } : null })} />
-                  {t('reportStudio.top')}
-                </label>
+                <Checkbox label={t('reportStudio.top')} className="self-center" checked={!!query.top}
+                  disabled={query.dimensions.length === 0 || valueKeys.length === 0 || !!query.pivot}
+                  onChange={(e) => set({ ...query, top: e.target.checked ? { key: valueKeys[0]!, n: 10, dir: 'desc' } : null })} />
                 {query.top && (
                   <>
-                    <input aria-label={t('reportStudio.topN')} className={`${input} w-20`} type="number" min={1} max={1000} value={query.top.n}
+                    <input aria-label={t('reportStudio.topN')} className={cx(input, 'num w-20')} type="number" min={1} max={1000} value={query.top.n}
                       onChange={(e) => set({ ...query, top: { ...query.top!, n: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) } })} />
                     <select aria-label={t('reportStudio.topKey')} className={input} value={query.top.key}
                       onChange={(e) => set({ ...query, top: { ...query.top!, key: e.target.value } })}>
@@ -260,7 +253,7 @@ export function ReportStudioPage() {
                     </select>
                   </>
                 )}
-                <label className="text-sm">{t('reportStudio.pivot')}
+                <label className="text-sm text-ink">{t('reportStudio.pivot')}
                   <select className={`${input} ml-1`} value={query.pivot?.column ?? ''} disabled={query.dimensions.length === 0}
                     onChange={(e) => set({ ...query, pivot: e.target.value ? { column: e.target.value } : null, top: e.target.value ? null : query.top })}>
                     <option value="">{t('reportStudio.pivotNone')}</option>
@@ -268,7 +261,7 @@ export function ReportStudioPage() {
                   </select>
                 </label>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
                 <Button variant="primary" loading={run.isPending} disabled={query.dimensions.length === 0 && query.measures.length === 0}
                   onClick={() => { const q = full(); if (q) run.mutate(q); }}>{t('reportStudio.preview')}</Button>
                 {manage && <Button disabled={query.dimensions.length === 0 && query.measures.length === 0} onClick={() => setSaving(true)}>
@@ -282,57 +275,50 @@ export function ReportStudioPage() {
               ) : (
                 <ul className="flex flex-col gap-2 text-sm">
                   {canExport && (
-                    <li><label className="flex items-center gap-1 text-xs text-ink-muted">
-                      <input type="checkbox" checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} />{t('reportStudio.exportWithCodes')}</label></li>
+                    <li><Checkbox label={t('reportStudio.exportWithCodes')} checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} /></li>
                   )}
                   {saved.data.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                      <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => open(r)}>{r.name}</button>
-                      <span className="text-xs text-ink-muted">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
+                      <button type="button" className={cx('rounded-sm text-left font-medium text-primary-dark hover:underline', focusRing)} onClick={() => open(r)}>{r.name}</button>
+                      <span className="text-caption text-ink-muted">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
                         {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
-                      <span className="ml-auto flex gap-1">
-                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'csv', false, withCodes).catch(setExportError); }}>
+                      <span className="ml-auto flex flex-wrap gap-1">
+                        {canExport && <Button size="sm" onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'csv', false, withCodes).catch(setExportError); }}>
                           {t('reportStudio.exportCsv')}</Button>}
-                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'xlsx', false, withCodes).catch(setExportError); }}>
+                        {canExport && <Button size="sm" onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'xlsx', false, withCodes).catch(setExportError); }}>
                           {t('reportStudio.exportXlsx')}</Button>}
-                        {r.isOwner && manage && canExport && <Button onClick={() => setScheduling(r)}>{t('reportStudio.schedule.open')}</Button>}
-                        {r.isOwner && manage && <Button onClick={() => {
-                          if (window.confirm(t('reportStudio.confirmDelete', { name: r.name })))
-                            del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => { if (opened?.id === r.id) setOpened(null); } });
+                        {r.isOwner && manage && canExport && <Button size="sm" onClick={() => setScheduling(r)}>{t('reportStudio.schedule.open')}</Button>}
+                        {r.isOwner && manage && <Button size="sm" variant="ghost" onClick={async () => {
+                          if (await confirm({ title: t('reportStudio.confirmDelete', { name: r.name }), tone: 'danger', confirmLabel: t('reportStudio.delete') }))
+                            del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => {
+                              if (opened?.id === r.id) setOpened(null);
+                              toast({ tone: 'success', title: t('reportStudio.deleted', { name: r.name }) });
+                            } });
                         }}>{t('reportStudio.delete')}</Button>}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
-              {exportError !== null && <p className="mt-2 text-sm text-danger">{errorMessage(exportError)}</p>}
-              {del.isError && <p className="mt-2 text-sm text-danger">{errorMessage(del.error)}</p>}
+              {exportError !== null && <p role="alert" className="mt-2 text-sm text-danger-fg">{errorMessage(exportError)}</p>}
+              {del.isError && <p role="alert" className="mt-2 text-sm text-danger-fg">{errorMessage(del.error)}</p>}
             </Card>
           </div>
 
           <Card title={opened ? opened.name : t('reportStudio.result')}>
             {run.isPending ? <Loading /> : run.isError ? <ErrorState error={run.error} /> : !result ? (
-              <EmptyState>{t('reportStudio.noResult')}</EmptyState>
+              <EmptyState icon={<BarChart3 />}>{t('reportStudio.noResult')}</EmptyState>
             ) : (
               <>
                 {result.pivot ? <PivotTable pivot={result.pivot} cell={cell} /> : result.rows.length === 0 ? <EmptyState>{t('reportStudio.empty')}</EmptyState> : (
                 <StudioChart result={result} label={chartLabel} title={opened ? opened.name : t('reportStudio.result')} table={(
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead><tr className="text-left text-ink-muted">
-                        {result.columns.map((c) => <th key={c.key} className={c.kind === 'MEASURE' ? 'text-right' : ''}>{c.label}</th>)}
-                      </tr></thead>
-                      <tbody>
-                        {result.rows.map((r, i) => (
-                          <tr key={i} className="border-t border-line">
-                            {result.columns.map((c, j) => <td key={c.key} className={c.kind === 'MEASURE' ? 'text-right tabular-nums' : ''}>{cell(c, r[j])}</td>)}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="overflow-hidden rounded-md border border-line">
+                    <DataTable caption={opened ? opened.name : t('reportStudio.result')} density="compact" maxHeight="32rem" rows={result.rows}
+                      rowKey={(_, i) => i} columns={result.columns.map((c, j) => ({ key: c.key, header: c.label, numeric: c.kind === 'MEASURE',
+                        cell: (r: unknown[]) => cell(c, r[j]) }))} />
                   </div>
                 )} />)}
-                <p className="mt-2 text-xs text-ink-muted">
+                <p className="num mt-2 text-caption text-ink-muted">
                   {t('reportStudio.rowCount', { n: result.rowCount })}{result.truncated && ` · ${t('reportStudio.truncated', { n: result.limit })}`}
                 </p>
               </>
@@ -359,26 +345,24 @@ function SaveDialog({ current, query, onClose, onSaved }: { current: SavedReport
   const [description, setDescription] = useState(current?.description ?? '');
   const [visibility, setVisibility] = useState<'PRIVATE' | 'SHARED'>(current?.visibility ?? 'PRIVATE');
   const m = current ? update : create;
+  const toast = useToast().show;
   return (
     <Dialog open title={current ? t('reportStudio.update') : t('reportStudio.save')} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
         const body = { name, description: description || undefined, visibility, query };
-        if (current) update.mutate({ ...body, id: current.id, rowVersion: current.rowVersion }, { onSuccess: onSaved });
-        else create.mutate(body, { onSuccess: onSaved });
+        const done = (r: SavedReport) => { toast({ tone: 'success', title: t('reportStudio.savedToast', { name: r.name }) }); onSaved(r); };
+        if (current) update.mutate({ ...body, id: current.id, rowVersion: current.rowVersion }, { onSuccess: done });
+        else create.mutate(body, { onSuccess: done });
       }}>
-        <Field label={t('reportStudio.name')} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
-        <Field label={t('reportStudio.description')} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
-        <label className="text-sm">{t('reportStudio.visibilityLabel')}
-          <select className={`${input} ml-2`} value={visibility} onChange={(e) => setVisibility(e.target.value as 'PRIVATE' | 'SHARED')}>
-            <option value="PRIVATE">{t('reportStudio.visibility.PRIVATE')}</option>
-            <option value="SHARED">{t('reportStudio.visibility.SHARED')}</option>
-          </select>
-        </label>
-        <p className="text-xs text-ink-muted">{t('reportStudio.sharedHint')}</p>
-        {m.isError && <p className="text-sm text-danger">{errorMessage(m.error)}</p>}
+        <Input label={t('reportStudio.name')} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+        <Textarea label={t('reportStudio.description')} rows={2} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Select label={t('reportStudio.visibilityLabel')} hint={t('reportStudio.sharedHint')} value={visibility}
+          onChange={(e) => setVisibility(e.target.value as 'PRIVATE' | 'SHARED')}
+          options={[{ value: 'PRIVATE', label: t('reportStudio.visibility.PRIVATE') }, { value: 'SHARED', label: t('reportStudio.visibility.SHARED') }]} />
+        {m.isError && <p role="alert" className="text-sm text-danger-fg">{errorMessage(m.error)}</p>}
         <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>{t('reportStudio.cancel')}</Button>
+          <Button type="button" onClick={onClose}>{t('reportStudio.cancel')}</Button>
           <Button variant="primary" type="submit" loading={m.isPending}>{t('reportStudio.save')}</Button>
         </div>
       </form>
@@ -405,19 +389,19 @@ function CalculatedEditor({ query, measureLabel, onChange }: { query: StudioQuer
   const expression = buildExpression(l, op, right);
   return (
     <>
-      <h3 className="mt-3 text-sm font-medium">{t('reportStudio.calc.title')}</h3>
-      {keys.length === 0 ? <p className="text-xs text-ink-muted">{t('reportStudio.calc.needMeasure')}</p> : (
+      <h3 className="mb-1.5 mt-4 text-caption font-semibold uppercase tracking-wide text-ink-muted">{t('reportStudio.calc.title')}</h3>
+      {keys.length === 0 ? <p className="text-caption text-ink-muted">{t('reportStudio.calc.needMeasure')}</p> : (
         <>
           {list.map((c, i) => (
             <div key={i} className="mb-1 flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium">{c.label}</span>
-              <span className="text-xs text-ink-muted">= {expressionLabel(c.expression, measureLabel)}{c.format === 'PERCENT' ? ' × 100 %' : ''}</span>
-              <Button onClick={() => onChange(list.filter((_, j) => j !== i))}>{t('reportStudio.remove')}</Button>
+              <span className="text-caption text-ink-muted">= {expressionLabel(c.expression, measureLabel)}{c.format === 'PERCENT' ? ' × 100 %' : ''}</span>
+              <Button size="sm" variant="ghost" onClick={() => onChange(list.filter((_, j) => j !== i))}>{t('reportStudio.remove')}</Button>
             </div>
           ))}
           {list.length < 5 && (
             <div className="flex flex-wrap items-center gap-1">
-              <input aria-label={t('reportStudio.calc.label')} placeholder={t('reportStudio.calc.label')} className={`${input} w-36`} maxLength={100}
+              <input aria-label={t('reportStudio.calc.label')} placeholder={t('reportStudio.calc.label')} className={cx(input, 'w-36')} maxLength={100}
                 value={label} onChange={(e) => setLabel(e.target.value)} />
               <span>=</span>
               <select aria-label={t('reportStudio.calc.left')} className={input} value={l} onChange={(e) => setLeft(e.target.value)}>
@@ -427,18 +411,18 @@ function CalculatedEditor({ query, measureLabel, onChange }: { query: StudioQuer
                 {OPS.map((o) => <option key={o} value={o}>{opLabel[o]}</option>)}
               </select>
               <input aria-label={t('reportStudio.calc.right')} list="rs-calc-right" placeholder={t('reportStudio.calc.rightHint')}
-                className={`${input} w-40`} value={right} onChange={(e) => setRight(e.target.value)} />
+                className={cx(input, 'w-40')} value={right} onChange={(e) => setRight(e.target.value)} />
               <datalist id="rs-calc-right">{keys.map((k) => <option key={k} value={k}>{measureLabel(k)}</option>)}</datalist>
               <select aria-label={t('reportStudio.calc.format')} className={input} value={format} onChange={(e) => setFormat(e.target.value as CalcFormat)}>
                 {(['NUMBER', 'MONEY', 'PERCENT'] as const).map((f) => <option key={f} value={f}>{t(`reportStudio.calc.formats.${f}`)}</option>)}
               </select>
-              <Button disabled={!expression || !label.trim()} onClick={() => {
+              <Button size="sm" disabled={!expression || !label.trim()} onClick={() => {
                 onChange([...list, { label: label.trim(), expression: expression!, format }]);
                 setLabel(''); setRight('');
               }}>{t('reportStudio.calc.add')}</Button>
             </div>
           )}
-          <p className="mt-1 text-xs text-ink-muted">{t('reportStudio.calc.hint')}</p>
+          <p className="mt-1 text-caption text-ink-muted">{t('reportStudio.calc.hint')}</p>
         </>
       )}
     </>
@@ -452,10 +436,11 @@ function PivotTable({ pivot, cell }: { pivot: NonNullable<StudioResult['pivot']>
   const head = (v: unknown) => cell(pivot.columnDimension, v);
   const totalLabel = t('reportStudio.pivotTotal');
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-md border border-line">
       <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-ink-muted">
+        <caption className="sr-only">{t('reportStudio.pivot')}</caption>
+        <thead className="bg-surface-2/60">
+          <tr className="text-left text-caption text-ink-muted [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
             {pivot.rowDimensions.length === 0 ? <th>{pivot.columnDimension.label}</th> : pivot.rowDimensions.map((d) => <th key={d.key}>{d.label}</th>)}
             {pivot.columnValues.map((v, i) => pivot.measures.map((m) => (
               <th key={`${i}-${m.key}`} className="text-right">{head(v)}{many && ` – ${m.label}`}</th>
@@ -465,21 +450,21 @@ function PivotTable({ pivot, cell }: { pivot: NonNullable<StudioResult['pivot']>
         </thead>
         <tbody>
           {pivot.rows.map((r, i) => (
-            <tr key={i} className="border-t border-line">
+            <tr key={i} className="border-t border-line hover:bg-surface-2/50 [&>td]:px-3 [&>td]:py-1.5">
               {pivot.rowDimensions.length === 0 ? <td>{t('reportStudio.pivotAll')}</td>
                 : r.keys.map((k, j) => <td key={j}>{cell(pivot.rowDimensions[j]!, k)}</td>)}
               {r.cells.map((cells, ci) => cells.map((v, mi) => (
-                <td key={`${ci}-${mi}`} className="text-right tabular-nums">{cell(pivot.measures[mi]!, v)}</td>
+                <td key={`${ci}-${mi}`} className="num text-right">{cell(pivot.measures[mi]!, v)}</td>
               )))}
-              {r.total.map((v, mi) => <td key={`t${mi}`} className="text-right font-medium tabular-nums">{cell(pivot.measures[mi]!, v)}</td>)}
+              {r.total.map((v, mi) => <td key={`t${mi}`} className="num text-right font-medium">{cell(pivot.measures[mi]!, v)}</td>)}
             </tr>
           ))}
-          <tr className="border-t-2 border-line-strong font-medium">
+          <tr className="border-t-2 border-line-strong bg-surface-2/40 font-semibold [&>td]:px-3 [&>td]:py-2">
             <td colSpan={Math.max(1, pivot.rowDimensions.length)}>{t('reportStudio.pivotGrandTotal')}</td>
             {pivot.columnTotals.map((cells, ci) => cells.map((v, mi) => (
-              <td key={`${ci}-${mi}`} className="text-right tabular-nums">{cell(pivot.measures[mi]!, v)}</td>
+              <td key={`${ci}-${mi}`} className="num text-right">{cell(pivot.measures[mi]!, v)}</td>
             )))}
-            {pivot.grandTotal.map((v, mi) => <td key={`g${mi}`} className="text-right tabular-nums">{cell(pivot.measures[mi]!, v)}</td>)}
+            {pivot.grandTotal.map((v, mi) => <td key={`g${mi}`} className="num text-right">{cell(pivot.measures[mi]!, v)}</td>)}
           </tr>
         </tbody>
       </table>

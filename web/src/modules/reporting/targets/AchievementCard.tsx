@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { Target } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Field, Loading } from '../../../design-system';
+import { Card, DataTable, DatePicker, EmptyState, ErrorState, FilterBar, Loading, Select, type DataColumn } from '../../../design-system';
 import { BarChart, formatFull, type CategoryData } from '../../../design-system/charts';
 import { useProjectOptions } from '../api';
 import { PERIOD_TYPES, useAchievement, useTargetMetrics, type Achievement, type PeriodType } from './api';
@@ -29,49 +30,42 @@ export function AchievementCard() {
   const [to, setTo] = useState('');
   const [projectId, setProjectId] = useState<number | undefined>();
   const q = useAchievement({ metric: metric || undefined, periodType, from: from || undefined, to: to || undefined, projectId });
-  const sel = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
   const unit = q.data?.unit === 'VND' ? 'VND' : 'NUMBER';
+  type Row = { key: string; label: string; actual: number | null; c: Achievement['total'] };
+  const rows: Row[] = q.data ? [...q.data.rows.map((r) => ({ key: r.period, label: r.period, actual: r.actual, c: r.comparison })),
+    { key: 'total', label: t('targets.total'), actual: q.data.totalActual, c: q.data.total }] : [];
+  const strong = (r: Row, v: ReactNode) => (r.key === 'total' ? <strong className="font-semibold">{v}</strong> : v);
+  const columns: DataColumn<Row>[] = [
+    { key: 'p', header: t('targets.periodCol'), cell: (r) => strong(r, <span className="num">{r.label}</span>) },
+    { key: 'a', header: t('targets.actual'), numeric: true, cell: (r) => strong(r, formatFull(r.actual, unit)) },
+    { key: 'pl', header: t('targets.plan'), numeric: true, cell: (r) => r.c.status === 'OK' ? strong(r, formatFull(r.c.target, unit))
+      : <span className="text-caption text-ink-subtle">{t(`targets.status.${r.c.status}`)}</span> },
+    { key: 'ac', header: t('targets.achieved'), numeric: true, cell: (r) => r.c.status === 'OK' ? strong(r, formatAchievement(r.c.achievementPct)) : '' },
+    { key: 'v', header: t('targets.variance'), numeric: true, cell: (r) => r.c.status === 'OK' ? strong(r, formatFull(r.c.variance, unit)) : '' },
+  ];
   return (
-    <Card title={t('targets.achievementTitle')}>
-      <div className="mb-3 flex flex-wrap items-end gap-3">
-        <label className="text-sm"><span className="mb-1 block text-ink-muted">{t('targets.metric')}</span>
-          <select className={sel} value={metric} onChange={(e) => setMetric(e.target.value)} aria-label={t('targets.metric')}>
-            <option value="">—</option>
-            {(metrics.data ?? []).map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
-          </select></label>
-        <label className="text-sm"><span className="mb-1 block text-ink-muted">{t('targets.periodType')}</span>
-          <select className={sel} value={periodType} onChange={(e) => setPeriodType(e.target.value as PeriodType)}>
-            {PERIOD_TYPES.map((p) => <option key={p} value={p}>{t(`targets.period.${p}`)}</option>)}
-          </select></label>
-        <label className="text-sm"><span className="mb-1 block text-ink-muted">{t('rpt.project')}</span>
-          <select className={sel} value={projectId ?? ''} onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : undefined)}>
-            <option value="">{t('targets.wholeEntity')}</option>
-            {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.projectCode} · {p.projectName}</option>)}
-          </select></label>
-        <Field label={t('rpt.from')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Field label={t('rpt.to')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-      </div>
-      {!metric || !from || !to ? <EmptyState>{t('targets.pick')}</EmptyState> : q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
-        <>
-          <p className="mb-2 text-xs text-ink-subtle">{q.data.definition}</p>
+    <Card title={t('targets.achievementTitle')} description={t('targets.achievementDescription')}>
+      <FilterBar className="mb-4">
+        <div className="flex w-full flex-wrap items-end gap-3">
+          <Select label={t('targets.metric')} className="w-full sm:w-64" value={metric} onChange={(e) => setMetric(e.target.value)} placeholder="—"
+            options={(metrics.data ?? []).map((m) => ({ value: m.code, label: m.name }))} />
+          <Select label={t('targets.periodType')} className="w-full min-[420px]:w-36" value={periodType} onChange={(e) => setPeriodType(e.target.value as PeriodType)}
+            options={PERIOD_TYPES.map((p) => ({ value: p, label: t(`targets.period.${p}`) }))} />
+          <Select label={t('rpt.project')} className="w-full sm:w-64" value={projectId ?? ''} placeholder={t('targets.wholeEntity')}
+            onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : undefined)}
+            options={(projects.data?.items ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} · ${p.projectName}` }))} />
+          <DatePicker label={t('rpt.from')} hint="" className="w-full min-[420px]:w-44" value={from} onChange={setFrom} />
+          <DatePicker label={t('rpt.to')} hint="" className="w-full min-[420px]:w-44" value={to} onChange={setTo} />
+        </div>
+      </FilterBar>
+      {!metric || !from || !to ? <EmptyState icon={<Target />}>{t('targets.pick')}</EmptyState> : q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
+        <div className="flex flex-col gap-4">
+          <p className="text-caption text-ink-muted">{q.data.definition}</p>
           <div className="h-64"><BarChart data={achievementChart(q.data, { actual: t('targets.actual'), plan: t('targets.plan') })} title={q.data.metricName} /></div>
-          <table className="mt-3 w-full text-sm">
-            <thead><tr className="text-left text-ink-muted"><th>{t('targets.periodCol')}</th><th className="text-right">{t('targets.actual')}</th>
-              <th className="text-right">{t('targets.plan')}</th><th className="text-right">{t('targets.achieved')}</th><th className="text-right">{t('targets.variance')}</th></tr></thead>
-            <tbody>
-              {[...q.data.rows.map((r) => ({ key: r.period, label: r.period, actual: r.actual, c: r.comparison })),
-                { key: 'total', label: t('targets.total'), actual: q.data.totalActual, c: q.data.total }].map((r) => (
-                <tr key={r.key} className={r.key === 'total' ? 'border-t-2 border-line font-semibold' : 'border-t border-line'}>
-                  <td>{r.label}</td><td className="text-right tabular-nums">{formatFull(r.actual, unit)}</td>
-                  {r.c.status === 'OK' ? (
-                    <><td className="text-right tabular-nums">{formatFull(r.c.target, unit)}</td><td className="text-right tabular-nums">{formatAchievement(r.c.achievementPct)}</td>
-                      <td className="text-right tabular-nums">{formatFull(r.c.variance, unit)}</td></>
-                  ) : <td colSpan={3} className="text-right text-xs text-ink-subtle">{t(`targets.status.${r.c.status}`)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+          <div className="overflow-hidden rounded-md border border-line">
+            <DataTable caption={q.data.metricName} columns={columns} rows={rows} rowKey={(r) => r.key} density="compact" />
+          </div>
+        </div>
       )}
     </Card>
   );

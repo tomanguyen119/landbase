@@ -1,11 +1,11 @@
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { DatePicker, IconButton, Select } from '../../../design-system';
 import { useProjectOptions } from '../api';
 import type { DashFilter } from './api';
 import { DATE_PRESETS, presetRange, type DatePreset } from './transform';
 import { useMyLegalEntities } from './widgets';
 
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
 export type FilterState = { preset: DatePreset; from: string; to: string; projectId: string; legalEntityId: string; refreshMin: number };
 export const initialFilter: FilterState = { preset: 'ALL', from: '', to: '', projectId: '', legalEntityId: '', refreshMin: 0 };
 export const REFRESH_OPTIONS = [0, 1, 5, 15];
@@ -23,43 +23,27 @@ export function FilterBar({ value, onChange, onRefresh, refreshing }: { value: F
   const les = useMyLegalEntities();
   const set = (p: Partial<FilterState>) => onChange({ ...value, ...p });
   return (
-    <div className="mb-3 flex flex-wrap items-end gap-2" role="search" aria-label={t('dashboards.filters')}>
-      <label className="flex flex-col gap-0.5 text-xs text-ink-muted">{t('dashboards.filter.DATE')}
-        <select className={input} value={value.preset} onChange={(e) => set({ preset: e.target.value as DatePreset })}>
-          {DATE_PRESETS.map((p) => <option key={p} value={p}>{t(`dashboards.preset.${p}`)}</option>)}
-        </select>
-      </label>
+    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-3 shadow-card" role="search" aria-label={t('dashboards.filters')}>
+      <Select label={t('dashboards.filter.DATE')} className="w-full min-[420px]:w-44" value={value.preset} onChange={(e) => set({ preset: e.target.value as DatePreset })}
+        options={DATE_PRESETS.map((p) => ({ value: p, label: t(`dashboards.preset.${p}`) }))} />
       {value.preset === 'CUSTOM' && (
         <>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">{t('dashboards.from')}
-            <input type="date" className={input} value={value.from} onChange={(e) => set({ from: e.target.value })} /></label>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">{t('dashboards.to')}
-            <input type="date" className={input} value={value.to} onChange={(e) => set({ to: e.target.value })} /></label>
+          <DatePicker label={t('dashboards.from')} hint="" className="w-full min-[420px]:w-44" value={value.from} onChange={(from) => set({ from })} />
+          <DatePicker label={t('dashboards.to')} hint="" className="w-full min-[420px]:w-44" value={value.to} onChange={(to) => set({ to })} />
         </>
       )}
-      <label className="flex flex-col gap-0.5 text-xs text-ink-muted">{t('dashboards.filter.PROJECT')}
-        <select className={`${input} max-w-56`} value={value.projectId} onChange={(e) => set({ projectId: e.target.value })}>
-          <option value="">{t('dashboards.allProjects')}</option>
-          {(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
-        </select>
-      </label>
+      <Select label={t('dashboards.filter.PROJECT')} className="w-full sm:w-56" value={value.projectId} onChange={(e) => set({ projectId: e.target.value })}
+        placeholder={t('dashboards.allProjects')}
+        options={(projects.data?.items ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} – ${p.projectName}` }))} />
       {(les.data?.length ?? 0) > 1 && (
-        <label className="flex flex-col gap-0.5 text-xs text-ink-muted">{t('dashboards.filter.LEGAL_ENTITY')}
-          <select className={`${input} max-w-56`} value={value.legalEntityId} onChange={(e) => set({ legalEntityId: e.target.value })}>
-            <option value="">{t('dashboards.allLegalEntities')}</option>
-            {(les.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.shortName ?? l.legalName}</option>)}
-          </select>
-        </label>
+        <Select label={t('dashboards.filter.LEGAL_ENTITY')} className="w-full sm:w-56" value={value.legalEntityId} onChange={(e) => set({ legalEntityId: e.target.value })}
+          placeholder={t('dashboards.allLegalEntities')}
+          options={(les.data ?? []).map((l) => ({ value: String(l.id), label: l.shortName ?? l.legalName }))} />
       )}
-      <label className="flex flex-col gap-0.5 text-xs text-ink-muted">{t('dashboards.autoRefresh')}
-        <select className={input} value={value.refreshMin} onChange={(e) => set({ refreshMin: Number(e.target.value) })}>
-          {REFRESH_OPTIONS.map((m) => <option key={m} value={m}>{m === 0 ? t('dashboards.refreshOff') : t('dashboards.refreshEvery', { n: m })}</option>)}
-        </select>
-      </label>
-      <button type="button" onClick={onRefresh} className="mb-0.5 rounded p-2 text-ink-muted hover:bg-surface-2" aria-label={t('dashboards.refreshNow')}
-        title={t('dashboards.refreshNow')}>
-        <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
-      </button>
+      <Select label={t('dashboards.autoRefresh')} className="w-full min-[420px]:w-40" value={String(value.refreshMin)} onChange={(e) => set({ refreshMin: Number(e.target.value) })}
+        options={REFRESH_OPTIONS.map((m) => ({ value: String(m), label: m === 0 ? t('dashboards.refreshOff') : t('dashboards.refreshEvery', { n: m }) }))} />
+      <IconButton label={t('dashboards.refreshNow')} onClick={onRefresh} className="mb-0.5"
+        icon={<RefreshCw className={refreshing ? 'motion-safe:animate-spin' : undefined} aria-hidden />} />
     </div>
   );
 }

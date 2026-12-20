@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, cx, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Plus, Target } from 'lucide-react';
+import { Badge, Button, Card, cx, DataTable, EmptyState, ErrorState, focusRing, Input, Loading, PageHeader, Select, useConfirm, type DataColumn, type Tone } from '../../../design-system';
+import { formatNumber } from '../../../platform/format';
 import { formatFull } from '../../../design-system/charts';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions } from '../api';
@@ -10,9 +12,7 @@ import {
   type ImportResult, type PeriodType, type TargetLine, type TargetPlan,
 } from './api';
 
-const tone: Record<string, string> = { DRAFT: 'bg-surface-2 text-ink-muted', PENDING_APPROVAL: 'bg-warning-soft text-warning', APPROVED: 'bg-success-soft text-success',
-  SUPERSEDED: 'bg-surface-2 text-ink-subtle', CANCELLED: 'bg-surface-2 text-ink-muted' };
-const input = 'rounded border border-line bg-surface px-2 py-1.5 text-sm';
+const tone: Record<string, Tone> = { DRAFT: 'neutral', PENDING_APPROVAL: 'warning', APPROVED: 'success', SUPERSEDED: 'neutral', CANCELLED: 'neutral' };
 const placeholder: Record<PeriodType, string> = { MONTH: '2027-01', QUARTER: '2027-Q1', YEAR: '2027' };
 
 /** Plans / targets (ADR-102): versioned, imported from Excel, approved through workflow TARGET_PLAN; only approved targets feed "vs target". */
@@ -21,39 +21,45 @@ export function TargetsPage() {
   const canManage = useCan('rpt.target.manage');
   const list = useTargetPlans();
   const act = usePlanAction();
+  const { prompt } = useConfirm();
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
+  const open = (p: TargetPlan) => { setOpenId(p.id); setCreating(false); };
+  const columns: DataColumn<TargetPlan>[] = [
+    { key: 'code', header: t('targets.planCode'), value: (p) => p.planCode, cell: (p) => (
+      <button type="button" className={cx('rounded-sm font-mono font-medium text-primary-dark hover:underline', focusRing)}
+        onClick={(e) => { e.stopPropagation(); open(p); }}>{p.planCode}</button>
+    ) },
+    { key: 'ver', header: t('targets.version'), cell: (p) => <span className="num">v{p.versionNo}</span> },
+    { key: 'title', header: t('targets.planTitle'), cell: (p) => <>{p.title}{p.statusReason && <div className="text-caption text-ink-muted">{p.statusReason}</div>}</> },
+    { key: 'period', header: t('targets.periodType'), cell: (p) => t(`targets.period.${p.periodType}`) },
+    { key: 'lines', header: t('targets.lines'), numeric: true, cell: (p) => formatNumber(p.lineCount) },
+    { key: 'status', header: t('targets.statusCol'), cell: (p) => <Badge tone={tone[p.status] ?? 'neutral'} dot>{t(`targets.planStatus.${p.status}`)}</Badge> },
+    { key: 'actions', header: <span className="sr-only">{t('targets.actionsCol')}</span>, headerLabel: t('targets.actionsCol'), cell: (p) => (
+      <div className="flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
+        {planActions(p.status, canManage).map((a) => (
+          <Button key={a} size="sm" variant={a === 'submit' ? 'primary' : 'secondary'} loading={act.isPending} onClick={async () => {
+            let reason: string | undefined;
+            if (a === 'cancel') {
+              const r = await prompt({ title: t('targets.act.cancel'), label: t('targets.reasonAsk'), tone: 'danger', confirmLabel: t('targets.act.cancel') });
+              if (!r?.trim()) return;
+              reason = r;
+            }
+            act.mutate({ id: p.id, action: a, rowVersion: p.rowVersion, reason }, { onSuccess: (r) => { if (a === 'new-version') setOpenId(r.id); } });
+          }}>{t(`targets.act.${a}`)}</Button>
+        ))}
+      </div>
+    ) },
+  ];
   return (
     <>
-      <PageHeader title={t('targets.title')} actions={canManage && <Button variant="primary" onClick={() => { setCreating(true); setOpenId(null); }}>{t('targets.new')}</Button>} />
+      <PageHeader title={t('targets.title')} description={t('targets.description')}
+        actions={canManage && <Button variant="primary" onClick={() => { setCreating(true); setOpenId(null); }}><Plus className="h-4 w-4" aria-hidden />{t('targets.new')}</Button>} />
       {act.isError && <div className="mb-3"><ErrorState error={act.error} /></div>}
-      <Card>
-        {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? <EmptyState>{t('targets.empty')}</EmptyState> : (
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-ink-muted"><th>{t('targets.planCode')}</th><th>{t('targets.version')}</th><th>{t('targets.planTitle')}</th>
-              <th>{t('targets.periodType')}</th><th className="text-right">{t('targets.lines')}</th><th /><th /></tr></thead>
-            <tbody>
-              {list.data.map((p) => (
-                <tr key={p.id} className="border-t border-line align-top">
-                  <td className="font-mono"><button className="text-primary underline" onClick={() => { setOpenId(p.id); setCreating(false); }}>{p.planCode}</button></td>
-                  <td>v{p.versionNo}</td><td>{p.title}{p.statusReason && <div className="text-xs text-ink-muted">{p.statusReason}</div>}</td>
-                  <td>{t(`targets.period.${p.periodType}`)}</td><td className="text-right tabular-nums">{p.lineCount}</td>
-                  <td><span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[p.status])}>{t(`targets.planStatus.${p.status}`)}</span></td>
-                  <td className="flex gap-1">
-                    {planActions(p.status, canManage).map((a) => (
-                      <Button key={a} variant={a === 'submit' ? 'primary' : undefined} loading={act.isPending} onClick={() => {
-                        const reason = a === 'cancel' ? window.prompt(t('targets.reasonAsk')) ?? '' : undefined;
-                        if (a === 'cancel' && !reason?.trim()) return;
-                        act.mutate({ id: p.id, action: a, rowVersion: p.rowVersion, reason }, { onSuccess: (r) => { if (a === 'new-version') setOpenId(r.id); } });
-                      }}>{t(`targets.act.${a}`)}</Button>
-                    ))}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <p className="mt-2 text-xs text-ink-muted">{t('targets.note')}</p>
+      <Card padding="none" footer={<p className="mr-auto text-caption text-ink-muted">{t('targets.note')}</p>}>
+        <DataTable caption={t('targets.title')} columns={columns} rows={list.data ?? []} rowKey={(p) => p.id} loading={list.isPending} error={list.error}
+          onRetry={() => void list.refetch()} onRowClick={open} rowLabel={(p) => `${p.planCode} v${p.versionNo}`} selectedKey={openId}
+          empty={<EmptyState size="sm" icon={<Target />}>{t('targets.empty')}</EmptyState>} />
       </Card>
       {(creating || openId !== null) && <PlanEditor key={openId ?? 'new'} id={openId} canManage={canManage} onSaved={(p) => { setCreating(false); setOpenId(p.id); }} />}
       <div className="mt-4"><AchievementCard /></div>
@@ -84,43 +90,44 @@ function PlanForm({ plan, canManage, onSaved }: { plan: TargetPlan | null; canMa
   const [errors, setErrors] = useState<ImportResult['errors']>([]);
   const setLine = (i: number, patch: Partial<TargetLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const unitOf = (code: string) => (metrics.data?.find((m) => m.code === code)?.unit === 'VND' ? 'VND' : 'NUMBER');
+  const lineColumns: DataColumn<{ l: TargetLine; i: number }>[] = [
+    { key: 'metric', header: t('targets.metric'), cell: ({ l, i }) => (
+      <Select label={t('targets.metric')} hideLabel className="min-w-44" value={l.metricCode} disabled={!editable} placeholder="—"
+        options={(metrics.data ?? []).map((m) => ({ value: m.code, label: m.name }))} onChange={(e) => setLine(i, { metricCode: e.target.value })} />
+    ) },
+    { key: 'project', header: t('rpt.project'), cell: ({ l, i }) => (
+      <Select label={t('rpt.project')} hideLabel className="min-w-36" value={l.projectId ?? ''} disabled={!editable} placeholder={t('targets.wholeEntity')}
+        options={(projects.data?.items ?? []).map((p) => ({ value: String(p.id), label: p.projectCode }))}
+        onChange={(e) => setLine(i, { projectId: e.target.value ? Number(e.target.value) : null })} />
+    ) },
+    { key: 'period', header: t('targets.periodCol'), cell: ({ l, i }) => (
+      <Input label={t('targets.periodCol')} hideLabel className="w-28" value={l.period} placeholder={placeholder[periodType]} disabled={!editable}
+        onChange={(e) => setLine(i, { period: e.target.value })} />
+    ) },
+    { key: 'value', header: t('targets.value'), numeric: true, cell: ({ l, i }) => editable
+      ? <Input label={t('targets.value')} hideLabel numeric className="ml-auto w-40" inputMode="numeric" value={String(l.targetValue ?? '')}
+          onChange={(e) => setLine(i, { targetValue: Number(e.target.value.replace(/[^\d]/g, '')) || 0 })} />
+      : <span>{formatFull(l.targetValue, unitOf(l.metricCode))}</span> },
+    { key: 'rm', header: <span className="sr-only">{t('targets.remove')}</span>, headerLabel: t('targets.remove'), cell: ({ i }) => editable
+      && <Button size="sm" variant="ghost" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>{t('targets.remove')}</Button> },
+  ];
   return (
     <Card className="mt-4" title={plan ? `${plan.planCode} v${plan.versionNo}` : t('targets.new')}>
       {save.isError && <div className="mb-2"><ErrorState error={save.error} /></div>}
       {imp.isError && <div className="mb-2"><ErrorState error={imp.error} /></div>}
-      <div className="grid gap-2 sm:grid-cols-4">
-        <input className={input} placeholder={t('targets.planCode')} aria-label={t('targets.planCode')} value={code} disabled={!!plan} onChange={(e) => setCode(e.target.value)} />
-        <input className={input} placeholder={t('targets.planTitle')} aria-label={t('targets.planTitle')} value={title} disabled={!editable} onChange={(e) => setTitle(e.target.value)} />
-        <select className={input} value={periodType} disabled={!!plan} aria-label={t('targets.periodType')} onChange={(e) => setPeriodType(e.target.value as PeriodType)}>
-          {PERIOD_TYPES.map((p) => <option key={p} value={p}>{t(`targets.period.${p}`)}</option>)}
-        </select>
-        <input className={input} placeholder={t('targets.planNote')} aria-label={t('targets.planNote')} value={note} disabled={!editable} onChange={(e) => setNote(e.target.value)} />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Input label={t('targets.planCode')} placeholder={t('targets.planCode')} value={code} disabled={!!plan} onChange={(e) => setCode(e.target.value)} />
+        <Input label={t('targets.planTitle')} placeholder={t('targets.planTitle')} value={title} disabled={!editable} onChange={(e) => setTitle(e.target.value)} />
+        <Select label={t('targets.periodType')} value={periodType} disabled={!!plan} onChange={(e) => setPeriodType(e.target.value as PeriodType)}
+          options={PERIOD_TYPES.map((p) => ({ value: p, label: t(`targets.period.${p}`) }))} />
+        <Input label={t('targets.planNote')} placeholder={t('targets.planNote')} value={note} disabled={!editable} onChange={(e) => setNote(e.target.value)} />
       </div>
-      <table className="mt-3 w-full text-sm">
-        <thead><tr className="text-left text-ink-muted"><th>{t('targets.metric')}</th><th>{t('rpt.project')}</th><th>{t('targets.periodCol')}</th>
-          <th className="text-right">{t('targets.value')}</th><th /></tr></thead>
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={i} className="border-t border-line">
-              <td><select className={input} value={l.metricCode} disabled={!editable} aria-label={t('targets.metric')} onChange={(e) => setLine(i, { metricCode: e.target.value })}>
-                <option value="">—</option>{(metrics.data ?? []).map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}</select></td>
-              <td><select className={input} value={l.projectId ?? ''} disabled={!editable} aria-label={t('rpt.project')}
-                onChange={(e) => setLine(i, { projectId: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">{t('targets.wholeEntity')}</option>
-                {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.projectCode}</option>)}</select></td>
-              <td><input className={cx(input, 'w-28')} value={l.period} placeholder={placeholder[periodType]} disabled={!editable} aria-label={t('targets.periodCol')}
-                onChange={(e) => setLine(i, { period: e.target.value })} /></td>
-              <td className="text-right">{editable
-                ? <input className={cx(input, 'w-40 text-right')} inputMode="numeric" value={String(l.targetValue ?? '')} aria-label={t('targets.value')}
-                    onChange={(e) => setLine(i, { targetValue: Number(e.target.value.replace(/[^\d]/g, '')) || 0 })} />
-                : <span className="tabular-nums">{formatFull(l.targetValue, unitOf(l.metricCode))}</span>}</td>
-              <td>{editable && <Button onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>{t('targets.remove')}</Button>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="mt-4 overflow-hidden rounded-md border border-line">
+        <DataTable caption={t('targets.linesCaption')} columns={lineColumns} rows={lines.map((l, i) => ({ l, i }))} rowKey={(r) => r.i} density="compact"
+          empty={<EmptyState size="sm">{t('targets.noLines')}</EmptyState>} />
+      </div>
       {errors.length > 0 && (
-        <ul className="mt-2 text-xs text-danger">{errors.slice(0, 20).map((e, i) => <li key={i}>{e.line > 0 ? `${t('targets.line')} ${e.line}: ` : ''}{e.message}</li>)}</ul>
+        <ul className="mt-2 text-caption text-danger-fg" role="alert">{errors.slice(0, 20).map((e, i) => <li key={i}>{e.line > 0 ? `${t('targets.line')} ${e.line}: ` : ''}{e.message}</li>)}</ul>
       )}
       {editable && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -138,7 +145,7 @@ function PlanForm({ plan, canManage, onSaved }: { plan: TargetPlan | null; canMa
             rowVersion: plan?.rowVersion } }, { onSuccess: onSaved })}>{t('targets.save')}</Button>
         </div>
       )}
-      {editable && <p className="mt-2 text-xs text-ink-muted">{t('targets.importHint')}</p>}
+      {editable && <p className="mt-2 text-caption text-ink-muted">{t('targets.importHint')}</p>}
     </Card>
   );
 }

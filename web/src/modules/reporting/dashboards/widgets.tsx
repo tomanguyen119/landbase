@@ -3,6 +3,8 @@ import { BarChart3, Download, Table2 } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
+import { cx, IconButton } from '../../../design-system';
+import { chartCardCls } from '../components/ChartCard';
 import { TargetBadge } from '../targets/TargetBadge';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { http } from '../../../platform/http/client';
@@ -76,12 +78,12 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
   const ignored = (data?.ignoredFilters ?? []) as DashFilterKind[];
   const empty = !!data && data.result.rowCount === 0;
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-lg border border-line bg-surface" aria-label={title}>
-      <header className="flex items-start justify-between gap-2 px-3 pt-2">
+    <section className={cx(chartCardCls, 'h-full min-h-0')} aria-label={title}>
+      <header className="flex items-start justify-between gap-2 px-3 pt-2.5">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold" title={title}>{title}</h3>
+          <h3 className="truncate text-sm font-semibold text-ink" title={title}>{title}</h3>
           {(subtitle || ignored.length > 0 || data?.result.truncated || (data?.comparison && data.comparison.status !== 'OK')) && (
-            <p className="truncate text-[11px] text-ink-subtle">
+            <p className="truncate text-footnote text-ink-muted">
               {[subtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
                 data?.result.truncated && t('dashboards.truncated', { n: data.result.limit }),
                 data?.comparison && data.comparison.status !== 'OK' && t(`dashboards.compare.${data.comparison.status}`)].filter(Boolean).join(' · ')}
@@ -90,17 +92,12 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {type !== 'TABLE' && type !== 'KPI' && data && !empty && (
-            <button type="button" className="rounded p-1 text-ink-muted hover:bg-surface-2" aria-pressed={table}
-              aria-label={table ? t('dashboards.showChart') : t('dashboards.showTable')} title={table ? t('dashboards.showChart') : t('dashboards.showTable')}
-              onClick={() => setTable((v) => !v)}>
-              {table ? <BarChart3 className="h-4 w-4" aria-hidden /> : <Table2 className="h-4 w-4" aria-hidden />}
-            </button>
+            <IconButton size="sm" pressed={table} label={table ? t('dashboards.showChart') : t('dashboards.showTable')}
+              icon={table ? <BarChart3 aria-hidden /> : <Table2 aria-hidden />} onClick={() => setTable((v) => !v)} />
           )}
           {onExport && data && (
-            <button type="button" className="rounded p-1 text-ink-muted hover:bg-surface-2" aria-label={t('dashboards.exportCsv')} title={t('dashboards.exportCsv')}
-              onClick={() => { setExportError(null); onExport().catch(setExportError); }}>
-              <Download className="h-4 w-4" aria-hidden />
-            </button>
+            <IconButton size="sm" label={t('dashboards.exportCsv')} icon={<Download aria-hidden />}
+              onClick={() => { setExportError(null); onExport().catch(setExportError); }} />
           )}
           {controls}
         </div>

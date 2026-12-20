@@ -2,9 +2,10 @@ import { semantic } from '../tokens';
 
 /**
  * Chart palette (ADR-077). Eight categorical slots in a fixed, CVD-checked order (blue, orange, aqua, yellow, magenta, green, violet, red),
- * one step per mode – the dark steps are selected for the LandCore dark surface (#0E2240), not flipped. Validated with the dataviz validator:
+ * one step per mode – the dark steps are selected for the dark surface, not flipped. Validated with the dataviz validator:
  * light on #FFFFFF – adjacent CVD ΔE ≥ 11.8, normal-vision ΔE ≥ 20.5, four light slots below 3:1 ⇒ every chart ships a table view and
- * selective direct labels; dark on #0E2240 – all checks pass (CVD ΔE ≥ 10.1, contrast ≥ 3:1).
+ * selective direct labels; dark on #0E2240 – all checks pass (CVD ΔE ≥ 10.1, contrast ≥ 3:1); re-validated on the ADR-108 dark surface #191E26
+ * (wave 2): all checks pass (CVD ΔE ≥ 10.1, normal-vision ΔE ≥ 21.1, contrast ≥ 3:1). Gridlines are the hairline token at 70 % (recessive).
  * Slots are assigned by series order and never cycled: a ninth series folds into "Khác". Text never wears a series colour.
  */
 export const SERIES_LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const;
@@ -23,7 +24,7 @@ const rgb = (hex: string) => {
 export function chartCss(): string {
   const block = (series: readonly string[], mode: 'light' | 'dark') =>
     series.map((c, i) => `--chart-${i + 1}: ${c};`).join(' ') +
-    ` --chart-grid: rgb(${rgb(semantic.line![mode])}); --chart-axis: rgb(${rgb(semantic['line-strong']![mode])});` +
+    ` --chart-grid: rgb(${rgb(semantic.line![mode])} / 0.7); --chart-axis: rgb(${rgb(semantic['line-strong']![mode])});` +
     ` --chart-surface: rgb(${rgb(semantic.surface![mode])}); --chart-muted: rgb(${rgb(semantic['ink-subtle']![mode])});`;
   return `.lb-chart { ${block(SERIES_LIGHT, 'light')} } .dark .lb-chart { ${block(SERIES_DARK, 'dark')} }` +
     ' @media (forced-colors: active) { .lb-chart [data-mark] { forced-color-adjust: auto; stroke: CanvasText; } }';

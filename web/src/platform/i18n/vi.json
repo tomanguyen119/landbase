@@ -292,7 +292,60 @@
   },
   "home": {
     "welcome": "Xin chào",
-    "hint": "Các module đã triển khai hiện trên menu theo quyền của bạn. Module chưa triển khai không hiển thị."
+    "hint": "Các module đã triển khai hiện trên menu theo quyền của bạn. Module chưa triển khai không hiển thị.",
+    "title": "Tổng quan điều hành",
+    "description": "Số liệu chính của doanh nghiệp theo quyền và phạm vi của bạn: bán hàng, thu tiền, dòng tiền, việc chờ duyệt, quỹ đất và dự án.",
+    "kpis": "Chỉ số chính",
+    "details": "Chi tiết",
+    "land": {
+      "title": "Quỹ đất",
+      "parcelCount": "Số thửa đất",
+      "asOfNow": "Sổ thửa đất · tại thời điểm xem",
+      "totalArea": "Tổng diện tích quỹ đất",
+      "hectares": "{{v}} ha",
+      "bankValue": "Giá trị quỹ đất",
+      "bankValueSource": "Chưa có nguồn dữ liệu",
+      "bankValueEmpty": "Chưa có dữ liệu: sổ thửa đất chưa lưu giá trị / định giá thửa đất. Cần nâng cấp máy chủ (CR-UI-017).",
+      "byLegalStatus": "Diện tích theo tình trạng pháp lý",
+      "byProvince": "Diện tích theo tỉnh / thành phố",
+      "source": "Nguồn: sổ thửa đất (diện tích đã nhập, m²)",
+      "open": "Sổ thửa đất",
+      "parcels": "Số thửa",
+      "otherProvinces": "Tỉnh / TP khác"
+    },
+    "cashFlow": {
+      "title": "Dòng tiền dự kiến 6 tháng tới",
+      "subtitle": "Thu dự kiến và chi đã cam kết · tính đến {{asOf}}"
+    },
+    "approvals": {
+      "title": "Chờ tôi duyệt",
+      "open": "Hộp thư duyệt",
+      "none": "Không có việc chờ duyệt.",
+      "overdue": "Quá hạn",
+      "due": "Hạn {{at}}"
+    },
+    "alerts": {
+      "title": "Thông báo chưa đọc",
+      "none": "Không có thông báo chưa đọc.",
+      "hint": "Mở chuông thông báo trên thanh trên cùng để xem và đánh dấu đã đọc."
+    },
+    "projects": {
+      "title": "Dự án",
+      "byStatus": "Dự án theo trạng thái",
+      "partial": "Tính trên {{n}} / {{total}} dự án đầu tiên",
+      "count": "{{n}} dự án trong phạm vi được xem",
+      "open": "Danh sách dự án",
+      "status": "Trạng thái",
+      "projects": "Số dự án"
+    },
+    "signedInAs": "Bạn đang đăng nhập với tư cách {{type}}.",
+    "userType": {
+      "INTERNAL": "người dùng nội bộ",
+      "AGENCY": "đại lý",
+      "CUSTOMER": "khách hàng",
+      "VENDOR": "nhà cung cấp",
+      "OTHER": "người dùng"
+    }
   },
   "errors": {
     "UNKNOWN": "Đã có lỗi xảy ra.",
@@ -2127,7 +2180,8 @@
       "AS_OF": "Tại thời điểm",
       "PERIOD": "Trong kỳ",
       "FORMULA": "Tỷ lệ trong kỳ"
-    }
+    },
+    "description": "Chỉ số chuẩn theo từ điển chỉ số; chỉ số không đủ quyền xem nguồn bị ẩn, không hiện số 0."
   },
   "mkt": {
     "title": "Chiến dịch marketing",
@@ -3425,7 +3479,12 @@
     "net": "Chênh lệch",
     "cumulative": "Lũy kế",
     "overdue": "Quá hạn (trước tháng này, chưa thu/chưa nhận)",
-    "note": "Tính đến {{asOf}}. Thu = số còn phải thu của các đợt thanh toán theo ngày đến hạn (chưa áp tỷ lệ thu hồi). Chi = giá trị đơn mua hàng chưa nhận (chưa VAT) theo ngày giao dự kiến cộng số ngày thanh toán đã thỏa thuận trên đơn (nếu có); chưa tính tạm ứng và giữ lại bảo hành (BQ-159). Không gồm số dư tiền, lương, thuế hay chi phí khác."
+    "note": "Tính đến {{asOf}}. Thu = số còn phải thu của các đợt thanh toán theo ngày đến hạn (chưa áp tỷ lệ thu hồi). Chi = giá trị đơn mua hàng chưa nhận (chưa VAT) theo ngày giao dự kiến cộng số ngày thanh toán đã thỏa thuận trên đơn (nếu có); chưa tính tạm ứng và giữ lại bảo hành (BQ-159). Không gồm số dư tiền, lương, thuế hay chi phí khác.",
+    "description": "Thu theo lịch thanh toán còn phải thu, chi theo đơn mua hàng chưa nhận; mỗi phía chỉ hiện khi bạn có quyền.",
+    "chartTitle": "Thu dự kiến và chi đã cam kết theo tháng",
+    "chartSubtitle": "Tính đến {{asOf}} · không gồm khoản quá hạn",
+    "tableTitle": "Bảng dòng tiền theo tháng",
+    "unit": "Đơn vị: đồng"
   },
   "prefs": {
     "title": "Thông báo",
@@ -3793,8 +3852,11 @@
       "thresholds": "Mốc (ngày quá hạn)",
       "invalid": "Các mốc phải là số nguyên tăng dần, từ 1 đến 3650 ngày, tối đa 8 mốc.",
       "buckets": "Các nhóm: {{list}}",
-      "isDefault": "đang dùng mặc định"
-    }
+      "isDefault": "đang dùng mặc định",
+      "savedToast": "Đã lưu mốc tuổi nợ."
+    },
+    "deleted": "Đã xóa báo cáo \"{{name}}\".",
+    "savedToast": "Đã lưu báo cáo \"{{name}}\"."
   },
   "apiKeys": {
     "title": "Khoá API đối tác",
@@ -4079,7 +4141,8 @@
     },
     "shareRoles": "Vai trò",
     "shareDepartments": "Phòng ban",
-    "shareUsersKept": "Đang chia sẻ riêng cho {{n}} người (giữ nguyên)."
+    "shareUsersKept": "Đang chia sẻ riêng cho {{n}} người (giữ nguyên).",
+    "savedToast": "Đã lưu dashboard."
   },
   "customFields": {
     "title": "Trường dữ liệu tuỳ chỉnh",
@@ -5850,7 +5913,13 @@
     "achievementTitle": "So với kế hoạch",
     "pick": "Chọn chỉ số và khoảng ngày.",
     "widgetMetric": "So với kế hoạch",
-    "widgetHint": "So giá trị thẻ với chỉ tiêu đã duyệt của chỉ số này trong khoảng ngày, dự án, pháp nhân của bộ lọc dashboard."
+    "widgetHint": "So giá trị thẻ với chỉ tiêu đã duyệt của chỉ số này trong khoảng ngày, dự án, pháp nhân của bộ lọc dashboard.",
+    "description": "Kế hoạch chỉ tiêu theo phiên bản, nhập từ Excel và duyệt qua quy trình; chỉ kế hoạch đã duyệt dùng để so sánh.",
+    "statusCol": "Trạng thái",
+    "actionsCol": "Thao tác",
+    "linesCaption": "Dòng chỉ tiêu của kế hoạch",
+    "noLines": "Chưa có dòng chỉ tiêu.",
+    "achievementDescription": "Thực tế so với chỉ tiêu đã duyệt, theo từng kỳ."
   },
   "ivmAnalytics": {
     "title": "Phân tích đầu tư",

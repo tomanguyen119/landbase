@@ -91,10 +91,10 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
           {ticks.map((t) => {
             const p = value(t);
             return horizontal
-              ? <g key={t}><line x1={p} x2={p} y1={m.t} y2={m.t + ph} style={{ stroke: t === 0 ? 'var(--chart-axis)' : 'var(--chart-grid)' }} strokeWidth={1} />
-                  <text x={p} y={size.height - 6} textAnchor="middle" className="fill-ink-muted text-[11px] tabular-nums">{formatCompact(t, data.unit)}</text></g>
-              : <g key={t}><line x1={m.l} x2={m.l + pw} y1={p} y2={p} style={{ stroke: t === 0 ? 'var(--chart-axis)' : 'var(--chart-grid)' }} strokeWidth={1} />
-                  <text x={m.l - 6} y={p + 4} textAnchor="end" className="fill-ink-muted text-[11px] tabular-nums">{formatCompact(t, data.unit)}</text></g>;
+              ? <g key={t}><line x1={p} x2={p} y1={m.t} y2={m.t + ph} style={{ stroke: t === 0 ? 'var(--chart-axis)' : 'var(--chart-grid)' }} strokeWidth={1} shapeRendering="crispEdges" />
+                  <text x={p} y={size.height - 6} textAnchor="middle" className="fill-ink-muted text-[11px] num">{formatCompact(t, data.unit)}</text></g>
+              : <g key={t}><line x1={m.l} x2={m.l + pw} y1={p} y2={p} style={{ stroke: t === 0 ? 'var(--chart-axis)' : 'var(--chart-grid)' }} strokeWidth={1} shapeRendering="crispEdges" />
+                  <text x={m.l - 6} y={p + 4} textAnchor="end" className="fill-ink-muted text-[11px] num">{formatCompact(t, data.unit)}</text></g>;
           })}
           {hover && (horizontal
             ? <rect x={m.l} y={m.t + band * hover.i} width={pw} height={band} className="fill-surface-2" />
@@ -104,7 +104,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
             : <line x1={m.l} x2={m.l + pw} y1={base} y2={base} style={{ stroke: 'var(--chart-axis)' }} />)}
           {bars.map((b) => <path key={b.key} d={b.d} data-mark="bar" style={{ fill: seriesVar(b.slot) }} />)}
           {bars.map((b) => b.label && (
-            <text key={`l${b.key}`} x={b.label.x} y={b.label.y} textAnchor={b.label.anchor} className="fill-ink-muted text-[11px] tabular-nums">{b.label.text}</text>
+            <text key={`l${b.key}`} x={b.label.x} y={b.label.y} textAnchor={b.label.anchor} className="fill-ink-muted text-[11px] num">{b.label.text}</text>
           ))}
           {labels.map((l, i) => i % labelEvery === 0 && (horizontal
             ? <text key={i} x={m.l - 6} y={m.t + band * i + band / 2 + 4} textAnchor="end" className="fill-ink-muted text-[11px]">{fitLabel(l, m.l - 8)}</text>
