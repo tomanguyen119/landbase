@@ -10,7 +10,7 @@ import { http } from '../../../platform/http/client';
 import { useProjectOptions } from '../api';
 import type { Dataset, ResultColumn } from '../studio';
 import { downloadWidgetCsv, useWidgetData, useWidgetPreview, type DashFilter, type DashFilterKind, type Visual, type WidgetData,
-  type WidgetInput, type WidgetType } from './api';
+  type Widget, type WidgetInput, type WidgetType } from './api';
 import { toCategoryData, toKpiWithComparison, toSlices, toTable, withResultLabels, type LabelFn } from './transform';
 
 type MyLegalEntity = { id: number; legalEntityCode: string; legalName: string; shortName: string | null };
@@ -50,9 +50,25 @@ export function kpiScope(data: WidgetData, filter: DashFilter | undefined, t: TF
   return filter!.from ? t('dashboards.scopeFrom', { d: dmy(filter!.from) }) : t('dashboards.scopeTo', { d: dmy(filter!.to!) });
 }
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * The KPI on the same dashboard that this KPI is a part of, if any: same dataset, the same additive measure (count / sum), no grouping, the same
+ * dashboard filters, and its conditions a strict subset of this one's (e.g. "Đang mở bán" = INVENTORY count where SalesStatus = AVAILABLE is part
+ * of "Tổng sản phẩm" = INVENTORY count). The share is then a real ratio of two numbers the dashboard already shows; nothing is estimated.
+ */
+export function shareBase(w: Widget, all: readonly Widget[]): Widget | null {
+  const d = w.definition;
+  if (w.type !== 'KPI' || !w.dataset || !d || d.dimensions.length > 0 || d.measures.length !== 1 || d.filters.length === 0) return null;
+  if (!['count', 'count_distinct', 'sum'].includes(d.measures[0]!.agg)) return null;
+  const candidates = all.filter((b) => b.id !== w.id && b.type === 'KPI' && b.accessible && b.dataset === w.dataset && b.definition
+    && b.definition.dimensions.length === 0 && sameJson(b.definition.measures, d.measures) && sameJson([...b.filters].sort(), [...w.filters].sort())
+    && b.definition.filters.length < d.filters.length && b.definition.filters.every((f) => d.filters.some((g) => sameJson(f, g))));
+  return candidates.sort((a, b) => b.definition!.filters.length - a.definition!.filters.length)[0] ?? null;
+}
+
 /** The chart for a widget's data (no frame). */
-export function WidgetBody({ type, title, data, label: baseLabel, datasets, filter }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
-  datasets?: Dataset[]; filter?: DashFilter }) {
+export function WidgetBody({ type, title, data, label: baseLabel, datasets, filter, share }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
+  datasets?: Dataset[]; filter?: DashFilter; share?: { of: number | null; label: string } }) {
   const { t } = useTranslation();
   const { result, visual } = data;
   const label = useMemo(() => withResultLabels(baseLabel, result), [baseLabel, result]);
@@ -65,7 +81,7 @@ export function WidgetBody({ type, title, data, label: baseLabel, datasets, filt
       const k = toKpiWithComparison(result, visual, data.comparison);
       return (
         <div className="flex h-full flex-col">
-          <div className="min-h-0 flex-1"><KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} scope={kpiScope(data, filter, t)} /></div>
+          <div className="min-h-0 flex-1"><KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} scope={kpiScope(data, filter, t)} share={share} /></div>
           <TargetBadge target={data.target} unit={k.unit} />
         </div>
       );
@@ -80,14 +96,14 @@ export function WidgetBody({ type, title, data, label: baseLabel, datasets, filt
 type CardProps = {
   title: string; type: WidgetType; query: { data?: WidgetData; isPending: boolean; isFetching: boolean; error: unknown; refetch: () => unknown };
   label: LabelFn; datasets?: Dataset[]; subtitle?: string; onExport?: () => Promise<void>; controls?: ReactNode; inaccessible?: boolean;
-  filter?: DashFilter;
+  filter?: DashFilter; share?: { of: number | null; label: string };
 };
 
 const TYPE_ICON: Record<WidgetType, LucideIcon> = { KPI: TrendingUp, BAR: ChartColumn, LINE: ChartLine, PIE: ChartPie, TABLE: TableProperties };
 const iconBtn = 'rounded-md p-1.5 text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 
 /** Card around a widget: title, ignored-filter note, table-view toggle (every chart has one), CSV export, loading / error / empty states. */
-export function WidgetCard({ title, type, query, label, datasets, subtitle, onExport, controls, inaccessible, filter }: CardProps) {
+export function WidgetCard({ title, type, query, label, datasets, subtitle, onExport, controls, inaccessible, filter, share }: CardProps) {
   const { t } = useTranslation();
   const [table, setTable] = useState(false);
   const [exportError, setExportError] = useState<unknown>(null);
@@ -141,7 +157,7 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
           <ChartFrame loading={query.isPending && !data} error={!data ? query.error : null} empty={empty} refetching={query.isFetching && !!data}
             onRetry={() => void query.refetch()} errorText={errorMessage}>
             {data && (table ? (() => { const tb = toTable(data.result, withResultLabels(label, data.result)); return <TableWidget columns={tb.columns} rows={tb.rows} caption={title} />; })()
-              : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} filter={filter} />)}
+              : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} filter={filter} share={share} />)}
           </ChartFrame>
         )}
       </div>
@@ -150,12 +166,16 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
 }
 
 /** A stored widget in view mode: data from the server for this viewer, auto-refreshed. */
-export function SavedWidget({ dashboardId, widget, filter, refreshMs, label, datasets, canExport, subtitle }: {
+export function SavedWidget({ dashboardId, widget, filter, refreshMs, label, datasets, canExport, subtitle, base }: {
   dashboardId: number; widget: { id: number; title: string; type: WidgetType; accessible: boolean }; filter: DashFilter; refreshMs: number | false;
-  label: LabelFn; datasets?: Dataset[]; canExport: boolean; subtitle?: string }) {
+  label: LabelFn; datasets?: Dataset[]; canExport: boolean; subtitle?: string;
+  /** see {@link shareBase}: its data is the same query the base tile runs, so this costs no extra request */
+  base?: { id: number; title: string } | null }) {
   const q = useWidgetData(dashboardId, widget.id, filter, refreshMs, widget.accessible);
+  const bq = useWidgetData(dashboardId, base?.id ?? 0, filter, refreshMs, !!base && widget.accessible);
+  const share = base && bq.data ? { of: toKpiWithComparison(bq.data.result, bq.data.visual, bq.data.comparison).value, label: base.title } : undefined;
   return (
-    <WidgetCard title={widget.title} type={widget.type} query={q} label={label} datasets={datasets} subtitle={subtitle} inaccessible={!widget.accessible} filter={filter}
+    <WidgetCard title={widget.title} type={widget.type} query={q} label={label} datasets={datasets} subtitle={subtitle} inaccessible={!widget.accessible} filter={filter} share={share}
       onExport={canExport ? () => downloadWidgetCsv(dashboardId, widget.id, filter, widget.title) : undefined} />
   );
 }

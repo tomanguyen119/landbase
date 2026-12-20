@@ -7,7 +7,7 @@ import { useDatasets } from '../studio';
 import type { DashboardDetail } from './api';
 import { DashboardGrid } from './DashboardGrid';
 import { FilterBar, initialFilter, toDashFilter, type FilterState } from './FilterBar';
-import { SavedWidget, useLabels } from './widgets';
+import { SavedWidget, shareBase, useLabels } from './widgets';
 
 /** Read-only dashboard: filter bar + grid; every widget fetches its own data as the viewer (also used on the overview page). */
 export function DashboardView({ dashboard }: { dashboard: DashboardDetail }) {
@@ -28,7 +28,7 @@ export function DashboardView({ dashboard }: { dashboard: DashboardDetail }) {
           render={(key) => {
             const w = byKey.get(key)!;
             return <SavedWidget dashboardId={dashboard.id} widget={w} filter={filter} refreshMs={refreshMs} label={label} datasets={datasets.data}
-              canExport={canExport} subtitle={w.savedReportName ? t('dashboards.fromReportNamed', { name: w.savedReportName }) : w.datasetName ?? undefined} />;
+              canExport={canExport} base={shareBase(w, dashboard.widgets)} subtitle={w.savedReportName ? t('dashboards.fromReportNamed', { name: w.savedReportName }) : w.datasetName ?? undefined} />;
           }} />
       )}
     </>

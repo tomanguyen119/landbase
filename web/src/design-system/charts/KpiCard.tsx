@@ -7,6 +7,8 @@ type Props = {
   periodLabel?: string; previousLabel?: string;
   /** What the value covers (date range of the view) – shown as the footer when there is no comparison or trend. */
   scope?: string;
+  /** This value as a part of a larger figure on the same view (e.g. units on sale of all units) – a share bar replaces the scope footer. */
+  share?: { of: number | null; label: string };
 };
 
 /**
@@ -50,13 +52,14 @@ export function Sparkline({ values, width = 120, height = 36 }: { values: (numbe
  * whether up is good, always with an arrow icon and the text, never colour alone – and an optional sparkline. Without a comparison or a trend
  * the full value is spelled out under the headline so the tile still reads complete.
  */
-export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, periodLabel, previousLabel, scope }: Props) {
+export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, periodLabel, previousLabel, scope, share }: Props) {
   const delta = deltaPct(value, previous);
   const good = delta === null || delta === 0 ? null : (delta > 0) === (goodWhen === 'UP');
   const Icon = delta === null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight;
   const hasPrev = previous !== null && previous !== undefined;
   const hasTrend = !!trend && trend.filter((v) => v !== null).length >= 2;
   const full = formatFull(value, unit);
+  const ratio = share && share.of !== null && share.of > 0 && value !== null && value >= 0 && value <= share.of ? value / share.of : null;
   return (
     <div className="lb-chart flex h-full flex-col justify-between gap-2">
       <div className="min-w-0">
@@ -77,6 +80,16 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
               <span className="tabular-nums">{delta === null ? '—' : formatPct(delta)}</span>
             </div>
             <div className="mt-1 truncate text-ink-subtle">so với {previousLabel ?? 'kỳ trước'} <span className="tabular-nums">({formatCompact(previous, unit)})</span></div>
+          </div>
+        ) : !hasTrend && ratio !== null ? (
+          <div className="min-w-0 flex-1 text-xs" data-testid="kpi-share">
+            <div className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+              <div className="h-full rounded-full" style={{ width: `${Math.max(ratio * 100, 1)}%`, background: 'var(--chart-brand)' }} />
+            </div>
+            <div className="truncate text-ink-subtle">
+              <span className="font-medium text-ink-muted tabular-nums">{(ratio * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} %</span> của {share!.label}{' '}
+              <span className="tabular-nums">({formatCompact(share!.of, unit)})</span>
+            </div>
           </div>
         ) : !hasTrend && scope ? (
           <div className="inline-flex min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-muted" data-testid="kpi-scope">
