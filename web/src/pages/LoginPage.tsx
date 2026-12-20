@@ -37,6 +37,7 @@ export function LoginPage() {
       <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-sm">
         <div>
           <div className="mb-3"><Logo tone="dark" /></div>
+          <p className="mb-2 text-caption text-ink-muted">{t('auth.brandLine')}</p>
           <h1 className="text-lg font-semibold">{t('auth.title')}</h1>
         </div>
         <Field label={t('auth.tenant')} autoComplete="organization" required value={form.tenantCode} onChange={(e) => setForm({ ...form, tenantCode: e.target.value })} />
