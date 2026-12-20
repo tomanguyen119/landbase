@@ -1132,6 +1132,12 @@
       "TASK": "Việc cần làm"
     },
     "customer": {
+      "deals": "Giao dịch · HĐ đã ký",
+      "noContract": "Chưa ký HĐ",
+      "dealCount_one": "{{count}} giao dịch",
+      "dealCount_other": "{{count}} giao dịch",
+      "contractCount_one": "{{count}} HĐ",
+      "contractCount_other": "{{count}} HĐ",
       "list": "Khách hàng",
       "create": "Thêm khách hàng",
       "empty": "Chưa có khách hàng nào trong pháp nhân đang làm việc.",

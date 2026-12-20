@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Avatar, Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatNumber } from '../../../platform/format';
+import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
+import { formatCompact } from '../../../design-system/charts';
+import { useCustomerDeals, type CustomerDeals } from '../../../domain-ui/transactionParties';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CONSENT_CHANNELS, useCreateCustomer, useCustomers } from '../api';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
@@ -97,6 +99,7 @@ export function CustomersPage() {
   const [phone, setPhone] = useState('');
   const [page, setPage] = useState(1);
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
+  const deals = useCustomerDeals();
   const [tags, setTags] = useState<string[]>([]);
   const [tagMatch, setTagMatch] = useState<'ANY' | 'ALL'>('ANY');
   const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: 50, ...filterParams(cf),
@@ -139,7 +142,8 @@ export function CustomersPage() {
                     <span className="block truncate font-medium text-ink">{c.fullName}</span>
                     <span className="block truncate text-xs text-ink-muted tabular-nums">{c.customerCode} · {c.phoneMasked ?? '—'}</span>
                   </span>
-                  <CrmStatus status={c.status} t={t} />
+                  {c.status !== 'ACTIVE' ? <CrmStatus status={c.status} t={t} /> : deals?.get(c.id)?.signedValue ? (
+                    <span className="shrink-0 text-sm font-medium tabular-nums text-ink">{formatCompact(deals.get(c.id)!.signedValue, 'VND', true)}</span>) : null}
                 </Link>
               </li>
             ))}
@@ -151,8 +155,7 @@ export function CustomersPage() {
                 <th className="px-4 py-2.5">{t('crm.customer.fullName')}</th>
                 <th className="px-4 py-2.5">{t('crm.customer.phone')}</th>
                 <th className="px-4 py-2.5">{t('crm.customer.idNumber')}</th>
-                <th className="px-4 py-2.5">{t('crm.tags.title')}</th>
-                <th className="px-4 py-2.5">{t('crm.customer.status')}</th>
+                {deals && <th className="px-4 py-2.5 text-right">{t('crm.customer.deals')}</th>}
                 <th className="px-4 py-2.5">{t('crm.createdAt')}</th>
               </tr>
             </thead>
@@ -164,11 +167,20 @@ export function CustomersPage() {
                       {c.customerCode}
                     </Link>
                   </td>
-                  <td className="px-4 py-2.5"><span className="flex items-center gap-2.5"><Avatar name={c.fullName} /><span className="font-medium text-ink">{c.fullName}</span></span></td>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-2.5"><Avatar name={c.fullName} />
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-2"><span className="font-medium text-ink">{c.fullName}</span>
+                          {/* every customer is "đang hoạt động" by default: only another state earns a pill */}
+                          {c.status !== 'ACTIVE' && <CrmStatus status={c.status} t={t} />}</span>
+                        {/* tags ride under the name instead of a column that is empty for most rows */}
+                        {(c.tags ?? []).length > 0 && <span className="mt-1 block" aria-label={t('crm.tags.title')}><TagChips codes={c.tags ?? []} /></span>}
+                      </span>
+                    </span>
+                  </td>
                   <td className="px-4 py-2.5 font-mono">{c.phoneMasked ?? '—'}</td>
                   <td className="px-4 py-2.5 font-mono">{c.idNumberMasked ?? '—'}</td>
-                  <td className="px-4 py-2.5"><TagChips codes={c.tags ?? []} /></td>
-                  <td className="px-4 py-2.5"><CrmStatus status={c.status} t={t} /></td>
+                  {deals && <td className="whitespace-nowrap px-4 py-2.5 text-right"><DealsCell d={deals.get(c.id)} /></td>}
                   <td className="px-4 py-2.5">{formatDate(c.createdAt)}</td>
                 </tr>
               ))}
@@ -185,5 +197,19 @@ export function CustomersPage() {
       )}
       {creating && <CreateCustomerDialog onClose={() => setCreating(false)} />}
     </>
+  );
+}
+
+/** Live deals and signed contract value of a customer: "2 giao dịch" over "8,5 tỷ ₫ · 1 HĐ"; a muted dash for none. */
+function DealsCell({ d }: { d: CustomerDeals | undefined }) {
+  const { t } = useTranslation();
+  if (!d || (d.open === 0 && d.signedCount === 0)) return <span className="text-ink-subtle">—</span>;
+  return (
+    <span className="flex flex-col items-end leading-tight">
+      {d.signedCount > 0
+        ? <span className="font-medium tabular-nums text-ink" title={formatVnd(d.signedValue)}>{formatCompact(d.signedValue, 'VND', true)}</span>
+        : <span className="text-ink-muted">{t('crm.customer.noContract')}</span>}
+      <span className="text-xs text-ink-subtle tabular-nums">{t('crm.customer.dealCount', { count: d.open })}{d.signedCount > 0 && ` · ${t('crm.customer.contractCount', { count: d.signedCount })}`}</span>
+    </span>
   );
 }
