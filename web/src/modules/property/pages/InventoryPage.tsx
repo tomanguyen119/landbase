@@ -1,4 +1,4 @@
-import { ExternalLink, X } from 'lucide-react';
+import { Building2, ExternalLink, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -44,13 +44,13 @@ function SummaryTable({ projectId, dimension }: { projectId: number; dimension: 
   );
 }
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const select = 'h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm';
 
 function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
   const { t } = useTranslation();
   const q = useProperty(id);
   return (
-    <aside aria-label={t('property.detail')} className="w-full shrink-0 rounded-lg border border-line bg-surface p-4 lg:w-80">
+    <aside aria-label={t('property.detail')} className="lb-card w-full shrink-0 self-start rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-20 lg:w-80">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold">{q.data?.propertyCode ?? '…'}</h2>
         <button aria-label={t('app.close')} onClick={onClose} className="rounded p-1 text-ink-muted hover:bg-surface-2">
@@ -136,18 +136,21 @@ export function InventoryPage() {
       </div>
 
       {projectId === null ? (
-        projects.isError ? <ErrorState error={projects.error} /> : <EmptyState>{t('property.chooseProject')}</EmptyState>
+        projects.isError ? <ErrorState error={projects.error} /> : (
+          <EmptyState icon={Building2} title={t('property.chooseProject')}>{t('property.chooseProjectHint')}</EmptyState>
+        )
       ) : (
         <>
-          <div role="tablist" aria-label={t('property.colorBy')} className="mb-3 flex flex-wrap items-center gap-1">
-            <span className="mr-2 inline-flex rounded-md border border-line">
+          <div role="tablist" aria-label={t('property.colorBy')} className="mb-4 flex flex-wrap items-center gap-1">
+            <span className="mr-3 inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
               {(['grid', 'summary'] as const).map((v) => (
-                <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={cx('px-2 py-1 text-sm', view === v ? 'bg-primary-soft font-medium text-primary-dark' : 'text-ink-muted')}>
+                <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
+                  className={cx('rounded-md px-3 py-1 text-sm transition-colors duration-150', view === v ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-muted hover:text-ink')}>
                   {t(`property.view.${v}`)}
                 </button>
               ))}
             </span>
-            <span className="mr-1 text-sm text-ink-muted">{t('property.colorBy')}:</span>
+            <span className="mr-1 text-xs font-medium text-ink-subtle">{t('property.colorBy')}</span>
             {DIMENSIONS.map((d) => {
               const Icon = dimensionIcon[d];
               return (
@@ -156,7 +159,7 @@ export function InventoryPage() {
                   role="tab"
                   aria-selected={lens === d}
                   onClick={() => setLens(d)}
-                  className={cx('inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm', lens === d ? 'bg-primary-soft font-medium text-primary-dark' : 'text-ink-muted hover:bg-surface-2')}
+                  className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors duration-150', lens === d ? 'bg-primary font-medium text-white dark:text-navy' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden />
                   {catalog?.dimensions.find((x) => x.code === d)?.name ?? d}
@@ -167,15 +170,16 @@ export function InventoryPage() {
 
           {view === 'summary' ? <SummaryTable projectId={projectId} dimension={lens} /> : (<>
           {grid.data && (
-            <div aria-label={t('property.legend')} className="mb-3 flex flex-wrap gap-1.5">
+            <div aria-label={t('property.legend')} className="mb-3 flex flex-wrap items-center gap-2">
               {dimStatuses
                 .filter((s) => (grid.data.counts[s.code] ?? 0) > 0)
                 .map((s) => (
-                  <span key={s.code} className="inline-flex items-center gap-1">
-                    <StatusBadge dimension={lens} code={s.code} compact />
-                    <span className="text-xs tabular-nums text-ink-muted">{formatNumber(grid.data.counts[s.code])}</span>
+                  <span key={s.code} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pl-0.5 pr-2.5 text-xs">
+                    <StatusBadge dimension={lens} code={s.code} />
+                    <span className="font-semibold tabular-nums text-ink">{formatNumber(grid.data.counts[s.code])}</span>
                   </span>
                 ))}
+              <span className="ml-auto text-sm text-ink-muted">{t('property.total', { count: total })}</span>
             </div>
           )}
 
@@ -190,7 +194,6 @@ export function InventoryPage() {
               ) : (
                 <>
                   <InventoryGrid floors={grid.data.floors} dimension={lens} onSelect={setSelected} selectedId={selected} />
-                  <div className="mt-2 text-sm text-ink-muted">{t('property.total', { count: total })}</div>
                 </>
               )}
             </div>
