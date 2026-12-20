@@ -1548,6 +1548,8 @@
       }
     },
     "receivable": {
+      "customer": "Khách hàng · Căn",
+      "count": "Số đợt còn mở",
       "title": "Công nợ theo đợt",
       "hint": "Các đợt còn phải thu của lịch thanh toán hiện hành, hạn sớm trước. Chưa tính lãi chậm trả, chưa nhắc nợ tự động.",
       "overdueOnly": "Chỉ đợt quá hạn",
