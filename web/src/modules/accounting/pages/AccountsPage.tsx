@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, Checkbox, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select, useConfirm, useToast } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { ACCOUNT_TYPES, useAccounts, useCreateAccount, useCreatePeriod, useLockPeriod, usePeriods } from '../api';
-import { businessToday, GlStatus, inputCls } from './shared';
+import { ACCOUNT_TYPES, useAccounts, useCreateAccount, useCreatePeriod, useLockPeriod, usePeriods, type Account } from '../api';
+import { businessToday, GlStatus } from './shared';
 
 /** Chart of accounts declared by the company (no default chart) and accounting periods. */
 export function AccountsPage() {
   const { t } = useTranslation();
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const accounts = useAccounts();
   const periods = usePeriods();
   const manage = useCan('gl.account.manage');
@@ -22,67 +24,56 @@ export function AccountsPage() {
   const summaries = (accounts.data ?? []).filter((a) => !a.isPosting);
   return (
     <>
-      <PageHeader title={t('gl.accountsTitle')}><p className="text-sm text-ink-muted">{t('gl.accountsHint')}</p></PageHeader>
+      <PageHeader title={t('gl.accountsTitle')} description={t('gl.accountsHint')} />
       {[create, createPeriod, lock].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <Card title={t('gl.accounts')}>
-            {accounts.isPending ? <Loading /> : accounts.isError ? <ErrorState error={accounts.error} /> : accounts.data.length === 0 ? (
-              <EmptyState>{t('gl.noAccounts')}</EmptyState>
-            ) : (
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-ink-muted"><th>{t('gl.code')}</th><th>{t('gl.name')}</th><th>{t('gl.type')}</th><th>{t('gl.balance')}</th><th /></tr></thead>
-                <tbody>
-                  {accounts.data.map((a) => (
-                    <tr key={a.id} className="border-t border-line">
-                      <td className={a.isPosting ? 'pl-3 font-mono' : 'font-mono font-semibold'}>{a.accountCode}</td>
-                      <td>{a.accountName}{!a.isPosting && <span className="ml-1 text-xs text-ink-muted">({t('gl.summary')})</span>}</td>
-                      <td>{t(`gl.typeValue.${a.accountType}`, { defaultValue: a.accountType })}</td>
-                      <td>{t(`gl.balanceValue.${a.normalBalance}`)}</td>
-                      <td><GlStatus status={a.status} t={t} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+      <div className="grid gap-4 lg:grid-cols-3 xl:gap-6">
+        <div className="min-w-0 space-y-4 lg:col-span-2 xl:space-y-6">
+          <Card title={t('gl.accounts')} padding="none">
+            <DataTable<Account> caption={t('gl.accounts')} rows={accounts.data ?? []} rowKey={(a) => a.id} loading={accounts.isPending} error={accounts.error}
+              density="compact" empty={t('gl.noAccounts')} columns={[
+                { key: 'code', header: t('gl.code'), cell: (a) => <span className={a.isPosting ? 'num pl-3 font-mono' : 'num font-mono font-semibold'}>{a.accountCode}</span> },
+                { key: 'name', header: t('gl.name'), cell: (a) => (
+                  <span className={a.isPosting ? undefined : 'font-medium'}>{a.accountName}{!a.isPosting && <span className="ml-1 text-caption text-ink-muted">({t('gl.summary')})</span>}</span>) },
+                { key: 'type', header: t('gl.type'), cell: (a) => t(`gl.typeValue.${a.accountType}`, { defaultValue: a.accountType }) },
+                { key: 'balance', header: t('gl.balance'), cell: (a) => t(`gl.balanceValue.${a.normalBalance}`) },
+                { key: 'status', header: t('gl.statusLabel'), cell: (a) => <GlStatus status={a.status} t={t} /> },
+              ]} />
           </Card>
           {manage && (
-            <Card title={t('gl.newAccount')} className="mt-4">
-              <form className="grid gap-2 sm:grid-cols-3" onSubmit={(e) => {
+            <Card title={t('gl.newAccount')}>
+              <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => {
                 e.preventDefault();
                 create.mutate({ ...f, parentAccountId: f.parentAccountId ? Number(f.parentAccountId) : undefined },
-                  { onSuccess: () => setF({ ...f, accountCode: '', accountName: '' }) });
+                  { onSuccess: () => { setF({ ...f, accountCode: '', accountName: '' }); toast.show({ title: t('gl.accountAdded'), tone: 'success' }); } });
               }}>
-                <input className={inputCls} placeholder={t('gl.code')} aria-label={t('gl.code')} value={f.accountCode} onChange={(e) => setF({ ...f, accountCode: e.target.value })} required />
-                <input className={`${inputCls} sm:col-span-2`} placeholder={t('gl.name')} aria-label={t('gl.name')} value={f.accountName}
-                  onChange={(e) => setF({ ...f, accountName: e.target.value })} required />
-                <select className={inputCls} aria-label={t('gl.parent')} value={f.parentAccountId} onChange={(e) => setF({ ...f, parentAccountId: e.target.value })}>
-                  <option value="">{t('gl.noParent')}</option>
-                  {summaries.map((a) => <option key={a.id} value={a.id}>{a.accountCode} – {a.accountName}</option>)}
-                </select>
-                <select className={inputCls} aria-label={t('gl.type')} value={f.accountType} onChange={(e) => setF({ ...f, accountType: e.target.value })}>
-                  {ACCOUNT_TYPES.map((x) => <option key={x} value={x}>{t(`gl.typeValue.${x}`)}</option>)}
-                </select>
-                <select className={inputCls} aria-label={t('gl.balance')} value={f.normalBalance} onChange={(e) => setF({ ...f, normalBalance: e.target.value })}>
-                  {['DEBIT', 'CREDIT'].map((x) => <option key={x} value={x}>{t(`gl.balanceValue.${x}`)}</option>)}
-                </select>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.isPosting} onChange={(e) => setF({ ...f, isPosting: e.target.checked })} />{t('gl.isPosting')}</label>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.requiresProject} onChange={(e) => setF({ ...f, requiresProject: e.target.checked })} />{t('gl.requiresProject')}</label>
-                <Button variant="primary" type="submit" loading={create.isPending}>{t('gl.addAccount')}</Button>
+                <Input label={t('gl.code')} className="num" value={f.accountCode} onChange={(e) => setF({ ...f, accountCode: e.target.value })} required />
+                <Input label={t('gl.name')} className="sm:col-span-2" value={f.accountName} onChange={(e) => setF({ ...f, accountName: e.target.value })} required />
+                <Select label={t('gl.parent')} value={f.parentAccountId} onChange={(e) => setF({ ...f, parentAccountId: e.target.value })} placeholder={t('gl.noParent')}
+                  options={summaries.map((a) => ({ value: String(a.id), label: `${a.accountCode} – ${a.accountName}` }))} />
+                <Select label={t('gl.type')} value={f.accountType} onChange={(e) => setF({ ...f, accountType: e.target.value })}
+                  options={ACCOUNT_TYPES.map((x) => ({ value: x, label: t(`gl.typeValue.${x}`) }))} />
+                <Select label={t('gl.balance')} value={f.normalBalance} onChange={(e) => setF({ ...f, normalBalance: e.target.value })}
+                  options={['DEBIT', 'CREDIT'].map((x) => ({ value: x, label: t(`gl.balanceValue.${x}`) }))} />
+                <Checkbox label={t('gl.isPosting')} checked={f.isPosting} onChange={(e) => setF({ ...f, isPosting: e.target.checked })} />
+                <Checkbox label={t('gl.requiresProject')} checked={f.requiresProject} onChange={(e) => setF({ ...f, requiresProject: e.target.checked })} />
+                <div className="flex items-end sm:justify-end"><Button variant="primary" type="submit" loading={create.isPending}>{t('gl.addAccount')}</Button></div>
               </form>
             </Card>
           )}
         </div>
         <Card title={t('gl.periods')}>
           {periods.isPending ? <Loading /> : periods.isError ? <ErrorState error={periods.error} /> : (
-            <ul className="space-y-2 text-sm">
-              {periods.data.length === 0 && <li className="text-ink-muted">{t('gl.noPeriods')}</li>}
+            <ul className="flex flex-col divide-y divide-line text-sm" aria-label={t('gl.periods')}>
+              {periods.data.length === 0 && <li><EmptyState size="sm">{t('gl.noPeriods')}</EmptyState></li>}
               {periods.data.map((p) => (
-                <li key={p.id} className="flex items-center gap-2">
-                  <span className="font-mono">{p.periodCode}</span><GlStatus status={p.status} t={t} />
-                  <span className="text-xs text-ink-muted">{formatDate(p.startDate)} – {formatDate(p.endDate)}</span>
+                <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 first:pt-0 last:pb-0">
+                  <span className="num font-mono font-medium">{p.periodCode}</span><GlStatus status={p.status} t={t} />
+                  <span className="num text-caption text-ink-muted">{formatDate(p.startDate)} – {formatDate(p.endDate)}</span>
                   {lockOk && p.status === 'OPEN' && (
-                    <Button className="ml-auto" loading={lock.isPending} onClick={() => { if (window.confirm(t('gl.lockConfirm', { code: p.periodCode }))) lock.mutate({ id: p.id, rowVersion: p.rowVersion }); }}>
+                    <Button className="ml-auto" size="sm" loading={lock.isPending} onClick={async () => {
+                      if (await confirm({ title: t('gl.lockConfirm', { code: p.periodCode }), confirmLabel: t('gl.lock'), cancelLabel: t('app.back'), tone: 'danger' }))
+                        lock.mutate({ id: p.id, rowVersion: p.rowVersion });
+                    }}>
                       {t('gl.lock')}
                     </Button>
                   )}
@@ -91,8 +82,8 @@ export function AccountsPage() {
             </ul>
           )}
           {periodManage && (
-            <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); createPeriod.mutate({ periodCode }); }}>
-              <input type="month" className={inputCls} aria-label={t('gl.period')} value={periodCode} onChange={(e) => setPeriodCode(e.target.value)} required />
+            <form className="mt-4 flex items-end gap-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); createPeriod.mutate({ periodCode }); }}>
+              <Input type="month" className="flex-1" label={t('gl.period')} value={periodCode} onChange={(e) => setPeriodCode(e.target.value)} required />
               <Button type="submit" loading={createPeriod.isPending}>{t('gl.openPeriod')}</Button>
             </form>
           )}

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { duplicateCode, linesTotal, toLines, useBudgets, useComparison, useCreateBudget, useProjectOptions, type LineInput } from '../api';
-import { BudStatus, emptyLine, inputCls, LinesEditor } from './shared';
+import { LedgerTable } from '../components/LedgerTable';
+import { duplicateCode, linesTotal, toLines, useBudgets, useComparison, useCreateBudget, useProjectOptions, type Budget, type LineInput } from '../api';
+import { BudStatus, emptyLine, LinesEditor } from './shared';
 
 /** Budget versions of a project, the approved budget against issued purchase orders, and a new version (approved through workflow). */
 export function BudgetsPage() {
@@ -23,80 +24,85 @@ export function BudgetsPage() {
   const dup = duplicateCode(rows);
   return (
     <>
-      <PageHeader title={t('bud.title')} />
-      <select className={`${inputCls} mb-3`} aria-label={t('bud.project')} value={projectId ?? ''} onChange={(e) => setSp(e.target.value ? { projectId: e.target.value } : {})}>
-        <option value="">{t('bud.chooseProject')}</option>
-        {(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
-      </select>
-      {!projectId ? <EmptyState>{t('bud.chooseProject')}</EmptyState> : (
-        <>
-          <Card title={t('bud.comparison')}>
+      <PageHeader title={t('bud.title')} description={t('bud.titleHint')} toolbar={
+        <Select hideLabel label={t('bud.project')} className="w-full sm:w-80" value={projectId ? String(projectId) : ''} placeholder={t('bud.chooseProject')}
+          onChange={(e) => setSp(e.target.value ? { projectId: e.target.value } : {})}
+          options={(projects.data?.items ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} – ${p.projectName}` }))} />} />
+      {!projectId ? <Card><EmptyState>{t('bud.chooseProject')}</EmptyState></Card> : (
+        <div className="flex flex-col gap-4 xl:gap-6">
+          <Card title={t('bud.comparison')} footer={<p className="mr-auto text-caption text-ink-muted">{t('bud.comparisonNote')}</p>}>
             {cmp.isPending ? <Loading /> : cmp.isError ? <ErrorState error={cmp.error} /> : (
-              <dl className="grid gap-3 text-sm sm:grid-cols-4">
-                <div><dt className="text-ink-muted">{t('bud.approvedBudget')}{cmp.data.versionNo ? ` (v${cmp.data.versionNo})` : ''}</dt>
-                  <dd className="text-lg font-semibold tabular-nums">{formatVnd(cmp.data.budgetAmount)}</dd></div>
-                <div><dt className="text-ink-muted">{t('bud.committed')} ({cmp.data.orderCount})</dt><dd className="text-lg font-semibold tabular-nums">{formatVnd(cmp.data.committedAmount)}</dd></div>
-                <div><dt className="text-ink-muted">{t('bud.received')}</dt><dd className="text-lg font-semibold tabular-nums">{formatVnd(cmp.data.receivedAmount)}</dd></div>
-                <div><dt className="text-ink-muted">{t('bud.remaining')}{cmp.data.committedPercent != null ? ` · ${cmp.data.committedPercent}%` : ''}</dt>
-                  <dd className={`text-lg font-semibold tabular-nums ${cmp.data.overBudget ? 'text-danger' : ''}`}>{formatVnd(cmp.data.remainingAmount)}</dd></div>
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Figure label={`${t('bud.approvedBudget')}${cmp.data.versionNo ? ` (v${cmp.data.versionNo})` : ''}`} value={formatVnd(cmp.data.budgetAmount)} />
+                <Figure label={`${t('bud.committed')} (${cmp.data.orderCount})`} value={formatVnd(cmp.data.committedAmount)} />
+                <Figure label={t('bud.received')} value={formatVnd(cmp.data.receivedAmount)} />
+                <Figure label={`${t('bud.remaining')}${cmp.data.committedPercent != null ? ` · ${cmp.data.committedPercent}%` : ''}`} value={formatVnd(cmp.data.remainingAmount)}
+                  danger={cmp.data.overBudget} />
               </dl>
             )}
+            {cmp.data?.overBudget && <p role="alert" className="mt-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger-fg">{t('bud.overBudget')}</p>}
             {cmp.data && cmp.data.lines.length > 0 && (
-              <table className="mt-3 w-full text-sm">
-                <thead><tr className="text-left text-ink-muted"><th>{t('bud.costCode')}</th><th className="text-right">{t('bud.approvedBudget')}</th>
-                  <th className="text-right">{t('bud.committed')}</th><th className="text-right">{t('bud.received')}</th><th className="text-right">{t('bud.remaining')}</th></tr></thead>
-                <tbody>{cmp.data.lines.map((l) => (
-                  <tr key={l.costCode ?? '-'} className="border-t border-line">
-                    <td>{l.costCode ?? t('bud.noCostCode')}{l.description ? ` – ${l.description}` : ''}{!l.inBudget && l.costCode && <span className="ml-1 text-xs text-warning">{t('bud.notInBudget')}</span>}</td>
-                    <td className="text-right tabular-nums">{formatVnd(l.budgetAmount)}</td><td className="text-right tabular-nums">{formatVnd(l.committedAmount)}</td>
-                    <td className="text-right tabular-nums">{formatVnd(l.receivedAmount)}</td>
-                    <td className={`text-right tabular-nums ${l.overBudget ? 'text-danger' : ''}`}>{formatVnd(l.remainingAmount)}</td></tr>
-                ))}</tbody>
-              </table>
+              <div className="-mx-4 mt-4 border-y border-line">
+                <LedgerTable caption={t('bud.comparison')} rows={cmp.data.lines} rowKey={(l) => l.costCode ?? '-'}
+                  columns={[
+                    { key: 'code', header: t('bud.costCode'), cell: (l) => (
+                      <>{l.costCode ? <span className="font-mono">{l.costCode}</span> : t('bud.noCostCode')}{l.description ? ` – ${l.description}` : ''}
+                        {!l.inBudget && l.costCode && <span className="ml-1.5 rounded-sm bg-warning-soft px-1.5 py-0.5 text-caption text-warning-fg">{t('bud.notInBudget')}</span>}</>) },
+                    { key: 'budget', header: t('bud.approvedBudget'), numeric: true, cell: (l) => formatVnd(l.budgetAmount) },
+                    { key: 'committed', header: t('bud.committed'), numeric: true, cell: (l) => formatVnd(l.committedAmount) },
+                    { key: 'received', header: t('bud.received'), numeric: true, cell: (l) => formatVnd(l.receivedAmount) },
+                    { key: 'remaining', header: t('bud.remaining'), numeric: true, cell: (l) => <span className={l.overBudget ? 'text-danger' : undefined}>{formatVnd(l.remainingAmount)}</span> },
+                  ]}
+                  totals={[{ key: 'total', cells: { code: t('bud.total'), budget: formatVnd(cmp.data.budgetAmount), committed: formatVnd(cmp.data.committedAmount),
+                    received: formatVnd(cmp.data.receivedAmount),
+                    remaining: <span className={cmp.data.overBudget ? 'text-danger' : undefined}>{formatVnd(cmp.data.remainingAmount)}</span> } }]} />
+              </div>
             )}
-            {cmp.data?.overBudget && <p className="mt-2 text-sm text-danger">{t('bud.overBudget')}</p>}
-            <p className="mt-2 text-xs text-ink-muted">{t('bud.comparisonNote')}</p>
           </Card>
-          <Card title={t('bud.versions')} className="mt-4">
-            {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? <EmptyState>{t('bud.noBudgets')}</EmptyState> : (
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-ink-muted"><th>{t('bud.budgetNo')}</th><th>{t('bud.version')}</th><th>{t('bud.name')}</th>
-                  <th className="text-right">{t('bud.total')}</th><th /></tr></thead>
-                <tbody>
-                  {list.data.map((b) => (
-                    <tr key={b.id} className="border-t border-line">
-                      <td><Link className="font-mono text-primary underline" to={`/app/bud/budgets/${b.id}`}>{b.budgetNo}</Link></td><td>v{b.versionNo}</td><td>{b.title}</td>
-                      <td className="text-right tabular-nums">{formatVnd(b.totalAmount)}</td><td><BudStatus status={b.status} t={t} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+          <Card title={t('bud.versions')} padding="none">
+            <DataTable<Budget> caption={t('bud.versions')} rows={list.data ?? []} rowKey={(b) => b.id} loading={list.isPending} error={list.error}
+              empty={t('bud.noBudgets')} onRowClick={(b) => nav(`/app/bud/budgets/${b.id}`)} rowLabel={(b) => `${b.budgetNo} v${b.versionNo} – ${b.title}`}
+              columns={[
+                { key: 'no', header: t('bud.budgetNo'), cell: (b) => <Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/bud/budgets/${b.id}`}>{b.budgetNo}</Link> },
+                { key: 'version', header: t('bud.version'), cell: (b) => <span className="num">v{b.versionNo}</span> },
+                { key: 'name', header: t('bud.name'), value: (b) => b.title },
+                { key: 'total', header: t('bud.total'), numeric: true, cell: (b) => formatVnd(b.totalAmount) },
+                { key: 'status', header: t('bud.statusLabel'), cell: (b) => <BudStatus status={b.status} t={t} /> },
+              ]} />
           </Card>
           {canManage && (
-            <Card title={t('bud.newVersion')} className="mt-4">
-              {create.isError && <div className="mb-2"><ErrorState error={create.error} /></div>}
+            <Card title={t('bud.newVersion')}>
+              {create.isError && <div className="mb-3"><ErrorState error={create.error} /></div>}
               <form onSubmit={(e) => {
                 e.preventDefault();
                 if (dup) return;
                 create.mutate({ projectId, title: f.title, note: f.note || undefined, lines: toLines(rows) }, { onSuccess: (r) => nav(`/app/bud/budgets/${r.id}`) });
               }}>
-                <div className="mb-2 grid gap-2 sm:grid-cols-2">
-                  <input className={inputCls} placeholder={t('bud.name')} aria-label={t('bud.name')} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required />
-                  <input className={inputCls} placeholder={t('bud.note')} aria-label={t('bud.note')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+                <div className="mb-3 grid gap-3 sm:grid-cols-2">
+                  <Input label={t('bud.name')} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required />
+                  <Input label={t('bud.note')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
                 </div>
-                <LinesEditor rows={rows} onChange={setRows} t={t} />
-                {dup && <p className="mt-1 text-sm text-danger">{t('bud.duplicateCode', { code: dup })}</p>}
-                <div className="mt-2 flex items-center gap-2">
+                <div className="-mx-4 border-y border-line"><LinesEditor rows={rows} onChange={setRows} t={t} /></div>
+                {dup && <p role="alert" className="mt-2 text-sm text-danger-fg">{t('bud.duplicateCode', { code: dup })}</p>}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Button type="button" onClick={() => setRows([...rows, emptyLine()])}>{t('bud.addLine')}</Button>
-                  <span className="text-sm">{t('bud.total')}: <b className="tabular-nums">{formatVnd(linesTotal(rows))}</b></span>
+                  <span className="text-sm">{t('bud.total')}: <b className="num">{formatVnd(linesTotal(rows))}</b></span>
                   <Button className="ml-auto" variant="primary" type="submit" loading={create.isPending} disabled={!!dup}>{t('bud.saveDraft')}</Button>
                 </div>
               </form>
             </Card>
           )}
-        </>
+        </div>
       )}
     </>
+  );
+}
+
+function Figure({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+  return (
+    <div className="rounded-md border border-line bg-surface-2/60 px-3 py-2">
+      <dt className="text-caption text-ink-muted">{label}</dt>
+      <dd className={`num text-headline ${danger ? 'text-danger' : 'text-ink'}`}>{value}</dd>
+    </div>
   );
 }

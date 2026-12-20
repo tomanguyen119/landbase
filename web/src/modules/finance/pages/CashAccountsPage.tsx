@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, DataTable, DatePicker, EmptyState, ErrorState, Input, Loading, PageHeader, Select, useToast } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
+import { LedgerTable } from '../components/LedgerTable';
 import { parseMoney, useCandidates, useCashAccounts, useCashBook, useConfirmMatch, useCreateCashAccount, useIgnoreLine, useImportStatement, useStatement,
-  useStatements, useUnmatchLine, type StatementImport, type StatementLine } from '../api';
-import { businessToday, FinBadge, inputCls } from './shared';
+  useStatements, useUnmatchLine, type CashAccount, type Statement, type StatementImport, type StatementLine } from '../api';
+import { businessToday, FinBadge } from './shared';
 
 /**
  * Cash books and bank accounts (ADR-097): book balance from the opening balance (receipts in, payments out), bank statements imported from a CSV /
@@ -18,23 +19,20 @@ export function CashAccountsPage() {
   const [selected, setSelected] = useState<number | undefined>();
   return (
     <>
-      <PageHeader title={t('fin.cashTitle')}><p className="text-sm text-ink-muted">{t('fin.cashHint')}</p></PageHeader>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <Card title={t('fin.accounts')}>
-            {accounts.isPending ? <Loading /> : accounts.isError ? <ErrorState error={accounts.error} /> : accounts.data.length === 0 ? <EmptyState>{t('fin.noAccounts')}</EmptyState> : (
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-ink-muted"><th>{t('fin.accountCode')}</th><th>{t('fin.accountName')}</th><th>{t('fin.kindLabel')}</th>
-                  <th className="text-right">{t('fin.bookBalance')}</th><th>{t('fin.status')}</th></tr></thead>
-                <tbody>{accounts.data.map((a) => (
-                  <tr key={a.id} className={`cursor-pointer border-t border-line ${selected === a.id ? 'bg-surface-2' : ''}`} onClick={() => setSelected(a.id)}>
-                    <td className="font-mono">{a.accountCode}</td><td>{a.accountName}{a.bankAccountNo && <div className="text-xs text-ink-muted">{a.bankName} · {a.bankAccountNo}</div>}</td>
-                    <td>{t(`fin.value.${a.kind}`)}</td><td className="text-right">{formatVnd(a.balance)}</td><td><FinBadge value={a.status} t={t} /></td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            )}
-            <p className="mt-2 text-xs text-ink-muted">{t('fin.bookNote')}</p>
+      <PageHeader title={t('fin.cashTitle')} description={t('fin.cashHint')} />
+      <div className="grid gap-4 lg:grid-cols-3 xl:gap-6">
+        <div className="min-w-0 space-y-4 lg:col-span-2 xl:space-y-6">
+          <Card title={t('fin.accounts')} padding="none" footer={<p className="mr-auto text-caption text-ink-muted">{t('fin.bookNote')}</p>}>
+            <DataTable<CashAccount> caption={t('fin.accounts')} rows={accounts.data ?? []} rowKey={(a) => a.id} loading={accounts.isPending} error={accounts.error}
+              empty={t('fin.noAccounts')} selectedKey={selected ?? null} onRowClick={(a) => setSelected(a.id)} rowLabel={(a) => `${a.accountCode} – ${a.accountName}`}
+              columns={[
+                { key: 'code', header: t('fin.accountCode'), cell: (a) => <span className="num font-mono">{a.accountCode}</span> },
+                { key: 'name', header: t('fin.accountName'), cell: (a) => (
+                  <>{a.accountName}{a.bankAccountNo && <div className="num text-caption text-ink-muted">{a.bankName} · {a.bankAccountNo}</div>}</>) },
+                { key: 'kind', header: t('fin.kindLabel'), cell: (a) => t(`fin.value.${a.kind}`) },
+                { key: 'balance', header: t('fin.bookBalance'), numeric: true, cell: (a) => formatVnd(a.balance) },
+                { key: 'status', header: t('fin.status'), cell: (a) => <FinBadge value={a.status} t={t} /> },
+              ]} />
           </Card>
           {selected !== undefined && <BookCard id={selected} />}
           {selected !== undefined && accounts.data?.find((a) => a.id === selected)?.kind === 'BANK' && <StatementsCard cashAccountId={selected} />}
@@ -47,28 +45,28 @@ export function CashAccountsPage() {
 
 function NewAccountCard() {
   const { t } = useTranslation();
+  const toast = useToast();
   const create = useCreateCashAccount();
   const empty = { accountCode: '', accountName: '', kind: 'BANK', bankName: '', bankAccountNo: '', openingBalance: '', openingDate: businessToday() };
   const [f, setF] = useState(empty);
   const set = (k: keyof typeof empty) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <Card title={t('fin.newAccount')}>
-      <form className="space-y-2 text-sm" onSubmit={(e) => {
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
         create.mutate({ ...f, openingBalance: parseMoney(f.openingBalance), ...(f.kind === 'CASH' ? { bankName: undefined, bankAccountNo: undefined } : {}) },
-          { onSuccess: () => setF(empty) });
+          { onSuccess: () => { setF(empty); toast.show({ title: t('fin.accountCreated'), tone: 'success' }); } });
       }}>
         {create.isError && <ErrorState error={create.error} />}
-        <label className="block">{t('fin.kindLabel')}<select className={`${inputCls} w-full`} value={f.kind} onChange={set('kind')}>
-          {['BANK', 'CASH'].map((k) => <option key={k} value={k}>{t(`fin.value.${k}`)}</option>)}</select></label>
-        <label className="block">{t('fin.accountCode')}<input className={`${inputCls} w-full`} value={f.accountCode} onChange={set('accountCode')} /></label>
-        <label className="block">{t('fin.accountName')}<input className={`${inputCls} w-full`} value={f.accountName} onChange={set('accountName')} /></label>
+        <Select label={t('fin.kindLabel')} value={f.kind} onChange={set('kind')} options={['BANK', 'CASH'].map((k) => ({ value: k, label: t(`fin.value.${k}`) }))} />
+        <Input label={t('fin.accountCode')} value={f.accountCode} onChange={set('accountCode')} />
+        <Input label={t('fin.accountName')} value={f.accountName} onChange={set('accountName')} />
         {f.kind === 'BANK' && <>
-          <label className="block">{t('fin.bankName')}<input className={`${inputCls} w-full`} value={f.bankName} onChange={set('bankName')} /></label>
-          <label className="block">{t('fin.bankAccountNo')}<input className={`${inputCls} w-full`} value={f.bankAccountNo} onChange={set('bankAccountNo')} /></label>
+          <Input label={t('fin.bankName')} value={f.bankName} onChange={set('bankName')} />
+          <Input label={t('fin.bankAccountNo')} className="num" value={f.bankAccountNo} onChange={set('bankAccountNo')} />
         </>}
-        <label className="block">{t('fin.openingBalance')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.openingBalance} onChange={set('openingBalance')} /></label>
-        <label className="block">{t('fin.openingDate')}<input type="date" className={`${inputCls} w-full`} value={f.openingDate} onChange={set('openingDate')} /></label>
+        <Input label={t('fin.openingBalance')} numeric suffix="₫" inputMode="numeric" value={f.openingBalance} onChange={set('openingBalance')} />
+        <DatePicker label={t('fin.openingDate')} value={f.openingDate} onChange={(v) => setF({ ...f, openingDate: v })} />
         <Button type="submit" variant="primary" disabled={!f.accountCode || !f.accountName || create.isPending}>{t('fin.save')}</Button>
       </form>
     </Card>
@@ -79,24 +77,21 @@ function BookCard({ id }: { id: number }) {
   const { t } = useTranslation();
   const b = useCashBook(id);
   return (
-    <Card title={t('fin.book')}>
+    <Card title={t('fin.book')} padding={b.data ? 'none' : 'md'}>
       {b.isPending ? <Loading /> : b.isError ? <ErrorState error={b.error} /> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-ink-muted"><th>{t('fin.date')}</th><th>{t('fin.document')}</th><th className="text-right">{t('fin.in')}</th>
-            <th className="text-right">{t('fin.out')}</th><th className="text-right">{t('fin.balance')}</th></tr></thead>
-          <tbody>
-            <tr className="border-t border-line text-ink-muted"><td>{formatDate(b.data.from)}</td><td>{t('fin.opening')}</td><td /><td />
-              <td className="text-right">{formatVnd(b.data.openingBalance)}</td></tr>
-            {b.data.lines.map((l, n) => (
-              <tr key={n} className="border-t border-line"><td>{formatDate(l.date)}</td>
-                <td>{t(`fin.kind.${l.kind}`, { defaultValue: l.kind })} <span className="font-mono">{l.documentNo}</span>{l.description && <div className="text-xs">{l.description}</div>}</td>
-                <td className="text-right">{l.in ? formatVnd(l.in) : ''}</td><td className="text-right">{l.out ? formatVnd(l.out) : ''}</td>
-                <td className="text-right">{formatVnd(l.balance)}</td></tr>
-            ))}
-            <tr className="border-t border-line font-medium"><td>{formatDate(b.data.to)}</td><td>{t('fin.closing')}</td><td className="text-right">{formatVnd(b.data.totalIn)}</td>
-              <td className="text-right">{formatVnd(b.data.totalOut)}</td><td className="text-right">{formatVnd(b.data.closingBalance)}</td></tr>
-          </tbody>
-        </table>
+        <LedgerTable caption={t('fin.book')} rows={b.data.lines} rowKey={(_, n) => n}
+          leading={[{ key: 'opening', tone: 'muted', cells: { date: formatDate(b.data.from), doc: t('fin.opening'), balance: formatVnd(b.data.openingBalance) } }]}
+          totals={[{ key: 'closing', cells: { date: formatDate(b.data.to), doc: t('fin.closing'), in: formatVnd(b.data.totalIn), out: formatVnd(b.data.totalOut),
+            balance: formatVnd(b.data.closingBalance) } }]}
+          columns={[
+            { key: 'date', header: t('fin.date'), width: '7rem', cell: (l) => <span className="num">{formatDate(l.date)}</span> },
+            { key: 'doc', header: t('fin.document'), cell: (l) => (
+              <>{t(`fin.kind.${l.kind}`, { defaultValue: l.kind })} <span className="num font-mono">{l.documentNo}</span>
+                {l.description && <div className="text-caption text-ink-muted">{l.description}</div>}</>) },
+            { key: 'in', header: t('fin.in'), numeric: true, cell: (l) => (l.in ? formatVnd(l.in) : '') },
+            { key: 'out', header: t('fin.out'), numeric: true, cell: (l) => (l.out ? formatVnd(l.out) : '') },
+            { key: 'balance', header: t('fin.balance'), numeric: true, cell: (l) => formatVnd(l.balance) },
+          ]} />
       )}
     </Card>
   );
@@ -112,36 +107,39 @@ function StatementsCard({ cashAccountId }: { cashAccountId: number }) {
   const [open, setOpen] = useState<number | undefined>();
   return (
     <Card title={t('fin.statements')}>
-      {manage && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <input type="file" accept=".csv,.xlsx" aria-label={t('fin.statementFile')} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          <Button type="button" variant="primary" disabled={!file || upload.isPending}
-            onClick={() => file && upload.mutate({ cashAccountId, file }, { onSuccess: (r) => { setResult(r); if (r.statement) setOpen(r.statement.id); } })}>
-            {t('fin.import')}</Button>
-          <span className="text-xs text-ink-muted">{t('fin.importHint')}</span>
-        </div>
-      )}
-      {upload.isError && <ErrorState error={upload.error} />}
-      {result && (
-        <div className="mb-3 text-sm">
-          <p>{t('fin.imported', { imported: result.imported, duplicates: result.duplicates })}</p>
-          {result.problems.map((p) => <p key={p.line} className="text-warning">{t('fin.problemLine', { line: p.line })}: {p.message}</p>)}
-        </div>
-      )}
-      {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> : statements.data.length === 0 ? <EmptyState>{t('fin.noStatements')}</EmptyState> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-ink-muted"><th>{t('fin.statementNo')}</th><th>{t('fin.period')}</th><th className="text-right">{t('fin.in')}</th>
-            <th className="text-right">{t('fin.out')}</th><th>{t('fin.matching')}</th></tr></thead>
-          <tbody>{statements.data.map((s) => (
-            <tr key={s.id} className="cursor-pointer border-t border-line" onClick={() => setOpen(s.id)}>
-              <td className="font-mono">{s.statementNo}<div className="text-xs text-ink-muted">{s.fileName}</div></td>
-              <td>{formatDate(s.dateFrom)} – {formatDate(s.dateTo)}</td><td className="text-right">{formatVnd(s.totalIn)}</td><td className="text-right">{formatVnd(s.totalOut)}</td>
-              <td className="text-xs">{t('fin.matchCounts', { matched: s.matched, suggested: s.suggested, unmatched: s.unmatched })}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      )}
-      {open !== undefined && <StatementLines id={open} manage={manage} />}
+      <div className="flex flex-col gap-3">
+        {manage && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-line-strong p-3 text-sm">
+            <input type="file" accept=".csv,.xlsx" aria-label={t('fin.statementFile')} className="max-w-full text-sm file:mr-2 file:rounded-md file:border file:border-line-strong file:bg-surface file:px-3 file:py-1 file:text-sm file:text-ink"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <Button type="button" variant="primary" disabled={!file || upload.isPending}
+              onClick={() => file && upload.mutate({ cashAccountId, file }, { onSuccess: (r) => { setResult(r); if (r.statement) setOpen(r.statement.id); } })}>
+              {t('fin.import')}</Button>
+            <span className="text-caption text-ink-muted">{t('fin.importHint')}</span>
+          </div>
+        )}
+        {upload.isError && <ErrorState error={upload.error} />}
+        {result && (
+          <div role="status" className="rounded-md bg-surface-2 px-3 py-2 text-sm">
+            <p>{t('fin.imported', { imported: result.imported, duplicates: result.duplicates })}</p>
+            {result.problems.map((p) => <p key={p.line} className="text-warning-fg">{t('fin.problemLine', { line: p.line })}: {p.message}</p>)}
+          </div>
+        )}
+        {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> : statements.data.length === 0 ? <EmptyState>{t('fin.noStatements')}</EmptyState> : (
+          <div className="-mx-4 border-y border-line">
+            <DataTable<Statement> caption={t('fin.statements')} rows={statements.data} rowKey={(s) => s.id} selectedKey={open ?? null} onRowClick={(s) => setOpen(s.id)}
+              rowLabel={(s) => s.statementNo}
+              columns={[
+                { key: 'no', header: t('fin.statementNo'), cell: (s) => <><span className="num font-mono">{s.statementNo}</span><div className="text-caption text-ink-muted">{s.fileName}</div></> },
+                { key: 'period', header: t('fin.period'), cell: (s) => <span className="num whitespace-nowrap">{formatDate(s.dateFrom)} – {formatDate(s.dateTo)}</span> },
+                { key: 'in', header: t('fin.in'), numeric: true, cell: (s) => formatVnd(s.totalIn) },
+                { key: 'out', header: t('fin.out'), numeric: true, cell: (s) => formatVnd(s.totalOut) },
+                { key: 'matching', header: t('fin.matching'), className: 'text-caption', cell: (s) => t('fin.matchCounts', { matched: s.matched, suggested: s.suggested, unmatched: s.unmatched }) },
+              ]} />
+          </div>
+        )}
+        {open !== undefined && <StatementLines id={open} manage={manage} />}
+      </div>
     </Card>
   );
 }
@@ -153,61 +151,74 @@ function StatementLines({ id, manage }: { id: number; manage: boolean }) {
   if (s.isPending) return <Loading />;
   if (s.isError) return <ErrorState error={s.error} />;
   return (
-    <table className="mt-3 w-full text-sm">
-      <thead><tr className="text-left text-ink-muted"><th>{t('fin.date')}</th><th>{t('fin.description')}</th><th className="text-right">{t('fin.amount')}</th>
-        <th>{t('fin.matching')}</th><th /></tr></thead>
-      <tbody>{s.data.lines.map((l) => (
-        <LineRow key={l.id} line={l} manage={manage} picking={picking === l.id} onPick={() => setPicking(picking === l.id ? undefined : l.id)} />
-      ))}</tbody>
-    </table>
+    <div className="-mx-4 border-y border-line">
+      <LedgerTable caption={`${t('fin.statementNo')} ${s.data.statementNo}`} rows={s.data.lines} rowKey={(l) => l.id}
+        detail={(l) => (picking === l.id ? <Candidates line={l} onDone={() => setPicking(undefined)} /> : null)}
+        columns={[
+          { key: 'date', header: t('fin.date'), width: '7rem', className: 'align-top', cell: (l) => <span className="num">{formatDate(l.txnDate)}</span> },
+          { key: 'desc', header: t('fin.description'), className: 'align-top', cell: (l) => (
+            <>{l.description}{l.reference && <div className="num font-mono text-caption text-ink-muted">{l.reference}</div>}</>) },
+          { key: 'amount', header: t('fin.amount'), numeric: true, className: 'align-top', cell: (l) => (
+            <span className={l.direction === 'OUT' ? 'text-danger' : 'text-success'}>{l.direction === 'OUT' ? '−' : '+'}{formatVnd(l.amount)}</span>) },
+          { key: 'match', header: t('fin.matching'), className: 'align-top', cell: (l) => (
+            <><FinBadge value={l.matchStatus} t={t} />
+              {l.documentNo && <div className="num font-mono text-caption">{t(`fin.value.${l.matchedKind ?? l.suggestedKind}`)} {l.documentNo}</div>}
+              {l.ignoreReason && <div className="text-caption">{l.ignoreReason}</div>}</>) },
+          { key: 'act', header: <span className="sr-only">{t('fin.matching')}</span>, className: 'align-top',
+            cell: (l) => <LineActions line={l} manage={manage} onPick={() => setPicking(picking === l.id ? undefined : l.id)} /> },
+        ]} />
+    </div>
   );
 }
 
-function LineRow({ line: l, manage, picking, onPick }: { line: StatementLine; manage: boolean; picking: boolean; onPick: () => void }) {
+function LineActions({ line: l, manage, onPick }: { line: StatementLine; manage: boolean; onPick: () => void }) {
   const { t } = useTranslation();
   const confirm = useConfirmMatch();
   const ignore = useIgnoreLine();
   const unmatch = useUnmatchLine();
-  const candidates = useCandidates(picking ? l.id : undefined);
   const [reason, setReason] = useState('');
   const done = l.matchStatus === 'MATCHED' || l.matchStatus === 'IGNORED';
   return (
-    <>
-      <tr className="border-t border-line align-top">
-        <td>{formatDate(l.txnDate)}</td>
-        <td>{l.description}{l.reference && <div className="font-mono text-xs">{l.reference}</div>}</td>
-        <td className={`text-right ${l.direction === 'OUT' ? 'text-danger' : 'text-success'}`}>{l.direction === 'OUT' ? '−' : '+'}{formatVnd(l.amount)}</td>
-        <td><FinBadge value={l.matchStatus} t={t} />{l.documentNo && <div className="font-mono text-xs">{t(`fin.value.${l.matchedKind ?? l.suggestedKind}`)} {l.documentNo}</div>}
-          {l.ignoreReason && <div className="text-xs">{l.ignoreReason}</div>}</td>
-        <td className="space-x-1 whitespace-nowrap">
-          {[confirm, ignore, unmatch].map((m, n) => m.isError && <ErrorState key={n} error={m.error} />)}
-          {manage && l.matchStatus === 'SUGGESTED' && <Button type="button" variant="primary" disabled={confirm.isPending}
+    <div className="flex min-w-[16rem] flex-col gap-1.5">
+      {[confirm, ignore, unmatch].map((m, n) => m.isError && <ErrorState key={n} error={m.error} />)}
+      {manage && (
+        <div className="flex flex-wrap gap-1.5">
+          {l.matchStatus === 'SUGGESTED' && <Button type="button" size="sm" variant="primary" disabled={confirm.isPending}
             onClick={() => confirm.mutate({ lineId: l.id })}>{t('fin.confirmMatch')}</Button>}
-          {manage && !done && <Button type="button" onClick={onPick}>{t('fin.pickOther')}</Button>}
-          {manage && (
-            <span className="inline-flex gap-1">
-              <input className={`${inputCls} w-36`} placeholder={t('fin.reasonPlaceholder')} value={reason} onChange={(e) => setReason(e.target.value)} />
-              {!done && <Button type="button" disabled={reason.trim().length < 5 || ignore.isPending}
-                onClick={() => ignore.mutate({ lineId: l.id, reason }, { onSuccess: () => setReason('') })}>{t('fin.ignore')}</Button>}
-              {done && <Button type="button" disabled={reason.trim().length < 5 || unmatch.isPending}
-                onClick={() => unmatch.mutate({ lineId: l.id, reason }, { onSuccess: () => setReason('') })}>{t('fin.unmatch')}</Button>}
-            </span>
-          )}
-        </td>
-      </tr>
-      {picking && (
-        <tr><td colSpan={5} className="bg-surface-2 p-2 text-xs">
-          {candidates.isPending ? <Loading /> : candidates.isError ? <ErrorState error={candidates.error} /> : candidates.data.length === 0 ? t('fin.noCandidates') : (
-            <ul className="space-y-1">{candidates.data.map((c) => (
-              <li key={`${c.kind}-${c.id}`} className="flex items-center gap-2">
-                <span className="font-mono">{t(`fin.value.${c.kind}`)} {c.documentNo}</span><span>{formatDate(c.date)}</span><span>{formatVnd(c.amount)}</span>
-                <Button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ lineId: l.id, kind: c.kind, documentId: c.id }, { onSuccess: onPick })}>
-                  {t('fin.choose')}</Button>
-              </li>
-            ))}</ul>
-          )}
-        </td></tr>
+          {!done && <Button type="button" size="sm" onClick={onPick}>{t('fin.pickOther')}</Button>}
+        </div>
       )}
-    </>
+      {manage && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Input hideLabel className="w-40" label={t('fin.reasonPlaceholder')} placeholder={t('fin.reasonPlaceholder')} value={reason} onChange={(e) => setReason(e.target.value)} />
+          {!done && <Button type="button" size="sm" disabled={reason.trim().length < 5 || ignore.isPending}
+            onClick={() => ignore.mutate({ lineId: l.id, reason }, { onSuccess: () => setReason('') })}>{t('fin.ignore')}</Button>}
+          {done && <Button type="button" size="sm" disabled={reason.trim().length < 5 || unmatch.isPending}
+            onClick={() => unmatch.mutate({ lineId: l.id, reason }, { onSuccess: () => setReason('') })}>{t('fin.unmatch')}</Button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Candidates({ line: l, onDone }: { line: StatementLine; onDone: () => void }) {
+  const { t } = useTranslation();
+  const confirm = useConfirmMatch();
+  const candidates = useCandidates(l.id);
+  if (candidates.isPending) return <Loading />;
+  if (candidates.isError) return <ErrorState error={candidates.error} />;
+  if (candidates.data.length === 0) return <>{t('fin.noCandidates')}</>;
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {confirm.isError && <li><ErrorState error={confirm.error} /></li>}
+      {candidates.data.map((c) => (
+        <li key={`${c.kind}-${c.id}`} className="flex flex-wrap items-center gap-3">
+          <span className="num font-mono">{t(`fin.value.${c.kind}`)} {c.documentNo}</span><span className="num">{formatDate(c.date)}</span>
+          <span className="num font-medium">{formatVnd(c.amount)}</span>
+          <Button type="button" size="sm" disabled={confirm.isPending} onClick={() => confirm.mutate({ lineId: l.id, kind: c.kind, documentId: c.id }, { onSuccess: onDone })}>
+            {t('fin.choose')}</Button>
+        </li>
+      ))}
+    </ul>
   );
 }

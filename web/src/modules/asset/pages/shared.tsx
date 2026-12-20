@@ -1,8 +1,7 @@
 import type { TFunction } from 'i18next';
-import { cx } from '../../../design-system';
+import { Badge, type Tone } from '../../../design-system';
 
-export const inputCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
-const tone: Record<string, string> = { ACTIVE: 'bg-success-soft text-success', PENDING_DISPOSAL: 'bg-warning-soft text-warning', DISPOSED: 'bg-surface-2 text-ink-muted' };
+const tone: Record<string, Tone> = { ACTIVE: 'success', PENDING_DISPOSAL: 'warning', DISPOSED: 'neutral' };
 export function AstStatus({ status, t }: { status: string; t: TFunction }) {
-  return <span className={cx('rounded px-1.5 py-0.5 text-xs font-medium', tone[status] ?? 'bg-surface-2')}>{t(`ast.status.${status}`, { defaultValue: status })}</span>;
+  return <Badge tone={tone[status] ?? 'neutral'} size="sm">{t(`ast.statusValue.${status}`, { defaultValue: status })}</Badge>;
 }

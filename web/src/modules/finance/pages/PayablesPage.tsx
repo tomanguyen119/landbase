@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, DataTable, DatePicker, EmptyState, ErrorState, Input, Loading, PageHeader, Select, useToast } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CostCodePicker, ProjectPicker, PurchaseOrderPicker, SupplierPicker } from '../../../platform/pickers';
-import { parseMoney, useAging, useApInvoices, useRecordInvoice, useSaveSettings, useSettings, useSupplierLedger } from '../api';
-import { businessToday, FinBadge, inputCls } from './shared';
+import { LedgerTable } from '../components/LedgerTable';
+import { parseMoney, useAging, useApInvoices, useRecordInvoice, useSaveSettings, useSettings, useSupplierLedger, type ApInvoice } from '../api';
+import { businessToday, FinBadge } from './shared';
 
 /**
  * Payables (ADR-097): supplier / contractor invoices with their live 3-way match, invoices recorded by staff (against an order, or a contract of a
@@ -21,14 +22,14 @@ export function PayablesPage() {
   const [supplierId, setSupplierId] = useState<number | undefined>();
   return (
     <>
-      <PageHeader title={t('fin.payablesTitle')}><p className="text-sm text-ink-muted">{t('fin.payablesHint')}</p></PageHeader>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+      <PageHeader title={t('fin.payablesTitle')} description={t('fin.payablesHint')} />
+      <div className="grid gap-4 lg:grid-cols-3 xl:gap-6">
+        <div className="min-w-0 space-y-4 lg:col-span-2 xl:space-y-6">
           {canInvoices && <InvoicesCard status={status} setStatus={setStatus} />}
-          {canAging && <AgingCard onSupplier={setSupplierId} />}
+          {canAging && <AgingCard selected={supplierId} onSupplier={setSupplierId} />}
           {canAging && supplierId !== undefined && <LedgerCard supplierId={supplierId} />}
         </div>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4 xl:space-y-6">
           {canRecord && <RecordInvoiceCard />}
           {(canAging || canSettings) && <SettingsCard manage={canSettings} />}
         </div>
@@ -41,53 +42,51 @@ function InvoicesCard({ status, setStatus }: { status: string; setStatus: (s: st
   const { t } = useTranslation();
   const list = useApInvoices({ status: status || undefined });
   return (
-    <Card title={t('fin.invoices')} actions={
-      <select className={inputCls} aria-label={t('fin.status')} value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="">{t('fin.allStatuses')}</option>{['SUBMITTED', 'ACCEPTED', 'REJECTED'].map((s) => <option key={s} value={s}>{t(`fin.value.${s}`)}</option>)}
-      </select>}>
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.length === 0 ? <EmptyState>{t('fin.noInvoices')}</EmptyState> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-ink-muted"><th>{t('fin.invoiceNo')}</th><th>{t('fin.supplier')}</th><th>{t('fin.basis')}</th>
-            <th className="text-right">{t('fin.total')}</th><th>{t('fin.dueDate')}</th><th>{t('fin.status')}</th><th>{t('fin.match')}</th></tr></thead>
-          <tbody>{list.data.map((i) => (
-            <tr key={i.id} className="border-t border-line">
-              <td className="font-mono">{i.invoiceNo}<div className="text-xs text-ink-muted">{formatDate(i.invoiceDate)} · {t(`fin.value.${i.source}`)}</div></td>
-              <td>{i.supplierName}</td><td>{i.orderNo ?? i.contractRef ?? '—'}</td><td className="text-right">{formatVnd(i.totalAmount)}</td>
-              <td>{formatDate(i.dueDate)}</td><td><FinBadge value={i.status} t={t} /></td>
-              <td><FinBadge value={i.matchStatus} t={t} />{i.matchExcess > 0 && <div className="text-xs text-danger">{t('fin.excess', { amount: formatVnd(i.matchExcess) })}</div>}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      )}
-      <p className="mt-2 text-xs text-ink-muted">{t('fin.matchNote')}</p>
+    <Card title={t('fin.invoices')} padding="none" actions={
+      <Select hideLabel label={t('fin.status')} className="w-40" value={status} onChange={(e) => setStatus(e.target.value)} placeholder={t('fin.allStatuses')}
+        options={['SUBMITTED', 'ACCEPTED', 'REJECTED'].map((s) => ({ value: s, label: t(`fin.value.${s}`) }))} />}
+      footer={<p className="mr-auto text-caption text-ink-muted">{t('fin.matchNote')}</p>}>
+      <DataTable<ApInvoice> caption={t('fin.invoices')} rows={list.data ?? []} rowKey={(i) => i.id} loading={list.isPending} error={list.error}
+        empty={t('fin.noInvoices')} columns={[
+          { key: 'no', header: t('fin.invoiceNo'), cell: (i) => (
+            <><span className="num font-mono">{i.invoiceNo}</span><div className="text-caption text-ink-muted">{formatDate(i.invoiceDate)} · {t(`fin.value.${i.source}`)}</div></>) },
+          { key: 'supplier', header: t('fin.supplier'), value: (i) => i.supplierName },
+          { key: 'basis', header: t('fin.basis'), value: (i) => i.orderNo ?? i.contractRef ?? '—' },
+          { key: 'total', header: t('fin.total'), numeric: true, cell: (i) => formatVnd(i.totalAmount) },
+          { key: 'due', header: t('fin.dueDate'), cell: (i) => <span className="num">{formatDate(i.dueDate)}</span> },
+          { key: 'status', header: t('fin.status'), cell: (i) => <FinBadge value={i.status} t={t} /> },
+          { key: 'match', header: t('fin.match'), cell: (i) => (
+            <><FinBadge value={i.matchStatus} t={t} />
+              {i.matchExcess > 0 && <div className="num text-caption text-danger-fg">{t('fin.excess', { amount: formatVnd(i.matchExcess) })}</div>}</>) },
+        ]} />
     </Card>
   );
 }
 
-function AgingCard({ onSupplier }: { onSupplier: (id: number) => void }) {
+type AgingRow = { supplierId: number; supplierName: string; buckets: Record<string, number>; total: number };
+
+function AgingCard({ selected, onSupplier }: { selected?: number; onSupplier: (id: number) => void }) {
   const { t } = useTranslation();
   const aging = useAging();
   return (
-    <Card title={t('fin.aging')}>
+    <Card title={t('fin.aging')} padding={aging.data && aging.data.rows.length > 0 ? 'none' : 'md'}
+      footer={aging.data && aging.data.rows.length > 0 ? <p className="mr-auto text-caption text-ink-muted">{t('fin.agingNote', { asOf: formatDate(aging.data.asOf) })}</p> : undefined}>
       {aging.isPending ? <Loading /> : aging.isError ? <ErrorState error={aging.error} /> : aging.data.rows.length === 0 ? <EmptyState>{t('fin.noPayables')}</EmptyState> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-ink-muted"><th>{t('fin.supplier')}</th>
-              {aging.data.buckets.map((b) => <th key={b} className="text-right">{t(`fin.bucket.${b}`, { defaultValue: b })}</th>)}<th className="text-right">{t('fin.total')}</th></tr></thead>
-            <tbody>{aging.data.rows.map((r) => (
-              <tr key={r.supplierId} className="border-t border-line">
-                <td><button type="button" className="text-primary underline" onClick={() => onSupplier(r.supplierId)}>{r.supplierName}</button></td>
-                {aging.data.buckets.map((b) => <td key={b} className="text-right">{r.buckets[b] ? formatVnd(r.buckets[b]) : ''}</td>)}
-                <td className="text-right font-medium">{formatVnd(r.total)}</td>
-              </tr>
-            ))}
-              <tr className="border-t border-line font-medium"><td>{t('fin.total')}</td>
-                {aging.data.buckets.map((b) => <td key={b} className="text-right">{aging.data.totals[b] ? formatVnd(aging.data.totals[b]) : ''}</td>)}
-                <td className="text-right">{formatVnd(aging.data.total)}</td></tr>
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-ink-muted">{t('fin.agingNote', { asOf: formatDate(aging.data.asOf) })}</p>
-        </div>
+        <LedgerTable<AgingRow> caption={t('fin.aging')} rows={aging.data.rows} rowKey={(r) => r.supplierId} selectedKey={selected}
+          onRowClick={(r) => onSupplier(r.supplierId)} rowLabel={(r) => r.supplierName}
+          columns={[
+            { key: 'supplier', header: t('fin.supplier'), cell: (r) => (
+              <button type="button" className="rounded-sm text-left text-primary underline-offset-2 hover:underline focus-ring" onClick={() => onSupplier(r.supplierId)}>
+                {r.supplierName}</button>) },
+            ...aging.data.buckets.map((b) => ({ key: `b-${b}`, header: t(`fin.bucket.${b}`, { defaultValue: b }), numeric: true,
+              cell: (r: AgingRow) => (r.buckets[b] ? formatVnd(r.buckets[b]) : '') })),
+            { key: 'total', header: t('fin.total'), numeric: true, className: 'font-medium', cell: (r) => formatVnd(r.total) },
+          ]}
+          totals={[{ key: 'total', cells: {
+            supplier: t('fin.total'),
+            ...Object.fromEntries(aging.data.buckets.map((b) => [`b-${b}`, aging.data.totals[b] ? formatVnd(aging.data.totals[b]) : ''])),
+            total: formatVnd(aging.data.total),
+          } }]} />
       )}
     </Card>
   );
@@ -96,23 +95,19 @@ function AgingCard({ onSupplier }: { onSupplier: (id: number) => void }) {
 function LedgerCard({ supplierId }: { supplierId: number }) {
   const { t } = useTranslation();
   const l = useSupplierLedger(supplierId);
+  const title = l.data ? t('fin.ledgerOf', { name: l.data.supplierName }) : t('fin.ledger');
   return (
-    <Card title={l.data ? t('fin.ledgerOf', { name: l.data.supplierName }) : t('fin.ledger')}>
+    <Card title={title} padding={l.data ? 'none' : 'md'}>
       {l.isPending ? <Loading /> : l.isError ? <ErrorState error={l.error} /> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-ink-muted"><th>{t('fin.date')}</th><th>{t('fin.document')}</th><th className="text-right">{t('fin.increase')}</th>
-            <th className="text-right">{t('fin.decrease')}</th><th className="text-right">{t('fin.balance')}</th></tr></thead>
-          <tbody>
-            <tr className="border-t border-line text-ink-muted"><td>{formatDate(l.data.from)}</td><td>{t('fin.opening')}</td><td /><td />
-              <td className="text-right">{formatVnd(l.data.openingBalance)}</td></tr>
-            {l.data.lines.map((x, n) => (
-              <tr key={n} className="border-t border-line"><td>{formatDate(x.date)}</td>
-                <td>{t(`fin.kind.${x.kind}`, { defaultValue: x.kind })} <span className="font-mono">{x.documentNo}</span></td>
-                <td className="text-right">{x.increase ? formatVnd(x.increase) : ''}</td><td className="text-right">{x.decrease ? formatVnd(x.decrease) : ''}</td>
-                <td className="text-right">{formatVnd(x.balance)}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        <LedgerTable caption={title} rows={l.data.lines} rowKey={(_, n) => n}
+          leading={[{ key: 'opening', tone: 'muted', cells: { date: formatDate(l.data.from), doc: t('fin.opening'), balance: formatVnd(l.data.openingBalance) } }]}
+          columns={[
+            { key: 'date', header: t('fin.date'), width: '7rem', cell: (x) => <span className="num">{formatDate(x.date)}</span> },
+            { key: 'doc', header: t('fin.document'), cell: (x) => <>{t(`fin.kind.${x.kind}`, { defaultValue: x.kind })} <span className="num font-mono">{x.documentNo}</span></> },
+            { key: 'inc', header: t('fin.increase'), numeric: true, cell: (x) => (x.increase ? formatVnd(x.increase) : '') },
+            { key: 'dec', header: t('fin.decrease'), numeric: true, cell: (x) => (x.decrease ? formatVnd(x.decrease) : '') },
+            { key: 'balance', header: t('fin.balance'), numeric: true, cell: (x) => formatVnd(x.balance) },
+          ]} />
       )}
     </Card>
   );
@@ -124,6 +119,7 @@ type InvoiceForm = { supplierId: number | null; orderId: number | null; contract
 /** Supplier, order, project and cost code are searchable pickers (ADR-105); the payload still carries their ids / code. */
 function RecordInvoiceCard() {
   const { t } = useTranslation();
+  const toast = useToast();
   const record = useRecordInvoice();
   const empty: InvoiceForm = { supplierId: null, orderId: null, contractRef: '', projectId: null, costCode: null, invoiceNo: '', invoiceDate: businessToday(),
     amountBeforeTax: '', vatAmount: '', dueDate: '', note: '' };
@@ -131,37 +127,38 @@ function RecordInvoiceCard() {
   const byOrder = f.orderId !== null;
   const before = parseMoney(f.amountBeforeTax);
   const vat = parseMoney(f.vatAmount);
-  const set = (k: 'contractRef' | 'invoiceNo' | 'invoiceDate' | 'amountBeforeTax' | 'vatAmount' | 'dueDate' | 'note') =>
-    (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const set = (k: 'contractRef' | 'invoiceNo' | 'amountBeforeTax' | 'vatAmount') => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <Card title={t('fin.recordInvoice')}>
-      <form className="space-y-2 text-sm" onSubmit={(e) => {
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
         record.mutate({
           supplierId: f.supplierId, invoiceNo: f.invoiceNo, invoiceDate: f.invoiceDate, amountBeforeTax: before, vatAmount: vat, totalAmount: before + vat,
           note: f.note || undefined,
           ...(byOrder ? { orderId: f.orderId } : { contractRef: f.contractRef, projectId: f.projectId ?? undefined, costCode: f.costCode ?? undefined,
             dueDate: f.dueDate || undefined }),
-        }, { onSuccess: () => setF(empty) });
+        }, { onSuccess: () => { setF(empty); toast.show({ title: t('fin.recorded'), tone: 'success' }); } });
       }}>
         {record.isError && <ErrorState error={record.error} />}
-        {record.isSuccess && <p className="text-success">{t('fin.recorded')}</p>}
         <SupplierPicker label={t('fin.supplier')} value={f.supplierId} onChange={(v) => setF({ ...f, supplierId: v })} />
         <PurchaseOrderPicker label={t('pickers.label.order')} value={f.orderId} onChange={(v) => setF({ ...f, orderId: v })} />
         {!byOrder && <>
-          <label className="block">{t('fin.contractRef')}<input className={`${inputCls} w-full`} value={f.contractRef} onChange={set('contractRef')} /></label>
+          <Input label={t('fin.contractRef')} value={f.contractRef} onChange={set('contractRef')} />
           <ProjectPicker label={t('pickers.label.project')} value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} />
           <CostCodePicker label={t('fin.costCode')} projectId={f.projectId} value={f.costCode} onChange={(v) => setF({ ...f, costCode: v })} />
-          <label className="block">{t('fin.dueDate')}<input type="date" className={`${inputCls} w-full`} value={f.dueDate} onChange={set('dueDate')} /></label>
+          <DatePicker label={t('fin.dueDate')} value={f.dueDate} onChange={(v) => setF({ ...f, dueDate: v })} />
         </>}
-        <label className="block">{t('fin.invoiceNo')}<input className={`${inputCls} w-full`} value={f.invoiceNo} onChange={set('invoiceNo')} /></label>
-        <label className="block">{t('fin.invoiceDate')}<input type="date" className={`${inputCls} w-full`} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
-        <label className="block">{t('fin.amountBeforeTax')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.amountBeforeTax} onChange={set('amountBeforeTax')} /></label>
-        <label className="block">{t('fin.vatAmount')}<input className={`${inputCls} w-full`} inputMode="numeric" value={f.vatAmount} onChange={set('vatAmount')} /></label>
-        <p>{t('fin.total')}: <strong>{formatVnd(before + vat)}</strong></p>
+        <Input label={t('fin.invoiceNo')} value={f.invoiceNo} onChange={set('invoiceNo')} />
+        <DatePicker label={t('fin.invoiceDate')} value={f.invoiceDate} onChange={(v) => setF({ ...f, invoiceDate: v })} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <Input label={t('fin.amountBeforeTax')} numeric suffix="₫" inputMode="numeric" value={f.amountBeforeTax} onChange={set('amountBeforeTax')} />
+          <Input label={t('fin.vatAmount')} numeric suffix="₫" inputMode="numeric" value={f.vatAmount} onChange={set('vatAmount')} />
+        </div>
+        <p className="flex items-baseline justify-between rounded-md bg-surface-2 px-3 py-2 text-sm">
+          <span className="text-ink-muted">{t('fin.total')}</span><strong className="num text-headline">{formatVnd(before + vat)}</strong></p>
         <Button type="submit" variant="primary" disabled={!f.supplierId || !f.invoiceNo || before <= 0 || (!byOrder && (!f.contractRef || !f.projectId)) || record.isPending}>
           {t('fin.save')}</Button>
-        <p className="text-xs text-ink-muted">{t('fin.recordNote')}</p>
+        <p className="text-caption text-ink-muted">{t('fin.recordNote')}</p>
       </form>
     </Card>
   );
@@ -169,6 +166,7 @@ function RecordInvoiceCard() {
 
 function SettingsCard({ manage }: { manage: boolean }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const s = useSettings();
   const save = useSaveSettings();
   const [f, setF] = useState<{ pct: string; amount: string; budgetCheck: string } | null>(null);
@@ -177,22 +175,20 @@ function SettingsCard({ manage }: { manage: boolean }) {
   const v = f ?? { pct: s.data.matchTolerancePct?.toString() ?? '', amount: s.data.matchToleranceAmount?.toString() ?? '', budgetCheck: s.data.budgetCheck };
   return (
     <Card title={t('fin.settings')}>
-      <form className="space-y-2 text-sm" onSubmit={(e) => {
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
         save.mutate({ matchTolerancePct: v.pct === '' ? null : Number(v.pct), matchToleranceAmount: v.amount === '' ? null : parseMoney(v.amount),
-          budgetCheck: v.budgetCheck }, { onSuccess: () => setF(null) });
+          budgetCheck: v.budgetCheck }, { onSuccess: () => { setF(null); toast.show({ title: t('fin.settingsSaved'), tone: 'success' }); } });
       }}>
         {save.isError && <ErrorState error={save.error} />}
-        {s.data.isDefault && <p className="text-xs text-warning">{t('fin.settingsDefault')}</p>}
-        <label className="block">{t('fin.tolerancePct')}<input className={`${inputCls} w-full`} disabled={!manage} inputMode="decimal" value={v.pct}
-          onChange={(e) => setF({ ...v, pct: e.target.value })} /></label>
-        <label className="block">{t('fin.toleranceAmount')}<input className={`${inputCls} w-full`} disabled={!manage} inputMode="numeric" value={v.amount}
-          onChange={(e) => setF({ ...v, amount: e.target.value })} /></label>
-        <label className="block">{t('fin.budgetCheck')}<select className={`${inputCls} w-full`} disabled={!manage} value={v.budgetCheck}
-          onChange={(e) => setF({ ...v, budgetCheck: e.target.value })}>
-          {['WARN', 'BLOCK'].map((b) => <option key={b} value={b}>{t(`fin.value.${b}`)}</option>)}</select></label>
+        {s.data.isDefault && <p className="rounded-md bg-warning-soft px-3 py-2 text-caption text-warning-fg">{t('fin.settingsDefault')}</p>}
+        <Input label={t('fin.tolerancePct')} numeric suffix="%" disabled={!manage} inputMode="decimal" value={v.pct} onChange={(e) => setF({ ...v, pct: e.target.value })} />
+        <Input label={t('fin.toleranceAmount')} numeric suffix="₫" disabled={!manage} inputMode="numeric" value={v.amount}
+          onChange={(e) => setF({ ...v, amount: e.target.value })} />
+        <Select label={t('fin.budgetCheck')} disabled={!manage} value={v.budgetCheck} onChange={(e) => setF({ ...v, budgetCheck: e.target.value })}
+          options={['WARN', 'BLOCK'].map((b) => ({ value: b, label: t(`fin.value.${b}`) }))} />
         {manage && <Button type="submit" disabled={save.isPending || f === null}>{t('fin.save')}</Button>}
-        <p className="text-xs text-ink-muted">{t('fin.settingsNote')}</p>
+        <p className="text-caption text-ink-muted">{t('fin.settingsNote')}</p>
       </form>
     </Card>
   );
