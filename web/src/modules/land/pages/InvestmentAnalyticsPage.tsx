@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useParams } from 'react-router';
@@ -99,37 +99,53 @@ function Schedule({ id, cf }: { id: number; cf: CashFlow }) {
             onClick={() => setScenario(sc)}>{t(`ivmAnalytics.scenario.${sc}`)}</button>
         ))}
       </div>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-xs text-ink-muted"><th className="sticky left-0 bg-surface py-2 pr-2 font-medium">{t('ivmAnalytics.category')}</th>
-            {Array.from({ length: periods }, (_, p) => <th key={p} className="whitespace-nowrap px-1 py-2 text-right font-medium">{t('ivmAnalytics.period', { n: p })}</th>)}</tr></thead>
+      <ScrollTable>
+        <table className="w-full border-separate border-spacing-0 text-sm">
+          <thead><tr className="text-left text-xs text-ink-muted">
+            <th className={cx(stickyCol, 'z-[2] border-b border-line bg-surface-2 py-2 pl-3 pr-3 font-medium')}>{t('ivmAnalytics.category')}</th>
+            {Array.from({ length: periods }, (_, p) => <th key={p} className="whitespace-nowrap border-b border-line bg-surface-2 px-3 py-2 text-right font-medium">{t('ivmAnalytics.period', { n: p })}</th>)}</tr></thead>
           <tbody>
-            {grid.length === 0 && <tr><td colSpan={periods + 1} className="py-2 text-ink-subtle">{t('ivmAnalytics.emptyGrid')}</td></tr>}
+            {grid.length === 0 && <tr><td colSpan={periods + 1} className="px-3 py-2 text-ink-subtle">{t('ivmAnalytics.emptyGrid')}</td></tr>}
             {grid.map((r, ri) => (
-              <tr key={`${r.direction}|${r.categoryCode}`} className="border-t border-line">
-                <td className="sticky left-0 whitespace-nowrap bg-surface py-2 pr-3">
-                  <span className={cx('mr-1 rounded px-1 text-xs', r.direction === 'INFLOW' ? 'bg-success-soft text-success-fg' : 'bg-warning-soft text-warning-fg')}>
+              <tr key={`${r.direction}|${r.categoryCode}`}>
+                <td className={cx(stickyCol, 'whitespace-nowrap border-b border-line bg-surface py-2 pl-3 pr-4')}>
+                  <span className={cx('mr-1.5 rounded px-1 text-xs', r.direction === 'INFLOW' ? 'bg-success-soft text-success-fg' : 'bg-warning-soft text-warning-fg')}>
                     {t(`ivmAnalytics.dir.${r.direction}`)}</span>
                   {(() => {
-                    // line name first (the line's own description, else the budget code's), the code as a muted suffix
+                    // line name first (the line's own description, else the budget code's); the code only while editing, where it is what you type
                     const name = r.description ?? cf.costCodes.find((c) => c.code === r.categoryCode)?.description;
                     return name
-                      ? <><span className="font-medium text-ink">{name}</span><span className="ml-1.5 font-mono text-xs text-ink-subtle">{r.categoryCode}</span></>
+                      ? <><span className="font-medium text-ink">{name}</span>{editable && <span className="ml-1.5 font-mono text-xs text-ink-subtle">{r.categoryCode}</span>}</>
                       : <span className="font-mono">{r.categoryCode}</span>;
                   })()}
-                  {cf.unbudgetedCodes.includes(r.categoryCode) && <span className="ml-1 text-xs text-warning" title={t('ivmAnalytics.unbudgeted')}>⚠</span>}
+                  {editable && cf.unbudgetedCodes.includes(r.categoryCode) && <span className="ml-1 text-xs text-warning" title={t('ivmAnalytics.unbudgeted')}>⚠</span>}
                 </td>
                 {r.amounts.map((a, pi) => (
-                  <td key={pi} className="whitespace-nowrap px-1 py-2 text-right">{editable
+                  <td key={pi} className="whitespace-nowrap border-b border-line px-3 py-2 text-right">{editable
                     ? <input className={cx(input, 'w-32 text-right')} inputMode="numeric" value={a ? String(a) : ''} aria-label={`${r.categoryCode} ${t('ivmAnalytics.period', { n: pi })}`}
                         onChange={(e) => setCell(ri, pi, num(e.target.value))} />
                     : a ? <span className="tabular-nums" title={formatFull(a, 'VND')}>{formatCompact(a, 'VND', true)}</span> : <span className="text-ink-subtle">–</span>}</td>
                 ))}
               </tr>
             ))}
+            {grid.length > 0 && (() => {
+              const net = Array.from({ length: periods }, (_, p) => grid.reduce((sum, r) => sum + (r.direction === 'INFLOW' ? 1 : -1) * (r.amounts[p] ?? 0), 0));
+              return (
+                <tr className="font-semibold">
+                  <td className={cx(stickyCol, 'whitespace-nowrap bg-surface-2 py-2 pl-3 pr-4 text-ink')}>{t('ivmAnalytics.netRow')}</td>
+                  {net.map((v, p) => (
+                    <td key={p} className={cx('whitespace-nowrap bg-surface-2 px-3 py-2 text-right tabular-nums', v < 0 ? 'text-danger-fg' : 'text-ink')} title={formatFull(v, 'VND')}>
+                      {v ? formatCompact(v, 'VND', true) : '–'}</td>
+                  ))}
+                </tr>
+              );
+            })()}
           </tbody>
         </table>
-      </div>
+      </ScrollTable>
+      {!editable && cf.unbudgetedCodes.length > 0 && (
+        <p className="mt-2 text-xs text-ink-subtle">{t('ivmAnalytics.unbudgetedNote', { n: cf.unbudgetedCodes.length })}</p>
+      )}
       {editable && cf.costCodes.length > 0 && (
         <p className="mt-2 text-xs text-ink-muted">{t('ivmAnalytics.budgetCodes')}: {cf.costCodes.map((c) => `${c.code} (${c.description})`).join(', ')}</p>
       )}
@@ -270,5 +286,36 @@ function Results({ snapshot }: { snapshot: Snapshot }) {
       )}
       <p className="mt-4 text-xs text-ink-subtle">{t('ivmAnalytics.footnote')}</p>
     </Card>
+  );
+}
+
+/** First column of the cash-flow grid stays put while the periods scroll, with a hairline on its right edge. */
+const stickyCol = 'sticky left-0 z-[1] shadow-[inset_-1px_0_0_rgb(var(--line))]';
+
+/**
+ * Horizontal scroller for the wide period grid: a framed box with a visible scrollbar, and a soft fade on
+ * its right edge while more periods are hidden, so "Kỳ 14" is clearly reachable instead of looking cut off.
+ */
+function ScrollTable({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  }, []);
+  useEffect(() => {
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (ref.current) ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, [measure]);
+  // only the right edge fades: the sticky first column on the left must stay crisp
+  const mask = more ? 'linear-gradient(to right, #000 calc(100% - 2.5rem), transparent)' : undefined;
+  return (
+    <div className="relative mt-3 overflow-hidden rounded-lg border border-line">
+      <div ref={ref} onScroll={measure} className="lb-scroll overflow-x-auto" style={{ maskImage: mask, WebkitMaskImage: mask }}>
+        {children}
+      </div>
+    </div>
   );
 }

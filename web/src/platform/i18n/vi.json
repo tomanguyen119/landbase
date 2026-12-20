@@ -5671,6 +5671,8 @@
     "widgetHint": "So giá trị thẻ với chỉ tiêu đã duyệt của chỉ số này trong khoảng ngày, dự án, pháp nhân của bộ lọc dashboard."
   },
   "ivmAnalytics": {
+    "netRow": "Dòng tiền ròng",
+    "unbudgetedNote": "{{n}} hạng mục chưa có trong ngân sách dự án – xem khi chỉnh sửa.",
     "title": "Phân tích đầu tư",
     "schedule": "Dòng tiền dự kiến",
     "results": "Kết quả tính",
