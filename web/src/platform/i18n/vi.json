@@ -239,6 +239,9 @@
     "statuses": "Trạng thái",
     "history": "Lịch sử trạng thái",
     "systemActor": "Hệ thống",
+    "mix": "Cơ cấu trạng thái",
+    "units": "căn",
+    "pickUnitHint": "Chọn một căn trên sơ đồ để xem giá và trạng thái chi tiết.",
     "noHistory": "Chưa có thay đổi trạng thái.",
     "lock": "Khóa nội bộ",
     "unlock": "Mở khóa",
@@ -291,6 +294,7 @@
   },
   "home": {
     "welcome": "Xin chào",
+    "welcomeName": "Xin chào, {{name}}",
     "hint": "Các module đã triển khai hiện trên menu theo quyền của bạn. Module chưa triển khai không hiển thị."
   },
   "errors": {
