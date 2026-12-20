@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, EmptyState, ErrorState, Loading, PageHeader, MobileCardList } from '../../../design-system';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
-import { CONTRACT_STATUSES, useContractParties, useContracts } from '../api';
-import { useCan } from '../../../platform/permissions/useCan';
+import { CONTRACT_STATUSES, useContracts } from '../api';
+import { useTransactionParties } from '../../../domain-ui/transactionParties';
 import { CtrStatus, inputCls } from './shared';
 
 /** Sale contracts of the working legal entity; by default those still in progress. */
@@ -16,7 +16,7 @@ export function ContractsPage() {
   const [page, setPage] = useState(1);
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
   const q = useContracts({ status: status || undefined, page, ...filterParams(cf) });
-  const parties = useContractParties(useCan('sal.transaction.view'));
+  const parties = useTransactionParties();
   const party = (txId: number) => parties.data?.[txId];
   return (
     <>

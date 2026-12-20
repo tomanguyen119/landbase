@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Loading, MobileCardList, PageHeader, cx } from '../../../design-system';
+import { Button, Dialog, EmptyState, ErrorState, KeyFigures, Loading, MobileCardList, PageHeader, cx } from '../../../design-system';
+import { useTransactionParties } from '../../../domain-ui/transactionParties';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
@@ -18,6 +19,8 @@ export function ReceivablesPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [page, setPage] = useState(1);
   const q = useInstallments({ status: status || undefined, overdueOnly: overdueOnly || undefined, page, pageSize: 50 });
+  const parties = useTransactionParties();
+  const party = (txId: number) => parties.data?.[txId];
   const aiAvailable = useAiDraftAvailable();
   const canView = useCan('col.schedule.view');
   const canDraft = aiAvailable && canView;
@@ -38,27 +41,28 @@ export function ReceivablesPage() {
           <option value="">{t('col.all')}</option>
           {OPEN_INSTALLMENT_STATUSES.map((s) => <option key={s} value={s}>{t(`col.status.${s}`)}</option>)}
         </select>
-        <label className="flex items-center gap-1">
+        <label className="flex cursor-pointer items-center gap-2">
           <input type="checkbox" checked={overdueOnly} onChange={(e) => { setOverdueOnly(e.target.checked); setPage(1); }} />
           {t('col.receivable.overdueOnly')}
         </label>
       </div>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
         <>
-          <div className="mb-3 flex flex-wrap gap-6 text-sm">
-            <span>{t('col.receivable.outstanding')}: <b>{formatVnd(q.data.totals.outstanding)}</b></span>
-            <span>{t('col.receivable.overdue')}: <b className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger')}>{formatVnd(q.data.totals.overdueOutstanding)}</b></span>
-          </div>
+          <KeyFigures items={[
+            { label: t('col.receivable.outstanding'), value: formatVnd(q.data.totals.outstanding), emphasis: true },
+            { label: t('col.receivable.overdue'), value: <span className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger-fg')}>{formatVnd(q.data.totals.overdueOutstanding)}</span> },
+            { label: t('col.receivable.count'), value: formatNumber(q.data.totals.count) },
+          ]} />
           {q.data.items.length === 0 ? <EmptyState>{t('col.receivable.empty')}</EmptyState> : (
             <div className="lb-table-wrap">
               <MobileCardList items={q.data.items.map((i) => ({
                 key: i.id,
                 title: <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.seqNo}. {i.installmentName}</Link>,
-                subtitle: `${i.transactionNo ?? i.transactionId} · ${i.dueDate ? formatDate(i.dueDate) : '—'}`,
+                subtitle: [party(i.transactionId)?.customerName, i.transactionNo ?? i.transactionId, i.dueDate ? formatDate(i.dueDate) : '—'].filter(Boolean).join(' · '),
                 trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span><ColStatus status={i.status} t={t} /></span>,
                 detail: (i.daysPastDue > 0 || (canDraft && i.dueDate)) ? (
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-danger">{i.daysPastDue > 0 ? t('col.receivable.daysPastDue', { days: i.daysPastDue }) : ''}</span>
+                    <span className="text-xs text-danger-fg">{i.daysPastDue > 0 ? t('col.receivable.daysPastDue', { days: i.daysPastDue }) : ''}</span>
                     {canDraft && i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}
                   </span>
                 ) : undefined,
@@ -66,6 +70,7 @@ export function ReceivablesPage() {
               <table className="hidden w-full text-sm md:table">
                 <thead className="bg-surface-2 text-left text-ink-muted">
                   <tr>
+                    <th className="px-3 py-2 font-medium">{t('col.receivable.customer')}</th>
                     <th className="px-3 py-2 font-medium">{t('col.receipt.transaction')}</th>
                     <th className="px-3 py-2 font-medium">{t('col.installment.name')}</th>
                     <th className="px-3 py-2 font-medium">{t('col.installment.dueDate')}</th>
@@ -80,17 +85,24 @@ export function ReceivablesPage() {
                   {q.data.items.map((i) => (
                     <tr key={i.id} className="border-t border-line">
                       <td className="px-3 py-2">
+                        {party(i.transactionId)?.customerName ? (
+                          <><div className="font-medium text-ink">{party(i.transactionId)?.customerName}</div>
+                            <div className="text-xs text-ink-muted tabular-nums">{party(i.transactionId)?.propertyCode}</div></>
+                        ) : <span className="text-ink-subtle">—</span>}
+                      </td>
+                      <td className="px-3 py-2">
                         <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
                         <div className="font-mono text-xs text-ink-muted">{i.scheduleNo}</div>
                       </td>
                       <td className="px-3 py-2">{i.seqNo}. {i.installmentName}</td>
                       <td className="px-3 py-2">
                         {i.dueDate ? formatDate(i.dueDate) : '—'}
-                        {i.daysPastDue > 0 && <div className="text-xs text-danger">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
+                        {i.daysPastDue > 0 && <div className="text-xs text-danger-fg">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
                       </td>
-                      <td className="px-3 py-2 text-right">{formatVnd(i.amountDue)}</td>
-                      <td className="px-3 py-2 text-right">{formatVnd(i.amountPaid)}</td>
-                      <td className="px-3 py-2 text-right font-medium">{formatVnd(i.outstanding)}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatVnd(i.amountDue)}</td>
+                      {/* Only open installments are listed, so "đã thu" is usually nothing yet: a muted dash instead of a column of 0 ₫. */}
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{i.amountPaid > 0 ? formatVnd(i.amountPaid) : <span className="text-ink-subtle">—</span>}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatVnd(i.outstanding)}</td>
                       <td className="px-3 py-2"><ColStatus status={i.status} t={t} /></td>
                       {canDraft && (
                         <td className="px-3 py-2">

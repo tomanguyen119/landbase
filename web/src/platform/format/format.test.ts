@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agingBucketLabel, formatArea, formatRelative, formatDate, formatDateTime, formatVnd } from '.';
+import { agingBucketLabel, elapsedSince, formatArea, formatRelative, formatDate, formatDateTime, formatVnd } from '.';
 
 describe('platform/format', () => {
   it('formats VND with dot separators', () => expect(formatVnd(3250000000)).toBe('3.250.000.000\u00a0₫'));
@@ -20,5 +20,15 @@ describe('platform/format', () => {
   it('shows a dash for missing values', () => {
     expect(formatVnd(null)).toBe('—');
     expect(formatDate(undefined)).toBe('—');
+  });
+});
+
+describe('elapsedSince', () => {
+  const now = new Date('2026-12-21T05:00:00Z');
+  it('gives a bare duration once the moment has passed', () => {
+    expect(elapsedSince('2026-12-21T04:35:00', now)?.text).toBe('25 phút');
+    expect(elapsedSince('2026-12-21T02:00:00', now)?.text).toBe('3 giờ');
+    expect(elapsedSince('2026-12-19T04:00:00', now)).toMatchObject({ text: '2 ngày' });
+    expect(elapsedSince('2026-12-22T00:00:00', now)).toBeNull();
   });
 });

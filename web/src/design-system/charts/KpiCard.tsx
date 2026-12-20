@@ -63,10 +63,13 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
   return (
     <div className="lb-chart flex h-full flex-col justify-between gap-2">
       <div className="min-w-0">
-        <div className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-ink tabular-nums" title={full} data-testid="kpi-value">
-          {formatCompact(value, unit, true)}
+        {/* the period sits beside the figure when there is room, under it when not – one row saved for a two-line title */}
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <div className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-ink tabular-nums" title={full} data-testid="kpi-value">
+            {formatCompact(value, unit, true)}
+          </div>
+          {periodLabel && <div className="text-xs text-ink-subtle tabular-nums">{periodLabel}</div>}
         </div>
-        {periodLabel && <div className="mt-0.5 text-xs text-ink-subtle tabular-nums">{periodLabel}</div>}
         {!hasPrev && !hasTrend && value !== null && full !== formatCompact(value, unit, true) && (
           <div className="mt-0.5 text-xs text-ink-subtle tabular-nums">{full}</div>
         )}
@@ -79,7 +82,8 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="tabular-nums">{delta === null ? '—' : formatPct(delta)}</span>
             </div>
-            <div className="mt-1 truncate text-ink-subtle">so với {previousLabel ?? 'kỳ trước'} <span className="tabular-nums">({formatCompact(previous, unit)})</span></div>
+            <div className="mt-1 truncate text-ink-subtle" title={`so với ${previousLabel ?? 'kỳ trước'} (${formatFull(previous, unit)})`}>
+              so với {previousLabel ?? 'kỳ trước'} <span className="tabular-nums">({formatCompact(previous, unit)})</span></div>
           </div>
         ) : !hasTrend && ratio !== null ? (
           <div className="min-w-0 flex-1 text-xs" data-testid="kpi-share">
@@ -96,7 +100,7 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
             <CalendarRange className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{scope}</span>
           </div>
         ) : <span />}
-        {hasTrend && <div className="shrink-0"><Sparkline values={trend!} /></div>}
+        {hasTrend && <div className="shrink-0"><Sparkline values={trend!} width={84} /></div>}
       </div>
     </div>
   );

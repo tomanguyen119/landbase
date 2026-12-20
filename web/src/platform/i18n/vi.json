@@ -1179,6 +1179,7 @@
       "firstContactDue": "Hạn liên hệ đầu",
       "firstContacted": "Liên hệ đầu lúc",
       "overdue": "quá hạn",
+      "overdueFor": "quá hạn {{time}}",
       "noSla": "Không có SLA",
       "externalRef": "Mã tham chiếu nguồn",
       "kpiCreated": "tạo {{date}}",
@@ -1559,6 +1560,8 @@
       }
     },
     "receivable": {
+      "customer": "Khách hàng · Căn",
+      "count": "Số đợt còn mở",
       "title": "Công nợ theo đợt",
       "hint": "Các đợt còn phải thu của lịch thanh toán hiện hành, hạn sớm trước. Chưa tính lãi chậm trả, chưa nhắc nợ tự động.",
       "overdueOnly": "Chỉ đợt quá hạn",
@@ -3775,6 +3778,7 @@
       "LEGAL_ENTITY": "Pháp nhân"
     },
     "scopeAllTime": "Bộ lọc thời gian: Toàn bộ",
+    "scopeNotFiltered": "Không theo bộ lọc thời gian",
     "scopeFrom": "Từ {{d}}",
     "scopeTo": "Đến {{d}}",
     "preset": {
@@ -5680,6 +5684,8 @@
     "widgetHint": "So giá trị thẻ với chỉ tiêu đã duyệt của chỉ số này trong khoảng ngày, dự án, pháp nhân của bộ lọc dashboard."
   },
   "ivmAnalytics": {
+    "netRow": "Dòng tiền ròng",
+    "unbudgetedNote": "{{n}} hạng mục chưa có trong ngân sách dự án – xem khi chỉnh sửa.",
     "title": "Phân tích đầu tư",
     "schedule": "Dòng tiền dự kiến",
     "results": "Kết quả tính",

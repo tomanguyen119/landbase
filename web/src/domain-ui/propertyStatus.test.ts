@@ -42,3 +42,12 @@ describe('statusTokenFor (one status → colour map for charts and the grid)', (
     expect(statusTokenFor('INVENTORY', 'SalesStatus', 'SOMETHING_NEW')).toBeNull();
   });
 });
+
+describe('statusTokenFor – sales events', () => {
+  it('colours an event by the unit state it leads to', () => {
+    expect(statusTokenFor('SALES_EVENTS', 'EventType', 'HOLD_CREATED')).toBe('amber');
+    expect(statusTokenFor('SALES_EVENTS', 'EventType', 'DEPOSITED')).toBe('purple');
+    expect(statusTokenFor('SALES_EVENTS', 'EventType', 'CONTRACT_SIGNED')).toBe('indigo');
+    expect(statusTokenFor('CONTRACTS', 'Status', 'SIGNED')).toBe('indigo');
+  });
+});

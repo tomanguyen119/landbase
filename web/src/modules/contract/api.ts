@@ -249,16 +249,3 @@ export const useWithdrawPaymentMethodChange = () =>
   useCtrMutation((v: { id: number; rowVersion: string; reason: string }) =>
     http.post<PaymentMethodChange>(`/ctr/payment-method-changes/${v.id}/withdraw`, { rowVersion: v.rowVersion, reason: v.reason }));
 
-/**
- * Who bought what, for the contract list: the sales transaction list carries the buyer and the unit code that the contract row lacks. Read through
- * the API (modules never import each other); a user without access to sales just sees the transaction numbers, as before.
- */
-export type ContractParty = { customerName: string | null; propertyCode: string | null };
-export function useContractParties(enabled = true) {
-  const le = useLe();
-  return useQuery({
-    queryKey: ['ctr', 'parties', le], enabled, retry: false, staleTime: 60_000,
-    queryFn: ({ signal }) => http.get<Paged<{ id: number; customerName: string | null; propertyCode: string | null }>>('/sal/transactions', { pageSize: 200 }, signal),
-    select: (p) => Object.fromEntries(p.items.map((x) => [x.id, { customerName: x.customerName, propertyCode: x.propertyCode }])) as Record<number, ContractParty>,
-  });
-}

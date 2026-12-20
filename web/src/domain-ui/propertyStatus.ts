@@ -85,10 +85,19 @@ const installment: Record<string, PaletteToken> = { NOT_DUE: 'slate', DUE: 'sky'
  * dimension named by the column key (SalesStatus, PaymentStatus, HandoverStatus…), handover items' Status, and installment statuses
  * (INSTALLMENTS / RECEIVABLE_AGING). null when the column is not a known status column or the code is unknown: the chart keeps its slot.
  */
+const SALES_EVENT_STATE: Record<string, string> = {
+  HOLD_CREATED: 'HOLD', BOOKING_CREATED: 'BOOKED', BOOKED: 'BOOKED', DEPOSITED: 'DEPOSITED', CONTRACT_SIGNED: 'CONTRACT_SIGNED',
+  CANCELLED: 'CANCELLED', EXPIRED: 'CANCELLED', CONTRACT_TERMINATED: 'LIQUIDATING',
+};
+const byDimCode = (d: string, code: string): PaletteToken | null => (defaults as Record<string, Record<string, Default>>)[d]?.[code]?.token ?? null;
+
 export function statusTokenFor(dataset: string, columnKey: string, code: string): PaletteToken | null {
   const byDim = (d: string) => (defaults as Record<string, Record<string, Default>>)[d]?.[code]?.token ?? null;
   const dim = /^(Sales|Payment|Construction|Handover|Legal|Occupancy|Warranty)Status$/.exec(columnKey)?.[1]?.toUpperCase();
   if (dim) return byDim(dim);
+  // sales events read in the colour of the unit state they lead to (a hold is amber, a deposit violet, a signing indigo)
+  if (dataset === 'SALES_EVENTS' && columnKey === 'EventType') return byDimCode('SALES', SALES_EVENT_STATE[code] ?? code);
+  if (dataset === 'CONTRACTS' && columnKey === 'Status') return code === 'SIGNED' ? byDimCode('SALES', 'CONTRACT_SIGNED') : null;
   if (columnKey !== 'Status') return null;
   if (dataset === 'INSTALLMENTS' || dataset === 'RECEIVABLE_AGING') return installment[code] ?? null;
   if (dataset === 'HANDOVER_ITEMS') return byDim('HANDOVER');

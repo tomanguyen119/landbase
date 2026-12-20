@@ -1,5 +1,5 @@
 import type { CategoryData, ChartSeries, Slice, TableColumn, Unit } from '../../../design-system/charts';
-import { formatCategory, MAX_SERIES, statusVar } from '../../../design-system/charts';
+import { formatCategory, MAX_SERIES, neutralVar, statusVar } from '../../../design-system/charts';
 import { statusTokenFor } from '../../../domain-ui/propertyStatus';
 import type { ResultColumn, StudioResult } from '../studio';
 import type { Comparison, Visual } from './api';
@@ -23,6 +23,12 @@ const statusColor = (dataset: string, c: ResultColumn | undefined, v: unknown) =
   const token = c && v !== null && v !== undefined ? statusTokenFor(dataset, c.key, String(v)) : null;
   return token ? statusVar(token) : undefined;
 };
+
+/**
+ * Series name of a summed measure without the "Tổng – " the server puts in front ("Tổng – Số phải thu" → "Số phải thu"): on a chart every bar is
+ * already a total. Other aggregations (min, max, average, count) keep their prefix because it changes the meaning.
+ */
+export const measureLabel = (c: ResultColumn) => (c.key.startsWith('sum_') && c.label.includes(' – ') ? c.label.slice(c.label.indexOf(' – ') + 3) : c.label);
 
 function measureCols(result: StudioResult, visual: Visual): number[] {
   const all = result.columns.map((c, i) => (c.kind === 'MEASURE' ? i : -1)).filter((i) => i >= 0);
@@ -80,7 +86,7 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
   const series = ms.map((mi) => {
     const values: (number | null)[] = keys.map(() => null);
     for (const r of result.rows) values[pos.get(raw(r[xi]))!] = num(r[mi]);
-    return { key: result.columns[mi]!.key, label: result.columns[mi]!.label, values };
+    return { key: result.columns[mi]!.key, label: measureLabel(result.columns[mi]!), values };
   });
   return { categories, series, unit };
 }
@@ -88,9 +94,11 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
 export function toSlices(result: StudioResult, visual: Visual, label: LabelFn): { items: Slice[]; unit: Unit } {
   const xi = dimIndex(result, visual.x);
   const mi = measureCols(result, visual)[0]!;
+  // a whole split by place (project, subdivision, block…) takes the neutral blue–teal scale, so it never reads as a status
+  const place = /(Project|Subdivision|Block|Zone|Building)(Id|Code|Name)?$/.test(result.columns[xi]?.key ?? '');
   return { unit: unitOf(result.columns[mi]),
-    items: result.rows.map((r) => ({ label: label(result.columns[xi]!, r[xi]), value: num(r[mi]) ?? 0,
-      color: statusColor(result.dataset, result.columns[xi], r[xi]) })) };
+    items: result.rows.map((r, i) => ({ label: label(result.columns[xi]!, r[xi]), value: num(r[mi]) ?? 0,
+      color: statusColor(result.dataset, result.columns[xi], r[xi]) ?? (place ? neutralVar(i) : undefined) })) };
 }
 
 export type Kpi = { value: number | null; previous: number | null; trend?: (number | null)[]; unit: Unit; periodLabel?: string; previousLabel?: string };

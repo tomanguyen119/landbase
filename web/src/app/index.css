@@ -52,7 +52,26 @@
     background-position: right 0.55rem center;
     background-size: 1rem;
   }
-  input[type='checkbox'], input[type='radio'] { accent-color: rgb(var(--primary)); }
+  input[type='radio'] { accent-color: rgb(var(--primary)); }
+  /* One styled checkbox for the whole app: a soft rounded box that fills with the brand colour and a white tick (low specificity, so a class can resize it). */
+  :where(input[type='checkbox']) {
+    appearance: none; flex-shrink: 0; width: 1rem; height: 1rem; margin: 0; vertical-align: -0.15em; cursor: pointer;
+    border: 1.5px solid rgb(var(--line-strong)); border-radius: 0.3rem; background: rgb(var(--surface)) center / 0.75rem no-repeat;
+    transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
+  }
+  :where(input[type='checkbox']):hover:not(:disabled) { border-color: rgb(var(--ink-subtle)); }
+  :where(input[type='checkbox']):checked, :where(input[type='checkbox']):indeterminate { background-color: rgb(var(--primary)); border-color: rgb(var(--primary)); }
+  :where(input[type='checkbox']):checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  }
+  .dark :where(input[type='checkbox']):checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2306142A' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  }
+  :where(input[type='checkbox']):indeterminate {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+  }
+  :where(input[type='checkbox']):focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--teal) / 0.35); }
+  :where(input[type='checkbox']):disabled { opacity: 0.5; cursor: not-allowed; }
   ::placeholder { color: rgb(var(--ink-subtle)); opacity: 1; }
 
   a, button, [role='button'], summary { -webkit-tap-highlight-color: transparent; }

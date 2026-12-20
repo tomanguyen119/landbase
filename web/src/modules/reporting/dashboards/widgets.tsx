@@ -3,6 +3,7 @@ import { BarChart3, ChartColumn, ChartLine, ChartPie, Download, Table2, TablePro
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { cx } from '../../../design-system';
 import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
 import { TargetBadge } from '../targets/TargetBadge';
 import { errorMessage } from '../../../platform/http/errorMessage';
@@ -19,36 +20,52 @@ export function useMyLegalEntities() {
   return useQuery({ queryKey: ['core', 'me', 'legal-entities'], queryFn: () => http.get<MyLegalEntity[]>('/core/me/legal-entities'), staleTime: 3600_000 });
 }
 
-/** Display labels: project and legal-entity names, Vietnamese labels of known status / channel codes, dd/MM/yyyy and T3/2026 for dates. */
+/**
+ * Names of budget cost codes ("MKT" → "Marketing & bán hàng"), read from the approved project budgets – the only place the business names them.
+ * Without budget access the codes stay as they are.
+ */
+function useCostCodeNames() {
+  return useQuery({
+    queryKey: ['bud', 'cost-code-names'], staleTime: 3600_000, retry: false,
+    queryFn: async ({ signal }) => {
+      const list = await http.get<{ id: number; status: string }[]>('/bud/budgets', undefined, signal);
+      const details = await Promise.all(list.filter((b) => b.status === 'APPROVED')
+        .map((b) => http.get<{ lines: { costCode: string; description: string }[] }>(`/bud/budgets/${b.id}`, undefined, signal)));
+      const names = new Map<string, string>();
+      for (const d of details) for (const l of d.lines) if (!names.has(l.costCode)) names.set(l.costCode, l.description);
+      return names;
+    },
+  });
+}
+
+/** Display labels: project and legal-entity names, budget cost-code names, Vietnamese labels of known status / channel codes, dd/MM/yyyy and T3/2026 for dates. */
 export function useLabels(): LabelFn {
   const { t, i18n } = useTranslation();
   const projects = useProjectOptions();
   const les = useMyLegalEntities();
+  const costs = useCostCodeNames();
   const pmap = useMemo(() => new Map((projects.data?.items ?? []).map((p) => [p.id, `${p.projectCode} – ${p.projectName}`])), [projects.data]);
   const lmap = useMemo(() => new Map((les.data ?? []).map((l) => [l.id, l.shortName ?? l.legalName])), [les.data]);
   return useCallback((c: ResultColumn, v: unknown) => {
     if (v === null || v === undefined) return '—';
     if (c.key === 'ProjectId') return pmap.get(Number(v)) ?? `#${String(v)}`;
     if (c.key === 'LegalEntityId') return lmap.get(Number(v)) ?? `#${String(v)}`;
+    if (c.key === 'CostCode') return costs.data?.get(String(v)) ?? String(v);
     if (typeof v === 'boolean') return v ? t('dashboards.yes') : t('dashboards.no');
     if (c.type === 'DATE' || c.type === 'MONTH') return formatCategory(String(v));
     if (c.type === 'ID') return `#${String(v)}`;
     const key = `dashboards.value.${String(v)}`;
     return i18n.exists(key) ? t(key) : agingBucketLabel(String(v)) ?? String(v);
-  }, [pmap, lmap, t, i18n]);
+  }, [pmap, lmap, costs.data, t, i18n]);
 }
 
-const dmy = (d: string) => formatCategory(d.slice(0, 10));
 /**
- * The dashboard date filter as it applies to a KPI: the range when the server applied it to this widget, otherwise "Bộ lọc thời gian: Toàn bộ"
- * (the note describes the dashboard filter only – a widget's own query conditions are not visible here).
+ * A KPI only notes the date range when it is the exception: the dashboard has a date filter but this widget's dataset ignores it ("Không theo bộ
+ * lọc thời gian"). The range itself is shown once, in the dashboard filter bar, not repeated on every card.
  */
 export function kpiScope(data: WidgetData, filter: DashFilter | undefined, t: TFunction): string | undefined {
-  if (!filter) return undefined;   // outside a dashboard (studio preview) the query's own conditions define the range
-  const applied = data.appliedFilters.includes('DATE') && (filter?.from || filter?.to);
-  if (!applied) return t('dashboards.scopeAllTime');
-  if (filter!.from && filter!.to) return `${dmy(filter!.from)} – ${dmy(filter!.to)}`;
-  return filter!.from ? t('dashboards.scopeFrom', { d: dmy(filter!.from) }) : t('dashboards.scopeTo', { d: dmy(filter!.to!) });
+  if (!filter || !(filter.from || filter.to)) return undefined;
+  return data.appliedFilters.includes('DATE') ? undefined : t('dashboards.scopeNotFiltered');
 }
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -123,9 +140,11 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
             </span>
           )}
           <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-ink" title={title}>{title}</h3>
+          <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink" title={title}>{title}</h3>
           {(subtitle || ignored.length > 0 || data?.result.truncated || (data?.comparison && data.comparison.status !== 'OK')) && (
-            <p className="truncate text-xs text-ink-subtle">
+            // a KPI's subtitle (its dataset) yields its line to a two-line title below 2xl; warnings always show
+            <p className={cx('truncate text-xs text-ink-subtle', type === 'KPI' && ignored.length === 0 && !data?.result.truncated
+              && !(data?.comparison && data.comparison.status !== 'OK') && 'hidden 2xl:block')}>
               {[subtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
                 data?.result.truncated && t('dashboards.truncated', { n: data.result.limit }),
                 data?.comparison && data.comparison.status !== 'OK' && t(`dashboards.compare.${data.comparison.status}`)].filter(Boolean).join(' · ')}
