@@ -25,9 +25,9 @@
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Khách tiềm năng (lead)** – danh sách, chi tiết | Khách hàng & Bán hàng → **Khách tiềm năng (lead)** (`/app/leads`, `/app/leads/{id}`) |
-| **Khách hàng** – danh sách, chi tiết | Khách hàng & Bán hàng → **Khách hàng** (`/app/customers`, `/app/customers/{id}`) |
-| **Nghi trùng** | Khách hàng & Bán hàng → **Nghi trùng** (`/app/crm-duplicates`) |
+| **Khách tiềm năng (lead)** – danh sách, chi tiết | Khách hàng & Giao dịch → **Khách tiềm năng (lead)** (`/app/leads`, `/app/leads/{id}`) |
+| **Khách hàng** – danh sách, chi tiết | Khách hàng & Giao dịch → **Khách hàng** (`/app/customers`, `/app/customers/{id}`) |
+| **Nghi trùng** | Khách hàng & Giao dịch → **Nghi trùng** (`/app/crm-duplicates`) |
 
 ## Các thao tác chính
 

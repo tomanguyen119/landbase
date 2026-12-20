@@ -1,39 +1,48 @@
-import { Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, ScrollText, type LucideIcon } from 'lucide-react';
+import { Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, ScrollText, Sparkles, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
-export type NavGroup = { label: string; items: NavItem[] };
+/** icon: shown for the group in the collapsed icon rail (ADR-109); optional so a group can be added without one. */
+export type NavGroup = { label: string; icon?: LucideIcon; items: NavItem[] };
 
 /**
- * Internal menu (08 §4.2), nine business areas in value-chain order (collapsible in the shell, searchable by keywords). Only modules that are implemented appear – no placeholder screens.
+ * Internal menu (08 §4.2, regrouped by ADR-109 to the LandCore sidebar order: overview / map, land, legal, projects & products, customers &
+ * deals, contracts & receivables, handover & CS, documents & reports, AI, construction & procurement, finance & accounting, administration).
+ * Collapsible in the shell, searchable by keywords. Only modules that are implemented appear – no placeholder screens.
  * perms is UX only (any one grants visibility); the server checks every request. Empty groups are hidden.
  */
 export const navigation: NavGroup[] = [
   {
+    // Bản đồ (/app/map) is added to this group by the GIS module.
     label: 'nav.overview',
+    icon: LayoutDashboard,
     items: [
       { to: '/app', label: 'nav.home', icon: LayoutDashboard, perms: [] },
       { to: '/app/approvals', label: 'nav.approvals', icon: CheckSquare, perms: [], keywords: 'duyet phe duyet hop thu' },
       { to: '/app/delegations', label: 'nav.delegations', icon: UserCheck, perms: [], keywords: 'uy quyen duyet vang mat' },
-      { to: '/app/documents', label: 'nav.documents', icon: FolderOpen, perms: ['doc.document.view'], keywords: 'tai lieu ho so file' },
-      { to: '/app/report-studio', label: 'nav.reportStudio', icon: BarChart3, perms: ['rpt.report.view'], keywords: 'bao cao tu thiet ke bi phan tich xuat csv' },
-      { to: '/app/dashboards', label: 'nav.dynamicDashboards', icon: LayoutGrid, perms: ['rpt.report.view'], keywords: 'dashboard dong bang dieu hanh bieu do kpi trang chu' },
-      { to: '/app/targets', label: 'nav.targets', icon: Target, perms: ['rpt.target.view'], keywords: 'ke hoach chi tieu muc tieu so voi thuc te dat' },
     ],
   },
   {
-    label: 'nav.projectGroup',
+    label: 'nav.landGroup',
+    icon: MapIcon,
     items: [
-      { to: '/app/projects', label: 'nav.projects', icon: Building2, perms: ['prj.project.view'], keywords: 'du an' },
       { to: '/app/land/parcels', label: 'nav.parcels', icon: MapIcon, perms: ['land.parcel.view'], keywords: 'dat dai thua dat gcn so do phap ly' },
       { to: '/app/ivm/cases', label: 'nav.investmentCases', icon: Landmark, perms: ['ivm.case.view'], keywords: 'dau tu phuong an kha thi irr' },
+    ],
+  },
+  {
+    label: 'nav.legalGroup',
+    icon: FileCheck2,
+    items: [
       { to: '/app/legal-documents', label: 'nav.legalDocuments', icon: FileCheck2, perms: ['lgl.document.view'], keywords: 'phap ly giay to' },
       { to: '/app/legal-document-types', label: 'bizGaps.docTypes.title', icon: ListTree, perms: ['lgl.doctype.manage'], keywords: 'danh muc loai giay to ho so phap ly' },
       { to: '/app/sales-gate', label: 'nav.salesGate', icon: ShieldCheck, perms: ['lgl.salesgate.view'], keywords: 'cong ban hang mo ban' },
     ],
   },
   {
-    label: 'nav.productGroup',
+    label: 'nav.projectProductGroup',
+    icon: Building2,
     items: [
+      { to: '/app/projects', label: 'nav.projects', icon: Building2, perms: ['prj.project.view'], keywords: 'du an' },
       { to: '/app/inventory', label: 'nav.inventory', icon: Grid3x3, perms: ['prop.property.view'], keywords: 'bang hang' },
       { to: '/app/properties', label: 'nav.properties', icon: List, perms: ['prop.property.view'], keywords: 'san pham can' },
       { to: '/app/property-types', label: 'bizGaps.propertyTypes.title', icon: ListTree, perms: ['prop.propertytype.manage'], keywords: 'loai san pham danh muc can ho nha pho biet thu' },
@@ -44,7 +53,8 @@ export const navigation: NavGroup[] = [
     ],
   },
   {
-    label: 'nav.salesGroup',
+    label: 'nav.customerDealGroup',
+    icon: Handshake,
     items: [
       { to: '/app/leads', label: 'nav.leads', icon: UserPlus, perms: ['crm.lead.view'], keywords: 'khach tiem nang lead' },
       { to: '/app/customers', label: 'nav.customers', icon: Users, perms: ['crm.customer.view'], keywords: 'khach hang crm' },
@@ -57,7 +67,8 @@ export const navigation: NavGroup[] = [
     ],
   },
   {
-    label: 'nav.contractGroup',
+    label: 'nav.contractDebtGroup',
+    icon: FileSignature,
     items: [
       { to: '/app/contracts', label: 'nav.contracts', icon: FileSignature, perms: ['ctr.contract.view'], keywords: 'hop dong mua ban hdmb ky' },
       { to: '/app/receipts', label: 'nav.receipts', icon: Wallet, perms: ['pay.receipt.view'], keywords: 'phieu thu tien coc xac nhan' },
@@ -71,6 +82,7 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'nav.handoverGroup',
+    icon: KeyRound,
     items: [
       { to: '/app/handover-plans', label: 'nav.handoverPlans', icon: KeyRound, perms: ['hdo.plan.view'], keywords: 'ban giao nha can ho bien ban' },
       { to: '/app/checklist-templates', label: 'nav.checklistTemplates', icon: ClipboardList, perms: ['hdo.config.manage'], keywords: 'mau checklist kiem tra ban giao' },
@@ -78,7 +90,25 @@ export const navigation: NavGroup[] = [
     ],
   },
   {
+    label: 'nav.docsReportsGroup',
+    icon: BarChart3,
+    items: [
+      { to: '/app/documents', label: 'nav.documents', icon: FolderOpen, perms: ['doc.document.view'], keywords: 'tai lieu ho so file' },
+      { to: '/app/report-studio', label: 'nav.reportStudio', icon: BarChart3, perms: ['rpt.report.view'], keywords: 'bao cao tu thiet ke bi phan tich xuat csv' },
+      { to: '/app/dashboards', label: 'nav.dynamicDashboards', icon: LayoutGrid, perms: ['rpt.report.view'], keywords: 'dashboard dong bang dieu hanh bieu do kpi trang chu' },
+      { to: '/app/targets', label: 'nav.targets', icon: Target, perms: ['rpt.target.view'], keywords: 'ke hoach chi tieu muc tieu so voi thuc te dat' },
+    ],
+  },
+  {
+    label: 'nav.aiGroup',
+    icon: Sparkles,
+    items: [
+      { to: '/app/admin/ai', label: 'nav.adminAi', icon: Bot, perms: ['ai.usage.view', 'ai.datapolicy.manage', 'ai.prompt.manage'], keywords: 'tri tue nhan tao ai mo hinh ngan sach tac tu prompt chi phi' },
+    ],
+  },
+  {
     label: 'nav.procurementGroup',
+    icon: HardHat,
     items: [
       { to: '/app/ops/milestones', label: 'nav.milestones', icon: HardHat, perms: ['ops.milestone.view'], keywords: 'thi cong tien do moc nghiem thu xong mong' },
       { to: '/app/pur/requests', label: 'nav.purchaseRequests', icon: ShoppingCart, perms: ['pur.request.view'], keywords: 'mua sam de nghi mua don mua hang po nhan hang' },
@@ -87,6 +117,7 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'nav.accountingGroup',
+    icon: BookOpen,
     items: [
       { to: '/app/gl/entries', label: 'nav.journals', icon: BookOpen, perms: ['gl.journal.view'], keywords: 'ke toan but toan so cai ghi so' },
       { to: '/app/gl/trial-balance', label: 'nav.trialBalance', icon: Scale, perms: ['gl.journal.view'], keywords: 'can doi thu phat sinh so du' },
@@ -105,6 +136,7 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'nav.adminGroup',
+    icon: Settings2,
     items: [
       { to: '/app/admin/users', label: 'nav.adminUsers', icon: UserCog, perms: ['core.user.view'], keywords: 'nguoi dung tai khoan khoa quan tri' },
       { to: '/app/admin/roles', label: 'nav.adminRoles', icon: ShieldHalf, perms: ['core.role.view'], keywords: 'vai tro quyen phan quyen' },
@@ -121,7 +153,6 @@ export const navigation: NavGroup[] = [
       { to: '/app/admin/automation-rules', label: 'nav.adminAutomationRules', icon: Workflow, perms: ['automation.rule.view'], keywords: 'tu dong hoa quy tac su kien dieu kien hanh dong khi thi nhac viec thong bao' },
       { to: '/app/admin/messaging', label: 'nav.adminMessaging', icon: MessageSquare, perms: ['core.messaging.manage'], keywords: 'sms zalo oa tin nhan ket noi' },
       { to: '/app/admin/api-keys', label: 'nav.adminApiKeys', icon: KeySquare, perms: ['core.apiclient.manage'], keywords: 'khoa api doi tac tich hop he thong ket noi' },
-      { to: '/app/admin/ai', label: 'nav.adminAi', icon: Bot, perms: ['ai.usage.view', 'ai.datapolicy.manage', 'ai.prompt.manage'], keywords: 'tri tue nhan tao ai mo hinh ngan sach tac tu prompt chi phi' },
     ],
   },
 ];

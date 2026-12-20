@@ -18,7 +18,7 @@ Hồ sơ dự án là gốc của sản phẩm, bảng giá, giao dịch, hợp 
 
 | Màn hình | Đường dẫn |
 |---|---|
-| Danh sách **Dự án** | Dự án & Pháp lý → **Dự án** (`/app/projects`) |
+| Danh sách **Dự án** | Dự án & Sản phẩm → **Dự án** (`/app/projects`) |
 | Chi tiết dự án: thông tin, **Giai đoạn**, **Phân khu / tòa**, **Thành viên**, nút **Đổi trạng thái**, **Mở bảng hàng** | `/app/projects/{id}` |
 
 ## Các thao tác chính
@@ -28,7 +28,7 @@ Hồ sơ dự án là gốc của sản phẩm, bảng giá, giao dịch, hợp 
 2. Nhập **Mã dự án**, chọn **Loại hình** (Căn hộ chung cư, Nhà ở thấp tầng, Đất nền, Hỗn hợp, Nghỉ dưỡng, Thương mại, Công nghiệp, Khác),
    **Tên dự án**, **Tên viết tắt**; chọn **Tỉnh/TP**, **Phường/xã** (danh mục 2 cấp); nhập **Địa chỉ**, **Diện tích đất**, **Tổng diện tích sàn**,
    **Số căn dự kiến**, **Khởi công**, **Bàn giao dự kiến**, **Mô tả**.
-3. Bấm **Lưu**. Dự án gắn với pháp nhân đang chọn trên thanh đầu trang.
+3. Bấm **Lưu**. Dự án gắn với pháp nhân đang chọn ở ô **Không gian làm việc**.
 
 ### Sửa dự án
 1. Mở chi tiết dự án, bấm **Sửa dự án**, sửa thông tin, bấm **Lưu**.

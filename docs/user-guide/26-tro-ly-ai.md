@@ -21,7 +21,7 @@
 | Màn hình | Đường dẫn |
 |---|---|
 | Bảng **Trợ lý AI**: **Cuộc trò chuyện mới**, **Lịch sử trò chuyện**, ô **Nhập câu hỏi…** | nút **Trợ lý AI** ở đầu trang (mọi màn hình nội bộ) |
-| **Quản trị AI** (Trí tuệ nhân tạo (AI)) – thẻ **Bật/tắt**, **Nhà cung cấp**, **Mô hình**, **Hồ sơ sử dụng**, **Ngân sách & sử dụng**, **Chính sách dữ liệu** | Quản trị hệ thống → **Trí tuệ nhân tạo (AI)** (`/app/admin/ai`) |
+| **Quản trị AI** (Trí tuệ nhân tạo (AI)) – thẻ **Bật/tắt**, **Nhà cung cấp**, **Mô hình**, **Hồ sơ sử dụng**, **Ngân sách & sử dụng**, **Chính sách dữ liệu** | AI Intelligence → **Trí tuệ nhân tạo (AI)** (`/app/admin/ai`) |
 
 ## Các thao tác chính
 

@@ -29,10 +29,10 @@ Phiếu thu **chưa hạch toán sổ cái** tự động; hệ thống không c
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Phiếu thu** | Hợp đồng & Thu tiền → **Phiếu thu** (`/app/receipts`) |
-| **Công nợ theo đợt** | Hợp đồng & Thu tiền → **Công nợ theo đợt** (`/app/receivables`) |
-| **Nhắc hạn thanh toán** | Hợp đồng & Thu tiền → **Nhắc hạn thanh toán** (`/app/reminders`) |
-| **Phạt chậm thanh toán** – thẻ **Quá hạn & tính thử**, **Thông báo phạt**, **Chính sách phạt** | Hợp đồng & Thu tiền → **Phạt chậm thanh toán** (`/app/late-penalties`) |
+| **Phiếu thu** | Hợp đồng & Công nợ → **Phiếu thu** (`/app/receipts`) |
+| **Công nợ theo đợt** | Hợp đồng & Công nợ → **Công nợ theo đợt** (`/app/receivables`) |
+| **Nhắc hạn thanh toán** | Hợp đồng & Công nợ → **Nhắc hạn thanh toán** (`/app/reminders`) |
+| **Phạt chậm thanh toán** – thẻ **Quá hạn & tính thử**, **Thông báo phạt**, **Chính sách phạt** | Hợp đồng & Công nợ → **Phạt chậm thanh toán** (`/app/late-penalties`) |
 | Thẻ **Lịch thanh toán & tiền thu** trong chi tiết giao dịch | `/app/transactions/{id}` |
 
 ## Các thao tác chính

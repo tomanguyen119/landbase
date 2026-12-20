@@ -29,11 +29,11 @@ sau ký: phụ lục), và **tạo tài liệu (.docx)** từ mẫu đã duyệt
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Hợp đồng mua bán** (danh sách) | Hợp đồng & Thu tiền → **Hợp đồng mua bán** (`/app/contracts`) |
+| **Hợp đồng mua bán** (danh sách) | Hợp đồng & Công nợ → **Hợp đồng mua bán** (`/app/contracts`) |
 | Chi tiết hợp đồng: **Giá trị hợp đồng**, **Kiểm tra hợp đồng**, **Phiên bản**, **Dấu vết xử lý**, **Thông tin bổ sung**, **Tài liệu đã tạo** | `/app/contracts/{id}` |
 | Thẻ **Hợp đồng mua bán** và **Đổi phương thức thanh toán** trong chi tiết giao dịch | `/app/transactions/{id}` |
-| **Mẫu hợp đồng**, mẫu tài liệu (.docx), **Danh mục trường trộn**, **Cách đọc số tiền bằng chữ** | Hợp đồng & Thu tiền → **Mẫu hợp đồng** (`/app/contract-templates`) |
-| **Thẩm quyền ký** | Hợp đồng & Thu tiền → **Thẩm quyền ký** (`/app/signing-authorities`) |
+| **Mẫu hợp đồng**, mẫu tài liệu (.docx), **Danh mục trường trộn**, **Cách đọc số tiền bằng chữ** | Hợp đồng & Công nợ → **Mẫu hợp đồng** (`/app/contract-templates`) |
+| **Thẩm quyền ký** | Hợp đồng & Công nợ → **Thẩm quyền ký** (`/app/signing-authorities`) |
 
 ## Các thao tác chính
 

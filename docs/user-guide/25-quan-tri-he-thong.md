@@ -94,7 +94,7 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
    `core.LegalEntity` cho pháp nhân), **Mã bản ghi**, **Thao tác** (ví dụ `UPDATE`, `CREATE`, `UPDATE_TAX_CODE`); bấm **Lọc**.
 3. Bấm **Chi tiết** ở một dòng để xem bảng **Trường** – **Trước** – **Sau** (chỉ các trường đã đổi).
 4. Nhật ký chỉ xem, không sửa hay xoá được. Số điện thoại, email, giấy tờ tuỳ thân, ngày sinh, số tài khoản, mật khẩu / khoá và mọi giá trị đã
-   mã hoá luôn hiện dạng che. Bạn chỉ thấy nhật ký của pháp nhân đang chọn trên thanh đầu trang (hoặc mọi pháp nhân của mình khi chọn
+   mã hoá luôn hiện dạng che. Bạn chỉ thấy nhật ký của pháp nhân đang chọn ở ô **Không gian làm việc** (hoặc mọi pháp nhân của mình khi chọn
    **Toàn tập đoàn**) và nhật ký chung của doanh nghiệp (vai trò, người dùng…); quản trị không thuộc pháp nhân nào chỉ thấy nhật ký chung.
 
 ## Phê duyệt và kiểm soát bốn mắt

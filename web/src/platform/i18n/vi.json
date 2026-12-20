@@ -83,7 +83,7 @@
     "agency": "Đại lý & HĐ phân phối",
     "campaigns": "Chiến dịch marketing",
     "tickets": "Yêu cầu & khiếu nại (CSKH)",
-    "accountingGroup": "Tài chính – Kế toán",
+    "accountingGroup": "Tài chính & Kế toán",
     "journals": "Bút toán",
     "trialBalance": "Cân đối thử",
     "accounts": "Tài khoản & kỳ kế toán",
@@ -131,7 +131,14 @@
     "finRefunds": "Hoàn tiền khách hàng",
     "finPlanActual": "Dòng tiền kế hoạch – thực tế",
     "targets": "Kế hoạch chỉ tiêu",
-    "adminAuditLog": "Nhật ký hoạt động"
+    "adminAuditLog": "Nhật ký hoạt động",
+    "landGroup": "Đất đai & Quỹ đất",
+    "legalGroup": "Pháp lý",
+    "projectProductGroup": "Dự án & Sản phẩm",
+    "customerDealGroup": "Khách hàng & Giao dịch",
+    "contractDebtGroup": "Hợp đồng & Công nợ",
+    "docsReportsGroup": "Tài liệu & Báo cáo",
+    "aiGroup": "AI Intelligence"
   },
   "project": {
     "list": "Dự án",
@@ -5957,5 +5964,34 @@
       "certificateDocument": "Tài liệu GCN (đã tải lên)",
       "feasibilityDocument": "Tài liệu BCKT (đã tải lên)"
     }
+  },
+  "shell2": {
+    "workspace": "Không gian làm việc",
+    "railCollapse": "Thu gọn menu",
+    "railExpand": "Mở rộng menu",
+    "search": "Tìm chức năng, thao tác…",
+    "paletteTitle": "Tìm nhanh",
+    "palettePlaceholder": "Gõ tên chức năng hoặc thao tác (không dấu cũng được)…",
+    "paletteEmpty": "Không có chức năng hoặc thao tác phù hợp",
+    "paletteFooter": "↑ ↓ để chọn · Enter để mở · Esc để đóng",
+    "quickActions": "Thao tác nhanh",
+    "destinations": "Chức năng",
+    "action": {
+      "assistant": "Mở Trợ lý AI",
+      "help": "Mở hướng dẫn của màn hình này",
+      "dark": "Chuyển sang giao diện tối",
+      "light": "Chuyển sang giao diện sáng"
+    },
+    "breadcrumb": "Đường dẫn trang",
+    "detail": "Chi tiết",
+    "account": "Tài khoản của tôi",
+    "userId": "Người dùng #{{id}}",
+    "tabBar": "Điều hướng nhanh",
+    "tab": {
+      "home": "Tổng quan",
+      "map": "Bản đồ",
+      "approvals": "Phê duyệt"
+    },
+    "allFunctions": "Tất cả chức năng"
   }
 }

@@ -43,11 +43,11 @@ Các chỉ số của bảng điều hành (mã chỉ số theo từ điển 07-
 4. Đọc dòng "Kỳ … → … · số dư tại …" để biết số liệu tính cho kỳ nào.
 
 ### Đổi dashboard hiển thị ở trang chủ
-1. Mở Tổng quan → **Dashboard động**, chọn dashboard.
+1. Mở Tài liệu & Báo cáo → **Dashboard động**, chọn dashboard.
 2. Bấm **Đặt làm trang chủ**. Muốn bỏ, bấm **Bỏ khỏi trang chủ**.
 
 ### Xem theo pháp nhân hoặc toàn tập đoàn
-1. Chọn pháp nhân ở ô **Pháp nhân** trên thanh đầu trang.
+1. Chọn pháp nhân ở ô **Không gian làm việc** (đầu menu bên trái).
 2. Chọn **Toàn tập đoàn** để xem gộp (cần quyền xem gộp nhiều pháp nhân).
 
 ### Lập kế hoạch chỉ tiêu và so với thực tế

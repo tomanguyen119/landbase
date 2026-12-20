@@ -1,127 +1,278 @@
-import { Logo } from '../../design-system/Logo';
-import { ChevronDown, LogOut, Menu, Moon, Search, ShieldCheck, Sun } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Bell, Bot, CheckSquare, CircleHelp, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Moon, PanelLeftClose, PanelLeftOpen,
+  ShieldCheck, Sun, UserRound, X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
+import { Logo, LogoMark } from '../../design-system/Logo';
+import { Breadcrumb } from '../../design-system/shell/Breadcrumb';
+import { CommandPalette, type PaletteEntry, type PaletteSection } from '../../design-system/shell/CommandPalette';
+import { MobileTabBar, type MobileTab } from '../../design-system/shell/MobileTabBar';
+import { SidebarFrame, SidebarNav, SidebarRail, SidebarSearch, type SidebarGroup } from '../../design-system/shell/Sidebar';
+import { TopbarButton, TopbarFrame, TopbarSearchButton, UserMenu, topbarToolsCls } from '../../design-system/shell/Topbar';
+import { PHONE_QUERY, TABLET_QUERY, useMediaQuery } from '../../design-system/shell/useMediaQuery';
+import { NotificationBell } from '../../domain-ui/NotificationBell';
+import { AssistantPanel } from '../../modules/assistant/AssistantPanel';
+import { useAiContextStore } from '../../platform/ai-context/aiContextStore';
 import { useAuthStore } from '../../platform/auth/authStore';
 import { logout } from '../../platform/auth/session';
-import { NotificationBell } from '../../domain-ui/NotificationBell';
 import { StepUpDialog } from '../../platform/auth/StepUpDialog';
+import { HelpLink } from '../../platform/help/HelpLink';
+import { guideFor, helpBase } from '../../platform/help/guides';
 import { LegalEntitySwitcher } from '../../platform/legal-entity/LegalEntitySwitcher';
 import { useTheme } from '../../platform/theme';
-import { AssistantPanel } from '../../modules/assistant/AssistantPanel';
-import { searchNavigation, visibleNavigation } from './navigation';
-import { HelpLink } from '../../platform/help/HelpLink';
+import { fold, searchNavigation, visibleNavigation, type NavGroup } from './navigation';
+import {
+  breadcrumbFor, contentWidth, mobileTabKeys, quickActionKeys, storedRail, writeRail, type MobileTabKey, type QuickActionKey,
+} from './shellModel';
 
 const MENU_KEY = 'landcore-menu-open';
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '');
+const SHORTCUT = isMac ? '⌘K' : 'Ctrl K';
 
-/** Internal shell (08 §4.1): header with legal-entity switcher, permission-filtered sidebar, main outlet. */
+/**
+ * Restyles the existing workspace (legal-entity) switcher – written for the former navy bar – for the light sidebar / sheet, without
+ * editing it: descendant rules win over its own classes.
+ */
+const workspaceCls = cx(
+  'min-w-0 [&_label]:w-full [&_select]:w-full [&_select]:max-w-none [&_select]:rounded-lg [&_select]:border-line [&_select]:bg-surface-2',
+  '[&_select]:py-1.5 [&_select]:text-ink [&_span]:text-ink-muted',
+);
+
+/**
+ * Internal application shell (08 §4.1, redesigned by ADR-109): light sidebar (logo, workspace switcher, menu search, grouped collapsible
+ * menu, collapsible to an icon rail), glass top bar (command palette Ctrl/⌘ K, help, AI assistant, notifications, theme, profile menu),
+ * automatic breadcrumb, content width by page type; phones get a bottom tab bar and a full-screen menu sheet.
+ */
 export function InternalShell() {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const me = useAuthStore((s) => s.me);
-  const { mode, toggle } = useTheme();
-  const [open, setOpen] = useState(false);
-  const groups = visibleNavigation(me?.permissions ?? []);
   const { pathname } = useLocation();
-  const [query, setQuery] = useState('');
-  const searching = query.trim().length > 0;
-  const shown = searchNavigation(groups, query, (k) => t(k));
-  const isCurrent = (to: string) => (to === '/app' ? pathname === '/app' : pathname === to || pathname.startsWith(`${to}/`));
-  // Groups the user opened stay open across visits; the group of the current page is always open.
+  const me = useAuthStore((s) => s.me);
+  const permissions = me?.permissions ?? [];
+  const { mode, toggle } = useTheme();
+  const setAssistantOpen = useAiContextStore((s) => s.setOpen);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const tablet = useMediaQuery(TABLET_QUERY);
+  const groups = useMemo(() => visibleNavigation(permissions), [permissions]);
+
+  // Sidebar: icon rail (stored choice, else rail on tablets) and open groups (stored; the group of the current page is always open).
+  const [railChoice, setRailChoice] = useState<boolean | null>(() => storedRail());
+  const rail = !phone && (railChoice ?? tablet);
+  const toggleRail = useCallback(() => {
+    setRailChoice(() => { const next = !rail; writeRail(next); return next; });
+  }, [rail]);
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem(MENU_KEY) ?? '["nav.overview"]') as string[]); } catch { return new Set(['nav.overview']); }
   });
   const toggleGroup = (label: string) => setOpenGroups((prev) => {
     const next = new Set(prev);
     if (next.has(label)) next.delete(label); else next.add(label);
-    localStorage.setItem(MENU_KEY, JSON.stringify([...next]));
+    try { localStorage.setItem(MENU_KEY, JSON.stringify([...next])); } catch { /* ignore */ }
     return next;
   });
+  const [query, setQuery] = useState('');
+  const isCurrent = (to: string) => (to === '/app' ? pathname === '/app' : pathname === to || pathname.startsWith(`${to}/`));
+  const toSidebar = (gs: NavGroup[]): SidebarGroup[] =>
+    gs.map((g) => ({ id: g.label, label: t(g.label), icon: g.icon, items: g.items.map((i) => ({ to: i.to, label: t(i.label), icon: i.icon })) }));
+  const shown = toSidebar(searchNavigation(groups, query, (k) => t(k)));
+
+  // Phone menu sheet and command palette.
+  const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
+  const [palette, setPalette] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const openPalette = useCallback(() => { setPaletteQuery(''); setPalette(true); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((open) => { if (!open) setPaletteQuery(''); return !open; });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Route change: close the overlays and move focus to the content (screen readers announce the new page).
+  const main = useRef<HTMLElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    setSheet(false);
+    setQuery('');
+    if (first.current) { first.current = false; return; }
+    main.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  const signOut = useCallback(async () => {
+    await logout();
+    nav('/auth/login', { replace: true });
+  }, [nav]);
+
+  // Command palette: menu destinations (same accent-insensitive search as the menu) + existing quick actions the user may use.
+  const actionDefs: Record<QuickActionKey, Omit<PaletteEntry, 'id'>> = {
+    assistant: { label: t('shell2.action.assistant'), icon: Bot, run: () => setAssistantOpen(true) },
+    help: { label: t('shell2.action.help'), icon: CircleHelp, run: () => nav(`${helpBase(pathname)}/${guideFor(pathname)}`) },
+    security: { label: t('auth.security'), icon: ShieldCheck, run: () => nav('/app/security') },
+    changePassword: { label: t('auth.changePassword'), icon: KeyRound, run: () => nav('/auth/change-password') },
+    theme: { label: t(mode === 'dark' ? 'shell2.action.light' : 'shell2.action.dark'), icon: mode === 'dark' ? Sun : Moon, run: toggle },
+    rail: { label: t(rail ? 'shell2.railExpand' : 'shell2.railCollapse'), icon: rail ? PanelLeftOpen : PanelLeftClose, run: toggleRail },
+    logout: { label: t('auth.logout'), icon: LogOut, run: () => void signOut() },
+  };
+  const q = fold(paletteQuery.trim());
+  const sections: PaletteSection[] = [
+    {
+      id: 'actions',
+      label: t('shell2.quickActions'),
+      entries: quickActionKeys(permissions, { canRail: !phone }).map((k) => ({ id: k, ...actionDefs[k] })).filter((e) => !q || fold(e.label).includes(q)),
+    },
+    {
+      id: 'destinations',
+      label: t('shell2.destinations'),
+      entries: searchNavigation(groups, paletteQuery, (k) => t(k)).flatMap((g) =>
+        g.items.map((i) => ({ id: i.to, label: t(i.label), hint: t(g.label), icon: i.icon, run: () => nav(i.to) }))),
+    },
+  ];
+  // While typing, destinations come first (the usual intent); without a query the quick actions lead.
+  if (q) sections.reverse();
+
+  // Phone tab bar: only destinations the user can open.
+  const tabDefs: Record<MobileTabKey, MobileTab> = {
+    home: { key: 'home', label: t('shell2.tab.home'), icon: LayoutDashboard, to: '/app', end: true },
+    map: { key: 'map', label: t('shell2.tab.map'), icon: MapIcon, to: '/app/map' },
+    approvals: { key: 'approvals', label: t('shell2.tab.approvals'), icon: CheckSquare, to: '/app/approvals' },
+    notifications: {
+      key: 'notifications', label: t('notify.title'), icon: Bell,
+      slot: (
+        // The bell keeps its own logic; its panel opens above the tab bar, full width.
+        <span className="[&>.relative]:static [&_[role=dialog]]:bottom-full [&_[role=dialog]]:left-2 [&_[role=dialog]]:right-2 [&_[role=dialog]]:top-auto [&_[role=dialog]]:mb-2 [&_[role=dialog]]:mt-0 [&_[role=dialog]]:w-auto [&_[role=dialog]]:rounded-xl [&_button>svg]:h-5 [&_button>svg]:w-5">
+          <NotificationBell />
+        </span>
+      ),
+    },
+    menu: { key: 'menu', label: t('shell.menu'), icon: Menu, onClick: () => setSheet((s) => !s), expanded: sheet },
+  };
+
+  const crumbs = breadcrumbFor(pathname, (k) => t(k));
+  const width = contentWidth(pathname);
+
+  const brand = (compact: boolean) => (
+    <Link to="/app" aria-label={t('app.name')} className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
+      {compact ? <LogoMark className="h-7 w-7" /> : <Logo compact tone="dark" />}
+    </Link>
+  );
+  const workspace = (
+    <div className={workspaceCls}>
+      <p className="mb-1 text-[11px] font-medium text-ink-subtle">{t('shell2.workspace')}</p>
+      <LegalEntitySwitcher />
+    </div>
+  );
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:p-2">
+    <div className="flex min-h-screen bg-canvas text-ink">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[70] focus:rounded-lg focus:bg-surface focus:p-2 focus:shadow-lg">
         {t('shell.skip')}
       </a>
-      <header className="flex h-12 items-center gap-3 bg-navy px-3 text-white">
-        <button className="rounded p-1 hover:bg-white/10 md:hidden" aria-label={t('shell.menu')} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Menu className="h-5 w-5" aria-hidden />
-        </button>
-        <Link to="/app" aria-label={t('app.name')}><Logo compact /></Link>
-        <div className="mx-2 hidden h-5 w-px bg-white/20 sm:block" aria-hidden />
-        <LegalEntitySwitcher />
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <HelpLink />
-          <AssistantPanel />
-          <NotificationBell />
-          <button className="rounded p-1.5 hover:bg-white/10" aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>
-            {mode === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-          </button>
-          <Link to="/app/security" className="rounded p-1.5 hover:bg-white/10" aria-label={t('auth.security')} title={t('auth.security')}>
-            <ShieldCheck className="h-4 w-4" aria-hidden />
-          </Link>
-          <button
-            className="flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10"
-            onClick={async () => {
-              await logout();
-              nav('/auth/login', { replace: true });
-            }}
-          >
-            <LogOut className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">{t('auth.logout')}</span>
-          </button>
-        </div>
-      </header>
-      <div className="flex flex-1">
-        <nav aria-label={t('shell.menu')} className={cx('w-60 shrink-0 border-r border-line bg-surface p-3 md:block', open ? 'block' : 'hidden')}>
-          <label className="mb-3 block">
-            <span className="sr-only">{t('nav.search')}</span>
-            <span className="flex items-center gap-2 rounded-md border border-line bg-surface-2 px-2 py-1.5">
-              <Search className="h-4 w-4 text-ink-subtle" aria-hidden />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('nav.search')}
-                className="w-full bg-transparent text-sm outline-none placeholder:text-ink-subtle" />
-            </span>
-          </label>
-          {shown.length === 0 && <p className="px-2 text-sm text-ink-muted">{t('nav.noMatch')}</p>}
-          {shown.map((g) => {
-            const expanded = searching || openGroups.has(g.label) || g.items.some((i) => isCurrent(i.to));
-            return (
-              <div key={g.label} className="mb-1">
-                <button type="button" aria-expanded={expanded} onClick={() => toggleGroup(g.label)}
-                  className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-subtle hover:bg-surface-2">
-                  {t(g.label)}
-                  <ChevronDown className={cx('h-4 w-4 transition-transform', expanded ? 'rotate-180' : '')} aria-hidden />
-                </button>
-                {expanded && (
-                  <ul className="mb-2">
-                    {g.items.map((i) => (
-                      <li key={i.to}>
-                        <NavLink
-                          to={i.to}
-                          end={i.to === '/app'}
-                          onClick={() => { setOpen(false); setQuery(''); }}
-                          className={({ isActive }) =>
-                            cx('flex items-center gap-2 rounded-md px-2 py-1.5 text-sm', isActive ? 'bg-primary-soft shadow-[inset_3px_0_0_0_rgb(var(--gold))] font-medium text-primary-dark' : 'text-ink hover:bg-surface-2')
-                          }
-                        >
-                          <i.icon className="h-4 w-4" aria-hidden />
-                          {t(i.label)}
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-        <main id="main" className="min-w-0 flex-1 p-4 md:p-6">
-          <Outlet />
+
+      {!phone && (
+        <SidebarFrame
+          rail={rail}
+          label={t('shell.menu')}
+          className="sticky top-0 h-screen shrink-0"
+          header={rail ? brand(true) : <>{brand(false)}{workspace}</>}
+          search={rail ? undefined : <SidebarSearch value={query} onChange={setQuery} placeholder={t('nav.search')} />}
+          footer={
+            <button type="button" onClick={toggleRail} aria-pressed={rail} aria-label={t(rail ? 'shell2.railExpand' : 'shell2.railCollapse')}
+              title={t(rail ? 'shell2.railExpand' : 'shell2.railCollapse')}
+              className={cx('flex items-center gap-2 rounded-lg text-sm text-ink-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/60',
+                rail ? 'h-10 w-10 justify-center' : 'w-full px-2.5 py-1.5')}>
+              {rail ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
+              {!rail && t('shell2.railCollapse')}
+            </button>
+          }
+        >
+          {rail
+            ? <SidebarRail groups={toSidebar(groups)} isCurrent={isCurrent} />
+            : <SidebarNav groups={shown} isCurrent={isCurrent} openGroups={openGroups} onToggleGroup={toggleGroup} searching={query.trim().length > 0} empty={t('nav.noMatch')} />}
+        </SidebarFrame>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopbarFrame>
+          {phone && brand(true)}
+          {rail && <div className="w-44 min-w-0 shrink-0 lg:w-56 [&_p]:sr-only">{workspace}</div>}
+          <TopbarSearchButton label={t('shell2.search')} shortcut={SHORTCUT} onClick={openPalette}
+            className={cx(phone ? 'ml-auto w-9 justify-center px-0 [&>span]:sr-only' : 'w-full max-w-md')} />
+          <div className={cx(topbarToolsCls, phone ? '' : 'ml-auto')}>
+            <HelpLink />
+            <AssistantPanel />
+            {!phone && <NotificationBell />}
+            {/* ThemeMenu slot (Agent 02 – design system): replace this toggle with the light / dark / system menu. */}
+            <TopbarButton icon={mode === 'dark' ? Sun : Moon} label={t(mode === 'dark' ? 'shell2.action.light' : 'shell2.action.dark')} onClick={toggle} />
+            <UserMenu
+              label={t('shell2.account')}
+              title={t('shell2.account')}
+              subtitle={me ? t('shell2.userId', { id: me.userId }) : undefined}
+              icon={UserRound}
+              entries={[
+                { key: 'security', label: t('auth.security'), icon: ShieldCheck, to: '/app/security' },
+                { key: 'password', label: t('auth.changePassword'), icon: KeyRound, to: '/auth/change-password' },
+                { key: 'logout', label: t('auth.logout'), icon: LogOut, onSelect: () => void signOut(), danger: true },
+              ]}
+            />
+          </div>
+        </TopbarFrame>
+
+        <main id="main" ref={main} tabIndex={-1} className={cx('min-w-0 flex-1 outline-none', phone && 'pb-24')}>
+          {width === 'bleed' ? <Outlet /> : (
+            <div className={cx('mx-auto w-full px-4 py-4 sm:px-6 sm:py-6 lg:px-8', width === 'narrow' ? 'max-w-4xl' : 'max-w-[1600px]')}>
+              {crumbs.length > 1 && <div className="mb-3"><Breadcrumb items={crumbs} label={t('shell2.breadcrumb')} /></div>}
+              <Outlet />
+            </div>
+          )}
         </main>
       </div>
+
+      {phone && <MobileTabBar label={t('shell2.tabBar')} tabs={mobileTabKeys(permissions).map((k) => tabDefs[k])} />}
+      {phone && sheet && (
+        <MenuSheet title={t('shell2.allFunctions')} closeLabel={t('app.close')} onClose={closeSheet}>
+          <div className="mb-3">{workspace}</div>
+          <div className="mb-3"><SidebarSearch value={query} onChange={setQuery} placeholder={t('nav.search')} /></div>
+          <nav aria-label={t('shell.menu')}>
+            <SidebarNav groups={shown} isCurrent={isCurrent} openGroups={openGroups} onToggleGroup={toggleGroup} searching={query.trim().length > 0}
+              empty={t('nav.noMatch')} onNavigate={closeSheet} />
+          </nav>
+        </MenuSheet>
+      )}
+
+      <CommandPalette open={palette} onClose={() => setPalette(false)} query={paletteQuery} onQueryChange={setPaletteQuery} sections={sections}
+        title={t('shell2.paletteTitle')} placeholder={t('shell2.palettePlaceholder')} empty={t('shell2.paletteEmpty')} footer={t('shell2.paletteFooter')} />
       <StepUpDialog />
+    </div>
+  );
+}
+
+/** Full-screen menu of the phone layout: Esc or the close button closes it; focus starts on the close button. */
+function MenuSheet({ title, closeLabel, onClose, children }: { title: string; closeLabel: string; onClose: () => void; children: React.ReactNode }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-40 flex flex-col bg-canvas">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-surface px-3">
+        <h2 className="text-base font-semibold">{title}</h2>
+        <button ref={close} type="button" onClick={onClose} aria-label={closeLabel}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary/60">
+          <X className="h-5 w-5" aria-hidden />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
     </div>
   );
 }
