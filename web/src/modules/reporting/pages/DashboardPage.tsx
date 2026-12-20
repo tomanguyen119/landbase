@@ -2,7 +2,7 @@ import { Copy, Home, Pencil, Plus, Save, Settings2, Trash2, X } from 'lucide-rea
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
-import { Button, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Dialog, ErrorState, Field, Loading, OverflowMenu, PageHeader, type OverflowItem } from '../../../design-system';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useDatasets, useSavedReports } from '../studio';
@@ -41,20 +41,24 @@ export function DashboardPage() {
     <>
       <PageHeader title={d.name} actions={!editing && (
         <>
-          <Button variant="ghost" onClick={() => run(setHome.mutateAsync({ dashboardId: d.isHome ? null : d.id }).then(() => q.refetch()))} loading={setHome.isPending}>
-            <Home className="h-4 w-4" aria-hidden />{d.isHome ? t('dashboards.unsetHome') : t('dashboards.setHome')}
-          </Button>
-          {manage && <Button onClick={() => run(dup.mutateAsync({ id: d.id }).then((r) => nav(`/app/dashboards/${r.id}`)))} loading={dup.isPending}>
-            <Copy className="h-4 w-4" aria-hidden />{t('dashboards.duplicate')}</Button>}
           {manage && d.isOwner && <Button variant="primary" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" aria-hidden />{t('dashboards.edit')}</Button>}
-          {manage && d.isOwner && <Button variant="ghost" aria-label={t('dashboards.delete')} onClick={() => setConfirmDelete(true)}>
-            <Trash2 className="h-4 w-4" aria-hidden /></Button>}
+          {/* home / copy / delete are occasional: one menu, delete last and in red, never next to the primary button */}
+          <OverflowMenu items={[
+            { key: 'home', icon: <Home className="h-4 w-4 text-ink-subtle" aria-hidden />, label: d.isHome ? t('dashboards.unsetHome') : t('dashboards.setHome'),
+              onSelect: () => run(setHome.mutateAsync({ dashboardId: d.isHome ? null : d.id }).then(() => q.refetch())) },
+            ...(manage ? [{ key: 'dup', icon: <Copy className="h-4 w-4 text-ink-subtle" aria-hidden />, label: t('dashboards.duplicate'),
+              onSelect: () => run(dup.mutateAsync({ id: d.id }).then((r) => nav(`/app/dashboards/${r.id}`))) }] : []),
+            ...(manage && d.isOwner ? [{ key: 'del', danger: true, icon: <Trash2 className="h-4 w-4" aria-hidden />, label: t('dashboards.delete'),
+              onSelect: () => setConfirmDelete(true) }] : []),
+          ] satisfies OverflowItem[]} />
         </>
       )}>
-        {d.description && <span>{d.description} · </span>}
-        <span>{t(`dashboards.visibility.${d.visibility}`)}</span>
-        {!d.isOwner && d.ownerName && <span> · {t('dashboards.owner', { name: d.ownerName })}</span>}
-        <span> · {t('dashboards.scopeNote')}</span>
+        <span className="line-clamp-2 sm:line-clamp-none">
+          {d.description && <span>{d.description} · </span>}
+          <span>{t(`dashboards.visibility.${d.visibility}`)}</span>
+          {!d.isOwner && d.ownerName && <span> · {t('dashboards.owner', { name: d.ownerName })}</span>}
+          <span> · {t('dashboards.scopeNote')}</span>
+        </span>
       </PageHeader>
       {actionError !== null && <div className="mb-3"><ErrorState error={actionError} /></div>}
       {editing ? <DashboardEditor dashboard={d} onDone={() => { setEditing(false); void q.refetch(); }} /> : <DashboardView dashboard={d} />}

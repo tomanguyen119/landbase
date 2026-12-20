@@ -51,15 +51,18 @@ export function FilterBar({ value, onChange, onRefresh, refreshing }: { value: F
           </select>
         </label>
       )}
-      <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-subtle">{t('dashboards.autoRefresh')}
-        <select className={input} value={value.refreshMin} onChange={(e) => set({ refreshMin: Number(e.target.value) })}>
-          {REFRESH_OPTIONS.map((m) => <option key={m} value={m}>{m === 0 ? t('dashboards.refreshOff') : t('dashboards.refreshEvery', { n: m })}</option>)}
-        </select>
-      </label>
-      <button type="button" onClick={onRefresh} className="flex h-9 w-9 items-center justify-center justify-self-start rounded-lg border border-line-strong bg-surface text-ink-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink" aria-label={t('dashboards.refreshNow')}
-        title={t('dashboards.refreshNow')}>
-        <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
-      </button>
+      {/* auto-refresh and "refresh now" share one cell, so the bar is two rows on a phone, not three */}
+      <div className="flex min-w-0 items-end gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-ink-subtle">{t('dashboards.autoRefresh')}
+          <select className={input} value={value.refreshMin} onChange={(e) => set({ refreshMin: Number(e.target.value) })}>
+            {REFRESH_OPTIONS.map((m) => <option key={m} value={m}>{m === 0 ? t('dashboards.refreshOff') : t('dashboards.refreshEvery', { n: m })}</option>)}
+          </select>
+        </label>
+        <button type="button" onClick={onRefresh} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink" aria-label={t('dashboards.refreshNow')}
+          title={t('dashboards.refreshNow')}>
+          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
+        </button>
+      </div>
     </div>
   );
 }
