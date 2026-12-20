@@ -2,16 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
-import { applyTokens } from '../design-system/tokens';
 import { isHttpError } from '../platform/http/errors';
 import '../platform/i18n';
 import { syncThemeClass, useTheme } from '../platform/theme';
 import '@fontsource-variable/inter';
-import '@fontsource-variable/sora';
 import './index.css';
 import { router } from './router';
-
-applyTokens();
 
 const queryClient = new QueryClient({
   defaultOptions: {
