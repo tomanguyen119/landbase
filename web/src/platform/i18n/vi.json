@@ -5698,6 +5698,7 @@
     "irr": {
       "NO_SOLUTION": "Không có nghiệm",
       "MULTIPLE": "Nhiều nghiệm: {{roots}}",
+      "multipleShort": "nhiều nghiệm",
       "NOT_CONVERGED": "Không hội tụ"
     },
     "never": "Chưa hoàn vốn",

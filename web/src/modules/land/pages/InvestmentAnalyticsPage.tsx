@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Button, Card, cx, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
-import { BarChart, formatCompact, formatFull, LineChart, type CategoryData } from '../../../design-system/charts';
+import { BarChart, ChartFrame, formatCompact, formatFull, LineChart, type CategoryData } from '../../../design-system/charts';
+import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   fromGrid, parseSteps, pct, periodCount, SCENARIOS, toGrid, useCaseAnalytics, useCashFlow, useCompute, useImportCashFlow, useSaveCashFlow,
@@ -22,8 +23,9 @@ export function InvestmentAnalyticsPage() {
   const an = useCaseAnalytics(id);
   return (
     <>
-      <PageHeader title={an.data ? `${an.data.caseNo} – ${an.data.title}` : t('ivmAnalytics.title')}>
-        <Link className="text-sm text-primary underline" to="/app/ivm/cases">{t('land.casesTitle')}</Link>
+      <PageHeader title={an.data ? an.data.title : t('ivmAnalytics.title')} back={{ to: '/app/ivm/cases', label: t('land.casesTitle') }}>
+        {an.data && <span className="inline-flex items-center gap-2"><span className="font-mono text-ink-subtle">{an.data.caseNo}</span>
+          <span aria-hidden className="text-ink-subtle">·</span>{t('ivmAnalytics.title')}</span>}
       </PageHeader>
       {cf.isPending ? <Loading /> : cf.isError ? <ErrorState error={cf.error} /> : <Schedule key={cf.data.revision} id={id} cf={cf.data} />}
       <div className="mt-4">
@@ -64,21 +66,35 @@ function Schedule({ id, cf }: { id: number; cf: CashFlow }) {
   return (
     <Card title={t('ivmAnalytics.schedule')}>
       {[save, compute, imp].map((m, i) => m.isError && <div key={i} className="mb-2"><ErrorState error={m.error} /></div>)}
+      {editable ? (
       <div className="grid gap-2 sm:grid-cols-6">
-        <label className="text-sm"><span className="mb-1 block text-ink-muted">{t('ivmAnalytics.periodUnit')}</span>
-          <select className={input} value={s.periodUnit} disabled={!editable} onChange={(e) => { setS({ ...s, periodUnit: e.target.value }); setDirty(true); }}>
-            <option value="">—</option>{(['MONTH', 'QUARTER', 'YEAR'] as PeriodUnit[]).map((u) => <option key={u} value={u}>{t(`ivmAnalytics.unit.${u}`)}</option>)}
-          </select></label>
-        {([['startDate', 'date', 'startDate'], ['discount', 'text', 'discount'], ['finance', 'text', 'finance'], ['reinvest', 'text', 'reinvest'],
-          ['units', 'text', 'unitsTotal']] as const).map(([k, type, label]) => (
-          <label key={k} className="text-sm"><span className="mb-1 block text-ink-muted">{t(`ivmAnalytics.${label}`)}</span>
-            <input className={cx(input, 'w-full')} type={type} value={s[k]} disabled={!editable} inputMode={type === 'text' ? 'decimal' : undefined}
-              onChange={(e) => { setS({ ...s, [k]: e.target.value }); setDirty(true); }} /></label>
-        ))}
-      </div>
-      <div className="mt-3 flex gap-1" role="tablist">
+          <label className="text-sm"><span className="mb-1 block text-ink-muted">{t('ivmAnalytics.periodUnit')}</span>
+            <select className={input} value={s.periodUnit} disabled={!editable} onChange={(e) => { setS({ ...s, periodUnit: e.target.value }); setDirty(true); }}>
+              <option value="">—</option>{(['MONTH', 'QUARTER', 'YEAR'] as PeriodUnit[]).map((u) => <option key={u} value={u}>{t(`ivmAnalytics.unit.${u}`)}</option>)}
+            </select></label>
+          {([['startDate', 'date', 'startDate'], ['discount', 'text', 'discount'], ['finance', 'text', 'finance'], ['reinvest', 'text', 'reinvest'],
+            ['units', 'text', 'unitsTotal']] as const).map(([k, type, label]) => (
+            <label key={k} className="text-sm"><span className="mb-1 block text-ink-muted">{t(`ivmAnalytics.${label}`)}</span>
+              <input className={cx(input, 'w-full')} type={type} value={s[k]} disabled={!editable} inputMode={type === 'text' ? 'decimal' : undefined}
+                onChange={(e) => { setS({ ...s, [k]: e.target.value }); setDirty(true); }} /></label>
+          ))}
+        </div>
+      ) : (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl bg-surface-2/60 px-4 py-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+          {([
+            ['periodUnit', s.periodUnit ? t(`ivmAnalytics.unit.${s.periodUnit}`) : '—'], ['startDate', formatDate(s.startDate)],
+            ['discount', s.discount ? `${s.discount.replace('.', ',')}\u00a0%` : '—'], ['finance', s.finance ? `${s.finance.replace('.', ',')}\u00a0%` : '—'],
+            ['reinvest', s.reinvest ? `${s.reinvest.replace('.', ',')}\u00a0%` : '—'], ['unitsTotal', s.units || '—'],
+          ] as const).map(([k, v]) => (
+            <div key={k} className="min-w-0"><dt className="text-xs text-ink-muted">{t(`ivmAnalytics.${k}`)}</dt>
+              <dd className="mt-0.5 font-medium tabular-nums text-ink">{v}</dd></div>
+          ))}
+        </dl>
+      )}
+      <div className="mt-4 inline-flex gap-1 rounded-lg border border-line bg-surface p-1" role="tablist">
         {SCENARIOS.map((sc) => (
-          <button key={sc} role="tab" aria-selected={sc === scenario} className={cx('rounded px-2 py-1 text-sm', sc === scenario ? 'bg-primary text-white' : 'bg-surface-2')}
+          <button key={sc} type="button" role="tab" aria-selected={sc === scenario}
+            className={cx('rounded-md px-3 py-1 text-sm font-medium transition-colors', sc === scenario ? 'bg-primary text-white dark:text-navy' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}
             onClick={() => setScenario(sc)}>{t(`ivmAnalytics.scenario.${sc}`)}</button>
         ))}
       </div>
@@ -145,7 +161,7 @@ function Schedule({ id, cf }: { id: number; cf: CashFlow }) {
           {dirty && <span className="text-xs text-warning">{t('ivmAnalytics.saveFirst')}</span>}
         </div>
       )}
-      <p className="mt-2 text-xs text-ink-muted">{t('ivmAnalytics.hint', { revision: cf.revision })}</p>
+      <p className="mt-3 text-xs text-ink-subtle">{t('ivmAnalytics.hint', { revision: cf.revision })}</p>
     </Card>
   );
 }
@@ -163,8 +179,8 @@ function Results({ snapshot }: { snapshot: Snapshot }) {
   if (!base) return null;
   const cards: [string, string][] = [
     ['npv', formatCompact(base.npv, 'VND', true)], ['irr', irrText(base, t)], ['mirr', pct(base.mirrAnnualPct)],
-    ['payback', base.paybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: base.paybackYears.toLocaleString('vi-VN') })],
-    ['discountedPayback', base.discountedPaybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: base.discountedPaybackYears.toLocaleString('vi-VN') })],
+    ['payback', base.paybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: base.paybackYears.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) })],
+    ['discountedPayback', base.discountedPaybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: base.discountedPaybackYears.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) })],
     ['profit', formatCompact(base.profit, 'VND', true)], ['roi', pct(base.roiPct)], ['margin', pct(base.marginPct)],
     ['breakEven', `${pct(base.breakEvenSellThroughPct)}${base.breakEvenUnits !== null ? ` · ${t('ivmAnalytics.units', { n: base.breakEvenUnits })}` : ''}`],
     ['peakFunding', formatCompact(base.peakFunding, 'VND', true)],
@@ -177,56 +193,72 @@ function Results({ snapshot }: { snapshot: Snapshot }) {
     { key: 'in', label: t('ivmAnalytics.dir.INFLOW'), values: base.periods.map((p) => p.inflow) },
     { key: 'out', label: t('ivmAnalytics.dir.OUTFLOW'), values: base.periods.map((p) => -p.outflow) }] };
   const speeds = r.speedSteps;
+  const hero = cards.slice(0, 5), more = cards.slice(5);
   return (
     <Card title={t('ivmAnalytics.results')}>
-      <p className="mb-3 text-xs text-ink-subtle">
-        {t('ivmAnalytics.snapshotMeta', { revision: snapshot.revision, at: new Date(snapshot.computedAt).toLocaleString('vi-VN'), rate: pct(r.discountRatePct),
+      <p className="mb-4 flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
+        {t('ivmAnalytics.snapshotMeta', { revision: snapshot.revision, at: formatDateTime(snapshot.computedAt), rate: pct(r.discountRatePct),
           unit: t(`ivmAnalytics.unit.${r.periodUnit}`) })}
-        {snapshot.isFrozen && <span className="ml-2 rounded bg-success-soft px-1.5 text-success">{t('ivmAnalytics.frozen')}</span>}
-        {!snapshot.isCurrent && <span className="ml-2 rounded bg-warning-soft px-1.5 text-warning">{t('ivmAnalytics.stale')}</span>}
+        {snapshot.isFrozen && <span className="lb-pill bg-success-soft text-success-fg">{t('ivmAnalytics.frozen')}</span>}
+        {!snapshot.isCurrent && <span className="lb-pill bg-warning-soft text-warning-fg">{t('ivmAnalytics.stale')}</span>}
       </p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="ivm-cards">
-        {cards.map(([k, v]) => (
-          <div key={k} className="rounded border border-line p-3" title={t(`ivmAnalytics.def.${k}`)}>
+        {hero.map(([k, v]) => (
+          <div key={k} className="rounded-xl border border-line bg-surface p-4" title={t(`ivmAnalytics.def.${k}`)}>
+            <div className="text-xs font-medium text-ink-muted">{t(`ivmAnalytics.metric.${k}`)}</div>
+            <div className="mt-1.5 font-display text-2xl font-semibold tabular-nums tracking-tight text-ink">{v}</div>
+          </div>
+        ))}
+        {more.map(([k, v]) => (
+          <div key={k} className="rounded-xl bg-surface-2/70 px-4 py-3" title={t(`ivmAnalytics.def.${k}`)}>
             <div className="text-xs text-ink-muted">{t(`ivmAnalytics.metric.${k}`)}</div>
-            <div className="mt-1 text-lg font-semibold tabular-nums">{v}</div>
+            <div className="mt-1 text-base font-semibold tabular-nums text-ink">{v}</div>
           </div>
         ))}
       </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="h-64"><LineChart data={cumulative} title={t('ivmAnalytics.cumulative')} /></div>
-        <div className="h-64"><BarChart data={net} stacked title={t('ivmAnalytics.netChart')} /></div>
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        {([['cumulative', <LineChart key="l" data={cumulative} title={t('ivmAnalytics.cumulative')} />],
+          ['netChart', <BarChart key="b" data={net} stacked title={t('ivmAnalytics.netChart')} />]] as const).map(([k, chart]) => (
+          <section key={k} className="flex flex-col rounded-xl border border-line p-4">
+            <h3 className="mb-2 text-sm font-semibold text-ink">{t(`ivmAnalytics.${k}`)}</h3>
+            <div className="h-64"><ChartFrame>{chart}</ChartFrame></div>
+          </section>
+        ))}
       </div>
       {r.scenarios.length > 1 && (
         <>
-          <h3 className="mt-4 text-sm font-semibold">{t('ivmAnalytics.scenarioCompare')}</h3>
-          <table className="mt-1 w-full text-sm">
-            <thead><tr className="text-left text-ink-muted"><th>{t('ivmAnalytics.scenarioCol')}</th><th className="text-right">NPV</th><th className="text-right">IRR</th>
+          <h3 className="mb-2 mt-6 text-sm font-semibold text-ink">{t('ivmAnalytics.scenarioCompare')}</h3>
+          <div className="overflow-x-auto rounded-xl border border-line">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-xs text-ink-muted"><tr className="text-left [&>th]:px-4 [&>th]:py-2 [&>th]:font-medium">
+              <th>{t('ivmAnalytics.scenarioCol')}</th><th className="text-right">NPV</th><th className="text-right">IRR</th>
               <th className="text-right">{t('ivmAnalytics.metric.profit')}</th><th className="text-right">{t('ivmAnalytics.metric.payback')}</th>
               <th className="text-right">{t('ivmAnalytics.metric.peakFunding')}</th></tr></thead>
             <tbody>{r.scenarios.map((m) => (
-              <tr key={m.scenario} className="border-t border-line"><td>{t(`ivmAnalytics.scenario.${m.scenario}`)}</td>
-                <td className="text-right tabular-nums">{formatFull(m.npv, 'VND')}</td><td className="text-right">{irrText(m, t)}</td>
-                <td className="text-right tabular-nums">{formatFull(m.profit, 'VND')}</td>
-                <td className="text-right">{m.paybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: m.paybackYears.toLocaleString('vi-VN') })}</td>
-                <td className="text-right tabular-nums">{formatFull(m.peakFunding, 'VND')}</td></tr>
+              <tr key={m.scenario} className={cx('border-t border-line [&>td]:whitespace-nowrap [&>td]:px-4 [&>td]:py-2.5', m.scenario === 'BASE' && 'font-medium')}>
+                <td>{t(`ivmAnalytics.scenario.${m.scenario}`)}</td>
+                <td className="text-right tabular-nums" title={formatFull(m.npv, 'VND')}>{formatCompact(m.npv, 'VND', true)}</td><td className="text-right tabular-nums">{irrText(m, t)}</td>
+                <td className="text-right tabular-nums" title={formatFull(m.profit, 'VND')}>{formatCompact(m.profit, 'VND', true)}</td>
+                <td className="text-right tabular-nums">{m.paybackYears === null ? t('ivmAnalytics.never') : t('ivmAnalytics.years', { n: m.paybackYears.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) })}</td>
+                <td className="text-right tabular-nums" title={formatFull(m.peakFunding, 'VND')}>{formatCompact(m.peakFunding, 'VND', true)}</td></tr>
             ))}</tbody>
           </table>
+          </div>
         </>
       )}
       {r.sensitivity.length > 1 && (
         <>
-          <h3 className="mt-4 text-sm font-semibold">{t('ivmAnalytics.sensitivity')}</h3>
-          <div className="overflow-x-auto">
-            <table className="mt-1 text-sm" data-testid="ivm-sensitivity">
-              <thead><tr className="text-ink-muted"><th className="pr-3 text-left">{t('ivmAnalytics.priceVsSpeed')}</th>
-                {speeds.map((sp) => <th key={sp} className="px-2 text-right">{t('ivmAnalytics.speedHead', { n: sp })}</th>)}</tr></thead>
+          <h3 className="mb-2 mt-6 text-sm font-semibold text-ink">{t('ivmAnalytics.sensitivity')}</h3>
+          <div className="overflow-x-auto rounded-xl border border-line">
+            <table className="w-full text-sm" data-testid="ivm-sensitivity">
+              <thead className="bg-surface-2 text-xs text-ink-muted"><tr><th className="px-4 py-2 text-left font-medium">{t('ivmAnalytics.priceVsSpeed')}</th>
+                {speeds.map((sp) => <th key={sp} className="px-4 py-2 text-right font-medium">{t('ivmAnalytics.speedHead', { n: sp })}</th>)}</tr></thead>
               <tbody>{r.priceSteps.map((pr) => (
-                <tr key={pr} className="border-t border-line"><th className="pr-3 text-left font-normal">{t('ivmAnalytics.priceHead', { n: pr })}</th>
+                <tr key={pr} className="border-t border-line"><th className="px-4 py-2.5 text-left font-normal text-ink-muted">{t('ivmAnalytics.priceHead', { n: pr })}</th>
                   {speeds.map((sp) => {
                     const c = r.sensitivity.find((x) => x.pricePct === pr && x.speedPct === sp);
-                    return <td key={sp} className={cx('px-2 text-right tabular-nums', pr === 0 && sp === 0 && 'font-semibold')}>
-                      {c ? <>{formatCompact(c.npv, 'VND', true)}<div className="text-[11px] text-ink-subtle">IRR {c.irrStatus === 'OK' ? pct(c.irrAnnualPct) : t(`ivmAnalytics.irr.${c.irrStatus}`, { roots: '' })}</div></> : '—'}
+                    return <td key={sp} className={cx('whitespace-nowrap px-4 py-2.5 text-right tabular-nums', pr === 0 && sp === 0 && 'bg-primary-soft font-semibold')}>
+                      {c ? <>{formatCompact(c.npv, 'VND', true)}<div className="text-[11px] text-ink-subtle">IRR {c.irrStatus === 'OK' ? pct(c.irrAnnualPct) : (c.irrStatus === 'MULTIPLE' ? t('ivmAnalytics.irr.multipleShort') : t(`ivmAnalytics.irr.${c.irrStatus}`))}</div></> : '—'}
                     </td>;
                   })}
                 </tr>
@@ -235,7 +267,7 @@ function Results({ snapshot }: { snapshot: Snapshot }) {
           </div>
         </>
       )}
-      <p className="mt-3 text-xs text-ink-muted">{t('ivmAnalytics.footnote')}</p>
+      <p className="mt-4 text-xs text-ink-subtle">{t('ivmAnalytics.footnote')}</p>
     </Card>
   );
 }
