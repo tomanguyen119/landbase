@@ -31,7 +31,7 @@ export function UsersPage() {
             <tbody>{users.data.map((u) => (
               <tr key={u.id} className="border-t border-line">
                 <td className="font-mono">{u.userName}{u.isTenantAdmin && <span className="ml-1 text-xs text-primary">admin</span>}</td><td>{u.fullName}</td><td>{u.email}</td>
-                <td>{u.userType}</td><td>{u.isLocked ? <span className="text-danger">{t('admin.locked')}</span> : u.status}</td><td>{formatDateTime(u.lastLoginAt)}</td><td>{u.mfaEnabled ? '✓' : '–'}</td>
+                <td>{t(`admin.userTypes.${u.userType}`, { defaultValue: u.userType })}</td><td>{u.isLocked ? <span className="text-danger-fg">{t('admin.locked')}</span> : t(`admin.userStatuses.${u.status}`, { defaultValue: u.status })}</td><td>{formatDateTime(u.lastLoginAt)}</td><td>{u.mfaEnabled ? '✓' : '–'}</td>
                 <td className="flex gap-1 py-1">
                   {canAssign && u.userType === 'INTERNAL' && <Button onClick={() => setSel(u)}>{t('admin.roles')}</Button>}
                   {manage && <Button loading={lock.isPending} onClick={() => lock.mutate({ id: u.id, locked: !u.isLocked })}>{u.isLocked ? t('admin.unlock') : t('admin.lock')}</Button>}
@@ -140,7 +140,7 @@ function PortalReviewCard() {
             <th>{t('admin.portalReview.createdBy')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.portalReview.idleDays')}</th></tr></thead>
           <tbody>{q.data.map((u) => (
             <tr key={u.id} className="border-t border-line">
-              <td className="font-mono">{u.userName}</td><td>{u.fullName}</td><td>{u.userType}</td><td>#{u.partnerId ?? u.customerId ?? '–'}</td>
+              <td className="font-mono">{u.userName}</td><td>{u.fullName}</td><td>{t(`admin.userTypes.${u.userType}`, { defaultValue: u.userType })}</td><td>#{u.partnerId ?? u.customerId ?? '–'}</td>
               <td>{u.createdByName ?? (u.createdBy ? `#${u.createdBy}` : '–')} · {formatDate(u.createdAt)}</td>
               <td>{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : t('admin.portalReview.never')}</td>
               <td>{u.isLocked ? t('admin.locked') : u.daysSinceLastLogin ?? '–'}</td>

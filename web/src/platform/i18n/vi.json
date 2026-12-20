@@ -43,7 +43,8 @@
       "mismatch": "Hai mật khẩu không khớp.",
       "submit": "Đặt mật khẩu",
       "done": "Đã đặt mật khẩu mới. Mọi phiên đăng nhập cũ đã bị đăng xuất; hãy đăng nhập lại."
-    }
+    },
+    "brandLine": "Nền tảng trí tuệ đất đai & bất động sản – Land & Real Estate Intelligence Platform"
   },
   "shell": {
     "legalEntity": "Pháp nhân",
@@ -2243,7 +2244,154 @@
     "newChat": "Cuộc trò chuyện mới",
     "history": "Lịch sử trò chuyện",
     "noHistory": "Chưa có cuộc trò chuyện nào.",
-    "redacted": "(Nội dung đã được che do chứa thông tin cá nhân)"
+    "redacted": "(Nội dung đã được che do chứa thông tin cá nhân)",
+    "subtitle": "Chỉ tra cứu và gợi ý, theo đúng quyền của bạn",
+    "you": "Bạn",
+    "openRecord": "Mở bản ghi",
+    "inputHint": "Enter để gửi · Shift + Enter để xuống dòng",
+    "errorTitle": "Không nhận được câu trả lời",
+    "suggestionsTitle": "Gợi ý câu hỏi",
+    "contextSuggestions": "Hỏi về bản ghi đang mở",
+    "part": {
+      "source": "Dữ liệu nguồn",
+      "sourceHint": "Dữ liệu hệ thống trợ lý đã đọc theo quyền của bạn",
+      "inference": "AI suy luận",
+      "inferenceHint": "Văn bản do mô hình viết từ dữ liệu nguồn – không phải dữ liệu gốc",
+      "verify": "Cần người xác minh",
+      "verifyHint": "Kiểm tra trên màn hình nghiệp vụ trước khi dùng"
+    },
+    "noTools": "Trợ lý không tra cứu dữ liệu hệ thống cho câu trả lời này – nội dung không dựa trên dữ liệu nguồn.",
+    "historyNoSources": "Nguồn dữ liệu không được lưu cùng lịch sử trò chuyện; hãy hỏi lại để xem nguồn.",
+    "contextRecord": "Bản ghi đang mở: {{label}}",
+    "unverifiedNumbers": "Số liệu chưa đối chiếu được với dữ liệu nguồn:",
+    "unverifiedMark": "(chưa đối chiếu)",
+    "incomplete": "Câu trả lời chưa hoàn tất – có thể thiếu thông tin.",
+    "fallback": "Trả lời bằng mô hình dự phòng",
+    "model": "Mô hình: {{model}}",
+    "groundingBadge": {
+      "GROUNDED": "Số liệu đã đối chiếu",
+      "PARTIAL": "Một phần số liệu chưa đối chiếu",
+      "UNGROUNDED": "Số liệu chưa đối chiếu",
+      "NOT_APPLICABLE": "Không có số liệu cần đối chiếu"
+    },
+    "suggestions": {
+      "parcelSearch": {
+        "label": "Tìm thửa đất",
+        "question": "Tìm các thửa đất có tên, mã hoặc vị trí chứa từ khóa: "
+      },
+      "parcelDisputed": {
+        "label": "Thửa đất đang tranh chấp",
+        "question": "Liệt kê các thửa đất có tình trạng pháp lý ghi nhận là đang tranh chấp."
+      },
+      "legalDeadlines": {
+        "label": "Văn bản pháp lý sắp hết hạn",
+        "question": "Văn bản pháp lý nào sắp hết hạn trong 90 ngày tới?"
+      },
+      "documentSearch": {
+        "label": "Tìm tài liệu theo tiêu đề",
+        "question": "Tìm tài liệu pháp lý có tiêu đề chứa: "
+      },
+      "overdueInstallments": {
+        "label": "Công nợ quá hạn",
+        "question": "Các đợt thanh toán nào đang quá hạn, tổng số tiền còn phải thu là bao nhiêu?"
+      },
+      "inventorySummary": {
+        "label": "Tình trạng giỏ hàng",
+        "question": "Tóm tắt tình trạng giỏ hàng theo dự án và trạng thái."
+      },
+      "myApprovals": {
+        "label": "Việc chờ tôi duyệt",
+        "question": "Tôi đang có những việc nào chờ duyệt?"
+      }
+    },
+    "toolNames": {
+      "agy": {
+        "agency_performance": "Hiệu quả đại lý",
+        "commission_statement_list": "Bảng kê hoa hồng"
+      },
+      "ast": {
+        "asset_list": "Danh sách tài sản"
+      },
+      "bud": {
+        "budget_comparison": "So sánh ngân sách"
+      },
+      "col": {
+        "installment_aging": "Công nợ theo đợt"
+      },
+      "context": {
+        "get_current_entity": "Bản ghi đang mở"
+      },
+      "core": {
+        "my_notifications": "Thông báo của tôi",
+        "rule_overview": "Quy tắc đã cấu hình"
+      },
+      "crm": {
+        "lead_list": "Danh sách lead"
+      },
+      "cs": {
+        "ticket_list": "Yêu cầu CSKH"
+      },
+      "ctr": {
+        "contract_detail": "Chi tiết hợp đồng",
+        "contract_list": "Danh sách hợp đồng"
+      },
+      "doc": {
+        "search_documents": "Tìm tài liệu"
+      },
+      "fin": {
+        "ap_aging": "Công nợ phải trả",
+        "cash_position": "Số dư quỹ / ngân hàng"
+      },
+      "fml": {
+        "formula_list": "Công thức tính",
+        "snapshot_explain": "Giải thích lần tính"
+      },
+      "gl": {
+        "trial_balance": "Cân đối thử"
+      },
+      "hdo": {
+        "defect_list": "Lỗi tồn tại",
+        "item_list": "Hạng mục bàn giao"
+      },
+      "hr": {
+        "org_structure": "Cơ cấu tổ chức"
+      },
+      "ivm": {
+        "case_analytics": "Chỉ số phương án đầu tư",
+        "case_list": "Phương án đầu tư"
+      },
+      "land": {
+        "parcel_list": "Sổ thửa đất"
+      },
+      "lgl": {
+        "deadline_list": "Hạn văn bản pháp lý",
+        "document_list": "Văn bản pháp lý",
+        "sales_gate_overview": "Cổng mở bán"
+      },
+      "mkt": {
+        "campaign_performance": "Hiệu quả chiến dịch"
+      },
+      "ops": {
+        "milestone_list": "Mốc tiến độ"
+      },
+      "prop": {
+        "inventory_list": "Danh sách sản phẩm",
+        "inventory_summary": "Tổng hợp giỏ hàng",
+        "price_list": "Bảng giá"
+      },
+      "pur": {
+        "order_list": "Đơn mua hàng"
+      },
+      "rpt": {
+        "dashboard_kpis": "Chỉ số bảng điều hành"
+      },
+      "sal": {
+        "transaction_list": "Giao dịch"
+      },
+      "wf": {
+        "my_pending_approvals": "Việc chờ tôi duyệt"
+      }
+    }
   },
   "gl": {
     "accountsTitle": "Hệ thống tài khoản & kỳ kế toán",
@@ -2858,6 +3006,17 @@
       "createdBy": "Người tạo",
       "idleDays": "Số ngày chưa đăng nhập",
       "never": "Chưa từng"
+    },
+    "userTypes": {
+      "INTERNAL": "Nội bộ",
+      "AGENCY": "Đại lý",
+      "CUSTOMER": "Khách hàng",
+      "VENDOR": "Nhà cung cấp",
+      "SYSTEM": "Hệ thống"
+    },
+    "userStatuses": {
+      "ACTIVE": "Đang hoạt động",
+      "INACTIVE": "Ngừng hoạt động"
     }
   },
   "vendorPortal": {
@@ -2988,7 +3147,8 @@
       "budgets": "Ngân sách & sử dụng",
       "policies": "Chính sách dữ liệu",
       "agents": "Tác tử & prompt",
-      "usageReport": "Chi phí theo tác tử"
+      "usageReport": "Chi phí theo tác tử",
+      "overview": "Tổng quan"
     },
     "killSwitch": "Công tắc AI toàn doanh nghiệp",
     "on": "AI đang BẬT.",
@@ -3062,7 +3222,40 @@
       "SUPERSEDED": "Đã thay thế",
       "RETIRED": "Ngừng"
     },
-    "apiKeyState": "Khóa API"
+    "apiKeyState": "Khóa API",
+    "description": "Bật / tắt AI, nhà cung cấp và mô hình, hồ sơ, ngân sách, chi phí sử dụng, tác tử và phiên bản prompt. Khóa API không bao giờ hiển thị ở đây – chỉ trạng thái đã cấu hình hay chưa.",
+    "secretConfigured": "Đã cấu hình",
+    "secretNotConfigured": "Chưa cấu hình",
+    "modelStatus": {
+      "ACTIVE": "Đang dùng",
+      "INACTIVE": "Ngừng"
+    },
+    "softLimitReached": "Đạt ngưỡng cảnh báo",
+    "overview": {
+      "status": "Trạng thái AI",
+      "providers": "Nhà cung cấp",
+      "providersValue": "{{ok}}/{{total}} đã cấu hình khóa API",
+      "models": "Mô hình đang dùng",
+      "budget": "Ngân sách tháng {{month}}",
+      "budgetNone": "Chưa đặt ngân sách tháng này – AI bị chặn cho đến khi đặt.",
+      "budgetMeter": "Đã dùng {{used}} · giữ chỗ {{reserved}} · hạn mức {{limit}} {{currency}}",
+      "budgetPct": "{{pct}}% hạn mức",
+      "calls": "Lượt gọi trong tháng",
+      "tokens": "Token vào / ra trong tháng",
+      "cost": "Chi phí trong tháng",
+      "costByAgent": "Chi phí theo tác tử",
+      "callsByDay": "Lượt gọi theo ngày",
+      "costByFeature": "Chi phí theo tính năng",
+      "source": "Nguồn: nhật ký sử dụng AI, tháng {{month}}",
+      "requestHistory": "Lịch sử yêu cầu",
+      "requestHistoryEmpty": "Máy chủ chỉ cung cấp số liệu tổng hợp (theo ngày, tác tử, người dùng, tính năng, mô hình) – chưa có nhật ký từng yêu cầu cho quản trị. Cần nâng cấp máy chủ để xem từng yêu cầu.",
+      "requestHistoryLink": "Xem chi phí theo ngày"
+    },
+    "chart": {
+      "calls": "Lượt gọi",
+      "cost": "Chi phí"
+    },
+    "saved": "Đã lưu."
   },
   "crmDup": {
     "title": "Khách hàng / lead nghi trùng",
@@ -3590,7 +3783,8 @@
     "reminderHint": "Sao chép vào màn hình Nhắc thanh toán hoặc tin SMS; AI không gửi tin.",
     "close": "Đóng",
     "copy": "Sao chép",
-    "copied": "Đã sao chép"
+    "copied": "Đã sao chép",
+    "verifyBadge": "AI đề xuất – cần người xác minh"
   },
   "dashboards": {
     "title": "Dashboard động",
@@ -5302,7 +5496,7 @@
   "aiEval": {
     "title": "Chất lượng trợ lý AI",
     "link": "Chất lượng AI (đánh giá)",
-    "back": "← Quản trị AI",
+    "back": "Quản trị AI",
     "hint": "Kết quả lần chạy gần nhất của bộ đánh giá: định tuyến Agent, quyền & pháp nhân, độ chính xác số liệu, từ chối thao tác cấm và chống chèn lệnh. Rò rỉ dữ liệu và thao tác ghi do trợ lý gây ra phải luôn bằng 0.",
     "mode": {
       "MOCK": "Chạy định kỳ (mô hình giả lập)",
@@ -5348,7 +5542,12 @@
     "grounding": {
       "PARTIAL": "Lưu ý: một số con số không tìm thấy trong dữ liệu nguồn – hãy kiểm tra lại.",
       "UNGROUNDED": "Cảnh báo: các con số trong câu trả lời không khớp dữ liệu nguồn – không dùng khi chưa đối chiếu."
-    }
+    },
+    "history": "Các lần chạy gần đây",
+    "trend": "Tỷ lệ đạt qua các lần chạy",
+    "runAt": "Thời điểm",
+    "passRate": "Tỷ lệ đạt (%)",
+    "suite": "Bộ đánh giá"
   },
   "fin": {
     "payablesTitle": "Công nợ phải trả",

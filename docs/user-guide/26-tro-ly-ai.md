@@ -3,7 +3,13 @@
 - **Trợ lý AI**: nút **Trợ lý AI** trên thanh đầu trang của ứng dụng nội bộ. Hỏi về dữ liệu bạn được phép xem; trợ lý **chỉ tra cứu và gợi ý, không duyệt, không ghi dữ liệu**,
   luôn theo đúng quyền của người hỏi. Câu trả lời chỉ để tham khảo – kiểm tra lại trên màn hình nghiệp vụ trước khi quyết định.
 - **Bản nháp do AI gợi ý** trong nghiệp vụ: **Soạn trả lời** ticket CSKH, **Soạn tin nhắc nợ** ở công nợ. AI không gửi tin; người dùng kiểm tra, sửa rồi mới gửi.
-- **Quản trị AI**: công tắc bật / tắt, nhà cung cấp, mô hình, hồ sơ sử dụng, ngân sách tháng, chính sách dữ liệu.
+- **Mỗi câu trả lời được tách làm ba phần có nhãn**: **Dữ liệu nguồn** (các nguồn hệ thống trợ lý đã tra cứu theo quyền của bạn và bản ghi đang mở,
+  kèm liên kết **Mở bản ghi**), **AI suy luận** (văn bản do mô hình viết) và **Cần người xác minh** (cảnh báo đối chiếu số liệu, các số liệu chưa
+  đối chiếu được – được tô đánh dấu ngay trong câu trả lời – và các lưu ý khác). Nhãn đối chiếu: **Số liệu đã đối chiếu**, **Một phần số liệu chưa đối chiếu**,
+  **Số liệu chưa đối chiếu**, **Không có số liệu cần đối chiếu**.
+- **Quản trị AI**: thẻ **Tổng quan** (trạng thái AI, nhà cung cấp đã cấu hình khóa API, ngân sách tháng, chi phí theo tác tử, lượt gọi theo ngày),
+  công tắc bật / tắt, nhà cung cấp, mô hình, hồ sơ sử dụng, ngân sách tháng, chính sách dữ liệu, tác tử & prompt, chi phí theo tác tử.
+  Khóa API **không bao giờ** hiển thị: chỉ có **Đã cấu hình** / **Chưa cấu hình**.
   AI chỉ chạy khi **đang bật**, có **chính sách dữ liệu đã duyệt** và **còn ngân sách tháng**.
 
 ## Ai sử dụng
@@ -21,18 +27,24 @@
 | Màn hình | Đường dẫn |
 |---|---|
 | Bảng **Trợ lý AI**: **Cuộc trò chuyện mới**, **Lịch sử trò chuyện**, ô **Nhập câu hỏi…** | nút **Trợ lý AI** ở đầu trang (mọi màn hình nội bộ) |
-| **Quản trị AI** (Trí tuệ nhân tạo (AI)) – thẻ **Bật/tắt**, **Nhà cung cấp**, **Mô hình**, **Hồ sơ sử dụng**, **Ngân sách & sử dụng**, **Chính sách dữ liệu** | AI Intelligence → **Trí tuệ nhân tạo (AI)** (`/app/admin/ai`) |
+| **Quản trị AI** (Trí tuệ nhân tạo (AI)) – thẻ **Tổng quan**, **Bật/tắt**, **Nhà cung cấp**, **Mô hình**, **Hồ sơ sử dụng**, **Ngân sách & sử dụng**, **Chính sách dữ liệu**, **Tác tử & prompt**, **Chi phí theo tác tử** | AI Intelligence → **Trí tuệ nhân tạo (AI)** (`/app/admin/ai`) |
 
 ## Các thao tác chính
 
 ### Hỏi trợ lý AI
-1. Bấm **Trợ lý AI**. Bảng hiển thị **Đang xem: …** (trợ lý biết màn hình bạn đang mở).
-2. Nhập câu hỏi, ví dụ "Công nợ quá hạn của dự án?", "Ticket nào sắp quá hạn?", bấm **Gửi**.
-3. Câu trả lời ghi **Trả lời bởi** và **Nguồn dữ liệu**. Thông tin cá nhân có thể bị che. **Cuộc trò chuyện mới** để bắt đầu lại; xem lại ở **Lịch sử trò chuyện**.
+1. Bấm **Trợ lý AI**. Bảng hiển thị **Đang xem: …** (trợ lý biết màn hình bạn đang mở). Phím Esc đóng bảng.
+2. Nhập câu hỏi, ví dụ "Công nợ quá hạn của dự án?", "Ticket nào sắp quá hạn?", bấm **Gửi** (Enter để gửi, Shift + Enter để xuống dòng).
+   Hoặc bấm một **Gợi ý câu hỏi** (chỉ hiện gợi ý mà bạn có quyền xem dữ liệu): **Tìm thửa đất**, **Thửa đất đang tranh chấp**,
+   **Văn bản pháp lý sắp hết hạn**, **Tìm tài liệu theo tiêu đề**, **Công nợ quá hạn**, **Tình trạng giỏ hàng**, **Việc chờ tôi duyệt**; gợi ý cần từ khóa
+   được đặt vào ô nhập để bạn gõ tiếp. **Tìm tài liệu theo tiêu đề** chỉ tìm theo tiêu đề / nhóm – trợ lý không đọc nội dung tệp.
+3. Câu trả lời ghi **Trả lời bởi**, phiên bản prompt và nhãn đối chiếu số liệu, rồi ba phần **Dữ liệu nguồn**, **AI suy luận**, **Cần người xác minh**.
+   Số liệu được tô đánh dấu là số **chưa đối chiếu** được với dữ liệu hệ thống: kiểm tra trên màn hình nghiệp vụ trước khi dùng.
+   Câu bị từ chối (thao tác cấm) hiện nhãn từ chối, không phải câu trả lời. Thông tin cá nhân có thể bị che.
+4. **Cuộc trò chuyện mới** để bắt đầu lại; xem lại ở **Lịch sử trò chuyện** (lịch sử không lưu nguồn dữ liệu của từng câu – hỏi lại để xem nguồn).
 
 ### Dùng bản nháp do AI gợi ý
 1. Trong ticket CSKH bấm **Soạn trả lời**; ở **Công nợ theo đợt** bấm **Soạn tin nhắc nợ**.
-2. Đọc kỹ bản nháp (nhãn "Bản nháp do AI gợi ý – kiểm tra trước khi gửi"), sửa, rồi gửi bằng thao tác thông thường hoặc **Sao chép**.
+2. Đọc kỹ bản nháp (nhãn "Bản nháp do AI gợi ý – kiểm tra trước khi gửi" và dấu **AI đề xuất – cần người xác minh**), sửa, rồi gửi bằng thao tác thông thường hoặc **Sao chép**.
 
 ### Khai báo nhà cung cấp và mô hình
 1. Thẻ **Nhà cung cấp**, **Thêm nhà cung cấp**: **Tên**, **Tên bí mật chứa khóa API**, **Nơi xử lý dữ liệu**, **Địa chỉ API (tùy chọn, https)**; bấm **Tạo**.
@@ -41,6 +53,13 @@
 
 ### Cấu hình hồ sơ sử dụng
 1. Thẻ **Hồ sơ sử dụng**: **Mã hồ sơ**, **Mô hình chính**, **Mức dữ liệu tối đa** được gửi, **Mô hình dự phòng**, **Thời gian chờ (giây)**; bấm **Tạo / cập nhật hồ sơ**.
+
+### Xem tổng quan và chất lượng AI
+1. Thẻ **Tổng quan** (cần `ai.usage.view`): trạng thái AI, số nhà cung cấp **đã cấu hình** khóa API, mô hình đang dùng, chi phí tháng, thanh ngân sách
+   (đã dùng, giữ chỗ, ngưỡng cảnh báo) và biểu đồ chi phí theo tác tử, lượt gọi theo ngày. **Lịch sử yêu cầu**: máy chủ hiện chỉ có số liệu tổng hợp
+   (theo ngày, tác tử, người dùng, tính năng, mô hình), chưa có nhật ký từng yêu cầu.
+2. **Chất lượng AI (đánh giá)**: lần chạy gần nhất theo chế độ, bảng **Theo Agent**, **Theo nhóm kiểm thử**, các ca không đạt, biểu đồ **Tỷ lệ đạt qua các lần chạy**
+   và danh sách **Các lần chạy gần đây**.
 
 ### Đặt ngân sách và theo dõi chi phí
 1. Thẻ **Ngân sách & sử dụng**: chọn **Tháng**, **Hạn mức**, **Ngưỡng cảnh báo (%)**; bấm **Đặt ngân sách**. Chưa đặt ngân sách thì AI bị chặn.

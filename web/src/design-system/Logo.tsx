@@ -18,11 +18,11 @@ export function LogoMark({ className = 'h-7 w-7' }: { className?: string }) {
 export function Logo({ compact = false, tone = 'light' }: { compact?: boolean; tone?: 'light' | 'dark' }) {
   const ink = tone === 'light' ? 'text-white' : 'text-navy dark:text-white';
   return (
-    <span className="inline-flex items-center gap-2" aria-label="LandCore – Real Estate Operating System">
+    <span className="inline-flex items-center gap-2" aria-label="LandCore – Land & Real Estate Intelligence Platform">
       <LogoMark className={compact ? 'h-6 w-6' : 'h-9 w-9'} />
       <span className="flex flex-col leading-none">
         <span className={`font-display font-semibold tracking-tight ${compact ? 'text-base' : 'text-2xl'} ${ink}`}>LandCore</span>
-        {!compact && <span className={`mt-1 text-[0.55rem] font-medium uppercase tracking-[0.18em] ${tone === 'light' ? 'text-white/70' : 'text-ink-muted'}`}>Real Estate Operating System</span>}
+        {!compact && <span className={`mt-1 text-[0.55rem] font-medium uppercase tracking-[0.18em] ${tone === 'light' ? 'text-white/70' : 'text-ink-muted'}`}>Land &amp; Real Estate Intelligence Platform</span>}
       </span>
     </span>
   );
