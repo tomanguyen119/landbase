@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BarChart3, ChartColumn, ChartLine, ChartPie, Download, Table2, TableProperties, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
 import { TargetBadge } from '../targets/TargetBadge';
 import { errorMessage } from '../../../platform/http/errorMessage';
@@ -36,9 +37,23 @@ export function useLabels(): LabelFn {
   }, [pmap, lmap, t, i18n]);
 }
 
+const dmy = (d: string) => formatCategory(d.slice(0, 10));
+/**
+ * The dashboard date filter as it applies to a KPI: the range when the server applied it to this widget, otherwise "Bộ lọc thời gian: Toàn bộ"
+ * (the note describes the dashboard filter only – a widget's own query conditions are not visible here).
+ */
+export function kpiScope(data: WidgetData, filter: DashFilter | undefined, t: TFunction): string | undefined {
+  if (!filter) return undefined;   // outside a dashboard (studio preview) the query's own conditions define the range
+  const applied = data.appliedFilters.includes('DATE') && (filter?.from || filter?.to);
+  if (!applied) return t('dashboards.scopeAllTime');
+  if (filter!.from && filter!.to) return `${dmy(filter!.from)} – ${dmy(filter!.to)}`;
+  return filter!.from ? t('dashboards.scopeFrom', { d: dmy(filter!.from) }) : t('dashboards.scopeTo', { d: dmy(filter!.to!) });
+}
+
 /** The chart for a widget's data (no frame). */
-export function WidgetBody({ type, title, data, label: baseLabel, datasets }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
-  datasets?: Dataset[] }) {
+export function WidgetBody({ type, title, data, label: baseLabel, datasets, filter }: { type: WidgetType; title: string; data: WidgetData; label: LabelFn;
+  datasets?: Dataset[]; filter?: DashFilter }) {
+  const { t } = useTranslation();
   const { result, visual } = data;
   const label = useMemo(() => withResultLabels(baseLabel, result), [baseLabel, result]);
   const order = useMemo(() => {
@@ -50,7 +65,7 @@ export function WidgetBody({ type, title, data, label: baseLabel, datasets }: { 
       const k = toKpiWithComparison(result, visual, data.comparison);
       return (
         <div className="flex h-full flex-col">
-          <div className="min-h-0 flex-1"><KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} /></div>
+          <div className="min-h-0 flex-1"><KpiCard {...k} goodWhen={visual.goodWhen} previous={k.previous} scope={kpiScope(data, filter, t)} /></div>
           <TargetBadge target={data.target} unit={k.unit} />
         </div>
       );
@@ -65,13 +80,14 @@ export function WidgetBody({ type, title, data, label: baseLabel, datasets }: { 
 type CardProps = {
   title: string; type: WidgetType; query: { data?: WidgetData; isPending: boolean; isFetching: boolean; error: unknown; refetch: () => unknown };
   label: LabelFn; datasets?: Dataset[]; subtitle?: string; onExport?: () => Promise<void>; controls?: ReactNode; inaccessible?: boolean;
+  filter?: DashFilter;
 };
 
 const TYPE_ICON: Record<WidgetType, LucideIcon> = { KPI: TrendingUp, BAR: ChartColumn, LINE: ChartLine, PIE: ChartPie, TABLE: TableProperties };
 const iconBtn = 'rounded-md p-1.5 text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 
 /** Card around a widget: title, ignored-filter note, table-view toggle (every chart has one), CSV export, loading / error / empty states. */
-export function WidgetCard({ title, type, query, label, datasets, subtitle, onExport, controls, inaccessible }: CardProps) {
+export function WidgetCard({ title, type, query, label, datasets, subtitle, onExport, controls, inaccessible, filter }: CardProps) {
   const { t } = useTranslation();
   const [table, setTable] = useState(false);
   const [exportError, setExportError] = useState<unknown>(null);
@@ -125,7 +141,7 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
           <ChartFrame loading={query.isPending && !data} error={!data ? query.error : null} empty={empty} refetching={query.isFetching && !!data}
             onRetry={() => void query.refetch()} errorText={errorMessage}>
             {data && (table ? (() => { const tb = toTable(data.result, withResultLabels(label, data.result)); return <TableWidget columns={tb.columns} rows={tb.rows} caption={title} />; })()
-              : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} />)}
+              : <WidgetBody type={type} title={title} data={data} label={label} datasets={datasets} filter={filter} />)}
           </ChartFrame>
         )}
       </div>
@@ -139,7 +155,7 @@ export function SavedWidget({ dashboardId, widget, filter, refreshMs, label, dat
   label: LabelFn; datasets?: Dataset[]; canExport: boolean; subtitle?: string }) {
   const q = useWidgetData(dashboardId, widget.id, filter, refreshMs, widget.accessible);
   return (
-    <WidgetCard title={widget.title} type={widget.type} query={q} label={label} datasets={datasets} subtitle={subtitle} inaccessible={!widget.accessible}
+    <WidgetCard title={widget.title} type={widget.type} query={q} label={label} datasets={datasets} subtitle={subtitle} inaccessible={!widget.accessible} filter={filter}
       onExport={canExport ? () => downloadWidgetCsv(dashboardId, widget.id, filter, widget.title) : undefined} />
   );
 }
@@ -148,7 +164,7 @@ export function SavedWidget({ dashboardId, widget, filter, refreshMs, label, dat
 export function PreviewWidget({ input, filter, label, datasets, controls }: { input: WidgetInput; filter: DashFilter; label: LabelFn;
   datasets?: Dataset[]; controls?: ReactNode }) {
   const q = useWidgetPreview(input, filter);
-  return <WidgetCard title={input.title} type={input.type} query={q} label={label} datasets={datasets} controls={controls} />;
+  return <WidgetCard title={input.title} type={input.type} query={q} label={label} datasets={datasets} controls={controls} filter={filter} />;
 }
 
 export type { Visual };

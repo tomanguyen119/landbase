@@ -1,10 +1,12 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarRange, Minus } from 'lucide-react';
 import { useId } from 'react';
 import { deltaPct, formatCompact, formatFull, formatPct, type Unit } from './format';
 
 type Props = {
   value: number | null; unit: Unit; previous?: number | null; goodWhen?: 'UP' | 'DOWN'; trend?: (number | null)[];
   periodLabel?: string; previousLabel?: string;
+  /** What the value covers (date range of the view) – shown as the footer when there is no comparison or trend. */
+  scope?: string;
 };
 
 /**
@@ -48,7 +50,7 @@ export function Sparkline({ values, width = 120, height = 36 }: { values: (numbe
  * whether up is good, always with an arrow icon and the text, never colour alone – and an optional sparkline. Without a comparison or a trend
  * the full value is spelled out under the headline so the tile still reads complete.
  */
-export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, periodLabel, previousLabel }: Props) {
+export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, periodLabel, previousLabel, scope }: Props) {
   const delta = deltaPct(value, previous);
   const good = delta === null || delta === 0 ? null : (delta > 0) === (goodWhen === 'UP');
   const Icon = delta === null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight;
@@ -75,6 +77,10 @@ export function KpiCard({ value, unit, previous = null, goodWhen = 'UP', trend, 
               <span className="tabular-nums">{delta === null ? '—' : formatPct(delta)}</span>
             </div>
             <div className="mt-1 truncate text-ink-subtle">so với {previousLabel ?? 'kỳ trước'} <span className="tabular-nums">({formatCompact(previous, unit)})</span></div>
+          </div>
+        ) : !hasTrend && scope ? (
+          <div className="inline-flex min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-muted" data-testid="kpi-scope">
+            <CalendarRange className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{scope}</span>
           </div>
         ) : <span />}
         {hasTrend && <div className="shrink-0"><Sparkline values={trend!} /></div>}
