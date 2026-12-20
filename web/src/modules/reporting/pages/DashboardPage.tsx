@@ -115,12 +115,15 @@ function DashboardEditor({ dashboard, onDone }: { dashboard: DashboardDetail; on
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary-soft/40 p-2">
-        <span className="text-sm font-medium">{t('dashboards.editing')}</span>
-        <Button onClick={() => setEditor({ key: null })} disabled={!datasets.data?.length}><Plus className="h-4 w-4" aria-hidden />{t('dashboards.addWidget')}</Button>
-        <Button variant="ghost" onClick={() => setShowSettings(true)}><Settings2 className="h-4 w-4" aria-hidden />{t('dashboards.settings')}</Button>
-        <span className="ml-auto text-xs text-ink-muted">{t('dashboards.keyboardHint')}</span>
-        <Button onClick={onDone}><X className="h-4 w-4" aria-hidden />{t('dashboards.cancel')}</Button>
+      <div className="mb-3 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary-soft/40 p-2">
+        <span className="hidden text-sm font-medium sm:inline">{t('dashboards.editing')}</span>
+        <Button onClick={() => setEditor({ key: null })} disabled={!datasets.data?.length} aria-label={t('dashboards.addWidget')} title={t('dashboards.addWidget')}>
+          <Plus className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">{t('dashboards.addWidget')}</span></Button>
+        <Button variant="ghost" onClick={() => setShowSettings(true)} aria-label={t('dashboards.settings')} title={t('dashboards.settings')}>
+          <Settings2 className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">{t('dashboards.settings')}</span></Button>
+        <span className="ml-auto hidden text-xs text-ink-muted lg:inline">{t('dashboards.keyboardHint')}</span>
+        <Button className="ml-auto lg:ml-0" onClick={onDone}><X className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">{t('dashboards.cancel')}</span>
+          <span className="sr-only sm:hidden">{t('dashboards.cancel')}</span></Button>
         <Button variant="primary" loading={save.isPending} onClick={() => void submit()}><Save className="h-4 w-4" aria-hidden />{t('dashboards.save')}</Button>
       </div>
       {inaccessible > 0 && <p className="mb-2 text-xs text-warning-fg">{t('dashboards.inaccessibleOnSave', { n: inaccessible })}</p>}

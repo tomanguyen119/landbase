@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import { Button, Card, cx, Dialog, EmptyState, ErrorState, Field, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { CmStatus, LineTable, unitLabel } from '../../../domain-ui/CommissionLines';
 import { useAuthStore } from '../../../platform/auth/authStore';
@@ -62,7 +62,24 @@ function PoliciesTab() {
       </select>
       {(act.isError || version.isError) && <ErrorState error={act.error ?? version.error} />}
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.length === 0 ? <EmptyState>{t('commission.policy.empty')}</EmptyState> : (
-        <table className="w-full text-sm">
+        <>
+        <MobileCardList className="-mx-5" items={q.data.map((p) => ({
+          key: p.id,
+          title: <button type="button" className="text-left text-primary hover:underline" onClick={() => setOpen(p)}>{p.policyName}</button>,
+          subtitle: `${p.policyCode} · v${p.versionNo} · ${p.effectiveTo ? `${formatDate(p.effectiveFrom)} – ${formatDate(p.effectiveTo)}` : t('commission.policy.openEnded', { from: formatDate(p.effectiveFrom) })}`,
+          trailing: <CmStatus status={p.status} t={t} />,
+          detail: (manage && p.status === 'DRAFT') || (manage && (p.status === 'ACTIVE' || p.status === 'RETIRED')) || (approve && p.status === 'ACTIVE') ? (
+            <span className="flex flex-wrap gap-2">
+              {manage && p.status === 'DRAFT' && <Button onClick={() => act.mutate({ id: p.id, action: 'submit', rowVersion: p.rowVersion })}>{t('commission.submit')}</Button>}
+              {manage && (p.status === 'ACTIVE' || p.status === 'RETIRED') && <Button onClick={() => version.mutate({ id: p.id })}>{t('commission.policy.newVersion')}</Button>}
+              {approve && p.status === 'ACTIVE' && <Button onClick={() => {
+                const reason = window.prompt(t('commission.reasonAsk'))?.trim();
+                if (reason) act.mutate({ id: p.id, action: 'retire', rowVersion: p.rowVersion, reason });
+              }}>{t('commission.policy.retire')}</Button>}
+            </span>
+          ) : undefined,
+        }))} />
+        <table className="hidden md:table w-full text-sm">
           <thead><tr className="text-left text-ink-muted">
             <th>{t('commission.policy.code')}</th><th>{t('commission.policy.name')}</th><th>{t('commission.policy.version')}</th>
             <th>{t('commission.policy.effective')}</th><th>{t('commission.policy.priority')}</th><th>{t('commission.statusLabel')}</th><th />
@@ -86,6 +103,7 @@ function PoliciesTab() {
             ))}
           </tbody>
         </table>
+        </>
       )}
       <p className="mt-2 text-xs text-ink-muted">{t('commission.policy.approveHint')}</p>
       {open !== null && <PolicyEditor policy={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
@@ -162,7 +180,15 @@ function StatementsTab() {
         {STATEMENT_STATUSES.map((s) => <option key={s} value={s}>{t(`commission.status.${s}`)}</option>)}
       </select>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.items.length === 0 ? <EmptyState>{t('commission.statement.empty')}</EmptyState> : (
-        <table className="w-full text-sm">
+        <>
+        <MobileCardList className="-mx-5" items={q.data.items.map((s) => ({
+          key: s.id, onClick: () => setOpen(s.id),
+          title: s.partnerName,
+          subtitle: `${s.statementNo} · ${formatDate(s.periodFrom)} – ${formatDate(s.periodTo)}`,
+          trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(s.totalAmount)}</span><CmStatus status={s.status} t={t} /></span>,
+          detail: s.agencyResponse ? `${t('commission.statement.agency')}: ${t(`commission.response.${s.agencyResponse}`)}` : undefined,
+        }))} />
+        <table className="hidden md:table w-full text-sm">
           <thead><tr className="text-left text-ink-muted">
             <th>{t('commission.statement.no')}</th><th>{t('commission.partner')}</th><th>{t('commission.statement.period')}</th>
             <th className="text-right">{t('commission.total')}</th><th>{t('commission.statusLabel')}</th><th>{t('commission.statement.agency')}</th>
@@ -178,6 +204,7 @@ function StatementsTab() {
             ))}
           </tbody>
         </table>
+        </>
       )}
       {gen && <GenerateDialog partners={partners.data?.items ?? []} onClose={() => setGen(false)} onCreated={(id) => { setGen(false); setOpen(id); }} />}
       {open !== null && <StatementDialog id={open} onClose={() => setOpen(null)} />}

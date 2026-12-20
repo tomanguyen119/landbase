@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Card, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { useAgencyDeals } from '../api';
 
@@ -13,7 +13,13 @@ export function AgencyDealsPage() {
       <Card>
         {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0
           ? <EmptyState>{t('agencyPortal.noDeals')}</EmptyState> : (
-            <table className="w-full text-sm">
+            <>
+            <MobileCardList className="-mx-5 -my-3" items={q.data.map((d) => ({
+              key: d.id, title: d.customerName ?? d.transactionNo, subtitle: `${d.transactionNo} · ${d.propertyCode ?? `#${d.propertyId}`}`,
+              trailing: <span className="text-xs text-ink-muted">{t(`sal.status.${d.status}`, { defaultValue: d.status })}</span>,
+              detail: formatDate(d.statusChangedAt),
+            }))} />
+            <table className="hidden md:table w-full text-sm">
               <thead><tr className="text-left text-ink-muted">
                 <th>{t('portal.dealNo')}</th><th>{t('portal.unit')}</th><th>{t('agencyPortal.customer')}</th><th>{t('col.statusLabel')}</th><th>{t('agencyPortal.since')}</th>
               </tr></thead>
@@ -26,6 +32,7 @@ export function AgencyDealsPage() {
                 ))}
               </tbody>
             </table>
+            </>
           )}
       </Card>
     </>

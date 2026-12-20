@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
@@ -40,7 +40,15 @@ export function TicketsPage() {
         {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.items.length === 0 ? (
           <EmptyState>{t('cs.empty')}</EmptyState>
         ) : (
-          <table className="w-full text-sm">
+          <>
+          <MobileCardList className="-mx-5 -my-3" items={list.data.items.map((x) => ({
+            key: x.id, to: `/app/tickets/${x.id}`,
+            title: x.subject,
+            subtitle: [x.ticketNo, x.customerName ?? `#${x.customerId}`, x.propertyCode].filter(Boolean).join(' · '),
+            trailing: <span className="flex flex-col items-end gap-1"><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} /></span>,
+            detail: `${t(`cs.categoryValue.${x.category}`)} · ${t(`cs.priorityValue.${x.priority}`)}${x.resolutionDueAt ? ` · ${t('cs.resolutionDue')} ${formatDateTime(x.resolutionDueAt)}` : ''}`,
+          }))} />
+          <table className="hidden md:table w-full text-sm">
             <thead><tr className="text-left text-ink-muted">
               <th>{t('cs.no')}</th><th>{t('cs.subject')}</th><th>{t('cs.customer')}</th><th>{t('cs.category')}</th><th>{t('cs.priority')}</th>
               <th>{t('cs.resolutionDue')}</th><th>{t('cs.statusLabel')}</th>
@@ -57,6 +65,7 @@ export function TicketsPage() {
               ))}
             </tbody>
           </table>
+          </>
         )}
       </Card>
       {open && <TicketDialog onClose={() => setOpen(false)} />}

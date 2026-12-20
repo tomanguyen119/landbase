@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button, cx } from '../design-system';
+import { Button, cx, MobileCardList } from '../design-system';
 import { formatDate, formatVnd } from '../platform/format';
 
 /** Agency commission lines and statements as both the internal screens and the agency portal show them (ADR-076). Amounts are VND before VAT. */
@@ -41,9 +41,23 @@ export function CmStatus({ status, t }: { status: string; t: TFunction }) {
 export function LineTable({ lines, onEvidence, onRemove, showPartner = true }: { lines: Line[]; onEvidence?: (l: Line) => void; onRemove?: (l: Line) => void;
   showPartner?: boolean }) {
   const { t } = useTranslation();
+  const stage = (l: Line) => (l.stageKey ? t(`commission.stageKey.${l.stageKey.replace(/_\d+$/, '')}`, { defaultValue: l.stageKey }) + (/_\d+$/.test(l.stageKey) ? ` ${l.stageKey.split('_').at(-1)}%` : '')
+    : l.periodKey ?? l.reason ?? '–');
   return (
     <div className="shrink-0 overflow-x-auto">
-    <table className="w-full text-sm">
+    <MobileCardList items={lines.map((l) => ({
+      key: l.id,
+      title: <>{l.transactionNo ?? '–'}{showPartner && <span className="font-normal text-ink-muted"> · {l.partnerName}</span>}</>,
+      subtitle: `${t(`commission.lineType.${l.lineType}`)} · ${stage(l)} · ${formatDate(l.earnedOn)}`,
+      trailing: <span className="flex flex-col items-end gap-1"><span className={cx('font-medium tabular-nums', l.amount < 0 ? 'text-danger-fg' : 'text-ink')}>{formatVnd(l.amount)}</span><CmStatus status={l.status} t={t} /></span>,
+      detail: (onEvidence && l.evidenceJson !== '{}') || (onRemove && l.lineType === 'MANUAL' && l.status === 'IN_STATEMENT') ? (
+        <span className="flex gap-2">
+          {onEvidence && l.evidenceJson !== '{}' && <Button onClick={() => onEvidence(l)}>{t('commission.lines.evidence')}</Button>}
+          {onRemove && l.lineType === 'MANUAL' && l.status === 'IN_STATEMENT' && <Button onClick={() => onRemove(l)}>{t('commission.remove')}</Button>}
+        </span>
+      ) : l.statementNo ?? undefined,
+    }))} />
+    <table className="hidden md:table w-full text-sm">
       <thead><tr className="text-left text-ink-muted">
         <th>{t('commission.lines.deal')}</th>{showPartner && <th>{t('commission.partner')}</th>}<th>{t('commission.lines.type')}</th><th>{t('commission.lines.stage')}</th>
         <th>{t('commission.lines.policy')}</th><th>{t('commission.lines.earnedOn')}</th><th>{t('commission.statusLabel')}</th>

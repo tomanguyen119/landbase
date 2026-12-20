@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Dialog, EmptyState, ErrorState, Field, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -32,7 +32,14 @@ export function HandoverPlansPage() {
       ) : (
         <>
           <div className="lb-table-wrap">
-            <table className="w-full text-sm">
+            <MobileCardList items={q.data.items.map((p) => ({
+              key: p.id, to: `/app/handover-plans/${p.id}`,
+              title: p.planName,
+              subtitle: `${p.planNo} · ${formatDate(p.plannedStart)} – ${formatDate(p.plannedEnd)}`,
+              trailing: <HdoStatus status={p.status} t={t} />,
+              detail: t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) }),
+            }))} />
+            <table className="hidden md:table w-full text-sm">
               <thead className="bg-surface-2 text-left text-ink-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">{t('hdo.plan.no')}</th>

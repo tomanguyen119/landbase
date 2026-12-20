@@ -152,7 +152,7 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
   const [reopening, setReopening] = useState<Opportunity | null>(null);
   return (<>
     <Card title={t('crm.opportunity.title')}>
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? <EmptyState compact>{t('app.none')}</EmptyState> : (
         <table className="w-full text-sm">
           <thead><tr className="text-left text-ink-muted"><th>{t('crm.opportunity.code')}</th><th>{t('crm.opportunity.stage')}</th>
             <th className="text-right">{t('crm.opportunity.value')}</th><th>{t('crm.opportunity.close')}</th><th>{t('crm.createdAt')}</th><th /></tr></thead>
@@ -231,7 +231,7 @@ function ConsentsCard({ customerId }: { customerId: number }) {
         </form>
       )}</AddInDialog>
     )}>
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.length === 0 ? <EmptyState>{t('crm.consent.empty')}</EmptyState> : (
+      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.length === 0 ? <EmptyState compact>{t('crm.consent.empty')}</EmptyState> : (
         <table className="w-full text-sm">
           <thead className="text-left text-ink-muted">
             <tr>
@@ -356,7 +356,7 @@ export function CustomerDetailPage() {
         <Card title={t('crm.customer.identities')} actions={canUpdate && (
           <AddInDialog label={t('crm.identity.add')}>{(done) => <AddIdentityForm customerId={id} onDone={done} />}</AddInDialog>
         )}>
-          {c.identities.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
+          {c.identities.length === 0 ? <EmptyState compact>{t('app.none')}</EmptyState> : (
             <ul className="-my-2 divide-y divide-line text-sm">
               {c.identities.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-center gap-3 py-2.5">
@@ -371,7 +371,7 @@ export function CustomerDetailPage() {
         <Card title={t('crm.customer.contacts')} className="lg:col-span-2" actions={canUpdate && (
           <AddInDialog label={t('crm.contact.add')}>{(done) => <AddContactForm customerId={id} onDone={done} />}</AddInDialog>
         )}>
-          {c.contactPoints.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
+          {c.contactPoints.length === 0 ? <EmptyState compact>{t('app.none')}</EmptyState> : (
             <ul className="-my-2 divide-y divide-line text-sm">
               {c.contactPoints.map((cp) => (
                 <li key={cp.id} className={`flex min-h-12 flex-wrap items-center gap-3 py-2 ${cp.isActive ? '' : 'opacity-50'}`}>

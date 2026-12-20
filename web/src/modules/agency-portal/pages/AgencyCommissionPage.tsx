@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { CmStatus, LineTable } from '../../../domain-ui/CommissionLines';
 import { useMyLines, useMyStatement, useMyStatements, useRespond } from '../api';
@@ -18,7 +18,13 @@ export function AgencyCommissionPage() {
       <Card title={t('commission.statement.list')}>
         {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> : statements.data.length === 0
           ? <EmptyState>{t('commission.statement.empty')}</EmptyState> : (
-            <table className="w-full text-sm">
+            <>
+            <MobileCardList className="-mx-5 -my-3" items={statements.data.map((s) => ({
+              key: s.id, onClick: () => setOpen(s.id), title: s.statementNo, subtitle: `${formatDate(s.periodFrom)} – ${formatDate(s.periodTo)}`,
+              trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(s.totalAmount)}</span><CmStatus status={s.status} t={t} /></span>,
+              detail: s.agencyResponse ? t(`commission.response.${s.agencyResponse}`) : undefined,
+            }))} />
+            <table className="hidden md:table w-full text-sm">
               <thead><tr className="text-left text-ink-muted">
                 <th>{t('commission.statement.no')}</th><th>{t('commission.statement.period')}</th><th className="text-right">{t('commission.total')}</th>
                 <th>{t('commission.statusLabel')}</th><th>{t('commission.statement.agency')}</th>
@@ -33,6 +39,7 @@ export function AgencyCommissionPage() {
                 ))}
               </tbody>
             </table>
+            </>
           )}
       </Card>
       {open !== null && <MyStatement id={open} onClose={() => setOpen(null)} />}

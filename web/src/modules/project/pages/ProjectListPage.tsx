@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
@@ -51,7 +51,14 @@ export function ProjectListPage() {
         <EmptyState>{t('project.empty')}</EmptyState>
       ) : (
         <div className="lb-table-wrap">
-          <table className="w-full text-sm">
+          <MobileCardList items={q.data.items.map((p) => ({
+            key: p.id, to: `/app/projects/${p.id}`,
+            title: p.projectName,
+            subtitle: [p.projectCode, p.provinceName].filter(Boolean).join(' · '),
+            trailing: <span className="lb-pill bg-surface-2 text-ink-muted">{t(`bizGaps.projectStatuses.${p.status}`, { defaultValue: p.status })}</span>,
+            detail: `${t('project.plannedUnits')}: ${formatNumber(p.plannedUnits)} · ${t('project.handover')}: ${formatDate(p.expectedHandoverDate)}`,
+          }))} />
+          <table className="hidden md:table w-full text-sm">
             <thead className="bg-surface-2 text-left text-ink-muted">
               <tr>
                 <th className="px-3 py-2 font-medium">{t('project.code')}</th>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, Timeline, type TimelineItem } from '../../../design-system';
+import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, MobileCardList, PageHeader, Timeline, type TimelineItem } from '../../../design-system';
 import { useUserNames } from '../../../domain-ui/UserPicker';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -61,7 +61,14 @@ export function HandoverPlanDetailPage() {
         {items.isPending ? <Loading /> : items.isError ? <ErrorState error={items.error} /> : items.data.items.length === 0 ? (
           <EmptyState>{t('hdo.item.empty')}</EmptyState>
         ) : (
-          <table className="w-full text-sm">
+          <>
+          <MobileCardList className="-mx-5 -my-3" items={items.data.items.map((i) => ({
+            key: i.id, to: `/app/handover-items/${i.id}`,
+            title: <>{i.propertyCode ?? `#${i.propertyId}`}{i.attemptNo > 1 && <span className="ml-1 text-xs font-normal text-ink-muted">({t('hdo.item.attempt', { n: i.attemptNo })})</span>}</>,
+            subtitle: `${i.transactionNo} · ${i.appointmentAt ? formatDateTime(i.appointmentAt) : formatDate(i.plannedDate)}`,
+            trailing: <HdoStatus status={i.status} t={t} />,
+          }))} />
+          <table className="hidden md:table w-full text-sm">
             <thead className="text-left text-ink-muted">
               <tr>
                 <th className="px-3 py-1 font-medium">{t('hdo.item.property')}</th>
@@ -82,6 +89,7 @@ export function HandoverPlanDetailPage() {
               ))}
             </tbody>
           </table>
+          </>
         )}
       </Card>
       {dialog === 'add' && <AddItemDialog plan={p} onClose={() => setDialog(null)} />}

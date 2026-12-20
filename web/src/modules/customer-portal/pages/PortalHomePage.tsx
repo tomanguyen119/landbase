@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Card, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { outstandingByDeal, useMyDeals, useMyHandovers, useMyInstallments, useMyPaymentTerms, useMyPenaltyNotices, useMyReceipts } from '../api';
@@ -22,7 +22,14 @@ export function PortalHomePage() {
       <div className="grid gap-4">
         <Card title={t('portal.deals')}>
           {deals.data.length === 0 ? <EmptyState>{t('portal.noDeals')}</EmptyState> : (
-            <table className="w-full text-sm">
+            <>
+            <MobileCardList className="-mx-5 -my-3" items={deals.data.map((d) => ({
+              key: d.id, title: d.propertyCode ?? `#${d.propertyId}`,
+              subtitle: `${d.transactionNo} · ${t(`portal.roleValue.${d.partyRole}`, { defaultValue: d.partyRole })}${d.ownershipPct != null ? ` (${d.ownershipPct}%)` : ''}`,
+              trailing: <span className="flex flex-col items-end gap-0.5"><span className="font-medium text-ink tabular-nums">{formatVnd(owed.get(d.id) ?? 0)}</span><span className="text-xs text-ink-muted">{t('portal.owed')}</span></span>,
+              detail: t(`sal.status.${d.status}`, { defaultValue: d.status }),
+            }))} />
+            <table className="hidden md:table w-full text-sm">
               <thead><tr className="text-left text-ink-muted">
                 <th>{t('portal.unit')}</th><th>{t('portal.dealNo')}</th><th>{t('portal.role')}</th><th>{t('col.statusLabel')}</th><th className="text-right">{t('portal.owed')}</th>
               </tr></thead>
@@ -38,12 +45,20 @@ export function PortalHomePage() {
                 ))}
               </tbody>
             </table>
+            </>
           )}
         </Card>
 
         <Card title={t('portal.schedule')}>
           {inst.isError ? <ErrorState error={inst.error} /> : !inst.data?.length ? <EmptyState>{t('col.schedule.empty')}</EmptyState> : (
-            <table className="w-full text-sm">
+            <>
+            <MobileCardList className="-mx-5 -my-3" items={inst.data.map((i) => ({
+              key: i.id, title: i.installmentName,
+              subtitle: `${i.transactionNo} · ${i.dueDate ? formatDate(i.dueDate) : (i.dueTermText ?? formatDate(i.dueDate))}`,
+              trailing: <span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span>,
+              detail: `${t(`col.status.${i.status}`, { defaultValue: i.status })} · ${formatVnd(i.amountPaid)} / ${formatVnd(i.amountDue)}`,
+            }))} />
+            <table className="hidden md:table w-full text-sm">
               <thead><tr className="text-left text-ink-muted">
                 <th>{t('portal.dealNo')}</th><th>{t('col.installment.name')}</th><th>{t('col.installment.dueDate')}</th>
                 <th className="text-right">{t('col.installment.due')}</th><th className="text-right">{t('col.installment.paid')}</th>
@@ -60,6 +75,7 @@ export function PortalHomePage() {
                 ))}
               </tbody>
             </table>
+            </>
           )}
         </Card>
 
@@ -79,7 +95,13 @@ export function PortalHomePage() {
         <Card title={t('portal.receipts')}>
           <p className="mb-2 text-xs text-ink-muted">{t('portal.receiptsHint')}</p>
           {receipts.isError ? <ErrorState error={receipts.error} /> : !receipts.data?.length ? <EmptyState>{t('portal.noReceipts')}</EmptyState> : (
-            <table className="w-full text-sm">
+            <>
+            <MobileCardList className="-mx-5 -my-3" items={receipts.data.map((r) => ({
+              key: r.id, title: r.receiptNo,
+              subtitle: [formatDate(r.receivedDate), t(`col.channel.${r.receiptChannel}`, { defaultValue: r.receiptChannel }), r.transactionNo].filter(Boolean).join(' · '),
+              trailing: <span className="font-medium text-ink tabular-nums">{formatVnd(r.amount)}</span>,
+            }))} />
+            <table className="hidden md:table w-full text-sm">
               <thead><tr className="text-left text-ink-muted">
                 <th>{t('col.receipt.no')}</th><th>{t('col.receipt.receivedDate')}</th><th>{t('col.receipt.channel')}</th><th>{t('portal.dealNo')}</th>
                 <th className="text-right">{t('col.receipt.amount')}</th>
@@ -94,6 +116,7 @@ export function PortalHomePage() {
                 ))}
               </tbody>
             </table>
+            </>
           )}
         </Card>
 
