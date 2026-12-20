@@ -29,7 +29,7 @@ export function chartCss(): string {
     ' @media (forced-colors: active) { .lb-chart [data-mark] { forced-color-adjust: auto; stroke: CanvasText; } }';
 }
 
-/** Injects the chart variables once per document (idempotent). */
+/** Injects the chart variables once per document (idempotent). Tests / back-compat only: production uses the static design-system/tokens.css (ADR-108, CSP). */
 export function ensureChartStyles(doc: Document | undefined = typeof document === 'undefined' ? undefined : document) {
   if (!doc || doc.head.querySelector('style[data-charts="landcore"]')) return;
   const el = doc.createElement('style');

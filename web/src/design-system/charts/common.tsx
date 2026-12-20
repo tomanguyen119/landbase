@@ -1,9 +1,9 @@
 import { AlertTriangle, Inbox, Loader2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ensureChartStyles, seriesVar } from './palette';
+import { seriesVar } from './palette';
 import type { Unit } from './format';
 
-ensureChartStyles();
+// Chart variables ship in the static design-system/tokens.css (ADR-108: CSP style-src 'self' blocks runtime <style> injection).
 
 /** Category data shared by bar, line and pie: one value per category per series (null = no value). */
 export type ChartSeries = { key: string; label: string; values: (number | null)[] };

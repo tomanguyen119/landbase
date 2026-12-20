@@ -5993,5 +5993,46 @@
       "approvals": "Phê duyệt"
     },
     "allFunctions": "Tất cả chức năng"
+  },
+  "ds": {
+    "search": {
+      "label": "Tìm kiếm",
+      "placeholder": "Tìm kiếm…",
+      "clear": "Xóa nội dung tìm kiếm"
+    },
+    "date": {
+      "hint": "Định dạng ngày: dd/mm/yyyy"
+    },
+    "theme": {
+      "label": "Giao diện",
+      "light": "Sáng",
+      "dark": "Tối",
+      "system": "Theo hệ thống"
+    },
+    "filter": {
+      "results": "{{count}} kết quả",
+      "active": "Bộ lọc đang áp dụng",
+      "remove": "Bỏ bộ lọc này",
+      "clearAll": "Xóa bộ lọc"
+    },
+    "pagination": {
+      "label": "Phân trang",
+      "range": "{{from}}–{{to}} / {{total}}",
+      "pageSize": "Số dòng mỗi trang",
+      "prev": "Trang trước",
+      "next": "Trang sau",
+      "page": "Trang {{page}}"
+    },
+    "table": {
+      "empty": "Chưa có dữ liệu.",
+      "sortBy": "Sắp xếp theo {{column}}"
+    },
+    "toast": {
+      "dismiss": "Đóng thông báo",
+      "region": "Thông báo"
+    },
+    "notification": {
+      "unread": "Chưa đọc"
+    }
   }
 }

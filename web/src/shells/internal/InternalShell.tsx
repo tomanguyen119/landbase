@@ -1,3 +1,4 @@
+import { ThemeMenu } from '../../design-system/ThemeMenu';
 import {
   Bell, Bot, CheckSquare, CircleHelp, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Moon, PanelLeftClose, PanelLeftOpen,
   ShieldCheck, Sun, UserRound, X,
@@ -11,7 +12,7 @@ import { Breadcrumb } from '../../design-system/shell/Breadcrumb';
 import { CommandPalette, type PaletteEntry, type PaletteSection } from '../../design-system/shell/CommandPalette';
 import { MobileTabBar, type MobileTab } from '../../design-system/shell/MobileTabBar';
 import { SidebarFrame, SidebarNav, SidebarRail, SidebarSearch, type SidebarGroup } from '../../design-system/shell/Sidebar';
-import { TopbarButton, TopbarFrame, TopbarSearchButton, UserMenu, topbarToolsCls } from '../../design-system/shell/Topbar';
+import { TopbarFrame, TopbarSearchButton, UserMenu, topbarToolsCls } from '../../design-system/shell/Topbar';
 import { PHONE_QUERY, TABLET_QUERY, useMediaQuery } from '../../design-system/shell/useMediaQuery';
 import { NotificationBell } from '../../domain-ui/NotificationBell';
 import { AssistantPanel } from '../../modules/assistant/AssistantPanel';
@@ -209,8 +210,8 @@ export function InternalShell() {
             <HelpLink />
             <AssistantPanel />
             {!phone && <NotificationBell />}
-            {/* ThemeMenu slot (Agent 02 – design system): replace this toggle with the light / dark / system menu. */}
-            <TopbarButton icon={mode === 'dark' ? Sun : Moon} label={t(mode === 'dark' ? 'shell2.action.light' : 'shell2.action.dark')} onClick={toggle} />
+            {/* Light / dark / system (ADR-108); the command palette keeps the quick toggle. */}
+            <ThemeMenu iconOnly className="hidden sm:inline-flex" />
             <UserMenu
               label={t('shell2.account')}
               title={t('shell2.account')}
