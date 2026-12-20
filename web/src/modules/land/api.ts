@@ -6,6 +6,8 @@ export type Parcel = { id: number; parcelCode: string; parcelName: string; proje
   address: string | null; mapSheetNo: string | null; parcelNo: string | null; areaM2: number; landUsePurpose: string; useTerm: string | null;
   certificateNo: string | null; certificateDocumentId: number | null; legalStatus: string; createdBy: number | null; statusReason: string | null; rowVersion: string;
   note?: string | null;
+  /** Returned by the same endpoint (ParcelDto); optional so older fixtures still type-check. */
+  verifiedBy?: number | null; verifiedAt?: string | null; createdAt?: string;
   /** ADR-093: optional codes of the administrative unit list beside the free-text names (which may still name an old district). */
   provinceCode?: string | null; communeCode?: string | null; addressCodeStatus?: 'NONE' | 'VALID' | 'INVALID' | null; addressCodeProblem?: string | null };
 export type InvestmentCase = { id: number; caseNo: string; title: string; projectId: number | null; totalInvestment: number; expectedRevenue: number;

@@ -25,17 +25,17 @@ Trạng thái mốc: Kế hoạch → Chờ xác nhận → Đã xác nhận; ho
 
 ### Thêm mốc kế hoạch
 1. Mở **Mốc tiến độ thi công**, chọn **Dự án**.
-2. Ở **Thêm mốc kế hoạch**: nhập **Mã mốc** (đúng mã dùng trong mẫu lịch thanh toán), **Tên mốc**, ngày **Kế hoạch**; bấm **Thêm**.
+2. Bấm **Thêm mốc kế hoạch** (góc trên bên phải, hiện khi đã chọn dự án); trong hộp thoại nhập **Mã mốc** (đúng mã dùng trong mẫu lịch thanh toán), **Tên mốc**, ngày **Kế hoạch**; bấm **Thêm**.
 3. Chỉ sửa / hủy được mốc đang ở trạng thái Kế hoạch.
 
 ### Báo cáo mốc đã đạt
-1. Tải biên bản nghiệm thu lên mục **Tài liệu** (thuộc pháp nhân của dự án), ghi lại mã tài liệu.
-2. Trên dòng mốc bấm **Báo cáo đạt**, nhập **Ngày đạt** (yyyy-mm-dd) và mã tài liệu biên bản.
+1. Tải biên bản nghiệm thu lên mục **Tài liệu** (thuộc pháp nhân của dự án).
+2. Trên dòng mốc bấm **Báo cáo đạt**; trong hộp thoại chọn **Ngày đạt** và **Biên bản nghiệm thu** (gõ tên để tìm tài liệu đã tải lên), bấm **Báo cáo đạt**.
 
 ### Xác nhận hoặc trả lại mốc
 1. Người khác người báo cáo mở mốc **Chờ xác nhận**, kiểm tra biên bản.
-2. Bấm **Xác nhận**, xác thực lại. Các đợt thu theo mốc này của mọi hợp đồng trong phạm vi đến hạn từ hôm nay; cột **Đợt thu đến hạn** cho biết số đợt.
-3. Chưa đạt: **Trả lại** với lý do (tối thiểu 5 ký tự). Mốc không còn dùng: **Hủy** với lý do.
+2. Bấm **Xác nhận**, đồng ý trong hộp thoại xác nhận, xác thực lại. Các đợt thu theo mốc này của mọi hợp đồng trong phạm vi đến hạn từ hôm nay; cột **Đợt thu đến hạn** cho biết số đợt.
+3. Chưa đạt: **Trả lại** với lý do (tối thiểu 5 ký tự, nhập trong hộp thoại). Mốc không còn dùng: **Hủy** với lý do.
 
 ## Phê duyệt và kiểm soát bốn mắt
 
