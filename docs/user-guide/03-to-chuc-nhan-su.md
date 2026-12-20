@@ -22,7 +22,7 @@ Quản trị doanh nghiệp có sẵn quyền pháp nhân, người dùng, vai t
 |---|---|
 | **Pháp nhân** | Quản trị hệ thống → **Pháp nhân** (`/app/admin/legal-entities`) |
 | **Sơ đồ tổ chức** – các phần **Phòng ban**, **Nhân viên**, **Chức danh** | Quản trị hệ thống → **Sơ đồ tổ chức** (`/app/hr/org`) |
-| Chọn pháp nhân làm việc | Ô **Pháp nhân** trên thanh đầu trang |
+| Chọn pháp nhân làm việc | Ô **Không gian làm việc** đầu menu bên trái |
 
 ## Các thao tác chính
 
@@ -45,7 +45,7 @@ Quản trị doanh nghiệp có sẵn quyền pháp nhân, người dùng, vai t
    tài liệu sinh sau đó; tài liệu đã sinh không đổi. Tài khoản ngân hàng của pháp nhân khai báo ở **Quỹ & ngân hàng** (kế toán), không ở đây.
 
 ### Khai báo phòng ban
-1. Mở **Sơ đồ tổ chức** (đang chọn đúng pháp nhân trên thanh đầu trang), phần **Phòng ban**, bấm **Thêm phòng ban**.
+1. Mở **Sơ đồ tổ chức** (đang chọn đúng pháp nhân ở ô **Không gian làm việc**), phần **Phòng ban**, bấm **Thêm phòng ban**.
 2. Nhập **Mã**, **Tên**, chọn **Phòng ban cấp trên** (hoặc **(Cấp cao nhất)**), **Trưởng phòng** (gõ tên để tìm), **Thứ tự**, bấm **Lưu**.
 3. Sửa: bấm **Sửa** trên dòng phòng ban. Phòng ban không dùng nữa: bỏ tích **Đang hoạt động**.
 
@@ -79,7 +79,7 @@ Quản trị doanh nghiệp có sẵn quyền pháp nhân, người dùng, vai t
 | `HR_EMPLOYEE_EXISTS` | Người dùng đã có hồ sơ nhân viên hoặc mã nhân viên đã tồn tại. | Sửa hồ sơ có sẵn. |
 | `HR_MANAGER_CYCLE` | Quản lý trực tiếp tạo vòng lặp trong chuỗi quản lý. | Chọn quản lý khác. |
 | `HR_USER_INVALID` | Phải chọn người dùng nội bộ đang hoạt động. | Tạo / mở khóa tài khoản trước. |
-| `LEGAL_ENTITY_FORBIDDEN` | Pháp nhân không thuộc ngữ cảnh làm việc. | Chọn đúng pháp nhân trên thanh đầu trang. |
+| `LEGAL_ENTITY_FORBIDDEN` | Pháp nhân không thuộc ngữ cảnh làm việc. | Chọn đúng pháp nhân ở ô **Không gian làm việc**. |
 | `CORE_TAX_CODE_DUPLICATE` | Mã số thuế đã được dùng cho pháp nhân khác. | Kiểm tra lại mã số thuế. |
 | `CONCURRENCY_CONFLICT` | Bản ghi đã bị người khác thay đổi. Tải lại rồi thử lại. | Đóng hộp sửa, mở lại rồi sửa lại. |
 

@@ -1,7 +1,8 @@
 # Chức năng dùng chung: đăng nhập, hộp duyệt, ủy quyền, tài liệu, thông báo
 
 Các chức năng trong hướng dẫn này dùng ở mọi phân hệ: đăng nhập và bảo mật tài khoản, chọn pháp nhân làm việc, **Hộp duyệt**,
-**Ủy quyền duyệt**, **Tài liệu** (thư viện tài liệu), chuông **Thông báo**, ô tìm chức năng trên menu và nút **Hướng dẫn**.
+**Ủy quyền duyệt**, **Tài liệu** (thư viện tài liệu), chuông **Thông báo**, ô tìm chức năng trên menu, **Tìm nhanh** (Ctrl/⌘ + K) và nút **Hướng dẫn**,
+cùng bố cục chung của ứng dụng nội bộ (menu bên trái, thanh đầu trang, đường dẫn trang, thanh điều hướng dưới cùng trên điện thoại).
 
 ## Ai sử dụng
 
@@ -24,16 +25,31 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 |---|---|---|
 | Đăng nhập | `/auth/login` | Nhập **Mã doanh nghiệp**, **Tên đăng nhập**, **Mật khẩu**; thêm **Mã xác thực** nếu đã bật hai bước |
 | Quên mật khẩu / Đặt mật khẩu mới | Liên kết **Quên mật khẩu?** ở màn hình đăng nhập | Liên kết gửi qua email, dùng một lần, hết hạn sau 30 phút |
-| Bảo mật tài khoản | Biểu tượng khiên trên thanh đầu trang (`/app/security`) | Bật / tắt xác thực hai bước, mã khôi phục, nhận thông báo qua email |
-| Chọn pháp nhân | Ô **Pháp nhân** trên thanh đầu trang | **Mặc định**, một pháp nhân, hoặc **Toàn tập đoàn** (cần `core.legalentity.group_view`) |
+| Bảo mật tài khoản | Biểu tượng tài khoản (góc phải thanh đầu trang) → **Bảo mật tài khoản** (`/app/security`) | Bật / tắt xác thực hai bước, mã khôi phục, nhận thông báo qua email |
+| Chọn pháp nhân | Ô **Không gian làm việc** đầu menu bên trái (khi menu thu gọn: trên thanh đầu trang; trên điện thoại: trong **Menu**) | **Mặc định**, một pháp nhân, hoặc **Toàn tập đoàn** (cần `core.legalentity.group_view`) |
 | Hộp duyệt | Tổng quan → **Hộp duyệt** (`/app/approvals`) | Hai thẻ **Cần tôi duyệt** và **Đã xử lý** |
 | Ủy quyền duyệt | Tổng quan → **Ủy quyền duyệt** (`/app/delegations`) | |
-| Thư viện tài liệu | Tổng quan → **Tài liệu** (`/app/documents`) | |
-| Thông báo | Chuông trên thanh đầu trang | **Đánh dấu đã đọc hết** |
+| Thư viện tài liệu | Tài liệu & Báo cáo → **Tài liệu** (`/app/documents`) | |
+| Thông báo | Chuông trên thanh đầu trang (điện thoại: thẻ **Thông báo** ở thanh dưới cùng) | **Đánh dấu đã đọc hết** |
 | Tìm chức năng | Ô **Tìm chức năng…** đầu menu | Gõ không dấu cũng được |
+| Tìm nhanh | Ô **Tìm chức năng, thao tác…** trên thanh đầu trang, hoặc phím **Ctrl + K** (máy Mac: **⌘ + K**) | Mở chức năng bạn có quyền và các **Thao tác nhanh** |
+| Thu gọn / mở rộng menu | Nút **Thu gọn menu** cuối menu bên trái | Máy tính bảng mặc định thu gọn; lựa chọn được nhớ trên trình duyệt |
+| Tài khoản của tôi | Biểu tượng tài khoản ở góc phải thanh đầu trang | **Bảo mật tài khoản**, **Đổi mật khẩu**, **Đăng xuất** |
 | Hướng dẫn | Nút **Hướng dẫn** trên thanh đầu trang | Mở hướng dẫn của màn hình đang xem ở thẻ mới |
 
 ## Các thao tác chính
+
+### Di chuyển trong ứng dụng: menu, tìm nhanh, đường dẫn trang
+1. **Menu bên trái** chia theo nhóm: Tổng quan, Đất đai & Quỹ đất, Pháp lý, Dự án & Sản phẩm, Khách hàng & Giao dịch, Hợp đồng & Công nợ,
+   Bàn giao & CSKH, Tài liệu & Báo cáo, AI Intelligence, Thi công & Mua sắm, Tài chính & Kế toán, Quản trị hệ thống. Bấm tên nhóm để mở / đóng;
+   nhóm của màn hình đang xem luôn mở. Bạn chỉ thấy mục mình có quyền.
+2. Bấm **Thu gọn menu** để chỉ còn cột biểu tượng; rê chuột (hoặc dùng phím Tab) lên biểu tượng để xem tên nhóm, bấm để mở danh sách mục của nhóm.
+   **Mở rộng menu** để trở lại. Lựa chọn được nhớ trên trình duyệt này.
+3. Bấm ô **Tìm chức năng, thao tác…** trên thanh đầu trang hoặc nhấn **Ctrl + K** (Mac: **⌘ + K**), gõ tên (không dấu cũng được), dùng **↑ / ↓**
+   rồi **Enter** để mở; **Esc** để đóng. Phần **Thao tác nhanh** gồm: mở **Trợ lý AI** (nếu có quyền), mở hướng dẫn của màn hình này,
+   **Bảo mật tài khoản**, **Đổi mật khẩu**, đổi giao diện sáng / tối, thu gọn menu, **Đăng xuất**.
+4. Dòng **đường dẫn trang** phía trên nội dung (ví dụ *Khách hàng & Giao dịch › Khách hàng › Chi tiết*) cho biết bạn đang ở đâu; bấm tên mục để quay về danh sách.
+5. Trên điện thoại, thanh dưới cùng có **Tổng quan**, **Bản đồ** (khi hệ thống đã có bản đồ và bạn có quyền), **Phê duyệt**, **Thông báo** và **Menu** (mở toàn bộ chức năng).
 
 ### Chọn dự án, khách hàng, giao dịch, hợp đồng, người dùng… trong biểu mẫu
 1. Các ô chọn đối tượng là ô tìm kiếm: gõ mã, số hoặc tên (một phần cũng được), danh sách gợi ý hiện **mã – tên** sau khi ngừng gõ.
@@ -47,7 +63,7 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 3. Nếu vai trò của bạn bắt buộc xác thực hai bước, hệ thống đưa bạn tới **Bảo mật tài khoản**: bật xác thực hai bước trước khi dùng tiếp.
 
 ### Bật xác thực hai bước
-1. Bấm biểu tượng khiên → **Bảo mật tài khoản**.
+1. Bấm biểu tượng tài khoản ở góc phải thanh đầu trang → **Bảo mật tài khoản**.
 2. Nhập mật khẩu, bấm **Bật xác thực hai bước**.
 3. Thêm tài khoản vào ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…) bằng **Mã bí mật** hoặc **Mở trong ứng dụng xác thực**.
 4. Nhập mã 6 số đang hiện, bấm **Xác nhận và bật**.

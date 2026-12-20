@@ -24,7 +24,7 @@ thông báo phạt chậm thanh toán đã phát hành, bàn giao, và gửi **y
 ## Các thao tác chính
 
 ### Mở tài khoản cổng cho khách (nhân viên)
-1. Mở hồ sơ khách (Khách hàng & Bán hàng → **Khách hàng** → chi tiết), khách phải đang hoạt động.
+1. Mở hồ sơ khách (Khách hàng & Giao dịch → **Khách hàng** → chi tiết), khách phải đang hoạt động.
 2. Bấm **Mở tài khoản cổng**: tên đăng nhập, Email, **Họ tên hiển thị**, **Mật khẩu ban đầu**; bấm **Tạo tài khoản** (xác thực lại).
 3. Gửi tên đăng nhập và mật khẩu ban đầu cho khách qua kênh an toàn. Khách phải đổi mật khẩu ở lần đăng nhập đầu.
 

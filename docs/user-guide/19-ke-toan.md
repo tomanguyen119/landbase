@@ -21,11 +21,11 @@ Hạch toán tự động chỉ lập **bút toán nháp** theo quy tắc địn
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Bút toán** – danh sách, lọc trạng thái, **Lập bút toán thủ công** | Tài chính – Kế toán → **Bút toán** (`/app/gl/entries`) |
+| **Bút toán** – danh sách, lọc trạng thái, **Lập bút toán thủ công** | Tài chính & Kế toán → **Bút toán** (`/app/gl/entries`) |
 | Chi tiết bút toán: dòng Nợ / Có, **Trình ghi sổ**, **Ghi sổ**, **Trả lại**, **Hủy**, **Lập bút toán đảo** | `/app/gl/entries/{id}` |
-| **Cân đối thử** (Bảng cân đối thử – chỉ bút toán đã ghi sổ) | Tài chính – Kế toán → **Cân đối thử** (`/app/gl/trial-balance`) |
-| **Hạch toán tự động** – **Quy tắc định khoản**, **Lập bút toán nháp cho kỳ** | Tài chính – Kế toán → **Hạch toán tự động** (`/app/gl/auto-posting`) |
-| **Tài khoản & kỳ kế toán** | Tài chính – Kế toán → **Tài khoản & kỳ kế toán** (`/app/gl/accounts`) |
+| **Cân đối thử** (Bảng cân đối thử – chỉ bút toán đã ghi sổ) | Tài chính & Kế toán → **Cân đối thử** (`/app/gl/trial-balance`) |
+| **Hạch toán tự động** – **Quy tắc định khoản**, **Lập bút toán nháp cho kỳ** | Tài chính & Kế toán → **Hạch toán tự động** (`/app/gl/auto-posting`) |
+| **Tài khoản & kỳ kế toán** | Tài chính & Kế toán → **Tài khoản & kỳ kế toán** (`/app/gl/accounts`) |
 
 ## Các thao tác chính
 

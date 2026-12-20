@@ -30,11 +30,11 @@ Hệ thống **không tự chuyển tiền** và **không tự ghi sổ**: chỉ
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Công nợ phải trả** – hóa đơn, tuổi nợ, sổ chi tiết, ghi nhận hóa đơn | Tài chính – Kế toán → **Công nợ phải trả** (`/app/fin/payables`) |
-| **Đề nghị thanh toán** – lập, trình duyệt, lập phiếu chi / UNC, đảo phiếu chi | Tài chính – Kế toán → **Đề nghị thanh toán** (`/app/fin/payment-requests`) |
-| **Quỹ & ngân hàng** – tài khoản, số dư, sao kê và đối chiếu | Tài chính – Kế toán → **Quỹ & ngân hàng** (`/app/fin/cash`) |
-| **Hoàn tiền khách hàng** | Tài chính – Kế toán → **Hoàn tiền khách hàng** (`/app/fin/refunds`) |
-| **Dòng tiền kế hoạch – thực tế** – lọc theo pháp nhân, dự án, mã chi phí | Tài chính – Kế toán → **Dòng tiền kế hoạch – thực tế** (`/app/fin/plan-actual`) |
+| **Công nợ phải trả** – hóa đơn, tuổi nợ, sổ chi tiết, ghi nhận hóa đơn | Tài chính & Kế toán → **Công nợ phải trả** (`/app/fin/payables`) |
+| **Đề nghị thanh toán** – lập, trình duyệt, lập phiếu chi / UNC, đảo phiếu chi | Tài chính & Kế toán → **Đề nghị thanh toán** (`/app/fin/payment-requests`) |
+| **Quỹ & ngân hàng** – tài khoản, số dư, sao kê và đối chiếu | Tài chính & Kế toán → **Quỹ & ngân hàng** (`/app/fin/cash`) |
+| **Hoàn tiền khách hàng** | Tài chính & Kế toán → **Hoàn tiền khách hàng** (`/app/fin/refunds`) |
+| **Dòng tiền kế hoạch – thực tế** – lọc theo pháp nhân, dự án, mã chi phí | Tài chính & Kế toán → **Dòng tiền kế hoạch – thực tế** (`/app/fin/plan-actual`) |
 
 ## Các thao tác chính
 

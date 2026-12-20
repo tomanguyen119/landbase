@@ -25,8 +25,8 @@ Bộ dữ liệu không chứa tên, số điện thoại, email khách hàng.
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Báo cáo tự thiết kế** | Tổng quan → **Báo cáo tự thiết kế** (`/app/report-studio`) |
-| **Dashboard động** – danh sách (**Dashboard của tôi**, **Được chia sẻ**, **Mẫu dashboard**) | Tổng quan → **Dashboard động** (`/app/dashboards`) |
+| **Báo cáo tự thiết kế** | Tài liệu & Báo cáo → **Báo cáo tự thiết kế** (`/app/report-studio`) |
+| **Dashboard động** – danh sách (**Dashboard của tôi**, **Được chia sẻ**, **Mẫu dashboard**) | Tài liệu & Báo cáo → **Dashboard động** (`/app/dashboards`) |
 | Một dashboard | `/app/dashboards/{id}` |
 | **Nhóm tuổi nợ phải thu** (mốc ngày quá hạn) | Thẻ ở cuối màn hình Báo cáo tự thiết kế |
 

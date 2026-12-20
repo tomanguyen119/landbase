@@ -25,8 +25,8 @@ Trang chi tiết giao dịch còn gắn các thẻ của phân hệ khác: lịc
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Giữ chỗ** (danh sách, đếm ngược thời gian giữ) | Khách hàng & Bán hàng → **Giữ chỗ** (`/app/holds`) |
-| **Giao dịch** (danh sách, lọc trạng thái, tìm số giao dịch / mã căn) | Khách hàng & Bán hàng → **Giao dịch** (`/app/transactions`) |
+| **Giữ chỗ** (danh sách, đếm ngược thời gian giữ) | Khách hàng & Giao dịch → **Giữ chỗ** (`/app/holds`) |
+| **Giao dịch** (danh sách, lọc trạng thái, tìm số giao dịch / mã căn) | Khách hàng & Giao dịch → **Giao dịch** (`/app/transactions`) |
 | Chi tiết giao dịch: **Các bên giao dịch**, **Báo giá**, **Đặt cọc**, **Đề nghị hủy / đổi căn**, **Lịch sử trạng thái** và các thẻ liên quan | `/app/transactions/{id}` |
 
 ## Các thao tác chính

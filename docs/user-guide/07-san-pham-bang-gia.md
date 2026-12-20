@@ -33,13 +33,13 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Bảng hàng** | Sản phẩm & Bảng giá → **Bảng hàng** (`/app/inventory`, `/app/inventory/{projectId}`) |
-| **Danh sách sản phẩm**, chi tiết sản phẩm, **Nhập sản phẩm từ tệp** | Sản phẩm & Bảng giá → **Danh sách sản phẩm** (`/app/properties`, `/app/properties/{id}`) |
-| **Bảng giá**, phiên bản bảng giá | Sản phẩm & Bảng giá → **Bảng giá** (`/app/price-lists`, `/app/price-list-versions/{id}`) |
-| **Chính sách bán hàng** | Sản phẩm & Bảng giá → **Chính sách bán hàng** (`/app/sales-policies`) |
-| **Khuyến mãi & mô phỏng** | Sản phẩm & Bảng giá → **Khuyến mãi & mô phỏng** (`/app/promotions`) |
-| **Phương thức thanh toán** | Sản phẩm & Bảng giá → **Phương thức thanh toán** (`/app/payment-plans`) |
-| **Loại sản phẩm** (danh mục) | Sản phẩm & Bảng giá → **Loại sản phẩm** (`/app/property-types`) |
+| **Bảng hàng** | Dự án & Sản phẩm → **Bảng hàng** (`/app/inventory`, `/app/inventory/{projectId}`) |
+| **Danh sách sản phẩm**, chi tiết sản phẩm, **Nhập sản phẩm từ tệp** | Dự án & Sản phẩm → **Danh sách sản phẩm** (`/app/properties`, `/app/properties/{id}`) |
+| **Bảng giá**, phiên bản bảng giá | Dự án & Sản phẩm → **Bảng giá** (`/app/price-lists`, `/app/price-list-versions/{id}`) |
+| **Chính sách bán hàng** | Dự án & Sản phẩm → **Chính sách bán hàng** (`/app/sales-policies`) |
+| **Khuyến mãi & mô phỏng** | Dự án & Sản phẩm → **Khuyến mãi & mô phỏng** (`/app/promotions`) |
+| **Phương thức thanh toán** | Dự án & Sản phẩm → **Phương thức thanh toán** (`/app/payment-plans`) |
+| **Loại sản phẩm** (danh mục) | Dự án & Sản phẩm → **Loại sản phẩm** (`/app/property-types`) |
 
 ## Các thao tác chính
 

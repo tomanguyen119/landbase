@@ -15,7 +15,7 @@ chiến dịch và **Chi phí / lead**. Chi phí ở đây là **số quản tr�
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Chiến dịch marketing** (danh sách, lọc **Trạng thái**, **Kênh**, ô tìm mã / tên / UTM) | Khách hàng & Bán hàng → **Chiến dịch marketing** (`/app/campaigns`) |
+| **Chiến dịch marketing** (danh sách, lọc **Trạng thái**, **Kênh**, ô tìm mã / tên / UTM) | Khách hàng & Giao dịch → **Chiến dịch marketing** (`/app/campaigns`) |
 | Chi tiết chiến dịch: số liệu, **Chi phí đã ghi nhận** | `/app/campaigns/{id}` |
 
 ## Các thao tác chính

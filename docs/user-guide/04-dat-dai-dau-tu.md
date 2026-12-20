@@ -21,8 +21,8 @@ Hệ thống / AI **không** kết luận tình trạng pháp lý của thửa �
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Sổ thửa đất** | Dự án & Pháp lý → **Sổ thửa đất** (`/app/land/parcels`) |
-| **Phương án đầu tư** | Dự án & Pháp lý → **Phương án đầu tư** (`/app/ivm/cases`) |
+| **Sổ thửa đất** | Đất đai & Quỹ đất → **Sổ thửa đất** (`/app/land/parcels`) |
+| **Phương án đầu tư** | Đất đai & Quỹ đất → **Phương án đầu tư** (`/app/ivm/cases`) |
 
 ## Các thao tác chính
 

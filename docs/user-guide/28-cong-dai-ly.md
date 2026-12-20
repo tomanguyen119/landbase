@@ -23,7 +23,7 @@ xác nhận hoặc khiếu nại bảng kê hoa hồng. **Giữ chỗ / đặt c
 ## Các thao tác chính
 
 ### Mở tài khoản cổng cho đại lý (nhân viên)
-1. Mở Khách hàng & Bán hàng → **Đại lý & HĐ phân phối**, chọn đối tác đang hoạt động.
+1. Mở Khách hàng & Giao dịch → **Đại lý & HĐ phân phối**, chọn đối tác đang hoạt động.
 2. Bấm **Mở tài khoản cổng**: tên đăng nhập, Email, **Họ tên hiển thị**, **Mật khẩu ban đầu**; bấm **Tạo tài khoản**. Gửi thông tin qua kênh an toàn.
 
 ### Xem hợp đồng và giỏ hàng

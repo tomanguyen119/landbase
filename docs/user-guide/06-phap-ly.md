@@ -28,9 +28,9 @@ Mọi bước xác minh, xác nhận, duyệt đều chỉ người thật làm 
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Giấy tờ pháp lý** | Dự án & Pháp lý → **Giấy tờ pháp lý** (`/app/legal-documents`) |
-| **Cổng bán hàng** | Dự án & Pháp lý → **Cổng bán hàng** (`/app/sales-gate`) |
-| **Loại giấy tờ pháp lý** (danh mục) | Dự án & Pháp lý → **Loại giấy tờ pháp lý** (`/app/legal-document-types`) |
+| **Giấy tờ pháp lý** | Pháp lý → **Giấy tờ pháp lý** (`/app/legal-documents`) |
+| **Cổng bán hàng** | Pháp lý → **Cổng bán hàng** (`/app/sales-gate`) |
+| **Loại giấy tờ pháp lý** (danh mục) | Pháp lý → **Loại giấy tờ pháp lý** (`/app/legal-document-types`) |
 
 ## Các thao tác chính
 

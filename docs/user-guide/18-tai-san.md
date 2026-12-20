@@ -18,9 +18,9 @@ sau đó lập bút toán nháp qua [Hạch toán tự động](19-ke-toan.md).
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Sổ tài sản** – danh sách, tìm mã / tên / số serial, **Đăng ký tài sản** | Tài chính – Kế toán → **Sổ tài sản** (`/app/ast/assets`) |
+| **Sổ tài sản** – danh sách, tìm mã / tên / số serial, **Đăng ký tài sản** | Tài chính & Kế toán → **Sổ tài sản** (`/app/ast/assets`) |
 | Chi tiết tài sản: thông tin, **Điều chuyển / giao người giữ**, **Đề nghị thanh lý**, **Khấu hao**, **Nhật ký tài sản** | `/app/ast/assets/{id}` |
-| **Khấu hao** – **Tính khấu hao tháng**, **Các kỳ khấu hao** | Tài chính – Kế toán → **Khấu hao** (`/app/ast/depreciation`) |
+| **Khấu hao** – **Tính khấu hao tháng**, **Các kỳ khấu hao** | Tài chính & Kế toán → **Khấu hao** (`/app/ast/depreciation`) |
 
 ## Các thao tác chính
 

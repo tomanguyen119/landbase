@@ -27,9 +27,9 @@ Hệ thống **không chuyển tiền** và **không tự ghi sổ**: kế toán
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Đại lý & HĐ phân phối** – **Đối tác đại lý**, **Hợp đồng phân phối** | Khách hàng & Bán hàng → **Đại lý & HĐ phân phối** (`/app/agency`) |
+| **Đại lý & HĐ phân phối** – **Đối tác đại lý**, **Hợp đồng phân phối** | Khách hàng & Giao dịch → **Đại lý & HĐ phân phối** (`/app/agency`) |
 | Chi tiết **HĐ phân phối**: thông tin, điều khoản hoa hồng, **Phân giỏ hàng** | `/app/agency-contracts/{id}` |
-| **Hoa hồng đại lý** – chính sách, dòng hoa hồng, bảng kê, thuế & hạch toán | Khách hàng & Bán hàng → **Hoa hồng đại lý** (`/app/agency-commission`) |
+| **Hoa hồng đại lý** – chính sách, dòng hoa hồng, bảng kê, thuế & hạch toán | Khách hàng & Giao dịch → **Hoa hồng đại lý** (`/app/agency-commission`) |
 
 ## Các thao tác chính
 

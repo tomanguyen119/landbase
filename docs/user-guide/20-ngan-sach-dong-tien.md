@@ -18,9 +18,9 @@
 
 | Màn hình | Đường dẫn |
 |---|---|
-| **Ngân sách dự án** – chọn dự án, **Ngân sách so với cam kết mua hàng**, **Các phiên bản** | Tài chính – Kế toán → **Ngân sách dự án** (`/app/bud/budgets`) |
+| **Ngân sách dự án** – chọn dự án, **Ngân sách so với cam kết mua hàng**, **Các phiên bản** | Tài chính & Kế toán → **Ngân sách dự án** (`/app/bud/budgets`) |
 | Chi tiết phiên bản ngân sách: **Dòng ngân sách**, **Trình duyệt**, **Hủy** | `/app/bud/budgets/{id}` |
-| **Dòng tiền dự kiến** – theo dự án, **Kỳ xem** (số tháng) | Tài chính – Kế toán → **Dòng tiền dự kiến** (`/app/cash-flow`) |
+| **Dòng tiền dự kiến** – theo dự án, **Kỳ xem** (số tháng) | Tài chính & Kế toán → **Dòng tiền dự kiến** (`/app/cash-flow`) |
 
 ## Các thao tác chính
 
