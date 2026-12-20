@@ -128,7 +128,21 @@ export function LeadsPage() {
         <EmptyState icon={UserPlus} title={t('crm.lead.empty')} action={canCreate && <Button variant="primary" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden />{t('crm.lead.create')}</Button>} />
       ) : (
         <div className="lb-table-wrap lb-table-sticky">
-          <table className="w-full text-sm">
+          <ul className="divide-y divide-line sm:hidden">
+            {q.data.items.map((l) => (
+              <li key={l.id}>
+                <Link to={`/app/leads/${l.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-surface-2">
+                  <Avatar name={l.fullName} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink">{l.fullName}</span>
+                    <span className="block truncate text-xs text-ink-muted tabular-nums">{l.leadCode} · {l.phoneMasked ?? l.emailMasked ?? '—'}</span>
+                  </span>
+                  <CrmStatus status={l.status} t={t} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full text-sm sm:table">
             <thead className="text-left text-ink-muted">
               <tr>
                 <th className="px-4 py-2.5">{t('crm.lead.code')}</th>

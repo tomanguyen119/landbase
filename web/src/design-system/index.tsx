@@ -1,4 +1,5 @@
-import { AlertTriangle, Inbox, Loader2, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Inbox, Loader2, X, type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router';
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../platform/http/errorMessage';
@@ -175,25 +176,39 @@ export function Dialog({ open, title, onClose, children, size = 'md' }: { open: 
   );
 }
 
-/** Page header: H1 (display face), an optional subtitle / meta line, actions aligned to the title on wide screens and wrapping under it on phones. */
-export function PageHeader({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+/**
+ * Page header: an optional back link above, an optional leading visual (avatar / icon), H1 (display face), an optional subtitle / meta line,
+ * actions aligned to the title on wide screens and wrapping under it on phones.
+ */
+export function PageHeader({ title, actions, children, back, leading }: { title: ReactNode; actions?: ReactNode; children?: ReactNode;
+  back?: { to: string; label: string }; leading?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-      <div className="min-w-0">
-        <h1 className="font-display text-[1.375rem] font-semibold leading-tight tracking-tight text-ink sm:text-2xl">{title}</h1>
-        {children && <div className="mt-1.5 text-sm leading-relaxed text-ink-muted">{children}</div>}
+    <div className="mb-6">
+      {back && (
+        <Link to={back.to} className="mb-2 inline-flex items-center gap-1 rounded-md text-sm text-ink-muted transition-colors hover:text-ink">
+          <ArrowLeft className="h-4 w-4" aria-hidden />{back.label}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {leading}
+          <div className="min-w-0">
+            <h1 className="font-display text-[1.375rem] font-semibold leading-tight tracking-tight text-ink sm:text-2xl">{title}</h1>
+            {children && <div className="mt-1.5 text-sm leading-relaxed text-ink-muted">{children}</div>}
+          </div>
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-/** Initials of a person's name (Vietnamese: the last word is the given name) – "Nguyễn Văn An" → "VA"; one word → its first two letters. */
+/** Initials of a person's name: first and last word – "Nguyễn Văn An" → "NA"; one word → its first two letters. */
 export function initials(name: string | null | undefined): string {
   const w = (name ?? '').trim().split(/\s+/).filter(Boolean);
   if (w.length === 0) return '?';
   if (w.length === 1) return w[0]!.slice(0, 2).toUpperCase();
-  return (w[w.length - 2]![0]! + w[w.length - 1]![0]!).toUpperCase();
+  return (w[0]![0]! + w[w.length - 1]![0]!).toUpperCase();
 }
 
 /** Avatar: initials on the brand tint (no photo store yet); decorative next to the visible name. */

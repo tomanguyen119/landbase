@@ -26,6 +26,10 @@
   main tbody tr:hover { background-color: rgb(var(--surface-2) / 0.6); }
   main tbody td { vertical-align: middle; }
 
+  /* Label / value grids on detail pages (<dl> with dt/dd pairs): labels recede, values read as data. */
+  main dl dt { color: rgb(var(--ink-muted)); }
+  main dl dd { color: rgb(var(--ink)); font-weight: 500; font-variant-numeric: tabular-nums; }
+
   /* Native form controls that pages write without utilities get the design-system look: 36px row, hairline border, rounded, focus ring. */
   input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'])),
   select, textarea {

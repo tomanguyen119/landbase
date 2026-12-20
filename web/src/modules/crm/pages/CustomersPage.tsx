@@ -129,7 +129,21 @@ export function CustomersPage() {
         <EmptyState icon={Users} title={t('crm.customer.empty')} action={canCreate && <Button variant="primary" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden />{t('crm.customer.create')}</Button>} />
       ) : (
         <div className="lb-table-wrap lb-table-sticky">
-          <table className="w-full text-sm">
+          <ul className="divide-y divide-line sm:hidden">
+            {q.data.items.map((c) => (
+              <li key={c.id}>
+                <Link to={`/app/customers/${c.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-surface-2">
+                  <Avatar name={c.fullName} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink">{c.fullName}</span>
+                    <span className="block truncate text-xs text-ink-muted tabular-nums">{c.customerCode} · {c.phoneMasked ?? '—'}</span>
+                  </span>
+                  <CrmStatus status={c.status} t={t} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full text-sm sm:table">
             <thead className="text-left text-ink-muted">
               <tr>
                 <th className="px-4 py-2.5">{t('crm.customer.code')}</th>

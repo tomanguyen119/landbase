@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import {Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -174,9 +174,8 @@ export function LeadDetailPage() {
   const open = !['CONVERTED', 'DUPLICATE'].includes(l.status);
   return (
     <>
-      <PageHeader title={`${l.leadCode} · ${l.fullName}`} actions={<CrmStatus status={l.status} t={t} />}>
-        <Link className="text-sm text-primary underline" to="/app/leads">{t('app.back')}</Link>
-      </PageHeader>
+      <PageHeader title={`${l.leadCode} · ${l.fullName}`} actions={<CrmStatus status={l.status} t={t} />}
+        back={{ to: '/app/leads', label: t('crm.lead.list') }} leading={<Avatar name={l.fullName} size="lg" />} />
       <AiContextActions entity={{ type: 'crm.Lead', id, label: `${l.leadCode} – ${l.fullName}` }} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('crm.lead.info')}>

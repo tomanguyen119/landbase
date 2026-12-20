@@ -1,8 +1,8 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { useParams } from 'react-router';
+import { Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -319,14 +319,13 @@ export function CustomerDetailPage() {
 
   return (
     <>
-      <PageHeader title={`${c.customerCode} · ${c.fullName}`} actions={(
+      <PageHeader title={`${c.customerCode} · ${c.fullName}`} back={{ to: '/app/customers', label: t('crm.customer.list') }}
+        leading={<Avatar name={c.fullName} size="lg" />} actions={(
         <span className="flex items-center gap-2">
           {c.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'CUSTOMER', customerId: c.id }} legalEntityIds={c.legalEntityIds} defaultName={c.fullName} />}
           <CrmStatus status={c.status} t={t} />
         </span>
-      )}>
-        <Link className="text-sm text-primary underline" to="/app/customers">{t('app.back')}</Link>
-      </PageHeader>
+      )} />
       <AiContextActions entity={{ type: 'crm.Customer', id, label: `${c.customerCode} – ${c.fullName}` }} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t('crm.customer.profile')}>
