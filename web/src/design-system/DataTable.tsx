@@ -65,8 +65,12 @@ function compare(a: Primitive, b: Primitive): number {
   if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
-  return String(a).localeCompare(String(b), 'vi', { numeric: true, sensitivity: 'base' });
+  return viCollator().compare(String(a), String(b));
 }
+
+/** One shared collator: String.localeCompare with options builds a new one on every call (the cost of sorting 5,000 rows). Same options, same order. */
+let collator: Intl.Collator | null = null;
+const viCollator = () => (collator ??= new Intl.Collator('vi', { numeric: true, sensitivity: 'base' }));
 
 /** Sorts a copy of rows by a column (stable, empty values last). */
 export function sortRows<T>(rows: T[], columns: DataColumn<T>[], sort: SortState): T[] {
@@ -75,15 +79,16 @@ export function sortRows<T>(rows: T[], columns: DataColumn<T>[], sort: SortState
   if (!col?.value) return rows;
   const get = col.value;
   const dir = sort.dir === 'asc' ? 1 : -1;
+  // Each value is read once (not twice per comparison).
   return rows
-    .map((r, i) => [r, i] as const)
-    .sort(([a, ia], [b, ib]) => {
-      const va = get(a), vb = get(b);
+    .map((r, i) => ({ r, i, v: get(r) }))
+    .sort((a, b) => {
+      const va = a.v, vb = b.v;
       const emptyA = va === null || va === undefined || va === '', emptyB = vb === null || vb === undefined || vb === '';
       if (emptyA !== emptyB) return emptyA ? 1 : -1;
-      return compare(va, vb) * dir || ia - ib;
+      return compare(va, vb) * dir || a.i - b.i;
     })
-    .map(([r]) => r);
+    .map((x) => x.r);
 }
 
 const nextSort = (cur: SortState, key: string): SortState => (cur?.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' });
@@ -100,25 +105,36 @@ export function DataTable<T>(p: DataTableProps<T>) {
   const [innerSort, setInnerSort] = useState<SortState>(p.defaultSort ?? null);
   const controlled = p.sort !== undefined;
   const sort = controlled ? p.sort! : innerSort;
-  const shown = useMemo(() => (controlled ? p.rows : sortRows(p.rows, p.columns, sort)), [controlled, p.rows, p.columns, sort]);
+  // Columns are often declared inline (a new array every render): re-sort only when the rows, the sort or the sorting column's value function change.
+  const sortValue = sort ? p.columns.find((c) => c.key === sort.key)?.value : undefined;
+  const columnsRef = useRef(p.columns);
+  columnsRef.current = p.columns;
+  const shown = useMemo(() => (controlled ? p.rows : sortRows(p.rows, columnsRef.current, sort)),
+    [controlled, p.rows, sort, sortValue]); // columnsRef: only the sorting column's `value` matters, listed explicitly
 
   const compact = p.density === 'compact';
   const rowHeight = compact ? 32 : 40;
   const virtual = p.virtualize === true || ((p.virtualize ?? 'auto') === 'auto' && shown.length > VIRTUAL_THRESHOLD);
   const maxHeight = p.maxHeight ?? (virtual ? '32rem' : undefined);
   const scroller = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
+  // Windowing state is the first visible row, not the scroll offset: scrolling within a row does not re-render the table.
+  const [firstRow, setFirstRow] = useState(0);
   const [viewport, setViewport] = useState(512);
   useLayoutEffect(() => {
-    if (!virtual || !scroller.current) return;
-    const h = scroller.current.clientHeight;
-    if (h > 0) setViewport(h);
+    const el = scroller.current;
+    if (!virtual || !el) return;
+    const measure = () => { if (el.clientHeight > 0) setViewport(el.clientHeight); };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [virtual]);
 
   let start = 0, end = shown.length;
   if (virtual) {
-    start = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
-    end = Math.min(shown.length, Math.ceil((scrollTop + viewport) / rowHeight) + OVERSCAN);
+    start = Math.max(0, firstRow - OVERSCAN);
+    end = Math.min(shown.length, firstRow + Math.ceil(viewport / rowHeight) + 1 + OVERSCAN);
   }
   const windowRows = shown.slice(start, end);
 
@@ -182,7 +198,7 @@ export function DataTable<T>(p: DataTableProps<T>) {
 
   return (
     <div ref={scroller} className={cx('relative w-full overflow-auto scrollbar-thin', p.className)} style={maxHeight ? { maxHeight } : undefined}
-      onScroll={virtual ? (e) => setScrollTop(e.currentTarget.scrollTop) : undefined} aria-busy={p.loading || undefined}>
+      onScroll={virtual ? (e) => setFirstRow(Math.floor(e.currentTarget.scrollTop / rowHeight)) : undefined} aria-busy={p.loading || undefined}>
       <table className={cx('lc-table w-full border-separate border-spacing-0 text-sm', virtual && 'table-fixed')} aria-rowcount={shown.length + 1}>
         <caption className={p.captionVisible ? 'px-3 pb-2 text-left text-headline text-ink' : 'sr-only'}>{p.caption}</caption>
         <thead>
