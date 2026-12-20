@@ -3,6 +3,7 @@ import { BarChart3, ChartColumn, ChartLine, ChartPie, Download, Table2, TablePro
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { cx } from '../../../design-system';
 import { BarChart, ChartFrame, formatCategory, KpiCard, LineChart, PieChart, TableWidget } from '../../../design-system/charts';
 import { TargetBadge } from '../targets/TargetBadge';
 import { errorMessage } from '../../../platform/http/errorMessage';
@@ -139,9 +140,11 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
             </span>
           )}
           <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-ink" title={title}>{title}</h3>
+          <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink" title={title}>{title}</h3>
           {(subtitle || ignored.length > 0 || data?.result.truncated || (data?.comparison && data.comparison.status !== 'OK')) && (
-            <p className="truncate text-xs text-ink-subtle">
+            // a KPI's subtitle (its dataset) yields its line to a two-line title below 2xl; warnings always show
+            <p className={cx('truncate text-xs text-ink-subtle', type === 'KPI' && ignored.length === 0 && !data?.result.truncated
+              && !(data?.comparison && data.comparison.status !== 'OK') && 'hidden 2xl:block')}>
               {[subtitle, ignored.length > 0 && t('dashboards.ignored', { list: ignored.map((f) => t(`dashboards.filter.${f}`)).join(', ') }),
                 data?.result.truncated && t('dashboards.truncated', { n: data.result.limit }),
                 data?.comparison && data.comparison.status !== 'OK' && t(`dashboards.compare.${data.comparison.status}`)].filter(Boolean).join(' · ')}
