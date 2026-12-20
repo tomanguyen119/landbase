@@ -114,9 +114,9 @@ export function CustomersPage() {
         }
       />
       <div className="mb-3 flex flex-wrap gap-2">
-        <input type="search" aria-label={t('crm.customer.search')} placeholder={t('crm.customer.search')} className={`${inputCls} w-64`} value={search}
+        <input type="search" aria-label={t('crm.customer.search')} placeholder={t('crm.customer.search')} className={`${inputCls} w-full sm:w-64`} value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-        <input type="search" aria-label={t('crm.customer.phoneExact')} placeholder={t('crm.customer.phoneExact')} className={`${inputCls} w-56`} value={phone}
+        <input type="search" aria-label={t('crm.customer.phoneExact')} placeholder={t('crm.customer.phoneExact')} className={`${inputCls} w-full sm:w-56`} value={phone}
           onChange={(e) => { setPhone(e.target.value); setPage(1); }} />
       </div>
       <TagFilter value={tags} match={tagMatch} onChange={(v, m) => { setTags(v); setTagMatch(m); setPage(1); }} />

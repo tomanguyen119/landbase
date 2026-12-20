@@ -137,7 +137,9 @@ export function InventoryPage() {
 
       {projectId === null ? (
         projects.isError ? <ErrorState error={projects.error} /> : (
-          <EmptyState icon={Building2} title={t('property.chooseProject')}>{t('property.chooseProjectHint')}</EmptyState>
+          <div className="rounded-xl border border-dashed border-line-strong bg-surface/60">
+            <EmptyState icon={Building2} title={t('property.chooseProject')}>{t('property.chooseProjectHint')}</EmptyState>
+          </div>
         )
       ) : (
         <>

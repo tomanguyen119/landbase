@@ -116,7 +116,7 @@ export function LeadsPage() {
         )}
       />
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <input type="search" aria-label={t('crm.lead.search')} placeholder={t('crm.lead.search')} className={`${inputCls} w-64`} value={search}
+        <input type="search" aria-label={t('crm.lead.search')} placeholder={t('crm.lead.search')} className={`${inputCls} w-full sm:w-64`} value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         <select aria-label={t('crm.lead.status')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="">{t('crm.lead.allStatuses')}</option>
