@@ -1367,6 +1367,7 @@
     "statusLabel": "Trạng thái",
     "all": "Tất cả",
     "mine": "Của tôi",
+    "activeOnly": "Đang hiệu lực",
     "property": "Căn",
     "customer": "Khách hàng",
     "acceptedTotal": "Giá trị báo giá đã chấp nhận",

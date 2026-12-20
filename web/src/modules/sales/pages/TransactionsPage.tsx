@@ -6,15 +6,17 @@ import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useTransactions } from '../api';
 import { SalStatus, inputCls } from './shared';
 
-const STATUSES = ['HOLD', 'BOOKED', 'RELEASED', 'EXPIRED'] as const;
+const STATUSES = ['HOLD', 'BOOKED', 'DEPOSITED', 'CONTRACT_DRAFTING', 'CONTRACT_SIGNED', 'EXPIRED', 'RELEASED', 'CANCELLED'] as const;
+/** The filter opens on live deals: expired and cancelled holds are history and would otherwise crowd the top of the list. */
+const ACTIVE = 'active';
 
 export function TransactionsPage() {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(ACTIVE);
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState(1);
-  const q = useTransactions({ search: search.trim() || undefined, status: status || undefined, mine, page, pageSize: 50 });
+  const q = useTransactions({ search: search.trim() || undefined, status: status && status !== ACTIVE ? status : undefined, isActive: status === ACTIVE ? true : undefined, mine, page, pageSize: 50 });
   return (
     <>
       <PageHeader title={t('sal.transaction.list')} />
@@ -22,6 +24,7 @@ export function TransactionsPage() {
         <input type="search" aria-label={t('sal.transaction.search')} placeholder={t('sal.transaction.search')} className={`${inputCls} w-full sm:w-64`} value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         <select aria-label={t('sal.statusLabel')} className={inputCls} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value={ACTIVE}>{t('sal.activeOnly')}</option>
           <option value="">{t('sal.all')}</option>
           {STATUSES.map((s) => <option key={s} value={s}>{t(`sal.status.${s}`)}</option>)}
         </select>
@@ -46,14 +49,14 @@ export function TransactionsPage() {
             </thead>
             <tbody>
               {q.data.items.map((x) => (
-                <tr key={x.id} className="border-t border-line">
+                <tr key={x.id} className={`border-t border-line ${x.isActive ? '' : 'text-ink-muted'}`}>
                   <td className="px-3 py-2 font-mono">
                     <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${x.id}`}>{x.transactionNo}</Link>
                   </td>
                   <td className="px-3 py-2">{x.propertyCode ?? `#${x.propertyId}`}</td>
                   <td className="px-3 py-2">{x.customerName ?? `#${x.primaryCustomerId}`}</td>
                   <td className="px-3 py-2"><SalStatus status={x.status} t={t} /></td>
-                  <td className="px-3 py-2">{formatDateTime(x.statusChangedAt)}</td>
+                  <td className="px-3 py-2 tabular-nums text-ink-muted">{formatDateTime(x.statusChangedAt)}</td>
                 </tr>
               ))}
             </tbody>
