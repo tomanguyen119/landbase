@@ -197,7 +197,11 @@ export function PageHeader({ title, actions, children, back, leading }: { title:
             {children && <div className="mt-1.5 text-sm leading-relaxed text-ink-muted">{children}</div>}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          {/* the record's AI actions (domain-ui AiContextActions) are portalled here, before the page's own actions */}
+          <span data-lb-ai-slot className="contents" />
+          {actions}
+        </div>
       </div>
     </div>
   );
@@ -248,7 +252,7 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
     <ol className="relative">
       {items.map((it, i) => (
         <li key={it.key} className="relative flex gap-3 pb-4 last:pb-0">
-          {i < items.length - 1 && <span aria-hidden className="absolute bottom-0 left-[5px] top-4 w-px bg-line" />}
+          {i < items.length - 1 && <span aria-hidden className="absolute bottom-0 left-[5px] top-4 w-px bg-line-strong" />}
           <span aria-hidden className={cx('mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-surface', dot[it.tone ?? 'default'])} />
           <div className="min-w-0 text-sm">
             <div className="font-medium text-ink">{it.title}</div>
@@ -301,3 +305,4 @@ export function MobileCardList({ items, className }: { items: MobileCard[]; clas
 }
 
 export { cx };
+export { AddInDialog, OverflowMenu, type OverflowItem } from './actions';
