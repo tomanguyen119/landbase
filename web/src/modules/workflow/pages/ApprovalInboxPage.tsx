@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import { ArrowLeft } from 'lucide-react';
+import { Button, Card, Dialog, EmptyState, ErrorState, Loading, PageHeader, Timeline, cx } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { documentLink, useActTask, useInstance, useMyTasks, type TaskAction, type TaskItem } from '../api';
 
@@ -99,15 +100,13 @@ function TaskDetail({ task, inbox }: { task: TaskItem; inbox: boolean }) {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
-        <ol className="flex flex-col gap-1 text-sm">
-          {q.data.history.map((h) => (
-            <li key={h.id} className="border-l-2 border-line pl-2">
-              <span className="font-medium">{t(`approval.historyActions.${h.action}`, { defaultValue: h.action })}</span> · {h.actorName ?? '—'} ·{' '}
-              <span className="text-ink-muted">{formatDateTime(h.createdAt)}</span>
-              {h.comment && <div className="text-ink-muted">“{h.comment}”</div>}
-            </li>
-          ))}
-        </ol>
+        <Timeline items={q.data.history.map((h) => ({
+          key: String(h.id),
+          title: t(`approval.historyActions.${h.action}`, { defaultValue: h.action }),
+          meta: h.actorName ? `${h.actorName} · ${formatDateTime(h.createdAt)}` : formatDateTime(h.createdAt),
+          note: h.comment ?? undefined,
+          tone: /APPROV/.test(h.action) ? 'success' : /REJECT/.test(h.action) ? 'danger' : /RETURN|ESCALAT|REMIND/.test(h.action) ? 'warning' : 'default',
+        }))} />
       )}
       {action && <ActDialog task={task} action={action} onClose={() => setAction(null)} />}
     </Card>
@@ -129,14 +128,14 @@ export function ApprovalInboxPage() {
   return (
     <>
       <PageHeader title={t('approval.title')} />
-      <div className="mb-3 flex gap-1" role="tablist">
+      <div className="mb-4 inline-flex gap-1 rounded-lg border border-line bg-surface p-1" role="tablist">
         {(['inbox', 'done'] as const).map((b) => (
           <button
             key={b}
             role="tab"
             aria-selected={box === b}
             type="button"
-            className={cx('rounded-md px-3 py-1.5 text-sm', box === b ? 'bg-primary text-white dark:text-navy' : 'hover:bg-surface-2')}
+            className={cx('rounded-md px-3 py-1.5 text-sm font-medium transition-colors', box === b ? 'bg-primary text-white dark:text-navy' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}
             onClick={() => setParams({ box: b })}
           >
             {t(`approval.boxes.${b}`)}
@@ -151,18 +150,20 @@ export function ApprovalInboxPage() {
         <EmptyState>{t(box === 'inbox' ? 'approval.emptyInbox' : 'approval.emptyDone')}</EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <ul className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-2 text-sm">
+          {/* phones: list or detail, never both stacked (the decision buttons would sit below the whole list) */}
+          <div className={cx('lg:col-span-2', task && 'hidden lg:block')}>
+            <ul className="lb-card flex flex-col gap-1 rounded-xl border border-line bg-surface p-2 text-sm">
               {q.data.items.map((x) => (
                 <li key={x.taskId}>
                   <button
                     type="button"
-                    className={cx('w-full rounded-md px-3 py-2 text-left hover:bg-surface-2', x.taskId === selected && 'bg-surface-2')}
+                    aria-current={x.taskId === selected || undefined}
+                    className={cx('w-full rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2', x.taskId === selected && 'bg-primary-soft hover:bg-primary-soft')}
                     onClick={() => set({ page: String(page), task: String(x.taskId) })}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-ink-muted">{docLabel(t, x.documentType)}</span>
-                      {x.isOverdue && <span className="rounded bg-danger-soft px-1.5 text-xs text-danger-fg">{t('approval.overdue')}</span>}
+                      {x.isOverdue && <span className="lb-pill bg-danger-soft text-danger-fg">{t('approval.overdue')}</span>}
                       {box === 'done' && <span className="text-xs text-ink-muted">{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</span>}
                     </div>
                     <div className="font-medium">{x.title}</div>
@@ -185,7 +186,16 @@ export function ApprovalInboxPage() {
               </div>
             )}
           </div>
-          <div className="lg:col-span-3">{task ? <TaskDetail key={task.taskId} task={task} inbox={box === 'inbox'} /> : <EmptyState>{t('approval.choose')}</EmptyState>}</div>
+          <div className={cx('lg:col-span-3', !task && 'hidden lg:block')}>
+            {task && (
+              <button type="button" className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink lg:hidden"
+                onClick={() => set({ page: String(page) })}>
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                {t(`approval.boxes.${box}`)}
+              </button>
+            )}
+            {task ? <TaskDetail key={task.taskId} task={task} inbox={box === 'inbox'} /> : <EmptyState>{t('approval.choose')}</EmptyState>}
+          </div>
         </div>
       )}
     </>
