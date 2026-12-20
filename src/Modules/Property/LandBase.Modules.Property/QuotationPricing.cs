@@ -322,14 +322,14 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
     }
 
     public Task<int> AdjustOpenDefectsAsync(long propertyId, int delta, CancellationToken ct = default) =>
-        ScalarAsync<int>("""
-            DECLARE @u bigint = TRY_CAST(SESSION_CONTEXT(N'UserId') AS bigint);
+        ScalarAsync<int>($"""
+            DECLARE @u bigint = TRY_CAST({SqlCompat.SessionContext("UserId")} AS bigint);
             EXEC prop.usp_AdjustOpenDefectCount @PropertyId = @propertyId, @Delta = @delta, @UserId = @u;
             """, new { propertyId, delta });
 
     public Task<int> AdjustOpenComplaintsAsync(long propertyId, int delta, CancellationToken ct = default) =>
-        ScalarAsync<int>("""
-            DECLARE @u bigint = TRY_CAST(SESSION_CONTEXT(N'UserId') AS bigint);
+        ScalarAsync<int>($"""
+            DECLARE @u bigint = TRY_CAST({SqlCompat.SessionContext("UserId")} AS bigint);
             EXEC prop.usp_AdjustOpenComplaintCount @PropertyId = @propertyId, @Delta = @delta, @UserId = @u;
             """, new { propertyId, delta });
 

@@ -4,6 +4,7 @@ using Dapper;
 using LandBase.Modules.Agency.Commission;
 using LandBase.Modules.Sales.Contracts;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -227,7 +228,7 @@ public sealed partial class SalesTests
         // the database keeps the payee type / PIT of a submitted statement
         await using var rt = new SqlConnection(db.RuntimeConnectionString);
         await rt.OpenAsync();
-        await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+        await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
             new { tenantId = c.A.TenantId, le = le.ToString() });
         Assert.Equal(51128, (await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync(
             "UPDATE agy.CommissionStatement SET PayeeType = 'DOANH_NGHIEP' WHERE Id = @Id", new { sEmp.Id }))).Number);

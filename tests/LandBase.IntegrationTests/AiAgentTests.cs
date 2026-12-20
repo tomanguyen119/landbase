@@ -96,7 +96,7 @@ public sealed class AiAgentTests(SqlFixture db)
     {
         await using var c = new SqlConnection(db.SystemConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         return (await c.ExecuteScalarAsync<T>(sql, p))!;
     }
 

@@ -338,7 +338,7 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
         if (!CustomFieldTypes.HasOptions(type)) return new HashSet<string>();
         var sql = type == CustomFieldTypes.Select
             ? "SELECT DISTINCT ValueText FROM core.CustomFieldValue WHERE FieldId = @fieldId AND ValueText IS NOT NULL;"
-            : "SELECT DISTINCT j.[value] FROM core.CustomFieldValue v CROSS APPLY OPENJSON(v.ValueText) j WHERE v.FieldId = @fieldId AND v.ValueText IS NOT NULL;";
+            : $"SELECT DISTINCT j.[value] FROM core.CustomFieldValue v CROSS APPLY {SqlCompat.OpenJson("v.ValueText")} j WHERE v.FieldId = @fieldId AND v.ValueText IS NOT NULL;";
         return (await QueryAsync<string>(sql, new { fieldId })).ToHashSet(StringComparer.Ordinal);
     }
 
@@ -375,7 +375,7 @@ public sealed class CustomFieldAdministration(IDbSession db, ICurrentUser me, IP
         if (!CustomFieldTypes.HasOptions(r.DataType)) return [];
         var sql = r.DataType == CustomFieldTypes.Select
             ? "SELECT ValueText AS Code, COUNT(*) AS N FROM core.CustomFieldValue WHERE FieldId = @Id AND ValueText IS NOT NULL GROUP BY ValueText;"
-            : "SELECT j.[value] AS Code, COUNT(*) AS N FROM core.CustomFieldValue v CROSS APPLY OPENJSON(v.ValueText) j WHERE v.FieldId = @Id GROUP BY j.[value];";
+            : $"SELECT j.[value] AS Code, COUNT(*) AS N FROM core.CustomFieldValue v CROSS APPLY {SqlCompat.OpenJson("v.ValueText")} j WHERE v.FieldId = @Id GROUP BY j.[value];";
         return (await QueryAsync<(string Code, int N)>(sql, new { r.Id })).ToDictionary(x => x.Code, x => x.N, StringComparer.Ordinal);
     }
 

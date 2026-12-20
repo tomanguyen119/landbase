@@ -55,6 +55,8 @@ var publicSharePerMinute = builder.Configuration.GetValue("RateLimit:PublicShare
 var apiKeyPerMinute = builder.Configuration.GetValue("ApiKeys:PermitPerMinute", 600);
 
 builder.Services.AddLandBaseData(dbOptions);
+// ADR-106: SQL Server 2014 statements when the database needs them (Database:SqlCompatibility = auto | legacy | modern).
+SqlCompatDetector.Configure(dbOptions);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IModuleRegistry>(LandBaseModules.Build());
 builder.Services.AddLandBaseIdentity(authOptions);

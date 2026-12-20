@@ -507,7 +507,7 @@ public sealed class AutomationRuleTests(SqlFixture db)
     {
         var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         return sys;
     }
 }

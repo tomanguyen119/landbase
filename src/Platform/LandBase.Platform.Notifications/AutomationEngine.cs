@@ -244,11 +244,11 @@ public sealed class AutomationEngine(IDbSession db, AutomationCatalog catalog, I
     {
         try
         {
-            return await ScalarAsync<long>("""
+            return await ScalarAsync<long>($"""
                 INSERT core.AutomationExecution (TenantId, RuleId, VersionId, LegalEntityId, TriggerCode, EventKey, TargetKey, ActionNo, ActionType, Status, Reason,
                     RunAt, ExecutedAt, EntityType, EntityId, ChainDepth, FactJson)
                 OUTPUT inserted.Id
-                VALUES (CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @RuleId, @VersionId, @LegalEntityId, @TriggerCode, @EventKey, @target, @actionNo, @actionType,
+                VALUES (CAST({SqlCompat.SessionContext("TenantId")} AS bigint), @RuleId, @VersionId, @LegalEntityId, @TriggerCode, @EventKey, @target, @actionNo, @actionType,
                     @status, @reason, @runAt, CASE WHEN @status = 'PENDING' THEN NULL ELSE SYSUTCDATETIME() END, @EntityType, @EntityId, @ChainDepth, @factJson);
                 """, new { rule.RuleId, rule.VersionId, fact.LegalEntityId, fact.TriggerCode, fact.EventKey, target, actionNo, actionType, status,
                     reason = Cut(reason, 500), runAt, fact.EntityType, fact.EntityId, ChainDepth = (short)fact.ChainDepth, factJson });

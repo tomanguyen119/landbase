@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -345,7 +346,7 @@ public sealed partial class SalesTests
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @TenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @TenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { a.TenantId, le = t.LegalEntityId.ToString() });
             async Task Throws(int number, string sql, object? p = null) =>
                 Assert.Equal(number, (await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync(sql, p))).Number);
@@ -372,13 +373,13 @@ public sealed partial class SalesTests
 
         await using var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @TenantId AND EventType LIKE 'Handover.%'",
             new { a.TenantId })).ToList();
         Assert.Equal(["Handover.Completed", "Handover.DefectRecorded", "Handover.DefectRecorded", "Handover.DefectRecorded", "Handover.DefectsCleared",
             "Handover.EligibilityConfirmed", "Handover.EligibilityConfirmed"], events.Order().ToList());
-        var changes = (await sys.QueryAsync<string>("""
-            SELECT JSON_VALUE(PayloadJson, '$.toStatus') FROM core.OutboxMessage WHERE TenantId = @TenantId AND EventType = 'Transaction.StatusChanged'
+        var changes = (await sys.QueryAsync<string>($"""
+            SELECT {SqlCompat.JsonValue("PayloadJson", "$.toStatus")} FROM core.OutboxMessage WHERE TenantId = @TenantId AND EventType = 'Transaction.StatusChanged'
             """, new { a.TenantId })).ToList();
         Assert.Contains("HANDED_OVER", changes);
     }

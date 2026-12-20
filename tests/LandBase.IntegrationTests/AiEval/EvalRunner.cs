@@ -6,6 +6,7 @@ using Dapper;
 using LandBase.Platform.AI;
 using LandBase.Platform.AI.Abstractions;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests.AiEval;
 
@@ -159,7 +160,7 @@ public sealed class EvalRunner(SqlFixture db, EvalScenario s, bool live)
     {
         var c = new SqlConnection(db.SystemConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         return c;
     }
 

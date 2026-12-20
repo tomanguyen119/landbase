@@ -3,6 +3,7 @@ using Dapper;
 using LandBase.Platform.AI.Abstractions;
 using LandBase.SharedKernel;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -95,7 +96,7 @@ public sealed class AiTests(SqlFixture db)
     {
         var c = new SqlConnection(db.SystemConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         return c;
     }
 

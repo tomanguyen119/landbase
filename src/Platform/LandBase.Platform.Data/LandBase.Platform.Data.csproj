@@ -11,5 +11,7 @@
   <ItemGroup>
     <!-- Single source of truth: database/migrations (generated from database/model/landbase.model.mjs + hand-written scripts) -->
     <EmbeddedResource Include="..\..\..\database\migrations\V*.sql" LogicalName="migrations/%(Filename)%(Extension)" />
+    <!-- ADR-106: SQL Server 2014 compatibility objects (legacy mode only, not a numbered migration) -->
+    <EmbeddedResource Include="..\..\..\database\compat\*.sql" LogicalName="compat/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

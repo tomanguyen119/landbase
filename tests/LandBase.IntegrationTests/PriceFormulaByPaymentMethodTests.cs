@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -410,7 +411,7 @@ public sealed partial class SalesTests
         await using (var rt = new Microsoft.Data.SqlClient.SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { tenantId, le = t.LegalEntityId.ToString() });
             var e1 = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => rt.ExecuteAsync(
                 "UPDATE ctr.PaymentMethodChange SET SignedPreviewJson = N'{}' WHERE Id = @Id;", new { req2.Id }));

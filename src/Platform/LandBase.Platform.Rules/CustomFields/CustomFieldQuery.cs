@@ -59,7 +59,7 @@ public sealed class CustomFieldQuery(IDbSession db, IPermissionChecker permissio
                 case CustomFieldTypes.MultiSelect:
                     if (f.Value is { } m)
                     {
-                        conds.Add($"EXISTS (SELECT 1 FROM OPENJSON(v.ValueText) j WHERE j.[value] IN @{p}v)");
+                        conds.Add($"EXISTS (SELECT 1 FROM {SqlCompat.OpenJson("v.ValueText")} j WHERE j.[value] IN @{p}v)");
                         args.Add(p + "v", SplitCodes(m));
                     }
                     break;

@@ -1,0 +1,80 @@
+# ADR-106: backend test suite on a REAL SQL Server 2014 (Express, same engine as 2014 Standard 12.x SP3 for everything LandCore
+# uses) and on SQL Server 2022 Express as the control, on the same Windows runner. Migrations V001.. from an empty database, then
+# every unit + integration test. The 2014 leg runs in SQL 2014 compatibility mode (LANDBASE_TEST_SQLCOMPAT=legacy, emulated
+# row-level security, Sql2014Guard); the 2022 leg runs in the normal mode (native RLS). docs/operations/SQL2014.md.
+#
+# This is the only place the emulation is checked against a real 2014 engine (the docker suite uses 2022 at compatibility
+# level 120). In particular it verifies that sp_reset_connection clears CONTEXT_INFO and renews login_time on 2014
+# (SqlServer2014CompatTests.A_reused_server_session_starts_with_no_context_and_a_new_login_time), on which the session-context design depends.
+name: sql-server-compat
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'database/**', 'tests/**', '.github/workflows/sql-server-compat.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        sql: ['2014', '2022']
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      LANDBASE_TEST_SQLCOMPAT: ${{ matrix.sql == '2014' && 'legacy' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install SQL Server ${{ matrix.sql }} Express
+        shell: powershell
+        run: |
+          if ('${{ matrix.sql }}' -eq '2014') { choco install mssqlserver2014express -y --no-progress } else { choco install sql-server-express -y --no-progress }
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Service 'MSSQL*' | Format-Table Name, Status -AutoSize
+
+      # Mixed-mode sign-in (the tests create SQL logins for the runtime/migrator roles) and a per-run sa password, masked, never stored.
+      - name: Mixed-mode sign-in and per-run sa password
+        shell: powershell
+        run: |
+          $pw = 'Ci#' + [guid]::NewGuid().ToString('N') + 'x1'
+          "::add-mask::$pw"
+          $c = New-Object System.Data.SqlClient.SqlConnection 'Server=.\SQLEXPRESS;Integrated Security=True'
+          $c.Open()
+          $cmd = $c.CreateCommand()
+          $cmd.CommandText = "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50))"; "SQL Server version: $($cmd.ExecuteScalar())"
+          $cmd.CommandText = "EXEC xp_instance_regwrite N'HKEY_LOCAL_MACHINE', N'Software\Microsoft\MSSQLServer\MSSQLServer', N'LoginMode', REG_DWORD, 2"; [void]$cmd.ExecuteNonQuery()
+          $cmd.CommandText = "ALTER LOGIN sa WITH PASSWORD = N'$pw', CHECK_POLICY = OFF; ALTER LOGIN sa ENABLE;"; [void]$cmd.ExecuteNonQuery()
+          $c.Close()
+          Restart-Service 'MSSQL$SQLEXPRESS' -Force
+          Start-Sleep -Seconds 10
+          "LANDBASE_TEST_SQL_ADMIN=Server=.\SQLEXPRESS;User Id=sa;Password=$pw;TrustServerCertificate=True" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $v = New-Object System.Data.SqlClient.SqlConnection "Server=.\SQLEXPRESS;User Id=sa;Password=$pw"
+          $v.Open(); $q = $v.CreateCommand(); $q.CommandText = 'SELECT @@VERSION'; $q.ExecuteScalar(); $v.Close()
+
+      - run: dotnet build LandBase.sln -c Release -nologo
+
+      - name: Unit + architecture tests
+        run: |
+          dotnet test tests/LandBase.UnitTests -c Release --no-build -nologo
+          dotnet test tests/LandBase.ArchitectureTests -c Release --no-build -nologo
+
+      - name: Integration tests (migrations from an empty database, RLS, rules, outbox)
+        run: dotnet test tests/LandBase.IntegrationTests -c Release --no-build -nologo --logger "trx;LogFileName=results.trx" --results-directory test-results
+
+      - name: Test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-tests-sql${{ matrix.sql }}
+          path: test-results
+          retention-days: 7

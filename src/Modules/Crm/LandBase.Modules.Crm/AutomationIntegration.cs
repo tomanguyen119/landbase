@@ -179,7 +179,7 @@ internal sealed class AutomationTaskWriter(IDbSession db, IAuditLog audit) : Rep
 {
     public async Task<long?> CreateFollowUpAsync(AutomationTaskRequest r, CancellationToken ct = default)
     {
-        var id = await FirstAsync<long?>("""
+        var id = await FirstAsync<long?>($"""
             DECLARE @lead bigint = (SELECT Id FROM crm.Lead WHERE Id = @LeadId AND LegalEntityId = @LegalEntityId AND IsDeleted = 0);
             DECLARE @customer bigint = (SELECT c.Id FROM crm.Customer c WHERE c.Id = @CustomerId AND c.IsDeleted = 0
                 AND EXISTS (SELECT 1 FROM crm.CustomerEntityLink l WHERE l.CustomerId = c.Id AND l.LegalEntityId = @LegalEntityId));
@@ -187,7 +187,7 @@ internal sealed class AutomationTaskWriter(IDbSession db, IAuditLog audit) : Rep
             ELSE
                 INSERT crm.Activity (TenantId, LegalEntityId, CustomerId, LeadId, ActivityType, Subject, Content, DueAt, OwnerUserId, Source)
                 OUTPUT inserted.Id
-                VALUES (CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @LegalEntityId, @customer, @lead, 'TASK', @Subject, @Content, @DueAt, @OwnerUserId, 'SYSTEM');
+                VALUES (CAST({SqlCompat.SessionContext("TenantId")} AS bigint), @LegalEntityId, @customer, @lead, 'TASK', @Subject, @Content, @DueAt, @OwnerUserId, 'SYSTEM');
             """, new { r.LeadId, r.CustomerId, r.LegalEntityId, Subject = r.Subject.Length > 255 ? r.Subject[..255] : r.Subject, r.Content, r.DueAt, r.OwnerUserId });
         if (id is { } activityId)
             await audit.WriteAsync("CREATE", "crm.Activity", activityId, after: new { type = "TASK", source = "AUTOMATION", r.LeadId, r.CustomerId, r.OwnerUserId },
@@ -223,9 +223,9 @@ internal sealed class AutomationFieldWriter(IDbSession db, IAuditLog audit, ICat
                 int n;
                 try
                 {
-                    n = await ExecAsync("""
+                    n = await ExecAsync($"""
                         INSERT INTO crm.LeadTag (TenantId, LeadId, TagCode, CreatedBy)
-                        SELECT CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @Id, @code, @CreatedBy
+                        SELECT CAST({SqlCompat.SessionContext("TenantId")} AS bigint), @Id, @code, @CreatedBy
                         WHERE NOT EXISTS (SELECT 1 FROM crm.LeadTag WITH (UPDLOCK, HOLDLOCK) WHERE LeadId = @Id AND TagCode = @code AND IsDeleted = 0);
                         """, new { l.Id, code, CreatedBy = w.OwnerUserId ?? l.AssignedUserId ?? l.CreatedBy });
                 }
@@ -238,10 +238,10 @@ internal sealed class AutomationFieldWriter(IDbSession db, IAuditLog audit, ICat
             {
                 var owner = l.AssignedUserId ?? w.OwnerUserId ?? l.CreatedBy;
                 var text = w.Value.Length > 1000 ? w.Value[..1000] : w.Value;
-                var id = await ScalarAsync<long>("""
+                var id = await ScalarAsync<long>($"""
                     INSERT crm.Activity (TenantId, LegalEntityId, LeadId, ActivityType, Subject, Content, DoneAt, OwnerUserId, Source)
                     OUTPUT inserted.Id
-                    VALUES (CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @LegalEntityId, @Id, 'NOTE', @subject, @text, SYSUTCDATETIME(), @owner, 'SYSTEM');
+                    VALUES (CAST({SqlCompat.SessionContext("TenantId")} AS bigint), @LegalEntityId, @Id, 'NOTE', @subject, @text, SYSUTCDATETIME(), @owner, 'SYSTEM');
                     """, new { w.LegalEntityId, l.Id, subject = text.Length > 255 ? text[..255] : text, text, owner });
                 await audit.WriteAsync("CREATE", "crm.Activity", id, after: new { type = "NOTE", source = "AUTOMATION", LeadId = l.Id },
                     legalEntityId: w.LegalEntityId, ct: ct);

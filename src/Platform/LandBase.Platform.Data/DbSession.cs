@@ -8,6 +8,7 @@ namespace LandBase.Platform.Data;
 /// One SQL connection per scope. Right after opening, the data context is written to SESSION_CONTEXT with @read_only = 1, so no code
 /// running later on the same session (including injected SQL) can change the tenant / legal entities seen by row-level security.
 /// Pooled connections are reset by sp_reset_connection, which clears SESSION_CONTEXT (verified by integration test T-RLS-05).
+/// SQL Server 2014 (ADR-106): the same keys go to sec.usp_set_data_context (see <see cref="SessionContextWriter"/>).
 /// </summary>
 public sealed class DbSession(DatabaseOptions options, IDataContextAccessor contextAccessor) : IDbSession, IAsyncDisposable, IDisposable
 {
@@ -20,11 +21,7 @@ public sealed class DbSession(DatabaseOptions options, IDataContextAccessor cont
         {
             if (_connection is null)
             {
-                var conn = new SqlConnection(options.ConnectionString);
-                conn.Open();
-                try { SessionContextWriter.Apply(conn, contextAccessor.Current); }
-                catch { conn.Dispose(); throw; }
-                _connection = conn;
+                _connection = SessionContextWriter.Open(options.ConnectionString, contextAccessor.Current);
             }
             return _connection;
         }
@@ -84,10 +81,45 @@ public static class SessionContextWriter
         EXEC sys.sp_set_session_context @key = N'CorrelationId',  @value = @CorrelationId,  @read_only = 1;
         """;
 
+    /// <summary>
+    /// SQL Server 2014 (ADR-106): the same five read-only keys in one call. The context of a connection can be started once per reset of the
+    /// pooled connection; error 50665 means the previous user of this server session started its context in the same 3 ms tick of
+    /// sys.dm_exec_sessions.login_time – the connection is opened again (a new reset gives a new login time).
+    /// </summary>
+    private const string LegacySql = "EXEC sec.usp_set_data_context @TenantId, @LegalEntityIds, @UserId, @IsSystem, @CorrelationId;";
+
+    /// <summary>sec.usp_set_session_context: the context of this connection was already started (read-only).</summary>
+    public const int LegacyContextAlreadySet = 50665;
+
+    /// <summary>Opens a connection and writes <paramref name="ctx"/> to its session context (the connection is disposed on failure).</summary>
+    public static SqlConnection Open(string connectionString, DataContext ctx)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var conn = new SqlConnection(connectionString);
+            try
+            {
+                conn.Open();
+                Apply(conn, ctx);
+                return conn;
+            }
+            catch (SqlException ex) when (SqlCompat.Legacy && ex.Number == LegacyContextAlreadySet && attempt < 5)
+            {
+                conn.Dispose();
+                Thread.Sleep(5 * attempt);
+            }
+            catch
+            {
+                conn.Dispose();
+                throw;
+            }
+        }
+    }
+
     public static void Apply(SqlConnection connection, DataContext ctx)
     {
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = Sql;
+        cmd.CommandText = SqlCompat.Legacy ? LegacySql : Sql;
         cmd.Parameters.Add(new SqlParameter("@TenantId", SqlDbType.BigInt) { Value = (object?)ctx.TenantId ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@LegalEntityIds", SqlDbType.NVarChar, 4000)
             { Value = ctx.LegalEntityIds.Count == 0 ? DBNull.Value : ctx.LegalEntityIdsCsv });

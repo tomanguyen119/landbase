@@ -90,7 +90,7 @@ public sealed partial class SalesTests(SqlFixture db)
     {
         await using var s = new SqlConnection(db.SystemConnectionString);
         await s.OpenAsync();
-        await s.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await s.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         return await s.ExecuteScalarAsync<long>("SELECT Id FROM core.Tenant WHERE TenantCode = @code", new { code });
     }
 
@@ -364,7 +364,7 @@ public sealed partial class SalesTests(SqlFixture db)
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { tenantId, le = t.LegalEntityId.ToString() });
             var e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.Quotation SET ScheduleJson = N'[]' WHERE Id = @Id", new { q2.Id }));
             Assert.Equal(51083, e.Number);   // amounts and schedule frozen once out of DRAFT
@@ -394,7 +394,7 @@ public sealed partial class SalesTests(SqlFixture db)
 
         await using var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType IN " +
             "('Transaction.StatusChanged', 'Quotation.Accepted', 'Deposit.Created')", new { tenantId })).ToList();
         Assert.Equal(1, events.Count(e => e == "Quotation.Accepted"));
@@ -553,7 +553,7 @@ public sealed partial class SalesTests(SqlFixture db)
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { tenantId, le = t.LegalEntityId.ToString() });
             var e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE sal.Cancellation SET Status = 'DRAFT' WHERE Id = @Id", new { c2.Id }));
             Assert.Equal(51087, e.Number);
@@ -571,7 +571,7 @@ public sealed partial class SalesTests(SqlFixture db)
 
         await using var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType IN " +
             "('Transaction.Cancelled', 'UnitSwap.Completed')", new { tenantId })).ToList();
         Assert.Equal(1, events.Count(e => e == "Transaction.Cancelled"));
@@ -732,7 +732,7 @@ public sealed partial class SalesTests(SqlFixture db)
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
                 new { tenantId, le = t.LegalEntityId.ToString() });
             var instId = paidInst.GetProperty("id").GetInt64();
             var e = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE pay.ReceiptVoucher SET Amount = 1 WHERE Id = @Id", new { r1.Id }));
@@ -763,7 +763,7 @@ public sealed partial class SalesTests(SqlFixture db)
 
         await using var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var events = (await sys.QueryAsync<string>("SELECT EventType FROM core.OutboxMessage WHERE TenantId = @tenantId AND EventType IN " +
             "('Receipt.Confirmed', 'Deposit.Paid')", new { tenantId })).ToList();
         Assert.Equal(2, events.Count(e => e == "Receipt.Confirmed"));

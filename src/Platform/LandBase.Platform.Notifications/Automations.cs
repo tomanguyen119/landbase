@@ -94,9 +94,9 @@ public sealed class AutomationSender(IDbSession db, IMessageGateway gateway) : R
         var reason = skipReason ?? (phone is null ? "NO_PHONE" : null);
         try
         {
-            await ExecAsync("""
+            await ExecAsync($"""
                 INSERT core.MessageAutomationSent (TenantId, Code, TargetKey, Status, Reason)
-                SELECT CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @Code, @targetKey, @status, @reason;
+                SELECT CAST({SqlCompat.SessionContext("TenantId")} AS bigint), @Code, @targetKey, @status, @reason;
                 """, new { s.Code, targetKey, status, reason });
         }
         catch (SqlException e) when (e.Number is 2601 or 2627) { return AutomationOutcome.AlreadyDone; }

@@ -1,6 +1,7 @@
 using System.Net;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -136,7 +137,7 @@ public sealed class HrTests(SqlFixture db)
 
         await using var conn = new SqlConnection(db.SystemConnectionString);
         await conn.OpenAsync();
-        await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await conn.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var audited = (await conn.QueryAsync<string>(
             "SELECT EntityName + ':' + Action FROM core.AuditLog WHERE EntityName LIKE 'hr.%' AND EntityId IN @ids ORDER BY Id",
             new { ids = new[] { team.Id, mgr.Id } })).ToList();

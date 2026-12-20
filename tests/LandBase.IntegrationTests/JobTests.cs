@@ -80,7 +80,7 @@ public sealed class JobTests(SqlFixture db)
     {
         await using var conn = new SqlConnection(db.AdminDbConnectionString);
         return await conn.QuerySingleAsync<(string, int, string?, DateTime?)>(
-            "EXEC sys.sp_set_session_context N'TenantId', @t; SELECT Status, Attempts, LastError, NextAttemptAt FROM core.OutboxMessage WHERE EventId = @eventId",
+            $"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t; SELECT Status, Attempts, LastError, NextAttemptAt FROM core.OutboxMessage WHERE EventId = @eventId",
             new { t = db.Data.TenantA, eventId });
     }
 
@@ -98,8 +98,8 @@ public sealed class JobTests(SqlFixture db)
         await using var sp = Worker(clock);
         var tag = Guid.NewGuid().ToString("N")[..8];
         await using (var conn = new SqlConnection(db.AdminDbConnectionString))
-            await conn.ExecuteAsync("""
-                EXEC sys.sp_set_session_context N'TenantId', @t;
+            await conn.ExecuteAsync($"""
+                EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t;
                 INSERT core.Notification (TenantId, UserId, Category, Title, Body, CreatedAt)
                 VALUES (@t, @u, 'TEST', N'Mới ' + @tag, N'Nội dung', DATEADD(minute, -5, @now)),
                        (@t, @u, 'TEST', N'Cũ ' + @tag, NULL, DATEADD(hour, -30, @now));
@@ -115,8 +115,8 @@ public sealed class JobTests(SqlFixture db)
 
         // A user who turned notification e-mails off (ADR-062) gets none; the notification itself stays in the app.
         await using (var conn = new SqlConnection(db.AdminDbConnectionString))
-            await conn.ExecuteAsync("""
-                EXEC sys.sp_set_session_context N'TenantId', @t;
+            await conn.ExecuteAsync($"""
+                EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t;
                 UPDATE core.AppUser SET NotifyByEmail = 0 WHERE Id = @u;
                 INSERT core.Notification (TenantId, UserId, Category, Title, Body, CreatedAt)
                 VALUES (@t, @u, 'TEST', N'Tắt ' + @tag, NULL, DATEADD(minute, -1, @now));
@@ -129,7 +129,7 @@ public sealed class JobTests(SqlFixture db)
         finally
         {
             await using var conn = new SqlConnection(db.AdminDbConnectionString);
-            await conn.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @t; UPDATE core.AppUser SET NotifyByEmail = 1 WHERE Id = @u;",
+            await conn.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t; UPDATE core.AppUser SET NotifyByEmail = 1 WHERE Id = @u;",
                 new { t = db.Data.TenantA, u = db.Data.MakerA });
         }
     }
@@ -141,15 +141,15 @@ public sealed class JobTests(SqlFixture db)
         var clock = new TestClock();
         await using var sp = Worker(clock);
         await using (var conn = new SqlConnection(db.AdminDbConnectionString))
-            await conn.ExecuteAsync("""
-                EXEC sys.sp_set_session_context N'TenantId', @t;
+            await conn.ExecuteAsync($"""
+                EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t;
                 INSERT core.IdempotencyRecord (TenantId, IdemKey, UserId, Method, Path, RequestHash, StatusCode, ExpiresAt)
                 VALUES (@t, 'job-expired-key-0001', 1, 'POST', '/x', 0x01, 201, DATEADD(hour, -1, @now)),
                        (@t, 'job-live-key-000001', 1, 'POST', '/x', 0x01, 201, DATEADD(hour, 1, @now));
                 """, new { t = db.Data.TenantA, now = clock.UtcNow });
         await sp.GetRequiredService<ScheduledJobRunner>().RunNowAsync("idempotency-cleanup");
         await using var check = new SqlConnection(db.AdminDbConnectionString);
-        var keys = (await check.QueryAsync<string>("EXEC sys.sp_set_session_context N'TenantId', @t; SELECT IdemKey FROM core.IdempotencyRecord WHERE IdemKey LIKE 'job-%'",
+        var keys = (await check.QueryAsync<string>($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t; SELECT IdemKey FROM core.IdempotencyRecord WHERE IdemKey LIKE 'job-%'",
             new { t = db.Data.TenantA })).ToList();
         Assert.Equal(["job-live-key-000001"], keys);
     }
@@ -184,8 +184,8 @@ public sealed class JobTests(SqlFixture db)
 
         // Re-delivery of an already processed event (e.g. a crash after the handler committed) does not run the handler again.
         await using (var conn = new SqlConnection(db.AdminDbConnectionString))
-            await conn.ExecuteAsync("""
-                EXEC sys.sp_set_session_context N'TenantId', @t;
+            await conn.ExecuteAsync($"""
+                EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t;
                 UPDATE core.OutboxMessage SET Status = 'PENDING', NextAttemptAt = NULL WHERE EventId = @ok;
                 """, new { t = db.Data.TenantA, ok });
         await runner.RunNowAsync("outbox-dispatch");

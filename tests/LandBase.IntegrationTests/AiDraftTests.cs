@@ -1,6 +1,7 @@
 using System.Net;
 using Dapper;
 using LandBase.Platform.AI.Abstractions;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -131,9 +132,9 @@ public sealed partial class SalesTests
         {
             Assert.Equal(1, await c.QuerySingleAsync<int>("SELECT COUNT(*) FROM ai.UsageLog WHERE Feature = 'DRAFT_CS_REPLY'"));
             Assert.Equal(1, await c.QuerySingleAsync<int>("SELECT COUNT(*) FROM ai.UsageLog WHERE Feature = 'DRAFT_COL_REMINDER'"));
-            Assert.Equal(1, await c.QuerySingleAsync<int>("""
+            Assert.Equal(1, await c.QuerySingleAsync<int>($"""
                 SELECT COUNT(*) FROM core.AuditLog WHERE Action = 'AI_DRAFT_SUGGESTED' AND EntityName = 'cs.Ticket' AND EntityId = @Id
-                  AND JSON_VALUE(AfterJson, '$.suggestion') = 'true' AND JSON_VALUE(AfterJson, '$.feature') = 'DRAFT_CS_REPLY'
+                  AND {SqlCompat.JsonValue("AfterJson", "$.suggestion")} = 'true' AND {SqlCompat.JsonValue("AfterJson", "$.feature")} = 'DRAFT_CS_REPLY'
                 """, new { ticket.Id }));
             Assert.Equal(1, await c.QuerySingleAsync<int>(
                 "SELECT COUNT(*) FROM core.AuditLog WHERE Action = 'AI_DRAFT_SUGGESTED' AND EntityName = 'col.Installment' AND EntityId = @instId", new { instId }));

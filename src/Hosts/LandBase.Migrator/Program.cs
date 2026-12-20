@@ -35,6 +35,7 @@ try
         return pending.Count == 0 ? 0 : 2;
     }
     var applied = await runner.RunAsync();
+    LandBase.Platform.Abstractions.SqlCompat.Configure(runner.LegacyMode);   // ADR-106: the bootstrap below writes with the same dialect
     logger.LogInformation("Done: {Count} migration(s) applied.", applied);
     // Hangfire job storage (ADR-009) in schema [hangfire]; idempotent, upgrades itself when the Hangfire package is upgraded.
     JobStorageSetup.Install(options.EffectiveMigrationConnectionString);

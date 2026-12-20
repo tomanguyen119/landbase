@@ -3,6 +3,7 @@ using System.Text.Json;
 using Dapper;
 using LandBase.Modules.Property;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -47,7 +48,7 @@ public sealed class ProjectPropertyTests(SqlFixture db)
     {
         var c = new SqlConnection(db.SystemConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await c.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         return c;
     }
 
@@ -56,8 +57,8 @@ public sealed class ProjectPropertyTests(SqlFixture db)
     {
         var c = new SqlConnection(db.RuntimeConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("""
-            EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;
+        await c.ExecuteAsync($"""
+            EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;
             """, new { tenantId, le = legalEntityId.ToString() });
         return c;
     }
@@ -70,8 +71,8 @@ public sealed class ProjectPropertyTests(SqlFixture db)
     {
         await using var c = new SqlConnection(db.AdminDbConnectionString);
         await c.OpenAsync();
-        await c.ExecuteAsync("""
-            EXEC sys.sp_set_session_context N'TenantId', @TenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;
+        await c.ExecuteAsync($"""
+            EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @TenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;
             """, new { s.TenantId, le = s.T.LegalEntityId.ToString() });
         Assert.Equal(1, await c.ExecuteAsync($"UPDATE prop.Property SET {column} = @status, StatusVersion = StatusVersion + 1 WHERE Id = @propertyId;",
             new { status, propertyId }));
@@ -270,9 +271,9 @@ public sealed class ProjectPropertyTests(SqlFixture db)
             history[0].GetProperty("sourceModule").GetString(), history[0].GetProperty("changedByType").GetString()));
 
         await using var c = await SystemAsync();
-        Assert.Equal(2, await c.ExecuteScalarAsync<int>("""
+        Assert.Equal(2, await c.ExecuteScalarAsync<int>($"""
             SELECT COUNT(*) FROM core.OutboxMessage WHERE TenantId = @TenantId AND EventType = 'Property.StatusChanged'
-              AND JSON_VALUE(PayloadJson, '$.propertyId') = CAST(@id AS nvarchar(20));
+              AND {SqlCompat.JsonValue("PayloadJson", "$.propertyId")} = CAST(@id AS nvarchar(20));
             """, new { s.TenantId, id }));
 
         // Inventory views.

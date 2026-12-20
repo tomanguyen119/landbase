@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -82,13 +83,13 @@ public sealed class CatalogueTests(SqlFixture db)
         await using (var sys = new SqlConnection(db.SystemConnectionString))
         {
             await sys.OpenAsync();
-            await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+            await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
             tenantId = await sys.ExecuteScalarAsync<long>("SELECT Id FROM core.Tenant WHERE TenantCode = @Code", new { t.Code });
         }
         await using (var rt = new SqlConnection(db.RuntimeConnectionString))
         {
             await rt.OpenAsync();
-            await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId;", new { tenantId });
+            await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId;", new { tenantId });
             var denied = await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("UPDATE core.CatalogueItem SET ItemCode = N'TV' WHERE Id = @Id", new { radio.Id }));
             Assert.Contains("denied", denied.Message, StringComparison.OrdinalIgnoreCase);   // DENY UPDATE (ItemCode) for the runtime account
             await Assert.ThrowsAsync<SqlException>(() => rt.ExecuteAsync("DELETE core.CatalogueItem WHERE Id = @Id", new { radio.Id }));

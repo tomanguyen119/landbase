@@ -200,9 +200,9 @@ public sealed class ReportDeliverer(IServiceScopeFactory scopes, IUserScopeRunne
                 var session = sp.GetRequiredService<IDbSession>();
                 try
                 {
-                    await session.Connection.ExecuteAsync("""
+                    await session.Connection.ExecuteAsync($"""
                         INSERT INTO rpt.ReportDelivery (TenantId, ScheduleId, SavedReportId, RunAt, IsManual, RecipientUserId, Status, Reason, Format, [RowCount])
-                        SELECT CAST(SESSION_CONTEXT(N'TenantId') AS bigint), @Id, @SavedReportId, @runAt, @manual, @userId, @Status, @Reason, @Format, @RowCount;
+                        SELECT CAST({SqlCompat.SessionContext("TenantId")} AS bigint), @Id, @SavedReportId, @runAt, @manual, @userId, @Status, @Reason, @Format, @RowCount;
                         """, new { s.Id, s.SavedReportId, runAt, manual, userId, attempt.Status, attempt.Reason, s.Format, attempt.RowCount }, session.Transaction);
                 }
                 catch (SqlException e) when (e.Number is 2601 or 2627) { /* this slot was already logged for the recipient */ }

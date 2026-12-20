@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -93,13 +94,13 @@ public sealed class DocumentTests(SqlFixture db)
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.Upload("/api/v1/doc/documents", "x.pdf", Pdf("x"), Meta("x"))).Status);
         await using var runtime = new SqlConnection(db.RuntimeConnectionString);
         await runtime.OpenAsync();
-        await runtime.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @t", new { t = (await TenantIdAsync(t.Code)) });
+        await runtime.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @t", new { t = (await TenantIdAsync(t.Code)) });
         var ex = await Assert.ThrowsAsync<SqlException>(() => runtime.ExecuteAsync("UPDATE doc.DocumentVersion SET FileName = N'x' WHERE DocumentId = @id", new { id }));
         Assert.Contains("permission was denied", ex.Message);
 
         await using var admin = new SqlConnection(db.AdminDbConnectionString);
         var actions = (await admin.QueryAsync<string>(
-            "EXEC sys.sp_set_session_context N'TenantId', @tenant; SELECT Action FROM core.AuditLog WHERE EntityName = 'doc.Document' AND EntityId = @id;",
+            $"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenant; SELECT Action FROM core.AuditLog WHERE EntityName = 'doc.Document' AND EntityId = @id;",
             new { tenant = await TenantIdAsync(t.Code), id })).ToList();
         foreach (var a in new[] { "UPLOAD", "UPLOAD_VERSION", "DOWNLOAD_URL_ISSUED", "DOWNLOAD" }) Assert.Contains(a, actions);
     }

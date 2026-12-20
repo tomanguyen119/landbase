@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Dapper;
+using LandBase.Platform.Abstractions;
 
 namespace LandBase.IntegrationTests;
 
@@ -369,7 +370,7 @@ public sealed partial class SalesTests
         // the database keeps the old rows final and the contract values frozen after signing
         await using var rt = new Microsoft.Data.SqlClient.SqlConnection(db.RuntimeConnectionString);
         await rt.OpenAsync();
-        await rt.ExecuteAsync("EXEC sys.sp_set_session_context N'TenantId', @tenantId; EXEC sys.sp_set_session_context N'LegalEntityIds', @le;",
+        await rt.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'TenantId', @tenantId; EXEC {SqlCompat.SetSessionContextProcedure} N'LegalEntityIds', @le;",
             new { tenantId, le = t.LegalEntityId.ToString() });
         var oldRowId = oldRows[0].GetProperty("id").GetInt64();
         var e1 = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => rt.ExecuteAsync(

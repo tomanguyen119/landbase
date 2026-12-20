@@ -58,7 +58,7 @@ public sealed partial class SalesTests
         }
         await using var sys = new SqlConnection(db.SystemConnectionString);
         await sys.OpenAsync();
-        await sys.ExecuteAsync("EXEC sys.sp_set_session_context N'IsSystem', 1");
+        await sys.ExecuteAsync($"EXEC {SqlCompat.SetSessionContextProcedure} N'IsSystem', 1");
         var rows = (await sys.QueryAsync<(long RuleId, long EntityId, string Status, string? Reason)>(
             "SELECT RuleId, EntityId, Status, Reason FROM core.AutomationExecution WHERE TenantId = @TenantId", new { a.TenantId })).ToList();
         foreach (var (code, id) in rules)

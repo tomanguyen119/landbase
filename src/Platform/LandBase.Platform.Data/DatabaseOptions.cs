@@ -13,6 +13,9 @@ public sealed class DatabaseOptions
     /// <summary>Database user of the Worker login; added to landbase_runtime and landbase_system (cross-tenant infrastructure jobs).</summary>
     public string? SystemUser { get; set; }
     public int CommandTimeoutSeconds { get; set; } = 30;
+    /// <summary>ADR-106: auto (default) | legacy (SQL Server 2014 statements and view-based row-level security) | modern (SQL Server 2016+).
+    /// Auto picks legacy below SQL Server 2016 / compatibility level 130 or on a database migrated in legacy mode (SqlCompatDetector).</summary>
+    public string? SqlCompatibility { get; set; }
 
     public string EffectiveMigrationConnectionString =>
         string.IsNullOrWhiteSpace(MigrationConnectionString) ? ConnectionString : MigrationConnectionString;

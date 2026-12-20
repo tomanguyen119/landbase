@@ -101,7 +101,7 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
             SELECT {UnitColumns} FROM (
                 SELECT *, ROW_NUMBER() OVER (PARTITION BY UnitCode
                     ORDER BY CASE WHEN {InForce} THEN 0 ELSE 1 END, EffectiveFrom DESC) AS Pick
-                FROM core.AdminUnit WHERE UnitLevel = @level AND UnitCode IN (SELECT [value] FROM OPENJSON(@codes))) x
+                FROM core.AdminUnit WHERE UnitLevel = @level AND UnitCode IN (SELECT [value] FROM {SqlCompat.OpenJson("@codes")} j)) x
             WHERE Pick = 1;
             """, new { level, codes = JsonSerializer.Serialize(list), asOf = d });
         return rows.ToDictionary(r => r.Code, r => r.View(d), StringComparer.Ordinal);
@@ -222,13 +222,15 @@ public sealed class AdminUnitService(IDbSession db, ICurrentUser me, IPermission
                     k = c.Kind, pf = c.Kind == "CHANGED" ? c.Previous?.FullName : null, pt = c.Kind == "CHANGED" ? c.Previous?.UnitType : null,
                     pp = c.Kind == "CHANGED" ? c.Previous?.ParentCode : null,
                 }));
-                await ExecAsync("""
+                await ExecAsync($"""
                     INSERT core.AdminUnitImportRow (TenantId, ImportId, LineNumber, UnitLevel, UnitCode, UnitName, FullName, UnitType, ParentCode, ChangeKind,
                         PreviousFullName, PreviousUnitType, PreviousParentCode, CreatedBy)
                     SELECT @TenantId, @id, j.l, j.v, j.c, j.n, j.f, j.t, j.p, j.k, j.pf, j.pt, j.pp, @UserId
-                    FROM OPENJSON(@payload) WITH (l int, v nvarchar(20), c nvarchar(10), n nvarchar(150), f nvarchar(200), t nvarchar(30), p nvarchar(10),
-                        k nvarchar(20), pf nvarchar(200), pt nvarchar(30), pp nvarchar(10)) j;
-                    """, new { me.TenantId, id, payload, me.UserId });
+                    FROM {SqlCompatXml.OpenJson("@payload", """
+                        l int, v nvarchar(20), c nvarchar(10), n nvarchar(150), f nvarchar(200), t nvarchar(30), p nvarchar(10),
+                        k nvarchar(20), pf nvarchar(200), pt nvarchar(30), pp nvarchar(10)
+                        """)} j;
+                    """, new { me.TenantId, id, payload = SqlCompatXml.Json(payload), me.UserId });
             }
             await audit.WriteAsync("PREVIEW", ImportEntity, id, after: new
             {
