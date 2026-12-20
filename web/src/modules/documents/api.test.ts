@@ -19,3 +19,22 @@ describe('share links', () => {
     expect(absoluteShareUrl('/api/v1/public/doc-share/abc_-', 'https://erp.example.vn')).toBe('https://erp.example.vn/api/v1/public/doc-share/abc_-');
   });
 });
+
+describe('preview and icons', () => {
+  it('previews raster images and PDFs only', async () => {
+    const { previewKind } = await import('./api');
+    expect(previewKind('image/jpeg', 'a.jpg')).toBe('image');
+    expect(previewKind('image/png')).toBe('image');
+    expect(previewKind('image/svg+xml', 'a.svg')).toBe('none');
+    expect(previewKind('application/pdf', 'a.pdf')).toBe('pdf');
+    expect(previewKind('application/octet-stream', 'scan.PDF')).toBe('pdf');
+    expect(previewKind('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'a.docx')).toBe('none');
+  });
+  it('groups files for their icon', async () => {
+    const { fileFamily } = await import('./api');
+    expect(fileFamily('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'a.xlsx')).toBe('sheet');
+    expect(fileFamily('application/msword', 'a.doc')).toBe('word');
+    expect(fileFamily('application/zip', 'a.zip')).toBe('archive');
+    expect(fileFamily('application/octet-stream', 'x.bin')).toBe('other');
+  });
+});

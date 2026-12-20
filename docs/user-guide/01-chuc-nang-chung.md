@@ -92,10 +92,14 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 2. Tìm người duyệt mới (≥ 2 ký tự), nhập **Lý do chuyển (bắt buộc)**, bấm **Chuyển**. Quản trị viên không tự nhận việc duyệt.
 
 ### Tải lên và chia sẻ tài liệu
-1. Mở **Tài liệu**, bấm **Tải tài liệu lên**, chọn tệp, nhập tiêu đề, loại, mức mật, bấm **Tải lên**. Tệp được quét virus; khi chưa kết nối máy quét, tệp hiện "Chưa quét".
-2. Thêm phiên bản: mở tài liệu, bấm **Tải phiên bản mới**, nhập **Ghi chú thay đổi**.
+1. Mở **Tài liệu**, bấm **Tải tài liệu lên**, kéo thả tệp vào ô hoặc bấm **Chọn tệp** (trên điện thoại có thêm **Chụp ảnh** – mở camera nếu trình duyệt
+   hỗ trợ và bạn cho phép), nhập tiêu đề, loại, mức mật, bấm **Tải lên**. Tệp được quét virus; khi chưa kết nối máy quét, tệp hiện "Chưa quét".
+   Ô tìm kiếm chỉ **Tìm theo tiêu đề** (chưa tìm trong nội dung tệp).
+2. Bấm vào một dòng (hoặc Enter) để mở **Chi tiết tài liệu**: thẻ **Xem trước** hiện ảnh ngay trong trang (bấm **Xem trước** – được ghi nhật ký như một lượt tải;
+   PDF và loại tệp khác: dùng **Tải xuống**), thẻ **Phiên bản** liệt kê các phiên bản với dung lượng, ngày, trạng thái quét; thẻ **Thông tin** có mức mật, loại tệp, SHA-256.
+   Thêm phiên bản: trong thẻ **Phiên bản**, chọn tệp, nhập **Ghi chú thay đổi**, bấm **Tải phiên bản mới**.
 3. Chia sẻ: bấm **Chia sẻ ra ngoài**, chọn **Phiên bản**, **Hết hạn**, **Số lượt tải tối đa**, **Ghi chú (người nhận, mục đích)**, bấm **Tạo link**. Sao chép ngay — link chỉ hiện một lần.
-4. Thu hồi: trong **Các link đã tạo**, bấm **Thu hồi**.
+4. Thu hồi: trong **Các link đã tạo**, bấm **Thu hồi**, rồi bấm **Thu hồi** lần nữa trong hộp xác nhận.
 
 ## Phê duyệt và kiểm soát bốn mắt
 

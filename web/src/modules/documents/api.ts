@@ -6,7 +6,7 @@ import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStor
 export type DocVersion = { versionNo: number; fileName: string; contentType: string; fileSize: number; sha256: string; scanStatus: string; changeNote: string | null;
   uploadedBy: number; createdAt: string };
 export type Doc = { id: number; legalEntityId: number; title: string; category: string; confidentiality: string; description: string | null; currentVersionNo: number;
-  status: string; createdAt: string; versions?: DocVersion[] | null };
+  status: string; createdAt: string; createdBy?: number | null; versions?: DocVersion[] | null };
 export const DOC_CATEGORIES = ['LEGAL', 'CONTRACT', 'IDENTITY', 'PROPERTY', 'HANDOVER', 'TEMPLATE', 'FINANCE', 'EVIDENCE', 'OTHER'] as const;
 
 export const useDocuments = (category: string, search: string, page: number) => {
@@ -30,10 +30,42 @@ export const useNewVersion = () => {
   });
 };
 
+export type DownloadLink = { url: string; expiresAt: string; versionNo: number };
+
+/** Signed link (valid a few minutes, audited) to one version; the server refuses classes the user may not read. */
+export const getDownloadLink = (id: number, version?: number) =>
+  http.get<DownloadLink>(`/doc/documents/${id}/download-url`, version ? { version } : undefined);
+
 /** Asks for a signed link (valid a few minutes) and opens it; the server refuses classes the user may not read. */
 export async function openDocument(id: number, version?: number) {
-  const link = await http.get<{ url: string; expiresAt: string; versionNo: number }>(`/doc/documents/${id}/download-url`, version ? { version } : undefined);
+  const link = await getDownloadLink(id, version);
   window.open(link.url, '_blank', 'noopener');
+}
+
+/** Image types the browser shows inline in an <img> (no SVG: it is a document, not a picture). */
+const PREVIEW_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'];
+export type PreviewKind = 'image' | 'pdf' | 'none';
+/** What the preview drawer can show for a version, from the stored content type (file name as a fallback). */
+export function previewKind(contentType: string, fileName = ''): PreviewKind {
+  const ct = contentType.toLowerCase().split(';')[0]!.trim();
+  const ext = fileName.toLowerCase().split('.').pop() ?? '';
+  if (PREVIEW_IMAGES.includes(ct) || (ct === 'application/octet-stream' && ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'].includes(ext))) return 'image';
+  if (ct === 'application/pdf' || (ct === 'application/octet-stream' && ext === 'pdf')) return 'pdf';
+  return 'none';
+}
+
+export type FileFamily = 'image' | 'pdf' | 'word' | 'sheet' | 'archive' | 'text' | 'other';
+/** Family of a file for its icon. */
+export function fileFamily(contentType: string, fileName = ''): FileFamily {
+  const ct = contentType.toLowerCase();
+  const ext = fileName.toLowerCase().split('.').pop() ?? '';
+  if (ct.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic'].includes(ext)) return 'image';
+  if (ct === 'application/pdf' || ext === 'pdf') return 'pdf';
+  if (ct.includes('wordprocessing') || ct === 'application/msword' || ['doc', 'docx', 'odt', 'rtf'].includes(ext)) return 'word';
+  if (ct.includes('spreadsheet') || ct === 'application/vnd.ms-excel' || ct === 'text/csv' || ['xls', 'xlsx', 'ods', 'csv'].includes(ext)) return 'sheet';
+  if (ct.includes('zip') || ct.includes('compressed') || ['zip', '7z', 'rar'].includes(ext)) return 'archive';
+  if (ct.startsWith('text/') || ['txt'].includes(ext)) return 'text';
+  return 'other';
 }
 
 /** Human-readable file size. */

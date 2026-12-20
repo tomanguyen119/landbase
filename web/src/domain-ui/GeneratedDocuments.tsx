@@ -1,7 +1,7 @@
 import { Download, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Loading } from '../design-system';
+import { Badge, Button, Card, EmptyState, ErrorState, Loading } from '../design-system';
 import { formatDateTime } from '../platform/format';
 import { useCan } from '../platform/permissions/useCan';
 import {
@@ -27,31 +27,37 @@ export function GeneratedDocumentsCard({ documentType, recordId, className }: { 
   return (
     <Card className={className} title={t('docgen.card.title', { type: t(`docgen.type.${documentType}`) })}
       actions={canGenerate && (
-        <Button variant="primary" loading={gen.isPending} onClick={() => gen.mutate({ documentType, recordId }, {
-          onSuccess: (d) => open(d.documentId, d.documentVersionNo),
-        })}>
-          <FileText className="h-4 w-4" aria-hidden /> {t('docgen.generate')}
+        <Button variant="primary" size="sm" icon={<FileText className="h-4 w-4" aria-hidden />} loading={gen.isPending}
+          onClick={() => gen.mutate({ documentType, recordId }, { onSuccess: (d) => open(d.documentId, d.documentVersionNo) })}>
+          {t('docgen.generate')}
         </Button>
       )}>
-      <p className="mb-2 text-xs text-ink-muted">{t('docgen.card.hint')}</p>
+      <p className="mb-3 text-caption text-ink-muted">{t('docgen.card.hint')}</p>
       {gen.isError && <div className="mb-2"><ErrorState error={gen.error} /></div>}
       {openError !== null && <div className="mb-2"><ErrorState error={openError} /></div>}
       {!canView ? null : q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? (
-        <EmptyState>{t('docgen.card.empty')}</EmptyState>
+        <EmptyState size="sm" icon={<FileText className="h-5 w-5" aria-hidden />}>{t('docgen.card.empty')}</EmptyState>
       ) : (
-        <ul className="text-sm">
+        <ul className="divide-y divide-line text-sm">
           {withLatestFlag(q.data).map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center gap-2 border-t border-line py-1 first:border-t-0">
-              <span className="font-mono">{d.fileName}</span>
-              <span>{t('docgen.card.version', { version: d.documentVersionNo })}</span>
-              {d.latest && <span className="rounded bg-surface-2 px-1 text-xs">{t('docgen.card.latest')}</span>}
-              {d.containsPii && <span className="rounded bg-warning-soft px-1 text-xs">{t('docgen.card.pii')}</span>}
-              <span className="text-xs text-ink-muted">
-                {t('docgen.card.template', { code: d.templateCode, version: d.templateVersionNo })} · {formatDateTime(d.createdAt)} · #{d.createdBy}
-                {' '}· <span title={d.dataSha256}>{t('docgen.card.dataHash')} {shortHash(d.dataSha256)}</span>
+            <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+              <span aria-hidden className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-dark">
+                <FileText className="h-4 w-4" />
               </span>
-              <Button className="ml-auto" onClick={() => open(d.documentId, d.documentVersionNo)} aria-label={t('docgen.download')}>
-                <Download className="h-4 w-4" aria-hidden /> {t('docgen.download')}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="break-all font-mono text-caption text-ink">{d.fileName}</span>
+                  <span className="text-caption text-ink-muted">{t('docgen.card.version', { version: d.documentVersionNo })}</span>
+                  {d.latest && <Badge size="sm" tone="primary">{t('docgen.card.latest')}</Badge>}
+                  {d.containsPii && <Badge size="sm" tone="warning">{t('docgen.card.pii')}</Badge>}
+                </div>
+                <div className="text-caption text-ink-muted">
+                  {t('docgen.card.template', { code: d.templateCode, version: d.templateVersionNo })} · <span className="num">{formatDateTime(d.createdAt)}</span> · #{d.createdBy}
+                  {' '}· <span title={d.dataSha256}>{t('docgen.card.dataHash')} <span className="font-mono">{shortHash(d.dataSha256)}</span></span>
+                </div>
+              </div>
+              <Button size="sm" icon={<Download className="h-4 w-4" aria-hidden />} onClick={() => open(d.documentId, d.documentVersionNo)} aria-label={t('docgen.download')}>
+                {t('docgen.download')}
               </Button>
             </li>
           ))}
@@ -71,11 +77,11 @@ export function GenerateDocumentButton({ documentType, recordId }: { documentTyp
   const error = gen.error ?? openError;
   return (
     <span className="inline-flex flex-col items-end gap-1">
-      <Button loading={gen.isPending} title={t(`docgen.type.${documentType}`)} onClick={() => {
+      <Button size="sm" icon={<FileText className="h-4 w-4" aria-hidden />} loading={gen.isPending} title={t(`docgen.type.${documentType}`)} onClick={() => {
         setOpenError(null);
         gen.mutate({ documentType, recordId }, { onSuccess: (d) => openGeneratedDocument(d.documentId, d.documentVersionNo).catch(setOpenError) });
       }}>
-        <FileText className="h-4 w-4" aria-hidden /> {t('docgen.generateShort')}
+        {t('docgen.generateShort')}
       </Button>
       {error !== null && error !== undefined && <ErrorState error={error} />}
     </span>
