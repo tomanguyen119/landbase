@@ -1,7 +1,7 @@
 import { Lock, Pencil } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ErrorState, Loading } from '../design-system';
+import { Button, Card, ErrorState, Skeleton, controlCls } from '../design-system';
 import { formatNumber, formatVnd } from '../platform/format';
 import { isHttpError } from '../platform/http/errors';
 import { UserPicker } from './UserPicker';
@@ -10,7 +10,7 @@ import {
   type CustomFieldEntityType, type CustomFieldItem, type DraftValue,
 } from './customFields';
 
-const inputCls = 'w-full rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink focus:outline focus:outline-2 focus:outline-primary';
+const inputCls = controlCls;
 
 /**
  * Custom fields of one record (ADR-079): read view, edit with client-side checks and the server's per-field messages. Renders nothing when the
@@ -23,7 +23,7 @@ export function CustomFieldsSection({ entityType, entityId, className }: { entit
   const [drafts, setDrafts] = useState<Record<string, DraftValue> | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  if (q.isPending) return <Card title={t('customFields.section')} className={className}><Loading /></Card>;
+  if (q.isPending) return <Card title={t('customFields.section')} className={className}><Skeleton lines={3} /></Card>;
   if (q.isError) return <Card title={t('customFields.section')} className={className}><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Card>;
   const data = q.data;
   if (data.fields.length === 0) return null;
@@ -73,7 +73,7 @@ export function CustomFieldsSection({ entityType, entityId, className }: { entit
         >
           {groupFields(data.fields).map((g) => (
             <fieldset key={g.group ?? ''} className="grid gap-3 sm:grid-cols-2">
-              {g.group && <legend className="mb-1 text-xs font-semibold uppercase text-ink-muted">{g.group}</legend>}
+              {g.group && <legend className="mb-1 text-caption font-semibold uppercase tracking-wide text-ink-muted">{g.group}</legend>}
               {g.fields.map((f) => (
                 <FieldInput key={f.code} f={f} value={drafts[f.code] ?? ''} error={errors[f.code]}
                   onChange={(v) => setDrafts((d) => ({ ...(d ?? {}), [f.code]: v }))} />
@@ -94,7 +94,7 @@ export function CustomFieldsSection({ entityType, entityId, className }: { entit
         <div className="flex flex-col gap-3">
           {groupFields(data.fields).map((g) => (
             <div key={g.group ?? ''}>
-              {g.group && <h3 className="mb-1 text-xs font-semibold uppercase text-ink-muted">{g.group}</h3>}
+              {g.group && <h3 className="mb-1 text-caption font-semibold uppercase tracking-wide text-ink-muted">{g.group}</h3>}
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                 {g.fields.map((f) => (
                   <div key={f.code} className="contents">

@@ -1,12 +1,26 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
-import { Button, ErrorState, Field } from '../design-system';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { Button, ErrorState, Input, useToast } from '../design-system';
+import { useAuthStore } from '../platform/auth/authStore';
+import { homeOf, isAppRoute } from '../platform/auth/home';
 import { changePassword } from '../platform/auth/session';
+import { AuthLayout } from './AuthLayout';
 
+/**
+ * Change password. The server forces it (mustChangePassword in the sign-in / refresh answer, kept in the auth store; RequireAuth sends the
+ * user here) – only then the page says a change is required before continuing and offers no way back. Opened from the profile menu it is
+ * a voluntary change with a "Quay lại" link.
+ */
 export function ChangePasswordPage() {
   const { t } = useTranslation();
   const nav = useNavigate();
+  const toast = useToast();
+  const forced = useAuthStore((s) => s.mustChangePassword);
+  const userType = useAuthStore((s) => s.me?.userType);
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  // Voluntary change: back to the page it was opened from (security page), else the user's home.
+  const home = isAppRoute(from) ? from : homeOf(userType ?? 'INTERNAL');
   const [f, setF] = useState({ current: '', next: '', confirm: '' });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -19,7 +33,8 @@ export function ChangePasswordPage() {
     setError(null);
     try {
       await changePassword(f.current, f.next);
-      nav('/app', { replace: true });
+      toast.show({ title: t('auth.changed'), tone: 'success' });
+      nav(forced ? homeOf(useAuthStore.getState().me?.userType ?? userType ?? 'INTERNAL') : home, { replace: true });
     } catch (err) {
       setError(err);
     } finally {
@@ -28,18 +43,19 @@ export function ChangePasswordPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-sm">
-        <h1 className="text-lg font-semibold">{t('auth.changePassword')}</h1>
-        <p className="text-sm text-ink-muted">{t('auth.mustChange')}</p>
-        <Field label={t('auth.currentPasswordLabel')} type="password" autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-        <Field label={t('auth.newPasswordLabel')} type="password" autoComplete="new-password" required value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
-        <Field label={t('auth.confirmPasswordLabel')} type="password" autoComplete="new-password" required value={f.confirm} error={mismatch ? t('auth.mismatch') : undefined} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
-        {error !== null && <ErrorState error={error} />}
-        <Button variant="primary" type="submit" loading={busy} disabled={mismatch}>
-          {t('app.save')}
-        </Button>
-      </form>
-    </main>
+    <AuthLayout title={t('auth.changePassword')} onSubmit={submit}
+      description={forced ? <p role="alert">{t('auth.mustChange')}</p> : t('auth.changeVoluntary')}
+      footer={!forced && <Link to={home} className="rounded-sm text-primary hover:underline">{t('app.back')}</Link>}>
+      <Input label={t('auth.currentPasswordLabel')} type="password" autoComplete="current-password" required value={f.current}
+        onChange={(e) => setF({ ...f, current: e.target.value })} />
+      <Input label={t('auth.newPasswordLabel')} type="password" autoComplete="new-password" required value={f.next}
+        onChange={(e) => setF({ ...f, next: e.target.value })} />
+      <Input label={t('auth.confirmPasswordLabel')} type="password" autoComplete="new-password" required value={f.confirm}
+        error={mismatch ? t('auth.mismatch') : undefined} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
+      {error !== null && <ErrorState error={error} />}
+      <Button variant="primary" size="lg" type="submit" loading={busy} disabled={mismatch}>
+        {t('app.save')}
+      </Button>
+    </AuthLayout>
   );
 }

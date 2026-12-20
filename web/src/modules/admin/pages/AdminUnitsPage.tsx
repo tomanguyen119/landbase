@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
-import { filterUnits, useCommunes, useProvinces } from '../../../platform/admin-units/adminUnits';
+import { MapPinned } from 'lucide-react';
+import {
+  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, SearchInput, Skeleton, cx, focusRing, useConfirm,
+  type DataColumn, type Tone,
+} from '../../../design-system';
+import { type AdminUnit, filterUnits, useCommunes, useProvinces } from '../../../platform/admin-units/adminUnits';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { type AdminUnitImport, type CountCheck, exportUnits, useImport, useImportAction, useImportRows, useImports, usePreviewImport, useReleases } from '../adminUnitsApi';
+import { type AdminUnitImport, type AdminUnitRelease, type CountCheck, exportUnits, useImport, useImportAction, useImportRows, useImports, usePreviewImport, useReleases } from '../adminUnitsApi';
+import { AdminEyebrow } from '../components/Settings';
 import { inputCls, th } from './shared';
 
 /**
@@ -25,98 +30,95 @@ export function AdminUnitsPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [exportError, setExportError] = useState<unknown>(null);
   const empty = provinces.data?.length === 0;
+  const communeColumns: DataColumn<AdminUnit>[] = [
+    { key: 'code', header: t('adminUnit.code'), sortable: true, value: (c) => c.code, cell: (c) => <span className="font-mono">{c.code}</span> },
+    { key: 'name', header: t('adminUnit.name'), sortable: true, value: (c) => c.fullName },
+    { key: 'type', header: t('adminUnit.type'), value: (c) => t(`adminUnit.types.${c.unitType}`) },
+    { key: 'since', header: t('adminUnit.since'), cell: (c) => <span className="num">{formatDate(c.effectiveFrom)}</span> },
+  ];
+  const releaseColumns: DataColumn<AdminUnitRelease>[] = [
+    { key: 'from', header: t('adminUnit.effectiveFrom'), cell: (r) => <span className="num">{formatDate(r.effectiveFrom)}</span> },
+    { key: 'doc', header: t('adminUnit.sourceDocument'), cell: (r) => <>{r.sourceDocument}{r.note && <div className="text-caption text-ink-muted">{r.note}</div>}</> },
+    { key: 'counts', header: t('adminUnit.counts'), numeric: true, cell: (r) => (
+      <>
+        {r.provinceCount} / {r.communeCount}
+        <div className="text-caption text-ink-muted">{t('adminUnit.changed', { count: r.changedUnitCount })}</div>
+        {r.countCheck && <Badge size="sm" tone={r.countCheck.passed ? 'success' : 'danger'}>{t(r.countCheck.passed ? 'adminUnit.countCheck.passed' : 'adminUnit.countCheck.failed')}</Badge>}
+      </>
+    ) },
+    { key: 'via', header: t('adminUnit.loadedVia'), value: (r) => t(`adminUnit.via.${r.loadedVia}`) },
+    { key: 'prov', header: t('adminUnit.provenance'), cell: (r) => (
+      <span className="break-all text-caption text-ink-muted">{r.sourceUrl}{r.sourceCommit && <span className="block font-mono">{r.sourceCommit}</span>}</span>
+    ) },
+  ];
+  const importColumns: DataColumn<AdminUnitImport>[] = [
+    { key: 'file', header: t('adminUnit.file'), value: (i) => i.fileName },
+    { key: 'from', header: t('adminUnit.effectiveFrom'), cell: (i) => <span className="num">{formatDate(i.effectiveFrom)}</span> },
+    { key: 'doc', header: t('adminUnit.sourceDocument'), value: (i) => i.sourceDocument },
+    { key: 'status', header: t('adminUnit.status'), cell: (i) => <Badge size="sm" tone={importTone(i.status)}>{t(`adminUnit.importStatus.${i.status}`)}</Badge> },
+    { key: 'summary', header: t('adminUnit.summary'), align: 'right', cell: (i) => <span className="text-caption"><Summary i={i} /></span> },
+    { key: 'open', header: <span className="sr-only">{t('adminUnit.open')}</span>, align: 'right', cell: (i) => <Button size="sm" onClick={() => setOpenId(i.id)}>{t('adminUnit.open')}</Button> },
+  ];
   return (
-    <>
-      <PageHeader title={t('adminUnit.title')} actions={
-        <div className="flex gap-2">
+    <div className="flex flex-col gap-4">
+      <PageHeader eyebrow={<AdminEyebrow />} title={t('adminUnit.title')} description={t('adminUnit.hint')} actions={
+        <>
           <Button onClick={() => { setExportError(null); exportUnits().catch(setExportError); }} disabled={empty}>{t('adminUnit.export')}</Button>
           {canImport && <Button variant="primary" onClick={() => setUploading(true)}>{t('adminUnit.import')}</Button>}
-        </div>
+        </>
       } />
-      <p className="mb-3 text-sm text-ink-muted">{t('adminUnit.hint')}</p>
-      {exportError !== null && <div className="mb-3"><ErrorState error={exportError} /></div>}
-      {provinces.isPending ? <Loading /> : provinces.isError ? <ErrorState error={provinces.error} onRetry={() => void provinces.refetch()} /> : empty ? (
-        <EmptyState>{canImport ? t('adminUnit.emptyCanImport') : t('adminUnit.noData')}</EmptyState>
+      {exportError !== null && <ErrorState error={exportError} />}
+      {provinces.isPending ? <Card><Skeleton lines={6} /></Card> : provinces.isError ? <ErrorState error={provinces.error} onRetry={() => void provinces.refetch()} /> : empty ? (
+        <EmptyState icon={<MapPinned aria-hidden />} title={canImport ? t('adminUnit.emptyCanImport') : t('adminUnit.noData')} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-          <Card title={t('adminUnit.provinces', { count: provinces.data.length })}>
-            <ul className="flex max-h-[32rem] flex-col gap-1 overflow-y-auto text-sm">
+          <Card title={t('adminUnit.provinces', { count: provinces.data.length })} padding="sm">
+            <ul className="flex max-h-[32rem] flex-col gap-0.5 overflow-y-auto text-sm">
               {provinces.data.map((p) => (
                 <li key={p.code}>
-                  <button type="button" onClick={() => { setProvince(p.code); setQ(''); }}
-                    className={cx('w-full rounded-md px-2 py-1.5 text-left hover:bg-surface-2', province === p.code && 'bg-surface-2 font-medium')}>
-                    <span className="mr-2 font-mono text-xs text-ink-muted">{p.code}</span>{p.fullName}
+                  <button type="button" aria-current={province === p.code ? 'true' : undefined} onClick={() => { setProvince(p.code); setQ(''); }}
+                    className={cx('w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2', focusRing, province === p.code && 'bg-primary-soft font-medium text-primary-dark')}>
+                    <span className="num mr-2 font-mono text-caption text-ink-muted">{p.code}</span>{p.fullName}
                   </button>
                 </li>
               ))}
             </ul>
           </Card>
-          <Card title={province ? provinces.data.find((p) => p.code === province)?.fullName : t('adminUnit.communes')}>
-            {!province ? <EmptyState>{t('adminUnit.pickProvince')}</EmptyState> : communes.isPending ? <Loading /> : communes.isError ? (
-              <ErrorState error={communes.error} />
-            ) : (
+          <Card title={province ? provinces.data.find((p) => p.code === province)?.fullName : t('adminUnit.communes')} padding="sm">
+            {!province ? <EmptyState size="sm" icon={<MapPinned aria-hidden />} title={t('adminUnit.pickProvince')} /> : (
               <>
-                <input className={cx(inputCls, 'mb-3 w-full')} type="search" value={q} placeholder={t('adminUnit.searchCommune')}
-                  aria-label={t('adminUnit.searchCommune')} onChange={(e) => setQ(e.target.value)} />
-                <p className="mb-2 text-xs text-ink-muted">{t('adminUnit.communeCount', { count: communes.data.length })}</p>
-                <table className="w-full text-sm">
-                  <thead><tr className={th}><th>{t('adminUnit.code')}</th><th>{t('adminUnit.name')}</th><th>{t('adminUnit.type')}</th><th>{t('adminUnit.since')}</th></tr></thead>
-                  <tbody>{filterUnits(communes.data, q).map((c) => (
-                    <tr key={c.code} className="border-t border-line">
-                      <td className="font-mono">{c.code}</td><td>{c.fullName}</td><td>{t(`adminUnit.types.${c.unitType}`)}</td><td>{formatDate(c.effectiveFrom)}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
+                <div className="mb-2 flex flex-wrap items-center gap-3">
+                  <SearchInput value={q} onChange={setQ} label={t('adminUnit.searchCommune')} placeholder={t('adminUnit.searchCommune')} className="w-full sm:w-72" />
+                  {communes.data && <p className="text-caption text-ink-muted">{t('adminUnit.communeCount', { count: communes.data.length })}</p>}
+                </div>
+                <DataTable caption={t('adminUnit.communes')} columns={communeColumns} rows={communes.data ? filterUnits(communes.data, q) : []}
+                  rowKey={(c) => c.code} loading={communes.isPending} error={communes.isError ? communes.error : undefined} />
               </>
             )}
           </Card>
         </div>
       )}
 
-      <Card title={t('adminUnit.releases')} className="mt-4">
-        {releases.isPending ? <Loading /> : releases.isError ? <ErrorState error={releases.error} /> : releases.data.length === 0 ? (
-          <EmptyState>{t('adminUnit.noReleases')}</EmptyState>
-        ) : (
-          <table className="w-full text-sm">
-            <thead><tr className={th}><th>{t('adminUnit.effectiveFrom')}</th><th>{t('adminUnit.sourceDocument')}</th><th className="text-right">{t('adminUnit.counts')}</th>
-              <th>{t('adminUnit.loadedVia')}</th><th>{t('adminUnit.provenance')}</th></tr></thead>
-            <tbody>{releases.data.map((r) => (
-              <tr key={r.id} className="border-t border-line align-top">
-                <td>{formatDate(r.effectiveFrom)}</td>
-                <td>{r.sourceDocument}{r.note && <div className="text-xs text-ink-muted">{r.note}</div>}</td>
-                <td className="text-right tabular-nums">{r.provinceCount} / {r.communeCount}<div className="text-xs text-ink-muted">{t('adminUnit.changed', { count: r.changedUnitCount })}</div>
-                  {r.countCheck && <div className={r.countCheck.passed ? 'text-xs text-success' : 'text-xs text-danger'}>{t(r.countCheck.passed ? 'adminUnit.countCheck.passed' : 'adminUnit.countCheck.failed')}</div>}</td>
-                <td>{t(`adminUnit.via.${r.loadedVia}`)}</td>
-                <td className="break-all text-xs text-ink-muted">{r.sourceUrl}{r.sourceCommit && <div className="font-mono">{r.sourceCommit}</div>}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        )}
+      <Card title={t('adminUnit.releases')} padding="sm">
+        <DataTable caption={t('adminUnit.releases')} columns={releaseColumns} rows={releases.data ?? []} rowKey={(r) => r.id}
+          loading={releases.isPending} error={releases.isError ? releases.error : undefined} empty={t('adminUnit.noReleases')} />
       </Card>
 
       {canImport && (
-        <Card title={t('adminUnit.imports')} className="mt-4">
-          {imports.isPending ? <Loading /> : imports.isError ? <ErrorState error={imports.error} /> : imports.data.length === 0 ? (
-            <EmptyState>{t('adminUnit.noImports')}</EmptyState>
-          ) : (
-            <table className="w-full text-sm">
-              <thead><tr className={th}><th>{t('adminUnit.file')}</th><th>{t('adminUnit.effectiveFrom')}</th><th>{t('adminUnit.sourceDocument')}</th>
-                <th>{t('adminUnit.status')}</th><th className="text-right">{t('adminUnit.summary')}</th><th /></tr></thead>
-              <tbody>{imports.data.map((i) => (
-                <tr key={i.id} className="border-t border-line">
-                  <td>{i.fileName}</td><td>{formatDate(i.effectiveFrom)}</td><td>{i.sourceDocument}</td><td>{t(`adminUnit.importStatus.${i.status}`)}</td>
-                  <td className="text-right text-xs"><Summary i={i} /></td>
-                  <td className="text-right"><Button onClick={() => setOpenId(i.id)}>{t('adminUnit.open')}</Button></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          )}
+        <Card title={t('adminUnit.imports')} padding="sm">
+          <DataTable caption={t('adminUnit.imports')} columns={importColumns} rows={imports.data ?? []} rowKey={(i) => i.id}
+            loading={imports.isPending} error={imports.isError ? imports.error : undefined} empty={t('adminUnit.noImports')}
+            onRowClick={(i) => setOpenId(i.id)} rowLabel={(i) => i.fileName} />
         </Card>
       )}
       {uploading && <UploadDialog onClose={() => setUploading(false)} onPreviewed={(id) => { setUploading(false); setOpenId(id); }} />}
       {openId !== null && <ImportDialog id={openId} onClose={() => setOpenId(null)} />}
-    </>
+    </div>
   );
+}
+
+function importTone(status: AdminUnitImport['status']): Tone {
+  return status === 'COMMITTED' ? 'success' : status === 'DISCARDED' ? 'neutral' : 'warning';
 }
 
 function Summary({ i }: { i: AdminUnitImport }) {
@@ -191,6 +193,7 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const [page, setPage] = useState(1);
   const rows = useImportRows(id, kind, page);
   const act = useImportAction();
+  const { confirm } = useConfirm();
   const i = imp.data;
   return (
     <Dialog open size="wide" title={t('adminUnit.previewTitle')} onClose={onClose}>
@@ -248,8 +251,8 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
             <div className="flex justify-end gap-2">
               <Button loading={act.isPending} onClick={() => act.mutate({ id, action: 'discard' })}>{t('adminUnit.discard')}</Button>
               {i.errorCount === 0 && (
-                <Button variant="primary" loading={act.isPending} onClick={() => {
-                  if (window.confirm(t('adminUnit.commitAsk', { date: formatDate(i.effectiveFrom) }))) act.mutate({ id, action: 'commit' });
+                <Button variant="primary" loading={act.isPending} onClick={async () => {
+                  if (await confirm({ title: t('adminUnit.commit'), message: t('adminUnit.commitAsk', { date: formatDate(i.effectiveFrom) }), confirmLabel: t('adminUnit.commit') })) act.mutate({ id, action: 'commit' });
                 }}>{t('adminUnit.commit')}</Button>
               )}
             </div>

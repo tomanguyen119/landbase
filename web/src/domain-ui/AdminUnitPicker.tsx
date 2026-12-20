@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { controlCls } from '../design-system';
 import { filterUnits, useCommunes, useProvinces, type AdminUnit } from '../platform/admin-units/adminUnits';
 
-const selectCls = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
+const selectCls = controlCls.replace('block w-full ', '');
 
 export type AdminUnitValue = { provinceCode: string; communeCode: string; province?: AdminUnit; commune?: AdminUnit };
 
@@ -34,9 +35,9 @@ export function AdminUnitPicker({ value, onChange, required, communeRequired, pr
           {!provinceKnown && <option value={value.provinceCode}>{t('adminUnit.legacyOption', { code: value.provinceCode })}</option>}
           {provinces.data?.map((p) => <option key={p.code} value={p.code}>{p.fullName}</option>)}
         </select>
-        {!provinceKnown && <span className="text-xs text-danger">{t('adminUnit.legacyHint')}</span>}
-        {provinces.isError && <span className="text-xs text-danger">{t('adminUnit.loadFailed')}</span>}
-        {empty && <span className="text-xs text-danger">{t('adminUnit.noData')}</span>}
+        {!provinceKnown && <span className="text-caption text-danger-fg">{t('adminUnit.legacyHint')}</span>}
+        {provinces.isError && <span className="text-caption text-danger-fg">{t('adminUnit.loadFailed')}</span>}
+        {empty && <span className="text-caption text-danger-fg">{t('adminUnit.noData')}</span>}
       </label>
       <div className="flex flex-col gap-1 text-sm font-medium">
         <label htmlFor="admin-unit-commune">{communeLabel ?? t('adminUnit.commune')}</label>
@@ -53,7 +54,7 @@ export function AdminUnitPicker({ value, onChange, required, communeRequired, pr
           )}
           {options.map((c) => <option key={c.code} value={c.code}>{c.fullName} ({c.code})</option>)}
         </select>
-        {!communeKnown && <span className="text-xs text-danger">{t('adminUnit.legacyHint')}</span>}
+        {!communeKnown && <span className="text-caption text-danger-fg">{t('adminUnit.legacyHint')}</span>}
       </div>
     </div>
   );
@@ -63,6 +64,6 @@ export function AdminUnitPicker({ value, onChange, required, communeRequired, pr
 export function AdminUnitLabel({ code, name, status }: { code: string | null | undefined; name: string | null | undefined; status?: string | null }) {
   const { t } = useTranslation();
   if (!code) return <>—</>;
-  if (status === 'INVALID' && !name) return <span className="text-danger">{t('adminUnit.legacyOption', { code })}</span>;
+  if (status === 'INVALID' && !name) return <span className="text-danger-fg">{t('adminUnit.legacyOption', { code })}</span>;
   return <>{name ?? code}</>;
 }

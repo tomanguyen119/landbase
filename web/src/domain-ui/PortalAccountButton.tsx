@@ -35,19 +35,19 @@ export function PortalAccountButton({ owner, legalEntityIds, defaultName }: {
     <>
       <Button onClick={() => { create.reset(); setOpen(true); }}>{t('portalAccount.open')}</Button>
       <Dialog open={open} title={t('portalAccount.title')} onClose={() => setOpen(false)}>
-        {create.isSuccess ? <p className="text-sm text-success">{t('portalAccount.done')}</p> : (
-          <form className="grid gap-2" onSubmit={(e) => {
+        {create.isSuccess ? <p role="status" className="rounded-md bg-success-soft p-3 text-sm text-success-fg">{t('portalAccount.done')}</p> : (
+          <form className="grid gap-3" onSubmit={(e) => {
             e.preventDefault();
             create.mutate(toPortalAccountRequest(owner, form, legalEntityIds));
           }}>
-            <p className="text-xs text-ink-muted">{t('portalAccount.hint')}</p>
+            <p className="text-footnote text-ink-muted">{t('portalAccount.hint')}</p>
             <Field label={t('auth.username')} required value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} />
             <Field label="Email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <Field label={t('portalAccount.fullName')} required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
             <Field label={t('portalAccount.initialPassword')} type="password" required autoComplete="new-password" value={form.initialPassword}
               onChange={(e) => setForm({ ...form, initialPassword: e.target.value })} />
             {create.isError && <ErrorState error={create.error} />}
-            <Button variant="primary" type="submit" loading={create.isPending}>{t('portalAccount.create')}</Button>
+            <div className="flex justify-end"><Button variant="primary" type="submit" loading={create.isPending}>{t('portalAccount.create')}</Button></div>
           </form>
         )}
       </Dialog>

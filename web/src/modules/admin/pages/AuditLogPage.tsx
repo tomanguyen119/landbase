@@ -1,11 +1,12 @@
+import { Filter, ScrollText } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, DataTable, DatePicker, Drawer, EmptyState, ErrorState, Input, Loading, PageHeader, Pagination, Select, type DataColumn } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useUsers } from '../api';
-import { showValue, useAuditEntry, useAuditLog, type AuditLogFilter } from '../adminGapsApi';
-import { inputCls, th } from './shared';
+import { showValue, useAuditEntry, useAuditLog, type AuditLogFilter, type AuditLogItem } from '../adminGapsApi';
+import { AdminEyebrow } from '../components/Settings';
 
 const PAGE_SIZE = 50;
 
@@ -18,91 +19,88 @@ export function AuditLogPage() {
   const [filter, setFilter] = useState<AuditLogFilter>({ page: 1, pageSize: PAGE_SIZE });
   const [open, setOpen] = useState<number | null>(null);
   const q = useAuditLog(filter);
-  const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
   const apply = () => setFilter({
     page: 1, pageSize: PAGE_SIZE, from: draft.from || undefined, to: draft.to || undefined, userId: draft.userId ? Number(draft.userId) : undefined,
     entityName: draft.entityName.trim() || undefined, entityId: draft.entityId ? Number(draft.entityId) : undefined, action: draft.action.trim() || undefined,
   });
+  const hasDetail = (r: AuditLogItem) => r.hasBefore || r.hasAfter;
+  const columns: DataColumn<AuditLogItem>[] = [
+    { key: 'time', header: t('adminGaps.time'), cell: (r) => <span className="num whitespace-nowrap">{formatDateTime(r.createdAt)}</span> },
+    { key: 'user', header: t('adminGaps.user'), value: (r) => r.userFullName ?? (r.userId != null ? `#${r.userId}` : t('adminGaps.system')) },
+    { key: 'action', header: t('adminGaps.action'), cell: (r) => <span className="font-mono">{r.action}</span> },
+    { key: 'entity', header: t('adminGaps.entityName'), cell: (r) => <span className="font-mono">{r.entityName}</span> },
+    { key: 'entityId', header: t('adminGaps.entityId'), numeric: true, value: (r) => r.entityId ?? '–' },
+    { key: 'details', header: <span className="sr-only">{t('adminGaps.details')}</span>, align: 'right', cell: (r) => hasDetail(r) && (
+      <Button size="sm" variant="ghost" onClick={() => setOpen(r.id)}>{t('adminGaps.details')}</Button>
+    ) },
+  ];
   return (
-    <>
-      <PageHeader title={t('adminGaps.auditTitle')} />
-      <p className="mb-3 text-sm text-ink-muted">{t('adminGaps.auditHint')}</p>
-      <Card>
-        <form className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-7" onSubmit={(e) => { e.preventDefault(); apply(); }}>
-          <Field label={t('adminGaps.from')} type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
-          <Field label={t('adminGaps.to')} type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+    <div className="flex flex-col gap-4">
+      <PageHeader eyebrow={<AdminEyebrow />} title={t('adminGaps.auditTitle')} description={t('adminGaps.auditHint')} />
+      <Card padding="none">
+        <form role="search" className="grid grid-cols-2 gap-3 border-b border-line p-3 md:grid-cols-4 xl:grid-cols-7" onSubmit={(e) => { e.preventDefault(); apply(); }}>
+          <DatePicker label={t('adminGaps.from')} hint="" value={draft.from} onChange={(v) => setDraft({ ...draft, from: v })} />
+          <DatePicker label={t('adminGaps.to')} hint="" value={draft.to} onChange={(v) => setDraft({ ...draft, to: v })} />
           {canUsers && users.data ? (
-            <label className="grid gap-1 text-sm font-medium">{t('adminGaps.user')}
-              <select className={inputCls} value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value })}>
-                <option value="">{t('adminGaps.all')}</option>
-                {users.data.map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.userName})</option>)}
-              </select>
-            </label>
+            <Select label={t('adminGaps.user')} value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value })}
+              options={[{ value: '', label: t('adminGaps.all') }, ...users.data.map((u) => ({ value: String(u.id), label: `${u.fullName} (${u.userName})` }))]} />
           ) : (
-            <Field label={t('adminGaps.userId')} inputMode="numeric" value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value.replace(/\D/g, '') })} />
+            <Input label={t('adminGaps.userId')} inputMode="numeric" value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value.replace(/\D/g, '') })} />
           )}
-          <Field label={t('adminGaps.entityName')} placeholder="crm.Customer" value={draft.entityName} onChange={(e) => setDraft({ ...draft, entityName: e.target.value })} />
-          <Field label={t('adminGaps.entityId')} inputMode="numeric" value={draft.entityId} onChange={(e) => setDraft({ ...draft, entityId: e.target.value.replace(/\D/g, '') })} />
-          <Field label={t('adminGaps.action')} placeholder="UPDATE" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })} />
-          <div className="flex items-end"><Button variant="primary" type="submit">{t('adminGaps.filter')}</Button></div>
+          <Input label={t('adminGaps.entityName')} placeholder="crm.Customer" value={draft.entityName} onChange={(e) => setDraft({ ...draft, entityName: e.target.value })} />
+          <Input label={t('adminGaps.entityId')} inputMode="numeric" value={draft.entityId} onChange={(e) => setDraft({ ...draft, entityId: e.target.value.replace(/\D/g, '') })} />
+          <Input label={t('adminGaps.action')} placeholder="UPDATE" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })} />
+          <div className="flex items-end"><Button variant="primary" type="submit" icon={<Filter className="h-4 w-4" aria-hidden />}>{t('adminGaps.filter')}</Button></div>
         </form>
-        {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
-          <EmptyState>{t('adminGaps.auditEmpty')}</EmptyState>
-        ) : (
-          <>
-            <table className="w-full text-sm">
-              <thead><tr className={th}><th>{t('adminGaps.time')}</th><th>{t('adminGaps.user')}</th><th>{t('adminGaps.action')}</th>
-                <th>{t('adminGaps.entityName')}</th><th>{t('adminGaps.entityId')}</th><th /></tr></thead>
-              <tbody>{q.data.items.map((r) => (
-                <tr key={r.id} className="border-t border-line">
-                  <td className="whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
-                  <td>{r.userFullName ?? (r.userId != null ? `#${r.userId}` : t('adminGaps.system'))}</td>
-                  <td className="font-mono">{r.action}</td><td className="font-mono">{r.entityName}</td><td>{r.entityId ?? '–'}</td>
-                  <td className="text-right">{(r.hasBefore || r.hasAfter) && <Button onClick={() => setOpen(r.id)}>{t('adminGaps.details')}</Button>}</td>
-                </tr>))}</tbody>
-            </table>
-            <div className="mt-3 flex items-center justify-between text-sm">
-              <span className="text-ink-muted">{t('adminGaps.total', { count: q.data.total })}</span>
-              <span className="flex items-center gap-2">
-                <Button disabled={filter.page <= 1} onClick={() => setFilter({ ...filter, page: filter.page - 1 })}>{t('adminGaps.prev')}</Button>
-                {filter.page} / {pages}
-                <Button disabled={filter.page >= pages} onClick={() => setFilter({ ...filter, page: filter.page + 1 })}>{t('adminGaps.next')}</Button>
-              </span>
-            </div>
-          </>
+        <DataTable caption={t('adminGaps.auditTitle')} columns={columns} rows={q.data?.items ?? []} rowKey={(r) => r.id} loading={q.isPending}
+          error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()}
+          onRowClick={(r) => { if (hasDetail(r)) setOpen(r.id); }} rowLabel={(r) => `${r.action} ${r.entityName} ${r.entityId ?? ''}`}
+          empty={<EmptyState size="sm" icon={<ScrollText />} description={t('adminGaps.auditEmpty')} />} />
+        {q.data && q.data.total > 0 && (
+          <div className="border-t border-line p-3">
+            <Pagination page={filter.page} pageSize={q.data.pageSize} total={q.data.total} onPageChange={(page) => setFilter({ ...filter, page })} />
+          </div>
         )}
       </Card>
-      {open != null && <AuditEntryDialog id={open} onClose={() => setOpen(null)} />}
-    </>
+      {open != null && <AuditEntryDrawer id={open} onClose={() => setOpen(null)} />}
+    </div>
   );
 }
 
-function AuditEntryDialog({ id, onClose }: { id: number; onClose: () => void }) {
+function AuditEntryDrawer({ id, onClose }: { id: number; onClose: () => void }) {
   const { t } = useTranslation();
   const q = useAuditEntry(id);
   return (
-    <Dialog open size="wide" title={t('adminGaps.entryTitle', { id })} onClose={onClose}>
+    <Drawer open size="lg" title={t('adminGaps.entryTitle', { id })} onClose={onClose}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
-        <div className="grid gap-3 text-sm">
-          <p>
+        <div className="grid gap-4 text-sm">
+          <p className="text-ink">
             <span className="font-mono">{q.data.entry.action}</span> · <span className="font-mono">{q.data.entry.entityName}</span>
-            {q.data.entry.entityId != null && ` #${q.data.entry.entityId}`} · {formatDateTime(q.data.entry.createdAt)} ·{' '}
+            {q.data.entry.entityId != null && ` #${q.data.entry.entityId}`} · <span className="num">{formatDateTime(q.data.entry.createdAt)}</span> ·{' '}
             {q.data.entry.userFullName ?? t('adminGaps.system')}
           </p>
-          {q.data.changes.length === 0 ? <EmptyState>{t('adminGaps.noChanges')}</EmptyState> : (
-            <table className="w-full">
-              <thead><tr className={th}><th>{t('adminGaps.field')}</th><th>{t('adminGaps.before')}</th><th>{t('adminGaps.after')}</th></tr></thead>
-              <tbody>{q.data.changes.map((c) => (
-                <tr key={c.field} className="border-t border-line align-top">
-                  <td className="font-mono">{c.field}</td>
-                  <td className="break-all text-danger">{showValue(c.before)}</td>
-                  <td className="break-all text-success">{showValue(c.after)}</td>
-                </tr>))}</tbody>
-            </table>
+          {q.data.changes.length === 0 ? <EmptyState size="sm">{t('adminGaps.noChanges')}</EmptyState> : (
+            <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
+              {q.data.changes.map((c) => (
+                <li key={c.field} className="grid gap-1 p-3">
+                  <span className="font-mono text-caption font-medium text-ink">{c.field}</span>
+                  <span className="grid gap-1 sm:grid-cols-2">
+                    <span className="break-all rounded-sm bg-danger-soft px-2 py-1 text-danger-fg"><span className="sr-only">{t('adminGaps.before')}: </span>{showValue(c.before)}</span>
+                    <span className="break-all rounded-sm bg-success-soft px-2 py-1 text-success-fg"><span className="sr-only">{t('adminGaps.after')}: </span>{showValue(c.after)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-          <p className="text-xs text-ink-muted">{t('adminGaps.maskHint')}</p>
+          {q.data.changes.length > 0 && (
+            <p className="flex gap-4 text-caption text-ink-muted">
+              <span className="inline-flex items-center gap-1"><span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-danger-soft ring-1 ring-danger/30" />{t('adminGaps.before')}</span>
+              <span className="inline-flex items-center gap-1"><span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-success-soft ring-1 ring-success/30" />{t('adminGaps.after')}</span>
+            </p>
+          )}
+          <p className="text-caption text-ink-muted">{t('adminGaps.maskHint')}</p>
         </div>
       )}
-    </Dialog>
+    </Drawer>
   );
 }

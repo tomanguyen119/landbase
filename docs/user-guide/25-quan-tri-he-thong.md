@@ -29,6 +29,8 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 
 | Màn hình | Đường dẫn |
 |---|---|
+| **Quản trị hệ thống** – trang tổng hợp mọi màn hình quản trị bạn có quyền, chia nhóm như phần Cài đặt; ô **Tìm cài đặt** gõ không dấu | `/app/admin` (liên kết **Quản trị hệ thống** phía trên tiêu đề mỗi trang quản trị) |
+| **Trung tâm bảo mật** – xác thực hai lớp của bạn, tài khoản nội bộ bị khoá / chưa bật hai lớp / phải đổi mật khẩu / chưa đăng nhập, vai trò bắt buộc hai lớp, khoá API, hoạt động gần đây | **Quản trị hệ thống** → **Trung tâm bảo mật** (`/app/admin/security`) |
 | **Người dùng** – danh sách, **Thêm người dùng nội bộ**, gán vai trò, **Rà soát tài khoản cổng** | Quản trị hệ thống → **Người dùng** (`/app/admin/users`) |
 | **Vai trò & quyền** | Quản trị hệ thống → **Vai trò & quyền** (`/app/admin/roles`) |
 | **Quy tắc nghiệp vụ** – danh sách quy tắc, **Các phiên bản**, **Quy tắc bắt buộc chưa cấu hình**, **Quy tắc đã áp dụng cho chứng từ** | Quản trị hệ thống → **Quy tắc nghiệp vụ** (`/app/admin/rules`) |
@@ -39,6 +41,11 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 | **Nhật ký hoạt động** – ai làm gì, lúc nào, trên bản ghi nào; xem chi tiết trước / sau | Quản trị hệ thống → **Nhật ký hoạt động** (`/app/admin/audit-log`) |
 
 ## Các thao tác chính
+
+### Kiểm tra nhanh tình trạng bảo mật
+1. Mở **Quản trị hệ thống** → **Trung tâm bảo mật**.
+2. Mỗi con số được đếm từ dữ liệu sẵn có (danh sách người dùng, vai trò, khoá API, nhật ký) và chỉ hiện khi bạn có quyền xem dữ liệu đó. Bấm một dòng để mở màn hình xử lý (ví dụ **Người dùng** để mở khoá, **Khoá API đối tác** để thu hồi khoá đã hết hạn).
+3. Phần tài khoản chỉ tính người dùng nội bộ; tài khoản cổng được rà soát ở **Rà soát tài khoản cổng**.
 
 ### Thêm người dùng nội bộ
 1. Mở **Người dùng**, bấm **Thêm người dùng nội bộ**: **Tên đăng nhập**, họ tên, email, **Mật khẩu ban đầu**, pháp nhân được làm việc; bấm **Lưu** (xác thực lại).
@@ -77,7 +84,7 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 1. Mở **Khoá API đối tác**, bấm **Tạo khoá API**: **Tên hệ thống đối tác**, pháp nhân, **Ngày hết hạn (tuỳ chọn)**.
 2. Khoá **chỉ hiển thị một lần**: bấm **Sao chép khoá** và lưu ngay vào kho bí mật của hệ thống đối tác. Đối tác gửi khoá trong header X-Api-Key; lệnh POST vẫn cần Idempotency-Key.
 3. Khoá mới chưa có quyền: bấm **Vai trò** trên dòng khoá để gán vai trò (vai trò trọng yếu chờ quản trị thứ hai duyệt; quyền duyệt / cần xác thực lại không bao giờ có hiệu lực với khoá).
-4. Đổi khoá: tạo khoá mới, cập nhật hệ thống đối tác, rồi **Thu hồi** khoá cũ.
+4. Đổi khoá: tạo khoá mới, cập nhật hệ thống đối tác, rồi **Thu hồi** khoá cũ (hệ thống hỏi xác nhận trước khi thu hồi).
 
 ### Danh mục đơn vị hành chính
 1. Mở **Đơn vị hành chính**: danh mục quốc gia 2 cấp (tỉnh – xã) theo Quyết định 19/2025/QĐ-TTg, có phiên bản theo ngày hiệu lực; chọn tỉnh / thành phố để xem xã / phường; **Xuất CSV**.
@@ -92,7 +99,7 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 1. Mở **Nhật ký hoạt động**. Mặc định hiện 30 ngày gần nhất, mới nhất lên đầu, 50 dòng một trang (**Trước** / **Sau** để chuyển trang).
 2. Lọc theo **Từ ngày** / **Đến ngày** (tối đa 366 ngày), **Người thực hiện**, **Loại đối tượng** (gõ phần đầu, ví dụ `crm.` cho mọi bảng CRM,
    `core.LegalEntity` cho pháp nhân), **Mã bản ghi**, **Thao tác** (ví dụ `UPDATE`, `CREATE`, `UPDATE_TAX_CODE`); bấm **Lọc**.
-3. Bấm **Chi tiết** ở một dòng để xem bảng **Trường** – **Trước** – **Sau** (chỉ các trường đã đổi).
+3. Bấm **Chi tiết** (hoặc bấm vào dòng, Enter khi dòng đang chọn) để xem bảng **Trường** – **Trước** – **Sau** (chỉ các trường đã đổi).
 4. Nhật ký chỉ xem, không sửa hay xoá được. Số điện thoại, email, giấy tờ tuỳ thân, ngày sinh, số tài khoản, mật khẩu / khoá và mọi giá trị đã
    mã hoá luôn hiện dạng che. Bạn chỉ thấy nhật ký của pháp nhân đang chọn ở ô **Không gian làm việc** (hoặc mọi pháp nhân của mình khi chọn
    **Toàn tập đoàn**) và nhật ký chung của doanh nghiệp (vai trò, người dùng…); quản trị không thuộc pháp nhân nào chỉ thấy nhật ký chung.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, ErrorState, Field, Loading, cx } from '../../../design-system';
+import { Button, Card, Dialog, ErrorState, Field, Loading, cx, useConfirm } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   type FormulaCatalog, type FormulaDetail, type FormulaVersion, type ValidateResult, type VersionAction, type VersionDraft, emptyVersionDraft,
@@ -55,8 +55,9 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
   const del = useDeleteDraft();
   const [rollingBack, setRollingBack] = useState<FormulaVersion | null>(null);
   const [retiring, setRetiring] = useState<FormulaVersion | null>(null);
-  const run = (v: FormulaVersion, action: VersionAction, body?: Record<string, unknown>) => {
-    if (action === 'confirm' && !window.confirm(t('formula.confirmConfirm', { no: v.versionNo, from: v.effectiveFrom }))) return;
+  const { confirm } = useConfirm();
+  const run = async (v: FormulaVersion, action: VersionAction, body?: Record<string, unknown>) => {
+    if (action === 'confirm' && !(await confirm({ title: t('formula.confirmVersion'), message: t('formula.confirmConfirm', { no: v.versionNo, from: v.effectiveFrom }), confirmLabel: t('formula.confirmVersion') }))) return;
     act.mutate({ id: v.id, action, body });
   };
   return (
@@ -87,10 +88,10 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
                 {canSimulate && <Button variant="ghost" onClick={() => onSimulate(v.id)}>{t('formula.simulate')}</Button>}
                 {canManage && v.status === 'DRAFT' && <>
                   <Button variant="ghost" onClick={() => onEdit(v)}>{t('formula.edit')}</Button>
-                  <Button variant="primary" onClick={() => run(v, 'confirm')}>{t('formula.confirmVersion')}</Button>
-                  <Button variant="ghost" onClick={() => window.confirm(t('formula.confirmDelete')) && del.mutate(v.id)}>{t('formula.delete')}</Button>
+                  <Button variant="primary" onClick={() => void run(v, 'confirm')}>{t('formula.confirmVersion')}</Button>
+                  <Button variant="ghost" onClick={async () => { if (await confirm({ title: t('formula.delete'), message: t('formula.confirmDelete'), confirmLabel: t('formula.delete'), tone: 'danger' })) del.mutate(v.id); }}>{t('formula.delete')}</Button>
                 </>}
-                {canManage && v.status === 'PENDING' && <Button variant="ghost" onClick={() => run(v, 'confirm')}>{t('formula.confirmVersion')}</Button>}
+                {canManage && v.status === 'PENDING' && <Button variant="ghost" onClick={() => void run(v, 'confirm')}>{t('formula.confirmVersion')}</Button>}
                 {canManage && v.status === 'APPROVED' && <Button variant="ghost" onClick={() => setRetiring(v)}>{t('formula.expire')}</Button>}
                 {canManage && v.status !== 'DRAFT' && <Button variant="ghost" onClick={() => setRollingBack(v)}>{t('formula.rollback')}</Button>}
               </td>
@@ -99,9 +100,9 @@ function Versions({ detail, onEdit, onNew, onSimulate }: { detail: FormulaDetail
         </table>
       )}
       {retiring && <RetireDialog version={retiring} onClose={() => setRetiring(null)}
-        onOk={(reason, retireFrom) => { run(retiring, 'expire', { reason, retireFrom }); setRetiring(null); }} />}
+        onOk={(reason, retireFrom) => { void run(retiring, 'expire', { reason, retireFrom }); setRetiring(null); }} />}
       {rollingBack && <RollbackDialog version={rollingBack} onClose={() => setRollingBack(null)}
-        onOk={(effectiveFrom) => { run(rollingBack, 'rollback', { effectiveFrom }); setRollingBack(null); }} />}
+        onOk={(effectiveFrom) => { void run(rollingBack, 'rollback', { effectiveFrom }); setRollingBack(null); }} />}
     </Card>
   );
 }

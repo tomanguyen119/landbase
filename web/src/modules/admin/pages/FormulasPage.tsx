@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
+import {
+  Badge, Button, Card, DataTable, Dialog, ErrorState, Field, PageHeader, SearchInput, Select, Skeleton, Tabs, cx, type DataColumn,
+} from '../../../design-system';
+import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  type FormulaCatalog, type FormulaDataType, type FormulaVariable, type ReplayResult, formatValue, replaySnapshot, useCopySample, useFormulaCatalog,
+  type FormulaCatalog, type FormulaDataType, type FormulaListItem, type FormulaVariable, type ReplayResult, type SnapshotItem, formatValue, replaySnapshot, useCopySample, useFormulaCatalog,
   useFormulaVariables, useFormulas, useSaveFormula, useSaveVariable, useSetVariableActive, useSnapshots,
 } from '../formulasApi';
 import { FormulaBuilder } from './FormulaBuilder';
 import { FormulaSimulatorPanel } from './FormulaSimulatorPanel';
-import { inputCls, th } from './shared';
+import { AdminEyebrow } from '../components/Settings';
+import { inputCls } from './shared';
 
 type Tab = 'formulas' | 'variables' | 'simulator' | 'snapshots';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -27,28 +31,21 @@ export function FormulasPage() {
   const tabs: Array<[Tab, string]> = [['formulas', t('formula.tabFormulas')], ['variables', t('formula.tabVariables')],
     ...(canSimulate ? [['simulator', t('formula.tabSimulator')] as [Tab, string]] : []), ['snapshots', t('formula.tabSnapshots')]];
   return (
-    <>
-      <PageHeader title={t('formula.title')} />
-      <p className="mb-3 text-sm text-ink-muted">{t('formula.hint')}</p>
-      <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-line">
-        {tabs.map(([k, label]) => (
-          <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => { setTab(k); setSelected(null); }}
-            className={cx('-mb-px border-b-2 px-3 py-2 text-sm', tab === k ? 'border-primary font-medium' : 'border-transparent text-ink-muted hover:text-ink')}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {catalog.isPending ? <Loading /> : catalog.isError ? <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} /> : (
-        <>
-          {tab === 'formulas' && (selected === null
-            ? <FormulaList catalog={catalog.data} onOpen={setSelected} />
-            : <FormulaBuilder id={selected} catalog={catalog.data} onBack={() => setSelected(null)} />)}
-          {tab === 'variables' && <VariableDictionary catalog={catalog.data} />}
-          {tab === 'simulator' && <FormulaSimulatorPanel />}
-          {tab === 'snapshots' && <Snapshots />}
-        </>
-      )}
-    </>
+    <div className="flex flex-col gap-4">
+      <PageHeader eyebrow={<AdminEyebrow />} title={t('formula.title')} description={t('formula.hint')} />
+      <Tabs label={t('formula.title')} value={tab} onChange={(k) => { setTab(k); setSelected(null); }} items={tabs.map(([id, label]) => ({ id, label }))}>
+        {catalog.isPending ? <Card><Skeleton lines={6} /></Card> : catalog.isError ? <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} /> : (
+          <>
+            {tab === 'formulas' && (selected === null
+              ? <FormulaList catalog={catalog.data} onOpen={setSelected} />
+              : <FormulaBuilder id={selected} catalog={catalog.data} onBack={() => setSelected(null)} />)}
+            {tab === 'variables' && <VariableDictionary catalog={catalog.data} />}
+            {tab === 'simulator' && <FormulaSimulatorPanel />}
+            {tab === 'snapshots' && <Snapshots />}
+          </>
+        )}
+      </Tabs>
+    </div>
   );
 }
 
@@ -61,40 +58,30 @@ function FormulaList({ catalog, onOpen }: { catalog: FormulaCatalog; onOpen: (id
   const [creating, setCreating] = useState(false);
   const [samples, setSamples] = useState(false);
   const groupName = (code: string) => catalog.groups.find((g) => g.code === code)?.name ?? code;
+  const columns: DataColumn<FormulaListItem>[] = [
+    { key: 'code', header: t('formula.code'), sortable: true, value: (f) => f.code, cell: (f) => <span className={cx('font-mono', f.isActive ? 'text-primary' : 'text-ink-muted')}>{f.code}</span> },
+    { key: 'name', header: t('formula.name'), sortable: true, value: (f) => f.name, cell: (f) => <span className={cx(!f.isActive && 'text-ink-muted')}>{f.name}</span> },
+    { key: 'group', header: t('formula.group'), sortable: true, value: (f) => groupName(f.groupCode) },
+    { key: 'type', header: t('formula.resultType'), value: (f) => `${f.resultType}${f.unit ? ` · ${f.unit}` : ''}` },
+    { key: 'current', header: t('formula.current'), cell: (f) => (f.currentVersionNo === null
+      ? <Badge size="sm" tone="warning">{t('formula.notInEffect')}</Badge> : <Badge size="sm" tone="success">v{f.currentVersionNo}</Badge>) },
+    { key: 'pending', header: t('formula.pendingDrafts'), cell: (f) => <span className="num text-caption">{t('formula.counts', { pending: f.pendingCount, drafts: f.draftCount })}</span> },
+  ];
   return (
-    <Card title={t('formula.listTitle')} actions={can && (
+    <Card title={t('formula.listTitle')} padding="sm" actions={can && (
       <div className="flex gap-2">
         <Button onClick={() => setSamples(true)}>{t('formula.samples')}</Button>
         <Button variant="primary" onClick={() => setCreating(true)}>{t('formula.create')}</Button>
       </div>
     )}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <select className={inputCls} value={group} onChange={(e) => setGroup(e.target.value)} aria-label={t('formula.group')}>
-          <option value="">{t('formula.allGroups')}</option>
-          {catalog.groups.map((g) => <option key={g.code} value={g.code}>{g.name}</option>)}
-        </select>
-        <input className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('formula.search')} aria-label={t('formula.search')} />
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <Select label={t('formula.group')} hideLabel className="w-full sm:w-64" value={group} onChange={(e) => setGroup(e.target.value)}
+          options={[{ value: '', label: t('formula.allGroups') }, ...catalog.groups.map((g) => ({ value: g.code, label: g.name }))]} />
+        <SearchInput value={search} onChange={setSearch} label={t('formula.search')} placeholder={t('formula.search')} className="w-full sm:w-72" />
       </div>
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : list.data.length === 0 ? (
-        <EmptyState>{t('formula.empty')}</EmptyState>
-      ) : (
-        <table className="w-full text-sm">
-          <thead><tr className={th}>
-            <th>{t('formula.code')}</th><th>{t('formula.name')}</th><th>{t('formula.group')}</th><th>{t('formula.resultType')}</th>
-            <th>{t('formula.current')}</th><th>{t('formula.pendingDrafts')}</th>
-          </tr></thead>
-          <tbody>{list.data.map((f) => (
-            <tr key={f.id} className={cx('cursor-pointer border-t border-line hover:bg-surface-2', !f.isActive && 'text-ink-muted')} onClick={() => onOpen(f.id)}>
-              <td className="font-mono"><button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => onOpen(f.id)}>{f.code}</button></td>
-              <td>{f.name}</td>
-              <td className="text-xs">{groupName(f.groupCode)}</td>
-              <td className="text-xs">{f.resultType}{f.unit ? ` · ${f.unit}` : ''}</td>
-              <td>{f.currentVersionNo === null ? <span className="text-xs text-warning-fg">{t('formula.notInEffect')}</span> : `v${f.currentVersionNo}`}</td>
-              <td className="text-xs">{t('formula.counts', { pending: f.pendingCount, drafts: f.draftCount })}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      )}
+      <DataTable caption={t('formula.listTitle')} columns={columns} rows={list.data ?? []} rowKey={(f) => f.id} loading={list.isPending}
+        error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('formula.empty')}
+        onRowClick={(f) => onOpen(f.id)} rowLabel={(f) => `${f.code} – ${f.name}`} />
       {creating && <CreateFormulaDialog catalog={catalog} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); onOpen(id); }} />}
       {samples && <SamplesDialog catalog={catalog} onClose={() => setSamples(false)} onCreated={(id) => { setSamples(false); onOpen(id); }} />}
     </Card>
@@ -190,39 +177,31 @@ function VariableDictionary({ catalog }: { catalog: FormulaCatalog }) {
   const vars = useFormulaVariables(true);
   const setActive = useSetVariableActive();
   const [editing, setEditing] = useState<{ v: FormulaVariable | null } | null>(null);
+  const varColumns: DataColumn<FormulaVariable>[] = [
+    { key: 'code', header: t('formula.code'), sortable: true, value: (v) => v.code, cell: (v) => (
+      <span className={cx('font-mono', !v.isActive && 'text-ink-muted')}>{v.code}{v.isRequired && <span className="text-danger-fg" title={t('formula.required')}> *</span>}</span>
+    ) },
+    { key: 'name', header: t('formula.name'), cell: (v) => <span className={cx(!v.isActive && 'text-ink-muted')}>{v.name}{v.description && <span className="block text-caption text-ink-muted">{v.description}</span>}</span> },
+    { key: 'type', header: t('formula.dataType'), value: (v) => v.dataType },
+    { key: 'unit', header: t('formula.unit'), value: (v) => v.unit ?? '' },
+    { key: 'source', header: t('formula.source'), value: (v) => (v.sourceType === 'SYSTEM' ? v.systemFieldKey ?? '' : t('formula.sourceInput')) },
+    { key: 'default', header: t('formula.defaultValue'), cell: (v) => (
+      <span className="text-caption">{v.defaultValue ?? ''}{v.allowedValues && v.allowedValues.length > 0 && <span className="block">{v.allowedValues.join(' | ')}</span>}</span>
+    ) },
+    { key: 'access', header: t('formula.access'), cell: (v) => <span className="font-mono text-caption">{v.accessPermission ?? ''}</span> },
+    { key: 'actions', header: <span className="sr-only">{t('formula.edit')}</span>, align: 'right', cell: (v) => can && (
+      <span className="flex justify-end gap-1 whitespace-nowrap">
+        <Button size="sm" variant="ghost" onClick={() => setEditing({ v })}>{t('formula.edit')}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setActive.mutate({ id: v.id, active: !v.isActive })}>{v.isActive ? t('formula.deactivate') : t('formula.activate')}</Button>
+      </span>
+    ) },
+  ];
   return (
-    <Card title={t('formula.dictionary')} actions={can && <Button variant="primary" onClick={() => setEditing({ v: null })}>{t('formula.addVariable')}</Button>}>
+    <Card title={t('formula.dictionary')} padding="sm" actions={can && <Button variant="primary" onClick={() => setEditing({ v: null })}>{t('formula.addVariable')}</Button>}>
       <p className="mb-3 text-xs text-ink-muted">{t('formula.dictionaryHint')}</p>
       {setActive.isError && <div className="mb-3"><ErrorState error={setActive.error} /></div>}
-      {vars.isPending ? <Loading /> : vars.isError ? <ErrorState error={vars.error} onRetry={() => void vars.refetch()} /> : vars.data.length === 0 ? (
-        <EmptyState>{t('formula.noVariables')}</EmptyState>
-      ) : (
-        <table className="w-full text-sm">
-          <thead><tr className={th}>
-            <th>{t('formula.code')}</th><th>{t('formula.name')}</th><th>{t('formula.dataType')}</th><th>{t('formula.unit')}</th>
-            <th>{t('formula.source')}</th><th>{t('formula.defaultValue')}</th><th>{t('formula.access')}</th><th />
-          </tr></thead>
-          <tbody>{vars.data.map((v) => (
-            <tr key={v.id} className={cx('border-t border-line', !v.isActive && 'text-ink-muted')}>
-              <td className="font-mono">{v.code}{v.isRequired && <span className="text-danger-fg" title={t('formula.required')}> *</span>}</td>
-              <td>{v.name}{v.description && <span className="block text-xs text-ink-muted">{v.description}</span>}</td>
-              <td className="text-xs">{v.dataType}</td>
-              <td className="text-xs">{v.unit}</td>
-              <td className="text-xs">{v.sourceType === 'SYSTEM' ? v.systemFieldKey : t('formula.sourceInput')}</td>
-              <td className="text-xs">{v.defaultValue ?? ''}{v.allowedValues && v.allowedValues.length > 0 && <span className="block">{v.allowedValues.join(' | ')}</span>}</td>
-              <td className="text-xs">{v.accessPermission ?? ''}</td>
-              <td className="whitespace-nowrap text-right">
-                {can && <>
-                  <Button variant="ghost" onClick={() => setEditing({ v })}>{t('formula.edit')}</Button>
-                  <Button variant="ghost" onClick={() => setActive.mutate({ id: v.id, active: !v.isActive })}>
-                    {v.isActive ? t('formula.deactivate') : t('formula.activate')}
-                  </Button>
-                </>}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
-      )}
+      <DataTable caption={t('formula.dictionary')} columns={varColumns} rows={vars.data ?? []} rowKey={(v) => v.id} loading={vars.isPending}
+        error={vars.isError ? vars.error : undefined} onRetry={() => void vars.refetch()} empty={t('formula.noVariables')} />
       {editing && <VariableDialog catalog={catalog} v={editing.v} onClose={() => setEditing(null)} />}
     </Card>
   );
@@ -301,35 +280,29 @@ function Snapshots() {
     setError(null);
     try { setReplay(await replaySnapshot(id)); } catch (e) { setError(e); }
   };
+  const snapColumns: DataColumn<SnapshotItem>[] = [
+    { key: 'code', header: t('formula.code'), cell: (x) => <span className="font-mono">{x.formulaCode}</span> },
+    { key: 'version', header: t('formula.version'), value: (x) => `v${x.versionNo}` },
+    { key: 'asOf', header: t('formula.asOf'), cell: (x) => <span className="num">{x.asOfDate}</span> },
+    { key: 'result', header: t('formula.result'), numeric: true, cell: (x) => formatValue(x.resultValue, x.resultType) },
+    { key: 'source', header: t('formula.sourceDocument'), cell: (x) => <span className="text-caption">{x.sourceType} #{x.sourceId}</span> },
+    { key: 'createdAt', header: t('formula.createdAt'), cell: (x) => <span className="num text-caption">{formatDateTime(x.createdAt)}</span> },
+    { key: 'replay', header: <span className="sr-only">{t('formula.replay')}</span>, align: 'right', cell: (x) => canReplay && (
+      <Button size="sm" variant="ghost" onClick={() => void run(x.id)}>{t('formula.replay')}</Button>
+    ) },
+  ];
   return (
-    <Card title={t('formula.snapshots')}>
+    <Card title={t('formula.snapshots')} padding="sm">
       <p className="mb-3 text-xs text-ink-muted">{t('formula.snapshotsHint')}</p>
-      <input className={cx(inputCls, 'mb-3')} value={code} onChange={(e) => setCode(e.target.value)} placeholder={t('formula.code')} aria-label={t('formula.code')} />
+      <SearchInput value={code} onChange={setCode} label={t('formula.code')} placeholder={t('formula.code')} className="mb-3 w-full sm:w-72" />
       {error !== null && <div className="mb-3"><ErrorState error={error} /></div>}
       {replay && (
-        <div role="status" className={cx('mb-3 rounded-md border p-3 text-sm', replay.identical ? 'border-success/40 bg-success-soft' : 'border-danger/40 bg-danger-soft')}>
+        <div role="status" className={cx('mb-3 rounded-md border p-3 text-sm', replay.identical ? 'border-success/40 bg-success-soft text-success-fg' : 'border-danger/40 bg-danger-soft text-danger-fg')}>
           {replay.identical ? t('formula.replayIdentical') : t('formula.replayDifferent')} — {t('formula.stored')}: {replay.storedValue ?? '—'} · {t('formula.replayed')}: {replay.replayedValue ?? replay.errorMessage ?? '—'}
         </div>
       )}
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : list.data.length === 0 ? (
-        <EmptyState>{t('formula.noSnapshots')}</EmptyState>
-      ) : (
-        <table className="w-full text-sm">
-          <thead><tr className={th}>
-            <th>{t('formula.code')}</th><th>{t('formula.version')}</th><th>{t('formula.asOf')}</th><th className="text-right">{t('formula.result')}</th>
-            <th>{t('formula.sourceDocument')}</th><th>{t('formula.createdAt')}</th><th />
-          </tr></thead>
-          <tbody>{list.data.map((s) => (
-            <tr key={s.id} className="border-t border-line">
-              <td className="font-mono">{s.formulaCode}</td><td>v{s.versionNo}</td><td>{s.asOfDate}</td>
-              <td className="text-right tabular-nums">{formatValue(s.resultValue, s.resultType)}</td>
-              <td className="text-xs">{s.sourceType} #{s.sourceId}</td>
-              <td className="text-xs">{new Date(s.createdAt).toLocaleString('vi-VN')}</td>
-              <td className="text-right">{canReplay && <Button variant="ghost" onClick={() => void run(s.id)}>{t('formula.replay')}</Button>}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      )}
+      <DataTable caption={t('formula.snapshots')} columns={snapColumns} rows={list.data ?? []} rowKey={(x) => x.id} loading={list.isPending}
+        error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('formula.noSnapshots')} />
     </Card>
   );
 }

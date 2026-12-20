@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { Button, ErrorState, Field } from '../design-system';
+import { Button, ErrorState, Input } from '../design-system';
 import { http } from '../platform/http/client';
+import { AuthLayout } from './AuthLayout';
 
-const shell = 'flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-sm';
+const back = (label: string) => <Link to="/auth/login" className="rounded-sm text-primary hover:underline">{label}</Link>;
 
 /** Self-service reset, step 1 (ADR-055): the answer is the same whether or not the account exists. */
 export function ForgotPasswordPage() {
@@ -27,23 +28,18 @@ export function ForgotPasswordPage() {
     }
   };
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className={shell}>
-        <h1 className="text-lg font-semibold">{t('auth.forgot.title')}</h1>
-        {done ? (
-          <p className="text-sm" role="status">{t('auth.forgot.sent')}</p>
-        ) : (
-          <>
-            <p className="text-sm text-ink-muted">{t('auth.forgot.hint')}</p>
-            <Field label={t('auth.tenant')} autoComplete="organization" required value={form.tenantCode} onChange={(e) => setForm({ ...form, tenantCode: e.target.value })} />
-            <Field label={t('auth.username')} autoComplete="username" required value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} />
-            {error !== null && <ErrorState error={error} />}
-            <Button variant="primary" type="submit" loading={busy}>{t('auth.forgot.submit')}</Button>
-          </>
-        )}
-        <Link to="/auth/login" className="text-sm text-primary hover:underline">{t('auth.forgot.back')}</Link>
-      </form>
-    </main>
+    <AuthLayout title={t('auth.forgot.title')} description={done ? undefined : t('auth.forgot.hint')} onSubmit={submit} footer={back(t('auth.forgot.back'))}>
+      {done ? (
+        <p className="rounded-md border border-success/30 bg-success-soft p-3 text-sm text-success-fg" role="status">{t('auth.forgot.sent')}</p>
+      ) : (
+        <>
+          <Input label={t('auth.tenant')} autoComplete="organization" required value={form.tenantCode} onChange={(e) => setForm({ ...form, tenantCode: e.target.value })} />
+          <Input label={t('auth.username')} autoComplete="username" required value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} />
+          {error !== null && <ErrorState error={error} />}
+          <Button variant="primary" size="lg" type="submit" loading={busy}>{t('auth.forgot.submit')}</Button>
+        </>
+      )}
+    </AuthLayout>
   );
 }
 
@@ -73,26 +69,21 @@ export function ResetPasswordPage() {
     }
   };
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className={shell}>
-        <h1 className="text-lg font-semibold">{t('auth.reset.title')}</h1>
-        {!tenantCode || !token ? (
-          <p className="text-sm text-danger">{t('errors.AUTH_RESET_TOKEN_INVALID')}</p>
-        ) : done ? (
-          <p className="text-sm" role="status">{t('auth.reset.done')}</p>
-        ) : (
-          <>
-            <Field label={t('auth.reset.newLabel')} type="password" autoComplete="new-password" required minLength={12} value={pw.next}
-              onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-            <Field label={t('auth.reset.confirmLabel')} type="password" autoComplete="new-password" required value={pw.confirm}
-              onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
-            {mismatch && <p className="-mt-2 text-xs text-danger">{t('auth.reset.mismatch')}</p>}
-            {error !== null && <ErrorState error={error} />}
-            <Button variant="primary" type="submit" loading={busy} disabled={mismatch}>{t('auth.reset.submit')}</Button>
-          </>
-        )}
-        <Link to="/auth/login" className="text-sm text-primary hover:underline">{t('auth.forgot.back')}</Link>
-      </form>
-    </main>
+    <AuthLayout title={t('auth.reset.title')} onSubmit={submit} footer={back(t('auth.forgot.back'))}>
+      {!tenantCode || !token ? (
+        <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft p-3 text-sm text-danger-fg">{t('errors.AUTH_RESET_TOKEN_INVALID')}</p>
+      ) : done ? (
+        <p className="rounded-md border border-success/30 bg-success-soft p-3 text-sm text-success-fg" role="status">{t('auth.reset.done')}</p>
+      ) : (
+        <>
+          <Input label={t('auth.reset.newLabel')} type="password" autoComplete="new-password" required minLength={12} value={pw.next}
+            onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+          <Input label={t('auth.reset.confirmLabel')} type="password" autoComplete="new-password" required value={pw.confirm}
+            error={mismatch ? t('auth.reset.mismatch') : undefined} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
+          {error !== null && <ErrorState error={error} />}
+          <Button variant="primary" size="lg" type="submit" loading={busy} disabled={mismatch}>{t('auth.reset.submit')}</Button>
+        </>
+      )}
+    </AuthLayout>
   );
 }

@@ -1,10 +1,22 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import {
+  Badge, Button, Card, DataTable, DatePicker, EmptyState, ErrorState, Input, Loading, PageHeader, SearchInput, Select, Textarea, cx, focusRing, useConfirm, useToast,
+  type DataColumn, type Tone,
+} from '../../../design-system';
+import { fold } from '../../../shells/internal/navigation';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, RULE_ENTITY_TYPES, usePreviewRule, useRuleCoverage, useRuleEvaluations, useRuleDefinitions, useRuleStep, useRuleVersions } from '../api';
+import {
+  parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, RULE_ENTITY_TYPES, usePreviewRule, useRuleCoverage, useRuleEvaluations, useRuleDefinitions,
+  useRuleStep, useRuleVersions, type RuleVersion,
+} from '../api';
+import { AdminEyebrow } from '../components/Settings';
 import { inputCls, th } from './shared';
+
+/** Badge tone of a rule version status. */
+export const ruleStatusTone = (status: string): Tone =>
+  status === 'ACTIVE' || status === 'APPROVED' ? 'success' : status === 'PENDING_APPROVAL' ? 'warning' : status === 'DRAFT' ? 'info' : status === 'REJECTED' ? 'danger' : 'neutral';
 
 /**
  * Business Rule Registry (ADR-005): every legal / financial rule the system applies is a versioned value entered by the business with its legal
@@ -24,90 +36,94 @@ export function RulesPage() {
   const [f, setF] = useState({ le: '', value: '{}', legalReference: '', effectiveFrom: today, changeNote: '' });
   const def = defs.data?.find((d) => d.ruleCode === code);
   const value = parseRuleValue(f.value);
+  const { prompt } = useConfirm();
+  const toast = useToast();
+  const [q, setQ] = useState('');
+  const query = fold(q.trim());
+  const leCode = (id: number | null) => (id ? les.data?.find((l) => l.id === id)?.legalEntityCode ?? id : t('admin.tenant'));
+  const versionColumns: DataColumn<RuleVersion>[] = [
+    { key: 'no', header: '#', numeric: true, value: (v) => v.versionNo },
+    { key: 'scope', header: t('admin.scope'), cell: (v) => <>{leCode(v.scopeLegalEntityId)}{v.scopeProjectId && ` / P${v.scopeProjectId}`}</> },
+    { key: 'effective', header: t('admin.effective'), cell: (v) => <span className="num whitespace-nowrap">{formatDate(v.effectiveFrom)}{v.effectiveTo && ` – ${formatDate(v.effectiveTo)}`}</span> },
+    { key: 'value', header: t('admin.value'), className: 'max-w-xs', cell: (v) => (
+      <><code className="break-all font-mono text-caption">{v.valueJson}</code>{v.legalReference && <span className="block text-caption text-ink-muted">{v.legalReference}</span>}</>
+    ) },
+    { key: 'status', header: t('admin.status'), cell: (v) => <Badge tone={ruleStatusTone(v.status)} dot>{v.status}</Badge> },
+    { key: 'actions', header: <span className="sr-only">{t('admin.actions')}</span>, align: 'right', cell: (v) => (
+      <span className="flex flex-wrap justify-end gap-1">
+        {ruleActions(v.status).filter((a) => (a === 'approve' || a === 'reject' ? approve : manage)).map((a) => (
+          <Button key={a} size="sm" variant={a === 'approve' ? 'primary' : a === 'reject' ? 'danger' : 'secondary'} loading={step.isPending && step.variables?.id === v.id}
+            onClick={async () => {
+              const reason = a === 'reject' ? (await prompt({ title: t('admin.ruleAction.reject'), label: t('admin.rejectReason'), confirmLabel: t('admin.ruleAction.reject'), tone: 'danger' })) ?? '' : undefined;
+              if (a === 'reject' && !reason) return;
+              step.mutate({ id: v.id, action: a, reason }, { onSuccess: () => toast.show({ title: t(`admin.ruleAction.${a}`), description: `${v.ruleCode} #${v.versionNo}`, tone: 'success' }) });
+            }}>{t(`admin.ruleAction.${a}`)}</Button>
+        ))}
+      </span>
+    ) },
+  ];
   return (
-    <>
-      <PageHeader title={t('admin.rules')}>{t('admin.rulesHint')}</PageHeader>
-      <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
-        <Card>
+    <div className="flex flex-col gap-4">
+      <PageHeader eyebrow={<AdminEyebrow />} title={t('admin.rules')} description={t('admin.rulesHint')} />
+      <div className="grid gap-4 lg:grid-cols-[20rem_1fr] lg:items-start">
+        <nav aria-label={t('admin.rules')} className="flex flex-col gap-2 lg:sticky lg:top-16">
+          <SearchInput value={q} onChange={setQ} label={t('admin.searchRules')} placeholder={t('admin.searchRules')} />
           {defs.isPending ? <Loading /> : defs.isError ? <ErrorState error={defs.error} /> : (
-            <ul className="grid max-h-[70vh] gap-0.5 overflow-y-auto text-sm">
-              {defs.data.map((d) => (
+            <ul className="max-h-[70vh] divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-card">
+              {defs.data.filter((d) => !query || fold(`${d.ruleCode} ${d.name}`).includes(query)).map((d) => (
                 <li key={d.ruleCode}>
-                  <button className={`w-full rounded px-2 py-1 text-left ${d.ruleCode === code ? 'bg-primary-soft font-medium' : 'hover:bg-surface-2'}`}
+                  <button type="button" aria-current={d.ruleCode === code || undefined}
+                    className={cx('w-full px-3 py-2 text-left hover:bg-surface-2', focusRing, 'focus-visible:-outline-offset-2', d.ruleCode === code && 'bg-primary-soft')}
                     onClick={() => { setCode(d.ruleCode); create.reset(); }}>
-                    <div className="font-mono text-xs">{d.ruleCode}</div><div>{d.name}</div>
+                    <span className="block font-mono text-caption text-ink-muted">{d.ruleCode}</span>
+                    <span className={cx('block text-ink', d.ruleCode === code && 'font-semibold')}>{d.name}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
+        </nav>
         {!def ? <div className="grid gap-4"><CoverageCard onPick={setCode} /><EvaluationsCard /></div> : (
           <div className="grid gap-4">
             <Card title={`${def.ruleCode} · ${def.name}`}>
               <p className="text-sm">{def.description}</p>
-              <p className="mt-1 text-xs text-ink-muted">{t('admin.scopes')}: {def.allowedScopes} · {def.ownerModule}{def.blockingWhenMissing && ` · ${t('admin.blocking')}`}</p>
-              <details className="mt-2 text-xs"><summary>{t('admin.schema')}</summary><pre className="whitespace-pre-wrap break-all">{def.valueSchemaJson}</pre></details>
+              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-ink-muted">
+                {t('admin.scopes')}: {def.allowedScopes} · {def.ownerModule}{def.blockingWhenMissing && <Badge size="sm" tone="warning">{t('admin.blocking')}</Badge>}
+              </p>
+              <details className="mt-3 text-caption"><summary className="cursor-pointer text-ink-muted">{t('admin.schema')}</summary>
+                <pre className="mt-1 whitespace-pre-wrap break-all rounded-md bg-surface-2 p-2 font-mono">{def.valueSchemaJson}</pre></details>
             </Card>
             <PreviewCard ruleCode={def.ruleCode} />
-            <Card title={t('admin.versions')}>
-              {versions.isPending ? <Loading /> : versions.isError ? <ErrorState error={versions.error} /> : versions.data.length === 0 ? <EmptyState>{t('app.none')}</EmptyState> : (
-                <table className="w-full text-sm">
-                  <thead><tr className={th}><th>#</th><th>{t('admin.scope')}</th><th>{t('admin.effective')}</th><th>{t('admin.value')}</th><th>{t('admin.status')}</th><th /></tr></thead>
-                  <tbody>{versions.data.map((v) => (
-                    <tr key={v.id} className="border-t border-line align-top">
-                      <td>{v.versionNo}</td>
-                      <td>{v.scopeLegalEntityId ? les.data?.find((l) => l.id === v.scopeLegalEntityId)?.legalEntityCode ?? v.scopeLegalEntityId : t('admin.tenant')}
-                        {v.scopeProjectId && ` / P${v.scopeProjectId}`}</td>
-                      <td>{formatDate(v.effectiveFrom)}{v.effectiveTo && ` – ${formatDate(v.effectiveTo)}`}</td>
-                      <td className="max-w-xs"><code className="break-all text-xs">{v.valueJson}</code>
-                        {v.legalReference && <div className="text-xs text-ink-muted">{v.legalReference}</div>}</td>
-                      <td>{v.status}</td>
-                      <td className="flex gap-1 py-1">
-                        {ruleActions(v.status).filter((a) => (a === 'approve' || a === 'reject' ? approve : manage)).map((a) => (
-                          <Button key={a} loading={step.isPending} onClick={() => {
-                            const reason = a === 'reject' ? window.prompt(t('admin.rejectReason')) ?? '' : undefined;
-                            if (a === 'reject' && !reason) return;
-                            step.mutate({ id: v.id, action: a, reason });
-                          }}>{t(`admin.ruleAction.${a}`)}</Button>
-                        ))}
-                      </td>
-                    </tr>))}</tbody>
-                </table>
-              )}
-              {step.isError && <ErrorState error={step.error} />}
+            <Card title={t('admin.versions')} padding="none">
+              <DataTable caption={t('admin.versions')} columns={versionColumns} rows={versions.data ?? []} rowKey={(v) => v.id} loading={versions.isPending}
+                error={versions.isError ? versions.error : undefined} empty={t('app.none')} className="[&_td]:align-top" />
+              {step.isError && <div className="p-3"><ErrorState error={step.error} /></div>}
             </Card>
             {manage && (
               <Card title={t('admin.newVersion')}>
-                <form className="grid gap-2" onSubmit={(e) => {
+                <form className="grid gap-3" onSubmit={(e) => {
                   e.preventDefault();
                   if (value === null) return;
                   create.mutate({ ruleCode: def.ruleCode, scopeLegalEntityId: f.le ? Number(f.le) : null, value, legalReference: f.legalReference,
                     effectiveFrom: f.effectiveFrom, changeNote: f.changeNote || undefined });
                 }}>
-                  <label className="grid gap-1 text-sm">{t('admin.scope')}
-                    <select className={inputCls} value={f.le} onChange={(e) => setF({ ...f, le: e.target.value })}>
-                      <option value="">{t('admin.tenant')}</option>
-                      {les.data?.map((l) => <option key={l.id} value={l.id}>{l.legalEntityCode} – {l.legalName}</option>)}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-sm">{t('admin.value')} (JSON)
-                    <textarea className={`${inputCls} font-mono`} rows={8} value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />
-                    {value === null && <span className="text-xs text-danger">{t('admin.badJson')}</span>}
-                  </label>
-                  <Field label={t('admin.legalReference')} required value={f.legalReference} onChange={(e) => setF({ ...f, legalReference: e.target.value })} />
-                  <Field label={t('admin.validFrom')} type="date" required value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} />
-                  <Field label={t('admin.changeNote')} value={f.changeNote} onChange={(e) => setF({ ...f, changeNote: e.target.value })} />
+                  <Select label={t('admin.scope')} value={f.le} onChange={(e) => setF({ ...f, le: e.target.value })}
+                    options={[{ value: '', label: t('admin.tenant') }, ...(les.data ?? []).map((l) => ({ value: String(l.id), label: `${l.legalEntityCode} – ${l.legalName}` }))]} />
+                  <Textarea label={`${t('admin.value')} (JSON)`} className="[&_textarea]:font-mono" rows={8} value={f.value}
+                    error={value === null ? t('admin.badJson') : undefined} onChange={(e) => setF({ ...f, value: e.target.value })} />
+                  <Input label={t('admin.legalReference')} required value={f.legalReference} onChange={(e) => setF({ ...f, legalReference: e.target.value })} />
+                  <DatePicker label={t('admin.validFrom')} required value={f.effectiveFrom} onChange={(v) => setF({ ...f, effectiveFrom: v })} />
+                  <Input label={t('admin.changeNote')} value={f.changeNote} onChange={(e) => setF({ ...f, changeNote: e.target.value })} />
                   {create.isError && <ErrorState error={create.error} />}
-                  {create.isSuccess && <p className="text-sm text-success">{t('admin.draftSaved')}</p>}
-                  <Button variant="primary" type="submit" disabled={value === null} loading={create.isPending}>{t('admin.saveDraft')}</Button>
+                  {create.isSuccess && <p role="status" className="rounded-md bg-success-soft p-2 text-sm text-success-fg">{t('admin.draftSaved')}</p>}
+                  <div className="flex justify-end"><Button variant="primary" type="submit" disabled={value === null} loading={create.isPending}>{t('admin.saveDraft')}</Button></div>
                 </form>
               </Card>
             )}
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -119,19 +135,17 @@ function CoverageCard({ onPick }: { onPick: (code: string) => void }) {
   const gaps = useRuleCoverage(le ? Number(le) : undefined);
   return (
     <Card title={t('admin.coverage')}>
-      <p className="mb-2 text-sm text-ink-muted">{t('admin.coverageHint')}</p>
-      <select className={`${inputCls} mb-2`} aria-label={t('admin.scope')} value={le} onChange={(e) => setLe(e.target.value)}>
-        <option value="">{t('admin.tenant')}</option>
-        {les.data?.map((l) => <option key={l.id} value={l.id}>{l.legalEntityCode} – {l.legalName}</option>)}
-      </select>
+      <p className="mb-3 text-sm text-ink-muted">{t('admin.coverageHint')}</p>
+      <Select label={t('admin.scope')} hideLabel className="mb-3 max-w-sm" value={le} onChange={(e) => setLe(e.target.value)}
+        options={[{ value: '', label: t('admin.tenant') }, ...(les.data ?? []).map((l) => ({ value: String(l.id), label: `${l.legalEntityCode} – ${l.legalName}` }))]} />
       {gaps.isPending ? <Loading /> : gaps.isError ? <ErrorState error={gaps.error} /> : gaps.data.length === 0
-        ? <p className="text-sm text-success">{t('admin.coverageOk')}</p> : (
-          <ul className="grid gap-1 text-sm">{gaps.data.map((d) => (
-            <li key={d.ruleCode}><button className="text-left hover:underline" onClick={() => onPick(d.ruleCode)}>
-              <span className="font-mono text-xs text-danger-fg">{d.ruleCode}</span> · {d.name}</button></li>
+        ? <p role="status" className="rounded-md bg-success-soft p-2 text-sm text-success-fg">{t('admin.coverageOk')}</p> : (
+          <ul className="divide-y divide-line rounded-md border border-line text-sm">{gaps.data.map((d) => (
+            <li key={d.ruleCode}><button type="button" className={cx('w-full px-3 py-2 text-left hover:bg-surface-2', focusRing)} onClick={() => onPick(d.ruleCode)}>
+              <span className="font-mono text-caption text-danger-fg">{d.ruleCode}</span> · {d.name}</button></li>
           ))}</ul>
         )}
-      <p className="mt-3 text-xs text-ink-muted">{t('admin.pickRule')}</p>
+      <p className="mt-3 text-caption text-ink-muted">{t('admin.pickRule')}</p>
     </Card>
   );
 }

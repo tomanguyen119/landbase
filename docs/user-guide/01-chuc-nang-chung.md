@@ -23,14 +23,15 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 
 | Màn hình | Đường dẫn trên menu | Ghi chú |
 |---|---|---|
-| Đăng nhập | `/auth/login` | Nhập **Mã doanh nghiệp**, **Tên đăng nhập**, **Mật khẩu**; thêm **Mã xác thực** nếu đã bật hai bước |
+| Đăng nhập | `/auth/login` | Nhập **Mã doanh nghiệp**, **Tên đăng nhập**, **Mật khẩu**; thêm **Mã xác thực** nếu đã bật hai bước. Trên máy tính, bên trái là phần giới thiệu LandCore – Land & Real Estate Intelligence Platform |
 | Quên mật khẩu / Đặt mật khẩu mới | Liên kết **Quên mật khẩu?** ở màn hình đăng nhập | Liên kết gửi qua email, dùng một lần, hết hạn sau 30 phút |
 | Bảo mật tài khoản | Biểu tượng tài khoản (góc phải thanh đầu trang) → **Bảo mật tài khoản** (`/app/security`) | Bật / tắt xác thực hai bước, mã khôi phục, nhận thông báo qua email |
 | Chọn pháp nhân | Ô **Không gian làm việc** đầu menu bên trái (khi menu thu gọn: trên thanh đầu trang; trên điện thoại: trong **Menu**) | **Mặc định**, một pháp nhân, hoặc **Toàn tập đoàn** (cần `core.legalentity.group_view`) |
-| Hộp duyệt | Tổng quan → **Hộp duyệt** (`/app/approvals`) | Hai thẻ **Cần tôi duyệt** và **Đã xử lý** |
+| Hộp duyệt | Tổng quan → **Hộp duyệt** (`/app/approvals`) | Hai thẻ **Cần tôi duyệt** và **Đã xử lý**; bấm một hồ sơ để mở ngăn chi tiết bên phải |
 | Ủy quyền duyệt | Tổng quan → **Ủy quyền duyệt** (`/app/delegations`) | |
 | Thư viện tài liệu | Tài liệu & Báo cáo → **Tài liệu** (`/app/documents`) | |
 | Thông báo | Chuông trên thanh đầu trang (điện thoại: thẻ **Thông báo** ở thanh dưới cùng) | **Đánh dấu đã đọc hết** |
+| Trang **Thông báo** (toàn bộ lịch sử) | `/app/notifications` | Lọc **Tất cả** / **Chưa đọc**, nhóm theo ngày (**Hôm nay**, **Hôm qua**…), **Xem thêm** tới 200 thông báo gần nhất |
 | Tìm chức năng | Ô **Tìm chức năng…** đầu menu | Gõ không dấu cũng được |
 | Tìm nhanh | Ô **Tìm chức năng, thao tác…** trên thanh đầu trang, hoặc phím **Ctrl + K** (máy Mac: **⌘ + K**) | Mở chức năng bạn có quyền và các **Thao tác nhanh** |
 | Thu gọn / mở rộng menu | Nút **Thu gọn menu** cuối menu bên trái | Máy tính bảng mặc định thu gọn; lựa chọn được nhớ trên trình duyệt |
@@ -60,6 +61,8 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 ### Đăng nhập lần đầu và đổi mật khẩu
 1. Mở trang đăng nhập, nhập **Mã doanh nghiệp**, **Tên đăng nhập** và mật khẩu ban đầu do quản trị viên cấp, bấm **Đăng nhập**.
 2. Nếu hệ thống báo "Bạn cần đổi mật khẩu trước khi tiếp tục", nhập **Mật khẩu hiện tại**, **Mật khẩu mới**, **Nhập lại mật khẩu mới**, bấm **Lưu**.
+   Câu này chỉ hiện khi hệ thống bắt buộc đổi (mật khẩu ban đầu hoặc vừa được quản trị viên đặt lại); khi đó trang không có nút quay lại.
+   Muốn tự đổi mật khẩu lúc khác: biểu tượng tài khoản → **Đổi mật khẩu** (hoặc **Bảo mật tài khoản** → **Đổi mật khẩu**); trang có liên kết **Quay lại**.
 3. Nếu vai trò của bạn bắt buộc xác thực hai bước, hệ thống đưa bạn tới **Bảo mật tài khoản**: bật xác thực hai bước trước khi dùng tiếp.
 
 ### Bật xác thực hai bước
@@ -78,8 +81,14 @@ Quyền trên menu chỉ để ẩn / hiện mục; máy chủ kiểm tra quyề
 1. Mở **Hộp duyệt**, thẻ **Cần tôi duyệt**. Hồ sơ quá hạn có nhãn **Quá hạn**.
    Cột **Loại hồ sơ** hiện tên tiếng Việt của mọi loại chứng từ có quy trình duyệt (bảng giá, hợp đồng mua bán, hoàn tiền, đề nghị thanh toán, ngân sách…).
 2. Chọn một hồ sơ: xem **Loại hồ sơ**, **Số hồ sơ**, **Bước**, **Giá trị**, **Trình lúc**, **Hạn xử lý** và **Lịch sử duyệt**. Bấm **Mở hồ sơ gốc** để xem chi tiết.
-3. Nhập **Ý kiến** (bắt buộc khi từ chối hoặc trả lại), bấm **Duyệt**, **Từ chối** hoặc **Trả lại để sửa**.
+   Dùng phím ↑ / ↓ (Home / End) để di chuyển giữa các hồ sơ, Enter để mở; hồ sơ mở trong ngăn bên phải (điện thoại: toàn màn hình), Esc để đóng.
+3. Bấm **Duyệt**, **Từ chối** hoặc **Trả lại để sửa** ở chân ngăn (phím tắt **A**, **R**, **T** khi không gõ trong ô nhập), nhập **Ý kiến** (bắt buộc khi từ chối hoặc trả lại) rồi xác nhận.
 4. Thao tác duyệt quan trọng yêu cầu **Xác thực lại** (nhập lại mật khẩu).
+
+### Xem lại toàn bộ thông báo
+1. Mở trang **Thông báo** tại địa chỉ `/app/notifications` (chuông trên thanh đầu trang chỉ hiện 30 thông báo mới nhất).
+2. Chọn **Tất cả** hoặc **Chưa đọc**. Thông báo được nhóm theo ngày; bấm một thông báo để đánh dấu đã đọc. Thông báo về phê duyệt có liên kết **Mở hộp phê duyệt**.
+3. Bấm **Xem thêm** để tải thêm; hệ thống giữ tối đa 200 thông báo gần nhất cho mỗi lần xem. **Đánh dấu đã đọc hết** áp dụng cho mọi thông báo.
 
 ### Ủy quyền duyệt khi vắng mặt
 1. Mở **Ủy quyền duyệt**, bấm **Ủy quyền mới**.
