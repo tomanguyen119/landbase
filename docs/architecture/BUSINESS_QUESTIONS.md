@@ -269,6 +269,8 @@
 | BQ-230 | Quản trị tenant có được xem nhật ký của pháp nhân mình không là thành viên; thời gian lưu nhật ký hoạt động (ADR-103) | Tạm: không; chưa đặt thời hạn xoá | Bảo mật, DPO |
 | BQ-231 | Nhập sản phẩm từ tệp có cho cập nhật căn đã có / nhập giá không; cấu hình trạng thái căn theo tenant (prop.status.config.manage): ai đồng duyệt, cho thêm bước chuyển hay chỉ nhãn / màu / bật tắt, mẫu mặc định theo loại dự án (ADR-103) | Tạm: chỉ tạo căn mới; cấu hình trạng thái chưa làm | Trưởng kinh doanh, Sản phẩm |
 | BQ-232 | Ai được tra cứu danh sách mã chi phí (ô chọn): hiện mọi người có một trong các quyền xem / lập ngân sách, lập đề nghị / đơn mua, ghi nhận hoá đơn, lập đề nghị thanh toán, xem bảng điều hành (ADR-105) | Tạm: như trên; mã chi phí vẫn nhập tự do (BQ-142) | Kế toán trưởng |
+| BQ-233 | Cài đặt Windows: nơi lưu bản sao ngoài máy chủ (NAS / thư mục chia sẻ nào), mã hoá bản sao bằng chứng chỉ, nguồn chứng chỉ HTTPS (CA nội bộ / mua / Let's Encrypt qua win-acme), có bật IIS Dynamic IP Restrictions; quét virus tệp tải lên khi không có ClamAV trên Windows (ADR-107) | Tạm: sao lưu log 15 phút, giữ 7 ngày tại máy, 35 ngày ngoài; tệp tải lên đánh dấu chưa quét nếu không có máy ClamAV | CNTT |
+| BQ-234 | Kế hoạch nâng cấp nền tảng: .NET 8 hết hỗ trợ 10/11/2026, Windows Server 2016 hết hỗ trợ 12/01/2027, SQL Server 2014 hết bản vá từ 07/2024 – thời điểm nâng lên .NET 10 / Windows Server mới / SQL 2019+ hoặc mua ESU (ADR-107) | Chưa quyết | CNTT, Ban điều hành |
 
 
 ## Quyết định đã nhận (18/12/2026)

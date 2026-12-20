@@ -3454,3 +3454,124 @@ nhầm sang đối tượng khác, và màn hình phải kèm chú thích "ID l�
 - Chưa gộp `UserPicker` cũ của trường tuỳ chỉnh / tự động hoá (ADR-084, `domain-ui/UserPicker.tsx`) và ô chọn người trong sơ đồ tổ chức vào
   họ ô chọn mới (đã có tìm theo tên, có kiểm thử riêng) – việc dọn dẹp sau.
 - Tìm khách hàng chỉ theo tên, giao dịch chỉ theo số giao dịch, hợp đồng chỉ theo số hợp đồng (đúng như API danh sách hiện có).
+
+
+## ADR-107 – Gói cài đặt chính thức trên Windows Server 2016 + IIS + SQL Server 2014 Standard
+
+> Bản chờ gộp: người tích hợp chép mục này vào `docs/design/00-ADR.md` và thêm dòng ở mục "README row" bên dưới vào bảng tiến độ trong
+> `README.md`. Không có migration.
+
+**Bối cảnh.** ADR-101 đóng gói LandCore cho Linux + Docker + Nginx. Chủ đầu tư có sẵn hạ tầng Windows: máy chủ Windows Server 2016, IIS
+và bản quyền SQL Server 2014 Standard, đội IT quen quản trị bằng IIS Manager / SSMS / Task Scheduler, không vận hành Docker. Cần một con đường
+cài đặt thứ hai, cạnh Docker (không thay thế), tương đương về bảo mật và vận hành: HTTPS và header như Nginx, bí mật không nằm trong gói hay
+git, login CSDL tách quyền, sao lưu full / diff / log có kiểm tra và chép ra ngoài máy, khôi phục và diễn tập, log JSON, nâng cấp và quay lại
+có kiểm tra sức khỏe. Chạy trên SQL Server 2014 cần chế độ tương thích của ADR-106 (làm song song); ADR này không đổi SQL hay migration,
+chỉ gọi CLI của migrator.
+
+Ràng buộc nền tảng tại 12/2026: SQL Server 2014 hết hỗ trợ mở rộng từ 09/07/2024, Windows Server 2016 hết hỗ trợ mở rộng 12/01/2027,
+.NET 8 hết hỗ trợ 10/11/2026. Gói này giúp chạy được trên nền hiện có; không thay cho kế hoạch nâng cấp.
+
+**Quyết định.**
+- **Một site IIS, một application, API in-process.** `LandBase.Api.dll` chạy trong `w3wp.exe` qua ASP.NET Core Module V2
+  (`hostingModel="inprocess"`, framework-dependent `net8.0` `win-x64`, cần .NET 8 Hosting Bundle). SPA (bản build Vite, kèm trợ giúp
+  `docs/user-guide` → `help/*.md` của ADR-098) nằm trong `wwwroot\` của thư mục API và do **static file handler của IIS** phục vụ:
+  `<location path="wwwroot">` gỡ handler ASP.NET Core, URL Rewrite đưa `/assets/*`, tệp có thật và fallback `index.html` vào `wwwroot/`;
+  `/api/*`, `/health/*` đi vào ứng dụng với đường dẫn gốc. Không có cách nào trả ra `*.dll`, `appsettings.json`, `web.config` của bản phát
+  hành.
+  - Loại: application con `/api` (route đã có tiền tố `/api/v1`, `/health` ở gốc ⇒ phải đổi định tuyến); API tự phục vụ SPA (phải sửa mã
+    host, tệp tĩnh đi qua .NET); ARR reverse proxy tới Kestrel (thêm thành phần, mất IP thật, cần `ForwardedHeaders`).
+  - In-process ⇒ API thấy IP thật của trình duyệt, không cấu hình `ForwardedHeaders`; `Observability:TrustRequestIdHeader=false`.
+- **Tương đương Nginx trong `web.config`.** HTTP → HTTPS (trừ binding `127.0.0.1:<LocalHealthPort>` dùng cho kiểm tra trong máy, và
+  `.well-known/acme-challenge` cho win-acme); HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` mọi phản hồi; CSP (giống hệt
+  `headers-web.conf.template`, không inline – có kiểm thử so chuỗi), `Permissions-Policy`, COOP chỉ cho SPA; `/assets` cache 1 năm
+  `immutable`, phần còn lại `no-cache`; `maxAllowedContentLength` 54525952 (52 MiB = 50 MB + phần multipart, như `client_max_body_size`);
+  `/health/ready|/metrics|/hangfire|/swagger` trả 404 nếu `REMOTE_ADDR` không phải loopback, `/health/live` công khai; tắt WebDAV, TRACE.
+  - SSE không bị buffer: **không cài nén động** (`install-iis.ps1` cảnh báo nếu `Web-Dyn-Compression` đã có; `web.config` tắt
+    `doDynamicCompression` cho site), API đã tự flush.
+  - Header `Server`: IIS 10.0 bản 1607 (WS2016) **không có** `removeServerHeader` (dùng sẽ gây 500.19) ⇒ outbound rule xoá giá trị, có
+    precondition bỏ qua `text/event-stream` để không ảnh hưởng luồng SSE.
+  - Giới hạn tần suất theo IP của Nginx không có tương đương mặc định: giới hạn chính vẫn là của API; hướng dẫn mô tả bật *Dynamic IP
+    Restrictions* (tuỳ chọn, chế độ chỉ ghi log trước).
+- **Application pool và dịch vụ.** Pool *No Managed Code*, `AlwaysRunning`, preload (Application Initialization), idle timeout 0, không tái chế
+  định kỳ, không overlapping recycle, 1 tiến trình, identity ảo `IIS AppPool\<pool>`. Worker là **Windows Service** (`AddWindowsService`,
+  gói `Microsoft.Extensions.Hosting.WindowsServices` 8.0.1; content root = thư mục exe khi chạy như dịch vụ), tài khoản ảo
+  `NT SERVICE\<dịch vụ>`, tự khởi động lại khi lỗi, phụ thuộc `MSSQLSERVER` khi SQL cùng máy. Không tài khoản nào có quyền quản trị.
+- **Bí mật.** Tệp JSON phẳng (`"Database:ConnectionString": "…"`) ngoài thư mục phát hành: `ConfigDir\api.json` chỉ Administrators /
+  SYSTEM / `IIS AppPool\<pool>` đọc được, `worker.json` chỉ `NT SERVICE\<dịch vụ>`; nạp qua khoá cấu hình mới `Hosting:SecretsFile`
+  (`src/Hosts/Shared/OnPremHosting.cs`, dùng chung cho API và Worker; không đặt ⇒ không đổi hành vi; đặt mà thiếu tệp / đường dẫn tương đối
+  ⇒ dừng khởi động). `set-secrets.ps1` hỏi ẩn 2 lần, không in giá trị, ghi nguyên tử, áp lại ACL mỗi lần ghi, không ghi đè khoá ký / khoá PII
+  (xoay khoá theo RUNBOOK), từ chối dùng một chuỗi kết nối cho cả API và Worker, từ chối `sa` / Integrated Security.
+  - Chuỗi kết nối **migration** (`landbase_migrator`, `db_owner`) mã hoá DPAPI theo tài khoản Windows của người deploy trên máy đó; chỉ đưa
+    vào môi trường của **tiến trình** migrator, không bao giờ cho API / Worker.
+  - Loại biến môi trường cấp máy (mọi người dùng / tiến trình đọc được) và registry của dịch vụ (Users đọc được): hai nơi này chỉ chứa thiết
+    lập không bí mật; `Read-LcSettings` từ chối tên giống bí mật trong `landcore.settings.psd1`.
+- **Gói phát hành** `artifacts/landcore-<phiên bản>.zip` do `build-release.ps1` (pwsh 7, chạy được trên Linux CI) tạo: web `npm ci` → `tsc -b`
+  → `vitest` → `vite build` (đếm đủ số trang trợ giúp); `dotnet publish` API / Worker / Migrator; bỏ `appsettings.Development.json`, `*.map`;
+  quét chuỗi giống bí mật; kiểm `index.html` không có script / style inline; `SHA256SUMS` của mọi tệp trong `app\`; `release.json` (phiên
+  bản, commit, dirty, thời điểm build, SDK, Node, migration mới nhất, số trang trợ giúp). Phiên bản `1.2.3-<commit>` từ tag `v1.2.3`, còn lại
+  `<yyyyMMdd-HHmm>-<commit>`; mã chưa commit bị từ chối trừ `-AllowDirty` (đuôi `-dirty`, deploy cảnh báo). Workflow
+  `.github/workflows/windows-iis-package.yml`: `kit-checks` (Windows PowerShell 5.1 và pwsh 7 trên windows-2022) rồi `package` (ubuntu).
+- **Deploy theo thư mục phát hành.** `releases\<phiên bản>\{api,worker,migrator}`; bản đang chạy không bao giờ bị ghi đè, bản trước là bản
+  sao lưu tệp và đích quay lại. `deploy.ps1`: kiểm `.zip.sha256` + `SHA256SUMS` (kể cả tệp thừa) → kiểm bí mật, phiên bản SQL → kế hoạch và
+  xác nhận (gõ tên site) → dừng Worker, site sang trang bảo trì tĩnh (`/api`, `/health` 503) → backup **COPY_ONLY** `…_predeploy_<thời
+  điểm>_<phiên bản>.bak` WITH CHECKSUM + VERIFYONLY (không làm đứt chuỗi diff / log) → migrator với login migration,
+  `Database__RuntimeUser` / `SystemUser` → chuyển site + `binPath` dịch vụ → `/health/ready` (`ready` hoặc `degraded`) + Worker
+  `--healthcheck` (heartbeat Hangfire) + header công khai. Lỗi sau khi chuyển ⇒ **tự quay lại tệp** của bản trước và kiểm tra lại; lỗi trước
+  khi chuyển ⇒ bản cũ chạy lại. **CSDL không bao giờ tự quay lại**: script và hướng dẫn nói rõ đây là việc làm tay, có phê duyệt, mất dữ liệu
+  sau thời điểm sao lưu. `-Rollback` chuyển về bản trước theo `history.json`. Biên bản (transcript) và Event Log mỗi lần chạy.
+- **Công ty / quản trị viên đầu tiên** qua CLI có sẵn của migrator (`--bootstrap`, `--add-admin`) bằng `bootstrap-tenant.ps1`; mật khẩu hỏi ẩn,
+  ≥ 12 ký tự, chỉ truyền qua môi trường của tiến trình con.
+- **Sao lưu (T-SQL / PowerShell chạy được trên SQL 2014).** Job SQL Agent tạo bằng thủ tục `msdb` (owner `sa` theo SID 0x01): full 01:15 hằng
+  ngày, diff 6 giờ / lần trong giờ làm việc, log 15 phút / lần; bước T-SQL có `THROW`, `CHECKSUM`, nén (`COMPRESSION`, có trong Standard),
+  `ENCRYPTION` tuỳ chọn bằng certificate, `RESTORE VERIFYONLY`, ghi Event Log khi lỗi. Tên tệp giống script Linux
+  (`<db>_<full|diff|log>_<yyyyMMddTHHmmssZ>.<bak|dif|trn>`) để cùng một logic chọn chuỗi. Task Scheduler 30 phút / lần: `.sha256`, robocopy ra
+  thư mục ngoài máy (UNC), robocopy kho tệp tài liệu, xoá bản cũ nhưng **không bao giờ xoá chuỗi full mới nhất**, cảnh báo full > 26 giờ / log >
+  45 phút. `restore-database.ps1` chọn chuỗi từ tên tệp (chạy được trên máy mới không có lịch sử msdb), kiểm `.sha256`, `FILELISTONLY` + `MOVE`
+  (đọc bằng DataAdapter nên không phụ thuộc số cột khác nhau giữa 2014 và bản mới), `STOPAT` đổi từ UTC sang giờ máy chủ, không ghi đè CSDL
+  trừ `-ForceOverwrite` + gõ lại tên, `-TailLog`. `restore-drill.ps1` khôi phục ra CSDL tạm, CHECKDB, so phiên bản schema / số bảng / số
+  dòng, biên bản ĐẠT / KHÔNG ĐẠT, xoá CSDL tạm kể cả khi khôi phục lỗi.
+- **Log.** Logger tệp JSON trong `OnPremHosting.cs` (khoá `Logging:File:Path`, `FilePrefix`, `MaxFileSizeMB` 50, `RetainedFileCount` 60):
+  dùng lại `JsonConsoleFormatter` có sẵn (cùng định dạng với log console của Docker, có scope `CorrelationId`), tệp
+  `<prefix>-<yyyyMMdd>-<nnn>.log`, sang tệp mới theo ngày / dung lượng, khởi động lại thì ghi tiếp tệp cuối, ghi nền qua hàng đợi có giới hạn
+  (đầy thì bỏ dòng, không chặn request). Khởi động / dừng / lỗi của API và Worker vào Event Log (nguồn `LandCore API`, `LandCoreWorker`);
+  deploy và backup có nguồn riêng. stdout của ANCM chỉ bật tạm khi chẩn đoán, ghi vào thư mục log chứ không vào thư mục phát hành.
+- **Kiểm tra hằng ngày** `daily-check.ps1` (pool, dịch vụ, `/health/ready`, chứng chỉ, ổ đĩa, tuổi backup theo msdb, job lỗi, diễn tập
+  trong 35 ngày, Event Log, dòng Error / Critical trong log JSON); mã thoát 1 khi có mục cần xử lý.
+- **Tài liệu**: `deploy/windows-iis/README.md` (kiến trúc, tệp, nơi đặt bí mật, kiểm chứng) và
+  `deploy/windows-iis/HUONG-DAN-CAI-DAT-WS2016-SQL2014.md` (từng bước bằng tiếng Việt: tên tệp tải về, tường lửa, SQL, bí mật, deploy, tạo công
+  ty, sao lưu, nâng cấp, quay lại, kiểm tra hằng ngày, xử lý sự cố, rủi ro hết hỗ trợ).
+
+**Đã kiểm chứng (Linux, không có IIS).**
+- `deploy/windows-iis/tests/run-tests.ps1`: phân tích cú pháp 14 tệp PowerShell + BOM UTF-8 (Windows PowerShell 5.1 đọc tiếng Việt),
+  PSScriptAnalyzer 1.23 (0 cảnh báo sau khi loại các quy tắc ghi trong script), Pester 5.7 – 58 kiểm thử hàm thuần (tên bí mật, cấu hình,
+  tệp bí mật, phiên bản, SHA256SUMS, runtime .NET, phiên bản SQL, tên tệp / chuỗi / dọn backup, T-SQL của job không dùng cú pháp sau 2014,
+  `web.config`: in-process, thứ tự rule, giới hạn tải lên, CSP trùng Nginx). Kiểm thử đã bắt 3 lỗi thật (tham số `Nullable[datetime]`, dòng
+  trống trong SHA256SUMS, kết quả dọn backup rỗng bị bọc mảng).
+- `build-release.ps1 -AllowDirty` trên Linux: zip 651 tệp (633 tệp ứng dụng), 31 trang trợ giúp, `release.json` đúng, vitest 735/735.
+- `web.config` và `maintenance/web.config` hợp lệ XML (xmllint).
+- `dotnet build` 0 lỗi; unit test (thêm 8 test `OnPremHostingTests`) và architecture test đạt.
+- **Chưa kiểm chứng được** (cần máy WS2016 thật): IIS / ANCM / URL Rewrite chạy thật (rewrite vào `wwwroot` với handler bị gỡ, outbound rule
+  và SSE), `install-iis.ps1`, `deploy.ps1` đầu-cuối, ACL / DPAPI / `sc.exe` / tài khoản `NT SERVICE\…`, Worker như Windows Service và Event
+  Log, job SQL Agent trên SQL 2014 thật, Task Scheduler / robocopy, khôi phục và diễn tập. Phải chạy thử trên máy staging trước production.
+
+**Không làm.**
+- Không sửa SQL, migration hay logic của migrator (ADR-106 lo chế độ SQL 2014); không thêm migration.
+- Không bỏ hay đổi đường Docker / Nginx của ADR-101.
+- Không có ClamAV cho Windows trong gói (tệp lưu với trạng thái chưa quét nếu không có máy ClamAV trong mạng); không có Prometheus / Grafana
+  / Loki (`Metrics__Port=0`); không có kho S3 tự chạy (dùng kho tệp cục bộ hoặc S3 bên ngoài).
+- Không bản self-contained, không Web Deploy / MSI; không tự cấp chứng chỉ (dùng PFX của công ty hoặc win-acme).
+- Không tự quay lại CSDL; không cluster / nhiều máy chủ IIS (một pool, một Worker).
+- Không giới hạn tần suất theo IP ở tầng IIS mặc định (chỉ hướng dẫn tuỳ chọn).
+- Chưa chạy thử trên Windows Server 2016 thật.
+
+**Câu hỏi mở (chủ đầu tư / BA).**
+- RPO / RTO chấp nhận được (mặc định log 15 phút; thời gian khôi phục phụ thuộc kích thước CSDL – đo ở lần diễn tập đầu).
+- Đích chép ngoài máy: NAS / máy chủ khác / dịch vụ đám mây nào, thời gian giữ (mặc định 7 ngày tại chỗ, 35 ngày ngoài máy), có mã hoá backup
+  bằng certificate không (phải cất certificate + khoá riêng ngoài máy).
+- Nguồn chứng chỉ HTTPS (CA thương mại hay Let's Encrypt; Let's Encrypt cần cổng 80 mở ra Internet).
+- Quét virus tệp tải lên: dựng ClamAV trên một máy Linux nội bộ, hay chấp nhận "chưa quét", hay tích hợp Defender (cần ADR riêng).
+- Giữ SQL 2014 bao lâu: mua ESU hay nâng lên SQL 2019/2022; lịch nâng Windows Server và .NET 10 LTS (.NET 8 đã hết hỗ trợ 11/2026).
+
+**README row.**
+
+| 3b | ADR-107: **Cài đặt Windows Server 2016 + IIS + SQL Server 2014** – gói zip có phiên bản (API in-process ANCM, Worker là Windows Service, Migrator, SPA + trợ giúp, SHA256SUMS, release.json) build trên Linux CI; `install-iis.ps1` (pool AlwaysRunning, HTTPS theo thumbprint, header / CSP như Nginx, SSE không buffer, ẩn endpoint nội bộ), bí mật trong tệp có ACL riêng cho pool / dịch vụ + chuỗi migration DPAPI, `deploy.ps1` (backup COPY_ONLY, migrator login riêng, kiểm tra sức khỏe, tự quay lại tệp), job SQL Agent full / diff / log + chép ngoài máy + khôi phục / diễn tập, log JSON xoay vòng + Event Log, hướng dẫn tiếng Việt | Xong (chưa chạy thử trên WS2016 thật) |
