@@ -10,6 +10,7 @@ import { AstStatus, inputCls } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 import { DateInput } from '../../../design-system/DateInput';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 
 /** One asset: data, movement log, transfer (location / custodian / project), disposal request through workflow. */
 export function AssetDetailPage() {
@@ -26,6 +27,7 @@ export function AssetDetailPage() {
   const setup = useSetupDepreciation();
   const canDep = useCan('ast.depreciation.prepare');
   const [ds, setDs] = useState({ life: '', start: '', residual: '' });
+  const who = useUserLabel([q.data?.custodianUserId, ...(q.data?.movements ?? []).map((m) => m.toCustodianUserId)]);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const a = q.data;
@@ -48,7 +50,7 @@ export function AssetDetailPage() {
         <dl className="grid gap-2 text-sm sm:grid-cols-3">
           <div><dt className="text-ink-muted">{t('ast.location')}</dt><dd>{a.location ?? '–'}</dd></div>
           <div><dt className="text-ink-muted">{t('ast.project')}</dt><dd>{prj(a.projectId)}</dd></div>
-          <div><dt className="text-ink-muted">{t('ast.custodian')}</dt><dd>{a.custodianUserId ? `#${a.custodianUserId}` : '–'}</dd></div>
+          <div><dt className="text-ink-muted">{t('ast.custodian')}</dt><dd>{who(a.custodianUserId)}</dd></div>
           <div><dt className="text-ink-muted">{t('ast.serialNo')}</dt><dd>{a.serialNo ?? '–'}</dd></div>
           {a.disposalReason && <div className="sm:col-span-2"><dt className="text-ink-muted">{t('ast.disposalReason')}</dt>
             <dd>{a.disposalReason}{a.disposalValue != null && ` · ${t('ast.disposalValue')} ${formatVnd(a.disposalValue)}`}</dd></div>}
@@ -121,7 +123,7 @@ export function AssetDetailPage() {
               <td>{formatDate(m.movedOn)}</td><td>{t(`ast.move.${m.movementType}`, { defaultValue: m.movementType })}</td>
               <td>{m.fromLocation !== m.toLocation ? `${m.fromLocation ?? '–'} → ${m.toLocation ?? '–'}` : m.toLocation ?? '–'}</td>
               <td>{m.fromProjectId !== m.toProjectId ? `${prj(m.fromProjectId)} → ${prj(m.toProjectId)}` : prj(m.toProjectId)}</td>
-              <td>{m.toCustodianUserId ? `#${m.toCustodianUserId}` : '–'}</td><td>{m.note}</td>
+              <td>{who(m.toCustodianUserId)}</td><td>{m.note}</td>
             </tr>
           ))}</tbody>
         </table>

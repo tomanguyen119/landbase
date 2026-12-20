@@ -10,6 +10,7 @@ import { useAiContext } from '../../../platform/ai-context/aiContextStore';
 import { CsStatus, inputCls, Overdue } from './shared';
 import { AiDraftButton, AiDraftNotices, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { AiAskButtons } from '../../../domain-ui/AiContextActions';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 import { CHANNELS, isOpen, stepNeedsText, ticketSteps, useAiDraftReply, useAssignTicket, useCloseTicket, useComment, useTicket, useTicketStep } from '../api';
 
 /** One ticket: details and deadlines, the service flow, replies / internal notes, closing with the customer's confirmation. */
@@ -34,6 +35,7 @@ export function TicketDetailPage() {
   const draft = useAiDraftReply();
   const [fromAi, setFromAi] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState({ channel: 'HOTLINE', rating: '', feedback: '' });
+  const who = useUserLabel([q.data?.assignedUserId, ...(q.data?.activities ?? []).map((a) => a.createdBy)]);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const x = q.data;
@@ -66,7 +68,7 @@ export function TicketDetailPage() {
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
             {row('cs.channel', t(`cs.channelValue.${x.channel}`))}
             {row('cs.property', x.propertyCode)}
-            {row('cs.assignee', x.assignedUserId ? `#${x.assignedUserId}` : null)}
+            {row('cs.assignee', x.assignedUserId ? who(x.assignedUserId) : null)}
             {row('cs.responseDue', x.firstResponseDueAt && formatDateTime(x.firstResponseDueAt))}
             {row('cs.respondedAt', x.firstRespondedAt && formatDateTime(x.firstRespondedAt))}
             {row('cs.resolutionDue', x.resolutionDueAt && formatDateTime(x.resolutionDueAt))}
@@ -105,7 +107,7 @@ export function TicketDetailPage() {
         <ol className="flex flex-col gap-2 text-sm">
           {x.activities.map((a) => (
             <li key={a.id} className="border-l-2 border-line pl-3">
-              <span className="text-xs text-ink-muted">{formatDateTime(a.createdAt)} · #{a.createdBy} · {t(`cs.action.${a.actionType}`)}
+              <span className="text-xs text-ink-muted">{formatDateTime(a.createdAt)} · {who(a.createdBy)} · {t(`cs.action.${a.actionType}`)}
                 {a.toStatus && a.fromStatus && ` (${t(`cs.status.${a.fromStatus}`)} → ${t(`cs.status.${a.toStatus}`)})`}
                 {a.isInternal ? ` · ${t('cs.internal')}` : ` · ${t('cs.toCustomer')}`}</span>
               {a.content && <p className="whitespace-pre-wrap">{a.content}</p>}

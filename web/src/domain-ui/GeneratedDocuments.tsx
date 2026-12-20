@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, ErrorState, Loading } from '../design-system';
 import { formatDateTime } from '../platform/format';
 import { useCan } from '../platform/permissions/useCan';
+import { useUserLabel } from './UserPicker';
 import {
   type GeneratedDocumentType, openGeneratedDocument, shortHash, useGenerateDocument, useGeneratedDocuments, withLatestFlag,
 } from './documentGeneration';
@@ -17,6 +18,7 @@ export function GeneratedDocumentsCard({ documentType, recordId, className }: { 
   const canView = useCan('doc.document.view');
   const canGenerate = useCan('doc.document.generate');
   const q = useGeneratedDocuments(documentType, recordId, canView);
+  const who = useUserLabel((q.data ?? []).map((d) => d.createdBy));
   const gen = useGenerateDocument();
   const [openError, setOpenError] = useState<unknown>(null);
   if (!canView && !canGenerate) return null;
@@ -47,7 +49,7 @@ export function GeneratedDocumentsCard({ documentType, recordId, className }: { 
               {d.latest && <span className="rounded bg-surface-2 px-1 text-xs">{t('docgen.card.latest')}</span>}
               {d.containsPii && <span className="rounded bg-warning-soft px-1 text-xs">{t('docgen.card.pii')}</span>}
               <span className="text-xs text-ink-muted">
-                {t('docgen.card.template', { code: d.templateCode, version: d.templateVersionNo })} · {formatDateTime(d.createdAt)} · #{d.createdBy}
+                {t('docgen.card.template', { code: d.templateCode, version: d.templateVersionNo })} · {formatDateTime(d.createdAt)} · {who(d.createdBy)}
                 {' '}· <span title={d.dataSha256}>{t('docgen.card.dataHash')} {shortHash(d.dataSha256)}</span>
               </span>
               <Button className="ml-auto" onClick={() => open(d.documentId, d.documentVersionNo)} aria-label={t('docgen.download')}>

@@ -8,6 +8,7 @@ import { AgyStatus, inputCls } from './shared';
 import { contractActions, parseTerms, useAllocate, useContract, useContractAction, useRevoke } from '../api';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 import { PropertyPicker, SubdivisionPicker } from '../../../platform/pickers';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 
 /** One distribution contract: commission terms as signed (not computed), allocations, lifecycle. Approval is in the approval inbox. */
 export function AgencyContractPage() {
@@ -23,6 +24,7 @@ export function AgencyContractPage() {
   const [kind, setKind] = useState<'property' | 'subdivision'>('property');
   const [target, setTarget] = useState('');
   const [exclusive, setExclusive] = useState(false);
+  const who = useUserLabel([q.data?.approvedBy]);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const c = q.data;
@@ -64,7 +66,7 @@ export function AgencyContractPage() {
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
             <dt className="text-ink-muted">{t('agy.contract.maxHolds')}</dt><dd>{c.maxActiveHolds ?? '–'}</dd>
             <dt className="text-ink-muted">{t('agy.contract.file')}</dt><dd>{c.signedDocumentId ? `#${c.signedDocumentId}` : t('agy.contract.noFile')}</dd>
-            {c.approvedBy && <><dt className="text-ink-muted">{t('agy.contract.approvedBy')}</dt><dd>#{c.approvedBy}</dd></>}
+            {c.approvedBy && <><dt className="text-ink-muted">{t('agy.contract.approvedBy')}</dt><dd>{who(c.approvedBy)}</dd></>}
             {c.statusReason && <><dt className="text-ink-muted">{t('agy.reason')}</dt><dd>{c.statusReason}</dd></>}
           </dl>
         </Card>

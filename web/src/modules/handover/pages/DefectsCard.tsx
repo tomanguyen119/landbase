@@ -10,6 +10,7 @@ import {
   type DefectAction, type HandoverItem, OPEN_DEFECT, SEVERITIES, useCreateDefect, useDefect, useDefectAction, useDefectCategories,
 } from '../api';
 import { HdoStatus, inputCls } from './shared';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 
 /** Steps a defect offers by status (ADR-023). The server re-checks: the verifier is never the last fixer, photos are required. */
 export function defectActions(status: string, manage: boolean, verify: boolean): DefectAction[] {
@@ -143,6 +144,7 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const d = q.data;
+  const who = useUserLabel(d?.actions.map((a) => a.performedBy) ?? []);
   const acts = d ? defectActions(d.status, manage, verify).filter((a) => !(a === 'verify' && me?.userId === d.lastFixedBy)) : [];
   const run = async (action: DefectAction, pass?: boolean) => {
     if (!d) return;
@@ -160,7 +162,7 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
         <div className="flex flex-col gap-3 text-sm">
           <p><HdoStatus status={d.status} t={t} /> {d.description}</p>
           <ul className="flex flex-col gap-1 text-xs text-ink-muted">
-            {d.actions.map((a) => <li key={a.seqNo}>{formatDateTime(a.createdAt)} · {a.actionType} → {a.toStatus} · #{a.performedBy}{a.note && ` · ${a.note}`}</li>)}
+            {d.actions.map((a) => <li key={a.seqNo}>{formatDateTime(a.createdAt)} · {t(`hdo.defect.act.${a.actionType.toLowerCase()}`, { defaultValue: a.actionType })} → {t(`hdo.status.${a.toStatus}`, { defaultValue: a.toStatus })} · {who(a.performedBy)}{a.note && ` · ${a.note}`}</li>)}
           </ul>
           {d.photos.length > 0 && <p className="text-xs">{t('hdo.defect.photos')}: {d.photos.map((p) => `${p.phase} #${p.documentId}`).join(', ')}</p>}
           {acts.length > 0 && (

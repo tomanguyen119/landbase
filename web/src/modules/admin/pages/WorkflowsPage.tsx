@@ -4,6 +4,7 @@ import { Button, Card, ErrorState, Field, Loading, PageHeader } from '../../../d
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateWf, useDeactivateWf, useLegalEntities, useRoles, useWfDefinitions, useWfDocumentTypes, type WfStep } from '../api';
 import { inputCls, th } from './shared';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 
 /** Approver types offered by the editor (ADR-011; DEPARTMENT_HEAD / DIRECT_MANAGER come from the submitter's org chart, ADR-074).
  * Whoever is resolved must still hold the document type's approve permission on the legal entity and is never the submitter. */
@@ -25,8 +26,9 @@ export function WorkflowsPage() {
   const empty = { workflowCode: '', workflowName: '', documentType: '', variant: '', legalEntityId: '', priority: 0, steps: [newStep(1)] };
   const [f, setF] = useState(empty);
   const setStep = (i: number, s: Partial<WfStep>) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) });
-  const roleName = (id: number | null) => roles.data?.find((r) => r.id === id)?.roleCode ?? id;
-  const approver = (s: WfStep) => s.approverType === 'ROLE' ? roleName(s.approverRoleId) : s.approverType === 'USER' ? `#${s.approverUserId}`
+  const who = useUserLabel((defs.data ?? []).flatMap((d) => d.steps.map((s) => s.approverUserId)));
+  const roleName = (id: number | null) => roles.data?.find((r) => r.id === id)?.roleName ?? id;
+  const approver = (s: WfStep) => s.approverType === 'ROLE' ? roleName(s.approverRoleId) : s.approverType === 'USER' ? who(s.approverUserId)
     : t(`hr.approverType.${s.approverType}`);
   return (
     <>
