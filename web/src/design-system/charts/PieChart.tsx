@@ -70,7 +70,7 @@ export function PieChart({ items, unit, donut = false, title }: { items: Slice[]
             rows={[{ label: pct((arcs[hover].value / total) * 100), value: formatFull(arcs[hover].value, unit), slot: hover }]} />
         )}
       </div>
-      <ul className="grid min-w-0 gap-1 text-xs sm:w-[46%] sm:max-w-72" aria-label="Chú giải" onPointerLeave={close}>
+      <ul className="grid min-w-0 grid-cols-1 gap-1 text-xs sm:w-[48%] sm:max-w-72" aria-label="Chú giải" onPointerLeave={close}>
         {arcs.map((s, i) => (
           <li key={`${i}-${s.label}`} className="flex items-center gap-2 rounded px-1 py-0.5 transition-opacity duration-150" style={{ opacity: fade(i) }}
             onPointerEnter={() => setHover(i)}>

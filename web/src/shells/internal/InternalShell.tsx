@@ -60,7 +60,7 @@ export function InternalShell() {
           <button className={iconBtn} aria-label={mode === 'dark' ? 'Light' : 'Dark'} onClick={toggle}>
             {mode === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
           </button>
-          <Link to="/app/security" className={cx(iconBtn, 'hidden sm:flex')} aria-label={t('auth.security')} title={t('auth.security')}>
+          <Link to="/app/security" className={iconBtn} aria-label={t('auth.security')} title={t('auth.security')}>
             <ShieldCheck className="h-4 w-4" aria-hidden />
           </Link>
           <div className="mx-1 hidden h-5 w-px bg-white/15 sm:block" aria-hidden />

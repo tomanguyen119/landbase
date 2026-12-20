@@ -141,8 +141,9 @@ export function InventoryPage() {
         )
       ) : (
         <>
-          <div role="tablist" aria-label={t('property.colorBy')} className="mb-4 flex flex-wrap items-center gap-1">
-            <span className="mr-3 inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
+          <div role="tablist" aria-label={t('property.colorBy')}
+            className="lb-scroll -mx-4 mb-4 flex items-center gap-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+            <span className="mr-3 inline-flex shrink-0 rounded-lg border border-line bg-surface-2 p-0.5">
               {(['grid', 'summary'] as const).map((v) => (
                 <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
                   className={cx('rounded-md px-3 py-1 text-sm transition-colors duration-150', view === v ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-muted hover:text-ink')}>
@@ -150,7 +151,7 @@ export function InventoryPage() {
                 </button>
               ))}
             </span>
-            <span className="mr-1 text-xs font-medium text-ink-subtle">{t('property.colorBy')}</span>
+            <span className="mr-1 shrink-0 whitespace-nowrap text-xs font-medium text-ink-subtle">{t('property.colorBy')}</span>
             {DIMENSIONS.map((d) => {
               const Icon = dimensionIcon[d];
               return (
@@ -159,7 +160,7 @@ export function InventoryPage() {
                   role="tab"
                   aria-selected={lens === d}
                   onClick={() => setLens(d)}
-                  className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors duration-150', lens === d ? 'bg-primary font-medium text-white dark:text-navy' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}
+                  className={cx('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors duration-150', lens === d ? 'bg-primary font-medium text-white dark:text-navy' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden />
                   {catalog?.dimensions.find((x) => x.code === d)?.name ?? d}
