@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AddInDialog, Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, OverflowMenu, PageHeader, Timeline, cx, type OverflowItem } from '../../../design-system';
+import { AddInDialog, Avatar, Button, Card, Dialog, EmptyState, ErrorState, Field, KeyFigures, Loading, OverflowMenu, PageHeader, Timeline, cx, type OverflowItem } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
-import { formatDateTime } from '../../../platform/format';
+import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CustomerPicker } from '../../../platform/pickers';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
@@ -184,6 +184,12 @@ export function LeadDetailPage() {
     ...next.filter((s) => s !== 'QUALIFIED').map((s) => ({ key: s, label: t(`crm.lead.to.${s}`), danger: s === 'LOST',
       onSelect: () => (s === 'LOST' ? setLosing(true) : setTo(s)) })),
   ];
+  // first response time, in the coarsest unit that is not zero
+  const responded = (from: string, to: string) => {
+    const min = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
+    return min < 60 ? t('crm.lead.kpiRespondedMin', { count: min }) : min < 48 * 60 ? t('crm.lead.kpiRespondedH', { count: Math.round(min / 60) })
+      : t('crm.lead.kpiRespondedD', { count: Math.round(min / 1440) });
+  };
   return (
     <>
       <PageHeader title={`${l.leadCode} · ${l.fullName}`}
@@ -207,16 +213,28 @@ export function LeadDetailPage() {
       </PageHeader>
       {assign.isError && <div className="mb-4"><ErrorState error={assign.error} /></div>}
       <AiContextActions entity={{ type: 'crm.Lead', id, label: `${l.leadCode} – ${l.fullName}` }} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <KeyFigures items={[
+        { label: t('crm.lead.source'), value: catalogueLabel(sources.data, l.sourceChannel),
+          hint: [l.externalSource, t('crm.lead.kpiCreated', { date: formatDate(l.createdAt) })].filter(Boolean).join(' · ') },
+        { label: t('crm.lead.assigned'), value: l.assignedUserId ? names.data?.[l.assignedUserId] ?? `#${l.assignedUserId}` : t('crm.lead.kpiUnassigned'),
+          hint: l.assignedAt ? t('crm.lead.kpiAssignedAt', { date: formatDateTime(l.assignedAt) }) : undefined },
+        l.firstContactedAt
+          ? { label: t('crm.lead.kpiFirstContact'), value: formatDateTime(l.firstContactedAt), hint: responded(l.createdAt, l.firstContactedAt) }
+          : { label: t('crm.lead.kpiFirstContact'), value: t('crm.lead.kpiNotYet'),
+            hint: l.firstContactDueAt
+              ? <span className={cx(l.isOverdue && 'font-medium text-danger-fg')}>{l.isOverdue ? `${t('crm.lead.overdue')} · ` : ''}{t('crm.lead.kpiDue', { date: formatDateTime(l.firstContactDueAt) })}</span>
+              : t('crm.lead.noSla') },
+        { label: t('crm.lead.kpiActivities'), value: String(l.activities.length),
+          hint: l.activities.length > 0 ? t('crm.lead.kpiActivitiesHint', { done: l.activities.filter((a) => a.doneAt).length, pending: l.activities.filter((a) => !a.doneAt).length }) : undefined },
+      ]} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title={t('crm.lead.info')}>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-2.5 text-sm">
             <dt className="text-ink-muted">{t('crm.customer.phone')}</dt><dd className="font-mono">{l.phoneMasked ?? '—'}</dd>
             <dt className="text-ink-muted">{t('crm.customer.email')}</dt><dd className="font-mono">{l.emailMasked ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.source')}</dt><dd>{catalogueLabel(sources.data, l.sourceChannel)}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.firstContactDue')}</dt>
-            <dd className={cx(l.isOverdue && 'font-medium text-danger')}>{l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : t('crm.lead.noSla')}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.firstContacted')}</dt><dd>{l.firstContactedAt ? formatDateTime(l.firstContactedAt) : '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.lead.assigned')}</dt><dd>{l.assignedUserId ? names.data?.[l.assignedUserId] ?? `#${l.assignedUserId}` : '—'}</dd>
+            {l.firstContactDueAt && (<><dt className="text-ink-muted">{t('crm.lead.firstContactDue')}</dt>
+              <dd className={cx(l.isOverdue && !l.firstContactedAt && 'font-medium text-danger-fg')}>{formatDateTime(l.firstContactDueAt)}</dd></>)}
+            {l.externalRef && (<><dt className="text-ink-muted">{t('crm.lead.externalRef')}</dt><dd className="font-mono">{l.externalRef}</dd></>)}
             {l.lostReasonCode && (<><dt className="text-ink-muted">{t('crm.lost.reason')}</dt><dd>{lostReasonLabel(lostReasons.data, l.lostReasonCode)}</dd></>)}
             {l.unqualifiedReasonCode && (<><dt className="text-ink-muted">{t('crm.lead.unqualifiedReason')}</dt><dd>{catalogueLabel(unqualifiedReasons.data, l.unqualifiedReasonCode)}</dd></>)}
             {!!l.reopenCount && (<><dt className="text-ink-muted">{t('crm.lead.reopenCount')}</dt><dd className={cx(l.reopenCount > 2 && 'font-medium text-danger')}>{l.reopenCount}</dd></>)}
