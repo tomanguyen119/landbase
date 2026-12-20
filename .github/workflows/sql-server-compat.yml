@@ -38,22 +38,19 @@ jobs:
       - name: Install SQL Server ${{ matrix.sql }} Express
         shell: powershell
         run: |
-          # SQL 2014 setup fails with 0x851A0019 ("could not find the Database Engine startup handle") when the disk that holds
-          # the system databases reports a physical sector size above 4 KB (common on NVMe). Print both disks and put the
-          # data directory on the one SQL 2014 can use.
+          # SQL 2014 setup fails with 0x851A0019 ("could not find the Database Engine startup handle") if a disk reports a physical
+          # sector size above 4 KB, so print the sector sizes; on failure print setup's own logs.
           fsutil fsinfo sectorinfo C: | Select-String 'PhysicalBytesPerSectorForAtomicity|LogicalBytesPerSector'
           fsutil fsinfo sectorinfo D: | Select-String 'PhysicalBytesPerSectorForAtomicity|LogicalBytesPerSector'
           if ('${{ matrix.sql }}' -eq '2014') {
-            $atom = [int]((fsutil fsinfo sectorinfo D: | Select-String 'PhysicalBytesPerSectorForAtomicity') -replace '\D', '')
-            $ia = ''
-            if ($atom -le 4096) { New-Item -ItemType Directory -Force D:\sql2014 | Out-Null; $ia = '/INSTALLSQLDATADIR=D:\sql2014' }
-            "Data directory arguments: '$ia'"
-            if ($ia) { choco install mssqlserver2014express -y --no-progress --ia="$ia" } else { choco install mssqlserver2014express -y --no-progress }
+            choco install mssqlserver2014express -y --no-progress
           } else { choco install sql-server-express -y --no-progress }
           $rc = $LASTEXITCODE
           if ($rc) {
-            Get-ChildItem 'C:\Program Files\Microsoft SQL Server\*\Setup Bootstrap\Log\Summary.txt' -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Get-Content $_ -Tail 60 }
-            Get-ChildItem 'C:\Program Files\Microsoft SQL Server\MSSQL*\MSSQL\Log\ERRORLOG', 'D:\sql2014\*\MSSQL\Log\ERRORLOG' -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Get-Content $_ -Tail 40 }
+            Get-ChildItem 'C:\Program Files\Microsoft SQL Server\*\Setup Bootstrap\Log' -Recurse -Include Summary*.txt | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
+            Get-ChildItem 'C:\Program Files\Microsoft SQL Server\*\Setup Bootstrap\Log' -Recurse -Include Detail.txt | ForEach-Object { "== $($_.FullName)"; Select-String -Path $_.FullName -Pattern 'error|exception|failed' | Select-Object -Last 40 | ForEach-Object { $_.Line } }
+            Get-ChildItem 'C:\Program Files\Microsoft SQL Server' -Recurse -Filter ERRORLOG* -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 60 }
+            Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 15 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
             exit 1
           }
           Get-Service 'MSSQL*' | Format-Table Name, Status -AutoSize
