@@ -70,8 +70,12 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 
 ### Xem bảng hàng
 1. Mở **Bảng hàng**, **Chọn dự án**, chọn **Phân khu / tòa** (hoặc **Tất cả phân khu**).
-2. Chọn **Tô màu theo** (chiều trạng thái), xem **Chú giải** và tổng số căn.
-3. Bấm một ô để xem **Chi tiết sản phẩm**, **Xem chi tiết** để mở trang sản phẩm.
+2. Chọn **Tô màu theo** (chiều trạng thái), xem **Chú giải** và tổng số căn. Đổi chiều trạng thái sẽ bỏ lọc trạng thái đang chọn.
+3. Lọc: gõ mã căn vào ô tìm kiếm, chọn loại sản phẩm, hoặc bấm một trạng thái trong **Chú giải** để chỉ làm nổi các căn ở trạng thái đó (bấm lại để bỏ).
+   Căn không khớp bộ lọc vẫn hiện nhưng mờ đi; **Xóa bộ lọc** để bỏ hết.
+4. Chọn mật độ hiển thị (thoáng / gọn); lựa chọn được nhớ trên máy.
+5. Bàn phím: phím **Tab** vào lưới, các phím mũi tên để di chuyển giữa các căn, **Home** / **End** về đầu / cuối tầng, **Enter** để mở.
+6. Bấm một ô để xem **Chi tiết sản phẩm** ở khung bên phải (vẫn thao tác được trên lưới), **Xem chi tiết** để mở trang sản phẩm.
 
 ### Khóa nội bộ / cập nhật trạng thái tay
 1. Chi tiết sản phẩm → **Khóa nội bộ**, nhập **Lý do khóa**; mở lại bằng **Mở khóa**.
@@ -85,7 +89,7 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
    Khi sao chép, giá được tính lại theo quy tắc thuế / phí hiện hành; căn đã bán không được đưa vào.
 3. Mở phiên bản, bấm **Thêm căn**, chọn căn, nhập **Đơn giá chưa VAT (đ/m²)** (căn tính theo diện tích) hoặc **Giá trọn gói chưa VAT (đ)**.
    VAT, phí bảo trì, làm tròn do máy tính.
-4. Sửa đơn giá, **Bỏ dòng**, **Tính lại** nếu quy tắc thuế / phí đổi. Xem **Tổng quan** và **Quy tắc đã dùng**.
+4. Sửa đơn giá, **Bỏ dòng** (hệ thống hỏi xác nhận trước khi bỏ), **Tính lại** nếu quy tắc thuế / phí đổi. Xem **Tổng quan** và **Quy tắc đã dùng**.
 5. Bấm **Trình duyệt**. Sau khi trình, số tiền bị khóa.
 
 ### Mở bán

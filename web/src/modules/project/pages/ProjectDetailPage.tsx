@@ -1,266 +1,464 @@
-import { Grid3x3, Pencil, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, ExternalLink, FileCheck2, Grid3x3, Landmark, Pencil, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatArea, formatDate, formatNumber } from '../../../platform/format';
-import { useCan } from '../../../platform/permissions/useCan';
-import { PHASE_STATUSES, useMembers, useProject, useSavePhase, useSubdivisionTree, type Phase, type Subdivision } from '../api';
-import { ProjectForm, SubdivisionForm } from './ProjectForms';
-import { ProjectStatusDialog } from './ProjectStatusDialog';
-import { projectStatusTargets } from '../status';
-import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { Link, useParams, useSearchParams } from 'react-router';
+import {
+  Badge, Button, Card, DataTable, EmptyState, ErrorState, IconButton, Loading, PageHeader, Skeleton, Tabs, type DataColumn, type TabItem,
+} from '../../../design-system';
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { formatArea, formatDate, formatNumber, formatVnd } from '../../../platform/format';
+import { HttpError } from '../../../platform/http/errors';
+import { useCan } from '../../../platform/permissions/useCan';
+import {
+  headlineCase, useMembers, useProject, useProjectBudget, useProjectInvestmentCases, useProjectLegalDocuments, useSubdivisionTree, type Member,
+  type Phase, type ProjectInvestmentCase, type ProjectLegalDocument, type Subdivision,
+} from '../api';
+import { ButtonLink } from '../components/ButtonLink';
+import { SalesMix } from '../components/SalesMix';
+import { gateLevelCounts, gateTone, phaseProgress, phaseStatusTone, projectStatusTargets, projectStatusTone, type StatusTone } from '../status';
+import { PhaseForm, ProjectForm, SubdivisionForm } from './ProjectForms';
+import { ProjectStatusDialog } from './ProjectStatusDialog';
 
-type RowActions = { onEdit?: (s: Subdivision) => void; gateLink: boolean };
-
-function SubdivisionRows({ nodes, depth = 0, actions }: { nodes: Subdivision[]; depth?: number; actions: RowActions }) {
-  return (
-    <>
-      {nodes.map((s) => (
-        <FragmentRow key={s.id} s={s} depth={depth} actions={actions} />
-      ))}
-    </>
-  );
-}
-
-function FragmentRow({ s, depth, actions }: { s: Subdivision; depth: number; actions: RowActions }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <tr className="border-t border-line">
-        <td className="px-3 py-2" style={{ paddingLeft: `${0.75 + depth * 1.25}rem` }}>
-          <span className="font-mono text-xs">{s.subdivisionCode}</span> · {s.subdivisionName}
-        </td>
-        <td className="px-3 py-2">{s.subdivisionType}</td>
-        <td className="px-3 py-2 tabular-nums">{s.floorsAbove ?? '—'}</td>
-        <td className="px-3 py-2">{s.salesGateLevel}</td>
-        <td className="px-3 py-2">{s.status}</td>
-        <td className="whitespace-nowrap px-3 py-2 text-right">
-          {actions.gateLink && (
-            <Link
-              className="inline-flex items-center gap-1 text-primary hover:underline"
-              to={`/app/sales-gate?projectId=${s.projectId}&subdivisionId=${s.id}`}
-            >
-              <ShieldCheck className="h-4 w-4" aria-hidden />
-              {t('project.salesGate')}
-            </Link>
-          )}
-          {actions.onEdit && (
-            <Button className="ml-2" aria-label={t('project.editSubdivision')} onClick={() => actions.onEdit!(s)}>
-              <Pencil className="h-4 w-4" aria-hidden />
-            </Button>
-          )}
-        </td>
-      </tr>
-      {s.children && s.children.length > 0 && <SubdivisionRows nodes={s.children} depth={depth + 1} actions={actions} />}
-    </>
-  );
-}
+type TabId = 'overview' | 'structure' | 'legal' | 'investment' | 'members';
+const TAB_IDS: readonly TabId[] = ['overview', 'structure', 'legal', 'investment', 'members'];
 
 const flatten = (nodes: Subdivision[]): Subdivision[] => nodes.flatMap((n) => [n, ...flatten(n.children ?? [])]);
+const withDepth = (nodes: Subdivision[], depth = 0): { s: Subdivision; depth: number }[] =>
+  nodes.flatMap((n) => [{ s: n, depth }, ...withDepth(n.children ?? [], depth + 1)]);
+
+/** One key figure in the header strip: label, value in tabular figures, optional sub-line. */
+function Fact({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-line bg-surface px-4 py-3 shadow-card">
+      <dt className="truncate text-caption text-ink-muted">{label}</dt>
+      <dd className="num mt-0.5 truncate text-headline text-ink">{value}</dd>
+      {sub && <dd className="truncate text-footnote text-ink-muted">{sub}</dd>}
+    </div>
+  );
+}
+
+function Progress({ done, total, label }: { done: number; total: number; label: string }) {
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2 text-caption text-ink-muted">
+        <span>{label}</span>
+        <span className="num">{done}/{total}</span>
+      </div>
+      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}
+        className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+        <span className="block h-full rounded-full bg-primary transition-[width] duration-slow ease-standard" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function PhaseTimeline({ phases }: { phases: Phase[] }) {
+  const { t } = useTranslation();
+  if (phases.length === 0) return <p className="text-sm text-ink-muted">{t('project.noPhases')}</p>;
+  return (
+    <ol className="relative ml-1.5 flex flex-col gap-3 border-l border-line pl-4">
+      {[...phases].sort((a, b) => a.sortOrder - b.sortOrder).map((ph) => (
+        <li key={ph.id} className="relative">
+          <span aria-hidden className="absolute -left-[1.3rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-primary" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium text-ink"><span className="num font-mono text-caption text-ink-muted">{ph.phaseCode}</span> · {ph.phaseName}</span>
+            <Badge size="sm" tone={phaseStatusTone(ph.status)}>{t(`project.phaseStatus.${ph.status}`, { defaultValue: ph.status })}</Badge>
+          </div>
+          <div className="num text-caption text-ink-muted">{formatDate(ph.plannedStart)} – {formatDate(ph.plannedEnd)}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function GateSummary({ tree }: { tree: Subdivision[] }) {
+  const { t } = useTranslation();
+  const counts = gateLevelCounts(tree);
+  if (counts.length === 0) return <p className="text-sm text-ink-muted">{t('project.noSubdivisions')}</p>;
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label={t('project.legalGate')}>
+      {counts.map((c) => (
+        <li key={c.level}>
+          <Badge tone={gateTone(c.level)} dot>
+            {t(`legal.levels.${c.level}`, { defaultValue: c.level })}: <span className="num">{formatNumber(c.count)}</span>
+          </Badge>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const docTone = (s: string) => (s === 'VERIFIED' ? 'success' : s === 'EXPIRED' || s === 'REVOKED' ? 'danger' : s === 'DRAFT' ? 'warning' : 'neutral');
+
+function LegalDocuments({ projectId }: { projectId: number }) {
+  const { t } = useTranslation();
+  const q = useProjectLegalDocuments(projectId, true);
+  if (q.isPending) return <Skeleton lines={4} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const items = q.data.items;
+  const byStatus = new Map<string, number>();
+  for (const d of items) byStatus.set(d.status, (byStatus.get(d.status) ?? 0) + 1);
+  const expired = items.filter((d) => d.isExpired).length;
+  const columns: DataColumn<ProjectLegalDocument>[] = [
+    { key: 'no', header: t('legal.documentNo'), value: (d) => d.documentNo, cell: (d) => <span className="num font-mono text-caption">{d.documentNo}</span> },
+    { key: 'type', header: t('legal.docType'), value: (d) => d.typeName },
+    { key: 'issued', header: t('legal.issuedDate'), value: (d) => d.issuedDate, cell: (d) => <span className="num">{formatDate(d.issuedDate)}</span>, sortable: true },
+    {
+      key: 'expiry', header: t('legal.expiry'), value: (d) => d.expiryDate, sortable: true,
+      cell: (d) => <span className={d.isExpired ? 'num font-medium text-danger-fg' : 'num'}>{formatDate(d.expiryDate)}</span>,
+    },
+    { key: 'status', header: t('legal.status'), cell: (d) => <Badge size="sm" tone={docTone(d.status)}>{t(`legal.docStatuses.${d.status}`, { defaultValue: d.status })}</Badge> },
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="num text-sm text-ink">{t('project.legalDocsTotal', { count: q.data.total, n: formatNumber(q.data.total) })}</span>
+        {[...byStatus.entries()].map(([s, n]) => (
+          <Badge key={s} size="sm" tone={docTone(s)}>{t(`legal.docStatuses.${s}`, { defaultValue: s })}: <span className="num">{n}</span></Badge>
+        ))}
+        {expired > 0 && (
+          <Badge size="sm" tone="danger" icon={<AlertTriangle />}>{t('project.legalExpired', { count: expired })}</Badge>
+        )}
+      </div>
+      {items.length === 0 ? (
+        <EmptyState size="sm" icon={<FileCheck2 />} description={t('project.noLegalDocs')} />
+      ) : (
+        <DataTable caption={t('project.legalDocs')} columns={columns} rows={items} rowKey={(d) => d.id} density="compact" />
+      )}
+      {q.data.total > items.length && <p className="text-caption text-ink-muted">{t('project.shownOf', { shown: items.length, total: q.data.total })}</p>}
+    </div>
+  );
+}
+
+function caseTone(status: string): StatusTone {
+  return status === 'APPROVED' ? 'success' : status === 'PENDING_APPROVAL' ? 'warning' : 'neutral';
+}
+
+function InvestmentCases({ projectId }: { projectId: number }) {
+  const { t } = useTranslation();
+  const q = useProjectInvestmentCases(projectId, true);
+  if (q.isPending) return <Skeleton lines={3} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.data.length === 0) return <p className="text-sm text-ink-muted">{t('project.noInvestmentCases')}</p>;
+  const head = headlineCase(q.data);
+  const columns: DataColumn<ProjectInvestmentCase>[] = [
+    { key: 'no', header: t('ivm.caseNo'), value: (c) => c.caseNo, cell: (c) => <span className="num font-mono text-caption">{c.caseNo}</span> },
+    { key: 'title', header: t('ivm.title'), value: (c) => c.title },
+    { key: 'status', header: t('project.status'), cell: (c) => <Badge size="sm" tone={caseTone(c.status)} dot>{t(`ivm.status.${c.status}`, { defaultValue: c.status })}</Badge> },
+    { key: 'total', header: t('project.investmentTotal'), numeric: true, value: (c) => c.totalInvestment, cell: (c) => formatVnd(c.totalInvestment) },
+    { key: 'profit', header: t('project.investmentProfit'), numeric: true, value: (c) => c.expectedProfit, cell: (c) => formatVnd(c.expectedProfit) },
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      {head ? (
+        <>
+          <p className="text-caption text-ink-muted">{t('project.investmentHeadline', { no: head.caseNo, date: formatDate(head.approvedAt) })}</p>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <Fact label={t('project.investmentTotal')} value={formatVnd(head.totalInvestment)} />
+            <Fact label={t('project.investmentRevenue')} value={formatVnd(head.expectedRevenue)} />
+            <Fact label={t('project.investmentProfit')} value={formatVnd(head.expectedProfit)} />
+            <Fact label={t('ivm.irr')} value={head.irrPct === null ? '—' : `${formatNumber(head.irrPct)} %`} />
+            <Fact label={t('ivm.payback')} value={head.paybackMonths === null ? '—' : formatNumber(head.paybackMonths)} />
+          </dl>
+        </>
+      ) : (
+        <p className="text-sm text-ink-muted">{t('project.noApprovedCase')}</p>
+      )}
+      <DataTable caption={t('project.investmentCases')} columns={columns} rows={q.data} rowKey={(c) => c.id} density="compact" />
+      <p className="text-footnote text-ink-muted">{t('project.investmentNote')}</p>
+    </div>
+  );
+}
+
+function BudgetFacts({ projectId }: { projectId: number }) {
+  const { t } = useTranslation();
+  const q = useProjectBudget(projectId, true);
+  if (q.isPending) return <Skeleton lines={3} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const b = q.data;
+  return (
+    <div className="flex flex-col gap-3">
+      {b.budgetId === null ? (
+        <p className="text-sm text-ink-muted">{t('project.noBudget')}</p>
+      ) : (
+        <p className="text-caption text-ink-muted">{t('project.budgetVersion', { no: b.versionNo })}</p>
+      )}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Fact label={t('bud.approvedBudget')} value={formatVnd(b.budgetAmount)} />
+        <Fact label={t('bud.committed')} value={formatVnd(b.committedAmount)}
+          sub={b.committedPercent !== null ? t('project.committedPct', { pct: formatNumber(b.committedPercent) }) : undefined} />
+        <Fact label={t('bud.received')} value={formatVnd(b.receivedAmount)} />
+        <Fact label={t('bud.remaining')} value={formatVnd(b.remainingAmount)} />
+      </dl>
+      {b.overBudget && (
+        <p role="note" className="flex items-start gap-2 rounded-md border border-danger/20 bg-danger-soft p-2 text-caption text-danger-fg">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          {t('bud.overBudget')}
+        </p>
+      )}
+      <p className="text-footnote text-ink-muted">{t('bud.comparisonNote')}</p>
+    </div>
+  );
+}
 
 export function ProjectDetailPage() {
   const { t } = useTranslation();
   const id = Number(useParams().id);
+  const [params, setParams] = useSearchParams();
   const project = useProject(id);
   const tree = useSubdivisionTree(id);
   const canSeeInventory = useCan('prop.property.view');
-  const members = useMembers(id, useCan('prj.project.view'));
+  // GET /prj/projects/{id}/members requires prj.member.manage on the server; without it the request is a 403, so it is not sent.
+  const canMembers = useCan('prj.member.manage');
+  const members = useMembers(id, canMembers);
   const canEdit = useCan('prj.project.update');
   const canStructure = useCan('prj.structure.manage');
   const canGate = useCan('lgl.salesgate.view');
   const canStatus = useCan('prj.project.status.change');
+  const canLegal = useCan('lgl.document.view');
+  const canBudget = useCan('bud.budget.view');
+  const canCases = useCan('ivm.case.view');
   const [editing, setEditing] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
   const [sub, setSub] = useState<Subdivision | 'new' | null>(null);
   const [phase, setPhase] = useState<Phase | 'new' | null>(null);
+  const tabParam = params.get('tab') as TabId | null;
+  const tab: TabId = tabParam && TAB_IDS.includes(tabParam) && (tabParam !== 'members' || canMembers) ? tabParam : 'overview';
+  const setTab = (v: TabId) => {
+    const next = new URLSearchParams(params);
+    if (v === 'overview') next.delete('tab'); else next.set('tab', v);
+    setParams(next, { replace: true });
+  };
 
   if (project.isPending) return <Loading />;
   if (project.isError) return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   const p = project.data;
+  const phases = p.phases ?? [];
+  const prog = phaseProgress(phases);
+  const subCount = tree.data ? flatten(tree.data).length : undefined;
+
+  const items: TabItem<TabId>[] = [
+    { id: 'overview', label: t('project.tabs.overview') },
+    { id: 'structure', label: t('project.tabs.structure'), badge: subCount },
+    { id: 'legal', label: t('project.tabs.legal') },
+    { id: 'investment', label: t('project.tabs.investment') },
+    ...(canMembers ? [{ id: 'members' as const, label: t('project.tabs.members'), badge: members.data?.length }] : []),
+  ];
 
   return (
     <>
       <PageHeader
+        eyebrow={t('project.list')}
         title={p.projectName}
         actions={
-          <div className="flex flex-wrap gap-2">
-            {canEdit && (
-              <Button onClick={() => setEditing(true)}>
-                <Pencil className="h-4 w-4" aria-hidden />
-                {t('project.edit')}
-              </Button>
-            )}
+          <>
+            {canEdit && <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={() => setEditing(true)}>{t('project.edit')}</Button>}
             {canStatus && projectStatusTargets(p.status).length > 0 && (
-              <Button onClick={() => setChangingStatus(true)}>
-                <RefreshCw className="h-4 w-4" aria-hidden />
-                {t('bizGaps.project.changeStatus')}
-              </Button>
+              <Button icon={<RefreshCw className="h-4 w-4" aria-hidden />} onClick={() => setChangingStatus(true)}>{t('bizGaps.project.changeStatus')}</Button>
             )}
-          {canSeeInventory && (
-            <Link to={`/app/inventory/${p.id}`} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-dark">
-              <Grid3x3 className="h-4 w-4" aria-hidden />
-              {t('project.openInventory')}
-            </Link>
-          )}
-          </div>
+            {canSeeInventory && <ButtonLink variant="primary" to={`/app/inventory/${p.id}`} icon={<Grid3x3 className="h-4 w-4" aria-hidden />}>{t('project.openInventory')}</ButtonLink>}
+          </>
         }
       >
-        <span className="font-mono">{p.projectCode}</span> · {t(`project.types.${p.projectType}`, { defaultValue: p.projectType })} · {t(`bizGaps.projectStatuses.${p.status}`, { defaultValue: p.status })}
+        <span className="flex flex-wrap items-center gap-2">
+          <Badge tone={projectStatusTone(p.status)} dot>{t(`bizGaps.projectStatuses.${p.status}`, { defaultValue: p.status })}</Badge>
+          <span className="num font-mono">{p.projectCode}</span>
+          <span aria-hidden>·</span>
+          <span>{t(`project.types.${p.projectType}`, { defaultValue: p.projectType })}</span>
+          {p.address && (<><span aria-hidden>·</span><span className="truncate">{p.address}</span></>)}
+        </span>
       </PageHeader>
       <AiContextActions entity={{ type: 'prj.Project', id: p.id, label: `${p.projectCode} – ${p.projectName}` }} />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title={t('project.name')} className="lg:col-span-1">
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-            <dt className="text-ink-muted">{t('project.province')}</dt>
-            <dd><AdminUnitLabel code={p.provinceCode} name={p.provinceName} status={p.addressCodeStatus} /></dd>
-            <dt className="text-ink-muted">{t('project.ward')}</dt>
-            <dd><AdminUnitLabel code={p.wardCode} name={p.wardName} status={p.addressCodeStatus} /></dd>
-            {p.addressCodeStatus === 'INVALID' && (
-              <dd className="col-span-2 text-xs text-danger">{t(`adminUnit.problems.${p.addressCodeProblem ?? 'PROVINCE_UNKNOWN'}`)} {t('adminUnit.fixWhenEditing')}</dd>
+      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label={t('project.keyFacts')}>
+        <Fact label={t('project.landArea')} value={formatArea(p.landAreaM2)} />
+        <Fact label={t('project.grossFloorArea')} value={formatArea(p.grossFloorAreaM2)} />
+        <Fact label={t('project.plannedUnits')} value={formatNumber(p.plannedUnits)} />
+        <Fact label={t('project.startDate')} value={formatDate(p.startDate)} />
+        <Fact label={t('project.handover')} value={formatDate(p.expectedHandoverDate)} />
+        <Fact label={t('project.phases')} value={`${prog.done}/${prog.total}`} sub={t('project.phasesDone')} />
+      </dl>
+
+      <Tabs items={items} value={tab} onChange={setTab} label={t('project.tabsLabel')}>
+        {tab === 'overview' && (
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card title={t('project.facts')}>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                <dt className="text-ink-muted">{t('project.province')}</dt>
+                <dd><AdminUnitLabel code={p.provinceCode} name={p.provinceName} status={p.addressCodeStatus} /></dd>
+                <dt className="text-ink-muted">{t('project.ward')}</dt>
+                <dd><AdminUnitLabel code={p.wardCode} name={p.wardName} status={p.addressCodeStatus} /></dd>
+                {p.addressCodeStatus === 'INVALID' && (
+                  <dd className="col-span-2 text-caption text-danger-fg">{t(`adminUnit.problems.${p.addressCodeProblem ?? 'PROVINCE_UNKNOWN'}`)} {t('adminUnit.fixWhenEditing')}</dd>
+                )}
+                <dt className="text-ink-muted">{t('project.address')}</dt>
+                <dd>{p.address ?? '—'}</dd>
+                <dt className="text-ink-muted">{t('project.shortName')}</dt>
+                <dd>{p.shortName ?? '—'}</dd>
+              </dl>
+              {p.description && <p className="mt-3 whitespace-pre-line border-t border-line pt-3 text-sm text-ink">{p.description}</p>}
+            </Card>
+            <Card title={t('project.progress')} className="lg:col-span-2">
+              <div className="grid gap-6 md:grid-cols-2">
+                <div className="flex flex-col gap-3">
+                  <Progress done={prog.done} total={prog.total} label={t('project.phasesDone')} />
+                  <PhaseTimeline phases={phases} />
+                </div>
+                {canSeeInventory ? <SalesMix projectId={p.id} /> : <p className="text-sm text-ink-muted">{t('project.salesMixNoAccess')}</p>}
+              </div>
+            </Card>
+            <Card title={t('project.legalGate')} className="lg:col-span-3"
+              actions={<Button size="sm" variant="ghost" onClick={() => setTab('legal')}>{t('project.seeLegal')}</Button>}>
+              {tree.isPending ? <Skeleton lines={1} /> : tree.isError ? <ErrorState error={tree.error} /> : <GateSummary tree={tree.data} />}
+            </Card>
+            <CustomFieldsSection entityType="PROJECT" entityId={p.id} className="lg:col-span-3" />
+          </div>
+        )}
+
+        {tab === 'structure' && (
+          <div className="flex flex-col gap-4">
+            <PhasesCard phases={phases} canStructure={canStructure} onEdit={setPhase} />
+            <Card title={t('project.subdivisions')} padding="none"
+              actions={canStructure && <Button size="sm" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setSub('new')}>{t('project.createSubdivision')}</Button>}>
+              <SubdivisionTable tree={tree} canGate={canGate} onEdit={canStructure ? setSub : undefined} />
+            </Card>
+          </div>
+        )}
+
+        {tab === 'legal' && (
+          <div className="flex flex-col gap-4">
+            <Card title={t('project.legalGate')} description={t('project.legalGateHint')}>
+              {tree.isPending ? <Skeleton lines={1} /> : tree.isError ? <ErrorState error={tree.error} /> : <GateSummary tree={tree.data} />}
+              {canGate && (
+                <div className="mt-3">
+                  <ButtonLink variant="ghost" to={`/app/sales-gate?projectId=${p.id}`} icon={<ShieldCheck className="h-4 w-4" aria-hidden />}>{t('project.salesGate')}</ButtonLink>
+                </div>
+              )}
+            </Card>
+            {canLegal && (
+              <Card title={t('project.legalDocs')}
+                actions={<ButtonLink variant="ghost" to="/app/legal-documents" icon={<ExternalLink className="h-4 w-4" aria-hidden />}>{t('project.openLegalDocs')}</ButtonLink>}>
+                <LegalDocuments projectId={p.id} />
+              </Card>
             )}
-            <dt className="text-ink-muted">{t('project.address')}</dt>
-            <dd>{p.address ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('project.landArea')}</dt>
-            <dd>{formatArea(p.landAreaM2)}</dd>
-            <dt className="text-ink-muted">{t('project.plannedUnits')}</dt>
-            <dd>{formatNumber(p.plannedUnits)}</dd>
-            <dt className="text-ink-muted">{t('project.startDate')}</dt>
-            <dd>{formatDate(p.startDate)}</dd>
-            <dt className="text-ink-muted">{t('project.handover')}</dt>
-            <dd>{formatDate(p.expectedHandoverDate)}</dd>
-          </dl>
-        </Card>
+          </div>
+        )}
 
-        <Card title={t('project.phases')} className="lg:col-span-2">
-          {p.phases && p.phases.length > 0 ? (
-            <ul className="divide-y divide-line text-sm">
-              {p.phases.map((ph) => (
-                <li key={ph.id} className="flex justify-between py-1.5">
-                  <span>
-                    <span className="font-mono text-xs">{ph.phaseCode}</span> · {ph.phaseName}
-                  </span>
-                  <span className="flex items-center gap-2 text-ink-muted">
-                    {formatDate(ph.plannedStart)} – {formatDate(ph.plannedEnd)} · {t(`project.phaseStatus.${ph.status}`, { defaultValue: ph.status })}
-                    {canStructure && <Button onClick={() => setPhase(ph)} aria-label={t('project.editPhase')}><Pencil size={14} /></Button>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState>{t('project.noPhases')}</EmptyState>
-          )}
-          {canStructure && <Button className="mt-2" onClick={() => setPhase('new')}><Plus size={14} /> {t('project.addPhase')}</Button>}
-        </Card>
+        {tab === 'investment' && (
+          <div className="flex flex-col gap-4">
+            {canCases && (
+              <Card title={t('project.investmentCases')}
+                actions={<ButtonLink variant="ghost" to="/app/ivm/cases" icon={<ExternalLink className="h-4 w-4" aria-hidden />}>{t('project.openInvestmentCases')}</ButtonLink>}>
+                <InvestmentCases projectId={p.id} />
+              </Card>
+            )}
+            <Card title={t('project.investmentTitle')}>
+              <EmptyState size="sm" icon={<Landmark />} title={t('project.investmentMissingTitle')} description={t('project.investmentMissing')} />
+            </Card>
+            {canBudget && (
+              <Card title={t('bud.comparison')}
+                actions={<ButtonLink variant="ghost" to={`/app/bud/budgets?projectId=${p.id}`} icon={<ExternalLink className="h-4 w-4" aria-hidden />}>{t('project.openBudget')}</ButtonLink>}>
+                <BudgetFacts projectId={p.id} />
+              </Card>
+            )}
+          </div>
+        )}
 
-        <Card
-          title={t('project.subdivisions')}
-          className="lg:col-span-3"
-          actions={
-            canStructure && (
-              <Button onClick={() => setSub('new')}>
-                <Plus className="h-4 w-4" aria-hidden />
-                {t('project.createSubdivision')}
-              </Button>
-            )
-          }
-        >
-          {tree.isPending ? (
-            <Loading />
-          ) : tree.isError ? (
-            <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />
-          ) : tree.data.length === 0 ? (
-            <EmptyState>{t('project.noSubdivisions')}</EmptyState>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-ink-muted">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">{t('project.subdivisions')}</th>
-                    <th className="px-3 py-2 font-medium">{t('project.type')}</th>
-                    <th className="px-3 py-2 font-medium">{t('project.floors')}</th>
-                    <th className="px-3 py-2 font-medium">{t('project.salesGate')}</th>
-                    <th className="px-3 py-2 font-medium">{t('project.status')}</th>
-                    <th className="px-3 py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  <SubdivisionRows nodes={tree.data} actions={{ gateLink: canGate, onEdit: canStructure ? setSub : undefined }} />
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
+        {tab === 'members' && <MembersCard members={members} />}
+      </Tabs>
 
-        <Card title={t('project.members')} className="lg:col-span-3">
-          {members.isPending ? (
-            <Loading />
-          ) : members.isError ? (
-            <ErrorState error={members.error} />
-          ) : members.data.length === 0 ? (
-            <EmptyState>{t('project.noMembers')}</EmptyState>
-          ) : (
-            <ul className="divide-y divide-line text-sm">
-              {members.data.map((m) => (
-                <li key={m.id} className="flex justify-between py-1.5">
-                  <span>{t('project.user', { id: m.userId })}</span>
-                  <span className="text-ink-muted">
-                    {m.projectRole} · {formatDate(m.validFrom)} – {formatDate(m.validTo)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
-      <CustomFieldsSection entityType="PROJECT" entityId={p.id} className="mt-4" />
       {editing && <ProjectForm project={p} onClose={() => setEditing(false)} />}
       {changingStatus && <ProjectStatusDialog project={p} onClose={() => setChangingStatus(false)} />}
       {phase !== null && <PhaseForm projectId={p.id} phase={phase === 'new' ? null : phase} onClose={() => setPhase(null)} />}
       {sub !== null && (
-        <SubdivisionForm
-          projectId={p.id}
-          subdivision={sub === 'new' ? null : sub}
-          all={flatten(tree.data ?? [])}
-          phases={p.phases ?? []}
-          onClose={() => setSub(null)}
-        />
+        <SubdivisionForm projectId={p.id} subdivision={sub === 'new' ? null : sub} all={flatten(tree.data ?? [])} phases={phases} onClose={() => setSub(null)} />
       )}
     </>
   );
 }
 
-function PhaseForm({ projectId, phase, onClose }: { projectId: number; phase: Phase | null; onClose: () => void }) {
+function PhasesCard({ phases, canStructure, onEdit }: { phases: Phase[]; canStructure: boolean; onEdit: (p: Phase | 'new') => void }) {
   const { t } = useTranslation();
-  const m = useSavePhase(projectId);
-  const [f, setF] = useState({ phaseCode: phase?.phaseCode ?? '', phaseName: phase?.phaseName ?? '', sortOrder: String(phase?.sortOrder ?? ''),
-    plannedStart: phase?.plannedStart ?? '', plannedEnd: phase?.plannedEnd ?? '', status: phase?.status ?? 'PLANNED' });
+  const columns: DataColumn<Phase>[] = [
+    { key: 'code', header: t('project.phaseCode'), value: (ph) => ph.phaseCode, cell: (ph) => <span className="num font-mono text-caption">{ph.phaseCode}</span> },
+    { key: 'name', header: t('project.phaseName'), value: (ph) => ph.phaseName },
+    { key: 'start', header: t('project.plannedStart'), value: (ph) => ph.plannedStart, cell: (ph) => <span className="num">{formatDate(ph.plannedStart)}</span> },
+    { key: 'end', header: t('project.plannedEnd'), value: (ph) => ph.plannedEnd, cell: (ph) => <span className="num">{formatDate(ph.plannedEnd)}</span> },
+    { key: 'status', header: t('project.status'), cell: (ph) => <Badge size="sm" tone={phaseStatusTone(ph.status)}>{t(`project.phaseStatus.${ph.status}`, { defaultValue: ph.status })}</Badge> },
+    ...(canStructure ? [{
+      key: 'actions', header: <span className="sr-only">{t('project.editPhase')}</span>, align: 'right' as const, width: '4rem',
+      cell: (ph: Phase) => <IconButton size="sm" variant="ghost" label={`${t('project.editPhase')} ${ph.phaseCode}`} icon={<Pencil />} onClick={() => onEdit(ph)} />,
+    }] : []),
+  ];
   return (
-    <Dialog open title={phase ? t('project.editPhase') : t('project.addPhase')} onClose={onClose}>
-      <form className="grid gap-3" onSubmit={(e) => {
-        e.preventDefault();
-        m.mutate({ id: phase?.id, body: { phaseCode: f.phaseCode.trim(), phaseName: f.phaseName.trim(), sortOrder: f.sortOrder ? Number(f.sortOrder) : undefined,
-          plannedStart: f.plannedStart || null, plannedEnd: f.plannedEnd || null, status: f.status, rowVersion: phase?.rowVersion } }, { onSuccess: onClose });
-      }}>
-        <Field label={t('project.phaseCode')} required value={f.phaseCode} onChange={(e) => setF({ ...f, phaseCode: e.target.value })} />
-        <Field label={t('project.phaseName')} required value={f.phaseName} onChange={(e) => setF({ ...f, phaseName: e.target.value })} />
-        <Field label={t('project.sortOrder')} inputMode="numeric" value={f.sortOrder} onChange={(e) => setF({ ...f, sortOrder: e.target.value.replace(/\D/g, '') })} />
-        <Field label={t('project.plannedStart')} type="date" value={f.plannedStart} onChange={(e) => setF({ ...f, plannedStart: e.target.value })} />
-        <Field label={t('project.plannedEnd')} type="date" value={f.plannedEnd} onChange={(e) => setF({ ...f, plannedEnd: e.target.value })} />
-        <label className="grid gap-1 text-sm font-medium">{t('project.status')}
-          <select className="rounded border border-line bg-surface px-2 py-1.5" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
-            {PHASE_STATUSES.map((x) => <option key={x} value={x}>{t(`project.phaseStatus.${x}`)}</option>)}
-          </select>
-        </label>
-        {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
-          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={m.isPending}>{t('app.save')}</Button>
-        </div>
-      </form>
-    </Dialog>
+    <Card title={t('project.phases')} padding="none"
+      actions={canStructure && <Button size="sm" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => onEdit('new')}>{t('project.addPhase')}</Button>}>
+      <DataTable caption={t('project.phases')} columns={columns} rows={phases} rowKey={(ph) => ph.id} empty={t('project.noPhases')} />
+    </Card>
   );
 }
+
+function SubdivisionTable({ tree, canGate, onEdit }: {
+  tree: ReturnType<typeof useSubdivisionTree>; canGate: boolean; onEdit?: (s: Subdivision) => void;
+}) {
+  const { t } = useTranslation();
+  const rows = tree.data ? withDepth(tree.data) : [];
+  const columns: DataColumn<{ s: Subdivision; depth: number }>[] = [
+    {
+      key: 'name', header: t('project.subdivisions'),
+      cell: ({ s, depth }) => (
+        <span className="inline-flex items-center gap-1.5" style={{ paddingLeft: `${depth * 1.25}rem` }}>
+          {depth > 0 && <span aria-hidden className="text-ink-subtle">└</span>}
+          <span className="num font-mono text-caption">{s.subdivisionCode}</span>
+          <span className="text-ink-muted">·</span>
+          <span>{s.subdivisionName}</span>
+        </span>
+      ),
+    },
+    { key: 'type', header: t('project.type'), cell: ({ s }) => t(`project.subdivisionTypes.${s.subdivisionType}`, { defaultValue: s.subdivisionType }) },
+    { key: 'floors', header: t('project.floors'), numeric: true, cell: ({ s }) => s.floorsAbove ?? '—' },
+    { key: 'gate', header: t('project.salesGate'), cell: ({ s }) => <Badge size="sm" tone={gateTone(s.salesGateLevel)} dot>{t(`legal.levels.${s.salesGateLevel}`, { defaultValue: s.salesGateLevel })}</Badge> },
+    { key: 'status', header: t('project.status'), cell: ({ s }) => t(`project.subdivisionStatuses.${s.status}`, { defaultValue: s.status }) },
+    {
+      key: 'actions', header: <span className="sr-only">{t('project.actions')}</span>, align: 'right',
+      cell: ({ s }) => (
+        <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+          {canGate && (
+            <Link className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-caption font-medium text-primary hover:bg-primary-soft"
+              to={`/app/sales-gate?projectId=${s.projectId}&subdivisionId=${s.id}`}>
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+              {t('project.salesGate')}
+            </Link>
+          )}
+          {onEdit && <IconButton size="sm" variant="ghost" label={`${t('project.editSubdivision')} ${s.subdivisionCode}`} icon={<Pencil />} onClick={() => onEdit(s)} />}
+        </span>
+      ),
+    },
+  ];
+  return (
+    <DataTable caption={t('project.subdivisions')} columns={columns} rows={rows} rowKey={(r) => r.s.id}
+      loading={tree.isPending} error={tree.isError ? tree.error : undefined} onRetry={() => void tree.refetch()} empty={t('project.noSubdivisions')} />
+  );
+}
+
+function MembersCard({ members }: { members: ReturnType<typeof useMembers> }) {
+  const { t } = useTranslation();
+  const columns: DataColumn<Member>[] = [
+    { key: 'user', header: t('project.userColumn'), value: (m) => m.userId, cell: (m) => t('project.user', { id: m.userId }) },
+    { key: 'role', header: t('project.role'), value: (m) => m.projectRole },
+    { key: 'from', header: t('project.validFrom'), value: (m) => m.validFrom, cell: (m) => <span className="num">{formatDate(m.validFrom)}</span> },
+    { key: 'to', header: t('project.validTo'), value: (m) => m.validTo, cell: (m) => <span className="num">{formatDate(m.validTo)}</span> },
+  ];
+  return (
+    <Card title={t('project.members')} padding="none">
+      {members.isError && members.error instanceof HttpError && members.error.status === 403 ? (
+        <p role="note" className="px-4 py-6 text-sm text-ink-muted">{t('project.membersForbidden')}</p>
+      ) : <DataTable caption={t('project.members')} columns={columns} rows={members.data ?? []} rowKey={(m) => m.id}
+        loading={members.isPending && members.fetchStatus !== 'idle'} error={members.isError ? members.error : undefined} empty={t('project.noMembers')} />}
+    </Card>
+  );
+}
+

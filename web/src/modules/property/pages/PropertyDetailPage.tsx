@@ -1,20 +1,35 @@
-import { Lock, Pencil, Rocket, Unlock } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, Grid3x3, Lock, Pencil, Rocket, Unlock } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import {
+  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Loading, PageHeader, Select, Skeleton, Tabs, Textarea, useToast, type DataColumn,
+} from '../../../design-system';
+import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
+import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
-import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property } from '../api';
+import {
+  manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property, type StatusHistory,
+} from '../api';
 import { PropertyForm } from './PropertyForm';
-import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
-import { AiContextActions } from '../../../domain-ui/AiContextActions';
+
+function DialogActions({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+      <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+      {children}
+    </div>
+  );
+}
 
 function LockAction({ p }: { p: Property }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const m = useLockMutation(p.id);
@@ -24,8 +39,8 @@ function LockAction({ p }: { p: Property }) {
 
   return (
     <>
-      <Button onClick={() => { setReason(''); m.reset(); setOpen(true); }}>
-        {lock ? <Lock className="h-4 w-4" aria-hidden /> : <Unlock className="h-4 w-4" aria-hidden />}
+      <Button icon={lock ? <Lock className="h-4 w-4" aria-hidden /> : <Unlock className="h-4 w-4" aria-hidden />}
+        onClick={() => { setReason(''); m.reset(); setOpen(true); }}>
         {lock ? t('property.lock') : t('property.unlock')}
       </Button>
       <Dialog open={open} title={lock ? t('property.lock') : t('property.unlock')} onClose={() => setOpen(false)}>
@@ -34,19 +49,16 @@ function LockAction({ p }: { p: Property }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!reason.trim()) return;
-            m.mutate({ lock, reason: reason.trim(), rowVersion: p.rowVersion }, { onSuccess: () => setOpen(false) });
+            m.mutate({ lock, reason: reason.trim(), rowVersion: p.rowVersion }, {
+              onSuccess: () => { toast.show({ title: lock ? t('property.lockDone') : t('property.unlockDone'), tone: 'success' }); setOpen(false); },
+            });
           }}
         >
-          <Field label={t('property.reason')} required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea label={t('property.reason')} required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           {m.isError && <ErrorState error={m.error} />}
-          <div className="flex justify-end gap-2">
-            <Button type="button" onClick={() => setOpen(false)}>
-              {t('app.cancel')}
-            </Button>
-            <Button type="submit" variant="primary" loading={m.isPending} disabled={!reason.trim()}>
-              {t('app.confirm')}
-            </Button>
-          </div>
+          <DialogActions onClose={() => setOpen(false)}>
+            <Button type="submit" variant="primary" loading={m.isPending} disabled={!reason.trim()}>{t('app.confirm')}</Button>
+          </DialogActions>
         </form>
       </Dialog>
     </>
@@ -56,6 +68,7 @@ function LockAction({ p }: { p: Property }) {
 /** Manual change of a status M06 lets users set (e.g. construction progress, 10 §5): preview first, then apply with a reason (step-up). */
 function ManualStatusAction({ p }: { p: Property }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const catalog = useStatusCatalog();
   const { preview, apply } = useStatusChange(p.id);
   const [open, setOpen] = useState(false);
@@ -71,30 +84,31 @@ function ManualStatusAction({ p }: { p: Property }) {
       <Dialog open={open} title={t('property.manualStatus')} onClose={() => setOpen(false)}>
         <form className="flex flex-col gap-3" onSubmit={(e) => {
           e.preventDefault();
-          apply.mutate({ dimension, toStatus, reason: reason.trim(), rowVersion: p.rowVersion }, { onSuccess: () => setOpen(false) });
+          apply.mutate({ dimension, toStatus, reason: reason.trim(), rowVersion: p.rowVersion }, {
+            onSuccess: () => { toast.show({ title: t('property.statusChanged'), tone: 'success' }); setOpen(false); },
+          });
         }}>
-          <label className="flex flex-col gap-1 text-sm font-medium">{t('property.newStatus')}
-            <select className="rounded border border-line bg-surface px-2 py-1.5" value={target} required
-              onChange={(e) => { setTarget(e.target.value); preview.reset(); }}>
-              <option value="" />
-              {targets.map((x) => <option key={`${x.dimension}|${x.to}`} value={`${x.dimension}|${x.to}`}>
-                {catalog.data?.dimensions.find((d) => d.code === x.dimension)?.name ?? x.dimension}: {label(x.dimension, x.to)}</option>)}
-            </select>
-          </label>
-          <Field label={t('property.reason')} required maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); preview.reset(); }} />
+          <Select label={t('property.newStatus')} value={target} required placeholder=""
+            onChange={(e) => { setTarget(e.target.value); preview.reset(); }}
+            options={targets.map((x) => ({
+              value: `${x.dimension}|${x.to}`,
+              label: `${catalog.data?.dimensions.find((d) => d.code === x.dimension)?.name ?? x.dimension}: ${label(x.dimension, x.to)}`,
+            }))} />
+          <Textarea label={t('property.reason')} required rows={2} maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); preview.reset(); }} />
           {preview.data && (
-            <div className={`rounded p-2 text-sm ${preview.data.allowed ? 'bg-success-soft' : 'bg-danger-soft text-danger-fg'}`}>
+            <div role="status" className={preview.data.allowed
+              ? 'rounded-md border border-success/20 bg-success-soft p-2 text-sm text-success-fg'
+              : 'rounded-md border border-danger/20 bg-danger-soft p-2 text-sm text-danger-fg'}>
               {preview.data.allowed ? t('property.previewOk') : preview.data.message ?? preview.data.errorCode}
-              {preview.data.warnings.map((w) => <div key={w.constraintCode} className="text-warning-fg">{w.message}</div>)}
+              {preview.data.warnings.map((w) => <div key={w.constraintCode} className="mt-1 text-warning-fg">{w.message}</div>)}
             </div>
           )}
           {(preview.isError || apply.isError) && <ErrorState error={preview.error ?? apply.error} />}
-          <div className="flex justify-end gap-2">
-            <Button type="button" onClick={() => setOpen(false)}>{t('app.cancel')}</Button>
+          <DialogActions onClose={() => setOpen(false)}>
             <Button type="button" loading={preview.isPending} disabled={!target || !reason.trim()}
               onClick={() => preview.mutate({ dimension, toStatus, reason: reason.trim() })}>{t('property.preview')}</Button>
             <Button type="submit" variant="primary" loading={apply.isPending} disabled={!preview.data?.allowed}>{t('app.confirm')}</Button>
-          </div>
+          </DialogActions>
         </form>
       </Dialog>
     </>
@@ -104,14 +118,14 @@ function ManualStatusAction({ p }: { p: Property }) {
 /** READY_FOR_SALE → AVAILABLE for one unit (03 §3.9); the server re-checks the sales gate and the active price. */
 function ReleaseAction({ p }: { p: Property }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const m = useReleaseProperties();
   if (p.statuses.sales !== 'READY_FOR_SALE') return null;
   return (
     <>
-      <Button variant="primary" onClick={() => { setReason(''); m.reset(); setOpen(true); }}>
-        <Rocket className="h-4 w-4" aria-hidden />
+      <Button variant="primary" icon={<Rocket className="h-4 w-4" aria-hidden />} onClick={() => { setReason(''); m.reset(); setOpen(true); }}>
         {t('price.release')}
       </Button>
       <Dialog open={open} title={t('price.release')} onClose={() => setOpen(false)}>
@@ -120,19 +134,16 @@ function ReleaseAction({ p }: { p: Property }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!reason.trim()) return;
-            m.mutate({ propertyIds: [p.id], reason: reason.trim() }, { onSuccess: () => setOpen(false) });
+            m.mutate({ propertyIds: [p.id], reason: reason.trim() }, {
+              onSuccess: () => { toast.show({ title: t('price.released', { count: 1 }), tone: 'success' }); setOpen(false); },
+            });
           }}
         >
-          <Field label={t('property.reason')} required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea label={t('property.reason')} required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           {m.isError && <ErrorState error={m.error} />}
-          <div className="flex justify-end gap-2">
-            <Button type="button" onClick={() => setOpen(false)}>
-              {t('app.cancel')}
-            </Button>
-            <Button type="submit" variant="primary" loading={m.isPending} disabled={!reason.trim()}>
-              {t('app.confirm')}
-            </Button>
-          </div>
+          <DialogActions onClose={() => setOpen(false)}>
+            <Button type="submit" variant="primary" loading={m.isPending} disabled={!reason.trim()}>{t('app.confirm')}</Button>
+          </DialogActions>
         </form>
       </Dialog>
     </>
@@ -145,32 +156,69 @@ function PriceCard({ id }: { id: number }) {
   return (
     <Card title={t('price.activePrice')}>
       {q.isPending ? (
-        <Loading />
+        <Skeleton lines={5} />
       ) : q.isError ? (
         <ErrorState error={q.error} />
       ) : q.data === null ? (
-        <EmptyState>{t('price.noActivePrice')}</EmptyState>
+        <EmptyState size="sm">{t('price.noActivePrice')}</EmptyState>
       ) : (
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-          <dt className="text-ink-muted">{t('price.list')}</dt>
-          <dd>
-            <Link className="text-primary hover:underline" to={`/app/price-list-versions/${q.data.priceListVersionId}`}>
-              {q.data.priceListCode} · v{q.data.versionNo}
-            </Link>
-          </dd>
-          <dt className="text-ink-muted">{t('price.unitPriceExVat')}</dt>
-          <dd className="tabular-nums">{formatVnd(q.data.unitPriceExVat)}</dd>
-          <dt className="text-ink-muted">{t('price.priceExVat')}</dt>
-          <dd className="tabular-nums">{formatVnd(q.data.priceExVat)}</dd>
-          <dt className="text-ink-muted">{t('price.vat')}</dt>
-          <dd className="tabular-nums">{formatVnd(q.data.vatAmount)}</dd>
-          <dt className="text-ink-muted">{t('price.maintenance')}</dt>
-          <dd className="tabular-nums">{formatVnd(q.data.maintenanceFee)}</dd>
-          <dt className="text-ink-muted">{t('price.totalPrice')}</dt>
-          <dd className="font-semibold tabular-nums">{formatVnd(q.data.totalPrice)}</dd>
-        </dl>
+        <div className="flex flex-col gap-3">
+          <div>
+            <div className="text-caption text-ink-muted">{t('price.totalPrice')}</div>
+            <div className="num text-title-sm text-ink">{formatVnd(q.data.totalPrice)}</div>
+          </div>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <dt className="text-ink-muted">{t('price.list')}</dt>
+            <dd className="text-right">
+              <Link className="text-primary hover:underline" to={`/app/price-list-versions/${q.data.priceListVersionId}`}>
+                {q.data.priceListCode} · v{q.data.versionNo}
+              </Link>
+            </dd>
+            <dt className="text-ink-muted">{t('price.unitPriceExVat')}</dt>
+            <dd className="num text-right">{formatVnd(q.data.unitPriceExVat)}</dd>
+            <dt className="text-ink-muted">{t('price.priceExVat')}</dt>
+            <dd className="num text-right">{formatVnd(q.data.priceExVat)}</dd>
+            <dt className="text-ink-muted">{t('price.vat')}</dt>
+            <dd className="num text-right">{formatVnd(q.data.vatAmount)}</dd>
+            <dt className="text-ink-muted">{t('price.maintenance')}</dt>
+            <dd className="num text-right">{formatVnd(q.data.maintenanceFee)}</dd>
+          </dl>
+        </div>
       )}
     </Card>
+  );
+}
+
+function HistoryTable({ id }: { id: number }) {
+  const { t } = useTranslation();
+  const history = useStatusHistory(id);
+  const { data: catalog } = useStatusCatalog();
+  const dimName = (d: string) => catalog?.dimensions.find((x) => x.code === d)?.name ?? d;
+  const columns: DataColumn<StatusHistory>[] = [
+    { key: 'at', header: t('property.at'), value: (h) => h.effectiveAt, sortable: true, cell: (h) => <span className="num whitespace-nowrap">{formatDateTime(h.effectiveAt)}</span> },
+    { key: 'dim', header: t('property.statuses'), value: (h) => dimName(h.dimension), sortable: true },
+    { key: 'from', header: t('property.from'), cell: (h) => <StatusBadge dimension={h.dimension} code={h.fromStatus} /> },
+    { key: 'to', header: t('property.to'), cell: (h) => <StatusBadge dimension={h.dimension} code={h.toStatus} /> },
+    { key: 'reason', header: t('property.reason'), cell: (h) => h.reason ?? '—' },
+    {
+      key: 'by', header: t('property.changedBy'),
+      cell: (h) => <span className="text-caption text-ink-muted">{h.sourceModule} · {h.triggerKind} · {h.changedByType}{h.changedBy !== null && ` #${h.changedBy}`}</span>,
+    },
+  ];
+  return (
+    <Card title={t('property.history')} padding="none">
+      <DataTable caption={t('property.history')} columns={columns} rows={history.data ?? []} rowKey={(h) => h.id}
+        loading={history.isPending} error={history.isError ? history.error : undefined} empty={t('property.noHistory')} />
+    </Card>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-line bg-surface px-4 py-3 shadow-card">
+      <dt className="truncate text-caption text-ink-muted">{label}</dt>
+      <dd className="num mt-0.5 truncate text-headline text-ink">{value}</dd>
+    </div>
   );
 }
 
@@ -178,15 +226,13 @@ export function PropertyDetailPage() {
   const { t } = useTranslation();
   const id = Number(useParams().id);
   const q = useProperty(id);
-  const history = useStatusHistory(id);
   const canLock = useCan('prop.property.lock');
   const canStatus = useCan('prop.status.change');
   const canManage = useCan('prop.property.manage');
   const canRelease = useCan('prop.property.release');
   const canSeePrice = useCan('prop.pricelist.view');
   const [editing, setEditing] = useState(false);
-  const { data: catalog } = useStatusCatalog();
-  const dimName = (d: string) => catalog?.dimensions.find((x) => x.code === d)?.name ?? d;
+  const [tab, setTab] = useState<'overview' | 'history'>('overview');
 
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -195,105 +241,88 @@ export function PropertyDetailPage() {
   return (
     <>
       <PageHeader
-        title={p.propertyCode}
+        eyebrow={t('property.list')}
+        title={<span className="num">{p.propertyCode}</span>}
         actions={
-          <div className="flex flex-wrap gap-2">
-            {canManage && (
-              <Button onClick={() => setEditing(true)}>
-                <Pencil className="h-4 w-4" aria-hidden />
-                {t('property.edit')}
-              </Button>
-            )}
+          <>
+            {canManage && <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={() => setEditing(true)}>{t('property.edit')}</Button>}
             {canRelease && <ReleaseAction p={p} />}
             {canLock && <LockAction p={p} />}
             {canStatus && <ManualStatusAction p={p} />}
-          </div>
+          </>
         }
       >
-        <Link className="text-primary hover:underline" to={`/app/inventory/${p.projectId}`}>
-          {t('property.inventory')}
-        </Link>{' '}
-        · {p.propertyTypeCode} · {t('property.statusVersion')} {p.statusVersion}
+        <span className="flex flex-wrap items-center gap-2">
+          <StatusBadge dimension="SALES" code={p.statuses.sales} />
+          <Link className="inline-flex items-center gap-1 text-primary hover:underline" to={`/app/inventory/${p.projectId}`}>
+            <Grid3x3 className="h-3.5 w-3.5" aria-hidden />
+            {t('property.inventory')}
+          </Link>
+          <span aria-hidden>·</span>
+          <span>{p.propertyTypeCode}</span>
+          <span aria-hidden>·</span>
+          <span>{t('property.statusVersion')} <span className="num">{p.statusVersion}</span></span>
+        </span>
       </PageHeader>
       <AiContextActions entity={{ type: 'prop.Property', id: p.id, label: p.propertyCode }} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title={t('property.detail')}>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-            <dt className="text-ink-muted">{t('property.type')}</dt>
-            <dd>{p.propertyTypeCode}</dd>
-            <dt className="text-ink-muted">{t('property.floor')}</dt>
-            <dd>{p.floorNo ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('property.netArea')}</dt>
-            <dd>{formatArea(p.netAreaM2)}</dd>
-            <dt className="text-ink-muted">{t('property.grossArea')}</dt>
-            <dd>{formatArea(p.grossAreaM2)}</dd>
-            {p.landAreaM2 !== null && (
-              <>
-                <dt className="text-ink-muted">{t('property.landArea')}</dt>
-                <dd>{formatArea(p.landAreaM2)}</dd>
-              </>
-            )}
-            <dt className="text-ink-muted">{t('property.bedrooms')}</dt>
-            <dd>{p.bedrooms ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('property.direction')}</dt>
-            <dd>{p.direction ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('property.viewDescription')}</dt>
-            <dd>{p.viewDescription ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('property.openDefects')}</dt>
-            <dd>{p.openDefectCount}</dd>
-            {p.lockReason && (
-              <>
-                <dt className="text-ink-muted">{t('property.lockReason')}</dt>
-                <dd>{p.lockReason}</dd>
-              </>
-            )}
-          </dl>
-        </Card>
-        <Card title={t('property.statuses')} className={canSeePrice ? undefined : 'lg:col-span-2'}>
-          <PropertyStatusStrip statuses={p.statuses} />
-        </Card>
-        {canSeePrice && <PriceCard id={p.id} />}
-        <CustomFieldsSection entityType="PROPERTY" entityId={p.id} className="lg:col-span-3" />
-        <Card title={t('property.history')} className="lg:col-span-3">
-          {history.isPending ? (
-            <Loading />
-          ) : history.isError ? (
-            <ErrorState error={history.error} />
-          ) : history.data.length === 0 ? (
-            <EmptyState>{t('property.noHistory')}</EmptyState>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-ink-muted">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">{t('property.at')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.statuses')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.from')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.to')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.reason')}</th>
-                    <th className="px-3 py-2 font-medium">{t('property.changedBy')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.data.map((h) => (
-                    <tr key={h.id} className="border-t border-line align-top">
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDateTime(h.effectiveAt)}</td>
-                      <td className="px-3 py-2">{dimName(h.dimension)}</td>
-                      <td className="px-3 py-2"><StatusBadge dimension={h.dimension} code={h.fromStatus} /></td>
-                      <td className="px-3 py-2"><StatusBadge dimension={h.dimension} code={h.toStatus} /></td>
-                      <td className="px-3 py-2">{h.reason ?? '—'}</td>
-                      <td className="px-3 py-2 text-ink-muted">
-                        {h.sourceModule} · {h.triggerKind} · {h.changedByType}
-                        {h.changedBy !== null && ` #${h.changedBy}`}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      </div>
+
+      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Fact label={t('property.netArea')} value={formatArea(p.netAreaM2)} />
+        <Fact label={t('property.grossArea')} value={formatArea(p.grossAreaM2)} />
+        <Fact label={t('property.floor')} value={p.floorNo ?? '—'} />
+        <Fact label={t('property.bedrooms')} value={p.bedrooms ?? '—'} />
+      </dl>
+
+      <Tabs label={t('property.tabsLabel')} value={tab} onChange={setTab}
+        items={[{ id: 'overview', label: t('property.tabs.overview') }, { id: 'history', label: t('property.history') }]}>
+        {tab === 'overview' ? (
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card title={t('property.detail')}>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                <dt className="text-ink-muted">{t('property.type')}</dt>
+                <dd>{p.propertyTypeCode}</dd>
+                <dt className="text-ink-muted">{t('property.floor')}</dt>
+                <dd className="num">{p.floorNo ?? '—'}</dd>
+                <dt className="text-ink-muted">{t('property.netArea')}</dt>
+                <dd className="num">{formatArea(p.netAreaM2)}</dd>
+                <dt className="text-ink-muted">{t('property.grossArea')}</dt>
+                <dd className="num">{formatArea(p.grossAreaM2)}</dd>
+                {p.landAreaM2 !== null && (
+                  <>
+                    <dt className="text-ink-muted">{t('property.landArea')}</dt>
+                    <dd className="num">{formatArea(p.landAreaM2)}</dd>
+                  </>
+                )}
+                <dt className="text-ink-muted">{t('property.bedrooms')}</dt>
+                <dd className="num">{p.bedrooms ?? '—'}</dd>
+                <dt className="text-ink-muted">{t('property.direction')}</dt>
+                <dd>{p.direction ?? '—'}</dd>
+                <dt className="text-ink-muted">{t('property.viewDescription')}</dt>
+                <dd>{p.viewDescription ?? '—'}</dd>
+                <dt className="text-ink-muted">{t('property.openDefects')}</dt>
+                <dd>
+                  {p.openDefectCount > 0
+                    ? <Badge size="sm" tone="warning" icon={<AlertCircle />}>{p.openDefectCount}</Badge>
+                    : <span className="num">{p.openDefectCount}</span>}
+                </dd>
+                {p.lockReason && (
+                  <>
+                    <dt className="text-ink-muted">{t('property.lockReason')}</dt>
+                    <dd>{p.lockReason}</dd>
+                  </>
+                )}
+              </dl>
+            </Card>
+            <Card title={t('property.statuses')} className={canSeePrice ? undefined : 'lg:col-span-2'}>
+              <PropertyStatusStrip statuses={p.statuses} />
+            </Card>
+            {canSeePrice && <PriceCard id={p.id} />}
+            <CustomFieldsSection entityType="PROPERTY" entityId={p.id} className="lg:col-span-3" />
+          </div>
+        ) : (
+          <HistoryTable id={p.id} />
+        )}
+      </Tabs>
       {editing && <PropertyForm property={p} onClose={() => setEditing(false)} />}
     </>
   );

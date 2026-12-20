@@ -103,3 +103,76 @@ export function useChangeProjectStatus(projectId: number) {
     onSettled: () => qc.invalidateQueries({ queryKey: ['prj'] }),
   });
 }
+
+// ---- Read-only facts from other modules for the project page (wave 2, a13). Existing endpoints only; each is gated by its own permission. ----
+export type ProjectLegalDocument = {
+  id: number; projectId: number; subdivisionId: number | null; typeName: string; category: string; documentNo: string; issuedDate: string;
+  expiryDate: string | null; status: string; isExpired: boolean; daysToExpiry: number | null;
+};
+/** Legal documents of the project (lgl.document.view): GET /lgl/legal-documents?projectId. */
+export function useProjectLegalDocuments(projectId: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prj', 'legal-documents', le, projectId],
+    queryFn: ({ signal }) => http.get<Paged<ProjectLegalDocument>>('/lgl/legal-documents', { projectId, page: 1, pageSize: 100 }, signal),
+    enabled,
+  });
+}
+
+export type ProjectBudgetComparison = {
+  projectId: number; budgetId: number | null; versionNo: number | null; budgetAmount: number; committedAmount: number; receivedAmount: number;
+  remainingAmount: number; committedPercent: number | null; orderCount: number; overBudget: boolean;
+};
+/** Approved budget vs purchase commitments (bud.budget.view): GET /bud/projects/{id}/comparison. */
+export function useProjectBudget(projectId: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prj', 'budget-comparison', le, projectId],
+    queryFn: ({ signal }) => http.get<ProjectBudgetComparison>(`/bud/projects/${projectId}/comparison`, undefined, signal),
+    enabled,
+  });
+}
+
+export type ProjectInvestmentCase = {
+  id: number; caseNo: string; title: string; projectId: number | null; totalInvestment: number; expectedRevenue: number; expectedProfit: number;
+  irrPct: number | null; paybackMonths: number | null; status: string; approvedAt: string | null;
+};
+/**
+ * Investment cases (phương án đầu tư, ADR-035) linked to the project (ivm.case.view): GET /ivm/cases.
+ * The endpoint has no projectId filter, so the cases are narrowed here; figures are those entered from the feasibility study (BQ-151).
+ */
+export function useProjectInvestmentCases(projectId: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prj', 'investment-cases', le],
+    queryFn: ({ signal }) => http.get<ProjectInvestmentCase[]>('/ivm/cases', undefined, signal),
+    select: (cases) => cases.filter((c) => c.projectId === projectId && c.status !== 'CANCELLED'),
+    enabled,
+  });
+}
+
+/** The approved case whose figures headline the project: the most recently approved one (cases are never summed – they are alternatives, not parts). */
+export function headlineCase<T extends { status: string; approvedAt: string | null; id: number }>(cases: T[]): T | null {
+  const approved = cases.filter((c) => c.status === 'APPROVED');
+  approved.sort((a, b) => (b.approvedAt ?? '').localeCompare(a.approvedAt ?? '') || b.id - a.id);
+  return approved[0] ?? null;
+}
+
+export type InventoryCountRow = { subdivisionId: number; subdivisionCode: string; propertyTypeId: number; propertyTypeCode: string; status: string; count: number };
+/** Units of the project by current sales status (prop.property.view): GET /prop/inventory/summary?dimension=SALES. */
+export function useProjectSalesMix(projectId: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prj', 'sales-mix', le, projectId],
+    queryFn: ({ signal }) => http.get<InventoryCountRow[]>('/prop/inventory/summary', { projectId, dimension: 'SALES' }, signal),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** Count per status of the summary rows, in descending count order. */
+export function countByStatus(rows: { status: string; count: number }[]): { status: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const r of rows) m.set(r.status, (m.get(r.status) ?? 0) + r.count);
+  return [...m.entries()].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count || a.status.localeCompare(b.status));
+}

@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { Button, Dialog, ErrorState, Field } from '../../../design-system';
+import { Button, Checkbox, Dialog, ErrorState, Input, Select, useToast } from '../../../design-system';
 import { AREA_BASES, usePropertyTypes, useProjectOptions, useSaveProperty, useSubdivisionOptions, type Property } from '../api';
 
-const select = 'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm';
 const DIRECTIONS = ['N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW'] as const;
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v));
@@ -19,6 +18,7 @@ export function PropertyForm({ property, defaultProjectId, onClose }: { property
   const projects = useProjectOptions();
   const types = usePropertyTypes();
   const save = useSaveProperty();
+  const toast = useToast();
   const [projectId, setProjectId] = useState<number | null>(property?.projectId ?? defaultProjectId ?? null);
   const subs = useSubdivisionOptions(projectId);
   const [f, setF] = useState({
@@ -42,9 +42,9 @@ export function PropertyForm({ property, defaultProjectId, onClose }: { property
   const invalid = projectId === null || !f.subdivisionId || !f.propertyCode.trim() || !f.propertyTypeId;
 
   return (
-    <Dialog open title={property ? t('property.edit') : t('property.create')} onClose={onClose}>
+    <Dialog open size="lg" title={property ? t('property.edit') : t('property.create')} onClose={onClose}>
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (invalid) return;
@@ -77,94 +77,46 @@ export function PropertyForm({ property, defaultProjectId, onClose }: { property
                 rowVersion: property?.rowVersion,
               },
             },
-            { onSuccess: (p) => (property ? onClose() : navigate(`/app/properties/${p.id}`)) },
+            {
+              onSuccess: (p) => {
+                toast.show({ title: t('property.saved'), tone: 'success' });
+                if (property) onClose(); else navigate(`/app/properties/${p.id}`);
+              },
+            },
           );
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('property.chooseProject')}
-            <select
-              className={select}
-              value={projectId ?? ''}
-              disabled={!!property}
-              required
-              onChange={(e) => {
-                setProjectId(e.target.value ? Number(e.target.value) : null);
-                setF({ ...f, subdivisionId: '' });
-              }}
-            >
-              <option value="">{t('property.chooseProject')}</option>
-              {projects.data?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.projectCode} · {p.projectName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('property.subdivision')}
-            <select className={select} value={f.subdivisionId} required onChange={set('subdivisionId')}>
-              <option value="">{t('property.allSubdivisions')}</option>
-              {subs.data?.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.subdivisionCode} · {s.subdivisionName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field label={t('property.code')} required maxLength={50} disabled={!!property} value={f.propertyCode} onChange={set('propertyCode')} />
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('property.type')}
-            <select className={select} value={f.propertyTypeId} required onChange={set('propertyTypeId')}>
-              <option value="">{t('property.chooseType')}</option>
-              {types.data
-                ?.filter((x) => x.status === 'ACTIVE' || String(x.id) === f.propertyTypeId)
-                .map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.typeCode} · {x.typeName}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <Field label={t('property.floor')} maxLength={10} value={f.floorNo} onChange={set('floorNo')} />
-          <Field label={t('property.unitNo')} maxLength={20} value={f.unitNo} onChange={set('unitNo')} />
-          <Field label={t('property.netArea')} type="number" step="0.01" min="0" value={f.netAreaM2} onChange={set('netAreaM2')} />
-          <Field label={t('property.grossArea')} type="number" step="0.01" min="0" value={f.grossAreaM2} onChange={set('grossAreaM2')} />
-          <Field label={t('property.landArea')} type="number" step="0.01" min="0" value={f.landAreaM2} onChange={set('landAreaM2')} />
-          <Field label={t('property.floorArea')} type="number" step="0.01" min="0" value={f.floorAreaM2} onChange={set('floorAreaM2')} />
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('property.priceAreaBasis')}
-            <select className={select} value={f.priceAreaBasis} onChange={set('priceAreaBasis')}>
-              <option value="">{t('property.basisFromType')}</option>
-              {AREA_BASES.map((b) => (
-                <option key={b} value={b}>
-                  {t(`property.bases.${b}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('property.direction')}
-            <select className={select} value={f.direction} onChange={set('direction')}>
-              <option value="">—</option>
-              {DIRECTIONS.map((d) => (
-                <option key={d} value={d}>
-                  {t(`property.directions.${d}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field label={t('property.bedrooms')} type="number" min="0" max="50" value={f.bedrooms} onChange={set('bedrooms')} />
-          <Field label={t('property.bathrooms')} type="number" min="0" max="50" value={f.bathrooms} onChange={set('bathrooms')} />
+          <Select label={t('property.chooseProject')} required disabled={!!property} value={projectId === null ? '' : String(projectId)}
+            placeholder={t('property.chooseProject')}
+            onChange={(e) => {
+              setProjectId(e.target.value ? Number(e.target.value) : null);
+              setF({ ...f, subdivisionId: '' });
+            }}
+            options={(projects.data ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} · ${p.projectName}` }))} />
+          <Select label={t('property.subdivision')} required value={f.subdivisionId} onChange={set('subdivisionId')} placeholder={t('property.allSubdivisions')}
+            options={(subs.data ?? []).map((s) => ({ value: String(s.id), label: `${s.subdivisionCode} · ${s.subdivisionName}` }))} />
+          <Input label={t('property.code')} required maxLength={50} disabled={!!property} value={f.propertyCode} onChange={set('propertyCode')} />
+          <Select label={t('property.type')} required value={f.propertyTypeId} onChange={set('propertyTypeId')} placeholder={t('property.chooseType')}
+            options={(types.data ?? []).filter((x) => x.status === 'ACTIVE' || String(x.id) === f.propertyTypeId)
+              .map((x) => ({ value: String(x.id), label: `${x.typeCode} · ${x.typeName}` }))} />
+          <Input label={t('property.floor')} maxLength={10} value={f.floorNo} onChange={set('floorNo')} />
+          <Input label={t('property.unitNo')} maxLength={20} value={f.unitNo} onChange={set('unitNo')} />
+          <Input label={t('property.netArea')} type="number" step="0.01" min="0" numeric suffix="m²" value={f.netAreaM2} onChange={set('netAreaM2')} />
+          <Input label={t('property.grossArea')} type="number" step="0.01" min="0" numeric suffix="m²" value={f.grossAreaM2} onChange={set('grossAreaM2')} />
+          <Input label={t('property.landArea')} type="number" step="0.01" min="0" numeric suffix="m²" value={f.landAreaM2} onChange={set('landAreaM2')} />
+          <Input label={t('property.floorArea')} type="number" step="0.01" min="0" numeric suffix="m²" value={f.floorAreaM2} onChange={set('floorAreaM2')} />
+          <Select label={t('property.priceAreaBasis')} value={f.priceAreaBasis} onChange={set('priceAreaBasis')} placeholder={t('property.basisFromType')}
+            options={AREA_BASES.map((b) => ({ value: b, label: t(`property.bases.${b}`) }))} />
+          <Select label={t('property.direction')} value={f.direction} onChange={set('direction')} placeholder="—"
+            options={DIRECTIONS.map((d) => ({ value: d, label: t(`property.directions.${d}`) }))} />
+          <Input label={t('property.bedrooms')} type="number" min="0" max="50" numeric value={f.bedrooms} onChange={set('bedrooms')} />
+          <Input label={t('property.bathrooms')} type="number" min="0" max="50" numeric value={f.bathrooms} onChange={set('bathrooms')} />
         </div>
-        <Field label={t('property.viewDescription')} maxLength={200} value={f.viewDescription} onChange={set('viewDescription')} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={f.foreignBuyerEligible} onChange={(e) => setF({ ...f, foreignBuyerEligible: e.target.checked })} />
-          {t('property.foreignBuyerEligible')}
-        </label>
+        <Input label={t('property.viewDescription')} maxLength={200} value={f.viewDescription} onChange={set('viewDescription')} />
+        <Checkbox label={t('property.foreignBuyerEligible')} checked={f.foreignBuyerEligible} onChange={(e) => setF({ ...f, foreignBuyerEligible: e.target.checked })} />
         {save.isError && <ErrorState error={save.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
           <Button type="button" onClick={onClose}>
             {t('app.cancel')}
           </Button>
