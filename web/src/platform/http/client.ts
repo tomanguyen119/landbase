@@ -134,8 +134,27 @@ async function send<T>(path: string, opts: RequestOptions, retried: { auth?: boo
   return env.data as T;
 }
 
+/**
+ * Wave 3 performance: identical GETs in flight at the same time share one request (same URL and query, same token, same legal entity).
+ * Only while in flight – nothing is cached here (React Query owns caching). Calls with an AbortSignal are never shared, so aborting one
+ * caller cannot cancel another's request. POST / PUT / DELETE are never shared.
+ */
+const inflightGets = new Map<string, Promise<unknown>>();
+
+function sharedGet<T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal): Promise<T> {
+  if (signal) return send<T>(path, { query, signal });
+  const key = [buildUrl(path, query), useAuthStore.getState().accessToken ?? '', useLegalEntityStore.getState().current ?? ''].join('\n');
+  const hit = inflightGets.get(key);
+  if (hit) return hit as Promise<T>;
+  const p = send<T>(path, { query }).finally(() => {
+    if (inflightGets.get(key) === p) inflightGets.delete(key);
+  });
+  inflightGets.set(key, p);
+  return p;
+}
+
 export const http = {
-  get: <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) => send<T>(path, { query, signal }),
+  get: <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) => sharedGet<T>(path, query, signal),
   // Every POST carries an Idempotency-Key (ADR-063): forms that can be re-sent pass their own (useIdempotentMutation); otherwise one per call,
   // kept across the token-refresh / step-up retries of that call.
   post: <T>(path: string, body?: unknown, o: Omit<RequestOptions, 'method' | 'body'> = {}) =>

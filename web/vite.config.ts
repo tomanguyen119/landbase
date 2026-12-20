@@ -33,8 +33,21 @@ function userGuides(): Plugin {
   };
 }
 
+/**
+ * Wave 3 performance (20-PERFORMANCE-REPORT.md): long-lived vendor chunks that change only when dependencies change, the Vietnamese
+ * catalogue in its own chunk (it changes on almost every release, the vendor code does not), and MapLibre left to the lazy map chunk.
+ * Groups only name chunks; what loads when is still decided by the import graph (route `lazy`, React.lazy, dynamic import()).
+ */
+const chunkGroups = [
+  { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|use-sync-external-store|zustand)[\\/]/, priority: 30 },
+  { name: 'vendor-data', test: /node_modules[\\/](@tanstack|i18next|react-i18next)[\\/]/, priority: 30 },
+  { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/, minShareCount: 2, priority: 10 },
+  { name: 'i18n-vi', test: /src[\\/]platform[\\/]i18n[\\/]vi\.json/, priority: 20 },
+];
+
 export default defineConfig({
   plugins: [react(), userGuides()],
+  build: { rolldownOptions: { output: { codeSplitting: { groups: chunkGroups } } } },
   server: { port: 5173, proxy: { '/api': { target: api, changeOrigin: false } } },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 });

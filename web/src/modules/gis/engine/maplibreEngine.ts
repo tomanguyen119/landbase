@@ -140,11 +140,27 @@ export function createMaplibreEngine(container: HTMLElement, options: EngineOpti
   const pointer = (e: MapMouseEvent) => ({ lngLat: [e.lngLat.lng, e.lngLat.lat] as [number, number], point: { x: e.point.x, y: e.point.y },
     shiftKey: !!(e.originalEvent as MouseEvent | undefined)?.shiftKey });
   let raf = 0;
-  map.on('mousemove', (e) => emit('pointermove', pointer(e)));
-  map.on('mouseout', () => emit('pointerleave', undefined));
+  // Pointer moves are coalesced to one event per animation frame (the page re-renders its coordinate read-out and the sketch on each one).
+  let moveRaf = 0;
+  let lastMove: ReturnType<typeof pointer> | null = null;
+  map.on('mousemove', (e) => {
+    lastMove = pointer(e);
+    if (moveRaf) return;
+    moveRaf = requestAnimationFrame(() => {
+      moveRaf = 0;
+      if (lastMove) emit('pointermove', lastMove);
+      lastMove = null;
+    });
+  });
+  map.on('mouseout', () => {
+    // A move still waiting for its frame must not bring the pointer back after it left.
+    lastMove = null;
+    emit('pointerleave', undefined);
+  });
   map.on('click', (e) => {
-    // A click on a cluster zooms into it instead of selecting.
-    const cluster = map.queryRenderedFeatures(e.point).find((f) => f.layer.id.endsWith('-cluster'));
+    // A click on a cluster zooms into it instead of selecting. Only our cluster layers are queried (not every basemap layer).
+    const clusterLayers = [...layers.entries()].filter(([, l]) => l.kind === 'point' && l.visible).map(([id]) => `${id}-cluster`).filter((x) => !!map.getLayer(x));
+    const cluster = clusterLayers.length ? map.queryRenderedFeatures(e.point, { layers: clusterLayers })[0] : undefined;
     if (cluster && cluster.properties?.cluster_id !== undefined) {
       const src = map.getSource(cluster.source) as GeoJSONSource | undefined;
       void src?.getClusterExpansionZoom(cluster.properties.cluster_id as number).then((z) =>
@@ -288,6 +304,7 @@ export function createMaplibreEngine(container: HTMLElement, options: EngineOpti
     },
     destroy() {
       if (raf) cancelAnimationFrame(raf);
+      if (moveRaf) cancelAnimationFrame(moveRaf);
       ro?.disconnect();
       listeners.clear();
       layers.clear();

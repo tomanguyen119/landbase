@@ -2,14 +2,13 @@ import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { registerSlot } from '../platform/extensions/slots';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage';
-import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
-import { NotFoundPage } from '../pages/NotFoundPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '../pages/PasswordResetPages';
 import { RequireAuth } from './RequireAuth';
 import { RouteError } from './RouteError';
 
-/** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. The customer (/portal, ADR-043) agency (/agency, ADR-044) and vendor (/vendor, ADR-046) portals have their own shells. */
+/** 08 §8.2: route modules are lazy chunks; the internal shell is its own chunk. Only the sign-in path (login, change / forgot / reset password)
+ * is in the entry chunk; the home dashboard and the 404 page are lazy too (wave 3 performance, see 20-PERFORMANCE-REPORT.md). The customer (/portal, ADR-043) agency (/agency, ADR-044) and vendor (/vendor, ADR-046) portals have their own shells. */
 // Cross-module panels are plugged in here, never imported by the modules themselves (08 §8.1).
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/collection/pages/PaymentScheduleCard')).PaymentScheduleCard })));
@@ -18,6 +17,8 @@ registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await imp
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/contract/pages/PaymentMethodChange')).PaymentMethodChangeCard })));
 registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await import('../modules/handover/pages/HandoverCard')).HandoverCard })));
+
+const notFound = async () => ({ Component: (await import('../pages/NotFoundPage')).NotFoundPage });
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app" replace /> },
@@ -85,7 +86,7 @@ export const router = createBrowserRouter([
       {
         lazy: async () => ({ Component: (await import('../shells/internal/InternalShell')).InternalShell }),
         children: [
-          { index: true, element: <HomePage /> },
+          { index: true, lazy: async () => ({ Component: (await import('../pages/HomePage')).HomePage }) },
           { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
           // ADR-110: GIS workspace (MapLibre is a further lazy chunk inside it).
@@ -183,10 +184,10 @@ export const router = createBrowserRouter([
           { path: 'admin/messaging', lazy: async () => ({ Component: (await import('../modules/admin/pages/MessagingPage')).MessagingPage }) },
           { path: 'admin/automations', lazy: async () => ({ Component: (await import('../modules/admin/pages/AutomationsPage')).AutomationsPage }) },
           { path: 'admin/automation-rules', lazy: async () => ({ Component: (await import('../modules/admin/pages/AutomationRulesPage')).AutomationRulesPage }) },
-          { path: '*', element: <NotFoundPage /> },
+          { path: '*', lazy: notFound },
         ],
       },
     ],
   },
-  { path: '*', element: <NotFoundPage /> },
+  { path: '*', lazy: notFound, errorElement: <RouteError /> },
 ]);
