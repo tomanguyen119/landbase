@@ -8,7 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { CustomerPicker } from '../../../platform/pickers';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
-import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useCloseLeadLost, useConvertLead, useCreateActivity, useLead, useLeadStatus, useReopenLead, type Lead } from '../api';
+import { CONSENT_CHANNELS, LEAD_NEXT, useAssignLead, useCloseLeadLost, useConvertLead, useCreateActivity, useLead, useLeadStatus, useReopenLead, useProjectOptions, type Lead } from '../api';
 import { LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 import { CrmStatus, Select, duplicateCandidates, inputCls, splitCodes } from './shared';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
@@ -171,6 +171,7 @@ export function LeadDetailPage() {
   const [converting, setConverting] = useState(false);
   const [reassigning, setReassigning] = useState(false);
   const names = useUserNames([q.data?.assignedUserId]);
+  const projects = useProjectOptions();
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const l = q.data;
@@ -227,11 +228,15 @@ export function LeadDetailPage() {
         { label: t('crm.lead.kpiActivities'), value: String(l.activities.length),
           hint: l.activities.length > 0 ? t('crm.lead.kpiActivitiesHint', { done: l.activities.filter((a) => a.doneAt).length, pending: l.activities.filter((a) => !a.doneAt).length }) : undefined },
       ]} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      {/* facts on the left (contact, interest, custom fields); the care timeline - what is next, what was done - takes the wide column */}
+      <div className="grid items-start gap-4 lg:grid-cols-5">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
         <Card title={t('crm.lead.info')}>
-          <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-2.5 text-sm">
+          <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
             <dt className="text-ink-muted">{t('crm.customer.phone')}</dt><dd className="font-mono">{l.phoneMasked ?? '—'}</dd>
-            <dt className="text-ink-muted">{t('crm.customer.email')}</dt><dd className="font-mono">{l.emailMasked ?? '—'}</dd>
+            {l.emailMasked && (<><dt className="text-ink-muted">{t('crm.customer.email')}</dt><dd className="truncate font-mono">{l.emailMasked}</dd></>)}
+            <dt className="text-ink-muted">{t('crm.lead.project')}</dt>
+            <dd>{l.projectId ? (() => { const p = projects.data?.find((x) => x.id === l.projectId); return p ? `${p.projectCode} · ${p.projectName}` : `#${l.projectId}`; })() : t('crm.lead.noProject')}</dd>
             {l.firstContactDueAt && (<><dt className="text-ink-muted">{t('crm.lead.firstContactDue')}</dt>
               <dd className={cx(l.isOverdue && !l.firstContactedAt && 'font-medium text-danger-fg')}>{formatDateTime(l.firstContactDueAt)}</dd></>)}
             {l.externalRef && (<><dt className="text-ink-muted">{t('crm.lead.externalRef')}</dt><dd className="font-mono">{l.externalRef}</dd></>)}
@@ -245,19 +250,29 @@ export function LeadDetailPage() {
             {l.note && (<><dt className="text-ink-muted">{t('crm.lead.note')}</dt><dd className="whitespace-pre-wrap">{l.note}</dd></>)}
           </dl>
         </Card>
-        <Card title={t('crm.activity.title')} actions={canActivity && open && (
+        <CustomFieldsSection entityType="LEAD" entityId={l.id} />
+        </div>
+        <Card className="lg:col-span-3" title={t('crm.activity.title')} actions={canActivity && open && (
           <AddInDialog label={t('crm.activity.add')}>{(done) => <ActivityForm leadId={l.id} onDone={done} />}</AddInDialog>
         )}>
           {l.activities.length === 0 ? <EmptyState>{t('crm.activity.empty')}</EmptyState> : (
-            <Timeline items={l.activities.map((a) => ({
-              key: String(a.id),
-              title: a.subject,
-              meta: `${catalogueLabel(activityTypes.data, a.activityType)} · ${a.doneAt ? formatDateTime(a.doneAt) : t('crm.activity.pending')}`,
-              tone: a.doneAt ? 'success' as const : 'warning' as const,
-            }))} />
+            <div className="flex flex-col gap-5">
+              {([['upcoming', l.activities.filter((a) => !a.doneAt).sort((a, b) => (a.dueAt ?? a.createdAt).localeCompare(b.dueAt ?? b.createdAt))],
+                ['done', l.activities.filter((a) => a.doneAt).sort((a, b) => b.doneAt!.localeCompare(a.doneAt!))]] as const).map(([k, list]) => list.length > 0 && (
+                <section key={k}>
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t(`crm.c360.${k}`)} · {list.length}</h3>
+                  <Timeline items={list.map((a) => ({
+                    key: String(a.id),
+                    title: a.subject,
+                    note: a.content ?? undefined,
+                    meta: `${catalogueLabel(activityTypes.data, a.activityType)} · ${a.doneAt ? formatDateTime(a.doneAt) : a.dueAt ? t('crm.c360.dueOn', { date: formatDateTime(a.dueAt) }) : t('crm.activity.pending')}`,
+                    tone: a.doneAt ? 'success' as const : 'warning' as const,
+                  }))} />
+                </section>
+              ))}
+            </div>
           )}
         </Card>
-        <CustomFieldsSection entityType="LEAD" entityId={l.id} className="lg:col-span-2" />
       </div>
       {to && <StatusDialog lead={l} to={to} onClose={() => setTo(null)} />}
       {losing && <LeadLostDialog lead={l} onClose={() => setLosing(false)} />}
