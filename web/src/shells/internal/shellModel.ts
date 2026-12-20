@@ -55,7 +55,10 @@ export function breadcrumbFor(pathname: string, translate: (key: string) => stri
     const page = STANDALONE.find(([prefix]) => under(path, prefix));
     return page ? [{ label: translate(page[1]) }] : [];
   }
-  const crumbs: Crumb[] = [{ label: translate(hit.group.label) }, { label: translate(hit.item.label), to: hit.item.to }];
+  const groupLabel = translate(hit.group.label), itemLabel = translate(hit.item.label);
+  // A menu entry named like its group (the administration home "Quản trị hệ thống") would read "X › X": keep only the entry, which links.
+  const crumbs: Crumb[] = groupLabel === itemLabel ? [{ label: itemLabel, to: hit.item.to }]
+    : [{ label: groupLabel }, { label: itemLabel, to: hit.item.to }];
   if (detail) {
     const own = DETAIL_LABELS.find(([prefix]) => under(path, prefix));
     crumbs.push({ label: translate(own ? own[1] : 'shell2.detail') });

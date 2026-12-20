@@ -64,7 +64,7 @@ export function AuthLayout({ title, description, onSubmit, children, footer }: {
           {children}
         </form>
         {footer && <div className="mt-4 text-sm">{footer}</div>}
-        <p className="mt-10 text-footnote text-ink-subtle lg:hidden">{t('auth.brand.poweredBy')}</p>
+        <p className="mt-10 text-footnote text-ink-muted lg:hidden">{t('auth.brand.poweredBy')}</p>
       </main>
     </div>
   );

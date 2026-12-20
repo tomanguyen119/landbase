@@ -105,7 +105,7 @@ function KpiRow({ canDash, canLand }: { canDash: boolean; canLand: boolean }) {
         )}
       </div>
       {canDash && q.data && (
-        <p className="num mt-2 text-footnote text-ink-subtle">{t('rpt.period', { from: formatDate(q.data.from), to: formatDate(q.data.to), asOf: formatDate(q.data.asOf) })}</p>
+        <p className="num mt-2 text-footnote text-ink-muted">{t('rpt.period', { from: formatDate(q.data.from), to: formatDate(q.data.to), asOf: formatDate(q.data.asOf) })}</p>
       )}
     </section>
   );
