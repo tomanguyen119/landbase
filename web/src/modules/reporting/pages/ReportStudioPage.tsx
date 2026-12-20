@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { CalendarClock, FileBarChart2, FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
+import { Button, Card, cx, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { OverflowMenu } from '../../../design-system/OverflowMenu';
 import { errorMessage } from '../../../platform/http/errorMessage';
 import { agingBucketLabel, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -133,7 +135,7 @@ export function ReportStudioPage() {
       <PageHeader title={t('reportStudio.title')} />
       <p className="mb-3 text-sm text-ink-muted">{t('reportStudio.hint')}</p>
       {list.length === 0 ? <EmptyState>{t('reportStudio.noDataset')}</EmptyState> : query && ds && (
-        <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+        <div className="grid items-start gap-4 lg:grid-cols-[1fr_2fr]">
           <div className="flex flex-col gap-4">
             <Card title={t('reportStudio.design')}>
               <label className="mb-1 block text-sm font-medium" htmlFor="rs-dataset">{t('reportStudio.dataset')}</label>
@@ -282,37 +284,51 @@ export function ReportStudioPage() {
               {saved.isPending ? <Loading /> : saved.isError ? <ErrorState error={saved.error} /> : saved.data.length === 0 ? (
                 <EmptyState>{t('reportStudio.noSaved')}</EmptyState>
               ) : (
-                <ul className="flex flex-col gap-2 text-sm">
-                  {canExport && (
-                    <li><label className="flex items-center gap-1 text-xs text-ink-muted">
-                      <input type="checkbox" checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} />{t('reportStudio.exportWithCodes')}</label></li>
-                  )}
-                  {saved.data.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                      <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => open(r)}>{r.name}</button>
-                      <span className="text-xs text-ink-muted">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
-                        {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
-                      <span className="ml-auto flex gap-1">
-                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'csv', false, withCodes).catch(setExportError); }}>
-                          {t('reportStudio.exportCsv')}</Button>}
-                        {canExport && <Button onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'xlsx', false, withCodes).catch(setExportError); }}>
-                          {t('reportStudio.exportXlsx')}</Button>}
-                        {r.isOwner && manage && canExport && <Button onClick={() => setScheduling(r)}>{t('reportStudio.schedule.open')}</Button>}
-                        {r.isOwner && manage && <Button onClick={() => {
-                          if (window.confirm(t('reportStudio.confirmDelete', { name: r.name })))
-                            del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => { if (opened?.id === r.id) setOpened(null); } });
-                        }}>{t('reportStudio.delete')}</Button>}
-                      </span>
-                    </li>
-                  ))}
+                <>
+                <ul className="-mx-2 flex flex-col gap-0.5 text-sm">
+                  {saved.data.map((r) => {
+                    const exp = (fmt: 'csv' | 'xlsx') => { setExportError(null); downloadReport(r.id, r.name, fmt, false, withCodes).catch(setExportError); };
+                    return (
+                      <li key={r.id} className={cx('group flex items-center gap-1 rounded-lg pr-1 transition-colors',
+                        opened?.id === r.id ? 'bg-primary-soft' : 'hover:bg-surface-2')}>
+                        <button type="button" aria-current={opened?.id === r.id || undefined}
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                          onClick={() => open(r)}>
+                          <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-subtle ring-1 ring-inset ring-line group-hover:bg-surface">
+                            <FileBarChart2 className="h-4 w-4" /></span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium text-ink">{r.name}</span>
+                            <span className="block truncate text-xs text-ink-subtle">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
+                              {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
+                          </span>
+                        </button>
+                        <OverflowMenu label={t('reportStudio.reportActions', { name: r.name })} items={[
+                          canExport && { key: 'csv', label: t('reportStudio.exportCsv'), icon: FileText, onSelect: () => exp('csv') },
+                          canExport && { key: 'xlsx', label: t('reportStudio.exportXlsx'), icon: FileSpreadsheet, onSelect: () => exp('xlsx') },
+                          r.isOwner && manage && canExport && { key: 'schedule', label: t('reportStudio.schedule.open'), icon: CalendarClock, onSelect: () => setScheduling(r) },
+                          r.isOwner && manage && { key: 'delete', label: t('reportStudio.delete'), icon: Trash2, danger: true, separated: true, onSelect: () => {
+                            if (window.confirm(t('reportStudio.confirmDelete', { name: r.name })))
+                              del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => { if (opened?.id === r.id) setOpened(null); } });
+                          } },
+                        ]} />
+                      </li>
+                    );
+                  })}
                 </ul>
+                {canExport && (
+                  <label className="mt-3 flex items-start gap-2 border-t border-line pt-3 text-xs text-ink-muted">
+                    <input type="checkbox" className="mt-0.5" checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} />{t('reportStudio.exportWithCodes')}</label>
+                )}
+                </>
               )}
               {exportError !== null && <p className="mt-2 text-sm text-danger">{errorMessage(exportError)}</p>}
               {del.isError && <p className="mt-2 text-sm text-danger">{errorMessage(del.error)}</p>}
             </Card>
           </div>
 
+          <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
           <Card title={opened ? opened.name : t('reportStudio.result')}>
+            <div className="lg:max-h-[calc(100vh-11rem)] lg:overflow-auto">
             {run.isPending ? <Loading /> : run.isError ? <ErrorState error={run.error} /> : !result ? (
               <EmptyState>{t('reportStudio.noResult')}</EmptyState>
             ) : (
@@ -321,13 +337,13 @@ export function ReportStudioPage() {
                 <StudioChart result={result} label={chartLabel} title={opened ? opened.name : t('reportStudio.result')} table={(
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead><tr className="text-left text-ink-muted">
-                        {result.columns.map((c) => <th key={c.key} className={c.kind === 'MEASURE' ? 'text-right' : ''}>{c.label}</th>)}
+                      <thead className="bg-surface-2 text-xs text-ink-muted"><tr className="text-left">
+                        {result.columns.map((c) => <th key={c.key} className={cx('px-3 py-2 font-medium', c.kind === 'MEASURE' && 'text-right')}>{c.label}</th>)}
                       </tr></thead>
                       <tbody>
                         {result.rows.map((r, i) => (
                           <tr key={i} className="border-t border-line">
-                            {result.columns.map((c, j) => <td key={c.key} className={c.kind === 'MEASURE' ? 'text-right tabular-nums' : ''}>{cell(c, r[j])}</td>)}
+                            {result.columns.map((c, j) => <td key={c.key} className={cx('px-3 py-2', c.kind === 'MEASURE' && 'whitespace-nowrap text-right tabular-nums')}>{cell(c, r[j])}</td>)}
                           </tr>
                         ))}
                       </tbody>
@@ -339,7 +355,9 @@ export function ReportStudioPage() {
                 </p>
               </>
             )}
+            </div>
           </Card>
+          </div>
         </div>
       )}
       {scheduling && <ScheduleDialog report={scheduling} onClose={() => setScheduling(null)} />}

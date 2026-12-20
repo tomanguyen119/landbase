@@ -3565,6 +3565,7 @@
     "hideTable": "Ẩn bảng số liệu",
     "inactive": "ngừng dùng",
     "emptyValue": "(trống)",
+    "reportActions": "Thao tác với báo cáo {{name}}",
     "exportWithCodes": "Xuất kèm mã (thêm cột mã cạnh cột tên, để nhập vào phần mềm khác)",
     "aging": {
       "title": "Nhóm tuổi nợ phải thu",

@@ -23,21 +23,23 @@ export function StudioChart({ result, label, title, table }: { result: StudioRes
   const data = useMemo(() => ({ result: { ...result, rows: result.rows.slice(0, 500) }, visual, appliedFilters: [], ignoredFilters: [] }), [result, visual]);
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label={t('reportStudio.chartType')} className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+      <div role="radiogroup" aria-label={t('reportStudio.chartType')} className="inline-flex flex-wrap gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
         {STUDIO_CHART_TYPES.map((ct) => {
           const Icon = ICONS[ct];
           const ok = choices.includes(ct);
           return (
             <button key={ct} type="button" role="radio" aria-checked={type === ct} disabled={!ok} title={ok ? undefined : t('reportStudio.chartUnfit')}
               onClick={() => setType(ct)}
-              className={`flex items-center gap-1 rounded border px-2 py-1 text-xs ${type === ct ? 'border-primary bg-primary/10 text-primary' : 'border-line text-ink-muted'} disabled:opacity-40`}>
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal ${type === ct ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink'} disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:text-ink-muted`}>
               <Icon className="h-3.5 w-3.5" aria-hidden />{t(`reportStudio.chartTypes.${ct}`)}
             </button>
           );
         })}
+      </div>
         {type !== 'TABLE' && (
           <button type="button" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}
-            className="ml-auto rounded border border-line px-2 py-1 text-xs text-ink-muted">
+            className="ml-auto rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink">
             {showTable ? t('reportStudio.hideTable') : t('reportStudio.showTable')}
           </button>
         )}
