@@ -1,16 +1,21 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Link, useNavigate } from 'react-router';
+import {
+  Button, Checkbox, DataTable, Dialog, ErrorState, FilterBar, Input, PageHeader, Select, useToast, type DataColumn,
+} from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { type Hold, useAgencyPartnerOptions, useAvailableProperties, useCustomerOptions, useExtendHold, useHolds, usePlaceHold, useReleaseHold } from '../api';
-import { SalStatus, formatRemaining, inputCls } from './shared';
+import { SalStatus, formatRemaining } from './shared';
+
+const HOLD_STATUSES = ['ACTIVE', 'CONVERTED', 'RELEASED', 'EXPIRED'] as const;
 
 /** Placing a hold (06 §3.10): direct, or for an agency partner (unit allocated to its active distribution contract – ADR-024); no money; the server decides availability, quota and duration (SAL_HOLD_POLICY). */
 function PlaceHoldDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const m = usePlaceHold();
   const [propertySearch, setPropertySearch] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
@@ -26,28 +31,24 @@ function PlaceHoldDialog({ onClose }: { onClose: () => void }) {
     <Dialog open title={t('sal.hold.create')} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
-        if (propertyId && customerId) m.mutate({ propertyId, customerId, note: note.trim() || undefined, agencyPartnerId: partnerId ? Number(partnerId) : undefined }, { onSuccess: onClose });
+        if (propertyId && customerId) m.mutate({ propertyId, customerId, note: note.trim() || undefined, agencyPartnerId: partnerId ? Number(partnerId) : undefined }, {
+          onSuccess: (h) => { toast.show({ tone: 'success', title: t('sal.hold.placed', { no: h.holdNo }) }); onClose(); },
+        });
       }}>
-        <Field label={t('sal.hold.propertySearch')} value={propertySearch} onChange={(e) => { setPropertySearch(e.target.value); setPropertyId(null); }} />
-        <select aria-label={t('sal.hold.property')} className={inputCls} value={propertyId ?? ''} onChange={(e) => setPropertyId(Number(e.target.value) || null)}>
-          <option value="">{t('sal.hold.pickProperty')}</option>
-          {(properties.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.propertyCode}</option>)}
-        </select>
-        <Field label={t('sal.hold.customerSearch')} value={customerSearch} onChange={(e) => { setCustomerSearch(e.target.value); setCustomerId(null); }} />
-        <select aria-label={t('sal.hold.customer')} className={inputCls} value={customerId ?? ''} onChange={(e) => setCustomerId(Number(e.target.value) || null)}>
-          <option value="">{t('sal.hold.pickCustomer')}</option>
-          {(customers.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.customerCode} – {c.fullName}</option>)}
-        </select>
+        <Input label={t('sal.hold.propertySearch')} value={propertySearch} onChange={(e) => { setPropertySearch(e.target.value); setPropertyId(null); }} />
+        <Select label={t('sal.hold.property')} value={propertyId ?? ''} onChange={(e) => setPropertyId(Number(e.target.value) || null)}
+          placeholder={t('sal.hold.pickProperty')} options={(properties.data ?? []).map((p) => ({ value: String(p.id), label: p.propertyCode }))} />
+        <Input label={t('sal.hold.customerSearch')} value={customerSearch} onChange={(e) => { setCustomerSearch(e.target.value); setCustomerId(null); }} />
+        <Select label={t('sal.hold.customer')} value={customerId ?? ''} onChange={(e) => setCustomerId(Number(e.target.value) || null)}
+          placeholder={t('sal.hold.pickCustomer')} options={(customers.data ?? []).map((c) => ({ value: String(c.id), label: `${c.customerCode} – ${c.fullName}` }))} />
         {canPickAgency && (
-          <select aria-label={t('sal.hold.channel')} className={inputCls} value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
-            <option value="">{t('sal.hold.direct')}</option>
-            {(partners.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{t('sal.hold.viaAgency', { name: `${p.partnerCode} – ${p.partnerName}` })}</option>)}
-          </select>
+          <Select label={t('sal.hold.channel')} value={partnerId} onChange={(e) => setPartnerId(e.target.value)} placeholder={t('sal.hold.direct')}
+            options={(partners.data?.items ?? []).map((p) => ({ value: String(p.id), label: t('sal.hold.viaAgency', { name: `${p.partnerCode} – ${p.partnerName}` }) }))} />
         )}
-        <Field label={t('sal.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
-        <p className="text-xs text-ink-muted">{t('sal.hold.hint')}</p>
+        <Input label={t('sal.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+        <p className="text-caption text-ink-muted">{t('sal.hold.hint')}</p>
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={!propertyId || !customerId}>{t('sal.hold.submit')}</Button>
         </div>
@@ -58,6 +59,7 @@ function PlaceHoldDialog({ onClose }: { onClose: () => void }) {
 
 function HoldActionDialog({ hold, action, onClose }: { hold: Hold; action: 'release' | 'extend'; onClose: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const release = useReleaseHold();
   const extend = useExtendHold();
   const m = action === 'release' ? release : extend;
@@ -66,12 +68,14 @@ function HoldActionDialog({ hold, action, onClose }: { hold: Hold; action: 'rele
     <Dialog open title={t(`sal.hold.${action}`)} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => {
         e.preventDefault();
-        m.mutate({ id: hold.id, rowVersion: hold.rowVersion, reason: reason.trim() }, { onSuccess: onClose });
+        m.mutate({ id: hold.id, rowVersion: hold.rowVersion, reason: reason.trim() }, {
+          onSuccess: () => { toast.show({ tone: 'success', title: t(`sal.hold.${action}Done`, { no: hold.holdNo }) }); onClose(); },
+        });
       }}>
-        <p className="text-sm">{hold.holdNo} · {hold.propertyCode} · {hold.customerName}</p>
-        <Field label={t('sal.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} maxLength={500} />
+        <p className="text-sm text-ink"><span className="num">{hold.holdNo}</span> · {hold.propertyCode} · {hold.customerName}</p>
+        <Input label={t('sal.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} maxLength={500} />
         {m.isError && <ErrorState error={m.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
           <Button type="submit" variant="primary" loading={m.isPending} disabled={reason.trim().length < 5}>{t('app.confirm')}</Button>
         </div>
@@ -82,6 +86,7 @@ function HoldActionDialog({ hold, action, onClose }: { hold: Hold; action: 'rele
 
 export function HoldsPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const canHold = useCan('sal.transaction.hold');
   const canExtend = useCan('sal.hold.extend');
   const [creating, setCreating] = useState(false);
@@ -89,55 +94,37 @@ export function HoldsPage() {
   const [mine, setMine] = useState(true);
   const [status, setStatus] = useState('ACTIVE');
   const q = useHolds({ mine, status: status || undefined, pageSize: 100 });
+  const columns: DataColumn<Hold>[] = [
+    { key: 'no', header: t('sal.hold.no'), cell: (h) => (
+      <Link className="num font-medium text-primary underline-offset-2 hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.holdNo}</Link>
+    ) },
+    { key: 'property', header: t('sal.property'), cell: (h) => h.propertyCode ?? `#${h.propertyId}` },
+    { key: 'customer', header: t('sal.customer'), cell: (h) => h.customerName ?? `#${h.customerId}` },
+    { key: 'expiresAt', header: t('sal.hold.expiresAt'), numeric: true, cell: (h) => formatDateTime(h.expiresAt) },
+    { key: 'remaining', header: t('sal.hold.remaining'), numeric: true, cell: (h) => (h.status === 'ACTIVE' ? formatRemaining(h.remainingSeconds) : '—') },
+    { key: 'status', header: t('sal.statusLabel'), cell: (h) => <SalStatus status={h.status} t={t} /> },
+    { key: 'actions', header: <span className="sr-only">{t('sal.actions')}</span>, align: 'right', cell: (h) => h.status === 'ACTIVE' && (
+      <span className="flex flex-wrap justify-end gap-2">
+        {canExtend && <Button size="sm" onClick={() => setActing({ hold: h, action: 'extend' })}>{t('sal.hold.extend')}</Button>}
+        <Button size="sm" onClick={() => setActing({ hold: h, action: 'release' })}>{t('sal.hold.release')}</Button>
+      </span>
+    ) },
+  ];
   return (
     <>
-      <PageHeader title={t('sal.hold.list')} actions={canHold && (
-        <Button variant="primary" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden />{t('sal.hold.create')}</Button>
+      <PageHeader title={t('sal.hold.list')} description={t('sal.hold.description')} actions={canHold && (
+        <Button variant="primary" icon={<Plus aria-hidden />} onClick={() => setCreating(true)}>{t('sal.hold.create')}</Button>
       )} />
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{t('sal.mine')}</label>
-        <select aria-label={t('sal.statusLabel')} className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">{t('sal.all')}</option>
-          {['ACTIVE', 'CONVERTED', 'RELEASED', 'EXPIRED'].map((s) => <option key={s} value={s}>{t(`sal.status.${s}`)}</option>)}
-        </select>
+      <FilterBar className="mb-3" resultCount={q.data?.total ?? null}>
+        <Select label={t('sal.statusLabel')} hideLabel className="w-48" value={status} onChange={(e) => setStatus(e.target.value)} placeholder={t('sal.all')}
+          options={HOLD_STATUSES.map((s) => ({ value: s, label: t(`sal.status.${s}`) }))} />
+        <Checkbox label={t('sal.mine')} checked={mine} onChange={(e) => setMine(e.target.checked)} />
+      </FilterBar>
+      <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+        <DataTable caption={t('sal.hold.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(h) => h.id} loading={q.isPending}
+          error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('sal.hold.empty')}
+          onRowClick={(h) => navigate(`/app/transactions/${h.transactionId}`)} rowLabel={(h) => h.holdNo} />
       </div>
-      {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
-        <EmptyState>{t('sal.hold.empty')}</EmptyState>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-ink-muted">
-              <tr>
-                {['hold.no', 'property', 'customer', 'hold.expiresAt', 'hold.remaining', 'statusLabel', ''].map((h) => (
-                  <th key={h} className="px-3 py-2 font-medium">{h && t(`sal.${h}`)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.items.map((h) => (
-                <tr key={h.id} className="border-t border-line">
-                  <td className="px-3 py-2 font-mono">
-                    <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.holdNo}</Link>
-                  </td>
-                  <td className="px-3 py-2">{h.propertyCode ?? `#${h.propertyId}`}</td>
-                  <td className="px-3 py-2">{h.customerName ?? `#${h.customerId}`}</td>
-                  <td className="px-3 py-2">{formatDateTime(h.expiresAt)}</td>
-                  <td className="px-3 py-2 font-mono">{h.status === 'ACTIVE' ? formatRemaining(h.remainingSeconds) : '—'}</td>
-                  <td className="px-3 py-2"><SalStatus status={h.status} t={t} /></td>
-                  <td className="px-3 py-2 text-right">
-                    {h.status === 'ACTIVE' && (
-                      <span className="flex justify-end gap-2">
-                        {canExtend && <Button onClick={() => setActing({ hold: h, action: 'extend' })}>{t('sal.hold.extend')}</Button>}
-                        <Button onClick={() => setActing({ hold: h, action: 'release' })}>{t('sal.hold.release')}</Button>
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
       {creating && <PlaceHoldDialog onClose={() => setCreating(false)} />}
       {acting && <HoldActionDialog hold={acting.hold} action={acting.action} onClose={() => setActing(null)} />}
     </>
