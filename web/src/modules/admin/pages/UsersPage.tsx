@@ -34,7 +34,7 @@ export function UsersPage() {
             <thead className="bg-surface-2 text-left text-xs text-ink-muted"><tr>
               <th className="px-5 py-2.5 font-medium">{t('admin.user')}</th><th className="px-3 py-2.5 font-medium">Email</th>
               <th className="px-3 py-2.5 font-medium">{t('admin.type')}</th><th className="px-3 py-2.5 font-medium">{t('admin.status')}</th>
-              <th className="px-3 py-2.5 font-medium">{t('admin.lastLogin')}</th><th className="px-3 py-2.5 text-center font-medium">{t('mfa.mfaCol')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('admin.lastLogin')}</th><th className="px-3 py-2.5 font-medium">{t('mfa.mfaCol')}</th>
               <th className="w-12 px-3 py-2.5"><span className="sr-only">{t('admin.rowActions', { name: '' })}</span></th></tr></thead>
             <tbody>{users.data.map((u) => (
               <tr key={u.id} className="border-t border-line">
@@ -55,9 +55,9 @@ export function UsersPage() {
                   : <span className={u.status === 'ACTIVE' ? 'lb-pill bg-success-soft text-success-fg' : 'lb-pill bg-surface-2 text-ink-muted'}>
                       {t(`admin.userStatuses.${u.status}`, { defaultValue: u.status })}</span>}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink-muted" title={formatDateTime(u.lastLoginAt)}>{formatRelative(u.lastLoginAt)}</td>
-                <td className="px-3 py-2.5 text-center">{u.mfaEnabled
-                  ? <ShieldCheck className="inline h-4 w-4 text-success" aria-label={t('admin.mfaOn')} />
-                  : <span className="text-ink-subtle">–</span>}</td>
+                <td className="whitespace-nowrap px-3 py-2.5">{u.mfaEnabled
+                  ? <span className="lb-pill inline-flex items-center gap-1 bg-success-soft text-success-fg" title={t('admin.mfaOn')}><ShieldCheck className="h-3.5 w-3.5" aria-hidden />{t('admin.mfaOnShort')}</span>
+                  : <span className="text-xs text-ink-subtle">{t('admin.mfaOff')}</span>}</td>
                 <td className="px-3 py-1.5 text-right">
                   <OverflowMenu label={t('admin.rowActions', { name: u.fullName })} items={[
                     canAssign && u.userType === 'INTERNAL' && { key: 'roles', label: t('admin.roles'), icon: UserCog, onSelect: () => setSel(u) },

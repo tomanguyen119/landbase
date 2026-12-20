@@ -2888,6 +2888,8 @@
     "tenantAdmin": "Quản trị",
     "rowActions": "Thao tác với {{name}}",
     "mfaOn": "Đã bật xác thực 2 lớp",
+    "mfaOnShort": "Đã bật",
+    "mfaOff": "Chưa bật",
     "lastLogin": "Đăng nhập gần nhất",
     "locked": "Đã khóa",
     "lock": "Khóa",

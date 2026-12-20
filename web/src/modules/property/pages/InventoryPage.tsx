@@ -116,7 +116,7 @@ function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
           <div className="text-ink-muted">
             {typeName(q.data.propertyTypeCode)} · {formatArea(q.data.netAreaM2)}
             {q.data.bedrooms !== null && ` · ${q.data.bedrooms} PN`}
-            {q.data.direction && ` · ${q.data.direction}`}
+            {q.data.direction && ` · ${t(`property.directions.${q.data.direction}`, { defaultValue: q.data.direction })}`}
           </div>
           {q.data.lockReason && (
             <div className="rounded-md bg-surface-2 p-2 text-xs">

@@ -229,7 +229,7 @@ export function PropertyDetailPage() {
         { label: t('property.grossArea'), value: formatArea(p.grossAreaM2) },
         { label: t('property.floor'), value: p.floorNo ?? '—' },
         { label: t('property.bedrooms'), value: p.bedrooms ?? '—' },
-        ...(p.direction ? [{ label: t('property.direction'), value: p.direction }] : []),
+        ...(p.direction ? [{ label: t('property.direction'), value: t(`property.directions.${p.direction}`, { defaultValue: p.direction }) }] : []),
       ]} />
       <AiContextActions entity={{ type: 'prop.Property', id: p.id, label: p.propertyCode }} />
       <div className="grid gap-4 lg:grid-cols-3">
@@ -252,7 +252,7 @@ export function PropertyDetailPage() {
             <dt className="text-ink-muted">{t('property.bedrooms')}</dt>
             <dd>{p.bedrooms ?? '—'}</dd>
             <dt className="text-ink-muted">{t('property.direction')}</dt>
-            <dd>{p.direction ?? '—'}</dd>
+            <dd>{p.direction ? t(`property.directions.${p.direction}`, { defaultValue: p.direction }) : '—'}</dd>
             <dt className="text-ink-muted">{t('property.viewDescription')}</dt>
             <dd>{p.viewDescription ?? '—'}</dd>
             {/* open defects only when there are any: a zero row is noise on every healthy unit */}
