@@ -36,6 +36,10 @@
     <ProjectReference Include="..\..\Modules\Reporting\LandBase.Modules.Reporting\LandBase.Modules.Reporting.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- ADR-107: secrets file + rotating JSON log files for Windows Server / IIS (shared with the Worker as source) -->
+    <Compile Include="..\Shared\OnPremHosting.cs" Link="OnPremHosting.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="LandBase.IntegrationTests" />
   </ItemGroup>
 </Project>

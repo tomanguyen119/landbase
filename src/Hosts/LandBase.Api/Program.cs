@@ -38,6 +38,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 if (args.Length > 0 && args[0] == "--healthcheck") return await Operations.HealthCheckAsync(args);
 
 var builder = WebApplication.CreateBuilder(args);
+// ADR-107 (Windows Server / IIS): secrets from an ACL-protected JSON file and rotating JSON log files – both off unless configured.
+LandBase.Hosting.OnPremHosting.AddSecretsFile(builder.Configuration);
+LandBase.Hosting.OnPremHosting.AddJsonFileLogging(builder.Logging, builder.Configuration, "api");
 
 // Configuration: appsettings (non-secret) + environment variables / secret store (Database__ConnectionString, Auth__SigningKey, ...).
 // Missing secrets stop start-up (fail fast); nothing secret is committed.

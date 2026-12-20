@@ -1,0 +1,70 @@
+name: windows-iis-package
+
+# Release package for Windows Server 2016 + IIS + SQL Server 2014 (ADR-107): artifacts/landcore-<version>.zip (+ .zip.sha256).
+# A tag v1.2.3 gives version 1.2.3-<commit>; other runs give <yyyyMMdd-HHmm>-<commit>. The zip contains no secret.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "deploy/windows-iis/**"
+      - "src/Hosts/**"
+      - ".github/workflows/windows-iis-package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Pure functions + script analysis on Windows PowerShell 5.1 (the shell of Windows Server 2016) and PowerShell 7.
+  kit-checks:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pester 5 and PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module Pester -MinimumVersion 5.5.0 -Force -SkipPublisherCheck -Scope AllUsers
+          Install-Module PSScriptAnalyzer -MinimumVersion 1.21.0 -Force -Scope AllUsers
+      - name: Kit checks (Windows PowerShell 5.1)
+        shell: powershell
+        run: .\deploy\windows-iis\tests\run-tests.ps1
+      - name: Kit checks (PowerShell 7)
+        shell: pwsh
+        run: ./deploy/windows-iis/tests/run-tests.ps1
+      - name: web.config loads as XML
+        shell: powershell
+        run: |
+          [xml](Get-Content deploy\windows-iis\web.config -Raw) | Out-Null
+          [xml](Get-Content deploy\windows-iis\maintenance\web.config -Raw) | Out-Null
+
+  package:
+    needs: kit-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build package (web checks + publish win-x64 + unit/architecture tests)
+        id: build
+        shell: pwsh
+        run: ./deploy/windows-iis/build-release.ps1 -RunBackendTests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: |
+            artifacts/*.zip
+            artifacts/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 30

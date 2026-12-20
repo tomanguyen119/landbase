@@ -4,7 +4,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+    <!-- ADR-107: runs as a Windows Service on Windows Server (no-op elsewhere) -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
     <PackageReference Include="prometheus-net.AspNetCore" Version="8.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ADR-107: secrets file + rotating JSON log files (shared with the API as source) -->
+    <Compile Include="..\Shared\OnPremHosting.cs" Link="OnPremHosting.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Platform\LandBase.Platform.Data\LandBase.Platform.Data.csproj" />

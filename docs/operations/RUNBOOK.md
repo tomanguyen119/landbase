@@ -2,6 +2,7 @@
 
 Đối tượng: quản trị hệ thống / IT của chủ đầu tư. Tài liệu đi kèm: `CONFIGURATION.md` (mọi thiết lập, cái nào là bí mật),
 `SECURITY_BASELINE.md` (bảo mật, danh mục kiểm thử xâm nhập). Mọi lệnh chạy trên máy chủ, tại thư mục mã nguồn (ví dụ `/opt/landcore`).
+Máy chủ Windows Server 2016 + IIS + SQL Server 2014 (không Docker): xem `deploy/windows-iis/HUONG-DAN-CAI-DAT-WS2016-SQL2014.md` (ADR-107).
 
 ```
 alias dc='docker compose -f deploy/docker-compose.prod.yml'

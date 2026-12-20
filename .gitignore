@@ -13,3 +13,8 @@ deploy/api.keys.env
 deploy/certs/
 deploy/objectstore/s3.json
 deploy/observability/alertmanager.local.yml
+
+# Windows / IIS release packages (deploy/windows-iis/build-release.ps1, ADR-107)
+/artifacts/
+# real settings of a server (copy of landcore.settings.example.psd1) – never in git
+deploy/windows-iis/landcore.settings.psd1
