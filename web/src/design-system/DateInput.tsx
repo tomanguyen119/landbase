@@ -121,7 +121,7 @@ export function MonthInput({ value, onChange, className, min, max, required, dis
   const step = 'flex w-7 shrink-0 items-center justify-center text-ink-subtle transition-colors hover:text-ink disabled:opacity-40';
   const sized = /(^|\s)(w-|min-w-|flex-1)/.test(className ?? '');
   return (
-    <span className={cx('relative inline-flex items-stretch overflow-hidden p-0 align-middle', className, !sized && 'w-44')}>
+    <span className={cx('relative inline-flex items-stretch overflow-hidden align-middle', className, '!p-0 shrink-0', !sized && 'w-48')}>
       <button {...(rest as InputHTMLAttributes<HTMLButtonElement>)} id={id} type="button" disabled={disabled}
         className="order-2 flex min-w-0 flex-1 items-center justify-center gap-1.5 text-sm tabular-nums text-ink"
         onClick={() => { const el = native.current; try { el?.showPicker(); } catch { el?.focus(); } }}>

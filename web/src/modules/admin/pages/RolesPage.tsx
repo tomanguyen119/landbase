@@ -94,11 +94,12 @@ function RolePermissions({ codes, describe }: { codes: string[]; describe: Map<s
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-1">
-        <span className="mr-1 font-medium text-ink">{t('permGroups.summary', { count: codes.length })}</span>
-        {groups.map(([name, list]) => (
+        <span className="mr-1 font-medium text-ink">{t('permGroups.summary', { count: codes.length })}{' '}<span className="font-normal text-ink-muted">{t('permGroups.groups', { count: groups.length })}</span></span>
+        {(open ? [] : groups.slice(0, 5)).map(([name, list]) => (
           <span key={name} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 ring-1 ring-inset ring-line">
             {name}<span className="tabular-nums text-ink-subtle">{list.length}</span></span>
         ))}
+        {!open && groups.length > 5 && <span className="text-ink-subtle">{t('permGroups.more', { count: groups.length - 5 })}</span>}
         <button type="button" className="ml-1 text-link hover:underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? t('permGroups.hideAll') : t('permGroups.showAll')}</button>
       </div>

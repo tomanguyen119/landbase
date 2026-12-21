@@ -20,6 +20,6 @@ describe('PolicyDslView', () => {
   });
   it('reads a calculation', () => {
     const { container } = render(<PolicyDslView kind="calculation" value={{ v: 1, effect: 'PRICE_REDUCTION', type: 'PCT_OF_BASE', base: 'LIST_PRICE_EX_VAT', pct: 3 }} />);
-    expect(container.textContent).toContain('Giảm giá · 3 % trên giá niêm yết chưa VAT');
+    expect(container.textContent).toContain('Giảm giá · 3% trên giá niêm yết chưa VAT');
   });
 });

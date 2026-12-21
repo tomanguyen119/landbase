@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { monthLabel } from '../../../design-system/DateInput';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, MonthInput } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -78,11 +79,13 @@ export function AccountsPage() {
             <ul className="space-y-2 text-sm">
               {periods.data.length === 0 && <li className="text-ink-muted">{t('gl.noPeriods')}</li>}
               {periods.data.map((p) => (
-                <li key={p.id} className="flex items-center gap-2">
-                  <span className="font-mono">{p.periodCode}</span><GlStatus status={p.status} t={t} />
-                  <span className="text-xs text-ink-muted">{formatDate(p.startDate)} – {formatDate(p.endDate)}</span>
+                <li key={p.id} className="flex items-center gap-3">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2"><span className="whitespace-nowrap font-medium text-ink">{monthLabel(p.periodCode) || p.periodCode}</span><GlStatus status={p.status} t={t} /></span>
+                    <span className="block text-xs tabular-nums text-ink-muted">{formatDate(p.startDate)} – {formatDate(p.endDate)}</span>
+                  </span>
                   {lockOk && p.status === 'OPEN' && (
-                    <Button className="ml-auto" loading={lock.isPending} onClick={() => { if (window.confirm(t('gl.lockConfirm', { code: p.periodCode }))) lock.mutate({ id: p.id, rowVersion: p.rowVersion }); }}>
+                    <Button variant="ghost" className="ml-auto" loading={lock.isPending && lock.variables?.id === p.id} onClick={() => { if (window.confirm(t('gl.lockConfirm', { code: p.periodCode }))) lock.mutate({ id: p.id, rowVersion: p.rowVersion }); }}>
                       {t('gl.lock')}
                     </Button>
                   )}

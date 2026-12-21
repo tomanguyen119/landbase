@@ -60,7 +60,7 @@ function Condition({ c }: { c: Json }) {
   return <span className="text-ink-muted">{t('policyDsl.always')}</span>;
 }
 
-const pctText = (v: Json | undefined) => (typeof v === 'number' ? `${formatNumber(v)} %` : '—');
+const pctText = (v: Json | undefined) => (typeof v === 'number' ? `${formatNumber(v)}%` : '—');
 const bound = (b: Json | undefined) => (isObj(b) ? (typeof b.pct === 'number' ? pctText(b.pct) : typeof b.amount === 'number' ? formatVnd(b.amount) : '—') : '—');
 
 function Calculation({ c }: { c: Json }) {

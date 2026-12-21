@@ -11,6 +11,7 @@ describe('dueState', () => {
   it('counts down to the due date', () => {
     expect(dueState({ status: 'NOT_DUE', dueDate: '2026-12-31', daysPastDue: 0 }, today)).toEqual({ status: 'NOT_DUE', note: { key: 'dueIn', days: 10 } });
     expect(dueState({ status: 'DUE', dueDate: '2026-12-21', daysPastDue: 0 }, today)).toEqual({ status: 'DUE', note: { key: 'dueToday', days: 0 } });
+    expect(dueState({ status: 'NOT_DUE', dueDate: '2026-12-21', daysPastDue: 0 }, today)).toEqual({ status: 'DUE', note: { key: 'dueToday', days: 0 } });
     expect(dueState({ status: 'NOT_DUE', dueDate: null, daysPastDue: 0 }, today)).toEqual({ status: 'NOT_DUE', note: null });
   });
 });

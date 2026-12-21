@@ -36,7 +36,8 @@ export function dueState(i: { status: string; dueDate: string | null; daysPastDu
   const [y, m, d] = i.dueDate.slice(0, 10).split('-').map(Number);
   const days = Math.round((Date.UTC(y!, m! - 1, d!) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000);
   if (days < 0 || days > 30) return { status, note: null };   // a countdown only for the coming month
-  return { status, note: days === 0 ? { key: 'dueToday', days: 0 } : { key: 'dueIn', days } };
+  if (days === 0) return { status: status === 'NOT_DUE' ? 'DUE' : status, note: { key: 'dueToday', days: 0 } };
+  return { status, note: { key: 'dueIn', days } };
 }
 
 export function ColStatus({ status, t }: { status: string; t: TFunction }) {
