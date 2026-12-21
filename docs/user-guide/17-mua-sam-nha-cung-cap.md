@@ -20,6 +20,13 @@ Hệ thống **không ghi sổ, không tạo công nợ phải trả và không 
 | Xem xét hóa đơn nhà cung cấp gửi qua cổng | `pur.invoice.review` |
 | Mở tài khoản cổng cho nhà cung cấp | `core.user.manage` (trọng yếu) |
 | Nhà cung cấp trên cổng | tài khoản loại nhà cung cấp, chỉ thấy đơn đã phát hành cho chính mình |
+| Xem hợp đồng nhà thầu, BOQ, phát sinh, nghiệm thu, chứng nhận thanh toán (ADR-118) | `pur.contract.view` |
+| Lập hợp đồng nhà thầu (nháp), phát sinh, trình quyết toán; hủy bản nháp | `pur.contract.manage` |
+| Cho hiệu lực hợp đồng, duyệt / từ chối phát sinh, duyệt / trả lại quyết toán (không phải người lập / người trình) | `pur.contract.approve` (trọng yếu, xác thực lại) |
+| Lập nghiệm thu khối lượng | `pur.acceptance.manage` |
+| Duyệt nghiệm thu khối lượng (không phải người lập) | `pur.acceptance.approve` (trọng yếu) |
+| Lập chứng nhận thanh toán nhà thầu | `pur.certificate.manage` |
+| Duyệt chứng nhận thanh toán (không phải người lập) | `pur.certificate.approve` (trọng yếu, xác thực lại) |
 
 ## Màn hình chính
 
@@ -30,6 +37,8 @@ Hệ thống **không ghi sổ, không tạo công nợ phải trả và không 
 | Chi tiết đơn mua: dòng hàng, **Phiếu nhận hàng**, **Nhà cung cấp phản hồi & hóa đơn** | `/app/pur/orders/{id}` |
 | **Nhà cung cấp** – danh sách, **Tài khoản NH**, **Mở tài khoản cổng** | Thi công & Mua sắm → **Nhà cung cấp** (`/app/pur/suppliers`) |
 | Cổng nhà cung cấp: **Đơn mua hàng**, **Hóa đơn**, **Gửi hóa đơn** | `/vendor`, `/vendor/orders/{id}`, `/vendor/invoices`, `/vendor/invoices/new` |
+| **Hợp đồng nhà thầu** – danh sách, **Lập hợp đồng nhà thầu (nháp)** (liên kết ở đầu trang Đề nghị & đơn mua) | `/app/pur/contracts` |
+| Chi tiết hợp đồng nhà thầu: **Tình hình hợp đồng**, **Bảng khối lượng (BOQ)**, **Phát sinh (Variation Order)**, **Nghiệm thu khối lượng**, **Chứng nhận thanh toán** | `/app/pur/contracts/{id}` |
 
 ## Các thao tác chính
 
@@ -64,6 +73,15 @@ Hệ thống **không ghi sổ, không tạo công nợ phải trả và không 
 2. **Xác nhận đơn** với **Ngày giao cam kết**, hoặc **Từ chối đơn** với lý do. Mỗi đơn phản hồi một lần, không sửa được.
 3. Vào **Hóa đơn** → **Gửi hóa đơn**: chọn **Đơn mua hàng**, **Số hóa đơn**, **Ngày hóa đơn**, **Tiền trước thuế**, **Thuế GTGT**, **Tổng tiền**, **Tệp hóa đơn** (PDF hoặc XML), **Ghi chú**; bấm **Gửi**.
 
+### Hợp đồng nhà thầu: BOQ, phát sinh, nghiệm thu, chứng nhận thanh toán, quyết toán (ADR-118)
+1. **Lập hợp đồng nhà thầu (nháp)**: chọn dự án, nhà thầu, loại hợp đồng, hình thức giá; nhập các dòng **Bảng khối lượng (BOQ)** (khối lượng, đơn giá trước thuế, mã chi phí). Tạm ứng, tỷ lệ thu hồi tạm ứng mỗi đợt và tỷ lệ giữ lại mỗi đợt nhập **đúng theo hợp đồng đã ký** – hệ thống không tự đặt.
+2. Người thứ hai bấm **Cho hiệu lực** kèm **Bản hợp đồng đã ký** và ngày ký. Từ lúc này giá trị hợp đồng là **cam kết chi** trong so sánh ngân sách của dự án (theo mã chi phí của từng dòng BOQ).
+3. Khối lượng thay đổi: **Lập phát sinh** (tăng / giảm khối lượng dòng có sẵn hoặc thêm hạng mục mới). Chỉ khi người thứ hai **Duyệt** thì BOQ, giá trị hợp đồng và cam kết chi mới đổi. Không giảm khối lượng dưới phần đã nghiệm thu.
+4. **Lập nghiệm thu khối lượng** theo đợt kèm **Biên bản nghiệm thu** (tài liệu). Người thứ hai (ví dụ tư vấn giám sát / ban QLDA) **Duyệt**; lũy kế nghiệm thu không vượt khối lượng hợp đồng.
+5. **Lập chứng nhận thanh toán**: *Tạm ứng* (trong mức tạm ứng của hợp đồng), *Thanh toán đợt* theo một biên bản nghiệm thu đã duyệt (giá trị − thu hồi tạm ứng − giữ lại), *Hoàn trả tiền giữ lại* (sau quyết toán). Người thứ hai **Duyệt**.
+6. Ghi hóa đơn nhà thầu ở **Công nợ phải trả** theo chứng nhận đã duyệt: tổng hóa đơn (trước thuế) không vượt số được thanh toán của chứng nhận; hạn thanh toán mặc định = ngày hóa đơn + số ngày thanh toán của hợp đồng. Hợp đồng đã đăng ký thì không ghi hóa đơn chỉ bằng số tham chiếu.
+7. **Trình quyết toán** kèm **Biên bản quyết toán** khi không còn bản nháp và tạm ứng đã thu hồi hết; người thứ hai **Duyệt quyết toán** (hoặc **Trả lại quyết toán**). Giá trị quyết toán = tổng giá trị nghiệm thu đã duyệt và thay cho giá trị hợp đồng trong cam kết chi.
+
 ## Phê duyệt và kiểm soát bốn mắt
 
 | Việc | Kiểm soát |
@@ -71,6 +89,8 @@ Hệ thống **không ghi sổ, không tạo công nợ phải trả và không 
 | Đề nghị mua | Quy trình PURCHASE_REQUEST; người duyệt khác người lập |
 | Phát hành đơn | Người phát hành khác người lập đơn; xác thực lại; đơn trong dự toán, nhà cung cấp đang hoạt động |
 | Đổi tài khoản ngân hàng nhà cung cấp | Người duyệt khác người đề nghị và khác người tạo tài khoản cổng |
+| Hợp đồng nhà thầu: cho hiệu lực, phát sinh, quyết toán | Người duyệt khác người lập / người trình; xác thực lại; trạng thái và giới hạn kiểm tra cả ở cơ sở dữ liệu |
+| Nghiệm thu khối lượng, chứng nhận thanh toán | Người duyệt khác người lập; chứng nhận đợt chỉ theo nghiệm thu đã duyệt; hóa đơn không vượt chứng nhận |
 
 ## Lỗi thường gặp
 
@@ -86,6 +106,14 @@ Hệ thống **không ghi sổ, không tạo công nợ phải trả và không 
 | `WF_SELF_APPROVAL` | Không được tự duyệt hồ sơ của mình. | Người khác duyệt. |
 | `SOD_VIOLATION` | Vi phạm nguyên tắc 4 mắt… | Người khác phát hành. |
 | `INVALID_TRANSITION` | Trạng thái hồ sơ không cho phép thao tác này. | Tải lại. |
+| `PUR_CONTRACT_LOCKED` | Chỉ sửa hợp đồng nháp; sau khi hiệu lực, thay đổi khối lượng qua phát sinh. | Lập phát sinh. |
+| `PUR_OVER_ACCEPTANCE` | Lũy kế nghiệm thu vượt khối lượng hợp đồng – lập phát sinh trước. | Lập và duyệt phát sinh. |
+| `PUR_ACCEPTANCE_NOT_APPROVED` | Chỉ thanh toán theo biên bản nghiệm thu đã duyệt. | Người thứ hai duyệt nghiệm thu trước. |
+| `PUR_OVER_ADVANCE` | Lũy kế tạm ứng vượt mức tạm ứng của hợp đồng. | Kiểm tra mức tạm ứng. |
+| `PUR_OVER_CERTIFIED` | Hóa đơn vượt số được thanh toán của chứng nhận thanh toán. | Ghi đúng số tiền; phần còn lại theo đợt sau. |
+| `PUR_CERTIFICATE_REQUIRED` | Hợp đồng nhà thầu đã đăng ký: ghi hóa đơn theo chứng nhận thanh toán đã duyệt. | Chọn chứng nhận thanh toán. |
+| `PUR_ADVANCE_NOT_RECOVERED` | Tạm ứng chưa thu hồi hết… | Thu hồi trong chứng nhận thanh toán đợt. |
+| `PUR_VARIATION_BELOW_ACCEPTED` | Khối lượng sau phát sinh nhỏ hơn khối lượng đã nghiệm thu. | Sửa phát sinh. |
 
 Một số lỗi khác (chưa có bản dịch riêng, hiện thông báo máy chủ): PUR_ORDER_ISSUE "Nhà cung cấp phải đang hoạt động, đề nghị đã duyệt và tổng đơn trong dự toán.",
 PUR_SELF_ISSUE "Người lập đơn không tự phát hành", PUR_REQUEST_NOT_APPROVED "Chỉ lập đơn mua từ đề nghị đã duyệt.", PUR_SUPPLIER_BLOCKED "Nhà cung cấp đang bị chặn.".

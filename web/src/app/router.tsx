@@ -147,6 +147,9 @@ export const router = createBrowserRouter([
           { path: 'pur/requests', lazy: async () => ({ Component: (await import('../modules/procurement/pages/RequestsPage')).RequestsPage }) },
           { path: 'pur/requests/:id', lazy: async () => ({ Component: (await import('../modules/procurement/pages/RequestDetailPage')).RequestDetailPage }) },
           { path: 'pur/orders/:id', lazy: async () => ({ Component: (await import('../modules/procurement/pages/OrderDetailPage')).OrderDetailPage }) },
+          // ADR-118 contractor contracts (BOQ, variations, acceptance, payment certificates, settlement)
+          { path: 'pur/contracts', lazy: async () => ({ Component: (await import('../modules/procurement/pages/ContractsPage')).ContractsPage }) },
+          { path: 'pur/contracts/:id', lazy: async () => ({ Component: (await import('../modules/procurement/pages/ContractDetailPage')).ContractDetailPage }) },
           { path: 'bud/budgets', lazy: async () => ({ Component: (await import('../modules/budget/pages/BudgetsPage')).BudgetsPage }) },
           { path: 'bud/budgets/:id', lazy: async () => ({ Component: (await import('../modules/budget/pages/BudgetDetailPage')).BudgetDetailPage }) },
           { path: 'ast/assets', lazy: async () => ({ Component: (await import('../modules/asset/pages/AssetsPage')).AssetsPage }) },

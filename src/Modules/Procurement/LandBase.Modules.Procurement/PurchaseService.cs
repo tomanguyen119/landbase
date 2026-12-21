@@ -515,20 +515,39 @@ internal sealed class ProcurementCommitments(IDbSession db) : RepositoryBase(db)
     public async Task<ProjectCommitment> ForProjectAsync(long projectId, CancellationToken ct = default)
     {
         var r = await FirstAsync<ProjectCommitment>("""
-            SELECT @projectId AS ProjectId, ISNULL(SUM(o.SubTotal), 0) AS CommittedAmount, ISNULL(SUM(r.Received), 0) AS ReceivedAmount, COUNT(*) AS OrderCount
-            FROM pur.PurchaseOrder o
-            OUTER APPLY (SELECT SUM(ROUND(l.ReceivedQuantity * l.UnitPrice, 0)) AS Received FROM pur.PurchaseOrderLine l WHERE l.OrderId = o.Id) r
-            WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED');
+            SELECT @projectId AS ProjectId, ISNULL(SUM(x.Committed), 0) AS CommittedAmount, ISNULL(SUM(x.Received), 0) AS ReceivedAmount, COUNT(*) AS OrderCount
+            FROM (
+                SELECT o.SubTotal AS Committed, ISNULL(r.Received, 0) AS Received
+                FROM pur.PurchaseOrder o
+                OUTER APPLY (SELECT SUM(ROUND(l.ReceivedQuantity * l.UnitPrice, 0)) AS Received FROM pur.PurchaseOrderLine l WHERE l.OrderId = o.Id) r
+                WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED')
+                UNION ALL
+                -- ADR-118: contractor contracts in force commit their current value (approved variations included); a settled one its settled value
+                SELECT CASE WHEN c.Status = 'SETTLED' THEN c.SettledValue ELSE c.CurrentValue END, ISNULL(a.Accepted, 0)
+                FROM pur.ContractorContract c
+                OUTER APPLY (SELECT SUM(w.Amount) AS Accepted FROM pur.WorkAcceptance w WHERE w.ContractId = c.Id AND w.Status = 'APPROVED' AND w.IsDeleted = 0) a
+                WHERE c.ProjectId = @projectId AND c.IsDeleted = 0 AND c.Status IN ('ACTIVE', 'SETTLEMENT_PENDING', 'SETTLED')
+            ) x;
             """, new { projectId });
         return r ?? new ProjectCommitment(projectId, 0, 0, 0);
     }
 
     public async Task<IReadOnlyList<CostCodeCommitment>> ByCostCodeAsync(long projectId, CancellationToken ct = default) =>
         (await QueryAsync<CostCodeCommitment>("""
-            SELECT l.CostCode, SUM(ROUND(l.Quantity * l.UnitPrice, 0)) AS CommittedAmount, SUM(ROUND(l.ReceivedQuantity * l.UnitPrice, 0)) AS ReceivedAmount
-            FROM pur.PurchaseOrder o JOIN pur.PurchaseOrderLine l ON l.OrderId = o.Id
-            WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED')
-            GROUP BY l.CostCode;
+            SELECT x.CostCode, SUM(x.Committed) AS CommittedAmount, SUM(x.Received) AS ReceivedAmount
+            FROM (
+                SELECT l.CostCode, ROUND(l.Quantity * l.UnitPrice, 0) AS Committed, ROUND(l.ReceivedQuantity * l.UnitPrice, 0) AS Received
+                FROM pur.PurchaseOrder o JOIN pur.PurchaseOrderLine l ON l.OrderId = o.Id
+                WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED')
+                UNION ALL
+                -- ADR-118: BOQ lines of contracts in force (a settled contract commits what was accepted)
+                SELECT l.CostCode, CASE WHEN c.Status = 'SETTLED' THEN ISNULL(a.Accepted, 0) ELSE ROUND(l.Quantity * l.UnitPrice, 0) END, ISNULL(a.Accepted, 0)
+                FROM pur.ContractorContract c JOIN pur.ContractorContractLine l ON l.ContractId = c.Id
+                OUTER APPLY (SELECT SUM(al.Amount) AS Accepted FROM pur.WorkAcceptanceLine al JOIN pur.WorkAcceptance w ON w.Id = al.AcceptanceId
+                             WHERE al.ContractLineId = l.Id AND w.Status = 'APPROVED' AND w.IsDeleted = 0) a
+                WHERE c.ProjectId = @projectId AND c.IsDeleted = 0 AND c.Status IN ('ACTIVE', 'SETTLEMENT_PENDING', 'SETTLED')
+            ) x
+            GROUP BY x.CostCode;
             """, new { projectId })).ToList();
 
     public async Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default) =>

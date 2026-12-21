@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 197 bảng · 1055 khóa ngoại · 745 unique/index · 910 CHECK · 183 bảng có RLS
+**Tổng quan:** 204 bảng · 1103 khóa ngoại · 776 unique/index · 954 CHECK · 190 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -4359,6 +4359,7 @@ Hóa đơn nhà cung cấp gửi qua cổng theo đơn mua: số tiền do nhà 
 | ContractRef | nvarchar(100) | ✓ |  |  |
 | CostCode | nvarchar(50) | ✓ |  |  |
 | DueDate | date | ✓ |  |  |
+| PaymentCertificateId | bigint | ✓ |  | → `pur.PaymentCertificate` |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4369,6 +4370,218 @@ Hóa đơn nhà cung cấp gửi qua cổng theo đơn mua: số tiền do nhà 
 **Unique:** (TenantId, SupplierId, InvoiceNo) WHERE Status <> 'REJECTED' AND IsDeleted = 0
 
 **Check:** `AmountBeforeTax >= 0`; `VatAmount >= 0`; `TotalAmount = AmountBeforeTax + VatAmount`; `Status = 'SUBMITTED' OR (ReviewedBy IS NOT NULL AND ReviewedAt IS NOT NULL)`; `Status <> 'REJECTED' OR ReviewReason IS NOT NULL`; `Source = 'INTERNAL' OR (OrderId IS NOT NULL AND DocumentId IS NOT NULL)`; `OrderId IS NOT NULL OR (ContractRef IS NOT NULL AND ProjectId IS NOT NULL)`; `Source <> 'INTERNAL' OR ReviewedBy IS NULL OR ReviewedBy <> SubmittedBy`
+
+### `pur.ContractorContract` <sub>biz</sub>
+Hợp đồng thi công / cung cấp / tư vấn với nhà thầu (nhà cung cấp của pháp nhân) cho một dự án, kèm bảng khối lượng (BOQ). NHÁP → HIỆU LỰC (người thứ hai, có bản ký) → CHỜ QUYẾT TOÁN → ĐÃ QUYẾT TOÁN (người khác người trình). Giá trị trước thuế GTGT; tạm ứng, % thu hồi tạm ứng, % giữ lại do người lập nhập theo hợp đồng – hệ thống không tự đặt (ADR-118). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ContractNo | nvarchar(50) |  |  |  |
+| SupplierId | bigint |  |  | → `pur.Supplier` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| ContractType | nvarchar(30) |  |  | CONSTRUCTION · SUPPLY_INSTALL · SUPPLY · CONSULTING · OTHER |
+| PriceType | nvarchar(30) |  |  | LUMP_SUM · FIXED_UNIT_PRICE · ADJUSTABLE_UNIT_PRICE · TIME_BASED · MIXED |
+| Title | nvarchar(255) |  |  |  |
+| SignedDate | date | ✓ |  |  |
+| StartDate | date | ✓ |  |  |
+| EndDate | date | ✓ |  |  |
+| OriginalValue | decimal(19,4) |  | 0 |  |
+| CurrentValue | decimal(19,4) |  | 0 |  |
+| AdvanceAmount | decimal(19,4) |  | 0 |  |
+| AdvanceRecoveryPct | decimal(9,4) |  | 0 |  |
+| RetentionPct | decimal(9,4) |  | 0 |  |
+| PaymentTermDays | smallint | ✓ |  |  |
+| DocumentId | bigint | ✓ |  | → `doc.Document` |
+| Note | nvarchar(2000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · ACTIVE · SETTLEMENT_PENDING · SETTLED · CANCELLED |
+| ActivatedBy | bigint | ✓ |  | → `core.AppUser` |
+| ActivatedAt | datetime2(3) | ✓ |  |  |
+| SettlementRequestedBy | bigint | ✓ |  | → `core.AppUser` |
+| SettlementRequestedAt | datetime2(3) | ✓ |  |  |
+| SettlementDocumentId | bigint | ✓ |  | → `doc.Document` |
+| SettledValue | decimal(19,4) | ✓ |  |  |
+| SettledBy | bigint | ✓ |  | → `core.AppUser` |
+| SettledAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ContractNo)
+
+**Check:** `OriginalValue >= 0`; `CurrentValue >= 0`; `AdvanceAmount >= 0 AND AdvanceAmount <= OriginalValue`; `AdvanceRecoveryPct BETWEEN 0 AND 100`; `RetentionPct BETWEEN 0 AND 100`; `PaymentTermDays IS NULL OR PaymentTermDays BETWEEN 0 AND 365`; `EndDate IS NULL OR StartDate IS NULL OR EndDate >= StartDate`; `Status IN ('DRAFT','CANCELLED') OR (ActivatedBy IS NOT NULL AND ActivatedAt IS NOT NULL AND ActivatedBy <> CreatedBy AND DocumentId IS NOT NULL AND SignedDate IS NOT NULL)`; `Status NOT IN ('SETTLEMENT_PENDING','SETTLED') OR (SettlementRequestedBy IS NOT NULL AND SettlementRequestedAt IS NOT NULL AND SettlementDocumentId IS NOT NULL AND SettledValue IS NOT NULL)`; `Status <> 'SETTLED' OR (SettledBy IS NOT NULL AND SettledAt IS NOT NULL AND SettledBy <> SettlementRequestedBy)`; `SettledValue IS NULL OR SettledValue >= 0`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `pur.VariationOrder` <sub>biz</sub>
+Phát sinh / điều chỉnh khối lượng hợp đồng nhà thầu (Variation Order): người lập trình, người thứ hai duyệt; khi duyệt mới đổi BOQ và giá trị hợp đồng (cam kết chi của ngân sách). Amount = chênh lệch giá trị hợp đồng (âm khi giảm). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| VariationNo | nvarchar(50) |  |  |  |
+| ContractId | bigint |  |  | → `pur.ContractorContract` |
+| Title | nvarchar(255) |  |  |  |
+| Reason | nvarchar(2000) |  |  |  |
+| Amount | decimal(19,4) |  | 0 |  |
+| DocumentId | bigint | ✓ |  | → `doc.Document` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · APPROVED · REJECTED · CANCELLED |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, VariationNo)
+
+**Check:** `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)`; `Status NOT IN ('REJECTED','CANCELLED') OR StatusReason IS NOT NULL`
+
+### `pur.ContractorContractLine` <sub>line</sub>
+Dòng bảng khối lượng (BOQ) của hợp đồng nhà thầu: khối lượng, đơn giá trước thuế, mã chi phí. Khối lượng đã nghiệm thu chỉ tăng qua biên bản nghiệm thu đã duyệt và không vượt khối lượng hợp đồng; dòng thêm bởi phát sinh ghi VariationId. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ContractId | bigint |  |  | → `pur.ContractorContract` |
+| Seq | smallint |  |  |  |
+| ItemCode | nvarchar(50) | ✓ |  |  |
+| Description | nvarchar(500) |  |  |  |
+| Unit | nvarchar(50) |  |  |  |
+| Quantity | decimal(19,6) |  |  |  |
+| UnitPrice | decimal(19,4) |  |  |  |
+| CostCode | nvarchar(50) | ✓ |  |  |
+| VariationId | bigint | ✓ |  | → `pur.VariationOrder` |
+| AcceptedQuantity | decimal(19,6) |  | 0 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ContractId, Seq)
+
+**Check:** `Quantity >= 0`; `UnitPrice >= 0`; `AcceptedQuantity >= 0 AND AcceptedQuantity <= Quantity`
+
+### `pur.VariationOrderLine` <sub>line</sub>
+Dòng phát sinh: tăng / giảm khối lượng một dòng BOQ có sẵn (ContractLineId) hoặc thêm hạng mục mới (mô tả, đơn vị, đơn giá); chỉ đổi khi phát sinh còn nháp. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| VariationId | bigint |  |  | → `pur.VariationOrder` |
+| Seq | smallint |  |  |  |
+| ContractLineId | bigint | ✓ |  | → `pur.ContractorContractLine` |
+| Description | nvarchar(500) | ✓ |  |  |
+| Unit | nvarchar(50) | ✓ |  |  |
+| UnitPrice | decimal(19,4) | ✓ |  |  |
+| QuantityDelta | decimal(19,6) |  |  |  |
+| CostCode | nvarchar(50) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (VariationId, Seq)
+
+**Check:** `QuantityDelta <> 0`; `ContractLineId IS NOT NULL OR (Description IS NOT NULL AND Unit IS NOT NULL AND UnitPrice IS NOT NULL AND UnitPrice >= 0 AND QuantityDelta > 0)`
+
+### `pur.WorkAcceptance` <sub>biz</sub>
+Nghiệm thu khối lượng hoàn thành của hợp đồng nhà thầu theo đợt, kèm biên bản nghiệm thu (tài liệu): người lập, người thứ hai duyệt; duyệt mới cộng khối lượng đã nghiệm thu vào BOQ. Là căn cứ của chứng nhận thanh toán đợt. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| AcceptanceNo | nvarchar(50) |  |  |  |
+| ContractId | bigint |  |  | → `pur.ContractorContract` |
+| AcceptanceDate | date |  |  |  |
+| PeriodTo | date | ✓ |  |  |
+| DocumentId | bigint |  |  | → `doc.Document` |
+| Amount | decimal(19,4) |  | 0 |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · APPROVED · CANCELLED |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, AcceptanceNo)
+
+**Check:** `Amount >= 0`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+
+### `pur.WorkAcceptanceLine` <sub>line</sub>
+Khối lượng nghiệm thu trong đợt theo dòng BOQ và giá trị (khối lượng × đơn giá hợp đồng, làm tròn đồng). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| AcceptanceId | bigint |  |  | → `pur.WorkAcceptance` |
+| ContractLineId | bigint |  |  | → `pur.ContractorContractLine` |
+| Quantity | decimal(19,6) |  |  |  |
+| Amount | decimal(19,4) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (AcceptanceId, ContractLineId)
+
+**Check:** `Quantity > 0`; `Amount >= 0`
+
+### `pur.PaymentCertificate` <sub>biz</sub>
+Chứng nhận / đề nghị thanh toán nhà thầu: TẠM ỨNG (trong mức tạm ứng của HĐ), THANH TOÁN ĐỢT (theo một biên bản nghiệm thu đã duyệt: giá trị − thu hồi tạm ứng − giữ lại) hoặc HOÀN TRẢ TIỀN GIỮ LẠI (sau quyết toán). Người thứ hai duyệt. Hóa đơn nhà thầu ghi theo chứng nhận đã duyệt, tổng không vượt số được thanh toán. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| CertificateNo | nvarchar(50) |  |  |  |
+| ContractId | bigint |  |  | → `pur.ContractorContract` |
+| Kind | nvarchar(30) |  |  | ADVANCE · INTERIM · RETENTION_RELEASE |
+| AcceptanceId | bigint | ✓ |  | → `pur.WorkAcceptance` |
+| GrossAmount | decimal(19,4) |  | 0 |  |
+| AdvanceAmount | decimal(19,4) |  | 0 |  |
+| AdvanceRecovery | decimal(19,4) |  | 0 |  |
+| RetentionHeld | decimal(19,4) |  | 0 |  |
+| RetentionReleased | decimal(19,4) |  | 0 |  |
+| NetAmount | decimal(19,4) |  |  |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · APPROVED · CANCELLED |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, CertificateNo); (AcceptanceId) WHERE AcceptanceId IS NOT NULL AND Status <> 'CANCELLED' AND IsDeleted = 0
+
+**Check:** `GrossAmount >= 0`; `AdvanceAmount >= 0`; `AdvanceRecovery >= 0`; `RetentionHeld >= 0`; `RetentionReleased >= 0`; `NetAmount >= 0`; `NetAmount = GrossAmount + AdvanceAmount - AdvanceRecovery - RetentionHeld + RetentionReleased`; `Kind <> 'INTERIM' OR AcceptanceId IS NOT NULL`; `Kind <> 'ADVANCE' OR (AcceptanceId IS NULL AND GrossAmount = 0 AND AdvanceRecovery = 0 AND RetentionHeld = 0 AND RetentionReleased = 0 AND AdvanceAmount > 0)`; `Kind <> 'RETENTION_RELEASE' OR (AcceptanceId IS NULL AND GrossAmount = 0 AND AdvanceAmount = 0 AND AdvanceRecovery = 0 AND RetentionHeld = 0 AND RetentionReleased > 0)`; `Kind <> 'INTERIM' OR (AdvanceAmount = 0 AND RetentionReleased = 0)`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
 
 ## `bud` – Ngân sách dự án (lát cắt 1): ngân sách theo phiên bản và mã chi phí do doanh nghiệp khai báo, duyệt qua workflow, so với cam kết đơn mua (ADR-032) (đợt E8)
 

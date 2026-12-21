@@ -11,13 +11,14 @@ namespace LandBase.Modules.Procurement;
 /// <summary>An invoice recorded by staff (ADR-097): against an issued order of the supplier, or – without an order – a contractor contract of a project.</summary>
 /// <param name="DueDate">Contract invoices only (the contract's payment term, typed by the recorder); an order invoice gets it from the order on acceptance.</param>
 public sealed record InternalInvoiceInput(long? SupplierId, long? OrderId, string? ContractRef, long? ProjectId, string? CostCode, string? InvoiceNo,
-    DateOnly? InvoiceDate, decimal? AmountBeforeTax, decimal? VatAmount, decimal? TotalAmount, DateOnly? DueDate, long? DocumentId, string? Note);
+    DateOnly? InvoiceDate, decimal? AmountBeforeTax, decimal? VatAmount, decimal? TotalAmount, DateOnly? DueDate, long? DocumentId, string? Note,
+    long? PaymentCertificateId = null);
 
 /// <summary>A supplier / contractor invoice in the AP list, with its live 3-way match.</summary>
 public sealed record ApInvoiceDto(long Id, long LegalEntityId, long SupplierId, string SupplierName, string Source, long? OrderId, string? OrderNo, string? ContractRef,
     long? ProjectId, string? CostCode, string InvoiceNo, DateOnly InvoiceDate, DateOnly? DueDate, decimal AmountBeforeTax, decimal VatAmount, decimal TotalAmount,
     long? DocumentId, string Status, long SubmittedBy, DateTime SubmittedAt, long? ReviewedBy, DateTime? ReviewedAt, string? ReviewReason, string RowVersion,
-    string MatchStatus, decimal MatchExcess, decimal? OrderedAmount, decimal? ReceivedAmount, decimal? InvoicedToDate);
+    string MatchStatus, decimal MatchExcess, decimal? OrderedAmount, decimal? ReceivedAmount, decimal? InvoicedToDate, long? PaymentCertificateId = null);
 
 /// <summary>
 /// Payables of M15 (ADR-097). The supplier invoice (portal or recorded by staff) is the payable once ACCEPTED by a second person. 3-way match, before
@@ -52,7 +53,31 @@ public sealed class PayablesService(IDbSession db, ICurrentUser me, IPermissionC
         long? projectId = null;
         string? contractRef = null, costCode = null;
         DateOnly? due = null;
-        if (r.OrderId is { } orderId)
+        if (r.PaymentCertificateId is { } certId)
+        {
+            // ADR-118: an invoice of a registered contractor contract refers to an approved payment certificate and stays within its net amount.
+            if (r.OrderId is not null) throw ValidationException.For("orderId", "Hóa đơn theo chứng nhận thanh toán không kèm đơn mua.");
+            var cert = await FirstAsync<(string Status, long SupplierId, long ProjectId, string ContractNo, short? Days, decimal NetAmount, decimal Invoiced)>("""
+                SELECT p.Status, c.SupplierId, c.ProjectId, c.ContractNo, c.PaymentTermDays, p.NetAmount,
+                       ISNULL((SELECT SUM(i.AmountBeforeTax) FROM pur.SupplierInvoice i WHERE i.PaymentCertificateId = p.Id AND i.Status <> 'REJECTED' AND i.IsDeleted = 0), 0)
+                FROM pur.PaymentCertificate p JOIN pur.ContractorContract c ON c.Id = p.ContractId
+                WHERE p.Id = @certId AND p.IsDeleted = 0;
+                """, new { certId });
+            if (cert == default || !scope.Allows(cert.ProjectId)) throw new NotFoundException("Chứng nhận thanh toán", certId);
+            if (cert.SupplierId != supplierId) throw ValidationException.For("paymentCertificateId", "Chứng nhận không phải của nhà thầu này.");
+            if (cert.Status != "APPROVED") throw new BusinessRuleException("PUR_CERTIFICATE_NOT_APPROVED", "Chỉ ghi hóa đơn theo chứng nhận thanh toán đã duyệt.");
+            if (!string.IsNullOrWhiteSpace(r.ContractRef) && !string.Equals(r.ContractRef.Trim(), cert.ContractNo, StringComparison.OrdinalIgnoreCase))
+                throw ValidationException.For("contractRef", $"Chứng nhận thuộc hợp đồng {cert.ContractNo}.");
+            if (cert.Invoiced + before > cert.NetAmount)
+                throw new BusinessRuleException("PUR_OVER_CERTIFIED",
+                    $"Hóa đơn vượt số được thanh toán của chứng nhận: còn {cert.NetAmount - cert.Invoiced:N0} đ (trước thuế).");
+            contractRef = cert.ContractNo;
+            projectId = cert.ProjectId;
+            costCode = string.IsNullOrWhiteSpace(r.CostCode) ? null : Input.Code(r.CostCode, "costCode");
+            due = r.DueDate ?? date.AddDays(cert.Days ?? 0);
+            if (due < date) throw ValidationException.For("dueDate", "Hạn thanh toán không trước ngày hóa đơn.");
+        }
+        else if (r.OrderId is { } orderId)
         {
             var o = await FirstAsync<(long SupplierId, long ProjectId, string Status)>(
                 "SELECT SupplierId, ProjectId, Status FROM pur.PurchaseOrder WHERE Id = @orderId AND IsDeleted = 0;", new { orderId });
@@ -71,6 +96,11 @@ public sealed class PayablesService(IDbSession db, ICurrentUser me, IPermissionC
             costCode = string.IsNullOrWhiteSpace(r.CostCode) ? null : Input.Code(r.CostCode, "costCode");
             due = r.DueDate ?? date;
             if (due < date) throw ValidationException.For("dueDate", "Hạn thanh toán không trước ngày hóa đơn.");
+            // ADR-118: a contract registered in LandCore is paid through its approved payment certificates (acceptance first), never by reference only.
+            if (await ScalarAsync<int>("""
+                    SELECT COUNT(*) FROM pur.ContractorContract WHERE SupplierId = @supplierId AND ContractNo = @contractRef AND Status <> 'CANCELLED' AND IsDeleted = 0;
+                    """, new { supplierId, contractRef }) > 0)
+                throw new BusinessRuleException("PUR_CERTIFICATE_REQUIRED", "Hợp đồng nhà thầu đã đăng ký: ghi hóa đơn theo chứng nhận thanh toán đã duyệt.");
         }
         if (await ScalarAsync<int>("""
                 SELECT COUNT(*) FROM pur.SupplierInvoice WHERE SupplierId = @supplierId AND InvoiceNo = @invoiceNo AND Status <> 'REJECTED' AND IsDeleted = 0;
@@ -82,20 +112,24 @@ public sealed class PayablesService(IDbSession db, ICurrentUser me, IPermissionC
             {
                 newId = await ScalarAsync<long>("""
                     INSERT INTO pur.SupplierInvoice (TenantId, LegalEntityId, OrderId, SupplierId, InvoiceNo, InvoiceDate, AmountBeforeTax, VatAmount, TotalAmount,
-                        DocumentId, VendorNote, Status, SubmittedBy, SubmittedAt, CreatedBy, Source, ProjectId, ContractRef, CostCode, DueDate)
+                        DocumentId, VendorNote, Status, SubmittedBy, SubmittedAt, CreatedBy, Source, ProjectId, ContractRef, CostCode, DueDate, PaymentCertificateId)
                     VALUES (@TenantId, @LegalEntityId, @OrderId, @supplierId, @invoiceNo, @date, @before, @vat, @total, @DocumentId, @note, 'SUBMITTED', @UserId, @now,
-                        @UserId, 'INTERNAL', @projectId, @contractRef, @costCode, @due);
+                        @UserId, 'INTERNAL', @projectId, @contractRef, @costCode, @due, @PaymentCertificateId);
                     SELECT CAST(SCOPE_IDENTITY() AS bigint); -- no OUTPUT clause: the table has a trigger
                     """, new { me.TenantId, supplier.LegalEntityId, r.OrderId, supplierId, invoiceNo, date, before, vat, total, r.DocumentId, note, me.UserId,
-                        now = clock.UtcNow, projectId, contractRef, costCode, due });
+                        now = clock.UtcNow, projectId, contractRef, costCode, due, r.PaymentCertificateId });
             }
             catch (SqlException e) when (e.Number is 2601 or 2627) { throw Duplicate(invoiceNo); }
+            catch (SqlException e) when (e.Number == 51780)
+            {
+                throw new BusinessRuleException("PUR_OVER_CERTIFIED", "Hóa đơn vượt số được thanh toán của chứng nhận thanh toán đã duyệt.");
+            }
             catch (SqlException e) when (e.Number == 51752)
             {
                 throw new BusinessRuleException("PUR_INVOICE_ORDER", "Hóa đơn phải theo đơn đã phát hành của nhà cung cấp, hoặc hợp đồng của dự án cùng pháp nhân.");
             }
             await audit.WriteAsync("RECORD", VendorPortal.InvoiceEntity, newId, after: new { supplierId, r.OrderId, contractRef, projectId, invoiceNo, date, before, vat,
-                total, due }, legalEntityId: supplier.LegalEntityId, ct: ct);
+                total, due, r.PaymentCertificateId }, legalEntityId: supplier.LegalEntityId, ct: ct);
             return newId;
         }, ct: ct);
         return await GetAsync(id, ct);
@@ -132,7 +166,8 @@ public sealed class PayablesService(IDbSession db, ICurrentUser me, IPermissionC
 
     private sealed record Row(long Id, long LegalEntityId, long SupplierId, string SupplierName, string Source, long? OrderId, string? OrderNo, string? ContractRef,
         long? ProjectId, string? CostCode, string InvoiceNo, DateOnly InvoiceDate, DateOnly? DueDate, decimal AmountBeforeTax, decimal VatAmount, decimal TotalAmount,
-        long? DocumentId, string Status, long SubmittedBy, DateTime SubmittedAt, long? ReviewedBy, DateTime? ReviewedAt, string? ReviewReason, string RowVersion);
+        long? DocumentId, string Status, long SubmittedBy, DateTime SubmittedAt, long? ReviewedBy, DateTime? ReviewedAt, string? ReviewReason, string RowVersion,
+        long? PaymentCertificateId);
 
     private async Task<IReadOnlyList<ApInvoiceDto>> LoadAsync(string where, object args)
     {
@@ -142,7 +177,7 @@ public sealed class PayablesService(IDbSession db, ICurrentUser me, IPermissionC
                    COALESCE(i.CostCode, (SELECT CASE WHEN COUNT(DISTINCT l.CostCode) = 1 AND COUNT(*) = COUNT(l.CostCode) THEN MAX(l.CostCode) END
                                          FROM pur.PurchaseOrderLine l WHERE l.OrderId = i.OrderId)) AS CostCode,
                    i.InvoiceNo, i.InvoiceDate, i.DueDate, i.AmountBeforeTax, i.VatAmount, i.TotalAmount, i.DocumentId, i.Status, i.SubmittedBy, i.SubmittedAt,
-                   i.ReviewedBy, i.ReviewedAt, i.ReviewReason, CONVERT(varchar(20), CAST(i.RowVersion AS bigint)) AS RowVersion
+                   i.ReviewedBy, i.ReviewedAt, i.ReviewReason, CONVERT(varchar(20), CAST(i.RowVersion AS bigint)) AS RowVersion, i.PaymentCertificateId
             FROM pur.SupplierInvoice i JOIN pur.Supplier s ON s.Id = i.SupplierId LEFT JOIN pur.PurchaseOrder o ON o.Id = i.OrderId
             """ + where + " ORDER BY i.Id DESC;", args)).ToList();
         var match = await matcher.MatchAsync(rows.Select(r => (r.Id, r.OrderId, r.AmountBeforeTax, r.Status)).ToList());
@@ -151,7 +186,7 @@ public sealed class PayablesService(IDbSession db, ICurrentUser me, IPermissionC
             var m = match[r.Id];
             return new ApInvoiceDto(r.Id, r.LegalEntityId, r.SupplierId, r.SupplierName, r.Source, r.OrderId, r.OrderNo, r.ContractRef, r.ProjectId, r.CostCode,
                 r.InvoiceNo, r.InvoiceDate, r.DueDate, r.AmountBeforeTax, r.VatAmount, r.TotalAmount, r.DocumentId, r.Status, r.SubmittedBy, r.SubmittedAt,
-                r.ReviewedBy, r.ReviewedAt, r.ReviewReason, r.RowVersion, m.Status, m.Excess, m.Ordered, m.Received, m.Invoiced);
+                r.ReviewedBy, r.ReviewedAt, r.ReviewReason, r.RowVersion, m.Status, m.Excess, m.Ordered, m.Received, m.Invoiced, r.PaymentCertificateId);
         }).ToList();
     }
 
