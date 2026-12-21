@@ -446,7 +446,8 @@ function New-LcSqlConnection {
     param([Parameter(Mandatory)] [string] $Instance, [string] $Database = 'master', [string] $ConnectionString)
     $cs = if ($ConnectionString) { $ConnectionString } else {
         $b = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-        $b.DataSource = $Instance; $b.InitialCatalog = $Database; $b.IntegratedSecurity = $true; $b.ApplicationName = 'LandCore ops'
+        # The builder is an IDictionary: PowerShell turns "$b.DataSource = x" into $b['DataSource'] (not a keyword) → use the real keywords
+        $b['Data Source'] = $Instance; $b['Initial Catalog'] = $Database; $b['Integrated Security'] = $true; $b['Application Name'] = 'LandCore ops'
         $b.ConnectionString
     }
     $c = New-Object System.Data.SqlClient.SqlConnection $cs
