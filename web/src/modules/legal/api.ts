@@ -22,6 +22,8 @@ export type GateCheck = {
   id: number; gateLevel: string; requirementCode: string; requirementName: string; required: boolean; status: string; legalDocumentId: number | null;
   documentNo: string | null; documentStatus: string | null; documentExpiryDate: string | null; preparedBy: number | null; preparedAt: string | null;
   confirmedBy: number | null; confirmedAt: string | null; note: string | null; problem: string | null; rowVersion: string;
+  /** ADR-115: LEGAL_MANDATORY | INTERNAL (null when the rule no longer lists the item). */
+  requirementKind?: string | null; notApplicableAllowed?: boolean;
 };
 export type GateDecision = {
   id: number; projectId: number; subdivisionId: number; fromLevel: string; toLevel: string; status: string; ruleVersionId: number | null; reason: string;
@@ -30,9 +32,33 @@ export type GateDecision = {
 export type SalesGateView = {
   subdivisionId: number; projectId: number; subdivisionCode: string; subdivisionName: string; currentLevel: string; ruleConfigured: boolean;
   ruleVersionId: number | null; ruleProblem: string | null; readyLevel: string; levels: { level: string; ready: boolean; gaps: GateGap[] }[];
-  requirements: { gateLevel: string; code: string; name: string; checkId: number | null }[]; checks: GateCheck[]; pendingDecision: GateDecision | null;
+  requirements: { gateLevel: string; code: string; name: string; checkId: number | null; kind?: string; allowNotApplicable?: boolean;
+    projectTypes?: string[] | null }[];
+  checks: GateCheck[]; pendingDecision: GateDecision | null;
   decisions: GateDecision[]; warnings: string[];
+  /** ADR-115: the approved level capped by what today's dossier supports. */
+  effectiveLevel?: string | null; projectType?: string | null;
 };
+
+/** ADR-115 legal risk dashboard (lgl.risk.view). */
+export type LegalRiskItem = { severity: 'H' | 'M' | 'L'; code: string; projectId: number; subdivisionId: number | null; legalDocumentId: number | null; message: string };
+export type ProjectLegalRisk = {
+  projectId: number; projectCode: string | null; projectName: string | null; draft: number; verified: number; expiringSoon: number; lapsed: number;
+  revoked: number; gatesOpen: number; gatesAboveDossier: number; pendingDecisions: number; riskLevel: 'H' | 'M' | 'L' | 'OK';
+};
+export type LegalRiskDashboard = { asOf: string; withinDays: number; high: number; medium: number; low: number; projects: ProjectLegalRisk[]; items: LegalRiskItem[] };
+
+/** Not-applicable is offered only when the rule allows it for the item (internal steps, or a legal item explicitly marked waivable). */
+export const canMarkNotApplicable = (c: Pick<GateCheck, 'requirementKind' | 'notApplicableAllowed'>) =>
+  c.requirementKind !== 'LEGAL_MANDATORY' || c.notApplicableAllowed === true;
+
+export function useLegalRiskDashboard(projectId: number | null, withinDays: number) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['lgl', 'risk', le, projectId, withinDays],
+    queryFn: ({ signal }) => http.get<LegalRiskDashboard>('/lgl/risk-dashboard', { projectId: projectId ?? undefined, withinDays }, signal),
+  });
+}
 
 /** Gate levels in order (02 §4). CLOSED is "not selling"; each level includes the requirements of the ones below. */
 export const GATE_LEVELS = ['CLOSED', 'HOLD', 'DEPOSIT', 'CONTRACT'] as const;

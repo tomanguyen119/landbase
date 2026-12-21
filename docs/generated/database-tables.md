@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 207 bảng · 1123 khóa ngoại · 788 unique/index · 964 CHECK · 193 bảng có RLS
+**Tổng quan:** 208 bảng · 1125 khóa ngoại · 790 unique/index · 964 CHECK · 194 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2088,6 +2088,23 @@ Quyết định mở/đóng cổng mở bán, duyệt qua workflow SALES_GATE; c
 **Unique:** (SubdivisionId) WHERE IsDeleted = 0 AND Status = 'PENDING_APPROVAL'
 
 **Check:** `FromLevel <> ToLevel`; `DecidedBy IS NULL OR DecidedBy <> CreatedBy`; `Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL)`
+
+### `lgl.LegalExpiryAlert` <sub>log</sub>
+ADR-115: mỗi giấy tờ pháp lý chỉ báo một lần cho mỗi mốc hết hạn (D90/D30/D7…/EXPIRED); chỉ ghi thêm, không sửa/xóa (V168). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalDocumentId | bigint |  |  | → `lgl.LegalDocument` |
+| AlertKey | nvarchar(20) |  |  |  |
+| ExpiryDate | date |  |  |  |
+| DaysToExpiry | int |  |  |  |
+| RecipientCount | int |  | 0 |  |
+| AffectsOpenGate | bit |  | 0 |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (TenantId, LegalDocumentId, AlertKey)
 
 ## `prop` – Sản phẩm: loại sản phẩm, quỹ căn, trạng thái đa chiều và lịch sử trạng thái, bảng giá (đợt E1)
 

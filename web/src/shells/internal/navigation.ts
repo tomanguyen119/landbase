@@ -1,4 +1,4 @@
-import { Blocks, Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, ScrollText, Sparkles, MapPinned, Waypoints, type LucideIcon } from 'lucide-react';
+import { Blocks, Target, Gavel, ListTree, ListPlus, BarChart3, LayoutGrid, Zap, Bot, KeySquare, MessageSquare, ClipboardList, FolderOpen, Copy, Settings2, UserCog, ShieldHalf, SlidersHorizontal, GitBranch, TrendingDown, Workflow, Map as MapIcon, Network, Landmark, HardHat, Package, PiggyBank, ShoppingCart, Truck, BookOpen, Calculator, Scale, BadgePercent, Megaphone, Headset, KeyRound, FileSignature, FileText, PenTool, Building2, CalendarClock, CheckSquare, UserCheck, FileCheck2, Grid3x3, LayoutDashboard, List, ReceiptText, ShieldCheck, Handshake, Timer, UserPlus, Users, Wallet, Banknote, HandCoins, Undo2, ChartNoAxesCombined, ScrollText, Sparkles, MapPinned, Waypoints, ShieldAlert, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; perms: string[]; keywords?: string };
 /** icon: shown for the group in the collapsed icon rail (ADR-109); optional so a group can be added without one. */
@@ -36,6 +36,7 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/legal-documents', label: 'nav.legalDocuments', icon: FileCheck2, perms: ['lgl.document.view'], keywords: 'phap ly giay to' },
       { to: '/app/legal-document-types', label: 'bizGaps.docTypes.title', icon: ListTree, perms: ['lgl.doctype.manage'], keywords: 'danh muc loai giay to ho so phap ly' },
+      { to: '/app/legal-risk', label: 'nav.legalRisk', icon: ShieldAlert, perms: ['lgl.risk.view'], keywords: 'rui ro phap ly het han giay to canh bao' },
       { to: '/app/sales-gate', label: 'nav.salesGate', icon: ShieldCheck, perms: ['lgl.salesgate.view'], keywords: 'cong ban hang mo ban' },
     ],
   },

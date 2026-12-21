@@ -9,6 +9,7 @@ import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   GATE_LEVELS,
+  canMarkNotApplicable,
   useCancelGateDecision,
   useConfirmCheck,
   useLegalDocuments,
@@ -52,7 +53,8 @@ function PrepareDialog({ check, projectId, subdivisionId, onClose }: { check: Ga
         }}
       >
         <Select label={t('legal.checkStatus')} value={status} onChange={(e) => setStatus(e.target.value)}
-          options={CHECK_STATUSES.map((s) => ({ value: s, label: t(`legal.checkStatuses.${s}`) }))} />
+          options={CHECK_STATUSES.filter((s) => s !== 'NOT_APPLICABLE' || canMarkNotApplicable(check))
+            .map((s) => ({ value: s, label: t(`legal.checkStatuses.${s}`) }))} />
         {status === 'SATISFIED' && (
           <Select label={t('legal.document')} required value={docId} onChange={(e) => setDocId(e.target.value)} placeholder={t('legal.chooseDocument')}
             hint={docs.isSuccess && usable.length === 0 ? t('legal.noVerifiedDocuments') : undefined}
@@ -146,7 +148,9 @@ function MissingDocuments({ g }: { g: SalesGateView }) {
       <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
         {next.gaps.map((gap) => (
           <li key={`${gap.gateLevel}-${gap.requirementCode}`} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <span className="font-medium">{gap.requirementCode === '*' ? t('legal.ruleMissing') : requirementName(g, gap.gateLevel, gap.requirementCode)}</span>
+            <span className="font-medium">{gap.requirementCode === '*'
+              ? (gap.reason === 'LEVEL_NOT_CONFIGURED' ? t('legal.problems.LEVEL_NOT_CONFIGURED') : t('legal.ruleMissing'))
+              : requirementName(g, gap.gateLevel, gap.requirementCode)}</span>
             {gap.requirementCode !== '*' && (
               <span className="text-caption">
                 {t(`legal.levels.${gap.gateLevel}`)} · {t(`legal.problems.${gap.reason}`, { defaultValue: gap.reason })}
@@ -183,6 +187,9 @@ function GateDetail({ sid }: { sid: number }) {
     { key: 'requirement', header: t('legal.requirement'), cell: (c) => (
       <div className="min-w-[10rem]">
         {c.requirementName}
+        {c.requirementKind && (
+          <Badge className="ml-1" tone={c.requirementKind === 'LEGAL_MANDATORY' ? 'danger' : 'neutral'}>{t(`legal.kinds.${c.requirementKind}`)}</Badge>
+        )}
         {!c.required && <span className="ml-1 text-caption text-ink-muted">({t('legal.notRequired')})</span>}
         {c.note && <div className="text-caption text-ink-muted">{c.note}</div>}
       </div>
@@ -232,6 +239,13 @@ function GateDetail({ sid }: { sid: number }) {
           <dd><Badge tone={g.currentLevel === 'CLOSED' ? 'neutral' : 'primary'}>{t(`legal.levels.${g.currentLevel}`)}</Badge></dd>
           <dt className="text-ink-muted">{t('legal.readyLevel')}</dt>
           <dd>{t(`legal.levels.${g.readyLevel}`)}</dd>
+          {g.effectiveLevel && (
+            <>
+              <dt className="text-ink-muted" title={t('legal.effectiveLevelHint')}>{t('legal.effectiveLevel')}</dt>
+              <dd><Badge tone={g.effectiveLevel === g.currentLevel ? (g.effectiveLevel === 'CLOSED' ? 'neutral' : 'success') : 'danger'}>
+                {t(`legal.levels.${g.effectiveLevel}`)}</Badge></dd>
+            </>
+          )}
           <dt className="text-ink-muted">{t('legal.rule')}</dt>
           <dd>{g.ruleConfigured ? <span className="num">#{g.ruleVersionId}</span> : <span className="text-danger-fg">{g.ruleProblem ?? t('legal.ruleMissing')}</span>}</dd>
         </dl>
@@ -245,6 +259,12 @@ function GateDetail({ sid }: { sid: number }) {
             </li>
           ))}
         </ol>
+        {g.effectiveLevel && g.effectiveLevel !== g.currentLevel && (
+          <p role="alert" className="mt-3 flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger-fg">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            {t('legal.effectiveBelowCurrent', { level: t(`legal.levels.${g.effectiveLevel}`) })}
+          </p>
+        )}
         {g.warnings.length > 0 && (
           <div role="note" className="mt-3 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-fg">
             <div className="mb-1 flex items-center gap-1.5 font-medium"><TriangleAlert className="h-4 w-4" aria-hidden />{t('legal.warningsTitle')}</div>

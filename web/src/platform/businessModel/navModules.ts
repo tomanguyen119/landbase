@@ -32,6 +32,7 @@ export const ROUTE_MODULES: ReadonlyArray<readonly [string, ModuleKey]> = [
   ['/app/ivm', 'investment'],
   ['/app/legal-documents', 'legal'],
   ['/app/legal-document-types', 'legal'],
+  ['/app/legal-risk', 'legal'],
   ['/app/sales-gate', 'legal'],
   ['/app/projects', 'project'],
   ['/app/inventory', 'property'],

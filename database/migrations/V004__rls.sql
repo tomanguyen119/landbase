@@ -276,7 +276,10 @@ CREATE SECURITY POLICY sec.[rls_lgl]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateCheck] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateDecision],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateDecision] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateDecision] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [lgl].[SalesGateDecision] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [lgl].[LegalExpiryAlert],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [lgl].[LegalExpiryAlert] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [lgl].[LegalExpiryAlert] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_prop' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_prop];

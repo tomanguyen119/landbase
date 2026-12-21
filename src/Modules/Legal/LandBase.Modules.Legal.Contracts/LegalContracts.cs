@@ -17,6 +17,8 @@ public static class LegalPermissions
     public const string SalesGateSubmit = "lgl.salesgate.submit";
     /// <summary>Approve a sales-gate decision (workflow SALES_GATE) – opens/closes selling for a subdivision.</summary>
     public const string SalesGateApprove = "lgl.salesgate.approve";
+    /// <summary>ADR-115: legal risk dashboard (documents expiring/lapsed, gates open above their dossier, mandatory conditions waived).</summary>
+    public const string RiskView = "lgl.risk.view";
 }
 
 /// <summary>Rule and workflow codes of M05.</summary>
@@ -25,4 +27,36 @@ public static class LegalCodes
     /// <summary>Checklist per gate level (02 §2.1): {"HOLD":[{"code","name"}],"DEPOSIT":[…],"CONTRACT":[…]}; levels are cumulative.</summary>
     public const string SalesGateRequirementsRule = "SAL_GATE_REQUIREMENTS";
     public const string SalesGateWorkflow = "SALES_GATE";
+    /// <summary>ADR-115: lead times of the expiry alert, {"daysBefore":[90,30,7]} (operational setting, not a legal rule; 30 days when missing).</summary>
+    public const string ExpiryAlertRule = "LGL_EXPIRY_ALERT_DAYS";
+    /// <summary>onLapse values of LGL_EXPIRY_ALERT_DAYS (ADR-115).</summary>
+    public const string LapseRestrict = "RESTRICT";
+    public const string LapseWarn = "WARN";
+}
+
+/// <summary>
+/// ADR-115: whether a subdivision may sell at a gate level <b>today</b>. <see cref="StoredLevel"/> is what an approved SALES_GATE decision set
+/// (prj.Subdivision.SalesGateLevel); <see cref="ReadyLevel"/> is the highest level whose checklist is still complete (documents verified,
+/// unexpired, not revoked; items confirmed by a second person; no legally mandatory item waived). <see cref="EffectiveLevel"/> = the lower of
+/// the two. Nothing is ever eligible without an approved decision AND a complete dossier.
+/// </summary>
+/// <para><see cref="LapsePolicy"/> (from LGL_EXPIRY_ALERT_DAYS.onLapse, BQ-38/79 open): RESTRICT (default, fail-closed) – a lapsed dossier lowers
+/// the effective level; WARN – the effective level stays at the approved level and only <see cref="DossierLapsed"/> + alerts report it.
+/// Neither ever moves the approved gate itself (only an approved SALES_GATE decision does).</para>
+public sealed record SalesEligibility(long SubdivisionId, long ProjectId, string StoredLevel, string ReadyLevel, string EffectiveLevel, bool RuleConfigured,
+    IReadOnlyList<string> Problems, string LapsePolicy = "RESTRICT", bool DossierLapsed = false)
+{
+    private static readonly string[] Order = ["CLOSED", "HOLD", "DEPOSIT", "CONTRACT"];
+
+    /// <summary>True when the effective level is at least <paramref name="level"/> (HOLD, DEPOSIT or CONTRACT).</summary>
+    public bool Allows(string level) => Array.IndexOf(Order, level) is var want and > 0 && Array.IndexOf(Order, EffectiveLevel) >= want;
+}
+
+/// <summary>
+/// ADR-115: read-only sales eligibility for other modules (Property guards, Sales, Contract checks). No permission check (a fact, not a
+/// command); row-level security applies; an unknown/invisible subdivision is CLOSED.
+/// </summary>
+public interface ISalesGateEligibility
+{
+    Task<SalesEligibility> EvaluateAsync(long subdivisionId, CancellationToken ct = default);
 }

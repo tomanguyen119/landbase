@@ -1,6 +1,7 @@
 using LandBase.Platform.AI.Abstractions;
 using LandBase.Modules.Legal.Contracts;
 using LandBase.Platform.Abstractions;
+using LandBase.Platform.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.Modules.Legal;
@@ -25,6 +26,7 @@ public static class LegalModule
         new(LegalPermissions.SalesGateSubmit, Code, "Trình quyết định mở/thu hẹp/đóng cổng bán hàng", PermissionRisk.Sensitive),
         new(LegalPermissions.SalesGateApprove, Code, "Duyệt quyết định cổng bán hàng – mở bán dự án (không phải AI)", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
+        new(LegalPermissions.RiskView, Code, "Xem bảng rủi ro pháp lý (giấy tờ sắp/đã hết hạn, cổng mở vượt hồ sơ)"),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -39,18 +41,36 @@ public static class LegalModule
                          "HOLD (giữ chỗ, bắt buộc ít nhất một hồ sơ), DEPOSIT (đặt cọc), CONTRACT (ký hợp đồng). Các cấp cộng dồn. Do pháp chế đề xuất và phê duyệt (02 §4).",
             ValueSchemaJson: SalesGateRules.RequirementsSchemaJson,
             AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code));
+        // ADR-115: when to warn before a legal document expires – an operational setting (not a legal rule); 30 days when missing.
+        registry.AddRuleDefinition(new BusinessRuleDefinition(
+            RuleCode: LegalCodes.ExpiryAlertRule, Category: "LEGAL", Name: "Mốc nhắc hạn giấy tờ pháp lý",
+            Description: "Số ngày trước ngày hết hạn để nhắc (ví dụ [90,30,7]); mỗi mốc chỉ nhắc một lần, và nhắc khi đã hết hạn. Không cấu hình: nhắc trước 30 ngày. onLapse: RESTRICT (mặc định – hồ sơ mất hiệu lực hạ ngay mức được bán hiệu lực) hoặc WARN (chỉ cảnh báo); không bao giờ tự đóng cổng đã duyệt.",
+            ValueSchemaJson: """{"type":"object","additionalProperties":false,"required":["daysBefore"],"properties":{"daysBefore":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"integer","minimum":0,"maximum":365}},"onLapse":{"enum":["RESTRICT","WARN"]}}}""",
+            AllowedScopes: "LEGAL_ENTITY", OwnerModule: Code, BlockingWhenMissing: false));
     }
 
     public static IServiceCollection AddLegalModule(this IServiceCollection services)
     {
         services.AddScoped<LegalDocumentService>();
         services.AddScoped<SalesGateService>();
+        services.AddScoped<SalesGateEligibilityService>();
+        services.AddScoped<ISalesGateEligibility>(sp => sp.GetRequiredService<SalesGateEligibilityService>());
+        services.AddScoped<LegalRiskService>();
         // ADR-099 AI read tools and screen context
         services.AddScoped<IAiTool, LegalDocumentListTool>();
         services.AddScoped<IAiTool, LegalDeadlineListTool>();
         services.AddScoped<IAiTool, SalesGateOverviewTool>();
         services.AddScoped<IAiContextEntityResolver, LegalDocumentContextResolver>();
         services.AddScoped<IWorkflowDocumentHandler, SalesGateWorkflowHandler>();
+        return services;
+    }
+
+    /// <summary>Worker only (ADR-115): daily legal document expiry alerts. Needs IProjectDirectory, IBusinessRules, INotificationSink.</summary>
+    public static IServiceCollection AddLegalJobs(this IServiceCollection services)
+    {
+        services.AddScoped<LegalExpiryAlerter>();
+        services.AddScheduledJob<LegalExpiryAlertJob>(LegalExpiryAlertJob.JobId, "15 0 * * *",
+            "Nhắc hạn giấy tờ pháp lý (mốc D90/D30/D7…, đã hết hạn) và đánh dấu giấy tờ hết hiệu lực; không đóng/mở cổng bán hàng");
         return services;
     }
 }

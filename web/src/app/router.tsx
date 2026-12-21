@@ -170,6 +170,7 @@ export const router = createBrowserRouter([
           { path: 'handover-items/:id', lazy: async () => ({ Component: (await import('../modules/handover/pages/HandoverItemPage')).HandoverItemPage }) },
           { path: 'legal-documents', lazy: async () => ({ Component: (await import('../modules/legal/pages/LegalDocumentsPage')).LegalDocumentsPage }) },
           { path: 'legal-document-types', lazy: async () => ({ Component: (await import('../modules/legal/pages/LegalDocumentTypesPage')).LegalDocumentTypesPage }) },
+          { path: 'legal-risk', lazy: async () => ({ Component: (await import('../modules/legal/pages/LegalRiskDashboardPage')).LegalRiskDashboardPage }) },
           { path: 'property-types', lazy: async () => ({ Component: (await import('../modules/property/pages/PropertyTypesPage')).PropertyTypesPage }) },
           { path: 'admin', lazy: async () => ({ Component: (await import('../modules/admin/pages/AdminHomePage')).AdminHomePage }) },
           { path: 'admin/security', lazy: async () => ({ Component: (await import('../modules/admin/pages/SecurityCenterPage')).SecurityCenterPage }) },

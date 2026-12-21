@@ -1954,6 +1954,19 @@ CREATE TABLE [lgl].[SalesGateDecision] (
     CONSTRAINT [CK_lgl_SalesGateDecision_3] CHECK (Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL))
 );
 GO
+IF OBJECT_ID(N'lgl.LegalExpiryAlert', N'U') IS NULL
+CREATE TABLE [lgl].[LegalExpiryAlert] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalExpiryAlert] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalDocumentId] bigint NOT NULL,
+    [AlertKey] nvarchar(20) NOT NULL,
+    [ExpiryDate] date NOT NULL,
+    [DaysToExpiry] int NOT NULL,
+    [RecipientCount] int NOT NULL CONSTRAINT [DF_lgl_LegalExpiryAlert_RecipientCount] DEFAULT (0),
+    [AffectsOpenGate] bit NOT NULL CONSTRAINT [DF_lgl_LegalExpiryAlert_AffectsOpenGate] DEFAULT (0),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalExpiryAlert_CreatedAt] DEFAULT (sysutcdatetime())
+);
+GO
 IF OBJECT_ID(N'prop.PropertyType', N'U') IS NULL
 CREATE TABLE [prop].[PropertyType] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prop_PropertyType] PRIMARY KEY CLUSTERED,

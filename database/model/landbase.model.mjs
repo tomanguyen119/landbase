@@ -592,6 +592,10 @@ export const modules = [
         indexes: [['SubdivisionId', 'Status']],
         checks: ['FromLevel <> ToLevel', 'DecidedBy IS NULL OR DecidedBy <> CreatedBy',
                  "Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL)"] },
+      { name: 'LegalExpiryAlert', kind: 'log', desc: 'ADR-115: mỗi giấy tờ pháp lý chỉ báo một lần cho mỗi mốc hết hạn (D90/D30/D7…/EXPIRED); chỉ ghi thêm, không sửa/xóa (V168)',
+        cols: ['LegalDocumentId id >lgl.LegalDocument', 'AlertKey str20', 'ExpiryDate date', 'DaysToExpiry int', 'RecipientCount int=0',
+               'AffectsOpenGate bit=0'],
+        uniques: [['TenantId', 'LegalDocumentId', 'AlertKey']] },
     ],
   },
   {

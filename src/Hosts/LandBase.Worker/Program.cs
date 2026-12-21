@@ -3,6 +3,7 @@ using LandBase.Modules.Agency;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Modules.Collection;
+using LandBase.Modules.Legal;
 using LandBase.Modules.Sales;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -52,6 +53,9 @@ builder.Services.AddPropertyJobs();
 builder.Services.AddSalesJobs();
 builder.Services.AddCollectionJobs();
 builder.Services.AddAgencyJobs();
+// ADR-115: legal document expiry alerts (recipients by permission: the reverse permission directory).
+builder.Services.AddScoped<IPermissionDirectory, LandBase.Platform.Authorization.PermissionDirectory>();
+builder.Services.AddLegalJobs();
 // ADR-095: the commission jobs read the business's approved settings (read-only resolution; approval stays in the API).
 builder.Services.AddScoped<IBusinessRules, BusinessRuleService>();
 if (runOnce is null)

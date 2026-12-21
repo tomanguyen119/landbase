@@ -61,5 +61,11 @@ internal static class LegalEndpoints
         });
         g.MapPost("/sales-gate-decisions/{id:long}/cancel", async (long id, CancelBody body, HttpContext http, SalesGateService svc) =>
             Envelope.Ok(http, await svc.CancelDecisionAsync(id, body.Reason, http.RequestAborted)));
+
+        // ADR-115: effective sales eligibility (stored gate capped by today's dossier) and the legal risk dashboard.
+        g.MapGet("/subdivisions/{sid:long}/sales-eligibility", async (long sid, HttpContext http, SalesGateService svc) =>
+            Envelope.Ok(http, await svc.EligibilityAsync(sid, http.RequestAborted)));
+        g.MapGet("/risk-dashboard", async (long? projectId, int? withinDays, HttpContext http, LegalRiskService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(projectId, withinDays, http.RequestAborted)));
     }
 }

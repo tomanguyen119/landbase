@@ -61,6 +61,7 @@ export const ROUTE_GUIDES: ReadonlyArray<readonly [string, string]> = [
   ['/app/ivm', '04-dat-dai-dau-tu'],
   ['/app/legal-documents', '06-phap-ly'],
   ['/app/legal-document-types', '06-phap-ly'],
+  ['/app/legal-risk', '06-phap-ly'],
   ['/app/sales-gate', '06-phap-ly'],
   ['/app/inventory', '07-san-pham-bang-gia'],
   ['/app/properties', '07-san-pham-bang-gia'],

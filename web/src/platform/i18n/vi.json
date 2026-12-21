@@ -151,7 +151,8 @@
     "aiGroup": "AI Intelligence",
     "adminBusinessModel": "Mô hình kinh doanh",
     "salesFunnel": "Phễu bán hàng",
-    "contractorContracts": "Hợp đồng nhà thầu"
+    "contractorContracts": "Hợp đồng nhà thầu",
+    "legalRisk": "Bảng rủi ro pháp lý"
   },
   "project": {
     "list": "Dự án",
@@ -762,7 +763,8 @@
     "SAL_OPPORTUNITY_MISMATCH": "Cơ hội không thuộc khách hàng / dự án của giao dịch.",
     "SAL_OPPORTUNITY_CLOSED": "Cơ hội đã đóng – mở lại cơ hội hoặc giữ chỗ không gắn cơ hội.",
     "CRM_OPPORTUNITY_HAS_ACTIVE_DEAL": "Cơ hội đang có giao dịch giữ chỗ / đặt cọc hiệu lực – giai đoạn đi theo giao dịch.",
-    "CRM_INTEREST_EXISTS": "Sản phẩm đã có trong danh sách quan tâm của cơ hội."
+    "CRM_INTEREST_EXISTS": "Sản phẩm đã có trong danh sách quan tâm của cơ hội.",
+    "LGL_GATE_MANDATORY_NOT_APPLICABLE": "Điều kiện pháp lý bắt buộc không được đánh dấu \"Không áp dụng\"; cần giấy tờ đã xác minh."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -825,7 +827,9 @@
       "DOCUMENT_NOT_VERIFIED": "Giấy tờ chưa xác minh/không còn hiệu lực",
       "DOCUMENT_EXPIRED": "Giấy tờ đã hết hạn",
       "NOT_CONFIRMED": "Chưa có người xác nhận",
-      "RULE_NOT_CONFIGURED": "Chưa có quy tắc hồ sơ"
+      "RULE_NOT_CONFIGURED": "Chưa có quy tắc hồ sơ",
+      "MANDATORY_NOT_APPLICABLE": "Điều kiện pháp lý bắt buộc không được bỏ qua",
+      "LEVEL_NOT_CONFIGURED": "Quy tắc chưa khai báo mức này – không mở được"
     },
     "decisionStatuses": {
       "PENDING_APPROVAL": "Chờ duyệt",
@@ -917,7 +921,54 @@
     "decisionSubmitted": "Đã trình quyết định",
     "typeSaved": "Đã lưu loại giấy tờ",
     "typeDeactivated": "Đã ngừng dùng loại {{code}}",
-    "typeActivated": "Đã dùng lại loại {{code}}"
+    "typeActivated": "Đã dùng lại loại {{code}}",
+    "effectiveLevel": "Mức được bán hiệu lực",
+    "effectiveLevelHint": "Mức cổng đã duyệt, giới hạn bởi hồ sơ còn hiệu lực hôm nay. Giấy tờ hết hạn/bị thu hồi làm mức này giảm ngay.",
+    "effectiveBelowCurrent": "Hồ sơ hiện không còn đủ cho mức cổng đã mở: chỉ được bán đến mức {{level}}. Trình quyết định thu hẹp/đóng cổng hoặc bổ sung hồ sơ.",
+    "kinds": {
+      "LEGAL_MANDATORY": "Bắt buộc pháp lý",
+      "INTERNAL": "Quy trình nội bộ"
+    },
+    "risk": {
+      "title": "Bảng rủi ro pháp lý",
+      "intro": "Giấy tờ sắp/đã hết hạn, giấy tờ bị thu hồi đang là căn cứ mở bán, cổng bán hàng mở vượt hồ sơ, quyết định chờ duyệt. Chỉ xem – không tự đóng/mở cổng.",
+      "open": "Bảng rủi ro pháp lý",
+      "withinDays": "Cảnh báo hết hạn trong",
+      "days": "{{count}} ngày",
+      "high": "Rủi ro cao",
+      "medium": "Rủi ro trung bình",
+      "low": "Cần theo dõi",
+      "projects": "Theo dự án",
+      "items": "Danh sách rủi ro",
+      "noItems": "Không có rủi ro pháp lý cần xử lý.",
+      "project": "Dự án",
+      "riskLevel": "Mức rủi ro",
+      "draft": "Nháp",
+      "verified": "Còn hiệu lực",
+      "expiringSoon": "Sắp hết hạn",
+      "lapsed": "Đã hết hạn",
+      "revoked": "Bị thu hồi",
+      "gatesOpen": "Cổng đang mở",
+      "gatesAbove": "Cổng mở vượt hồ sơ",
+      "pending": "Quyết định chờ duyệt",
+      "severity": "Mức",
+      "code": "Loại",
+      "message": "Nội dung",
+      "levels": {
+        "H": "Cao",
+        "M": "Trung bình",
+        "L": "Thấp",
+        "OK": "Ổn"
+      },
+      "codes": {
+        "GATE_ABOVE_DOSSIER": "Cổng mở vượt hồ sơ",
+        "DOCUMENT_REVOKED": "Giấy tờ bị thu hồi",
+        "DOCUMENT_LAPSED": "Giấy tờ hết hiệu lực",
+        "DOCUMENT_EXPIRING": "Giấy tờ sắp hết hạn",
+        "GATE_DECISION_PENDING": "Quyết định cổng chờ duyệt",
+        "DOCUMENT_DRAFT": "Giấy tờ chưa xác minh"
+      }
+    }
   },
   "price": {
     "lists": "Bảng giá",

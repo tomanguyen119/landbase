@@ -140,7 +140,7 @@ export const legal: ProcessDefinition = {
   inputs: ['Văn bản pháp lý', 'Quy tắc SAL_GATE_REQUIREMENTS'],
   outputs: ['Cổng mở bán của phân khu (prj.Subdivision.SalesGateLevel)'],
   modules: ['legal', 'project', 'sales', 'documents', 'workflow'],
-  routes: ['/app/legal-documents', '/app/legal-document-types', '/app/sales-gate'],
+  routes: ['/app/legal-documents', '/app/legal-document-types', '/app/sales-gate', '/app/legal-risk'],
   steps: [
     start(),
     step('types', 'Danh mục loại văn bản', 'task', {
