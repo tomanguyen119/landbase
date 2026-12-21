@@ -89,7 +89,11 @@ describe('InventoryPage (bảng hàng)', () => {
   it('filters by a legend status: other units are dimmed, the chip can be removed', async () => {
     renderPage();
     await screen.findByRole('button', { name: /^T1-202 –/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Giữ chỗ: 1 căn – bấm để lọc' }));
+    // the legend in the toolbar and the building overview (wide screens) toggle the same status filter
+    const toggles = screen.getAllByRole('button', { name: 'Giữ chỗ: 1 căn – bấm để lọc' });
+    expect(toggles.length).toBe(2);
+    fireEvent.click(toggles[0]!);
+    expect(toggles[1]!.getAttribute('aria-pressed')).toBe('true');
     expect(unit('T1-201').dataset.dim).toBe('true');
     expect(unit('T1-202').dataset.dim).toBeUndefined();
     expect(screen.getByText('1 kết quả')).toBeTruthy();

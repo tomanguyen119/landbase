@@ -4358,5 +4358,11 @@ ngủ, hướng view, hướng cửa, và thu gọn phần trên để sơ đồ
   sơ đồ cao bằng phần còn lại của màn hình (cuộn trong khung, giữ số tầng và tên dãy). Khối "Cơ cấu trạng thái" chuyển sang chế độ "Tổng hợp".
   Màn "Bố trí dãy" ở tab Giai đoạn & phân khu của dự án.
 
+- Bố cục trang (ui 2026-12, góc nhìn bản vẽ kiến trúc): thanh công cụ một khối hai tầng – tầng "Lọc căn" (tìm, loại, dãy, phòng ngủ, hướng
+  cửa, hướng view, diện tích) và tầng "Hiển thị" (tô màu theo, chú giải trạng thái kiêm lọc, số kết quả, sơ đồ/tổng hợp, mật độ). Sơ đồ vẽ như
+  mặt đứng: đầu tòa (số tầng · số căn, chú giải dãy và hành lang), tấm mái phía trên, cốt ±0.00 và nền đất gạch chéo dưới tầng 1, số tầng
+  là nhãn cao độ có trục đứng. Màn hình ≥ 1680 px có cột "Tổng quan tòa": tổng căn, thanh tỉ lệ trạng thái, cơ cấu (bấm để lọc), từng dãy
+  (số căn, khoảng diện tích, khoảng giá trước VAT khi người xem có quyền xem giá). Chỉ là giao diện: không đổi API, dữ liệu hay quyền.
+
 **Không làm / giả định.** Không tự suy ra dãy từ hướng hay mã căn; trên điện thoại sơ đồ cuộn ngang trong khung; chưa đảo chiều Dãy B để căn đối diện thẳng hàng (chờ xác nhận). "Hướng view"
 lọc theo đúng nội dung trường mô tả view đã nhập (văn bản tự do). Giá trên ô chưa gồm phí bảo trì, không phải giá sau chiết khấu.

@@ -6,12 +6,14 @@ import {
   Button, ButtonLink, Card, DataTable, Drawer, EmptyState, ErrorState, Input, Loading, PageHeader, SearchInput, SegmentedControl, Select, Skeleton,
   type DataColumn,
 } from '../../../design-system';
-import { InventoryGrid, OTHER_WING, wingOf, type FloorLayout, type GridCellView, type GridDensity } from '../../../domain-ui/InventoryGrid';
+import { InventoryGrid, OTHER_WING, formatPriceShort, wingOf, type FloorLayout, type GridCellView, type GridDensity } from '../../../domain-ui/InventoryGrid';
 import { DIMENSIONS, dimensionIcon, resolveStatusMeta, useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { formatArea, formatNumber, formatVnd } from '../../../platform/format';
-import { cx } from '../../../design-system/utils';
+import { cx, focusRing } from '../../../design-system/utils';
+import { palette } from '../../../design-system/tokens';
+import { useTheme } from '../../../platform/theme';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   pivotSummary, useActivePrice, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, usePropertyTypeName, useSubdivisionOptions,
@@ -154,34 +156,105 @@ function PropertyQuickView({ id }: { id: number }) {
   );
 }
 
+export type WingStat = { code: string; name: string; note?: string | null; units: number; areaMin: number | null; areaMax: number | null; priceMin: number | null; priceMax: number | null };
+
+/** Per-wing figures of the cells on screen (count, net area range, price range before VAT when prices are visible). */
+export function wingStats(cells: GridCellView[], layouts: Record<string, FloorLayout>, wingCode: (c: GridCellView) => string): WingStat[] {
+  const wings = new Map<string, WingStat>();
+  for (const l of Object.values(layouts))
+    for (const w of l.wings) if (!wings.has(w.code)) wings.set(w.code, { code: w.code, name: w.name, note: w.note, units: 0, areaMin: null, areaMax: null, priceMin: null, priceMax: null });
+  if (wings.size === 0) return [];
+  const span = (lo: number | null, hi: number | null, v: number | null | undefined) =>
+    v === null || v === undefined ? [lo, hi] as const : [lo === null ? v : Math.min(lo, v), hi === null ? v : Math.max(hi, v)] as const;
+  for (const c of cells) {
+    const w = wings.get(wingCode(c));
+    if (!w) continue;
+    w.units++;
+    [w.areaMin, w.areaMax] = span(w.areaMin, w.areaMax, c.netAreaM2);
+    [w.priceMin, w.priceMax] = span(w.priceMin, w.priceMax, c.priceExVat);
+  }
+  return [...wings.values()];
+}
+
+const range = (lo: number | null, hi: number | null, f: (v: number) => string) =>
+  lo === null || hi === null ? null : lo === hi ? f(lo) : `${f(lo)}–${f(hi)}`;
+
 /**
- * Status mix of the units on screen (real counts from the grid), beside the grid on wide screens (ui-polish 2026-12): the total, then each status
- * of the lens with its count and share. Picking a unit opens the quick view; the panel stays as the overview.
+ * Overview of the building beside the board on wide screens and with the summary table (ui 2026-12): the total, a proportional status bar,
+ * each status of the lens with its count and share (a toggle that filters the board), and – when the building has wings – each wing's units,
+ * net area range and price range before VAT.
  */
-function MixPanel({ dimension, counts, total }: { dimension: string; counts: Record<string, number>; total: number }) {
+function OverviewPanel({ dimension, counts, total, active, onToggle, wings, className }: {
+  dimension: string; counts: Record<string, number>; total: number; active?: ReadonlySet<string>; onToggle?: (code: string) => void;
+  wings: WingStat[]; className?: string;
+}) {
   const { t } = useTranslation();
   const { data: catalog } = useStatusCatalog();
+  const mode = useTheme((s) => s.mode);
   const statuses = (catalog?.dimensions.find((d) => d.code === dimension)?.statuses ?? []).filter((s) => (counts[s.code] ?? 0) > 0);
   if (total === 0) return null;
+  const pct = (n: number) => ((n / total) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   return (
-    <aside aria-label={t('property.mix')}
-      className="self-start rounded-lg border border-line bg-surface p-5 shadow-card lg:min-w-72 lg:max-w-sm lg:flex-1">
-      <h2 className="text-sm font-semibold text-ink">{t('property.mix')}</h2>
-      <p className="num mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
-        {formatNumber(total)} <span className="text-sm font-medium text-ink-muted">{t('property.units')}</span>
-      </p>
-      <ul className="mt-4 flex flex-col gap-2 text-sm">
-        {statuses.map((s) => (
-          <li key={s.code} className="flex items-center gap-2.5">
-            <span className="min-w-0 flex-1 truncate"><StatusBadge dimension={dimension} code={s.code} compact /></span>
-            <span className="num font-semibold text-ink">{formatNumber(counts[s.code])}</span>
-            <span className="num w-14 text-right text-caption text-ink-subtle">
-              {(((counts[s.code] ?? 0) / total) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} %
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-5 border-t border-line pt-4 text-caption text-ink-subtle">{t('property.pickUnitHint')}</p>
+    <aside aria-label={t('property.overviewPanel')} className={cx('flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 shadow-card', className)}>
+      <div>
+        <h2 className="text-caption font-semibold uppercase tracking-wide text-ink-subtle">{t('property.overviewPanel')}</h2>
+        <p className="num mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
+          {formatNumber(total)} <span className="text-sm font-medium text-ink-muted">{t('property.units')}</span>
+        </p>
+        <div aria-hidden className="mt-3 flex h-2 overflow-hidden rounded-full bg-surface-2">
+          {statuses.map((s) => (
+            <span key={s.code} className="h-full" style={{ width: `${((counts[s.code] ?? 0) / total) * 100}%`,
+              backgroundColor: palette[resolveStatusMeta(catalog, dimension, s.code).token][mode].border }} />
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-1.5 text-caption font-medium text-ink">{t('property.mix')}</h3>
+        <ul className="flex flex-col gap-0.5 text-sm">
+          {statuses.map((s) => {
+            const on = active?.has(s.code) ?? false;
+            const row = (
+              <>
+                <span className="min-w-0 flex-1 truncate text-left"><StatusBadge dimension={dimension} code={s.code} compact /></span>
+                <span className="num font-semibold text-ink">{formatNumber(counts[s.code])}</span>
+                <span className="num w-12 text-right text-caption text-ink-subtle">{pct(counts[s.code] ?? 0)} %</span>
+              </>
+            );
+            return (
+              <li key={s.code}>
+                {onToggle ? (
+                  <button type="button" aria-pressed={on} onClick={() => onToggle(s.code)}
+                    aria-label={t('property.legendEntry', { label: resolveStatusMeta(catalog, dimension, s.code).label, count: counts[s.code] ?? 0 })}
+                    className={cx('flex w-full items-center gap-2.5 rounded-md border px-1.5 py-1 transition-colors duration-fast', focusRing,
+                      on ? 'border-primary bg-primary-soft' : 'border-transparent hover:bg-surface-2')}>{row}</button>
+                ) : <div className="flex items-center gap-2.5 px-1.5 py-1">{row}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {wings.length > 0 && (
+        <div>
+          <h3 className="mb-1.5 text-caption font-medium text-ink">{t('property.wingStats')}</h3>
+          <ul className="flex flex-col gap-2">
+            {wings.map((w) => (
+              <li key={w.code} className="rounded-lg border border-line bg-surface-2/50 px-2.5 py-2 text-caption">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="rounded bg-primary/10 px-1 text-[11px] font-semibold text-primary">{w.code}</span>
+                  <span className="font-semibold text-ink">{w.name}</span>
+                  <span className="num ml-auto text-ink-muted">{t('property.wingUnits', { count: w.units })}</span>
+                </div>
+                {w.note && <div className="mt-0.5 truncate text-ink-subtle" title={w.note}>{w.note}</div>}
+                <div className="num mt-1 flex flex-wrap gap-x-3 text-ink-muted">
+                  {range(w.areaMin, w.areaMax, (v) => formatArea(v)) && <span>{range(w.areaMin, w.areaMax, (v) => formatArea(v))}</span>}
+                  {range(w.priceMin, w.priceMax, formatPriceShort) && <span className="font-medium text-ink">{range(w.priceMin, w.priceMax, formatPriceShort)}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="border-t border-line pt-3 text-caption text-ink-subtle">{t('property.pickUnitHint')}</p>
     </aside>
   );
 }
@@ -246,9 +319,10 @@ export function InventoryPage() {
   const views = useMemo(() => [...new Set(allCells.map((c) => (c.viewDescription ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')), [allCells]);
   const wingOptions = useMemo(() => {
     const m = new Map<string, string>();
-    for (const l of Object.values(layouts)) for (const w of l.wings) if (!m.has(w.code)) m.set(w.code, w.note ? `${w.name} · ${w.note}` : w.name);
+    for (const l of Object.values(layouts)) for (const w of l.wings) if (!m.has(w.code)) m.set(w.code, w.name);
     return [...m].map(([value, label]) => ({ value, label }));
   }, [layouts]);
+  const wingFigures = useMemo(() => wingStats(allCells, layouts, wingCode), [allCells, layouts, wingCode]);
   const matchCount = useMemo(() => (filtering ? allCells.filter(isMatch).length : null), [allCells, filtering, isMatch]);
   const { ref: gridTop, height: gridHeight } = useFillHeight([view, grid.data !== undefined, projectId, wingOptions.length > 0, filtering]);
 
@@ -283,68 +357,72 @@ export function InventoryPage() {
         <ProjectOptionsState />
       ) : (
         <div className="flex flex-col gap-2">
-          {/* one row of controls (wraps on narrow screens): lens, search and the unit filters, then the view switches */}
-          <div role="search" className="flex flex-wrap items-center gap-2">
-            <div className={cx('flex items-center gap-1.5', narrow, 'sm:w-auto')}>
-              {LensIcon && <LensIcon className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />}
-              <Select label={t('property.colorBy')} hideLabel className="w-full sm:w-40" value={lens} onChange={(e) => setLens(e.target.value)} options={lensOptions} />
-            </div>
+          {/* Toolbar (ui 2026-12): row 1 finds units (search and the unit filters), row 2 sets how the board is drawn (colour lens, legend that
+              also filters by status, results, view and density). */}
+          <section aria-label={t('property.filterGroup')} className="rounded-xl border border-line bg-surface shadow-card">
             {view === 'grid' && (
-              <>
-                <SearchInput value={search} onChange={setSearch} label={t('property.searchUnit')} className="w-full sm:w-40" />
+              <div role="search" className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <SearchInput value={search} onChange={setSearch} label={t('property.searchUnit')} className="w-full sm:w-32" />
                 {types.length > 1 && (
                   <Select label={t('property.filterType')} hideLabel className={cx(narrow, 'sm:w-36')} value={type} onChange={(e) => setType(e.target.value)}
                     placeholder={t('property.allTypes')} options={types.map((x) => ({ value: x, label: typeName(x) }))} />
                 )}
                 {wingOptions.length > 0 && (
-                  <Select label={t('property.filterWing')} hideLabel className={cx(narrow, 'sm:w-44')} value={wing} onChange={(e) => setWing(e.target.value)}
+                  <Select label={t('property.filterWing')} hideLabel className={cx(narrow, 'sm:w-36')} value={wing} onChange={(e) => setWing(e.target.value)}
                     placeholder={t('property.allWings')} options={[...wingOptions, { value: OTHER_WING, label: t('property.wingOther') }]} />
                 )}
-                <Select label={t('property.filterBedrooms')} hideLabel className={cx(narrow, 'sm:w-36')} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}
+                <Select label={t('property.filterBedrooms')} hideLabel className={cx(narrow, 'sm:w-[8.5rem]')} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}
                   placeholder={t('property.allBedrooms')} disabled={bedroomOptions.length === 0}
                   options={bedroomOptions.map((n) => ({ value: String(n), label: n >= 4 ? t('property.bedroomsPlus', { count: 4 }) : t('property.bedroomsN', { count: n }) }))} />
                 <Select label={t('property.filterDirection')} hideLabel className={cx(narrow, 'sm:w-36')} value={direction} onChange={(e) => setDirection(e.target.value)}
                   placeholder={t('property.allDirections')} disabled={directions.length === 0}
                   options={directions.map((d) => ({ value: d, label: t('property.doorDirection', { dir: t(`property.directions.${d}`, { defaultValue: d }) }) }))} />
-                <Select label={t('property.filterView')} hideLabel className={cx(narrow, 'sm:w-40')} value={viewDesc} onChange={(e) => setViewDesc(e.target.value)}
+                <Select label={t('property.filterView')} hideLabel className={cx(narrow, 'sm:w-36')} value={viewDesc} onChange={(e) => setViewDesc(e.target.value)}
                   placeholder={t('property.allViews')} disabled={views.length === 0} options={views.map((v) => ({ value: v, label: v }))} />
                 <span className="flex items-center gap-1">
-                  <Input label={t('property.areaFrom')} hideLabel placeholder={t('property.areaFromShort')} inputMode="decimal" numeric className="w-24"
+                  <Input label={t('property.areaFrom')} hideLabel placeholder={t('property.areaFromShort')} inputMode="decimal" numeric className="w-20"
                     value={areaMin} onChange={(e) => setAreaMin(e.target.value)} />
                   <span aria-hidden className="text-ink-subtle">–</span>
-                  <Input label={t('property.areaTo')} hideLabel placeholder={t('property.areaToShort')} inputMode="decimal" numeric suffix="m²" className="w-28"
+                  <Input label={t('property.areaTo')} hideLabel placeholder={t('property.areaToShort')} inputMode="decimal" numeric suffix="m²" className="w-24"
                     value={areaMax} onChange={(e) => setAreaMax(e.target.value)} />
                 </span>
-                {filtering && (
-                  <span className="flex items-center gap-2">
-                    <span className="num text-caption text-ink-muted" aria-live="polite">{t('ds.filter.results', { count: formatNumber(matchCount ?? 0) })}</span>
-                    <Button size="sm" variant="ghost" onClick={clearAll}>{t('ds.filter.clearAll')}</Button>
-                  </span>
-                )}
-              </>
+              </div>
             )}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <SegmentedControl size="sm" label={t('property.viewLabel')} value={view} onChange={setView}
-                options={[{ value: 'grid', label: t('property.view.grid'), icon: <LayoutGrid /> }, { value: 'summary', label: t('property.view.summary'), icon: <Table2 /> }]} />
-              {view === 'grid' && (
-                <SegmentedControl size="sm" label={t('property.density')} value={density} onChange={setDensity}
-                  options={[{ value: 'comfortable', label: t('property.densities.comfortable'), icon: <LayoutGrid /> },
-                    { value: 'compact', label: t('property.densities.compact'), icon: <Rows3 /> },
-                    { value: 'overview', label: t('property.densities.overview'), icon: <Maximize2 /> }]} />
+            <div className={cx('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2', view === 'grid' && 'border-t border-line bg-surface-2/40 rounded-b-xl')}>
+              <div className={cx('flex items-center gap-1.5', narrow, 'sm:w-auto')}>
+                {LensIcon && <LensIcon className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />}
+                <Select label={t('property.colorBy')} hideLabel className="w-full sm:w-40" value={lens} onChange={(e) => setLens(e.target.value)} options={lensOptions} />
+              </div>
+              {view === 'grid' && grid.data && <InventoryLegend dimension={lens} counts={grid.data.counts} active={statuses} onToggle={toggleStatus} compact />}
+              {view === 'grid' && filtering && (
+                <span className="flex items-center gap-1.5">
+                  <span className="num rounded-full bg-primary-soft px-2 py-0.5 text-caption font-medium text-primary-dark" aria-live="polite">
+                    {t('ds.filter.results', { count: formatNumber(matchCount ?? 0) })}
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={clearAll}>{t('ds.filter.clearAll')}</Button>
+                </span>
               )}
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                <SegmentedControl size="sm" label={t('property.viewLabel')} value={view} onChange={setView}
+                  options={[{ value: 'grid', label: t('property.view.grid'), icon: <LayoutGrid /> }, { value: 'summary', label: t('property.view.summary'), icon: <Table2 /> }]} />
+                {view === 'grid' && (
+                  <SegmentedControl size="sm" label={t('property.density')} value={density} onChange={setDensity}
+                    options={[{ value: 'comfortable', label: t('property.densities.comfortable'), icon: <LayoutGrid /> },
+                      { value: 'compact', label: t('property.densities.compact'), icon: <Rows3 /> },
+                      { value: 'overview', label: t('property.densities.overview'), icon: <Maximize2 /> }]} />
+                )}
+              </div>
             </div>
-          </div>
+          </section>
 
           {view === 'summary' ? (
             // the status mix sits with the summary, so the grid view keeps the whole width for the floors (ui 2026-12)
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
               <div className="min-w-0 flex-1"><SummaryTable projectId={projectId} dimension={lens} /></div>
-              {grid.data && <MixPanel dimension={lens} counts={grid.data.counts} total={total} />}
+              {grid.data && <OverviewPanel dimension={lens} counts={grid.data.counts} total={total} wings={wingFigures} className="lg:w-80 lg:shrink-0" />}
             </div>
           ) : (
             <>
-              {grid.data && <InventoryLegend dimension={lens} counts={grid.data.counts} active={statuses} onToggle={toggleStatus} compact
-                trailing={grid.data.pricesVisible === false ? t('property.pricesHidden') : t('property.priceNote')} />}
               {grid.isPending ? (
                 <Skeleton className="h-64 w-full rounded-lg" />
               ) : grid.isError ? (
@@ -352,13 +430,19 @@ export function InventoryPage() {
               ) : grid.data.floors.length === 0 ? (
                 <EmptyState>{t('property.emptyGrid')}</EmptyState>
               ) : (
-                <div ref={gridTop} className="flex flex-col gap-4">
-                  <div className={cx('flex min-w-0 flex-col gap-1', density === 'overview' && 'w-full')}>
+                <div ref={gridTop} className="flex items-start gap-4">
+                  <div className={cx('flex min-w-0 flex-col gap-1.5', density === 'overview' ? 'flex-1' : 'max-w-full')}>
                     <InventoryGrid floors={grid.data.floors} dimension={lens} onSelect={onSelect} selectedId={selected} density={density}
                       isMatch={filtering ? isMatch : undefined} typeName={typeName} layouts={layouts} maxHeight={gridHeight}
                       blockNames={Object.fromEntries((subdivisions.data ?? []).map((s) => [s.subdivisionCode, s.subdivisionName]))} />
-                    <div className="num text-caption text-ink-muted">{t('property.total', { count: total })}</div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 text-caption">
+                      <span className="num text-ink-muted">{t('property.total', { count: total })}</span>
+                      <span className="text-footnote text-ink-subtle">{grid.data.pricesVisible === false ? t('property.pricesHidden') : t('property.priceNote')}</span>
+                    </div>
                   </div>
+                  {/* wide screens: the building overview fills the space beside the board */}
+                  <OverviewPanel dimension={lens} counts={grid.data.counts} total={total} active={statuses} onToggle={toggleStatus} wings={wingFigures}
+                    className="sticky top-4 hidden min-w-72 max-w-sm flex-1 min-[1680px]:flex" />
                 </div>
               )}
             </>

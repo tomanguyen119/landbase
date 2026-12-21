@@ -311,9 +311,30 @@ export function InventoryGrid({
     );
   };
   const floorHead = (floorNo: string, extra?: string, rowSpan?: number) => (
-    <th scope="row" rowSpan={rowSpan} className={cx('num sticky left-0 z-[2] whitespace-nowrap bg-surface py-0 pl-1 pr-1.5 text-right align-middle text-[11px] font-medium uppercase leading-none tracking-wide text-ink-subtle sm:pr-2.5', extra)}>
-      {noFloor(floorNo) ? '—' : <><span className="sr-only">{t('property.floor')} </span><span className="text-xs font-semibold normal-case text-ink-muted">{floorNo}</span></>}
+    <th scope="row" rowSpan={rowSpan} className={cx('num sticky left-0 z-[2] whitespace-nowrap bg-surface py-0 pl-1 pr-1.5 text-right align-middle text-[11px] font-medium uppercase leading-none tracking-wide text-ink-subtle sm:pr-2.5',
+      !!rowSpan && 'border-r-2 border-line-strong/70', extra)}>
+      {noFloor(floorNo) ? '—' : <><span className="sr-only">{t('property.floor')} </span>
+        <span className={cx('text-xs font-semibold normal-case', rowSpan ? 'inline-flex min-w-7 justify-center rounded-md bg-surface-2 px-1 py-1 text-ink' : 'text-ink-muted')}>{floorNo}</span></>}
     </th>
+  );
+  // Elevation marks (architectural drawing): the roof slab above the top floor and the ground line (±0.00, hatched earth) under a ground floor.
+  const showGround = (rows: { floorNo: string }[]) => {
+    const last = rows[rows.length - 1]?.floorNo ?? '';
+    return /^\d+$/.test(last) && Number(last) <= 1;
+  };
+  const roofRow = (cols: number) => (
+    <tr aria-hidden className="hover:bg-transparent">
+      <td className="sticky left-0 z-[2] bg-surface p-0 pr-1.5 text-right text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-subtle sm:pr-2.5">{t('property.roof')}</td>
+      <td colSpan={cols} className="p-0 align-bottom"><div className="h-1.5 rounded-full bg-ink-muted/55" /></td>
+    </tr>
+  );
+  const groundRow = (cols: number) => (
+    <tr aria-hidden className="hover:bg-transparent">
+      <td className="num sticky left-0 z-[2] bg-surface p-0 pr-1.5 text-right align-top text-[9px] font-semibold tracking-wide text-ink-subtle sm:pr-2.5">±0.00</td>
+      <td colSpan={cols} className="p-0 align-top">
+        <div className="h-3 border-t-2 border-ink-muted/70 bg-[repeating-linear-gradient(45deg,transparent_0_5px,rgb(var(--line-strong)/0.7)_5px_6px)]" />
+      </td>
+    </tr>
   );
   const caption = (s: (typeof sections)[number], text: string) => (
     <caption className="sr-only">
@@ -337,25 +358,35 @@ export function InventoryGrid({
       for (const row of s.rows) (floorsOf.get(row.floorNo) ?? floorsOf.set(row.floorNo, []).get(row.floorNo)!).push(row);
       return (
         <>
-          {/* Legend: which wing is which, and the corridor that runs between them. */}
-          <div className="sticky left-0 top-0 z-[4] flex flex-wrap items-center gap-x-3 gap-y-1 bg-surface px-1 pb-1.5 pt-0.5 text-xs">
-            {wings.map((w, i) => [
-              i > 0 && i === 1 && (
-                <span key="corridor" className="flex items-center gap-1.5 text-ink-subtle">
-                  <span aria-hidden className={cx('inline-block h-2.5 w-6 rounded-sm', hatch)} />{s.layout!.corridorLabel}
-                </span>
-              ),
-              <span key={w.code} className="flex min-w-0 items-baseline gap-1.5 rounded-md bg-surface-2 px-2 py-1">
-                <span className="rounded bg-primary/10 px-1 text-[11px] font-semibold text-primary">{w.other ? '·' : w.code}</span>
-                <span className="font-semibold text-ink">{wingName(w)}</span>
-                {!w.other && <span className="num text-ink-muted">{w.fromUnit}–{w.toUnit}</span>}
-                {w.note && <span className="truncate text-ink-subtle">· {w.note}</span>}
-              </span>,
-            ])}
+          {/* Building head: name and size (single building), then which wing is which and the corridor between them. */}
+          <div className="sticky left-0 top-0 z-[4] flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line bg-surface px-1 pb-2 pt-0.5 text-xs">
+            {!grouped && (
+              <span className="flex min-w-0 items-center gap-2">
+                {blocks[0]?.code && <span className="rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-on-primary">{blocks[0].code}</span>}
+                {blocks[0]?.code && blockNames?.[blocks[0].code] && <span className="truncate text-sm font-semibold text-ink">{blockNames[blocks[0].code]}</span>}
+                <span className="num whitespace-nowrap text-ink-muted">{t('property.buildingMeta', { floors: floorsOf.size, units: s.rows.reduce((n, r) => n + r.cells.length, 0) })}</span>
+              </span>
+            )}
+            <span className="flex flex-wrap items-center gap-2">
+              {wings.map((w, i) => [
+                i === 1 && (
+                  <span key="corridor" className="flex items-center gap-1.5 text-ink-subtle">
+                    <span aria-hidden className={cx('inline-block h-2.5 w-6 rounded-sm', hatch)} />{s.layout!.corridorLabel}
+                  </span>
+                ),
+                <span key={w.code} className="flex min-w-0 items-baseline gap-1.5 rounded-md bg-surface-2 px-2 py-1">
+                  <span className="rounded bg-primary/10 px-1 text-[11px] font-semibold text-primary">{w.other ? '·' : w.code}</span>
+                  <span className="font-semibold text-ink">{wingName(w)}</span>
+                  {!w.other && <span className="num text-ink-muted">{w.fromUnit}–{w.toUnit}</span>}
+                  {w.note && <span className="truncate text-ink-subtle">· {w.note}</span>}
+                </span>,
+              ])}
+            </span>
           </div>
           <table className={tableCls}>
             {caption(s, text)}
             <tbody>
+              {roofRow(cols + 1)}
               {[...floorsOf.values()].flatMap((rows, fi) => {
                 const span = rows.length * 2 - 1;
                 return [
@@ -386,6 +417,7 @@ export function InventoryGrid({
                   }),
                 ];
               })}
+              {showGround(s.rows) && groundRow(cols + 1)}
             </tbody>
           </table>
         </>
@@ -459,12 +491,14 @@ export function InventoryGrid({
         {caption(s, text)}
         {overview && <colgroup><col className="w-10" /></colgroup>}
         <tbody>
+          {!overview && roofRow(Math.max(1, ...s.rows.map((f) => f.cells.length)))}
           {s.rows.map((f) => (
             <tr key={f.floorNo} className="hover:bg-transparent">
               {floorHead(f.floorNo)}
               {f.cells.map((c, col) => <td key={c.propertyId} className="p-0">{cellOf(c, f.r, col)}</td>)}
             </tr>
           ))}
+          {!overview && showGround(s.rows) && groundRow(Math.max(1, ...s.rows.map((f) => f.cells.length)))}
         </tbody>
       </table>
     );

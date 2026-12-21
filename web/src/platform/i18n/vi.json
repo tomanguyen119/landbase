@@ -467,7 +467,16 @@
     "areaTo": "Diện tích thông thủy đến (m²)",
     "areaToShort": "đến",
     "pricesHidden": "Bạn không có quyền xem bảng giá – ô căn không hiện giá.",
-    "priceNote": "Giá trên ô: giá trước VAT của bảng giá đang hiệu lực (chưa gồm phí bảo trì)."
+    "priceNote": "Giá trên ô: giá trước VAT của bảng giá đang hiệu lực (chưa gồm phí bảo trì).",
+    "roof": "Mái",
+    "buildingMeta": "{{floors}} tầng · {{units}} căn",
+    "filterGroup": "Lọc căn",
+    "displayGroup": "Hiển thị",
+    "overviewPanel": "Tổng quan tòa",
+    "wingStats": "Theo dãy",
+    "wingUnits_one": "{{count}} căn",
+    "wingUnits_other": "{{count}} căn",
+    "moreFilters": "Thêm bộ lọc"
   },
   "home": {
     "welcome": "Xin chào",
