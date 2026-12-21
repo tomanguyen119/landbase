@@ -1610,7 +1610,10 @@
       "outstanding": "Còn phải thu",
       "overdue": "Quá hạn",
       "empty": "Không có đợt còn phải thu.",
-      "daysPastDue": "quá hạn {{days}} ngày"
+      "daysPastDue": "quá hạn {{days}} ngày",
+      "dueAgo": "đến hạn {{days}} ngày trước",
+      "dueToday": "đến hạn hôm nay",
+      "dueIn": "còn {{days}} ngày"
     }
   },
   "ctr": {

@@ -8,7 +8,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { OPEN_INSTALLMENT_STATUSES, useAiDraftReminder, useInstallments, type ReminderDraft } from '../api';
-import { ColStatus, inputCls } from './shared';
+import { ColStatus, dueState, inputCls } from './shared';
 
 /**
  * Receivables by installment (ADR-021): open installments of current schedules in the user's projects, oldest due first, with days past due.
@@ -38,6 +38,10 @@ export function ReceivablesPage() {
     <span title={formatVnd(v)}><span className="sm:hidden">{formatCompact(v, 'VND', true)}</span><span className="hidden sm:inline">{formatVnd(v)}</span></span>
   );
   // only open installments are listed, so "đã thu" is mostly empty: the column shows only when a row on this page has a part payment
+  const due = (i: { status: string; dueDate: string | null; daysPastDue: number }) => {
+    const s = dueState(i);
+    return { status: s.status, note: s.note && t(`col.receivable.${s.note.key}`, { days: s.note.days }) };
+  };
   const anyPaid = !!q.data?.items.some((i) => i.amountPaid > 0);
   return (
     <>
@@ -66,10 +70,10 @@ export function ReceivablesPage() {
                 key: i.id,
                 title: <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.seqNo}. {i.installmentName}</Link>,
                 subtitle: [party(i.transactionId)?.customerName, i.transactionNo ?? i.transactionId, i.dueDate ? formatDate(i.dueDate) : '—'].filter(Boolean).join(' · '),
-                trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span><ColStatus status={i.status} t={t} /></span>,
-                detail: (i.daysPastDue > 0 || (canDraft && i.dueDate)) ? (
+                trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span><ColStatus status={due(i).status} t={t} /></span>,
+                detail: (due(i).note || (canDraft && i.dueDate)) ? (
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-ink-muted">{i.daysPastDue > 0 ? t('col.receivable.daysPastDue', { days: i.daysPastDue }) : ''}</span>
+                    <span className="text-xs text-ink-muted">{due(i).note ?? ''}</span>
                     {canDraft && i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}
                   </span>
                 ) : undefined,
@@ -104,12 +108,12 @@ export function ReceivablesPage() {
                       <td className="px-3 py-2">{i.seqNo}. {i.installmentName}</td>
                       <td className="px-3 py-2">
                         {i.dueDate ? formatDate(i.dueDate) : '—'}
-                        {i.daysPastDue > 0 && <div className="text-xs text-ink-muted tabular-nums">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
+                        {due(i).note && <div className="text-xs text-ink-muted tabular-nums">{due(i).note}</div>}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatVnd(i.amountDue)}</td>
                       {anyPaid && <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{i.amountPaid > 0 ? formatVnd(i.amountPaid) : <span className="text-ink-subtle">—</span>}</td>}
                       <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatVnd(i.outstanding)}</td>
-                      <td className="px-3 py-2"><ColStatus status={i.status} t={t} /></td>
+                      <td className="px-3 py-2"><ColStatus status={due(i).status} t={t} /></td>
                       {canDraft && (
                         <td className="px-3 py-2">
                           {i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}

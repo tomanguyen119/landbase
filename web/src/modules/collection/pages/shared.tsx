@@ -22,6 +22,23 @@ const tone: Record<string, string> = {
   OVERDUE: 'bg-danger-soft text-danger-fg', WAIVED: 'bg-surface-2 text-ink-muted',
 };
 
+/**
+ * What an open installment's status and the line under its due date say, kept consistent. The stored status is refreshed by a daily job, while
+ * the days past due are counted live, so an installment can still read "Chưa đến hạn" the day after its due date: it is then shown as "Đến hạn"
+ * (never "Quá hạn" – that depends on the grace days the job applies). The note: "quá hạn N ngày" only when the status is overdue, "đến hạn N ngày
+ * trước" when it is due within grace, "còn N ngày" in the month before the due date.
+ */
+export function dueState(i: { status: string; dueDate: string | null; daysPastDue: number }, today: Date = new Date()):
+  { status: string; note: { key: 'daysPastDue' | 'dueAgo' | 'dueToday' | 'dueIn'; days: number } | null } {
+  const status = i.status === 'NOT_DUE' && i.daysPastDue > 0 ? 'DUE' : i.status;
+  if (!i.dueDate) return { status, note: null };
+  if (i.daysPastDue > 0) return { status, note: { key: status === 'OVERDUE' ? 'daysPastDue' : 'dueAgo', days: i.daysPastDue } };
+  const [y, m, d] = i.dueDate.slice(0, 10).split('-').map(Number);
+  const days = Math.round((Date.UTC(y!, m! - 1, d!) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000);
+  if (days < 0 || days > 30) return { status, note: null };   // a countdown only for the coming month
+  return { status, note: days === 0 ? { key: 'dueToday', days: 0 } : { key: 'dueIn', days } };
+}
+
 export function ColStatus({ status, t }: { status: string; t: TFunction }) {
   return <span className={cx('lb-pill', tone[status] ?? 'bg-surface-2')}>{t(`col.status.${status}`, { defaultValue: status })}</span>;
 }
