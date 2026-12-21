@@ -3036,7 +3036,7 @@ Giữ chỗ có thời hạn theo SAL_HOLD_POLICY; job sal-hold-expiry trả că
 
 **Unique:** (TenantId, HoldNo); (TransactionId) WHERE Status = 'ACTIVE' AND IsDeleted = 0
 
-**Check:** `ExpiresAt > HeldAt`; `QueuePosition >= 1`; `HoldAmount >= 0`; `ExtendedCount >= 0`; `Status = 'ACTIVE' OR ClosedAt IS NOT NULL`; `Status <> 'RELEASED' OR ReleaseReason IS NOT NULL`; `Status <> 'CONVERTED' OR ApprovalStatus IN ('NOT_REQUIRED','APPROVED')`
+**Check:** `ExpiresAt > HeldAt OR (ExpiresAt = HeldAt AND Status = 'CONVERTED')`; `QueuePosition >= 1`; `HoldAmount >= 0`; `ExtendedCount >= 0`; `Status = 'ACTIVE' OR ClosedAt IS NOT NULL`; `Status <> 'RELEASED' OR ReleaseReason IS NOT NULL`; `Status <> 'CONVERTED' OR ApprovalStatus IN ('NOT_REQUIRED','APPROVED')`
 
 ### `sal.Quotation` <sub>biz</sub>
 Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nhận từ client/AI); duyệt chiết khấu qua workflow QUOTATION_DISCOUNT. RLS: tenant + pháp nhân.

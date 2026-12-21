@@ -87,7 +87,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         // LD-001: with SAL_HOLD_POLICY.requireApproval the unit is locked at once all the same; the hold waits for workflow SAL_HOLD.
         var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(
             async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct, agency: agency,
-                requireApproval: plan.Policy.RequireApproval)).HoldId, ct: ct));
+                requireApproval: plan.Policy?.RequireApproval == true)).HoldId, ct: ct));
         return await GetHoldAsync(holdId, ct);
     }
 
@@ -95,7 +95,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
     /// ADR-116 (A05 audit): the opportunity named on a hold must exist, be open and belong to the same customer and project – otherwise a deal could be
     /// attributed to another customer's (or another project's) opportunity and corrupt the funnel and the "won only with a deposit" rule (ADR-096).
     /// </summary>
-    private async Task CheckOpportunityAsync(long opportunityId, long customerId, long projectId, CancellationToken ct)
+    internal async Task CheckOpportunityAsync(long opportunityId, long customerId, long projectId, CancellationToken ct)
     {
         var o = opportunities is null ? null : await opportunities.GetAsync(opportunityId, ct);
         if (o is null) throw ValidationException.For("opportunityId", "Không tìm thấy cơ hội.");
@@ -122,8 +122,12 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
 
     internal sealed record AgencyHold(long PartnerId, long ContractId, int? MaxActiveHolds);
 
-    /// <summary>Checks done before a hold (property available, customer, price, rule) – also used for the target of a unit swap.</summary>
-    internal async Task<HoldPlan> PrepareHoldAsync(long propertyId, long customerId, string permission, CancellationToken ct)
+    /// <summary>
+    /// Checks done before a hold (property available, customer, price, rule) – also used for the target of a unit swap.
+    /// <paramref name="direct"/> (LD-060 gap G-C): the hold is the zero-duration hold of a direct deposit offer – allowed only when the approved
+    /// SAL_SALES_FLOW says skipHold (else SAL_HOLD_REQUIRED); SAL_HOLD_POLICY is not needed then (the plan carries the sales-flow rule, no policy).
+    /// </summary>
+    internal async Task<HoldPlan> PrepareHoldAsync(long propertyId, long customerId, string permission, CancellationToken ct, bool direct = false)
     {
         var p = await properties.GetAsync(propertyId, ct);
         if (p is null || !(await access.ForPermissionAsync(permission, ct)).Allows(p.ProjectId)) throw new NotFoundException("Sản phẩm", propertyId);
@@ -137,6 +141,13 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         CheckForeigner(c, p, today);
         var priceLineId = await pricing.ActivePriceLineIdAsync(p.Id, ct)
                           ?? throw new BusinessRuleException("PROP_PRICE_NOT_ACTIVE", "Căn chưa có giá trong bảng giá đang hiệu lực.");
+        if (direct)
+        {
+            var flow = await rules.ResolveAsync(SalesRules.SalesFlow, new RuleScope(p.LegalEntityId, p.ProjectId), today, ct);
+            if (flow is null || !SalesPolicies.ParseSkipHold(flow.ValueJson))
+                throw new BusinessRuleException("SAL_HOLD_REQUIRED", "Doanh nghiệp dùng giữ chỗ (SAL_SALES_FLOW.skipHold chưa bật): giữ chỗ trước rồi đặt cọc.");
+            return new HoldPlan(p, customerId, priceLineId, flow, null);
+        }
         var holdRule = await rules.RequireAsync(SalesRules.HoldPolicy, new RuleScope(p.LegalEntityId, p.ProjectId), today, ct);
         return new HoldPlan(p, customerId, priceLineId, holdRule, SalesPolicies.ParseHold(holdRule.ValueJson));
     }
@@ -163,6 +174,8 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
     /// the swapped-from transaction), the hold and the property status – inside the caller's database transaction.
     /// <paramref name="requireApproval"/> (LD-001): the hold is placed and the unit locked exactly the same, with ApprovalStatus PENDING, and
     /// workflow SAL_HOLD is submitted in the same database transaction (no definition configured = WF_NOT_CONFIGURED, nothing is held).
+    /// A plan without a hold policy (direct deposit offer, LD-060 G-C) writes a zero-duration hold already CONVERTED (HeldAt = ExpiresAt = ClosedAt)
+    /// and counts against no hold quota: the deposit that follows in the same database transaction books the deal (HOLD → BOOKED).
     /// </summary>
     internal async Task<(long TransactionId, long HoldId, string TransactionNo)> PlaceHoldInTransactionAsync(HoldPlan plan, long? opportunityId, string? note,
         long? swappedFromTransactionId, IReadOnlyList<PartyDto>? parties, CancellationToken ct, long? salesUserId = null, AgencyHold? agency = null,
@@ -174,28 +187,32 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         var policy = plan.Policy;
         var now = clock.UtcNow;
         var today = clock.BusinessToday;
-        // Quota per sales person (03 §2.3 step 3): serialised by an application lock, counted on active holds.
-        await ExecAsync("EXEC sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;",
-            new { res = $"sal.hold-quota.{me.TenantId}.{seller}" });
-        var active = await ScalarAsync<int>("""
-            SELECT COUNT(*) FROM sal.Hold h JOIN sal.[Transaction] t ON t.Id = h.TransactionId
-            WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.SalesUserId = @seller;
-            """, new { seller });
-        if (active >= policy.MaxActivePerSale)
-            throw new BusinessRuleException("SAL_HOLD_LIMIT_EXCEEDED", $"Đã đạt số giữ chỗ tối đa ({policy.MaxActivePerSale}) đang hiệu lực của bạn.");
-
-        // Quota per agency: the contract's limit, else SAL_HOLD_POLICY.maxActivePerAgency (none of them = no agency limit).
-        var agencyLimit = agency is null ? null : new[] { agency.MaxActiveHolds, policy.MaxActivePerAgency }.Where(x => x is not null).Min();
-        if (agency is not null && agencyLimit is { } limit)
+        var active = 0;
+        if (policy is not null)
         {
+            // Quota per sales person (03 §2.3 step 3): serialised by an application lock, counted on active holds.
             await ExecAsync("EXEC sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;",
-                new { res = $"sal.hold-quota-agy.{me.TenantId}.{agency.PartnerId}" });
-            var agencyActive = await ScalarAsync<int>("""
+                new { res = $"sal.hold-quota.{me.TenantId}.{seller}" });
+            active = await ScalarAsync<int>("""
                 SELECT COUNT(*) FROM sal.Hold h JOIN sal.[Transaction] t ON t.Id = h.TransactionId
-                WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.AgencyPartnerId = @PartnerId;
-                """, new { agency.PartnerId });
-            if (agencyActive >= limit)
-                throw new BusinessRuleException("SAL_AGENCY_HOLD_LIMIT_EXCEEDED", $"Đại lý đã đạt số giữ chỗ tối đa ({limit}) đang hiệu lực.");
+                WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.SalesUserId = @seller;
+                """, new { seller });
+            if (active >= policy.MaxActivePerSale)
+                throw new BusinessRuleException("SAL_HOLD_LIMIT_EXCEEDED", $"Đã đạt số giữ chỗ tối đa ({policy.MaxActivePerSale}) đang hiệu lực của bạn.");
+
+            // Quota per agency: the contract's limit, else SAL_HOLD_POLICY.maxActivePerAgency (none of them = no agency limit).
+            var agencyLimit = agency is null ? null : new[] { agency.MaxActiveHolds, policy.MaxActivePerAgency }.Where(x => x is not null).Min();
+            if (agency is not null && agencyLimit is { } limit)
+            {
+                await ExecAsync("EXEC sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;",
+                    new { res = $"sal.hold-quota-agy.{me.TenantId}.{agency.PartnerId}" });
+                var agencyActive = await ScalarAsync<int>("""
+                    SELECT COUNT(*) FROM sal.Hold h JOIN sal.[Transaction] t ON t.Id = h.TransactionId
+                    WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.AgencyPartnerId = @PartnerId;
+                    """, new { agency.PartnerId });
+                if (agencyActive >= limit)
+                    throw new BusinessRuleException("SAL_AGENCY_HOLD_LIMIT_EXCEEDED", $"Đại lý đã đạt số giữ chỗ tối đa ({limit}) đang hiệu lực.");
+            }
         }
         var channel = agency is null ? "DIRECT" : "AGENCY";
         var txNo = $"GD{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.TransactionNo;"):00000000}";
@@ -221,19 +238,21 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
             await customers.LinkProjectAsync(x.CustomerId, p.ProjectId, p.LegalEntityId, "TRANSACTION", ct);
         }
         var holdNo = $"GC{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.HoldNo;"):00000000}";
-        var expires = now.AddHours(policy.DurationHours);   // LD-001: from creation, approval or not
+        var expires = policy is null ? now : now.AddHours(policy.DurationHours);   // LD-001: from creation, approval or not
         var approval = requireApproval ? HoldApproval.Pending : HoldApproval.NotRequired;
         var id = await ScalarAsync<long>("""
-            INSERT INTO sal.Hold (TenantId, LegalEntityId, TransactionId, HoldNo, HeldAt, ExpiresAt, QueuePosition, HoldAmount, Status, RuleVersionId,
+            INSERT INTO sal.Hold (TenantId, LegalEntityId, TransactionId, HoldNo, HeldAt, ExpiresAt, QueuePosition, HoldAmount, Status, ClosedAt, RuleVersionId,
                 ApprovalStatus, CreatedBy)
             OUTPUT INSERTED.Id
-            VALUES (@TenantId, @LegalEntityId, @txId, @holdNo, @now, @expires, 1, 0, 'ACTIVE', @VersionId, @approval, @UserId);
-            """, new { me.TenantId, p.LegalEntityId, txId, holdNo, now, expires, plan.Rule.VersionId, approval, me.UserId });
+            VALUES (@TenantId, @LegalEntityId, @txId, @holdNo, @now, @expires, 1, 0, @status, @closedAt, @VersionId, @approval, @UserId);
+            """, new { me.TenantId, p.LegalEntityId, txId, holdNo, now, expires, status = policy is null ? "CONVERTED" : "ACTIVE",
+            closedAt = policy is null ? now : (DateTime?)null, plan.Rule.VersionId, approval, me.UserId });
         await HistoryAsync(txId, null, "HOLD", note, HoldEntity, id);
         await ChangePropertyAsync(p.Id, "HOLD", txId, "Hold", id, note, ct);
         if (swappedFromTransactionId is null) await AdvanceOpportunityAsync(opportunityId, txId, "HOLD", ct);   // ADR-116 (a swap target: on approval)
         await rules.RecordEvaluationAsync(plan.Rule, HoldEntity, id, JsonSerializer.Serialize(new { propertyId = p.Id, salesUserId = seller, active }),
-            JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale, requireApproval }), ct);
+            policy is null ? JsonSerializer.Serialize(new { skipHold = true, durationHours = 0 })
+                : JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale, requireApproval }), ct);
         if (requireApproval)
             await services.GetRequiredService<IWorkflowEngine>().SubmitAsync(new WorkflowSubmission(HoldWorkflowHandler.Type, id,
                 $"Giữ chỗ {holdNo} – giao dịch {txNo}", holdNo, null, p.LegalEntityId, null, new[] { me.UserId, seller }.Distinct().ToList()), ct);
@@ -586,6 +605,10 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
     }
 
     /// <summary>LD-001: a hold whose approval (workflow SAL_HOLD) is still pending cannot become a deposit (the database refuses it too, CK_sal_Hold_7).</summary>
+    /// <summary>LD-006 for paths that write a hold without PlaceHoldAsync (direct deposit, LD-060 G-C): CUSTOMER_PROTECTED, CRM owns the rule.</summary>
+    internal Task EnsureCustomerCanTransactAsync(long customerId, long? agencyPartnerId, CancellationToken ct) =>
+        customers.EnsureCanTransactAsync(customerId, me.UserId, agencyPartnerId, ct);
+
     internal async Task EnsureHoldApprovedAsync(long holdId)
     {
         if (await ScalarAsync<string?>("SELECT ApprovalStatus FROM sal.Hold WHERE Id = @holdId;", new { holdId }) == HoldApproval.Pending)
@@ -643,7 +666,8 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
             Convert.ToBase64String(h.RowVersion), h.ApprovalStatus)).ToList();
     }
 
-    internal sealed record HoldPlan(PropertySaleInfo Property, long CustomerId, long PriceLineId, ResolvedRule Rule, HoldPolicy Policy);
+    /// <param name="Policy">Null = zero-duration hold of a direct deposit offer (<see cref="Rule"/> is then SAL_SALES_FLOW).</param>
+    internal sealed record HoldPlan(PropertySaleInfo Property, long CustomerId, long PriceLineId, ResolvedRule Rule, HoldPolicy? Policy);
 
     internal sealed record HoldRow(long Id, string HoldNo, long TransactionId, string TransactionNo, long LegalEntityId, long ProjectId, long PropertyId,
         long PrimaryCustomerId, long SalesUserId, DateTime HeldAt, DateTime ExpiresAt, string Status, short ExtendedCount, DateTime? ClosedAt,

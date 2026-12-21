@@ -44,6 +44,8 @@ public static class SalesRules
     public const string QuotationPolicy = "SAL_QUOTATION_POLICY";
     public const string DiscountApproval = "SAL_DISCOUNT_APPROVAL";
     public const string DepositPolicy = "SAL_DEPOSIT_POLICY";
+    /// <summary>Sales flow of the business (LD-060 gap G-C): skipHold. No default row = false (a hold before the deposit).</summary>
+    public const string SalesFlow = "SAL_SALES_FLOW";
 }
 
 /// <summary>Outbox event: a sales transaction changed status (no customer data – ids only).</summary>

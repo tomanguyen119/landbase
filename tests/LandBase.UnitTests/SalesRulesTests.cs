@@ -83,4 +83,45 @@ public sealed class SalesRulesTests
         Assert.Throws<ValidationException>(() => p.Check(0, Today, Today, Today, 1, 0, 0));
         Check(Today, Today);
     }
+    private const string BaseDeposit =
+        "\"basis\":\"NET_PRICE_EX_VAT\",\"maxPctOfPrice\":5,\"daysToPay\":7,\"daysToSignContract\":30,\"requireVerifiedIdentity\":false";
+
+    [Fact]
+    public void Deposit_minimum_is_optional_and_refuses_below_it()
+    {
+        void Check(DepositPolicy p, decimal amount) => p.Check(amount, Today, Today, Today, 3_000_000_000m, 0, 0);
+        var none = SalesPolicies.ParseDeposit("{" + BaseDeposit + "}");
+        Assert.Null(none.MinAmount);
+        Check(none, 1m);   // absent: as before
+        var min = SalesPolicies.ParseDeposit("{" + BaseDeposit + ""","minAmount":50000000}""");
+        var e = Assert.Throws<BusinessRuleException>(() => Check(min, 49_999_999m));
+        Assert.Equal("SAL_DEPOSIT_BELOW_MIN", e.Code);
+        Check(min, 50_000_000m);
+        Assert.Equal("SAL_DEPOSIT_EXCEEDS_POLICY", Assert.Throws<BusinessRuleException>(() => Check(min, 150_000_001m)).Code);   // the 5 % cap stays
+        Assert.Equal("RULE_VALUE_INVALID", Assert.Throws<BusinessRuleException>(() => SalesPolicies.ParseDeposit("{" + BaseDeposit + ""","minAmount":-1}""")).Code);
+        Assert.Equal("RULE_VALUE_INVALID", Assert.Throws<BusinessRuleException>(() => SalesPolicies.ParseDeposit("{" + BaseDeposit + ""","minAmount":1.5}""")).Code);
+    }
+
+    [Fact]
+    public void Unpaid_deposit_expiry_defaults_and_deadline()
+    {
+        var p = SalesPolicies.ParseDeposit("{" + BaseDeposit + "}");
+        Assert.True(p.AutoExpireUnpaid);   // absent = true (LD-003)
+        Assert.Equal(0, p.PaymentGraceHours);
+        // End of the due date in Vietnam (UTC+7) = 17:00 UTC of the due date.
+        Assert.Equal(new DateTime(2026, 12, 16, 17, 0, 0, DateTimeKind.Utc), p.ExpiresAtUtc(Today));
+        var grace = SalesPolicies.ParseDeposit("{" + BaseDeposit + ""","paymentGraceHours":48,"autoExpireUnpaid":false}""");
+        Assert.False(grace.AutoExpireUnpaid);
+        Assert.Equal(new DateTime(2026, 12, 18, 17, 0, 0, DateTimeKind.Utc), grace.ExpiresAtUtc(Today));
+        Assert.Equal("RULE_VALUE_INVALID", Assert.Throws<BusinessRuleException>(() => SalesPolicies.ParseDeposit("{" + BaseDeposit + ""","paymentGraceHours":-1}""")).Code);
+    }
+
+    [Fact]
+    public void Sales_flow_without_a_row_keeps_the_hold()
+    {
+        Assert.False(SalesPolicies.ParseSkipHold(null));
+        Assert.False(SalesPolicies.ParseSkipHold("""{"skipHold":false}"""));
+        Assert.True(SalesPolicies.ParseSkipHold("""{"skipHold":true}"""));
+        Assert.Equal("RULE_VALUE_INVALID", Assert.Throws<BusinessRuleException>(() => SalesPolicies.ParseSkipHold("{}")).Code);
+    }
 }

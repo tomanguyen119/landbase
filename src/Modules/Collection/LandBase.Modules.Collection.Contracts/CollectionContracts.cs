@@ -82,6 +82,31 @@ public interface IPaymentSchedules
     Task<int> SetMilestoneDueDatesAsync(long projectId, long? subdivisionId, string milestoneCode, DateOnly dueDate, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Money of a transaction as M12 knows it (LD-003): allocated to its installments (reversals netted), confirmed receipts, and receipts recorded but
+/// still waiting for confirmation (the cashier has not decided yet).
+/// </summary>
+public sealed record TransactionMoneyState(decimal AmountPaid, decimal ConfirmedReceipts, int PendingReceipts)
+{
+    /// <summary>Nothing received and nothing waiting: only then may an unpaid deposit be expired by the system.</summary>
+    public bool Untouched => AmountPaid <= 0 && ConfirmedReceipts <= 0 && PendingReceipts == 0;
+}
+
+/// <summary>
+/// M12 side of the automatic expiry of an unpaid deposit offer (LD-003, job of M09). No permission check: the caller is a system job. Usable in the
+/// Worker (IDbSession only).
+/// </summary>
+public interface IUnpaidDepositCollection
+{
+    Task<TransactionMoneyState> MoneyStateAsync(long transactionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// In the caller's database transaction: the current DEPOSIT schedule of the transaction is CLOSED and its open installments CANCELLED.
+    /// Refuses (COL_SCHEDULE_HAS_MONEY) when money was allocated or a receipt is confirmed / waiting for the transaction.
+    /// </summary>
+    Task CloseUnpaidDepositScheduleAsync(long transactionId, string reason, CancellationToken ct = default);
+}
+
 /// <summary>Read side of M12 for other modules (M21 eligibility, ADR-022).</summary>
 public interface ICollectionQuery
 {

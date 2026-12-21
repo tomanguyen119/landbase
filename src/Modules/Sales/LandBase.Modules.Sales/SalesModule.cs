@@ -51,8 +51,13 @@ public static class SalesModule
             SalesPolicies.DiscountApprovalSchema, "LEGAL_ENTITY,PROJECT", Code),
         new(SalesRules.DepositPolicy, "SALES", "Chính sách đặt cọc",
             "Cơ sở tính và tỷ lệ cọc tối đa, số ngày nộp cọc, số ngày phải ký hợp đồng, có bắt buộc giấy tờ đã xác minh không, quy tắc mất cọc (mô tả). " +
-            "Pháp chế xác nhận theo luật hiện hành (BQ-14, BQ-36). Không có giá trị mặc định.",
+            "Tùy chọn: mức cọc tối thiểu (minAmount, VND), số giờ ân hạn nộp cọc (paymentGraceHours, mặc định 0), tự hủy đề nghị cọc chưa thu tiền khi " +
+            "quá hạn + ân hạn (autoExpireUnpaid, mặc định có – LD-003). Pháp chế xác nhận theo luật hiện hành (BQ-14, BQ-36). Không có giá trị mặc định.",
             SalesPolicies.DepositPolicySchema, "LEGAL_ENTITY,PROJECT", Code),
+        new(SalesRules.SalesFlow, "SALES", "Luồng bán hàng",
+            "skipHold = true: doanh nghiệp không dùng giữ chỗ – người bán lập đề nghị cọc trực tiếp cho căn đang mở bán (hệ thống tự ghi giữ chỗ 0 phút " +
+            "để giữ chuỗi trạng thái HOLD → BOOKED). Vẫn kiểm cổng mở bán ≥ DEPOSIT, trần cọc, khách hàng và giấy tờ. Chưa cấu hình = có giữ chỗ (LD-060 G-C).",
+            SalesPolicies.SalesFlowSchema, "LEGAL_ENTITY,PROJECT", Code, BlockingWhenMissing: false),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -99,7 +104,8 @@ public static class SalesModule
         return services;
     }
 
-    /// <summary>Worker only: hold expiry (needs M06's status service, registered by AddPropertyJobs).</summary>
+    /// <summary>Worker only: hold expiry and unpaid deposit expiry (need M06's status service, registered by AddPropertyJobs, and M12's
+    /// AddCollectionJobs).</summary>
     public static IServiceCollection AddSalesJobs(this IServiceCollection services)
     {
         services.AddScoped<PromotionLedger>();
@@ -107,6 +113,10 @@ public static class SalesModule
         // Read side used by the agency commission job (ADR-076); IDbSession only.
         services.AddScoped<IAgencySalesFeed, AgencySalesFeed>();
         services.AddScheduledJob<HoldExpiryJob>(HoldExpiryJob.JobId, "* * * * *", "Hết hạn giữ chỗ: trả căn về sẵn sàng bán, đóng giao dịch");
+        // LD-003: needs IUnpaidDepositCollection (AddCollectionJobs) and IBusinessRules (resolved per run, in the job's scope).
+        services.AddScoped<UnpaidDepositExpirer>();
+        services.AddScheduledJob<DepositExpiryJob>(DepositExpiryJob.JobId, "*/5 * * * *",
+            "Hủy đề nghị cọc chưa thu tiền quá hạn nộp + ân hạn (LD-003): giao dịch hết hạn, căn về sẵn sàng bán; không đụng cọc đã có tiền / phiếu thu chờ");
         return services;
     }
 }

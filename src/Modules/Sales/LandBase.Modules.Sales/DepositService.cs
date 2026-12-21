@@ -22,8 +22,9 @@ public sealed record DepositDto(long Id, string DepositNo, long LegalEntityId, l
 /// PENDING_PAYMENT, Hold CONVERTED, Transaction and property HOLD → BOOKED – one database transaction. Money is never entered here:
 /// PaidAmount / PAID come only from collections: M12 gets the deposit schedule here and sal.usp_SyncDepositPaid writes the amount (ADR-019).
 /// </summary>
-public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, TransactionService transactions,
-    IPaymentSchedules schedules, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions) : RepositoryBase(db)
+public sealed partial class DepositService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, TransactionService transactions,
+    IPaymentSchedules schedules, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, QuotationService quotations)
+    : RepositoryBase(db)
 {
     public const string Entity = "sal.Deposit";
 
@@ -39,7 +40,6 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
         if (t.Status != "HOLD") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ đặt cọc cho giao dịch đang giữ chỗ.");
         await transactions.EnsureNoOpenRequestAsync(txId);
         var now = clock.UtcNow;
-        var today = clock.BusinessToday;
         var hold = await FirstAsync<(long Id, DateTime ExpiresAt, string Status)>(
             "SELECT Id, ExpiresAt, Status FROM sal.Hold WHERE TransactionId = @txId AND Status = 'ACTIVE' AND IsDeleted = 0;", new { txId });
         if (hold == default || hold.ExpiresAt <= now) throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ đã hết hạn.");
@@ -49,44 +49,19 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
         var q = await FirstAsync<(decimal NetPriceExVat, decimal VatAmount, decimal TotalPrice, string Status)>(
             "SELECT NetPriceExVat, VatAmount, TotalPrice, Status FROM sal.Quotation WHERE Id = @quotationId;", new { quotationId });
         if (q.Status != "ACCEPTED") throw new BusinessRuleException("SAL_NO_ACCEPTED_QUOTATION", "Báo giá của giao dịch không còn ở trạng thái đã chấp nhận.");
-        var rule = await rules.RequireAsync(SalesRules.DepositPolicy, new RuleScope(t.LegalEntityId, t.ProjectId), today, ct);
-        var policy = SalesPolicies.ParseDeposit(rule.ValueJson);
-        policy.Check(amount, due, signBy, today, q.NetPriceExVat, q.VatAmount, q.TotalPrice);
-        var c = await transactions.CustomerAsync(t.PrimaryCustomerId, t.LegalEntityId, ct);
-        if (!c.HasIdentity || (policy.RequireVerifiedIdentity && !c.HasVerifiedIdentity))
-            throw new BusinessRuleException("SAL_CUSTOMER_PROFILE_INCOMPLETE", policy.RequireVerifiedIdentity
-                ? "Khách hàng chưa có giấy tờ định danh đã xác minh."
-                : "Khách hàng chưa có giấy tờ định danh.");
+        var price = new QuotedPrice(q.NetPriceExVat, q.VatAmount, q.TotalPrice);
+        var (rule, policy) = await CheckPolicyAsync(t.LegalEntityId, t.ProjectId, t.PrimaryCustomerId, amount, due, signBy, price, ct);
 
         try
         {
             var id = await Db.InTransactionAsync(async () =>
             {
-                var no = $"DC{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.DepositNo;"):00000000}";
-                var newId = await ScalarAsync<long>("""
-                    INSERT INTO sal.Deposit (TenantId, LegalEntityId, TransactionId, DepositNo, QuotationId, Amount, DueDate, SignContractBy, PaidAmount, Status,
-                        RuleVersionId, CreatedBy)
-                    OUTPUT INSERTED.Id
-                    VALUES (@TenantId, @LegalEntityId, @txId, @no, @quotationId, @amount, @due, @signBy, 0, 'PENDING_PAYMENT', @VersionId, @UserId);
-                    """, new { me.TenantId, t.LegalEntityId, txId, no, quotationId, amount, due, signBy, rule.VersionId, me.UserId });
                 if (await ExecAsync("""
                         UPDATE sal.Hold SET Status = 'CONVERTED', ClosedAt = @now, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                         WHERE Id = @Id AND Status = 'ACTIVE' AND ExpiresAt > @now;
                         """, new { hold.Id, now, me.UserId }) == 0)
                     throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ đã hết hạn.");
-                await transactions.MoveTransactionAsync(txId, "HOLD", "BOOKED", note, "Deposit", newId, now);
-                await transactions.AdvanceOpportunityAsync(t.OpportunityId, txId, "DEPOSIT", ct);   // ADR-116
-                await promotions.ConfirmTransactionAsync(txId, me.UserId);
-                await schedules.CreateDepositScheduleAsync(new DepositScheduleRequest(txId, t.LegalEntityId, t.ProjectId, t.SubdivisionId, t.SalesUserId, newId,
-                    no, amount, due), ct);
-                await transactions.ChangePropertyAsync(t.PropertyId, "BOOKED", txId, "Deposit", newId, note, ct);
-                await rules.RecordEvaluationAsync(rule, Entity, newId, JsonSerializer.Serialize(new { quotationId, amount, due, signBy }),
-                    JsonSerializer.Serialize(new { policy.Basis, policy.MaxPctOfPrice, maxAmount = policy.MaxAmount(q.NetPriceExVat, q.VatAmount, q.TotalPrice) }), ct);
-                await audit.WriteAsync("CREATE", Entity, newId, after: new { no, txId, quotationId, amount, due, signBy }, legalEntityId: t.LegalEntityId, ct: ct);
-                await outbox.EnqueueAsync(new DepositCreated(me.TenantId, t.LegalEntityId, newId, no, txId, amount, due, signBy), ct);
-                await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, t.LegalEntityId, txId, t.TransactionNo, t.ProjectId, t.PropertyId, "HOLD", "BOOKED",
-                    "Deposit", newId, now), ct);
-                return newId;
+                return await BookAsync(t, quotationId, amount, due, signBy, note, rule, policy, price, now, ct);
             }, ct: ct);
             return await GetAsync(id, ct);
         }
@@ -94,6 +69,55 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
         {
             throw new ConflictException("Giao dịch đã có phiếu đặt cọc đang hiệu lực.", "SAL_DEPOSIT_EXISTS");
         }
+    }
+
+    private sealed record QuotedPrice(decimal NetPriceExVat, decimal VatAmount, decimal TotalPrice);
+
+    /// <summary>SAL_DEPOSIT_POLICY (cap on the approved basis, minimum, deadlines) and the customer's identity on file – before any write.</summary>
+    private async Task<(ResolvedRule Rule, DepositPolicy Policy)> CheckPolicyAsync(long legalEntityId, long projectId, long customerId, decimal amount,
+        DateOnly due, DateOnly signBy, QuotedPrice q, CancellationToken ct)
+    {
+        var today = clock.BusinessToday;
+        var rule = await rules.RequireAsync(SalesRules.DepositPolicy, new RuleScope(legalEntityId, projectId), today, ct);
+        var policy = SalesPolicies.ParseDeposit(rule.ValueJson);
+        policy.Check(amount, due, signBy, today, q.NetPriceExVat, q.VatAmount, q.TotalPrice);
+        var c = await transactions.CustomerAsync(customerId, legalEntityId, ct);
+        if (!c.HasIdentity || (policy.RequireVerifiedIdentity && !c.HasVerifiedIdentity))
+            throw new BusinessRuleException("SAL_CUSTOMER_PROFILE_INCOMPLETE", policy.RequireVerifiedIdentity
+                ? "Khách hàng chưa có giấy tờ định danh đã xác minh."
+                : "Khách hàng chưa có giấy tờ định danh.");
+        return (rule, policy);
+    }
+
+    /// <summary>
+    /// In the caller's database transaction, the hold already converted: Deposit PENDING_PAYMENT, Transaction and property HOLD → BOOKED (M06 checks
+    /// the sales gate ≥ DEPOSIT), the deposit schedule in M12, promotions confirmed, evidence, audit and events. Returns the deposit id.
+    /// </summary>
+    private async Task<long> BookAsync(TransactionService.TxRow t, long quotationId, decimal amount, DateOnly due, DateOnly signBy, string? note,
+        ResolvedRule rule, DepositPolicy policy, QuotedPrice q, DateTime now, CancellationToken ct)
+    {
+        var txId = t.Id;
+        var no = $"DC{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.DepositNo;"):00000000}";
+        var newId = await ScalarAsync<long>("""
+            INSERT INTO sal.Deposit (TenantId, LegalEntityId, TransactionId, DepositNo, QuotationId, Amount, DueDate, SignContractBy, PaidAmount, Status,
+                RuleVersionId, CreatedBy)
+            OUTPUT INSERTED.Id
+            VALUES (@TenantId, @LegalEntityId, @txId, @no, @quotationId, @amount, @due, @signBy, 0, 'PENDING_PAYMENT', @VersionId, @UserId);
+            """, new { me.TenantId, t.LegalEntityId, txId, no, quotationId, amount, due, signBy, rule.VersionId, me.UserId });
+        await transactions.MoveTransactionAsync(txId, "HOLD", "BOOKED", note, "Deposit", newId, now);
+        await transactions.AdvanceOpportunityAsync(t.OpportunityId, txId, "DEPOSIT", ct);   // ADR-116
+        await promotions.ConfirmTransactionAsync(txId, me.UserId);
+        await schedules.CreateDepositScheduleAsync(new DepositScheduleRequest(txId, t.LegalEntityId, t.ProjectId, t.SubdivisionId, t.SalesUserId, newId,
+            no, amount, due), ct);
+        await transactions.ChangePropertyAsync(t.PropertyId, "BOOKED", txId, "Deposit", newId, note, ct);
+        await rules.RecordEvaluationAsync(rule, Entity, newId, JsonSerializer.Serialize(new { quotationId, amount, due, signBy }),
+            JsonSerializer.Serialize(new { policy.Basis, policy.MaxPctOfPrice, policy.MinAmount,
+                maxAmount = policy.MaxAmount(q.NetPriceExVat, q.VatAmount, q.TotalPrice) }), ct);
+        await audit.WriteAsync("CREATE", Entity, newId, after: new { no, txId, quotationId, amount, due, signBy }, legalEntityId: t.LegalEntityId, ct: ct);
+        await outbox.EnqueueAsync(new DepositCreated(me.TenantId, t.LegalEntityId, newId, no, txId, amount, due, signBy), ct);
+        await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, t.LegalEntityId, txId, t.TransactionNo, t.ProjectId, t.PropertyId, "HOLD", "BOOKED",
+            "Deposit", newId, now), ct);
+        return newId;
     }
 
     public async Task<DepositDto> GetAsync(long id, CancellationToken ct = default)

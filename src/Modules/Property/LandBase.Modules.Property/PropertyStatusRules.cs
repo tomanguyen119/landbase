@@ -103,6 +103,7 @@ public static class PropertyStatusRules
             new(D.Sales, "HOLD", "AVAILABLE", K.Command, Sal),
             new(D.Sales, "HOLD", "AVAILABLE", K.Job, Sal),
             new(D.Sales, "BOOKED", "AVAILABLE", K.Command, Sal),
+            new(D.Sales, "BOOKED", "AVAILABLE", K.Job, Sal),   // LD-003: unpaid deposit offer expired by the system
             new(D.Sales, "BOOKED", "CANCELLED", K.Command, Sal),
             new(D.Sales, "DEPOSITED", "CANCELLED", K.Command, Sal),
             new(D.Sales, "CONTRACT_SIGNED", "LIQUIDATING", K.Command, Sal),
