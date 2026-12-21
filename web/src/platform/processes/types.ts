@@ -1,5 +1,5 @@
 /**
- * Business Process Center – data contract (ADR-112 draft). The catalogue (platform/processes/catalog/*) describes the real processes
+ * Business Process Center – data contract (ADR-119). The catalogue (platform/processes/catalog/*) describes the real processes
  * implemented in LandCore, at four levels (enterprise → department → module → transaction). Every step states where it comes from in
  * the code (`source`) or is marked as an assumption awaiting confirmation; nothing here is a business rule by itself – the server enforces
  * rules. The viewer (modules/processes, design-system/FlowDiagram) renders these definitions and, for transaction flows, overlays the live
@@ -74,6 +74,7 @@ export type EnterpriseType =
   | 'ASSET_MANAGEMENT' // Quản lý / khai thác tài sản
   | 'LEASING' // Cho thuê
   | 'INVESTMENT' // Đầu tư, mua bán BĐS
+  | 'URBAN_INDUSTRIAL_PARK' // Phát triển khu đô thị, khu công nghiệp
   | 'CONGLOMERATE'; // Tập đoàn đa ngành / đa công ty
 
 export type ModuleKey =

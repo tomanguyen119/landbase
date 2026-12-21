@@ -51,6 +51,8 @@ Hạch toán tự động chỉ lập **bút toán nháp** theo quy tắc địn
 1. Mở **Hạch toán tự động**, bấm **Thêm quy tắc**: **Chứng từ nguồn** (Phiếu thu, Phiếu nhận hàng, Khấu hao, Hoa hồng – bảng kê duyệt / đã chi / phân bổ chi phí / thu hồi),
    **Biến thể** (ví dụ CASH, BANK_TRANSFER; để trống = mọi kênh), **TK Nợ**, **TK Có**, **Diễn giải**; bấm **Lưu quy tắc** (xác thực lại).
 2. Quy tắc không sửa: bấm **Ngưng** rồi khai báo lại. Bút toán nháp đã lập giữ tài khoản cũ.
+3. Nếu quy tắc **Phiếu thu** ghi Có (hoặc **Hoàn tiền khách hàng** ghi Nợ) một tài khoản loại Doanh thu, màn hình cảnh báo: tiền cọc và tiền thu theo tiến độ sẽ thành doanh thu.
+   Chỉ lưu được khi đánh dấu **Kế toán trưởng xác nhận cách hạch toán này** – xác nhận được ghi vào nhật ký.
 
 ### Lập bút toán tự động cho kỳ
 1. Ở **Lập bút toán nháp cho kỳ**, chọn kỳ, bấm **Lập bút toán tự động**.
@@ -75,6 +77,7 @@ Hạch toán tự động chỉ lập **bút toán nháp** theo quy tắc địn
 |---|---|---|
 | `INVALID_TRANSITION` | Trạng thái hồ sơ không cho phép thao tác này. | Tải lại. |
 | `LEGAL_ENTITY_FORBIDDEN` | Pháp nhân không thuộc ngữ cảnh làm việc. | Chọn đúng pháp nhân. |
+| `GL_RULE_CUSTOMER_MONEY_AS_REVENUE` | Quy tắc định khoản sẽ ghi tiền khách hàng thành doanh thu – cần Kế toán trưởng xác nhận. | Chọn tài khoản người mua trả tiền trước / phải thu, hoặc để kế toán trưởng xác nhận. |
 
 Các lỗi kế toán (GL_…) chưa có bản dịch riêng, màn hình hiện thông báo máy chủ:
 

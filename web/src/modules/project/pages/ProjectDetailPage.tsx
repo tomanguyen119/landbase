@@ -16,13 +16,14 @@ import {
   headlineCase, useMembers, useProject, useProjectBudget, useProjectInvestmentCases, useProjectLegalDocuments, useSubdivisionTree, type Member,
   type Phase, type ProjectInvestmentCase, type ProjectLegalDocument, type Subdivision,
 } from '../api';
+import { ProjectLifecycle } from '../components/ProjectLifecycle';
 import { SalesMix } from '../components/SalesMix';
 import { gateLevelCounts, gateTone, phaseProgress, phaseStatusTone, projectStatusTargets, projectStatusTone, type StatusTone } from '../status';
 import { PhaseForm, ProjectForm, SubdivisionForm } from './ProjectForms';
 import { ProjectStatusDialog } from './ProjectStatusDialog';
 
-type TabId = 'overview' | 'structure' | 'legal' | 'investment' | 'members';
-const TAB_IDS: readonly TabId[] = ['overview', 'structure', 'legal', 'investment', 'members'];
+type TabId = 'overview' | 'lifecycle' | 'structure' | 'legal' | 'investment' | 'members';
+const TAB_IDS: readonly TabId[] = ['overview', 'lifecycle', 'structure', 'legal', 'investment', 'members'];
 
 const flatten = (nodes: Subdivision[]): Subdivision[] => nodes.flatMap((n) => [n, ...flatten(n.children ?? [])]);
 const withDepth = (nodes: Subdivision[], depth = 0): { s: Subdivision; depth: number }[] =>
@@ -215,6 +216,7 @@ export function ProjectDetailPage() {
   const canLegal = useCan('lgl.document.view');
   const canBudget = useCan('bud.budget.view');
   const canCases = useCan('ivm.case.view');
+  const canLifecycle = useCan('prj.lifecycle.manage');
   const [editing, setEditing] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
   const [sub, setSub] = useState<Subdivision | 'new' | null>(null);
@@ -236,6 +238,7 @@ export function ProjectDetailPage() {
 
   const items: TabItem<TabId>[] = [
     { id: 'overview', label: t('project.tabs.overview') },
+    { id: 'lifecycle', label: t('audit02.tab') },
     { id: 'structure', label: t('project.tabs.structure'), badge: subCount },
     { id: 'legal', label: t('project.tabs.legal') },
     { id: 'investment', label: t('project.tabs.investment') },
@@ -310,6 +313,10 @@ export function ProjectDetailPage() {
             </Card>
             <CustomFieldsSection entityType="PROJECT" entityId={p.id} className="lg:col-span-3" />
           </div>
+        )}
+
+        {tab === 'lifecycle' && (
+          <ProjectLifecycle projectId={p.id} projectClosed={projectStatusTargets(p.status).length === 0} canManage={canLifecycle} />
         )}
 
         {tab === 'structure' && (

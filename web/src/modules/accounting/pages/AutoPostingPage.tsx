@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Badge, Button, Card, DataTable, ErrorState, Input, PageHeader, Select, useToast } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { POSTING_SOURCES, toRuleRequest, useAccounts, useCreatePostingRule, useDeactivatePostingRule, usePeriods, usePostingRules, usePrepareAutoEntries,
+import { POSTING_SOURCES, customerMoneyAsRevenue, toRuleRequest, useAccounts, useCreatePostingRule, useDeactivatePostingRule, usePeriods, usePostingRules, usePrepareAutoEntries,
   type AutoEntryResult, type PostingRule } from '../api';
 
 /**
@@ -22,11 +22,13 @@ export function AutoPostingPage() {
   const deactivate = useDeactivatePostingRule();
   const prepare = usePrepareAutoEntries();
   const toast = useToast();
-  const [f, setF] = useState({ sourceType: 'RECEIPT', variant: '', debitAccountId: '', creditAccountId: '', description: '' });
+  const [f, setF] = useState({ sourceType: 'RECEIPT', variant: '', debitAccountId: '', creditAccountId: '', description: '', confirmRevenueAccount: false });
   const [periodId, setPeriodId] = useState('');
   const [result, setResult] = useState<AutoEntryResult | null>(null);
   const open = (periods.data ?? []).filter((p) => p.status === 'OPEN');
   const active = (accounts.data ?? []).filter((a) => a.status === 'ACTIVE');
+  const typeOf = (id: string) => active.find((a) => String(a.id) === id)?.accountType;
+  const asRevenue = customerMoneyAsRevenue(f.sourceType, typeOf(f.debitAccountId), typeOf(f.creditAccountId));
   return (
     <>
       <PageHeader title={t('gl.autoTitle')} description={t('gl.autoHint')} />
@@ -73,7 +75,7 @@ export function AutoPostingPage() {
           <Card title={t('gl.newRule')}>
             <form className="flex flex-col gap-3" onSubmit={(e) => {
               e.preventDefault();
-              create.mutate(toRuleRequest(f), { onSuccess: () => { setF({ ...f, variant: '', description: '' }); toast.show({ title: t('gl.ruleSaved'), tone: 'success' }); } });
+              create.mutate(toRuleRequest({ ...f, confirmRevenueAccount: asRevenue && f.confirmRevenueAccount }), { onSuccess: () => { setF({ ...f, variant: '', description: '', confirmRevenueAccount: false }); toast.show({ title: t('gl.ruleSaved'), tone: 'success' }); } });
             }}>
               <Select label={t('gl.source')} value={f.sourceType} onChange={(e) => setF({ ...f, sourceType: e.target.value })}
                 options={POSTING_SOURCES.map((s) => ({ value: s, label: t(`gl.sourceValue.${s}`, { defaultValue: s }) }))} />
@@ -83,7 +85,18 @@ export function AutoPostingPage() {
                   placeholder="—" options={active.map((a) => ({ value: String(a.id), label: `${a.accountCode} – ${a.accountName}` }))} />
               ))}
               <Input label={t('gl.description')} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
-              <Button type="submit" disabled={!f.debitAccountId || !f.creditAccountId || f.debitAccountId === f.creditAccountId || create.isPending}>{t('gl.saveRule')}</Button>
+              {asRevenue && (
+                <div role="alert" className="space-y-2 rounded-md border border-warning-fg/40 bg-surface-2 px-3 py-2 text-sm">
+                  <p className="text-warning-fg">{t(f.sourceType === 'RECEIPT' ? 'audit06.receiptAsRevenue' : 'audit06.refundAsRevenue')}</p>
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-1" checked={f.confirmRevenueAccount}
+                      onChange={(e) => setF({ ...f, confirmRevenueAccount: e.target.checked })} />
+                    <span>{t('audit06.confirmRevenueAccount')}</span>
+                  </label>
+                </div>
+              )}
+              <Button type="submit" disabled={!f.debitAccountId || !f.creditAccountId || f.debitAccountId === f.creditAccountId || create.isPending
+                || (asRevenue && !f.confirmRevenueAccount)}>{t('gl.saveRule')}</Button>
               <p className="text-caption text-ink-muted">{t('gl.ruleNote')}</p>
             </form>
           </Card>

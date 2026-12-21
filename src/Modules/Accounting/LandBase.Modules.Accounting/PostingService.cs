@@ -4,7 +4,11 @@ using Microsoft.Data.SqlClient;
 
 namespace LandBase.Modules.Accounting;
 
-public sealed record PostingRuleRequest(long? LegalEntityId, string? SourceType, string? Variant, long? DebitAccountId, long? CreditAccountId, string? Description);
+/// <param name="ConfirmRevenueAccount">A06 audit (ADR-117): a RECEIPT rule crediting / a CUSTOMER_REFUND rule debiting an account the accountants declared
+/// as REVENUE treats customer money (deposits, instalments before handover) as revenue. The system does not decide the accounting treatment
+/// (BQ-27, BQ-136): it asks the accountant to confirm that choice explicitly; the confirmation is recorded in the audit log.</param>
+public sealed record PostingRuleRequest(long? LegalEntityId, string? SourceType, string? Variant, long? DebitAccountId, long? CreditAccountId, string? Description,
+    bool? ConfirmRevenueAccount = null);
 public sealed record PostingRuleDto(long Id, long LegalEntityId, string SourceType, string? Variant, long DebitAccountId, string DebitAccountCode,
     long CreditAccountId, string CreditAccountCode, string? Description, string Status, long? CreatedBy, DateTime CreatedAt, string RowVersion);
 public sealed record AutoEntryRequest(long? LegalEntityId, long? PeriodId);
@@ -41,12 +45,21 @@ public sealed partial class LedgerService
         var variant = string.IsNullOrWhiteSpace(r.Variant) ? null : Input.Code(r.Variant, "variant");
         var (debit, credit) = (Input.Required(r.DebitAccountId, "debitAccountId"), Input.Required(r.CreditAccountId, "creditAccountId"));
         if (debit == credit) throw ValidationException.For("creditAccountId", "TK Nợ và TK Có phải khác nhau.");
+        var types = new Dictionary<string, string>();
         foreach (var (id, field) in new[] { (debit, "debitAccountId"), (credit, "creditAccountId") })
         {
             var a = (await AccountsByIdAsync([id])).FirstOrDefault();
             if (a is null || a.LegalEntityId != le || !a.IsPosting || a.Status != "ACTIVE")
                 throw ValidationException.For(field, "Tài khoản phải là tài khoản chi tiết đang dùng của pháp nhân.");
+            types[field] = a.AccountType;
         }
+        var customerMoneyAsRevenue = CustomerMoneyAsRevenue(type, types["debitAccountId"], types["creditAccountId"]);
+        if (customerMoneyAsRevenue && r.ConfirmRevenueAccount != true)
+            throw new BusinessRuleException("GL_RULE_CUSTOMER_MONEY_AS_REVENUE", type == PostingSourceTypes.Receipt
+                ? "Quy tắc ghi Có tài khoản Doanh thu cho mọi phiếu thu: tiền cọc và tiền khách trả theo tiến độ trước bàn giao sẽ thành doanh thu. " +
+                  "Kế toán trưởng xác nhận cách hạch toán này (confirmRevenueAccount) hoặc chọn tài khoản người mua trả tiền trước / doanh thu chưa thực hiện."
+                : "Quy tắc ghi Nợ tài khoản Doanh thu cho mọi khoản hoàn tiền khách hàng: chỉ đúng nếu tiền thu đã ghi nhận là doanh thu. " +
+                  "Kế toán trưởng xác nhận cách hạch toán này (confirmRevenueAccount).");
         var description = Input.Optional(r.Description, "description", 255);
         long newId;
         try
@@ -58,7 +71,8 @@ public sealed partial class LedgerService
                     VALUES (@TenantId, @le, @type, @variant, @debit, @credit, @description, 'ACTIVE', @UserId);
                     SELECT CAST(SCOPE_IDENTITY() AS bigint);
                     """, new { me.TenantId, le, type, variant, debit, credit, description, me.UserId });
-                await audit.WriteAsync("CREATE", RuleEntity, id, after: new { type, variant, debit, credit }, legalEntityId: le, ct: ct);
+                await audit.WriteAsync("CREATE", RuleEntity, id, after: new { type, variant, debit, credit, customerMoneyAsRevenueConfirmed = customerMoneyAsRevenue },
+                    legalEntityId: le, ct: ct);
                 return id;
             }, ct: ct);
         }
@@ -147,6 +161,10 @@ public sealed partial class LedgerService
             missing.GroupBy(m => (m.SourceType, m.Variant)).Select(g => new MissingRule(g.Key.SourceType, g.Key.Variant, g.Count(), g.Sum(x => x.Amount))).ToList(),
             failures);
     }
+
+    /// <summary>A06 audit (ADR-117): customer money (RECEIPT) credited to a REVENUE account, or a CUSTOMER_REFUND debited to one.</summary>
+    internal static bool CustomerMoneyAsRevenue(string sourceType, string debitType, string creditType) =>
+        (sourceType == PostingSourceTypes.Receipt && creditType == "REVENUE") || (sourceType == PostingSourceTypes.CustomerRefund && debitType == "REVENUE");
 
     private const string RuleSelect = """
         SELECT r.Id, r.LegalEntityId, r.SourceType, r.Variant, r.DebitAccountId, d.AccountCode AS DebitAccountCode, r.CreditAccountId,

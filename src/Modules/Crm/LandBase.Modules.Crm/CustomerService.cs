@@ -52,6 +52,9 @@ public sealed record CustomerDto(long Id, string CustomerCode, string CustomerTy
 {
     /// <summary>Tag codes (catalogue CRM_CUSTOMER_TAG, ADR-088).</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
+    /// <summary>ADR-116: agency on whose behalf the owner holds the customer, and the end of the protection period (null = not protected).</summary>
+    public long? OwnerAgencyPartnerId { get; init; }
+    public DateTime? ProtectedUntil { get; init; }
 }
 public sealed record RevealedValue(string Kind, long? Id, string Value);
 public sealed record RevealResult(IReadOnlyList<RevealedValue> Items, DateTime RevealedAt, long RevealId);
@@ -145,6 +148,7 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
             c.SegmentCode, c.SourceChannel, c.Status, les, identities, contacts, c.CreatedAt, Convert.ToBase64String(c.RowVersion))
         {
             Tags = (await TagsAsync([id])).GetValueOrDefault(id) ?? [],
+            OwnerAgencyPartnerId = c.OwnerAgencyPartnerId, ProtectedUntil = c.ProtectedUntil,
         };
     }
 
@@ -499,7 +503,7 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
     {
         var c = await FirstAsync<CustomerRow>($"""
             SELECT c.Id, c.CustomerCode, c.CustomerType, c.FullName, c.DateOfBirthEnc, c.Gender, c.NationalityCode, c.IsForeigner, c.TaxCode,
-                   c.OwnerUserId, c.SegmentCode, c.SourceChannel, c.Status, c.CreatedAt, c.RowVersion
+                   c.OwnerUserId, c.SegmentCode, c.SourceChannel, c.Status, c.CreatedAt, c.RowVersion, c.OwnerAgencyPartnerId, c.ProtectedUntil
             FROM crm.Customer c WHERE c.Id = @id AND c.IsDeleted = 0 AND {VisibleSql};
             """, new { id, les = me.LegalEntityIds });
         return c ?? throw new NotFoundException("Khách hàng", id);
@@ -674,5 +678,7 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
         public string Status { get; init; } = "";
         public DateTime CreatedAt { get; init; }
         public byte[] RowVersion { get; init; } = [];
+        public long? OwnerAgencyPartnerId { get; init; }
+        public DateTime? ProtectedUntil { get; init; }
     }
 }

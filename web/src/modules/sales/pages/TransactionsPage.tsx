@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { Checkbox, DataTable, EmptyState, ErrorState, FilterBar, Loading, MobileCardList, PageHeader, Pagination, Select, type DataColumn } from '../../../design-system';
 import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { formatDateTime } from '../../../platform/format';
+import { useCan } from '../../../platform/permissions/useCan';
 import { type TransactionListItem, useTransactions } from '../api';
 import { SalStatus } from './shared';
 
@@ -15,6 +16,7 @@ const PAGE_SIZE = 50;
 export function TransactionsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const canFunnel = useCan('sal.report.view');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(ACTIVE);
   const [mine, setMine] = useState(false);
@@ -34,7 +36,8 @@ export function TransactionsPage() {
   ];
   return (
     <>
-      <PageHeader title={t('sal.transaction.list')} description={t('sal.transaction.description')} />
+      <PageHeader title={t('sal.transaction.list')} description={t('sal.transaction.description')}
+        actions={canFunnel ? <Link className="text-sm text-accent underline" to="/app/sales-funnel">{t('audit05.funnel.title')}</Link> : undefined} />
       <FilterBar className="mb-3" search={search} searchLabel={t('sal.transaction.search')} onSearch={(v) => { setSearch(v); setPage(1); }}
         resultCount={q.data?.total ?? null}>
         <Select label={t('sal.statusLabel')} hideLabel className="w-44" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}

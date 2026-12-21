@@ -95,6 +95,15 @@ export function useSaveSubdivision(projectId: number) {
   });
 }
 
+/** ADR-113: statuses the project may move to now – the server's machine (standard or the tenant's PRJ_STATUS_TRANSITIONS rule). */
+export function useProjectStatusTargets(projectId: number) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prj', 'status-targets', le, projectId],
+    queryFn: ({ signal }) => http.get<string[]>(`/prj/projects/${projectId}/status-targets`, undefined, signal),
+  });
+}
+
 /** ADR-104: change the project status (prj.project.status.change); the reason is required and audited. */
 export function useChangeProjectStatus(projectId: number) {
   const qc = useQueryClient();
@@ -139,13 +148,14 @@ export type ProjectInvestmentCase = {
 };
 /**
  * Investment cases (phương án đầu tư, ADR-035) linked to the project (ivm.case.view): GET /ivm/cases.
- * The endpoint has no projectId filter, so the cases are narrowed here; figures are those entered from the feasibility study (BQ-151).
+ * Figures are those entered from the feasibility study (BQ-151).
  */
 export function useProjectInvestmentCases(projectId: number, enabled: boolean) {
   const le = useLe();
   return useQuery({
-    queryKey: ['prj', 'investment-cases', le],
-    queryFn: ({ signal }) => http.get<ProjectInvestmentCase[]>('/ivm/cases', undefined, signal),
+    queryKey: ['prj', 'investment-cases', le, projectId],
+    // A02: the server filters by projectId; the client filter stays as a guard for older servers.
+    queryFn: ({ signal }) => http.get<ProjectInvestmentCase[]>('/ivm/cases', { projectId }, signal),
     select: (cases) => cases.filter((c) => c.projectId === projectId && c.status !== 'CANCELLED'),
     enabled,
   });
@@ -176,3 +186,51 @@ export function countByStatus(rows: { status: string; count: number }[]): { stat
   for (const r of rows) m.set(r.status, (m.get(r.status) ?? 0) + r.count);
   return [...m.entries()].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count || a.status.localeCompare(b.status));
 }
+
+// ---- ADR-113 (audit A02): project lifecycle stages + gate checklist. The server enforces every rule; the UI only offers the allowed actions. ----
+export type StageCheck = {
+  id: number; stageId: number; projectId: number; checkCode: string; checkName: string; sortOrder: number; isRequired: boolean; requiresEvidence: boolean;
+  status: 'PENDING' | 'DONE' | 'NOT_APPLICABLE' | string; evidenceDocumentId: number | null; doneBy: number | null; doneAt: string | null; note: string | null;
+  rowVersion: string;
+};
+export type LifecycleStage = {
+  id: number; projectId: number; stageCode: string; stageName: string; sortOrder: number; plannedStart: string | null; plannedEnd: string | null;
+  actualStart: string | null; actualEnd: string | null; ownerUserId: number | null; status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED' | string;
+  completedBy: number | null; completedAt: string | null; statusReason: string | null; note: string | null; rowVersion: string; checks: StageCheck[];
+  openRequiredChecks: number;
+};
+export type Lifecycle = {
+  projectId: number; projectStatus: string; stages: LifecycleStage[]; currentStageCode: string | null; completedStages: number; skippedStages: number;
+  totalStages: number;
+};
+export type StageAction = 'START' | 'COMPLETE' | 'SKIP' | 'REOPEN';
+
+/** GET /prj/projects/{id}/lifecycle (prj.project.view). */
+export function useLifecycle(projectId: number) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['prj', 'lifecycle', le, projectId],
+    queryFn: ({ signal }) => http.get<Lifecycle>(`/prj/projects/${projectId}/lifecycle`, undefined, signal),
+  });
+}
+
+function useLifecycleMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries({ queryKey: ['prj', 'lifecycle'] }) });
+}
+/** Creates the suggested stages and checks (only when the project has none – PRJ_LIFECYCLE_EXISTS). */
+export const useInitLifecycle = (projectId: number) =>
+  useLifecycleMutation(() => http.post<Lifecycle>(`/prj/projects/${projectId}/lifecycle/init`, {}));
+/** Adds a stage of the enterprise's own (e.g. bank financing). */
+export const useAddStage = (projectId: number) =>
+  useLifecycleMutation((v: { stageCode: string; stageName: string; plannedStart?: string | null; plannedEnd?: string | null }) =>
+    http.post<LifecycleStage>(`/prj/projects/${projectId}/lifecycle/stages`, v));
+/** START | COMPLETE | SKIP | REOPEN; SKIP and REOPEN need a reason. */
+export const useStageTransition = (projectId: number) =>
+  useLifecycleMutation((v: { stageId: number; action: StageAction; reason?: string; rowVersion: string }) =>
+    http.post<LifecycleStage>(`/prj/projects/${projectId}/lifecycle/stages/${v.stageId}/transition`, { action: v.action, reason: v.reason, rowVersion: v.rowVersion }));
+/** PENDING | DONE (evidence document when required) | NOT_APPLICABLE (note required). */
+export const useCheckStatus = (projectId: number) =>
+  useLifecycleMutation((v: { stageId: number; checkId: number; status: string; note?: string; evidenceDocumentId?: number | null; rowVersion: string }) =>
+    http.post<StageCheck>(`/prj/projects/${projectId}/lifecycle/stages/${v.stageId}/checks/${v.checkId}/status`,
+      { status: v.status, note: v.note, evidenceDocumentId: v.evidenceDocumentId ?? null, rowVersion: v.rowVersion }));

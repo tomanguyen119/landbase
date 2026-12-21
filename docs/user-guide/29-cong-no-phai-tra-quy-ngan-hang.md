@@ -68,6 +68,12 @@ Hệ thống **không tự chuyển tiền** và **không tự ghi sổ**: chỉ
 1. Mở **Dòng tiền kế hoạch – thực tế**, lọc theo pháp nhân / dự án / mã chi phí.
 2. Mỗi nguồn (thu theo lịch, chi theo đơn mua, phiếu thu, phiếu chi) chỉ hiện khi người dùng có quyền xem nguồn đó.
 
+### Xem tình hình tài chính dự án (các con số không cộng lẫn)
+1. Ở **Dòng tiền kế hoạch – thực tế**, chọn một dự án. Bảng **Tình hình tài chính dự án – các con số không cộng lẫn** hiện phía trên, mỗi dòng ghi rõ nguồn số liệu:
+   giá trị hợp đồng đã ký, còn phải thu (và phần quá hạn), tiền đã thu (phiếu thu đã xác nhận) và tiền thu chưa phân bổ, doanh thu đã ghi sổ, ngân sách, đã cam kết, đã nhận hàng, đã chi cho nhà cung cấp, ngân sách còn lại.
+2. Tiền cọc, tiền khách trả theo tiến độ và giá trị hợp đồng **không phải doanh thu**: doanh thu chỉ lấy từ bút toán đã ghi sổ trên tài khoản loại Doanh thu.
+3. Phần nào bạn không có quyền xem hiện "Không có quyền xem" (không hiện số 0). Lợi nhuận, giá vốn và cơ cấu vốn chưa tính – chờ kế toán trưởng (BQ-26, BQ-27, BQ-23).
+
 ## Phê duyệt và kiểm soát bốn mắt
 
 | Việc | Kiểm soát |

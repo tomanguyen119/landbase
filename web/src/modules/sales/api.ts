@@ -89,6 +89,8 @@ export type QuotationInput = { propertyId: number; paymentPlanTemplateId: number
 export type Deposit = {
   id: number; depositNo: string; transactionId: number; transactionNo: string; quotationId: number; amount: number; dueDate: string; signContractBy: string;
   paidAmount: number; status: string; isOverdue: boolean; createdAt: string;
+  /** ADR-116: paid, no contract draft, signing deadline passed (follow-up flag only). */
+  isSignOverdue?: boolean;
 };
 export type PlanOption = { id: number; planCode: string; planName: string; planType: string; status: string };
 export type CustomerOption = { id: number; customerCode: string; fullName: string };
@@ -262,3 +264,19 @@ export const useCreateSwap = () =>
 export const useSwapAction = () =>
   useSalMutation((v: { id: number; action: 'submit' | 'discard'; rowVersion: string; reason?: string }) =>
     http.post<UnitSwap>(`/sal/swaps/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+
+/** ADR-116: sales funnel of a period (event counts), conversion rates and per-salesperson figures (sal.report.view). */
+export type SalesFunnel = {
+  projectId: number | null; from: string; to: string; stages: { code: string; name: string; count: number }[];
+  rates: { leadToQualifiedPct: number | null; leadToCustomerPct: number | null; opportunityWinPct: number | null; holdToDepositPct: number | null;
+    depositToContractPct: number | null };
+  holdsReleasedOrExpired: number; cancelled: number; depositedValue: number;
+  bySalesPerson: { salesUserId: number; holds: number; deposits: number; contractsSigned: number; cancelled: number; depositedValue: number }[];
+  basis: string;
+};
+export function useSalesFunnel(f: { projectId: string; from: string; to: string }) {
+  const le = useLe();
+  return useQuery({ queryKey: ['sal', 'funnel', le, f],
+    queryFn: ({ signal }) => http.get<SalesFunnel>('/sal/reports/funnel', {
+      projectId: f.projectId || undefined, from: f.from || undefined, to: f.to || undefined }, signal) });
+}

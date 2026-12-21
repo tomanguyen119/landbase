@@ -30,7 +30,7 @@ public static class PropertyStatusRules
 {
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Codes = new Dictionary<string, IReadOnlyList<string>>
     {
-        [D.Sales] = ["NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED", "HOLD", "BOOKED", "DEPOSITED", "CONTRACT_SIGNED", "LIQUIDATING", "CANCELLED"],
+        [D.Sales] = ["NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED", "SUSPENDED", "HOLD", "BOOKED", "DEPOSITED", "CONTRACT_SIGNED", "LIQUIDATING", "CANCELLED"],
         [D.Payment] = ["NONE", "ON_TRACK", "AWAITING_PAYMENT", "PARTIALLY_PAID", "OVERDUE", "FULLY_PAID", "REFUND_PROCESSING", "REFUNDED"],
         [D.Construction] = ["NOT_STARTED", "FOUNDATION", "STRUCTURE", "FINISHING", "INTERNAL_INSPECTION", "AWAITING_ACCEPTANCE", "TECHNICALLY_ACCEPTED",
             "HANDOVER_READY", "NOT_HANDOVER_READY"],
@@ -111,6 +111,14 @@ public static class PropertyStatusRules
             new(D.Sales, "CANCELLED", "AVAILABLE", K.Command, ["prop"], PropertyPermissions.Rerelease, [GuardRereleasePolicy, GuardHasActivePrice], true),
             new(D.Sales, "CANCELLED", "LOCKED", K.Command, ["prop"], PropertyPermissions.Rerelease, [GuardRereleasePolicy], true),
             new(D.Sales, "CANCELLED", "NOT_RELEASED", K.Command, ["prop"], PropertyPermissions.Rerelease, [GuardRereleasePolicy], true),
+            // SUSPENDED (ADR-114): an unsold unit withdrawn from sale for a legal/technical reason. Resuming never opens it for sale directly:
+            // it goes back to READY_FOR_SALE (only with an active price) or NOT_RELEASED, and the release command re-checks gate and price.
+            new(D.Sales, "NOT_RELEASED", "SUSPENDED", K.Command, ["prop"], PropertyPermissions.Suspend, RequiresReason: true),
+            new(D.Sales, "READY_FOR_SALE", "SUSPENDED", K.Command, ["prop"], PropertyPermissions.Suspend, RequiresReason: true),
+            new(D.Sales, "AVAILABLE", "SUSPENDED", K.Command, ["prop"], PropertyPermissions.Suspend, RequiresReason: true),
+            new(D.Sales, "LOCKED", "SUSPENDED", K.Command, ["prop"], PropertyPermissions.Suspend, RequiresReason: true),
+            new(D.Sales, "SUSPENDED", "READY_FOR_SALE", K.Command, ["prop"], PropertyPermissions.Suspend, [GuardHasActivePrice], true),
+            new(D.Sales, "SUSPENDED", "NOT_RELEASED", K.Command, ["prop"], PropertyPermissions.Suspend, RequiresReason: true),
             // CONSTRUCTION: technical conditions of the handover module.
             new(D.Construction, "TECHNICALLY_ACCEPTED", "HANDOVER_READY", K.Event, Hdo),
             new(D.Construction, "NOT_HANDOVER_READY", "HANDOVER_READY", K.Event, Hdo),
@@ -169,15 +177,16 @@ public static class PropertyStatusRules
         return t;
     }
 
-    private static readonly string[] Unsold = ["NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED"];
+    /// <summary>Sales statuses without a buyer (no transaction): the inventory proper.</summary>
+    public static readonly IReadOnlyList<string> Unsold = ["NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED", "SUSPENDED"];
     private static readonly string[] Handed = ["HANDED_OVER", "HANDED_OVER_WITH_DEFECTS"];
 
     public static readonly IReadOnlyList<StatusConstraint> Constraints =
     [
-        new("C01", D.Sales, Unsold, D.Payment, ["NONE"], "BLOCK", "Căn chưa có người mua thì không có thanh toán."),
-        new("C01", D.Sales, Unsold, D.Handover, ["NOT_PLANNED"], "BLOCK", "Căn chưa có người mua thì không có bàn giao."),
-        new("C01", D.Sales, Unsold, D.Occupancy, ["NOT_IN_USE"], "BLOCK", "Căn chưa có người mua thì chưa đưa vào sử dụng."),
-        new("C01", D.Sales, Unsold, D.Warranty, ["NOT_STARTED"], "BLOCK", "Căn chưa có người mua thì chưa bảo hành."),
+        new("C01", D.Sales, Unsold.ToArray(), D.Payment, ["NONE"], "BLOCK", "Căn chưa có người mua thì không có thanh toán."),
+        new("C01", D.Sales, Unsold.ToArray(), D.Handover, ["NOT_PLANNED"], "BLOCK", "Căn chưa có người mua thì không có bàn giao."),
+        new("C01", D.Sales, Unsold.ToArray(), D.Occupancy, ["NOT_IN_USE"], "BLOCK", "Căn chưa có người mua thì chưa đưa vào sử dụng."),
+        new("C01", D.Sales, Unsold.ToArray(), D.Warranty, ["NOT_STARTED"], "BLOCK", "Căn chưa có người mua thì chưa bảo hành."),
         new("C02", D.Handover, Codes[D.Handover].Where(c => c != "NOT_PLANNED").ToArray(), D.Sales, ["CONTRACT_SIGNED", "LIQUIDATING"], "BLOCK",
             "Chỉ bàn giao căn đã ký hợp đồng."),
         new("C03", D.Handover, ["ELIGIBLE", "AWAITING_REGISTRATION", "SCHEDULED", "NOTIFIED", "INSPECTING", "MINUTES_DRAFTING", "HANDED_OVER_WITH_DEFECTS", "HANDED_OVER"],
@@ -185,7 +194,7 @@ public static class PropertyStatusRules
         new("C04", D.Handover, Handed, D.Sales, ["CONTRACT_SIGNED"], "BLOCK", "Không bàn giao căn đang thanh lý."),
         new("C05", D.Occupancy, ["HANDED_OVER", "IN_USE", "LEASED"], D.Handover, Handed, "BLOCK", "Chỉ đưa vào sử dụng căn đã bàn giao."),
         new("C06", D.Warranty, ["UNDER_WARRANTY", "WARRANTY_ENDED"], D.Handover, Handed, "BLOCK", "Chỉ bảo hành căn đã bàn giao."),
-        new("C07", D.Payment, Codes[D.Payment].Where(c => c != "NONE").ToArray(), D.Sales, Codes[D.Sales].Where(c => c is not ("NOT_RELEASED" or "READY_FOR_SALE" or "LOCKED")).ToArray(),
+        new("C07", D.Payment, Codes[D.Payment].Where(c => c != "NONE").ToArray(), D.Sales, Codes[D.Sales].Where(c => c is not ("NOT_RELEASED" or "READY_FOR_SALE" or "LOCKED" or "SUSPENDED")).ToArray(),
             "BLOCK", "Căn chưa mở bán hoặc đang khóa thì không có thanh toán."),
         new("C09", D.Legal, ["CERTIFICATE_DELIVERED"], D.Sales, ["CONTRACT_SIGNED"], "BLOCK", "Chỉ bàn giao GCN cho căn đã ký hợp đồng."),
     ];

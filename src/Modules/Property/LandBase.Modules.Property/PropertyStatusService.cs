@@ -40,7 +40,7 @@ internal sealed class PropertyStatusService(IDbSession db, IDataContextAccessor 
                 """, new
             {
                 cmd.PropertyId, cmd.Dimension, from, cmd.ToStatus, state.StatusVersion, c.UserId, effectiveAt, cmd.TransactionId,
-                LockReason = cmd.Dimension == StatusDimensions.Sales && cmd.ToStatus == "LOCKED" ? Truncate(cmd.Reason ?? cmd.ReasonCode, 500) : null,
+                LockReason = cmd.Dimension == StatusDimensions.Sales && cmd.ToStatus is "LOCKED" or "SUSPENDED" ? Truncate(cmd.Reason ?? cmd.ReasonCode, 500) : null,
             });
         }
         catch (Microsoft.Data.SqlClient.SqlException e) when (e.Number == 51033)

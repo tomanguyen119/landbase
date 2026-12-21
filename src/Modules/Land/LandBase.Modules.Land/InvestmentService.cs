@@ -9,6 +9,8 @@ namespace LandBase.Modules.Land;
 public sealed record CaseInput(long? LegalEntityId, string? Title, long? ProjectId, decimal? TotalInvestment, decimal? ExpectedRevenue, decimal? ExpectedProfit,
     decimal? IrrPct, short? PaybackMonths, string? Assumptions, long? FeasibilityDocumentId, IReadOnlyList<long>? ParcelIds, string? RowVersion = null);
 public sealed record CaseAction(string? RowVersion, string? Reason = null);
+/// <summary>A02 / ADR-113: link an approved case to the project it led to (once, when the case has no project yet).</summary>
+public sealed record CaseLinkProject(long? ProjectId, string? RowVersion);
 public sealed record CaseParcelDto(long ParcelId, string ParcelCode, string ParcelName, decimal AreaM2, string LegalStatus);
 public sealed record CaseDto(long Id, long LegalEntityId, string CaseNo, string Title, long? ProjectId, decimal TotalInvestment, decimal ExpectedRevenue,
     decimal ExpectedProfit, decimal? IrrPct, short? PaybackMonths, string? Assumptions, long? FeasibilityDocumentId, string Status, long? CreatedBy,
@@ -116,6 +118,35 @@ public sealed class InvestmentService(IDbSession db, ICurrentUser me, IPermissio
         return await GetAsync(id, ct);
     }
 
+    /// <summary>
+    /// A02 / ADR-113 – lifecycle link land → investment case → project: a case is often approved before the project record exists. The approved
+    /// case is linked once to a project of the same legal entity (not cancelled); its figures stay frozen (V166 trigger allows only this change).
+    /// </summary>
+    public async Task<CaseDto> LinkProjectAsync(long id, CaseLinkProject r, CancellationToken ct = default)
+    {
+        permissions.Ensure(LandPermissions.CaseManage);
+        var rv = ParcelService.RowVersion(r.RowVersion);
+        var projectId = r.ProjectId ?? throw ValidationException.For("projectId", "Chọn dự án.");
+        var c = await GetAsync(id, ct);
+        if (c.Status != "APPROVED") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ gắn dự án cho phương án đã duyệt (phương án nháp: sửa trực tiếp).");
+        if (c.ProjectId is not null) throw new BusinessRuleException("IVM_CASE_PROJECT_LINKED", "Phương án đã gắn với một dự án.");
+        var project = await projects.GetProjectAsync(projectId, ct);
+        if (project is null || project.LegalEntityId != c.LegalEntityId)
+            throw new BusinessRuleException("IVM_PROJECT_INVALID", "Dự án không thuộc pháp nhân của phương án.");
+        if (project.Status == "CANCELLED") throw new BusinessRuleException("IVM_PROJECT_INVALID", "Dự án đã hủy.");
+        await Db.InTransactionAsync(async () =>
+        {
+            if (await ExecAsync("""
+                    UPDATE ivm.InvestmentCase SET ProjectId = @projectId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                    WHERE Id = @id AND Status = 'APPROVED' AND ProjectId IS NULL AND CAST(RowVersion AS bigint) = @rv;
+                    """, new { projectId, me.UserId, id, rv }) == 0)
+                throw new ConcurrencyConflictException();
+            await audit.WriteAsync("LINK_PROJECT", Entity, id, before: new { ProjectId = (long?)null }, after: new { ProjectId = projectId, project.ProjectCode },
+                legalEntityId: c.LegalEntityId, ct: ct);
+        }, ct: ct);
+        return await GetAsync(id, ct);
+    }
+
     public async Task<CaseDto> GetAsync(long id, CancellationToken ct = default)
     {
         permissions.Ensure(LandPermissions.CaseView);
@@ -127,11 +158,12 @@ public sealed class InvestmentService(IDbSession db, ICurrentUser me, IPermissio
         return c.ToDto(parcels);
     }
 
-    public async Task<IReadOnlyList<CaseDto>> ListAsync(string? status, CancellationToken ct = default)
+    /// <summary>Cases, optionally of one status and / or one project (A02: the project page asks for its own cases).</summary>
+    public async Task<IReadOnlyList<CaseDto>> ListAsync(string? status, CancellationToken ct = default, long? projectId = null)
     {
         permissions.Ensure(LandPermissions.CaseView);
-        return (await QueryAsync<Row>(Select + " WHERE c.IsDeleted = 0 AND (@status IS NULL OR c.Status = @status) ORDER BY c.Id DESC;",
-            new { status = string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToUpperInvariant() })).Select(x => x.ToDto([])).ToList();
+        return (await QueryAsync<Row>(Select + " WHERE c.IsDeleted = 0 AND (@status IS NULL OR c.Status = @status) AND (@projectId IS NULL OR c.ProjectId = @projectId) ORDER BY c.Id DESC;",
+            new { status = string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToUpperInvariant(), projectId })).Select(x => x.ToDto([])).ToList();
     }
 
     private const string Select = """

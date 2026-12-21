@@ -62,3 +62,17 @@ public interface IContractDirectory
 
 public sealed record ContractInfo(long Id, string ContractNo, long LegalEntityId, long TransactionId, long ProjectId, long PropertyId, string Status,
     decimal ContractValueIncVat, DateOnly? SignedDate, DateOnly? EffectiveDate, DateTime? SignedVerifiedAt);
+
+/// <summary>
+/// Main sale contracts of a project (SALE_APARTMENT, SALE_HOUSE, LAND_USE_TRANSFER – not deposit agreements or appendices; A06 audit, ADR-117):
+/// signed and in force (SIGNED) with their value before / including VAT and the maintenance fee written in them (collected for the building, not
+/// the seller's sale value), and the ones already ended (LIQUIDATED, TERMINATED). Contract value is a legal commitment, never accounting revenue.
+/// </summary>
+public sealed record ContractPortfolio(int SignedCount, decimal SignedValueExVat, decimal SignedVatAmount, decimal SignedValueIncVat,
+    decimal SignedMaintenanceFee, int InProgressCount, decimal InProgressValueIncVat, int EndedCount);
+
+/// <summary>Project-level read side of M11 (ADR-117). No permission check: the caller checks its own.</summary>
+public interface IContractPortfolio
+{
+    Task<ContractPortfolio> ForProjectAsync(long projectId, DateOnly asOf, CancellationToken ct = default);
+}

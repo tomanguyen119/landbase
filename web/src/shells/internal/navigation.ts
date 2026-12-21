@@ -1,10 +1,11 @@
 import {
   LcAgency, LcAi, LcAiChip, LcApi, LcApproval, LcAsset, LcAudit, LcAutomation, LcBalance, LcBudget, LcCalculator, LcCampaign, LcCash, LcChat,
-  LcChecklist, LcCommission, LcCompany, LcConstruction, LcContract, LcContractTemplate, LcCustomField, LcCustomers, LcDashboard, LcDelegate,
-  LcDepreciation, LcDuplicate, LcFlow, LcFolder, LcFormula, LcHandover, LcHold, LcInventory, LcInvestment, LcLandBank, LcLead, LcLedger, LcLegalDoc,
-  LcMap, LcMilestone, LcOrgChart, LcOverview, LcParcel, LcPayable, LcPaymentPlan, LcPayout, LcPenalty, LcPlanActual, LcPolicy, LcPriceTag, LcProject,
-  LcPromotion, LcPurchase, LcReceipt, LcReceivable, LcRefund, LcRegion, LcReminder, LcReport, LcRole, LcSalesGate, LcSettings, LcSignAuthority,
-  LcSliders, LcSupplier, LcSupport, LcTarget, LcTransaction, LcTree, LcUnitTypes, LcUnits, LcUsers, LcWallet, LcWorkflow,
+  LcChecklist, LcCommission, LcCompany, LcConstruction, LcContract, LcContractTemplate, LcContractorContract, LcCustomField, LcCustomers,
+  LcDashboard, LcDelegate, LcDepreciation, LcDuplicate, LcFlow, LcFolder, LcFormula, LcFunnel, LcHandover, LcHold, LcInventory, LcInvestment,
+  LcLandBank, LcLead, LcLedger, LcLegalDoc, LcLegalRisk, LcMap, LcMilestone, LcModules, LcOrgChart, LcOverview, LcParcel, LcPayable, LcPaymentPlan,
+  LcPayout, LcPenalty, LcPlanActual, LcPolicy, LcPriceTag, LcProcess, LcProject, LcPromotion, LcPurchase, LcReceipt, LcReceivable, LcRefund,
+  LcRegion, LcReminder, LcReport, LcRole, LcSalesGate, LcSettings, LcSignAuthority, LcSliders, LcSupplier, LcSupport, LcTarget, LcTransaction,
+  LcTree, LcUnitTypes, LcUnits, LcUsers, LcWallet, LcWorkflow,
   type LcIcon,
 } from '../../design-system/icons';
 
@@ -27,6 +28,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/map', label: 'gis.title', icon: LcMap, perms: ['land.parcel.view', 'prj.project.view', 'prop.property.view'], keywords: 'ban do gis thua dat toa do do dien tich khoang cach quy hoach lop du lieu' },
       { to: '/app/approvals', label: 'nav.approvals', icon: LcApproval, perms: [], keywords: 'duyet phe duyet hop thu' },
       { to: '/app/delegations', label: 'nav.delegations', icon: LcDelegate, perms: [], keywords: 'uy quyen duyet vang mat' },
+      { to: '/app/processes', label: 'processes.title', icon: LcProcess, perms: [], keywords: 'quy trinh nghiep vu so do luong du lieu buoc phong ban phan he huong dan' },
     ],
   },
   {
@@ -43,6 +45,7 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/legal-documents', label: 'nav.legalDocuments', icon: LcLegalDoc, perms: ['lgl.document.view'], keywords: 'phap ly giay to' },
       { to: '/app/legal-document-types', label: 'bizGaps.docTypes.title', icon: LcTree, perms: ['lgl.doctype.manage'], keywords: 'danh muc loai giay to ho so phap ly' },
+      { to: '/app/legal-risk', label: 'nav.legalRisk', icon: LcLegalRisk, perms: ['lgl.risk.view'], keywords: 'rui ro phap ly het han giay to canh bao' },
       { to: '/app/sales-gate', label: 'nav.salesGate', icon: LcSalesGate, perms: ['lgl.salesgate.view'], keywords: 'cong ban hang mo ban' },
     ],
   },
@@ -69,6 +72,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/crm-duplicates', label: 'nav.crmDuplicates', icon: LcDuplicate, perms: ['crm.duplicate.resolve'], keywords: 'trung khach hang lead' },
       { to: '/app/holds', label: 'nav.holds', icon: LcHold, perms: ['sal.transaction.view'], keywords: 'giu cho booking' },
       { to: '/app/transactions', label: 'nav.transactions', icon: LcTransaction, perms: ['sal.transaction.view'], keywords: 'giao dich bao gia dat coc' },
+      { to: '/app/sales-funnel', label: 'nav.salesFunnel', icon: LcFunnel, perms: ['sal.report.view'], keywords: 'pheu ban hang ty le chuyen doi lead hop dong doanh so nhan vien' },
       { to: '/app/campaigns', label: 'nav.campaigns', icon: LcCampaign, perms: ['mkt.campaign.view'], keywords: 'marketing chien dich quang cao chi phi lead cpl' },
       { to: '/app/agency', label: 'nav.agency', icon: LcAgency, perms: ['agy.partner.view', 'agy.contract.view'], keywords: 'dai ly phan phoi f1 hop dong phan gio' },
       { to: '/app/agency-commission', label: 'nav.commission', icon: LcCommission, perms: ['agy.commission.view'], keywords: 'hoa hong dai ly bang ke chinh sach thuong' },
@@ -120,6 +124,7 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/ops/milestones', label: 'nav.milestones', icon: LcMilestone, perms: ['ops.milestone.view'], keywords: 'thi cong tien do moc nghiem thu xong mong' },
       { to: '/app/pur/requests', label: 'nav.purchaseRequests', icon: LcPurchase, perms: ['pur.request.view'], keywords: 'mua sam de nghi mua don mua hang po nhan hang' },
+      { to: '/app/pur/contracts', label: 'nav.contractorContracts', icon: LcContractorContract, perms: ['pur.contract.view'], keywords: 'hop dong nha thau thi cong boq khoi luong phat sinh nghiem thu thanh toan quyet toan tam ung bao hanh' },
       { to: '/app/pur/suppliers', label: 'nav.suppliers', icon: LcSupplier, perms: ['pur.supplier.view'], keywords: 'nha cung cap ncc' },
     ],
   },
@@ -146,11 +151,12 @@ export const navigation: NavGroup[] = [
     label: 'nav.adminGroup',
     icon: LcSettings,
     items: [
-      { to: '/app/admin', label: 'admin.home.title', icon: LcSettings, perms: ['core.user.view', 'core.role.view', 'core.legalentity.view', 'core.audit.view', 'core.rule.view', 'core.customfield.manage', 'core.catalogue.manage', 'core.formula.view', 'core.adminunit.import', 'hr.org.view', 'wf.definition.view', 'core.messaging.manage', 'automation.rule.view', 'core.apiclient.manage'], keywords: 'quan tri he thong trang chu cai dat bao mat' },
+      { to: '/app/admin', label: 'admin.home.title', icon: LcSettings, perms: ['core.user.view', 'core.role.view', 'core.legalentity.view', 'core.audit.view', 'core.rule.view', 'core.customfield.manage', 'core.catalogue.manage', 'core.formula.view', 'core.adminunit.import', 'hr.org.view', 'wf.definition.view', 'core.messaging.manage', 'automation.rule.view', 'core.apiclient.manage', 'core.bizconfig.view'], keywords: 'quan tri he thong trang chu cai dat bao mat' },
       { to: '/app/admin/users', label: 'nav.adminUsers', icon: LcUsers, perms: ['core.user.view'], keywords: 'nguoi dung tai khoan khoa quan tri' },
       { to: '/app/admin/roles', label: 'nav.adminRoles', icon: LcRole, perms: ['core.role.view'], keywords: 'vai tro quyen phan quyen' },
       { to: '/app/admin/legal-entities', label: 'nav.adminLes', icon: LcCompany, perms: ['core.legalentity.view'], keywords: 'phap nhan cong ty' },
       { to: '/app/admin/audit-log', label: 'nav.adminAuditLog', icon: LcAudit, perms: ['core.audit.view'], keywords: 'nhat ky hoat dong kiem toan audit lich su thay doi ai sua truoc sau' },
+      { to: '/app/admin/business-model', label: 'nav.adminBusinessModel', icon: LcModules, perms: ['core.bizconfig.view'], keywords: 'mo hinh kinh doanh loai hinh doanh nghiep chu dau tu phan phoi san moi gioi cho thue tap doan phan he bat tat cau hinh' },
       { to: '/app/admin/rules', label: 'nav.adminRules', icon: LcSliders, perms: ['core.rule.view'], keywords: 'quy tac nghiep vu tham so cau hinh' },
       { to: '/app/admin/custom-fields', label: 'nav.adminCustomFields', icon: LcCustomField, perms: ['core.customfield.manage'], keywords: 'truong du lieu tuy chinh thuoc tinh mo rong cau hinh' },
       { to: '/app/admin/catalogues', label: 'nav.adminCatalogues', icon: LcTree, perms: ['core.catalogue.manage'], keywords: 'danh muc nguon lead loai hoat dong phan loai yeu cau tuy bien' },

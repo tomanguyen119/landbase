@@ -697,6 +697,63 @@ CREATE TABLE [core].[TenantSetting] (
     CONSTRAINT [CK_core_TenantSetting_ValueJson_json] CHECK (ISJSON([ValueJson]) = 1)
 );
 GO
+IF OBJECT_ID(N'core.BusinessProfile', N'U') IS NULL
+CREATE TABLE [core].[BusinessProfile] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_BusinessProfile] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ScopeLegalEntityId] bigint NULL,
+    [EnterpriseTypesJson] nvarchar(max) NOT NULL,
+    [PrimaryEnterpriseType] nvarchar(50) NULL,
+    [Notes] nvarchar(1000) NULL,
+    [ConfigVersionNo] int NOT NULL CONSTRAINT [DF_core_BusinessProfile_ConfigVersionNo] DEFAULT (0),
+    [CatalogueVersion] nvarchar(30) NOT NULL,
+    [SetupCompletedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_BusinessProfile_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_BusinessProfile_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_BusinessProfile_EnterpriseTypesJson_json] CHECK (ISJSON([EnterpriseTypesJson]) = 1),
+    CONSTRAINT [CK_core_BusinessProfile_1] CHECK (ConfigVersionNo >= 0),
+    CONSTRAINT [CK_core_BusinessProfile_2] CHECK (ScopeLegalEntityId IS NULL OR ConfigVersionNo = 0)
+);
+GO
+IF OBJECT_ID(N'core.BusinessModuleSetting', N'U') IS NULL
+CREATE TABLE [core].[BusinessModuleSetting] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_BusinessModuleSetting] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ModuleKey] nvarchar(50) NOT NULL,
+    [IsEnabled] bit NOT NULL CONSTRAINT [DF_core_BusinessModuleSetting_IsEnabled] DEFAULT (1),
+    [Reason] nvarchar(1000) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_BusinessModuleSetting_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_BusinessModuleSetting_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
+);
+GO
+IF OBJECT_ID(N'core.BusinessConfigChange', N'U') IS NULL
+CREATE TABLE [core].[BusinessConfigChange] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_BusinessConfigChange] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [VersionNo] int NOT NULL,
+    [ChangeType] nvarchar(30) NOT NULL,
+    [ScopeLegalEntityId] bigint NULL,
+    [ModuleKey] nvarchar(50) NULL,
+    [BeforeJson] nvarchar(max) NULL,
+    [AfterJson] nvarchar(max) NOT NULL,
+    [Reason] nvarchar(1000) NOT NULL,
+    [CatalogueVersion] nvarchar(30) NOT NULL,
+    [ChangedBy] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_BusinessConfigChange_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_BusinessConfigChange_ChangeType] CHECK ([ChangeType] IN (N'PROFILE', N'LEGAL_ENTITY_PROFILE', N'MODULE', N'APPLY_RECOMMENDATION')),
+    CONSTRAINT [CK_core_BusinessConfigChange_BeforeJson_json] CHECK ([BeforeJson] IS NULL OR ISJSON([BeforeJson]) = 1),
+    CONSTRAINT [CK_core_BusinessConfigChange_AfterJson_json] CHECK (ISJSON([AfterJson]) = 1),
+    CONSTRAINT [CK_core_BusinessConfigChange_1] CHECK (VersionNo > 0)
+);
+GO
 IF OBJECT_ID(N'core.CustomFieldOption', N'U') IS NULL
 CREATE TABLE [core].[CustomFieldOption] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_CustomFieldOption] PRIMARY KEY CLUSTERED,
@@ -1723,6 +1780,65 @@ CREATE TABLE [prj].[ProjectMember] (
     CONSTRAINT [CK_prj_ProjectMember_1] CHECK (ValidTo IS NULL OR ValidTo >= ValidFrom)
 );
 GO
+IF OBJECT_ID(N'prj.ProjectStage', N'U') IS NULL
+CREATE TABLE [prj].[ProjectStage] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prj_ProjectStage] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [StageCode] nvarchar(50) NOT NULL,
+    [StageName] nvarchar(255) NOT NULL,
+    [SortOrder] int NOT NULL CONSTRAINT [DF_prj_ProjectStage_SortOrder] DEFAULT (0),
+    [PlannedStart] date NULL,
+    [PlannedEnd] date NULL,
+    [ActualStart] date NULL,
+    [ActualEnd] date NULL,
+    [OwnerUserId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prj_ProjectStage_Status] DEFAULT ('NOT_STARTED'),
+    [CompletedBy] bigint NULL,
+    [CompletedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [Note] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_ProjectStage_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_prj_ProjectStage_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prj_ProjectStage_Status] CHECK ([Status] IN (N'NOT_STARTED', N'IN_PROGRESS', N'COMPLETED', N'SKIPPED')),
+    CONSTRAINT [CK_prj_ProjectStage_1] CHECK (PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart),
+    CONSTRAINT [CK_prj_ProjectStage_2] CHECK (ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart),
+    CONSTRAINT [CK_prj_ProjectStage_3] CHECK (Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)),
+    CONSTRAINT [CK_prj_ProjectStage_4] CHECK (Status <> 'SKIPPED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'prj.ProjectStageCheck', N'U') IS NULL
+CREATE TABLE [prj].[ProjectStageCheck] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prj_ProjectStageCheck] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [StageId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [CheckCode] nvarchar(50) NOT NULL,
+    [CheckName] nvarchar(300) NOT NULL,
+    [SortOrder] int NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_SortOrder] DEFAULT (0),
+    [IsRequired] bit NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_IsRequired] DEFAULT (1),
+    [RequiresEvidence] bit NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_RequiresEvidence] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_Status] DEFAULT ('PENDING'),
+    [EvidenceDocumentId] bigint NULL,
+    [DoneBy] bigint NULL,
+    [DoneAt] datetime2(3) NULL,
+    [Note] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prj_ProjectStageCheck_Status] CHECK ([Status] IN (N'PENDING', N'DONE', N'NOT_APPLICABLE')),
+    CONSTRAINT [CK_prj_ProjectStageCheck_1] CHECK (Status = 'PENDING' OR (DoneBy IS NOT NULL AND DoneAt IS NOT NULL)),
+    CONSTRAINT [CK_prj_ProjectStageCheck_2] CHECK (Status <> 'NOT_APPLICABLE' OR Note IS NOT NULL),
+    CONSTRAINT [CK_prj_ProjectStageCheck_3] CHECK (Status <> 'DONE' OR RequiresEvidence = 0 OR EvidenceDocumentId IS NOT NULL)
+);
+GO
 IF OBJECT_ID(N'lgl.LegalDocumentType', N'U') IS NULL
 CREATE TABLE [lgl].[LegalDocumentType] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalDocumentType] PRIMARY KEY CLUSTERED,
@@ -1838,6 +1954,19 @@ CREATE TABLE [lgl].[SalesGateDecision] (
     CONSTRAINT [CK_lgl_SalesGateDecision_3] CHECK (Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL))
 );
 GO
+IF OBJECT_ID(N'lgl.LegalExpiryAlert', N'U') IS NULL
+CREATE TABLE [lgl].[LegalExpiryAlert] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalExpiryAlert] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalDocumentId] bigint NOT NULL,
+    [AlertKey] nvarchar(20) NOT NULL,
+    [ExpiryDate] date NOT NULL,
+    [DaysToExpiry] int NOT NULL,
+    [RecipientCount] int NOT NULL CONSTRAINT [DF_lgl_LegalExpiryAlert_RecipientCount] DEFAULT (0),
+    [AffectsOpenGate] bit NOT NULL CONSTRAINT [DF_lgl_LegalExpiryAlert_AffectsOpenGate] DEFAULT (0),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalExpiryAlert_CreatedAt] DEFAULT (sysutcdatetime())
+);
+GO
 IF OBJECT_ID(N'prop.PropertyType', N'U') IS NULL
 CREATE TABLE [prop].[PropertyType] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prop_PropertyType] PRIMARY KEY CLUSTERED,
@@ -1854,7 +1983,7 @@ CREATE TABLE [prop].[PropertyType] (
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_prop_PropertyType_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_prop_PropertyType_Category] CHECK ([Category] IN (N'APARTMENT', N'SHOPHOUSE', N'TOWNHOUSE', N'VILLA', N'LAND_PLOT', N'OFFICETEL', N'CONDOTEL', N'COMMERCIAL_UNIT', N'PARKING', N'OTHER')),
+    CONSTRAINT [CK_prop_PropertyType_Category] CHECK ([Category] IN (N'APARTMENT', N'SHOPHOUSE', N'TOWNHOUSE', N'VILLA', N'LAND_PLOT', N'OFFICETEL', N'CONDOTEL', N'COMMERCIAL_UNIT', N'PARKING', N'OTHER', N'OFFICE', N'WAREHOUSE')),
     CONSTRAINT [CK_prop_PropertyType_DefaultAreaBasis] CHECK ([DefaultAreaBasis] IN (N'NET', N'GROSS', N'LAND', N'FLOOR', N'LUMPSUM')),
     CONSTRAINT [CK_prop_PropertyType_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE'))
 );
@@ -1920,14 +2049,14 @@ CREATE TABLE [prop].[Property] (
     CONSTRAINT [CK_prop_Property_PriceAreaBasis] CHECK ([PriceAreaBasis] IN (N'NET', N'GROSS', N'LAND', N'FLOOR', N'LUMPSUM')),
     CONSTRAINT [CK_prop_Property_LandUseTerm] CHECK ([LandUseTerm] IN (N'LONG_TERM', N'FIXED_TERM')),
     CONSTRAINT [CK_prop_Property_AttributesJson_json] CHECK ([AttributesJson] IS NULL OR ISJSON([AttributesJson]) = 1),
-    CONSTRAINT [CK_prop_Property_1] CHECK (SalesStatus IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED','HOLD','BOOKED','DEPOSITED','CONTRACT_SIGNED','LIQUIDATING','CANCELLED')),
+    CONSTRAINT [CK_prop_Property_1] CHECK (SalesStatus IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED','SUSPENDED','HOLD','BOOKED','DEPOSITED','CONTRACT_SIGNED','LIQUIDATING','CANCELLED')),
     CONSTRAINT [CK_prop_Property_2] CHECK (PaymentStatus IN ('NONE','ON_TRACK','AWAITING_PAYMENT','PARTIALLY_PAID','OVERDUE','FULLY_PAID','REFUND_PROCESSING','REFUNDED')),
     CONSTRAINT [CK_prop_Property_3] CHECK (ConstructionStatus IN ('NOT_STARTED','FOUNDATION','STRUCTURE','FINISHING','INTERNAL_INSPECTION','AWAITING_ACCEPTANCE','TECHNICALLY_ACCEPTED','HANDOVER_READY','NOT_HANDOVER_READY')),
     CONSTRAINT [CK_prop_Property_4] CHECK (HandoverStatus IN ('NOT_PLANNED','PENDING_ELIGIBILITY','ELIGIBLE','AWAITING_REGISTRATION','SCHEDULED','NOTIFIED','INSPECTING','MINUTES_DRAFTING','HANDED_OVER_WITH_DEFECTS','HANDED_OVER','REFUSED','POSTPONED','APPOINTMENT_CANCELLED')),
     CONSTRAINT [CK_prop_Property_5] CHECK (LegalStatus IN ('DOSSIER_INCOMPLETE','DOSSIER_IN_PROGRESS','DOSSIER_COMPLETE','CERTIFICATE_PROCESSING','CERTIFICATE_ISSUED','CERTIFICATE_DELIVERED')),
     CONSTRAINT [CK_prop_Property_6] CHECK (OccupancyStatus IN ('NOT_IN_USE','HANDED_OVER','IN_USE','LEASED')),
     CONSTRAINT [CK_prop_Property_7] CHECK (WarrantyStatus IN ('NOT_STARTED','UNDER_WARRANTY','WARRANTY_ENDED')),
-    CONSTRAINT [CK_prop_Property_8] CHECK (SalesStatus NOT IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED') OR (PaymentStatus = 'NONE' AND HandoverStatus = 'NOT_PLANNED' AND OccupancyStatus = 'NOT_IN_USE' AND WarrantyStatus = 'NOT_STARTED')),
+    CONSTRAINT [CK_prop_Property_8] CHECK (SalesStatus NOT IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED','SUSPENDED') OR (PaymentStatus = 'NONE' AND HandoverStatus = 'NOT_PLANNED' AND OccupancyStatus = 'NOT_IN_USE' AND WarrantyStatus = 'NOT_STARTED')),
     CONSTRAINT [CK_prop_Property_9] CHECK (HandoverStatus = 'NOT_PLANNED' OR SalesStatus IN ('CONTRACT_SIGNED','LIQUIDATING')),
     CONSTRAINT [CK_prop_Property_10] CHECK (OccupancyStatus = 'NOT_IN_USE' OR HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')),
     CONSTRAINT [CK_prop_Property_11] CHECK (WarrantyStatus = 'NOT_STARTED' OR HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')),
@@ -1943,7 +2072,7 @@ CREATE TABLE [prop].[Property] (
     CONSTRAINT [CK_prop_Property_21] CHECK (OpenDefectCount >= 0),
     CONSTRAINT [CK_prop_Property_22] CHECK (OpenWarrantyRequestCount >= 0),
     CONSTRAINT [CK_prop_Property_23] CHECK (OpenComplaintCount >= 0),
-    CONSTRAINT [CK_prop_Property_24] CHECK (SalesStatus <> 'LOCKED' OR LockReason IS NOT NULL),
+    CONSTRAINT [CK_prop_Property_24] CHECK (SalesStatus NOT IN ('LOCKED','SUSPENDED') OR LockReason IS NOT NULL),
     CONSTRAINT [CK_prop_Property_25] CHECK (LandUseTerm IS NULL OR LandUseTerm <> 'FIXED_TERM' OR LandUseExpiry IS NOT NULL)
 );
 GO
@@ -2450,6 +2579,24 @@ CREATE TABLE [crm].[Opportunity] (
     CONSTRAINT [CK_crm_Opportunity_3] CHECK (Stage = 'LOST' OR LostReasonCode IS NULL),
     CONSTRAINT [CK_crm_Opportunity_4] CHECK (Stage NOT IN ('WON','LOST') OR (ClosedAt IS NOT NULL AND StageBeforeClose IS NOT NULL)),
     CONSTRAINT [CK_crm_Opportunity_5] CHECK (Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL))
+);
+GO
+IF OBJECT_ID(N'crm.OpportunityInterest', N'U') IS NULL
+CREATE TABLE [crm].[OpportunityInterest] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_OpportunityInterest] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [OpportunityId] bigint NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [InterestLevel] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_OpportunityInterest_InterestLevel] DEFAULT ('MEDIUM'),
+    [Note] nvarchar(500) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_OpportunityInterest_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_OpportunityInterest_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_OpportunityInterest_InterestLevel] CHECK ([InterestLevel] IN (N'LOW', N'MEDIUM', N'HIGH'))
 );
 GO
 IF OBJECT_ID(N'crm.LeadTag', N'U') IS NULL
@@ -4192,6 +4339,7 @@ CREATE TABLE [pur].[SupplierInvoice] (
     [ContractRef] nvarchar(100) NULL,
     [CostCode] nvarchar(50) NULL,
     [DueDate] date NULL,
+    [PaymentCertificateId] bigint NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_SupplierInvoice_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4208,6 +4356,220 @@ CREATE TABLE [pur].[SupplierInvoice] (
     CONSTRAINT [CK_pur_SupplierInvoice_6] CHECK (Source = 'INTERNAL' OR (OrderId IS NOT NULL AND DocumentId IS NOT NULL)),
     CONSTRAINT [CK_pur_SupplierInvoice_7] CHECK (OrderId IS NOT NULL OR (ContractRef IS NOT NULL AND ProjectId IS NOT NULL)),
     CONSTRAINT [CK_pur_SupplierInvoice_8] CHECK (Source <> 'INTERNAL' OR ReviewedBy IS NULL OR ReviewedBy <> SubmittedBy)
+);
+GO
+IF OBJECT_ID(N'pur.ContractorContract', N'U') IS NULL
+CREATE TABLE [pur].[ContractorContract] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_ContractorContract] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ContractNo] nvarchar(50) NOT NULL,
+    [SupplierId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [ContractType] nvarchar(30) NOT NULL,
+    [PriceType] nvarchar(30) NOT NULL,
+    [Title] nvarchar(255) NOT NULL,
+    [SignedDate] date NULL,
+    [StartDate] date NULL,
+    [EndDate] date NULL,
+    [OriginalValue] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_ContractorContract_OriginalValue] DEFAULT (0),
+    [CurrentValue] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_ContractorContract_CurrentValue] DEFAULT (0),
+    [AdvanceAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_ContractorContract_AdvanceAmount] DEFAULT (0),
+    [AdvanceRecoveryPct] decimal(9,4) NOT NULL CONSTRAINT [DF_pur_ContractorContract_AdvanceRecoveryPct] DEFAULT (0),
+    [RetentionPct] decimal(9,4) NOT NULL CONSTRAINT [DF_pur_ContractorContract_RetentionPct] DEFAULT (0),
+    [PaymentTermDays] smallint NULL,
+    [DocumentId] bigint NULL,
+    [Note] nvarchar(2000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_ContractorContract_Status] DEFAULT ('DRAFT'),
+    [ActivatedBy] bigint NULL,
+    [ActivatedAt] datetime2(3) NULL,
+    [SettlementRequestedBy] bigint NULL,
+    [SettlementRequestedAt] datetime2(3) NULL,
+    [SettlementDocumentId] bigint NULL,
+    [SettledValue] decimal(19,4) NULL,
+    [SettledBy] bigint NULL,
+    [SettledAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_ContractorContract_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_ContractorContract_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_ContractorContract_ContractType] CHECK ([ContractType] IN (N'CONSTRUCTION', N'SUPPLY_INSTALL', N'SUPPLY', N'CONSULTING', N'OTHER')),
+    CONSTRAINT [CK_pur_ContractorContract_PriceType] CHECK ([PriceType] IN (N'LUMP_SUM', N'FIXED_UNIT_PRICE', N'ADJUSTABLE_UNIT_PRICE', N'TIME_BASED', N'MIXED')),
+    CONSTRAINT [CK_pur_ContractorContract_Status] CHECK ([Status] IN (N'DRAFT', N'ACTIVE', N'SETTLEMENT_PENDING', N'SETTLED', N'CANCELLED')),
+    CONSTRAINT [CK_pur_ContractorContract_1] CHECK (OriginalValue >= 0),
+    CONSTRAINT [CK_pur_ContractorContract_2] CHECK (CurrentValue >= 0),
+    CONSTRAINT [CK_pur_ContractorContract_3] CHECK (AdvanceAmount >= 0 AND AdvanceAmount <= OriginalValue),
+    CONSTRAINT [CK_pur_ContractorContract_4] CHECK (AdvanceRecoveryPct BETWEEN 0 AND 100),
+    CONSTRAINT [CK_pur_ContractorContract_5] CHECK (RetentionPct BETWEEN 0 AND 100),
+    CONSTRAINT [CK_pur_ContractorContract_6] CHECK (PaymentTermDays IS NULL OR PaymentTermDays BETWEEN 0 AND 365),
+    CONSTRAINT [CK_pur_ContractorContract_7] CHECK (EndDate IS NULL OR StartDate IS NULL OR EndDate >= StartDate),
+    CONSTRAINT [CK_pur_ContractorContract_8] CHECK (Status IN ('DRAFT','CANCELLED') OR (ActivatedBy IS NOT NULL AND ActivatedAt IS NOT NULL AND ActivatedBy <> CreatedBy AND DocumentId IS NOT NULL AND SignedDate IS NOT NULL)),
+    CONSTRAINT [CK_pur_ContractorContract_9] CHECK (Status NOT IN ('SETTLEMENT_PENDING','SETTLED') OR (SettlementRequestedBy IS NOT NULL AND SettlementRequestedAt IS NOT NULL AND SettlementDocumentId IS NOT NULL AND SettledValue IS NOT NULL)),
+    CONSTRAINT [CK_pur_ContractorContract_10] CHECK (Status <> 'SETTLED' OR (SettledBy IS NOT NULL AND SettledAt IS NOT NULL AND SettledBy <> SettlementRequestedBy)),
+    CONSTRAINT [CK_pur_ContractorContract_11] CHECK (SettledValue IS NULL OR SettledValue >= 0),
+    CONSTRAINT [CK_pur_ContractorContract_12] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'pur.VariationOrder', N'U') IS NULL
+CREATE TABLE [pur].[VariationOrder] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_VariationOrder] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [VariationNo] nvarchar(50) NOT NULL,
+    [ContractId] bigint NOT NULL,
+    [Title] nvarchar(255) NOT NULL,
+    [Reason] nvarchar(2000) NOT NULL,
+    [Amount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_VariationOrder_Amount] DEFAULT (0),
+    [DocumentId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_VariationOrder_Status] DEFAULT ('DRAFT'),
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_VariationOrder_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_VariationOrder_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_VariationOrder_Status] CHECK ([Status] IN (N'DRAFT', N'APPROVED', N'REJECTED', N'CANCELLED')),
+    CONSTRAINT [CK_pur_VariationOrder_1] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)),
+    CONSTRAINT [CK_pur_VariationOrder_2] CHECK (Status NOT IN ('REJECTED','CANCELLED') OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'pur.ContractorContractLine', N'U') IS NULL
+CREATE TABLE [pur].[ContractorContractLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_ContractorContractLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ContractId] bigint NOT NULL,
+    [Seq] smallint NOT NULL,
+    [ItemCode] nvarchar(50) NULL,
+    [Description] nvarchar(500) NOT NULL,
+    [Unit] nvarchar(50) NOT NULL,
+    [Quantity] decimal(19,6) NOT NULL,
+    [UnitPrice] decimal(19,4) NOT NULL,
+    [CostCode] nvarchar(50) NULL,
+    [VariationId] bigint NULL,
+    [AcceptedQuantity] decimal(19,6) NOT NULL CONSTRAINT [DF_pur_ContractorContractLine_AcceptedQuantity] DEFAULT (0),
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_ContractorContractLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_ContractorContractLine_1] CHECK (Quantity >= 0),
+    CONSTRAINT [CK_pur_ContractorContractLine_2] CHECK (UnitPrice >= 0),
+    CONSTRAINT [CK_pur_ContractorContractLine_3] CHECK (AcceptedQuantity >= 0 AND AcceptedQuantity <= Quantity)
+);
+GO
+IF OBJECT_ID(N'pur.VariationOrderLine', N'U') IS NULL
+CREATE TABLE [pur].[VariationOrderLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_VariationOrderLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [VariationId] bigint NOT NULL,
+    [Seq] smallint NOT NULL,
+    [ContractLineId] bigint NULL,
+    [Description] nvarchar(500) NULL,
+    [Unit] nvarchar(50) NULL,
+    [UnitPrice] decimal(19,4) NULL,
+    [QuantityDelta] decimal(19,6) NOT NULL,
+    [CostCode] nvarchar(50) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_VariationOrderLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_VariationOrderLine_1] CHECK (QuantityDelta <> 0),
+    CONSTRAINT [CK_pur_VariationOrderLine_2] CHECK (ContractLineId IS NOT NULL OR (Description IS NOT NULL AND Unit IS NOT NULL AND UnitPrice IS NOT NULL AND UnitPrice >= 0 AND QuantityDelta > 0))
+);
+GO
+IF OBJECT_ID(N'pur.WorkAcceptance', N'U') IS NULL
+CREATE TABLE [pur].[WorkAcceptance] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_WorkAcceptance] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [AcceptanceNo] nvarchar(50) NOT NULL,
+    [ContractId] bigint NOT NULL,
+    [AcceptanceDate] date NOT NULL,
+    [PeriodTo] date NULL,
+    [DocumentId] bigint NOT NULL,
+    [Amount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_WorkAcceptance_Amount] DEFAULT (0),
+    [Note] nvarchar(1000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_WorkAcceptance_Status] DEFAULT ('DRAFT'),
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_WorkAcceptance_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_WorkAcceptance_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_WorkAcceptance_Status] CHECK ([Status] IN (N'DRAFT', N'APPROVED', N'CANCELLED')),
+    CONSTRAINT [CK_pur_WorkAcceptance_1] CHECK (Amount >= 0),
+    CONSTRAINT [CK_pur_WorkAcceptance_2] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)),
+    CONSTRAINT [CK_pur_WorkAcceptance_3] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'pur.WorkAcceptanceLine', N'U') IS NULL
+CREATE TABLE [pur].[WorkAcceptanceLine] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_WorkAcceptanceLine] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [AcceptanceId] bigint NOT NULL,
+    [ContractLineId] bigint NOT NULL,
+    [Quantity] decimal(19,6) NOT NULL,
+    [Amount] decimal(19,4) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_WorkAcceptanceLine_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_WorkAcceptanceLine_1] CHECK (Quantity > 0),
+    CONSTRAINT [CK_pur_WorkAcceptanceLine_2] CHECK (Amount >= 0)
+);
+GO
+IF OBJECT_ID(N'pur.PaymentCertificate', N'U') IS NULL
+CREATE TABLE [pur].[PaymentCertificate] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_pur_PaymentCertificate] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [CertificateNo] nvarchar(50) NOT NULL,
+    [ContractId] bigint NOT NULL,
+    [Kind] nvarchar(30) NOT NULL,
+    [AcceptanceId] bigint NULL,
+    [GrossAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_GrossAmount] DEFAULT (0),
+    [AdvanceAmount] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_AdvanceAmount] DEFAULT (0),
+    [AdvanceRecovery] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_AdvanceRecovery] DEFAULT (0),
+    [RetentionHeld] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_RetentionHeld] DEFAULT (0),
+    [RetentionReleased] decimal(19,4) NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_RetentionReleased] DEFAULT (0),
+    [NetAmount] decimal(19,4) NOT NULL,
+    [Note] nvarchar(1000) NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_Status] DEFAULT ('DRAFT'),
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_pur_PaymentCertificate_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_pur_PaymentCertificate_Kind] CHECK ([Kind] IN (N'ADVANCE', N'INTERIM', N'RETENTION_RELEASE')),
+    CONSTRAINT [CK_pur_PaymentCertificate_Status] CHECK ([Status] IN (N'DRAFT', N'APPROVED', N'CANCELLED')),
+    CONSTRAINT [CK_pur_PaymentCertificate_1] CHECK (GrossAmount >= 0),
+    CONSTRAINT [CK_pur_PaymentCertificate_2] CHECK (AdvanceAmount >= 0),
+    CONSTRAINT [CK_pur_PaymentCertificate_3] CHECK (AdvanceRecovery >= 0),
+    CONSTRAINT [CK_pur_PaymentCertificate_4] CHECK (RetentionHeld >= 0),
+    CONSTRAINT [CK_pur_PaymentCertificate_5] CHECK (RetentionReleased >= 0),
+    CONSTRAINT [CK_pur_PaymentCertificate_6] CHECK (NetAmount >= 0),
+    CONSTRAINT [CK_pur_PaymentCertificate_7] CHECK (NetAmount = GrossAmount + AdvanceAmount - AdvanceRecovery - RetentionHeld + RetentionReleased),
+    CONSTRAINT [CK_pur_PaymentCertificate_8] CHECK (Kind <> 'INTERIM' OR AcceptanceId IS NOT NULL),
+    CONSTRAINT [CK_pur_PaymentCertificate_9] CHECK (Kind <> 'ADVANCE' OR (AcceptanceId IS NULL AND GrossAmount = 0 AND AdvanceRecovery = 0 AND RetentionHeld = 0 AND RetentionReleased = 0 AND AdvanceAmount > 0)),
+    CONSTRAINT [CK_pur_PaymentCertificate_10] CHECK (Kind <> 'RETENTION_RELEASE' OR (AcceptanceId IS NULL AND GrossAmount = 0 AND AdvanceAmount = 0 AND AdvanceRecovery = 0 AND RetentionHeld = 0 AND RetentionReleased > 0)),
+    CONSTRAINT [CK_pur_PaymentCertificate_11] CHECK (Kind <> 'INTERIM' OR (AdvanceAmount = 0 AND RetentionReleased = 0)),
+    CONSTRAINT [CK_pur_PaymentCertificate_12] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)),
+    CONSTRAINT [CK_pur_PaymentCertificate_13] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
 );
 GO
 IF OBJECT_ID(N'bud.Budget', N'U') IS NULL

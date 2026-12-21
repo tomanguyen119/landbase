@@ -3808,3 +3808,399 @@ chuyển đổi); nguồn dữ liệu địa chính; ai được xem thông tin 
 **Hệ quả.** Không đổi hợp đồng API, lược đồ CSDL, dữ liệu hình học, hệ tọa độ hay logic quyền. Một số thành phần còn bản sao cục bộ do quy tắc module
 không import lẫn nhau – được gom về design-system ở đợt hợp nhất (Agent 01). Chưa làm: tách vi.json theo namespace (~245 KiB trên đường đăng nhập),
 loader kiểm tra phiên trước khi tải khung, phân trang máy chủ cho `/land/parcels` và các danh sách chỉ hiện trang đầu.
+
+
+## ADR-112 – Cấu hình doanh nghiệp theo mô hình kinh doanh (Enterprise Business Configuration)
+
+
+**Bối cảnh.** LandCore phục vụ nhiều mô hình (chủ đầu tư, phát triển dự án, phân phối, sàn, môi giới, quản lý khai thác, cho thuê, đầu tư mua bán,
+KĐT / KCN, tập đoàn). Trước ADR này mọi tenant thấy cùng một menu thiết kế cho chủ đầu tư; không có nơi ghi doanh nghiệp làm mô hình gì;
+`core.LegalEntity.EntityType` / `IsDeveloper` được lưu nhưng không điều khiển gì.
+
+**Quyết định.**
+- Catalogue mô hình trong mã (`BusinessModelCatalogue`, phiên bản `BMC-2026.12.1`), giống nhau cho mọi tenant: 10 loại hình (cần có / nên có / vai trò
+  mẫu / khoảng trống), 28 phân hệ (= `ModuleKey` web; nhóm menu, phụ thuộc, loại chứng từ workflow, mẫu dashboard, bộ dữ liệu báo cáo). Chỉ tham chiếu
+  mã đang tồn tại – test tích hợp và vitest đối chiếu.
+- Bảng mới: `core.BusinessProfile` (loại hình của tenant; dòng có `ScopeLegalEntityId` = loại hình riêng của pháp nhân trong tập đoàn; số phiên bản
+  cấu hình), `core.BusinessModuleSetting` (bật / tắt phân hệ kèm lý do; không có dòng = bật – tenant cũ không đổi gì),
+  `core.BusinessConfigChange` (lịch sử chỉ ghi thêm: phiên bản, loại thay đổi, trước / sau, lý do, người đổi, phiên bản catalogue). RLS theo tenant.
+- V165: DENY sửa / xoá lịch sử, DENY xoá cấu hình, DENY đổi cột định danh, trigger không cho phiên bản cấu hình lùi.
+- Quyền `core.bizconfig.view` và `core.bizconfig.manage` (Critical, step-up, chỉ người); cả hai ngầm định cho quản trị tenant. Mỗi thay đổi: lý do
+  bắt buộc (≥ 5 ký tự), phiên bản đang xem (`expectedVersionNo`, sai → 409 `BIZCONFIG_VERSION_CONFLICT`), khoá ứng dụng theo tenant, một phiên bản
+  mới, một dòng audit. Không bốn mắt: thay đổi chỉ ẩn / hiện menu, không đổi quyền, tiền, sổ cái, quy tắc **[chờ xác nhận BQ-A01-3]**.
+- Phân hệ lõi `admin`, `workflow`, `documents` không tắt được (`BIZCONFIG_CORE_MODULE`). Tắt phân hệ đang là phụ thuộc của phân hệ bật →
+  `BIZCONFIG_MODULE_REQUIRED_BY`; bật phân hệ khi phụ thuộc đang tắt → `BIZCONFIG_MODULE_DEPENDENCY_DISABLED`.
+- Khuyến nghị (`GET /core/business-model/recommendation`) chỉ đọc. Áp dụng (`POST /apply-recommendation`) chỉ đặt loại hình và bật (tùy chọn tắt)
+  phân hệ, kèm phụ thuộc; **không** tạo vai trò, workflow, dashboard, **không** cấp quyền – các mục đó trả về dạng gợi ý có đường dẫn tới màn hình
+  quản trị tương ứng, kèm cờ vai trò đã có trong tenant chưa.
+- Tắt phân hệ **chỉ ẩn menu** (`filterNavigationByModules` ở `web/src/platform/businessModel/navModules.ts`); API không chặn, để dữ liệu lịch sử
+  cho kiểm toán / kế toán và liên thông giữa phân hệ không bị gãy **[chờ xác nhận BQ-A01-2]**.
+- Màn hình `/app/admin/business-model` (trình hướng dẫn 3 bước, phân hệ, theo pháp nhân, lịch sử) – i18n `bizModel`; mục hướng dẫn trong
+  `docs/user-guide/25-quan-tri-he-thong.md`.
+
+**Không làm.**
+- Không seed vai trò, không tự tạo workflow / dashboard, không cấp hay thu quyền.
+- Không chặn API theo phân hệ; không ẩn dữ liệu.
+- Không thay `LegalEntity.EntityType` / `IsDeveloper`; không menu riêng theo pháp nhân (BQ-A01-4).
+- Không giả lập nghiệp vụ chưa có (cho thuê, phí phân phối phải thu, hợp nhất…) – chỉ liệt kê là khoảng trống.
+
+
+## ADR-113 – Vòng đời dự án theo giai đoạn + danh mục kiểm tra cổng; liên kết quỹ đất → phương án đầu tư → dự án (audit A02)
+
+
+**Bối cảnh.** Rà soát vòng đời dự án của chủ đầu tư (nghiên cứu thị trường → quỹ đất → pháp lý đất → hiệu quả đầu tư → chủ trương đầu tư → quy hoạch,
+thiết kế → giao đất → giấy phép → tổng mức đầu tư, ngân sách → nhà thầu → thi công → mở bán → nghiệm thu → bàn giao → bảo hành → quyết toán →
+đóng dự án) cho thấy hệ thống có từng mảnh (thửa đất, phương án đầu tư, văn bản pháp lý, cổng mở bán, ngân sách, mốc thi công, bàn giao) nhưng
+**không có chỗ nào cho biết dự án đang ở bước nào, bước đó cần gì để xong, ai đã xác nhận**. `prj.Project.Status` chỉ có 8 trạng thái tổng quát
+(BQ-76: chuyển tự do giữa các trạng thái không cuối – nay thay bằng máy trạng thái cấu hình được). Một phương án đầu tư duyệt trước khi có hồ sơ dự án thì không gắn được vào dự án (trigger
+V125 khóa mọi thay đổi của phương án đã duyệt). Xóa mềm dự án không xét thửa đất / phương án đang trỏ tới nó.
+
+**Quyết định.**
+- Hai bảng mới (bổ sung, không đổi dữ liệu cũ): `prj.ProjectStage` (biz, RLS tenant + pháp nhân; mã duy nhất trong dự án; NOT_STARTED →
+  IN_PROGRESS → COMPLETED | SKIPPED; ngày dự kiến / thực tế, người phụ trách, người – lúc hoàn thành, lý do) và `prj.ProjectStageCheck` (line,
+  RLS tenant; mục kiểm tra có cờ **Bắt buộc**, **Cần tài liệu**; PENDING → DONE (người, lúc, tài liệu `doc.Document` cùng pháp nhân) |
+  NOT_APPLICABLE (bắt buộc ghi chú)). Không xóa (DENY DELETE), chỉ đánh dấu bỏ qua / không áp dụng.
+- Quy tắc do máy chủ cưỡng chế (`ProjectLifecycleService`): START chỉ từ NOT_STARTED; COMPLETE chỉ từ IN_PROGRESS và khi **không còn mục bắt
+  buộc PENDING** (`PRJ_STAGE_GATE_OPEN`, kèm danh sách mục); SKIP và REOPEN bắt buộc lý do; mục kiểm tra của giai đoạn đã xong / bỏ qua bị khóa
+  (`PRJ_STAGE_LOCKED`); dự án COMPLETED / CANCELLED thì vòng đời chỉ đọc (`PRJ_PROJECT_CLOSED`). Phòng thủ CSDL: trigger
+  `TR_ProjectStage_Gate` (51660) và `TR_ProjectStageCheck_Write` (51661).
+- **Danh mục mẫu** 17 giai đoạn / ~35 mục (`LifecycleTemplate`, phiên bản `A02-2026-12`) chỉ là gợi ý, tạo bằng `POST …/lifecycle/init` khi dự án
+  chưa có giai đoạn; doanh nghiệp thêm giai đoạn riêng, đổi tên / thứ tự, đặt mục không bắt buộc, đánh dấu không áp dụng. Hệ thống **không**
+  suy ra nghĩa vụ pháp lý từ danh mục (giấy phép nào áp dụng: pháp chế quyết định, cần đối chiếu văn bản gốc). Các giai đoạn **không bị ép theo
+  thứ tự** (thực tế mở bán song song thi công).
+- Quyền mới `prj.lifecycle.manage` (xem dùng `prj.project.view`); phạm vi dữ liệu theo dự án như các lệnh khác của M04. Mọi thao tác ghi
+  `core.AuditLog` (`LIFECYCLE_INIT`, `START`, `COMPLETE`, `SKIP`, `REOPEN`, `CHECK_DONE`, `CHECK_NOT_APPLICABLE`, `CHECK_PENDING`, `CREATE`, `UPDATE`).
+- API: `GET /api/v1/prj/projects/{id}/lifecycle`, `POST …/lifecycle/init`, `POST|PUT …/lifecycle/stages[/{stageId}]`,
+  `POST …/stages/{stageId}/transition` (`START|COMPLETE|SKIP|REOPEN`), `POST|PUT …/stages/{stageId}/checks[/{checkId}]`,
+  `POST …/checks/{checkId}/status`. Web: thẻ **Vòng đời** trên chi tiết dự án.
+- Liên kết vòng đời: `POST /api/v1/ivm/cases/{id}/link-project` gắn **một lần** phương án APPROVED chưa có dự án với dự án cùng pháp nhân
+  (không hủy); V166 nới trigger `ivm.TR_InvestmentCase_Write` đúng cho thay đổi này (số liệu đã duyệt vẫn bất biến). `GET /ivm/cases?projectId=`.
+  Web: nút **Gắn dự án** ở danh sách phương án; thẻ Đầu tư của dự án lọc phía máy chủ.
+- **Máy trạng thái dự án** (thay BQ-76 "chuyển tự do"): `ProjectCatalog.StandardTransitions` – PLANNING → PRE_DEVELOPMENT | SUSPENDED | CANCELLED;
+  PRE_DEVELOPMENT → PLANNING | UNDER_CONSTRUCTION | SELLING | SUSPENDED | CANCELLED; UNDER_CONSTRUCTION → SELLING | HANDING_OVER | SUSPENDED | CANCELLED;
+  SELLING → UNDER_CONSTRUCTION | HANDING_OVER | SUSPENDED | CANCELLED; HANDING_OVER → SELLING | COMPLETED | SUSPENDED; SUSPENDED → mọi trạng thái
+  đang làm | CANCELLED; COMPLETED / CANCELLED là trạng thái cuối. Doanh nghiệp thay bằng quy tắc nghiệp vụ `PRJ_STATUS_TRANSITIONS`
+  (JSON `{"transitions":{"FROM":["TO",…]}}`, phạm vi pháp nhân / dự án, phiên bản duyệt bốn mắt qua workflow BUSINESS_RULE; không chặn khi thiếu –
+  dùng máy chuẩn); trạng thái cuối không bao giờ mở lại dù quy tắc ghi. Lỗi `PRJ_STATUS_TRANSITION_NOT_ALLOWED`; nhật ký ghi phiên bản quy tắc.
+  `GET /api/v1/prj/projects/{id}/status-targets` cho hộp thoại Đổi trạng thái. Category quy tắc tạm là `PROPERTY` (enum chưa có `PROJECT`).
+- Xóa mềm dự án bị chặn khi còn thửa đất (`PRJ_HAS_PARCELS`) hoặc phương án đầu tư chưa hủy (`PRJ_HAS_INVESTMENT_CASES`) – `IProjectDeletionGuard` ở M03.
+- Giai đoạn đầu tư / mở bán (`prj.ProjectPhase`) đã COMPLETED / CANCELLED không đổi trạng thái nữa (giống quy tắc trạng thái cuối của dự án, giả định BQ-76).
+- Sửa lỗi: `ConflictException` của thửa đất trùng mã bị đảo tham số (mã lỗi trả về là câu tiếng Việt) – nay trả `LAND_PARCEL_EXISTS`.
+
+**Không làm.**
+- Không ép thứ tự giai đoạn vòng đời, không tự chuyển `prj.Project.Status` theo giai đoạn vòng đời, không chặn đóng dự án theo vòng đời (cần quyết định nghiệp vụ – câu hỏi mở).
+- Không duyệt bốn mắt khi hoàn thành giai đoạn (chưa có quy định; câu hỏi mở). Không tự đánh dấu mục kiểm tra từ dữ liệu module khác (ví dụ
+  ngân sách đã duyệt) – để đợt sau qua hợp đồng đọc của từng module.
+- Không thêm bảng tầng / block riêng: cây `prj.Subdivision` (ZONE / BLOCK / TOWER / FLOOR_GROUP) + `prop.Property.FloorNo` đủ cho phân cấp dự án → phân khu → block / tòa → (nhóm tầng) → sản phẩm.
+- Không lịch sử phiên bản thông tin sản phẩm (thuộc A03 – đã ghi trong báo cáo).
+
+
+## ADR-114: Quỹ căn – trạng thái "Tạm ngưng giao dịch", nhóm sản phẩm Văn phòng / Nhà xưởng, làm mới bảng hàng (kiểm toán A03)
+
+**Bối cảnh.** Kiểm toán nghiệp vụ sản phẩm & quỹ căn (A03, `docs/landcore-audit/audit/A03-inventory.md`) đối chiếu 7 chiều trạng thái của
+`prop.Property` (ADR về khung trạng thái đa chiều, V105/V109) với vòng đời tối thiểu chủ sản phẩm yêu cầu (Draft … Locked, Suspended). Mọi bước đều
+đã có chiều/giá trị tương ứng, chống bán trùng ở mức CSDL (chỉ mục duy nhất có lọc `UX_sal_Transaction_2` + UPDLOCK + `StatusVersion` + thủ tục
+`prop.usp_ApplyPropertyStatus`), trừ: (1) **Suspended** – căn chưa bán bị rút khỏi giỏ hàng vì lý do pháp lý/kỹ thuật, khác "Khóa quỹ căn" (quyết định
+kinh doanh, mở khóa là bán ngay); (2) nhóm sản phẩm **Văn phòng** và **Nhà xưởng, kho bãi** (khu công nghiệp, cho thuê); (3) bảng hàng không tự làm
+mới (toàn ứng dụng `refetchOnWindowFocus: false`, không SSE cho quỹ căn) nên người bán nhìn trạng thái cũ cho tới khi tải lại.
+
+**Quyết định.**
+- Thêm mã trạng thái **SALES = SUSPENDED** ("Tạm ngưng giao dịch", nhóm INVENTORY, thứ tự 45) – chỉ thêm, không đổi tên mã cũ (hợp đồng API giữ nguyên).
+  Chuyển: NOT_RELEASED / READY_FOR_SALE / AVAILABLE / LOCKED → SUSPENDED; SUSPENDED → READY_FOR_SALE (guard HAS_ACTIVE_PRICE) hoặc → NOT_RELEASED.
+  Tất cả là COMMAND của M06, quyền mới `prop.property.suspend` (nhạy cảm), **bắt buộc lý do**. Không bao giờ SUSPENDED → AVAILABLE trực tiếp: mở bán lại
+  đi qua lệnh mở bán (cổng ≥ HOLD + giá hiệu lực). Căn đang/đã có giao dịch (HOLD…LIQUIDATING) và căn CANCELLED (chờ `PROP_RERELEASE_POLICY`) không
+  tạm ngưng được.
+- SUSPENDED thuộc nhóm "chưa bán" (`PropertyStatusRules.Unsold`): ràng buộc C01/C07, CHECK `CK_prop_Property_8`, sửa diện tích/loại, sao chép bảng giá.
+  Lý do lưu ở `LockReason`/`LockedBy` như LOCKED (`CK_prop_Property_24`: LOCKED hoặc SUSPENDED phải có lý do) – không thêm cột.
+- API thêm (không đổi API cũ): `POST /api/v1/prop/properties/{id}/suspend`, `POST /api/v1/prop/properties/{id}/resume` (body `{reason, rowVersion}`,
+  409 khi rowVersion cũ). Lịch sử trạng thái, nhật ký thao tác (`SUSPEND`/`RESUME`), outbox `Property.StatusChanged` như mọi thay đổi trạng thái.
+- Nhóm sản phẩm thêm `OFFICE` (Văn phòng), `WAREHOUSE` (Nhà xưởng, kho bãi); mặc định không phải nhà ở.
+- Bảng hàng và tổng hợp quỹ căn làm mới mỗi 30 giây và khi quay lại thẻ (`INVENTORY_REFRESH_MS`); máy chủ vẫn là nơi quyết định (mọi lệnh kiểm tra lại
+  dưới UPDLOCK).
+- Migration V167 (chỉ thêm; khối có điều kiện nới CHECK cho CSDL tạo từ baseline cũ; tạo lại thủ tục V109 với LockReason cho SUSPENDED) và
+  `database/rollback/V167__prop_inventory_suspend.rollback.sql` (từ chối khi còn căn SUSPENDED / loại OFFICE, WAREHOUSE – không xóa dữ liệu).
+
+**Không làm.**
+- Tạm ngưng căn **đang có giao dịch** (tranh chấp sau cọc/HĐ): cần cờ đóng băng riêng chặn mọi bước của M09/M11/M12 – thuộc A05/A06/A04 (A03-Q1).
+- Giữ chỗ/booking **có thu tiền** ("Booking Confirmed" tách khỏi đặt cọc): BQ-12 vẫn là giữ chỗ không thu tiền (A03-Q4).
+- Chuyển nhượng hợp đồng mua bán ("Transferred"), quỹ căn cho thuê (hợp đồng thuê, giá thuê, trạng thái trống/đang thuê theo kỳ) – module riêng (A03-Q5, Q6).
+- Mở bán lại căn đã hủy (`PROP_RERELEASE_POLICY`) vẫn đóng an toàn chờ BQ-57/BQ-78.
+- Đẩy thời gian thực (SSE) cho bảng hàng – dùng làm mới định kỳ; luồng thông báo SSE hiện có chỉ cho thông báo người dùng.
+
+**Hệ quả.** Không đổi tên/xóa mã trạng thái, cột, bảng hay API nào. Màn hình chi tiết sản phẩm có nút **Tạm ngưng giao dịch / Tiếp tục giao dịch**
+(theo quyền). Báo cáo Studio (`StudioCatalogue.SalesStatus`) và màu mặc định (`domain-ui/propertyStatus.ts`) chưa biết SUSPENDED – hiển thị nhãn từ danh
+mục máy chủ với màu trung tính; integrator bổ sung (ngoài phạm vi A03).
+
+
+## ADR-115 – Pháp lý & tuân thủ: điều kiện bắt buộc pháp lý vs bước nội bộ, mức được bán hiệu lực, nhắc hạn giấy tờ, bảng rủi ro pháp lý
+
+
+**Bối cảnh.** Cổng bán hàng (ADR M05, V106) đã chặn mở bán khi thiếu hồ sơ và bắt buộc duyệt qua workflow `SALES_GATE`. Rà soát A04 phát hiện:
+(1) mọi mục trong danh mục `SAL_GATE_REQUIREMENTS` đều được phép đánh dấu "Không áp dụng" (chỉ cần ghi chú + người thứ hai) – kể cả điều
+kiện pháp luật bắt buộc; (2) một cấp cổng mà quy tắc không khai báo (ví dụ chỉ khai báo HOLD) được coi là "đã đáp ứng" – hồ sơ HOLD hiển thị
+"đáp ứng đến Ký hợp đồng" và có thể trình mở CONTRACT; (3) giấy tờ căn cứ hết hạn / bị thu hồi sau khi cổng đã mở: cổng vẫn mở, chỉ có cảnh
+báo trên màn cổng, trạng thái `EXPIRED` không bao giờ được ghi, không có nhắc hạn chủ động, không có bảng rủi ro.
+
+**Quyết định.**
+- Mỗi mục của `SAL_GATE_REQUIREMENTS` có thêm (tùy chọn, tương thích ngược): `kind` = `LEGAL_MANDATORY` (mặc định khi không ghi – fail-closed)
+  | `INTERNAL`; `allowNotApplicable` (chỉ có nghĩa với LEGAL_MANDATORY, mặc định false); `projectTypes` (danh sách loại dự án áp dụng; trống =
+  mọi loại). Nội dung danh mục vẫn là cấu hình của doanh nghiệp (pháp chế lập, người thứ hai duyệt) – phần mềm không tự đặt điều kiện pháp luật.
+- Mục LEGAL_MANDATORY không cho phép N/A: chuẩn bị/xác nhận "Không áp dụng" bị từ chối `LGL_GATE_MANDATORY_NOT_APPLICABLE`; mục đã N/A từ
+  trước tính là thiếu (`MANDATORY_NOT_APPLICABLE`). Mục INTERNAL được N/A kèm lý do (bốn mắt như cũ).
+- Một cấp cổng mà quy tắc **không khai báo** thì không bao giờ "sẵn sàng" (`LEVEL_NOT_CONFIGURED`); muốn mở cấp không cần thêm hồ sơ thì khai
+  báo danh sách rỗng một cách tường minh (`"CONTRACT": []`).
+- **Mức được bán hiệu lực** = mức cổng đã duyệt (prj.Subdivision.SalesGateLevel) giới hạn bởi mức mà hồ sơ hôm nay còn đáp ứng. Hợp đồng mới
+  `ISalesGateEligibility` (Legal.Contracts) + `GET /api/v1/lgl/subdivisions/{id}/sales-eligibility`; màn Cổng bán hàng hiện mức này và cảnh báo
+  đỏ khi thấp hơn mức đã duyệt. Mức đã duyệt **không** tự đổi (chỉ quyết định được duyệt mới đổi – BQ-38/79 còn mở).
+- Cách xử lý khi hồ sơ mất hiệu lực là cấu hình: `LGL_EXPIRY_ALERT_DAYS.onLapse` = `RESTRICT` (mặc định) | `WARN`; không có giá trị "tự đóng cổng".
+- Nhật ký rút quyết định cổng ghi pháp nhân của phân khu (trước đây hiện cho mọi pháp nhân).
+- Thu hồi giấy tờ đang là căn cứ của cổng đang mở ⇒ thông báo ngay (`LEGAL_GATE_AT_RISK`) cho người có `lgl.salesgate.submit` / `approve`.
+- Job Worker `lgl-expiry-alert` (07:15 giờ VN hằng ngày): nhắc một lần cho mỗi mốc (`LGL_EXPIRY_ALERT_DAYS` = `{"daysBefore":[…]}`, không cấu hình
+  thì 30 ngày – thiết lập vận hành, không phải quy tắc pháp luật) và khi đã hết hạn; ghi `lgl.LegalExpiryAlert` (duy nhất theo giấy tờ + mốc,
+  chỉ ghi thêm – V168 DENY UPDATE/DELETE); giấy tờ quá ngày hết hạn chuyển VERIFIED → EXPIRED (sự kiện ngày, V106 cho phép), có nhật ký.
+  Lọc "sắp hết hạn" gồm cả EXPIRED.
+- **Bảng rủi ro pháp lý** `GET /api/v1/lgl/risk-dashboard` (quyền mới `lgl.risk.view`), màn `/app/legal-risk`: H – cổng mở vượt hồ sơ, giấy tờ
+  căn cứ đã hết hạn / bị thu hồi; M – giấy tờ sắp hết hạn, hết hạn nhưng không là căn cứ; L – quyết định chờ duyệt, giấy tờ nháp. Chỉ đọc.
+
+**Không làm.**
+- Không tự đóng/thu hẹp cổng (BQ-38, BQ-79); không sửa guard của Property/Sales/Contract (thuộc A03/A05/A06 – xem yêu cầu trong báo cáo A04).
+- Không mã hóa điều kiện của Luật Kinh doanh BĐS 2023 / Luật Nhà ở 2023 / Luật Đất đai 2024 vào code (cần đối chiếu văn bản gốc; do pháp chế cấu hình).
+- Không thêm hợp đồng chuyển nhượng, công chứng, hợp đồng thuê / hợp tác đầu tư (thuộc A06 – ghi nhận là chức năng thiếu).
+
+
+## ADR-116 – Bán hàng & CRM (rà soát A05): cơ hội là đối tượng làm việc của một thương vụ, chủ sở hữu khách hàng có kiểm soát, phễu bán hàng
+
+
+**Bối cảnh.** Rà soát vòng đời Lead → Khách hàng → Cơ hội → Tư vấn → Xem nhà → Chọn căn → Giữ chỗ → Đặt cọc → Hợp đồng cho thấy: bảng
+`crm.Opportunity` có đủ giai đoạn (NEW…DEPOSIT, WON/LOST) nhưng chỉ sinh ra khi chuyển đổi lead, không chuyển giai đoạn được, không có danh sách căn
+quan tâm; hoạt động gửi `opportunityId` bị bỏ qua im lặng; giữ chỗ nhận bất kỳ `opportunityId` nào (có thể là cơ hội của khách khác / dự án khác);
+cột chủ sở hữu khách (`OwnerUserId`, `OwnerAgencyPartnerId`, `ProtectedUntil`) có và được kiểm tra khi giữ chỗ nhưng không có cách nào đặt / đổi,
+nên quy tắc bảo vệ khách không bao giờ có hiệu lực; không có báo cáo phễu / tỷ lệ chuyển đổi theo dự án và người bán.
+
+**Quyết định.**
+- Một khách hàng có nhiều cơ hội (mua thêm, dự án khác): `POST /api/v1/crm/opportunities` (crm.opportunity.manage, phạm vi dự án) tạo cơ hội cho
+  khách đã có; khách đang được bảo vệ cho người khác thì từ chối `CRM_CUSTOMER_PROTECTED`. Lịch sử giao dịch cũ không đổi.
+- Giai đoạn trước thương vụ (NEW, NEEDS_IDENTIFIED, SITE_VISIT, NEGOTIATION) do người chuyển (`POST …/opportunities/{id}/stage`, tiến hoặc lùi,
+  RowVersion, audit `STAGE_CHANGE`, sự kiện `Opportunity.StageChanged`). HOLD / DEPOSIT do M09 đặt khi giao dịch tiến (giữ chỗ, đặt cọc, đổi căn
+  được duyệt) qua `IOpportunityDeals` trong cùng giao dịch CSDL, chỉ tiến không lùi, audit `DEAL_LINK`. Khi giao dịch còn hiệu lực, người không
+  chuyển tay được (`CRM_OPPORTUNITY_HAS_ACTIVE_DEAL`); khi giao dịch đã đóng (trả chỗ, hết hạn, hủy) người chuyển lại giai đoạn trước thương vụ.
+  WON / LOST giữ nguyên ADR-088/096 (thắng chỉ khi đã cọc).
+- Giữ chỗ có `opportunityId`: cơ hội phải tồn tại, cùng khách, cùng dự án (`SAL_OPPORTUNITY_MISMATCH`), chưa đóng (`SAL_OPPORTUNITY_CLOSED`).
+- Danh sách căn quan tâm `crm.OpportunityInterest` (biz, RLS pháp nhân): căn của đúng dự án, mỗi căn một lần (`CRM_INTEREST_EXISTS`), bỏ = xóa mềm;
+  không phải giữ chỗ (căn vẫn mở bán). Runtime bị DENY DELETE và DENY UPDATE các cột khoá.
+- Hoạt động gắn cơ hội: lưu `OpportunityId`, khách hàng lấy từ cơ hội; khách / lead khác cơ hội bị từ chối; lọc `GET /crm/activities?opportunityId=`.
+  "Xem nhà" = hoạt động loại `SITE_VISIT` (danh mục có sẵn) – không tạo bảng lịch xem nhà riêng.
+- Chủ sở hữu khách: `POST /api/v1/crm/customers/{id}/owner` (quyền mới `crm.customer.reassign`, Sensitive) đặt nhân viên phụ trách (nội bộ, đang
+  hoạt động), đại lý thay mặt (đối tác ACTIVE), hạn bảo vệ (tương lai, không bắt buộc), lý do bắt buộc, RowVersion, audit `REASSIGN_OWNER` trước/sau.
+  Không đặt mặc định thời hạn bảo vệ (BQ-30 – quy chế công ty). Giao dịch cũ giữ nguyên người bán / kênh.
+- Phễu bán hàng `GET /api/v1/sal/reports/funnel?projectId&from&to` (quyền mới `sal.report.view`, phạm vi dự án): lead, lead đạt, chuyển đổi, cơ
+  hội, lượt xem nhà, giữ chỗ, đặt cọc, ký HĐMB; tỷ lệ (null khi không có mẫu số); theo người bán (giữ chỗ, cọc, HĐ, hủy, giá trị cọc theo báo giá).
+  Đếm **sự kiện trong kỳ** (không phải cohort). Số CRM lấy qua `ICrmFunnelSource` (không truy vấn chéo schema). Màn hình `/app/sales-funnel`.
+- Đặt cọc: thêm cờ chỉ đọc `isSignOverdue` (cọc PAID, giao dịch còn DEPOSITED – chưa có dự thảo HĐ, quá `SignContractBy`) để theo dõi; không đổi
+  trạng thái, không phạt / tịch thu cọc (BQ-96).
+- Hoa hồng đại lý: nhật ký `RECALCULATE` của bộ tính hoa hồng ghi theo từng pháp nhân có dòng thay đổi (trước đây không có pháp nhân – người xem
+  nhật ký của mọi pháp nhân đều thấy).
+- Không đổi hợp đồng API cũ: chỉ thêm trường (`OpportunityDto.transactionId/agencyPartnerId`, `CustomerDto.ownerAgencyPartnerId/protectedUntil`)
+  và endpoint mới; `IOpportunityDealCheck` thêm `ActiveDealAsync`.
+
+**Không làm.**
+- Không tự gán / tự bảo vệ khách khi tạo lead / khách / giữ chỗ (BQ-30 vẫn mở); không tự phân bổ lead (round-robin) – xem câu hỏi trong báo cáo.
+- Không tự lùi / tự đóng cơ hội khi giao dịch rớt; không tạo bảng lịch hẹn xem nhà, bảng KPI mục tiêu riêng (đã có `rpt.TargetPlan`).
+- Không cho cổng đại lý xem khách hàng CRM (cổng chỉ thấy giao dịch của chính đại lý, như ADR-044).
+- Không thay đổi quy tắc tiền cọc, hoa hồng, hàng đợi giữ chỗ.
+- Không mở hủy giao dịch đã thu tiền (giữ `SAL_CANCELLATION_REQUIRES_COLLECTION`, ADR-018): luồng "hủy chờ quyết định hoàn / phạt cọc" nối với
+  `fin.Refund` (lý do CANCELLATION) khả thi theo kiểu bổ sung nhưng cần quyết định nghiệp vụ BQ-96 – xem báo cáo §11.
+- Không ghi CERTIFIED / COMPLETED / TERMINATED cho giao dịch, không job tự hủy cọc quá hạn, không nối "đã chi hoa hồng" với đề nghị thanh toán – câu hỏi.
+
+
+## ADR-117: Tình hình tài chính dự án tách lớp số liệu; chặn quy tắc định khoản ghi tiền khách hàng thành doanh thu
+
+**Bối cảnh.** Rà soát tài chính (A06, `docs/landcore-audit/audit/A06-finance.md`): Từ điển chỉ số (07) đã tách ba lớp doanh thu `SAL_CONTRACT_VALUE` /
+`COL_CASH_IN` / `FIN_REV_RECOGNIZED`, nhưng không có màn hình / API nào đặt cạnh nhau các con số của một dự án (giá trị HĐ, phải thu, tiền thu, doanh thu
+ghi sổ, ngân sách, cam kết, đã nhận, đã chi, còn lại). Đồng thời quy tắc định khoản tự động (ADR-041) cho phép quy tắc **Phiếu thu** ghi Có một tài
+khoản loại **REVENUE** mà không cảnh báo – khi đó mọi phiếu thu cọc / tiến độ trở thành doanh thu, trái với giả định đang chờ KTT (BQ-27).
+
+**Quyết định.**
+- **API chỉ đọc** `GET /api/v1/fin/projects/{projectId}/position?asOf=` (`ProjectFinancePositionService`, module Accounting). Cần `rpt.dashboard.view` và
+  phạm vi dự án; mỗi phần chỉ hiện khi có quyền nguồn của nó (`ctr.contract.view`, `col.schedule.view`, `pay.receipt.view`, `gl.journal.view`,
+  `bud.budget.view`, `fin.payment.view`), phần thiếu quyền trả `null` (không phải 0) và tăng `hiddenCount`.
+- Số liệu lấy qua giao diện liên module mới, chỉ thêm: `IContractPortfolio` (Contract), `ICollectionPosition` (Collection), `IBudgetPosition` (Budget),
+  cùng `IProcurementCommitments` có sẵn. Không truy vấn chéo schema.
+- **Định nghĩa** (không đặt quy tắc kế toán mới): giá trị HĐ = HĐ bán `SIGNED` theo `SignedDate`; phải thu = lịch hiện hành (phải thu − đã phân bổ − miễn
+  giảm, đợt `SUPERSEDED` chỉ tính phần đã có tiền); tiền thu = phiếu thu `CONFIRMED` theo ngày tiền về, trừ kênh cấn trừ; doanh thu = Có − Nợ của
+  dòng bút toán **đã ghi sổ** trên tài khoản loại REVENUE gắn dự án; ngân sách còn lại = ngân sách duyệt − cam kết đơn mua (định nghĩa M18 hiện có).
+- Lợi nhuận, giá vốn, cơ cấu vốn / vay **không tính** – trả trong `notAvailable` kèm mã BQ.
+- **Quy tắc định khoản**: `RECEIPT` ghi Có hoặc `CUSTOMER_REFUND` ghi Nợ tài khoản loại REVENUE bị từ chối (`GL_RULE_CUSTOMER_MONEY_AS_REVENUE`) trừ khi
+  yêu cầu có `confirmRevenueAccount: true` (trường tùy chọn, tương thích ngược); xác nhận được ghi vào nhật ký kiểm toán. Giao diện hiện cảnh báo và ô xác nhận.
+- Giao diện: bảng "Tình hình tài chính dự án" trên màn hình **Dòng tiền kế hoạch – thực tế** khi chọn dự án.
+
+**Không làm.**
+- Không chọn tài khoản 3387 / 131 / 511 thay KTT, không tự lập bút toán ghi nhận doanh thu, giá vốn, lãi phạt (BQ-26, BQ-27, BQ-136).
+- Không thêm migration (V170 không dùng), không đổi lược đồ CSDL, không đổi API cũ.
+- Không sửa cách tính cam kết của đơn mua đã đóng (thuộc Procurement – A07, phát hiện AUD06-F02).
+- Không làm thanh lý / chấm dứt / chuyển nhượng HĐ, chiết khấu thanh toán sớm, kế hoạch vốn – chỉ ghi nhận thiếu và câu hỏi.
+- Không biến thông báo lãi phạt thành khoản phải thu, không thêm hoa hồng / marketing vào ngân sách – chờ KTT (BQ-261, BQ-262; số BQ tạm).
+
+**Hệ quả.** Người dùng thấy cạnh nhau các con số khác bản chất, với nguồn từng dòng. Quy tắc định khoản sai bản chất không còn được tạo âm thầm.
+Các quy tắc đã tồn tại không bị ảnh hưởng (chỉ kiểm tra khi tạo).
+
+
+## ADR-118 – Hợp đồng nhà thầu: BOQ, phát sinh, nghiệm thu khối lượng, chứng nhận thanh toán, quyết toán (rà soát A07)
+
+
+**Bối cảnh.** Rà soát A07 xác nhận: thanh toán nhà thầu hiện chỉ là hoá đơn `pur.SupplierInvoice` ghi theo **chuỗi `ContractRef` tự do** (ADR-097)
+– không có hợp đồng, BOQ, nghiệm thu khối lượng, tạm ứng / giữ lại, phát sinh, quyết toán; và **cam kết chi của ngân sách chỉ tính đơn mua**
+(`IProcurementCommitments`), nên giá trị hợp đồng thi công – khoản chi lớn nhất của chủ đầu tư – không bao giờ "chạm" ngân sách. Có thể trả
+nhà thầu vượt khối lượng đã nghiệm thu mà hệ thống không phát hiện.
+
+**Quyết định.**
+- **Không nhân bản bảng, không module mới.** Hợp đồng nhà thầu nằm trong M15 (schema `pur`) cạnh nhà cung cấp, hoá đơn phải trả và cam kết chi:
+  `pur.ContractorContract` (+ `ContractorContractLine` = BOQ), `pur.VariationOrder` (+ `VariationOrderLine`), `pur.WorkAcceptance`
+  (+ `WorkAcceptanceLine`), `pur.PaymentCertificate`; `pur.SupplierInvoice` thêm `PaymentCertificateId`. Nhà thầu = `pur.Supplier` của pháp nhân.
+  `ops.Milestone` (mốc tiến độ cho đợt thu khách hàng, ADR-034) giữ nguyên – khác mục đích.
+- **Trạng thái do máy chủ ép (ứng dụng + trigger 51770–51780 + CHECK):** hợp đồng `DRAFT → ACTIVE → SETTLEMENT_PENDING → SETTLED`, `DRAFT → CANCELLED`,
+  `SETTLEMENT_PENDING → ACTIVE` (trả lại); phát sinh `DRAFT → APPROVED | REJECTED | CANCELLED`; nghiệm thu `DRAFT → APPROVED | CANCELLED`; chứng nhận
+  `DRAFT → APPROVED → CANCELLED` (chỉ khi chưa có hoá đơn sống).
+- **Bốn mắt cho tiền / khối lượng:** cho hiệu lực (kèm bản ký + ngày ký), duyệt phát sinh, duyệt nghiệm thu, duyệt chứng nhận, duyệt quyết toán –
+  người duyệt ≠ người lập / người trình (ứng dụng `SOD_VIOLATION` + CHECK `ApprovedBy <> CreatedBy`, `SettledBy <> SettlementRequestedBy`).
+  Quyền mới: `pur.contract.view|manage|approve`, `pur.acceptance.manage|approve`, `pur.certificate.manage|approve` (approve hợp đồng / chứng nhận:
+  trọng yếu, xác thực lại, chỉ người).
+- **Cam kết chi (M18):** `ProcurementCommitments` cộng thêm hợp đồng ACTIVE / SETTLEMENT_PENDING theo **giá trị hiện hành** (gồm phát sinh đã
+  duyệt) và hợp đồng SETTLED theo **giá trị quyết toán**; theo mã chi phí từng dòng BOQ; "đã nhận" = giá trị nghiệm thu đã duyệt. Hợp đồng nháp
+  và phát sinh chưa duyệt không làm đổi cam kết. `OrderCount` đếm cả hợp đồng. Không sửa module Ngân sách.
+- **Chuỗi tới thanh toán:** nghiệm thu đã duyệt → chứng nhận THANH TOÁN ĐỢT (giá trị nghiệm thu − thu hồi tạm ứng − giữ lại) → hoá đơn nhà thầu
+  ghi theo chứng nhận (tổng trước thuế ≤ số được thanh toán, `PUR_OVER_CERTIFIED`, cả ở trigger) → đề nghị thanh toán M17 (không đổi).
+  Hoá đơn ghi theo `ContractRef` trùng số một hợp đồng đã đăng ký của nhà thầu bị từ chối (`PUR_CERTIFICATE_REQUIRED`); hoá đơn hợp đồng ngoài hệ
+  thống (chưa đăng ký) vẫn ghi như ADR-097 (tương thích ngược).
+- **Không tự đặt quy tắc tài chính:** mức tạm ứng, tỷ lệ thu hồi tạm ứng mỗi đợt, tỷ lệ giữ lại do người lập nhập theo hợp đồng đã ký. Thu hồi
+  mặc định = min(tỷ lệ × giá trị đợt, tạm ứng còn lại, giá trị − giữ lại), người lập được nhập số nhỏ hơn. Quyết toán đòi tạm ứng đã thu hồi hết
+  (`PUR_ADVANCE_NOT_RECOVERED`), không còn bản nháp, kèm biên bản quyết toán; giá trị quyết toán = tổng nghiệm thu đã duyệt. Hoàn trả giữ lại chỉ sau
+  quyết toán, không vượt số đã giữ. Giá trị đều **trước thuế GTGT** (như đơn mua, ngân sách).
+- Màn hình: `/app/pur/contracts`, `/app/pur/contracts/{id}` (liên kết từ Đề nghị & đơn mua; không thêm mục menu – A01/A10 sở hữu menu).
+
+**Không làm.** Kế hoạch lựa chọn nhà thầu / mời thầu / chấm thầu; điều chỉnh đơn giá (hợp đồng đơn giá điều chỉnh) và trượt giá; bảo lãnh
+(thực hiện HĐ, tạm ứng, bảo hành); phạt chậm tiến độ nhà thầu; nhật ký công trường, chất lượng, an toàn; nối mốc tiến độ / nghiệm thu với trạng thái
+thi công của căn; quy trình phê duyệt nhiều cấp theo giá trị (workflow) cho hợp đồng – hiện là bốn mắt một bước; hạch toán tạm ứng / giữ lại.
+
+## ADR-119: Catalogue quy trình nghiệp vụ 4 cấp và bản đồ liên thông dữ liệu (Agent 08)
+
+**Bối cảnh.** Người dùng mở một phân hệ cần biết mình đang ở bước nào, phải làm gì tiếp, dữ liệu lấy từ đâu và đi đâu, ai chịu trách nhiệm,
+điều kiện hoàn thành. Hợp đồng dữ liệu `web/src/platform/processes/types.ts` (Trung tâm quy trình nghiệp vụ) đã có; còn thiếu dữ liệu quy trình
+đúng với hệ thống đang chạy, và chưa có bản đồ liên thông giữa 20 phân hệ. Rà soát cho thấy liên thông dữ liệu thực tế chỉ là gọi đồng bộ qua
+`*.Contracts` trong cùng giao dịch SQL; outbox chỉ phục vụ tự động hóa, không có handler đồng bộ nghiệp vụ.
+
+**Quyết định.**
+- **Catalogue là dữ liệu, không phải quy tắc**: `web/src/platform/processes/catalog/*.ts` xuất `PROCESSES` (37 quy trình: 1 doanh nghiệp
+  `enterprise.developer`, 8 phòng ban, 20 phân hệ, 8 giao dịch), `processById`, `processesForRoute(pathname)` (cụ thể nhất trước: route dài hơn,
+  rồi giao dịch → phân hệ → phòng ban → doanh nghiệp). Máy chủ vẫn là nơi duy nhất kiểm tra quyền và chuyển trạng thái.
+- **Mô tả hệ thống như đã xây**: chỉ route có thật, giá trị trạng thái có trong CHECK của mô hình, mã quyền đã khai báo, file nguồn trích dẫn tồn tại.
+  Chỗ đứt, trạng thái không ai ghi và giả định được ghi trong `notes` (`gap` / `assumption`) để hiển thị cho người dùng – không che giấu.
+- **Test ràng buộc catalogue với mã** (`catalog.test.ts`): id duy nhất, cạnh hợp lệ, mọi bước đi được từ bắt đầu tới kết thúc, route/quyền/trạng
+  thái/nguồn tồn tại, mọi quy trình đi tới được từ quy trình doanh nghiệp, mọi màn hình nghiệp vụ trong menu có sơ đồ. Đổi route, trạng thái hay
+  quyền mà quên catalogue thì test đỏ.
+- **Bản đồ liên thông và sơ đồ** bằng tiếng Việt trong `docs/landcore-audit/`: 03 (thực tế vs hệ thống), 06 (47 liên kết OK / thủ công / đứt /
+  thiếu + sở hữu dữ liệu từng phân hệ), 07 (máy trạng thái, duyệt, ngoại lệ), 08 (luồng dữ liệu), `workflows/` (14 quy trình Mermaid).
+- **Mô hình mặc định là chủ đầu tư**; các mô hình khác dùng tập con phân hệ (giả định, chờ cấu hình mô hình kinh doanh – ADR-112).
+
+**Không làm.**
+- Không sửa mã backend, CSDL, route hay kiểu `types.ts`; không migration.
+- Không tự đặt quy tắc pháp lý / kế toán (thời điểm ghi nhận doanh thu, hoàn cọc, bảo hành, cấp GCN) – để câu hỏi nghiệp vụ.
+- Không vẽ trạng thái "mong muốn" như đã có: bước chưa có lệnh (CERTIFIED, LIQUIDATED, bảo hành…) được đánh dấu rõ là chưa có.
+- Không dùng outbox cho đồng bộ dữ liệu (quyết định thuộc kiến trúc – A09).
+
+**Hệ quả.** Trung tâm quy trình (A10) và nút "Sơ đồ nghiệp vụ" đọc một nguồn dữ liệu đã kiểm chứng. Các chỗ đứt mức H (hủy sau thu cọc, doanh thu
+bàn giao, trạng thái không ai ghi) và M được chuyển cho chủ module (03 §12). Khi chủ module sửa, chỉ cần cập nhật `notes`/bước trong catalogue.
+
+
+## ADR-120 – Kiểm toán kiến trúc & CSDL (Agent 09): lỗi chặn của CSDL khi tranh chấp trả mã nghiệp vụ thay vì 500; bộ kiểm thử chéo phân hệ về đồng thời, idempotency, cô lập tenant / pháp nhân
+
+
+**Bối cảnh.** Đợt rà soát LandCore (MASTER PROMPT 10 agent) giao A09 kiểm tra kiến trúc, CSDL, đồng thời, idempotency, cô lập tenant /
+pháp nhân, SQL injection, N+1, index. Khảo sát (01_SYSTEM_ARCHITECTURE.md, 05_DATABASE_AUDIT.md) cho thấy nền tảng vững: RLS read-only theo
+tenant + pháp nhân, 137 index unique có lọc "một X đang hiệu lực", stored procedure tiền với UPDATE có điều kiện và CHECK, rowversion bắt buộc
+khi sửa, Idempotency-Key bắt buộc cho mọi POST. Một lỗ hổng hành vi được xác nhận:
+- Khi hai người tranh cùng một tài nguyên, kẻ thua vượt qua kiểm tra trước của ứng dụng (đọc chưa khóa) rồi chạm **chốt chặn của CSDL**
+  (`THROW 51094 'COL_ALLOCATION_EXCEEDS: …'` trong `col.usp_AllocateReceipt`, deadlock 1205, vi phạm unique 2601/2627 mà phân hệ không bắt).
+  `AppExceptionHandler` chỉ biết `AppException` ⇒ trả **500 INTERNAL_ERROR**, ghi log lỗi hệ thống, và `IdempotencyMiddleware` giữ khóa ở
+  trạng thái "đang xử lý" 24 giờ. Dữ liệu vẫn đúng (CSDL chặn), nhưng người dùng nhận thông báo "lỗi hệ thống" cho một tình huống nghiệp vụ.
+- 209/209 lệnh `THROW 5xxxx` viết tay trong migrations theo cùng định dạng `"MÃ_NGHIỆP_VỤ: mô tả"`.
+
+**Quyết định.**
+- **`SqlErrorTranslator`** (`src/Platform/LandBase.Platform.Data/SqlErrorTranslator.cs`) – ánh xạ cuối cùng, chỉ cho lỗi **không phân hệ nào bắt**:
+  - `THROW 50000–59999` có tiền tố `MÃ:` ⇒ `BusinessRuleException(MÃ)` (422) với thông điệp tiếng Việt chung; không trả nguyên văn lỗi CSDL;
+  - `1205` (nạn nhân deadlock, transaction đã rollback) ⇒ 409 `CONCURRENCY_CONFLICT`;
+  - `2601 / 2627` ⇒ 409 `CONFLICT` ("bản ghi vừa được tạo/thay đổi bởi thao tác khác");
+  - mọi lỗi khác (FK 547, CHECK, timeout, mất kết nối) **vẫn là 500** – đó là lỗi hệ thống thật hoặc sự cố hạ tầng.
+- `AppExceptionHandler` (`src/Hosts/LandBase.Api/ErrorHandling.cs`) gọi bộ dịch trước khi phân loại; ghi log mức Warning kèm exception gốc.
+  Các `catch (SqlException …)` sẵn có trong phân hệ vẫn chạy trước và giữ nguyên mã riêng của chúng.
+- **Không** đổi `DbSession.InTransactionAsync` (nhiều phân hệ bắt `SqlException` bên ngoài transaction – ví dụ `TransactionService.MapHoldConflicts`).
+- **Không** nhả khóa Idempotency cho lỗi CSDL đã dịch: một handler có thể đã commit transaction trước đó; giữ nguyên nguyên tắc ADR-053
+  "không bao giờ thực hiện hai lần". Người dùng gửi lại bằng thao tác mới (khóa mới) sau khi tải lại dữ liệu.
+- **Bộ kiểm thử chéo phân hệ** `tests/LandBase.IntegrationTests/AuditPlatformTests.cs` (SQL Server thật, API thật):
+  - T-A09-01 idempotency: phát lại cùng khóa ⇒ cùng kết quả, không tạo lần hai; khác body ⇒ `IDEMPOTENCY_KEY_REUSED`; lỗi nghiệp vụ nhả khóa;
+    hai lần gửi đồng thời ⇒ một hiệu lực; khóa theo người dùng;
+  - T-A09-02 cô lập tenant: người dùng đủ mọi quyền của tenant B gọi **mọi endpoint GET không tham số** (≈ 175 tại thời điểm kiểm) – không thấy dấu dữ liệu
+    của tenant A; id của tenant A là 404 (đọc và ghi con); header pháp nhân của tenant A bị từ chối; không endpoint nào trả 5xx cho người
+    dùng đủ quyền (phát hiện lỗi SQL kiểu thiếu khoảng trắng trước WHERE);
+  - T-A09-03 pháp nhân: header ngoài membership bị từ chối; không header = pháp nhân mặc định; `ALL` cần `core.legalentity.group_view` và chỉ để đọc;
+  - T-A09-04 đồng thời: hai nhân viên giữ chỗ cùng căn cùng lúc (3 vòng) ⇒ đúng một giao dịch sống/căn; hai thủ quỹ phân bổ hai phiếu thu vào
+    cùng một đợt cùng lúc (đủ tiền và một phần) ⇒ không bao giờ vượt, kẻ thua nhận 4xx có mã `COL_ALLOCATION_INVALID` / `COL_ALLOCATION_EXCEEDS` (trước ADR: 500 – đã quan sát khi chạy test với bản build cũ);
+  - T-A09-05 ánh xạ trên lỗi SQL Server thật (THROW có mã, unique, THROW không mã, CHECK).
+- Tài liệu: `docs/landcore-audit/01_SYSTEM_ARCHITECTURE.md`, `05_DATABASE_AUDIT.md`, `10_PERMISSION_MATRIX.md` (sinh bằng
+  `docs/landcore-audit/tools/gen_permission_matrix.py` từ danh mục quyền trong code), `13_RISK_REGISTER.md`.
+
+**Không làm.**
+- Không bật READ_COMMITTED_SNAPSHOT (cần phân tích các chỗ dựa vào việc đọc bị chặn – ghi R-06, đề xuất đợt sau).
+- Không thêm FK kép (TenantId, Id) cho 855 FK tới bảng có TenantId – ứng dụng tra cứu dưới RLS trước khi ghi; T-A09-02 kiểm mẫu; đề xuất kiến trúc ở R-03.
+- Không tự động thử lại transaction bị deadlock (lambda có thể có hiệu ứng ngoài CSDL).
+- Không sửa mã phân hệ: các phát hiện thuộc phân hệ chuyển chủ sở hữu (A02–A07) trong 05_DATABASE_AUDIT.md §10.
+- Không gom 16 bản sao `Input` của phân hệ về SharedKernel trong đợt này (đụng file của mọi agent) – ghi R-09.
+
+
+## ADR-121: Trung tâm quy trình nghiệp vụ (Business Process Center), sơ đồ quy trình SVG và nút "Sơ đồ nghiệp vụ"
+
+**Bối cảnh.** Chủ sản phẩm yêu cầu: người dùng mở bất kỳ phân hệ nào cũng biết mình đang ở bước nào, phải làm gì tiếp, dữ liệu lấy từ đâu và đi
+đâu, ai chịu trách nhiệm, điều kiện hoàn thành. LandCore chưa có nơi nào mô tả quy trình xuyên phân hệ trong giao diện; hướng dẫn sử dụng
+(ADR-098) mô tả từng màn hình riêng lẻ. Dữ liệu quy trình được mô tả theo hợp đồng `web/src/platform/processes/types.ts` (danh mục do
+Agent 08 viết – ADR-119). Mermaid không dùng được: thư viện chèn `<style>` lúc chạy, bị CSP `style-src 'self'` chặn.
+
+**Quyết định.**
+- Thành phần hệ thiết kế **FlowDiagram** (`web/src/design-system/FlowDiagram.tsx` + bố cục thuần `FlowDiagramLayout.ts`): SVG tự vẽ, **không phụ thuộc
+  mới**. Bố cục phân tầng kiểu Sugiyama rút gọn (bỏ cạnh vòng khi xếp hạng, hạng = đường dài nhất, làn bơi theo `lane`, sắp xếp trong ô theo
+  trọng tâm 4 lượt) – mỗi nút một ô lưới nên không bao giờ chồng nhau; trái→phải hoặc trên→xuống. Hình nút theo `StepKind` (viên thuốc, chữ nhật,
+  thoi, lục giác, viền đôi…), nét cạnh theo `EdgeKind` (liền, đứt, đỏ ngoại lệ, đậm song song, chấm dữ liệu).
+- Thu phóng: nút (Phóng to, Thu nhỏ, Vừa màn hình, 100%), Ctrl/⌘ + cuộn (cũng là chụm hai ngón trên bàn di chuột), chụm hai ngón cảm ứng; cuộn
+  thường vẫn cuộn trang. Kéo nền để di chuyển. Bàn phím: nút là `role="button"` với tab dừng luân phiên (một nút trong thứ tự Tab), phím mũi tên
+  đi theo không gian, Home/End, Enter/Space mở chi tiết, + / − / 0. Tên truy cập gồm nhãn, loại, trạng thái, làn, mức bắt buộc.
+- Trạng thái trực tiếp (`done/current/pending/blocked/error/skipped`) thể hiện bằng **màu token + biểu tượng + chữ** (chú giải). Chỉ dùng lớp Tailwind
+  `fill-*`/`stroke-*` theo token, nên sáng/tối không cần mã riêng; không `<style>` lúc chạy (thuộc tính SVG / React style hợp lệ với CSP).
+- Bố cục chỉ tính lại khi cấu trúc (id, lane, cạnh) đổi – đổi trạng thái không làm nhảy khung nhìn. 40 nút: bố cục < 25 ms (kiểm thử).
+- Màn hình **Trung tâm quy trình nghiệp vụ** `/app/processes` và `/app/processes/:id` (route lazy, menu nhóm Tổng quan, `perms: []` – là tài liệu,
+  mọi người dùng nội bộ xem được): cây 4 cấp Doanh nghiệp → Phòng ban → Phân hệ → Giao dịch (`children` + bước `subprocess`), đường dẫn cấp trên, thẻ
+  quy trình con; tìm không dấu; lọc Cấp, Phòng ban (= làn bơi), Phân hệ, Loại hình doanh nghiệp (quy trình không ghi loại hình = áp dụng mọi loại
+  hình); trạng thái lọc, bước chọn và chế độ xem nằm trên URL (gửi được đường dẫn). Chế độ **Luồng dữ liệu liên module**: nút = phân hệ, cạnh =
+  gộp `nextModules` của các bước theo bộ lọc, bấm phân hệ xem gửi tới / nhận từ theo từng bước.
+- **Chi tiết bước**: Mục đích, Người phụ trách, Điều kiện đầu vào, Thao tác, Dữ liệu tạo / cập nhật, Phân hệ tiếp nhận, Điều kiện chuyển bước,
+  Tài liệu, Quyền, Lỗi thường gặp + cách xử lý, Nguồn mô tả; ghi chú `gap` / `assumption` / `rule` gắn nhãn rõ ("Chưa có trong hệ thống",
+  "Giả định – chờ xác nhận", "Quy tắc"); bước có nguồn `assumption` mang nhãn "Giả định – chờ xác nhận nghiệp vụ".
+- **Mở màn hình** chỉ hiện khi người dùng mở được route theo đúng logic menu (`visibleNavigation` + `findNavItem` + bảng trang chi tiết `PARENTS`
+  của shell); route có tham số (`:id`) không thành liên kết; route lạ không được đề xuất.
+- Nút **Sơ đồ nghiệp vụ** trên thanh trên cùng của shell nội bộ (trước "Hướng dẫn"), chỉ hiện khi `processesForRoute(pathname)` có kết quả; mở
+  ngăn kéo gồm sơ đồ và Hướng dẫn quy trình (dùng để làm gì, ai dùng, đầu vào, các bước, đầu ra, chuyển đến phân hệ, điều kiện chuyển bước, lỗi
+  thường gặp + hướng dẫn xử lý) và liên kết sang Trung tâm. Danh mục nạp bằng `import()` (chunk riêng) để shell không nặng thêm; thân ngăn kéo là
+  chunk lazy.
+- Lớp phủ trực tiếp `<ProcessStatusFlow processId status={{ entity, value }} />` (nhận cả mảng trạng thái). Hàm thuần `computeStepStates`:
+  ưu tiên failed → error, current → current, reached → done; bước còn "chưa tới" mà nằm trước một bước đã qua / hiện tại / lỗi (theo cạnh thường,
+  bỏ cạnh vòng, cạnh ngoại lệ và cạnh tùy chọn) là done nếu bắt buộc, skipped nếu tùy chọn / ngoại lệ; sau bước lỗi là blocked; trạng thái không
+  ánh xạ được thì báo "chưa được ánh xạ" thay vì đoán. Trang chi tiết nào nhúng là việc của integrator (giao dịch, hợp đồng, bàn giao, đề nghị
+  thanh toán).
+- Kiểm thử hợp đồng danh mục (`catalog.contract.test.ts`) chạy trên danh mục thật: id duy nhất, cạnh/quy trình con/children tồn tại, phân hệ hợp lệ,
+  route có trong `router.tsx`, bố cục không chồng nút.
+- Hướng dẫn sử dụng mới `docs/user-guide/31-quy-trinh-nghiep-vu.md` (7 mục bắt buộc), i18n namespace `processes`.
+
+**Không làm.**
+- Không sửa danh mục quy trình (Agent 08) – tệp `web/src/platform/processes/catalog/index.ts` trong nhánh này chỉ là **bản tạm**, integrator lấy bản
+  của Agent 08.
+- Không dùng Mermaid / thư viện đồ thị (CSP, kích thước gói). Không cho người dùng sửa sơ đồ trên giao diện (chờ quyết định – câu hỏi trong hướng dẫn).
+- Không tự gắn `ProcessStatusFlow` vào trang của agent khác; không thêm API / bảng / quyền mới; không mặc định bộ lọc loại hình theo cấu hình mô
+  hình kinh doanh (ADR-112) – chờ API của Agent 01.

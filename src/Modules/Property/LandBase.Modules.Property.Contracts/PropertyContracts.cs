@@ -9,6 +9,8 @@ public static class PropertyPermissions
     public const string Manage = "prop.property.manage";
     public const string Import = "prop.property.import";
     public const string Lock = "prop.property.lock";
+    /// <summary>Suspend / resume an unsold unit (SALES = SUSPENDED, ADR-114).</summary>
+    public const string Suspend = "prop.property.suspend";
     public const string Release = "prop.property.release";
     public const string Rerelease = "prop.property.rerelease";
     public const string TypeManage = "prop.propertytype.manage";

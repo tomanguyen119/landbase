@@ -56,7 +56,7 @@ public sealed class ParcelService(IDbSession db, ICurrentUser me, IPermissionChe
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
-                throw new ConflictException("LAND_PARCEL_EXISTS", $"Mã thửa đất {code} đã tồn tại.");
+                throw new ConflictException($"Mã thửa đất {code} đã tồn tại.", "LAND_PARCEL_EXISTS");   // A02: arguments were swapped (code was returned as message)
             }
         }, ct: ct);
         return await GetAsync(id, ct);

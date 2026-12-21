@@ -177,3 +177,27 @@ public interface IReceiptLedger
     /// <summary>Money confirmed for the transaction (receipts CONFIRMED), for a refund request to show what was received.</summary>
     Task<decimal> ConfirmedTotalForTransactionAsync(long transactionId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Receivables of a project's current, active schedules (A06 audit, ADR-117) – the same definitions as the dashboard (07 COL_DUE, COL_OVERDUE):
+/// <see cref="Scheduled"/> = amounts due of the live installments (superseded / cancelled / waived installments excluded), <see cref="Collected"/>
+/// = money allocated to them, <see cref="Outstanding"/> = what is still owed, split by due date: not yet due or no due date yet (milestone,
+/// handover), due but within grace, past due and grace. These are customer receivables, never accounting revenue.
+/// </summary>
+public sealed record ReceivablePosition(int Schedules, decimal Scheduled, decimal Collected, decimal Waived, decimal Outstanding, decimal NotDue,
+    decimal NoDueDate, decimal DueInGrace, decimal Overdue, decimal MaintenanceFeeOutstanding);
+
+/// <summary>
+/// Customer money of a project (A06 audit, ADR-117): receipts CONFIRMED by a second person (by received date up to <c>asOf</c>, offsets that move no
+/// cash left out), the part allocated to installments and the part still waiting on the receipt (customer advance not yet allocated, BQ-103),
+/// receipts recorded but not confirmed yet. Cash, never accounting revenue (BQ-27).
+/// </summary>
+public sealed record CashInPosition(int ConfirmedReceipts, decimal Confirmed, decimal Allocated, decimal Unallocated, decimal DepositAllocated,
+    int PendingReceipts, decimal Pending);
+
+/// <summary>Project-level read side of M12 for the project finance position (ADR-117). No permission check: the caller checks its own.</summary>
+public interface ICollectionPosition
+{
+    Task<ReceivablePosition> ReceivablesAsync(long projectId, DateOnly today, CancellationToken ct = default);
+    Task<CashInPosition> CashInAsync(long projectId, DateOnly asOf, CancellationToken ct = default);
+}

@@ -21,6 +21,7 @@ import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { CATALOGUES, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { CustomerTagEditor, LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
 import { AiAskButtons, AiContextActions } from '../../../domain-ui/AiContextActions';
+import { CreateOpportunityDialog, CustomerOwnerCard, OpportunityShortlist, OpportunityStagePicker } from './OpportunityTools';
 
 const HIDE_AFTER_MS = 60_000;
 const WITHDRAW_CHANNELS = ['HOTLINE', 'EMAIL', 'PAPER', 'APP', 'OTHER'] as const;
@@ -153,6 +154,9 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
   const [reopening, setReopening] = useState<Opportunity | null>(null);
   // phones: one card per opportunity (code, stage · reason · date, value, its actions) instead of a cut-off table (ui-polish 2026-12)
   const narrow = useMediaQuery('(max-width: 767px)');
+  const [creating, setCreating] = useState(false);
+  const [shortlist, setShortlist] = useState<Opportunity | null>(null);
+  const canManage = useCan('crm.opportunity.manage');
   const columns: DataColumn<Opportunity>[] = [
     { key: 'code', header: t('crm.opportunity.code'), cell: (o) => <span className="num">{o.opportunityCode}</span> },
     { key: 'stage', header: t('crm.opportunity.stage'), cell: (o) => (
@@ -168,13 +172,16 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
     { key: 'createdAt', header: t('crm.createdAt'), numeric: true, cell: (o) => formatDate(o.createdAt) },
     { key: 'actions', header: <span className="sr-only">{t('crm.lead.actions')}</span>, align: 'right', cell: (o) => (
       <span className="flex flex-wrap items-center justify-end gap-1">
+        <OpportunityStagePicker o={o} />
+        <Button size="sm" onClick={() => setShortlist(o)}>{t('audit05.interest.title')}</Button>
         <OpportunityActions o={o} onLost={() => setLosing(o)} onReopen={() => setReopening(o)} />
         <AiAskButtons compact entity={{ type: 'crm.Opportunity', id: o.id, label: o.opportunityCode }} />
       </span>
     ) },
   ];
   return (<>
-    <Card title={t('crm.opportunity.title')} padding="none">
+    <Card title={t('crm.opportunity.title')} padding="none"
+      actions={canManage ? <Button size="sm" onClick={() => setCreating(true)}>{t('audit05.opportunity.create')}</Button> : undefined}>
       {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : narrow ? (
         q.isPending ? <Loading /> : q.data.length === 0 ? <EmptyState size="sm">{t('app.none')}</EmptyState> : (
           <MobileCardList items={q.data.map((o) => ({
@@ -184,6 +191,8 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
             trailing: <span className="num text-sm font-medium">{o.expectedValue === null ? '—' : formatVnd(o.expectedValue)}</span>,
             detail: (
               <span className="flex flex-wrap items-center gap-2 [&>span]:justify-start">
+                <OpportunityStagePicker o={o} />
+                <Button size="sm" onClick={() => setShortlist(o)}>{t('audit05.interest.title')}</Button>
                 <OpportunityActions o={o} onLost={() => setLosing(o)} onReopen={() => setReopening(o)} />
                 <AiAskButtons compact entity={{ type: 'crm.Opportunity', id: o.id, label: o.opportunityCode }} />
               </span>
@@ -194,6 +203,12 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
         <DataTable caption={t('crm.opportunity.title')} columns={columns} rows={q.data ?? []} rowKey={(o) => o.id} loading={q.isPending} empty={t('app.none')} />
       )}
     </Card>
+    {creating && <CreateOpportunityDialog customerId={customerId} onClose={() => setCreating(false)} />}
+    {shortlist && (
+      <Dialog open title={`${t('audit05.interest.title')} · ${shortlist.opportunityCode}`} onClose={() => setShortlist(null)}>
+        <OpportunityShortlist o={shortlist} />
+      </Dialog>
+    )}
     {losing && (
       <LostDialog title={`${t('crm.opportunity.closeLost')} · ${losing.opportunityCode}`} pending={close.isPending} error={close.isError ? close.error : null}
         onClose={() => { close.reset(); setLosing(null); }}
@@ -477,6 +492,7 @@ export function CustomerDetailPage() {
         {tab === 'relations' && (
           <div className="flex flex-col gap-4">
             <CustomerRelations customerId={id} />
+            {q.data && <CustomerOwnerCard customer={q.data} />}
             {canOpp && <OpportunitiesCard customerId={id} />}
           </div>
         )}

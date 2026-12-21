@@ -21,6 +21,7 @@ import { InspectionCard } from './InspectionCard';
 import { HdoStatus, businessToday } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 import { useUserLabel } from '../../../domain-ui/UserPicker';
+import { ProcessStatusFlow } from '../../../domain-ui/processes/components/ProcessStatusFlow';
 
 type DialogKind = 'prepare' | 'schedule' | 'notify' | 'finishInspection' | 'minutes' | 'refuse' | 'postpone' | 'cancelAppointment' | null;
 
@@ -96,6 +97,7 @@ export function HandoverItemPage() {
           {i.attemptNo > 1 && <> · {t('hdo.item.attempt', { n: i.attemptNo })}</>}
         </span>
       </PageHeader>
+      <ProcessStatusFlow className="mb-4" processId="transaction.handover-item" status={{ entity: 'hdo.HandoverItem', value: i.status }} />
       <AiContextActions entity={{ type: 'hdo.HandoverItem', id, label: i.propertyCode ?? `#${i.propertyId}` }} />
       {[step, confirm, voidMinutes].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
       {i.status === 'MINUTES_DRAFTING' && <p className="mb-3 text-sm text-ink-muted">{t('hdo.complete.hint')}</p>}

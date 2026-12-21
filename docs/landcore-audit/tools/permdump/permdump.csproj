@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Công cụ tài liệu (A09): xuất danh mục quyền ra JSON cho gen_permission_matrix.py. Không thuộc LandBase.sln. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../../../src/Hosts/LandBase.Api/LandBase.Api.csproj" /></ItemGroup>
+</Project>

@@ -181,6 +181,7 @@ CustomerServiceEndpoints.Map(app);
 AccountingEndpoints.Map(app);
 FinanceEndpoints.Map(app);     // ADR-097 payables, payments, cash and bank, refunds
 ProcurementEndpoints.Map(app);
+ContractorContractEndpoints.Map(app);   // ADR-118
 BudgetEndpoints.Map(app);
 AssetEndpoints.Map(app);
 HrEndpoints.Map(app);
@@ -193,6 +194,7 @@ CatalogueEndpoints.Map(app);   // ADR-082 tenant catalogues
 PenaltyEndpoints.Map(app);     // ADR-082 late-payment penalties
 FormulaEndpoints.Map(app);     // ADR-091 dynamic formula engine
 AdminUnitEndpoints.Map(app);   // ADR-093 Vietnamese administrative units
+BusinessModelEndpoints.Map(app);   // ADR-112 enterprise business configuration
 
 // Catalogues declared in code (permissions, rule definitions) are synchronised at start-up – definitions only, never rule values.
 await using (var scope = app.Services.CreateAsyncScope())

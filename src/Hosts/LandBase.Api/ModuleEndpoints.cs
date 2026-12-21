@@ -67,6 +67,38 @@ internal static class ProjectEndpoints
             await svc.EndMemberAsync(id, memberId, clock.BusinessToday, http.RequestAborted);
             return Envelope.Ok(http, new { id = memberId, ended = true });
         });
+
+        // ADR-113 (A02): the statuses a project may move to now (standard machine or the tenant's rule).
+        g.MapGet("/projects/{id:long}/status-targets", async (long id, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.StatusTargetsAsync(id, http.RequestAborted)));
+
+        // ADR-113 (A02): project lifecycle stages + gate checklist.
+        g.MapGet("/projects/{id:long}/lifecycle", async (long id, HttpContext http, ProjectLifecycleService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/lifecycle/init", async (long id, HttpContext http, ProjectLifecycleService svc) =>
+            Envelope.Created(http, $"/api/v1/prj/projects/{id}/lifecycle", await svc.InitializeAsync(id, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/lifecycle/stages", async (long id, StageRequest body, HttpContext http, ProjectLifecycleService svc) =>
+        {
+            var s = await svc.SaveStageAsync(id, null, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prj/projects/{id}/lifecycle/stages/{s.Id}", s);
+        });
+        g.MapPut("/projects/{id:long}/lifecycle/stages/{stageId:long}", async (long id, long stageId, StageRequest body, HttpContext http, ProjectLifecycleService svc) =>
+            Envelope.Ok(http, await svc.SaveStageAsync(id, stageId, body, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/lifecycle/stages/{stageId:long}/transition",
+            async (long id, long stageId, StageTransitionRequest body, HttpContext http, ProjectLifecycleService svc) =>
+                Envelope.Ok(http, await svc.TransitionAsync(id, stageId, body, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/lifecycle/stages/{stageId:long}/checks",
+            async (long id, long stageId, StageCheckRequest body, HttpContext http, ProjectLifecycleService svc) =>
+            {
+                var c = await svc.SaveCheckAsync(id, stageId, null, body, http.RequestAborted);
+                return Envelope.Created(http, $"/api/v1/prj/projects/{id}/lifecycle/stages/{stageId}/checks/{c.Id}", c);
+            });
+        g.MapPut("/projects/{id:long}/lifecycle/stages/{stageId:long}/checks/{checkId:long}",
+            async (long id, long stageId, long checkId, StageCheckRequest body, HttpContext http, ProjectLifecycleService svc) =>
+                Envelope.Ok(http, await svc.SaveCheckAsync(id, stageId, checkId, body, http.RequestAborted)));
+        g.MapPost("/projects/{id:long}/lifecycle/stages/{stageId:long}/checks/{checkId:long}/status",
+            async (long id, long stageId, long checkId, StageCheckStatusRequest body, HttpContext http, ProjectLifecycleService svc) =>
+                Envelope.Ok(http, await svc.SetCheckStatusAsync(id, stageId, checkId, body, http.RequestAborted)));
     }
 
     internal static string? IfMatch(HttpContext http) =>
@@ -125,6 +157,11 @@ internal static class PropertyEndpoints
             Envelope.Ok(http, await svc.LockAsync(id, body, locked: true, http.RequestAborted)));
         g.MapPost("/properties/{id:long}/unlock", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
             Envelope.Ok(http, await svc.LockAsync(id, body, locked: false, http.RequestAborted)));
+        // ADR-114: suspend / resume an unsold unit (prop.property.suspend, reason mandatory).
+        g.MapPost("/properties/{id:long}/suspend", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.SuspendAsync(id, body, suspend: true, http.RequestAborted)));
+        g.MapPost("/properties/{id:long}/resume", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.SuspendAsync(id, body, suspend: false, http.RequestAborted)));
         g.MapGet("/properties/{id:long}/status-history", async (long id, string? dimension, HttpContext http, PropertyService svc) =>
             Envelope.Ok(http, await svc.HistoryAsync(id, dimension, http.RequestAborted)));
         g.MapPost("/properties/{id:long}/status-changes", async (long id, StatusCommandRequest body, HttpContext http, PropertyService svc) =>

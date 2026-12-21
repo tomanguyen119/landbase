@@ -140,7 +140,7 @@ export const legal: ProcessDefinition = {
   inputs: ['Văn bản pháp lý', 'Quy tắc SAL_GATE_REQUIREMENTS'],
   outputs: ['Cổng mở bán của phân khu (prj.Subdivision.SalesGateLevel)'],
   modules: ['legal', 'project', 'sales', 'documents', 'workflow'],
-  routes: ['/app/legal-documents', '/app/legal-document-types', '/app/sales-gate'],
+  routes: ['/app/legal-documents', '/app/legal-document-types', '/app/sales-gate', '/app/legal-risk'],
   steps: [
     start(),
     step('types', 'Danh mục loại văn bản', 'task', {
@@ -536,7 +536,7 @@ export const sales: ProcessDefinition = {
   inputs: ['Khách hàng, cơ hội', 'Căn AVAILABLE', 'Giá, chính sách, phương thức thanh toán'],
   outputs: ['Giao dịch đã đặt cọc → hợp đồng'],
   modules: ['sales', 'crm', 'property', 'pricing', 'collection', 'contract', 'agency'],
-  routes: ['/app/transactions', '/app/holds', '/app/promotions'],
+  routes: ['/app/transactions', '/app/holds', '/app/promotions', '/app/sales-funnel'],
   steps: [
     start(),
     sub('tx', 'Giao dịch bán một căn', 'transaction.sales-transaction', {

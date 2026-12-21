@@ -72,7 +72,8 @@ public sealed record LegalDocumentDto(long Id, long LegalEntityId, long ProjectI
 /// Every query is limited by row-level security and by the project data scope of the permission used.
 /// </summary>
 public sealed class LegalDocumentService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
-    IProjectDirectory projects, IDocumentDirectory documents, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IProjectDirectory projects, IDocumentDirectory documents, IAuditLog audit, IClock clock, IPermissionDirectory holders, INotificationSink notify)
+    : RepositoryBase(db)
 {
     public const string EntityName = "lgl.LegalDocument";
 
@@ -158,7 +159,7 @@ public sealed class LegalDocumentService(IDbSession db, ICurrentUser me, IPermis
             WHERE d.IsDeleted = 0 AND (@All = 1 OR d.ProjectId IN @Ids)
               AND (@ProjectId IS NULL OR d.ProjectId = @ProjectId) AND (@SubdivisionId IS NULL OR d.SubdivisionId = @SubdivisionId)
               AND (@status IS NULL OR d.Status = @status) AND (@TypeId IS NULL OR d.TypeId = @TypeId)
-              AND (@ExpiringBefore IS NULL OR (d.ExpiryDate IS NOT NULL AND d.ExpiryDate <= @ExpiringBefore AND d.Status = 'VERIFIED'))
+              AND (@ExpiringBefore IS NULL OR (d.ExpiryDate IS NOT NULL AND d.ExpiryDate <= @ExpiringBefore AND d.Status IN ('VERIFIED', 'EXPIRED')))
               AND (@Search IS NULL OR d.DocumentNo LIKE @Search OR d.IssuedBy LIKE @Search OR t.TypeName LIKE @Search)
             """;
         var total = await ScalarAsync<int>($"SELECT COUNT(*) FROM lgl.LegalDocument d JOIN lgl.LegalDocumentType t ON t.Id = d.TypeId {where}", p);
@@ -271,7 +272,30 @@ public sealed class LegalDocumentService(IDbSession db, ICurrentUser me, IPermis
         var reason = LegalText.Text(r.Reason, "reason", 1000);
         var before = await LoadAsync(id, LegalPermissions.DocumentVerify, ct);
         if (before.Status is not ("VERIFIED" or "EXPIRED")) throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ thu hồi giấy tờ đã xác minh.");
-        return await TransitionAsync(before, rowVersion, "REVOKE", "REVOKED", reason, null, ct);
+        var result = await TransitionAsync(before, rowVersion, "REVOKE", "REVOKED", reason, null, ct);
+        await AlertOpenGatesAsync(before, "thu hồi", ct);
+        return result;
+    }
+
+    /// <summary>
+    /// ADR-115: a revoked document that an open sales gate rests on lowers that gate's effective level at once (ISalesGateEligibility); the people
+    /// who can submit or approve a gate decision are told so they can close/narrow the gate formally. The gate itself is never moved here.
+    /// </summary>
+    private async Task AlertOpenGatesAsync(DocRow d, string what, CancellationToken ct)
+    {
+        var sids = (await QueryAsync<long>("""
+            SELECT DISTINCT SubdivisionId FROM lgl.SalesGateCheck WHERE LegalDocumentId = @Id AND Status = 'SATISFIED' AND IsDeleted = 0;
+            """, new { d.Id })).ToList();
+        var open = new List<string>();
+        foreach (var sid in sids)
+            if (await projects.GetSubdivisionAsync(sid, ct) is { } s && s.SalesGateLevel != "CLOSED") open.Add(s.SubdivisionCode);
+        if (open.Count == 0) return;
+        var to = new HashSet<long>(await holders.UsersHoldingAsync(LegalPermissions.SalesGateSubmit, d.LegalEntityId, null, ct));
+        to.UnionWith(await holders.UsersHoldingAsync(LegalPermissions.SalesGateApprove, d.LegalEntityId, null, ct));
+        if (to.Count == 0) return;
+        await notify.NotifyAsync(to, "LEGAL_GATE_AT_RISK", $"Giấy tờ pháp lý bị {what}: {d.TypeName} {d.DocumentNo}",
+            $"Cổng bán hàng của phân khu {string.Join(", ", open)} đang dựa trên giấy tờ này: mức bán hiệu lực đã bị hạ; trình quyết định thu hẹp/đóng cổng hoặc bổ sung hồ sơ.",
+            EntityName, d.Id, ct);
     }
 
     /// <summary>Replaced by a newer verified document of the same project and type (e.g. an amended permit).</summary>

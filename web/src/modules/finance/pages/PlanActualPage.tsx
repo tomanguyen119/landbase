@@ -4,7 +4,7 @@ import { Card, controlCls, ErrorState, FormField, LedgerTable, Loading, MonthInp
 import { monthLabel } from '../../../design-system/DateInput';
 import { formatNumber } from '../../../platform/format';
 import { CostCodePicker, ProjectPicker } from '../../../platform/pickers';
-import { usePlanActual } from '../api';
+import { positionRows, usePlanActual, useProjectPosition } from '../api';
 
 /** A month with nothing planned or paid reads as a quiet dash, so the months that carry money stand out (ui-polish 2026-12). */
 const cell = (v: number | null | undefined) => (v ? formatNumber(v) : <span className="text-ink-subtle">—</span>);
@@ -20,6 +20,7 @@ export function PlanActualPage() {
   const [to, setTo] = useState('');
   const [projectId, setProjectId] = useState<number | null>(null);
   const [costCode, setCostCode] = useState<string | null>(null);
+  const position = useProjectPosition(projectId ?? undefined);
   const pa = usePlanActual({ from: from ? `${from}-01` : undefined, to: to ? `${to}-01` : undefined, projectId: projectId ?? undefined,
     costCode: costCode ?? undefined });
   return (
@@ -35,6 +36,25 @@ export function PlanActualPage() {
           <ProjectPicker className="w-56" label={t('pickers.label.project')} value={projectId} onChange={setProjectId} />
           <CostCodePicker className="w-56" label={t('fin.costCode')} projectId={projectId} value={costCode} onChange={setCostCode} />
         </div>} />
+      {projectId !== null && (
+        <div className="mb-4 xl:mb-6">
+          {position.isPending ? <Card><Loading /></Card> : position.isError ? <Card><ErrorState error={position.error} onRetry={() => void position.refetch()} /></Card> : (
+            <Card title={t('audit06.positionTitle')} padding="none" footer={
+              <div className="mr-auto space-y-1 text-caption text-ink-muted">
+                <p>{t('audit06.positionNote')}</p>
+                {position.data.hiddenCount > 0 && <p>{t('audit06.hidden', { count: position.data.hiddenCount })}</p>}
+                {position.data.notAvailable.map((x) => <p key={x}>{x}</p>)}
+              </div>}>
+              <LedgerTable caption={t('audit06.positionTitle')} rows={positionRows(position.data)} rowKey={(r) => r.key} columns={[
+                { key: 'group', header: t('audit06.group'), cell: (r) => t(`audit06.groups.${r.group}`) },
+                { key: 'figure', header: t('audit06.figure'), cell: (r) => (
+                  <><span>{t(`audit06.rows.${r.key}`)}</span><div className="text-caption text-ink-muted">{t(`audit06.source.${r.key}`)}</div></>) },
+                { key: 'value', header: t('audit06.value'), numeric: true, cell: (r) => (r.value === null ? t('audit06.noAccess') : formatNumber(r.value)) },
+              ]} />
+            </Card>
+          )}
+        </div>
+      )}
       {pa.isPending ? <Card><Loading /></Card> : pa.isError ? <Card><ErrorState error={pa.error} onRetry={() => void pa.refetch()} /></Card> : (
         <div className="flex flex-col gap-4 xl:gap-6">
           {(!pa.data.actualVisible || !pa.data.planInVisible || !pa.data.planOutVisible) && (

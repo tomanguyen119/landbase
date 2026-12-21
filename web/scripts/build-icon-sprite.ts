@@ -11,7 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as P from '../src/design-system/icons/paths.ts';
 
-const ALIAS: Record<string, string> = { pkg: 'package' };
+const ALIAS: Record<string, string> = { pkg: 'package', processMap: 'process' };
 const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 const ACCENT = 'stroke:var(--lc-icon-accent,currentColor)';
 

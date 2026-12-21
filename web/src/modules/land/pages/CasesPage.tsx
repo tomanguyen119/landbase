@@ -8,8 +8,8 @@ import {
 import { AiAskButtons } from '../../../domain-ui/AiContextActions';
 import { formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
-import { DocumentPicker } from '../../../platform/pickers';
-import { billions, caseActions, useCaseAction, useCases, useCreateCase, type InvestmentCase } from '../api';
+import { DocumentPicker, ProjectPicker } from '../../../platform/pickers';
+import { billions, canLinkProject, caseActions, useCaseAction, useCases, useCreateCase, useLinkCaseProject, type InvestmentCase } from '../api';
 import { CaseStatusBadge } from '../components/badges';
 import { caseEditable } from '../edit';
 import { CaseComparisonCard } from './CaseComparisonCard';
@@ -30,6 +30,7 @@ export function CasesPage() {
   const [compare, setCompare] = useState<number[]>([]);
   const [editing, setEditing] = useState<InvestmentCase | null>(null);
   const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState<InvestmentCase | null>(null);
 
   const runAction = async (c: InvestmentCase, a: 'submit' | 'cancel') => {
     const reason = a === 'cancel' ? (await prompt({ title: t('ivm.cancelTitle', { no: c.caseNo }), label: t('land.reasonAsk'), required: true, tone: 'danger',
@@ -61,6 +62,7 @@ export function CasesPage() {
           {caseActions(c.status, canManage).map((a) => (
             <Button key={a} size="sm" variant={a === 'submit' ? 'primary' : 'secondary'} loading={act.isPending} onClick={() => void runAction(c, a)}>{t(`ivm.act.${a}`)}</Button>
           ))}
+          {canLinkProject(c, canManage) && <Button size="sm" onClick={() => setLinking(c)}>{t('audit02.linkProject')}</Button>}
           <AiAskButtons compact entity={{ type: 'ivm.InvestmentCase', id: c.id, label: c.caseNo }} />
         </div>
       ) },
@@ -84,6 +86,7 @@ export function CasesPage() {
       {compare.length > 0 && <CaseComparisonCard ids={compare} />}
       {editing && <EditCaseDialog value={editing} onClose={() => setEditing(null)} />}
       {adding && <NewCaseDialog onClose={() => setAdding(false)} />}
+      {linking && <LinkProjectDialog value={linking} onClose={() => setLinking(null)} />}
     </>
   );
 }
@@ -126,3 +129,29 @@ function NewCaseDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+
+/** A02 / ADR-113: an approved case created before its project is linked to the project once (POST /ivm/cases/{id}/link-project). */
+function LinkProjectDialog({ value, onClose }: { value: InvestmentCase; onClose: () => void }) {
+  const { t } = useTranslation();
+  const link = useLinkCaseProject();
+  const toast = useToast();
+  const [projectId, setProjectId] = useState<number | null>(null);
+  return (
+    <Dialog open title={t('audit02.linkProjectTitle', { no: value.caseNo })} onClose={onClose}>
+      <form className="grid gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        if (projectId === null) return;
+        link.mutate({ id: value.id, projectId, rowVersion: value.rowVersion },
+          { onSuccess: () => { toast.show({ tone: 'success', title: t('audit02.linked', { no: value.caseNo }) }); onClose(); } });
+      }}>
+        <p className="text-caption text-ink-muted">{t('audit02.linkProjectHint')}</p>
+        <ProjectPicker label={t('project.list')} placeholder={t('project.list')} value={projectId} onChange={setProjectId} />
+        {link.isError && <ErrorState error={link.error} />}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" onClick={onClose}>{t('app.cancel')}</Button>
+          <Button variant="primary" type="submit" loading={link.isPending} disabled={projectId === null}>{t('app.save')}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

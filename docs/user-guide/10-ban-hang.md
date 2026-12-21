@@ -27,6 +27,7 @@ Trang chi tiết giao dịch còn gắn các thẻ của phân hệ khác: lịc
 |---|---|
 | **Giữ chỗ** (danh sách, đếm ngược thời gian giữ) | Khách hàng & Giao dịch → **Giữ chỗ** (`/app/holds`) |
 | **Giao dịch** (danh sách, lọc trạng thái, tìm số giao dịch / mã căn) | Khách hàng & Giao dịch → **Giao dịch** (`/app/transactions`) |
+| **Phễu bán hàng** (lead → khách hàng → cơ hội → xem nhà → giữ chỗ → đặt cọc → hợp đồng, tỷ lệ chuyển đổi, theo người bán) – ADR-116 | Giao dịch → **Phễu bán hàng** (`/app/sales-funnel`, quyền `sal.report.view`) |
 | Chi tiết giao dịch: **Các bên giao dịch**, **Báo giá**, **Đặt cọc**, **Đề nghị hủy / đổi căn**, **Lịch sử trạng thái** và các thẻ liên quan | `/app/transactions/{id}` |
 
 ## Các thao tác chính
@@ -36,6 +37,19 @@ Trang chi tiết giao dịch còn gắn các thẻ của phân hệ khác: lịc
 2. **Tìm căn đang mở bán (mã căn)**, chọn căn; **Tìm khách hàng (tên, mã)**, chọn khách; chọn **Kênh bán** (**Bán trực tiếp** hoặc qua đại lý).
 3. Bấm **Giữ chỗ**. Thời gian giữ, số giữ chỗ tối đa, gia hạn theo quy tắc `SAL_HOLD_POLICY`; khách hàng phải có đồng ý xử lý dữ liệu theo quy tắc.
 4. Theo dõi **Hết hạn lúc**, **Còn lại (giờ:phút)**. Bấm **Gia hạn** nếu quy tắc cho phép; **Hủy giữ chỗ** khi khách không mua.
+
+### Cờ "Quá hạn ký hợp đồng" trên đặt cọc (ADR-116)
+
+Ở bảng đặt cọc của giao dịch, cọc đã thu đủ nhưng giao dịch chưa có dự thảo hợp đồng và đã qua ngày "Ký HĐ trước" hiện nhãn **Quá hạn ký hợp đồng**.
+Nhãn chỉ để nhắc theo dõi: hệ thống không tự hủy giao dịch, không phạt hay tịch thu cọc (quy tắc do công ty quyết định).
+
+### Giữ chỗ gắn cơ hội (ADR-116)
+1. Khi giữ chỗ có gắn cơ hội, cơ hội phải là của **chính khách hàng đó**, **cùng dự án** và **chưa đóng** – nếu không hệ thống từ chối (`SAL_OPPORTUNITY_MISMATCH`, `SAL_OPPORTUNITY_CLOSED`).
+2. Giữ chỗ chuyển cơ hội sang **Giữ chỗ**, đặt cọc chuyển sang **Đặt cọc**; đổi căn được duyệt thì cơ hội đi theo giao dịch mới. Hệ thống không tự lùi hay đóng cơ hội.
+
+### Xem phễu bán hàng
+1. Mở **Phễu bán hàng**, chọn dự án và **Từ ngày** / **Đến ngày**.
+2. Số liệu là số sự kiện phát sinh trong kỳ (không theo nhóm khách); tỷ lệ không có mẫu số hiện “—”. **Giá trị đặt cọc (theo báo giá)** là tổng giá báo giá đã chấp nhận, không phải tiền đã thu.
 
 ### Lập và phát hành báo giá
 1. Mở chi tiết giao dịch, bấm **Lập báo giá**.
@@ -80,6 +94,8 @@ Lập phiếu đặt cọc là quyền trọng yếu, cần xác thực lại v�
 
 | Mã lỗi | Thông báo trên màn hình | Cách xử lý |
 |---|---|---|
+| `SAL_OPPORTUNITY_MISMATCH` | Cơ hội không thuộc khách hàng / dự án của giao dịch. | Chọn đúng cơ hội của khách, hoặc giữ chỗ không gắn cơ hội. |
+| `SAL_OPPORTUNITY_CLOSED` | Cơ hội đã đóng… | Mở lại cơ hội (quyền mở lại) hoặc tạo cơ hội mới. |
 | `SAL_NO_ACCEPTED_QUOTATION` | Giao dịch chưa có báo giá được chấp nhận. | Phát hành báo giá và ghi nhận khách chấp nhận trước khi đặt cọc. |
 | `SAL_QUOTATION_STALE_PRICE` | Giá / chính sách / bảng giá đã thay đổi: tính lại không còn trên cùng cơ sở giá. | Lập báo giá mới. |
 | `SAL_PROMOTION_QUOTA_EXHAUSTED` | Chương trình khuyến mãi đã hết suất hoặc ngân sách… | **Tính giá** lại để xem ưu đãi còn áp dụng. |

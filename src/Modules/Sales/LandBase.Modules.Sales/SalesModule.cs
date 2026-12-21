@@ -31,6 +31,7 @@ public static class SalesModule
         new(SalesPermissions.SwapView, Code, "Xem đề nghị đổi căn"),
         new(SalesPermissions.SwapCreate, Code, "Lập (giữ căn đích), trình, bỏ đề nghị đổi căn", PermissionRisk.Sensitive),
         new(SalesPermissions.SwapApprove, Code, "Duyệt đổi căn", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(SalesPermissions.ReportView, Code, "Xem phễu bán hàng, tỷ lệ chuyển đổi, số liệu theo người bán (ADR-116)"),
     ];
 
     public static IEnumerable<BusinessRuleDefinition> RuleDefinitions() =>
@@ -81,6 +82,7 @@ public static class SalesModule
         services.AddScoped<HoldExpirer>();
         services.AddScoped<CancellationService>();
         services.AddScoped<SwapService>();
+        services.AddScoped<SalesFunnelService>();   // ADR-116
         services.AddScoped<ISalesTransactionDirectory, SalesTransactionDirectory>();
         services.AddScoped<LandBase.Modules.Crm.Contracts.IOpportunityDealCheck, OpportunityDealCheck>();
         services.AddScoped<IAgencySalesFeed, AgencySalesFeed>();

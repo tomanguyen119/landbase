@@ -55,6 +55,7 @@ public static class AccountingModule
         services.AddScoped<Finance.RefundService>();
         services.AddScoped<Finance.StatementService>();
         services.AddScoped<Finance.PayablesReportService>();
+        services.AddScoped<Finance.ProjectFinancePositionService>();   // ADR-117 project finance position (read only)
         services.AddScoped<IWorkflowDocumentHandler, Finance.PaymentRequestWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, Finance.RefundWorkflowHandler>();
         services.AddScoped<IPostingSource>(sp => new Finance.PaymentPostingSource(sp.GetRequiredService<IDbSession>(), PostingSourceTypes.SupplierPayment));

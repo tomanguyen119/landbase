@@ -65,6 +65,11 @@ export const delegate: LcIconData = {
   b: [c(9, 8, 3.5), 'M2.5 20.5a6.5 6.5 0 0 1 11.6-4'],
   a: ['M15 17h6.5', 'M18.5 14l3 3-3 3'],
 };
+/** Business process map: a route from the start tile, turning twice, to the lit goal tile. */
+export const processMap: LcIconData = {
+  b: [t(5, 19, 2.5), 'M7.5 19h7a3.25 3.25 0 0 0 0-6.5h-5a3.25 3.25 0 0 1 0-6.5h5'],
+  f: [t(19, 6, 2.5)],
+};
 
 /* 2 · Land ------------------------------------------------------------------------------------------- */
 /** Land parcel: a tile slab divided into plots, with a survey marker. */
@@ -90,6 +95,11 @@ export const legalDoc: LcIconData = {
 export const salesGate: LcIconData = {
   b: ['M3.5 20.5h17', 'M5.5 20.5V9.6L12 5.5l6.5 4.1v10.9'],
   a: ['M9.5 20.5V15a2.5 2.5 0 0 1 5 0v5.5']
+};
+/** Legal risk: the shield with a warning mark. */
+export const legalRisk: LcIconData = {
+  b: [SHIELD],
+  a: ['M12 7.75v5', d(12, 16)],
 };
 /** Catalogue tree: a tile root with two branches. */
 export const tree: LcIconData = {
@@ -158,6 +168,11 @@ export const hold: LcIconData = {
 export const transaction: LcIconData = {
   b: ['M4 8.5h13.5', 'M14.5 5l3.5 3.5-3.5 3.5'],
   a: ['M20 15.5H6.5', 'M9.5 12 6 15.5 9.5 19'],
+};
+/** Sales funnel: the tile opening narrowing to a spout, the core dropping in. */
+export const funnel: LcIconData = {
+  b: [t(12, 6, 8), 'M4 6l6.5 8v6.5l3-1.5V14L20 6'],
+  f: [t(12, 6, 2.5)],
 };
 /** Agency / distribution partner: a storefront. */
 export const agency: LcIconData = {
@@ -291,6 +306,11 @@ export const milestone: LcIconData = {
   b: ['M8.5 14.75 3 17.5 12 22l9-4.5-5.5-2.75', 'M12 17.5V3'],
   a: ['M12 3.5h6.5l-1.75 2.75L18.5 9H12'],
 };
+/** Contractor contract: the contract sheet with the site hard hat. */
+export const contractorContract: LcIconData = {
+  b: [DOC_OPEN, 'M8.5 8.5h5M8.5 12h3'],
+  a: ['M12.5 20.5h9', 'M13.75 20.5V19a3.25 3.25 0 0 1 6.5 0v1.5', 'M17 15.75v2'],
+};
 export const purchase: LcIconData = {
   b: ['M2.5 3.5h2.3l2.3 11.5h10.6l2.3-8.5H6.2', c(9, 19, 1.5), c(16.5, 19, 1.5)],
   a: ['M13 8.25v4.5M10.75 10.5h4.5'],
@@ -403,6 +423,11 @@ export const customField: LcIconData = {
 export const workflow: LcIconData = {
   b: [c(6, 5.5, 2.25), c(6, 18.5, 2.25), 'M6 7.75v8.5'],
   a: [c(18, 6, 2.25), 'M18 8.25V9a4 4 0 0 1-4 4h-4a4 4 0 0 0-3.3 1.75']
+};
+/** Business model / modules: switchable tiles of the platform on its base layer, one switched on. */
+export const modules: LcIconData = {
+  b: [t(12, 4.5, 3.5), t(6, 7.5, 3.5), t(12, 10.5, 3.5), 'M2.5 15l9.5 4.75 9.5-4.75'],
+  f: [t(18, 7.5, 3.5)],
 };
 export const api: LcIconData = {
   b: ['M8 7.5 3.5 12 8 16.5', 'M16 7.5 20.5 12 16 16.5'],

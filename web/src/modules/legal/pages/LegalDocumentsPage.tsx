@@ -1,6 +1,7 @@
-import { BadgeCheck, Ban, FileCheck2, Paperclip, Pencil, Plus, Scale } from 'lucide-react';
+import { BadgeCheck, Ban, FileCheck2, Paperclip, Pencil, Plus, Scale, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import {
   Button, Card, Checkbox, DataTable, DatePicker, Dialog, Drawer, EmptyState, ErrorState, FilterBar, IconButton, Input, PageHeader, Pagination, Select,
   useToast, type DataColumn,
@@ -234,6 +235,7 @@ export function LegalDocumentsPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const projects = useProjectOptions();
   const canManage = useCan('lgl.document.manage');
+  const canRisk = useCan('lgl.risk.view');
   const canVerify = useCan('lgl.document.verify');
   const q = useLegalDocuments(
     { projectId: projectId ?? undefined, status: status || undefined, expiringWithinDays: expiring ? 60 : undefined, page, pageSize: 50 },
@@ -276,12 +278,19 @@ export function LegalDocumentsPage() {
         title={t('legal.documents')}
         description={t('legal.documentsIntro')}
         actions={
-          canManage &&
-          projectId !== null && (
-            <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setEditing('new')}>
-              {t('legal.newDocument')}
-            </Button>
-          )
+          <>
+            {canRisk && (
+              <Link to="/app/legal-risk" className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface-2">
+                <ShieldAlert className="h-4 w-4" aria-hidden />
+                {t('legal.risk.open')}
+              </Link>
+            )}
+            {canManage && projectId !== null && (
+              <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setEditing('new')}>
+                {t('legal.newDocument')}
+              </Button>
+            )}
+          </>
         }
       />
       <Card padding="none">

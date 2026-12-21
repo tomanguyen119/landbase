@@ -18,6 +18,7 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 | Tạo / sửa sản phẩm | `prop.property.manage` |
 | Nhập sản phẩm hàng loạt từ tệp | `prop.property.import` (nhạy cảm) |
 | Khóa / mở khóa quỹ căn | `prop.property.lock` |
+| Tạm ngưng / tiếp tục giao dịch căn chưa bán | `prop.property.suspend` (nhạy cảm) |
 | Mở bán (cổng ≥ Giữ chỗ và có giá hiệu lực) | `prop.property.release` |
 | Mở bán lại căn đã hủy | `prop.property.rerelease` (trọng yếu, xác thực lại) |
 | Đổi tay một chiều trạng thái được phép (có lý do) | `prop.status.change` (xác thực lại) |
@@ -46,7 +47,7 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 ### Khai báo loại sản phẩm
 1. Mở **Loại sản phẩm**, bấm **Thêm loại sản phẩm**.
 2. Nhập **Mã**, **Tên**; chọn **Nhóm sản phẩm** (Căn hộ, Shophouse, Nhà phố liền kề, Biệt thự, Đất nền, Officetel, Condotel, Mặt bằng thương mại,
-   Chỗ đỗ xe, Khác); **Là nhà ở** được gợi ý theo nhóm và sửa được; chọn **Diện tích tính giá mặc định** (Thông thủy, Tim tường, Đất, Sàn, Giá trọn gói). Bấm **Lưu**.
+   Chỗ đỗ xe, Khác, Văn phòng, Nhà xưởng, kho bãi); **Là nhà ở** được gợi ý theo nhóm và sửa được; chọn **Diện tích tính giá mặc định** (Thông thủy, Tim tường, Đất, Sàn, Giá trọn gói). Bấm **Lưu**.
 3. Sửa: bấm biểu tượng bút. Loại đã có sản phẩm thì không đổi được nhóm sản phẩm.
 4. Không dùng nữa: đặt **Trạng thái** = **Ngừng dùng** (không chọn được cho sản phẩm mới; sản phẩm cũ giữ loại).
 
@@ -82,6 +83,16 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 2. **Cập nhật trạng thái**: chọn chiều trạng thái và **Trạng thái mới**, nhập **Lý do**, bấm **Kiểm tra trước**; nếu "Được phép chuyển", bấm **Xác nhận** (xác thực lại).
 3. Mở bán lại căn đã hủy dùng cùng chức năng (chuyển sang mở bán) và cần quyền mở bán lại.
 4. Xem **Lịch sử trạng thái**.
+
+### Tạm ngưng / tiếp tục giao dịch
+1. Dùng khi căn **chưa bán** (Chưa mở bán, Sẵn sàng mở bán, Đang mở bán, Khóa quỹ căn) gặp vướng mắc pháp lý hoặc kỹ thuật: tranh chấp,
+   thế chấp chưa giải chấp, điều chỉnh thiết kế… Khác **Khóa nội bộ** (quyết định kinh doanh, mở khóa là bán lại ngay).
+2. Chi tiết sản phẩm → **Tạm ngưng giao dịch**, nhập **Lý do**, **Xác nhận**. Căn chuyển **Tạm ngưng giao dịch**; không ai giữ chỗ, đặt cọc,
+   khóa hay mở bán được căn này. Căn đang có giao dịch (giữ chỗ, đặt cọc, hợp đồng) không tạm ngưng được – xử lý giao dịch trước.
+3. Hết vướng mắc: **Tiếp tục giao dịch**, nhập **Lý do**. Căn về **Sẵn sàng mở bán** nếu đã có giá hiệu lực (ngược lại về **Chưa mở bán**);
+   muốn bán tiếp phải **Mở bán** lại (hệ thống kiểm tra lại cổng bán hàng và bảng giá).
+4. Mỗi lần tạm ngưng / tiếp tục được ghi vào **Lịch sử trạng thái** (ai, lúc nào, lý do) và nhật ký thao tác.
+5. **Bảng hàng** tự làm mới khoảng 30 giây một lần và khi quay lại thẻ trình duyệt; mọi thao tác giữ chỗ / khóa vẫn được máy chủ kiểm tra lại.
 
 ### Lập bảng giá và phiên bản
 1. Mở **Bảng giá**, chọn dự án, bấm **Tạo bảng giá**: nhập **Mã bảng giá**, **Tên bảng giá**, **Phạm vi** (phân khu hoặc **Toàn dự án**).
@@ -139,6 +150,7 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 | `PROP_TYPE_IN_USE` | Loại đã có sản phẩm: không đổi nhóm sản phẩm. | Tạo loại mới cho nhóm khác. |
 | `PROP_IMPORT_HAS_ERRORS` | Tệp còn dòng lỗi: kiểm tra lại, sửa tệp rồi nhập lại (không dòng nào được tạo). | Bấm **Kiểm tra**, sửa các dòng lỗi trong tệp. |
 | `PROP_HAS_ACTIVE_TRANSACTION` | Căn đang có giao dịch: không đổi loại, diện tích hoặc cơ sở tính giá. | Chờ giao dịch kết thúc / hủy. |
+| `PROP_STATUS_TRANSITION_NOT_ALLOWED` | Không được chuyển trạng thái theo cách này. | Xem trạng thái hiện tại: căn đang có giao dịch không khóa / tạm ngưng được; căn tạm ngưng phải **Tiếp tục giao dịch** rồi **Mở bán**. |
 | `PROP_STATUS_STALE` | Trạng thái căn vừa thay đổi. Hãy tải lại. | Tải lại. |
 | `PROP_PRICELIST_NOT_DRAFT` | Chỉ sửa được phiên bản nháp. | Tạo phiên bản mới. |
 | `PROP_PRICELIST_EMPTY` | Phiên bản chưa có dòng giá. | Thêm căn trước khi trình. |
@@ -185,3 +197,4 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 - BQ-82, BQ-83 – bỏ căn khỏi phiên bản bảng giá mới; đợt lệ phí cấp giấy chứng nhận.
 - BQ-176 – khuyến mãi theo đợt trừ vào đợt hay tổng giá; BQ-198, BQ-211 – giá theo công thức cao hơn giá niêm yết.
 - BQ-78 – đích cho phép khi mở bán lại căn đã hủy.
+- A03-Q1..Q8 (ADR-114) – tạm ngưng căn đang có giao dịch, căn cho thuê, chuyển nhượng hợp đồng, giữ chỗ có thu tiền.

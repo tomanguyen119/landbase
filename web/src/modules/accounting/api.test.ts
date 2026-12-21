@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { journalActions, toLines, toRuleRequest, totals } from './api';
+import { customerMoneyAsRevenue, journalActions, toLines, toRuleRequest, totals } from './api';
 
 describe('accounting', () => {
   it('drops empty lines and checks the balance', () => {
@@ -28,5 +28,13 @@ describe('posting rules', () => {
       .toEqual({ sourceType: 'RECEIPT', variant: 'CASH', debitAccountId: 3, creditAccountId: 4 });
     expect(toRuleRequest({ sourceType: 'GOODS_RECEIPT', variant: '', debitAccountId: '1', creditAccountId: '2', description: 'Vật tư' }))
       .toEqual({ sourceType: 'GOODS_RECEIPT', debitAccountId: 1, creditAccountId: 2, description: 'Vật tư' });
+  });
+  it('flags customer money booked as revenue and carries the confirmation (ADR-117)', () => {
+    expect(customerMoneyAsRevenue('RECEIPT', 'ASSET', 'REVENUE')).toBe(true);
+    expect(customerMoneyAsRevenue('RECEIPT', 'ASSET', 'LIABILITY')).toBe(false);
+    expect(customerMoneyAsRevenue('CUSTOMER_REFUND', 'REVENUE', 'ASSET')).toBe(true);
+    expect(customerMoneyAsRevenue('GOODS_RECEIPT', 'ASSET', 'REVENUE')).toBe(false);
+    expect(toRuleRequest({ sourceType: 'RECEIPT', variant: '', debitAccountId: '1', creditAccountId: '2', description: '', confirmRevenueAccount: true }))
+      .toEqual({ sourceType: 'RECEIPT', debitAccountId: 1, creditAccountId: 2, confirmRevenueAccount: true });
   });
 });

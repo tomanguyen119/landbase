@@ -106,7 +106,7 @@ internal static class StudioCatalogue
     private static StudioColumn Project => Dim("ProjectId", "Dự án", StudioType.Id);
     private static StudioColumn LegalEntity => Dim("LegalEntityId", "Pháp nhân", StudioType.Id);
 
-    private static readonly string[] SalesStatus = ["NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED", "HOLD", "BOOKED", "DEPOSITED",
+    private static readonly string[] SalesStatus = ["NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED", "SUSPENDED", "HOLD", "BOOKED", "DEPOSITED",
         "CONTRACT_SIGNED", "LIQUIDATING", "CANCELLED"];
     private static readonly string[] PaymentStatus = ["NONE", "ON_TRACK", "AWAITING_PAYMENT", "PARTIALLY_PAID", "OVERDUE", "FULLY_PAID",
         "REFUND_PROCESSING", "REFUNDED"];

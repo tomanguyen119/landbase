@@ -38,6 +38,7 @@ export const GUIDES: Guide[] = [
   { slug: '28-cong-dai-ly', title: 'Cổng đại lý' },
   { slug: '29-cong-no-phai-tra-quy-ngan-hang', title: 'Công nợ phải trả, thanh toán, quỹ & ngân hàng, hoàn tiền' },
   { slug: '30-ban-do', title: 'Bản đồ (GIS): lớp dữ liệu, tra cứu thửa, tọa độ, đo đạc' },
+  { slug: '31-quy-trinh-nghiep-vu', title: 'Trung tâm quy trình nghiệp vụ và sơ đồ nghiệp vụ' },
 ];
 
 /**
@@ -54,11 +55,13 @@ export const ROUTE_GUIDES: ReadonlyArray<readonly [string, string]> = [
   ['/app/report-studio', '21-bao-cao-bi'],
   ['/app/dashboards', '21-bao-cao-bi'],
   ['/app/map', '30-ban-do'],
+  ['/app/processes', '31-quy-trinh-nghiep-vu'],
   ['/app/projects', '05-du-an'],
   ['/app/land', '04-dat-dai-dau-tu'],
   ['/app/ivm', '04-dat-dai-dau-tu'],
   ['/app/legal-documents', '06-phap-ly'],
   ['/app/legal-document-types', '06-phap-ly'],
+  ['/app/legal-risk', '06-phap-ly'],
   ['/app/sales-gate', '06-phap-ly'],
   ['/app/inventory', '07-san-pham-bang-gia'],
   ['/app/properties', '07-san-pham-bang-gia'],
@@ -74,6 +77,7 @@ export const ROUTE_GUIDES: ReadonlyArray<readonly [string, string]> = [
   ['/app/crm-duplicates', '09-crm'],
   ['/app/holds', '10-ban-hang'],
   ['/app/transactions', '10-ban-hang'],
+  ['/app/sales-funnel', '10-ban-hang'],
   ['/app/agency', '11-dai-ly-hoa-hong'],
   ['/app/agency-contracts', '11-dai-ly-hoa-hong'],
   ['/app/agency-commission', '11-dai-ly-hoa-hong'],

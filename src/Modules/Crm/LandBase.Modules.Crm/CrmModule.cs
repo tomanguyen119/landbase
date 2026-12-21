@@ -32,6 +32,7 @@ public static class CrmModule
         new(CrmPermissions.OpportunityView, Code, "Xem cơ hội"),
         new(CrmPermissions.OpportunityManage, Code, "Tạo / sửa cơ hội, đóng thắng / thua"),
         new(CrmPermissions.OpportunityReopen, Code, "Mở lại cơ hội đã đóng (ghi audit)"),
+        new(CrmPermissions.CustomerReassign, Code, "Đổi người / đại lý phụ trách khách hàng, thời hạn bảo vệ khách (ghi lý do, audit)", PermissionRisk.Sensitive),
         new(CrmPermissions.ActivityView, Code, "Xem hoạt động chăm sóc"),
         new(CrmPermissions.ActivityManage, Code, "Ghi hoạt động chăm sóc"),
     ];
@@ -97,6 +98,9 @@ public static class CrmModule
         services.AddScoped<IMessageAutomationRunner, BirthdayAutomation>();
         services.AddScoped<CustomerService>();
         services.AddScoped<LeadService>();
+        services.AddScoped<OpportunityService>();   // ADR-116
+        services.AddScoped<IOpportunityDeals, OpportunityDeals>();
+        services.AddScoped<ICrmFunnelSource, CrmFunnelSource>();
         services.AddScoped<ICustomFieldEntityAccess, CustomerCustomFieldAccess>();
         services.AddScoped<ICustomFieldEntityAccess, LeadCustomFieldAccess>();
         services.AddScoped<IAiTool, LeadListTool>();
