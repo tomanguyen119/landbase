@@ -11,13 +11,19 @@ describe('stageActions (ADR-113)', () => {
     expect(stageActions({ status: 'IN_PROGRESS', checks: [check(true, 'PENDING') as never] }, false)).toEqual(['SKIP']);
     expect(stageActions({ status: 'IN_PROGRESS', checks: [check(true, 'DONE'), check(false, 'PENDING')] as never }, false)).toEqual(['COMPLETE', 'SKIP']);
   });
-  it('offers reopen for a completed or skipped stage, nothing on a closed project', () => {
-    expect(stageActions({ status: 'COMPLETED', checks: [] }, false)).toEqual(['REOPEN']);
-    expect(stageActions({ status: 'SKIPPED', checks: [] }, false)).toEqual(['REOPEN']);
+  it('never offers reopen: a closed stage offers an adjustment stage (LD-041), nothing on a closed project', () => {
+    expect(stageActions({ status: 'COMPLETED', checks: [] }, false)).toEqual(['ADJUST']);
+    expect(stageActions({ status: 'SKIPPED', checks: [] }, false)).toEqual(['ADJUST']);
     expect(stageActions({ status: 'IN_PROGRESS', checks: [] }, true)).toEqual([]);
   });
-  it('requires a reason to skip or reopen', () => {
-    expect([actionNeedsReason('SKIP'), actionNeedsReason('REOPEN'), actionNeedsReason('START'), actionNeedsReason('COMPLETE')]).toEqual([true, true, false, false]);
+  it('a stage needing a second approval is not skipped and, once requested, only withdrawn (LD-041)', () => {
+    expect(stageActions({ status: 'NOT_STARTED', checks: [], requiresSecondApproval: true }, false)).toEqual(['START']);
+    expect(stageActions({ status: 'IN_PROGRESS', checks: [], requiresSecondApproval: true }, false)).toEqual(['COMPLETE']);
+    expect(stageActions({ status: 'PENDING_APPROVAL', checks: [], requiresSecondApproval: true }, false)).toEqual(['WITHDRAW']);
+  });
+  it('requires a reason to skip, withdraw or adjust', () => {
+    expect([actionNeedsReason('SKIP'), actionNeedsReason('WITHDRAW'), actionNeedsReason('ADJUST'), actionNeedsReason('START'), actionNeedsReason('COMPLETE')])
+      .toEqual([true, true, true, false, false]);
   });
 });
 

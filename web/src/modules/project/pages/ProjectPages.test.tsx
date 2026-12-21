@@ -151,9 +151,10 @@ describe('ProjectDetailPage', () => {
     const list = screen.getByRole('list', { name: 'Danh mục kiểm tra – Thẩm định pháp lý đất' });
     expect(within(list).getByText('Pháp lý đã xác minh')).toBeTruthy();
     expect(within(list).getByRole('button', { name: 'Không áp dụng' })).toBeTruthy();
-    // Required check pending: no "Hoàn thành" yet; the completed stage offers only "Mở lại".
+    // Required check pending: no "Hoàn thành" yet; the completed stage is never reopened – it offers only an adjustment stage (LD-041).
     expect(screen.queryByRole('button', { name: 'Hoàn thành' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Mở lại' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Mở lại' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Lập giai đoạn điều chỉnh' })).toHaveLength(1);
   });
   it('status dialog offers only the moves the server allows (ADR-113)', async () => {
     setup(['prj.project.view', 'prj.project.status.change'], path, <ProjectDetailPage />, '/app/projects/4?tab=structure', {

@@ -1540,9 +1540,18 @@
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
     {
+      "Code": "prj.lifecycle.approve",
+      "ModuleCode": "M04",
+      "Description": "Duyệt đóng giai đoạn vòng đời cần người thứ hai (không phải người đề nghị, LD-041)",
+      "Risk": "Critical",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
       "Code": "prj.lifecycle.manage",
       "ModuleCode": "M04",
-      "Description": "Vòng đời dự án: giai đoạn, danh mục kiểm tra cổng (ADR-113)",
+      "Description": "Vòng đời dự án: giai đoạn, danh mục kiểm tra cổng, mẫu giai đoạn theo loại dự án (ADR-113, LD-041)",
       "Risk": "Normal",
       "RequiresStepUp": false,
       "HumanOnly": false,
@@ -2395,6 +2404,15 @@
       "ModuleCode": "M06",
       "ApprovePermission": "prop.pricelist.approve",
       "Variants": []
+    },
+    {
+      "Code": "PROJECT_STAGE_CLOSE",
+      "Name": "Duyệt đóng giai đoạn vòng đời dự án",
+      "ModuleCode": "M04",
+      "ApprovePermission": "prj.lifecycle.approve",
+      "Variants": [
+        "STANDARD"
+      ]
     },
     {
       "Code": "PURCHASE_REQUEST",

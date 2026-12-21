@@ -8,22 +8,29 @@ using Microsoft.Data.SqlClient;
 
 namespace LandBase.Modules.Construction;
 
+/// <param name="CorrectsMilestoneId">LD-026: a correction milestone names the CONFIRMED milestone it corrects (a confirmed milestone is never revoked);
+/// <paramref name="CorrectionReason"/> is then required. Set at creation only.</param>
 public sealed record MilestoneInput(long? ProjectId, long? SubdivisionId, string? MilestoneCode, string? MilestoneName, DateOnly? PlannedDate, string? Note,
-    string? RowVersion = null);
+    string? RowVersion = null, long? CorrectsMilestoneId = null, string? CorrectionReason = null);
 public sealed record MilestoneReport(string? RowVersion, DateOnly? ReachedDate, long? EvidenceDocumentId, string? Note);
 public sealed record MilestoneAction(string? RowVersion, string? Reason = null);
 
 public sealed record MilestoneDto(long Id, long LegalEntityId, long ProjectId, long? SubdivisionId, string MilestoneCode, string MilestoneName,
     DateOnly? PlannedDate, string Status, DateOnly? ReachedDate, long? EvidenceDocumentId, long? ReportedBy, DateTime? ReportedAt, long? ConfirmedBy,
-    DateTime? ConfirmedAt, int InstallmentsDated, string? Note, string? StatusReason, long? CreatedBy, DateTime CreatedAt, string RowVersion);
+    DateTime? ConfirmedAt, int InstallmentsDated, string? Note, string? StatusReason, long? CreatedBy, DateTime CreatedAt, string RowVersion,
+    long? CorrectsMilestoneId, string? CorrectionReason, int UnitsUpdated);
 
 /// <summary>
 /// Construction milestones of M14 slice 1 (ADR-034). The site reports a milestone reached with the acceptance record (BQ-147); another person
 /// confirms it (step-up). Confirmation dates the open MILESTONE installments with the same code on the project's (subdivision's) current contract
-/// schedules – due on the confirmation business date, never earlier (BQ-148) – and publishes Milestone.Confirmed. A confirmed milestone is final.
+/// schedules – due on the confirmation business date, never earlier (BQ-148) – and publishes Milestone.Confirmed. A confirmed milestone is final:
+/// there is no revoke (service and V124/V179 trigger); a mistake is corrected by a NEW milestone naming the confirmed one, with a reason, again
+/// reported and confirmed by two people (LD-026). A correction dates no installment (an installment already due never moves back by itself).
+/// LD-026: confirmation also moves the CONSTRUCTION status of the units its mappings cover (<see cref="MilestoneUnitStatusApplier"/>).
 /// </summary>
 public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IDocumentDirectory documents, IPaymentSchedules schedules, IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IDocumentDirectory documents, IPaymentSchedules schedules, IOutbox outbox, IAuditLog audit, IClock clock, MilestoneUnitStatusApplier unitStatuses)
+    : RepositoryBase(db)
 {
     public const string Entity = "ops.Milestone";
 
@@ -34,22 +41,35 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
         var project = await projects.GetProjectAsync(projectId, ct);
         if (project is null || !(await access.ForPermissionAsync(ConstructionPermissions.MilestoneManage, ct)).Allows(projectId)) throw new NotFoundException("Dự án", projectId);
         var v = await ValidateAsync(projectId, r, ct);
+        string? correctionReason = null;
+        if (r.CorrectsMilestoneId is { } cid)
+        {
+            var corrected = await FirstAsync<MilestoneDto>(Select + " WHERE m.Id = @cid AND m.IsDeleted = 0;", new { cid });
+            if (corrected is null || corrected.ProjectId != projectId) throw ValidationException.For("correctsMilestoneId", "Mốc được điều chỉnh không thuộc dự án.");
+            if (corrected.Status != "CONFIRMED")
+                throw new BusinessRuleException("OPS_CORRECTION_TARGET", "Chỉ lập mốc điều chỉnh cho mốc đã xác nhận; mốc chưa xác nhận thì trả lại hoặc hủy.");
+            correctionReason = Input.Reason(r.CorrectionReason, "correctionReason");
+        }
         var id = await Db.InTransactionAsync(async () =>
         {
             long newId;
             try
             {
                 newId = await ScalarAsync<long>("""
-                    INSERT INTO ops.Milestone (TenantId, LegalEntityId, ProjectId, SubdivisionId, MilestoneCode, MilestoneName, PlannedDate, Note, Status, CreatedBy)
-                    VALUES (@TenantId, @LegalEntityId, @projectId, @SubdivisionId, @Code, @Name, @PlannedDate, @Note, 'PLANNED', @UserId);
+                    INSERT INTO ops.Milestone (TenantId, LegalEntityId, ProjectId, SubdivisionId, MilestoneCode, MilestoneName, PlannedDate, Note, Status,
+                        CorrectsMilestoneId, CorrectionReason, CreatedBy)
+                    VALUES (@TenantId, @LegalEntityId, @projectId, @SubdivisionId, @Code, @Name, @PlannedDate, @Note, 'PLANNED', @CorrectsMilestoneId,
+                        @correctionReason, @UserId);
                     SELECT CAST(SCOPE_IDENTITY() AS bigint);
-                    """, new { me.TenantId, project.LegalEntityId, projectId, r.SubdivisionId, v.Code, v.Name, r.PlannedDate, v.Note, me.UserId });
+                    """, new { me.TenantId, project.LegalEntityId, projectId, r.SubdivisionId, v.Code, v.Name, r.PlannedDate, v.Note, r.CorrectsMilestoneId,
+                    correctionReason, me.UserId });
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
                 throw new ConflictException($"Mốc {v.Code} đã có cho phạm vi này.", "OPS_MILESTONE_EXISTS");
             }
-            await audit.WriteAsync("CREATE", Entity, newId, after: new { projectId, r.SubdivisionId, v.Code, v.Name, r.PlannedDate }, legalEntityId: project.LegalEntityId, ct: ct);
+            await audit.WriteAsync(r.CorrectsMilestoneId is null ? "CREATE" : "CREATE_CORRECTION", Entity, newId,
+                after: new { projectId, r.SubdivisionId, v.Code, v.Name, r.PlannedDate, r.CorrectsMilestoneId, correctionReason }, legalEntityId: project.LegalEntityId, ct: ct);
             return newId;
         }, ct: ct);
         return await GetAsync(id, ct);
@@ -107,7 +127,8 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
         return await GetAsync(id, ct);
     }
 
-    /// <summary>REPORTED → CONFIRMED by someone other than the reporter (step-up); dates the MILESTONE installments on the confirmation business date.</summary>
+    /// <summary>REPORTED → CONFIRMED by someone other than the reporter (step-up); dates the MILESTONE installments on the confirmation business date
+    /// (not for a correction) and moves the mapped units' CONSTRUCTION status (LD-026), all in one transaction.</summary>
     public async Task<MilestoneDto> ConfirmAsync(long id, MilestoneAction r, CancellationToken ct = default)
     {
         var rv = RowVersion(r.RowVersion);
@@ -117,16 +138,17 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
         var today = clock.BusinessToday;
         await Db.InTransactionAsync(async () =>
         {
-            var dated = await schedules.SetMilestoneDueDatesAsync(m.ProjectId, m.SubdivisionId, m.MilestoneCode, today, ct);
+            var dated = m.CorrectsMilestoneId is null ? await schedules.SetMilestoneDueDatesAsync(m.ProjectId, m.SubdivisionId, m.MilestoneCode, today, ct) : 0;
+            var units = await unitStatuses.ApplyAsync(id, m.ProjectId, m.SubdivisionId, m.MilestoneCode, ct);
             if (await ExecAsync("""
                     UPDATE ops.Milestone SET Status = 'CONFIRMED', ConfirmedBy = @UserId, ConfirmedAt = SYSUTCDATETIME(), InstallmentsDated = @dated,
-                        UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                        UnitsUpdated = @units, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'REPORTED' AND CAST(RowVersion AS bigint) = @rv;
-                    """, new { me.UserId, dated, id, rv }) == 0)
+                    """, new { me.UserId, dated, units, id, rv }) == 0)
                 throw new ConcurrencyConflictException();
             await outbox.EnqueueAsync(new MilestoneConfirmed(me.TenantId, m.LegalEntityId, id, m.ProjectId, m.SubdivisionId, m.MilestoneCode, m.ReachedDate!.Value,
                 today, dated, clock.UtcNow), ct);
-            await audit.WriteAsync("CONFIRM", Entity, id, before: new { m.Status }, after: new { Status = "CONFIRMED", dueDate = today, dated }, legalEntityId: m.LegalEntityId, ct: ct);
+            await audit.WriteAsync("CONFIRM", Entity, id, before: new { m.Status }, after: new { Status = "CONFIRMED", dueDate = today, dated, units }, legalEntityId: m.LegalEntityId, ct: ct);
         }, ct: ct);
         return await GetAsync(id, ct);
     }
@@ -187,7 +209,7 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
     private const string Select = """
         SELECT m.Id, m.LegalEntityId, m.ProjectId, m.SubdivisionId, m.MilestoneCode, m.MilestoneName, m.PlannedDate, m.Status, m.ReachedDate, m.EvidenceDocumentId,
                m.ReportedBy, m.ReportedAt, m.ConfirmedBy, m.ConfirmedAt, m.InstallmentsDated, m.Note, m.StatusReason, m.CreatedBy, m.CreatedAt,
-               CONVERT(varchar(20), CAST(m.RowVersion AS bigint)) AS RowVersion
+               CONVERT(varchar(20), CAST(m.RowVersion AS bigint)) AS RowVersion, m.CorrectsMilestoneId, m.CorrectionReason, m.UnitsUpdated
         FROM ops.Milestone m
         """;
 

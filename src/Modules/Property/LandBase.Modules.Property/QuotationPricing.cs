@@ -20,7 +20,7 @@ namespace LandBase.Modules.Property;
 /// Pure reads – nothing is written; the caller stores the result and the rule versions used.
 /// </summary>
 internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects, IBusinessRules rules, IFormulaEngine formulas) : RepositoryBase(db), IQuotationPricing,
-    IPropertySalesDirectory, IPropertyCounters, IPromotionCatalog
+    IPropertySalesDirectory, IPropertyCounters, IPromotionCatalog, IPropertyConstructionScope
 {
     public async Task<IReadOnlyList<PromotionInfo>> CurrentAsync(long projectId, CancellationToken ct = default)
     {
@@ -332,6 +332,25 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             DECLARE @u bigint = TRY_CAST({SqlCompat.SessionContext("UserId")} AS bigint);
             EXEC prop.usp_AdjustOpenComplaintCount @PropertyId = @propertyId, @Delta = @delta, @UserId = @u;
             """, new { propertyId, delta });
+
+    // ------------------------------------------------------------------ IPropertyConstructionScope (LD-026)
+
+    public async Task<IReadOnlyList<ConstructionUnit>> UnitsAsync(long projectId, IReadOnlyCollection<long>? subdivisionIds, int? floorFrom, int? floorTo,
+        IReadOnlyCollection<long>? propertyIds, CancellationToken ct = default)
+    {
+        if (subdivisionIds is { Count: 0 } || propertyIds is { Count: 0 }) return [];
+        return (await QueryAsync<ConstructionUnit>("""
+            SELECT Id, ProjectId, SubdivisionId, PropertyCode, FloorNo, ConstructionStatus FROM prop.Property
+            WHERE ProjectId = @projectId AND IsDeleted = 0
+              AND (@anySub = 1 OR SubdivisionId IN @subs) AND (@anyUnit = 1 OR Id IN @ids)
+              AND (@floorFrom IS NULL OR TRY_CAST(FloorNo AS int) BETWEEN @floorFrom AND @floorTo)
+            ORDER BY PropertyCode;
+            """, new
+        {
+            projectId, anySub = subdivisionIds is null, subs = (subdivisionIds ?? []).Distinct().DefaultIfEmpty(-1).ToArray(),
+            anyUnit = propertyIds is null, ids = (propertyIds ?? []).Distinct().DefaultIfEmpty(-1).ToArray(), floorFrom, floorTo = floorTo ?? floorFrom,
+        })).ToList();
+    }
 
     public Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default) =>
         FirstAsync<PropertyStatusSnapshot>("""

@@ -14,6 +14,9 @@ public static class ProjectPermissions
     public const string MemberManage = "prj.member.manage";
     /// <summary>ADR-113: lifecycle stages and gate checklist of a project (start / complete / skip / reopen, checks done / not applicable).</summary>
     public const string LifecycleManage = "prj.lifecycle.manage";
+    /// <summary>LD-041: approve closing a lifecycle stage whose template requires a second approval (workflow PROJECT_STAGE_CLOSE) – a person other
+    /// than the requester, never AI.</summary>
+    public const string LifecycleApprove = "prj.lifecycle.approve";
 }
 
 /// <summary>

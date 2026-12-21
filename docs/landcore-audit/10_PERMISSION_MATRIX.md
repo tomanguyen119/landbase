@@ -12,7 +12,7 @@
 
 ## 2. Tổng hợp
 
-- Tổng số quyền: **248** (Critical 69, Sensitive 97, Normal 82); cần step-up: **65**; chỉ người thật: **72**; loại chứng từ có luồng duyệt 4 mắt: **26**.
+- Tổng số quyền: **249** (Critical 70, Sensitive 97, Normal 82); cần step-up: **65**; chỉ người thật: **73**; loại chứng từ có luồng duyệt 4 mắt: **27**.
 
 | Mã | Phân hệ | Số quyền | Critical | Step-up | Human-only | Luồng duyệt (4E) |
 |---|---|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@
 | M01 | Báo cáo – bảng điều hành | 1 | 0 | 0 | 0 | 0 |
 | M02 | Tổ chức – nhân sự | 2 | 0 | 0 | 0 | 0 |
 | M03 | Đất đai & đầu tư | 6 | 2 | 1 | 2 | 1 |
-| M04 | Dự án | 7 | 0 | 0 | 0 | 0 |
+| M04 | Dự án | 8 | 1 | 0 | 1 | 1 |
 | M05 | Pháp lý | 11 | 2 | 2 | 3 | 1 |
 | M06 | Sản phẩm & bảng giá | 20 | 5 | 6 | 3 | 3 |
 | M07 | Marketing | 3 | 0 | 0 | 0 | 0 |
@@ -99,7 +99,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 
 | Đối tượng | Xem | Lập / thao tác | Duyệt / xác nhận / ghi sổ |
 |---|---|---|---|
-| `prj.lifecycle` | – | manage | – |
+| `prj.lifecycle` | – | manage | approve (C,H,4E) |
 | `prj.member` | – | manage (S) | – |
 | `prj.project` | view | create (S); update | – |
 | `prj.project.status` | – | change (S) | – |
@@ -276,6 +276,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 |---|---|---|:-:|:-:|---|
 | `ivm.case.approve` | M03 | Duyệt phương án đầu tư (không phải người lập) | – | có | INVESTMENT_CASE |
 | `land.parcel.verify` | M03 | Xác minh pháp lý thửa đất với giấy tờ gốc / đánh dấu tranh chấp (không phải người nhập) | có | có | – |
+| `prj.lifecycle.approve` | M04 | Duyệt đóng giai đoạn vòng đời cần người thứ hai (không phải người đề nghị, LD-041) | – | có | PROJECT_STAGE_CLOSE |
 | `lgl.salesgate.approve` | M05 | Duyệt quyết định cổng bán hàng – mở bán dự án (không phải AI) | có | có | SALES_GATE |
 | `lgl.salesgate.confirm` | M05 | Xác nhận mục hồ sơ mở bán (người thứ hai, không phải AI) | có | có | – |
 | `prop.paymentplan.approve` | M06 | Duyệt/ngừng áp dụng phương thức thanh toán (không phải AI) | có | có | PAYMENT_PLAN_TEMPLATE |
@@ -365,6 +366,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `PAYMENT_PLAN_TEMPLATE` | Phương thức thanh toán | M06 | `prop.paymentplan.approve` | – |
 | `PAYMENT_REQUEST` | Duyệt đề nghị thanh toán | M17 | `fin.payment.approve` | STANDARD |
 | `PRICE_LIST` | Phiên bản bảng giá | M06 | `prop.pricelist.approve` | – |
+| `PROJECT_STAGE_CLOSE` | Duyệt đóng giai đoạn vòng đời dự án | M04 | `prj.lifecycle.approve` | STANDARD |
 | `PURCHASE_REQUEST` | Duyệt đề nghị mua | M15 | `pur.request.approve` | STANDARD |
 | `QUOTATION_DISCOUNT` | Duyệt chiết khấu báo giá | M09 | `sal.quotation.approve` | SALES_MANAGER, SALES_DIRECTOR, DEPUTY_GENERAL_DIRECTOR, GENERAL_DIRECTOR, BOARD |
 | `ROLE_ASSIGNMENT` | Gán vai trò có quyền trọng yếu | PL | `core.roleassignment.approve` | – |
@@ -377,7 +379,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 
 ## 6. Phát hiện & khuyến nghị (A09)
 
-- Quyền Critical **không** đòi step-up: 6 – `ast.disposal.approve`, `bud.budget.approve`, `ivm.case.approve`, `pur.acceptance.approve`, `pur.request.approve`, `rpt.target.approve`. Đề nghị chủ phân hệ xác nhận đây là chủ ý (ví dụ thao tác hàng loạt của hệ thống) hay cần bổ sung step-up.
+- Quyền Critical **không** đòi step-up: 7 – `ast.disposal.approve`, `bud.budget.approve`, `ivm.case.approve`, `prj.lifecycle.approve`, `pur.acceptance.approve`, `pur.request.approve`, `rpt.target.approve`. Đề nghị chủ phân hệ xác nhận đây là chủ ý (ví dụ thao tác hàng loạt của hệ thống) hay cần bổ sung step-up.
 - Quyền duyệt/xác nhận không ở mức Critical: 2 – `hdo.defect.verify`, `lgl.document.verify`.
 - Không có vai trò mẫu theo mô hình doanh nghiệp (chủ đầu tư / sàn / môi giới / vận hành). Đề xuất A01 cung cấp "gói vai trò gợi ý" theo cấu hình mô hình kinh doanh (ADR-112) – chỉ là mẫu, tenant vẫn tự duyệt khi gán (không tự cấp quyền).
 - Kiểm thử thực tế quyền/tenant/pháp nhân: `tests/LandBase.IntegrationTests/AuditPlatformTests.cs` (T-A09-02, T-A09-03) – kết quả ở 05_DATABASE_AUDIT.md §8.

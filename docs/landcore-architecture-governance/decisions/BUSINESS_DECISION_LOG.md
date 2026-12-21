@@ -31,7 +31,7 @@
 | LD-023 | LC-0608 | A06 | Kế toán | Thời điểm doanh thu | Khi bàn giao | **Proposed** | **KTT** | Chưa | DATA_OWNERSHIP |
 | LD-024 | LC-0701..0704 | A07 | Xây dựng | VAT, tạm ứng, giữ lại | Trước thuế + VAT; tỷ lệ theo HĐ | **Proposed** | **KTT**, PC | Một phần | CROSS_MODULE |
 | LD-025 | LC-0705, 0706 | A07 | Xây dựng | Duyệt HĐ nhà thầu / phát sinh | Workflow theo ngưỡng | Approved | Agent 11 | Một phần | WORKFLOW |
-| LD-026 | LC-0708, 0709 | A07 | Xây dựng | Mốc → trạng thái căn | Bảng ánh xạ cấu hình; không thu hồi | Approved | Agent 11 | Một phần | WORKFLOW |
+| LD-026 | LC-0708, 0709 | A07 | Xây dựng | Mốc → trạng thái căn | Bảng ánh xạ cấu hình; không thu hồi | Approved | Agent 11 | Có – V179: `ops.MilestoneStatusMap` (block/tầng/danh sách căn); xác nhận 2 người → đẩy trạng thái thi công qua `IPropertyStatusService`; mốc đã xác nhận không thu hồi, sửa = mốc điều chỉnh mới (`CorrectsMilestoneId`); TEST `MilestoneUnitMapStageTemplateTests` | WORKFLOW |
 | LD-027 | LC-0710, 0711 | A07 | Bàn giao / CSKH | Bảo hành | Từ ngày bàn giao, theo hạng mục; thời hạn → **Proposed** | Approved (cơ chế); thời hạn → PC | Agent 11; PC | Một phần | WORKFLOW |
 | LD-030 | LC-0101 | A01 | Platform | Danh mục loại hình | 10 loại, chọn nhiều | Verified | Agent 11 | Có – TEST 02 | CONFIGURATION |
 | LD-031 | LC-0102 | A01 | Platform | Tắt phân hệ có dữ liệu | Không xóa; chặn tạo mới phía server; giữ đọc | Approved | Agent 11 | Một phần – TEST 10 xác nhận: dữ liệu giữ nguyên, nhưng API vẫn tạo mới (gap) | CONFIGURATION |
@@ -40,7 +40,7 @@
 | LD-034 | LC-0105, 1107 | A01, A11 | Lộ trình | Cho thuê, phí phân phối, thứ cấp | G1/G2/G3; không giả lập | Approved; ưu tiên → **Ban TGĐ** | Agent 11; Ban TGĐ | Chưa – TEST 04 xác nhận không có HĐ thuê | CONFIGURATION |
 | LD-035 | LC-0106, 1106 | A01, A11 | Dự án / SP | Phân phối nhiều CĐT | `Principal` + dữ liệu nguồn | Approved | Agent 11 | Chưa – TEST 03 xác nhận không gắn được CĐT bên thứ ba | DATA_OWNERSHIP |
 | LD-040 | LC-0201, 0202, 0205 | A02 | Dự án | Trạng thái dự án vs vòng đời | Độc lập; guard COMPLETED cấu hình | Approved | Agent 11 | Có | WORKFLOW |
-| LD-041 | LC-0203, 0204, 0207 | A02 | Dự án | Mẫu giai đoạn | Theo loại dự án; không mở lại | Approved | Agent 11 | Một phần | WORKFLOW |
+| LD-041 | LC-0203, 0204, 0207 | A02 | Dự án | Mẫu giai đoạn | Theo loại dự án; không mở lại | Approved | Agent 11 | Có – V179: `prj.StageTemplate` theo loại dự án (tenant sửa được); giai đoạn đã đóng không mở lại (51662), sửa = giai đoạn điều chỉnh; cờ `RequiresSecondApproval` → đóng qua luồng duyệt `PROJECT_STAGE_CLOSE` (`prj.lifecycle.approve`, người thứ hai); TEST `MilestoneUnitMapStageTemplateTests` | WORKFLOW |
 | LD-042 | LC-0204, 0306 | A02, A03 | Sản phẩm | Thuộc tính, tầng | Thuộc tính SP + custom field; khóa khi có GD | Approved | Agent 11 | Có | DATA_OWNERSHIP |
 | LD-050 | LC-0801, 1001 | A08, A10 | Quy trình | Quy trình chuẩn + ghi đè | Danh mục chuẩn + lớp tenant | Approved | Agent 11 | Một phần – lớp ghi đè workflow/quy tắc theo pháp nhân và tenant đã kiểm (TEST 05, 06) | CONFIGURATION |
 | LD-051 | LC-0901 | A09 | Dự án / KT | Dự án nhiều pháp nhân | Một bên bán / giao dịch | Approved; BCC → KTT | Agent 11; KTT | Chưa | DATA_OWNERSHIP |

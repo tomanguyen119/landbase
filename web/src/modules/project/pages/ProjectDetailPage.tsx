@@ -316,7 +316,7 @@ export function ProjectDetailPage() {
         )}
 
         {tab === 'lifecycle' && (
-          <ProjectLifecycle projectId={p.id} projectClosed={projectStatusTargets(p.status).length === 0} canManage={canLifecycle} />
+          <ProjectLifecycle projectId={p.id} projectClosed={projectStatusTargets(p.status).length === 0} canManage={canLifecycle} projectType={p.projectType} />
         )}
 
         {tab === 'structure' && (

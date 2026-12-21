@@ -82,8 +82,7 @@ public static class PropertyStatusRules
     private static readonly string[] Sal = ["sal"];
     private static readonly string[] Hdo = ["hdo"];
 
-    private static readonly string[] ConstructionSteps =
-        ["NOT_STARTED", "FOUNDATION", "STRUCTURE", "FINISHING", "INTERNAL_INSPECTION", "AWAITING_ACCEPTANCE", "TECHNICALLY_ACCEPTED"];
+    private static readonly string[] ConstructionSteps = ConstructionProgress.Steps.ToArray();
 
     public static readonly IReadOnlyList<StatusTransition> Transitions = BuildTransitions();
 

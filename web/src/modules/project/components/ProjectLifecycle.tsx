@@ -1,13 +1,14 @@
-import { CheckCircle2, CircleDashed, ListChecks, MinusCircle, Plus } from 'lucide-react';
+import { CheckCircle2, CircleDashed, LayoutTemplate, ListChecks, MinusCircle, Plus } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, Dialog, EmptyState, ErrorState, Skeleton, useConfirm, useToast } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { DocumentPicker } from '../../../platform/pickers';
 import {
-  useAddStage, useCheckStatus, useInitLifecycle, useLifecycle, useStageTransition, type LifecycleStage, type StageAction, type StageCheck,
+  useAddStage, useAdjustStage, useCheckStatus, useInitLifecycle, useLifecycle, useStageTransition, type LifecycleStage, type StageAction, type StageCheck,
 } from '../api';
 import { actionNeedsReason, checksEditable, checkTargets, lifecycleProgress, stageActions, stageTone } from '../lifecycle';
+import { StageTemplatesDialog } from './StageTemplatesDialog';
 
 const CHECK_ICON: Record<string, ReactElement> = {
   DONE: <CheckCircle2 className="h-4 w-4 text-success-fg" aria-hidden />,
@@ -19,8 +20,15 @@ const CHECK_ICON: Record<string, ReactElement> = {
  * ADR-113 (audit A02): the lifecycle of the project – stages from market research to closure with their gate checklist. Shows where the project
  * is, what must be done to finish the current stage and who did each item; every action is re-checked by the server.
  */
-export function ProjectLifecycle({ projectId, projectClosed, canManage }: { projectId: number; projectClosed: boolean; canManage: boolean }) {
+export function ProjectLifecycle({ projectId, projectClosed, canManage, projectType }: {
+  projectId: number; projectClosed: boolean; canManage: boolean; projectType?: string;
+}) {
   const { t } = useTranslation();
+  const [templates, setTemplates] = useState(false);
+  const templatesButton = canManage && (
+    <Button size="sm" variant="ghost" icon={<LayoutTemplate className="h-4 w-4" aria-hidden />} onClick={() => setTemplates(true)}>{t('ld041.templates')}</Button>
+  );
+  const templatesDialog = templates && <StageTemplatesDialog initialType={projectType ?? 'RESIDENTIAL_APARTMENT'} onClose={() => setTemplates(false)} />;
   const q = useLifecycle(projectId);
   const init = useInitLifecycle(projectId);
   const addStage = useAddStage(projectId);
@@ -33,7 +41,8 @@ export function ProjectLifecycle({ projectId, projectClosed, canManage }: { proj
 
   if (lc.totalStages === 0) {
     return (
-      <Card title={t('audit02.title')}>
+      <Card title={t('audit02.title')} actions={templatesButton}>
+        {templatesDialog}
         <EmptyState size="sm" icon={<ListChecks />} title={t('audit02.emptyTitle')} description={t('audit02.emptyHint')}
           action={writable ? (
             <Button variant="primary" loading={init.isPending} onClick={() => init.mutate(undefined, {
@@ -58,7 +67,9 @@ export function ProjectLifecycle({ projectId, projectClosed, canManage }: { proj
   return (
     <div className="flex flex-col gap-4">
       <Card title={t('audit02.title')} description={t('audit02.hint')}
-        actions={writable && <Button size="sm" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => void onAddStage()}>{t('audit02.addStage')}</Button>}>
+        actions={<span className="flex flex-wrap gap-1">{templatesButton}
+          {writable && <Button size="sm" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => void onAddStage()}>{t('audit02.addStage')}</Button>}</span>}>
+        {templatesDialog}
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
             <span>{current ? t('audit02.current', { name: current.stageName }) : t('audit02.noCurrent')}</span>
@@ -87,6 +98,7 @@ function StageCard({ projectId, stage, index, projectClosed, canManage }: {
   const { t } = useTranslation();
   const dialogs = useConfirm();
   const transition = useStageTransition(projectId);
+  const adjust = useAdjustStage(projectId);
   const checkStatus = useCheckStatus(projectId);
   const [evidenceFor, setEvidenceFor] = useState<StageCheck | null>(null);
   const actions = canManage ? stageActions(stage, projectClosed) : [];
@@ -95,10 +107,12 @@ function StageCard({ projectId, stage, index, projectClosed, canManage }: {
   const run = async (action: StageAction) => {
     let reason: string | undefined;
     if (actionNeedsReason(action)) {
-      const r = await dialogs.prompt({ title: t(`audit02.actions.${action}`), label: t('audit02.reason'), maxLength: 1000, minLength: 1 });
+      const r = await dialogs.prompt({ title: t(`ld041.actions.${action}`, { defaultValue: t(`audit02.actions.${action}`) }), label: t('audit02.reason'),
+        maxLength: 1000, minLength: action === 'ADJUST' ? 5 : 1 });
       if (!r) return;
       reason = r;
     }
+    if (action === 'ADJUST') { adjust.mutate({ stageId: stage.id, reason: reason! }); return; }
     transition.mutate({ stageId: stage.id, action, reason, rowVersion: stage.rowVersion });
   };
 
@@ -122,12 +136,16 @@ function StageCard({ projectId, stage, index, projectClosed, canManage }: {
         <span className="num text-caption text-ink-muted">{index}.</span>
         <span>{stage.stageName}</span>
         <Badge size="sm" tone={stageTone(stage.status)} dot>{t(`audit02.stageStatus.${stage.status}`, { defaultValue: stage.status })}</Badge>
+        {stage.requiresSecondApproval && <Badge size="sm" tone="info">{t('ld041.secondApproval')}</Badge>}
+        {stage.adjustsStageId && <Badge size="sm" tone="neutral">{t('ld041.adjustment')}</Badge>}
       </span>
     } actions={actions.length > 0 && (
       <span className="flex flex-wrap gap-1">
         {actions.map((a) => (
-          <Button key={a} size="sm" variant={a === 'COMPLETE' || a === 'START' ? 'primary' : 'ghost'} loading={transition.isPending}
-            onClick={() => void run(a)}>{t(`audit02.actions.${a}`)}</Button>
+          <Button key={a} size="sm" variant={a === 'COMPLETE' || a === 'START' ? 'primary' : 'ghost'} loading={transition.isPending || adjust.isPending}
+            onClick={() => void run(a)}>
+            {a === 'COMPLETE' && stage.requiresSecondApproval ? t('ld041.requestClose') : t(`ld041.actions.${a}`, { defaultValue: t(`audit02.actions.${a}`) })}
+          </Button>
         ))}
       </span>
     )}>
@@ -137,6 +155,7 @@ function StageCard({ projectId, stage, index, projectClosed, canManage }: {
           {stage.openRequiredChecks > 0 && stage.status === 'IN_PROGRESS' && <> · {t('audit02.openRequired', { count: stage.openRequiredChecks })}</>}
         </p>
         {stage.statusReason && <p className="text-caption text-ink-muted">{t('audit02.reasonShown', { reason: stage.statusReason })}</p>}
+        {stage.status === 'PENDING_APPROVAL' && <p role="note" className="text-caption text-ink-muted">{t('ld041.pendingNote')}</p>}
         {stage.checks.length === 0 ? <p className="text-sm text-ink-muted">{t('audit02.noChecks')}</p> : (
           <ul className="flex flex-col divide-y divide-line" aria-label={t('audit02.checks', { name: stage.stageName })}>
             {stage.checks.map((c) => (
@@ -162,6 +181,7 @@ function StageCard({ projectId, stage, index, projectClosed, canManage }: {
           </ul>
         )}
         {transition.isError && <ErrorState error={transition.error} />}
+        {adjust.isError && <ErrorState error={adjust.error} />}
         {checkStatus.isError && <ErrorState error={checkStatus.error} />}
       </div>
       {evidenceFor && (

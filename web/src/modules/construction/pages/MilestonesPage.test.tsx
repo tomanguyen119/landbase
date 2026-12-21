@@ -30,6 +30,7 @@ describe('MilestonesPage (wave 2 design system)', () => {
     http.get.mockReset().mockImplementation(async (path: string) => {
       if (path === '/prj/projects') return { items: [{ id: 3, projectCode: 'DA-01', projectName: 'Dự án A' }] };
       if (path === '/ops/milestones') return [ms(1, 'MONG', 'REPORTED', 2), ms(2, 'NOC', 'PLANNED', null), ms(3, 'HT', 'REPORTED', 1)];
+      if (path === '/ops/milestone-maps') return [];
       throw new Error(`unexpected ${path}`);
     });
     http.post.mockReset().mockImplementation(async () => ({}));

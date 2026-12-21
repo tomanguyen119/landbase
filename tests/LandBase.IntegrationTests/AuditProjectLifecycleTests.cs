@@ -8,7 +8,7 @@ namespace LandBase.IntegrationTests;
 
 /// <summary>
 /// Audit A02 (ADR-113) – project lifecycle: stages with a gate checklist (template, server-enforced transitions, evidence / not-applicable rules,
-/// locking, reopen with reason, read-only once the project is closed, database defences of V166); a completed / cancelled phase does not change
+/// locking, no reopen (LD-041: adjustment stage), read-only once the project is closed, database defences of V166); a completed / cancelled phase does not change
 /// status again; land records block deleting their project; an approved investment case is linked to the project it led to.
 /// </summary>
 [Collection(SqlCollection.Name)]
@@ -110,14 +110,14 @@ public sealed class AuditProjectLifecycleTests(SqlFixture db)
         var cur = (await TenantScenario.Ok(pm.Get($"/api/v1/prj/projects/{p}/lifecycle"), Ok)).Data;
         Assert.Equal(1, cur.GetProperty("completedStages").GetInt32());
 
-        // A completed stage locks its checks; reopening needs a reason and clears the actual end.
+        // A completed stage locks its checks and is never reopened (LD-041): a correction is a linked adjustment stage.
         var doneCheck = Check(completed.Data, "MARKET_REPORT");
         Assert.Equal("PRJ_STAGE_LOCKED", (await pm.Post(CheckUrl(doneCheck), new { status = "PENDING", rowVersion = Rv(doneCheck) })).ErrorCode);
-        Assert.Equal("VALIDATION_ERROR", (await pm.Post(Transition("REOPEN"), new { action = "REOPEN", rowVersion = Rv(completed) })).ErrorCode);
-        var reopened = await TenantScenario.Ok(pm.Post(Transition("REOPEN"), new { action = "REOPEN", reason = "Bổ sung khảo sát giá thuê", rowVersion = Rv(completed) }), Ok);
-        Assert.Equal("IN_PROGRESS", Status(reopened));
-        Assert.Equal(JsonValueKind.Null, reopened.Data.GetProperty("actualEnd").ValueKind);
-        Assert.Equal("Bổ sung khảo sát giá thuê", reopened.Data.GetProperty("statusReason").GetString());
+        Assert.Equal("PRJ_STAGE_CLOSED", (await pm.Post(Transition("REOPEN"), new { action = "REOPEN", reason = "Bổ sung khảo sát giá thuê", rowVersion = Rv(completed) })).ErrorCode);
+        var reopened = await TenantScenario.Ok(pm.Post($"/api/v1/prj/projects/{p}/lifecycle/stages/{mId}/adjustment", new { reason = "Bổ sung khảo sát giá thuê" }), Created);
+        Assert.Equal(("NOT_STARTED", mId), (Status(reopened), reopened.Data.GetProperty("adjustsStageId").GetInt64()));
+        Assert.Equal("COMPLETED", Stage((await TenantScenario.Ok(pm.Get($"/api/v1/prj/projects/{p}/lifecycle"), Ok)).Data, "MARKET_RESEARCH")
+            .GetProperty("status").GetString());
 
         // Skip needs a reason (e.g. a brokerage-style project with no land sourcing of its own).
         var sourcing = Stage(cur, "LAND_SOURCING");
@@ -143,7 +143,7 @@ public sealed class AuditProjectLifecycleTests(SqlFixture db)
         Assert.Equal("COMPLETED", Status(cs));
 
         // Database defence (V166): the runtime login cannot complete a stage with a required check pending, nor touch checks of a completed stage.
-        var policy = Stage(cur, "INVESTMENT_POLICY");
+        var policy = Stage(cur, "LAND_DUE_DILIGENCE");   // a stage without second approval (LD-041 CHECK would answer first)
         await using (var c = await RuntimeAsync(t))
         {
             await c.ExecuteAsync("UPDATE prj.ProjectStage SET Status = 'IN_PROGRESS', ActualStart = '2027-01-01' WHERE Id = @Id;", new { Id = policy.GetProperty("id").GetInt64() });
@@ -170,7 +170,7 @@ public sealed class AuditProjectLifecycleTests(SqlFixture db)
             SELECT DISTINCT a.Action FROM core.AuditLog a JOIN core.Tenant t ON t.Id = a.TenantId
             WHERE t.TenantCode = @Code AND a.EntityName IN ('prj.ProjectStage', 'prj.ProjectStageCheck', 'prj.Project');
             """, new { t.Code })).ToHashSet();
-        foreach (var a in new[] { "LIFECYCLE_INIT", "START", "COMPLETE", "REOPEN", "SKIP", "CHECK_DONE", "CHECK_NOT_APPLICABLE", "CREATE" })
+        foreach (var a in new[] { "LIFECYCLE_INIT", "START", "COMPLETE", "ADJUST", "SKIP", "CHECK_DONE", "CHECK_NOT_APPLICABLE", "CREATE" })
             Assert.Contains(a, actions);
     }
 

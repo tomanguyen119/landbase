@@ -91,12 +91,15 @@ public static class ProjectModule
         new(ProjectPermissions.StatusChange, Code, "Đổi trạng thái dự án (SELLING, SUSPENDED…)", PermissionRisk.Sensitive),
         new(ProjectPermissions.StructureManage, Code, "Giai đoạn, cây phân khu – không gồm cổng mở bán"),
         new(ProjectPermissions.MemberManage, Code, "Thành viên dự án (ảnh hưởng phạm vi assignedProjects)", PermissionRisk.Sensitive),
-        new(ProjectPermissions.LifecycleManage, Code, "Vòng đời dự án: giai đoạn, danh mục kiểm tra cổng (ADR-113)"),
+        new(ProjectPermissions.LifecycleManage, Code, "Vòng đời dự án: giai đoạn, danh mục kiểm tra cổng, mẫu giai đoạn theo loại dự án (ADR-113, LD-041)"),
+        new(ProjectPermissions.LifecycleApprove, Code, "Duyệt đóng giai đoạn vòng đời cần người thứ hai (không phải người đề nghị, LD-041)", PermissionRisk.Critical,
+            HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
+        registry.AddWorkflowDocumentType(StageCloseWorkflowHandler.Registration);   // LD-041 four eyes on closing a stage
         // ADR-113: optional tenant status machine; not configured → ProjectCatalog.StandardTransitions (never blocks).
         registry.AddRuleDefinition(new BusinessRuleDefinition(
             RuleCode: ProjectCatalog.TransitionsRule, Category: "PROPERTY", Name: "Các bước chuyển trạng thái dự án",
@@ -113,6 +116,8 @@ public static class ProjectModule
         services.AddScoped<IAiContextEntityResolver, ProjectContextResolver>();
         services.AddScoped<ProjectService>();
         services.AddScoped<ProjectLifecycleService>();   // ADR-113
+        services.AddScoped<StageTemplateService>();      // LD-041 stage templates per project type
+        services.AddScoped<IWorkflowDocumentHandler, StageCloseWorkflowHandler>();
         services.AddScoped<ICustomFieldEntityAccess, ProjectCustomFieldAccess>();
         services.AddScoped<ISubdivisionSalesGateWriter, SubdivisionSalesGateWriter>();
         services.AddScoped<IFormulaFieldSource, ProjectFormulaFields>();   // ADR-093 locality of the project for formula conditions

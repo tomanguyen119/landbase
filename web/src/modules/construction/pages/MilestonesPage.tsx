@@ -9,6 +9,7 @@ import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { DocumentPicker } from '../../../platform/pickers';
 import { useAuthStore } from '../../../platform/auth/authStore';
+import { MilestoneMapsCard } from '../components/MilestoneMapsCard';
 import { milestoneActions, useCreateMilestone, useMilestoneAction, useMilestones, useProjectOptions, type Milestone, type MilestoneAction } from '../api';
 
 const tone: Record<string, Tone> = { PLANNED: 'neutral', REPORTED: 'warning', CONFIRMED: 'success', CANCELLED: 'neutral' };
@@ -33,6 +34,15 @@ export function MilestonesPage() {
 
   const run = async (m: Milestone, action: MilestoneAction) => {
     if (action === 'report') { setReporting(m); return; }
+    if (action === 'correct') {
+      // LD-026: a new milestone with the same code naming the confirmed one; reported and confirmed again by two people.
+      const why = (await prompt({ title: t('ld026.correctTitle', { code: m.milestoneCode }), label: t('ops.reasonAsk'), required: true,
+        confirmLabel: t('ops.act.correct') })) ?? '';
+      if (why.trim()) create.mutate({ projectId: m.projectId, subdivisionId: m.subdivisionId, milestoneCode: m.milestoneCode,
+        milestoneName: t('ld026.correctionName', { name: m.milestoneName }), correctsMilestoneId: m.id, correctionReason: why },
+      { onSuccess: () => toast.show({ tone: 'success', title: t('ops.toast.correct', { code: m.milestoneCode }) }) });
+      return;
+    }
     if (action === 'confirm') {
       if (await confirm({ title: t('ops.confirmAsk', { code: m.milestoneCode }), confirmLabel: t('ops.act.confirm') }))
         act.mutate({ id: m.id, action, rowVersion: m.rowVersion }, { onSuccess: () => done(m, action) });
@@ -46,12 +56,15 @@ export function MilestonesPage() {
   const columns: DataColumn<Milestone>[] = [
     { key: 'code', header: t('ops.code'), sortable: true, value: (m) => m.milestoneCode, cell: (m) => <span className="font-mono">{m.milestoneCode}</span> },
     { key: 'name', header: t('ops.name'), sortable: true, value: (m) => m.milestoneName,
-      cell: (m) => <>{m.milestoneName}{m.statusReason && <div className="text-caption text-ink-muted">{t('ops.reason')}: {m.statusReason}</div>}</> },
+      cell: (m) => <>{m.milestoneName}{m.statusReason && <div className="text-caption text-ink-muted">{t('ops.reason')}: {m.statusReason}</div>}
+        {m.correctsMilestoneId && <div className="text-caption text-ink-muted">{t('ld026.corrects', { id: m.correctsMilestoneId, reason: m.correctionReason ?? '' })}</div>}</> },
     { key: 'planned', header: t('ops.planned'), numeric: true, sortable: true, value: (m) => m.plannedDate, cell: (m) => (m.plannedDate ? formatDate(m.plannedDate) : '–') },
     { key: 'reached', header: t('ops.reached'), numeric: true, sortable: true, value: (m) => m.reachedDate,
       cell: (m) => <>{m.reachedDate ? formatDate(m.reachedDate) : '–'}{m.evidenceDocumentId && <div className="text-caption text-ink-muted">{t('ops.evidence')} #{m.evidenceDocumentId}</div>}</> },
     { key: 'dated', header: t('ops.dated'), numeric: true, value: (m) => (m.status === 'CONFIRMED' ? m.installmentsDated : null),
       cell: (m) => (m.status === 'CONFIRMED' ? m.installmentsDated : '') },
+    { key: 'units', header: t('ld026.unitsUpdated'), numeric: true, value: (m) => (m.status === 'CONFIRMED' ? m.unitsUpdated ?? 0 : null),
+      cell: (m) => (m.status === 'CONFIRMED' ? m.unitsUpdated ?? 0 : '') },
     { key: 'status', header: t('ops.statusCol'), sortable: true, value: (m) => m.status,
       cell: (m) => <Badge dot tone={tone[m.status] ?? 'neutral'}>{t(`ops.status.${m.status}`)}</Badge> },
     { key: 'actions', header: <span className="sr-only">{t('ops.actions')}</span>, headerLabel: t('ops.actions'),
@@ -80,6 +93,7 @@ export function MilestonesPage() {
             error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('ops.none')} />
         </Card>
       )}
+      {projectId && <div className="mt-4"><MilestoneMapsCard projectId={projectId} canManage={can.manage} /></div>}
       {reporting && (
         <ReportDialog milestone={reporting} busy={act.isPending} onClose={() => setReporting(null)}
           onSubmit={(reachedDate, doc) => act.mutate({ id: reporting.id, action: 'report', rowVersion: reporting.rowVersion, reachedDate, evidenceDocumentId: doc },

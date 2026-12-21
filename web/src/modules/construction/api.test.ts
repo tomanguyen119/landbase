@@ -11,7 +11,8 @@ describe('milestoneActions', () => {
     expect(milestoneActions({ status: 'REPORTED', reportedBy: 1 }, 1, all)).toEqual(['send-back']);
     expect(milestoneActions({ status: 'REPORTED', reportedBy: 2 }, 1, all)).toEqual(['confirm', 'send-back']);
   });
-  it('offers nothing once confirmed', () => {
-    expect(milestoneActions({ status: 'CONFIRMED', reportedBy: 2 }, 1, all)).toEqual([]);
+  it('never revokes a confirmed milestone: only a correction milestone is offered (LD-026)', () => {
+    expect(milestoneActions({ status: 'CONFIRMED', reportedBy: 2 }, 1, all)).toEqual(['correct']);
+    expect(milestoneActions({ status: 'CONFIRMED', reportedBy: 2 }, 1, { ...all, manage: false })).toEqual([]);
   });
 });

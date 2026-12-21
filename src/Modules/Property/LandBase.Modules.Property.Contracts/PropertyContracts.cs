@@ -61,6 +61,39 @@ public static class StatusDimensions
     public static readonly IReadOnlyList<string> All = [Sales, Payment, Construction, Handover, Legal, Occupancy, Warranty];
 }
 
+/// <summary>
+/// The construction progress stages of the CONSTRUCTION dimension in order (10 §5.1). A unit moves forward one stage at a time (stages disabled for its
+/// category are jumped over); HANDOVER_READY / NOT_HANDOVER_READY are set by M21, not by progress. LD-026: the targets a milestone mapping may set.
+/// </summary>
+public static class ConstructionProgress
+{
+    public static readonly IReadOnlyList<string> Steps =
+        ["NOT_STARTED", "FOUNDATION", "STRUCTURE", "FINISHING", "INTERNAL_INSPECTION", "AWAITING_ACCEPTANCE", "TECHNICALLY_ACCEPTED"];
+
+    /// <summary>Position of a status in <see cref="Steps"/>; -1 for a status outside progress (HANDOVER_READY, NOT_HANDOVER_READY).</summary>
+    public static int IndexOf(string status)
+    {
+        for (var i = 0; i < Steps.Count; i++) if (Steps[i] == status) return i;
+        return -1;
+    }
+}
+
+/// <summary>A unit of a project as a milestone mapping sees it (LD-026).</summary>
+public sealed record ConstructionUnit(long Id, long ProjectId, long SubdivisionId, string PropertyCode, string? FloorNo, string ConstructionStatus);
+
+/// <summary>
+/// Units of a project in a construction scope (LD-026: block / floor range / list of units), for M14. Row-level security applies; no permission
+/// check (the caller checks its own). The status itself changes only through <see cref="IPropertyStatusService"/>.
+/// </summary>
+public interface IPropertyConstructionScope
+{
+    /// <param name="subdivisionIds">null: the whole project; otherwise units whose subdivision is one of these.</param>
+    /// <param name="floorFrom">With <paramref name="floorTo"/>: units whose FloorNo is a whole number in the range (others are left out).</param>
+    /// <param name="propertyIds">null: no filter by unit; otherwise only these units.</param>
+    Task<IReadOnlyList<ConstructionUnit>> UnitsAsync(long projectId, IReadOnlyCollection<long>? subdivisionIds, int? floorFrom, int? floorTo,
+        IReadOnlyCollection<long>? propertyIds, CancellationToken ct = default);
+}
+
 public static class TriggerKinds
 {
     public const string Command = "COMMAND";

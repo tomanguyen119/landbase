@@ -801,7 +801,12 @@
     "SAL_OPPORTUNITY_CLOSED": "Cơ hội đã đóng – mở lại cơ hội hoặc giữ chỗ không gắn cơ hội.",
     "CRM_OPPORTUNITY_HAS_ACTIVE_DEAL": "Cơ hội đang có giao dịch giữ chỗ / đặt cọc hiệu lực – giai đoạn đi theo giao dịch.",
     "CRM_INTEREST_EXISTS": "Sản phẩm đã có trong danh sách quan tâm của cơ hội.",
-    "LGL_GATE_MANDATORY_NOT_APPLICABLE": "Điều kiện pháp lý bắt buộc không được đánh dấu \"Không áp dụng\"; cần giấy tờ đã xác minh."
+    "LGL_GATE_MANDATORY_NOT_APPLICABLE": "Điều kiện pháp lý bắt buộc không được đánh dấu \"Không áp dụng\"; cần giấy tờ đã xác minh.",
+    "PRJ_STAGE_CLOSED": "Giai đoạn đã đóng không mở lại. Lập giai đoạn điều chỉnh nếu cần sửa sai sót.",
+    "PRJ_STAGE_SECOND_APPROVAL": "Giai đoạn này cần người thứ hai duyệt khi đóng nên không bỏ qua được.",
+    "PRJ_TEMPLATE_EXISTS": "Loại dự án này đã có mẫu riêng của doanh nghiệp.",
+    "OPS_CORRECTION_TARGET": "Chỉ lập mốc điều chỉnh cho mốc đã xác nhận.",
+    "OPS_UNIT_STATUS_BLOCKED": "Có căn không chuyển được trạng thái thi công theo mốc này."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -1172,7 +1177,8 @@
       "SALE_CONTRACT": "Hợp đồng mua bán",
       "TARGET_PLAN": "Kế hoạch chỉ tiêu",
       "TRANSACTION_CANCEL": "Hủy giao dịch",
-      "UNIT_SWAP": "Đổi căn"
+      "UNIT_SWAP": "Đổi căn",
+      "PROJECT_STAGE_CLOSE": "Đóng giai đoạn vòng đời dự án"
     },
     "trail": "Lịch sử phê duyệt",
     "system": "Hệ thống",
@@ -3452,7 +3458,8 @@
       "report": "Báo cáo đạt",
       "confirm": "Xác nhận",
       "send-back": "Trả lại",
-      "cancel": "Hủy"
+      "cancel": "Hủy",
+      "correct": "Lập mốc điều chỉnh"
     },
     "status": {
       "PLANNED": "Kế hoạch",
@@ -3473,7 +3480,8 @@
       "confirm": "Đã xác nhận mốc {{code}}.",
       "send-back": "Đã trả lại mốc {{code}}.",
       "cancel": "Đã hủy mốc {{code}}.",
-      "created": "Đã thêm mốc {{code}}."
+      "created": "Đã thêm mốc {{code}}.",
+      "correct": "Đã lập mốc điều chỉnh cho mốc {{code}}."
     },
     "evidenceLabel": "Biên bản nghiệm thu (tài liệu đã tải lên mục Tài liệu)"
   },
@@ -8388,13 +8396,16 @@
       "NOT_STARTED": "Chưa bắt đầu",
       "IN_PROGRESS": "Đang thực hiện",
       "COMPLETED": "Hoàn thành",
-      "SKIPPED": "Bỏ qua"
+      "SKIPPED": "Bỏ qua",
+      "PENDING_APPROVAL": "Chờ duyệt đóng"
     },
     "actions": {
       "START": "Bắt đầu",
       "COMPLETE": "Hoàn thành",
       "SKIP": "Bỏ qua",
-      "REOPEN": "Mở lại"
+      "REOPEN": "Mở lại",
+      "WITHDRAW": "Rút đề nghị",
+      "ADJUST": "Lập giai đoạn điều chỉnh"
     },
     "checkStatus": {
       "PENDING": "Chưa xong",
@@ -8483,6 +8494,64 @@
     },
     "deposit": {
       "signOverdue": "Quá hạn ký hợp đồng"
+    }
+  },
+  "ld026": {
+    "title": "Ánh xạ mốc → trạng thái thi công của căn",
+    "hint": "Khi mốc được xác nhận (hai người), các căn trong phạm vi tiến tới trạng thái thi công đích; không lùi trạng thái. Phạm vi không sửa sau khi lưu – tắt ánh xạ và thêm ánh xạ mới.",
+    "add": "Thêm ánh xạ",
+    "none": "Chưa có ánh xạ nào: xác nhận mốc chỉ làm đến hạn đợt thu.",
+    "target": "Trạng thái thi công đích",
+    "scopeCol": "Phạm vi",
+    "activeCol": "Hiệu lực",
+    "on": "Đang dùng",
+    "off": "Đã tắt",
+    "turnOff": "Tắt",
+    "turnOn": "Bật lại",
+    "subdivisionId": "Mã (Id) block / phân khu",
+    "floorFrom": "Từ tầng",
+    "floorTo": "Đến tầng",
+    "units": "Id các căn (cách nhau bởi dấu phẩy)",
+    "unitsUpdated": "Căn cập nhật",
+    "corrects": "Điều chỉnh mốc #{{id}}: {{reason}}",
+    "correctTitle": "Lập mốc điều chỉnh cho mốc {{code}}",
+    "correctionName": "{{name}} (điều chỉnh)",
+    "scope": {
+      "PROJECT": "Toàn dự án",
+      "SUBDIVISION": "Block / phân khu",
+      "FLOOR_RANGE": "Khoảng tầng",
+      "UNITS": "Danh sách căn"
+    },
+    "scopeShown": {
+      "SUBDIVISION": "Block / phân khu #{{id}}",
+      "FLOOR_RANGE": "Tầng {{from}} – {{to}}",
+      "UNITS": "{{count}} căn"
+    },
+    "targets": {
+      "FOUNDATION": "Xong móng",
+      "STRUCTURE": "Xong kết cấu",
+      "FINISHING": "Hoàn thiện",
+      "INTERNAL_INSPECTION": "Kiểm tra nội bộ",
+      "AWAITING_ACCEPTANCE": "Chờ nghiệm thu",
+      "TECHNICALLY_ACCEPTED": "Đã nghiệm thu kỹ thuật"
+    }
+  },
+  "ld041": {
+    "templates": "Mẫu giai đoạn theo loại dự án",
+    "templatesHint": "Mẫu dùng khi khởi tạo vòng đời dự án mới. Chưa tùy chỉnh thì dùng mẫu chuẩn; tùy chỉnh để tắt giai đoạn hoặc yêu cầu người thứ hai duyệt khi đóng.",
+    "projectType": "Loại dự án",
+    "standard": "Mẫu chuẩn",
+    "customized": "Mẫu của doanh nghiệp",
+    "customize": "Tùy chỉnh mẫu này",
+    "checkCount": "{{count}} mục kiểm tra",
+    "active": "Dùng",
+    "secondApproval": "Đóng cần người thứ hai",
+    "adjustment": "Giai đoạn điều chỉnh",
+    "requestClose": "Đề nghị hoàn thành",
+    "pendingNote": "Đã đề nghị hoàn thành; người thứ hai duyệt trong Hộp duyệt. Người đề nghị không tự duyệt.",
+    "actions": {
+      "WITHDRAW": "Rút đề nghị",
+      "ADJUST": "Lập giai đoạn điều chỉnh"
     }
   }
 }
