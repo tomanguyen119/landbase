@@ -2071,6 +2071,15 @@
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
     {
+      "Code": "sal.hold.approve",
+      "ModuleCode": "M09",
+      "Description": "Duyệt giữ chỗ khi chính sách giữ chỗ yêu cầu duyệt (LD-001)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
       "Code": "sal.hold.extend",
       "ModuleCode": "M09",
       "Description": "Gia hạn giữ chỗ (trong giới hạn quy tắc)",
@@ -2441,6 +2450,13 @@
       "Name": "Gán vai trò có quyền trọng yếu",
       "ModuleCode": "PL",
       "ApprovePermission": "core.roleassignment.approve",
+      "Variants": []
+    },
+    {
+      "Code": "SAL_HOLD",
+      "Name": "Duyệt giữ chỗ",
+      "ModuleCode": "M09",
+      "ApprovePermission": "sal.hold.approve",
       "Variants": []
     },
     {

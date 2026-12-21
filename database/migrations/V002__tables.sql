@@ -2888,6 +2888,7 @@ CREATE TABLE [sal].[Hold] (
     [ReleasedBy] bigint NULL,
     [ReleaseReason] nvarchar(500) NULL,
     [RuleVersionId] bigint NULL,
+    [ApprovalStatus] nvarchar(30) NOT NULL CONSTRAINT [DF_sal_Hold_ApprovalStatus] DEFAULT ('NOT_REQUIRED'),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_Hold_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2895,12 +2896,14 @@ CREATE TABLE [sal].[Hold] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_sal_Hold_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_sal_Hold_Status] CHECK ([Status] IN (N'ACTIVE', N'CONVERTED', N'EXPIRED', N'RELEASED')),
+    CONSTRAINT [CK_sal_Hold_ApprovalStatus] CHECK ([ApprovalStatus] IN (N'NOT_REQUIRED', N'PENDING', N'APPROVED', N'REJECTED', N'WITHDRAWN')),
     CONSTRAINT [CK_sal_Hold_1] CHECK (ExpiresAt > HeldAt),
     CONSTRAINT [CK_sal_Hold_2] CHECK (QueuePosition >= 1),
     CONSTRAINT [CK_sal_Hold_3] CHECK (HoldAmount >= 0),
     CONSTRAINT [CK_sal_Hold_4] CHECK (ExtendedCount >= 0),
     CONSTRAINT [CK_sal_Hold_5] CHECK (Status = 'ACTIVE' OR ClosedAt IS NOT NULL),
-    CONSTRAINT [CK_sal_Hold_6] CHECK (Status <> 'RELEASED' OR ReleaseReason IS NOT NULL)
+    CONSTRAINT [CK_sal_Hold_6] CHECK (Status <> 'RELEASED' OR ReleaseReason IS NOT NULL),
+    CONSTRAINT [CK_sal_Hold_7] CHECK (Status <> 'CONVERTED' OR ApprovalStatus IN ('NOT_REQUIRED','APPROVED'))
 );
 GO
 IF OBJECT_ID(N'sal.Quotation', N'U') IS NULL

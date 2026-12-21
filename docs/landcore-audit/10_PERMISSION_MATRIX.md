@@ -12,7 +12,7 @@
 
 ## 2. Tổng hợp
 
-- Tổng số quyền: **249** (Critical 70, Sensitive 97, Normal 82); cần step-up: **65**; chỉ người thật: **73**; loại chứng từ có luồng duyệt 4 mắt: **27**.
+- Tổng số quyền: **250** (Critical 71, Sensitive 97, Normal 82); cần step-up: **66**; chỉ người thật: **74**; loại chứng từ có luồng duyệt 4 mắt: **28**.
 
 | Mã | Phân hệ | Số quyền | Critical | Step-up | Human-only | Luồng duyệt (4E) |
 |---|---|---:|---:|---:|---:|---:|
@@ -25,7 +25,7 @@
 | M06 | Sản phẩm & bảng giá | 20 | 5 | 6 | 3 | 3 |
 | M07 | Marketing | 3 | 0 | 0 | 0 | 0 |
 | M08 | CRM | 21 | 1 | 1 | 2 | 0 |
-| M09 | Bán hàng | 18 | 4 | 4 | 4 | 3 |
+| M09 | Bán hàng | 19 | 5 | 5 | 5 | 4 |
 | M10 | Đại lý & hoa hồng | 13 | 4 | 4 | 4 | 3 |
 | M11 | Hợp đồng | 12 | 4 | 4 | 4 | 4 |
 | M12 | Thu tiền | 13 | 5 | 5 | 6 | 1 |
@@ -154,7 +154,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 |---|---|---|---|
 | `sal.cancellation` | view | create (S) | approve (C,↑,H,4E) |
 | `sal.deposit` | view | create (C,↑,H) | – |
-| `sal.hold` | – | extend (S); release (S) | – |
+| `sal.hold` | – | extend (S); release (S) | approve (C,↑,H,4E) |
 | `sal.quotation` | view | accept (S); create | approve (C,↑,H,4E) |
 | `sal.report` | view | – | – |
 | `sal.swap` | view | create (S) | approve (C,↑,H,4E) |
@@ -287,6 +287,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `crm.customer.pii.view` | M08 | Xem số giấy tờ, ngày sinh, địa chỉ đầy đủ (reveal, step-up, ghi audit) | có | có | – |
 | `sal.cancellation.approve` | M09 | Duyệt hủy giao dịch | có | có | TRANSACTION_CANCEL |
 | `sal.deposit.create` | M09 | Lập phiếu đặt cọc (giữ chỗ → đặt chỗ) | có | có | – |
+| `sal.hold.approve` | M09 | Duyệt giữ chỗ khi chính sách giữ chỗ yêu cầu duyệt (LD-001) | có | có | SAL_HOLD |
 | `sal.quotation.approve` | M09 | Duyệt chiết khấu báo giá vượt ngưỡng | có | có | QUOTATION_DISCOUNT |
 | `sal.swap.approve` | M09 | Duyệt đổi căn | có | có | UNIT_SWAP |
 | `agy.commission.policy.approve` | M10 | Duyệt / ngừng áp dụng chính sách hoa hồng đại lý (không phải người lập) | có | có | AGENCY_COMMISSION_POLICY |
@@ -370,6 +371,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `PURCHASE_REQUEST` | Duyệt đề nghị mua | M15 | `pur.request.approve` | STANDARD |
 | `QUOTATION_DISCOUNT` | Duyệt chiết khấu báo giá | M09 | `sal.quotation.approve` | SALES_MANAGER, SALES_DIRECTOR, DEPUTY_GENERAL_DIRECTOR, GENERAL_DIRECTOR, BOARD |
 | `ROLE_ASSIGNMENT` | Gán vai trò có quyền trọng yếu | PL | `core.roleassignment.approve` | – |
+| `SAL_HOLD` | Duyệt giữ chỗ | M09 | `sal.hold.approve` | – |
 | `SALE_CONTRACT` | Duyệt hợp đồng mua bán | M11 | `ctr.contract.approve` | STANDARD |
 | `SALES_GATE` | Quyết định cổng bán hàng (mở/thu hẹp/đóng bán) | M05 | `lgl.salesgate.approve` | OPEN, CLOSE |
 | `SALES_POLICY` | Chính sách bán hàng | M06 | `prop.salespolicy.approve` | – |

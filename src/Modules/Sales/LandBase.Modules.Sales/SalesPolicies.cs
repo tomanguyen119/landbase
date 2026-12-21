@@ -10,7 +10,7 @@ namespace LandBase.Modules.Sales;
 /// </summary>
 internal static class SalesPolicies
 {
-    public const string HoldPolicySchema = """{"type":"object","required":["durationHours","maxActivePerSale","allowMoney","queueEnabled"],"properties":{"durationHours":{"type":"integer","minimum":1,"maximum":720},"maxActivePerSale":{"type":"integer","minimum":1,"maximum":1000},"maxActivePerAgency":{"type":"integer","minimum":1,"maximum":100000},"allowMoney":{"type":"boolean"},"queueEnabled":{"type":"boolean"},"extensionHours":{"type":"integer","minimum":1,"maximum":720},"maxExtensions":{"type":"integer","minimum":0,"maximum":10}}}""";
+    public const string HoldPolicySchema = """{"type":"object","required":["durationHours","maxActivePerSale","allowMoney","queueEnabled"],"properties":{"durationHours":{"type":"integer","minimum":1,"maximum":720},"maxActivePerSale":{"type":"integer","minimum":1,"maximum":1000},"maxActivePerAgency":{"type":"integer","minimum":1,"maximum":100000},"allowMoney":{"type":"boolean"},"queueEnabled":{"type":"boolean"},"extensionHours":{"type":"integer","minimum":1,"maximum":720},"maxExtensions":{"type":"integer","minimum":0,"maximum":10},"requireApproval":{"type":"boolean"}}}""";
     public const string QuotationPolicySchema = """{"type":"object","required":["validityHours"],"properties":{"validityHours":{"type":"integer","minimum":1,"maximum":2160}}}""";
     public const string DiscountApprovalSchema = """{"type":"object","required":["tiers"],"properties":{"tiers":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"object","required":["maxPct","approverRole"],"properties":{"maxPct":{"type":"number","minimum":0,"maximum":100},"approverRole":{"enum":["NONE","SALES_MANAGER","SALES_DIRECTOR","DEPUTY_GENERAL_DIRECTOR","GENERAL_DIRECTOR","BOARD"]}}}}}}""";
     public const string DepositPolicySchema = """{"type":"object","required":["basis","maxPctOfPrice","daysToPay","daysToSignContract","requireVerifiedIdentity"],"properties":{"basis":{"enum":["NET_PRICE_EX_VAT","PRICE_INC_VAT","TOTAL_PRICE"]},"maxPctOfPrice":{"type":"number","exclusiveMinimum":0,"maximum":100},"daysToPay":{"type":"integer","minimum":0,"maximum":365},"daysToSignContract":{"type":"integer","minimum":0,"maximum":730},"requireVerifiedIdentity":{"type":"boolean"},"forfeitRule":{"type":"string","maxLength":2000}}}""";
@@ -35,7 +35,7 @@ internal static class SalesPolicies
 
     public static HoldPolicy ParseHold(string json) => Parse(SalesRules.HoldPolicy, json, r => new HoldPolicy(
         Int(r, "durationHours", 1, 720), Int(r, "maxActivePerSale", 1, 1000), OptInt(r, "maxActivePerAgency"), r.GetProperty("allowMoney").GetBoolean(),
-        r.GetProperty("queueEnabled").GetBoolean(), OptInt(r, "extensionHours"), OptInt(r, "maxExtensions") ?? 0));
+        r.GetProperty("queueEnabled").GetBoolean(), OptInt(r, "extensionHours"), OptInt(r, "maxExtensions") ?? 0, OptBool(r, "requireApproval") ?? false));
 
     public static int ParseQuotationValidityHours(string json) => Parse(SalesRules.QuotationPolicy, json, r => Int(r, "validityHours", 1, 2160));
 
@@ -81,11 +81,18 @@ internal static class SalesPolicies
 
     private static int? OptInt(JsonElement r, string name) =>
         r.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null ? v.GetInt32() : null;
+
+    private static bool? OptBool(JsonElement r, string name) =>
+        r.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null ? v.GetBoolean() : null;
 }
 
-/// <summary>SAL_HOLD_POLICY (⚠BQ-12, BQ-36). Money on hold and the hold queue are not offered by this slice (no collection yet).</summary>
+/// <summary>
+/// SAL_HOLD_POLICY (⚠BQ-12, BQ-36). Money on hold and the hold queue are not offered by this slice (no collection yet).
+/// <paramref name="RequireApproval"/> (LD-001, optional – absent in older versions = false): the hold still locks the unit at once, but waits
+/// for workflow SAL_HOLD; its expiry still runs from creation.
+/// </summary>
 internal sealed record HoldPolicy(int DurationHours, int MaxActivePerSale, int? MaxActivePerAgency, bool AllowMoney, bool QueueEnabled,
-    int? ExtensionHours, int MaxExtensions)
+    int? ExtensionHours, int MaxExtensions, bool RequireApproval = false)
 {
     public bool CanExtend(int extendedCount) => ExtensionHours is > 0 && extendedCount < MaxExtensions;
 }

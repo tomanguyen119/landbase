@@ -9,6 +9,7 @@ using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using LandBase.SharedKernel;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.Modules.Sales;
 
@@ -24,7 +25,17 @@ public sealed record TransactionListQuery(long? ProjectId, long? PropertyId, lon
 
 public sealed record HoldDto(long Id, string HoldNo, long TransactionId, string TransactionNo, long ProjectId, long PropertyId, string? PropertyCode,
     long CustomerId, string? CustomerName, long SalesUserId, DateTime HeldAt, DateTime ExpiresAt, long RemainingSeconds, string Status, short ExtendedCount,
-    DateTime? ClosedAt, string? ReleaseReason, string RowVersion);
+    DateTime? ClosedAt, string? ReleaseReason, string RowVersion, string ApprovalStatus = HoldApproval.NotRequired);
+
+/// <summary>sal.Hold.ApprovalStatus (LD-001): NOT_REQUIRED unless SAL_HOLD_POLICY.requireApproval was on when the hold was placed.</summary>
+public static class HoldApproval
+{
+    public const string NotRequired = "NOT_REQUIRED";
+    public const string Pending = "PENDING";
+    public const string Approved = "APPROVED";
+    public const string Rejected = "REJECTED";
+    public const string Withdrawn = "WITHDRAWN";
+}
 
 public sealed record TransactionListItem(long Id, string TransactionNo, long ProjectId, long PropertyId, string? PropertyCode, long PrimaryCustomerId,
     string? CustomerName, string SalesChannel, long SalesUserId, string Status, bool IsActive, DateTime StatusChangedAt, long? AcceptedQuotationId,
@@ -47,7 +58,8 @@ public sealed record TimelineItem(long Id, string? FromStatus, string ToStatus, 
 /// </summary>
 public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, IPropertyStatusService statuses, ICustomerDirectory customers, IBusinessRules rules, IOutbox outbox, IAuditLog audit,
-    IPaymentSchedules schedules, IAgencyDirectory agencies, IClock clock, PromotionLedger promotions, IOpportunityDeals? opportunities = null)
+    IPaymentSchedules schedules, IAgencyDirectory agencies, IClock clock, IServiceProvider services, PromotionLedger promotions,
+    IOpportunityDeals? opportunities = null)
     : RepositoryBase(db)
 {
     public const string Entity = "sal.Transaction";
@@ -72,8 +84,10 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         await customers.EnsureCanTransactAsync(customerId, me.UserId, r.AgencyPartnerId, ct);   // LD-006: CUSTOMER_PROTECTED (CRM owns the rule)
         if (r.OpportunityId is { } oppId) await CheckOpportunityAsync(oppId, customerId, plan.Property.ProjectId, ct);
         var agency = await AgencyAsync(r.AgencyPartnerId, propertyId, ct);
+        // LD-001: with SAL_HOLD_POLICY.requireApproval the unit is locked at once all the same; the hold waits for workflow SAL_HOLD.
         var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(
-            async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct, agency: agency)).HoldId, ct: ct));
+            async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct, agency: agency,
+                requireApproval: plan.Policy.RequireApproval)).HoldId, ct: ct));
         return await GetHoldAsync(holdId, ct);
     }
 
@@ -147,9 +161,12 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
     /// <summary>
     /// Inserts the transaction first (the filtered unique index serialises competing holds), the parties (the buyer, or a copy of the parties of
     /// the swapped-from transaction), the hold and the property status – inside the caller's database transaction.
+    /// <paramref name="requireApproval"/> (LD-001): the hold is placed and the unit locked exactly the same, with ApprovalStatus PENDING, and
+    /// workflow SAL_HOLD is submitted in the same database transaction (no definition configured = WF_NOT_CONFIGURED, nothing is held).
     /// </summary>
     internal async Task<(long TransactionId, long HoldId, string TransactionNo)> PlaceHoldInTransactionAsync(HoldPlan plan, long? opportunityId, string? note,
-        long? swappedFromTransactionId, IReadOnlyList<PartyDto>? parties, CancellationToken ct, long? salesUserId = null, AgencyHold? agency = null)
+        long? swappedFromTransactionId, IReadOnlyList<PartyDto>? parties, CancellationToken ct, long? salesUserId = null, AgencyHold? agency = null,
+        bool requireApproval = false)
     {
         var p = plan.Property;
         var seller = salesUserId ?? me.UserId;
@@ -204,19 +221,24 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
             await customers.LinkProjectAsync(x.CustomerId, p.ProjectId, p.LegalEntityId, "TRANSACTION", ct);
         }
         var holdNo = $"GC{await ScalarAsync<long>("SELECT NEXT VALUE FOR sal.HoldNo;"):00000000}";
-        var expires = now.AddHours(policy.DurationHours);
+        var expires = now.AddHours(policy.DurationHours);   // LD-001: from creation, approval or not
+        var approval = requireApproval ? HoldApproval.Pending : HoldApproval.NotRequired;
         var id = await ScalarAsync<long>("""
-            INSERT INTO sal.Hold (TenantId, LegalEntityId, TransactionId, HoldNo, HeldAt, ExpiresAt, QueuePosition, HoldAmount, Status, RuleVersionId, CreatedBy)
+            INSERT INTO sal.Hold (TenantId, LegalEntityId, TransactionId, HoldNo, HeldAt, ExpiresAt, QueuePosition, HoldAmount, Status, RuleVersionId,
+                ApprovalStatus, CreatedBy)
             OUTPUT INSERTED.Id
-            VALUES (@TenantId, @LegalEntityId, @txId, @holdNo, @now, @expires, 1, 0, 'ACTIVE', @VersionId, @UserId);
-            """, new { me.TenantId, p.LegalEntityId, txId, holdNo, now, expires, plan.Rule.VersionId, me.UserId });
+            VALUES (@TenantId, @LegalEntityId, @txId, @holdNo, @now, @expires, 1, 0, 'ACTIVE', @VersionId, @approval, @UserId);
+            """, new { me.TenantId, p.LegalEntityId, txId, holdNo, now, expires, plan.Rule.VersionId, approval, me.UserId });
         await HistoryAsync(txId, null, "HOLD", note, HoldEntity, id);
         await ChangePropertyAsync(p.Id, "HOLD", txId, "Hold", id, note, ct);
         if (swappedFromTransactionId is null) await AdvanceOpportunityAsync(opportunityId, txId, "HOLD", ct);   // ADR-116 (a swap target: on approval)
         await rules.RecordEvaluationAsync(plan.Rule, HoldEntity, id, JsonSerializer.Serialize(new { propertyId = p.Id, salesUserId = seller, active }),
-            JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale }), ct);
+            JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale, requireApproval }), ct);
+        if (requireApproval)
+            await services.GetRequiredService<IWorkflowEngine>().SubmitAsync(new WorkflowSubmission(HoldWorkflowHandler.Type, id,
+                $"Giữ chỗ {holdNo} – giao dịch {txNo}", holdNo, null, p.LegalEntityId, null, new[] { me.UserId, seller }.Distinct().ToList()), ct);
         await audit.WriteAsync("HOLD", Entity, txId, after: new { txNo, holdNo, propertyId = p.Id, customerId, channel, agencyPartnerId = agency?.PartnerId, agencyContractId = agency?.ContractId, expiresAt = expires,
-            swappedFromTransactionId }, legalEntityId: p.LegalEntityId, ct: ct);
+            swappedFromTransactionId, approvalStatus = approval }, legalEntityId: p.LegalEntityId, ct: ct);
         await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, p.LegalEntityId, txId, txNo, p.ProjectId, p.Id, null, "HOLD", "Hold", id, now), ct);
         return (txId, id, txNo);
     }
@@ -263,10 +285,13 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         {
             if (await ExecAsync("""
                     UPDATE sal.Hold SET Status = 'RELEASED', ClosedAt = @now, ReleasedBy = @UserId, ReleaseReason = @reason, UpdatedAt = SYSUTCDATETIME(),
-                        UpdatedBy = @UserId
+                        UpdatedBy = @UserId, ApprovalStatus = CASE WHEN ApprovalStatus = 'PENDING' THEN 'WITHDRAWN' ELSE ApprovalStatus END
                     WHERE Id = @id AND Status = 'ACTIVE' AND RowVersion = @rv;
                     """, new { id, now, me.UserId, reason = reason.Length > 500 ? reason[..500] : reason, rv }) == 0)
                 throw new ConcurrencyConflictException();
+            // LD-001: a hold released while its approval is pending takes the approval request out of the approvers' inbox.
+            if (h.ApprovalStatus == HoldApproval.Pending)
+                await services.GetRequiredService<IWorkflowEngine>().WithdrawAsync(HoldWorkflowHandler.Type, id, reason, ct);
             await CloseTransactionAsync(h.TransactionId, "HOLD", "RELEASED", reason, HoldEntity, id, now);
             await ChangePropertyAsync(h.PropertyId, "AVAILABLE", h.TransactionId, "Hold", id, reason, ct);
             await audit.WriteAsync("RELEASE", HoldEntity, id, before: new { h.Status }, after: new { Status = "RELEASED", reason }, legalEntityId: h.LegalEntityId, ct: ct);
@@ -549,11 +574,22 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
             UPDATE sal.Quotation SET Status = 'CANCELLED', CancelReason = @shortReason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
             WHERE TransactionId = @txId AND Status IN ('DRAFT','PENDING_APPROVAL','ISSUED') AND IsDeleted = 0;
             """, new { txId, shortReason, me.UserId });
+        var pendingHolds = await QueryAsync<long>("""
+            SELECT Id FROM sal.Hold WHERE TransactionId = @txId AND Status = 'ACTIVE' AND ApprovalStatus = 'PENDING' AND IsDeleted = 0;
+            """, new { txId });
+        foreach (var h in pendingHolds) await workflow.WithdrawAsync(HoldWorkflowHandler.Type, h, reason, ct);   // LD-001
         await ExecAsync("""
             UPDATE sal.Hold SET Status = 'RELEASED', ClosedAt = @now, ReleasedBy = @UserId, ReleaseReason = @shortReason, UpdatedAt = SYSUTCDATETIME(),
-                UpdatedBy = @UserId
+                UpdatedBy = @UserId, ApprovalStatus = CASE WHEN ApprovalStatus = 'PENDING' THEN 'WITHDRAWN' ELSE ApprovalStatus END
             WHERE TransactionId = @txId AND Status = 'ACTIVE' AND IsDeleted = 0;
             """, new { txId, now, shortReason, me.UserId });
+    }
+
+    /// <summary>LD-001: a hold whose approval (workflow SAL_HOLD) is still pending cannot become a deposit (the database refuses it too, CK_sal_Hold_7).</summary>
+    internal async Task EnsureHoldApprovedAsync(long holdId)
+    {
+        if (await ScalarAsync<string?>("SELECT ApprovalStatus FROM sal.Hold WHERE Id = @holdId;", new { holdId }) == HoldApproval.Pending)
+            throw new BusinessRuleException("SAL_HOLD_APPROVAL_PENDING", "Giữ chỗ đang chờ duyệt – chưa được đặt cọc.");
     }
 
     /// <summary>Releases a held transaction (hold, transaction and property) – the target of a rejected or discarded unit swap.</summary>
@@ -585,7 +621,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
 
     private const string HoldSelect = """
         SELECT h.Id, h.HoldNo, h.TransactionId, t.TransactionNo, h.LegalEntityId, t.ProjectId, t.PropertyId, t.PrimaryCustomerId, t.SalesUserId, h.HeldAt,
-               h.ExpiresAt, h.Status, h.ExtendedCount, h.ClosedAt, h.ReleaseReason, h.RowVersion
+               h.ExpiresAt, h.Status, h.ExtendedCount, h.ClosedAt, h.ReleaseReason, h.RowVersion, h.ApprovalStatus
         """;
 
     private async Task<HoldRow> HoldRowAsync(long id, string permission, CancellationToken ct)
@@ -604,14 +640,14 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         return rows.Select(h => new HoldDto(h.Id, h.HoldNo, h.TransactionId, h.TransactionNo, h.ProjectId, h.PropertyId, codes.GetValueOrDefault(h.PropertyId),
             h.PrimaryCustomerId, names.GetValueOrDefault(h.PrimaryCustomerId), h.SalesUserId, h.HeldAt, h.ExpiresAt,
             h.Status == "ACTIVE" ? Math.Max(0, (long)(h.ExpiresAt - now).TotalSeconds) : 0, h.Status, h.ExtendedCount, h.ClosedAt, h.ReleaseReason,
-            Convert.ToBase64String(h.RowVersion))).ToList();
+            Convert.ToBase64String(h.RowVersion), h.ApprovalStatus)).ToList();
     }
 
     internal sealed record HoldPlan(PropertySaleInfo Property, long CustomerId, long PriceLineId, ResolvedRule Rule, HoldPolicy Policy);
 
     internal sealed record HoldRow(long Id, string HoldNo, long TransactionId, string TransactionNo, long LegalEntityId, long ProjectId, long PropertyId,
         long PrimaryCustomerId, long SalesUserId, DateTime HeldAt, DateTime ExpiresAt, string Status, short ExtendedCount, DateTime? ClosedAt,
-        string? ReleaseReason, byte[] RowVersion);
+        string? ReleaseReason, byte[] RowVersion, string ApprovalStatus);
 
     internal sealed record TxRow(long Id, string TransactionNo, long LegalEntityId, long ProjectId, long SubdivisionId, long PropertyId, long PrimaryCustomerId,
         string SalesChannel, long? AgencyPartnerId, long SalesUserId, long? OpportunityId, string Status, bool IsActive, DateTime StatusChangedAt,

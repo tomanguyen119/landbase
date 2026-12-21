@@ -18,6 +18,7 @@ public static class SalesModule
         new(SalesPermissions.Hold, Code, "Giữ chỗ căn cho khách hàng", PermissionRisk.Sensitive),
         new(SalesPermissions.HoldRelease, Code, "Hủy giữ chỗ của người khác, thao tác thay người bán", PermissionRisk.Sensitive),
         new(SalesPermissions.HoldExtend, Code, "Gia hạn giữ chỗ (trong giới hạn quy tắc)", PermissionRisk.Sensitive),
+        new(SalesPermissions.HoldApprove, Code, "Duyệt giữ chỗ khi chính sách giữ chỗ yêu cầu duyệt (LD-001)", PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(SalesPermissions.PartyManage, Code, "Khai báo đồng sở hữu / bên giao dịch"),
         new(SalesPermissions.QuotationView, Code, "Xem báo giá"),
         new(SalesPermissions.QuotationCreate, Code, "Lập, trình, hủy báo giá"),
@@ -38,7 +39,8 @@ public static class SalesModule
     [
         new(SalesRules.HoldPolicy, "SALES", "Chính sách giữ chỗ",
             "Thời gian giữ chỗ (giờ), số giữ chỗ đang hiệu lực tối đa mỗi người bán / mỗi đại lý, có cho thu tiền giữ chỗ không, có hàng chờ không, " +
-            "gia hạn. Chưa cấu hình thì không giữ chỗ (BQ-12). Thu tiền giữ chỗ và hàng chờ chưa hỗ trợ ở lát này.",
+            "gia hạn, có cần duyệt giữ chỗ không (requireApproval: căn vẫn bị khóa ngay, workflow SAL_HOLD duyệt; mặc định không). Chưa cấu hình thì " +
+            "không giữ chỗ (BQ-12). Thu tiền giữ chỗ và hàng chờ chưa hỗ trợ ở lát này.",
             SalesPolicies.HoldPolicySchema, "LEGAL_ENTITY,PROJECT", Code),
         new(SalesRules.QuotationPolicy, "SALES", "Hiệu lực báo giá",
             "Số giờ báo giá có hiệu lực kể từ khi phát hành. Chưa cấu hình thì không lập báo giá.",
@@ -60,6 +62,7 @@ public static class SalesModule
         registry.AddWorkflowDocumentType(QuotationWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(CancellationWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(SwapWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(HoldWorkflowHandler.Registration);
     }
 
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
@@ -92,6 +95,7 @@ public static class SalesModule
         services.AddScoped<IWorkflowDocumentHandler, QuotationWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, CancellationWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, SwapWorkflowHandler>();
+        services.AddScoped<IWorkflowDocumentHandler, HoldWorkflowHandler>();
         return services;
     }
 
