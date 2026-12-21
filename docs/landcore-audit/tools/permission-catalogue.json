@@ -1,0 +1,2358 @@
+{
+  "permissions": [
+    {
+      "Code": "agy.allocation.manage",
+      "ModuleCode": "M10",
+      "Description": "Phân giỏ căn / phân khu cho hợp đồng phân phối, thu hồi phân giỏ",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.commission.policy.approve",
+      "ModuleCode": "M10",
+      "Description": "Duyệt / ngừng áp dụng chính sách hoa hồng đại lý (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.commission.policy.manage",
+      "ModuleCode": "M10",
+      "Description": "Lập chính sách hoa hồng đại lý (nháp, phiên bản mới), thử chính sách, trình duyệt",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.commission.statement.approve",
+      "ModuleCode": "M10",
+      "Description": "Duyệt bảng kê hoa hồng đại lý (không phải người lập / trình)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.commission.statement.manage",
+      "ModuleCode": "M10",
+      "Description": "Tính lại hoa hồng, lập / điều chỉnh / trình / hủy bảng kê",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.commission.statement.markpaid",
+      "ModuleCode": "M10",
+      "Description": "Ghi đã chi bảng kê hoa hồng (kế toán thanh toán – không phải người lập / trình / duyệt)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.commission.view",
+      "ModuleCode": "M10",
+      "Description": "Xem chính sách, dòng và bảng kê hoa hồng đại lý",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.contract.approve",
+      "ModuleCode": "M10",
+      "Description": "Duyệt (workflow), tạm ngưng, tiếp tục, chấm dứt hợp đồng phân phối",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.contract.manage",
+      "ModuleCode": "M10",
+      "Description": "Lập, trình, hủy hợp đồng phân phối; ghi điều khoản hoa hồng theo hợp đồng đã ký",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.contract.view",
+      "ModuleCode": "M10",
+      "Description": "Xem hợp đồng phân phối và phân giỏ",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.partner.activate",
+      "ModuleCode": "M10",
+      "Description": "Kích hoạt / tạm ngưng / chấm dứt đối tác đại lý (không phải người đăng ký)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.partner.manage",
+      "ModuleCode": "M10",
+      "Description": "Đăng ký đối tác đại lý, cập nhật thông tin liên hệ",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "agy.partner.view",
+      "ModuleCode": "M10",
+      "Description": "Xem đối tác đại lý",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ai.admin.manage",
+      "ModuleCode": "PL",
+      "Description": "Bật/tắt AI, cấu hình nhà cung cấp, mô hình, hồ sơ, ngân sách",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ai.assistant.use",
+      "ModuleCode": "PL",
+      "Description": "Dùng trợ lý AI (chỉ đọc và gợi ý, theo đúng quyền của người dùng)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ai.datapolicy.approve",
+      "ModuleCode": "PL",
+      "Description": "Duyệt chính sách dữ liệu AI (workflow AI_DATA_POLICY)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ai.datapolicy.manage",
+      "ModuleCode": "PL",
+      "Description": "Lập chính sách dữ liệu gửi tới nhà cung cấp AI (bản nháp, trình duyệt)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ai.prompt.manage",
+      "ModuleCode": "PL",
+      "Description": "Sửa định nghĩa / prompt tác tử AI (bản nháp) và xác nhận phiên bản áp dụng (lưu lịch sử phiên bản)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ai.usage.view",
+      "ModuleCode": "PL",
+      "Description": "Xem chi phí và nhật ký sử dụng AI",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ast.asset.manage",
+      "ModuleCode": "M16",
+      "Description": "Đăng ký tài sản, điều chuyển / giao người giữ, đề nghị thanh lý",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ast.asset.view",
+      "ModuleCode": "M16",
+      "Description": "Xem sổ tài sản và nhật ký điều chuyển",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ast.depreciation.confirm",
+      "ModuleCode": "M16",
+      "Description": "Xác nhận kỳ khấu hao do người khác lập",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ast.depreciation.prepare",
+      "ModuleCode": "M16",
+      "Description": "Khai báo khấu hao tài sản, lập / tính lại kỳ khấu hao",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ast.disposal.approve",
+      "ModuleCode": "M16",
+      "Description": "Duyệt thanh lý tài sản (không phải người đề nghị)",
+      "Risk": "Critical",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "automation.rule.activate",
+      "ModuleCode": "PL",
+      "Description": "Kích hoạt (người thứ hai, khác người soạn / trình), từ chối, chạy lại quy tắc tự động hoá",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "automation.rule.manage",
+      "ModuleCode": "PL",
+      "Description": "Soạn / sửa / trình / tạm dừng quy tắc tự động hoá, chạy thử với dữ liệu gần đây (không kích hoạt)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "automation.rule.view",
+      "ModuleCode": "PL",
+      "Description": "Xem quy tắc tự động hoá và nhật ký thực thi",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "bud.budget.approve",
+      "ModuleCode": "M18",
+      "Description": "Duyệt phiên bản ngân sách (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "bud.budget.manage",
+      "ModuleCode": "M18",
+      "Description": "Lập, trình, hủy phiên bản ngân sách",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "bud.budget.view",
+      "ModuleCode": "M18",
+      "Description": "Xem ngân sách dự án và so sánh ngân sách – cam kết",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.allocation.reverse",
+      "ModuleCode": "M12",
+      "Description": "Đảo một dòng phân bổ (dòng âm, có lý do) – không phải người đã phân bổ",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.penalty.notice.approve",
+      "ModuleCode": "M12",
+      "Description": "Duyệt thông báo phạt do người khác lập",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.penalty.notice.manage",
+      "ModuleCode": "M12",
+      "Description": "Lập thông báo phạt cho một kỳ, phát hành thông báo đã duyệt, hủy nháp, đề nghị miễn phạt",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.penalty.policy.approve",
+      "ModuleCode": "M12",
+      "Description": "Duyệt (workflow LATE_PENALTY_POLICY) / ngưng chính sách phạt chậm thanh toán – không phải người lập",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.penalty.policy.manage",
+      "ModuleCode": "M12",
+      "Description": "Lập / gửi duyệt phiên bản chính sách phạt chậm thanh toán (chưa áp dụng khi chưa duyệt)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.penalty.view",
+      "ModuleCode": "M12",
+      "Description": "Xem chính sách phạt chậm thanh toán, tính thử, thông báo phạt",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.penalty.waive.approve",
+      "ModuleCode": "M12",
+      "Description": "Duyệt / từ chối miễn phạt do người khác đề nghị",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.receipt.allocate",
+      "ModuleCode": "M12",
+      "Description": "Phân bổ tay số tiền chưa phân bổ của phiếu thu đã xác nhận vào đợt (không phải người bán)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.reminder.send",
+      "ModuleCode": "M12",
+      "Description": "Gửi tin nhắc đến hạn thanh toán cho khách (SMS / Zalo)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "col.schedule.view",
+      "ModuleCode": "M12",
+      "Description": "Xem lịch thanh toán, đợt thanh toán của giao dịch",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.adminunit.import",
+      "ModuleCode": "PL",
+      "Description": "Nhập danh mục đơn vị hành chính chính thức (dữ liệu quốc gia dùng chung mọi doanh nghiệp): xem trước, ghi nhận, bỏ",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.apiclient.manage",
+      "ModuleCode": "PL",
+      "Description": "Tạo / thu hồi khoá API cho hệ thống đối tác (tài khoản dịch vụ)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.audit.view",
+      "ModuleCode": "PL",
+      "Description": "Xem nhật ký audit",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.catalogue.manage",
+      "ModuleCode": "PL",
+      "Description": "Quản lý danh mục động của doanh nghiệp (thêm, đổi nhãn, sắp xếp, ngưng dùng, xóa mục chưa dùng; mã không đổi)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.customfield.manage",
+      "ModuleCode": "PL",
+      "Description": "Khai báo trường dữ liệu tùy chỉnh (thêm / sửa / ngừng dùng trường và lựa chọn)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.customfield.sensitive.view",
+      "ModuleCode": "PL",
+      "Description": "Xem / sửa giá trị trường tùy chỉnh đánh dấu nhạy cảm",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.formula.approve",
+      "ModuleCode": "PL",
+      "Description": "(Không còn dùng – ADR-094: cho hết hiệu lực cần core.formula.manage + lý do) Cho hết hiệu lực phiên bản công thức đã xác nhận",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.formula.manage",
+      "ModuleCode": "PL",
+      "Description": "Khai báo biến, lập / sửa phiên bản công thức nháp, xác nhận áp dụng (không qua duyệt), khôi phục thành bản nháp mới (ảnh hưởng giá, thuế, tiền đất)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.formula.simulate",
+      "ModuleCode": "PL",
+      "Description": "Kiểm tra cú pháp, tính thử, so sánh phiên bản, kiểm tra trường hợp biên (không lưu kết quả)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.formula.view",
+      "ModuleCode": "PL",
+      "Description": "Xem công thức tính, từ điển biến, phiên bản và ảnh chụp các lần tính",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.legalentity.group_view",
+      "ModuleCode": "PL",
+      "Description": "Xem gộp nhiều pháp nhân (X-Legal-Entity-Id: ALL)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.legalentity.manage",
+      "ModuleCode": "PL",
+      "Description": "Tạo/sửa pháp nhân",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.legalentity.view",
+      "ModuleCode": "PL",
+      "Description": "Xem pháp nhân, cơ cấu sở hữu",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.messaging.manage",
+      "ModuleCode": "PL",
+      "Description": "Xem kết nối SMS / Zalo OA, nhật ký gửi, gửi tin thử",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.role.manage",
+      "ModuleCode": "PL",
+      "Description": "Định nghĩa vai trò",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.role.view",
+      "ModuleCode": "PL",
+      "Description": "Xem vai trò, quyền",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.roleassignment.approve",
+      "ModuleCode": "PL",
+      "Description": "Duyệt gán vai trò có quyền trọng yếu (workflow ROLE_ASSIGNMENT, người duyệt thứ hai)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.roleassignment.manage",
+      "ModuleCode": "PL",
+      "Description": "Gán vai trò kèm phạm vi",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.rule.approve",
+      "ModuleCode": "PL",
+      "Description": "Duyệt/ngưng phiên bản quy tắc",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.rule.manage",
+      "ModuleCode": "PL",
+      "Description": "Lập/sửa phiên bản quy tắc (DRAFT)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.rule.view",
+      "ModuleCode": "PL",
+      "Description": "Xem Business Rule Registry",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.signingauthority.manage",
+      "ModuleCode": "PL",
+      "Description": "Lập / duyệt (người thứ hai) / thu hồi thẩm quyền ký (giấy ủy quyền)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.signingauthority.view",
+      "ModuleCode": "PL",
+      "Description": "Xem thẩm quyền ký của pháp nhân",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.user.manage",
+      "ModuleCode": "PL",
+      "Description": "Tạo/khóa người dùng, gán pháp nhân",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.user.view",
+      "ModuleCode": "PL",
+      "Description": "Xem người dùng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.activity.manage",
+      "ModuleCode": "M08",
+      "Description": "Ghi hoạt động chăm sóc",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.activity.view",
+      "ModuleCode": "M08",
+      "Description": "Xem hoạt động chăm sóc",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.consent.manage",
+      "ModuleCode": "M08",
+      "Description": "Ghi nhận / rút đồng ý xử lý dữ liệu cá nhân",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.consent.view",
+      "ModuleCode": "M08",
+      "Description": "Xem đồng ý xử lý dữ liệu cá nhân",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.customer.contact.view",
+      "ModuleCode": "M08",
+      "Description": "Xem SĐT / email / Zalo đầy đủ (reveal, ghi audit)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.customer.create",
+      "ModuleCode": "M08",
+      "Description": "Tạo khách hàng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.customer.merge",
+      "ModuleCode": "M08",
+      "Description": "Gộp khách trùng (chỉ hồ sơ chưa có giao dịch / giấy tờ; không chuyển dữ liệu)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.customer.pii.view",
+      "ModuleCode": "M08",
+      "Description": "Xem số giấy tờ, ngày sinh, địa chỉ đầy đủ (reveal, step-up, ghi audit)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.customer.update",
+      "ModuleCode": "M08",
+      "Description": "Sửa khách hàng, thêm giấy tờ / kênh liên hệ",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.customer.view",
+      "ModuleCode": "M08",
+      "Description": "Xem hồ sơ khách hàng (bản che)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.duplicate.resolve",
+      "ModuleCode": "M08",
+      "Description": "Xem / xử lý cặp nghi trùng",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.lead.assign",
+      "ModuleCode": "M08",
+      "Description": "Phân công lead",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.lead.convert",
+      "ModuleCode": "M08",
+      "Description": "Chuyển lead thành khách hàng + cơ hội",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.lead.create",
+      "ModuleCode": "M08",
+      "Description": "Tạo lead",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.lead.reopen",
+      "ModuleCode": "M08",
+      "Description": "Mở lại lead đã mất (ghi audit)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.lead.update",
+      "ModuleCode": "M08",
+      "Description": "Sửa lead, chuyển trạng thái, đánh dấu trùng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.lead.view",
+      "ModuleCode": "M08",
+      "Description": "Xem lead",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.opportunity.manage",
+      "ModuleCode": "M08",
+      "Description": "Tạo / sửa cơ hội, đóng thắng / thua",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.opportunity.reopen",
+      "ModuleCode": "M08",
+      "Description": "Mở lại cơ hội đã đóng (ghi audit)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.opportunity.view",
+      "ModuleCode": "M08",
+      "Description": "Xem cơ hội",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "cs.ticket.create",
+      "ModuleCode": "M13",
+      "Description": "Ghi nhận yêu cầu / khiếu nại của khách hàng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "cs.ticket.manage",
+      "ModuleCode": "M13",
+      "Description": "Phân công, xử lý, trả lời, giải quyết, đóng (khi khách xác nhận), hủy ticket",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "cs.ticket.view",
+      "ModuleCode": "M13",
+      "Description": "Xem ticket chăm sóc khách hàng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.contract.approve",
+      "ModuleCode": "M11",
+      "Description": "Duyệt hợp đồng mua bán",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.contract.check",
+      "ModuleCode": "M11",
+      "Description": "Chạy 10 kiểm tra hợp đồng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.contract.create",
+      "ModuleCode": "M11",
+      "Description": "Soạn hợp đồng từ giao dịch đã cọc, lập phiên bản, chuyển rà soát, hủy hợp đồng chưa ký",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.contract.legalreview",
+      "ModuleCode": "M11",
+      "Description": "Rà soát pháp lý hợp đồng (không phải người soạn)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.contract.sign.record",
+      "ModuleCode": "M11",
+      "Description": "Ghi nhận ngày ký và bản hợp đồng đã ký (ký tay)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.contract.sign.verify",
+      "ModuleCode": "M11",
+      "Description": "Xác nhận bản ký khớp phiên bản đã duyệt – hợp đồng có hiệu lực, lập lịch thanh toán theo HĐ",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.contract.view",
+      "ModuleCode": "M11",
+      "Description": "Xem hợp đồng, phiên bản, kết quả kiểm tra",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.paymentmethod.change.approve",
+      "ModuleCode": "M11",
+      "Description": "Duyệt đổi phương thức thanh toán (thay báo giá / phụ lục hợp đồng)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.paymentmethod.change.request",
+      "ModuleCode": "M11",
+      "Description": "Đề nghị đổi phương thức thanh toán của giao dịch (tính lại, so sánh, trình duyệt, rút)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.template.approve",
+      "ModuleCode": "M11",
+      "Description": "Duyệt mẫu hợp đồng (pháp chế)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.template.manage",
+      "ModuleCode": "M11",
+      "Description": "Soạn, trình, bỏ, ngừng dùng mẫu hợp đồng",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ctr.template.view",
+      "ModuleCode": "M11",
+      "Description": "Xem mẫu hợp đồng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "doc.document.confidential.view",
+      "ModuleCode": "PL",
+      "Description": "Xem/tải tài liệu LEGAL_CONFIDENTIAL",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "doc.document.generate",
+      "ModuleCode": "PL",
+      "Description": "Tạo tài liệu (.docx) từ mẫu đã duyệt cho hồ sơ mình được xem – không đổi trạng thái nghiệp vụ",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "doc.document.share",
+      "ModuleCode": "PL",
+      "Description": "Tạo / thu hồi link chia sẻ tài liệu ra ngoài có hạn (không áp dụng tài liệu mật)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "doc.document.upload",
+      "ModuleCode": "PL",
+      "Description": "Tải lên tài liệu / phiên bản mới",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "doc.document.view",
+      "ModuleCode": "PL",
+      "Description": "Xem tài liệu và lấy link tải có hạn (tài liệu thường)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "doc.paymentnotice.generate",
+      "ModuleCode": "PL",
+      "Description": "Chỉ tạo phiếu báo thanh toán (.docx) từ mẫu đã duyệt cho đợt thu mình được xem (nhân viên kinh doanh)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "doc.template.approve",
+      "ModuleCode": "PL",
+      "Description": "Duyệt mẫu tài liệu trộn trường (pháp chế; không phải người tải mẫu lên)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.cash.manage",
+      "ModuleCode": "M17",
+      "Description": "Khai báo / ngưng quỹ tiền mặt và tài khoản ngân hàng của pháp nhân",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.cash.view",
+      "ModuleCode": "M17",
+      "Description": "Xem quỹ / tài khoản ngân hàng, sổ quỹ, sao kê, dòng tiền thực tế",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.payable.view",
+      "ModuleCode": "M17",
+      "Description": "Xem công nợ phải trả, tuổi nợ, sổ chi tiết nhà cung cấp",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.payment.approve",
+      "ModuleCode": "M17",
+      "Description": "Duyệt đề nghị thanh toán (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.payment.execute",
+      "ModuleCode": "M17",
+      "Description": "Lập phiếu chi / ủy nhiệm chi từ đề nghị đã duyệt, đảo phiếu chi",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.payment.request",
+      "ModuleCode": "M17",
+      "Description": "Lập / trình / hủy đề nghị thanh toán",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.payment.view",
+      "ModuleCode": "M17",
+      "Description": "Xem đề nghị thanh toán, phiếu chi, đề nghị hoàn tiền",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.refund.approve",
+      "ModuleCode": "M17",
+      "Description": "Duyệt hoàn tiền khách hàng (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.refund.request",
+      "ModuleCode": "M17",
+      "Description": "Lập / trình / hủy đề nghị hoàn tiền khách hàng",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.settings.manage",
+      "ModuleCode": "M17",
+      "Description": "Cấu hình dung sai đối chiếu 3 chiều và kiểm soát ngân sách khi chi",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "fin.statement.manage",
+      "ModuleCode": "M17",
+      "Description": "Nhập sao kê ngân hàng, xác nhận / bỏ qua đối chiếu",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.account.manage",
+      "ModuleCode": "M17",
+      "Description": "Khai báo / sửa tài khoản kế toán của pháp nhân",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.account.view",
+      "ModuleCode": "M17",
+      "Description": "Xem hệ thống tài khoản kế toán",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.journal.create",
+      "ModuleCode": "M17",
+      "Description": "Lập, sửa, trình, hủy bút toán nháp; lập bút toán đảo",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.journal.post",
+      "ModuleCode": "M17",
+      "Description": "Ghi sổ / trả lại bút toán do người khác lập",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.journal.view",
+      "ModuleCode": "M17",
+      "Description": "Xem bút toán, sổ và bảng cân đối thử",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.period.lock",
+      "ModuleCode": "M17",
+      "Description": "Khóa kỳ kế toán (không mở lại được trong lát này)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.period.manage",
+      "ModuleCode": "M17",
+      "Description": "Mở kỳ kế toán",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "gl.postingrule.manage",
+      "ModuleCode": "M17",
+      "Description": "Khai báo / ngưng quy tắc định khoản tự động",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.appointment.manage",
+      "ModuleCode": "M21",
+      "Description": "Mời đăng ký, hẹn lịch, ghi nhận thông báo, hoãn, hủy lịch bàn giao",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.config.manage",
+      "ModuleCode": "M21",
+      "Description": "Danh mục loại lỗi và mẫu checklist kiểm tra hiện trạng",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.defect.manage",
+      "ModuleCode": "M21",
+      "Description": "Ghi nhận, phân công, xử lý, sửa lỗi (kèm ảnh sau sửa), tạm hoãn lỗi",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.defect.verify",
+      "ModuleCode": "M21",
+      "Description": "Nghiệm thu lỗi đã sửa (không phải người sửa), đóng lỗi khi khách xác nhận, hủy lỗi ghi nhầm (không phải người ghi)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.defect.view",
+      "ModuleCode": "M21",
+      "Description": "Xem lỗi / tồn tại bàn giao của các căn trong phạm vi",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.eligibility.confirm",
+      "ModuleCode": "M21",
+      "Description": "Xác nhận kiểm tra đủ điều kiện bàn giao (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.eligibility.prepare",
+      "ModuleCode": "M21",
+      "Description": "Lập kiểm tra đủ điều kiện bàn giao (ghi nhận yêu cầu nhập tay)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.handover.complete",
+      "ModuleCode": "M21",
+      "Description": "Hoàn tất bàn giao (không phải người ghi nhận biên bản)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.inspection.perform",
+      "ModuleCode": "M21",
+      "Description": "Kiểm tra hiện trạng cùng khách hàng, ghi nhận khách từ chối nhận",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.minutes.sign",
+      "ModuleCode": "M21",
+      "Description": "Ghi nhận / hủy biên bản bàn giao đã ký",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.plan.approve",
+      "ModuleCode": "M21",
+      "Description": "Duyệt kế hoạch bàn giao",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.plan.manage",
+      "ModuleCode": "M21",
+      "Description": "Lập, trình, hủy kế hoạch bàn giao; thêm căn đã ký hợp đồng vào kế hoạch đã duyệt",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hdo.plan.view",
+      "ModuleCode": "M21",
+      "Description": "Xem kế hoạch bàn giao, căn bàn giao, kết quả kiểm tra, biên bản",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hr.org.manage",
+      "ModuleCode": "M02",
+      "Description": "Quản lý phòng ban (trưởng phòng), chức danh, hồ sơ nhân viên (phòng ban, chức danh, quản lý trực tiếp) – xác định người duyệt theo tổ chức",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "hr.org.view",
+      "ModuleCode": "M02",
+      "Description": "Xem sơ đồ tổ chức: phòng ban, chức danh, hồ sơ nhân viên",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ivm.case.approve",
+      "ModuleCode": "M03",
+      "Description": "Duyệt phương án đầu tư (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ivm.case.manage",
+      "ModuleCode": "M03",
+      "Description": "Lập, trình, hủy phương án đầu tư",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ivm.case.view",
+      "ModuleCode": "M03",
+      "Description": "Xem phương án đầu tư",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "land.parcel.manage",
+      "ModuleCode": "M03",
+      "Description": "Thêm / sửa thông tin thửa đất",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "land.parcel.verify",
+      "ModuleCode": "M03",
+      "Description": "Xác minh pháp lý thửa đất với giấy tờ gốc / đánh dấu tranh chấp (không phải người nhập)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "land.parcel.view",
+      "ModuleCode": "M03",
+      "Description": "Xem sổ thửa đất",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.doctype.manage",
+      "ModuleCode": "M05",
+      "Description": "Danh mục loại giấy tờ pháp lý",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.document.confidential.view",
+      "ModuleCode": "M05",
+      "Description": "Xem nội dung/tệp giấy tờ pháp lý mật",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.document.manage",
+      "ModuleCode": "M05",
+      "Description": "Nhập/sửa giấy tờ pháp lý nháp",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.document.verify",
+      "ModuleCode": "M05",
+      "Description": "Xác minh, thu hồi, thay thế giấy tờ pháp lý (người thứ hai, không phải AI)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.document.view",
+      "ModuleCode": "M05",
+      "Description": "Xem hồ sơ pháp lý dự án",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.salesgate.approve",
+      "ModuleCode": "M05",
+      "Description": "Duyệt quyết định cổng bán hàng – mở bán dự án (không phải AI)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.salesgate.confirm",
+      "ModuleCode": "M05",
+      "Description": "Xác nhận mục hồ sơ mở bán (người thứ hai, không phải AI)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.salesgate.prepare",
+      "ModuleCode": "M05",
+      "Description": "Chuẩn bị danh mục hồ sơ mở bán",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.salesgate.submit",
+      "ModuleCode": "M05",
+      "Description": "Trình quyết định mở/thu hẹp/đóng cổng bán hàng",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.salesgate.view",
+      "ModuleCode": "M05",
+      "Description": "Xem hồ sơ và trạng thái cổng bán hàng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "mkt.campaign.manage",
+      "ModuleCode": "M07",
+      "Description": "Lập, chạy, tạm dừng, kết thúc, hủy chiến dịch marketing",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "mkt.campaign.view",
+      "ModuleCode": "M07",
+      "Description": "Xem chiến dịch marketing, chi phí và số lead theo chiến dịch",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "mkt.cost.manage",
+      "ModuleCode": "M07",
+      "Description": "Ghi nhận / hủy chi phí chiến dịch theo hóa đơn, xác nhận nhà cung cấp (số quản trị)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ops.milestone.confirm",
+      "ModuleCode": "M14",
+      "Description": "Xác nhận mốc tiến độ (người thứ hai; làm đến hạn các đợt thu theo tiến độ)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ops.milestone.manage",
+      "ModuleCode": "M14",
+      "Description": "Lập / sửa / hủy mốc tiến độ kế hoạch",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ops.milestone.report",
+      "ModuleCode": "M14",
+      "Description": "Báo cáo mốc đã đạt kèm biên bản nghiệm thu",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "ops.milestone.view",
+      "ModuleCode": "M14",
+      "Description": "Xem mốc tiến độ thi công",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pay.receipt.confirm",
+      "ModuleCode": "M12",
+      "Description": "Xác nhận phiếu thu của người khác (đối chiếu sao kê / quỹ) – phân bổ vào đợt",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pay.receipt.create",
+      "ModuleCode": "M12",
+      "Description": "Ghi nhận tiền thu (chờ xác nhận), hủy phiếu chưa xác nhận",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pay.receipt.view",
+      "ModuleCode": "M12",
+      "Description": "Xem phiếu thu",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prj.member.manage",
+      "ModuleCode": "M04",
+      "Description": "Thành viên dự án (ảnh hưởng phạm vi assignedProjects)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prj.project.create",
+      "ModuleCode": "M04",
+      "Description": "Tạo dự án",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prj.project.status.change",
+      "ModuleCode": "M04",
+      "Description": "Đổi trạng thái dự án (SELLING, SUSPENDED…)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prj.project.update",
+      "ModuleCode": "M04",
+      "Description": "Sửa hồ sơ dự án, xóa mềm dự án chưa có sản phẩm",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prj.project.view",
+      "ModuleCode": "M04",
+      "Description": "Xem dự án, giai đoạn, phân khu",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prj.structure.manage",
+      "ModuleCode": "M04",
+      "Description": "Giai đoạn, cây phân khu – không gồm cổng mở bán",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.paymentplan.approve",
+      "ModuleCode": "M06",
+      "Description": "Duyệt/ngừng áp dụng phương thức thanh toán (không phải AI)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.paymentplan.manage",
+      "ModuleCode": "M06",
+      "Description": "Lập/sửa phương thức thanh toán nháp (tiến độ, câu chữ đến hạn, chính sách phạt), trình duyệt",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.paymentplan.view",
+      "ModuleCode": "M06",
+      "Description": "Xem phương thức thanh toán (mẫu lịch thanh toán), xem thử lịch",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.pricelist.approve",
+      "ModuleCode": "M06",
+      "Description": "Duyệt bảng giá (không phải AI)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.pricelist.manage",
+      "ModuleCode": "M06",
+      "Description": "Lập/sửa bảng giá nháp, trình duyệt",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.pricelist.unreleased.view",
+      "ModuleCode": "M06",
+      "Description": "Xem bảng giá chưa công bố (nháp, chờ duyệt, chưa hiệu lực)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.pricelist.view",
+      "ModuleCode": "M06",
+      "Description": "Xem bảng giá đang/đã hiệu lực",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.property.import",
+      "ModuleCode": "M06",
+      "Description": "Nhập sản phẩm hàng loạt",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.property.lock",
+      "ModuleCode": "M06",
+      "Description": "Khóa/mở khóa quỹ căn (LOCKED)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.property.manage",
+      "ModuleCode": "M06",
+      "Description": "Tạo/sửa thuộc tính sản phẩm",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.property.release",
+      "ModuleCode": "M06",
+      "Description": "Mở bán (cần cổng mở bán ≥ HOLD và giá hiệu lực)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.property.rerelease",
+      "ModuleCode": "M06",
+      "Description": "Mở bán lại căn đã hủy giao dịch/thanh lý",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.property.view",
+      "ModuleCode": "M06",
+      "Description": "Giỏ hàng, trạng thái sản phẩm",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.propertytype.manage",
+      "ModuleCode": "M06",
+      "Description": "Danh mục loại sản phẩm",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.salespolicy.approve",
+      "ModuleCode": "M06",
+      "Description": "Duyệt/ngừng áp dụng chính sách bán hàng (không phải AI)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.salespolicy.manage",
+      "ModuleCode": "M06",
+      "Description": "Lập/sửa chính sách bán hàng nháp, trình duyệt",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.salespolicy.view",
+      "ModuleCode": "M06",
+      "Description": "Xem chính sách bán hàng, xem thử chính sách áp dụng",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.status.change",
+      "ModuleCode": "M06",
+      "Description": "Đổi tay một chiều trạng thái được cấu hình cho phép (có lý do)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prop.status.config.manage",
+      "ModuleCode": "M06",
+      "Description": "Cấu hình máy trạng thái đa chiều",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.invoice.record",
+      "ModuleCode": "M15",
+      "Description": "Ghi nhận hóa đơn nhà cung cấp / nhà thầu nhận ngoài cổng (theo đơn mua hoặc hợp đồng); người khác xem xét",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.invoice.review",
+      "ModuleCode": "M15",
+      "Description": "Xem xét hóa đơn nhà cung cấp gửi qua cổng (chứng từ đủ / từ chối); không ghi sổ, không thanh toán",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.order.create",
+      "ModuleCode": "M15",
+      "Description": "Lập đơn mua hàng từ đề nghị đã duyệt; hủy / đóng đơn",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.order.issue",
+      "ModuleCode": "M15",
+      "Description": "Phát hành đơn mua hàng cho nhà cung cấp (người thứ hai, cam kết chi)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.receipt.manage",
+      "ModuleCode": "M15",
+      "Description": "Ghi nhận nhận hàng / nghiệm thu dịch vụ theo đơn",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.request.approve",
+      "ModuleCode": "M15",
+      "Description": "Duyệt đề nghị mua (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.request.create",
+      "ModuleCode": "M15",
+      "Description": "Lập, trình, hủy đề nghị mua",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.request.view",
+      "ModuleCode": "M15",
+      "Description": "Xem đề nghị mua, đơn mua hàng, phiếu nhận hàng của dự án",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.supplier.bank.approve",
+      "ModuleCode": "M15",
+      "Description": "Duyệt đổi tài khoản ngân hàng nhà cung cấp (không phải người đề nghị, không phải người tạo tài khoản cổng của nhà cung cấp đó)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.supplier.bank.request",
+      "ModuleCode": "M15",
+      "Description": "Đề nghị đổi tài khoản ngân hàng của nhà cung cấp (chờ người khác duyệt)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.supplier.manage",
+      "ModuleCode": "M15",
+      "Description": "Thêm / sửa / chặn nhà cung cấp",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.supplier.view",
+      "ModuleCode": "M15",
+      "Description": "Xem nhà cung cấp",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "rpt.dashboard.view",
+      "ModuleCode": "M01",
+      "Description": "Xem bảng điều hành (mỗi chỉ tiêu cần thêm quyền xem nguồn dữ liệu của nó)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "rpt.report.export",
+      "ModuleCode": "M19",
+      "Description": "Xuất báo cáo tự thiết kế ra CSV / Excel và đặt lịch gửi định kỳ (có ghi nhật ký)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "rpt.report.manage",
+      "ModuleCode": "M19",
+      "Description": "Báo cáo tự thiết kế: lưu, sửa, xóa báo cáo của mình",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "rpt.report.view",
+      "ModuleCode": "M19",
+      "Description": "Báo cáo tự thiết kế: chạy truy vấn, xem báo cáo đã lưu / được chia sẻ (mỗi bộ dữ liệu cần thêm quyền nguồn)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "rpt.target.approve",
+      "ModuleCode": "M19",
+      "Description": "Duyệt kế hoạch chỉ tiêu (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "rpt.target.manage",
+      "ModuleCode": "M19",
+      "Description": "Lập, nhập Excel, trình, hủy kế hoạch chỉ tiêu và tạo phiên bản mới",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "rpt.target.view",
+      "ModuleCode": "M19",
+      "Description": "Xem kế hoạch chỉ tiêu và so sánh thực tế với kế hoạch",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.cancellation.approve",
+      "ModuleCode": "M09",
+      "Description": "Duyệt hủy giao dịch",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.cancellation.create",
+      "ModuleCode": "M09",
+      "Description": "Lập, trình, bỏ đề nghị hủy giao dịch",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.cancellation.view",
+      "ModuleCode": "M09",
+      "Description": "Xem đề nghị hủy giao dịch",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.deposit.create",
+      "ModuleCode": "M09",
+      "Description": "Lập phiếu đặt cọc (giữ chỗ → đặt chỗ)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.deposit.view",
+      "ModuleCode": "M09",
+      "Description": "Xem phiếu đặt cọc",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.hold.extend",
+      "ModuleCode": "M09",
+      "Description": "Gia hạn giữ chỗ (trong giới hạn quy tắc)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.hold.release",
+      "ModuleCode": "M09",
+      "Description": "Hủy giữ chỗ của người khác, thao tác thay người bán",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.quotation.accept",
+      "ModuleCode": "M09",
+      "Description": "Ghi nhận khách chấp nhận báo giá",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.quotation.approve",
+      "ModuleCode": "M09",
+      "Description": "Duyệt chiết khấu báo giá vượt ngưỡng",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.quotation.create",
+      "ModuleCode": "M09",
+      "Description": "Lập, trình, hủy báo giá",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.quotation.view",
+      "ModuleCode": "M09",
+      "Description": "Xem báo giá",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.swap.approve",
+      "ModuleCode": "M09",
+      "Description": "Duyệt đổi căn",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.swap.create",
+      "ModuleCode": "M09",
+      "Description": "Lập (giữ căn đích), trình, bỏ đề nghị đổi căn",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.swap.view",
+      "ModuleCode": "M09",
+      "Description": "Xem đề nghị đổi căn",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.transaction.hold",
+      "ModuleCode": "M09",
+      "Description": "Giữ chỗ căn cho khách hàng",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.transaction.party.manage",
+      "ModuleCode": "M09",
+      "Description": "Khai báo đồng sở hữu / bên giao dịch",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.transaction.view",
+      "ModuleCode": "M09",
+      "Description": "Xem giao dịch bán hàng, giữ chỗ",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sec.policy.manage",
+      "ModuleCode": "PL",
+      "Description": "Chính sách bảo mật",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "wf.definition.manage",
+      "ModuleCode": "PL",
+      "Description": "Định nghĩa chuỗi duyệt (phiên bản mới / ngừng)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "wf.definition.view",
+      "ModuleCode": "PL",
+      "Description": "Xem định nghĩa workflow",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "wf.delegation.manage",
+      "ModuleCode": "PL",
+      "Description": "Quản lý ủy quyền duyệt của người khác",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "wf.instance.admin",
+      "ModuleCode": "PL",
+      "Description": "Chuyển nhiệm vụ duyệt đang chờ sang người duyệt khác khi bị kẹt (bắt buộc lý do, không tự nhận)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "wf.instance.view",
+      "ModuleCode": "PL",
+      "Description": "Xem tiến trình phê duyệt của chứng từ (không cần là người tham gia)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    }
+  ],
+  "docTypes": [
+    {
+      "Code": "AGENCY_COMMISSION_POLICY",
+      "Name": "Duyệt chính sách hoa hồng đại lý",
+      "ModuleCode": "M10",
+      "ApprovePermission": "agy.commission.policy.approve",
+      "Variants": []
+    },
+    {
+      "Code": "AGENCY_COMMISSION_STATEMENT",
+      "Name": "Duyệt bảng kê hoa hồng đại lý",
+      "ModuleCode": "M10",
+      "ApprovePermission": "agy.commission.statement.approve",
+      "Variants": []
+    },
+    {
+      "Code": "AGENCY_CONTRACT",
+      "Name": "Duyệt hợp đồng phân phối đại lý",
+      "ModuleCode": "M10",
+      "ApprovePermission": "agy.contract.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "AI_DATA_POLICY",
+      "Name": "Chính sách dữ liệu gửi tới AI",
+      "ModuleCode": "PL",
+      "ApprovePermission": "ai.datapolicy.approve",
+      "Variants": [
+        "PUBLIC",
+        "INTERNAL",
+        "CONFIDENTIAL",
+        "SECRET"
+      ]
+    },
+    {
+      "Code": "ASSET_DISPOSAL",
+      "Name": "Duyệt thanh lý tài sản",
+      "ModuleCode": "M16",
+      "ApprovePermission": "ast.disposal.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "BUDGET",
+      "Name": "Duyệt ngân sách dự án",
+      "ModuleCode": "M18",
+      "ApprovePermission": "bud.budget.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "BUSINESS_RULE",
+      "Name": "Phiên bản quy tắc nghiệp vụ",
+      "ModuleCode": "PL",
+      "ApprovePermission": "core.rule.approve",
+      "Variants": [
+        "LEGAL",
+        "TAX",
+        "ACCOUNTING",
+        "SALES",
+        "COLLECTION",
+        "CRM",
+        "HANDOVER",
+        "PROPERTY",
+        "SYSTEM"
+      ]
+    },
+    {
+      "Code": "CONTRACT_TEMPLATE",
+      "Name": "Duyệt mẫu hợp đồng",
+      "ModuleCode": "M11",
+      "ApprovePermission": "ctr.template.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "CUSTOMER_REFUND",
+      "Name": "Duyệt hoàn tiền khách hàng",
+      "ModuleCode": "M17",
+      "ApprovePermission": "fin.refund.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "DOC_TEMPLATE",
+      "Name": "Duyệt mẫu tài liệu (trộn trường)",
+      "ModuleCode": "M11",
+      "ApprovePermission": "doc.template.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "HANDOVER_PLAN",
+      "Name": "Duyệt kế hoạch bàn giao",
+      "ModuleCode": "M21",
+      "ApprovePermission": "hdo.plan.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "INVESTMENT_CASE",
+      "Name": "Duyệt phương án đầu tư",
+      "ModuleCode": "M03",
+      "ApprovePermission": "ivm.case.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "LATE_PENALTY_POLICY",
+      "Name": "Duyệt chính sách phạt chậm thanh toán",
+      "ModuleCode": "M12",
+      "ApprovePermission": "col.penalty.policy.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "PAYMENT_METHOD_CHANGE",
+      "Name": "Duyệt đổi phương thức thanh toán",
+      "ModuleCode": "M11",
+      "ApprovePermission": "ctr.paymentmethod.change.approve",
+      "Variants": [
+        "STANDARD",
+        "AMENDMENT",
+        "SALES_MANAGER",
+        "SALES_DIRECTOR",
+        "DEPUTY_GENERAL_DIRECTOR",
+        "GENERAL_DIRECTOR",
+        "BOARD"
+      ]
+    },
+    {
+      "Code": "PAYMENT_PLAN_TEMPLATE",
+      "Name": "Phương thức thanh toán",
+      "ModuleCode": "M06",
+      "ApprovePermission": "prop.paymentplan.approve",
+      "Variants": []
+    },
+    {
+      "Code": "PAYMENT_REQUEST",
+      "Name": "Duyệt đề nghị thanh toán",
+      "ModuleCode": "M17",
+      "ApprovePermission": "fin.payment.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "PRICE_LIST",
+      "Name": "Phiên bản bảng giá",
+      "ModuleCode": "M06",
+      "ApprovePermission": "prop.pricelist.approve",
+      "Variants": []
+    },
+    {
+      "Code": "PURCHASE_REQUEST",
+      "Name": "Duyệt đề nghị mua",
+      "ModuleCode": "M15",
+      "ApprovePermission": "pur.request.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "QUOTATION_DISCOUNT",
+      "Name": "Duyệt chiết khấu báo giá",
+      "ModuleCode": "M09",
+      "ApprovePermission": "sal.quotation.approve",
+      "Variants": [
+        "SALES_MANAGER",
+        "SALES_DIRECTOR",
+        "DEPUTY_GENERAL_DIRECTOR",
+        "GENERAL_DIRECTOR",
+        "BOARD"
+      ]
+    },
+    {
+      "Code": "ROLE_ASSIGNMENT",
+      "Name": "Gán vai trò có quyền trọng yếu",
+      "ModuleCode": "PL",
+      "ApprovePermission": "core.roleassignment.approve",
+      "Variants": []
+    },
+    {
+      "Code": "SALE_CONTRACT",
+      "Name": "Duyệt hợp đồng mua bán",
+      "ModuleCode": "M11",
+      "ApprovePermission": "ctr.contract.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "SALES_GATE",
+      "Name": "Quyết định cổng bán hàng (mở/thu hẹp/đóng bán)",
+      "ModuleCode": "M05",
+      "ApprovePermission": "lgl.salesgate.approve",
+      "Variants": [
+        "OPEN",
+        "CLOSE"
+      ]
+    },
+    {
+      "Code": "SALES_POLICY",
+      "Name": "Chính sách bán hàng",
+      "ModuleCode": "M06",
+      "ApprovePermission": "prop.salespolicy.approve",
+      "Variants": []
+    },
+    {
+      "Code": "TARGET_PLAN",
+      "Name": "Duyệt kế hoạch chỉ tiêu",
+      "ModuleCode": "M19",
+      "ApprovePermission": "rpt.target.approve",
+      "Variants": [
+        "STANDARD"
+      ]
+    },
+    {
+      "Code": "TRANSACTION_CANCEL",
+      "Name": "Duyệt hủy giao dịch",
+      "ModuleCode": "M09",
+      "ApprovePermission": "sal.cancellation.approve",
+      "Variants": [
+        "STANDARD",
+        "WITH_MONEY"
+      ]
+    },
+    {
+      "Code": "UNIT_SWAP",
+      "Name": "Duyệt đổi căn",
+      "ModuleCode": "M09",
+      "ApprovePermission": "sal.swap.approve",
+      "Variants": [
+        "STANDARD",
+        "LOWER_PRICE"
+      ]
+    }
+  ]
+}
