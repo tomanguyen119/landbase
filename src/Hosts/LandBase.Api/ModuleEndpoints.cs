@@ -125,6 +125,11 @@ internal static class PropertyEndpoints
             Envelope.Ok(http, await svc.LockAsync(id, body, locked: true, http.RequestAborted)));
         g.MapPost("/properties/{id:long}/unlock", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
             Envelope.Ok(http, await svc.LockAsync(id, body, locked: false, http.RequestAborted)));
+        // ADR-114: suspend / resume an unsold unit (prop.property.suspend, reason mandatory).
+        g.MapPost("/properties/{id:long}/suspend", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.SuspendAsync(id, body, suspend: true, http.RequestAborted)));
+        g.MapPost("/properties/{id:long}/resume", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
+            Envelope.Ok(http, await svc.SuspendAsync(id, body, suspend: false, http.RequestAborted)));
         g.MapGet("/properties/{id:long}/status-history", async (long id, string? dimension, HttpContext http, PropertyService svc) =>
             Envelope.Ok(http, await svc.HistoryAsync(id, dimension, http.RequestAborted)));
         g.MapPost("/properties/{id:long}/status-changes", async (long id, StatusCommandRequest body, HttpContext http, PropertyService svc) =>

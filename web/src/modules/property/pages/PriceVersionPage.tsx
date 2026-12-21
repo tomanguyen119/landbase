@@ -25,7 +25,7 @@ import {
 } from '../api';
 import { fromLocalInput, toLocalInput, versionTone } from './PriceListsPage';
 
-const UNSOLD = ['NOT_RELEASED', 'READY_FOR_SALE', 'AVAILABLE', 'LOCKED'];
+const UNSOLD = ['NOT_RELEASED', 'READY_FOR_SALE', 'AVAILABLE', 'LOCKED', 'SUSPENDED'];
 /** Plain digits (an optional "." decimal point); spaces and "," group separators are ignored. */
 const parseMoney = (s: string) => {
   const n = Number(s.replace(/[\s,]/g, ''));

@@ -46,6 +46,9 @@ export function useSubdivisionOptions(projectId: number | null) {
   });
 }
 
+/** Inventory board/summary refresh period (ADR-114). */
+export const INVENTORY_REFRESH_MS = 30_000;
+
 export function useInventoryGrid(projectId: number | null, subdivisionId: number | null, colorBy: string) {
   const le = useLe();
   return useQuery({
@@ -53,6 +56,10 @@ export function useInventoryGrid(projectId: number | null, subdivisionId: number
     queryFn: ({ signal }) => http.get<InventoryGrid>('/prop/inventory/grid', { projectId, subdivisionId, colorBy }, signal),
     enabled: projectId !== null,
     staleTime: 30_000,
+    // ADR-114 (audit A03): the board follows other users' holds/bookings without a manual reload – polled while the tab is visible,
+    // refreshed when the user comes back to it. Every write still re-checks the status on the server (UPDLOCK + StatusVersion).
+    refetchInterval: INVENTORY_REFRESH_MS,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -84,6 +91,8 @@ export function useInventorySummary(projectId: number | null, dimension: string)
     queryFn: ({ signal }) => http.get<SummaryRow[]>('/prop/inventory/summary', { projectId, dimension }, signal),
     enabled: projectId !== null,
     staleTime: 30_000,
+    refetchInterval: INVENTORY_REFRESH_MS,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -134,6 +143,20 @@ export function useLockMutation(id: number) {
   return useMutation({
     mutationFn: (v: { lock: boolean; reason: string; rowVersion: string }) =>
       http.post<StatusChangeResult>(`/prop/properties/${id}/${v.lock ? 'lock' : 'unlock'}`, { reason: v.reason, rowVersion: v.rowVersion }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['prop'] }),
+  });
+}
+
+/**
+ * Suspend / resume (ADR-114, prop.property.suspend): only an unsold unit (not released, ready, available, locked) is suspended; resuming returns it
+ * to READY_FOR_SALE (active price) or NOT_RELEASED – opening for sale again is the release command. Reason mandatory.
+ */
+export const SUSPENDABLE = ['NOT_RELEASED', 'READY_FOR_SALE', 'AVAILABLE', 'LOCKED'] as const;
+export function useSuspendMutation(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { suspend: boolean; reason: string; rowVersion: string }) =>
+      http.post<StatusChangeResult>(`/prop/properties/${id}/${v.suspend ? 'suspend' : 'resume'}`, { reason: v.reason, rowVersion: v.rowVersion }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['prop'] }),
   });
 }
@@ -432,7 +455,7 @@ export const useProposePaymentMethodSettings = () =>
   });
 
 // ---- Property types (ADR-104): catalogue of product types (prop.propertytype.manage) ----
-export const PROPERTY_CATEGORIES = ['APARTMENT', 'SHOPHOUSE', 'TOWNHOUSE', 'VILLA', 'LAND_PLOT', 'OFFICETEL', 'CONDOTEL', 'COMMERCIAL_UNIT', 'PARKING', 'OTHER'] as const;
+export const PROPERTY_CATEGORIES = ['APARTMENT', 'SHOPHOUSE', 'TOWNHOUSE', 'VILLA', 'LAND_PLOT', 'OFFICETEL', 'CONDOTEL', 'COMMERCIAL_UNIT', 'PARKING', 'OTHER', 'OFFICE', 'WAREHOUSE'] as const;
 /** Categories the server treats as residential when the box is left to the default (PropertyService.SaveTypeAsync). */
 export const RESIDENTIAL_CATEGORIES: readonly string[] = ['APARTMENT', 'TOWNHOUSE', 'VILLA', 'CONDOTEL', 'OFFICETEL'];
 export type PropertyTypeInput = { typeCode: string; typeName: string; category: string; isResidential: boolean; defaultAreaBasis: string; status: string; rowVersion?: string };

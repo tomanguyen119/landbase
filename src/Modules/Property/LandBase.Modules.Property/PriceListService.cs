@@ -46,7 +46,7 @@ public sealed class PriceListService(IDbSession db, ICurrentUser me, IPermission
     public const string ListEntity = "prop.PriceList";
     public const string VersionEntity = "prop.PriceListVersion";
     public const int MaxLinesPerCall = 2000;
-    private static readonly string[] Unsold = ["NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED"];
+    private static readonly string[] Unsold = PropertyStatusRules.Unsold.ToArray();
     private static readonly string[] Released = ["ACTIVE", "SUPERSEDED"];
 
     // ------------------------------------------------------------------ price lists

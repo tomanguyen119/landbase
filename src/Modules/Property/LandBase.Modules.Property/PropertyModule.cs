@@ -27,6 +27,8 @@ public static class PropertyModule
         new(PropertyPermissions.Manage, Code, "Tạo/sửa thuộc tính sản phẩm"),
         new(PropertyPermissions.Import, Code, "Nhập sản phẩm hàng loạt", PermissionRisk.Sensitive),
         new(PropertyPermissions.Lock, Code, "Khóa/mở khóa quỹ căn (LOCKED)", PermissionRisk.Sensitive),
+        new(PropertyPermissions.Suspend, Code, "Tạm ngưng / tiếp tục giao dịch căn chưa bán (SUSPENDED: tranh chấp, thế chấp, điều chỉnh thiết kế…)",
+            PermissionRisk.Sensitive),
         new(PropertyPermissions.Release, Code, "Mở bán (cần cổng mở bán ≥ HOLD và giá hiệu lực)", PermissionRisk.Sensitive),
         new(PropertyPermissions.Rerelease, Code, "Mở bán lại căn đã hủy giao dịch/thanh lý", PermissionRisk.Critical, RequiresStepUp: true),
         new(PropertyPermissions.TypeManage, Code, "Danh mục loại sản phẩm"),
