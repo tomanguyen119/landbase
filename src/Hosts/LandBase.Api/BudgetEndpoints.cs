@@ -19,7 +19,7 @@ internal static class BudgetEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/bud/budgets/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("budget");
         bud.MapPut("/budgets/{id:long}", async (long id, BudgetInput body, HttpContext http, BudgetService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         bud.MapPost("/budgets/{id:long}/submit", async (long id, BudgetActionRequest body, HttpContext http, BudgetService svc) =>

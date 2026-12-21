@@ -17,7 +17,7 @@ Nội dung đầy đủ và nơi cưỡng chế: `standards/LANDCORE_CORE_RULES.
 | CR-13 | Thu tiền không vượt trần pháp luật có hiệu lực tại ngày thu | Partial (tenant có thể cấu hình vượt luật) | LD-009 |
 | CR-15 | Số tiền hoàn / phạt / mất cọc tính từ dữ liệu | Partial (hủy có tiền chưa có) | LD-004 |
 | CR-24 | Thao tác Critical cần người thật + xác thực lại | Partial (6 quyền chưa step-up) | LD-054 |
-| CR-26 | Cấu hình không bao giờ xóa dữ liệu | Enforced (đọc); chặn tạo mới khi tắt phân hệ: Gap | LD-031 |
+| CR-26 | Cấu hình không bao giờ xóa dữ liệu | Enforced (đọc); chặn tạo mới khi tắt phân hệ: Enforced (`MODULE_DISABLED`, TEST 10) | LD-031 |
 
 ## 2. Quy tắc cấu hình (BR)
 

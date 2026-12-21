@@ -15,7 +15,7 @@ internal static class ContractorContractEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/pur/contracts/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("procurement");
         pur.MapPut("/contracts/{id:long}", async (long id, ContractorContractInput body, HttpContext http, ContractorContractService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
 

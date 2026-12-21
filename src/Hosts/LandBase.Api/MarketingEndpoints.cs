@@ -16,7 +16,7 @@ internal static class MarketingEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/mkt/campaigns/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("marketing");
         mkt.MapPut("/campaigns/{id:long}", async (long id, CampaignRequest body, HttpContext http, CampaignService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         foreach (var (path, act) in new (string, Func<CampaignService, long, CampaignActionRequest, CancellationToken, Task<CampaignDto>>)[]

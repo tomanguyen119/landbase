@@ -29,7 +29,7 @@ internal static class LegalEndpoints
         {
             var d = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/lgl/legal-documents/{d.Id}", d);
-        });
+        }).RequiresModuleEnabled("legal");
         g.MapPut("/legal-documents/{id:long}", async (long id, LegalDocumentRequest body, HttpContext http, LegalDocumentService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
         g.MapDelete("/legal-documents/{id:long}", async (long id, string? rowVersion, HttpContext http, LegalDocumentService svc) =>

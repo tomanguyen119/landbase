@@ -24,7 +24,7 @@ internal static class ProjectEndpoints
         {
             var p = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/prj/projects/{p.Id}", p);
-        });
+        }).RequiresModuleEnabled("project");
         g.MapPut("/projects/{id:long}", async (long id, ProjectRequest body, HttpContext http, ProjectService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         g.MapPost("/projects/{id:long}/status", async (long id, ProjectStatusRequest body, HttpContext http, ProjectService svc) =>
@@ -150,7 +150,7 @@ internal static class PropertyEndpoints
         {
             var p = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/prop/properties/{p.Id}", p);
-        });
+        }).RequiresModuleEnabled("property");
         g.MapPut("/properties/{id:long}", async (long id, PropertyRequest body, HttpContext http, PropertyService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
         g.MapPost("/properties/{id:long}/lock", async (long id, LockRequest body, HttpContext http, PropertyService svc) =>
@@ -188,7 +188,7 @@ internal static class PropertyEndpoints
         {
             var l = await svc.SaveListAsync(null, body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/prop/price-lists/{l.Id}", l);
-        });
+        }).RequiresModuleEnabled("pricing");
         g.MapPut("/price-lists/{id:long}", async (long id, PriceListRequest body, HttpContext http, PriceListService svc) =>
             Envelope.Ok(http, await svc.SaveListAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
         g.MapPost("/price-lists/{id:long}/versions", async (long id, PriceVersionRequest body, HttpContext http, PriceListService svc) =>
@@ -220,7 +220,7 @@ internal static class PropertyEndpoints
         {
             var p = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/prop/sales-policies/{p.Id}", p);
-        });
+        }).RequiresModuleEnabled("pricing");
         g.MapPut("/sales-policies/{id:long}", async (long id, SalesPolicyRequest body, HttpContext http, SalesPolicyService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
         g.MapPost("/sales-policies/{id:long}/versions", async (long id, HttpContext http, SalesPolicyService svc) =>
@@ -258,7 +258,7 @@ internal static class PropertyEndpoints
         {
             var t = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/prop/payment-plan-templates/{t.Id}", t);
-        });
+        }).RequiresModuleEnabled("pricing");
         g.MapPut("/payment-plan-templates/{id:long}", async (long id, PaymentPlanRequest body, HttpContext http, PaymentPlanService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
         g.MapPost("/payment-plan-templates/{id:long}/versions", async (long id, HttpContext http, PaymentPlanService svc) =>

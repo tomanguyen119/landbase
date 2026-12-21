@@ -17,7 +17,7 @@ internal static class LandEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/land/parcels/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("land");
         land.MapPut("/parcels/{id:long}", async (long id, ParcelInput body, HttpContext http, ParcelService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         land.MapPost("/parcels/{id:long}/verify", async (long id, ParcelAction body, HttpContext http, ParcelService svc) =>
@@ -33,7 +33,7 @@ internal static class LandEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/ivm/cases/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("investment");
         ivm.MapPut("/cases/{id:long}", async (long id, CaseInput body, HttpContext http, InvestmentService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         ivm.MapPost("/cases/{id:long}/submit", async (long id, CaseAction body, HttpContext http, InvestmentService svc) =>

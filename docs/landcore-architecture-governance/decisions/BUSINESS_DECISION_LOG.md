@@ -34,7 +34,7 @@
 | LD-026 | LC-0708, 0709 | A07 | Xây dựng | Mốc → trạng thái căn | Bảng ánh xạ cấu hình; không thu hồi | Approved | Agent 11 | Một phần | WORKFLOW |
 | LD-027 | LC-0710, 0711 | A07 | Bàn giao / CSKH | Bảo hành | Từ ngày bàn giao, theo hạng mục; thời hạn → **Proposed** | Approved (cơ chế); thời hạn → PC | Agent 11; PC | Một phần | WORKFLOW |
 | LD-030 | LC-0101 | A01 | Platform | Danh mục loại hình | 10 loại, chọn nhiều | Verified | Agent 11 | Có – TEST 02 | CONFIGURATION |
-| LD-031 | LC-0102 | A01 | Platform | Tắt phân hệ có dữ liệu | Không xóa; chặn tạo mới phía server; giữ đọc | Approved | Agent 11 | Một phần – TEST 10 xác nhận: dữ liệu giữ nguyên, nhưng API vẫn tạo mới (gap) | CONFIGURATION |
+| LD-031 | LC-0102 | A01 | Platform | Tắt phân hệ có dữ liệu | Không xóa; chặn tạo mới phía server; giữ đọc | Verified | Agent 11 | Có – TEST 10 / 10b: dữ liệu giữ nguyên, đọc được; tạo mới → 409 `MODULE_DISABLED` (`RequiresModuleEnabled`, 30 lệnh tạo); chứng từ đang chạy vẫn xử lý; phân hệ khác không ảnh hưởng. Còn mở: OI-18 | CONFIGURATION |
 | LD-032 | LC-0103 | A01 | Platform | Cấu hình cần duyệt | Tiền / pháp lý / quyền → duyệt; công thức → phiên bản | Verified | Agent 11 | Có – TEST 05, 07, 09 (quy tắc/workflow qua duyệt, có phiên bản) | CONFIGURATION |
 | LD-033 | LC-0104 | A01 | Shell | Menu theo pháp nhân | Không; khác biệt bằng quy tắc | Verified | Agent 11 | Có – TEST 05 | CONFIGURATION |
 | LD-034 | LC-0105, 1107 | A01, A11 | Lộ trình | Cho thuê, phí phân phối, thứ cấp | G1/G2/G3; không giả lập | Approved; ưu tiên → **Ban TGĐ** | Agent 11; Ban TGĐ | Chưa – TEST 04 xác nhận không có HĐ thuê | CONFIGURATION |
@@ -53,11 +53,12 @@
 
 ## Thống kê
 
-- Tổng: **40 quyết định**. Approved toàn phần: **23** (trong đó 4 đã Verified). Approved có điều kiện (cơ chế duyệt, phần số liệu / kế toán / ưu tiên chờ PC, KTT, Ban TGĐ
+- Tổng: **40 quyết định**. Approved toàn phần: **23** (trong đó 5 đã Verified). Approved có điều kiện (cơ chế duyệt, phần số liệu / kế toán / ưu tiên chờ PC, KTT, Ban TGĐ
   hoặc phần triển khai còn gap): **12** (LD-002, 004, 006, 008, 009, 010, 021, 022, 027, 034, 051, 060). **Proposed** toàn phần: **5** (LD-013, 023,
   024, 053, 054).
 - **Verified (1.1):** LD-030, LD-032, LD-033, LD-061 – bằng TEST 01–10 chạy thật (11/11 đạt ở SQL hiện đại và SQL 2014, `tests/CUSTOMIZATION_TESTS.md`).
-  TEST 03, 04, 10 xác nhận các khoảng trống của LD-035, LD-034, LD-031 (không phải lỗi; là chức năng chưa có).
+  TEST 03, 04 xác nhận các khoảng trống của LD-035, LD-034 (không phải lỗi; là chức năng chưa có).
+- **Verified (1.2):** LD-031 – khoảng trống BQ-264 đã làm: server chặn tạo mới khi phân hệ tắt (409 `MODULE_DISABLED`); TEST 10 / 10b đạt ở cả hai chế độ SQL.
 
 ## Lịch sử phiên bản nhật ký
 

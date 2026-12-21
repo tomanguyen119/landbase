@@ -772,6 +772,7 @@
     "BIZCONFIG_CORE_MODULE": "Phân hệ lõi không tắt được.",
     "BIZCONFIG_MODULE_REQUIRED_BY": "Phân hệ đang là điều kiện của phân hệ khác đang bật – tắt các phân hệ đó trước.",
     "BIZCONFIG_MODULE_DEPENDENCY_DISABLED": "Phải bật trước các phân hệ mà phân hệ này cần.",
+    "MODULE_DISABLED": "Phân hệ này đang tắt nên không tạo được chứng từ mới. Dữ liệu cũ vẫn xem được và chứng từ đang xử lý vẫn tiếp tục; liên hệ quản trị hệ thống nếu cần bật lại.",
     "PROP_STATUS_TRANSITION_NOT_ALLOWED": "Không được chuyển trạng thái căn theo cách này (căn đang có giao dịch, đang tạm ngưng hoặc chưa đủ điều kiện).",
     "GL_RULE_CUSTOMER_MONEY_AS_REVENUE": "Quy tắc định khoản sẽ ghi tiền khách hàng thành doanh thu – cần Kế toán trưởng xác nhận.",
     "PUR_CONTRACT_LOCKED": "Chỉ sửa hợp đồng nháp; sau khi hiệu lực, thay đổi khối lượng qua phát sinh.",

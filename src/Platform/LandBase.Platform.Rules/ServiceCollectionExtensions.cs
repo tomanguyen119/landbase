@@ -33,6 +33,7 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<ITenantSettings, TenantSettingStore>();
         // Enterprise business configuration (ADR-112).
         services.AddScoped<BusinessModel.BusinessModelService>();
+        services.AddScoped<IModuleAvailability, BusinessModel.ModuleAvailability>();   // LD-031: block new documents of a module turned off
         return services;
     }
 }

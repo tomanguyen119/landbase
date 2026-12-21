@@ -81,7 +81,7 @@ internal static class FinanceEndpoints
         {
             var r = await s.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/fin/payment-requests/{r.Id}", r);
-        }).RequireIdempotencyKey();
+        }).RequireIdempotencyKey().RequiresModuleEnabled("finance");
         fin.MapPut("/payment-requests/{id:long}", async (long id, PaymentRequestInput body, HttpContext http, PaymentService s) =>
             Envelope.Ok(http, await s.UpdateAsync(id, body, http.RequestAborted)));
         fin.MapPost("/payment-requests/{id:long}/submit", async (long id, PaymentActionRequest body, HttpContext http, PaymentService s) =>

@@ -38,7 +38,7 @@ internal static class AccountingEndpoints
         {
             var r = await svc.CreateEntryAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/gl/entries/{r.Id}", r);
-        }).RequireIdempotencyKey();
+        }).RequireIdempotencyKey().RequiresModuleEnabled("accounting");
         gl.MapPut("/entries/{id:long}", async (long id, JournalRequest body, HttpContext http, LedgerService svc) =>
             Envelope.Ok(http, await svc.UpdateEntryAsync(id, body, http.RequestAborted)));
         foreach (var (path, act) in new (string, Func<LedgerService, long, JournalActionRequest, CancellationToken, Task<JournalDto>>)[]
