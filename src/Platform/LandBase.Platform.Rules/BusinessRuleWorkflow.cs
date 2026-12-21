@@ -28,6 +28,7 @@ public sealed class BusinessRuleWorkflow(IDbSession db, IDataContextAccessor ctx
             WHERE v.Id = @DocumentId AND v.IsDeleted = 0;
             """, new { o.DocumentId }) ?? throw new NotFoundException("Phiên bản quy tắc", o.DocumentId);
         if (v.Status != RuleStatus.PendingApproval) throw new BusinessRuleException("INVALID_TRANSITION", "Phiên bản không ở trạng thái chờ duyệt.");
+        await RuleAdministration.EnsureSimulatedAsync(Db, v.RuleCode, v.Id);   // LD-060: never activated unsimulated
 
         await RuleLocks.AcquireAsync(Db, ctx.Current.TenantId, v.DefinitionId,
             new RuleScope(v.ScopeLegalEntityId, v.ScopeProjectId, v.ScopePropertyTypeId, v.ScopeTransactionKind));

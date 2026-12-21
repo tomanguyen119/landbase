@@ -148,6 +148,16 @@ export const modules = [
                'ResultJson json', 'EvaluatedBy id?'],
         indexes: [['TenantId', 'EntityType', 'EntityId']] },
 
+      // Business Rule Engine (LD-060, ADR-123): one row per evaluation at an extension point (LIVE) or per simulation of a rule set version
+      // (SIMULATION – a version cannot be submitted / approved without one). Append-only (V177).
+      { name: 'RuleEngineEvaluation', kind: 'log', desc: 'Nhật ký đánh giá bộ quy tắc tại điểm mở rộng (LIVE) và lần mô phỏng phiên bản (SIMULATION): đầu vào, phiên bản, kết quả từng quy tắc, hành động gộp; chỉ ghi thêm',
+        cols: ['ExtensionPoint code', 'Mode enum(LIVE,SIMULATION)', 'RuleCode code', 'VersionId id? >core.BusinessRuleVersion', 'VersionNo int?',
+               'BusinessDate date', 'ScopeJson json', 'InputsJson json', 'Action enum(ALLOW,WARN,REQUIRE_APPROVAL,BLOCK)', 'ActionJson json',
+               'RulesJson json', 'FailClosed bit=0', 'ErrorCode str100?', 'ErrorMessage str2000?', 'EntityType str100?', 'EntityId id?',
+               'EvaluatedBy id?'],
+        indexes: [['TenantId', 'ExtensionPoint', 'Mode'], ['VersionId', 'Mode']],
+        checks: ["Mode = 'LIVE' OR VersionId IS NOT NULL"] },
+
       // Danh mục động (ADR-082): loại danh mục do module đăng ký trong mã; mục danh mục theo tenant. Mã bất biến, ngưng dùng thay vì xóa khi đã dùng.
       { name: 'CatalogueType', kind: 'sys', desc: 'Loại danh mục động do module sở hữu đăng ký trong mã (nguồn lead, loại hoạt động, nhóm con ticket…) – không gồm danh mục quyết định logic hệ thống (ADR-082)',
         cols: ['TypeCode code', 'OwnerModule code', 'Name name', 'Description str1000?', 'AllowCustomItems bit=1', 'AllowChildren bit=0', 'AllowColor bit=0',

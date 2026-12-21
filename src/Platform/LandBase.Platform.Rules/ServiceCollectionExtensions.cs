@@ -14,6 +14,13 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<IWorkflowDocumentHandler>(sp => sp.GetRequiredService<BusinessRuleWorkflow>());
         services.AddScoped<RuleDefinitionRegistrar>();
         services.AddScoped<RuleQueries>();
+        // Business Rule Engine (LD-060, ADR-123): extension points are registered on the module registry.
+        services.TryAddSingleton<IExtensionPointRegistry>(sp =>
+            sp.GetRequiredService<IModuleRegistry>() as IExtensionPointRegistry
+            ?? throw new InvalidOperationException("The module registry does not register extension points."));
+        services.AddScoped<Engine.RuleEngine>();
+        services.AddScoped<IRuleEngine>(sp => sp.GetRequiredService<Engine.RuleEngine>());
+        services.AddScoped<Engine.RuleEngineAdministration>();
         // Custom fields (ADR-079): modules register their ICustomFieldEntityAccess adapters.
         services.AddScoped<CustomFields.CustomFieldAdministration>();
         services.AddScoped<CustomFields.CustomFieldValueService>();

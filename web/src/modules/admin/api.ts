@@ -52,6 +52,29 @@ export const RULE_ENTITY_TYPES = ['sal.Quotation', 'sal.Hold', 'sal.Deposit', 's
 export const useRuleEvaluations = (entityType: string, entityId: number | null) =>
   useQuery({ ...q<RuleEvaluation[]>(['ruleEvals', entityType, entityId], '/core/rules/evaluations', { entityType, entityId: entityId ?? undefined }),
     enabled: !!entityType && entityId != null && entityId > 0 });
+/** LD-060 Business Rule Engine: rule sets of extension points (rule codes BRE.*) must be simulated before they are submitted. */
+export const isRuleSet = (ruleCode: string) => ruleCode.startsWith('BRE.');
+export type RuleEngineAction = { type: 'ALLOW' | 'WARN' | 'REQUIRE_APPROVAL' | 'BLOCK'; code?: string | null; message?: string | null; workflowCode?: string | null };
+export type RuleOutcome = { ruleCode: string; name: string | null; priority: number; conditionValue: boolean | null; action: RuleEngineAction;
+  errorCode: string | null; errorMessage: string | null };
+export type RuleSimulationCase = { source: 'INPUT' | 'RECORD'; sourceEvaluationId: number | null; inputs: Record<string, unknown>; action: RuleEngineAction;
+  decidingRule: string | null; failClosed: boolean; rules: RuleOutcome[] };
+export type RuleSimulationResult = { simulationId: number; versionId: number; extensionPoint: string; versionNo: number; status: string;
+  action: RuleEngineAction; cases: RuleSimulationCase[] };
+export const useSimulateRuleVersion = () => useMutation({ mutationFn: (v: { id: number; inputs: Record<string, unknown>[]; lastN?: number; businessDate?: string }) =>
+  http.post<RuleSimulationResult>(`/core/rules/versions/${v.id}/simulate`, { inputs: v.inputs, lastN: v.lastN, businessDate: v.businessDate }) });
+/** Sample input sets typed as JSON: one object or an array of objects; null when invalid. */
+export function parseSimulationInputs(text: string): Record<string, unknown>[] | null {
+  const t = text.trim();
+  if (!t) return [];
+  try {
+    const v: unknown = JSON.parse(t);
+    const list = Array.isArray(v) ? v : [v];
+    return list.every((x) => x !== null && typeof x === 'object' && !Array.isArray(x)) ? (list as Record<string, unknown>[]) : null;
+  } catch {
+    return null;
+  }
+}
 export const useWfDefinitions = () => useQuery(q<WfDefinition[]>(['wfDefs'], '/wf/definitions', { includeInactive: true }));
 export const useWfDocumentTypes = () => useQuery(q<WfDocumentType[]>(['wfTypes'], '/wf/document-types'));
 

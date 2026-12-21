@@ -132,6 +132,18 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
     /// </summary>
     internal async Task EnsureNoCycleAsync(string code, IEnumerable<string> references, bool approvedOnly = false)
     {
+        var graph = await ReferenceGraphAsync(approvedOnly);
+        if (!graph.TryGetValue(code, out var own)) graph[code] = own = new HashSet<string>(StringComparer.Ordinal);
+        own.UnionWith(references);
+        var path = FindPath(graph, code);
+        if (path is not null)
+            throw new BusinessRuleException("FORMULA_CYCLE", $"Tham chiếu vòng giữa các công thức: {string.Join(" → ", path)}.",
+                new Dictionary<string, string[]> { ["path"] = path.ToArray() });
+    }
+
+    /// <summary>FORMULA() reference graph of every non-expired version (or only approved ones): formula code → codes it calls.</summary>
+    internal async Task<Dictionary<string, HashSet<string>>> ReferenceGraphAsync(bool approvedOnly = false)
+    {
         var rows = await QueryAsync<(string FormulaCode, string? ReferencesJson)>($"""
             SELECT f.FormulaCode, v.ReferencesJson FROM core.FormulaVersion v JOIN core.Formula f ON f.Id = v.FormulaId
             WHERE v.IsDeleted = 0 AND v.ReferencesJson IS NOT NULL AND {(approvedOnly ? "v.Status = 'APPROVED'" : "v.Status <> 'EXPIRED'")};
@@ -143,12 +155,25 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
             if (!graph.TryGetValue(c, out var set)) graph[c] = set = new HashSet<string>(StringComparer.Ordinal);
             set.UnionWith(refs);
         }
-        if (!graph.TryGetValue(code, out var own)) graph[code] = own = new HashSet<string>(StringComparer.Ordinal);
-        own.UnionWith(references);
-        var path = FindPath(graph, code);
-        if (path is not null)
-            throw new BusinessRuleException("FORMULA_CYCLE", $"Tham chiếu vòng giữa các công thức: {string.Join(" → ", path)}.",
-                new Dictionary<string, string[]> { ["path"] = path.ToArray() });
+        return graph;
+    }
+
+    /// <summary>
+    /// For an expression that is not itself a formula (a rule condition, LD-060): the first reference cycle reachable from the formulas it calls,
+    /// as a path X → … → X (the same depth-first search as <see cref="EnsureNoCycleAsync"/>), or null when every reachable formula is acyclic.
+    /// </summary>
+    internal static List<string>? FindReachableCycle(IReadOnlyDictionary<string, HashSet<string>> graph, IEnumerable<string> roots)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<string>(roots);
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+            if (!seen.Add(node)) continue;
+            if (FindPath(graph, node) is { } path) return path;
+            if (graph.TryGetValue(node, out var next)) foreach (var n in next) queue.Enqueue(n);
+        }
+        return null;
     }
 
     /// <summary>A path code → … → code, or null.</summary>
@@ -177,7 +202,7 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
     internal async Task<EvalOutcome> RunAsync(IReadOnlyList<(VersionRow? Row, CompiledFormula Compiled)> candidates, DateOnly asOf, long? legalEntityId,
         long? projectId, IReadOnlyDictionary<string, object?> inputs, IReadOnlyDictionary<string, long>? entityRefs, TypeEnvironment env,
         IReadOnlyList<VariableRow> variables, Action<IReadOnlyCollection<VariableRow>>? checkAccess, CancellationToken ct, bool evaluateEvenIfNotApplicable = false,
-        IReadOnlyDictionary<string, object?>? systemValues = null)
+        IReadOnlyDictionary<string, object?>? systemValues = null, IReadOnlyDictionary<string, FormulaInputValue>? fixedValues = null)
     {
         // Nested formulas: breadth-first over references (cycles are left to the interpreter, which reports the path).
         var nested = new Dictionary<string, CompiledFormula?>(StringComparer.Ordinal);
@@ -200,6 +225,9 @@ public sealed class FormulaStore(IDbSession db, IEnumerable<IFormulaFieldSource>
         var usedRows = used.Where(byCode.ContainsKey).Select(c => byCode[c]).ToList();
         checkAccess?.Invoke(usedRows);
         var values = await ResolveValuesAsync(usedRows, inputs, entityRefs, systemValues, asOf, ct);
+        // Values typed by the caller outside the dictionary (extension point fields of a rule condition, LD-060) – they shadow a dictionary
+        // variable of the same code.
+        foreach (var (k, v) in fixedValues ?? new Dictionary<string, FormulaInputValue>()) values[k] = v;
 
         var interpreter = new Interpreter(values.ToDictionary(kv => kv.Key, kv => kv.Value.Value, StringComparer.Ordinal), asOf,
             code => nested.GetValueOrDefault(code) ?? candidates.Select(c => c.Compiled).FirstOrDefault(c => c.Code == code));

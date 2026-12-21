@@ -14,8 +14,43 @@ public interface IModuleRegistry
     IReadOnlyCollection<CatalogueTypeDefinition> CatalogueTypes { get; }
 }
 
-public sealed class ModuleRegistry : IModuleRegistry
+public sealed class ModuleRegistry : IModuleRegistry, IExtensionPointRegistry
 {
+    private readonly Dictionary<string, ExtensionPointDefinition> _points = new(StringComparer.Ordinal);
+
+    public IReadOnlyCollection<ExtensionPointDefinition> ExtensionPoints => _points.Values;
+
+    public ExtensionPointDefinition? FindExtensionPoint(string code) => _points.GetValueOrDefault((code ?? "").Trim().ToUpperInvariant());
+
+    /// <summary>
+    /// Registers a rule engine extension point (LD-060) and its business rule definition ("BRE." + code, rule set schema, not blocking when
+    /// missing: a point without a configured rule set adds nothing to the core rules). OCCURRED_AT (DATETIME) is added to every point.
+    /// </summary>
+    public void AddExtensionPoint(ExtensionPointDefinition point)
+    {
+        if (!Abstractions.ExtensionPoints.IsValidCode(point.Code))
+            throw new InvalidOperationException($"Extension point '{point.Code}' must look like MODULE.OBJECT.ACTION in upper case.");
+        if (!Abstractions.ExtensionPoints.IsValidWorkflowCode(point.FailClosedWorkflowCode))
+            throw new InvalidOperationException($"Extension point {point.Code}: fail-closed workflow code '{point.FailClosedWorkflowCode}' is invalid.");
+        var fields = new List<ExtensionPointField>();
+        foreach (var f in point.Fields)
+        {
+            if (!Abstractions.ExtensionPoints.IsValidFieldCode(f.Code) || fields.Any(x => x.Code == f.Code))
+                throw new InvalidOperationException($"Extension point {point.Code}: field '{f.Code}' is invalid or repeated.");
+            if (!Abstractions.ExtensionPoints.FieldTypes.Contains(f.DataType))
+                throw new InvalidOperationException($"Extension point {point.Code}: field {f.Code} has unknown type {f.DataType}.");
+            fields.Add(f);
+        }
+        if (fields.All(f => f.Code != Abstractions.ExtensionPoints.OccurredAt))
+            fields.Add(new ExtensionPointField(Abstractions.ExtensionPoints.OccurredAt, "DATETIME", "Thời điểm thực hiện thao tác"));
+        var p = point with { Fields = fields };
+        if (!_points.TryAdd(p.Code, p)) throw new InvalidOperationException($"Extension point {p.Code} is registered twice.");
+        AddRuleDefinition(new BusinessRuleDefinition(p.RuleCode, p.Category, $"Quy tắc tại điểm mở rộng: {p.Name}",
+            $"{p.Description} Bộ quy tắc IF <điều kiện> THEN ALLOW / WARN / REQUIRE_APPROVAL / BLOCK (LD-060); phải mô phỏng trước khi trình duyệt. " +
+            $"Biến dùng được: {string.Join(", ", fields.Select(f => $"{f.Code} ({f.DataType})"))}.",
+            Abstractions.ExtensionPoints.RuleSetSchemaJson, p.AllowedScopes, p.OwnerModule, BlockingWhenMissing: false));
+    }
+
     private readonly Dictionary<string, BusinessRuleDefinition> _rules = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, PermissionDefinition> _permissions = new(StringComparer.Ordinal);

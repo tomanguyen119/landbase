@@ -347,6 +347,37 @@ CREATE TABLE [core].[BusinessRuleEvaluation] (
     CONSTRAINT [CK_core_BusinessRuleEvaluation_ResultJson_json] CHECK (ISJSON([ResultJson]) = 1)
 );
 GO
+IF OBJECT_ID(N'core.RuleEngineEvaluation', N'U') IS NULL
+CREATE TABLE [core].[RuleEngineEvaluation] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_RuleEngineEvaluation] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ExtensionPoint] nvarchar(50) NOT NULL,
+    [Mode] nvarchar(30) NOT NULL,
+    [RuleCode] nvarchar(50) NOT NULL,
+    [VersionId] bigint NULL,
+    [VersionNo] int NULL,
+    [BusinessDate] date NOT NULL,
+    [ScopeJson] nvarchar(max) NOT NULL,
+    [InputsJson] nvarchar(max) NOT NULL,
+    [Action] nvarchar(30) NOT NULL,
+    [ActionJson] nvarchar(max) NOT NULL,
+    [RulesJson] nvarchar(max) NOT NULL,
+    [FailClosed] bit NOT NULL CONSTRAINT [DF_core_RuleEngineEvaluation_FailClosed] DEFAULT (0),
+    [ErrorCode] nvarchar(100) NULL,
+    [ErrorMessage] nvarchar(2000) NULL,
+    [EntityType] nvarchar(100) NULL,
+    [EntityId] bigint NULL,
+    [EvaluatedBy] bigint NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_RuleEngineEvaluation_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_RuleEngineEvaluation_Mode] CHECK ([Mode] IN (N'LIVE', N'SIMULATION')),
+    CONSTRAINT [CK_core_RuleEngineEvaluation_Action] CHECK ([Action] IN (N'ALLOW', N'WARN', N'REQUIRE_APPROVAL', N'BLOCK')),
+    CONSTRAINT [CK_core_RuleEngineEvaluation_ScopeJson_json] CHECK (ISJSON([ScopeJson]) = 1),
+    CONSTRAINT [CK_core_RuleEngineEvaluation_InputsJson_json] CHECK (ISJSON([InputsJson]) = 1),
+    CONSTRAINT [CK_core_RuleEngineEvaluation_ActionJson_json] CHECK (ISJSON([ActionJson]) = 1),
+    CONSTRAINT [CK_core_RuleEngineEvaluation_RulesJson_json] CHECK (ISJSON([RulesJson]) = 1),
+    CONSTRAINT [CK_core_RuleEngineEvaluation_1] CHECK (Mode = 'LIVE' OR VersionId IS NOT NULL)
+);
+GO
 IF OBJECT_ID(N'core.CatalogueType', N'U') IS NULL
 CREATE TABLE [core].[CatalogueType] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_CatalogueType] PRIMARY KEY CLUSTERED,

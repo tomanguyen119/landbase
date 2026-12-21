@@ -4204,3 +4204,60 @@ Agent 08 viết – ADR-119). Mermaid không dùng được: thư viện chèn `
 - Không dùng Mermaid / thư viện đồ thị (CSP, kích thước gói). Không cho người dùng sửa sơ đồ trên giao diện (chờ quyết định – câu hỏi trong hướng dẫn).
 - Không tự gắn `ProcessStatusFlow` vào trang của agent khác; không thêm API / bảng / quyền mới; không mặc định bộ lọc loại hình theo cấu hình mô
   hình kinh doanh (ADR-112) – chờ API của Agent 01.
+
+## ADR-123: Business Rule Engine – điểm mở rộng, bộ quy tắc IF / THEN có mô phỏng, fail-closed (LD-060, phần nền tảng)
+
+> Số ADR: ADR-122 dành cho nhánh legal hold chạy song song; integrator đánh lại số nếu cần.
+
+**Bối cảnh.** LD-060 quyết định không xây engine thứ tư: quy tắc "IF điều kiện THEN hành động" của doanh nghiệp ghép Formula engine (điều kiện),
+business rule (`core.BusinessRule*`: phạm vi, hiệu lực, phiên bản, duyệt BUSINESS_RULE) và Workflow (hành động cần duyệt). Ba công ty mẫu
+(A: cọc tối thiểu 50 triệu; B: giữ chỗ VIP > 10 tỷ cần GĐ sàn; C: cọc ngoài giờ hành chính cần duyệt) chưa cấu hình được.
+
+**Quyết định.**
+- **Điểm mở rộng** (`ExtensionPointDefinition`, `IExtensionPointRegistry` – do `ModuleRegistry` cài đặt): mã `PHÂN_HỆ.ĐỐI_TƯỢNG.HÀNH_ĐỘNG`, mô tả,
+  danh sách trường đầu vào có kiểu (DECIMAL, INTEGER, DATE, BOOLEAN, STRING, DATETIME), mã workflow dùng khi fail-closed. Mọi điểm có thêm
+  `OCCURRED_AT` (DATETIME – thời điểm thao tác, mặc định = lúc đánh giá). Danh mục giai đoạn 1 (`ExtensionPointCatalog`, đăng ký trong
+  `PlatformModule`): `SAL.HOLD.CREATE`, `SAL.DEPOSIT.CREATE`, `SAL.DISCOUNT.APPLY`, `CTR.CONTRACT.SUBMIT`, `FIN.PAYMENT.REQUEST`, `BUD.OVERRUN` –
+  **chỉ khai báo**, chưa phân hệ nào gọi engine (gắn vào Bán hàng là việc tiếp theo).
+- **Lưu trữ = business rule, không bảng quy tắc mới**: đăng ký một điểm sinh định nghĩa `BRE.<mã điểm>` (giá trị = bộ quy tắc
+  `{"rules":[{code, name, priority 0–1000, when, then, else?}]}`, `BlockingWhenMissing = false`). Phiên bản, phạm vi (dự án 8 > loại SP 4 > loại GD 2 >
+  pháp nhân 1), `EffectiveFrom/To`, người lập ≠ người duyệt, khóa phiên bản đã duyệt đều dùng lại nguyên trạng.
+- **Tập hành động đóng**: ALLOW, WARN(message), REQUIRE_APPROVAL(workflowCode), BLOCK(code, message) – kiểm cả bằng JSON schema lẫn trình phân tích
+  `RuleSet.Parse`. Hành động là **dữ liệu**: không gọi lại engine, không tự khởi tạo workflow hay tạo chứng từ; phân hệ gọi engine đọc kết quả và tự
+  xử lý (BLOCK → từ chối với mã; REQUIRE_APPROVAL → trình workflow mã đó). Có thêm chốt chống gọi lồng (gọi lại trong lúc đang đánh giá → fail-closed).
+- **Điều kiện = biểu thức Formula** (`IFormulaConditionEvaluator`, cài đặt trong Platform.Formulas): cùng parser, kiểm kiểu, trình thông dịch, giới
+  hạn bước / thời gian; biến = trường của điểm (che biến từ điển cùng mã) + biến từ điển cho công thức lồng; `FORMULA("X")` lấy phiên bản đã duyệt
+  cùng ngày / phạm vi. Khi **lưu** bộ quy tắc: mọi điều kiện phải biên dịch được, trả về đúng/sai, và **không chạm chu trình FORMULA()** (dùng lại đồ thị
+  tham chiếu + DFS của Formula engine – `FormulaStore.FindReachableCycle`) → `RULE_CONDITION_INVALID` / `FORMULA_CYCLE` / `RULE_SET_INVALID`.
+- **Hàm mới `ISBUSINESSHOURS(thời_điểm[, "HH:mm", "HH:mm"])`**: Thứ Hai – Thứ Sáu, mặc định 08:00 ≤ giờ < 17:30 theo giờ Việt Nam
+  (Asia/Ho_Chi_Minh; không có giờ mùa hè); thời điểm là chuỗi ISO-8601 (không ghi múi giờ = giờ Việt Nam); giờ bắt đầu / kết thúc đổi được bằng tham số.
+  Không tính ngày lễ / thứ Bảy làm việc – doanh nghiệp cần thì viết thêm điều kiện.
+- **`IRuleEngine.EvaluateAsync(điểm, đầu vào, ngữ cảnh)`**: lấy bộ quy tắc bằng `IBusinessRules.ResolveAsync` (APPROVED, hiệu lực ngày nghiệp vụ, phạm vi
+  cụ thể nhất); đánh giá mọi quy tắc; **kết quả gộp = hành động nghiêm nhất** (BLOCK > REQUIRE_APPROVAL > WARN > ALLOW), trùng mức → `priority` cao
+  hơn → mã quy tắc. Chưa cấu hình bộ quy tắc → ALLOW (quy tắc lõi của phân hệ vẫn áp dụng; cấu hình không nới lỏng lõi).
+- **Fail-closed**: quy tắc lỗi (chia 0, thiếu / sai kiểu đầu vào, công thức lồng không có phiên bản…) → REQUIRE_APPROVAL(workflow fail-closed của
+  điểm) cho quy tắc đó (BLOCK của quy tắc khác vẫn thắng); không đọc / không phân tích được bộ quy tắc, thiếu trường bắt buộc → cả quyết định là
+  REQUIRE_APPROVAL; `FailClosed = true`. Không bao giờ ra ALLOW vì lỗi.
+- **Nhật ký append-only `core.RuleEngineEvaluation`** (bảng mới trong mô hình, V177 = `DENY UPDATE, DELETE` cho runtime, có rollback): mỗi lần đánh
+  giá (LIVE) ghi điểm, phiên bản quy tắc, ngày nghiệp vụ, phạm vi, đầu vào đã chuẩn hóa (chỉ trường khai báo), kết quả từng quy tắc, hành động gộp,
+  cờ fail-closed, mã lỗi, chứng từ (nếu biết). Không dùng `core.BusinessRuleEvaluation` (bắt buộc VersionId / EntityId – không ghi được lần đánh giá
+  khi chưa có bộ quy tắc hay chứng từ chưa tạo) và không dùng `core.FormulaEvaluation` (một dòng = một công thức).
+- **Mô phỏng trước khi kích hoạt**: `POST /api/v1/core/rules/versions/{id}/simulate` chạy một phiên bản bất kỳ trạng thái trên các bộ dữ liệu người
+  dùng nhập và / hoặc **N lần đánh giá LIVE gần nhất** của điểm (đọc lại đầu vào trong nhật ký – chỉ đọc), trả kết quả từng quy tắc + hành động gộp
+  theo từng ca, ghi một dòng `Mode = SIMULATION`. `SubmitAsync` và hàm duyệt của workflow BUSINESS_RULE đều từ chối `RULE_NOT_SIMULATED` khi phiên
+  bản `BRE.*` chưa có dòng mô phỏng. Mô phỏng không áp dụng phiên bản.
+- **Không hồi tố** (LD-061): giao dịch đánh giá theo ngày nghiệp vụ của nó nên phiên bản mới (hiệu lực từ ngày sau) không áp cho giao dịch trước
+  ngày đó; dòng nhật ký cũ giữ nguyên phiên bản đã dùng.
+- **Quyền**: dùng lại `core.rule.view` (danh mục điểm, nhật ký), `core.rule.manage` hoặc `core.rule.approve` (mô phỏng), `core.rule.manage` (soạn,
+  gửi duyệt), `core.rule.approve` (duyệt, four-eyes). API: `GET /api/v1/core/rules/extension-points`, `POST …/versions/{id}/simulate`,
+  `GET /api/v1/core/rules/engine-evaluations?extensionPoint=&versionId=&mode=&top=`.
+- **Web**: trang Quy tắc nghiệp vụ hiện thẻ "Mô phỏng bộ quy tắc" cho định nghĩa `BRE.*` (người có `core.rule.manage` / `core.rule.approve`): chọn
+  phiên bản, dữ liệu mẫu JSON và / hoặc N giao dịch gần nhất, xem hành động gộp + kết quả từng quy tắc theo từng ca. Soạn bộ quy tắc vẫn bằng JSON.
+
+**Kiểm thử.** Đơn vị (`RuleEngineTests`): gộp hành động / priority, fail-closed, kiểm bộ quy tắc, chu trình FORMULA() tới được, `ISBUSINESSHOURS`.
+Tích hợp (`RuleEngineTests`, SQL Server, gọi engine trực tiếp): bộ quy tắc công ty A / B / C cho đúng bảng LD-060; chưa mô phỏng không gửi duyệt
+/ không duyệt được; lưu bị từ chối khi có chu trình / điều kiện sai / hành động ngoài tập đóng; phiên bản mới không hồi tố; lỗi → fail-closed; nhật
+ký không sửa / xóa được.
+
+**Chưa làm.** Gọi engine tại SAL.HOLD.CREATE / SAL.DEPOSIT.CREATE / SAL.DISCOUNT.APPLY và đóng gap G-A, G-B, G-C (agent khác đang sửa Bán hàng /
+Hợp đồng); trình soạn bộ quy tắc dạng biểu mẫu trên web (hiện nhập JSON); kiểm tra mã workflow trong REQUIRE_APPROVAL có định nghĩa `wf.WorkflowDefinition` (hiện chỉ kiểm dạng mã).

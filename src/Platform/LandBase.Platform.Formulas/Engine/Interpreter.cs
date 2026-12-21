@@ -404,6 +404,20 @@ public sealed class Interpreter
                 try { return d.AddMonths(m); }
                 catch (ArgumentOutOfRangeException) { throw Error("FORMULA_DATE_OUT_OF_RANGE", "Ngày nằm ngoài phạm vi.", c); }
             }
+            case "ISBUSINESSHOURS":
+            {
+                var text = Eval(a[0]) as string ?? throw Null(a[0]);
+                if (!BusinessHours.TryParseInstant(text, out var instant))
+                    throw Error("FORMULA_INVALID_ARGUMENT", "Thời điểm phải theo ISO-8601, vd. 2027-01-04T09:30:00+07:00.", a[0]);
+                var start = BusinessHours.DefaultStart;
+                var end = BusinessHours.DefaultEnd;
+                if (a.Count > 1 && !BusinessHours.TryParseTime(Eval(a[1]) as string, out start))
+                    throw Error("FORMULA_INVALID_ARGUMENT", "Giờ bắt đầu phải theo dạng HH:mm.", a[1]);
+                if (a.Count > 2 && !BusinessHours.TryParseTime(Eval(a[2]) as string, out end))
+                    throw Error("FORMULA_INVALID_ARGUMENT", "Giờ kết thúc phải theo dạng HH:mm.", a[2]);
+                if (end <= start) throw Error("FORMULA_INVALID_ARGUMENT", "Giờ kết thúc phải sau giờ bắt đầu.", c);
+                return BusinessHours.IsWithin(instant, start, end);
+            }
             default: throw Error("FORMULA_UNKNOWN_FUNCTION", $"Hàm '{c.Name}' không được phép.", c);
         }
     }
