@@ -23,7 +23,7 @@
 | LD-011 | LC-0403, 1109 | A03, A04 | Pháp lý / SP / Bán hàng | Mức cổng WARN vs RESTRICT | RESTRICT lõi cho pháp lý | Approved | Agent 11 | Một phần (`onLapse=WARN` cần giới hạn) | CROSS_MODULE |
 | LD-012 | LC-0405 | A04 | Pháp lý | Cảnh báo hết hạn | 90/30/7 ngày cấu hình; hết hạn mới hạ cổng | Approved | Agent 11 | Có | CROSS_MODULE |
 | LD-013 | LC-0305, 0407, 0603 | A03, A04, A06 | HĐ | Chuyển nhượng HĐ | Quy trình riêng, giữ số HĐ | **Proposed** | **PC** | Chưa | WORKFLOW |
-| LD-014 | LC-0301 | A03 | Pháp lý / SP | Phong tỏa căn đã bán | Lệnh phong tỏa 4 mắt | Approved | Agent 11 | Chưa | WORKFLOW |
+| LD-014 | LC-0301 | A03 | Pháp lý / SP | Phong tỏa căn đã bán | Lệnh phong tỏa 4 mắt | Implemented (ADR-122; chờ kiểm thử nghiệp vụ để Verified) | Agent 11 | Có – `lgl.LegalHold` (V175), luồng `LGL_HOLD` đặt / gỡ 4 mắt, `ILegalHoldQuery` chặn đổi căn, hoàn tiền, ký HĐ / phụ lục, bàn giao, mở bán lại với `LEGAL_HOLD_ACTIVE`; chuyển nhượng HĐ chưa có (LD-013); OI-18…OI-22 | WORKFLOW |
 | LD-015 | LC-0302, 0303, 0308 | A03 | Sản phẩm | Mở khóa không qua guard | Mở khóa đi qua cùng guard mở bán | Approved | Agent 11 | Chưa (lỗi A03-L2) | WORKFLOW |
 | LD-020 | LC-0601, 1108 | A06, A07 | Ngân sách | Định nghĩa ngân sách | Budget − max(Committed, Actual) | Approved | Agent 11 | Một phần | DATA_OWNERSHIP |
 | LD-021 | LC-0603 | A06 | Bán hàng / KT | Chiết khấu thanh toán sớm | Chính sách có phiên bản, chụp vào HĐ | Approved (cơ chế); hạch toán → **Proposed** | Agent 11; KTT | Chưa | CONFIGURATION |

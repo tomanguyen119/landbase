@@ -2,6 +2,7 @@ using LandBase.Modules.Accounting.Contracts;
 using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Contract.Contracts;
 using LandBase.Modules.Crm.Contracts;
+using LandBase.Modules.Legal.Contracts;
 using LandBase.Modules.Sales.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -34,7 +35,7 @@ public sealed record RefundDto(long Id, long LegalEntityId, string RefundNo, lon
 /// confirmed for it (less other live refunds) – a sanity check, not a rule on what is refundable.
 /// </summary>
 public sealed class RefundService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, ICustomerDirectory customers, ISalesTransactionDirectory deals,
-    IContractDirectory contracts, IReceiptLedger receipts, IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IContractDirectory contracts, IReceiptLedger receipts, IWorkflowEngine workflow, IAuditLog audit, IClock clock, ILegalHoldQuery legalHolds) : RepositoryBase(db)
 {
     public const string Entity = "fin.Refund";
     public static readonly string[] ReasonTypes = ["CANCELLATION", "OVERPAYMENT", "PAYMENT_METHOD_CHANGE", "OTHER"];
@@ -201,6 +202,8 @@ public sealed class RefundService(IDbSession db, ICurrentUser me, IPermissionChe
         if (r.TransactionId is { } txId)
         {
             var t = await deals.GetAsync(txId, ct) ?? throw new NotFoundException("Giao dịch", txId);
+            // ADR-122 (LD-014): no refund is prepared, submitted or approved for a unit / transaction under an active legal hold.
+            await legalHolds.EnsureNotHeldAsync(t.PropertyId, t.Id, "hoàn tiền cho khách", ct);
             (le, projectId) = (t.LegalEntityId, t.ProjectId);
             var received = await receipts.ConfirmedTotalForTransactionAsync(txId, ct);
             var other = await ScalarAsync<decimal>("""
@@ -218,7 +221,8 @@ public sealed class RefundService(IDbSession db, ICurrentUser me, IPermissionChe
 }
 
 /// <summary>Approval of a customer refund (workflow CUSTOMER_REFUND): approved → APPROVED, never by its author; rejected / returned / withdrawn → DRAFT.</summary>
-public sealed class RefundWorkflowHandler(IDbSession db, IAuditLog audit, IClock clock) : RepositoryBase(db), IWorkflowDocumentHandler
+public sealed class RefundWorkflowHandler(IDbSession db, IAuditLog audit, IClock clock, ISalesTransactionDirectory deals, ILegalHoldQuery legalHolds)
+    : RepositoryBase(db), IWorkflowDocumentHandler
 {
     public const string Type = "CUSTOMER_REFUND";
     public const string Standard = "STANDARD";
@@ -229,6 +233,10 @@ public sealed class RefundWorkflowHandler(IDbSession db, IAuditLog audit, IClock
     {
         var p = await LoadAsync(o.DocumentId);
         if (o.ActorUserId == p.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập đề nghị hoàn tiền không tự duyệt.");
+        // ADR-122: a legal hold placed while the refund was pending stops the approval.
+        if (await ScalarAsync<long?>("SELECT TransactionId FROM fin.Refund WHERE Id = @Id;", new { p.Id }) is { } txId
+            && await deals.GetAsync(txId, ct) is { } deal)
+            await legalHolds.EnsureNotHeldAsync(deal.PropertyId, deal.Id, "duyệt hoàn tiền cho khách", ct);
         await SetAsync(o, p, "APPROVED", "APPROVE", true, ct);
     }
 

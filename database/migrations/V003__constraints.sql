@@ -638,6 +638,35 @@ IF OBJECT_ID(N'lgl.FK_lgl_LegalExpiryAlert_LegalDocumentId', N'F') IS NULL ALTER
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_lgl_LegalExpiryAlert_1' AND object_id = OBJECT_ID(N'lgl.LegalExpiryAlert')) CREATE UNIQUE NONCLUSTERED INDEX [UX_lgl_LegalExpiryAlert_1] ON [lgl].[LegalExpiryAlert] ([TenantId], [LegalDocumentId], [AlertKey]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalExpiryAlert_LegalDocumentId' AND object_id = OBJECT_ID(N'lgl.LegalExpiryAlert')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalExpiryAlert_LegalDocumentId] ON [lgl].[LegalExpiryAlert] ([LegalDocumentId]);
 GO
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_TenantId', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_LegalEntityId', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_LegalEntityId] FOREIGN KEY ([LegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_ProjectId', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [prj].[Project]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_PropertyId', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_PropertyId] FOREIGN KEY ([PropertyId]) REFERENCES [prop].[Property]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_TransactionId', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_TransactionId] FOREIGN KEY ([TransactionId]) REFERENCES [sal].[Transaction]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_ReferenceDocumentId', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_ReferenceDocumentId] FOREIGN KEY ([ReferenceDocumentId]) REFERENCES [doc].[Document]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_PlacedBy', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_PlacedBy] FOREIGN KEY ([PlacedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_ApprovedBy', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_ApprovedBy] FOREIGN KEY ([ApprovedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_LiftRequestedBy', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_LiftRequestedBy] FOREIGN KEY ([LiftRequestedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_LiftedBy', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_LiftedBy] FOREIGN KEY ([LiftedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_CreatedBy', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHold_UpdatedBy', N'F') IS NULL ALTER TABLE [lgl].[LegalHold] ADD CONSTRAINT [FK_lgl_LegalHold_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_1' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_1] ON [lgl].[LegalHold] ([PropertyId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_2' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_2] ON [lgl].[LegalHold] ([TransactionId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_3' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_3] ON [lgl].[LegalHold] ([TenantId], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_LegalEntityId' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_LegalEntityId] ON [lgl].[LegalHold] ([LegalEntityId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_ProjectId' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_ProjectId] ON [lgl].[LegalHold] ([ProjectId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_ReferenceDocumentId' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_ReferenceDocumentId] ON [lgl].[LegalHold] ([ReferenceDocumentId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_PlacedBy' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_PlacedBy] ON [lgl].[LegalHold] ([PlacedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_ApprovedBy' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_ApprovedBy] ON [lgl].[LegalHold] ([ApprovedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_LiftRequestedBy' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_LiftRequestedBy] ON [lgl].[LegalHold] ([LiftRequestedBy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHold_LiftedBy' AND object_id = OBJECT_ID(N'lgl.LegalHold')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHold_LiftedBy] ON [lgl].[LegalHold] ([LiftedBy]);
+GO
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHoldEvent_TenantId', N'F') IS NULL ALTER TABLE [lgl].[LegalHoldEvent] ADD CONSTRAINT [FK_lgl_LegalHoldEvent_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHoldEvent_HoldId', N'F') IS NULL ALTER TABLE [lgl].[LegalHoldEvent] ADD CONSTRAINT [FK_lgl_LegalHoldEvent_HoldId] FOREIGN KEY ([HoldId]) REFERENCES [lgl].[LegalHold]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalHoldEvent_ActorUserId', N'F') IS NULL ALTER TABLE [lgl].[LegalHoldEvent] ADD CONSTRAINT [FK_lgl_LegalHoldEvent_ActorUserId] FOREIGN KEY ([ActorUserId]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHoldEvent_1' AND object_id = OBJECT_ID(N'lgl.LegalHoldEvent')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHoldEvent_1] ON [lgl].[LegalHoldEvent] ([HoldId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalHoldEvent_ActorUserId' AND object_id = OBJECT_ID(N'lgl.LegalHoldEvent')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalHoldEvent_ActorUserId] ON [lgl].[LegalHoldEvent] ([ActorUserId]);
+GO
 IF OBJECT_ID(N'prop.FK_prop_PropertyType_TenantId', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'prop.FK_prop_PropertyType_CreatedBy', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'prop.FK_prop_PropertyType_UpdatedBy', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);

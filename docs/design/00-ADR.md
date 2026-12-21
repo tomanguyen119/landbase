@@ -4204,3 +4204,31 @@ Agent 08 viết – ADR-119). Mermaid không dùng được: thư viện chèn `
 - Không dùng Mermaid / thư viện đồ thị (CSP, kích thước gói). Không cho người dùng sửa sơ đồ trên giao diện (chờ quyết định – câu hỏi trong hướng dẫn).
 - Không tự gắn `ProcessStatusFlow` vào trang của agent khác; không thêm API / bảng / quyền mới; không mặc định bộ lọc loại hình theo cấu hình mô
   hình kinh doanh (ADR-112) – chờ API của Agent 01.
+
+## ADR-122: Phong tỏa pháp lý căn / giao dịch (LD-014) – `lgl.LegalHold`, duyệt 4 mắt `LGL_HOLD`, chặn qua `ILegalHoldQuery`
+
+**Bối cảnh.** LD-014 (Approved): căn đã bán có thể bị tranh chấp, kê biên hoặc có yêu cầu của cơ quan nhà nước; Pháp lý cần một lệnh phong tỏa có
+căn cứ, có người thứ hai duyệt, và trong lúc lệnh hiệu lực thì không được chuyển nhượng, đổi căn, hủy có hoàn tiền, ký HĐ / phụ lục, bàn giao hay
+mở bán lại. Trước đây không có cơ chế nào (chỉ có tạm ngưng giao dịch ở quỹ căn – ADR-114 – cho căn chưa bán).
+
+**Quyết định.**
+- Bảng `lgl.LegalHold` (biz: RLS tenant + pháp nhân) và nhật ký `lgl.LegalHoldEvent` (log, chỉ thêm) sinh từ `landbase.model.mjs`; V175 + rollback.
+  Đích: `PropertyId` bắt buộc, `TransactionId` tùy chọn (không có = phong tỏa cả căn). Lý do, căn cứ pháp lý, số văn bản, tài liệu tham chiếu
+  (`doc.Document`). Trạng thái `DRAFT → PENDING_APPROVAL → ACTIVE → LIFTED`, `PENDING_APPROVAL → DRAFT` (rút / trả lại) hoặc `REJECTED`; LIFTED /
+  REJECTED là cuối. Người đặt / duyệt / yêu cầu gỡ / gỡ và thời điểm được lưu; CHECK CSDL cấm người duyệt trùng người tạo / người đặt và người
+  gỡ trùng người yêu cầu gỡ. Trigger `TR_LegalHold_Write` chặn chuyển trạng thái sai, sửa nội dung ngoài DRAFT (`LGL_HOLD_TRANSITION`) và đích
+  không khớp tenant / pháp nhân / dự án / căn (`LGL_HOLD_TARGET`); DENY UPDATE các cột đích, DENY DELETE (chỉ xóa mềm bản nháp).
+- Loại chứng từ quy trình `LGL_HOLD` với hai biến thể theo hành động: `PLACE` (đặt) và `LIFT` (gỡ). Người gửi và người tạo không nhận được nhiệm vụ;
+  handler kiểm tra lại tự duyệt (`WF_SELF_APPROVAL`). Gỡ cũng 4 mắt: từ chối yêu cầu gỡ giữ lệnh ACTIVE. Quyền mới: `lgl.hold.manage` (Sensitive) –
+  tạo, sửa, gửi, rút, yêu cầu gỡ; `lgl.hold.approve` (Critical, HumanOnly, step-up) – duyệt. Không đổi quyền cũ.
+- `ILegalHoldQuery` (Legal.Contracts, chỉ đọc) + `LegalHoldGuard.EnsureNotHeldAsync` ném `LEGAL_HOLD_ACTIVE` (422, kèm `holdIds`, `operation`).
+  Lệnh cả căn chặn mọi giao dịch của căn; lệnh theo giao dịch chỉ chặn giao dịch đó. Điểm chặn: đổi căn (tạo, gửi, duyệt – cả căn nguồn và đích),
+  hoàn tiền (tạo / sửa / gửi / duyệt – đường duy nhất cho hủy có tiền), ghi nhận / xác nhận HĐ đã ký, ký phụ lục đổi phương thức thanh toán,
+  bàn giao (thêm căn vào đợt, ghi biên bản, hoàn thành), mở bán lại căn đã hủy (cả xem trước). Không chặn: xem, thu tiền theo lịch, thao tác của
+  chính Pháp lý, hủy không có tiền (OI-19), chi hoàn tiền đã duyệt (OI-20).
+- API `/api/v1/lgl/legal-holds` (danh sách, chi tiết kèm lịch sử, tạo, sửa, xóa nháp, gửi, rút, yêu cầu gỡ, rút yêu cầu gỡ); duyệt đi qua hộp thư
+  duyệt chung. Web: tab "Phong tỏa pháp lý" trong chi tiết căn (không thêm route), hiện khi có `lgl.hold.manage` / `lgl.hold.approve` /
+  `lgl.document.view`.
+
+**Không làm.** Chuyển nhượng HĐ (LD-013 chưa có – OI-22); phiếu thu gắn cờ và danh sách thao tác bị chặn cấu hình được (OI-21); bảng đặt ở `lgl`
+chứ không phải `prop` như LD-014 ghi (chủ dữ liệu là Pháp lý, Sản phẩm chỉ đọc qua hợp đồng).

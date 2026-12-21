@@ -216,6 +216,12 @@ public sealed partial class SalesTests
         var recorded = await TenantScenario.Ok(clerk.Post($"/api/v1/ctr/contracts/{id}/record-signed", new { rowVersion = Rv(byVerifier), signedDate = Today,
             signedDocumentId = scan }), Ok);
         Assert.Equal("FORBIDDEN", (await clerk.Post($"/api/v1/ctr/contracts/{id}/verify-signed", new { rowVersion = Rv(recorded) })).ErrorCode);
+        // ADR-122 (LD-014): an active legal hold on the deal refuses recording / verifying the signed contract until it is lifted four-eyes
+        var liftHold = await LegalHoldTests.PlaceOnChainAsync(db.Api, t, p1, tx);
+        Assert.Equal("LEGAL_HOLD_ACTIVE", (await verifier.Post($"/api/v1/ctr/contracts/{id}/verify-signed", new { rowVersion = Rv(recorded) })).ErrorCode);
+        Assert.Equal("LEGAL_HOLD_ACTIVE", (await clerk.Post($"/api/v1/ctr/contracts/{id}/record-signed", new { rowVersion = Rv(recorded), signedDate = Today,
+            signedDocumentId = scan })).ErrorCode);
+        await liftHold();
         var signedC = await TenantScenario.Ok(verifier.Post($"/api/v1/ctr/contracts/{id}/verify-signed", new { rowVersion = Rv(recorded) }), Ok);
         Assert.Equal("SIGNED", Status(signedC));
         Assert.Equal(Today, signedC.Data.GetProperty("effectiveDate").GetString());

@@ -27,12 +27,17 @@ public static class LegalModule
         new(LegalPermissions.SalesGateApprove, Code, "Duyệt quyết định cổng bán hàng – mở bán dự án (không phải AI)", PermissionRisk.Critical,
             RequiresStepUp: true, HumanOnly: true),
         new(LegalPermissions.RiskView, Code, "Xem bảng rủi ro pháp lý (giấy tờ sắp/đã hết hạn, cổng mở vượt hồ sơ)"),
+        // ADR-122 (LD-014): legal hold on a unit / transaction – drafted by legal, placed and lifted only with a second person's approval.
+        new(LegalPermissions.HoldManage, Code, "Lập, trình, đề nghị gỡ lệnh phong tỏa pháp lý căn / giao dịch", PermissionRisk.Sensitive),
+        new(LegalPermissions.HoldApprove, Code, "Duyệt lập / gỡ lệnh phong tỏa pháp lý (người thứ hai, không phải AI)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
         registry.AddWorkflowDocumentType(SalesGateWorkflowHandler.Registration);
+        registry.AddWorkflowDocumentType(LegalHoldWorkflowHandler.Registration);
         // What must be in the dossier before selling (BQ-02/BQ-03): a legal decision of the developer, so there is no default – an unconfigured
         // rule keeps every gate closed.
         registry.AddRuleDefinition(new BusinessRuleDefinition(
@@ -62,6 +67,10 @@ public static class LegalModule
         services.AddScoped<IAiTool, SalesGateOverviewTool>();
         services.AddScoped<IAiContextEntityResolver, LegalDocumentContextResolver>();
         services.AddScoped<IWorkflowDocumentHandler, SalesGateWorkflowHandler>();
+        // ADR-122: legal hold (LD-014) and its read-only check for the other modules
+        services.AddScoped<LegalHoldService>();
+        services.AddScoped<ILegalHoldQuery, LegalHoldQuery>();
+        services.AddScoped<IWorkflowDocumentHandler, LegalHoldWorkflowHandler>();
         return services;
     }
 

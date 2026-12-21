@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Contract.Contracts;
+using LandBase.Modules.Legal.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Modules.Sales.Contracts;
@@ -84,7 +85,7 @@ public sealed record PaymentMethodChangeDto(long Id, string ChangeNo, long Legal
 public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
     ISalesContracting sales, ISalesPaymentMethodChange requotes, IPaymentMethodRepricer repricer, IContractScheduling scheduling, ICollectionQuery collection, IPaymentSchedules schedules,
     IPaymentMethodDirectory methods, ContractService contracts, ContractChecker checker, TemplateService templates, IWorkflowEngine workflow,
-    IAuditLog audit, IClock clock, ILegalEntityDirectory legalEntities, IBusinessRules rules) : RepositoryBase(db)
+    IAuditLog audit, IClock clock, ILegalEntityDirectory legalEntities, IBusinessRules rules, ILegalHoldQuery legalHolds) : RepositoryBase(db)
 {
     public const string Entity = "ctr.PaymentMethodChange";
     public const string BeforeSigning = "BEFORE_SIGNING";
@@ -210,6 +211,9 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
         var rv = Input.RowVersion(r.RowVersion);
         var signedDate = r.SignedDate ?? throw ValidationException.For("signedDate", "Nhập ngày ký phụ lục.");
         var x0 = await LoadAsync(id, ContractPermissions.ContractSignRecord, ct);
+        // ADR-122 (LD-014): no appendix (phụ lục) is signed for a unit or transaction under an active legal hold.
+        if (await sales.GetDealAsync(x0.TransactionId, ct) is { } heldDeal)
+            await legalHolds.EnsureNotHeldAsync(heldDeal.PropertyId, heldDeal.TransactionId, "ký phụ lục đổi phương thức thanh toán", ct);
         await CheckSignDateAsync(x0, signedDate, ct);
         IReadOnlyList<string> warnings = [];
         await Db.InTransactionAsync(async () =>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LandBase.Modules.Legal.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Platform.Abstractions;
@@ -57,7 +58,8 @@ public sealed record StatusCatalogDto(IReadOnlyList<StatusDimensionDto> Dimensio
 /// <see cref="IPropertyStatusService"/>. Data scope: the project of the property must be within the permission's scope (else 404).
 /// </summary>
 public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
-    IProjectDirectory projects, IPropertyStatusService statuses, IAuditLog audit, ICustomFieldQuery customFields) : RepositoryBase(db)
+    IProjectDirectory projects, IPropertyStatusService statuses, IAuditLog audit, ICustomFieldQuery customFields, ILegalHoldQuery legalHolds)
+    : RepositoryBase(db)
 {
     public const string EntityName = "prop.Property";
 
@@ -332,7 +334,11 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
     public async Task<StatusChangePreview> PreviewStatusAsync(long id, StatusCommandRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(PropertyPermissions.View);
-        await LoadAsync(id, PropertyPermissions.View, ct);
+        var unit = await LoadAsync(id, PropertyPermissions.View, ct);
+        // ADR-122 (LD-014): re-releasing a cancelled unit under an active legal hold is refused – shown in the preview as well.
+        if (IsRerelease(unit, Upper(r.Dimension)) && await legalHolds.ActiveAsync(id, null, ct) is { Count: > 0 } held)
+            return new StatusChangePreview(false, unit.SalesStatus, LegalCodes.LegalHoldActive,
+                $"Căn đang bị phong tỏa pháp lý ({string.Join(", ", held.Select(h => h.HoldNo))}) – không mở bán lại.", null, []);
         return await statuses.PreviewAsync(new StatusChangeCommand(id, Upper(r.Dimension), Upper(r.ToStatus), "prop", TriggerKinds.Command,
             Reason: r.Reason, ReasonCode: r.ReasonCode), ct);
     }
@@ -342,6 +348,7 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
     {
         var rowVersion = RowVersion(rowVersionText);
         var before = await LoadAsync(id, permission, ct);
+        if (IsRerelease(before, dimension)) await legalHolds.EnsureNotHeldAsync(id, null, "mở bán lại căn đã hủy giao dịch", ct);
         return await Db.InTransactionAsync(async () =>
         {
             var current = await FirstAsync<(int StatusVersion, byte[] RowVersion)>(
@@ -354,6 +361,9 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
             return result;
         }, ct: ct);
     }
+
+    /// <summary>Re-release (10 §5.1): a SALES change out of CANCELLED – refused while a legal hold is active on the unit (ADR-122).</summary>
+    private static bool IsRerelease(PropertyRow unit, string dimension) => dimension == StatusDimensions.Sales && unit.SalesStatus == "CANCELLED";
 
     public async Task<IReadOnlyList<StatusHistoryDto>> HistoryAsync(long id, string? dimension, CancellationToken ct = default)
     {

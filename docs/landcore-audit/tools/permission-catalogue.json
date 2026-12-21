@@ -1396,6 +1396,24 @@
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
     {
+      "Code": "lgl.hold.approve",
+      "ModuleCode": "M05",
+      "Description": "Duyệt lập / gỡ lệnh phong tỏa pháp lý (người thứ hai, không phải AI)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "lgl.hold.manage",
+      "ModuleCode": "M05",
+      "Description": "Lập, trình, đề nghị gỡ lệnh phong tỏa pháp lý căn / giao dịch",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
       "Code": "lgl.risk.view",
       "ModuleCode": "M05",
       "Description": "Xem bảng rủi ro pháp lý (giấy tờ sắp/đã hết hạn, cổng mở vượt hồ sơ)",
@@ -2356,6 +2374,16 @@
       "ApprovePermission": "col.penalty.policy.approve",
       "Variants": [
         "STANDARD"
+      ]
+    },
+    {
+      "Code": "LGL_HOLD",
+      "Name": "Lệnh phong tỏa pháp lý (lập / gỡ)",
+      "ModuleCode": "M05",
+      "ApprovePermission": "lgl.hold.approve",
+      "Variants": [
+        "PLACE",
+        "LIFT"
       ]
     },
     {

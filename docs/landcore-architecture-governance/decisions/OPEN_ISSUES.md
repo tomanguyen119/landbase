@@ -22,6 +22,11 @@
 | OI-15 | Gia hạn giữ chỗ dùng chính sách **tại lúc gia hạn** (`TransactionService.cs:287`) hay tại lúc tạo giữ chỗ? TEST 07: v3 cho +6h thay vì +12h của v1 | Kinh doanh + Agent 11 | LD-001, LD-061 | Giữ hành vi hiện tại; đề xuất của Agent 11: theo chính sách lúc tạo (nhất quán LD-061) – chờ xác nhận | – |
 | OI-16 | Trường tùy biến bị ngừng dùng: giá trị cũ có cần hiển thị chỉ-đọc? (`CustomFieldValueService.cs:150` lọc `IsActive = 1`; nhãn chưa có phiên bản) | Kinh doanh | LD-061, LD-042 | Dữ liệu vẫn lưu, bật lại là thấy (TEST 08) | – |
 | OI-17 | Công ty môi giới không tắt được phân hệ Pháp lý & cổng mở bán vì Bán hàng phụ thuộc (`BIZCONFIG_MODULE_REQUIRED_BY`, TEST 02) | Ban TGĐ + Agent 11 | LD-030, LD-011, LD-034 (G3) | Giữ phụ thuộc (an toàn pháp lý); xử lý triệt để khi làm G3 giao dịch thứ cấp | – |
+| OI-18 | Phong tỏa pháp lý (LD-014): ai được **tạo** lệnh – chỉ PC hay cả Giám đốc dự án? Quyền `lgl.hold.manage` đang là Sensitive (LD-014 ghi Critical) | PC + IT | LD-014 | Quyền riêng `lgl.hold.manage` (Sensitive), người duyệt cần `lgl.hold.approve` (Critical, HumanOnly, step-up) và khác người tạo / gửi | – |
+| OI-19 | Phong tỏa pháp lý: hủy giao dịch **không có tiền** và đổi bên mua (SetParties) có bị chặn không? Danh sách LD-014 không nêu | PC | LD-014 | Không chặn (chỉ chặn đúng danh sách LD-014 + ký HĐ mới + mở bán lại); hủy có tiền đi qua hoàn tiền nên bị chặn | – |
+| OI-20 | Phong tỏa pháp lý: **chi** một đề nghị hoàn tiền đã được duyệt trước khi phong tỏa có (`fin` PaymentService) bị chặn không? | PC + KTT | LD-014 | Không chặn khâu chi; chặn tạo / sửa / gửi / duyệt hoàn tiền | – |
+| OI-21 | Phong tỏa pháp lý: "phiếu thu gắn cờ" (cảnh báo khi thu tiền căn đang phong tỏa) và danh sách thao tác bị chặn **cấu hình được** theo doanh nghiệp | PC + Agent 11 | LD-014 | Thu tiền vẫn chạy bình thường, chưa gắn cờ; danh sách chặn cố định trong code | – |
+| OI-22 | Phong tỏa pháp lý: chuyển nhượng HĐ chưa có chức năng (LD-013); khi làm phải gọi `ILegalHoldQuery.EnsureNotHeldAsync` | Agent 11 | LD-013, LD-014 | Không có đường chuyển nhượng nên không có gì để chặn | – |
 
 ## Giả định đã ghi nhận (không biến thành quy tắc bắt buộc)
 

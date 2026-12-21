@@ -19,6 +19,7 @@ import {
   manualTargets, SUSPENDABLE, useActivePrice, useLockMutation, useProperty, usePropertyTypeName, useReleaseProperties, useStatusChange, useStatusHistory,
   useSuspendMutation, type Property, type StatusHistory,
 } from '../api';
+import { LegalHoldPanel, useCanSeeLegalHolds } from '../components/LegalHoldPanel';
 import { PropertyForm } from './PropertyForm';
 
 function DialogActions({ onClose, children }: { onClose: () => void; children: ReactNode }) {
@@ -301,7 +302,8 @@ export function PropertyDetailPage() {
   const canRelease = useCan('prop.property.release');
   const canSeePrice = useCan('prop.pricelist.view');
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<'overview' | 'history'>('overview');
+  const canSeeHolds = useCanSeeLegalHolds();
+  const [tab, setTab] = useState<'overview' | 'history' | 'legalHold'>('overview');
   const price = useActivePrice(id, canSeePrice);
   const direction = (d: string | null) => (d ? t(`property.directions.${d}`, { defaultValue: d }) : '—');
 
@@ -345,7 +347,9 @@ export function PropertyDetailPage() {
       ]} />
 
       <Tabs label={t('property.tabsLabel')} value={tab} onChange={setTab}
-        items={[{ id: 'overview', label: t('property.tabs.overview') }, { id: 'history', label: t('property.history') }]}>
+        items={[{ id: 'overview', label: t('property.tabs.overview') }, { id: 'history', label: t('property.history') },
+          // ADR-122 (LD-014): legal holds of the unit – only for the legal team / dossier readers
+          ...(canSeeHolds ? [{ id: 'legalHold' as const, label: t('legal.hold.tab') }] : [])]}>
         {tab === 'overview' ? (
           <div className="grid gap-4 lg:grid-cols-3">
             <Card title={t('property.detail')}>
@@ -391,6 +395,8 @@ export function PropertyDetailPage() {
             {canSeePrice && <PriceCard id={p.id} />}
             <CustomFieldsSection entityType="PROPERTY" entityId={p.id} className="lg:col-span-3" />
           </div>
+        ) : tab === 'legalHold' && canSeeHolds ? (
+          <LegalHoldPanel propertyId={p.id} />
         ) : (
           <HistoryTable id={p.id} />
         )}

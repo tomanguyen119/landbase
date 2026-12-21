@@ -801,7 +801,9 @@
     "SAL_OPPORTUNITY_CLOSED": "Cơ hội đã đóng – mở lại cơ hội hoặc giữ chỗ không gắn cơ hội.",
     "CRM_OPPORTUNITY_HAS_ACTIVE_DEAL": "Cơ hội đang có giao dịch giữ chỗ / đặt cọc hiệu lực – giai đoạn đi theo giao dịch.",
     "CRM_INTEREST_EXISTS": "Sản phẩm đã có trong danh sách quan tâm của cơ hội.",
-    "LGL_GATE_MANDATORY_NOT_APPLICABLE": "Điều kiện pháp lý bắt buộc không được đánh dấu \"Không áp dụng\"; cần giấy tờ đã xác minh."
+    "LGL_GATE_MANDATORY_NOT_APPLICABLE": "Điều kiện pháp lý bắt buộc không được đánh dấu \"Không áp dụng\"; cần giấy tờ đã xác minh.",
+    "LEGAL_HOLD_ACTIVE": "Căn / giao dịch đang bị phong tỏa pháp lý – thao tác này bị chặn cho tới khi lệnh được gỡ.",
+    "LGL_HOLD_LIFT_PENDING": "Lệnh phong tỏa đang có đề nghị gỡ chờ duyệt."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -1005,6 +1007,60 @@
         "GATE_DECISION_PENDING": "Quyết định cổng chờ duyệt",
         "DOCUMENT_DRAFT": "Giấy tờ chưa xác minh"
       }
+    },
+    "hold": {
+      "tab": "Phong tỏa pháp lý",
+      "title": "Lệnh phong tỏa pháp lý",
+      "intro": "Pháp chế lập lệnh phong tỏa khi căn / giao dịch có tranh chấp hoặc lệnh kê biên. Lệnh chỉ có hiệu lực khi người thứ hai duyệt; gỡ lệnh cũng cần người thứ hai duyệt. Khi đang phong tỏa: chặn chuyển nhượng, đổi căn, ký hợp đồng / phụ lục, hoàn tiền, bàn giao và mở bán lại; vẫn xem và thu tiền theo lịch được.",
+      "new": "Lập lệnh phong tỏa",
+      "none": "Căn chưa có lệnh phong tỏa pháp lý.",
+      "activeBanner": "Căn đang bị phong tỏa pháp lý",
+      "holdNo": "Số lệnh",
+      "scope": "Đối tượng",
+      "wholeUnit": "Cả căn",
+      "transaction": "Giao dịch",
+      "transactionId": "Mã giao dịch (để trống = phong tỏa cả căn)",
+      "reason": "Lý do / nội dung tranh chấp",
+      "legalBasis": "Căn cứ pháp lý",
+      "referenceNo": "Số văn bản tham chiếu",
+      "status": "Trạng thái",
+      "placedAt": "Trình lúc",
+      "approvedAt": "Hiệu lực từ",
+      "liftedAt": "Gỡ lúc",
+      "liftPending": "Đang chờ duyệt gỡ",
+      "submit": "Trình duyệt",
+      "withdraw": "Rút lại",
+      "delete": "Xóa nháp",
+      "requestLift": "Đề nghị gỡ",
+      "withdrawLift": "Rút đề nghị gỡ",
+      "liftReason": "Lý do gỡ phong tỏa",
+      "withdrawReason": "Lý do rút lại",
+      "history": "Lịch sử",
+      "approveHint": "Người duyệt xử lý trong Hộp duyệt (loại chứng từ \"Phong tỏa pháp lý\").",
+      "created": "Đã lập lệnh phong tỏa nháp.",
+      "submitted": "Đã trình duyệt lệnh phong tỏa.",
+      "done": "Đã cập nhật lệnh phong tỏa.",
+      "statuses": {
+        "DRAFT": "Nháp",
+        "PENDING_APPROVAL": "Chờ duyệt",
+        "ACTIVE": "Đang phong tỏa",
+        "LIFTED": "Đã gỡ",
+        "REJECTED": "Bị từ chối"
+      },
+      "actions": {
+        "CREATE": "Lập",
+        "UPDATE": "Sửa",
+        "DELETE": "Xóa nháp",
+        "SUBMIT": "Trình duyệt",
+        "WITHDRAW": "Rút lại",
+        "APPROVE": "Duyệt – có hiệu lực",
+        "REJECT": "Từ chối",
+        "RETURN": "Trả lại",
+        "LIFT_REQUEST": "Đề nghị gỡ",
+        "LIFT_WITHDRAW": "Rút / trả đề nghị gỡ",
+        "LIFT_APPROVE": "Duyệt gỡ",
+        "LIFT_REJECT": "Từ chối gỡ"
+      }
     }
   },
   "price": {
@@ -1172,7 +1228,8 @@
       "SALE_CONTRACT": "Hợp đồng mua bán",
       "TARGET_PLAN": "Kế hoạch chỉ tiêu",
       "TRANSACTION_CANCEL": "Hủy giao dịch",
-      "UNIT_SWAP": "Đổi căn"
+      "UNIT_SWAP": "Đổi căn",
+      "LGL_HOLD": "Phong tỏa pháp lý"
     },
     "trail": "Lịch sử phê duyệt",
     "system": "Hệ thống",

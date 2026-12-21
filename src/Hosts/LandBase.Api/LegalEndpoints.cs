@@ -67,5 +67,31 @@ internal static class LegalEndpoints
             Envelope.Ok(http, await svc.EligibilityAsync(sid, http.RequestAborted)));
         g.MapGet("/risk-dashboard", async (long? projectId, int? withinDays, HttpContext http, LegalRiskService svc) =>
             Envelope.Ok(http, await svc.GetAsync(projectId, withinDays, http.RequestAborted)));
+
+        // ADR-122 (LD-014): legal hold on a unit / transaction – placed and lifted four-eyes through workflow LGL_HOLD (/api/v1/wf/tasks/{id}/act).
+        g.MapGet("/legal-holds", async (long? projectId, long? propertyId, long? transactionId, string? status, HttpContext http, LegalHoldService svc) =>
+            Envelope.Ok(http, await svc.ListAsync(new LegalHoldListQuery(projectId, propertyId, transactionId, status), http.RequestAborted)));
+        g.MapGet("/legal-holds/{id:long}", async (long id, HttpContext http, LegalHoldService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/legal-holds", async (LegalHoldRequest body, HttpContext http, LegalHoldService svc) =>
+        {
+            var h = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/lgl/legal-holds/{h.Id}", h);
+        });
+        g.MapPut("/legal-holds/{id:long}", async (long id, LegalHoldRequest body, HttpContext http, LegalHoldService svc) =>
+            Envelope.Ok(http, await svc.UpdateAsync(id, body with { RowVersion = body.RowVersion ?? ProjectEndpoints.IfMatch(http) }, http.RequestAborted)));
+        g.MapDelete("/legal-holds/{id:long}", async (long id, string? rowVersion, HttpContext http, LegalHoldService svc) =>
+        {
+            await svc.DeleteDraftAsync(id, rowVersion ?? ProjectEndpoints.IfMatch(http), http.RequestAborted);
+            return Envelope.Ok(http, new { id, deleted = true });
+        });
+        g.MapPost("/legal-holds/{id:long}/submit", async (long id, LegalHoldActionRequest body, HttpContext http, LegalHoldService svc) =>
+            Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
+        g.MapPost("/legal-holds/{id:long}/withdraw", async (long id, LegalHoldActionRequest body, HttpContext http, LegalHoldService svc) =>
+            Envelope.Ok(http, await svc.WithdrawAsync(id, body, http.RequestAborted)));
+        g.MapPost("/legal-holds/{id:long}/lift", async (long id, LegalHoldActionRequest body, HttpContext http, LegalHoldService svc) =>
+            Envelope.Ok(http, await svc.RequestLiftAsync(id, body, http.RequestAborted)));
+        g.MapPost("/legal-holds/{id:long}/lift/withdraw", async (long id, LegalHoldActionRequest body, HttpContext http, LegalHoldService svc) =>
+            Envelope.Ok(http, await svc.WithdrawLiftAsync(id, body, http.RequestAborted)));
     }
 }
