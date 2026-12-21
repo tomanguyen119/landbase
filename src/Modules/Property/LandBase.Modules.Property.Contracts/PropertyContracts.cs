@@ -295,7 +295,16 @@ public interface IQuotationPricing
 
     /// <summary>Id of the line of the ACTIVE price-list version for the property, or null.</summary>
     Task<long?> ActivePriceLineIdAsync(long propertyId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Inputs of the rule engine at a sales extension point (LD-060): the property type and the list price ex VAT of the ACTIVE price line
+    /// (null when the unit has no active price). Null when the property does not exist. Pure read, no permission check (the caller checked).
+    /// </summary>
+    Task<PropertyRuleFacts?> RuleFactsAsync(long propertyId, CancellationToken ct = default);
 }
+
+/// <param name="ListPriceExVat">Giá niêm yết chưa VAT of the active price line (before any sales policy); null without an active price.</param>
+public sealed record PropertyRuleFacts(long PropertyId, long PropertyTypeId, string PropertyTypeCode, long? PriceListLineId, decimal? ListPriceExVat);
 
 /// <summary>Inputs of a contract schedule (03 §2.6.1): the values of the contract, its payment plan, the deposits already paid and the signing date.</summary>
 public sealed record ContractScheduleRequest(long ProjectId, long LegalEntityId, long PaymentPlanTemplateId, decimal NetPriceExVat, decimal VatAmount,

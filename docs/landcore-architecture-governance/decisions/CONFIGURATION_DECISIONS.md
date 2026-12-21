@@ -200,10 +200,10 @@ và được duyệt (LD-032).
 |---|---|---|---|
 | **A** | Cọc tối thiểu 50 triệu, tối đa 5 % (không vượt trần luật) | `SAL.DEPOSIT.CREATE`: IF `amount < 50000000` THEN BLOCK("SAL_DEPOSIT_BELOW_MIN") | Trần % **có** (`maxPctOfPrice`); **G-A đã đóng:** `SAL_DEPOSIT_POLICY.minAmount` (tùy chọn) → `SAL_DEPOSIT_BELOW_MIN` |
 | **A** | Chiết khấu > 3 % cần GĐ kinh doanh, > 5 % cần TGĐ | `SAL_DISCOUNT_APPROVAL` tiers [3 → SALES_DIRECTOR, 5 → GENERAL_DIRECTOR] | **Có** |
-| **B** | Giữ chỗ phải trưởng nhóm duyệt; giữ chỗ VIP (giá > 10 tỷ) phải GĐ sàn duyệt | `SAL.HOLD.CREATE`: IF `price > 10e9` THEN REQUIRE_APPROVAL("SAL_HOLD_VIP") ELSE REQUIRE_APPROVAL("SAL_HOLD") | **Gap G-B:** chưa có duyệt giữ chỗ → `SAL_HOLD_POLICY.requireApproval` (LD-001) + điểm mở rộng |
+| **B** | Giữ chỗ phải trưởng nhóm duyệt; giữ chỗ VIP (giá > 10 tỷ) phải GĐ sàn duyệt | `SAL.HOLD.CREATE`: IF `price > 10e9` THEN REQUIRE_APPROVAL("SAL_HOLD_VIP") ELSE REQUIRE_APPROVAL("SAL_HOLD") | **G-B đã đóng:** `SAL_HOLD_POLICY.requireApproval` (LD-001) **hoặc** bộ quy tắc `SAL.HOLD.CREATE` (ADR-124) → duyệt `SAL_HOLD`; định tuyến VIP → GĐ sàn bằng định nghĩa `SAL_HOLD` có `MinAmount` (số tiền = giá niêm yết chưa VAT), xem OI-25 |
 | **B** | Mỗi người bán tối đa 3 giữ chỗ | `SAL_HOLD_POLICY.maxActivePerSale = 3` | **Có** |
 | **C** | Không dùng giữ chỗ – đặt cọc trực tiếp | `SAL_SALES_FLOW.skipHold = true` | **G-C đã đóng:** `POST /sal/deposits/direct` khi `skipHold` – giữ chỗ 0 phút CONVERTED tự sinh cùng transaction CSDL (LD-002, V174) |
-| **C** | Cọc ngoài giờ hành chính cần duyệt | `SAL.DEPOSIT.CREATE`: IF `NOT(isBusinessHours(now))` THEN REQUIRE_APPROVAL("SAL_DEPOSIT") | Cần hàm thời gian trong Formula engine (gap nhỏ) |
+| **C** | Cọc ngoài giờ hành chính cần duyệt | `SAL.DEPOSIT.CREATE`: IF `NOT(isBusinessHours(now))` THEN REQUIRE_APPROVAL("SAL_DEPOSIT") | `ISBUSINESSHOURS` có (ADR-123); `SAL.DEPOSIT.CREATE` đã gọi engine ở cả cọc chuẩn và cọc trực tiếp (ADR-124). **Chưa có quy trình duyệt cọc** → REQUIRE_APPROVAL hiện = từ chối `SAL_DEPOSIT_APPROVAL_REQUIRED` (OI-24) |
 
 **PERMISSION:** Soạn quy tắc = `core.rule.manage`; duyệt = `core.rule.approve` (Critical, four-eyes); xem mô phỏng = người soạn + người duyệt.
 

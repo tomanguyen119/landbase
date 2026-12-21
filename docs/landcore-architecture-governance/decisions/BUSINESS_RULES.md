@@ -24,7 +24,7 @@ Nội dung đầy đủ và nơi cưỡng chế: `standards/LANDCORE_CORE_RULES.
 | Mã | Module | Quy tắc / tham số | Phạm vi | Mặc định | Ai duyệt khi đổi | Thực thi | LD |
 |---|---|---|---|---|---|---|---|
 | BR-SAL-01 | Bán hàng | `SAL_HOLD_POLICY` – thời hạn, số giữ chỗ / người bán / đại lý, gia hạn | Pháp nhân, dự án | Theo seed | Workflow BUSINESS_RULE | Enforced | LD-001 |
-| BR-SAL-02 | Bán hàng | `SAL_HOLD_POLICY.requireApproval` (mới) | Pháp nhân, dự án | false | Workflow | Gap | LD-001, LD-060 |
+| BR-SAL-02 | Bán hàng | `SAL_HOLD_POLICY.requireApproval` (mới) | Pháp nhân, dự án | false | Workflow | Enforced (G-B) | LD-001, LD-060 |
 | BR-SAL-03 | Bán hàng | `SAL_HOLD_POLICY.allowMoney` – chỉ bật khi cổng ≥ DEPOSIT | Dự án | false | Workflow + PC | Partial | LD-002 |
 | BR-SAL-04 | Bán hàng | `SAL_QUOTATION_POLICY.validityHours` | Pháp nhân, dự án | Theo seed | Workflow | Enforced | – |
 | BR-SAL-05 | Bán hàng | `SAL_DISCOUNT_APPROVAL` – bậc % → cấp duyệt | Pháp nhân, dự án, loại SP | Theo seed | Workflow | Enforced | LD-060 (công ty A) |
@@ -32,6 +32,7 @@ Nội dung đầy đủ và nơi cưỡng chế: `standards/LANDCORE_CORE_RULES.
 | BR-SAL-07 | Bán hàng | `SAL_DEPOSIT_POLICY.minAmount` (VND, số nguyên ≥ 0; tùy chọn) – dưới mức → `SAL_DEPOSIT_BELOW_MIN` | Pháp nhân, dự án | không (không có = như cũ) | Workflow | Enforced (G-A) | LD-060 |
 | BR-SAL-08 | Bán hàng | `SAL_DEPOSIT_POLICY.paymentGraceHours` (0–720), `autoExpireUnpaid` – job `sal-deposit-expiry` (5 phút) hủy đề nghị cọc chưa thu tiền sau hết ngày hạn nộp + ân hạn, theo chính sách đang hiệu lực; không đụng cọc có tiền / phiếu thu chờ xác nhận. `signExtensionMaxDays` (mới) | Pháp nhân, dự án | 0 / true / – | Workflow | Enforced (`paymentGraceHours`, `autoExpireUnpaid`); Gap (`signExtensionMaxDays`) | LD-003 |
 | BR-SAL-09 | Bán hàng | `SAL_SALES_FLOW.skipHold` – đặt cọc trực tiếp từ báo giá tham khảo đã phát hành (`POST /sal/deposits/direct`), giữ chỗ 0 phút tự sinh; cổng ≥ DEPOSIT, trần cọc, khách hàng, định danh vẫn kiểm | Pháp nhân, dự án | false (không có dòng) | Workflow | Enforced (G-C) | LD-002, LD-060 |
+| BR-SAL-10 | Bán hàng | Bộ quy tắc engine `BRE.SAL.HOLD.CREATE`, `BRE.SAL.DEPOSIT.CREATE`, `BRE.SAL.DISCOUNT.APPLY` (IF / THEN, ADR-123/124) – chạy **sau** kiểm tra lõi, chỉ thêm WARN / REQUIRE_APPROVAL / BLOCK. PRICE = giá niêm yết chưa VAT; `AMOUNT_PCT_OF_PRICE` = cọc / PRICE × 100; `OCCURRED_AT` = giờ máy chủ. Cọc + REQUIRE_APPROVAL = từ chối `SAL_DEPOSIT_APPROVAL_REQUIRED` (OI-24) | Pháp nhân, dự án, loại SP | không có bộ quy tắc = ALLOW (như cũ) | Workflow BUSINESS_RULE (SALES) + mô phỏng bắt buộc | Enforced | LD-060 |
 | BR-PROP-01 | Sản phẩm | `PROP_RERELEASE_POLICY` | Dự án | Theo seed | Workflow | Enforced | LD-015 |
 | BR-LGL-01 | Pháp lý | `LGL_EXPIRY_ALERT_DAYS` (+ `onLapse` chỉ cho INTERNAL) | Tenant, dự án | 90/30/7, RESTRICT | Workflow + PC | Partial | LD-011, LD-012 |
 | BR-LGL-02 | Pháp lý | `LGL_GATE_INTERNAL_ACTION` (mới) | Dự án | WARN | Workflow | Gap | LD-011 |

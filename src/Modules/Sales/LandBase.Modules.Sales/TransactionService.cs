@@ -84,10 +84,26 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         await customers.EnsureCanTransactAsync(customerId, me.UserId, r.AgencyPartnerId, ct);   // LD-006: CUSTOMER_PROTECTED (CRM owns the rule)
         if (r.OpportunityId is { } oppId) await CheckOpportunityAsync(oppId, customerId, plan.Property.ProjectId, ct);
         var agency = await AgencyAsync(r.AgencyPartnerId, propertyId, ct);
+        // LD-060 (ADR-124): after the core checks, the tenant's rule set of SAL.HOLD.CREATE. BLOCK refuses here; REQUIRE_APPROVAL (configured or
+        // fail-closed) is the existing hold approval (A2), exactly as SAL_HOLD_POLICY.requireApproval; WARN is written on the hold's audit log.
+        var gate = services.GetRequiredService<SalesRuleGate>();
+        var unit = await gate.UnitAsync(plan.Property.LegalEntityId, plan.Property.ProjectId, propertyId, ct);
+        var activeOfSeller = await ScalarAsync<int>("""
+            SELECT COUNT(*) FROM sal.Hold h JOIN sal.[Transaction] t ON t.Id = h.TransactionId
+            WHERE h.Status = 'ACTIVE' AND h.IsDeleted = 0 AND t.SalesUserId = @UserId;
+            """, new { me.UserId });
+        var decision = await gate.EvaluateAsync(SalesRuleGate.HoldCreate, unit,
+            new() { ["ACTIVE_HOLDS_OF_SELLER"] = activeOfSeller, ["CHANNEL"] = channel }, null, null, ct);
+        var byPolicy = plan.Policy?.RequireApproval == true;
+        var byRules = SalesRuleGate.RequiresApproval(decision);
         // LD-001: with SAL_HOLD_POLICY.requireApproval the unit is locked at once all the same; the hold waits for workflow SAL_HOLD.
-        var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(
-            async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct, agency: agency,
-                requireApproval: plan.Policy?.RequireApproval == true)).HoldId, ct: ct));
+        var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(async () =>
+        {
+            var placed = await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct, agency: agency,
+                requireApproval: byPolicy || byRules, approvalAmount: unit.ListPriceExVat);
+            await gate.RecordAsync(decision, HoldEntity, placed.HoldId, plan.Property.LegalEntityId, ct, byRules ? HoldWorkflowHandler.Type : null);
+            return placed.HoldId;
+        }, ct: ct));
         return await GetHoldAsync(holdId, ct);
     }
 
@@ -174,12 +190,14 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
     /// the swapped-from transaction), the hold and the property status – inside the caller's database transaction.
     /// <paramref name="requireApproval"/> (LD-001): the hold is placed and the unit locked exactly the same, with ApprovalStatus PENDING, and
     /// workflow SAL_HOLD is submitted in the same database transaction (no definition configured = WF_NOT_CONFIGURED, nothing is held).
+    /// <paramref name="approvalAmount"/> (LD-060): the unit's list price ex VAT as the workflow instance amount, so SAL_HOLD definitions can be
+    /// chosen by amount (MinAmount / MaxAmount – e.g. a VIP hold above 10 tỷ to the sales-floor director, company B).
     /// A plan without a hold policy (direct deposit offer, LD-060 G-C) writes a zero-duration hold already CONVERTED (HeldAt = ExpiresAt = ClosedAt)
     /// and counts against no hold quota: the deposit that follows in the same database transaction books the deal (HOLD → BOOKED).
     /// </summary>
     internal async Task<(long TransactionId, long HoldId, string TransactionNo)> PlaceHoldInTransactionAsync(HoldPlan plan, long? opportunityId, string? note,
         long? swappedFromTransactionId, IReadOnlyList<PartyDto>? parties, CancellationToken ct, long? salesUserId = null, AgencyHold? agency = null,
-        bool requireApproval = false)
+        bool requireApproval = false, decimal? approvalAmount = null)
     {
         var p = plan.Property;
         var seller = salesUserId ?? me.UserId;
@@ -255,7 +273,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
                 : JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale, requireApproval }), ct);
         if (requireApproval)
             await services.GetRequiredService<IWorkflowEngine>().SubmitAsync(new WorkflowSubmission(HoldWorkflowHandler.Type, id,
-                $"Giữ chỗ {holdNo} – giao dịch {txNo}", holdNo, null, p.LegalEntityId, null, new[] { me.UserId, seller }.Distinct().ToList()), ct);
+                $"Giữ chỗ {holdNo} – giao dịch {txNo}", holdNo, approvalAmount, p.LegalEntityId, null, new[] { me.UserId, seller }.Distinct().ToList()), ct);
         await audit.WriteAsync("HOLD", Entity, txId, after: new { txNo, holdNo, propertyId = p.Id, customerId, channel, agencyPartnerId = agency?.PartnerId, agencyContractId = agency?.ContractId, expiresAt = expires,
             swappedFromTransactionId, approvalStatus = approval }, legalEntityId: p.LegalEntityId, ct: ct);
         await outbox.EnqueueAsync(new TransactionStatusChanged(me.TenantId, p.LegalEntityId, txId, txNo, p.ProjectId, p.Id, null, "HOLD", "Hold", id, now), ct);

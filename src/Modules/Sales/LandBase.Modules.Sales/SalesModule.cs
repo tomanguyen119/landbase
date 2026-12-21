@@ -76,6 +76,7 @@ public static class SalesModule
         services.AddScoped<PromotionLedger>();
         services.AddScoped<PromotionFacts>();
         services.AddScoped<PromotionService>();
+        services.AddScoped<SalesRuleGate>();   // LD-060 / ADR-124: SAL.HOLD.CREATE, SAL.DEPOSIT.CREATE, SAL.DISCOUNT.APPLY
         services.AddScoped<TransactionService>();
         services.AddScoped<CustomerPortalSales>();
         services.AddScoped<AgencyPortalSales>();
