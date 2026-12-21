@@ -75,6 +75,37 @@ export function useContracts(params: { transactionId?: number; projectId?: numbe
   return useQuery({ queryKey: ['ctr', 'contracts', le, params], queryFn: ({ signal }) => http.get<Paged<Contract>>('/ctr/contracts', params, signal),
     enabled });
 }
+/** ADR-127: counts and values of the contracts in scope; settled = signed with nothing outstanding on the current schedule (M12). */
+export type ContractSummary = {
+  total: number; byStatus: Record<string, number>; valueIncVat: number; signedValueIncVat: number; settled: number; settledValueIncVat: number;
+  createdLast30: number; createdPrev30: number; asOf: string;
+};
+export function useContractSummary(params: { projectId?: number }) {
+  const le = useLe();
+  return useQuery({ queryKey: ['ctr', 'contracts', 'summary', le, params],
+    queryFn: ({ signal }) => http.get<ContractSummary>('/ctr/contracts/summary', params, signal) });
+}
+/** ADR-127: payment progress of contracts from the current schedule of their deal (cash collected, not accounting revenue). */
+export type ContractProgress = {
+  contractId: number; transactionId: number; contractValueIncVat: number; hasSchedule: boolean; due: number; paid: number; waived: number;
+  outstanding: number; settled: boolean;
+};
+export function useContractProgress(ids: number[]) {
+  const le = useLe();
+  const key = [...ids].sort((a, b) => a - b).join(',');
+  return useQuery({ queryKey: ['ctr', 'contracts', 'progress', le, key], enabled: ids.length > 0,
+    queryFn: ({ signal }) => http.get<ContractProgress[]>('/ctr/contracts/progress', { ids: key }, signal),
+    select: (rows) => Object.fromEntries((Array.isArray(rows) ? rows : []).map((r) => [r.contractId, r])) as Record<number, ContractProgress> });
+}
+export type ProjectOption = { id: number; projectCode: string; projectName: string };
+/** Projects for the filter and the panel (read through the prj API – modules never import each other). */
+export function useProjectOptions() {
+  const le = useLe();
+  return useQuery({ queryKey: ['ctr', 'project-options', le], staleTime: 60_000,
+    queryFn: ({ signal }) => http.get<Paged<ProjectOption>>('/prj/projects', { pageSize: 200 }, signal).then((r) => r?.items ?? []) });
+}
+export const CONTRACT_SORTS = ['no', 'value', 'date', 'created'] as const;
+
 export function useContract(id: number) {
   const le = useLe();
   return useQuery({ queryKey: ['ctr', 'contract', le, id], queryFn: ({ signal }) => http.get<Contract>(`/ctr/contracts/${id}`, undefined, signal) });

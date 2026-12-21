@@ -72,11 +72,18 @@ internal static class ContractEndpoints
         ctr.MapGet("/documents", async (string? documentType, long? recordId, HttpContext http, DocumentGenerationService svc) =>
             Envelope.Ok(http, await svc.ListAsync(documentType, recordId, http.RequestAborted)));
 
-        ctr.MapGet("/contracts", async (long? transactionId, long? projectId, string? status, string? q, int? page, int? pageSize, HttpContext http,
-                ContractService svc) =>
+        // ADR-127: settled (Đã tất toán – from M12), sort, signed/expected date range; all optional, the default list is unchanged.
+        ctr.MapGet("/contracts", async (long? transactionId, long? projectId, string? status, string? q, int? page, int? pageSize, bool? settled,
+                string? sort, DateOnly? dateFrom, DateOnly? dateTo, HttpContext http, ContractService svc, ContractOverviewService overview) =>
             Envelope.Ok(http, await svc.ListAsync(new ContractListQuery(transactionId, projectId, status, page ?? 1, pageSize ?? 50,
-                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString()))), q),
+                CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString()))), q,
+                settled == true ? await overview.SettledIdsAsync(projectId, http.RequestAborted) : null, sort, dateFrom, dateTo),
                 http.RequestAborted)));
+        ctr.MapGet("/contracts/summary", async (long? projectId, HttpContext http, ContractOverviewService svc) =>
+            Envelope.Ok(http, await svc.SummaryAsync(projectId, http.RequestAborted)));
+        ctr.MapGet("/contracts/progress", async (string? ids, HttpContext http, ContractOverviewService svc) =>
+            Envelope.Ok(http, await svc.ProgressAsync((ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => long.TryParse(x, out var v) ? v : 0).Where(x => x > 0).Distinct().ToList(), http.RequestAborted)));
         ctr.MapGet("/contracts/{id:long}", async (long id, HttpContext http, ContractService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         ctr.MapPost("/contracts", async (ContractCreateRequest body, HttpContext http, ContractService svc) =>

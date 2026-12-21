@@ -31,6 +31,30 @@ public sealed class CollectionQuery(IDbSession db) : RepositoryBase(db), ICollec
             ORDER BY a.AllocatedAt, a.Id;
             """, new { ids = transactionIds.Distinct().ToArray() })).ToList();
     }
+
+    public async Task<IReadOnlyList<ScheduleMoney>> CurrentScheduleMoneyAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default)
+    {
+        if (transactionIds.Count == 0) return [];
+        var result = new List<ScheduleMoney>();
+        // batches of 1,000 ids keep one statement well under the SQL Server parameter limit
+        foreach (var chunk in transactionIds.Distinct().Chunk(1000))
+        {
+            result.AddRange(await QueryAsync<ScheduleMoney>("""
+                SELECT s.TransactionId,
+                       COUNT(CASE WHEN i.Status NOT IN ('CANCELLED', 'SUPERSEDED') THEN 1 END) AS Installments,
+                       ISNULL(SUM(CASE WHEN i.Status NOT IN ('CANCELLED', 'SUPERSEDED') THEN i.AmountDue END), 0) AS Due,
+                       ISNULL(SUM(i.AmountPaid), 0) AS Paid,
+                       ISNULL(SUM(i.AmountWaived), 0) AS Waived,
+                       ISNULL(SUM(CASE WHEN i.Status IN ('CANCELLED', 'WAIVED', 'SUPERSEDED') THEN 0
+                                       WHEN i.AmountDue - i.AmountPaid - i.AmountWaived > 0 THEN i.AmountDue - i.AmountPaid - i.AmountWaived
+                                       ELSE 0 END), 0) AS Outstanding
+                FROM col.PaymentSchedule s JOIN col.Installment i ON i.ScheduleId = s.Id AND i.IsDeleted = 0
+                WHERE s.TransactionId IN @ids AND s.IsCurrent = 1 AND s.IsDeleted = 0
+                GROUP BY s.TransactionId;
+                """, new { ids = chunk }));
+        }
+        return result;
+    }
 }
 
 /// <summary>Late-penalty policy versions for other modules (ADR-089: the policy a payment method references). RLS applies.</summary>

@@ -70,6 +70,7 @@ public static class ContractModule
         services.AddScoped<IAiContextEntityResolver, ContractContextResolver>();
         services.AddScoped<ContractChecker>();
         services.AddScoped<ContractService>();
+        services.AddScoped<ContractOverviewService>();
         services.AddScoped<PaymentMethodChangeService>();   // ADR-090
         services.AddScoped<IWorkflowDocumentHandler, PaymentMethodChangeWorkflowHandler>();
         services.AddScoped<ICustomFieldEntityAccess, ContractCustomFieldAccess>();

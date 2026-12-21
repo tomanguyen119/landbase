@@ -260,6 +260,25 @@ public sealed partial class SalesTests
         var list = await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/contracts?transactionId={tx}"), Ok);
         Assert.Equal(2, list.Data.GetProperty("items").GetArrayLength());
 
+        // ------------------------------------------------------------------ ADR-127: payment progress, summary, settled filter, sort (contract list page)
+        var progress = (await TenantScenario.Ok(clerk.Get($"/api/v1/ctr/contracts/progress?ids={id}"), Ok)).Data.EnumerateArray().Single();
+        var liveDue = lines.Where(x => x.GetProperty("status").GetString() is not ("CANCELLED" or "SUPERSEDED")).Sum(x => x.GetProperty("amountDue").GetDecimal());
+        Assert.Equal((id, true, 300_000_000m, liveDue, false), (progress.GetProperty("contractId").GetInt64(), progress.GetProperty("hasSchedule").GetBoolean(),
+            progress.GetProperty("paid").GetDecimal(), progress.GetProperty("due").GetDecimal(), progress.GetProperty("settled").GetBoolean()));
+        Assert.Equal(liveDue - 300_000_000m, progress.GetProperty("outstanding").GetDecimal());
+        var ctrSummary = (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts/summary"), Ok)).Data;
+        var ctrByStatus = ctrSummary.GetProperty("byStatus");
+        Assert.Equal(ctrSummary.GetProperty("total").GetInt32(), ctrByStatus.EnumerateObject().Sum(x => x.Value.GetInt32()));
+        Assert.True(ctrByStatus.GetProperty("SIGNED").GetInt32() >= 1);
+        Assert.Equal(0, ctrSummary.GetProperty("settled").GetInt32()); // only the deposit is paid
+        Assert.True(ctrSummary.GetProperty("signedValueIncVat").GetDecimal() >= incVat);
+        Assert.Equal(0, (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?settled=true"), Ok)).Data.GetProperty("total").GetInt32());
+        var byValue = (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?sort=-value&pageSize=200"), Ok)).Data.GetProperty("items").EnumerateArray()
+            .Select(x => x.GetProperty("contractValueIncVat").GetDecimal()).ToList();
+        Assert.Equal(byValue.OrderByDescending(x => x).ToList(), byValue);
+        Assert.Equal("VALIDATION_ERROR", (await clerk.Get("/api/v1/ctr/contracts?sort=status;drop")).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await clerk.Get($"/api/v1/ctr/contracts/progress?ids={string.Join(',', Enumerable.Range(1, 201))}")).ErrorCode);
+
         // ------------------------------------------------------------------ ADR-089: method, wording and penalty policy copied at signing
         Assert.Equal(("Tiêu chuẩn", methodPolicy, 1), (current.GetProperty("paymentMethodName").GetString(), current.GetProperty("penaltyPolicyId").GetInt64(),
             current.GetProperty("penaltyPolicyVersionNo").GetInt32()));

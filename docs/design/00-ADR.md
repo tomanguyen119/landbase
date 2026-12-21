@@ -4446,3 +4446,33 @@ cả LIQUIDATING/đã bàn giao; BOOKED thuộc Giữ chỗ hay Đặt cọc; RE
 - "Lead mới" là lead có trạng thái NEW (đang dùng) hay mọi lead được tạo trong kỳ?
 - Tỷ lệ chuyển đổi có loại lead UNQUALIFIED khỏi mẫu số không?
 - Có cho phép đổi chiến dịch sau khi tạo lead không? Hiện chiến dịch là thuộc tính lúc tạo và ảnh hưởng tới CPL.
+
+## ADR-127: Danh sách Hợp đồng mua bán – KPI, tab trạng thái, panel tiến độ thanh toán, thao tác hàng loạt
+
+**Bối cảnh.** Màn hình danh sách hợp đồng được làm lại theo mockup: 6 thẻ KPI, tab trạng thái có số đếm, bảng / thẻ, panel bên phải với tiến độ thanh toán, thanh thao tác hàng loạt và phân trang. Số liệu phải lấy từ máy chủ trong phạm vi quyền, không tính từ trang đang xem.
+
+**Quyết định.**
+- **API mới (chỉ đọc, quyền `ctr.contract.view`, lọc theo phạm vi dự án):**
+  - `GET /ctr/contracts/summary?projectId` → tổng số, số theo trạng thái, tổng giá trị gồm VAT (trừ CANCELLED / TERMINATED), giá trị đã ký, số và giá trị đã tất toán, số tạo trong 30 ngày gần nhất và 30 ngày trước đó.
+  - `GET /ctr/contracts/progress?ids=1,2` (tối đa 200 id) → tiến độ thanh toán theo lịch thanh toán hiện hành của giao dịch: phải thu, đã thu, miễn giảm, còn phải thu.
+  - `GET /ctr/contracts` thêm tham số tùy chọn `settled`, `sort` (danh sách trắng: no, value, date, created; dấu "-" là giảm dần; giá trị khác → VALIDATION_ERROR), `dateFrom` / `dateTo` (theo ngày ký, nếu chưa ký thì ngày dự kiến). Không đổi tham số cũ.
+- **Không truy vấn chéo schema:** M11 đọc tiền qua `ICollectionQuery.CurrentScheduleMoneyAsync` (thêm vào hợp đồng module Collection). Đợt CANCELLED / SUPERSEDED không tính vào phải thu.
+- **Định nghĩa đang dùng (giả định, chờ xác nhận):**
+  - "Đang soạn" = DRAFT + CHECKING; "Chờ duyệt" = LEGAL_REVIEW + PENDING_APPROVAL; "Đã ký, có hiệu lực" = SIGNED.
+  - "Đã tất toán" = SIGNED và lịch thanh toán hiện hành có đợt, không còn khoản phải thu (đã thu hoặc được miễn giảm). Đây là tiền đã thu, **không** phải doanh thu kế toán.
+  - % trên thẻ "Tổng hợp đồng" = số hợp đồng tạo trong 30 ngày gần nhất so với 30 ngày trước (ghi rõ trong tooltip).
+- **Thao tác hàng loạt:** "Trình duyệt" gọi lại đúng bước `checks/run` (submitForReview) cho từng hợp đồng DRAFT, đọc rowVersion mới trước mỗi lệnh; máy chủ kiểm tra từng hợp đồng, kết quả nêu hợp đồng lỗi và lý do. Xuất Excel là CSV có chống chèn công thức.
+- **Cố ý không làm:**
+  - "Xóa": hợp đồng là hồ sơ pháp lý, nút tắt kèm chú thích; hủy (kèm lý do) trên trang chi tiết.
+  - "Cập nhật trạng thái" hàng loạt: trạng thái chỉ đổi qua các bước của hợp đồng (kiểm tra, rà soát pháp lý, duyệt, ghi nhận ký, xác minh ký).
+  - "Tạo hợp đồng" dẫn tới Giao dịch, vì hợp đồng được lập từ giao dịch đã đặt cọc.
+
+**Còn thiếu (chưa làm, cần duyệt).**
+1. Nhập hợp đồng từ Excel (nút tắt, có chú thích).
+2. Tìm theo tên khách hàng / số giao dịch: hiện chỉ tìm theo số hợp đồng (khách hàng thuộc CRM, cần API tra cứu qua contracts).
+3. Số điện thoại / email khách trên panel: chưa có API trong M11; panel hiện tên khách và mã căn theo quyền xem giao dịch.
+
+**Câu hỏi nghiệp vụ (BQ).**
+- "Đã tất toán" có tính phí bảo trì 2 % và các khoản thu hộ không? Khoản được miễn giảm có coi là đã tất toán không?
+- "Chờ duyệt" có gồm bước rà soát pháp lý không, hay chỉ PENDING_APPROVAL?
+- Mốc so sánh của % tăng trưởng: 30 ngày, tháng dương lịch hay quý?

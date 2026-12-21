@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../platform/i18n';
 import { ConfirmProvider, ToastProvider } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
-import { ContractsPage } from './ContractsPage';
+import { ContractsPage, contractListParams, contractSort, paidPct, tabCount } from './ContractsPage';
 import { SigningAuthoritiesPage } from './SigningAuthoritiesPage';
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
@@ -74,20 +74,97 @@ describe('SigningAuthoritiesPage (DataTable, maker–checker)', () => {
 
 describe('ContractsPage (DataTable)', () => {
   afterEach(cleanup);
-  it('lists contracts with money right-aligned, pages from the server and opens a contract with Enter', async () => {
+  const contract = { id: 12, contractNo: 'HĐ-0012', transactionId: 31, transactionNo: 'GD031', projectId: 4, contractValueIncVat: 3_210_000_000,
+    expectedSignDate: '2026-12-30', signedDate: null, status: 'DRAFT', rowVersion: 'AAA=' };
+  const summary = { total: 92, byStatus: { DRAFT: 6, CHECKING: 2, LEGAL_REVIEW: 1, PENDING_APPROVAL: 5, APPROVED: 3, SIGNED: 56, CANCELLED: 1 },
+    valueIncVat: 612_480_000_000, signedValueIncVat: 500_000_000_000, settled: 18, settledValueIncVat: 90_000_000_000, createdLast30: 28, createdPrev30: 25,
+    asOf: '2026-12-21T00:00:00Z' };
+  const progress = { contractId: 12, transactionId: 31, contractValueIncVat: 3_210_000_000, hasSchedule: true, due: 3_210_000_000, paid: 321_000_000, waived: 0,
+    outstanding: 2_889_000_000, settled: false };
+  function mockApi(sum: unknown = summary) {
+    http.get.mockReset().mockImplementation((path: string, params?: Record<string, unknown>) => {
+      if (path === '/ctr/contracts') return Promise.resolve({ items: [contract], page: 1, pageSize: Number(params?.pageSize ?? 10), total: 1 });
+      if (path === '/ctr/contracts/summary') return Promise.resolve(sum);
+      if (path === '/ctr/contracts/progress') return Promise.resolve([progress]);
+      if (path === '/ctr/contracts/12') return Promise.resolve(contract);
+      return Promise.resolve([]);
+    });
+  }
+
+  it('lists contracts with money right-aligned, pages from the server; Enter opens the side panel and "Xem chi tiết" the contract', async () => {
     me(1, ['ctr.contract.view']);
-    const contract = { id: 12, contractNo: 'HĐ-0012', transactionId: 31, transactionNo: 'GD031', contractValueIncVat: 3_210_000_000, expectedSignDate: '2026-12-30',
-      signedDate: null, status: 'DRAFT' };
-    http.get.mockReset().mockImplementation((path: string) => Promise.resolve(path === '/ctr/contracts'
-      ? { items: [contract], page: 1, pageSize: 50, total: 1 } : []));
+    mockApi();
     wrap(<ContractsPage />, '/app/contracts');
     const table = await screen.findByRole('table', { name: 'Hợp đồng mua bán' });
     const value = await within(table).findByText('3.210.000.000 ₫');
-    expect(value.className).toContain('text-right');
+    expect(value.closest('td')?.className).toContain('text-right');
     expect(screen.getByRole('navigation', { name: 'Phân trang' })).toBeTruthy();
     const row = screen.getByRole('row', { name: 'HĐ-0012' });
     row.focus();
     fireEvent.keyDown(row, { key: 'Enter' });
+    const panel = await screen.findByTestId('contract-panel');
+    expect(await within(panel).findByText('10%')).toBeTruthy();
+    expect(http.get).toHaveBeenCalledWith('/ctr/contracts/progress', { ids: '12' }, expect.anything());
+    fireEvent.click(within(panel).getByRole('button', { name: 'Xem chi tiết' }));
     expect(await screen.findByText('Trang hợp đồng')).toBeTruthy();
+  });
+
+  it('shows KPI tiles and tab counts from the summary (Đang soạn = DRAFT + CHECKING, Chờ duyệt = rà soát + chờ duyệt)', async () => {
+    me(1, ['ctr.contract.view']);
+    mockApi();
+    wrap(<ContractsPage />, '/app/contracts');
+    expect(await screen.findByTestId('ctr-kpi-total')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('ctr-kpi-total').textContent).toBe('92'));
+    expect(screen.getByTestId('ctr-kpi-draft').textContent).toBe('8');
+    expect(screen.getByTestId('ctr-kpi-pending').textContent).toBe('6');
+    expect(screen.getByTestId('ctr-kpi-signed').textContent).toBe('56');
+    expect(screen.getByTestId('ctr-kpi-settled').textContent).toBe('18');
+    expect(screen.getByTestId('ctr-kpi-value').textContent).toBe('612,48 tỷ');
+    const tabs = screen.getByRole('tablist', { name: 'Lọc theo trạng thái' });
+    expect(within(tabs).getByRole('tab', { name: /Tất cả.*92/ }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(within(tabs).getByRole('tab', { name: /Đã tất toán.*18/ }));
+    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/ctr/contracts', expect.objectContaining({ settled: 'true' }), expect.anything()));
+  });
+
+  it('a malformed summary shows placeholders, never zero', async () => {
+    me(1, ['ctr.contract.view']);
+    mockApi([]);
+    wrap(<ContractsPage />, '/app/contracts');
+    await screen.findByRole('table', { name: 'Hợp đồng mua bán' });
+    expect(screen.getByTestId('ctr-kpi-total').textContent).toBe('…');
+  });
+
+  it('bulk "Trình duyệt" runs the contract check step per eligible contract with a fresh rowVersion; delete stays disabled', async () => {
+    me(1, ['ctr.contract.view', 'ctr.contract.create', 'ctr.contract.check']);
+    mockApi();
+    http.post.mockReset().mockResolvedValue({});
+    wrap(<ContractsPage />, '/app/contracts');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Chọn hợp đồng HĐ-0012' }));
+    const bar = await screen.findByTestId('contract-bulk');
+    expect(within(bar).getByText('Đã chọn 1 hợp đồng')).toBeTruthy();
+    expect((within(bar).getByRole('button', { name: 'Xóa' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(bar).getByRole('button', { name: /\(1\)/ }));
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith('/ctr/contracts/12/checks/run', { submitForReview: true, rowVersion: 'AAA=' }));
+  });
+});
+
+describe('contract list helpers', () => {
+  it('maps tabs and filters to list params; sort is whitelisted', () => {
+    expect(contractListParams('SETTLED', {})).toMatchObject({ settled: 'true' });
+    expect(contractListParams('SIGNED', { project: '4', from: '2026-01-01' })).toMatchObject({ status: 'SIGNED', projectId: 4, dateFrom: '2026-01-01' });
+    expect(contractListParams('ALL', { project: 'x' }).projectId).toBeUndefined();
+    expect(contractSort({ key: 'value', dir: 'desc' })).toBe('-value');
+    expect(contractSort(null)).toBeUndefined();
+  });
+  it('tab counts come from the summary only; progress percentage needs a schedule', () => {
+    const s = { total: 3, byStatus: { SIGNED: 2 }, valueIncVat: 0, signedValueIncVat: 0, settled: 1, settledValueIncVat: 0, createdLast30: 0, createdPrev30: 0, asOf: '' };
+    expect(tabCount('ALL', s)).toBe(3);
+    expect(tabCount('SETTLED', s)).toBe(1);
+    expect(tabCount('DRAFT', s)).toBe(0);
+    expect(tabCount('ALL', [] as never)).toBeNull();
+    const p = { contractId: 1, transactionId: 1, contractValueIncVat: 0, hasSchedule: true, due: 300, paid: 100, waived: 0, outstanding: 200, settled: false };
+    expect(paidPct(p)).toBe(33.3);
+    expect(paidPct({ ...p, hasSchedule: false })).toBeNull();
+    expect(paidPct({ ...p, due: 0 })).toBeNull();
   });
 });

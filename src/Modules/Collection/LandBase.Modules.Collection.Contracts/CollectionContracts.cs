@@ -118,7 +118,15 @@ public interface ICollectionQuery
     /// "customer paid X% of the contract value" stage of agency commission (ADR-076). No permission check.
     /// </summary>
     Task<IReadOnlyList<CollectedMoney>> PrincipalCollectionsAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Money of the CURRENT schedule of each transaction, all components (ADR-127): due (live installments), paid, waived and outstanding – the same
+    /// outstanding as <see cref="CollectionInstallmentInfo.Outstanding"/>. Transactions without a current schedule are absent. No permission check.
+    /// </summary>
+    Task<IReadOnlyList<ScheduleMoney>> CurrentScheduleMoneyAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default);
 }
+
+public sealed record ScheduleMoney(long TransactionId, int Installments, decimal Due, decimal Paid, decimal Waived, decimal Outstanding);
 
 public sealed record CollectedMoney(long TransactionId, DateTime At, decimal Amount);
 

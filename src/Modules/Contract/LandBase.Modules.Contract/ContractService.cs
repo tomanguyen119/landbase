@@ -20,8 +20,11 @@ public sealed record ContractLegalReviewRequest(string? RowVersion, string? Deci
 public sealed record ContractRecordSignedRequest(string? RowVersion, DateOnly? SignedDate, long? SignedDocumentId);
 public sealed record ContractActionRequest(string? RowVersion, string? Reason);
 /// <param name="Search">ADR-105: part of the contract number – what the contract pickers search by.</param>
+/// <param name="Ids">ADR-127: only these contracts (the "Đã tất toán" filter, ids from ContractOverviewService); null = no restriction.</param>
+/// <param name="Sort">ADR-127: no, value, date (signed or expected), created; "-" = descending; default newest first.</param>
 public sealed record ContractListQuery(long? TransactionId = null, long? ProjectId = null, string? Status = null, int Page = 1, int PageSize = 50,
-    IReadOnlyList<CustomFieldFilter>? CustomFields = null, string? Search = null);
+    IReadOnlyList<CustomFieldFilter>? CustomFields = null, string? Search = null, IReadOnlyCollection<long>? Ids = null, string? Sort = null,
+    DateOnly? DateFrom = null, DateOnly? DateTo = null);
 
 /// <param name="VersionKind">CONTENT, or PAYMENT_METHOD_AMENDMENT for the amendment of a signed contract (ADR-090).</param>
 public sealed record ContractVersionDto(int VersionNo, long DocumentId, int DocumentVersionNo, string ContentSha256, string? ChangeNote, long? CreatedBy,
@@ -360,17 +363,37 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
             projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), skip = (page - 1) * size, size, search = Like(q.Search),
             // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Contract, cf, ct) : null,
+            noIds = q.Ids is null, ids = (q.Ids ?? []).DefaultIfEmpty(-1).ToArray(), q.DateFrom, q.DateTo,
         };
         var where = $"""
             WHERE IsDeleted = 0 AND (@all = 1 OR ProjectId IN @projectIds) AND (@TransactionId IS NULL OR TransactionId = @TransactionId)
               AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("Id", "@cfIds")})
               AND (@ProjectId IS NULL OR ProjectId = @ProjectId) AND (@status IS NULL OR Status = @status)
-              AND (@search IS NULL OR ContractNo LIKE @search)
+              AND (@search IS NULL OR ContractNo LIKE @search) AND (@noIds = 1 OR Id IN @ids)
+              AND (@DateFrom IS NULL OR COALESCE(SignedDate, ExpectedSignDate) >= @DateFrom)
+              AND (@DateTo IS NULL OR COALESCE(SignedDate, ExpectedSignDate) <= @DateTo)
             """;
         var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) FROM ctr.Contract {where};", p);
-        var rows = (await QueryAsync<Row>($"{Select} {where} ORDER BY Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;", p)).ToList();
+        var rows = (await QueryAsync<Row>($"{Select} {where} ORDER BY {ListOrder(q.Sort)} OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;", p)).ToList();
         var numbers = await transactions.NumbersAsync(rows.Select(x => x.TransactionId).ToList(), ct);
         return new PagedResult<ContractDto>(rows.Select(x => Map(x, numbers.GetValueOrDefault(x.TransactionId), [], [])).ToList(), page, size, total);
+    }
+
+    /// <summary>ORDER BY of the list from a whitelisted key (never from the caller's text); ties broken by Id.</summary>
+    internal static string ListOrder(string? sort)
+    {
+        var desc = sort?.StartsWith('-') == true;
+        var key = sort?.TrimStart('-').ToLowerInvariant();
+        var dir = desc ? "DESC" : "ASC";
+        return key switch
+        {
+            "no" => $"ContractNo {dir}, Id {dir}",
+            "value" => $"ContractValueIncVat {dir}, Id {dir}",
+            "date" => $"COALESCE(SignedDate, ExpectedSignDate) {dir}, Id {dir}",
+            "created" => $"CreatedAt {dir}, Id {dir}",
+            null or "" => "Id DESC",
+            _ => throw ValidationException.For("sort", "Chỉ sắp xếp theo no, value, date hoặc created."),
+        };
     }
 
     // ------------------------------------------------------------------------------------------------------------------ payment method change (ADR-090)
