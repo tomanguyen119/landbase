@@ -10,7 +10,8 @@ const backendKeys = [...catalogueCs.matchAll(/\bM\("([a-z-]+)"/g)].map((m) => m[
 const items = navigation.flatMap((g) => g.items);
 
 /** Entries that belong to no business module on purpose (always visible). */
-const UNMAPPED = ['/app', '/app/signing-authorities'];
+// Never hidden: the overview, signing authorities and the Business Process Center (documentation for every internal user, ADR-121).
+const UNMAPPED = ['/app', '/app/signing-authorities', '/app/processes'];
 
 describe('business model – menu filter (ADR-112)', () => {
   it('uses the same module keys as the backend catalogue', () => {

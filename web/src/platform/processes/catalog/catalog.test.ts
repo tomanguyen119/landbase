@@ -197,7 +197,7 @@ describe('process catalogue (ADR-119)', () => {
   });
 
   it('gives every menu screen of a business module at least one process', () => {
-    const skip = /^\/app(\/(admin(\/.*)?|help|security|notifications|map|report-studio|dashboards|targets|hr\/org|ast\/assets|crm-duplicates))?$/;
+    const skip = /^\/app(\/(admin(\/.*)?|help|security|notifications|map|processes|report-studio|dashboards|targets|hr\/org|ast\/assets|crm-duplicates))?$/;
     const missing = navigation.flatMap((g) => g.items.map((i) => i.to)).filter((to) => !skip.test(to) && processesForRoute(to).length < 2);
     expect(missing).toEqual([]);
   });

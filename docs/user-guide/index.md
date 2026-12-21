@@ -8,6 +8,7 @@ Trong ứng dụng, bấm **Hướng dẫn** ở đầu trang để mở hướn
 
 - [Thiết lập ban đầu cho doanh nghiệp mới](00-thiet-lap-ban-dau.md)
 - [Chức năng chung: đăng nhập, bảo mật, hộp duyệt, ủy quyền, tài liệu](01-chuc-nang-chung.md)
+- [Trung tâm quy trình nghiệp vụ và sơ đồ nghiệp vụ](31-quy-trinh-nghiep-vu.md)
 
 ## Điều hành và tổ chức
 
