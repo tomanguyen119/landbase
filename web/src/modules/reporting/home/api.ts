@@ -71,3 +71,35 @@ export function countByStatus(items: { status?: string | null }[]): { status: st
   const rank = (s: string) => { const i = PROJECT_STATUS_ORDER.indexOf(s); return i < 0 ? 99 : i; };
   return [...m.entries()].map(([status, count]) => ({ status, count })).sort((a, b) => rank(a.status) - rank(b.status) || a.status.localeCompare(b.status));
 }
+
+// ---------------------------------------------------------------- LD-055: KPI set by enterprise type (homeKpis.ts)
+
+/** The parts of GET /lgl/risk-dashboard the home shows (lgl.risk.view, ADR-115) – same request as the legal risk page's default (30 days). */
+export type LegalRiskSummary = { asOf: string; withinDays: number; high: number; medium: number; low: number;
+  projects: { projectId: number; gatesOpen: number; gatesAboveDossier: number; pendingDecisions: number }[] };
+export function useLegalRiskSummary(enabled: boolean) {
+  const le = useLe();
+  return useQuery({ queryKey: ['lgl', 'risk', le, null, 30], enabled,
+    queryFn: ({ signal }) => http.get<LegalRiskSummary>('/lgl/risk-dashboard', { withinDays: 30 }, signal) });
+}
+/** Sales gates per project, added up over the projects the server returned (the legal risk page lists the same numbers per project). */
+export function sumGates(projects: LegalRiskSummary['projects']) {
+  return projects.reduce((a, p) => ({ open: a.open + (p.gatesOpen || 0), aboveDossier: a.aboveDossier + (p.gatesAboveDossier || 0),
+    pendingDecisions: a.pendingDecisions + (p.pendingDecisions || 0) }), { open: 0, aboveDossier: 0, pendingDecisions: 0 });
+}
+
+/** The server's total of a paged list, asking for one row only (the count is the server's, nothing is summed here). */
+type Total = { total: number };
+/** GET /ast/assets?status=ACTIVE (ast.asset.view): assets in use. */
+export function useActiveAssetCount(enabled: boolean) {
+  const le = useLe();
+  return useQuery({ queryKey: ['ast', 'assets', le, { status: 'ACTIVE', pageSize: 1 }], enabled,
+    queryFn: ({ signal }) => http.get<Total>('/ast/assets', { status: 'ACTIVE', pageSize: 1 }, signal).then((r) => r.total) });
+}
+/** GET /cs/tickets?category=MAINTENANCE (cs.ticket.view): new maintenance requests and open ones past their SLA (server's `overdue`). */
+export function useMaintenanceTicketCount(params: { status: 'NEW' } | { overdue: true }, enabled: boolean) {
+  const le = useLe();
+  const p = { category: 'MAINTENANCE', ...params, pageSize: 1 };
+  return useQuery({ queryKey: ['cs', 'tickets', le, p], enabled,
+    queryFn: ({ signal }) => http.get<Total>('/cs/tickets', p, signal).then((r) => r.total) });
+}

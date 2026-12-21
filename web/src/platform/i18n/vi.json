@@ -423,6 +423,17 @@
     "title": "Tổng quan điều hành",
     "description": "Số liệu chính của doanh nghiệp theo quyền và phạm vi của bạn: bán hàng, thu tiền, dòng tiền, việc chờ duyệt, quỹ đất và dự án.",
     "kpis": "Chỉ số chính",
+    "kpiSet": {
+      "byType": "Bộ chỉ số theo loại hình chính: {{type}}",
+      "legalSource": "Bảng rủi ro pháp lý · tại thời điểm xem",
+      "commission": "Hoa hồng phải trả",
+      "commissionEmpty": "Chưa có số tổng hợp: chỉ số hoa hồng phải trả (AGY_COMMISSION_PAYABLE) chưa được máy chủ cung cấp. Xem chi tiết ở trang Hoa hồng đại lý.",
+      "assetsActive": "Tài sản đang sử dụng",
+      "assetSource": "Sổ tài sản · tại thời điểm xem",
+      "maintenanceNew": "Yêu cầu bảo trì mới",
+      "maintenanceOverdue": "Yêu cầu bảo trì quá hạn",
+      "ticketSource": "Yêu cầu CSKH loại bảo trì · tại thời điểm xem"
+    },
     "details": "Chi tiết",
     "land": {
       "title": "Quỹ đất",

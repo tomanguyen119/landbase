@@ -36,8 +36,9 @@ const KEY = ['bizModel'] as const;
 export const useBizCatalogue = () =>
   useQuery({ queryKey: [...KEY, 'catalogue'], queryFn: ({ signal }) => http.get<BizCatalogue>('/core/business-model/catalogue', undefined, signal),
     staleTime: Infinity });
-export const useBizConfig = () =>
-  useQuery({ queryKey: [...KEY, 'config'], queryFn: ({ signal }) => http.get<BizConfig>('/core/business-model', undefined, signal) });
+/** Needs core.bizconfig.view: pass `enabled = false` for a viewer without it (the home's LD-055 KPI set). */
+export const useBizConfig = (enabled = true) =>
+  useQuery({ queryKey: [...KEY, 'config'], enabled, queryFn: ({ signal }) => http.get<BizConfig>('/core/business-model', undefined, signal) });
 /** For the shell's menu filter: any internal user. */
 export const useDisabledModules = () =>
   useQuery({ queryKey: [...KEY, 'modules'], staleTime: 5 * 60_000,

@@ -99,3 +99,24 @@ reporting `LcReport` · ai `LcAi` · admin `LcSettings` · gis `LcMap` · portal
   bắt buộc có mặt; menu, phân hệ, chiều / trạng thái căn đều dùng icon LandCore.
 - Tài sản thương hiệu (logo mark, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`,
   `manifest.webmanifest`) đã có từ đợt trước và không đổi trong đợt này.
+
+## 8. Logo (`web/src/design-system/Logo.tsx`)
+
+| Biến thể | Dùng khi | Màu |
+|---|---|---|
+| `variant="color"` (mặc định) | Khung ứng dụng, trang đăng nhập, cổng khách hàng | Ô đất vàng 3 sắc + lõi teal + bóng lõi navy 25 %. Mỗi màu là biến CSS có giá trị thương hiệu làm dự phòng: `--lc-logo-parcel` `#D4AF6B`, `--lc-logo-parcel-shade` `#C99E55`, `--lc-logo-parcel-light` `#E2C48C`, `--lc-logo-core` `#5EC8E5`, `--lc-logo-core-ink` `#0B1F3B` (nguồn: `LOGO_COLORS`). Không đặt biến nào thì hình y hệt trước (đã so pixel ở light và dark). |
+| `variant="mono"` | In ấn một màu, đóng dấu, nền ảnh / nền màu bất kỳ, e-mail, tài liệu xuất PDF | Toàn bộ `currentColor` (đổi màu bằng `text-ink`, `text-white`, `text-navy`…). Khe giữa lõi và ô đất là **mask** (đục thủng), không phải tô màu nền, nên đúng trên mọi nền. Không có mã hex. |
+
+- Logo **không** dùng token theo theme `--gold` / `--navy`: hai token này khác nhau giữa light / dark và khác giá trị thương hiệu, còn logo phải
+  giống hệt ở cả hai chế độ. Muốn đổi màu logo cho một bề mặt thì đặt biến `--lc-logo-*` trên phần tử cha.
+- `<Logo variant="mono" />` làm cả chữ "LandCore" và dòng mô tả theo `currentColor` (bỏ qua `tone`). `LogoMark` luôn `aria-hidden`; tên truy cập nằm ở
+  `Logo` (`aria-label`).
+- Mỗi `LogoMark variant="mono"` có id mask riêng (`useId`), nên đặt nhiều logo trên một trang không xung đột.
+- Biểu tượng ứng dụng (`favicon.svg` và các PNG) vẽ ô đất bằng đa giác có gradient – hình học khác `LogoMark` (hình chữ nhật xiên). Hai bản vẽ cùng
+  ý tưởng nhưng chưa thống nhất; nếu chủ sản phẩm muốn một hình duy nhất thì phải vẽ lại một trong hai.
+- Manifest có thêm `icon-maskable-192.png` (maskable, tràn nền, dấu trong vùng an toàn 80 %) và `favicon.svg` (`image/svg+xml`, `sizes: any`).
+  PNG được render từ `favicon.svg` bằng Chromium của Playwright: `node scripts/build-app-icons.cjs` (`--check` render thêm bản 512 để so với
+  `icon-maskable-512.png`; sai khác trung bình ≈ 1,5 / 255 do khử răng cưa). Test `design-system/manifest.test.ts` kiểm tra mọi icon trong manifest
+  tồn tại, đúng kích thước và loại.
+- Tên sản phẩm / khẩu hiệu đang khác nhau và **chưa** được thống nhất (quyết định thương hiệu của chủ sản phẩm): manifest
+  "LandCore – The Real Estate Operating System" (mô tả "Plan. Develop. Operate. With AI."), còn `Logo` "Land & Real Estate Intelligence Platform".

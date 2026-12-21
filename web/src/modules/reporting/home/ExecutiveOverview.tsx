@@ -7,13 +7,20 @@ import {
 } from '../../../design-system';
 import { BarChart, ChartFrame, formatCompact, PieChart, TableWidget, type CategoryData } from '../../../design-system/charts';
 import { formatArea, formatDate, formatNumber, formatVnd } from '../../../platform/format';
+import { useAuthStore } from '../../../platform/auth/authStore';
+import { useBizConfig } from '../../../platform/businessModel/api';
+import type { BizEnterpriseType } from '../../../platform/businessModel/navModules';
 import { useCan } from '../../../platform/permissions/useCan';
 import { formatKpi, useCashFlow, useDashboard, useProjectOptions, type Kpi } from '../api';
 import { TargetBadge } from '../targets/TargetBadge';
-import { countByStatus, foldBuckets, summarizeParcels, useApprovalInbox, useNotificationsPreview, useParcelPortfolio } from './api';
+import {
+  countByStatus, foldBuckets, sumGates, summarizeParcels, useActiveAssetCount, useApprovalInbox, useLegalRiskSummary, useMaintenanceTicketCount,
+  useNotificationsPreview, useParcelPortfolio,
+} from './api';
+import { DEFAULT_KPIS, homeKpiSet, homeProfile, type HomeExtra, type HomeKpiSet } from './homeKpis';
 
-/** The headline metrics of the KPI dictionary shown first (ADR-025 codes); each appears only when the server returns it for this viewer. */
-export const HOME_KPIS = ['SAL_CONTRACT_VALUE', 'COL_CASH_IN', 'COL_OVERDUE', 'INV_UNITS_AVAILABLE'] as const;
+/** The headline metrics of the KPI dictionary shown first (ADR-025 codes) for the default set; each appears only when the server returns it. */
+export const HOME_KPIS = DEFAULT_KPIS;
 const HA = 10_000;
 
 /** A link styled as a quiet text action in a card header. */
@@ -41,7 +48,7 @@ export function ExecutiveOverview() {
   const canProjects = useCan('prj.project.view');
   return (
     <div className="flex flex-col">
-      <KpiRow canDash={canDash} canLand={canLand} />
+      <KpiRow canDash={canDash} />
       <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
         {canDash && <div className="min-w-0 lg:col-span-2"><CashFlowCard /></div>}
         <div className={cx('flex min-w-0 flex-col gap-4', !canDash && 'lg:col-span-3 lg:grid lg:grid-cols-2')}>
@@ -76,38 +83,133 @@ function KpiTile({ k }: { k: Kpi }) {
   );
 }
 
-/** First row: the headline KPIs (current month, as the KPI board defaults) and the land portfolio totals. No delta: the APIs give none. */
-function KpiRow({ canDash, canLand }: { canDash: boolean; canLand: boolean }) {
+/**
+ * LD-055: which KPI set the home shows. The primary enterprise type is read from GET /core/business-model, which needs core.bizconfig.view;
+ * a viewer without it (or while the profile is not set up) gets the default set – the type is never guessed. `set` is null while loading.
+ */
+export function useHomeKpiSet(): { set: HomeKpiSet | null; primary: BizEnterpriseType | null } {
+  const perms = useAuthStore((s) => s.me?.permissions);
+  const canBiz = useCan('core.bizconfig.view');
+  const cfg = useBizConfig(canBiz);
+  const can = (p: string) => !!perms?.includes(p);
+  if (canBiz && cfg.isPending) return { set: null, primary: null };
+  const primary = (canBiz && cfg.data?.primaryEnterpriseType) || null;
+  return { set: homeKpiSet(homeProfile(primary), can), primary };
+}
+
+/**
+ * First row: the KPI set of the tenant's business model (LD-055, current month as the KPI board defaults), then the extra tiles of that set.
+ * Dashboard KPIs keep the set's order and appear only when the server returns them for this viewer. No delta: the APIs give none.
+ */
+function KpiRow({ canDash }: { canDash: boolean }) {
   const { t } = useTranslation();
-  const q = useDashboard({}, canDash);
-  const parcels = useParcelPortfolio(canLand);
-  const sum = parcels.data ? summarizeParcels(parcels.data) : null;
-  const kpis = HOME_KPIS.map((c) => q.data?.kpis.find((k) => k.code === c)).filter((k): k is Kpi => !!k);
-  if (!canDash && !canLand) return null;
+  const { set, primary } = useHomeKpiSet();
+  const codes = set?.kpis ?? [];
+  const q = useDashboard({}, canDash && codes.length > 0);
+  const kpis = codes.map((c) => q.data?.kpis.find((k) => k.code === c)).filter((k): k is Kpi => !!k);
+  const showDash = canDash && codes.length > 0;
+  if (set && !showDash && set.extras.length === 0) return null;
+  if (!set && !canDash) return null;
   return (
     <section aria-labelledby="home-kpis">
-      <SectionTitle id="home-kpis">{t('home.kpis')}</SectionTitle>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        {canDash && q.isPending && HOME_KPIS.map((c) => <DashboardWidget key={c} title={<Skeleton className="h-4 w-32" />} loading />)}
-        {canDash && q.isError && <div className="col-span-full"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>}
-        {kpis.map((k) => <KpiTile key={k.code} k={k} />)}
-        {canLand && (
-          <>
-            <DashboardWidget title={t('home.land.parcelCount')} subtitle={t('home.land.asOfNow')} loading={parcels.isPending} error={parcels.error}
-              onRetry={() => void parcels.refetch()} value={sum ? formatNumber(sum.count) : undefined} />
-            <DashboardWidget title={t('home.land.totalArea')} subtitle={t('home.land.asOfNow')} loading={parcels.isPending} error={parcels.error}
-              onRetry={() => void parcels.refetch()}
-              value={sum ? <span title={formatArea(sum.totalArea)}>{t('home.land.hectares', { v: formatNumber(Math.round((sum.totalArea / HA) * 100) / 100) })}</span> : undefined} />
-            <DashboardWidget className="col-span-2 md:col-span-1" title={t('home.land.bankValue')} subtitle={t('home.land.bankValueSource')}>
-              <p className="text-caption text-ink-muted" data-testid="land-value-empty">{t('home.land.bankValueEmpty')}</p>
-            </DashboardWidget>
-          </>
-        )}
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 id="home-kpis" className="text-headline text-ink">{t('home.kpis')}</h2>
+        {primary && <span className="text-caption text-ink-muted" data-testid="home-kpi-profile">{t('home.kpiSet.byType', { type: t(`processes.enterprise.${primary}`, { defaultValue: primary }) })}</span>}
       </div>
-      {canDash && q.data && (
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        {(!set || (showDash && q.isPending)) && (set ? codes : DEFAULT_KPIS).map((c) => <DashboardWidget key={c} title={<Skeleton className="h-4 w-32" />} loading />)}
+        {showDash && q.isError && <div className="col-span-full"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>}
+        {showDash && kpis.map((k) => <KpiTile key={k.code} k={k} />)}
+        {set?.extras.map((e) => <ExtraTiles key={e} extra={e} />)}
+      </div>
+      {showDash && q.data && (
         <p className="num mt-2 text-footnote text-ink-muted">{t('rpt.period', { from: formatDate(q.data.from), to: formatDate(q.data.to), asOf: formatDate(q.data.asOf) })}</p>
       )}
     </section>
+  );
+}
+
+function ExtraTiles({ extra }: { extra: HomeExtra }) {
+  switch (extra) {
+    case 'LAND': return <LandTiles />;
+    case 'LEGAL_GATE': return <LegalGateTiles />;
+    case 'COMMISSION': return <CommissionTile />;
+    case 'ASSETS': return <AssetTile />;
+    case 'MAINTENANCE': return <MaintenanceTiles />;
+  }
+}
+
+/** Parcel count, total area and the honest empty land-bank value (the default set, unchanged). */
+function LandTiles() {
+  const { t } = useTranslation();
+  const parcels = useParcelPortfolio(true);
+  const sum = parcels.data ? summarizeParcels(parcels.data) : null;
+  return (
+    <>
+      <DashboardWidget title={t('home.land.parcelCount')} subtitle={t('home.land.asOfNow')} loading={parcels.isPending} error={parcels.error}
+        onRetry={() => void parcels.refetch()} value={sum ? formatNumber(sum.count) : undefined} />
+      <DashboardWidget title={t('home.land.totalArea')} subtitle={t('home.land.asOfNow')} loading={parcels.isPending} error={parcels.error}
+        onRetry={() => void parcels.refetch()}
+        value={sum ? <span title={formatArea(sum.totalArea)}>{t('home.land.hectares', { v: formatNumber(Math.round((sum.totalArea / HA) * 100) / 100) })}</span> : undefined} />
+      <DashboardWidget className="col-span-2 md:col-span-1" title={t('home.land.bankValue')} subtitle={t('home.land.bankValueSource')}>
+        <p className="text-caption text-ink-muted" data-testid="land-value-empty">{t('home.land.bankValueEmpty')}</p>
+      </DashboardWidget>
+    </>
+  );
+}
+
+/** Legal gate status from the legal risk dashboard (same request as its page): gates open, gates open above the dossier, high risks. */
+function LegalGateTiles() {
+  const { t } = useTranslation();
+  const q = useLegalRiskSummary(true);
+  const g = q.data ? sumGates(q.data.projects) : null;
+  const state = { loading: q.isPending, error: q.error, onRetry: () => void q.refetch() };
+  const sub = t('home.kpiSet.legalSource');
+  const more = <MoreLink to="/app/legal-risk">{t('home.details')}</MoreLink>;
+  return (
+    <>
+      <DashboardWidget {...state} title={t('legal.risk.gatesOpen')} subtitle={sub} value={g ? formatNumber(g.open) : undefined} />
+      <DashboardWidget {...state} title={t('legal.risk.gatesAbove')} subtitle={sub} value={g ? formatNumber(g.aboveDossier) : undefined} />
+      <DashboardWidget {...state} title={t('legal.risk.high')} subtitle={sub} actions={more} value={q.data ? formatNumber(q.data.high) : undefined} />
+    </>
+  );
+}
+
+/** AGY_COMMISSION_PAYABLE (07, phase E4) has no endpoint yet: say so and link to the commission ledger instead of showing a number. */
+function CommissionTile() {
+  const { t } = useTranslation();
+  return (
+    <DashboardWidget className="col-span-2 md:col-span-1" title={t('home.kpiSet.commission')} subtitle={t('home.land.bankValueSource')}
+      actions={<MoreLink to="/app/agency-commission">{t('home.details')}</MoreLink>}>
+      <p className="text-caption text-ink-muted" data-testid="commission-empty">{t('home.kpiSet.commissionEmpty')}</p>
+    </DashboardWidget>
+  );
+}
+
+/** Assets in use – the asset register's own total. */
+function AssetTile() {
+  const { t } = useTranslation();
+  const q = useActiveAssetCount(true);
+  return (
+    <DashboardWidget title={t('home.kpiSet.assetsActive')} subtitle={t('home.kpiSet.assetSource')} loading={q.isPending} error={q.error}
+      onRetry={() => void q.refetch()} actions={<MoreLink to="/app/ast/assets">{t('home.details')}</MoreLink>}
+      value={q.data !== undefined ? formatNumber(q.data) : undefined} />
+  );
+}
+
+/** Maintenance requests (customer-service tickets of category MAINTENANCE): new, and open past their deadline. Server totals. */
+function MaintenanceTiles() {
+  const { t } = useTranslation();
+  const fresh = useMaintenanceTicketCount({ status: 'NEW' }, true);
+  const late = useMaintenanceTicketCount({ overdue: true }, true);
+  const sub = t('home.kpiSet.ticketSource');
+  return (
+    <>
+      <DashboardWidget title={t('home.kpiSet.maintenanceNew')} subtitle={sub} loading={fresh.isPending} error={fresh.error} onRetry={() => void fresh.refetch()}
+        value={fresh.data !== undefined ? formatNumber(fresh.data) : undefined} />
+      <DashboardWidget title={t('home.kpiSet.maintenanceOverdue')} subtitle={sub} loading={late.isPending} error={late.error} onRetry={() => void late.refetch()}
+        actions={<MoreLink to="/app/tickets">{t('home.details')}</MoreLink>} value={late.data !== undefined ? formatNumber(late.data) : undefined} />
+    </>
   );
 }
 
