@@ -41,14 +41,16 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
   // narrow bar charts (phones): a "CODE – Long name" category that cannot fit 40 % of the width shows its code on the axis; the full name
   // stays in the axis tooltip, the bar tooltip and the table view
   const axisRoom = Math.min(260, size.width * 0.4) - 10;
-  const useCodes = horizontal && labels.some((l) => l.length * 6.4 > axisRoom) && labels.every((l) => / – /.test(l));
+  const colBand = Math.max(1, (size.width - 60) / Math.max(1, n));
+  // the same for columns: when a "CODE – name" label cannot fit its column band, every column shows its code
+  const useCodes = labels.every((l) => / – /.test(l))
+    && (horizontal ? labels.some((l) => l.length * 6.4 > axisRoom) : labels.some((l) => textW(l) + 4 > colBand));
   const axisLabels = useCodes ? labels.map((l) => l.split(' – ')[0]!) : labels;   // all codes or none, so the axis reads consistently
 
   // column charts show every category label when it fits its band – on one line, or wrapped onto two at the middle space ("31–60" / "ngày") –
   // and only thin out labels (every 2nd, 3rd…) when even two lines would collide
-  const colBand = Math.max(1, (size.width - 60) / Math.max(1, n));
-  const wrapped = labels.map(splitLabel);
-  const fitsOne = !horizontal && Math.max(0, ...labels.map(textW)) + 4 <= colBand;
+  const wrapped = axisLabels.map(splitLabel);
+  const fitsOne = !horizontal && Math.max(0, ...axisLabels.map(textW)) + 4 <= colBand;
   const twoLines = !horizontal && !fitsOne && Math.max(0, ...wrapped.map(([a, b]) => Math.max(a.length, b.length) * 5.2)) + 3 <= colBand;   // two lines at 10px
   const m = horizontal
     // bar charts give the category axis what its longest label needs, up to 260px or 40 % of the width – names like "SRR – Saigon Riverside
@@ -127,9 +129,9 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
             ? <text key={i} x={m.l - 6} y={m.t + band * i + band / 2 + 4} textAnchor="end" className="fill-ink-muted text-xs"><title>{l}</title>{fitLabel(axisLabels[i]!, m.l - 10)}</text>
             : twoLines
               ? <text key={i} x={m.l + band * i + band / 2} y={size.height - 18} textAnchor="middle" className="fill-ink-subtle text-[10px] tabular-nums">
-                  <tspan x={m.l + band * i + band / 2}>{wrapped[i]![0]}</tspan><tspan x={m.l + band * i + band / 2} dy={12}>{wrapped[i]![1]}</tspan></text>
+                  <title>{l}</title><tspan x={m.l + band * i + band / 2}>{wrapped[i]![0]}</tspan><tspan x={m.l + band * i + band / 2} dy={12}>{wrapped[i]![1]}</tspan></text>
               : <text key={i} x={m.l + band * i + band / 2} y={size.height - 6} textAnchor="middle" className="fill-ink-subtle text-[11px] tabular-nums">
-                {fitLabel(l, band * labelEvery - 4)}</text>))}
+                <title>{l}</title>{fitLabel(axisLabels[i]!, band * labelEvery - 4)}</text>))}
           {data.categories.map((_, i) => (
             <rect key={`h${i}`} data-testid="bar-hit" tabIndex={0} role="graphics-symbol"
               aria-label={`${labels[i]}: ${data.series.map((s) => `${s.label} ${formatFull(s.values[i], data.unit)}`).join('; ')}`}

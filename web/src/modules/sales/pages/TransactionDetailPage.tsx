@@ -77,7 +77,8 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
   );
 }
 
-function QuotationRow({ q, canCreate, canAccept }: { q: Quotation; canCreate: boolean; canAccept: boolean }) {
+/** One quotation: a table row from md up, a stacked card on phones (same actions, same state hooks). */
+function QuotationRow({ q, canCreate, canAccept, card = false }: { q: Quotation; canCreate: boolean; canAccept: boolean; card?: boolean }) {
   const { t } = useTranslation();
   const issue = useIssueQuotation();
   const accept = useAcceptQuotation();
@@ -85,41 +86,70 @@ function QuotationRow({ q, canCreate, canAccept }: { q: Quotation; canCreate: bo
   const [channel, setChannel] = useState<string>('IN_PERSON');
   const actions = quotationActions(q.status, q.isExpired);
   const error = issue.error ?? accept.error ?? cancel.error;
+  const discount = pctText(q.discountPctOfList);
+  const notes = (
+    <>
+      {q.paymentMethod && <PaymentMethodSummary className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs" methodName={q.paymentMethod.planName} penalty={q.paymentMethod.penalty} />}
+      {q.priceFormula && <FormulaPriceNote className="mt-1 text-xs text-ink-muted" code={q.priceFormula.code} versionNo={q.priceFormula.versionNo}
+        snapshotId={q.priceFormula.snapshotId} />}
+    </>
+  );
+  const buttons = (actions.includes('issue') && canCreate) || (actions.includes('accept') && canAccept) || (actions.includes('cancel') && canCreate) ? (
+    <span className={card ? 'mt-3 flex flex-wrap gap-2 [&>*]:flex-1' : 'flex flex-wrap justify-end gap-2'}>
+      {actions.includes('issue') && canCreate && (
+        <Button loading={issue.isPending} onClick={() => issue.mutate({ id: q.id, rowVersion: q.rowVersion })}>{t('sal.quotation.issue')}</Button>
+      )}
+      {actions.includes('accept') && canAccept && (
+        <>
+          <select aria-label={t('sal.quotation.channel')} className={card ? `${inputCls} basis-full` : inputCls} value={channel} onChange={(e) => setChannel(e.target.value)}>
+            {ACCEPT_CHANNELS.map((c) => <option key={c} value={c}>{t(`sal.acceptChannel.${c}`)}</option>)}
+          </select>
+          <Button variant="primary" loading={accept.isPending} onClick={() => accept.mutate({ id: q.id, rowVersion: q.rowVersion, acceptanceChannel: channel })}>
+            {t('sal.quotation.accept')}
+          </Button>
+        </>
+      )}
+      {actions.includes('cancel') && canCreate && (
+        <Button loading={cancel.isPending} onClick={() => {
+          const reason = window.prompt(t('sal.reason'));
+          if (reason && reason.trim().length >= 5) cancel.mutate({ id: q.id, rowVersion: q.rowVersion, reason: reason.trim() });
+        }}>{t('sal.quotation.cancel')}</Button>
+      )}
+    </span>
+  ) : null;
+  if (card) {
+    return (
+      <li className="py-3 text-sm first:pt-0 last:pb-0">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono font-medium text-ink">{q.quotationNo}</span>
+          <SalStatus status={q.status} t={t} />
+        </div>
+        <div className="mt-1.5 text-base font-semibold tabular-nums text-ink">{formatVnd(q.totalPrice)}</div>
+        <div className="mt-0.5 text-xs text-ink-muted">
+          {t('sal.quotation.validUntil')} <span className="tabular-nums text-ink">{formatDateTime(q.validUntil)}</span>
+          {q.isExpired && ` · ${t('sal.quotation.expired')}`}
+          {discount && <> · {t('sal.price.discount')} <span className="tabular-nums text-ink">{discount}</span></>}
+        </div>
+        {notes}
+        <div className="mt-1"><AiAskButtons compact entity={{ type: 'sal.Quotation', id: q.id, label: q.quotationNo }} /></div>
+        {buttons}
+        {error && <ErrorState error={error} />}
+      </li>
+    );
+  }
   return (
     <tr className="border-t border-line align-top">
       <td className="px-3 py-2">
         <span className="font-mono">{q.quotationNo}</span>
         <AiAskButtons compact entity={{ type: 'sal.Quotation', id: q.id, label: q.quotationNo }} />
-        {q.paymentMethod && <PaymentMethodSummary className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs" methodName={q.paymentMethod.planName} penalty={q.paymentMethod.penalty} />}
-        {q.priceFormula && <FormulaPriceNote className="mt-1 text-xs text-ink-muted" code={q.priceFormula.code} versionNo={q.priceFormula.versionNo}
-          snapshotId={q.priceFormula.snapshotId} />}
+        {notes}
       </td>
       <td className="px-3 py-2 text-right">{formatVnd(q.totalPrice)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{pctText(q.discountPctOfList) ?? <span className="text-ink-subtle">—</span>}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{discount ?? <span className="text-ink-subtle">—</span>}</td>
       <td className="whitespace-nowrap px-3 py-2">{formatDateTime(q.validUntil)}{q.isExpired && ` · ${t('sal.quotation.expired')}`}</td>
       <td className="px-3 py-2"><SalStatus status={q.status} t={t} /></td>
       <td className="px-3 py-2">
-        <span className="flex flex-wrap justify-end gap-2">
-          {actions.includes('issue') && canCreate && (
-            <Button loading={issue.isPending} onClick={() => issue.mutate({ id: q.id, rowVersion: q.rowVersion })}>{t('sal.quotation.issue')}</Button>
-          )}
-          {actions.includes('accept') && canAccept && (
-            <>
-              <select aria-label={t('sal.quotation.channel')} className={inputCls} value={channel} onChange={(e) => setChannel(e.target.value)}>
-                {ACCEPT_CHANNELS.map((c) => <option key={c} value={c}>{t(`sal.acceptChannel.${c}`)}</option>)}
-              </select>
-              <Button variant="primary" loading={accept.isPending} onClick={() => accept.mutate({ id: q.id, rowVersion: q.rowVersion, acceptanceChannel: channel })}>
-                {t('sal.quotation.accept')}
-              </Button>
-            </>
-          )}
-          {actions.includes('cancel') && canCreate && (
-            <Button loading={cancel.isPending} onClick={() => {
-              const reason = window.prompt(t('sal.reason'));
-              if (reason && reason.trim().length >= 5) cancel.mutate({ id: q.id, rowVersion: q.rowVersion, reason: reason.trim() });
-            }}>{t('sal.quotation.cancel')}</Button>
-          )}
-        </span>
+        {buttons}
         {error && <ErrorState error={error} />}
       </td>
     </tr>
@@ -263,12 +293,17 @@ export function TransactionDetailPage() {
               {quotations.isPending ? <Loading /> : quotations.isError ? <ErrorState error={quotations.error} /> : quotations.data.items.length === 0 ? (
                 <EmptyState>{t('sal.quotation.empty')}</EmptyState>
               ) : (
-                <table className="w-full text-sm">
+                <>
+                <ul className="divide-y divide-line md:hidden">
+                  {quotations.data.items.map((x) => <QuotationRow key={x.id} card q={x} canCreate={canCreateQuote} canAccept={canAccept} />)}
+                </ul>
+                <table className="hidden w-full text-sm md:table">
                   <thead className="text-left text-ink-muted">
                     <tr>{['quotation.no', 'price.total', 'price.discount', 'quotation.validUntil', 'statusLabel', ''].map((h) => <th key={h} className="px-3 py-2 font-medium">{h && t(`sal.${h}`)}</th>)}</tr>
                   </thead>
                   <tbody>{quotations.data.items.map((x) => <QuotationRow key={x.id} q={x} canCreate={canCreateQuote} canAccept={canAccept} />)}</tbody>
                 </table>
+                </>
               )}
             </Card>
           )}

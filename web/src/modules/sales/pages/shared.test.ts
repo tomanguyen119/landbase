@@ -4,8 +4,10 @@ import { businessDatePlus, changeRequestOptions, formatRemaining, isOpenRequest,
 describe('sales helpers', () => {
   it('formats the remaining hold time', () => {
     expect(formatRemaining(0)).toBe('—');
-    expect(formatRemaining(59)).toBe('0:00');
-    expect(formatRemaining(3 * 3600 + 5 * 60)).toBe('3:05');
+    expect(formatRemaining(59)).toBe('0 phút');
+    expect(formatRemaining(3 * 3600 + 5 * 60)).toBe('3 giờ 5 phút');
+    expect(formatRemaining(10 * 86400 + 3600 + 7 * 60)).toBe('10 ngày 1 giờ');
+    expect(formatRemaining(2 * 86400)).toBe('2 ngày');
   });
   it('computes business dates in UTC+7', () => {
     expect(businessDatePlus(0, new Date('2026-12-16T18:00:00Z'))).toBe('2026-12-17');

@@ -91,7 +91,8 @@ export function InventoryGrid({
             <span className="hidden sm:inline">{meta.short}</span>
           </span>
         </span>
-        <span className="text-[11px] leading-none tabular-nums opacity-80">{formatArea(c.netAreaM2)}</span>
+        {/* no area on record: leave the line empty instead of a dash on every tile */}
+        {c.netAreaM2 !== null && c.netAreaM2 !== undefined && <span className="text-[11px] leading-none tabular-nums opacity-80">{formatArea(c.netAreaM2)}</span>}
       </button>
     );
   };

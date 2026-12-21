@@ -25,12 +25,15 @@ export function SalStatus({ status, t }: { status: string; t: TFunction }) {
   return <span className={cx('lb-pill', !style && (tone[status] ?? 'bg-surface-2'))} style={style}>{t(`sal.status.${status}`, { defaultValue: status })}</span>;
 }
 
-/** Remaining hold time as h:mm (or "—" once over); the server decides expiry, this is only a display. */
+/** Remaining hold time in words ("10 ngày 1 giờ", "3 giờ 5 phút", "12 phút"; "—" once over); the server decides expiry, this is only a display. */
 export function formatRemaining(seconds: number): string {
   if (seconds <= 0) return '—';
-  const h = Math.floor(seconds / 3600);
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  return `${h}:${String(m).padStart(2, '0')}`;
+  if (d > 0) return h ? `${d} ngày ${h} giờ` : `${d} ngày`;
+  if (h > 0) return m ? `${h} giờ ${m} phút` : `${h} giờ`;
+  return `${m} phút`;
 }
 
 /** yyyy-MM-dd of today + days in the business time zone (UTC+7), for date defaults only; the server checks the deadlines. */

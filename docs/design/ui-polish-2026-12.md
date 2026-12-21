@@ -117,3 +117,18 @@ liên kết "Mở dashboard" có mũi tên.
   thông tin – không còn khoảng trống bên cạnh thẻ một dòng.
 - **Điện thoại**: KPI hai ô một hàng (`pairSmallTiles`), tiêu đề xuống 2 dòng; Bảng hàng: select toàn chiều rộng, Sơ đồ / Tổng hợp
   dạng segmented, chú giải một hàng vuốt sát mép; kế hoạch bàn giao có thanh tiến độ trong danh sách.
+
+## 11. Vòng 7 – điện thoại 390×844 (kiểm tra trực tiếp)
+
+Đo trên trình duyệt thật (390×844, chạm, DPR 2): không trang nào cuộn ngang; nút ≥ 44px trên màn hình cảm ứng; ô nhập 16px (iOS không tự phóng).
+
+- Toàn hệ thống: thẻ Card cho nút hành động xuống dòng dưới tiêu đề khi không đủ chỗ (không còn tiêu đề 3 dòng bên cạnh nút).
+- Hợp đồng: mã SHA-256 dài làm trang rộng 510px (trình duyệt thu nhỏ cả trang) – nay ngắt dòng.
+- Giao dịch: báo giá, lịch thanh toán và phiếu thu thành thẻ trên điện thoại (bảng 6–8 cột giữ nguyên từ md); lịch đã thay thế không còn hàng tiêu đề trống.
+- Hộp duyệt và ticket: "Quá hạn · N ngày" dạng chấm dịu (dùng chung `domain-ui/OverdueMark`), không còn huy hiệu đỏ ở mọi dòng.
+- Giữ chỗ: thời gian còn lại bằng chữ ("10 ngày 1 giờ" thay cho "241:07"); "Gia hạn" là nút, "Hủy giữ chỗ" là nút nhẹ.
+- Biểu đồ cột: nhãn "MÃ – tên" không vừa cột thì cả trục dùng mã (như biểu đồ thanh ngang); tên đầy đủ vẫn ở tooltip và bảng.
+- Ô KPI ghép đôi: mũi tên % không còn nằm dưới sparkline (sparkline xuống dòng khi chật).
+- Bảng điều hành (trang chủ): tiền dạng gọn trên điện thoại ("104 tỷ ₫"), số đầy đủ từ sm và khi rê chuột; kỳ báo cáo hiển thị dd/mm/yyyy.
+- Khách hàng: danh sách đồng ý xử lý dữ liệu thành thẻ trên điện thoại.
+- Bảng hàng: ô căn không có diện tích không còn dấu "—".

@@ -145,7 +145,7 @@ export function ContractDetailPage() {
             <li key={v.versionNo} className="border-t border-line py-1 first:border-t-0">
               v{v.versionNo}{v.versionKind === 'PAYMENT_METHOD_AMENDMENT' && ` · ${t('paymentMethodChange.amendmentVersion')}`} · {formatDateTime(v.createdAt)} · {t('ctr.version.file')} #{v.documentId} (v{v.documentVersionNo}) · {v.snapshot.templateCode} v
               {v.snapshot.templateVersionNo}{v.changeNote && ` · ${v.changeNote}`}
-              <div className="font-mono text-xs text-ink-muted" title="SHA-256">{v.contentSha256}</div>
+              <div className="break-all font-mono text-xs text-ink-muted" title="SHA-256">{v.contentSha256}</div>
             </li>
           ))}
         </ul>

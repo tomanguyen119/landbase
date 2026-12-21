@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button, Card, Dialog, EmptyState, ErrorState, Loading, PageHeader, Timeline, cx } from '../../../design-system';
+import { OverdueMark } from '../../../domain-ui/OverdueMark';
 import { collapseHistory, withCount } from '../../../domain-ui/approvalHistory';
 import { formatDateTime, formatVnd } from '../../../platform/format';
 import { documentLink, useActTask, useInstance, useMyTasks, type TaskAction, type TaskItem } from '../api';
@@ -161,7 +162,7 @@ export function ApprovalInboxPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-ink-muted">{docLabel(t, x.documentType)}</span>
-                      {x.isOverdue && <span className="lb-pill bg-danger-soft text-danger-fg">{t('approval.overdue')}</span>}
+                      <OverdueMark show={x.isOverdue} label={t('approval.overdue')} since={x.dueAt} />
                       {box === 'done' && <span className="text-xs text-ink-muted">{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</span>}
                     </div>
                     <div className="font-medium">{x.title}</div>

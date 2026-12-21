@@ -25,17 +25,17 @@ export function TicketsPage() {
       <PageHeader title={t('cs.title')} actions={canCreate && <Button variant="primary" onClick={() => setOpen(true)}>{t('cs.create')}</Button>} />
       <p className="mb-3 text-sm text-ink-muted">{t('cs.hint')}</p>
       <Card>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <input aria-label={t('cs.search')} placeholder={t('cs.search')} className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label={t('cs.statusLabel')} className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <div className="mb-3 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+          <input type="search" aria-label={t('cs.search')} placeholder={t('cs.search')} className={`${inputCls} col-span-2 sm:w-64`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <select aria-label={t('cs.statusLabel')} className={`${inputCls} min-w-0`} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">{t('cs.allStatuses')}</option>
             {TICKET_STATUSES.map((s) => <option key={s} value={s}>{t(`cs.status.${s}`)}</option>)}
           </select>
-          <select aria-label={t('cs.category')} className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select aria-label={t('cs.category')} className={`${inputCls} min-w-0`} value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">{t('cs.allCategories')}</option>
             {CATEGORIES.map((c) => <option key={c} value={c}>{t(`cs.categoryValue.${c}`)}</option>)}
           </select>
-          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />{t('cs.overdueOnly')}</label>
+          <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />{t('cs.overdueOnly')}</label>
         </div>
         {list.isPending ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : list.data.items.length === 0 ? (
           <EmptyState>{t('cs.empty')}</EmptyState>
@@ -45,8 +45,13 @@ export function TicketsPage() {
             key: x.id, to: `/app/tickets/${x.id}`,
             title: x.subject,
             subtitle: [x.ticketNo, x.customerName ?? `#${x.customerId}`, x.propertyCode].filter(Boolean).join(' · '),
-            trailing: <span className="flex flex-col items-end gap-1"><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} since={x.resolutionOverdue ? x.resolutionDueAt : x.firstResponseDueAt} /></span>,
-            detail: `${t(`cs.categoryValue.${x.category}`)} · ${t(`cs.priorityValue.${x.priority}`)}${x.resolutionDueAt ? ` · ${t('cs.resolutionDue')} ${formatDateTime(x.resolutionDueAt)}` : ''}`,
+            trailing: <CsStatus status={x.status} t={t} />,
+            detail: (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} since={x.resolutionOverdue ? x.resolutionDueAt : x.firstResponseDueAt} />
+                <span>{t(`cs.categoryValue.${x.category}`)} · {t(`cs.priorityValue.${x.priority}`)}{x.resolutionDueAt && ` · ${t('cs.resolutionDue')} ${formatDateTime(x.resolutionDueAt)}`}</span>
+              </span>
+            ),
           }))} />
           <table className="hidden md:table w-full text-sm">
             <thead><tr className="text-left text-ink-muted">

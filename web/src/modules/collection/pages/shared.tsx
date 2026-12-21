@@ -120,7 +120,35 @@ function ReceiptActions({ r }: { r: Receipt }) {
 export function ReceiptTable({ items, showTransaction }: { items: Receipt[]; showTransaction: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-x-auto">
+    <>
+    {/* phones: one stacked card per receipt (amount first), the same actions and allocation lines */}
+    <ul className="divide-y divide-line text-sm md:hidden">
+      {items.map((r) => (
+        <li key={r.id} className="py-3 first:pt-1">
+          <div className="flex items-start justify-between gap-3">
+            <span className="min-w-0">
+              <span className="block font-mono font-medium text-ink">{r.receiptNo}</span>
+              <span className="mt-0.5 block truncate text-xs text-ink-muted">
+                {[r.payerName, t(`col.channel.${r.receiptChannel}`), formatDate(r.receivedDate)].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+            <ColStatus status={r.status} t={t} />
+          </div>
+          <div className="mt-1.5 flex items-baseline justify-between gap-3">
+            <span className="text-base font-semibold tabular-nums text-ink">{formatVnd(r.amount)}</span>
+            {showTransaction && r.transactionId && (
+              <Link className="text-xs text-link underline-offset-2 hover:underline" to={`/app/transactions/${r.transactionId}`}>{r.transactionNo}</Link>
+            )}
+          </div>
+          {r.status === 'CONFIRMED' && r.unallocated > 0 && <div className="text-xs text-warning">{t('col.receipt.unallocated')} {formatVnd(r.unallocated)}</div>}
+          {r.bankReference && <div className="mt-0.5 break-all font-mono text-xs text-ink-subtle">{r.bankReference}</div>}
+          {r.cancelReason && <div className="text-xs text-ink-muted">{r.cancelReason}</div>}
+          {r.allocations.length > 0 && <div className="mt-2"><AllocationLines lines={r.allocations} /></div>}
+          <div className="mt-2 empty:hidden"><ReceiptActions r={r} /></div>
+        </li>
+      ))}
+    </ul>
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <thead className="bg-surface-2 text-left text-ink-muted">
           <tr>
@@ -171,6 +199,7 @@ export function ReceiptTable({ items, showTransaction }: { items: Receipt[]; sho
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

@@ -244,7 +244,26 @@ function ConsentsCard({ customerId }: { customerId: number }) {
       )}</AddInDialog>
     )}>
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : q.data.length === 0 ? <EmptyState compact>{t('crm.consent.empty')}</EmptyState> : (
-        <table className="w-full text-sm">
+        <>
+        {/* phones: purpose first, then version, when and how it was given or withdrawn */}
+        <ul className="-my-1 divide-y divide-line text-sm md:hidden">
+          {q.data.map((c) => (
+            <li key={c.id} className="flex items-start justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <span className={c.withdrawnAt || !c.granted ? 'text-ink-muted' : 'text-ink'}>{c.purposeName ?? c.purposeCode}</span>
+                {!c.granted && ` (${t('crm.consent.refused')})`}
+                <span className="mt-0.5 block text-xs text-ink-muted tabular-nums">
+                  {t('crm.consent.policyVersion')} {c.policyVersion} · {formatDateTime(c.grantedAt)} · {t(`crm.consentChannel.${c.channel}`, { defaultValue: c.channel })}
+                </span>
+                {c.withdrawnAt && <span className="block text-xs text-ink-muted tabular-nums">{t('crm.consent.withdrawnAt')} {formatDateTime(c.withdrawnAt)} · {c.withdrawnChannel}</span>}
+              </span>
+              {canManage && !c.withdrawnAt && (
+                <Button variant="ghost" className="shrink-0 text-xs" onClick={() => setWithdrawing(c.id)}>{t('crm.consent.withdraw')}</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full text-sm md:table">
           <thead className="text-left text-ink-muted">
             <tr>
               <th className="py-1 font-medium">{t('crm.consent.purpose')}</th>
@@ -274,6 +293,7 @@ function ConsentsCard({ customerId }: { customerId: number }) {
             ))}
           </tbody>
         </table>
+        </>
       )}
       {withdrawing !== null && (
         <Dialog open title={t('crm.consent.withdraw')} onClose={() => setWithdrawing(null)}>

@@ -72,7 +72,7 @@ export function DashboardGrid({ boxes, editing, onChange, render }: { boxes: Box
           const h = b.h * ROW_H + (b.h - 1) * GAP;
           return (
             <div key={b.key} style={half ? { minHeight: h } : { height: h }}
-              className={half ? 'col-span-1 flex min-w-0 [&_h3]:line-clamp-2 [&_h3]:whitespace-normal [&_header>div>span[aria-hidden]]:hidden [&_section]:w-full [&_[data-testid=kpi-delta-box]>div+div]:hidden'
+              className={half ? 'col-span-1 flex min-w-0 [&_h3]:line-clamp-2 [&_h3]:whitespace-normal [&_header>div>span[aria-hidden]]:hidden [&_section]:w-full [&_[data-testid=kpi-delta-box]>div+div]:hidden [&_div:has(>[data-testid=kpi-delta-box])]:flex-wrap [&_[data-testid=kpi-delta-box]]:shrink-0 [&_[data-testid=kpi-delta-box]+div]:ml-auto'
                 : 'col-span-2 min-w-0'}>
               {render(b.key)}
             </div>

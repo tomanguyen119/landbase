@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, EmptyState, ErrorState, Loading } from '../../design-system';
+import { formatCompact } from '../../design-system/charts';
+import { formatDate } from '../../platform/format';
 import { formatKpi, KPI_GROUPS, useDashboard, useProjectOptions } from './api';
 import { TargetBadge } from './targets/TargetBadge';
 import { DateField } from '../../design-system/DateInput';
@@ -33,7 +35,7 @@ export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }
       {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.data && (
         <>
-          <p className="mb-3 text-xs text-ink-subtle">{t('rpt.period', { from: q.data.from, to: q.data.to, asOf: q.data.asOf })}</p>
+          <p className="mb-3 text-xs text-ink-subtle">{t('rpt.period', { from: formatDate(q.data.from), to: formatDate(q.data.to), asOf: formatDate(q.data.asOf) })}</p>
           {q.data.kpis.length === 0 && <EmptyState>{t('rpt.none')}</EmptyState>}
           {KPI_GROUPS.map((g) => {
             const ks = q.data.kpis.filter((k) => k.group === g);
@@ -43,9 +45,14 @@ export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }
                 <h3 className="mb-2 text-sm font-semibold">{t(`rpt.group.${g}`)}</h3>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
                   {ks.map((k) => (
-                    <div key={k.code} className="rounded border border-line p-3" title={k.definition} data-testid={`kpi-${k.code}`}>
+                    <div key={k.code} className="min-w-0 rounded border border-line p-3" title={k.definition} data-testid={`kpi-${k.code}`}>
                       <div className="text-xs text-ink-muted">{k.name}</div>
-                      <div className="mt-1 text-lg font-semibold tabular-nums">{formatKpi(k)}</div>
+                      {/* phones: money in the compact form ("104 tỷ ₫") so a two-column tile never overflows; the exact figure from sm up and on hover */}
+                      <div className="mt-1 text-lg font-semibold tabular-nums" title={formatKpi(k)}>
+                        {k.unit === 'VND' && k.value !== null
+                          ? <><span className="sm:hidden">{formatCompact(k.value, 'VND', true)}</span><span className="hidden break-words sm:inline">{formatKpi(k)}</span></>
+                          : formatKpi(k)}
+                      </div>
                       <div className="text-[11px] text-ink-subtle">{t(`rpt.time.${k.timeKind}`)}</div>
                       <TargetBadge target={k.target} unit={k.unit === 'VND' ? 'VND' : 'NUMBER'} />
                     </div>

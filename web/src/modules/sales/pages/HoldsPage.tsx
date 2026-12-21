@@ -111,13 +111,13 @@ export function HoldsPage() {
           title: <Link className="text-ink hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.propertyCode ?? `#${h.propertyId}`}</Link>,
           subtitle: `${h.customerName ?? `#${h.customerId}`} · ${h.holdNo}`,
           trailing: h.status === 'ACTIVE'
-            ? <span className="flex flex-col items-end gap-0.5"><span className="font-mono text-sm font-semibold tabular-nums text-ink">{formatRemaining(h.remainingSeconds)}</span>
+            ? <span className="flex flex-col items-end gap-0.5"><span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{formatRemaining(h.remainingSeconds)}</span>
               <span className="text-xs text-ink-subtle">{formatDateTime(h.expiresAt)}</span></span>
             : <SalStatus status={h.status} t={t} />,
           detail: h.status === 'ACTIVE' ? (
-            <span className="mt-1 flex gap-2">
-              {canExtend && <Button className="flex-1" onClick={() => setActing({ hold: h, action: 'extend' })}>{t('sal.hold.extend')}</Button>}
-              <Button className="flex-1" onClick={() => setActing({ hold: h, action: 'release' })}>{t('sal.hold.release')}</Button>
+            <span className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setActing({ hold: h, action: 'release' })}>{t('sal.hold.release')}</Button>
+              {canExtend && <Button onClick={() => setActing({ hold: h, action: 'extend' })}>{t('sal.hold.extend')}</Button>}
             </span>
           ) : undefined,
         }))} />
@@ -139,7 +139,7 @@ export function HoldsPage() {
                   <td className="px-3 py-2">{h.propertyCode ?? `#${h.propertyId}`}</td>
                   <td className="px-3 py-2">{h.customerName ?? `#${h.customerId}`}</td>
                   <td className="px-3 py-2">{formatDateTime(h.expiresAt)}</td>
-                  <td className="px-3 py-2 font-mono">{h.status === 'ACTIVE' ? formatRemaining(h.remainingSeconds) : '—'}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{h.status === 'ACTIVE' ? formatRemaining(h.remainingSeconds) : '—'}</td>
                   <td className="px-3 py-2"><SalStatus status={h.status} t={t} /></td>
                   <td className="px-3 py-2 text-right">
                     {h.status === 'ACTIVE' && (

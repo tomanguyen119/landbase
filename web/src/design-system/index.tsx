@@ -37,7 +37,7 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
   return (
     <section className={cx('lb-card min-w-0 rounded-xl border border-line bg-surface', className)}>
       {(title || actions) && (
-        <header className="flex min-h-12 items-center justify-between gap-2 border-b border-line px-5 py-3">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-line px-5 py-3">
           <h2 className="text-sm font-semibold tracking-tight text-ink">{title}</h2>
           <div className="flex items-center gap-2">{actions}</div>
         </header>
