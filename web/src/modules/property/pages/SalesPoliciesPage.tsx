@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PolicyDslView } from './PolicyDslView';
 import { useSearchParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, cx } from '../../../design-system';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
@@ -227,11 +228,11 @@ function PolicyDetail({ id, onVersion }: { id: number; onVersion: (id: number) =
       <div className="grid gap-3 md:grid-cols-2">
         <div>
           <h3 className="mb-1 text-sm font-semibold">{t('policy.condition')}</h3>
-          <pre className="overflow-x-auto rounded-md bg-surface-2 p-2 text-xs">{pretty(p.condition)}</pre>
+          <PolicyDslView kind="condition" value={p.condition} />
         </div>
         <div>
           <h3 className="mb-1 text-sm font-semibold">{t('policy.calculation')}</h3>
-          <pre className="overflow-x-auto rounded-md bg-surface-2 p-2 text-xs">{pretty(p.calculation)}</pre>
+          <PolicyDslView kind="calculation" value={p.calculation} />
         </div>
       </div>
       {act.isError && <ErrorState error={act.error} />}
