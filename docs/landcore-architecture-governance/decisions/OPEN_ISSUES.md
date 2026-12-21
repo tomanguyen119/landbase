@@ -1,0 +1,30 @@
+# VẤN ĐỀ CÒN MỞ (OPEN ISSUES)
+
+> Agent 11 · 21/12/2026. Những điểm **không được tự giả định** (pháp lý, kế toán, tài chính, bảo mật, production). Mỗi vấn đề có người cần trả lời và
+> hệ quả nếu chưa trả lời (hệ thống giữ mặc định an toàn). Liên kết `docs/architecture/BUSINESS_QUESTIONS.md` (BQ) khi đã có câu hỏi tương ứng.
+
+| ID | Vấn đề | Cần ai | LD liên quan | Mặc định an toàn trong lúc chờ | Hạn đề xuất |
+|---|---|---|---|---|---|
+| OI-01 | Xác nhận văn bản gốc: Luật KDBĐS 29/2023/QH15 K.5 Đ.23 (cọc ≤ 5 %, chỉ khi đủ điều kiện) và Đ.25 (30 / 70 (50 với bên bán có vốn ĐTNN) / 95 %); phạm vi áp dụng (nhà ở / công trình hình thành trong tương lai; hàng có sổ?) | PC | LD-002, LD-009 | Chính sách doanh nghiệp tự đặt; hệ thống không tự áp con số | Trước khi viết migration `LegalLimit` |
+| OI-02 | Thông tin về **Luật KDBĐS mới năm 2026** (một nguồn báo chí nói đã thông qua, dự kiến hiệu lực 01/7/2027) – **chưa xác minh** số hiệu, ngày thông qua, ngày hiệu lực, điều khoản chuyển tiếp | PC | LD-009, LD-061 | Giữ ngưỡng 2023; cơ chế `EffectiveFrom` sẵn sàng cho dòng mới | Khi có văn bản chính thức |
+| OI-03 | Danh mục hồ sơ bắt buộc của cổng mở bán theo loại dự án × loại sản phẩm (Đ.24 Luật KDBĐS 2023, NĐ 96/2024) | PC | LD-010 | Mọi điều kiện mẫu = LEGAL_MANDATORY | – |
+| OI-04 | Chuyển nhượng HĐ mua nhà hình thành trong tương lai: điều kiện (chưa nộp hồ sơ cấp sổ, không tranh chấp, không kê biên), công chứng, phí, xác nhận của CĐT | PC | LD-013 | Chưa có chức năng; không cho "hủy + bán lại" thay thế | – |
+| OI-05 | Kế toán: thời điểm ghi nhận doanh thu (bàn giao?), hạch toán chiết khấu thanh toán sớm, lãi chậm trả (theo dõi hay ghi nhận), thuế GTGT / TNDN trên tiền thu trước, thuế khấu trừ hoa hồng cá nhân | KTT | LD-008, LD-021, LD-022, LD-023 | Không tự sinh bút toán doanh thu; lãi TRACK_ONLY | – |
+| OI-06 | Văn bản HĐ xây dựng đang hiệu lực (NĐ 37/2015 và sửa đổi) cho tạm ứng, thu hồi, giữ lại bảo hành | PC, KTT | LD-024 | Tỷ lệ bắt buộc nhập theo HĐ, không mặc định | – |
+| OI-07 | Thời hạn lưu trữ từng loại chứng từ (Luật Kế toán 2015, NĐ 174/2016) | KTT | LD-031 | Không xóa gì | – |
+| OI-08 | Bật RCSI trên CSDL production (SQL 2014 / 2019+) | IT | LD-053 | Không đổi production | Cửa sổ bảo trì |
+| OI-09 | Tập đoàn có cần ẩn hẳn phân hệ theo từng pháp nhân con không | Ban TGĐ | LD-033 | Menu theo tenant + quyền | – |
+| OI-10 | Thứ tự ưu tiên lộ trình G1 cho thuê / G2 phí phân phối / G3 thứ cấp | Ban TGĐ | LD-034, LD-035 | Ghi khoảng trống, không giả lập | – |
+| OI-11 | Thời hạn bảo hành theo hạng mục (Luật Nhà ở 2023, Luật Xây dựng) | PC | LD-027 | Không có mặc định; bắt buộc nhập | – |
+| OI-12 | Số ngày bảo vệ khách, số giờ ân hạn nộp cọc, có cần hàng chờ giữ chỗ (queue) | Kinh doanh (từng doanh nghiệp) | LD-001, LD-003, LD-006 | Bảo vệ tắt; ân hạn 0; không queue | – |
+| OI-13 | Step-up cho 6 quyền Critical + nâng 2 quyền verify | IT / ATTT | LD-054 | Giữ nguyên logic quyền (không tự sửa) | – |
+| OI-14 | Đổi `LGL_EXPIRY_ALERT_DAYS.onLapse = WARN` thành chỉ áp hồ sơ INTERNAL – thay đổi hành vi với tenant đang cấu hình WARN | PC + Ban TGĐ | LD-011 | Hiện trạng giữ nguyên đến khi duyệt | – |
+
+## Giả định đã ghi nhận (không biến thành quy tắc bắt buộc)
+
+| ID | Giả định | Dùng ở | Cần xác nhận |
+|---|---|---|---|
+| AS-01 | "Booking" trong thị trường = thu tiền thiện chí trước đủ điều kiện → LandCore không hỗ trợ thu tiền ở bước này | LD-002 | PC xác nhận cách hiểu |
+| AS-02 | Mỗi giao dịch có đúng một pháp nhân bên bán | LD-051 | KTT |
+| AS-03 | Nhà phân phối không được sửa giá niêm yết của CĐT | LD-035 | Kinh doanh |
+| AS-04 | Hoa hồng ghi nhận khi ký HĐ (mặc định chính sách mẫu) – mỗi doanh nghiệp tự đặt | LD-008 | Kinh doanh |
