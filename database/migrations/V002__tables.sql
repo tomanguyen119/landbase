@@ -2568,6 +2568,24 @@ CREATE TABLE [crm].[Opportunity] (
     CONSTRAINT [CK_crm_Opportunity_5] CHECK (Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL))
 );
 GO
+IF OBJECT_ID(N'crm.OpportunityInterest', N'U') IS NULL
+CREATE TABLE [crm].[OpportunityInterest] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_OpportunityInterest] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [OpportunityId] bigint NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [InterestLevel] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_OpportunityInterest_InterestLevel] DEFAULT ('MEDIUM'),
+    [Note] nvarchar(500) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_OpportunityInterest_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_OpportunityInterest_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_OpportunityInterest_InterestLevel] CHECK ([InterestLevel] IN (N'LOW', N'MEDIUM', N'HIGH'))
+);
+GO
 IF OBJECT_ID(N'crm.LeadTag', N'U') IS NULL
 CREATE TABLE [crm].[LeadTag] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_LeadTag] PRIMARY KEY CLUSTERED,

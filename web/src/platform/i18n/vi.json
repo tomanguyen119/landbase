@@ -755,7 +755,12 @@
     "PRJ_HAS_INVESTMENT_CASES": "Dự án đang gắn với phương án đầu tư còn hiệu lực; chuyển dự án sang Đã hủy thay vì xóa.",
     "IVM_CASE_PROJECT_LINKED": "Phương án đã gắn với một dự án.",
     "IVM_PROJECT_INVALID": "Dự án không thuộc pháp nhân của phương án hoặc đã hủy.",
-    "PRJ_STATUS_TRANSITION_NOT_ALLOWED": "Không được chuyển dự án sang trạng thái này từ trạng thái hiện tại (theo quy trình trạng thái dự án)."
+    "PRJ_STATUS_TRANSITION_NOT_ALLOWED": "Không được chuyển dự án sang trạng thái này từ trạng thái hiện tại (theo quy trình trạng thái dự án).",
+    "CRM_CUSTOMER_PROTECTED": "Khách hàng đang được bảo vệ cho người phụ trách khác.",
+    "SAL_OPPORTUNITY_MISMATCH": "Cơ hội không thuộc khách hàng / dự án của giao dịch.",
+    "SAL_OPPORTUNITY_CLOSED": "Cơ hội đã đóng – mở lại cơ hội hoặc giữ chỗ không gắn cơ hội.",
+    "CRM_OPPORTUNITY_HAS_ACTIVE_DEAL": "Cơ hội đang có giao dịch giữ chỗ / đặt cọc hiệu lực – giai đoạn đi theo giao dịch.",
+    "CRM_INTEREST_EXISTS": "Sản phẩm đã có trong danh sách quan tâm của cơ hội."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -7674,5 +7679,77 @@
     "linkProjectHint": "Phương án đã duyệt trước khi có hồ sơ dự án được gắn một lần với dự án cùng pháp nhân; số liệu đã duyệt giữ nguyên.",
     "linked": "Đã gắn phương án {{no}} với dự án",
     "noStatusTargets": "Không có bước chuyển trạng thái nào được phép từ trạng thái hiện tại."
+  },
+  "audit05": {
+    "opportunity": {
+      "create": "Tạo cơ hội",
+      "created": "Đã tạo cơ hội {{code}}",
+      "project": "Dự án",
+      "pickProject": "Chọn dự án",
+      "expectedValue": "Giá trị dự kiến (VND)",
+      "createHint": "Một khách hàng có thể có nhiều cơ hội (mua thêm, dự án khác). Giao dịch cũ của khách không thay đổi. Khách đang được bảo vệ cho người khác thì không tạo được.",
+      "moveStage": "Chuyển giai đoạn"
+    },
+    "interest": {
+      "title": "Sản phẩm quan tâm",
+      "empty": "Chưa có sản phẩm nào trong danh sách quan tâm.",
+      "propertyId": "Mã số căn (ID)",
+      "add": "Thêm căn",
+      "remove": "Bỏ khỏi danh sách",
+      "levels": {
+        "LOW": "Thấp",
+        "MEDIUM": "Vừa",
+        "HIGH": "Cao"
+      }
+    },
+    "owner": {
+      "title": "Người phụ trách khách hàng",
+      "change": "Đổi người phụ trách",
+      "user": "Nhân viên phụ trách",
+      "agency": "Đại lý (thay mặt)",
+      "agencyId": "Mã đối tác đại lý (ID, không bắt buộc)",
+      "protection": "Bảo vệ khách",
+      "protectedUntil": "Được bảo vệ đến {{at}}",
+      "notProtected": "Không bảo vệ",
+      "protectUntil": "Bảo vệ đến ngày (không bắt buộc)",
+      "reason": "Lý do",
+      "confirm": "Lưu người phụ trách",
+      "hint": "Thay đổi được ghi nhật ký (trước / sau / lý do). Giao dịch đã có giữ nguyên người bán và kênh bán. Thời hạn bảo vệ do quy chế công ty quyết định."
+    },
+    "funnel": {
+      "title": "Phễu bán hàng",
+      "description": "Lead → khách hàng → cơ hội → xem nhà → giữ chỗ → đặt cọc → hợp đồng, tỷ lệ chuyển đổi và số liệu theo người bán.",
+      "basis": "Đếm sự kiện phát sinh trong kỳ (không theo nhóm khách). Tỷ lệ không có mẫu số hiển thị “—”.",
+      "stages": "Các bước của phễu",
+      "rates": "Tỷ lệ chuyển đổi",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "salesUser": "Người bán",
+      "holds": "Giữ chỗ",
+      "deposits": "Đặt cọc",
+      "contracts": "Ký HĐMB",
+      "cancelled": "Hủy",
+      "value": "Giá trị đặt cọc (theo báo giá)",
+      "bySalesPerson": "Theo người bán",
+      "leadToCustomer": "Lead → khách hàng",
+      "leadToQualified": "Lead → lead đạt",
+      "opportunityWin": "Cơ hội thắng / đã đóng",
+      "holdToDeposit": "Giữ chỗ → đặt cọc",
+      "depositToContract": "Đặt cọc → hợp đồng",
+      "releasedOrExpired": "Giữ chỗ trả / hết hạn",
+      "stage": {
+        "LEAD": "Lead mới",
+        "QUALIFIED": "Lead đạt",
+        "CONVERTED": "Lead thành khách hàng",
+        "OPPORTUNITY": "Cơ hội mới",
+        "SITE_VISIT": "Lượt xem nhà / dự án",
+        "HOLD": "Giữ chỗ",
+        "DEPOSIT": "Đặt cọc",
+        "CONTRACT": "Ký hợp đồng mua bán"
+      }
+    },
+    "deposit": {
+      "signOverdue": "Quá hạn ký hợp đồng"
+    }
   }
 }

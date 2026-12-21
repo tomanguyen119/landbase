@@ -31,6 +31,8 @@ public static class SalesPermissions
     public const string SwapCreate = "sal.swap.create";
     /// <summary>Approve a unit swap (workflow UNIT_SWAP) – a person, never AI; not the requester nor the deal's sales person.</summary>
     public const string SwapApprove = "sal.swap.approve";
+    /// <summary>ADR-116: sales funnel / conversion report and per-salesperson figures (counts and values, no personal data).</summary>
+    public const string ReportView = "sal.report.view";
 }
 
 /// <summary>Rule codes of M09 (02 §2.1). None has a default value: an operation needing one refuses until it is approved.</summary>

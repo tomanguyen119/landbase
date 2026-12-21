@@ -57,7 +57,7 @@ internal sealed class CrmAutomationTriggers(IDbSession db) : RepositoryBase(db),
         new("LEAD_FIRST_CONTACT_OVERDUE", "Lead mới quá hạn liên hệ lần đầu (sau N giờ)", "CRM", AutomationTrigger.KindSchedule, null, LeadService.Entity,
             [.. LeadFields(), new("first_contact_due_date", "Hạn liên hệ lần đầu", AutomationFieldTypes.Date)],
             HasCustomer: false, HasOwner: true, CanCreateTask: true, OffsetUnit: "HOURS", OffsetMin: 0, OffsetMax: 72),
-        new("OPPORTUNITY_STAGE_CHANGED", "Cơ hội đóng thắng / thua hoặc mở lại", "CRM", AutomationTrigger.KindEvent, "Opportunity.StageChanged",
+        new("OPPORTUNITY_STAGE_CHANGED", "Cơ hội chuyển giai đoạn, đóng thắng / thua hoặc mở lại", "CRM", AutomationTrigger.KindEvent, "Opportunity.StageChanged",
             OpportunityEntity, OpportunityFields(), HasCustomer: true, HasOwner: true, CanCreateTask: true),
     ];
 

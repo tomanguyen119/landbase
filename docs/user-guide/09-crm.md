@@ -75,6 +75,15 @@
 ### Quản lý cơ hội
 1. Phần **Cơ hội bán hàng** (thẻ **Quan hệ**): theo dõi **Giai đoạn**, **Giá trị dự kiến**, **Dự kiến chốt**.
 2. **Đóng – thành công** chỉ được khi cơ hội đã có giao dịch đặt cọc; **Đóng – thất bại** cần lý do; **Mở lại** cần quyền mở lại.
+3. (ADR-116) **Tạo cơ hội**: một khách có thể có nhiều cơ hội (mua thêm căn, dự án khác) – chọn **Dự án**, nhập **Giá trị dự kiến (VND)**. Giao dịch cũ của khách giữ nguyên.
+4. **Chuyển giai đoạn**: Mới → Xác định nhu cầu → Đi xem dự án → Đàm phán (tiến hoặc lùi). Giai đoạn Giữ chỗ / Đặt cọc do giao dịch bán hàng tự cập nhật; khi giao dịch còn hiệu lực thì không chuyển tay được.
+5. **Sản phẩm quan tâm**: danh sách căn khách đang cân nhắc trong cơ hội (không phải giữ chỗ – căn vẫn mở bán cho người khác).
+6. Ghi hoạt động (gọi, gặp, **Đi xem dự án**) gắn với cơ hội: hoạt động lấy khách hàng của cơ hội, không gắn nhầm khách khác.
+
+### Đổi người phụ trách khách hàng
+1. Thẻ **Quan hệ** → **Người phụ trách khách hàng** → **Đổi người phụ trách** (quyền `crm.customer.reassign`).
+2. Chọn **Nhân viên phụ trách**, có thể ghi **Đại lý (thay mặt)** và **Bảo vệ đến ngày**; nhập **Lý do** (bắt buộc). Thay đổi được ghi nhật ký trước / sau.
+3. Khi khách đang được bảo vệ, người bán khác không giữ chỗ / tạo cơ hội cho khách được (`CRM_CUSTOMER_PROTECTED`). Giao dịch đã có giữ nguyên người bán và kênh bán.
 
 ### Xử lý nghi trùng
 1. Mở **Nghi trùng**, lọc **Loại** (Lead / Khách hàng). Xem **Bản ghi 1**, **Bản ghi 2**, **Trùng theo**, **Điểm**.
@@ -92,6 +101,9 @@
 | Mã lỗi | Thông báo trên màn hình | Cách xử lý |
 |---|---|---|
 | `CRM_DUPLICATE_SUSPECTED` | Nghi trùng với khách hàng/lead đã có. | Kiểm tra danh sách nghi trùng; xử lý ở **Nghi trùng**. |
+| `CRM_CUSTOMER_PROTECTED` | Khách hàng đang được bảo vệ cho người phụ trách khác. | Liên hệ người phụ trách hoặc trưởng nhóm để đổi người phụ trách. |
+| `CRM_OPPORTUNITY_HAS_ACTIVE_DEAL` | Cơ hội đang có giao dịch giữ chỗ / đặt cọc hiệu lực… | Xử lý giao dịch trước (trả chỗ / hủy), rồi chuyển giai đoạn. |
+| `CRM_INTEREST_EXISTS` | Sản phẩm đã có trong danh sách quan tâm của cơ hội. | Không cần thêm lại. |
 | `CRM_CONSENT_REQUIRED` | Thiếu đồng ý xử lý dữ liệu cá nhân cho mục đích bắt buộc. | Ghi nhận đồng ý trước. |
 | `CRM_PII_REVEAL_LIMIT` | Đã vượt hạn mức xem dữ liệu cá nhân trong giờ này. | Chờ sang giờ sau. |
 | `CRM_CONTACT_EXISTS` | Khách hàng đã có kênh liên hệ này. | Không thêm lại. |

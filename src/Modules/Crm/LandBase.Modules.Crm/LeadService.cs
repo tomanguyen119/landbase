@@ -43,7 +43,7 @@ public sealed record LeadDto(long Id, string LeadCode, long LegalEntityId, long?
 public sealed record LeadConvertResult(long LeadId, long CustomerId, long? OpportunityId);
 public sealed record OpportunityDto(long Id, string OpportunityCode, long CustomerId, long ProjectId, long? LeadId, long OwnerUserId, string Stage,
     decimal? ExpectedValue, DateOnly? ExpectedCloseDate, DateTime CreatedAt, string? LostReasonCode = null, string? CloseNote = null,
-    DateTime? ClosedAt = null, string RowVersion = "");
+    DateTime? ClosedAt = null, string RowVersion = "", long? TransactionId = null, long? AgencyPartnerId = null);
 /// <summary>Survivor: one of the pair's two customers; the other is retired (ADR-061). Reason is kept in the merge log.</summary>
 public sealed record MergeCustomersRequest(long? SurvivorId, string? Reason);
 
@@ -402,16 +402,18 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
 
     // ------------------------------------------------------------------------------------------------------------------ activities
 
-    public async Task<IReadOnlyList<ActivityDto>> ListActivitiesAsync(long? leadId, long? customerId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ActivityDto>> ListActivitiesAsync(long? leadId, long? customerId, CancellationToken ct = default, long? opportunityId = null)
     {
         permissions.Ensure(CrmPermissions.ActivityView);
         if (leadId is { } lid) await LoadAsync(lid, CrmPermissions.LeadView, ct);
         else if (customerId is { } cid) await customers.LoadAsync(cid);
-        else throw ValidationException.For("leadId", "Chọn lead hoặc khách hàng.");
+        else if (opportunityId is { } oid) await LoadOpportunityAsync(oid, CrmPermissions.OpportunityView, ct);
+        else throw ValidationException.For("leadId", "Chọn lead, khách hàng hoặc cơ hội.");
         return (await QueryAsync<ActivityDto>($"""
             {ActivitySelect} WHERE IsDeleted = 0 AND (@leadId IS NULL OR LeadId = @leadId) AND (@customerId IS NULL OR CustomerId = @customerId)
+              AND (@opportunityId IS NULL OR OpportunityId = @opportunityId)
             ORDER BY ISNULL(DoneAt, DueAt) DESC, Id DESC;
-            """, new { leadId, customerId })).ToList();
+            """, new { leadId, customerId, opportunityId })).ToList();
     }
 
     /// <summary>A completed activity on a NEW lead is its first contact: the lead becomes CONTACTING and the SLA clock stops (03 §3.12).</summary>
@@ -424,7 +426,20 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var outcome = string.IsNullOrWhiteSpace(r.OutcomeCode) ? null : await catalogue.RequireAsync(CrmCatalogues.ActivityOutcome, r.OutcomeCode, "outcomeCode", ct: ct);
         long le;
         LeadRow? lead = null;
-        if (r.LeadId is { } leadId)
+        // ADR-116: an activity may belong to an opportunity (consultation, site visit… of that deal). The opportunity gives the customer and the
+        // legal entity; a customer / lead given as well must be the opportunity's own (an activity never ties two customers' histories together).
+        OpportunityRow? opp = null;
+        if (r.OpportunityId is { } oppId)
+        {
+            opp = await LoadOpportunityAsync(oppId, CrmPermissions.OpportunityView, ct);
+            if (r.CustomerId is { } c0 && c0 != opp.CustomerId)
+                throw ValidationException.For("customerId", "Khách hàng không phải khách của cơ hội.");
+            if (r.LeadId is { } l0 && l0 != opp.LeadId)
+                throw ValidationException.For("leadId", "Lead không phải lead gốc của cơ hội.");
+        }
+        if (opp is not null && r.LeadId is null)
+            le = opp.LegalEntityId;
+        else if (r.LeadId is { } leadId)
         {
             lead = await LoadAsync(leadId, CrmPermissions.LeadView, ct);
             le = lead.LegalEntityId;
@@ -440,14 +455,15 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var id = await Db.InTransactionAsync(async () =>
         {
             var newId = await ScalarAsync<long>("""
-                INSERT INTO crm.Activity (TenantId, LegalEntityId, CustomerId, LeadId, ActivityType, Subject, Content, DueAt, DoneAt, OwnerUserId, OutcomeCode,
-                    CreatedBy)
+                INSERT INTO crm.Activity (TenantId, LegalEntityId, CustomerId, LeadId, OpportunityId, ActivityType, Subject, Content, DueAt, DoneAt, OwnerUserId,
+                    OutcomeCode, CreatedBy)
                 OUTPUT inserted.Id
-                VALUES (@TenantId, @le, @CustomerId, @LeadId, @type, @subject, @content, @DueAt, @doneAt, @UserId, @outcome, @UserId);
-                """, new { me.TenantId, le, CustomerId = r.CustomerId ?? lead?.CustomerId, r.LeadId, type, subject, content, r.DueAt,
-                    doneAt = done ? clock.UtcNow : (DateTime?)null, me.UserId, outcome });
+                VALUES (@TenantId, @le, @CustomerId, @LeadId, @OpportunityId, @type, @subject, @content, @DueAt, @doneAt, @UserId, @outcome, @UserId);
+                """, new { me.TenantId, le, CustomerId = r.CustomerId ?? opp?.CustomerId ?? lead?.CustomerId, r.LeadId, OpportunityId = opp?.Id, type, subject,
+                    content, r.DueAt, doneAt = done ? clock.UtcNow : (DateTime?)null, me.UserId, outcome });
             if (done && lead is not null) await FirstContactAsync(lead.Id);
-            await audit.WriteAsync("CREATE", "crm.Activity", newId, after: new { type, subject, r.LeadId, r.CustomerId, done }, legalEntityId: le, ct: ct);
+            await audit.WriteAsync("CREATE", "crm.Activity", newId, after: new { type, subject, r.LeadId, r.CustomerId, opportunityId = opp?.Id, done },
+                legalEntityId: le, ct: ct);
             return newId;
         }, ct: ct);
         return (await FirstAsync<ActivityDto>($"{ActivitySelect} WHERE Id = @id;", new { id }))!;
@@ -459,6 +475,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         var a = await FirstAsync<ActivityDto>($"{ActivitySelect} WHERE Id = @id AND IsDeleted = 0;", new { id }) ?? throw new NotFoundException("Hoạt động", id);
         if (a.LeadId is { } leadId) await LoadAsync(leadId, CrmPermissions.LeadView, ct);
         else if (a.CustomerId is { } customerId) await customers.LoadAsync(customerId);
+        else if (a.OpportunityId is { } oppId) await LoadOpportunityAsync(oppId, CrmPermissions.OpportunityView, ct);
         if (a.DoneAt is not null) throw new BusinessRuleException("INVALID_TRANSITION", "Hoạt động đã hoàn thành.");
         var outcome = string.IsNullOrWhiteSpace(outcomeCode) ? null : await catalogue.RequireAsync(CrmCatalogues.ActivityOutcome, outcomeCode, "outcomeCode", ct: ct);
         await Db.InTransactionAsync(async () =>
@@ -560,12 +577,12 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         return (await LoadOpportunityAsync(id, CrmPermissions.OpportunityReopen, ct)).ToDto();
     }
 
-    private const string OpportunityColumns = """
+    internal const string OpportunityColumns = """
         Id, LegalEntityId, OpportunityCode, CustomerId, ProjectId, LeadId, OwnerUserId, Stage, ExpectedValue, ExpectedCloseDate, CreatedAt, LostReasonCode,
-        CloseNote, ClosedAt, ClosedBy, StageBeforeClose, RowVersion, TransactionId
+        CloseNote, ClosedAt, ClosedBy, StageBeforeClose, RowVersion, TransactionId, AgencyPartnerId
         """;
 
-    private async Task<OpportunityRow> LoadOpportunityAsync(long id, string permission, CancellationToken ct)
+    internal async Task<OpportunityRow> LoadOpportunityAsync(long id, string permission, CancellationToken ct)
     {
         var o = await FirstAsync<OpportunityRow>($"SELECT {OpportunityColumns} FROM crm.Opportunity WHERE Id = @id AND IsDeleted = 0;", new { id });
         if (o is null || !(await access.ForPermissionAsync(permission, ct)).Allows(o.ProjectId)) throw new NotFoundException("Cơ hội", id);
@@ -573,7 +590,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
     }
 
     /// <summary>A lost reason for new entry: an active item of CRM_LOST_REASON, top-level or a detail item under an active group.</summary>
-    private async Task<string> RequireLostReasonAsync(string? code, CancellationToken ct)
+    internal async Task<string> RequireLostReasonAsync(string? code, CancellationToken ct)
     {
         var value = (code ?? "").Trim().ToUpperInvariant();
         if (value.Length == 0) throw ValidationException.For("lostReasonCode", "Bắt buộc chọn lý do mất / thua.");
@@ -609,8 +626,11 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
         public byte[] RowVersion { get; init; } = [];
         public long? TransactionId { get; init; }
 
+        public long? AgencyPartnerId { get; init; }
+
         public OpportunityDto ToDto() => new(Id, OpportunityCode, CustomerId, ProjectId, LeadId, OwnerUserId, Stage, ExpectedValue,
-            ExpectedCloseDate is { } d ? DateOnly.FromDateTime(d) : null, CreatedAt, LostReasonCode, CloseNote, ClosedAt, Convert.ToBase64String(RowVersion));
+            ExpectedCloseDate is { } d ? DateOnly.FromDateTime(d) : null, CreatedAt, LostReasonCode, CloseNote, ClosedAt, Convert.ToBase64String(RowVersion),
+            TransactionId, AgencyPartnerId);
     }
 
     /// <summary>Open pairs whose both sides the caller can see (customers through their legal-entity links, leads through row-level security).</summary>

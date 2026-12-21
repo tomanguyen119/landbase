@@ -102,8 +102,27 @@ internal static class CrmEndpoints
             Envelope.Ok(http, await svc.CloseLostAsync(id, body, http.RequestAborted)));
         g.MapPost("/opportunities/{id:long}/reopen", async (long id, OpportunityReopenRequest body, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.ReopenOpportunityAsync(id, body, http.RequestAborted)));
-        g.MapGet("/activities", async (long? leadId, long? customerId, HttpContext http, LeadService svc) =>
-            Envelope.Ok(http, await svc.ListActivitiesAsync(leadId, customerId, http.RequestAborted)));
+        // ADR-116: opportunity as the working object of a sale – create for a known customer, move pre-deal stages, shortlist of products.
+        g.MapPost("/opportunities", async (OpportunityCreateRequest body, HttpContext http, OpportunityService svc) =>
+        {
+            var o = await svc.CreateAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/crm/opportunities/{o.Id}", o);
+        });
+        g.MapGet("/opportunities/{id:long}", async (long id, HttpContext http, OpportunityService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
+        g.MapPost("/opportunities/{id:long}/stage", async (long id, OpportunityStageRequest body, HttpContext http, OpportunityService svc) =>
+            Envelope.Ok(http, await svc.ChangeStageAsync(id, body, http.RequestAborted)));
+        g.MapGet("/opportunities/{id:long}/interests", async (long id, HttpContext http, OpportunityService svc) =>
+            Envelope.Ok(http, await svc.ListInterestsAsync(id, http.RequestAborted)));
+        g.MapPost("/opportunities/{id:long}/interests", async (long id, OpportunityInterestRequest body, HttpContext http, OpportunityService svc) =>
+            Envelope.Ok(http, await svc.AddInterestAsync(id, body, http.RequestAborted)));
+        g.MapDelete("/opportunities/{id:long}/interests/{interestId:long}", async (long id, long interestId, HttpContext http, OpportunityService svc) =>
+            Envelope.Ok(http, await svc.RemoveInterestAsync(id, interestId, http.RequestAborted)));
+        // ADR-116: who owns a customer (sales person / agency / protection) – crm.customer.reassign, reason required, audited.
+        g.MapPost("/customers/{id:long}/owner", async (long id, CustomerOwnerRequest body, HttpContext http, OpportunityService svc) =>
+            Envelope.Ok(http, await svc.SetOwnerAsync(id, body, http.RequestAborted)));
+        g.MapGet("/activities", async (long? leadId, long? customerId, long? opportunityId, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.ListActivitiesAsync(leadId, customerId, http.RequestAborted, opportunityId)));
         g.MapPost("/activities", async (ActivityRequest body, HttpContext http, LeadService svc) =>
         {
             var a = await svc.CreateActivityAsync(body, http.RequestAborted);

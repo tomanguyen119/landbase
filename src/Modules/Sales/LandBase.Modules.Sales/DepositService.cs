@@ -14,7 +14,7 @@ public sealed record DepositListQuery(long? TransactionId, string? Status, int P
 
 public sealed record DepositDto(long Id, string DepositNo, long LegalEntityId, long TransactionId, string TransactionNo, long QuotationId, long ProjectId,
     long PropertyId, decimal Amount, DateOnly DueDate, DateOnly SignContractBy, decimal PaidAmount, string Status, bool IsOverdue, long? CreatedBy,
-    DateTime CreatedAt);
+    DateTime CreatedAt, bool IsSignOverdue = false);
 
 /// <summary>
 /// M09 deposits (03 §2.3 step 8): from an ACTIVE hold of a transaction with an ACCEPTED quotation, within SAL_DEPOSIT_POLICY (cap on the approved
@@ -74,6 +74,7 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
                         """, new { hold.Id, now, me.UserId }) == 0)
                     throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ đã hết hạn.");
                 await transactions.MoveTransactionAsync(txId, "HOLD", "BOOKED", note, "Deposit", newId, now);
+                await transactions.AdvanceOpportunityAsync(t.OpportunityId, txId, "DEPOSIT", ct);   // ADR-116
                 await promotions.ConfirmTransactionAsync(txId, me.UserId);
                 await schedules.CreateDepositScheduleAsync(new DepositScheduleRequest(txId, t.LegalEntityId, t.ProjectId, t.SubdivisionId, t.SalesUserId, newId,
                     no, amount, due), ct);
@@ -125,7 +126,9 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
     private const string Select = """
         SELECT d.Id, d.DepositNo, d.LegalEntityId, d.TransactionId, t.TransactionNo, d.QuotationId, t.ProjectId, t.PropertyId, d.Amount, d.DueDate,
                d.SignContractBy, d.PaidAmount, d.Status,
-               CAST(CASE WHEN d.Status = 'PENDING_PAYMENT' AND d.DueDate < @today THEN 1 ELSE 0 END AS bit) AS IsOverdue, d.CreatedBy, d.CreatedAt
+               CAST(CASE WHEN d.Status = 'PENDING_PAYMENT' AND d.DueDate < @today THEN 1 ELSE 0 END AS bit) AS IsOverdue, d.CreatedBy, d.CreatedAt,
+               -- ADR-116: paid deposit, no contract draft yet, signing deadline passed – a flag for follow-up only (what happens then is BQ-96)
+               CAST(CASE WHEN d.Status = 'PAID' AND t.Status = 'DEPOSITED' AND d.SignContractBy < @today THEN 1 ELSE 0 END AS bit) AS IsSignOverdue
         FROM sal.Deposit d JOIN sal.[Transaction] t ON t.Id = d.TransactionId
         """;
 }

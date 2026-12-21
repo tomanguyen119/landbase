@@ -16,6 +16,8 @@ export type Customer = {
   nationalityCode: string | null; isForeigner: boolean; taxCode: string | null; ownerUserId: number | null; segmentCode: string | null;
   sourceChannel: string | null; status: string; legalEntityIds: number[]; identities: Identity[]; contactPoints: ContactPoint[]; createdAt: string;
   rowVersion: string; tags: string[];
+  /** ADR-116: agency on whose behalf the owner holds the customer; end of the protection period. */
+  ownerAgencyPartnerId?: number | null; protectedUntil?: string | null;
 };
 export type Consent = {
   id: number; purposeCode: string; purposeName?: string | null; policyVersion: string; granted: boolean; channel: string; evidenceDocumentId: number | null; grantedAt: string;
@@ -178,7 +180,9 @@ export const useMarkLeadDuplicate = () => useCrmMutation(async (v: { duplicateId
 
 export type Opportunity = { id: number; opportunityCode: string; customerId: number; projectId: number; leadId: number | null; ownerUserId: number; stage: string;
   expectedValue: number | null; expectedCloseDate: string | null; createdAt: string; lostReasonCode: string | null; closeNote: string | null;
-  closedAt: string | null; rowVersion: string };
+  closedAt: string | null; rowVersion: string; transactionId?: number | null; agencyPartnerId?: number | null };
+/** ADR-116: stages a person moves an open opportunity between; HOLD / DEPOSIT follow the sales deal, WON / LOST are closing commands. */
+export const MANUAL_STAGES = ['NEW', 'NEEDS_IDENTIFIED', 'SITE_VISIT', 'NEGOTIATION'] as const;
 export const OPEN_STAGES = ['NEW', 'NEEDS_IDENTIFIED', 'SITE_VISIT', 'NEGOTIATION', 'HOLD', 'DEPOSIT'];
 /** ADR-088: close an opportunity as won / lost (lost needs a CRM_LOST_REASON code) or reopen it (crm.opportunity.reopen, reason required). */
 export const useCloseOpportunity = () =>
@@ -237,3 +241,27 @@ export function useCustomerContracts(transactionIds: number[], enabled: boolean)
     refetch: () => { for (const r of results) void r.refetch(); },
   };
 }
+
+/** ADR-116: a new opportunity for a known customer (repeat buyer, another project). */
+export const useCreateOpportunity = () =>
+  useCrmMutation((v: { customerId: number; projectId: number; expectedValue?: number | null; expectedCloseDate?: string | null; note?: string | null }) =>
+    http.post<Opportunity>('/crm/opportunities', v));
+/** ADR-116: move an open opportunity between pre-deal stages (refused while a hold / deposit is active). */
+export const useChangeOpportunityStage = () =>
+  useCrmMutation((v: { id: number; stage: string; note?: string | null; rowVersion: string }) =>
+    http.post<Opportunity>(`/crm/opportunities/${v.id}/stage`, { stage: v.stage, note: v.note, rowVersion: v.rowVersion }));
+export type OpportunityInterest = { id: number; opportunityId: number; propertyId: number; propertyCode: string | null; salesStatus: string | null;
+  interestLevel: string; note: string | null; createdAt: string };
+export function useOpportunityInterests(id: number, enabled: boolean) {
+  return useQuery({ queryKey: ['crm', 'opportunity-interests', id], enabled,
+    queryFn: ({ signal }) => http.get<OpportunityInterest[]>(`/crm/opportunities/${id}/interests`, undefined, signal) });
+}
+export const useAddOpportunityInterest = (id: number) =>
+  useCrmMutation((v: { propertyId: number; interestLevel?: string; note?: string | null }) => http.post<OpportunityInterest[]>(`/crm/opportunities/${id}/interests`, v));
+export const useRemoveOpportunityInterest = (id: number) =>
+  useCrmMutation((interestId: number) => http.del<OpportunityInterest[]>(`/crm/opportunities/${id}/interests/${interestId}`));
+/** ADR-116: who owns the customer (crm.customer.reassign; reason required, audited). */
+export const useSetCustomerOwner = (id: number) =>
+  useCrmMutation((v: { ownerUserId: number; ownerAgencyPartnerId?: number | null; protectedUntil?: string | null; reason: string; rowVersion: string }) =>
+    http.post<{ customerId: number; ownerUserId: number | null; ownerAgencyPartnerId: number | null; protectedUntil: string | null; rowVersion: string }>(
+      `/crm/customers/${id}/owner`, v));
