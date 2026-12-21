@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, Dialog, EmptyState, ErrorState, KeyFigures, Loading, MobileCardList, PageHeader, cx } from '../../../design-system';
 import { formatCompact } from '../../../design-system/charts';
+import { OverdueMark } from '../../../domain-ui/OverdueMark';
 import { useTransactionParties } from '../../../domain-ui/transactionParties';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
@@ -40,8 +41,13 @@ export function ReceivablesPage() {
   // only open installments are listed, so "đã thu" is mostly empty: the column shows only when a row on this page has a part payment
   const due = (i: { status: string; dueDate: string | null; daysPastDue: number }) => {
     const s = dueState(i);
-    return { status: s.status, note: s.note && t(`col.receivable.${s.note.key}`, { days: s.note.days }) };
+    // one overdue signal per row: an overdue installment shows the calm mark "Quá hạn · N ngày" alone (no red pill plus "quá hạn N ngày")
+    const overdue = s.status === 'OVERDUE';
+    return { status: s.status, overdue, note: overdue ? null : s.note && t(`col.receivable.${s.note.key}`, { days: s.note.days }) };
   };
+  const signal = (i: { status: string; dueDate: string | null; daysPastDue: number }) => due(i).overdue
+    ? <OverdueMark show label={t('col.status.OVERDUE')} days={i.daysPastDue} />
+    : <ColStatus status={due(i).status} t={t} />;
   const anyPaid = !!q.data?.items.some((i) => i.amountPaid > 0);
   return (
     <>
@@ -70,7 +76,7 @@ export function ReceivablesPage() {
                 key: i.id,
                 title: <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.seqNo}. {i.installmentName}</Link>,
                 subtitle: [party(i.transactionId)?.customerName, i.transactionNo ?? i.transactionId, i.dueDate ? formatDate(i.dueDate) : '—'].filter(Boolean).join(' · '),
-                trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span><ColStatus status={due(i).status} t={t} /></span>,
+                trailing: <span className="flex flex-col items-end gap-1"><span className="font-medium text-ink tabular-nums">{formatVnd(i.outstanding)}</span>{signal(i)}</span>,
                 detail: (due(i).note || (canDraft && i.dueDate)) ? (
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-xs text-ink-muted">{due(i).note ?? ''}</span>
@@ -113,7 +119,7 @@ export function ReceivablesPage() {
                       <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatVnd(i.amountDue)}</td>
                       {anyPaid && <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{i.amountPaid > 0 ? formatVnd(i.amountPaid) : <span className="text-ink-subtle">—</span>}</td>}
                       <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatVnd(i.outstanding)}</td>
-                      <td className="px-3 py-2"><ColStatus status={due(i).status} t={t} /></td>
+                      <td className="px-3 py-2">{signal(i)}</td>
                       {canDraft && (
                         <td className="px-3 py-2">
                           {i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}

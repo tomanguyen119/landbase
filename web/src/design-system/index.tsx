@@ -315,3 +315,4 @@ export function MobileCardList({ items, className }: { items: MobileCard[]; clas
 export { cx };
 export { MonthInput };
 export { AddInDialog, OverflowMenu, type OverflowItem } from './actions';
+export { EdgeScroll } from './EdgeScroll';

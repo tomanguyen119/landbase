@@ -119,7 +119,8 @@ type CardProps = {
 };
 
 const TYPE_ICON: Record<WidgetType, LucideIcon> = { KPI: TrendingUp, BAR: ChartColumn, LINE: ChartLine, PIE: ChartPie, TABLE: TableProperties };
-const iconBtn = 'rounded-md p-1.5 text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
+// touch screens: the 28px icon keeps its look, an invisible ::after grows the hit area to 44px (the row spaces them so areas barely touch)
+const iconBtn = "relative rounded-md p-1.5 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2 [@media(pointer:coarse)]:after:content-[''] text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 
 /** Card around a widget: title, ignored-filter note, table-view toggle (every chart has one), CSV export, loading / error / empty states. */
 export function WidgetCard({ title, type, query, label, datasets, subtitle, onExport, controls, inaccessible, filter, share }: CardProps) {
@@ -153,7 +154,7 @@ export function WidgetCard({ title, type, query, label, datasets, subtitle, onEx
           )}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5 [@media(pointer:coarse)]:gap-3">
           {type !== 'TABLE' && type !== 'KPI' && data && !empty && (
             <button type="button" className={iconBtn} aria-pressed={table}
               aria-label={table ? t('dashboards.showChart') : t('dashboards.showTable')} title={table ? t('dashboards.showChart') : t('dashboards.showTable')}

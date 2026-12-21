@@ -2,7 +2,7 @@ import { Building2, ExternalLink, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
+import { EdgeScroll, EmptyState, ErrorState, Loading, PageHeader, cx } from '../../../design-system';
 import { InventoryGrid } from '../../../domain-ui/InventoryGrid';
 import { DIMENSIONS, dimensionIcon, resolveStatusMeta, useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { palette } from '../../../design-system/tokens';
@@ -143,6 +143,7 @@ function PropertyPanel({ id, onClose }: { id: number; onClose: () => void }) {
 }
 
 export function InventoryPage() {
+  const typeName = usePropertyTypeName();
   const { t } = useTranslation();
   const nav = useNavigate();
   const param = useParams().projectId;
@@ -195,7 +196,7 @@ export function InventoryPage() {
           <span className="flex w-full shrink-0 rounded-lg border border-line bg-surface-2 p-0.5 sm:ml-auto sm:inline-flex sm:w-auto">
             {(['grid', 'summary'] as const).map((v) => (
               <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
-                className={cx('flex-1 whitespace-nowrap rounded-md px-3 py-1 text-sm transition-colors duration-150 sm:flex-none', view === v ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-muted hover:text-ink')}>
+                className={cx('flex-1 whitespace-nowrap rounded-md px-3 py-1 text-sm transition-colors duration-150 sm:flex-none [@media(pointer:coarse)]:py-2.5', view === v ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-muted hover:text-ink')}>
                 {t(`property.view.${v}`)}
               </button>
             ))}
@@ -211,8 +212,8 @@ export function InventoryPage() {
         )
       ) : (
         <>
-          <div role="tablist" aria-label={t('property.colorBy')}
-            className="lb-scroll -mx-4 mb-4 flex items-center gap-1 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] sm:mx-0 sm:px-0 xl:[mask-image:none]">
+          <EdgeScroll role="tablist" aria-label={t('property.colorBy')} wrapperClassName="-mx-4 mb-4 sm:mx-0"
+            className="flex items-center gap-1 px-4 pb-1 sm:px-0 [@media(pointer:coarse)]:-my-2 [@media(pointer:coarse)]:py-2">
             <span className="mr-1 shrink-0 whitespace-nowrap text-xs font-medium text-ink-subtle">{t('property.colorBy')}</span>
             {DIMENSIONS.map((d) => {
               const Icon = dimensionIcon[d];
@@ -222,21 +223,21 @@ export function InventoryPage() {
                   role="tab"
                   aria-selected={lens === d}
                   onClick={() => setLens(d)}
-                  className={cx('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors duration-150', lens === d ? 'bg-primary font-medium text-white dark:text-navy' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}
+                  className={cx("relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors duration-150 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-y-2 [@media(pointer:coarse)]:after:inset-x-0 [@media(pointer:coarse)]:after:content-['']", lens === d ? 'bg-primary font-medium text-white dark:text-navy' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden />
                   {catalog?.dimensions.find((x) => x.code === d)?.name ?? d}
                 </button>
               );
             })}
-          </div>
+          </EdgeScroll>
 
           {view === 'summary' ? <SummaryTable projectId={projectId} dimension={lens} /> : (<>
           {grid.data && (
             // phones: unit total on its own line, then the legend as one edge-to-edge swipeable row; wider screens: legend then total on the right
             <div className="mb-3 flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
-              <div aria-label={t('property.legend')}
-                className="lb-scroll -mx-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none]">
+              <EdgeScroll aria-label={t('property.legend')} wrapperClassName="-mx-4 flex-1 sm:mx-0"
+                className="flex items-center gap-2 px-4 pb-1 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
                 {dimStatuses
                   .filter((s) => (grid.data.counts[s.code] ?? 0) > 0)
                   .map((s) => (
@@ -245,7 +246,7 @@ export function InventoryPage() {
                       <span className="font-semibold tabular-nums text-ink">{formatNumber(grid.data.counts[s.code])}</span>
                     </span>
                   ))}
-              </div>
+              </EdgeScroll>
               <span className="order-first shrink-0 whitespace-nowrap text-xs text-ink-muted sm:order-none sm:pt-0.5 sm:text-sm">{t('property.total', { count: total })}</span>
             </div>
           )}
@@ -260,7 +261,7 @@ export function InventoryPage() {
                 <EmptyState>{t('property.emptyGrid')}</EmptyState>
               ) : (
                 <>
-                  <InventoryGrid floors={grid.data.floors} dimension={lens} onSelect={setSelected} selectedId={selected}
+                  <InventoryGrid floors={grid.data.floors} dimension={lens} onSelect={setSelected} selectedId={selected} typeName={typeName}
                     blockNames={Object.fromEntries((subdivisions.data ?? []).map((s) => [s.subdivisionCode, s.subdivisionName]))} />
                 </>
               )}

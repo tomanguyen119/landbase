@@ -6,7 +6,8 @@ import { useTheme } from '../platform/theme';
 import { resolveStatusMeta, useStatusCatalog, type StatusMeta } from './propertyStatus';
 import { swatchStyle } from './StatusBadge';
 
-export type GridCellView = { propertyId: number; propertyCode: string; unitNo: string | null; netAreaM2: number | null; status: string; openDefectCount: number };
+export type GridCellView = { propertyId: number; propertyCode: string; unitNo: string | null; netAreaM2: number | null; status: string; openDefectCount: number;
+  propertyTypeCode?: string | null };
 
 /**
  * Cell look of a status: the status swatch with a 15 % wash of its border hue over the pale background, so the status reads at a glance across a
@@ -61,8 +62,9 @@ export function groupByBlock(floors: Floor[]): GridBlock[] {
  * name (`blockNames`: block code → subdivision name) and unit count; low-rise blocks without floors wrap their cells.
  */
 export function InventoryGrid({
-  floors, dimension, onSelect, selectedId, blockNames,
-}: { floors: Floor[]; dimension: string; onSelect: (id: number) => void; selectedId?: number | null; blockNames?: Record<string, string> }) {
+  floors, dimension, onSelect, selectedId, blockNames, typeName,
+}: { floors: Floor[]; dimension: string; onSelect: (id: number) => void; selectedId?: number | null; blockNames?: Record<string, string>;
+  typeName?: (code: string) => string }) {
   const { t } = useTranslation();
   const { data: catalog } = useStatusCatalog();
   const mode = useTheme((s) => s.mode);
@@ -91,8 +93,12 @@ export function InventoryGrid({
             <span className="hidden sm:inline">{meta.short}</span>
           </span>
         </span>
-        {/* no area on record: leave the line empty instead of a dash on every tile */}
-        {c.netAreaM2 !== null && c.netAreaM2 !== undefined && <span className="text-[11px] leading-none tabular-nums opacity-80">{formatArea(c.netAreaM2)}</span>}
+        {/* every tile keeps two lines: the net area, else the unit type (lots without an area on record), else a neutral bar – never a dash */}
+        {c.netAreaM2 !== null && c.netAreaM2 !== undefined
+          ? <span className="text-[11px] leading-none tabular-nums opacity-80">{formatArea(c.netAreaM2)}</span>
+          : c.propertyTypeCode && typeName
+            ? <span className="w-full truncate text-[11px] leading-none opacity-70">{typeName(c.propertyTypeCode)}</span>
+            : <span aria-hidden className="mb-0.5 h-1 w-7 rounded-full bg-current opacity-20" />}
       </button>
     );
   };

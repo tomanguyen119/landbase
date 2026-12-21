@@ -132,3 +132,10 @@ liên kết "Mở dashboard" có mũi tên.
 - Bảng điều hành (trang chủ): tiền dạng gọn trên điện thoại ("104 tỷ ₫"), số đầy đủ từ sm và khi rê chuột; kỳ báo cáo hiển thị dd/mm/yyyy.
 - Khách hàng: danh sách đồng ý xử lý dữ liệu thành thẻ trên điện thoại.
 - Bảng hàng: ô căn không có diện tích không còn dấu "—".
+
+### Vòng 8 (nhỏ)
+
+- Công nợ theo đợt: một tín hiệu quá hạn mỗi dòng – chấm dịu "Quá hạn · N ngày" (`OverdueMark`, nhận số ngày server đếm) thay cho huy hiệu đỏ + dòng "quá hạn N ngày"; giống nhau trên bàn và điện thoại.
+- Bảng hàng: ô căn không có diện tích hiện loại căn ("Đất nền"); không có cả loại thì một vạch trung tính – mọi ô cùng hai dòng.
+- Dải cuộn ngang (lăng kính tô màu, chú giải): `design-system/EdgeScroll` – mờ 3rem ở mép còn nội dung, kèm nút mũi tên tròn; mờ chuyển sang mép trái khi đã cuộn, biến mất ở cuối.
+- Nút biểu tượng trên thẻ biểu đồ (Xem dạng bảng, Xuất CSV), chip lăng kính và nút Sơ đồ/Tổng hợp: vùng chạm 44px trên màn hình cảm ứng, kích thước nhìn thấy không đổi (::after vô hình).
