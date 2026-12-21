@@ -42,18 +42,10 @@ public static class ProcurementPermissions
     public const string CertificateApprove = "pur.certificate.approve";
 }
 
-/// <summary>Committed purchase value of a project, before VAT: issued orders (not draft / cancelled) and contractor contracts in force (current value incl.
-/// approved variations; the settled value once settled – ADR-118), and what has been received / accepted so far. <see cref="OrderCount"/> counts both.</summary>
-public sealed record ProjectCommitment(long ProjectId, decimal CommittedAmount, decimal ReceivedAmount, int OrderCount);
-
-/// <summary>Issued order lines of a project grouped by cost code (null = lines without a cost code), before VAT.</summary>
-public sealed record CostCodeCommitment(string? CostCode, decimal CommittedAmount, decimal ReceivedAmount);
-
-/// <summary>Read side of M15 for other modules (no permission check: the caller checks its own permission).</summary>
+/// <summary>Read side of M15 for other modules (no permission check: the caller checks its own permission). The budget measures of a project
+/// (Committed, Actual…) are NOT here: they have one definition, in M18 (IBudgetMeasures, LD-020).</summary>
 public interface IProcurementCommitments
 {
-    Task<ProjectCommitment> ForProjectAsync(long projectId, CancellationToken ct = default);
-    Task<IReadOnlyList<CostCodeCommitment>> ByCostCodeAsync(long projectId, CancellationToken ct = default);
     /// <summary>Whether the order belongs to the legal entity and goods have been received against it (an asset may refer to it).</summary>
     Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default);
 }

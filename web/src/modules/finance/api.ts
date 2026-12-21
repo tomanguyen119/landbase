@@ -72,7 +72,7 @@ export type ProjectPosition = {
     pending: number } | null;
   revenue: { recognised: number; notPostedYet: number; revenueAccounts: number; postedEntries: number } | null;
   costs: { budgetId: number | null; budgetVersionNo: number | null; budget: number | null; committed: number | null; received: number | null;
-    remainingBudget: number | null; paidToSuppliers: number | null; customerRefundsPaid: number | null } | null;
+    remainingBudget: number | null; paidToSuppliers: number | null; customerRefundsPaid: number | null; actual: number | null } | null;
   notAvailable: string[]; hiddenCount: number;
 };
 
@@ -89,6 +89,7 @@ export function positionRows(p: ProjectPosition): { key: string; group: string; 
     { key: 'revenueRecognised', group: 'revenue', value: v?.recognised ?? null },
     { key: 'budget', group: 'cost', value: k?.budget ?? null },
     { key: 'committed', group: 'cost', value: k?.committed ?? null },
+    { key: 'actual', group: 'cost', value: k?.actual ?? null },
     { key: 'received', group: 'cost', value: k?.received ?? null },
     { key: 'paidToSuppliers', group: 'cost', value: k?.paidToSuppliers ?? null },
     { key: 'remainingBudget', group: 'cost', value: k?.remainingBudget ?? null },

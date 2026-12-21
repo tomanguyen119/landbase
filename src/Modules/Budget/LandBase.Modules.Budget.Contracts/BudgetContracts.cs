@@ -39,3 +39,67 @@ public interface IBudgetPosition
 {
     Task<ApprovedBudgetInfo?> ApprovedAsync(long projectId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// LD-020 (BR-FIN-01): the one definition of the budget measures of a project, computed by M18 only (views bud.vw_BudgetMeasure /
+/// bud.vw_BudgetProjectMeasure, V178). Before VAT except <see cref="PaidAmount"/> (money out, incl. VAT).
+/// Budget = the APPROVED version; Committed = purchase orders in force (a CLOSED order counts only what was received) + contractor contracts in
+/// force (a settled one its accepted value); Actual = accepted work (received goods, approved work acceptances) or accepted invoices; Paid =
+/// supplier / contractor payments PAID; Remaining = Budget − max(Committed, Actual). <see cref="ReceivedAmount"/> = goods received + work accepted.
+/// </summary>
+public sealed record BudgetMeasures(long ProjectId, long? BudgetId, short? VersionNo, decimal BudgetAmount, decimal CommittedAmount, decimal ActualAmount,
+    decimal PaidAmount, decimal ReceivedAmount, decimal RemainingAmount, int CommitmentCount)
+{
+    /// <summary>max(Committed, Actual) is above the approved budget (Remaining below zero).</summary>
+    public bool OverBudget => RemainingAmount < 0;
+}
+
+/// <summary>The same measures for one cost code of the project (null = items without a code); InBudget = a line of the approved budget.</summary>
+public sealed record CostCodeBudgetMeasures(string? CostCode, bool InBudget, decimal BudgetAmount, decimal CommittedAmount, decimal ActualAmount,
+    decimal PaidAmount, decimal ReceivedAmount, decimal RemainingAmount)
+{
+    public bool OverBudget => RemainingAmount < 0;
+}
+
+/// <summary>Read side of the LD-020 measures for other modules (Finance position, Procurement control). No permission check: the caller checks its own.</summary>
+public interface IBudgetMeasures
+{
+    Task<BudgetMeasures> ForProjectAsync(long projectId, CancellationToken ct = default);
+    Task<IReadOnlyList<CostCodeBudgetMeasures>> ByCostCodeAsync(long projectId, CancellationToken ct = default);
+}
+
+/// <summary>Configurable rule FIN_BUDGET_CONTROL (LD-020, LD-060, BR-FIN-02): what happens when a new commitment takes Committed above
+/// Budget × (1 + tolerancePct / 100). Not configured = WARN with 0 % tolerance (never blocks – the behaviour before the rule existed).</summary>
+public static class BudgetControlRule
+{
+    public const string Code = "FIN_BUDGET_CONTROL";
+    public const string Allow = "ALLOW";
+    public const string Warn = "WARN";
+    public const string RequireApproval = "REQUIRE_APPROVAL";
+    public const string Block = "BLOCK";
+    public static readonly string[] Actions = [Allow, Warn, RequireApproval, Block];
+
+    public const string Schema =
+        """{"type":"object","required":["overBudgetAction","tolerancePct"],"properties":{"overBudgetAction":{"enum":["ALLOW","WARN","REQUIRE_APPROVAL","BLOCK"]},"tolerancePct":{"type":"number","minimum":0,"maximum":100}},"additionalProperties":false}""";
+}
+
+/// <summary>
+/// A commitment about to be made (an order issued, a contractor contract put in force, a variation approved). <paramref name="AddedCommitment"/> =
+/// what it adds to Committed (before VAT). <paramref name="OverBudgetReason"/> = the approver's explicit approval of an overrun (REQUIRE_APPROVAL).
+/// </summary>
+public sealed record BudgetCommitmentCheck(long ProjectId, long LegalEntityId, string EntityName, long EntityId, string DocumentNo, decimal AddedCommitment,
+    string? OverBudgetReason = null);
+
+/// <summary>Outcome of the check: the action of the rule in force, whether the limit is passed, and the figures it was decided on.</summary>
+public sealed record BudgetControlResult(string Action, decimal TolerancePct, bool OverLimit, decimal BudgetAmount, decimal CommittedBefore,
+    decimal CommittedAfter, decimal LimitAmount, bool RuleConfigured);
+
+/// <summary>
+/// FIN_BUDGET_CONTROL applied by the module that makes the commitment (M15), inside its transaction. ALLOW: nothing; WARN: proceeds, the overrun is
+/// written to the audit log of the document; REQUIRE_APPROVAL: refused (BUD_OVER_BUDGET_APPROVAL_REQUIRED) unless the person approving the
+/// commitment gives a reason – recorded as an approved overrun; BLOCK: refused (BUD_OVER_BUDGET). No permission check.
+/// </summary>
+public interface IBudgetControl
+{
+    Task<BudgetControlResult> CheckCommitmentAsync(BudgetCommitmentCheck check, CancellationToken ct = default);
+}

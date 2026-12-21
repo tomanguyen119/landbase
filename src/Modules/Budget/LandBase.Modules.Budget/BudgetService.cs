@@ -15,21 +15,26 @@ public sealed record BudgetLineDto(long Id, short Seq, string CostCode, string D
 public sealed record BudgetDto(long Id, long LegalEntityId, string BudgetNo, long ProjectId, short VersionNo, string Title, string? Note, decimal TotalAmount,
     string Status, long? CreatedBy, DateTime CreatedAt, long? SubmittedBy, DateTime? SubmittedAt, long? ApprovedBy, DateTime? ApprovedAt, string? StatusReason,
     string RowVersion, IReadOnlyList<BudgetLineDto> Lines);
-public sealed record BudgetComparison(long ProjectId, long? BudgetId, short? VersionNo, decimal BudgetAmount, decimal CommittedAmount, decimal ReceivedAmount,
-    decimal RemainingAmount, decimal? CommittedPercent, int OrderCount, bool OverBudget, IReadOnlyList<CostCodeComparison> Lines);
+/// <summary>LD-020 measures of a project (<see cref="BudgetMeasures"/>): Budget (approved version), Committed, Actual, Paid, Remaining =
+/// Budget − max(Committed, Actual); OverBudget = Remaining below zero. CommittedPercent = Committed / Budget. OrderCount = orders and contractor
+/// contracts counted in Committed.</summary>
+public sealed record BudgetComparison(long ProjectId, long? BudgetId, short? VersionNo, decimal BudgetAmount, decimal CommittedAmount, decimal ActualAmount,
+    decimal PaidAmount, decimal ReceivedAmount, decimal RemainingAmount, decimal? CommittedPercent, int OrderCount, bool OverBudget,
+    IReadOnlyList<CostCodeComparison> Lines);
 
-/// <summary>One cost code: approved budget line vs issued order lines with that code (ADR-040). InBudget = false: ordered under a code the approved
-/// budget does not have; CostCode null: order lines without a code.</summary>
-public sealed record CostCodeComparison(string? CostCode, string? Description, decimal BudgetAmount, decimal CommittedAmount, decimal ReceivedAmount,
-    decimal RemainingAmount, bool InBudget, bool OverBudget);
+/// <summary>One cost code: the same LD-020 measures (ADR-040). InBudget = false: committed / actual under a code the approved budget does not have;
+/// CostCode null: items without a code.</summary>
+public sealed record CostCodeComparison(string? CostCode, string? Description, decimal BudgetAmount, decimal CommittedAmount, decimal ActualAmount,
+    decimal PaidAmount, decimal ReceivedAmount, decimal RemainingAmount, bool InBudget, bool OverBudget);
 
 /// <summary>
 /// Budget versions of a project (M18 slice 1, ADR-032). Lines carry company-declared cost codes (no default list, BQ-142). A version is approved
 /// through workflow BUDGET, never by its author; approving it supersedes the version in force. One open (draft / pending) version per project.
-/// The comparison is project-level and per cost code (order lines carry the code, ADR-040): approved budget versus issued purchase orders (before VAT).
+/// The comparison is project-level and per cost code (ADR-040) and shows the LD-020 measures of <see cref="IBudgetMeasures"/> (views of V178) – never
+/// a definition of its own.
 /// </summary>
 public sealed class BudgetService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IProcurementCommitments commitments, IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IBudgetMeasures measures, IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
 {
     public const string Entity = "bud.Budget";
     public const int MaxLines = 300;
@@ -183,31 +188,24 @@ public sealed class BudgetService(IDbSession db, ICurrentUser me, IPermissionChe
             """, new { projectId, all, projectIds = ids.DefaultIfEmpty(-1).ToArray(), search = Like(q) })).ToList();
     }
 
-    /// <summary>Approved budget of a project versus issued purchase orders (before VAT) and what has been received.</summary>
+    /// <summary>LD-020 measures of a project, in total and per cost code (descriptions from the approved budget lines).</summary>
     public async Task<BudgetComparison> CompareAsync(long projectId, CancellationToken ct = default)
     {
         permissions.Ensure(BudgetPermissions.BudgetView);
         if (!(await access.ForPermissionAsync(BudgetPermissions.BudgetView, ct)).Allows(projectId) || await projects.GetProjectAsync(projectId, ct) is null)
             throw new NotFoundException("Dự án", projectId);
-        var approved = await FirstAsync<(long Id, short VersionNo, decimal TotalAmount)>(
-            "SELECT Id, VersionNo, TotalAmount FROM bud.Budget WHERE ProjectId = @projectId AND Status = 'APPROVED' AND IsDeleted = 0;", new { projectId });
-        var c = await commitments.ForProjectAsync(projectId, ct);
-        var budget = approved == default ? 0m : approved.TotalAmount;
-        var budgetLines = approved == default ? [] : (await QueryAsync<(string CostCode, string Description, decimal Amount)>(
-            "SELECT CostCode, Description, Amount FROM bud.BudgetLine WHERE BudgetId = @Id ORDER BY Seq;", new { approved.Id })).ToList();
-        var byCode = (await commitments.ByCostCodeAsync(projectId, ct)).ToList();
-        var lines = budgetLines.Select(b =>
-        {
-            var k = byCode.FirstOrDefault(x => string.Equals(x.CostCode, b.CostCode, StringComparison.OrdinalIgnoreCase));
-            var (cm, rc) = (k?.CommittedAmount ?? 0m, k?.ReceivedAmount ?? 0m);
-            return new CostCodeComparison(b.CostCode, b.Description, b.Amount, cm, rc, b.Amount - cm, true, cm > b.Amount);
-        }).Concat(byCode.Where(k => !budgetLines.Any(b => string.Equals(b.CostCode, k.CostCode, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(k => k.CostCode is null).ThenBy(k => k.CostCode)
-            .Select(k => new CostCodeComparison(k.CostCode, null, 0m, k.CommittedAmount, k.ReceivedAmount, -k.CommittedAmount, false, k.CommittedAmount > 0)))
+        var m = await measures.ForProjectAsync(projectId, ct);
+        var budgetLines = m.BudgetId is not { } budgetId ? new Dictionary<string, (short Seq, string Description)>(StringComparer.OrdinalIgnoreCase)
+            : (await QueryAsync<(string CostCode, short Seq, string Description)>("SELECT CostCode, Seq, Description FROM bud.BudgetLine WHERE BudgetId = @budgetId;",
+                new { budgetId })).ToDictionary(x => x.CostCode, x => (x.Seq, x.Description), StringComparer.OrdinalIgnoreCase);
+        (short Seq, string Description)? Line(string? code) => code is not null && budgetLines.TryGetValue(code, out var b) ? b : null;
+        var lines = (await measures.ByCostCodeAsync(projectId, ct))
+            .OrderBy(l => Line(l.CostCode)?.Seq ?? short.MaxValue).ThenBy(l => l.CostCode is null).ThenBy(l => l.CostCode, StringComparer.OrdinalIgnoreCase)
+            .Select(l => new CostCodeComparison(l.CostCode, Line(l.CostCode)?.Description, l.BudgetAmount, l.CommittedAmount, l.ActualAmount, l.PaidAmount,
+                l.ReceivedAmount, l.RemainingAmount, l.InBudget, l.OverBudget))
             .ToList();
-        return new BudgetComparison(projectId, approved == default ? null : approved.Id, approved == default ? null : approved.VersionNo, budget,
-            c.CommittedAmount, c.ReceivedAmount, budget - c.CommittedAmount, budget > 0 ? Math.Round(c.CommittedAmount * 100m / budget, 2) : null, c.OrderCount,
-            c.CommittedAmount > budget, lines);
+        return new BudgetComparison(projectId, m.BudgetId, m.VersionNo, m.BudgetAmount, m.CommittedAmount, m.ActualAmount, m.PaidAmount, m.ReceivedAmount,
+            m.RemainingAmount, m.BudgetAmount > 0 ? Math.Round(m.CommittedAmount * 100m / m.BudgetAmount, 2) : null, m.CommitmentCount, m.OverBudget, lines);
     }
 
     private const string Select = """
