@@ -21,6 +21,7 @@ Giữ chỗ, đặt cọc, ký hợp đồng ở phân hệ Bán hàng / Hợp �
 | Xác nhận mục hồ sơ (người thứ hai) | Trưởng pháp chế | `lgl.salesgate.confirm` (trọng yếu) |
 | Trình quyết định mở / thu hẹp / đóng cổng | Pháp chế | `lgl.salesgate.submit` |
 | Duyệt quyết định cổng bán hàng | Tổng giám đốc / người có thẩm quyền | `lgl.salesgate.approve` (trọng yếu) |
+| Xem bảng rủi ro pháp lý | Pháp chế, ban giám đốc | `lgl.risk.view` |
 
 Mọi bước xác minh, xác nhận, duyệt đều chỉ người thật làm được (AI không xác minh / không duyệt).
 
@@ -31,6 +32,7 @@ Mọi bước xác minh, xác nhận, duyệt đều chỉ người thật làm 
 | **Giấy tờ pháp lý** | Pháp lý → **Giấy tờ pháp lý** (`/app/legal-documents`) |
 | **Cổng bán hàng** | Pháp lý → **Cổng bán hàng** (`/app/sales-gate`) |
 | **Loại giấy tờ pháp lý** (danh mục) | Pháp lý → **Loại giấy tờ pháp lý** (`/app/legal-document-types`) |
+| **Bảng rủi ro pháp lý** | **Giấy tờ pháp lý** → nút **Bảng rủi ro pháp lý** (`/app/legal-risk`) |
 
 ## Các thao tác chính
 
@@ -68,6 +70,23 @@ Mọi bước xác minh, xác nhận, duyệt đều chỉ người thật làm 
 4. Không dùng nữa: bấm **Ngừng dùng** (giấy tờ đã nhập vẫn giữ loại; loại ngừng dùng không chọn được khi nhập giấy tờ mới). Bấm **Dùng lại** để mở lại.
    Bỏ tích **Hiện cả loại đã ngừng dùng** để chỉ xem loại đang dùng.
 
+### Điều kiện pháp lý bắt buộc và quy trình nội bộ (ADR-115)
+1. Mỗi mục trong quy tắc `SAL_GATE_REQUIREMENTS` có **loại**: **Bắt buộc pháp lý** (mặc định khi quy tắc không ghi) hoặc **Quy trình nội bộ**.
+   Cột **Mục hồ sơ** của **Danh mục hồ sơ** hiện nhãn loại.
+2. Mục **Bắt buộc pháp lý** chỉ đạt khi gắn giấy tờ đã xác minh, còn hiệu lực và được người thứ hai xác nhận – không chọn được **Không áp dụng**
+   (trừ khi pháp chế ghi rõ `allowNotApplicable` cho mục đó trong quy tắc). Mục **Quy trình nội bộ** được đánh dấu **Không áp dụng** kèm lý do.
+3. Một mục có thể chỉ áp dụng cho một số loại dự án (`projectTypes` trong quy tắc); dự án loại khác không có mục đó trong danh mục.
+4. Nội dung danh mục là cấu hình của doanh nghiệp (pháp chế lập, người thứ hai duyệt) – phần mềm không tự đặt điều kiện pháp luật.
+
+### Theo dõi mức được bán hiệu lực, rủi ro và nhắc hạn
+1. Trên **Cổng bán hàng**, dòng **Mức được bán hiệu lực** = mức cổng đã được duyệt, giới hạn bởi hồ sơ còn hiệu lực hôm nay. Khi giấy tờ căn cứ
+   hết hạn hoặc bị thu hồi, mức này giảm ngay và màn hình báo đỏ; mức cổng đã duyệt chỉ đổi khi có quyết định mới được duyệt.
+2. Khi giấy tờ căn cứ của một cổng đang mở bị **Thu hồi**, người trình và người duyệt quyết định cổng nhận thông báo ngay.
+3. Mỗi sáng hệ thống nhắc hạn giấy tờ có ngày hết hạn theo mốc của `LGL_EXPIRY_ALERT_DAYS` (mặc định trước 30 ngày) và khi đã hết hạn; mỗi mốc
+   chỉ nhắc một lần. Giấy tờ quá ngày hết hạn chuyển sang **Hết hiệu lực**.
+4. Mở **Bảng rủi ro pháp lý**: chọn dự án, **Cảnh báo hết hạn trong** (30–180 ngày). Xem số **Rủi ro cao / trung bình / Cần theo dõi**,
+   **Danh sách rủi ro** (bấm vào dòng có phân khu để mở cổng bán hàng) và bảng **Theo dự án**.
+
 ### Thay thế giấy tờ
 Chỉ có qua API: `POST /api/v1/lgl/legal-documents/{id}/supersede`.
 
@@ -94,6 +113,7 @@ Chỉ có qua API: `POST /api/v1/lgl/legal-documents/{id}/supersede`.
 | `LGL_GATE_REQUIREMENTS_UNMET` | Hồ sơ chưa đủ để mở cổng ở mức này. | Hoàn tất các mục còn thiếu (xem cột lỗi của danh mục). |
 | `LGL_GATE_SNAPSHOT_STALE` | Hồ sơ đã thay đổi kể từ lúc trình – hãy trình lại. | Rút và trình lại. |
 | `LGL_GATE_RULE_INVALID` | Quy tắc hồ sơ cổng bán hàng không hợp lệ. | Sửa quy tắc `SAL_GATE_REQUIREMENTS`. |
+| `LGL_GATE_MANDATORY_NOT_APPLICABLE` | Điều kiện pháp lý bắt buộc không được đánh dấu "Không áp dụng". | Gắn giấy tờ đã xác minh, hoặc pháp chế sửa danh mục cho loại dự án. |
 | `RULE_NOT_CONFIGURED` | Chưa cấu hình quy tắc nghiệp vụ cần thiết. | Duyệt quy tắc `SAL_GATE_REQUIREMENTS`. |
 | `WF_SELF_APPROVAL` | Không được tự duyệt hồ sơ của mình. | Người khác duyệt. |
 
@@ -104,11 +124,14 @@ Chỉ có qua API: `POST /api/v1/lgl/legal-documents/{id}/supersede`.
 2. Danh mục **Loại giấy tờ pháp lý**.
 3. Quy trình phê duyệt cho SALES_GATE.
 4. Dự án đã có phân khu / tòa.
+5. (Tùy chọn) Quy tắc **LGL_EXPIRY_ALERT_DAYS** – các mốc nhắc hạn, ví dụ `{"daysBefore":[90,30,7]}`; không cấu hình thì nhắc trước 30 ngày.
+6. Vai trò có quyền `lgl.risk.view` cho người theo dõi rủi ro pháp lý.
 
 ## Câu hỏi nghiệp vụ còn mở
 
 - BQ-10 – danh mục điều kiện mở giữ chỗ / đặt cọc / ký HĐ theo loại sản phẩm.
 - BQ-11 – ai xác nhận "đủ điều kiện mở bán", mấy cấp.
 - BQ-12 – có thu tiền giữ chỗ trước khi đủ điều kiện kinh doanh.
-- BQ-38, BQ-79 – văn bản căn cứ hết hiệu lực / bị thu hồi: tự đóng cổng hay chỉ cảnh báo.
+- BQ-38, BQ-79 – văn bản căn cứ hết hiệu lực / bị thu hồi: tự đóng cổng hay chỉ cảnh báo. Hiện tại (ADR-115): mức cổng đã duyệt không tự đổi;
+  hệ thống hạ **Mức được bán hiệu lực**, nhắc và ghi rủi ro cao – việc các phân hệ bán hàng có chặn theo mức hiệu lực hay không chờ trả lời.
 - BQ-77 – mức cổng nào cho ghi nhận đăng ký mua và đặt cọc.

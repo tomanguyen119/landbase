@@ -591,6 +591,11 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_SalesGateDecision
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_SalesGateDecision_RuleVersionId' AND object_id = OBJECT_ID(N'lgl.SalesGateDecision')) CREATE NONCLUSTERED INDEX [IX_lgl_SalesGateDecision_RuleVersionId] ON [lgl].[SalesGateDecision] ([RuleVersionId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_SalesGateDecision_DecidedBy' AND object_id = OBJECT_ID(N'lgl.SalesGateDecision')) CREATE NONCLUSTERED INDEX [IX_lgl_SalesGateDecision_DecidedBy] ON [lgl].[SalesGateDecision] ([DecidedBy]);
 GO
+IF OBJECT_ID(N'lgl.FK_lgl_LegalExpiryAlert_TenantId', N'F') IS NULL ALTER TABLE [lgl].[LegalExpiryAlert] ADD CONSTRAINT [FK_lgl_LegalExpiryAlert_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'lgl.FK_lgl_LegalExpiryAlert_LegalDocumentId', N'F') IS NULL ALTER TABLE [lgl].[LegalExpiryAlert] ADD CONSTRAINT [FK_lgl_LegalExpiryAlert_LegalDocumentId] FOREIGN KEY ([LegalDocumentId]) REFERENCES [lgl].[LegalDocument]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_lgl_LegalExpiryAlert_1' AND object_id = OBJECT_ID(N'lgl.LegalExpiryAlert')) CREATE UNIQUE NONCLUSTERED INDEX [UX_lgl_LegalExpiryAlert_1] ON [lgl].[LegalExpiryAlert] ([TenantId], [LegalDocumentId], [AlertKey]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_lgl_LegalExpiryAlert_LegalDocumentId' AND object_id = OBJECT_ID(N'lgl.LegalExpiryAlert')) CREATE NONCLUSTERED INDEX [IX_lgl_LegalExpiryAlert_LegalDocumentId] ON [lgl].[LegalExpiryAlert] ([LegalDocumentId]);
+GO
 IF OBJECT_ID(N'prop.FK_prop_PropertyType_TenantId', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'prop.FK_prop_PropertyType_CreatedBy', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF OBJECT_ID(N'prop.FK_prop_PropertyType_UpdatedBy', N'F') IS NULL ALTER TABLE [prop].[PropertyType] ADD CONSTRAINT [FK_prop_PropertyType_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);

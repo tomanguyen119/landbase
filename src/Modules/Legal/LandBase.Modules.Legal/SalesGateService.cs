@@ -14,15 +14,18 @@ public sealed record GateDecisionRequest(long? SubdivisionId, string? ToLevel, s
 
 public sealed record GateCheckDto(long Id, string GateLevel, string RequirementCode, string RequirementName, bool Required, string Status,
     long? LegalDocumentId, string? DocumentNo, string? DocumentStatus, DateOnly? DocumentExpiryDate, long? PreparedBy, DateTime? PreparedAt,
-    long? ConfirmedBy, DateTime? ConfirmedAt, string? Note, string? Problem, string RowVersion);
-public sealed record GateRequirementDto(string GateLevel, string Code, string Name, long? CheckId);
+    long? ConfirmedBy, DateTime? ConfirmedAt, string? Note, string? Problem, string RowVersion, string? RequirementKind = null,
+    bool NotApplicableAllowed = false);
+/// <summary>ADR-115: Kind LEGAL_MANDATORY | INTERNAL; ProjectTypes empty = every project type.</summary>
+public sealed record GateRequirementDto(string GateLevel, string Code, string Name, long? CheckId, string Kind = SalesGateRules.KindLegalMandatory,
+    bool AllowNotApplicable = false, IReadOnlyList<string>? ProjectTypes = null);
 public sealed record GateDecisionDto(long Id, long ProjectId, long SubdivisionId, string FromLevel, string ToLevel, string Status, long? RuleVersionId,
     string Reason, long? CreatedBy, DateTime CreatedAt, long? DecidedBy, DateTime? DecidedAt, string? DecisionComment);
 public sealed record GateLevelReadiness(string Level, bool Ready, IReadOnlyList<GateGap> Gaps);
 public sealed record SalesGateView(long SubdivisionId, long ProjectId, string SubdivisionCode, string SubdivisionName, string CurrentLevel,
     bool RuleConfigured, long? RuleVersionId, string? RuleProblem, string ReadyLevel, IReadOnlyList<GateLevelReadiness> Levels,
     IReadOnlyList<GateRequirementDto> Requirements, IReadOnlyList<GateCheckDto> Checks, GateDecisionDto? PendingDecision,
-    IReadOnlyList<GateDecisionDto> Decisions, IReadOnlyList<string> Warnings);
+    IReadOnlyList<GateDecisionDto> Decisions, IReadOnlyList<string> Warnings, string? EffectiveLevel = null, string? ProjectType = null);
 
 /// <summary>
 /// The sales gate of a subdivision (02 §4, 03 §2.1 P-A, §3.10). The checklist comes from the approved rule SAL_GATE_REQUIREMENTS (no default:
@@ -31,7 +34,7 @@ public sealed record SalesGateView(long SubdivisionId, long ProjectId, string Su
 /// <see cref="SalesGateWorkflowHandler"/>, which re-evaluates the checklist first. Nobody, AI included, can move the gate any other way (V105/V106).
 /// </summary>
 public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IBusinessRules rules, IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IBusinessRules rules, IWorkflowEngine workflow, IAuditLog audit, IClock clock, SalesGateEligibilityService eligibility) : RepositoryBase(db)
 {
     public const string CheckEntity = "lgl.SalesGateCheck";
     public const string DecisionEntity = "lgl.SalesGateDecision";
@@ -42,7 +45,8 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
         var s = await SubdivisionAsync(subdivisionId, LegalPermissions.SalesGateView, ct);
         var today = clock.BusinessToday;
         var (rule, ruleProblem) = await TryRuleAsync(s, today, ct);
-        var requirements = rule is null ? [] : SalesGateRules.ParseRequirements(rule.ValueJson);
+        var projectType = await ProjectTypeAsync(s, ct);
+        var requirements = rule is null ? [] : SalesGateRules.Applicable(SalesGateRules.ParseRequirements(rule.ValueJson), projectType);
         var rows = await CheckRowsAsync(subdivisionId);
         var states = rows.Select(r => r.ToState()).ToList();
         var levels = SalesGateRules.CheckLevels.Select(l =>
@@ -50,8 +54,11 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
             var gaps = rule is null ? [new GateGap(l, "*", "RULE_NOT_CONFIGURED")] : SalesGateRules.Gaps(l, requirements, states, today);
             return new GateLevelReadiness(l, gaps.Count == 0, gaps);
         }).ToList();
-        var checks = rows.Select(r => r.ToDto(requirements.Any(q => q.GateLevel == r.GateLevel && q.Code == r.RequirementCode),
-            SalesGateRules.ItemProblem(r.ToState(), today))).ToList();
+        var checks = rows.Select(r =>
+        {
+            var q = requirements.FirstOrDefault(q => q.GateLevel == r.GateLevel && q.Code == r.RequirementCode);
+            return r.ToDto(q is not null, SalesGateRules.ItemProblem(r.ToState(), q, today), q);
+        }).ToList();
         var warnings = new List<string>();
         foreach (var r in rows.Where(r => r.LegalDocumentId is not null && r.DocumentExpiryDate is { } e && r.Status == "SATISFIED"))
         {
@@ -61,14 +68,24 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
         }
         foreach (var r in rows.Where(r => r.Status == "SATISFIED" && r.DocumentStatus is not null and not "VERIFIED"))
             warnings.Add($"{r.GateLevel}/{r.RequirementCode}: giấy tờ {r.DocumentNo} đang ở trạng thái {r.DocumentStatus}.");
-        if (rule is not null && SalesGateRules.Rank(s.SalesGateLevel) > SalesGateRules.Rank(SalesGateRules.ReadyLevel(requirements, states, today)))
+        var readyLevel = rule is null ? "CLOSED" : SalesGateRules.ReadyLevel(requirements, states, today);
+        if (SalesGateRules.Rank(s.SalesGateLevel) > SalesGateRules.Rank(readyLevel))
             warnings.Add("Cổng đang mở cao hơn mức hồ sơ hiện đáp ứng – cân nhắc trình quyết định thu hẹp/đóng cổng.");
         var decisions = await DecisionsAsync(subdivisionId);
         return new SalesGateView(s.Id, s.ProjectId, s.SubdivisionCode, s.SubdivisionName, s.SalesGateLevel, rule is not null, rule?.VersionId, ruleProblem,
-            rule is null ? "CLOSED" : SalesGateRules.ReadyLevel(requirements, states, today), levels,
+            readyLevel, levels,
             requirements.Select(q => new GateRequirementDto(q.GateLevel, q.Code, q.Name,
-                rows.FirstOrDefault(r => r.GateLevel == q.GateLevel && r.RequirementCode == q.Code)?.Id)).ToList(),
-            checks, decisions.FirstOrDefault(d => d.Status == "PENDING_APPROVAL"), decisions, warnings);
+                rows.FirstOrDefault(r => r.GateLevel == q.GateLevel && r.RequirementCode == q.Code)?.Id, q.Kind, q.AllowNotApplicable, q.ProjectTypes)).ToList(),
+            checks, decisions.FirstOrDefault(d => d.Status == "PENDING_APPROVAL"), decisions, warnings,
+            (await eligibility.EvaluateAsync(s, ct)).EffectiveLevel, projectType);
+    }
+
+    /// <summary>ADR-115: effective eligibility of a subdivision for the screen (lgl.salesgate.view, project scope).</summary>
+    public async Task<SalesEligibility> EligibilityAsync(long subdivisionId, CancellationToken ct = default)
+    {
+        permissions.Ensure(LegalPermissions.SalesGateView);
+        var s = await SubdivisionAsync(subdivisionId, LegalPermissions.SalesGateView, ct);
+        return await eligibility.EvaluateAsync(s, ct);
     }
 
     /// <summary>Creates the PENDING items the rule asks for and the subdivision does not have yet (idempotent). Nothing is removed.</summary>
@@ -77,7 +94,7 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
         permissions.Ensure(LegalPermissions.SalesGatePrepare);
         var s = await SubdivisionAsync(subdivisionId, LegalPermissions.SalesGatePrepare, ct);
         var rule = await rules.RequireAsync(LegalCodes.SalesGateRequirementsRule, new RuleScope(s.LegalEntityId, s.ProjectId), clock.BusinessToday, ct);
-        var requirements = SalesGateRules.ParseRequirements(rule.ValueJson);
+        var requirements = SalesGateRules.Applicable(SalesGateRules.ParseRequirements(rule.ValueJson), await ProjectTypeAsync(s, ct));
         await Db.InTransactionAsync(async () =>
         {
             var existing = (await CheckRowsAsync(subdivisionId)).Select(r => (r.GateLevel, r.RequirementCode)).ToHashSet();
@@ -121,6 +138,9 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
         }
         else if (status == "NOT_APPLICABLE" && note is null)
             throw ValidationException.For("note", "Không áp dụng phải ghi rõ lý do.");
+        else if (status == "NOT_APPLICABLE" && await RequirementOfAsync(before, ct) is { NotApplicableAllowed: false })
+            throw new BusinessRuleException("LGL_GATE_MANDATORY_NOT_APPLICABLE",
+                "Điều kiện pháp lý bắt buộc không được đánh dấu 'Không áp dụng'; cần giấy tờ đã xác minh (hoặc pháp chế sửa danh mục cho loại dự án này).");
         else if (status == "REJECTED" && note is null)
             throw ValidationException.For("note", "Không đạt phải ghi rõ lý do.");
         return await Db.InTransactionAsync(async () =>
@@ -136,7 +156,9 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
             if (n == 0) throw new ConcurrencyConflictException();
             await audit.WriteAsync("PREPARE", CheckEntity, checkId, before: new { before.Status, before.LegalDocumentId, before.ConfirmedBy },
                 after: new { status, documentId, note }, legalEntityId: before.LegalEntityId, ct: ct);
-            return (await CheckByIdAsync(checkId)).ToDto(true, SalesGateRules.ItemProblem((await CheckByIdAsync(checkId)).ToState(), clock.BusinessToday));
+            var row = await CheckByIdAsync(checkId);
+            var q = await RequirementOfAsync(row, ct);
+            return row.ToDto(true, SalesGateRules.ItemProblem(row.ToState(), q, clock.BusinessToday), q);
         }, ct: ct);
     }
 
@@ -150,6 +172,8 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
         if (before.ConfirmedBy is not null) throw new BusinessRuleException("INVALID_TRANSITION", "Mục đã được xác nhận.");
         if (before.PreparedBy == me.UserId)
             throw new BusinessRuleException("LGL_GATE_SAME_CONFIRMER", "Người chuẩn bị không tự xác nhận; cần người thứ hai.");
+        if (before.Status == "NOT_APPLICABLE" && await RequirementOfAsync(before, ct) is { NotApplicableAllowed: false })
+            throw new BusinessRuleException("LGL_GATE_MANDATORY_NOT_APPLICABLE", "Điều kiện pháp lý bắt buộc không được xác nhận là 'Không áp dụng'.");
         if (before.Status == "SATISFIED" && (before.DocumentStatus != "VERIFIED" || before.DocumentExpiryDate is { } e && e < clock.BusinessToday))
             throw new BusinessRuleException("LGL_DOCUMENT_NOT_VERIFIED", "Giấy tờ gắn với mục không còn hiệu lực/đã bị thu hồi.");
         return await Db.InTransactionAsync(async () =>
@@ -161,7 +185,8 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
             if (n == 0) throw new ConcurrencyConflictException();
             await audit.WriteAsync("CONFIRM", CheckEntity, checkId, after: new { before.Status, before.LegalDocumentId }, legalEntityId: before.LegalEntityId, ct: ct);
             var row = await CheckByIdAsync(checkId);
-            return row.ToDto(true, SalesGateRules.ItemProblem(row.ToState(), clock.BusinessToday));
+            var q = await RequirementOfAsync(row, ct);
+            return row.ToDto(true, SalesGateRules.ItemProblem(row.ToState(), q, clock.BusinessToday), q);
         }, ct: ct);
     }
 
@@ -194,7 +219,7 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
             if (opening)
             {
                 rule = await rules.RequireAsync(LegalCodes.SalesGateRequirementsRule, new RuleScope(s.LegalEntityId, s.ProjectId), today, ct);
-                var requirements = SalesGateRules.ParseRequirements(rule.ValueJson);
+                var requirements = SalesGateRules.Applicable(SalesGateRules.ParseRequirements(rule.ValueJson), await ProjectTypeAsync(s, ct));
                 if (requirements.All(q => SalesGateRules.Rank(q.GateLevel) > SalesGateRules.Rank(to)))
                     throw new BusinessRuleException("LGL_GATE_RULE_INVALID", $"Quy tắc chưa có danh mục hồ sơ nào cho mức {to}.");
                 var states = (await CheckRowsAsync(subdivisionId)).Select(c => c.ToState()).ToList();
@@ -242,7 +267,7 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
     {
         permissions.Ensure(LegalPermissions.SalesGateSubmit);
         var d = await DecisionByIdAsync(decisionId) ?? throw new NotFoundException("Quyết định cổng bán hàng", decisionId);
-        await SubdivisionAsync(d.SubdivisionId, LegalPermissions.SalesGateSubmit, ct);
+        var sub = await SubdivisionAsync(d.SubdivisionId, LegalPermissions.SalesGateSubmit, ct);
         if (d.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Quyết định không ở trạng thái chờ duyệt.");
         if (d.CreatedBy != me.UserId) throw new ForbiddenException("Chỉ người trình được rút quyết định.");
         var text = LegalText.Text(reason, "reason", 1000);
@@ -255,7 +280,8 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
                     """, new { text, me.UserId, decisionId }) == 0)
                 throw new ConcurrencyConflictException();
             await workflow.WithdrawAsync(LegalCodes.SalesGateWorkflow, decisionId, text, ct);
-            await audit.WriteAsync("WITHDRAW", DecisionEntity, decisionId, before: new { d.Status }, after: new { Status = "CANCELLED", reason = text }, ct: ct);
+            await audit.WriteAsync("WITHDRAW", DecisionEntity, decisionId, before: new { d.Status }, after: new { Status = "CANCELLED", reason = text },
+                legalEntityId: sub.LegalEntityId, ct: ct);
         }, ct: ct);
         return (await DecisionByIdAsync(decisionId))!;
     }
@@ -298,6 +324,20 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
         catch (BusinessRuleException e) { return (null, e.Code); }
     }
 
+    private async Task<string?> ProjectTypeAsync(SubdivisionInfo s, CancellationToken ct) => (await projects.GetProjectAsync(s.ProjectId, ct))?.ProjectType;
+
+    /// <summary>The requirement (from the rule in force today) a checklist item stands for; null when the rule is missing/invalid or no longer lists it.</summary>
+    private async Task<GateRequirement?> RequirementOfAsync(CheckRow row, CancellationToken ct)
+    {
+        var rule = await rules.ResolveAsync(LegalCodes.SalesGateRequirementsRule, new RuleScope(row.LegalEntityId, row.ProjectId), clock.BusinessToday, ct);
+        if (rule is null) return null;
+        try
+        {
+            return SalesGateRules.ParseRequirements(rule.ValueJson).FirstOrDefault(q => q.GateLevel == row.GateLevel && q.Code == row.RequirementCode);
+        }
+        catch (BusinessRuleException) { return null; }
+    }
+
     private async Task<SubdivisionInfo> SubdivisionAsync(long subdivisionId, string permission, CancellationToken ct)
     {
         var s = await projects.GetSubdivisionAsync(subdivisionId, ct);
@@ -334,9 +374,9 @@ public sealed class SalesGateService(IDbSession db, ICurrentUser me, IPermission
         public GateCheckState ToState() => new(Id, GateLevel, RequirementCode, Status, LegalDocumentId, PreparedBy, ConfirmedBy, DocumentStatus,
             DocumentExpiryDate);
 
-        public GateCheckDto ToDto(bool required, string? problem) => new(Id, GateLevel, RequirementCode, RequirementName, required, Status,
-            LegalDocumentId, DocumentNo, DocumentStatus, DocumentExpiryDate, PreparedBy, PreparedAt, ConfirmedBy, ConfirmedAt, Note, problem,
-            Convert.ToBase64String(RowVersion));
+        public GateCheckDto ToDto(bool required, string? problem, GateRequirement? requirement = null) => new(Id, GateLevel, RequirementCode,
+            RequirementName, required, Status, LegalDocumentId, DocumentNo, DocumentStatus, DocumentExpiryDate, PreparedBy, PreparedAt, ConfirmedBy,
+            ConfirmedAt, Note, problem, Convert.ToBase64String(RowVersion), requirement?.Kind, requirement?.NotApplicableAllowed ?? false);
     }
 }
 
@@ -368,7 +408,8 @@ public sealed class SalesGateWorkflowHandler(IDbSession db, IProjectDirectory pr
             var s = await projects.GetSubdivisionAsync(d.SubdivisionId, ct) ?? throw new NotFoundException("Phân khu", d.SubdivisionId);
             var today = clock.BusinessToday;
             var rule = await rules.RequireAsync(LegalCodes.SalesGateRequirementsRule, new RuleScope(s.LegalEntityId, s.ProjectId), today, ct);
-            var requirements = SalesGateRules.ParseRequirements(rule.ValueJson);
+            var requirements = SalesGateRules.Applicable(SalesGateRules.ParseRequirements(rule.ValueJson),
+                (await projects.GetProjectAsync(s.ProjectId, ct))?.ProjectType);
             var states = (await QueryAsync<SalesGateService.CheckRow>(
                     $"{SalesGateService.CheckSelect} WHERE c.SubdivisionId = @SubdivisionId AND c.IsDeleted = 0 ORDER BY c.GateLevel, c.RequirementCode;",
                     new { d.SubdivisionId }))
