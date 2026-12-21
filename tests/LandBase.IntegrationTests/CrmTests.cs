@@ -345,6 +345,28 @@ public sealed class CrmTests(SqlFixture db)
         Assert.Equal("CONTACTING", (await TenantScenario.Ok(sales.Post($"/api/v1/crm/leads/{lead3.Id}/status",
             new { status = "CONTACTING", reason = "Khách gọi lại", rowVersion = Rv(lost) }), Ok)).Data.GetProperty("status").GetString());
 
+        // Lead workspace (2026-12): leadSummary counts each unique lead once with its current status; list filters / sort are additive.
+        var leadSummary = (await TenantScenario.Ok(sales.Get($"/api/v1/crm/leads/summary?from={Today}&to={Today}&bucket=DAY"), Ok)).Data;
+        var leadByStatus = leadSummary.GetProperty("byStatus").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetInt64());
+        var leadTotal = leadSummary.GetProperty("total").GetInt64();
+        Assert.Equal(leadByStatus.Where(kv => kv.Key != "DUPLICATE").Sum(kv => kv.Value), leadTotal);
+        Assert.Equal(leadTotal, leadSummary.GetProperty("funnel").GetProperty("total").GetInt64());
+        Assert.True(leadSummary.GetProperty("funnel").GetProperty("converted").GetInt64() >= 1);
+        Assert.True(leadByStatus["CONTACTING"] >= 1);
+        Assert.Equal(leadTotal, leadSummary.GetProperty("series").EnumerateArray().Sum(x => x.GetProperty("created").GetInt64()));
+        Assert.Equal(leadTotal, leadSummary.GetProperty("bySource").EnumerateArray().Sum(x => x.GetProperty("total").GetInt64()));
+        Assert.Equal(System.Text.Json.JsonValueKind.Object, leadSummary.GetProperty("previous").ValueKind);
+        Assert.Equal(0, leadSummary.GetProperty("previous").GetProperty("total").GetInt64());
+        Assert.Equal("VALIDATION_ERROR", (await sales.Get("/api/v1/crm/leads/summary?bucket=HOURLY")).ErrorCode);
+        var sortedLeads = (await TenantScenario.Ok(sales.Get($"/api/v1/crm/leads?createdFrom={Today}&createdTo={Today}&sort=-code&pageSize=200"), Ok)).Data;
+        var leadCodes = sortedLeads.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("leadCode").GetString()!).ToList();
+        Assert.Equal(leadCodes.OrderByDescending(c => c, StringComparer.Ordinal).ToList(), leadCodes);
+        Assert.True(sortedLeads.GetProperty("items")[0].TryGetProperty("updatedAt", out _));
+        var leadTomorrow = DateTime.UtcNow.AddHours(7).AddDays(1).ToString("yyyy-MM-dd");
+        Assert.Equal(0, (await TenantScenario.Ok(sales.Get($"/api/v1/crm/leads?createdFrom={leadTomorrow}"), Ok)).Data.GetProperty("total").GetInt64());
+        Assert.All((await TenantScenario.Ok(sales.Get("/api/v1/crm/leads?overdue=true"), Ok)).Data.GetProperty("items").EnumerateArray(),
+            x => Assert.Equal("NEW", x.GetProperty("status").GetString()));
+
         // Leads of LE1 are invisible from LE2 (row-level security).
         Assert.Equal(HttpStatusCode.NotFound, (await sales2.Get($"/api/v1/crm/leads/{leadId}")).Status);
 

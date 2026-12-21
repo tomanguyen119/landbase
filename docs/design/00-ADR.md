@@ -4392,3 +4392,57 @@ lọc theo đúng nội dung trường mô tả view đã nhập (văn bản t�
 đang "—"); (4) ảnh dự án/tòa và ảnh căn; (5) khách hàng liên quan, nhân viên phụ trách, lịch sử giao dịch và tài liệu theo căn cho khung chi
 tiết (đọc qua slot từ M09/DMS); (6) lưu bộ lọc dùng chung (hiện chưa có). **Câu hỏi nghiệp vụ:** "Đã bán" có = CONTRACT_SIGNED không, hay gồm
 cả LIQUIDATING/đã bàn giao; BOOKED thuộc Giữ chỗ hay Đặt cọc; READY_FOR_SALE có hiển thị riêng "Chưa mở bán" không.
+
+## ADR-126: Không gian làm việc Khách tiềm năng – Danh sách / Kanban / Báo cáo dùng chung bộ lọc, KPI và drawer
+
+**Bối cảnh.** Trang lead chỉ có một bảng danh sách. Yêu cầu: 3 chế độ (Danh sách, Kanban, Báo cáo), 6 KPI so với kỳ trước, thao tác hàng loạt, kéo thả theo quy trình, báo cáo có drill-down — không tạo dữ liệu giả, không đổi schema hay API hiện có.
+
+**Quyết định.**
+- **API (chỉ thêm, không đổi hợp đồng cũ).**
+  - `GET /crm/leads` nhận thêm `createdFrom`, `createdTo` (ngày giờ VN), `overdue` và `sort`. Sort theo danh sách trắng: code, name, score, due, updated, created; tiền tố `-` = giảm dần; mặc định `Id DESC` như trước.
+  - Dòng danh sách trả thêm các trường tùy chọn `campaignId`, `score`, `priority`, `firstContactedAt`, `updatedAt`, `customerId`.
+  - Mới: `GET /crm/leads/summary?projectId&sourceChannel&assignedUserId&campaignId&from&to&bucket`.
+    - Cùng quyền `crm.lead.view` và cùng phạm vi dữ liệu với danh sách.
+    - Trả về: total, byStatus, overdue, funnel, bySource, byCampaign, byAssignee, series (DAY/WEEK/MONTH/QUARTER/YEAR) và previous (kỳ cùng độ dài ngay trước `from`).
+- **Công thức (ghi trong tooltip từng KPI).**
+  - Nhóm tính toán là các lead **được tạo** trong kỳ, mỗi lead tính đúng một lần theo **trạng thái hiện tại**. Lead DUPLICATE không tính vào tổng.
+  - Tỷ lệ chuyển đổi = CONVERTED ÷ tổng của cùng nhóm.
+  - Phễu:
+    - đã liên hệ = đã có lần liên hệ đầu, hoặc trạng thái đã qua NEW;
+    - đủ điều kiện = QUALIFIED + CONVERTED.
+  - % thay đổi chỉ hiển thị khi đã chọn kỳ và kỳ trước có số liệu, không bao giờ hiện 0 % giả.
+  - KPI không áp dụng bộ lọc trạng thái, từ khóa hay quá hạn (có ghi chú dưới hàng KPI).
+- **Kanban.**
+  - Các cột là trạng thái thật: NEW, CONTACTING, QUALIFIED, CONVERTED, LOST; UNQUALIFIED thu gọn; DUPLICATE ẩn.
+  - Kéo thả không di chuyển thẻ trước khi máy chủ xác nhận. Khi thả, màn hình đọc lại lead rồi mở đúng hộp thoại nghiệp vụ hiện có:
+    - ghi nhận liên hệ đầu tiên;
+    - đổi trạng thái (UNQUALIFIED cần lý do);
+    - đánh mất (LOST cần lý do);
+    - chuyển đổi (kiểm tra trùng, liên kết khách hàng có sẵn hoặc tạo mới, cần đồng ý xử lý dữ liệu cá nhân);
+    - mở lại (cần quyền reopen và lý do).
+  - Quyền được kiểm tra theo từng hướng chuyển. Chế độ "Theo chiến dịch" chỉ để xem (tối đa 200 lead mới nhất).
+- **Thao tác hàng loạt.**
+  - Gồm: gán nhân viên, cập nhật trạng thái (QUALIFIED/UNQUALIFIED/LOST, kèm lý do), tạo công việc (activity chưa hoàn thành, có hạn), xuất Excel.
+  - Không có endpoint hàng loạt: mỗi lead đi qua đúng lệnh đơn hiện có (đọc lại rowVersion rồi POST), nên máy chủ kiểm tra từng lead.
+  - Lead không hợp lệ được liệt kê là bỏ qua trước khi chạy; kết quả nêu rõ lead nào thành công, lead nào lỗi và lý do.
+- **Drawer dùng chung** cho cả 3 chế độ: thông tin liên hệ, thông tin kinh doanh, SLA liên hệ đầu, lịch sử chăm sóc, thao tác theo quyền, và liên kết tới trang chi tiết đầy đủ. Mọi thay đổi làm mới `['crm']` nên 3 chế độ luôn khớp nhau.
+- **SLA:** dùng lại `FirstContactDueAt` (quy tắc `CRM_LEAD_ASSIGNMENT`), không tạo SLA mới.
+- **Xuất Excel:** file CSV UTF-8 có BOM. Ô bắt đầu bằng = + - @ được thêm dấu ' để chống chèn công thức. Chỉ xuất dữ liệu đã che (masked) như trên danh sách, tối đa 2.000 dòng mỗi lần.
+
+**API còn thiếu (chưa làm, cần duyệt).**
+1. Lịch sử sự kiện chuyển trạng thái / `ConvertedAt`, để đếm "chuyển đổi trong kỳ" theo thời điểm chuyển thay vì theo nhóm lead tạo trong kỳ.
+2. Trường "lần liên hệ gần nhất" và "hạn chăm sóc tiếp theo" ở danh sách. Hiện drawer tính từ activities của một lead; danh sách chỉ có liên hệ đầu.
+3. Mô hình chấm điểm lead: `Score` mới chỉ được hiển thị khi đã có giá trị, màn hình không tự tính.
+4. Các trường ngân sách / nhu cầu / thời điểm mua có cấu trúc (`InterestJson` hiện chưa có cấu trúc).
+5. Lưu bộ lọc dùng chung: hiện lưu trên trình duyệt.
+6. Đổi chiến dịch của lead (đơn lẻ và hàng loạt): nút đang tắt, có chú thích.
+7. Nhập lead từ Excel.
+8. Tên chiến dịch đã kết thúc: `useCampaignOptions` chỉ trả về chiến dịch ACTIVE, các chiến dịch khác hiện `#id`.
+9. Chi phí / CPL / CPA theo chiến dịch trong cùng API báo cáo (hiện xem ở phân hệ Marketing).
+10. Xuất PDF phía máy chủ: hiện dùng chức năng in của trình duyệt.
+11. Nhật ký Zalo / SMS / email và công việc / lịch.
+
+**Câu hỏi nghiệp vụ (BQ).**
+- "Lead mới" là lead có trạng thái NEW (đang dùng) hay mọi lead được tạo trong kỳ?
+- Tỷ lệ chuyển đổi có loại lead UNQUALIFIED khỏi mẫu số không?
+- Có cho phép đổi chiến dịch sau khi tạo lead không? Hiện chiến dịch là thuộc tính lúc tạo và ảnh hưởng tới CPL.

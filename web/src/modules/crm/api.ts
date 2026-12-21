@@ -41,6 +41,33 @@ export type RevealResult = { items: { kind: RevealKind; id: number | null; value
 export type LeadListItem = {
   id: number; leadCode: string; legalEntityId: number; projectId: number | null; fullName: string; phoneMasked: string | null; emailMasked: string | null;
   sourceChannel: string; status: string; assignedUserId: number | null; firstContactDueAt: string | null; isOverdue: boolean; createdAt: string;
+  /** Additive (lead workspace 2026-12): campaign, score (null until a scoring model sets it), priority, first contact, last update, customer. */
+  campaignId?: number | null; score?: number | null; priority?: string | null; firstContactedAt?: string | null; updatedAt?: string | null;
+  customerId?: number | null;
+};
+
+/** Pipeline columns of the lead workspace, in order: the real crm.Lead statuses (no new enum). */
+export const LEAD_STATUSES = ['NEW', 'CONTACTING', 'QUALIFIED', 'CONVERTED', 'LOST', 'UNQUALIFIED', 'DUPLICATE'] as const;
+export const LEAD_SORTS = ['created', 'code', 'name', 'score', 'due', 'updated'] as const;
+
+/**
+ * GET /crm/leads/summary – aggregates over the leads the caller may see (same scope and filters as the list). The cohort is the leads CREATED in
+ * [from, to] (all leads when no dates), each counted once with its CURRENT status; duplicates are left out of `total`. Funnel: contacted = first
+ * contact recorded or status past NEW; qualified = QUALIFIED or CONVERTED. `previous` is the same-length period just before `from`.
+ */
+export type LeadSummary = {
+  from: string | null; to: string | null; bucket: string;
+  total: number; byStatus: Record<string, number>; overdue: number;
+  previous: { from: string; to: string; total: number; byStatus: Record<string, number> } | null;
+  funnel: { total: number; contacted: number; qualified: number; converted: number };
+  bySource: { code: string; total: number; converted: number }[];
+  byCampaign: { campaignId: number | null; total: number; qualified: number; converted: number }[];
+  byAssignee: { userId: number | null; total: number; contacted: number; qualified: number; converted: number; overdue: number }[];
+  series: { bucketStart: string; created: number; converted: number }[];
+};
+export type LeadSummaryParams = {
+  projectId?: number; sourceChannel?: string; assignedUserId?: number; campaignId?: number; from?: string; to?: string;
+  bucket?: 'DAY' | 'WEEK' | 'MONTH' | 'QUARTER' | 'YEAR';
 };
 export type Activity = {
   id: number; customerId: number | null; leadId: number | null; opportunityId: number | null; activityType: string; subject: string; content: string | null;
@@ -138,6 +165,15 @@ export function useLeads(params: Record<string, string | number | undefined>) {
   return useQuery({ queryKey: ['crm', 'leads', le, params], queryFn: ({ signal }) => http.get<Paged<LeadListItem>>('/crm/leads', params, signal) });
 }
 
+export function useLeadSummary(params: LeadSummaryParams, enabled = true) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['crm', 'leads', 'summary', le, params], enabled,
+    queryFn: ({ signal }) => http.get<LeadSummary>('/crm/leads/summary', params as Record<string, string | number | undefined>, signal),
+    staleTime: 30_000,
+  });
+}
+
 export function useLead(id: number) {
   const le = useLe();
   return useQuery({ queryKey: ['crm', 'lead', le, id], queryFn: ({ signal }) => http.get<Lead>(`/crm/leads/${id}`, undefined, signal) });
@@ -157,7 +193,7 @@ export const useConvertLead = (id: number) =>
     http.post<{ leadId: number; customerId: number; opportunityId: number | null }>(`/crm/leads/${id}/convert`, v));
 export const useCreateActivity = () =>
   useCrmMutation((v: { leadId?: number; customerId?: number; activityType: string; subject: string; content?: string | null; done?: boolean;
-    outcomeCode?: string }) =>
+    outcomeCode?: string; dueAt?: string | null }) =>
     http.post<Activity>('/crm/activities', v));
 
 /** Suspected duplicate pairs found when leads / customers are created (ADR-016); resolved by a person with crm.duplicate.resolve. */

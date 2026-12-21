@@ -74,11 +74,13 @@ describe('LeadsPage (wave 2 design system)', () => {
   beforeEach(() => {
     http.get.mockReset().mockImplementation(async (path: string) => {
       if (path === '/crm/leads') return { items: [lead], page: 1, pageSize: 50, total: 1 };
+      if (path === '/crm/leads/9') return { ...lead, customerId: null, interest: null, note: null, statusReason: null, duplicateOfLeadId: null, assignedAt: null,
+        firstContactedAt: null, externalSource: null, externalRef: null, rowVersion: 'AA', activities: [], lostReasonCode: null };
       return [];
     });
   });
 
-  it('shows leads in a DataTable with the overdue badge and opens one with Enter', async () => {
+  it('shows leads in a DataTable with the overdue badge and opens the shared drawer with Enter', async () => {
     renderAt('/app/leads', <LeadsPage />, ['crm.lead.view']);
     await screen.findByRole('row', { name: 'LD0009 · Trần Thị Bình' });
     const table = screen.getByRole('table', { name: 'Khách tiềm năng' });
@@ -87,6 +89,9 @@ describe('LeadsPage (wave 2 design system)', () => {
     expect(screen.queryByRole('button', { name: 'Thêm lead' })).toBeNull();
     const row = screen.getByRole('row', { name: 'LD0009 · Trần Thị Bình' });
     fireEvent.keyDown(row, { key: 'Enter' });
+    const drawer = await screen.findByRole('dialog', { name: 'Chi tiết khách tiềm năng' });
+    expect(await within(drawer).findByText('Trần Thị Bình')).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole('link', { name: /Mở trang chi tiết/ }));
     expect(await screen.findByText('detail 9')).toBeTruthy();
   });
 

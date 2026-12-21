@@ -27,12 +27,30 @@ public sealed record LeadDuplicateRequest(long? DuplicateOfLeadId, string? RowVe
 public sealed record LeadConvertRequest(long? CustomerId, CreateCustomerRequest? Customer, bool? CreateOpportunity, decimal? ExpectedValue,
     DateOnly? ExpectedCloseDate, string? RowVersion);
 public sealed record LeadListQuery(long? ProjectId, string? Status, string? SourceChannel, long? AssignedUserId, string? Search, string? Phone,
-    int Page = 1, int PageSize = 50, long? CampaignId = null, IReadOnlyList<CustomFieldFilter>? CustomFields = null);
+    int Page = 1, int PageSize = 50, long? CampaignId = null, IReadOnlyList<CustomFieldFilter>? CustomFields = null,
+    DateOnly? CreatedFrom = null, DateOnly? CreatedTo = null, bool? Overdue = null, string? Sort = null);
+/// <summary>Filters of the lead summary (same scope and meaning as the list); dates are business (Vietnam) dates, both inclusive.</summary>
+public sealed record LeadSummaryQuery(long? ProjectId, string? SourceChannel, long? AssignedUserId, long? CampaignId, DateOnly? From, DateOnly? To,
+    string? Bucket);
 public sealed record ActivityRequest(long? LeadId, long? CustomerId, long? OpportunityId, string? ActivityType, string? Subject, string? Content,
     DateTime? DueAt, bool? Done, string? OutcomeCode);
 
 public sealed record LeadListItem(long Id, string LeadCode, long LegalEntityId, long? ProjectId, string FullName, string? PhoneMasked, string? EmailMasked,
-    string SourceChannel, string Status, long? AssignedUserId, DateTime? FirstContactDueAt, bool IsOverdue, DateTime CreatedAt);
+    string SourceChannel, string Status, long? AssignedUserId, DateTime? FirstContactDueAt, bool IsOverdue, DateTime CreatedAt,
+    long? CampaignId = null, int? Score = null, string? Priority = null, DateTime? FirstContactedAt = null, DateTime? UpdatedAt = null,
+    long? CustomerId = null);
+public sealed record LeadSummaryPeriod(DateOnly From, DateOnly To, long Total, IReadOnlyDictionary<string, long> ByStatus);
+public sealed record LeadFunnel(long Total, long Contacted, long Qualified, long Converted);
+public sealed record LeadSourceRow(string Code, long Total, long Converted);
+public sealed record LeadCampaignRow(long? CampaignId, long Total, long Qualified, long Converted);
+public sealed record LeadAssigneeRow(long? UserId, long Total, long Contacted, long Qualified, long Converted, long Overdue);
+public sealed record LeadSeriesPoint(DateOnly BucketStart, long Created, long Converted);
+/// <summary>Lead workspace report (2026-12): the leads CREATED in [From, To] (all when no dates) counted once with their CURRENT status; DUPLICATE
+/// leads are left out of every total (they are not unique leads) but shown in ByStatus. Contacted = first contact recorded or status past NEW;
+/// qualified = QUALIFIED or CONVERTED. Previous = the same-length period just before From.</summary>
+public sealed record LeadSummaryDto(DateOnly? From, DateOnly? To, string Bucket, long Total, IReadOnlyDictionary<string, long> ByStatus, long Overdue,
+    LeadSummaryPeriod? Previous, LeadFunnel Funnel, IReadOnlyList<LeadSourceRow> BySource, IReadOnlyList<LeadCampaignRow> ByCampaign,
+    IReadOnlyList<LeadAssigneeRow> ByAssignee, IReadOnlyList<LeadSeriesPoint> Series);
 public sealed record ActivityDto(long Id, long? CustomerId, long? LeadId, long? OpportunityId, string ActivityType, string Subject, string? Content,
     DateTime? DueAt, DateTime? DoneAt, long OwnerUserId, string? OutcomeCode, string Source, DateTime CreatedAt);
 public sealed record LeadDto(long Id, string LeadCode, long LegalEntityId, long? ProjectId, long? CustomerId, string FullName, string? PhoneMasked,
@@ -93,6 +111,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
             projectId = q.ProjectId, status = q.Status?.Trim().ToUpperInvariant() is { Length: > 0 } s ? s : null,
             source = Input.OptionalCode(q.SourceChannel, "sourceChannel"), campaignId = q.CampaignId, assigned = q.AssignedUserId, search = Like(q.Search), phoneHash,
             all = scope.All, projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), now = clock.UtcNow, skip = (page - 1) * size, size,
+            fromUtc = StartUtc(q.CreatedFrom), toUtc = StartUtc(q.CreatedTo?.AddDays(1)), overdue = q.Overdue == true,
             // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Lead, cf, ct) : null,
         };
@@ -103,18 +122,123 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
               AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("l.Id", "@cfIds")})
               AND (@source IS NULL OR l.SourceChannel = @source) AND (@campaignId IS NULL OR l.CampaignId = @campaignId) AND (@assigned IS NULL OR l.AssignedUserId = @assigned)
               AND (@search IS NULL OR l.FullName LIKE @search OR l.LeadCode LIKE @search) AND (@phoneHash IS NULL OR l.PhoneHash = @phoneHash)
+              AND (@fromUtc IS NULL OR l.CreatedAt >= @fromUtc) AND (@toUtc IS NULL OR l.CreatedAt < @toUtc)
+              AND (@overdue = 0 OR (l.FirstContactedAt IS NULL AND l.FirstContactDueAt < @now AND l.Status = 'NEW'))
             """;
         var total = await ScalarAsync<long>($"SELECT COUNT_BIG(*) {where};", p);
         var items = (await QueryAsync<LeadListItem>($"""
             SELECT l.Id, l.LeadCode, l.LegalEntityId, l.ProjectId, l.FullName, l.PhoneMasked, l.EmailMasked, l.SourceChannel, l.Status, l.AssignedUserId,
                    l.FirstContactDueAt,
                    CAST(CASE WHEN l.FirstContactedAt IS NULL AND l.FirstContactDueAt < @now AND l.Status = 'NEW' THEN 1 ELSE 0 END AS bit) AS IsOverdue,
-                   l.CreatedAt
+                   l.CreatedAt, l.CampaignId, l.Score, l.Priority, l.FirstContactedAt, l.UpdatedAt, l.CustomerId
             {where}
-            ORDER BY l.Id DESC OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;
+            ORDER BY {OrderBy(q.Sort)} OFFSET @skip ROWS FETCH NEXT @size ROWS ONLY;
             """, p)).ToList();
         return new PagedResult<LeadListItem>(items, page, size, total);
     }
+
+    /// <summary>List order from a whitelisted key ("-" = descending); newest first by default. Nulls (score, due) sort last.</summary>
+    internal static string OrderBy(string? sort)
+    {
+        var key = sort?.Trim().ToLowerInvariant() ?? "";
+        var dir = key.StartsWith('-') ? "DESC" : "ASC";
+        return key.TrimStart('-') switch
+        {
+            "code" => $"l.LeadCode {dir}, l.Id {dir}",
+            "name" => $"l.FullName {dir}, l.Id {dir}",
+            "score" => $"CASE WHEN l.Score IS NULL THEN 1 ELSE 0 END, l.Score {dir}, l.Id DESC",
+            "due" => $"CASE WHEN l.FirstContactDueAt IS NULL THEN 1 ELSE 0 END, l.FirstContactDueAt {dir}, l.Id DESC",
+            "updated" => $"COALESCE(l.UpdatedAt, l.CreatedAt) {dir}, l.Id {dir}",
+            "created" => $"l.CreatedAt {dir}, l.Id {dir}",
+            _ => "l.Id DESC",
+        };
+    }
+
+    /// <summary>Start of a business (Vietnam) date in UTC; null stays null.</summary>
+    private static DateTime? StartUtc(DateOnly? d) =>
+        d is { } x ? TimeZoneInfo.ConvertTimeToUtc(x.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), SystemClock.VietnamTimeZone) : null;
+
+    public static readonly string[] SummaryBuckets = ["DAY", "WEEK", "MONTH", "QUARTER", "YEAR"];
+
+    /// <summary>Lead workspace report: see <see cref="LeadSummaryDto"/> for what is counted (crm.lead.view, project scope).</summary>
+    public async Task<LeadSummaryDto> SummaryAsync(LeadSummaryQuery q, CancellationToken ct = default)
+    {
+        permissions.Ensure(CrmPermissions.LeadView);
+        var scope = await access.ForPermissionAsync(CrmPermissions.LeadView, ct);
+        if (q.From is { } f0 && q.To is { } t0 && t0 < f0) throw ValidationException.For("to", "Đến ngày phải sau từ ngày.");
+        var bucket = string.IsNullOrWhiteSpace(q.Bucket)
+            ? (q.From is { } bf && q.To is { } bt && bt.DayNumber - bf.DayNumber <= 62 ? "DAY" : "MONTH")
+            : Input.OneOf(q.Bucket.Trim().ToUpperInvariant(), "bucket", SummaryBuckets);
+        var source = Input.OptionalCode(q.SourceChannel, "sourceChannel");
+        var projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray();
+        var now = clock.UtcNow;
+        object Args(DateOnly? from, DateOnly? to) => new
+        {
+            projectId = q.ProjectId, source, campaignId = q.CampaignId, assigned = q.AssignedUserId, all = scope.All, projectIds, now,
+            fromUtc = StartUtc(from), toUtc = StartUtc(to?.AddDays(1)),
+        };
+        const string Where = """
+            FROM crm.Lead l
+            WHERE l.IsDeleted = 0 AND (l.ProjectId IS NULL OR @all = 1 OR l.ProjectId IN @projectIds)
+              AND (@projectId IS NULL OR l.ProjectId = @projectId) AND (@source IS NULL OR l.SourceChannel = @source)
+              AND (@campaignId IS NULL OR l.CampaignId = @campaignId) AND (@assigned IS NULL OR l.AssignedUserId = @assigned)
+              AND (@fromUtc IS NULL OR l.CreatedAt >= @fromUtc) AND (@toUtc IS NULL OR l.CreatedAt < @toUtc)
+            """;
+        const string Unique = " AND l.Status <> 'DUPLICATE'";
+        const string Conv = "CAST(ISNULL(SUM(CASE WHEN l.Status = 'CONVERTED' THEN 1 ELSE 0 END), 0) AS bigint)";
+        const string Qual = "CAST(ISNULL(SUM(CASE WHEN l.Status IN ('QUALIFIED', 'CONVERTED') THEN 1 ELSE 0 END), 0) AS bigint)";
+        const string Contacted =
+            "CAST(ISNULL(SUM(CASE WHEN l.FirstContactedAt IS NOT NULL OR l.Status IN ('CONTACTING', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED') THEN 1 ELSE 0 END), 0) AS bigint)";
+        const string Late = "CAST(ISNULL(SUM(CASE WHEN l.FirstContactedAt IS NULL AND l.FirstContactDueAt < @now AND l.Status = 'NEW' THEN 1 ELSE 0 END), 0) AS bigint)";
+        var p = Args(q.From, q.To);
+
+        async Task<Dictionary<string, long>> StatusCounts(object args) =>
+            (await QueryAsync<StatusCount>($"SELECT l.Status, COUNT_BIG(*) AS N {Where} GROUP BY l.Status;", args)).ToDictionary(x => x.Status, x => x.N);
+        static long UniqueTotal(Dictionary<string, long> m) => m.Where(kv => kv.Key != "DUPLICATE").Sum(kv => kv.Value);
+
+        var byStatus = await StatusCounts(p);
+        var funnel = (await FirstAsync<LeadFunnel>(
+            $"SELECT COUNT_BIG(*) AS Total, {Contacted} AS Contacted, {Qual} AS Qualified, {Conv} AS Converted {Where}{Unique};", p))!;
+        var overdue = await ScalarAsync<long>($"SELECT {Late} {Where}{Unique};", p);
+        var bySource = (await QueryAsync<LeadSourceRow>(
+            $"SELECT l.SourceChannel AS Code, COUNT_BIG(*) AS Total, {Conv} AS Converted {Where}{Unique} GROUP BY l.SourceChannel ORDER BY COUNT_BIG(*) DESC;", p)).ToList();
+        var byCampaign = (await QueryAsync<LeadCampaignRow>(
+            $"SELECT l.CampaignId, COUNT_BIG(*) AS Total, {Qual} AS Qualified, {Conv} AS Converted {Where}{Unique} GROUP BY l.CampaignId ORDER BY COUNT_BIG(*) DESC;", p)).ToList();
+        var byAssignee = (await QueryAsync<LeadAssigneeRow>(
+            $"SELECT l.AssignedUserId AS UserId, COUNT_BIG(*) AS Total, {Contacted} AS Contacted, {Qual} AS Qualified, {Conv} AS Converted, {Late} AS Overdue " +
+            $"{Where}{Unique} GROUP BY l.AssignedUserId ORDER BY COUNT_BIG(*) DESC;", p)).ToList();
+        // Created per business day (Vietnam is UTC+7 all year), rolled up to the bucket here.
+        var days = await QueryAsync<DayCount>(
+            $"SELECT CAST(DATEADD(hour, 7, l.CreatedAt) AS date) AS Day, COUNT_BIG(*) AS Created, {Conv} AS Converted " +
+            $"{Where}{Unique} GROUP BY CAST(DATEADD(hour, 7, l.CreatedAt) AS date);", p);
+        var series = days
+            .GroupBy(d => BucketStart(DateOnly.FromDateTime(d.Day), bucket))
+            .Select(g => new LeadSeriesPoint(g.Key, g.Sum(x => x.Created), g.Sum(x => x.Converted)))
+            .OrderBy(x => x.BucketStart).ToList();
+
+        LeadSummaryPeriod? previous = null;
+        if (q.From is { } from && q.To is { } to)
+        {
+            var len = to.DayNumber - from.DayNumber + 1;
+            DateOnly pf = from.AddDays(-len), pt = from.AddDays(-1);
+            var prev = await StatusCounts(Args(pf, pt));
+            previous = new LeadSummaryPeriod(pf, pt, UniqueTotal(prev), prev);
+        }
+        return new LeadSummaryDto(q.From, q.To, bucket, UniqueTotal(byStatus), byStatus, overdue, previous, funnel, bySource, byCampaign, byAssignee, series);
+    }
+
+    private sealed record StatusCount(string Status, long N);
+    private sealed record DayCount(DateTime Day, long Created, long Converted);
+
+    /// <summary>First day of the bucket a business date falls in (weeks start on Monday).</summary>
+    internal static DateOnly BucketStart(DateOnly d, string bucket) => bucket switch
+    {
+        "WEEK" => d.AddDays(-(((int)d.DayOfWeek + 6) % 7)),
+        "MONTH" => new DateOnly(d.Year, d.Month, 1),
+        "QUARTER" => new DateOnly(d.Year, (d.Month - 1) / 3 * 3 + 1, 1),
+        "YEAR" => new DateOnly(d.Year, 1, 1),
+        _ => d,
+    };
 
     public async Task<LeadDto> GetAsync(long id, CancellationToken ct = default)
     {

@@ -68,9 +68,14 @@ internal static class CrmEndpoints
             Envelope.Ok(http, await svc.MergeCustomersAsync(id, body, http.RequestAborted)));
 
         g.MapGet("/leads", async (long? projectId, string? status, string? sourceChannel, long? assignedUserId, string? search, string? phone, int? page,
-                int? pageSize, long? campaignId, HttpContext http, LeadService svc) =>
+                int? pageSize, long? campaignId, DateOnly? createdFrom, DateOnly? createdTo, bool? overdue, string? sort, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new LeadListQuery(projectId, status, sourceChannel, assignedUserId, search, phone, page ?? 1,
-                pageSize ?? 50, campaignId, CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString())))), http.RequestAborted)));
+                pageSize ?? 50, campaignId, CustomFieldFilterParser.Parse(http.Request.Query.Select(kv => new KeyValuePair<string, string?>(kv.Key, kv.Value.ToString()))),
+                createdFrom, createdTo, overdue, sort), http.RequestAborted)));
+        // Lead workspace report (2026-12): counts only, same scope as the list.
+        g.MapGet("/leads/summary", async (long? projectId, string? sourceChannel, long? assignedUserId, long? campaignId, DateOnly? from, DateOnly? to,
+                string? bucket, HttpContext http, LeadService svc) =>
+            Envelope.Ok(http, await svc.SummaryAsync(new LeadSummaryQuery(projectId, sourceChannel, assignedUserId, campaignId, from, to, bucket), http.RequestAborted)));
         g.MapGet("/leads/{id:long}", async (long id, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         g.MapPost("/leads", async (LeadRequest body, HttpContext http, LeadService svc) =>
