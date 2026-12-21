@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { Drawer, Loading, focusRing } from '../../../design-system';
-import { useProcessCatalog } from '../catalogLoader';
+import { useProcessCatalog } from '../../../domain-ui/processes/catalogLoader';
 
 const ProcessGuidePanel = lazy(async () => ({ default: (await import('./ProcessGuidePanel')).ProcessGuidePanel }));
 

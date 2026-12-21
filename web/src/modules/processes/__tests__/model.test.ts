@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ancestry, canOpenRoute, departmentsOf, filterProcesses, guideOf, moduleDataFlow, orderedSteps, parentIndex, roots } from '../model';
+import { ancestry, canOpenRoute, departmentsOf, filterProcesses, guideOf, moduleDataFlow, orderedSteps, parentIndex, roots } from '../../../domain-ui/processes/model';
 import { CONTRACT, ENTERPRISE, FIXTURE, SALES, SALES_DEPT, fixtureCatalog } from './fixture';
 
 describe('process model helpers', () => {

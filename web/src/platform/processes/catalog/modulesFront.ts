@@ -536,7 +536,7 @@ export const sales: ProcessDefinition = {
   inputs: ['Khách hàng, cơ hội', 'Căn AVAILABLE', 'Giá, chính sách, phương thức thanh toán'],
   outputs: ['Giao dịch đã đặt cọc → hợp đồng'],
   modules: ['sales', 'crm', 'property', 'pricing', 'collection', 'contract', 'agency'],
-  routes: ['/app/transactions', '/app/holds', '/app/promotions'],
+  routes: ['/app/transactions', '/app/holds', '/app/promotions', '/app/sales-funnel'],
   steps: [
     start(),
     sub('tx', 'Giao dịch bán một căn', 'transaction.sales-transaction', {

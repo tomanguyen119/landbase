@@ -46,6 +46,7 @@ export const ROUTE_MODULES: ReadonlyArray<readonly [string, ModuleKey]> = [
   ['/app/crm-duplicates', 'crm'],
   ['/app/holds', 'sales'],
   ['/app/transactions', 'sales'],
+  ['/app/sales-funnel', 'sales'],
   ['/app/campaigns', 'marketing'],
   ['/app/agency', 'agency'],
   ['/app/agency-commission', 'agency'],

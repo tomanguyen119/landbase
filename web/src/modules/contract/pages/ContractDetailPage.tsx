@@ -19,6 +19,7 @@ import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
 import { PaymentMethodChangeCard } from './PaymentMethodChange';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { ProcessStatusFlow } from '../../../domain-ui/processes/components/ProcessStatusFlow';
 
 /**
  * A sale contract (ADR-020): values from the accepted quotation, versions (file + hashed data snapshot), the latest checks, and the steps the
@@ -69,6 +70,7 @@ export function ContractDetailPage() {
           <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link>
         </span>
       </PageHeader>
+      <ProcessStatusFlow className="mb-4" processId="transaction.contract" status={{ entity: 'ctr.Contract', value: c.status }} />
       <AiContextActions entity={{ type: 'ctr.Contract', id, label: c.contractNo }} />
       {step.isError && <div className="mb-3"><ErrorState error={step.error} /></div>}
       {c.status === 'PENDING_APPROVAL' && <p className="mb-3 rounded-md border border-line bg-warning-soft px-3 py-2 text-sm text-warning-fg">{t('ctr.contract.pendingHint')}</p>}

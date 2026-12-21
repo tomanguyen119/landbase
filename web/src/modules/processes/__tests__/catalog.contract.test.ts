@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { layoutFlow, overlaps } from '../../../design-system/FlowDiagramLayout';
 import { PROCESSES, processById, processesForRoute } from '../../../platform/processes/catalog';
-import { MODULE_KEYS } from '../model';
+import { MODULE_KEYS } from '../../../domain-ui/processes/model';
 
 /**
  * Contract between the process catalogue (Agent 08 / ADR-119) and the viewer (ADR-121): the REAL catalogue must be renderable and
@@ -71,5 +71,21 @@ describe('process catalogue contract', () => {
     // A screen without its own process still offers the enterprise overview (its route is "/app"), and nothing more specific.
     expect(processesForRoute('/app/__no_such_screen__').map((p) => p.level)).toEqual(['enterprise']);
     expect(processesForRoute('/portal/__no_such_screen__').every((p) => p.routes?.some((r) => '/portal/__no_such_screen__'.startsWith(r)))).toBe(true);
+  });
+});
+
+describe('live overlay on detail pages uses real statuses', () => {
+  it('maps the statuses shown on the transaction, contract and handover pages', async () => {
+    const { computeStepStates } = await import('../../../domain-ui/processes/status');
+    const cases: [string, string, string[]][] = [
+      ['transaction.sales-transaction', 'sal.Transaction', ['HOLD', 'DEPOSITED', 'CONTRACT_SIGNED']],
+      ['transaction.contract', 'ctr.Contract', ['DRAFT', 'SIGNED']],
+      ['transaction.handover-item', 'hdo.HandoverItem', ['HANDED_OVER']],
+    ];
+    for (const [id, entity, values] of cases) {
+      const p = processById(id);
+      expect(p, id).toBeTruthy();
+      for (const value of values) expect(computeStepStates(p!, { entity, value }).unmapped, `${id} ${value}`).toBe(false);
+    }
   });
 });

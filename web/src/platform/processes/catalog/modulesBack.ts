@@ -333,7 +333,10 @@ export const procurement: ProcessDefinition = {
   inputs: ['Nhu cầu của dự án', 'Ngân sách (tham khảo)'],
   outputs: ['Đơn mua đã nhận', 'Hóa đơn NCC'],
   modules: ['procurement', 'budget', 'finance', 'portals', 'workflow'],
-  routes: ['/app/pur/requests', '/app/pur/suppliers', '/app/pur/orders', '/vendor'],
+  routes: ['/app/pur/requests', '/app/pur/suppliers', '/app/pur/orders', '/app/pur/contracts', '/vendor'],
+  notes: [
+    { kind: 'rule', text: 'Hợp đồng nhà thầu (/app/pur/contracts, ADR-118): BOQ → kích hoạt (người thứ hai duyệt) → phát sinh (VO, người thứ hai duyệt) → nghiệm thu khối lượng có biên bản → chứng chỉ thanh toán (tạm ứng / giữa kỳ / hoàn giữ lại) → hóa đơn nhà cung cấp không vượt chứng chỉ → quyết toán. Cam kết của hợp đồng tính vào ngân sách dự án.' },
+  ],
   steps: [
     start(),
     step('supplier', 'Nhà cung cấp', 'task', {

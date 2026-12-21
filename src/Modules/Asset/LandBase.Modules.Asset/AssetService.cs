@@ -62,7 +62,7 @@ public sealed class AssetService(IDbSession db, ICurrentUser me, IPermissionChec
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
-                throw new ConflictException("AST_CODE_EXISTS", $"Mã tài sản {code} đã tồn tại.");
+                throw new ConflictException($"Mã tài sản {code} đã tồn tại.", "AST_CODE_EXISTS");
             }
             await MoveAsync(newId, "REGISTER", acquired, null, location, null, r.CustodianUserId, null, r.ProjectId, note);
             await audit.WriteAsync("CREATE", Entity, newId, after: new { code, name, category, cost, acquired }, legalEntityId: le, ct: ct);

@@ -149,7 +149,9 @@
     "contractDebtGroup": "Hợp đồng & Công nợ",
     "docsReportsGroup": "Tài liệu & Báo cáo",
     "aiGroup": "AI Intelligence",
-    "adminBusinessModel": "Mô hình kinh doanh"
+    "adminBusinessModel": "Mô hình kinh doanh",
+    "salesFunnel": "Phễu bán hàng",
+    "contractorContracts": "Hợp đồng nhà thầu"
   },
   "project": {
     "list": "Dự án",
@@ -4703,6 +4705,7 @@
       "READY_FOR_SALE": "Sẵn sàng mở bán",
       "AVAILABLE": "Đang mở bán",
       "LOCKED": "Đang khóa",
+      "SUSPENDED": "Tạm ngưng bán",
       "HOLD": "Giữ chỗ",
       "BOOKED": "Đã đặt chỗ",
       "DEPOSITED": "Đã đặt cọc",
@@ -7606,7 +7609,9 @@
       "title": "Tiến trình nghiệp vụ",
       "unmapped": "Trạng thái \"{{value}}\" chưa được ánh xạ vào sơ đồ – báo quản trị cập nhật danh mục quy trình.",
       "current": "Đang ở: {{steps}}",
-      "missing": "Không tìm thấy quy trình \"{{id}}\" trong danh mục."
+      "missing": "Không tìm thấy quy trình \"{{id}}\" trong danh mục.",
+      "show": "Xem sơ đồ",
+      "hide": "Ẩn sơ đồ"
     },
     "flow": {
       "toolbar": "Điều khiển sơ đồ",

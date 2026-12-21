@@ -5,8 +5,8 @@ import { ButtonLink, Select } from '../../../design-system';
 import { DetailSection } from '../../../design-system/DetailSection';
 import { FlowDiagram } from '../../../design-system/FlowDiagram';
 import type { ModuleKey, ProcessDefinition } from '../../../platform/processes/types';
-import { guideOf, toFlow } from '../model';
-import { Bullets, ModuleChips, ProcessNotes, StepDetails } from './StepDetails';
+import { guideOf, toFlow } from '../../../domain-ui/processes/model';
+import { Bullets, ModuleChips, ProcessNotes, StepDetails } from '../../../domain-ui/processes/components/StepDetails';
 
 /**
  * Body of the "Sơ đồ nghiệp vụ" drawer: one process of the current screen (a picker when several match), its diagram, and the Business

@@ -47,7 +47,7 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
-                throw new ConflictException("OPS_MILESTONE_EXISTS", $"Mốc {v.Code} đã có cho phạm vi này.");
+                throw new ConflictException($"Mốc {v.Code} đã có cho phạm vi này.", "OPS_MILESTONE_EXISTS");
             }
             await audit.WriteAsync("CREATE", Entity, newId, after: new { projectId, r.SubdivisionId, v.Code, v.Name, r.PlannedDate }, legalEntityId: project.LegalEntityId, ct: ct);
             return newId;
@@ -74,7 +74,7 @@ public sealed class MilestoneService(IDbSession db, ICurrentUser me, IPermission
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
-                throw new ConflictException("OPS_MILESTONE_EXISTS", $"Mốc {v.Code} đã có cho phạm vi này.");
+                throw new ConflictException($"Mốc {v.Code} đã có cho phạm vi này.", "OPS_MILESTONE_EXISTS");
             }
             await audit.WriteAsync("UPDATE", Entity, id, before: new { m.MilestoneCode, m.MilestoneName, m.PlannedDate, m.SubdivisionId },
                 after: new { v.Code, v.Name, r.PlannedDate, r.SubdivisionId }, legalEntityId: m.LegalEntityId, ct: ct);

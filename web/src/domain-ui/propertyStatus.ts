@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  Ban, Bookmark, CircleCheck, CircleDashed, Clock, EyeOff, FileCheck2, FileX2, HandCoins, HardHat, Home, KeyRound, Lock, Scale, ShieldCheck, Wallet,
+  Ban, Bookmark, CirclePause, CircleCheck, CircleDashed, Clock, EyeOff, FileCheck2, FileX2, HandCoins, HardHat, Home, KeyRound, Lock, Scale, ShieldCheck, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { PaletteToken } from '../design-system/tokens';
@@ -31,6 +31,7 @@ export const defaults: Record<Dimension, Record<string, Default>> = {
     READY_FOR_SALE: { token: 'sky', short: 'SS', icon: CircleDashed },
     AVAILABLE: { token: 'green', short: 'MB', icon: CircleCheck },
     LOCKED: { token: 'zinc', short: 'KH', icon: Lock },
+    SUSPENDED: { token: 'zinc', short: 'TN', icon: CirclePause, pattern: 'dashed' },
     HOLD: { token: 'amber', short: 'GC', icon: Clock },
     BOOKED: { token: 'orange', short: 'DK', icon: Bookmark },
     DEPOSITED: { token: 'purple', short: 'DC', icon: HandCoins },

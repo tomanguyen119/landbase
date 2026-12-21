@@ -122,7 +122,7 @@ public sealed class DepreciationService(IDbSession db, ICurrentUser me, IPermiss
                 }
                 catch (SqlException e) when (e.Number is 2601 or 2627)
                 {
-                    throw new ConflictException("AST_RUN_EXISTS", $"Khấu hao tháng {code} đang được lập.");
+                    throw new ConflictException($"Khấu hao tháng {code} đang được lập.", "AST_RUN_EXISTS");
                 }
             }
             else

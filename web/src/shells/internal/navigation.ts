@@ -62,6 +62,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/crm-duplicates', label: 'nav.crmDuplicates', icon: Copy, perms: ['crm.duplicate.resolve'], keywords: 'trung khach hang lead' },
       { to: '/app/holds', label: 'nav.holds', icon: Timer, perms: ['sal.transaction.view'], keywords: 'giu cho booking' },
       { to: '/app/transactions', label: 'nav.transactions', icon: Handshake, perms: ['sal.transaction.view'], keywords: 'giao dich bao gia dat coc' },
+      { to: '/app/sales-funnel', label: 'nav.salesFunnel', icon: TrendingDown, perms: ['sal.report.view'], keywords: 'pheu ban hang ty le chuyen doi lead hop dong doanh so nhan vien' },
       { to: '/app/campaigns', label: 'nav.campaigns', icon: Megaphone, perms: ['mkt.campaign.view'], keywords: 'marketing chien dich quang cao chi phi lead cpl' },
       { to: '/app/agency', label: 'nav.agency', icon: Handshake, perms: ['agy.partner.view', 'agy.contract.view'], keywords: 'dai ly phan phoi f1 hop dong phan gio' },
       { to: '/app/agency-commission', label: 'nav.commission', icon: BadgePercent, perms: ['agy.commission.view'], keywords: 'hoa hong dai ly bang ke chinh sach thuong' },
@@ -113,6 +114,7 @@ export const navigation: NavGroup[] = [
     items: [
       { to: '/app/ops/milestones', label: 'nav.milestones', icon: HardHat, perms: ['ops.milestone.view'], keywords: 'thi cong tien do moc nghiem thu xong mong' },
       { to: '/app/pur/requests', label: 'nav.purchaseRequests', icon: ShoppingCart, perms: ['pur.request.view'], keywords: 'mua sam de nghi mua don mua hang po nhan hang' },
+      { to: '/app/pur/contracts', label: 'nav.contractorContracts', icon: FileSignature, perms: ['pur.contract.view'], keywords: 'hop dong nha thau thi cong boq khoi luong phat sinh nghiem thu thanh toan quyet toan tam ung bao hanh' },
       { to: '/app/pur/suppliers', label: 'nav.suppliers', icon: Truck, perms: ['pur.supplier.view'], keywords: 'nha cung cap ncc' },
     ],
   },

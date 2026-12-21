@@ -23,6 +23,7 @@ import { ChangeRequestsCard } from './ChangeRequests';
 import { PromotionLines } from './PromotionLines';
 import { SalStatus, businessDatePlus, quotationActions } from './shared';
 import { AiAskButtons, AiContextActions } from '../../../domain-ui/AiContextActions';
+import { ProcessStatusFlow } from '../../../domain-ui/processes/components/ProcessStatusFlow';
 
 /** A quotation is always computed by the server (M06 calculator); the preview is never what gets stored. */
 function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
@@ -286,6 +287,7 @@ export function TransactionDetailPage() {
       <PageHeader title={`${t('sal.transaction.title')} ${tx.transactionNo}`}>
         <span className="flex flex-wrap items-center gap-2 text-sm"><SalStatus status={tx.status} t={t} />{tx.propertyCode} · {tx.customerName}</span>
       </PageHeader>
+      <ProcessStatusFlow className="mb-4" processId="transaction.sales-transaction" status={{ entity: 'sal.Transaction', value: tx.status }} />
       <AiContextActions entity={{ type: 'sal.Transaction', id, label: tx.transactionNo }} />
       {tx.closeReason && <p className="mb-3 text-sm text-ink-muted">{t('sal.transaction.closeReason')}: {tx.closeReason}</p>}
       <div className="grid gap-4 lg:grid-cols-2">

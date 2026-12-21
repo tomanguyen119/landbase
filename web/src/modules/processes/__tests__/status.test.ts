@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeStepStates } from '../status';
+import { computeStepStates } from '../../../domain-ui/processes/status';
 import { SALES } from './fixture';
 
 const tx = (value: string) => ({ entity: 'SalesTransaction', value });

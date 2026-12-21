@@ -76,6 +76,7 @@ export const ROUTE_GUIDES: ReadonlyArray<readonly [string, string]> = [
   ['/app/crm-duplicates', '09-crm'],
   ['/app/holds', '10-ban-hang'],
   ['/app/transactions', '10-ban-hang'],
+  ['/app/sales-funnel', '10-ban-hang'],
   ['/app/agency', '11-dai-ly-hoa-hong'],
   ['/app/agency-contracts', '11-dai-ly-hoa-hong'],
   ['/app/agency-commission', '11-dai-ly-hoa-hong'],

@@ -6,10 +6,10 @@ import { Badge, Card, cx, EmptyState, FilterBar, focusRing, PageHeader, Segmente
 import { FlowDiagram } from '../../../design-system/FlowDiagram';
 import { PROCESSES, processById } from '../../../platform/processes/catalog';
 import type { EnterpriseType, ModuleKey, ProcessDefinition, ProcessLevel } from '../../../platform/processes/types';
-import { Bullets, ModuleChips, ProcessNotes, StepDetails } from '../components/StepDetails';
+import { Bullets, ModuleChips, ProcessNotes, StepDetails } from '../../../domain-ui/processes/components/StepDetails';
 import {
   ancestry, departmentsOf, ENTERPRISE_TYPES, filterProcesses, LEVELS, MODULE_KEYS, moduleDataFlow, parentIndex, roots, toFlow, type ProcessFilter,
-} from '../model';
+} from '../../../domain-ui/processes/model';
 
 const LEVEL_TONE: Record<ProcessLevel, Tone> = { enterprise: 'primary', department: 'info', module: 'map', transaction: 'neutral' };
 
