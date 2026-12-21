@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ButtonHTMLAttributes, type CSSProperties
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../platform/http/errorMessage';
 import { isHttpError } from '../platform/http/errors';
+import { MonthInput } from './DateInput';
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
 
@@ -124,13 +125,19 @@ export function Field({ label, error, ...rest }: InputHTMLAttributes<HTMLInputEl
       <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
       </label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-err` : undefined}
-        className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-subtle"
-        {...rest}
-      />
+      {rest.type === 'month' ? (
+        // a month reads "Tháng 4/2026" in every browser language, never "April 2026"
+        <MonthInput id={id} aria-describedby={error ? `${id}-err` : undefined}
+          className="h-9 w-full rounded-lg border border-line-strong bg-surface" {...rest} value={rest.value === undefined ? undefined : String(rest.value)} />
+      ) : (
+        <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-err` : undefined}
+          className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-subtle"
+          {...rest}
+        />
+      )}
       {error && (
         <span id={`${id}-err`} className="text-xs text-danger-fg">
           {error}
@@ -306,4 +313,5 @@ export function MobileCardList({ items, className }: { items: MobileCard[]; clas
 }
 
 export { cx };
+export { MonthInput };
 export { AddInDialog, OverflowMenu, type OverflowItem } from './actions';

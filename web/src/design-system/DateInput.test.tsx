@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DateInput, displayToIso, isoToDisplay, maskDate } from './DateInput';
+import { DateInput, displayToIso, isoToDisplay, maskDate, MonthInput, monthLabel, shiftMonth } from './DateInput';
 
 afterEach(cleanup);
 
@@ -38,5 +38,25 @@ describe('DateInput (dd/MM/yyyy)', () => {
     expect(box.value).toBe('24/04/2026');
     fireEvent.change(box, { target: { value: '' } });
     expect(spy).toHaveBeenLastCalledWith('');
+  });
+});
+
+function MonthHarness({ spy }: { spy: (v: string) => void }) {
+  const [v, setV] = useState('2026-12');
+  return <MonthInput aria-label="Kỳ" value={v} onChange={(e) => { spy(e.target.value); setV(e.target.value); }} />;
+}
+
+describe('MonthInput (Tháng M/yyyy)', () => {
+  it('labels and steps months in Vietnamese whatever the browser language', () => {
+    expect(monthLabel('2026-04')).toBe('Tháng 4/2026');
+    expect(monthLabel('')).toBe('');
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    const spy = vi.fn();
+    render(<MonthHarness spy={spy} />);
+    expect(screen.getByRole('button', { name: 'Kỳ' }).textContent).toBe('Tháng 12/2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Tháng sau' }));
+    expect(spy).toHaveBeenLastCalledWith('2027-01');
+    expect(screen.getByRole('button', { name: 'Kỳ' }).textContent).toBe('Tháng 1/2027');
   });
 });

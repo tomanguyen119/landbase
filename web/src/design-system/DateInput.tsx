@@ -1,4 +1,4 @@
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react';
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
@@ -89,8 +89,58 @@ export function DateField({ label, error, className, ...rest }: Props & { label:
   );
 }
 
+/** "2026-04" → "Tháng 4/2026"; anything else → "". */
+export function monthLabel(ym: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym ?? '');
+  return m ? `Tháng ${Number(m[2])}/${m[1]}` : '';
+}
+
+/** "2026-04" moved by n months ("2026-12" + 1 → "2027-01"). */
+export function shiftMonth(ym: string, n: number): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym);
+  if (!m) return ym;
+  const k = Number(m[1]) * 12 + Number(m[2]) - 1 + n;
+  return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Month input that reads "Tháng 4/2026" whatever the browser's language (the native `type=month` shows "April 2026" on an English system).
+ * A drop-in for `<input type="month">`: the value stays "yyyy-MM" and `onChange` receives a real change event from a hidden native month input.
+ * ‹ › step one month; the label opens the browser's own month picker. The label button comes first in the DOM, so a wrapping <label> opens
+ * the picker rather than stepping a month.
+ */
+export function MonthInput({ value, onChange, className, min, max, required, disabled, name, form, id, ...rest }: Props) {
+  const ym = value ?? '';
+  const native = useRef<HTMLInputElement>(null);
+  const commit = (next: string) => {
+    const el = native.current;
+    if (!el || !valueSetter || next === ym || (min && next < String(min)) || (max && next > String(max))) return;
+    valueSetter.call(el, next);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const step = 'flex w-7 shrink-0 items-center justify-center text-ink-subtle transition-colors hover:text-ink disabled:opacity-40';
+  const sized = /(^|\s)(w-|min-w-|flex-1)/.test(className ?? '');
+  return (
+    <span className={cx('relative inline-flex items-stretch overflow-hidden p-0 align-middle', className, !sized && 'w-44')}>
+      <button {...(rest as InputHTMLAttributes<HTMLButtonElement>)} id={id} type="button" disabled={disabled}
+        className="order-2 flex min-w-0 flex-1 items-center justify-center gap-1.5 text-sm tabular-nums text-ink"
+        onClick={() => { const el = native.current; try { el?.showPicker(); } catch { el?.focus(); } }}>
+        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-ink-subtle" aria-hidden />
+        <span className={cx('truncate', !ym && 'text-ink-subtle')}>{monthLabel(ym) || 'Chọn tháng'}</span>
+      </button>
+      <button type="button" className={cx(step, 'order-1')} disabled={disabled || !ym} aria-label="Tháng trước" onClick={() => commit(shiftMonth(ym, -1))}>
+        <ChevronLeft className="h-4 w-4" aria-hidden /></button>
+      <button type="button" className={cx(step, 'order-3')} disabled={disabled || !ym} aria-label="Tháng sau" onClick={() => commit(shiftMonth(ym, 1))}>
+        <ChevronRight className="h-4 w-4" aria-hidden /></button>
+      <input ref={native} type="month" tabIndex={-1} aria-hidden name={name} form={form} value={ym} min={min} max={max} disabled={disabled} required={required}
+        onChange={onChange} className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0" />
+    </span>
+  );
+}
+
 /** `<input>` whose type is decided at run time (filters, rule values): a date becomes a {@link DateInput}, anything else stays native. */
 export function TypedInput({ type, value, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   if (type === 'date') return <DateInput {...rest} value={value === undefined || value === null ? '' : String(value)} />;
+  if (type === 'month') return <MonthInput {...rest} value={value === undefined || value === null ? '' : String(value)} />;
   return <input {...rest} type={type} value={value} />;
 }

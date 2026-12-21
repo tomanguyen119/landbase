@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, MonthInput } from '../../../design-system';
 import { formatVnd } from '../../../platform/format';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -27,7 +27,7 @@ export function DepreciationPage() {
       {canPrepare && (
         <Card title={t('ast.prepareRun')}>
           <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); prepare.mutate({ periodCode: period }, { onSuccess: (r) => setSelected(r.id) }); }}>
-            <label>{t('ast.periodCode')}<input type="month" className={`${inputCls} ml-2`} value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
+            <label>{t('ast.periodCode')}<MonthInput className={`${inputCls} ml-2`} value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
             <Button type="submit" loading={prepare.isPending}>{t('ast.calculate')}</Button>
           </form>
         </Card>

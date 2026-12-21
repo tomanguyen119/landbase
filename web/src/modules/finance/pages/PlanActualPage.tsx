@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Card, ErrorState, Loading, PageHeader, MonthInput } from '../../../design-system';
 import { CostCodePicker, ProjectPicker } from '../../../platform/pickers';
 import { usePlanActual } from '../api';
 import { inputCls } from './shared';
@@ -21,8 +21,8 @@ export function PlanActualPage() {
       <PageHeader title={t('fin.planActualTitle')}><p className="text-sm text-ink-muted">{t('fin.planActualHint')}</p></PageHeader>
       <Card>
         <div className="mb-3 flex flex-wrap items-end gap-2 text-sm">
-          <label>{t('fin.fromMonth')}<input type="month" className={`${inputCls} ml-1`} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label>{t('fin.toMonth')}<input type="month" className={`${inputCls} ml-1`} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <label>{t('fin.fromMonth')}<MonthInput className={`${inputCls} ml-1`} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label>{t('fin.toMonth')}<MonthInput className={`${inputCls} ml-1`} value={to} onChange={(e) => setTo(e.target.value)} /></label>
           <ProjectPicker className="w-56" label={t('pickers.label.project')} value={projectId} onChange={setProjectId} />
           <CostCodePicker className="w-56" label={t('fin.costCode')} projectId={projectId} value={costCode} onChange={setCostCode} />
         </div>

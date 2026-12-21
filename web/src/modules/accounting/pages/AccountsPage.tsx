@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, MonthInput } from '../../../design-system';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { ACCOUNT_TYPES, useAccounts, useCreateAccount, useCreatePeriod, useLockPeriod, usePeriods } from '../api';
@@ -92,7 +92,7 @@ export function AccountsPage() {
           )}
           {periodManage && (
             <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); createPeriod.mutate({ periodCode }); }}>
-              <input type="month" className={inputCls} aria-label={t('gl.period')} value={periodCode} onChange={(e) => setPeriodCode(e.target.value)} required />
+              <MonthInput className={inputCls} aria-label={t('gl.period')} value={periodCode} onChange={(e) => setPeriodCode(e.target.value)} required />
               <Button type="submit" loading={createPeriod.isPending}>{t('gl.openPeriod')}</Button>
             </form>
           )}

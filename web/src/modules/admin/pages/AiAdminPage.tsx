@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader, MonthInput } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
@@ -248,7 +248,7 @@ function BudgetsTab() {
         )}
       </Card>
       <Card title={t('aiAdmin.usage')}>
-        <input className={inputCls} type="month" aria-label={t('aiAdmin.month')} value={month} onChange={(e) => setMonth(e.target.value)} />
+        <MonthInput className={inputCls} aria-label={t('aiAdmin.month')} value={month} onChange={(e) => setMonth(e.target.value)} />
         {usage.isPending ? <Loading /> : usage.isError ? <ErrorState error={usage.error} /> : usage.data.length === 0 ? <EmptyState>{t('aiAdmin.noUsage')}</EmptyState> : (
           <table className="mt-2 w-full text-sm"><thead><tr className={th}><th>{t('aiAdmin.feature')}</th><th>{t('aiAdmin.model')}</th><th className="text-right">{t('aiAdmin.calls')}</th>
             <th className="text-right">tokens in/out</th><th className="text-right">{t('aiAdmin.cost')}</th></tr></thead>
