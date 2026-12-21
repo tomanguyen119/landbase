@@ -65,7 +65,8 @@ public sealed record RevealResult(IReadOnlyList<RevealedValue> Items, DateTime R
 /// <see cref="RevealAsync"/> (permission by kind, step-up for identity data, audit, 20 per hour). Duplicates are flagged, never merged here.
 /// </summary>
 public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IBusinessRules rules,
-    IAuditLog audit, IOutbox outbox, IClock clock, ICustomFieldQuery customFields, ICatalogue catalogue) : RepositoryBase(db)
+    IAuditLog audit, IOutbox outbox, IClock clock, ICustomFieldQuery customFields, ICatalogue catalogue, CustomerProtectionService protection)
+    : RepositoryBase(db)
 {
     public const string Entity = "crm.Customer";
     public const int RevealPerHour = 20;
@@ -218,7 +219,13 @@ public sealed class CustomerService(IDbSession db, ICurrentUser me, IPermissionC
     public async Task<CustomerDto> CreateAsync(CreateCustomerRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(CrmPermissions.CustomerCreate);
-        var id = await Db.InTransactionAsync(() => CreateInTransactionAsync(r, "SERVICE", ConsentPolicy.ActionCustomerCreate, ct), ct: ct);
+        var id = await Db.InTransactionAsync(async () =>
+        {
+            var newId = await CreateInTransactionAsync(r, "SERVICE", ConsentPolicy.ActionCustomerCreate, ct);
+            // LD-006: the person who registers the customer is its owner – protected when CRM_PROTECTION_POLICY is active (scope SALE).
+            await protection.OpenAsync(newId, me.UserId, null, WorkingLegalEntity(r.LegalEntityId), null, "REGISTER", null, ct);
+            return newId;
+        }, ct: ct);
         return await GetAsync(id, ct);
     }
 

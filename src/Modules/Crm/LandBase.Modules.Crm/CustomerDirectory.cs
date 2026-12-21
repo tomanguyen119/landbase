@@ -9,8 +9,13 @@ namespace LandBase.Modules.Crm;
 /// <see cref="ICustomerDirectory"/> for other modules (M09). No permission check here: the caller checks its own permission; visibility is by
 /// the legal entity of the caller's document (the customer must be linked to it – BQ-37), never by a global lookup.
 /// </summary>
-internal sealed class CustomerDirectory(IDbSession db, CustomerService customers, IBusinessRules rules, IPiiProtector pii) : RepositoryBase(db), ICustomerDirectory
+internal sealed class CustomerDirectory(IDbSession db, CustomerService customers, IBusinessRules rules, IPiiProtector pii, CustomerProtectionService protection)
+    : RepositoryBase(db), ICustomerDirectory
 {
+    /// <summary>LD-006 (<see cref="ICustomerProtection"/>).</summary>
+    public Task<bool> CanTransactAsync(long customerId, long sellerUserId, long? agencyPartnerId, CancellationToken ct = default) =>
+        protection.CanTransactAsync(customerId, sellerUserId, agencyPartnerId, ct);
+
     public async Task<string?> ContactPhoneAsync(long customerId, long legalEntityId, CancellationToken ct = default)
     {
         var cp = await FirstAsync<(string Channel, byte[] ValueEnc)>("""

@@ -41,6 +41,10 @@ public static class CrmRules
     public const string ConsentPurposes = "CRM_CONSENT_PURPOSES";
     /// <summary>First-contact SLA of a new lead; without the rule a lead simply has no due time.</summary>
     public const string LeadAssignment = "CRM_LEAD_ASSIGNMENT";
+    /// <summary>LD-006: customer protection {scope: NONE|SALE|AGENCY, protectionDays: 1–365, extendOnActivity}. Not configured = NONE (no protection).</summary>
+    public const string ProtectionPolicy = "CRM_PROTECTION_POLICY";
+    /// <summary>LD-007 (b): {enabled: bool} – an opportunity becomes WON when its deal's sale contract is signed. Not configured = enabled.</summary>
+    public const string OpportunityAutoWon = "CRM_OPPORTUNITY_AUTO_WON";
 }
 
 /// <summary>Outbox event: a customer was created (no personal data in the event).</summary>
@@ -110,8 +114,40 @@ public static class ConsentActions
     public const string AutomationMarketing = "AUTOMATION_MARKETING";
 }
 
-/// <summary>Read side of CRM for other modules. Visibility follows CRM (BQ-37): a customer is known to a legal entity only through its link.</summary>
-public interface ICustomerDirectory
+/// <summary>
+/// LD-006: customer protection, owned by CRM (crm.CustomerProtection under CRM_PROTECTION_POLICY). A customer registered by / assigned to a sales person
+/// (scope SALE) or brought by an agency (scope AGENCY) is protected until the row's end; someone else does not open a deal for that customer until a
+/// transfer (crm.customer.reassign) ends the protection. No permission check (the calling module checked its own); answers yes / no only – never who.
+/// </summary>
+public interface ICustomerProtection
+{
+    /// <summary>
+    /// True when no active, unexpired protection of the customer belongs to someone else: scope SALE – <paramref name="sellerUserId"/> is the protected
+    /// sales person; scope AGENCY – <paramref name="agencyPartnerId"/> is the protected agency. Policy NONE (the default) writes no rows, so always true.
+    /// </summary>
+    Task<bool> CanTransactAsync(long customerId, long sellerUserId, long? agencyPartnerId, CancellationToken ct = default);
+}
+
+/// <summary>LD-006 helpers for the modules that open deals (M09).</summary>
+public static class CustomerProtectionExtensions
+{
+    public const string ErrorCode = "CUSTOMER_PROTECTED";
+
+    /// <summary>Throws 422 CUSTOMER_PROTECTED when the customer is protected for someone else. The message names nobody (no personal data).</summary>
+    public static async Task EnsureCanTransactAsync(this ICustomerProtection protection, long customerId, long sellerUserId, long? agencyPartnerId,
+        CancellationToken ct = default)
+    {
+        if (!await protection.CanTransactAsync(customerId, sellerUserId, agencyPartnerId, ct))
+            throw new LandBase.SharedKernel.BusinessRuleException(ErrorCode,
+                "Khách hàng đang trong thời hạn bảo vệ của người bán / đại lý khác – cần chuyển giao khách hàng có duyệt trước khi giao dịch.");
+    }
+}
+
+/// <summary>
+/// Read side of CRM for other modules. Visibility follows CRM (BQ-37): a customer is known to a legal entity only through its link.
+/// Also answers <see cref="ICustomerProtection"/> (LD-006), so a module that already reads customers checks protection without a new dependency.
+/// </summary>
+public interface ICustomerDirectory : ICustomerProtection
 {
     /// <summary>The customer if linked to <paramref name="legalEntityId"/>, else null (never says whether it exists elsewhere).</summary>
     Task<CustomerSaleInfo?> GetAsync(long customerId, long legalEntityId, CancellationToken ct = default);

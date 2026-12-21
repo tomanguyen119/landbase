@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 208 bảng · 1125 khóa ngoại · 790 unique/index · 964 CHECK · 194 bảng có RLS
+**Tổng quan:** 209 bảng · 1131 khóa ngoại · 795 unique/index · 972 CHECK · 195 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2836,6 +2836,38 @@ Gộp khách trùng (ADR-061): hồ sơ bị gộp chuyển MERGED, trỏ về h
 **Unique:** (TenantId, MergedId)
 
 **Check:** `SurvivorId <> MergedId`
+
+### `crm.CustomerProtection` <sub>ten</sub>
+Bảo vệ khách hàng (LD-006): khách, người bán / đại lý được bảo vệ, từ, đến, nguồn, trạng thái; hết hạn theo thời gian, chuyển giao thì kết thúc và mở dòng mới. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| CustomerId | bigint |  |  | → `crm.Customer` |
+| LegalEntityId | bigint | ✓ |  | → `core.LegalEntity` |
+| ProtectionScope | nvarchar(30) |  |  | SALE · AGENCY |
+| OwnerUserId | bigint | ✓ |  | → `core.AppUser` |
+| AgencyPartnerId | bigint | ✓ |  |  |
+| FromAt | datetime2(3) |  |  |  |
+| ToAt | datetime2(3) |  |  |  |
+| Source | nvarchar(30) |  |  | REGISTER · LEAD_CONVERT · REASSIGN |
+| Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · ENDED |
+| ProtectionDays | int |  |  |  |
+| ExtendOnActivity | bit |  | 0 |  |
+| RuleVersionId | bigint | ✓ |  |  |
+| EndedAt | datetime2(3) | ✓ |  |  |
+| EndReason | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (CustomerId) WHERE Status = 'ACTIVE' AND IsDeleted = 0
+
+**Check:** `ToAt > FromAt`; `ProtectionDays BETWEEN 1 AND 365`; `ProtectionScope <> 'SALE' OR OwnerUserId IS NOT NULL`; `ProtectionScope <> 'AGENCY' OR AgencyPartnerId IS NOT NULL`; `Status = 'ACTIVE' OR EndedAt IS NOT NULL`
 
 ## `sal` – Bán hàng (lát cắt 2–3): giao dịch, bên mua, giữ chỗ, báo giá (máy tính M06), đặt cọc, hủy, đổi căn (đợt E2)
 

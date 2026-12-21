@@ -58,7 +58,7 @@ public sealed record DuplicateCandidateDto(long Id, string EntityType, long Left
 /// </summary>
 public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPiiProtector pii, IProjectAccess access,
     IProjectDirectory projects, IUserDirectory users, IBusinessRules rules, CustomerService customers, IAuditLog audit, IOutbox outbox, IClock clock, IMarketingDirectory marketing,
-    ICatalogue catalogue, ICustomFieldQuery customFields, IOpportunityDealCheck? deals = null)
+    ICatalogue catalogue, ICustomFieldQuery customFields, CustomerProtectionService protection, IOpportunityDealCheck? deals = null)
     : RepositoryBase(db)
 {
     public const string Entity = "crm.Lead";
@@ -373,6 +373,10 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 customerId = await customers.CreateInTransactionAsync(c with { LegalEntityId = l.LegalEntityId, ContactPoints = contacts,
                     FullName = c.FullName ?? l.FullName, SourceChannel = c.SourceChannel ?? l.SourceChannel }, "LEAD", ConsentPolicy.ActionLeadConvert, ct);
             }
+            // LD-006: registration through a converted lead – protected for the converting sales person (SALE) or the lead's agency (AGENCY);
+            // a protection already running for someone else is kept (first registration wins).
+            var leadAgency = await ScalarAsync<long?>("SELECT AgencyPartnerId FROM crm.Lead WHERE Id = @id;", new { id });
+            await protection.OpenAsync(customerId, me.UserId, leadAgency, l.LegalEntityId, l.ProjectId, "LEAD_CONVERT", null, ct);
             long? opportunityId = null;
             if (l.ProjectId is { } projectId)
             {
@@ -462,6 +466,8 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 """, new { me.TenantId, le, CustomerId = r.CustomerId ?? opp?.CustomerId ?? lead?.CustomerId, r.LeadId, OpportunityId = opp?.Id, type, subject,
                     content, r.DueAt, doneAt = done ? clock.UtcNow : (DateTime?)null, me.UserId, outcome });
             if (done && lead is not null) await FirstContactAsync(lead.Id);
+            if (done && (r.CustomerId ?? opp?.CustomerId ?? lead?.CustomerId) is { } protectedCustomer)
+                await protection.ExtendOnActivityAsync(protectedCustomer, me.UserId, ct);   // LD-006 extendOnActivity
             await audit.WriteAsync("CREATE", "crm.Activity", newId, after: new { type, subject, r.LeadId, r.CustomerId, opportunityId = opp?.Id, done },
                 legalEntityId: le, ct: ct);
             return newId;
@@ -485,6 +491,7 @@ public sealed class LeadService(IDbSession db, ICurrentUser me, IPermissionCheck
                 WHERE Id = @id AND DoneAt IS NULL;
                 """, new { outcome, me.UserId, id });
             if (a.LeadId is { } lid) await FirstContactAsync(lid);
+            if (a.CustomerId is { } protectedCustomer) await protection.ExtendOnActivityAsync(protectedCustomer, me.UserId, ct);   // LD-006
             await audit.WriteAsync("COMPLETE", "crm.Activity", id, after: new { outcome }, ct: ct);
         }, ct: ct);
         return (await FirstAsync<ActivityDto>($"{ActivitySelect} WHERE Id = @id;", new { id }))!;
