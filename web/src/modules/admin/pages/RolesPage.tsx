@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button, Card, Dialog, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { groupPermissions, useCreateRole, usePermissions, useRoleMfa, useRoles, useUpdateRole } from '../api';
@@ -30,12 +31,9 @@ export function RolesPage() {
             <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.name')}</th><th>{t('admin.permissions')}</th><th>{t('admin.requiresMfa')}</th><th /></tr></thead>
             <tbody>{roles.data.map((r) => (
               <tr key={r.id} className="border-t border-line align-top">
-                <td className="whitespace-nowrap font-mono">{r.roleCode}</td><td className="min-w-40">{r.roleName}</td>
-                <td className="text-xs text-ink-muted">
-                  <ul className="flex flex-wrap gap-1">{r.permissions.map((code) => (
-                    <li key={code} className="rounded bg-surface-2 px-1.5 py-0.5" title={code}>{describe.get(code) ?? code}</li>
-                  ))}</ul>
-                </td>
+                <td className="whitespace-nowrap font-mono text-xs text-ink-muted">{r.roleCode}</td>
+                <td className="min-w-40"><div className="font-medium text-ink">{r.roleName}</div>{r.description && <div className="text-xs text-ink-muted">{r.description}</div>}</td>
+                <td className="text-xs text-ink-muted"><RolePermissions codes={r.permissions} describe={describe} /></td>
                 <td>
                   <input type="checkbox" aria-label={`${t('admin.requiresMfa')} ${r.roleCode}`} checked={r.requiresMfa} disabled={!can || mfa.isPending}
                     onChange={(e) => mfa.mutate({ id: r.id, requiresMfa: e.target.checked })} />
@@ -59,7 +57,7 @@ export function RolesPage() {
           {editId != null && <p className="text-xs text-ink-muted">{t('admin.editRoleHint')}</p>}
           <div className="max-h-72 overflow-y-auto rounded border border-line p-2 text-xs">
             {perms.isPending ? <Loading /> : groupPermissions(perms.data ?? []).map(([m, list]) => (
-              <fieldset key={m} className="mb-2"><legend className="font-semibold">{m}</legend>
+              <fieldset key={m} className="mb-2"><legend className="font-semibold">{moduleName(t, list[0]?.permissionCode ?? m)}</legend>
                 {list.map((p) => (
                   <label key={p.permissionCode} className="flex items-center gap-1" title={p.description ?? ''}>
                     <input type="checkbox" checked={f.permissions.includes(p.permissionCode)} onChange={(e) => toggle(p.permissionCode, e.target.checked)} />
@@ -74,5 +72,46 @@ export function RolesPage() {
         </form>
       </Dialog>
     </>
+  );
+}
+
+/** "crm.customer.view" → "Khách hàng": the module a permission belongs to, read from its code prefix. */
+function moduleName(t: TFunction, code: string): string {
+  const prefix = code.split('.')[0] ?? code;
+  return t(`permGroups.module.${prefix}`, { defaultValue: prefix.toUpperCase() });
+}
+
+/**
+ * A role's permissions as a short summary – how many, in which modules (a chip per module with its count) – and the full list, grouped by
+ * module and in plain words, one click away. A role with 60 permissions no longer fills the row with 60 chips.
+ */
+function RolePermissions({ codes, describe }: { codes: string[]; describe: Map<string, string> }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const groups = [...codes.reduce((m, c) => m.set(moduleName(t, c), [...(m.get(moduleName(t, c)) ?? []), c]), new Map<string, string[]>())]
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'vi'));
+  if (codes.length === 0) return <span className="text-ink-subtle">—</span>;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="mr-1 font-medium text-ink">{t('permGroups.summary', { count: codes.length })}</span>
+        {groups.map(([name, list]) => (
+          <span key={name} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 ring-1 ring-inset ring-line">
+            {name}<span className="tabular-nums text-ink-subtle">{list.length}</span></span>
+        ))}
+        <button type="button" className="ml-1 text-link hover:underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? t('permGroups.hideAll') : t('permGroups.showAll')}</button>
+      </div>
+      {open && (
+        <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(7rem,auto)_1fr]">
+          {groups.map(([name, list]) => (
+            <div key={name} className="contents">
+              <dt className="font-medium text-ink">{name}</dt>
+              <dd>{list.map((c) => describe.get(c) ?? c).sort((a, b) => a.localeCompare(b, 'vi')).join(' · ')}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
   );
 }

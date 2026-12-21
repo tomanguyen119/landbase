@@ -6362,5 +6362,42 @@
       "FAST": "Thanh toán nhanh",
       "LOAN": "Vay ngân hàng"
     }
+  },
+  "permGroups": {
+    "module": {
+      "core": "Hệ thống",
+      "prop": "Sản phẩm & bảng giá",
+      "crm": "Khách hàng",
+      "agy": "Đại lý",
+      "sal": "Bán hàng",
+      "ctr": "Hợp đồng",
+      "pur": "Mua sắm",
+      "hdo": "Bàn giao",
+      "col": "Thu tiền & công nợ",
+      "fin": "Tài chính",
+      "ai": "Trí tuệ nhân tạo",
+      "rpt": "Báo cáo",
+      "gl": "Kế toán",
+      "lgl": "Pháp lý",
+      "automation": "Tự động hoá",
+      "doc": "Tài liệu",
+      "prj": "Dự án",
+      "ast": "Tài sản",
+      "pay": "Phiếu thu",
+      "mkt": "Marketing",
+      "wf": "Phê duyệt",
+      "ops": "Thi công",
+      "cs": "Chăm sóc khách hàng",
+      "land": "Đất đai",
+      "ivm": "Đầu tư",
+      "bud": "Ngân sách",
+      "hr": "Nhân sự"
+    },
+    "summary_one": "{{count}} quyền",
+    "summary_other": "{{count}} quyền",
+    "groups": "trong {{count}} nhóm",
+    "showAll": "Xem từng quyền",
+    "hideAll": "Thu gọn",
+    "critical": "Quyền quan trọng"
   }
 }
