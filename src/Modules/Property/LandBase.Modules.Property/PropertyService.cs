@@ -62,11 +62,10 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
     public const string EntityName = "prop.Property";
 
     private static readonly IReadOnlySet<string> Categories = new HashSet<string>(StringComparer.Ordinal)
-        { "APARTMENT", "SHOPHOUSE", "TOWNHOUSE", "VILLA", "LAND_PLOT", "OFFICETEL", "CONDOTEL", "COMMERCIAL_UNIT", "PARKING", "OTHER" };
+        { "APARTMENT", "SHOPHOUSE", "TOWNHOUSE", "VILLA", "LAND_PLOT", "OFFICETEL", "CONDOTEL", "COMMERCIAL_UNIT", "PARKING", "OTHER", "OFFICE", "WAREHOUSE" };
     private static readonly IReadOnlySet<string> AreaBases = new HashSet<string>(StringComparer.Ordinal) { "NET", "GROSS", "LAND", "FLOOR", "LUMPSUM" };
     private static readonly IReadOnlySet<string> Directions = new HashSet<string>(StringComparer.Ordinal) { "N", "S", "E", "W", "NE", "NW", "SE", "SW" };
-    private static readonly IReadOnlySet<string> SalesWithoutTransaction = new HashSet<string>(StringComparer.Ordinal)
-        { "NOT_RELEASED", "READY_FOR_SALE", "AVAILABLE", "LOCKED" };
+    private static readonly IReadOnlySet<string> SalesWithoutTransaction = new HashSet<string>(PropertyStatusRules.Unsold, StringComparer.Ordinal);
     private static readonly IReadOnlyDictionary<string, string> SortColumns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["propertyCode"] = "p.PropertyCode", ["floorNo"] = "p.FloorNo", ["netAreaM2"] = "p.NetAreaM2", ["salesStatus"] = "p.SalesStatus",
@@ -297,6 +296,28 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
         var reason = Text(r.Reason, "reason", 500);
         return ApplyAsync(id, PropertyPermissions.Lock, StatusDimensions.Sales, locked ? "LOCKED" : "AVAILABLE", reason, null, r.RowVersion,
             locked ? "LOCK" : "UNLOCK", ct);
+    }
+
+    /// <summary>
+    /// Suspend (ADR-114): an unsold unit (NOT_RELEASED, READY_FOR_SALE, AVAILABLE, LOCKED) is withdrawn from sale for a legal/technical reason;
+    /// no hold/booking can be placed (the sales module needs AVAILABLE). Resume: back to READY_FOR_SALE when the unit has an active price,
+    /// else NOT_RELEASED – opening for sale again is the release command (sales gate + price re-checked). Reason mandatory, history recorded.
+    /// </summary>
+    public async Task<StatusChangeResult> SuspendAsync(long id, LockRequest r, bool suspend, CancellationToken ct = default)
+    {
+        permissions.Ensure(PropertyPermissions.Suspend);
+        var reason = Text(r.Reason, "reason", 500);
+        var to = "SUSPENDED";
+        if (!suspend)
+            to = await ScalarAsync<int>("""
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM prop.PriceListLine l
+                    JOIN prop.PriceListVersion v ON v.Id = l.PriceListVersionId AND v.Status = 'ACTIVE' AND v.IsDeleted = 0
+                    JOIN prop.PriceList pl ON pl.Id = v.PriceListId AND pl.IsDeleted = 0 AND pl.Status = 'ACTIVE'
+                    WHERE l.PropertyId = @id) THEN 1 ELSE 0 END;
+                """, new { id }) == 1 ? "READY_FOR_SALE" : "NOT_RELEASED";
+        return await ApplyAsync(id, PropertyPermissions.Suspend, StatusDimensions.Sales, to, reason, null, r.RowVersion,
+            suspend ? "SUSPEND" : "RESUME", ct);
     }
 
     /// <summary>Manual change (06 §3.7 status-changes): only transitions configured as a COMMAND of M06; reason mandatory.</summary>

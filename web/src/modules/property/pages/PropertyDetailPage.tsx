@@ -1,4 +1,4 @@
-import { AlertCircle, Grid3x3, Lock, Pencil, Rocket, Unlock } from 'lucide-react';
+import { AlertCircle, Grid3x3, Lock, PauseCircle, Pencil, PlayCircle, Rocket, Unlock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -13,7 +13,8 @@ import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property, type StatusHistory,
+  manualTargets, SUSPENDABLE, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, useSuspendMutation,
+  type Property, type StatusHistory,
 } from '../api';
 import { PropertyForm } from './PropertyForm';
 
@@ -54,6 +55,46 @@ function LockAction({ p }: { p: Property }) {
             });
           }}
         >
+          <Textarea label={t('property.reason')} required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          {m.isError && <ErrorState error={m.error} />}
+          <DialogActions onClose={() => setOpen(false)}>
+            <Button type="submit" variant="primary" loading={m.isPending} disabled={!reason.trim()}>{t('app.confirm')}</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+/** Suspend / resume (ADR-114): legal or technical withdrawal of an unsold unit; resuming never opens it for sale directly. */
+function SuspendAction({ p }: { p: Property }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const m = useSuspendMutation(p.id);
+  const suspend = p.statuses.sales !== 'SUSPENDED';
+  if (suspend && !(SUSPENDABLE as readonly string[]).includes(p.statuses.sales)) return null;
+  const title = suspend ? t('property.suspend') : t('property.resume');
+
+  return (
+    <>
+      <Button icon={suspend ? <PauseCircle className="h-4 w-4" aria-hidden /> : <PlayCircle className="h-4 w-4" aria-hidden />}
+        onClick={() => { setReason(''); m.reset(); setOpen(true); }}>
+        {title}
+      </Button>
+      <Dialog open={open} title={title} onClose={() => setOpen(false)}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!reason.trim()) return;
+            m.mutate({ suspend, reason: reason.trim(), rowVersion: p.rowVersion }, {
+              onSuccess: () => { toast.show({ title: suspend ? t('property.suspendDone') : t('property.resumeDone'), tone: 'success' }); setOpen(false); },
+            });
+          }}
+        >
+          <p className="text-caption text-ink-muted">{suspend ? t('property.suspendHint') : t('property.resumeHint')}</p>
           <Textarea label={t('property.reason')} required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           {m.isError && <ErrorState error={m.error} />}
           <DialogActions onClose={() => setOpen(false)}>
@@ -227,6 +268,7 @@ export function PropertyDetailPage() {
   const id = Number(useParams().id);
   const q = useProperty(id);
   const canLock = useCan('prop.property.lock');
+  const canSuspend = useCan('prop.property.suspend');
   const canStatus = useCan('prop.status.change');
   const canManage = useCan('prop.property.manage');
   const canRelease = useCan('prop.property.release');
@@ -248,6 +290,7 @@ export function PropertyDetailPage() {
             {canManage && <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={() => setEditing(true)}>{t('property.edit')}</Button>}
             {canRelease && <ReleaseAction p={p} />}
             {canLock && <LockAction p={p} />}
+            {canSuspend && <SuspendAction p={p} />}
             {canStatus && <ManualStatusAction p={p} />}
           </>
         }

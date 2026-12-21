@@ -310,7 +310,7 @@
     "unlock": "Mở khóa",
     "reason": "Lý do",
     "reasonRequired": "Bắt buộc nhập lý do.",
-    "lockReason": "Lý do khóa",
+    "lockReason": "Lý do khóa / tạm ngưng",
     "openDefects": "Lỗi đang mở",
     "statusVersion": "Phiên bản trạng thái",
     "changedBy": "Người/Nguồn",
@@ -381,7 +381,13 @@
     "typeSaved": "Đã lưu loại sản phẩm",
     "lockDone": "Đã khóa nội bộ",
     "unlockDone": "Đã mở khóa",
-    "statusChanged": "Đã cập nhật trạng thái"
+    "statusChanged": "Đã cập nhật trạng thái",
+    "suspend": "Tạm ngưng giao dịch",
+    "resume": "Tiếp tục giao dịch",
+    "suspendDone": "Đã tạm ngưng giao dịch căn",
+    "resumeDone": "Đã cho căn tiếp tục giao dịch",
+    "suspendHint": "Dùng khi căn chưa bán gặp vướng mắc pháp lý/kỹ thuật (tranh chấp, thế chấp chưa giải chấp, điều chỉnh thiết kế…). Không ai giữ chỗ hay đặt cọc được căn đang tạm ngưng.",
+    "resumeHint": "Căn về “Sẵn sàng mở bán” nếu đã có giá hiệu lực (ngược lại về “Chưa mở bán”). Muốn bán tiếp phải mở bán lại – hệ thống kiểm tra lại cổng mở bán và bảng giá."
   },
   "home": {
     "welcome": "Xin chào",
@@ -709,7 +715,8 @@
     "LAND_PROJECT_INVALID": "Dự án không thuộc pháp nhân của thửa đất.",
     "LAND_DOCUMENT_INVALID": "Giấy chứng nhận phải là tài liệu của pháp nhân.",
     "PROP_IMPORT_HAS_ERRORS": "Tệp còn dòng lỗi: kiểm tra lại, sửa tệp rồi nhập lại (không dòng nào được tạo).",
-    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác."
+    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác.",
+    "PROP_STATUS_TRANSITION_NOT_ALLOWED": "Không được chuyển trạng thái căn theo cách này (căn đang có giao dịch, đang tạm ngưng hoặc chưa đủ điều kiện)."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -6645,7 +6652,9 @@
       "CONDOTEL": "Condotel",
       "COMMERCIAL_UNIT": "Mặt bằng thương mại",
       "PARKING": "Chỗ đỗ xe",
-      "OTHER": "Khác"
+      "OTHER": "Khác",
+      "OFFICE": "Văn phòng",
+      "WAREHOUSE": "Nhà xưởng, kho bãi"
     },
     "lead": {
       "reassign": "Chuyển cho người khác",

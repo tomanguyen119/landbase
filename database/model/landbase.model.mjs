@@ -23,7 +23,7 @@
 // Standard property status codes per dimension (10 §2.2). System-defined: tenants configure labels/enablement, never new codes (10 §3.3).
 // The same list is seeded into prop.PropertyStatusCode (V105) and mirrored by PropertyStatusCatalog in code (a test compares them).
 export const PROPERTY_STATUS = {
-  SALES: ['NOT_RELEASED', 'READY_FOR_SALE', 'AVAILABLE', 'LOCKED', 'HOLD', 'BOOKED', 'DEPOSITED', 'CONTRACT_SIGNED', 'LIQUIDATING', 'CANCELLED'],
+  SALES: ['NOT_RELEASED', 'READY_FOR_SALE', 'AVAILABLE', 'LOCKED', 'SUSPENDED', 'HOLD', 'BOOKED', 'DEPOSITED', 'CONTRACT_SIGNED', 'LIQUIDATING', 'CANCELLED'],
   PAYMENT: ['NONE', 'ON_TRACK', 'AWAITING_PAYMENT', 'PARTIALLY_PAID', 'OVERDUE', 'FULLY_PAID', 'REFUND_PROCESSING', 'REFUNDED'],
   CONSTRUCTION: ['NOT_STARTED', 'FOUNDATION', 'STRUCTURE', 'FINISHING', 'INTERNAL_INSPECTION', 'AWAITING_ACCEPTANCE', 'TECHNICALLY_ACCEPTED',
     'HANDOVER_READY', 'NOT_HANDOVER_READY'],
@@ -40,7 +40,7 @@ const statusChecks = Object.entries(PROPERTY_STATUS).map(([d, codes]) => `${STAT
 const HANDED = "HandoverStatus IN ('HANDED_OVER','HANDED_OVER_WITH_DEFECTS')";
 // Cross-dimension constraints that are simple and invariant, enforced again by the database (10 §5.2, §7.1): C01, C02, C05, C06.
 const crossChecks = [
-  "SalesStatus NOT IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED') OR (PaymentStatus = 'NONE' AND HandoverStatus = 'NOT_PLANNED' AND OccupancyStatus = 'NOT_IN_USE' AND WarrantyStatus = 'NOT_STARTED')",
+  "SalesStatus NOT IN ('NOT_RELEASED','READY_FOR_SALE','AVAILABLE','LOCKED','SUSPENDED') OR (PaymentStatus = 'NONE' AND HandoverStatus = 'NOT_PLANNED' AND OccupancyStatus = 'NOT_IN_USE' AND WarrantyStatus = 'NOT_STARTED')",
   "HandoverStatus = 'NOT_PLANNED' OR SalesStatus IN ('CONTRACT_SIGNED','LIQUIDATING')",
   `OccupancyStatus = 'NOT_IN_USE' OR ${HANDED}`,
   `WarrantyStatus = 'NOT_STARTED' OR ${HANDED}`,
@@ -566,7 +566,7 @@ export const modules = [
     tables: [
       { name: 'PropertyType', kind: 'ten', desc: 'Loại sản phẩm của tenant',
         cols: ['TypeCode code', 'TypeName name',
-               'Category enum(APARTMENT,SHOPHOUSE,TOWNHOUSE,VILLA,LAND_PLOT,OFFICETEL,CONDOTEL,COMMERCIAL_UNIT,PARKING,OTHER)',
+               'Category enum(APARTMENT,SHOPHOUSE,TOWNHOUSE,VILLA,LAND_PLOT,OFFICETEL,CONDOTEL,COMMERCIAL_UNIT,PARKING,OTHER,OFFICE,WAREHOUSE)',
                'IsResidential bit', 'DefaultAreaBasis enum(NET,GROSS,LAND,FLOOR,LUMPSUM)', "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
         uniques: [['TenantId', 'TypeCode']] },
       { name: 'Property', kind: 'biz', desc: 'Sản phẩm (căn/lô). 7 chiều trạng thái chỉ do PropertyStatusService ghi qua prop.usp_ApplyPropertyStatus (10 §4)',
@@ -589,7 +589,7 @@ export const modules = [
                  'ConstructionAreaM2 IS NULL OR ConstructionAreaM2 > 0', 'FloorAreaM2 IS NULL OR FloorAreaM2 > 0',
                  'Bedrooms IS NULL OR Bedrooms >= 0', 'Bathrooms IS NULL OR Bathrooms >= 0', 'StatusVersion >= 0',
                  'OpenDefectCount >= 0', 'OpenWarrantyRequestCount >= 0', 'OpenComplaintCount >= 0',
-                 "SalesStatus <> 'LOCKED' OR LockReason IS NOT NULL", "LandUseTerm IS NULL OR LandUseTerm <> 'FIXED_TERM' OR LandUseExpiry IS NOT NULL"] },
+                 "SalesStatus NOT IN ('LOCKED','SUSPENDED') OR LockReason IS NOT NULL", "LandUseTerm IS NULL OR LandUseTerm <> 'FIXED_TERM' OR LandUseExpiry IS NOT NULL"] },
       { name: 'PriceList', kind: 'biz', desc: 'Bảng giá theo dự án (tùy chọn giới hạn một phân khu)',
         cols: ['ProjectId id >prj.Project', 'PriceListCode code', 'PriceListName name', 'SubdivisionId id? >prj.Subdivision', "CurrencyCode str3='VND'",
                "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
