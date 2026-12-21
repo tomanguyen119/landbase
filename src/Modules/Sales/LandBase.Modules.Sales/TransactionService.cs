@@ -47,7 +47,8 @@ public sealed record TimelineItem(long Id, string? FromStatus, string ToStatus, 
 /// </summary>
 public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, IPropertyStatusService statuses, ICustomerDirectory customers, IBusinessRules rules, IOutbox outbox, IAuditLog audit,
-    IPaymentSchedules schedules, IAgencyDirectory agencies, IClock clock, PromotionLedger promotions) : RepositoryBase(db)
+    IPaymentSchedules schedules, IAgencyDirectory agencies, IClock clock, PromotionLedger promotions, IOpportunityDeals? opportunities = null)
+    : RepositoryBase(db)
 {
     public const string Entity = "sal.Transaction";
     public const string HoldEntity = "sal.Hold";
@@ -68,10 +69,31 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         var note = Input.Optional(r.Note, "note", 1000);
         if (r.OpportunityId is < 1) throw ValidationException.For("opportunityId", "Không hợp lệ.");
         var plan = await PrepareHoldAsync(propertyId, customerId, SalesPermissions.Hold, ct);
+        if (r.OpportunityId is { } oppId) await CheckOpportunityAsync(oppId, customerId, plan.Property.ProjectId, ct);
         var agency = await AgencyAsync(r.AgencyPartnerId, propertyId, ct);
         var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(
             async () => (await PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct, agency: agency)).HoldId, ct: ct));
         return await GetHoldAsync(holdId, ct);
+    }
+
+    /// <summary>
+    /// ADR-116 (A05 audit): the opportunity named on a hold must exist, be open and belong to the same customer and project – otherwise a deal could be
+    /// attributed to another customer's (or another project's) opportunity and corrupt the funnel and the "won only with a deposit" rule (ADR-096).
+    /// </summary>
+    private async Task CheckOpportunityAsync(long opportunityId, long customerId, long projectId, CancellationToken ct)
+    {
+        var o = opportunities is null ? null : await opportunities.GetAsync(opportunityId, ct);
+        if (o is null) throw ValidationException.For("opportunityId", "Không tìm thấy cơ hội.");
+        if (o.CustomerId != customerId || o.ProjectId != projectId)
+            throw new BusinessRuleException("SAL_OPPORTUNITY_MISMATCH", "Cơ hội không thuộc khách hàng / dự án của giao dịch.");
+        if (o.Stage is "WON" or "LOST")
+            throw new BusinessRuleException("SAL_OPPORTUNITY_CLOSED", "Cơ hội đã đóng – mở lại cơ hội hoặc giữ chỗ không gắn cơ hội.");
+    }
+
+    /// <summary>ADR-116: the deal's opportunity follows the deal forward (HOLD, DEPOSIT) in the caller's database transaction.</summary>
+    internal async Task AdvanceOpportunityAsync(long? opportunityId, long txId, string stage, CancellationToken ct)
+    {
+        if (opportunityId is { } id && opportunities is not null) await opportunities.AdvanceForDealAsync(id, txId, stage, ct);
     }
 
     /// <summary>An AGENCY hold needs the partner's active distribution contract and the unit allocated to it (M10, ADR-024).</summary>
@@ -189,6 +211,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
             """, new { me.TenantId, p.LegalEntityId, txId, holdNo, now, expires, plan.Rule.VersionId, me.UserId });
         await HistoryAsync(txId, null, "HOLD", note, HoldEntity, id);
         await ChangePropertyAsync(p.Id, "HOLD", txId, "Hold", id, note, ct);
+        if (swappedFromTransactionId is null) await AdvanceOpportunityAsync(opportunityId, txId, "HOLD", ct);   // ADR-116 (a swap target: on approval)
         await rules.RecordEvaluationAsync(plan.Rule, HoldEntity, id, JsonSerializer.Serialize(new { propertyId = p.Id, salesUserId = seller, active }),
             JsonSerializer.Serialize(new { durationHours = policy.DurationHours, maxActivePerSale = policy.MaxActivePerSale }), ct);
         await audit.WriteAsync("HOLD", Entity, txId, after: new { txNo, holdNo, propertyId = p.Id, customerId, channel, agencyPartnerId = agency?.PartnerId, agencyContractId = agency?.ContractId, expiresAt = expires,

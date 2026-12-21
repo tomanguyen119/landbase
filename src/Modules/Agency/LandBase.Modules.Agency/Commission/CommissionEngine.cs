@@ -74,7 +74,18 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
         return new RecalcResult(partners.Count, deals.Count, created, updated, reversed, issues);
     }
 
-    private sealed class Counters { public int Created, Updated, Reversed; }
+    private sealed class Counters
+    {
+        public int Created, Updated, Reversed;
+        /// <summary>Changes per legal entity of the lines touched, so the audit entry is scoped to that legal entity (A09 audit).</summary>
+        public readonly Dictionary<long, (int Created, int Updated, int Reversed)> ByLegalEntity = [];
+        public void Count(long legalEntityId, int created = 0, int updated = 0, int reversed = 0)
+        {
+            Created += created; Updated += updated; Reversed += reversed;
+            var c = ByLegalEntity.GetValueOrDefault(legalEntityId);
+            ByLegalEntity[legalEntityId] = (c.Created + created, c.Updated + updated, c.Reversed + reversed);
+        }
+    }
 
     private async Task<RecalcResult> PartnerAsync(long partnerId, List<AgencyDeal> deals, Dictionary<long, LoadedPolicy> policies,
         Dictionary<long, (long Id, long PartnerId, long ProjectId)> contracts, DateOnly? from, DateOnly? to, CancellationToken ct)
@@ -216,8 +227,10 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
                 null, key, -net, null, "EARNED", closedOn, ev, $"Thu hồi hoa hồng ({mode}) do giao dịch {f.Status}"), lines, n);
         }
 
-        if (n.Created + n.Updated + n.Reversed > 0)
-            await audit.WriteAsync("RECALCULATE", Entity, null, after: new { partnerId, from, to, n.Created, n.Updated, n.Reversed, issues = issues.Count }, ct: ct);
+        // One entry per legal entity whose lines changed – never an entry without a legal entity (visible to every legal entity's auditors).
+        foreach (var (le, c) in n.ByLegalEntity.Where(x => x.Value.Created + x.Value.Updated + x.Value.Reversed > 0))
+            await audit.WriteAsync("RECALCULATE", Entity, null, after: new { partnerId, from, to, c.Created, c.Updated, c.Reversed, issues = issues.Count },
+                legalEntityId: le, ct: ct);
         return new RecalcResult(1, deals.Count, n.Created, n.Updated, n.Reversed, issues);
     }
 
@@ -247,7 +260,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
                     WHERE Id = @Id AND Status = 'PENDING';
                     """, new { target, baseAmount, status = trigger is null ? "PENDING" : "EARNED", trigger, evidence, ctx.Current.UserId, line.Id });
                 lines[lines.IndexOf(line)] = line with { Amount = target, Status = trigger is null ? "PENDING" : "EARNED", EarnedOn = trigger };
-                n.Updated++;
+                n.Count(line.LegalEntityId, updated: 1);
             }
             return;
         }
@@ -286,7 +299,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
                 WHERE Id = @Id AND Status = 'PENDING';
                 """, new { b.Amount, status = ended ? "EARNED" : "PENDING", earned = ended ? b.PeriodEnd : (DateOnly?)null, ev, ctx.Current.UserId, line.Id });
             lines[lines.IndexOf(line)] = line with { Amount = b.Amount, Status = ended ? "EARNED" : "PENDING" };
-            n.Updated++;
+            n.Count(line.LegalEntityId, updated: 1);
             return;
         }
         if (!ended || periodClosed) return;   // ADR-095: no recalculation of a closed period
@@ -305,7 +318,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
                 UPDATE agy.CommissionLine SET Status = 'REVERSED', ReversedAt = SYSUTCDATETIME(), ReverseReason = @reason, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                 WHERE Id = @Id AND Status IN ('PENDING', 'EARNED');
                 """, new { reason, ctx.Current.UserId, l.Id }) > 0)
-            n.Reversed++;
+            n.Count(l.LegalEntityId, reversed: 1);
     }
 
     private sealed record NewLine(long PartnerId, long LegalEntityId, long? PolicyId, long? TransactionId, string? TransactionNo, long? ProjectId, long? PropertyId,
@@ -324,7 +337,7 @@ public sealed class CommissionEngine(IDbSession db, IAgencyDealSource source, ID
             x.StageKey, x.PeriodKey, x.LineKey, x.Amount, x.BaseAmount, x.Status, x.EarnedOn, x.EvidenceJson, x.Reason, ctx.Current.UserId });
         lines.Add(new LineRow(id, x.LegalEntityId, x.PartnerId, x.PolicyId, x.TransactionId, x.LineType, x.StageKey, x.LineKey, x.Amount, x.Status, x.EarnedOn,
             null));
-        n.Created++;
+        n.Count(x.LegalEntityId, created: 1);
     }
 
     // ------------------------------------------------------------------ pure helpers

@@ -119,6 +119,7 @@ export const router = createBrowserRouter([
           { path: 'holds', lazy: async () => ({ Component: (await import('../modules/sales/pages/HoldsPage')).HoldsPage }) },
           { path: 'transactions', lazy: async () => ({ Component: (await import('../modules/sales/pages/TransactionsPage')).TransactionsPage }) },
           { path: 'transactions/:id', lazy: async () => ({ Component: (await import('../modules/sales/pages/TransactionDetailPage')).TransactionDetailPage }) },
+          { path: 'sales-funnel', lazy: async () => ({ Component: (await import('../modules/sales/pages/SalesFunnelPage')).SalesFunnelPage }) },
           { path: 'receipts', lazy: async () => ({ Component: (await import('../modules/collection/pages/ReceiptsPage')).ReceiptsPage }) },
           { path: 'receivables', lazy: async () => ({ Component: (await import('../modules/collection/pages/ReceivablesPage')).ReceivablesPage }) },
           { path: 'reminders', lazy: async () => ({ Component: (await import('../modules/collection/pages/RemindersPage')).RemindersPage }) },

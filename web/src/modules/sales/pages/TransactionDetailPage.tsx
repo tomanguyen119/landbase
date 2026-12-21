@@ -277,6 +277,7 @@ export function TransactionDetailPage() {
       <span className="flex flex-wrap items-center gap-1">
         <SalStatus status={d.status} t={t} />
         {d.isOverdue && <Badge tone="danger">{t('sal.deposit.overdue')}</Badge>}
+        {d.isSignOverdue && <Badge tone="warning">{t('audit05.deposit.signOverdue')}</Badge>}
       </span>
     ) },
   ];

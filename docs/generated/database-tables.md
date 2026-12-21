@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 194 bảng · 1046 khóa ngoại · 740 unique/index · 903 CHECK · 180 bảng có RLS
+**Tổng quan:** 195 bảng · 1052 khóa ngoại · 743 unique/index · 904 CHECK · 181 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2547,6 +2547,27 @@ Cơ hội bán hàng của khách tại một dự án. RLS: tenant + pháp nhâ
 **Unique:** (TenantId, OpportunityCode)
 
 **Check:** `ExpectedValue IS NULL OR ExpectedValue >= 0`; `Stage <> 'LOST' OR LostReasonCode IS NOT NULL`; `Stage = 'LOST' OR LostReasonCode IS NULL`; `Stage NOT IN ('WON','LOST') OR (ClosedAt IS NOT NULL AND StageBeforeClose IS NOT NULL)`; `Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL)`
+
+### `crm.OpportunityInterest` <sub>biz</sub>
+Sản phẩm khách quan tâm trong một cơ hội (danh sách tư vấn / xem nhà); không phải giữ chỗ. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| OpportunityId | bigint |  |  | → `crm.Opportunity` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| InterestLevel | nvarchar(30) |  | 'MEDIUM' | LOW · MEDIUM · HIGH |
+| Note | nvarchar(500) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (OpportunityId, PropertyId) WHERE IsDeleted = 0
 
 ### `crm.LeadTag` <sub>ten</sub>
 Thẻ gắn trên lead (ADR-096): mã thuộc danh mục CRM_LEAD_TAG của tenant; gắn bởi người dùng hoặc hành động "đặt trường" của quy tắc tự động hoá (danh sách trắng). RLS: tenant.

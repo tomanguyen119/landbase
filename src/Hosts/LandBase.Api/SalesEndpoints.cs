@@ -23,6 +23,10 @@ internal static class SalesEndpoints
         g.MapPost("/holds/{id:long}/extend", async (long id, HoldActionRequest body, HttpContext http, TransactionService svc) =>
             Envelope.Ok(http, await svc.ExtendHoldAsync(id, body, http.RequestAborted)));
 
+        // ADR-116: sales funnel / conversion report and per-salesperson figures (sal.report.view).
+        g.MapGet("/reports/funnel", async (long? projectId, DateOnly? from, DateOnly? to, HttpContext http, SalesFunnelService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(new SalesFunnelQuery(projectId, from, to), http.RequestAborted)));
+
         g.MapGet("/transactions", async (long? projectId, long? propertyId, long? customerId, string? status, long? salesUserId, bool? isActive, bool? mine,
                 string? search, int? page, int? pageSize, HttpContext http, TransactionService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new TransactionListQuery(projectId, propertyId, customerId, status, salesUserId, isActive, mine ?? false,

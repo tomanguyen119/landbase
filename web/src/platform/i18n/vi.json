@@ -709,7 +709,12 @@
     "LAND_PROJECT_INVALID": "Dự án không thuộc pháp nhân của thửa đất.",
     "LAND_DOCUMENT_INVALID": "Giấy chứng nhận phải là tài liệu của pháp nhân.",
     "PROP_IMPORT_HAS_ERRORS": "Tệp còn dòng lỗi: kiểm tra lại, sửa tệp rồi nhập lại (không dòng nào được tạo).",
-    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác."
+    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác.",
+    "CRM_CUSTOMER_PROTECTED": "Khách hàng đang được bảo vệ cho người phụ trách khác.",
+    "SAL_OPPORTUNITY_MISMATCH": "Cơ hội không thuộc khách hàng / dự án của giao dịch.",
+    "SAL_OPPORTUNITY_CLOSED": "Cơ hội đã đóng – mở lại cơ hội hoặc giữ chỗ không gắn cơ hội.",
+    "CRM_OPPORTUNITY_HAS_ACTIVE_DEAL": "Cơ hội đang có giao dịch giữ chỗ / đặt cọc hiệu lực – giai đoạn đi theo giao dịch.",
+    "CRM_INTEREST_EXISTS": "Sản phẩm đã có trong danh sách quan tâm của cơ hội."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -7135,6 +7140,78 @@
         "insecure": "Trình duyệt chỉ cho phép định vị qua kết nối an toàn (HTTPS). Hãy mở LandCore bằng địa chỉ https://.",
         "policy": "Máy chủ LandCore đang tắt quyền định vị cho trang này (Permissions-Policy). Báo quản trị hệ thống; bạn không cần đổi cài đặt trình duyệt."
       }
+    }
+  },
+  "audit05": {
+    "opportunity": {
+      "create": "Tạo cơ hội",
+      "created": "Đã tạo cơ hội {{code}}",
+      "project": "Dự án",
+      "pickProject": "Chọn dự án",
+      "expectedValue": "Giá trị dự kiến (VND)",
+      "createHint": "Một khách hàng có thể có nhiều cơ hội (mua thêm, dự án khác). Giao dịch cũ của khách không thay đổi. Khách đang được bảo vệ cho người khác thì không tạo được.",
+      "moveStage": "Chuyển giai đoạn"
+    },
+    "interest": {
+      "title": "Sản phẩm quan tâm",
+      "empty": "Chưa có sản phẩm nào trong danh sách quan tâm.",
+      "propertyId": "Mã số căn (ID)",
+      "add": "Thêm căn",
+      "remove": "Bỏ khỏi danh sách",
+      "levels": {
+        "LOW": "Thấp",
+        "MEDIUM": "Vừa",
+        "HIGH": "Cao"
+      }
+    },
+    "owner": {
+      "title": "Người phụ trách khách hàng",
+      "change": "Đổi người phụ trách",
+      "user": "Nhân viên phụ trách",
+      "agency": "Đại lý (thay mặt)",
+      "agencyId": "Mã đối tác đại lý (ID, không bắt buộc)",
+      "protection": "Bảo vệ khách",
+      "protectedUntil": "Được bảo vệ đến {{at}}",
+      "notProtected": "Không bảo vệ",
+      "protectUntil": "Bảo vệ đến ngày (không bắt buộc)",
+      "reason": "Lý do",
+      "confirm": "Lưu người phụ trách",
+      "hint": "Thay đổi được ghi nhật ký (trước / sau / lý do). Giao dịch đã có giữ nguyên người bán và kênh bán. Thời hạn bảo vệ do quy chế công ty quyết định."
+    },
+    "funnel": {
+      "title": "Phễu bán hàng",
+      "description": "Lead → khách hàng → cơ hội → xem nhà → giữ chỗ → đặt cọc → hợp đồng, tỷ lệ chuyển đổi và số liệu theo người bán.",
+      "basis": "Đếm sự kiện phát sinh trong kỳ (không theo nhóm khách). Tỷ lệ không có mẫu số hiển thị “—”.",
+      "stages": "Các bước của phễu",
+      "rates": "Tỷ lệ chuyển đổi",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "salesUser": "Người bán",
+      "holds": "Giữ chỗ",
+      "deposits": "Đặt cọc",
+      "contracts": "Ký HĐMB",
+      "cancelled": "Hủy",
+      "value": "Giá trị đặt cọc (theo báo giá)",
+      "bySalesPerson": "Theo người bán",
+      "leadToCustomer": "Lead → khách hàng",
+      "leadToQualified": "Lead → lead đạt",
+      "opportunityWin": "Cơ hội thắng / đã đóng",
+      "holdToDeposit": "Giữ chỗ → đặt cọc",
+      "depositToContract": "Đặt cọc → hợp đồng",
+      "releasedOrExpired": "Giữ chỗ trả / hết hạn",
+      "stage": {
+        "LEAD": "Lead mới",
+        "QUALIFIED": "Lead đạt",
+        "CONVERTED": "Lead thành khách hàng",
+        "OPPORTUNITY": "Cơ hội mới",
+        "SITE_VISIT": "Lượt xem nhà / dự án",
+        "HOLD": "Giữ chỗ",
+        "DEPOSIT": "Đặt cọc",
+        "CONTRACT": "Ký hợp đồng mua bán"
+      }
+    },
+    "deposit": {
+      "signOverdue": "Quá hạn ký hợp đồng"
     }
   }
 }

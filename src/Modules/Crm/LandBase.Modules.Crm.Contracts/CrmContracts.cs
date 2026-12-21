@@ -28,6 +28,8 @@ public static class CrmPermissions
     public const string OpportunityManage = "crm.opportunity.manage";
     /// <summary>Reopen a WON / LOST opportunity (back to the stage it was closed from) – ADR-088.</summary>
     public const string OpportunityReopen = "crm.opportunity.reopen";
+    /// <summary>Change who owns a customer (sales person, agency) and the protection period – ADR-116; always audited with a reason.</summary>
+    public const string CustomerReassign = "crm.customer.reassign";
     public const string ActivityView = "crm.activity.view";
     public const string ActivityManage = "crm.activity.manage";
 }
@@ -148,6 +150,9 @@ public interface IOpportunityDealCheck
 {
     /// <summary>The id of the deposited deal, or null when there is none.</summary>
     Task<long?> DepositedDealAsync(long opportunityId, long? transactionId, CancellationToken ct = default);
+
+    /// <summary>ADR-116: the id of an active (not closed) deal of the opportunity – hold, booked, deposited or later – or null.</summary>
+    Task<long?> ActiveDealAsync(long opportunityId, long? transactionId, CancellationToken ct = default);
 }
 
 /// <summary>Tenant catalogues owned by M08 (ADR-082). Lead source is shared with M07 campaigns (a lead picks up its campaign's channel).</summary>
@@ -184,4 +189,32 @@ public interface ICustomerDocumentData
 {
     Task<IReadOnlyList<CustomerDocumentParty>> PartiesAsync(IReadOnlyCollection<long> customerIds, long legalEntityId, bool includePii, string sourceEntity,
         long sourceId, CancellationToken ct = default);
+}
+
+/// <summary>What M09 needs about an opportunity linked to a deal (ADR-116).</summary>
+public sealed record OpportunityDealInfo(long Id, string OpportunityCode, long LegalEntityId, long CustomerId, long ProjectId, long OwnerUserId,
+    long? AgencyPartnerId, string Stage, long? TransactionId);
+
+/// <summary>
+/// ADR-116: the CRM side of a sales deal. M09 reads the opportunity given on a hold (it must be open and belong to the same customer and project)
+/// and moves it forward when the deal moves (HOLD on a hold, DEPOSIT on a deposit) in the caller's database transaction. Never moves an opportunity
+/// backwards or closes it: that stays a person's decision in CRM. No permission check (the calling module checked its own).
+/// </summary>
+public interface IOpportunityDeals
+{
+    Task<OpportunityDealInfo?> GetAsync(long opportunityId, CancellationToken ct = default);
+
+    /// <summary>Links <paramref name="transactionId"/> and raises the stage to <paramref name="stage"/> (HOLD or DEPOSIT) when it is earlier; audited.</summary>
+    Task AdvanceForDealAsync(long opportunityId, long transactionId, string stage, CancellationToken ct = default);
+}
+
+/// <summary>CRM part of the sales funnel (ADR-116): counts only, created in [from, to] (business dates), within the given projects.</summary>
+public sealed record CrmFunnelCounts(int Leads, int LeadsQualified, int LeadsConverted, int LeadsLost, int Opportunities, int OpportunitiesWon,
+    int OpportunitiesLost, int SiteVisits);
+
+/// <summary>Read side of M08 for the sales funnel report (no permission check: the caller checks its own; row-level security applies).</summary>
+public interface ICrmFunnelSource
+{
+    /// <param name="projectIds">null = every project (and leads without a project); otherwise only these projects.</param>
+    Task<CrmFunnelCounts> CountsAsync(IReadOnlyCollection<long>? projectIds, DateOnly from, DateOnly to, CancellationToken ct = default);
 }

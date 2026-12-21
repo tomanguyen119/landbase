@@ -736,6 +736,12 @@ export const modules = [
         checks: ['ExpectedValue IS NULL OR ExpectedValue >= 0', "Stage <> 'LOST' OR LostReasonCode IS NOT NULL",
                  "Stage = 'LOST' OR LostReasonCode IS NULL", "Stage NOT IN ('WON','LOST') OR (ClosedAt IS NOT NULL AND StageBeforeClose IS NOT NULL)",
                  "Stage IN ('WON','LOST') OR (ClosedAt IS NULL AND ClosedBy IS NULL AND StageBeforeClose IS NULL)"] },
+      // ADR-116 (A05 audit): the products a customer is considering inside one opportunity (shortlist for consultation / site visit / quotation).
+      // A unit may be on several customers' shortlists – interest is not a reservation (that is sal.Hold). Removing = soft delete.
+      { name: 'OpportunityInterest', kind: 'biz', desc: 'Sản phẩm khách quan tâm trong một cơ hội (danh sách tư vấn / xem nhà); không phải giữ chỗ',
+        cols: ['OpportunityId id >crm.Opportunity', 'PropertyId id >prop.Property', "InterestLevel enum(LOW,MEDIUM,HIGH)='MEDIUM'", 'Note str500?'],
+        uniques: [{ cols: ['OpportunityId', 'PropertyId'], where: 'IsDeleted = 0' }],
+        indexes: [['PropertyId']] },
       { name: 'LeadTag', kind: 'ten', desc: 'Thẻ gắn trên lead (ADR-096): mã thuộc danh mục CRM_LEAD_TAG của tenant; gắn bởi người dùng hoặc hành động "đặt trường" của quy tắc tự động hoá (danh sách trắng)',
         cols: ['LeadId id >crm.Lead', 'TagCode code'],
         uniques: [{ cols: ['LeadId', 'TagCode'], where: 'IsDeleted = 0' }],

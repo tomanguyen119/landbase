@@ -262,6 +262,9 @@ public sealed class SwapWorkflowHandler(IDbSession db, ICurrentUser me, IService
 
         await transactions.CloseOpenDocumentsAsync(s.Id, reason, services.GetRequiredService<IWorkflowEngine>(), now, ct);
         await transactions.CloseTransactionAsync(s.Id, s.Status, "SWAPPED_OUT", shortReason, SwapService.Entity, w.Id, now);
+        // ADR-116: the opportunity follows the deal to the new unit only once the swap is approved (a draft / rejected swap leaves it on the source).
+        await transactions.AdvanceOpportunityAsync(await ScalarAsync<long?>("SELECT OpportunityId FROM sal.[Transaction] WHERE Id = @Id;", new { t.Id }),
+            t.Id, "HOLD", ct);
         await transactions.ChangePropertyAsync(s.PropertyId, s.Status == "HOLD" ? "AVAILABLE" : "CANCELLED", s.Id, "UnitSwap", w.Id, w.Reason, ct);
 
         var rule = await rules.RequireAsync(SalesRules.HoldPolicy, new RuleScope(w.LegalEntityId, t.ProjectId), clock.BusinessToday, ct);
