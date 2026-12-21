@@ -14,13 +14,14 @@ import { SalStatus, formatRemaining } from './shared';
 const HOLD_STATUSES = ['ACTIVE', 'CONVERTED', 'RELEASED', 'EXPIRED'] as const;
 
 /** Placing a hold (06 §3.10): direct, or for an agency partner (unit allocated to its active distribution contract – ADR-024); no money; the server decides availability, quota and duration (SAL_HOLD_POLICY). */
-function PlaceHoldDialog({ onClose }: { onClose: () => void }) {
+export function PlaceHoldDialog({ onClose, initialProperty }: { onClose: () => void; initialProperty?: { id: number; code: string } }) {
   const { t } = useTranslation();
   const toast = useToast();
   const m = usePlaceHold();
-  const [propertySearch, setPropertySearch] = useState('');
+  // opened from the inventory board for one unit: the search is pre-filled with its code and the unit pre-picked (the server still decides availability)
+  const [propertySearch, setPropertySearch] = useState(initialProperty?.code ?? '');
   const [customerSearch, setCustomerSearch] = useState('');
-  const [propertyId, setPropertyId] = useState<number | null>(null);
+  const [propertyId, setPropertyId] = useState<number | null>(initialProperty?.id ?? null);
   const [customerId, setCustomerId] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [partnerId, setPartnerId] = useState('');

@@ -17,6 +17,8 @@ registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await imp
 registerSlot('sales.transaction.detail',
   lazy(async () => ({ default: (await import('../modules/contract/pages/PaymentMethodChange')).PaymentMethodChangeCard })));
 registerSlot('sales.transaction.detail', lazy(async () => ({ default: (await import('../modules/handover/pages/HandoverCard')).HandoverCard })));
+// Inventory board: hold the picked unit (M09), prefilled; the server still checks availability.
+registerSlot('property.unit.actions', lazy(async () => ({ default: (await import('../modules/sales/pages/UnitHoldAction')).UnitHoldAction })));
 
 const notFound = async () => ({ Component: (await import('../pages/NotFoundPage')).NotFoundPage });
 

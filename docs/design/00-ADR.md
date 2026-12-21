@@ -4366,3 +4366,29 @@ ngủ, hướng view, hướng cửa, và thu gọn phần trên để sơ đồ
 
 **Không làm / giả định.** Không tự suy ra dãy từ hướng hay mã căn; trên điện thoại sơ đồ cuộn ngang trong khung; chưa đảo chiều Dãy B để căn đối diện thẳng hàng (chờ xác nhận). "Hướng view"
 lọc theo đúng nội dung trường mô tả view đã nhập (văn bản tự do). Giá trên ô chưa gồm phí bảo trì, không phải giá sau chiết khấu.
+
+- Bốn chế độ (ui 2026-12, Master Prompt "Redesign Property Inventory"): **Sơ đồ tầng / Danh sách / Toàn cảnh / Biểu đồ**, chọn ở thanh phân đoạn dưới
+  tiêu đề, lưu trong URL (`?view=`). Cả bốn dùng chung một lần gọi `/prop/inventory/grid`, chung bộ lọc, căn đang chọn, danh sách căn đã chọn
+  (so sánh), quyền và ánh xạ trạng thái; đổi chế độ không tải lại dữ liệu. Làm mới 30 giây (ADR-114) nên trạng thái mới hiện đồng thời ở cả bốn.
+  - Thẻ dự án: chọn dự án/tòa, địa chỉ (tên tỉnh/xã chuẩn 2025 có sẵn trong danh sách dự án), ô KPI theo **nhóm hiển thị** (bấm để lọc).
+  - **Nhóm hiển thị** (`inventory/statusGroups.ts`) là ánh xạ trình bày từ mã SALES thật: Mở bán = AVAILABLE; Giữ chỗ = HOLD, BOOKED; Đã đặt
+    cọc = DEPOSITED; Đã ký HĐ = CONTRACT_SIGNED; Khóa = LOCKED, SUSPENDED; Khác = còn lại (NOT_RELEASED, READY_FOR_SALE, LIQUIDATING,
+    CANCELLED, mã mới). Không đổi mã backend, không là ghi nhận doanh thu; giữ chỗ/đặt cọc không bao giờ tính là đã bán.
+  - Sơ đồ tầng: cột tòa + danh sách tầng, thẻ căn theo dãy, khung bên phải chi tiết căn (giá, diện tích, hướng, dãy, chính sách → trang chính
+    sách của dự án, 7 khía cạnh trạng thái, 5 thay đổi trạng thái gần nhất, "Xem chi tiết", "Giữ chỗ"). Dưới thẻ căn có 3 tab: *Mặt bằng tầng*
+    (chưa có bản vẽ ⇒ trạng thái trống, không vẽ giả), *Sơ đồ vị trí căn* (sơ đồ minh họa theo cấu hình dãy, zoom, toàn màn hình), *Thông tin tầng*.
+  - "Giữ chỗ" là slot `property.unit.actions` do M09 gắn vào (router), không import chéo module; chỉ hiện với căn AVAILABLE và quyền
+    `sal.transaction.hold`; máy chủ vẫn kiểm tra. Đặt cọc đi theo giao dịch sau giữ chỗ nên không có nút riêng.
+  - Danh sách: cột tòa, tầng, dãy, loại/phòng, DT tim tường + thông thủy, hướng cửa, hướng view, giá trước VAT (theo quyền), trạng thái, thao tác;
+    sắp xếp, tiêu đề dính, 10/20/50/100 dòng, ẩn/hiện cột (lưu máy người dùng), chọn nhiều → So sánh (2–4 căn) / Xuất Excel (CSV). Không có
+    thao tác đổi trạng thái hàng loạt (sẽ vượt qua quy trình giao dịch).
+  - Toàn cảnh: một tòa; tòa > 16 tầng thu gọn còn 6 tầng trên + 2 tầng dưới với dòng "Xem thêm N tầng" (không thu gọn khi đang lọc), zoom,
+    toàn màn hình, bấm số tầng mở Sơ đồ tầng; cột trái có biểu đồ vòng theo nhóm.
+  - Biểu đồ: cơ cấu theo nhóm, tỉ lệ theo dãy, tiến độ (đã ký HĐ / tổng), cơ cấu sản phẩm, phân bổ theo tầng (bấm mở tầng), top 5 loại căn,
+    giá trước VAT theo dãy; Xuất Excel (CSV) và In/PDF (trình duyệt). Chu kỳ Ngày/Tuần/Tháng/Quý/Năm bị khóa.
+
+**API còn thiếu (đề xuất, chưa làm):** (1) lưu bản vẽ mặt bằng theo tòa/tầng + tọa độ gắn mã căn (bảng mới, có migration/rollback);
+(2) chuỗi thời gian giao dịch (giữ chỗ/đặt cọc/ký HĐ theo ngày) cho biểu đồ theo thời gian; (3) `grossAreaM2` trên ô của grid (cột tim tường
+đang "—"); (4) ảnh dự án/tòa và ảnh căn; (5) khách hàng liên quan, nhân viên phụ trách, lịch sử giao dịch và tài liệu theo căn cho khung chi
+tiết (đọc qua slot từ M09/DMS); (6) lưu bộ lọc dùng chung (hiện chưa có). **Câu hỏi nghiệp vụ:** "Đã bán" có = CONTRACT_SIGNED không, hay gồm
+cả LIQUIDATING/đã bàn giao; BOOKED thuộc Giữ chỗ hay Đặt cọc; READY_FOR_SALE có hiển thị riêng "Chưa mở bán" không.

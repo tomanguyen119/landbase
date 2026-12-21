@@ -2,7 +2,7 @@ import { AlertCircle } from 'lucide-react';
 import { memo, useCallback, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { palette, semantic } from '../design-system/tokens';
-import { cx } from '../design-system/utils';
+import { cx, focusRing } from '../design-system/utils';
 import { formatArea, formatNumber } from '../platform/format';
 import { useTheme } from '../platform/theme';
 import { resolveStatusMeta, useStatusCatalog, type StatusMeta } from './propertyStatus';
@@ -14,6 +14,8 @@ export type GridCellView = {
   /** V180 grid (additive): building, rooms, door direction, view and price before VAT (null when none or not visible to the user). */
   subdivisionId?: number; bedrooms?: number | null; bathrooms?: number | null; direction?: string | null; viewDescription?: string | null;
   priceExVat?: number | null;
+  /** Every status dimension of the unit (already in the grid response), keyed in lower case (sales, payment, …). */
+  statuses?: Record<string, string>;
 };
 /** comfortable / compact: fixed-size tiles; overview: tiles shrink to fit the width of the screen (unit number and colour only). */
 export type GridDensity = 'comfortable' | 'compact' | 'overview';
@@ -224,11 +226,15 @@ const Cell = memo(function Cell({ cell: c, meta, mode, r, c: col, selected, tabb
  * (`maxHeight`) with the floor numbers and wing names kept in view while it scrolls.
  */
 export function InventoryGrid({
-  floors, dimension, onSelect, selectedId, density = 'comfortable', isMatch, blockNames, typeName, layouts, maxHeight,
+  floors, dimension, onSelect, selectedId, density = 'comfortable', isMatch, blockNames, typeName, layouts, maxHeight, onFloorClick, gapAfter,
 }: {
   floors: Floor[]; dimension: string; onSelect: (id: number) => void; selectedId?: number | null;
   density?: GridDensity; isMatch?: (cell: GridCellView) => boolean; blockNames?: Record<string, string>; typeName?: (code: string) => string;
   layouts?: Record<string, FloorLayout>; maxHeight?: string;
+  /** Floor label becomes a button (e.g. open that floor's plan). */
+  onFloorClick?: (floorNo: string) => void;
+  /** Collapsed floors: a "show N more floors" row drawn after this floor (the caller passes only the floors it shows). */
+  gapAfter?: { floorNo: string; label: string; onExpand: () => void };
 }) {
   const { t } = useTranslation();
   const { data: catalog } = useStatusCatalog();
@@ -313,9 +319,25 @@ export function InventoryGrid({
   const floorHead = (floorNo: string, extra?: string, rowSpan?: number) => (
     <th scope="row" rowSpan={rowSpan} className={cx('num sticky left-0 z-[2] whitespace-nowrap bg-surface py-0 pl-1 pr-1.5 text-right align-middle text-[11px] font-medium uppercase leading-none tracking-wide text-ink-subtle sm:pr-2.5',
       !!rowSpan && 'border-r-2 border-line-strong/70', extra)}>
-      {noFloor(floorNo) ? '—' : <><span className="sr-only">{t('property.floor')} </span>
+      {noFloor(floorNo) ? '—' : onFloorClick ? (
+        <button type="button" onClick={() => onFloorClick(floorNo)} title={t('property.openFloor', { floor: floorNo })}
+          className={cx('text-xs font-semibold normal-case hover:bg-primary-soft hover:text-primary', focusRing,
+            rowSpan ? 'inline-flex min-w-7 justify-center rounded-md bg-surface-2 px-1 py-1 text-ink' : 'rounded px-0.5 text-ink-muted')}>
+          <span className="sr-only">{t('property.floor')} </span>{floorNo}
+        </button>
+      ) : <><span className="sr-only">{t('property.floor')} </span>
         <span className={cx('text-xs font-semibold normal-case', rowSpan ? 'inline-flex min-w-7 justify-center rounded-md bg-surface-2 px-1 py-1 text-ink' : 'text-ink-muted')}>{floorNo}</span></>}
     </th>
+  );
+  const gapRow = (floorNo: string, span: number) => gapAfter && gapAfter.floorNo === floorNo && (
+    <tr key={`gap${floorNo}`} className="hover:bg-transparent">
+      <td colSpan={span} className="px-1 py-1.5">
+        <button type="button" onClick={gapAfter.onExpand}
+          className={cx('flex w-full items-center justify-center gap-1 rounded-md bg-surface-2 py-1.5 text-caption font-medium text-ink-muted hover:bg-primary-soft hover:text-primary', focusRing)}>
+          {gapAfter.label}
+        </button>
+      </td>
+    </tr>
   );
   // Elevation marks (architectural drawing): the roof slab above the top floor and the ground line (±0.00, hatched earth) under a ground floor.
   const showGround = (rows: { floorNo: string }[]) => {
@@ -415,6 +437,7 @@ export function InventoryGrid({
                       </tr>,
                     ];
                   }),
+                  gapRow(rows[0]!.floorNo, cols + 2),
                 ];
               })}
               {showGround(s.rows) && groundRow(cols + 1)}
@@ -455,7 +478,7 @@ export function InventoryGrid({
             {s.rows.map((f, fi) => {
               let offset = 0;
               const byWing = s.split!.rows[fi]!.byWing;
-              return (
+              return [(
                 <tr key={f.floorNo} className="hover:bg-transparent">
                   {floorHead(f.floorNo)}
                   {wings.flatMap((w, i) => {
@@ -480,7 +503,7 @@ export function InventoryGrid({
                     ];
                   })}
                 </tr>
-              );
+              ), gapRow(f.floorNo, 2 * wings.length + 1)];
             })}
           </tbody>
         </table>
@@ -492,12 +515,11 @@ export function InventoryGrid({
         {overview && <colgroup><col className="w-10" /></colgroup>}
         <tbody>
           {!overview && roofRow(Math.max(1, ...s.rows.map((f) => f.cells.length)))}
-          {s.rows.map((f) => (
+          {s.rows.map((f) => [(
             <tr key={f.floorNo} className="hover:bg-transparent">
               {floorHead(f.floorNo)}
               {f.cells.map((c, col) => <td key={c.propertyId} className="p-0">{cellOf(c, f.r, col)}</td>)}
-            </tr>
-          ))}
+            </tr>), gapRow(f.floorNo, Math.max(1, ...s.rows.map((x) => x.cells.length)) + 1)])}
           {!overview && showGround(s.rows) && groundRow(Math.max(1, ...s.rows.map((f) => f.cells.length)))}
         </tbody>
       </table>

@@ -6,7 +6,11 @@ import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
-export type ProjectOption = { id: number; projectCode: string; projectName: string; legalEntityId?: number; plannedUnits?: number | null };
+export type ProjectOption = {
+  id: number; projectCode: string; projectName: string; legalEntityId?: number; plannedUnits?: number | null;
+  /** Already in the /prj/projects list response (address with the 2025 province / ward names). */
+  address?: string | null; wardName?: string | null; provinceName?: string | null;
+};
 export type SubdivisionOption = { id: number; subdivisionCode: string; subdivisionName: string; salesGateLevel: string };
 
 export type Property = {

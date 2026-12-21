@@ -79,11 +79,24 @@ describe('InventoryPage (bảng hàng)', () => {
 
   it('draws the floor grid with a legend of every status of the lens and its count', async () => {
     renderPage();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bảng hàng' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: /^Bảng hàng/ })).toBeTruthy();
     await screen.findByRole('button', { name: /^T1-202 –/ });
     const legend = screen.getByRole('list', { name: 'Chú giải' });
     expect(within(legend).getByRole('button', { name: 'Giữ chỗ: 1 căn – bấm để lọc' })).toBeTruthy();
     expect(within(legend).getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('switches between the board views: floor plan, list and charts, on the same units', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: /^T1-202 –/ });
+    fireEvent.click(screen.getByRole('radio', { name: 'Sơ đồ tầng' }));
+    expect(await screen.findByRole('navigation', { name: 'Danh sách tầng' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^T1-202 –/ }));
+    expect(await screen.findByRole('complementary', { name: 'T1-202' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Danh sách' }));
+    expect(await screen.findByRole('table')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Biểu đồ' }));
+    expect(await screen.findAllByText('Cơ cấu căn hộ theo trạng thái')).toBeTruthy();
   });
 
   it('filters by a legend status: other units are dimmed, the chip can be removed', async () => {
