@@ -12,6 +12,8 @@ public static class ProjectPermissions
     /// <summary>Phases and the subdivision tree – never the sales gate level (02 §4). 06 §3.5 calls it prj.subdivision.manage.</summary>
     public const string StructureManage = "prj.structure.manage";
     public const string MemberManage = "prj.member.manage";
+    /// <summary>ADR-113: lifecycle stages and gate checklist of a project (start / complete / skip / reopen, checks done / not applicable).</summary>
+    public const string LifecycleManage = "prj.lifecycle.manage";
 }
 
 /// <summary>

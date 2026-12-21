@@ -3,7 +3,7 @@ export const PROJECT_STATUSES = ['PLANNING', 'PRE_DEVELOPMENT', 'UNDER_CONSTRUCT
 /** No change leaves these (ProjectCatalog.TerminalStatuses). */
 export const TERMINAL_PROJECT_STATUSES: readonly string[] = ['COMPLETED', 'CANCELLED'];
 
-/** Statuses offered in the change dialog: every other status, none once the project is completed or cancelled. */
+/** Every other status, none once completed or cancelled – used only to show the button; the dialog offers the server's allowed moves (ADR-113). */
 export function projectStatusTargets(current: string): string[] {
   if (TERMINAL_PROJECT_STATUSES.includes(current)) return [];
   return PROJECT_STATUSES.filter((s) => s !== current);

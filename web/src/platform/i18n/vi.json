@@ -743,7 +743,19 @@
     "PUR_ADVANCE_NOT_RECOVERED": "Tạm ứng chưa thu hồi hết: thu hồi trong chứng nhận thanh toán đợt trước khi quyết toán.",
     "PUR_SETTLEMENT_STALE": "Giá trị nghiệm thu đã đổi sau khi trình quyết toán: trả lại và trình lại.",
     "PUR_SUPPLIER_BLOCKED": "Nhà cung cấp / nhà thầu đang bị chặn.",
-    "CONFLICT": "Thao tác xung đột với dữ liệu hiện có (có thể đã tồn tại hoặc vừa thay đổi). Vui lòng tải lại và kiểm tra trước khi thử lại."
+    "CONFLICT": "Thao tác xung đột với dữ liệu hiện có (có thể đã tồn tại hoặc vừa thay đổi). Vui lòng tải lại và kiểm tra trước khi thử lại.",
+    "PRJ_LIFECYCLE_EXISTS": "Dự án đã có vòng đời; thêm hoặc sửa từng giai đoạn.",
+    "PRJ_STAGE_GATE_OPEN": "Còn mục kiểm tra bắt buộc chưa xong: hoàn thành hoặc đánh dấu Không áp dụng (kèm ghi chú) trước.",
+    "PRJ_STAGE_LOCKED": "Giai đoạn đã hoàn thành hoặc bỏ qua; mở lại giai đoạn trước khi sửa mục kiểm tra.",
+    "PRJ_CHECK_EVIDENCE_REQUIRED": "Mục này cần đính kèm tài liệu chứng minh.",
+    "PRJ_CHECK_RESOLVED": "Đưa mục kiểm tra về Chưa xong trước khi đổi tính bắt buộc / yêu cầu tài liệu.",
+    "PRJ_DOCUMENT_INVALID": "Tài liệu chứng minh phải là tài liệu của pháp nhân chủ đầu tư dự án.",
+    "PRJ_PROJECT_CLOSED": "Dự án đã hoàn thành hoặc đã hủy; vòng đời chỉ còn để xem.",
+    "PRJ_HAS_PARCELS": "Dự án đang gắn với thửa đất trong sổ quỹ đất; gỡ liên kết trước khi xóa.",
+    "PRJ_HAS_INVESTMENT_CASES": "Dự án đang gắn với phương án đầu tư còn hiệu lực; chuyển dự án sang Đã hủy thay vì xóa.",
+    "IVM_CASE_PROJECT_LINKED": "Phương án đã gắn với một dự án.",
+    "IVM_PROJECT_INVALID": "Dự án không thuộc pháp nhân của phương án hoặc đã hủy.",
+    "PRJ_STATUS_TRANSITION_NOT_ALLOWED": "Không được chuyển dự án sang trạng thái này từ trạng thái hiện tại (theo quy trình trạng thái dự án)."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -7608,5 +7620,59 @@
       "legendDashed": "Viền nét đứt: tùy chọn hoặc ngoại lệ",
       "noLane": "Chung"
     }
+  },
+  "audit02": {
+    "tab": "Vòng đời",
+    "title": "Vòng đời dự án",
+    "hint": "Các giai đoạn từ nghiên cứu thị trường đến đóng dự án và danh mục kiểm tra của từng giai đoạn. Danh mục mẫu chỉ là gợi ý: đánh dấu Không áp dụng (kèm ghi chú), bỏ qua giai đoạn (kèm lý do) hoặc thêm giai đoạn riêng của doanh nghiệp.",
+    "emptyTitle": "Dự án chưa có vòng đời",
+    "emptyHint": "Khởi tạo từ danh mục mẫu (17 giai đoạn: nghiên cứu thị trường, quỹ đất, pháp lý đất, hiệu quả đầu tư, chủ trương đầu tư, quy hoạch – thiết kế, giao đất, giấy phép, tổng mức đầu tư, nhà thầu, thi công, mở bán, nghiệm thu, bàn giao, bảo hành, quyết toán, đóng dự án).",
+    "init": "Khởi tạo vòng đời",
+    "initialized": "Đã khởi tạo vòng đời dự án",
+    "addStage": "Thêm giai đoạn",
+    "stageName": "Tên giai đoạn",
+    "stageCode": "Mã giai đoạn (chữ in hoa, số, '_')",
+    "stages": "Các giai đoạn vòng đời",
+    "current": "Đang thực hiện: {{name}}",
+    "noCurrent": "Chưa có giai đoạn đang thực hiện",
+    "progress": "{{done}} hoàn thành · {{skipped}} bỏ qua / {{total}} giai đoạn",
+    "closed": "Dự án đã hoàn thành hoặc đã hủy: vòng đời chỉ còn để xem.",
+    "dates": "Thời gian: {{start}} – {{end}}",
+    "openRequired": "còn {{count}} mục bắt buộc chưa xong",
+    "reasonShown": "Lý do: {{reason}}",
+    "reason": "Lý do",
+    "noChecks": "Chưa có mục kiểm tra.",
+    "checks": "Danh mục kiểm tra – {{name}}",
+    "required": "Bắt buộc",
+    "needsEvidence": "Cần tài liệu",
+    "naNote": "Vì sao mục này không áp dụng?",
+    "stageStatus": {
+      "NOT_STARTED": "Chưa bắt đầu",
+      "IN_PROGRESS": "Đang thực hiện",
+      "COMPLETED": "Hoàn thành",
+      "SKIPPED": "Bỏ qua"
+    },
+    "actions": {
+      "START": "Bắt đầu",
+      "COMPLETE": "Hoàn thành",
+      "SKIP": "Bỏ qua",
+      "REOPEN": "Mở lại"
+    },
+    "checkStatus": {
+      "PENDING": "Chưa xong",
+      "DONE": "Đã xong",
+      "NOT_APPLICABLE": "Không áp dụng"
+    },
+    "checkActions": {
+      "PENDING": "Đặt lại",
+      "DONE": "Đã xong",
+      "NOT_APPLICABLE": "Không áp dụng"
+    },
+    "evidence": "Tài liệu chứng minh",
+    "linkProject": "Gắn dự án",
+    "linkProjectTitle": "Gắn phương án {{no}} với dự án",
+    "linkProjectHint": "Phương án đã duyệt trước khi có hồ sơ dự án được gắn một lần với dự án cùng pháp nhân; số liệu đã duyệt giữ nguyên.",
+    "linked": "Đã gắn phương án {{no}} với dự án",
+    "noStatusTargets": "Không có bước chuyển trạng thái nào được phép từ trạng thái hiện tại."
   }
 }

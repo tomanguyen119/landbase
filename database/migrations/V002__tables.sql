@@ -1780,6 +1780,65 @@ CREATE TABLE [prj].[ProjectMember] (
     CONSTRAINT [CK_prj_ProjectMember_1] CHECK (ValidTo IS NULL OR ValidTo >= ValidFrom)
 );
 GO
+IF OBJECT_ID(N'prj.ProjectStage', N'U') IS NULL
+CREATE TABLE [prj].[ProjectStage] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prj_ProjectStage] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [StageCode] nvarchar(50) NOT NULL,
+    [StageName] nvarchar(255) NOT NULL,
+    [SortOrder] int NOT NULL CONSTRAINT [DF_prj_ProjectStage_SortOrder] DEFAULT (0),
+    [PlannedStart] date NULL,
+    [PlannedEnd] date NULL,
+    [ActualStart] date NULL,
+    [ActualEnd] date NULL,
+    [OwnerUserId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prj_ProjectStage_Status] DEFAULT ('NOT_STARTED'),
+    [CompletedBy] bigint NULL,
+    [CompletedAt] datetime2(3) NULL,
+    [StatusReason] nvarchar(1000) NULL,
+    [Note] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_ProjectStage_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_prj_ProjectStage_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prj_ProjectStage_Status] CHECK ([Status] IN (N'NOT_STARTED', N'IN_PROGRESS', N'COMPLETED', N'SKIPPED')),
+    CONSTRAINT [CK_prj_ProjectStage_1] CHECK (PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart),
+    CONSTRAINT [CK_prj_ProjectStage_2] CHECK (ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart),
+    CONSTRAINT [CK_prj_ProjectStage_3] CHECK (Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)),
+    CONSTRAINT [CK_prj_ProjectStage_4] CHECK (Status <> 'SKIPPED' OR StatusReason IS NOT NULL)
+);
+GO
+IF OBJECT_ID(N'prj.ProjectStageCheck', N'U') IS NULL
+CREATE TABLE [prj].[ProjectStageCheck] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prj_ProjectStageCheck] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [StageId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [CheckCode] nvarchar(50) NOT NULL,
+    [CheckName] nvarchar(300) NOT NULL,
+    [SortOrder] int NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_SortOrder] DEFAULT (0),
+    [IsRequired] bit NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_IsRequired] DEFAULT (1),
+    [RequiresEvidence] bit NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_RequiresEvidence] DEFAULT (0),
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_Status] DEFAULT ('PENDING'),
+    [EvidenceDocumentId] bigint NULL,
+    [DoneBy] bigint NULL,
+    [DoneAt] datetime2(3) NULL,
+    [Note] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_ProjectStageCheck_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prj_ProjectStageCheck_Status] CHECK ([Status] IN (N'PENDING', N'DONE', N'NOT_APPLICABLE')),
+    CONSTRAINT [CK_prj_ProjectStageCheck_1] CHECK (Status = 'PENDING' OR (DoneBy IS NOT NULL AND DoneAt IS NOT NULL)),
+    CONSTRAINT [CK_prj_ProjectStageCheck_2] CHECK (Status <> 'NOT_APPLICABLE' OR Note IS NOT NULL),
+    CONSTRAINT [CK_prj_ProjectStageCheck_3] CHECK (Status <> 'DONE' OR RequiresEvidence = 0 OR EvidenceDocumentId IS NOT NULL)
+);
+GO
 IF OBJECT_ID(N'lgl.LegalDocumentType', N'U') IS NULL
 CREATE TABLE [lgl].[LegalDocumentType] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalDocumentType] PRIMARY KEY CLUSTERED,

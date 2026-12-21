@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 204 bảng · 1103 khóa ngoại · 776 unique/index · 954 CHECK · 190 bảng có RLS
+**Tổng quan:** 206 bảng · 1117 khóa ngoại · 785 unique/index · 963 CHECK · 192 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1911,6 +1911,68 @@ Thành viên dự án có hiệu lực theo thời gian – phạm vi assignedPr
 **Unique:** (ProjectId, UserId, ProjectRole, ValidFrom)
 
 **Check:** `ValidTo IS NULL OR ValidTo >= ValidFrom`
+
+### `prj.ProjectStage` <sub>biz</sub>
+Giai đoạn vòng đời dự án (nghiên cứu thị trường … đóng dự án, ADR-113). NOT_STARTED → IN_PROGRESS → COMPLETED (mọi mục kiểm tra bắt buộc đã xong / không áp dụng) hoặc SKIPPED (lý do); mở lại cần lý do. Không xóa. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| StageCode | nvarchar(50) |  |  |  |
+| StageName | nvarchar(255) |  |  |  |
+| SortOrder | int |  | 0 |  |
+| PlannedStart | date | ✓ |  |  |
+| PlannedEnd | date | ✓ |  |  |
+| ActualStart | date | ✓ |  |  |
+| ActualEnd | date | ✓ |  |  |
+| OwnerUserId | bigint | ✓ |  | → `core.AppUser` |
+| Status | nvarchar(30) |  | 'NOT_STARTED' | NOT_STARTED · IN_PROGRESS · COMPLETED · SKIPPED |
+| CompletedBy | bigint | ✓ |  | → `core.AppUser` |
+| CompletedAt | datetime2(3) | ✓ |  |  |
+| StatusReason | nvarchar(1000) | ✓ |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (ProjectId, StageCode)
+
+**Check:** `PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart`; `ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart`; `Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)`; `Status <> 'SKIPPED' OR StatusReason IS NOT NULL`
+
+### `prj.ProjectStageCheck` <sub>line</sub>
+Mục kiểm tra cổng của một giai đoạn vòng đời (ADR-113): bắt buộc / cần tài liệu chứng minh do doanh nghiệp cấu hình; PENDING → DONE (người, lúc, tài liệu) / NOT_APPLICABLE (ghi chú). Khóa khi giai đoạn đã xong / bỏ qua. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| StageId | bigint |  |  | → `prj.ProjectStage` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| CheckCode | nvarchar(50) |  |  |  |
+| CheckName | nvarchar(300) |  |  |  |
+| SortOrder | int |  | 0 |  |
+| IsRequired | bit |  | 1 |  |
+| RequiresEvidence | bit |  | 0 |  |
+| Status | nvarchar(30) |  | 'PENDING' | PENDING · DONE · NOT_APPLICABLE |
+| EvidenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| DoneBy | bigint | ✓ |  | → `core.AppUser` |
+| DoneAt | datetime2(3) | ✓ |  |  |
+| Note | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (StageId, CheckCode)
+
+**Check:** `Status = 'PENDING' OR (DoneBy IS NOT NULL AND DoneAt IS NOT NULL)`; `Status <> 'NOT_APPLICABLE' OR Note IS NOT NULL`; `Status <> 'DONE' OR RequiresEvidence = 0 OR EvidenceDocumentId IS NOT NULL`
 
 ## `lgl` – Pháp lý tối thiểu cho cổng mở bán (lát cắt 1): loại văn bản, văn bản pháp lý, điều kiện và quyết định cổng mở bán (đợt E1)
 

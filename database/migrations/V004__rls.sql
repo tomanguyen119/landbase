@@ -253,7 +253,13 @@ CREATE SECURITY POLICY sec.[rls_prj]
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[Subdivision] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectMember] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectStage],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectStage] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectStage] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectStageCheck],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectStageCheck] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectStageCheck] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_lgl' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_lgl];

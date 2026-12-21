@@ -127,4 +127,41 @@ describe('ProjectDetailPage', () => {
     expect(await screen.findByText('Hồ sơ pháp lý của dự án')).toBeTruthy();
     expect(http.get).toHaveBeenCalledWith('/lgl/legal-documents', { projectId: 4, page: 1, pageSize: 100 }, expect.anything());
   });
+  it('lifecycle tab (ADR-113): empty project offers the template only with prj.lifecycle.manage', async () => {
+    const empty = { projectId: 4, projectStatus: 'PLANNING', stages: [], currentStageCode: null, completedStages: 0, skippedStages: 0, totalStages: 0 };
+    setup(['prj.project.view'], path, <ProjectDetailPage />, '/app/projects/4?tab=lifecycle', { '/prj/projects/4/lifecycle': empty });
+    expect(await screen.findByText('Dự án chưa có vòng đời')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Khởi tạo vòng đời' })).toBeNull();
+    cleanup();
+    setup(['prj.project.view', 'prj.lifecycle.manage'], path, <ProjectDetailPage />, '/app/projects/4?tab=lifecycle', { '/prj/projects/4/lifecycle': empty });
+    expect(await screen.findByRole('button', { name: 'Khởi tạo vòng đời' })).toBeTruthy();
+  });
+
+  it('lifecycle tab: shows the current stage, its checklist and only the allowed actions', async () => {
+    const chk = (id: number, name: string, status: string, isRequired = true) => ({ id, stageId: 10, projectId: 4, checkCode: `C${id}`, checkName: name, sortOrder: id,
+      isRequired, requiresEvidence: false, status, evidenceDocumentId: null, doneBy: null, doneAt: null, note: null, rowVersion: 'c' });
+    const stage = (id: number, name: string, status: string, checks: unknown[], open: number) => ({ id, projectId: 4, stageCode: `S${id}`, stageName: name, sortOrder: id,
+      plannedStart: null, plannedEnd: null, actualStart: null, actualEnd: null, ownerUserId: null, status, completedBy: null, completedAt: null, statusReason: null,
+      note: null, rowVersion: 's', checks, openRequiredChecks: open });
+    const lc = { projectId: 4, projectStatus: 'PLANNING', currentStageCode: 'S10', completedStages: 1, skippedStages: 0, totalStages: 2,
+      stages: [stage(9, 'Nghiên cứu thị trường', 'COMPLETED', [], 0), stage(10, 'Thẩm định pháp lý đất', 'IN_PROGRESS', [chk(1, 'Pháp lý đã xác minh', 'PENDING')], 1)] };
+    setup(['prj.project.view', 'prj.lifecycle.manage'], path, <ProjectDetailPage />, '/app/projects/4?tab=lifecycle', { '/prj/projects/4/lifecycle': lc });
+    expect(await screen.findByText('Đang thực hiện: Thẩm định pháp lý đất')).toBeTruthy();
+    expect(screen.getByText(/còn 1 mục bắt buộc chưa xong/)).toBeTruthy();
+    const list = screen.getByRole('list', { name: 'Danh mục kiểm tra – Thẩm định pháp lý đất' });
+    expect(within(list).getByText('Pháp lý đã xác minh')).toBeTruthy();
+    expect(within(list).getByRole('button', { name: 'Không áp dụng' })).toBeTruthy();
+    // Required check pending: no "Hoàn thành" yet; the completed stage offers only "Mở lại".
+    expect(screen.queryByRole('button', { name: 'Hoàn thành' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Mở lại' })).toHaveLength(1);
+  });
+  it('status dialog offers only the moves the server allows (ADR-113)', async () => {
+    setup(['prj.project.view', 'prj.project.status.change'], path, <ProjectDetailPage />, '/app/projects/4?tab=structure', {
+      '/prj/projects/4/status-targets': ['PRE_DEVELOPMENT', 'SUSPENDED', 'CANCELLED'],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Đổi trạng thái' }));
+    const select = (await screen.findByLabelText(/Trạng thái mới/)) as HTMLSelectElement;
+    await screen.findByRole('option', { name: 'Chuẩn bị đầu tư' });
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Chuẩn bị đầu tư', 'Tạm dừng', 'Đã hủy']);
+  });
 });

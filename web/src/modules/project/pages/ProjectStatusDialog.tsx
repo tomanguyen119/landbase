@@ -1,17 +1,21 @@
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Dialog, ErrorState, Select, Textarea, useToast } from '../../../design-system';
-import { useChangeProjectStatus, type Project } from '../api';
-import { projectStatusTargets, projectStatusTone, statusReasonValid } from '../status';
+import { Badge, Button, Dialog, ErrorState, Select, Skeleton, Textarea, useToast } from '../../../design-system';
+import { useChangeProjectStatus, useProjectStatusTargets, type Project } from '../api';
+import { projectStatusTone, statusReasonValid } from '../status';
 
 /** ADR-104: change the status of a project with a written reason (the API requires it; the change is audited). */
 export function ProjectStatusDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const m = useChangeProjectStatus(project.id);
-  const targets = projectStatusTargets(project.status);
-  const [status, setStatus] = useState(targets[0] ?? '');
+  // ADR-113: only the moves the server's status machine allows from the current status.
+  const allowed = useProjectStatusTargets(project.id);
+  const targets = allowed.data ?? [];
+  const [picked, setPicked] = useState('');
+  const status = targets.includes(picked) ? picked : targets[0] ?? '';
+  const setStatus = setPicked;
   const [reason, setReason] = useState('');
   const label = (s: string) => t(`bizGaps.projectStatuses.${s}`, { defaultValue: s });
   return (
@@ -26,6 +30,9 @@ export function ProjectStatusDialog({ project, onClose }: { project: Project; on
           {t('project.currentStatus')}
           <Badge tone={projectStatusTone(project.status)} dot>{label(project.status)}</Badge>
         </p>
+        {allowed.isPending && <Skeleton lines={1} />}
+        {allowed.isError && <ErrorState error={allowed.error} />}
+        {allowed.isSuccess && targets.length === 0 && <p className="text-sm text-ink-muted">{t('audit02.noStatusTargets')}</p>}
         <Select label={t('bizGaps.project.newStatus')} value={status} required onChange={(e) => setStatus(e.target.value)}
           options={targets.map((s) => ({ value: s, label: label(s) }))} />
         <Textarea label={t('bizGaps.reason')} rows={3} maxLength={1000} required value={reason} onChange={(e) => setReason(e.target.value)}
