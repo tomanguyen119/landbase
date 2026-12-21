@@ -1170,6 +1170,7 @@
       "PURCHASE_REQUEST": "Đề nghị mua",
       "QUOTATION_DISCOUNT": "Chiết khấu báo giá",
       "SALE_CONTRACT": "Hợp đồng mua bán",
+      "SAL_HOLD": "Giữ chỗ",
       "TARGET_PLAN": "Kế hoạch chỉ tiêu",
       "TRANSACTION_CANCEL": "Hủy giao dịch",
       "UNIT_SWAP": "Đổi căn"
@@ -4049,6 +4050,7 @@
       "queueEnabled": "Cho phép xếp hàng",
       "ratePct": "Thuế suất",
       "recognitionEvent": "Sự kiện ghi nhận",
+      "requireApproval": "Giữ chỗ cần duyệt",
       "requireDueInstallmentsPaid": "Yêu cầu thanh toán đủ các đợt đến hạn",
       "requirePenaltyPolicy": "Bắt buộc chính sách phạt",
       "requireVerifiedIdentity": "Yêu cầu xác minh danh tính",

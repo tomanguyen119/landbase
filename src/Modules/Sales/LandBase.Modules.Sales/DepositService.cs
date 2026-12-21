@@ -43,6 +43,7 @@ public sealed class DepositService(IDbSession db, ICurrentUser me, IPermissionCh
         var hold = await FirstAsync<(long Id, DateTime ExpiresAt, string Status)>(
             "SELECT Id, ExpiresAt, Status FROM sal.Hold WHERE TransactionId = @txId AND Status = 'ACTIVE' AND IsDeleted = 0;", new { txId });
         if (hold == default || hold.ExpiresAt <= now) throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ đã hết hạn.");
+        await transactions.EnsureHoldApprovedAsync(hold.Id);   // LD-001: SAL_HOLD_APPROVAL_PENDING
         var quotationId = t.AcceptedQuotationId
                           ?? throw new BusinessRuleException("SAL_NO_ACCEPTED_QUOTATION", "Giao dịch chưa có báo giá được khách chấp nhận.");
         var q = await FirstAsync<(decimal NetPriceExVat, decimal VatAmount, decimal TotalPrice, string Status)>(

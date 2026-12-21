@@ -11,6 +11,8 @@ public static class SalesPermissions
     /// <summary>Release a hold of someone else.</summary>
     public const string HoldRelease = "sal.hold.release";
     public const string HoldExtend = "sal.hold.extend";
+    /// <summary>LD-001: approve a hold placed under SAL_HOLD_POLICY.requireApproval (workflow SAL_HOLD) – a person, never AI; not the seller.</summary>
+    public const string HoldApprove = "sal.hold.approve";
     public const string PartyManage = "sal.transaction.party.manage";
     public const string QuotationView = "sal.quotation.view";
     /// <summary>Calculate, save as draft, issue and cancel quotations.</summary>

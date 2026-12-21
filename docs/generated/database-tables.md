@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 208 bảng · 1125 khóa ngoại · 790 unique/index · 964 CHECK · 194 bảng có RLS
+**Tổng quan:** 208 bảng · 1125 khóa ngoại · 790 unique/index · 966 CHECK · 194 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2939,6 +2939,7 @@ Giữ chỗ có thời hạn theo SAL_HOLD_POLICY; job sal-hold-expiry trả că
 | ReleasedBy | bigint | ✓ |  |  |
 | ReleaseReason | nvarchar(500) | ✓ |  |  |
 | RuleVersionId | bigint | ✓ |  |  |
+| ApprovalStatus | nvarchar(30) |  | 'NOT_REQUIRED' | NOT_REQUIRED · PENDING · APPROVED · REJECTED · WITHDRAWN |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2948,7 +2949,7 @@ Giữ chỗ có thời hạn theo SAL_HOLD_POLICY; job sal-hold-expiry trả că
 
 **Unique:** (TenantId, HoldNo); (TransactionId) WHERE Status = 'ACTIVE' AND IsDeleted = 0
 
-**Check:** `ExpiresAt > HeldAt`; `QueuePosition >= 1`; `HoldAmount >= 0`; `ExtendedCount >= 0`; `Status = 'ACTIVE' OR ClosedAt IS NOT NULL`; `Status <> 'RELEASED' OR ReleaseReason IS NOT NULL`
+**Check:** `ExpiresAt > HeldAt`; `QueuePosition >= 1`; `HoldAmount >= 0`; `ExtendedCount >= 0`; `Status = 'ACTIVE' OR ClosedAt IS NOT NULL`; `Status <> 'RELEASED' OR ReleaseReason IS NOT NULL`; `Status <> 'CONVERTED' OR ApprovalStatus IN ('NOT_REQUIRED','APPROVED')`
 
 ### `sal.Quotation` <sub>biz</sub>
 Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nhận từ client/AI); duyệt chiết khấu qua workflow QUOTATION_DISCOUNT. RLS: tenant + pháp nhân.

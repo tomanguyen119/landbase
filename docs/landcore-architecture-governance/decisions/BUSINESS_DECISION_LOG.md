@@ -10,7 +10,7 @@
 
 | ID | Câu hỏi | Agent yêu cầu | Module | Vấn đề | Phương án chọn | Trạng thái | Người duyệt | Hiện trạng code | File |
 |---|---|---|---|---|---|---|---|---|---|
-| LD-001 | LC-1105 | A05, A11 | Bán hàng | Giữ chỗ trùng | C – khóa ngay khi tạo, có hạn; `requireApproval` | Approved | Agent 11 | Một phần (thiếu duyệt giữ chỗ) | WORKFLOW |
+| LD-001 | LC-1105 | A05, A11 | Bán hàng | Giữ chỗ trùng | C – khóa ngay khi tạo, có hạn; `requireApproval` | Implemented | Agent 11 | Có – gap G-B: `SAL_HOLD_POLICY.requireApproval` (mặc định false), `sal.Hold.ApprovalStatus` (V173), workflow `SAL_HOLD`, quyền `sal.hold.approve`, cọc bị chặn khi chờ duyệt (`SAL_HOLD_APPROVAL_PENDING`); test `SalesTests.HoldApproval_off_when_absent_or_false_keeps_todays_behaviour`, `SalesTests.HoldApproval_required_locks_the_unit_at_once_and_approval_decides` (modern + legacy) | WORKFLOW |
 | LD-002 | LC-0305, 0404, 0508, 1101 | A03, A04, A05 | Bán hàng / Pháp lý / KT | Tách giữ chỗ / booking / cọc / HĐ / doanh thu | 5 đối tượng; không tiền trước đủ điều kiện | Approved (cơ chế); trần 5 % → Proposed | Agent 11; PC (số liệu) | Một phần (gap G-C) | CROSS_MODULE |
 | LD-003 | LC-0503 | A05 | Bán hàng | Cọc quá hạn | Tự hết hạn khi chưa có tiền; không tự hủy khi đã thu | Approved | Agent 11 | Chưa | WORKFLOW |
 | LD-004 | LC-0501, 0605 | A05, A06 | Bán hàng / Tài chính | Hủy có tiền, chấm dứt, thanh lý | Quyết toán chấm dứt dùng chung; số tiền từ điều khoản đã chụp | Approved (cơ chế); tỷ lệ phạt → theo HĐ | Agent 11 | Một phần | WORKFLOW |
