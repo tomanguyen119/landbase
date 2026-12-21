@@ -7,8 +7,8 @@ namespace LandBase.IntegrationTests;
 /// A06 audit (ADR-117) – the figures a developer must never mix, proven with numbers on one project, end to end through the API:
 /// a deposit is cash, not revenue; signing a contract creates the receivable schedule and contract value, not revenue; money waiting on a receipt does
 /// not reduce receivables until it is allocated; accounting revenue comes only from POSTED ledger lines on accounts declared REVENUE (a posting rule
-/// that would credit every receipt to revenue needs the chief accountant's explicit confirmation); budget remaining = budget − committed (M18
-/// definition) and money paid is a separate figure. Each part of the project finance position follows its own source permission.
+/// that would credit every receipt to revenue needs the chief accountant's explicit confirmation); budget remaining = budget − max(committed, actual)
+/// (LD-020, the M18 definition) and money paid is a separate figure. Each part of the project finance position follows its own source permission.
 /// </summary>
 public sealed partial class SalesTests
 {
@@ -322,9 +322,12 @@ public sealed partial class SalesTests
         cmp = await TenantScenario.Ok(planner.Get($"/api/v1/bud/projects/{project}/comparison"), Ok);
         var view = await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.QuerySingleAsync<decimal>(
             "SELECT SUM(RemainingAmount) FROM rpt.vw_BudgetCommitment WHERE ProjectId = @project", new { project }));
-        // AUD06-F02 (recorded for A07, not fixed here: pur owns the commitment query): M18 still counts the whole closed order (100M → remaining 100M)
-        // while Report Studio counts what was realised (50M → remaining 150M). The two "remaining budget" figures disagree after a short-closed order.
-        Assert.Equal(100_000_000m, cmp.Data.GetProperty("remainingAmount").GetDecimal());
+        // AUD06-F02 fixed by LD-020 (one definition in M18, V178): a closed order commits only what was received (50M) and the actual cost is 50M,
+        // so remaining = 200M − max(50M, 50M) = 150M – the same figure in M18, in the finance position and in Report Studio.
+        Assert.Equal((50_000_000m, 50_000_000m, 150_000_000m), (cmp.Data.GetProperty("committedAmount").GetDecimal(),
+            cmp.Data.GetProperty("actualAmount").GetDecimal(), cmp.Data.GetProperty("remainingAmount").GetDecimal()));
         Assert.Equal(150_000_000m, view);
+        pos = await Position();
+        Assert.Equal((50_000_000m, 150_000_000m), (D(pos, "costs", "committed"), D(pos, "costs", "remainingBudget")));
     }
 }

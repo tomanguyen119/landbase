@@ -1,3 +1,4 @@
+using LandBase.Modules.Budget.Contracts;
 using LandBase.Modules.Procurement.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Platform.Abstractions;
@@ -10,7 +11,8 @@ namespace LandBase.Modules.Procurement;
 /// <param name="CostCode">Optional budget cost code of the project (ADR-040); not validated against the budget, shown as unbudgeted in the comparison.</param>
 public sealed record ItemRequest(string? Description, string? Unit, decimal? Quantity, decimal? UnitPrice, string? CostCode = null);
 public sealed record PurchaseRequestInput(long? ProjectId, string? Title, string? Purpose, DateOnly? NeededBy, IReadOnlyList<ItemRequest>? Lines, string? RowVersion = null);
-public sealed record PurchaseActionRequest(string? RowVersion, string? Reason = null);
+/// <param name="OverBudgetReason">Issuing an order: the issuer's reason for approving a budget overrun when FIN_BUDGET_CONTROL = REQUIRE_APPROVAL (LD-020).</param>
+public sealed record PurchaseActionRequest(string? RowVersion, string? Reason = null, string? OverBudgetReason = null);
 /// <param name="PaymentTermDays">Days after delivery the supplier is paid (BQ-159 proposal, ADR-059); null = not agreed / pay on delivery.</param>
 public sealed record OrderInput(long? RequestId, long? SupplierId, DateOnly? OrderDate, DateOnly? ExpectedDate, decimal? VatAmount, string? Terms,
     IReadOnlyList<ItemRequest>? Lines, string? RowVersion = null, short? PaymentTermDays = null);
@@ -39,7 +41,7 @@ public sealed record OrderListItem(long Id, string OrderNo, string SupplierName,
 /// received quantities, never past the ordered quantity; the order becomes RECEIVED when every line is received. Payment is a later slice.
 /// </summary>
 public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IWorkflowEngine workflow, IAuditLog audit, IClock clock, IBudgetControl budgetControl) : RepositoryBase(db)
 {
     public const string RequestEntity = "pur.PurchaseRequest";
     public const string OrderEntity = "pur.PurchaseOrder";
@@ -262,6 +264,9 @@ public sealed class PurchaseService(IDbSession db, ICurrentUser me, IPermissionC
             throw new BusinessRuleException("PUR_OVER_ESTIMATE", $"Vượt dự toán đề nghị ({req.EstimatedAmount:N0} đ; đã đặt {req.OrderedAmount:N0} đ) – lập đề nghị bổ sung.");
         await Db.InTransactionAsync(async () =>
         {
+            // LD-020 / BR-FIN-02: the order becomes a commitment of the project – FIN_BUDGET_CONTROL decides on an overrun
+            await budgetControl.CheckCommitmentAsync(new BudgetCommitmentCheck(o.ProjectId, o.LegalEntityId, OrderEntity, id, o.OrderNo, o.SubTotal,
+                r.OverBudgetReason), ct);
             try
             {
                 if (await ExecAsync("""
@@ -509,47 +514,9 @@ public sealed class RequestWorkflowHandler(IDbSession db, IAuditLog audit, ICloc
     }
 }
 
-/// <summary><see cref="IProcurementCommitments"/> for M18: issued orders of a project (SubTotal, before VAT) and the received value.</summary>
+/// <summary><see cref="IProcurementCommitments"/>: facts about orders for other modules. Budget measures (Committed / Actual) are defined by M18 (LD-020).</summary>
 internal sealed class ProcurementCommitments(IDbSession db) : RepositoryBase(db), IProcurementCommitments
 {
-    public async Task<ProjectCommitment> ForProjectAsync(long projectId, CancellationToken ct = default)
-    {
-        var r = await FirstAsync<ProjectCommitment>("""
-            SELECT @projectId AS ProjectId, ISNULL(SUM(x.Committed), 0) AS CommittedAmount, ISNULL(SUM(x.Received), 0) AS ReceivedAmount, COUNT(*) AS OrderCount
-            FROM (
-                SELECT o.SubTotal AS Committed, ISNULL(r.Received, 0) AS Received
-                FROM pur.PurchaseOrder o
-                OUTER APPLY (SELECT SUM(ROUND(l.ReceivedQuantity * l.UnitPrice, 0)) AS Received FROM pur.PurchaseOrderLine l WHERE l.OrderId = o.Id) r
-                WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED')
-                UNION ALL
-                -- ADR-118: contractor contracts in force commit their current value (approved variations included); a settled one its settled value
-                SELECT CASE WHEN c.Status = 'SETTLED' THEN c.SettledValue ELSE c.CurrentValue END, ISNULL(a.Accepted, 0)
-                FROM pur.ContractorContract c
-                OUTER APPLY (SELECT SUM(w.Amount) AS Accepted FROM pur.WorkAcceptance w WHERE w.ContractId = c.Id AND w.Status = 'APPROVED' AND w.IsDeleted = 0) a
-                WHERE c.ProjectId = @projectId AND c.IsDeleted = 0 AND c.Status IN ('ACTIVE', 'SETTLEMENT_PENDING', 'SETTLED')
-            ) x;
-            """, new { projectId });
-        return r ?? new ProjectCommitment(projectId, 0, 0, 0);
-    }
-
-    public async Task<IReadOnlyList<CostCodeCommitment>> ByCostCodeAsync(long projectId, CancellationToken ct = default) =>
-        (await QueryAsync<CostCodeCommitment>("""
-            SELECT x.CostCode, SUM(x.Committed) AS CommittedAmount, SUM(x.Received) AS ReceivedAmount
-            FROM (
-                SELECT l.CostCode, ROUND(l.Quantity * l.UnitPrice, 0) AS Committed, ROUND(l.ReceivedQuantity * l.UnitPrice, 0) AS Received
-                FROM pur.PurchaseOrder o JOIN pur.PurchaseOrderLine l ON l.OrderId = o.Id
-                WHERE o.ProjectId = @projectId AND o.IsDeleted = 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED')
-                UNION ALL
-                -- ADR-118: BOQ lines of contracts in force (a settled contract commits what was accepted)
-                SELECT l.CostCode, CASE WHEN c.Status = 'SETTLED' THEN ISNULL(a.Accepted, 0) ELSE ROUND(l.Quantity * l.UnitPrice, 0) END, ISNULL(a.Accepted, 0)
-                FROM pur.ContractorContract c JOIN pur.ContractorContractLine l ON l.ContractId = c.Id
-                OUTER APPLY (SELECT SUM(al.Amount) AS Accepted FROM pur.WorkAcceptanceLine al JOIN pur.WorkAcceptance w ON w.Id = al.AcceptanceId
-                             WHERE al.ContractLineId = l.Id AND w.Status = 'APPROVED' AND w.IsDeleted = 0) a
-                WHERE c.ProjectId = @projectId AND c.IsDeleted = 0 AND c.Status IN ('ACTIVE', 'SETTLEMENT_PENDING', 'SETTLED')
-            ) x
-            GROUP BY x.CostCode;
-            """, new { projectId })).ToList();
-
     public async Task<bool> IsReceivedOrderAsync(long orderId, long legalEntityId, CancellationToken ct = default) =>
         await ScalarAsync<int>("""
             SELECT COUNT(*) FROM pur.PurchaseOrder

@@ -129,10 +129,10 @@ export function useProjectLegalDocuments(projectId: number, enabled: boolean) {
 }
 
 export type ProjectBudgetComparison = {
-  projectId: number; budgetId: number | null; versionNo: number | null; budgetAmount: number; committedAmount: number; receivedAmount: number;
-  remainingAmount: number; committedPercent: number | null; orderCount: number; overBudget: boolean;
+  projectId: number; budgetId: number | null; versionNo: number | null; budgetAmount: number; committedAmount: number; actualAmount: number;
+  paidAmount: number; receivedAmount: number; remainingAmount: number; committedPercent: number | null; orderCount: number; overBudget: boolean;
 };
-/** Approved budget vs purchase commitments (bud.budget.view): GET /bud/projects/{id}/comparison. */
+/** LD-020 budget measures of the project (bud.budget.view): GET /bud/projects/{id}/comparison. */
 export function useProjectBudget(projectId: number, enabled: boolean) {
   const le = useLe();
   return useQuery({

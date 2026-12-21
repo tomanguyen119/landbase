@@ -181,12 +181,13 @@ function BudgetFacts({ projectId }: { projectId: number }) {
       ) : (
         <p className="text-caption text-ink-muted">{t('project.budgetVersion', { no: b.versionNo })}</p>
       )}
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Fact label={t('bud.approvedBudget')} value={formatVnd(b.budgetAmount)} />
-        <Fact label={t('bud.committed')} value={formatVnd(b.committedAmount)}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Fact label={t('bud.measures.budget')} value={formatVnd(b.budgetAmount)} />
+        <Fact label={t('bud.measures.committed')} value={formatVnd(b.committedAmount)}
           sub={b.committedPercent !== null ? t('project.committedPct', { pct: formatNumber(b.committedPercent) }) : undefined} />
-        <Fact label={t('bud.received')} value={formatVnd(b.receivedAmount)} />
-        <Fact label={t('bud.remaining')} value={formatVnd(b.remainingAmount)} />
+        <Fact label={t('bud.measures.actual')} value={formatVnd(b.actualAmount)} />
+        <Fact label={t('bud.measures.paid')} value={formatVnd(b.paidAmount)} />
+        <Fact label={t('bud.measures.remaining')} value={formatVnd(b.remainingAmount)} />
       </dl>
       {b.overBudget && (
         <p role="note" className="flex items-start gap-2 rounded-md border border-danger/20 bg-danger-soft p-2 text-caption text-danger-fg">

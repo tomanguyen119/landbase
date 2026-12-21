@@ -31,11 +31,12 @@ export function BudgetsPage() {
         <div className="flex flex-col gap-4 xl:gap-6">
           <Card title={t('bud.comparison')} footer={<p className="mr-auto text-caption text-ink-muted">{t('bud.comparisonNote')}</p>}>
             {cmp.isPending ? <Loading /> : cmp.isError ? <ErrorState error={cmp.error} /> : (
-              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Figure label={`${t('bud.approvedBudget')}${cmp.data.versionNo ? ` (v${cmp.data.versionNo})` : ''}`} value={formatVnd(cmp.data.budgetAmount)} />
-                <Figure label={`${t('bud.committed')} (${cmp.data.orderCount})`} value={formatVnd(cmp.data.committedAmount)} />
-                <Figure label={t('bud.received')} value={formatVnd(cmp.data.receivedAmount)} />
-                <Figure label={`${t('bud.remaining')}${cmp.data.committedPercent != null ? ` · ${cmp.data.committedPercent}%` : ''}`} value={formatVnd(cmp.data.remainingAmount)}
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <Figure label={`${t('bud.measures.budget')}${cmp.data.versionNo ? ` (v${cmp.data.versionNo})` : ''}`} value={formatVnd(cmp.data.budgetAmount)} />
+                <Figure label={`${t('bud.measures.committed')} (${cmp.data.orderCount})`} value={formatVnd(cmp.data.committedAmount)} />
+                <Figure label={t('bud.measures.actual')} value={formatVnd(cmp.data.actualAmount)} />
+                <Figure label={t('bud.measures.paid')} value={formatVnd(cmp.data.paidAmount)} />
+                <Figure label={`${t('bud.measures.remaining')}${cmp.data.committedPercent != null ? ` · ${cmp.data.committedPercent}%` : ''}`} value={formatVnd(cmp.data.remainingAmount)}
                   danger={cmp.data.overBudget} />
               </dl>
             )}
@@ -47,13 +48,14 @@ export function BudgetsPage() {
                     { key: 'code', header: t('bud.costCode'), cell: (l) => (
                       <>{l.costCode ? <span className="font-mono">{l.costCode}</span> : t('bud.noCostCode')}{l.description ? ` – ${l.description}` : ''}
                         {!l.inBudget && l.costCode && <span className="ml-1.5 rounded-sm bg-warning-soft px-1.5 py-0.5 text-caption text-warning-fg">{t('bud.notInBudget')}</span>}</>) },
-                    { key: 'budget', header: t('bud.approvedBudget'), numeric: true, cell: (l) => formatVnd(l.budgetAmount) },
-                    { key: 'committed', header: t('bud.committed'), numeric: true, cell: (l) => formatVnd(l.committedAmount) },
-                    { key: 'received', header: t('bud.received'), numeric: true, cell: (l) => formatVnd(l.receivedAmount) },
-                    { key: 'remaining', header: t('bud.remaining'), numeric: true, cell: (l) => <span className={l.overBudget ? 'text-danger' : undefined}>{formatVnd(l.remainingAmount)}</span> },
+                    { key: 'budget', header: t('bud.measures.budget'), numeric: true, cell: (l) => formatVnd(l.budgetAmount) },
+                    { key: 'committed', header: t('bud.measures.committed'), numeric: true, cell: (l) => formatVnd(l.committedAmount) },
+                    { key: 'actual', header: t('bud.measures.actual'), numeric: true, cell: (l) => formatVnd(l.actualAmount) },
+                    { key: 'paid', header: t('bud.measures.paid'), numeric: true, cell: (l) => formatVnd(l.paidAmount) },
+                    { key: 'remaining', header: t('bud.measures.remaining'), numeric: true, cell: (l) => <span className={l.overBudget ? 'text-danger' : undefined}>{formatVnd(l.remainingAmount)}</span> },
                   ]}
                   totals={[{ key: 'total', cells: { code: t('bud.total'), budget: formatVnd(cmp.data.budgetAmount), committed: formatVnd(cmp.data.committedAmount),
-                    received: formatVnd(cmp.data.receivedAmount),
+                    actual: formatVnd(cmp.data.actualAmount), paid: formatVnd(cmp.data.paidAmount),
                     remaining: <span className={cmp.data.overBudget ? 'text-danger' : undefined}>{formatVnd(cmp.data.remainingAmount)}</span> } }]} />
               </div>
             )}

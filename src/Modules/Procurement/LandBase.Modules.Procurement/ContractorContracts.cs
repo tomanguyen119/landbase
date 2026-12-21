@@ -1,3 +1,4 @@
+using LandBase.Modules.Budget.Contracts;
 using LandBase.Modules.Procurement.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Platform.Abstractions;
@@ -20,7 +21,10 @@ public sealed record ContractorContractInput(long? SupplierId, long? ProjectId, 
     long? DocumentId, string? Note, IReadOnlyList<BoqLineInput>? Lines, string? RowVersion = null);
 
 /// <summary>Activation needs the signed copy (document) and the signing date when they were not recorded on the draft.</summary>
-public sealed record ContractActionRequest(string? RowVersion, string? Reason = null, long? DocumentId = null, DateOnly? SignedDate = null);
+/// <param name="OverBudgetReason">Putting a contract in force / approving a variation: the approver's reason for a budget overrun when
+/// FIN_BUDGET_CONTROL = REQUIRE_APPROVAL (LD-020).</param>
+public sealed record ContractActionRequest(string? RowVersion, string? Reason = null, long? DocumentId = null, DateOnly? SignedDate = null,
+    string? OverBudgetReason = null);
 
 /// <summary>A variation line: <see cref="ContractLineId"/> + signed delta changes an existing BOQ line; otherwise a new item (delta &gt; 0).</summary>
 public sealed record VariationLineInput(long? ContractLineId, decimal? QuantityDelta, string? Description = null, string? Unit = null, decimal? UnitPrice = null,
@@ -71,7 +75,7 @@ public sealed record ContractorContractListItem(long Id, string ContractNo, long
 /// Committed cost for the budget (M18) = the active contract value, which changes only through approved variations (<see cref="ProcurementCommitments"/>).
 /// </summary>
 public sealed class ContractorContractService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IDocumentDirectory documents, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IDocumentDirectory documents, IAuditLog audit, IClock clock, IBudgetControl budgetControl) : RepositoryBase(db)
 {
     public const string Entity = "pur.ContractorContract";
     public const string VariationEntity = "pur.VariationOrder";
@@ -152,6 +156,9 @@ public sealed class ContractorContractService(IDbSession db, ICurrentUser me, IP
         if (supplier != "ACTIVE") throw new BusinessRuleException("PUR_SUPPLIER_BLOCKED", "Nhà thầu đang bị chặn.");
         await Db.InTransactionAsync(async () =>
         {
+            // LD-020 / BR-FIN-02: the contract value becomes a commitment of the project – FIN_BUDGET_CONTROL decides on an overrun
+            await budgetControl.CheckCommitmentAsync(new BudgetCommitmentCheck(c.ProjectId, c.LegalEntityId, Entity, id, c.ContractNo, c.CurrentValue,
+                r.OverBudgetReason), ct);
             try
             {
                 if (await ExecAsync("""
@@ -326,6 +333,10 @@ public sealed class ContractorContractService(IDbSession db, ICurrentUser me, IP
                 """, new { id, vo.ContractId });
             var delta = value - c.CurrentValue;
             if (value < 0) throw new BusinessRuleException("PUR_VARIATION_NEGATIVE", "Giá trị hợp đồng sau phát sinh không âm.");
+            // LD-020 / BR-FIN-02: a variation that raises the contract value raises the commitment – FIN_BUDGET_CONTROL decides on an overrun
+            if (delta > 0)
+                await budgetControl.CheckCommitmentAsync(new BudgetCommitmentCheck(c.ProjectId, c.LegalEntityId, VariationEntity, id, vo.VariationNo, delta,
+                    r.OverBudgetReason), ct);
             if (await ExecAsync("""
                     UPDATE pur.VariationOrder SET Status = 'APPROVED', Amount = @delta, ApprovedBy = @UserId, ApprovedAt = @now, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'DRAFT' AND CAST(RowVersion AS bigint) = @rv;

@@ -2,7 +2,6 @@ using LandBase.Modules.Accounting.Contracts;
 using LandBase.Modules.Budget.Contracts;
 using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Contract.Contracts;
-using LandBase.Modules.Procurement.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
@@ -29,12 +28,13 @@ public sealed record PositionCashIn(int ConfirmedReceipts, decimal Confirmed, de
 public sealed record PositionRevenue(decimal Recognised, decimal NotPostedYet, int RevenueAccounts, int PostedEntries);
 
 /// <summary>
-/// Costs: approved budget, purchase commitment (issued orders before VAT, ADR-032 / ADR-040 definition), value received, money paid to suppliers
-/// and contractors (payments PAID, reversed excluded), customer refunds paid. Remaining budget = budget − committed (the M18 definition).
-/// Null parts = the caller may not see that source.
+/// Costs: the LD-020 budget measures read from M18 (IBudgetMeasures – one definition): approved budget, committed (orders / contractor contracts in
+/// force; a closed order only what was received), actual (accepted work / invoices), received (goods received + work accepted), remaining budget =
+/// budget − max(committed, actual); then money paid to suppliers and contractors (payments PAID up to the date, reversed excluded) and customer
+/// refunds paid. Null parts = the caller may not see that source.
 /// </summary>
 public sealed record PositionCosts(long? BudgetId, short? BudgetVersionNo, decimal? Budget, decimal? Committed, decimal? Received, decimal? RemainingBudget,
-    decimal? PaidToSuppliers, decimal? CustomerRefundsPaid);
+    decimal? PaidToSuppliers, decimal? CustomerRefundsPaid, decimal? Actual = null);
 
 /// <summary>
 /// Project finance position (A06 audit, ADR-117): the figures a real-estate developer must never mix, side by side and each from its own source –
@@ -48,7 +48,7 @@ public sealed record ProjectFinancePositionDto(long ProjectId, long LegalEntityI
 
 /// <summary>Read-only. Permission rpt.dashboard.view (like the plan-vs-actual cash flow) plus each part's source permission and project scope.</summary>
 public sealed class ProjectFinancePositionService(IDbSession db, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IContractPortfolio contracts, ICollectionPosition collection, IBudgetPosition budgets, IProcurementCommitments commitments, IClock clock)
+    IContractPortfolio contracts, ICollectionPosition collection, IBudgetMeasures budgets, IClock clock)
     : RepositoryBase(db)
 {
     public const string ViewPermission = "rpt.dashboard.view";
@@ -110,13 +110,7 @@ public sealed class ProjectFinancePositionService(IDbSession db, IPermissionChec
         if (!paymentsVisible) hidden++;
         if (budgetVisible || paymentsVisible)
         {
-            ApprovedBudgetInfo? b = null;
-            ProjectCommitment? k = null;
-            if (budgetVisible)
-            {
-                b = await budgets.ApprovedAsync(projectId, ct);
-                k = await commitments.ForProjectAsync(projectId, ct);
-            }
+            BudgetMeasures? b = budgetVisible ? await budgets.ForProjectAsync(projectId, ct) : null;
             (decimal Suppliers, decimal Refunds)? paid = null;
             if (paymentsVisible)
                 paid = await FirstAsync<(decimal, decimal)>("""
@@ -124,9 +118,8 @@ public sealed class ProjectFinancePositionService(IDbSession db, IPermissionChec
                            ISNULL(SUM(CASE WHEN p.PayeeType = 'CUSTOMER' THEN p.Amount ELSE 0 END), 0)
                     FROM fin.Payment p WHERE p.ProjectId = @projectId AND p.Status = 'PAID' AND p.IsDeleted = 0 AND p.PaymentDate <= @day;
                     """, new { projectId, day });
-            var budget = budgetVisible ? b?.TotalAmount ?? 0m : (decimal?)null;
-            costs = new PositionCosts(b?.BudgetId, b?.VersionNo, budget, k?.CommittedAmount, k?.ReceivedAmount,
-                budgetVisible ? budget - k!.CommittedAmount : null, paid?.Suppliers, paid?.Refunds);
+            costs = new PositionCosts(b?.BudgetId, b?.VersionNo, b?.BudgetAmount, b?.CommittedAmount, b?.ReceivedAmount, b?.RemainingAmount,
+                paid?.Suppliers, paid?.Refunds, b?.ActualAmount);
         }
 
         return new ProjectFinancePositionDto(project.Id, project.LegalEntityId, project.ProjectCode, project.ProjectName, day, contractPart, receivablePart,

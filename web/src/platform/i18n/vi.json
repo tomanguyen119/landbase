@@ -3352,13 +3352,13 @@
     "title": "Ngân sách dự án",
     "project": "Dự án",
     "chooseProject": "Chọn dự án để xem ngân sách",
-    "comparison": "Ngân sách so với cam kết mua hàng",
+    "comparison": "Ngân sách / Cam kết / Thực tế / Đã chi / Còn lại",
     "approvedBudget": "Ngân sách đã duyệt",
-    "committed": "Đã cam kết (đơn mua)",
+    "committed": "Cam kết",
     "received": "Đã nhận hàng",
     "remaining": "Còn lại",
-    "overBudget": "Cam kết mua hàng đã vượt ngân sách đã duyệt.",
-    "comparisonNote": "So sánh ngân sách đã duyệt với đơn mua đã phát hành (tiền hàng trước thuế), theo tổng dự án và theo mã chi phí trên từng dòng đơn mua.",
+    "overBudget": "Cam kết hoặc chi phí thực tế đã vượt ngân sách đã duyệt (Còn lại âm).",
+    "comparisonNote": "Ngân sách = phiên bản đã duyệt. Cam kết = đơn mua và hợp đồng nhà thầu còn hiệu lực (đơn đã đóng chỉ tính phần đã nhận). Thực tế = khối lượng đã nghiệm thu / hàng đã nhận / hóa đơn hợp lệ. Đã chi = tiền đã chi (gồm thuế). Còn lại = Ngân sách − max(Cam kết, Thực tế). Trước thuế, theo tổng dự án và theo mã chi phí.",
     "versions": "Các phiên bản",
     "noBudgets": "Dự án chưa có ngân sách.",
     "budgetNo": "Số",
@@ -3391,8 +3391,15 @@
     },
     "noCostCode": "(chưa gắn mã)",
     "notInBudget": "không có trong ngân sách",
-    "titleHint": "Các phiên bản ngân sách theo dự án, so với đơn mua đã phát hành; phiên bản mới được duyệt qua quy trình.",
-    "statusLabel": "Trạng thái"
+    "titleHint": "Các phiên bản ngân sách theo dự án và các số Ngân sách / Cam kết / Thực tế / Đã chi / Còn lại; phiên bản mới được duyệt qua quy trình.",
+    "statusLabel": "Trạng thái",
+    "measures": {
+      "budget": "Ngân sách",
+      "committed": "Cam kết",
+      "actual": "Thực tế",
+      "paid": "Đã chi",
+      "remaining": "Còn lại"
+    }
   },
   "ast": {
     "title": "Sổ tài sản",
@@ -8208,7 +8215,7 @@
   },
   "audit06": {
     "positionTitle": "Tình hình tài chính dự án – các con số không cộng lẫn",
-    "positionNote": "Giá trị hợp đồng là cam kết pháp lý, phải thu là số khách còn nợ theo lịch, tiền thu là tiền đã về và được xác nhận, doanh thu kế toán chỉ lấy từ bút toán đã ghi sổ. Tiền cọc và hợp đồng đã ký không phải là doanh thu. Ngân sách còn lại = ngân sách đã duyệt − giá trị đơn mua đã phát hành (trước thuế).",
+    "positionNote": "Giá trị hợp đồng là cam kết pháp lý, phải thu là số khách còn nợ theo lịch, tiền thu là tiền đã về và được xác nhận, doanh thu kế toán chỉ lấy từ bút toán đã ghi sổ. Tiền cọc và hợp đồng đã ký không phải là doanh thu. Ngân sách còn lại = ngân sách đã duyệt − max(cam kết, thực tế) theo định nghĩa của phân hệ Ngân sách (LD-020).",
     "hidden": "{{count}} phần bị ẩn vì bạn không có quyền xem nguồn số liệu.",
     "group": "Nhóm",
     "figure": "Chỉ tiêu",
@@ -8230,7 +8237,8 @@
       "cashUnallocated": "Tiền thu chưa phân bổ vào đợt",
       "revenueRecognised": "Doanh thu đã ghi sổ",
       "budget": "Ngân sách đã duyệt",
-      "committed": "Đã cam kết (đơn mua đã phát hành)",
+      "committed": "Cam kết (đơn mua, hợp đồng nhà thầu còn hiệu lực)",
+      "actual": "Thực tế (đã nghiệm thu / hóa đơn hợp lệ)",
       "received": "Đã nghiệm thu / nhận hàng",
       "paidToSuppliers": "Đã chi cho nhà cung cấp, nhà thầu",
       "remainingBudget": "Ngân sách còn lại"
@@ -8244,10 +8252,11 @@
       "cashUnallocated": "Tiền nằm trên phiếu thu, chờ phân bổ (BQ-103)",
       "revenueRecognised": "Bút toán đã ghi sổ trên tài khoản loại Doanh thu của dự án",
       "budget": "Phiên bản ngân sách đang hiệu lực",
-      "committed": "Đơn mua đã phát hành, tiền hàng trước thuế",
-      "received": "Giá trị đã nhận theo đơn giá của đơn mua",
+      "committed": "Đơn mua đã phát hành và hợp đồng nhà thầu có hiệu lực, trước thuế; đơn đã đóng chỉ tính phần đã nhận",
+      "actual": "Hàng đã nhận, khối lượng đã nghiệm thu, hóa đơn đã chấp nhận – trước thuế",
+      "received": "Giá trị hàng đã nhận và khối lượng đã nghiệm thu",
       "paidToSuppliers": "Phiếu chi / ủy nhiệm chi đã chi, gồm thuế",
-      "remainingBudget": "Ngân sách − đã cam kết"
+      "remainingBudget": "Ngân sách − max(cam kết, thực tế)"
     },
     "receiptAsRevenue": "Quy tắc này ghi Có tài khoản Doanh thu cho mọi phiếu thu: tiền cọc và tiền khách trả theo tiến độ trước bàn giao sẽ thành doanh thu. Thường dùng tài khoản người mua trả tiền trước / doanh thu chưa thực hiện.",
     "refundAsRevenue": "Quy tắc này ghi Nợ tài khoản Doanh thu cho mọi khoản hoàn tiền khách hàng – chỉ đúng nếu tiền thu đã được ghi nhận là doanh thu.",

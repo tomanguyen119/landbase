@@ -40,8 +40,8 @@ Nội dung đầy đủ và nơi cưỡng chế: `standards/LANDCORE_CORE_RULES.
 | BR-COL-01 | Thu tiền | `COL_PAYMENT_CAPS` | Pháp nhân | Theo seed | Workflow + PC | Partial | LD-009 |
 | BR-COL-02 | Thu tiền | Chính sách phạt / lãi (`col.PenaltyPolicy`) ≤ `LegalLimit` | Pháp nhân, dự án | – | Workflow | Enforced | LD-022 |
 | BR-COL-03 | Thu tiền | `COL_LATE_INTEREST_MODE` (mới) | Pháp nhân | TRACK_ONLY | KTT | Gap | LD-022 |
-| BR-FIN-01 | Ngân sách | Còn lại = Budget − max(Committed, Actual) | – (Core của module) | – | – | Partial | LD-020 |
-| BR-FIN-02 | Ngân sách | `FIN_BUDGET_CONTROL.overBudgetAction`, `tolerancePct` (mới) | Dự án | WARN, 0 | Workflow | Gap | LD-020, LD-060 |
+| BR-FIN-01 | Ngân sách | Còn lại = Budget − max(Committed, Actual). Budget = phiên bản đã duyệt; Committed = đơn mua (PO đóng: chỉ phần đã nhận) và HĐ nhà thầu còn hiệu lực (đã quyết toán: giá trị nghiệm thu); Actual = hàng đã nhận / khối lượng nghiệm thu đã duyệt / hóa đơn đã chấp nhận; Paid = phiếu chi nhà cung cấp, nhà thầu đã chi. Một định nghĩa: view `bud.vw_BudgetMeasure` (V178), module khác đọc qua `IBudgetMeasures` | – (Core của module) | – | – | Enforced | LD-020 |
+| BR-FIN-02 | Ngân sách | `FIN_BUDGET_CONTROL.overBudgetAction` (ALLOW / WARN / REQUIRE_APPROVAL / BLOCK), `tolerancePct` (0–100): khi phát hành đơn mua, cho hiệu lực HĐ nhà thầu hoặc duyệt phát sinh làm Committed > Budget × (1 + tolerance). REQUIRE_APPROVAL = người duyệt chứng từ ghi lý do chấp thuận vượt | Pháp nhân, dự án | WARN, 0 (chưa cấu hình – không chặn, ghi nhật ký `BUDGET_WARN`) | Workflow BUSINESS_RULE (ACCOUNTING) | Enforced | LD-020, LD-060 |
 | BR-FIN-03 | Tài chính | Chi hoa hồng chỉ qua đề nghị thanh toán | Core | – | – | Enforced | LD-008 |
 | BR-CST-01 | Xây dựng | Duyệt HĐ nhà thầu / phát sinh theo ngưỡng (`PUR_CONTRACT`, `PUR_VARIATION`) | Pháp nhân | 1 cấp | Workflow | Partial | LD-025 |
 | BR-CST-02 | Xây dựng | Ánh xạ loại mốc → trạng thái thi công căn | Dự án | – | Workflow | Partial | LD-026 |

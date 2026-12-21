@@ -5,11 +5,12 @@ import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStor
 export type BudgetLine = { id: number; seq: number; costCode: string; description: string; amount: number };
 export type Budget = { id: number; budgetNo: string; projectId: number; versionNo: number; title: string; note: string | null; totalAmount: number; status: string;
   createdBy: number | null; approvedAt: string | null; statusReason: string | null; rowVersion: string; lines: BudgetLine[] };
+/** LD-020 measures (one definition, M18): Budget (approved version), Committed, Actual, Paid; Remaining = Budget − max(Committed, Actual). */
 export type Comparison = { projectId: number; budgetId: number | null; versionNo: number | null; budgetAmount: number; committedAmount: number;
-  receivedAmount: number; remainingAmount: number; committedPercent: number | null; orderCount: number; overBudget: boolean;
-  lines: CostCodeLine[] };
-export type CostCodeLine = { costCode: string | null; description: string | null; budgetAmount: number; committedAmount: number; receivedAmount: number;
-  remainingAmount: number; inBudget: boolean; overBudget: boolean };
+  actualAmount: number; paidAmount: number; receivedAmount: number; remainingAmount: number; committedPercent: number | null; orderCount: number;
+  overBudget: boolean; lines: CostCodeLine[] };
+export type CostCodeLine = { costCode: string | null; description: string | null; budgetAmount: number; committedAmount: number; actualAmount: number;
+  paidAmount: number; receivedAmount: number; remainingAmount: number; inBudget: boolean; overBudget: boolean };
 export type ProjectOption = { id: number; projectCode: string; projectName: string };
 export type LineInput = { costCode: string; description: string; amount: string };
 export type BudgetAction = 'submit' | 'cancel';

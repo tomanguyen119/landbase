@@ -4,12 +4,13 @@ using LandBase.Platform.AI.Abstractions;
 
 namespace LandBase.Modules.Budget;
 
-/// <summary>bud.budget_comparison – approved budget of a project versus issued purchase orders (ADR-036). Read only.</summary>
+/// <summary>bud.budget_comparison – the LD-020 budget measures of a project (ADR-036). Read only.</summary>
 public sealed class BudgetComparisonTool(BudgetService budgets) : IAiTool
 {
     public ToolDescriptor Descriptor { get; } = new("bud.budget_comparison",
-        "So sánh ngân sách đã duyệt của một dự án với giá trị đơn mua đã phát hành (trước thuế) và đã nhận hàng: còn lại, % đã cam kết, có vượt " +
-        "ngân sách hay không. So sánh cả tổng dự án và theo từng mã chi phí. Chỉ để xem; trợ lý không lập hay sửa ngân sách.",
+        "Ngân sách / Cam kết / Thực tế / Đã chi / Còn lại của một dự án theo định nghĩa LD-020: ngân sách = phiên bản đã duyệt; cam kết = đơn mua " +
+        "và hợp đồng nhà thầu còn hiệu lực (đơn đã đóng chỉ tính phần đã nhận); thực tế = đã nghiệm thu / hóa đơn hợp lệ; đã chi = tiền đã chi; " +
+        "còn lại = ngân sách − max(cam kết, thực tế). Theo tổng dự án và từng mã chi phí. Chỉ để xem; trợ lý không lập hay sửa ngân sách.",
         BudgetModule.Code, "QUERY", ActionLevel.L1Read, Contracts.BudgetPermissions.BudgetView,
         AiToolInput.Schema("""{"type":"object","properties":{"projectId":{"type":"integer"}},"required":["projectId"],"additionalProperties":false}"""),
         ResultTrust.Trusted, DataClass.Confidential);
@@ -21,13 +22,13 @@ public sealed class BudgetComparisonTool(BudgetService budgets) : IAiTool
         return new AiToolResult(new JsonObject
         {
             ["projectId"] = c.ProjectId, ["approvedVersion"] = c.VersionNo, ["budgetAmount"] = c.BudgetAmount, ["committedAmount"] = c.CommittedAmount,
-            ["receivedAmount"] = c.ReceivedAmount, ["remainingAmount"] = c.RemainingAmount, ["committedPercent"] = c.CommittedPercent,
+            ["actualAmount"] = c.ActualAmount, ["paidAmount"] = c.PaidAmount, ["receivedAmount"] = c.ReceivedAmount, ["remainingAmount"] = c.RemainingAmount, ["committedPercent"] = c.CommittedPercent,
             ["orderCount"] = c.OrderCount, ["overBudget"] = c.OverBudget,
             ["lines"] = new JsonArray(c.Lines.Select(l => (JsonNode)new JsonObject
             {
                 ["costCode"] = l.CostCode ?? "(chưa gắn mã)", ["budgetAmount"] = l.BudgetAmount, ["committedAmount"] = l.CommittedAmount,
-                ["receivedAmount"] = l.ReceivedAmount, ["inBudget"] = l.InBudget, ["overBudget"] = l.OverBudget,
-            }).ToArray()), ["basis"] = "Đơn mua đã phát hành, tiền hàng trước thuế",
+                ["actualAmount"] = l.ActualAmount, ["paidAmount"] = l.PaidAmount, ["remainingAmount"] = l.RemainingAmount, ["inBudget"] = l.InBudget, ["overBudget"] = l.OverBudget,
+            }).ToArray()), ["basis"] = "LD-020: còn lại = ngân sách − max(cam kết, thực tế); trước thuế, riêng đã chi gồm thuế",
         }, DataClass.Confidential);
     }
 }
