@@ -4330,3 +4330,33 @@ mở bán lại. Trước đây không có cơ chế nào (chỉ có tạm ngưn
 
 **Không làm.** Chuyển nhượng HĐ (LD-013 chưa có – OI-23); phiếu thu gắn cờ và danh sách thao tác bị chặn cấu hình được (OI-22); bảng đặt ở `lgl`
 chứ không phải `prop` như LD-014 ghi (chủ dữ liệu là Pháp lý, Sản phẩm chỉ đọc qua hợp đồng).
+
+## ADR-125: Bảng hàng theo dãy / hành lang, thông tin trên ô căn, bộ lọc và bảng hàng vừa một màn hình (V180)
+
+**Bối cảnh.** Thử 1 tòa 600 căn (30 tầng × 20 căn, 2 dãy hai bên hành lang): bảng hàng vẽ 20 căn liền nhau, không có khái niệm dãy, phải cuộn ngang;
+ô căn chỉ có số căn + diện tích; không lọc theo diện tích / phòng ngủ / hướng; phần điều khiển phía trên chiếm gần nửa màn hình. Người dùng yêu cầu
+cấu hình dãy cho từng tòa ("có cấu hình nhe" – đã duyệt thay đổi CSDL), hiện số phòng ngủ, số WC, giá trước VAT trên ô, lọc theo diện tích, phòng
+ngủ, hướng view, hướng cửa, và thu gọn phần trên để sơ đồ hiện trọn một màn hình.
+
+**Quyết định.**
+- Cột mới `prj.Subdivision.LayoutJson` (nvarchar(max) NULL, CHECK ISJSON) – V180 + rollback (từ chối khi còn tòa có bố trí). NULL = bảng hàng như cũ.
+  Nội dung: `{ v: 1, corridorLabel, wings: [{ code, name, fromUnit, toUnit, note }] }`; 1–8 dãy, mã A–Z/0–9/_ không trùng, khoảng số căn không
+  chồng nhau (so sánh số khi cả hai là số, ngược lại so sánh chuỗi); căn ngoài mọi dãy vào nhóm "Khác". Chỉ là cấu hình hiển thị – không đổi trạng
+  thái, giá hay quy tắc bán.
+- API mới `PUT /api/v1/prj/projects/{id}/subdivisions/{sid}/layout` (quyền `prj.structure.manage` như cấu trúc dự án, RowVersion, audit `LAYOUT`
+  trước/sau). API lưu phân khu cũ không đổi. `SubdivisionDto.layout` (thêm), `IProjectDirectory.ListSubdivisionLayoutsAsync` (Contracts, chỉ đọc).
+- Bảng hàng (`GET /prop/inventory/grid`) thêm (không phá vỡ): mỗi ô `subdivisionId, bedrooms, bathrooms, direction, viewDescription, priceExVat`;
+  lưới `layouts`, `pricesVisible`. Giá = `PriceExVat` của dòng bảng giá đang hiệu lực mới kích hoạt nhất (cùng quy tắc báo giá đang dùng), **chỉ** khi
+  người xem có `prop.pricelist.view` trong phạm vi dự án – không có quyền thì không có trường giá trong phản hồi.
+- Web: ở "Thoáng" / "Gọn" mỗi tầng là một ô số tầng gộp dòng (rowSpan), bên phải xếp chồng Dãy A ở trên, dải "Hành lang" gạch chéo ở giữa, Dãy B
+  ở dưới (đúng hình mặt bằng hai dãy hai bên hành lang), mỗi dòng dãy có mã dãy ở đầu; chú giải dãy (tên, khoảng căn, ghi chú view) và hành lang ở
+  trên sơ đồ. Phím ↓ đi Dãy A → Dãy B → tầng kế. Căn không thuộc dãy nào vào dòng "Khác" (chỉ hiện ở tầng có căn đó). Ở "Toàn cảnh" hai dãy đặt
+  cạnh nhau với dải hành lang dọc, vì xếp chồng làm gấp đôi số dòng và cả tòa không còn vừa một màn hình. Ô "Thoáng":
+  số căn · PN/WC, diện tích, giá trước VAT · trạng thái; "Gọn": số căn · PN, giá; mật độ mới "Toàn cảnh": ô co theo bề rộng và chiều cao khung để
+  cả tòa hiện trong một màn hình. Bộ lọc phía máy: dãy, phòng ngủ (4 = từ 4), hướng cửa, hướng view, diện tích thông thủy từ–đến (cùng tìm kiếm,
+  loại, trạng thái). Phần trên gọn lại: dự án/phân khu cùng hàng tiêu đề, "Tô màu theo" thành ô chọn, chú giải một dòng (ẩn trạng thái 0 căn), khung
+  sơ đồ cao bằng phần còn lại của màn hình (cuộn trong khung, giữ số tầng và tên dãy). Khối "Cơ cấu trạng thái" chuyển sang chế độ "Tổng hợp".
+  Màn "Bố trí dãy" ở tab Giai đoạn & phân khu của dự án.
+
+**Không làm / giả định.** Không tự suy ra dãy từ hướng hay mã căn; trên điện thoại sơ đồ cuộn ngang trong khung; chưa đảo chiều Dãy B để căn đối diện thẳng hàng (chờ xác nhận). "Hướng view"
+lọc theo đúng nội dung trường mô tả view đã nhập (văn bản tự do). Giá trên ô chưa gồm phí bảo trì, không phải giá sau chiết khấu.

@@ -1,4 +1,4 @@
-import { AlertTriangle, ExternalLink, FileCheck2, Grid3x3, Landmark, Pencil, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Columns3, ExternalLink, FileCheck2, Grid3x3, Landmark, Pencil, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -21,6 +21,7 @@ import { SalesMix } from '../components/SalesMix';
 import { gateLevelCounts, gateTone, phaseProgress, phaseStatusTone, projectStatusTargets, projectStatusTone, type StatusTone } from '../status';
 import { PhaseForm, ProjectForm, SubdivisionForm } from './ProjectForms';
 import { ProjectStatusDialog } from './ProjectStatusDialog';
+import { SubdivisionLayoutDialog } from './SubdivisionLayoutDialog';
 
 type TabId = 'overview' | 'lifecycle' | 'structure' | 'legal' | 'investment' | 'members';
 const TAB_IDS: readonly TabId[] = ['overview', 'lifecycle', 'structure', 'legal', 'investment', 'members'];
@@ -221,6 +222,7 @@ export function ProjectDetailPage() {
   const [editing, setEditing] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
   const [sub, setSub] = useState<Subdivision | 'new' | null>(null);
+  const [layoutOf, setLayoutOf] = useState<Subdivision | null>(null);
   const [phase, setPhase] = useState<Phase | 'new' | null>(null);
   const tabParam = params.get('tab') as TabId | null;
   const tab: TabId = tabParam && TAB_IDS.includes(tabParam) && (tabParam !== 'members' || canMembers) ? tabParam : 'overview';
@@ -325,7 +327,7 @@ export function ProjectDetailPage() {
             <PhasesCard phases={phases} canStructure={canStructure} onEdit={setPhase} />
             <Card title={t('project.subdivisions')} padding="none"
               actions={canStructure && <Button size="sm" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setSub('new')}>{t('project.createSubdivision')}</Button>}>
-              <SubdivisionTable tree={tree} canGate={canGate} onEdit={canStructure ? setSub : undefined} />
+              <SubdivisionTable tree={tree} canGate={canGate} onEdit={canStructure ? setSub : undefined} onLayout={canStructure ? setLayoutOf : undefined} />
             </Card>
           </div>
         )}
@@ -378,6 +380,7 @@ export function ProjectDetailPage() {
       {sub !== null && (
         <SubdivisionForm projectId={p.id} subdivision={sub === 'new' ? null : sub} all={flatten(tree.data ?? [])} phases={phases} onClose={() => setSub(null)} />
       )}
+      {layoutOf && <SubdivisionLayoutDialog projectId={p.id} subdivision={layoutOf} onClose={() => setLayoutOf(null)} />}
     </>
   );
 }
@@ -403,8 +406,8 @@ function PhasesCard({ phases, canStructure, onEdit }: { phases: Phase[]; canStru
   );
 }
 
-function SubdivisionTable({ tree, canGate, onEdit }: {
-  tree: ReturnType<typeof useSubdivisionTree>; canGate: boolean; onEdit?: (s: Subdivision) => void;
+function SubdivisionTable({ tree, canGate, onEdit, onLayout }: {
+  tree: ReturnType<typeof useSubdivisionTree>; canGate: boolean; onEdit?: (s: Subdivision) => void; onLayout?: (s: Subdivision) => void;
 }) {
   const { t } = useTranslation();
   const rows = tree.data ? withDepth(tree.data) : [];
@@ -435,6 +438,8 @@ function SubdivisionTable({ tree, canGate, onEdit }: {
               {t('project.salesGate')}
             </Link>
           )}
+          {s.layout && <Badge size="sm" tone="neutral">{t('project.layout.wingCount', { count: s.layout.wings.length })}</Badge>}
+          {onLayout && <IconButton size="sm" variant="ghost" label={`${t('project.layout.title')} ${s.subdivisionCode}`} icon={<Columns3 />} onClick={() => onLayout(s)} />}
           {onEdit && <IconButton size="sm" variant="ghost" label={`${t('project.editSubdivision')} ${s.subdivisionCode}`} icon={<Pencil />} onClick={() => onEdit(s)} />}
         </span>
       ),

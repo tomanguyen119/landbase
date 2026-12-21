@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FloorLayout } from '../../domain-ui/InventoryGrid';
 import type { PropertyStatuses } from '../../domain-ui/PropertyStatusStrip';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
@@ -16,8 +17,17 @@ export type Property = {
   statuses: PropertyStatuses; statusVersion: number; openDefectCount: number; openWarrantyRequestCount: number; openComplaintCount: number;
   eligibilityFailed: boolean; lockReason: string | null; foreignBuyerEligible: boolean; attributes?: unknown; rowVersion: string;
 };
-export type GridCell = { propertyId: number; propertyCode: string; unitNo: string | null; propertyTypeCode: string; netAreaM2: number | null; statuses: PropertyStatuses; status: string; openDefectCount: number };
-export type InventoryGrid = { projectId: number; subdivisionId: number | null; colorBy: string; floors: { floorNo: string; cells: GridCell[] }[]; counts: Record<string, number> };
+export type GridCell = {
+  propertyId: number; propertyCode: string; unitNo: string | null; propertyTypeCode: string; netAreaM2: number | null; statuses: PropertyStatuses; status: string;
+  openDefectCount: number;
+  /** V180 (additive) */
+  subdivisionId?: number; bedrooms?: number | null; bathrooms?: number | null; direction?: string | null; viewDescription?: string | null; priceExVat?: number | null;
+};
+export type InventoryGrid = {
+  projectId: number; subdivisionId: number | null; colorBy: string; floors: { floorNo: string; cells: GridCell[] }[]; counts: Record<string, number>;
+  /** V180: floor layouts (wings / corridor) by subdivision id; whether the caller may see prices. */
+  layouts?: Record<string, FloorLayout>; pricesVisible?: boolean;
+};
 export type StatusHistory = {
   id: number; dimension: string; fromStatus: string; toStatus: string; changeKind: string; triggerKind: string; sourceModule: string; sourceType: string | null;
   sourceId: number | null; reasonCode: string | null; reason: string | null; effectiveAt: string; createdAt: string; changedBy: number | null;

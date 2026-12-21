@@ -1,16 +1,17 @@
-import { ExternalLink, LayoutGrid, Rows3, Table2 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { ExternalLink, LayoutGrid, Maximize2, Rows3, Table2 } from 'lucide-react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import {
-  ButtonLink, Card, DataTable, Drawer, EdgeScroll, EmptyState, ErrorState, FilterBar, Loading, PageHeader, SegmentedControl, Select, Skeleton,
-  type ActiveFilter, type DataColumn,
+  Button, ButtonLink, Card, DataTable, Drawer, EmptyState, ErrorState, Input, Loading, PageHeader, SearchInput, SegmentedControl, Select, Skeleton,
+  type DataColumn,
 } from '../../../design-system';
-import { InventoryGrid, type GridCellView, type GridDensity } from '../../../domain-ui/InventoryGrid';
+import { InventoryGrid, OTHER_WING, wingOf, type FloorLayout, type GridCellView, type GridDensity } from '../../../domain-ui/InventoryGrid';
 import { DIMENSIONS, dimensionIcon, resolveStatusMeta, useStatusCatalog } from '../../../domain-ui/propertyStatus';
 import { PropertyStatusStrip } from '../../../domain-ui/PropertyStatusStrip';
 import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { formatArea, formatNumber, formatVnd } from '../../../platform/format';
+import { cx } from '../../../design-system/utils';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   pivotSummary, useActivePrice, useInventoryGrid, useInventorySummary, useProjectOptions, useProperty, usePropertyTypeName, useSubdivisionOptions,
@@ -22,19 +23,68 @@ import { ProjectSelect } from '../components/ProjectSelect';
 const DENSITY_KEY = 'landcore.inventory.density';
 const readDensity = (): GridDensity => {
   try {
-    return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
+    const v = localStorage.getItem(DENSITY_KEY);
+    return v === 'compact' || v === 'overview' ? v : 'comfortable';
   } catch {
     return 'comfortable';
   }
 };
 
-/** Filter of the grid (client side, on the cells already loaded): code / unit search, product type, statuses of the lens. */
-export function cellMatches(c: GridCellView, f: { search: string; type: string; statuses: ReadonlySet<string> }): boolean {
+export type CellFilter = {
+  search: string; type: string; statuses: ReadonlySet<string>;
+  /** V180 grid filters (optional): wing code (OTHER_WING = units in no wing), bedrooms, door direction, view, net area range in m². */
+  wing?: string; bedrooms?: string; direction?: string; view?: string; areaMin?: number | null; areaMax?: number | null;
+};
+
+/**
+ * Filter of the grid (client side, on the cells already loaded): code / unit search, product type, statuses of the lens, and – V180 – wing,
+ * bedrooms ("4" = 4 or more), door direction, view and net area. `wingCode` gives the wing of a cell (from the building's layout).
+ */
+export function cellMatches(c: GridCellView, f: CellFilter, wingCode?: (c: GridCellView) => string): boolean {
   const q = f.search.trim().toLowerCase();
   if (q && !c.propertyCode.toLowerCase().includes(q) && !(c.unitNo ?? '').toLowerCase().includes(q)) return false;
   if (f.type && c.propertyTypeCode !== f.type) return false;
   if (f.statuses.size > 0 && !f.statuses.has(c.status)) return false;
+  if (f.wing && (!wingCode || wingCode(c) !== f.wing)) return false;
+  if (f.bedrooms) {
+    const want = Number(f.bedrooms);
+    if (c.bedrooms === null || c.bedrooms === undefined || (want >= 4 ? c.bedrooms < 4 : c.bedrooms !== want)) return false;
+  }
+  if (f.direction && c.direction !== f.direction) return false;
+  if (f.view && (c.viewDescription ?? '').trim() !== f.view) return false;
+  if ((f.areaMin ?? null) !== null || (f.areaMax ?? null) !== null) {
+    if (c.netAreaM2 === null || c.netAreaM2 === undefined) return false;
+    if (f.areaMin !== null && f.areaMin !== undefined && c.netAreaM2 < f.areaMin) return false;
+    if (f.areaMax !== null && f.areaMax !== undefined && c.netAreaM2 > f.areaMax) return false;
+  }
   return true;
+}
+
+const areaValue = (s: string) => {
+  const v = Number(s.replace(',', '.'));
+  return s.trim() === '' || !Number.isFinite(v) ? null : v;
+};
+
+/**
+ * Height left for the grid below its top edge in the window (ui 2026-12: the whole board on one screen – the grid scrolls inside its frame,
+ * floor numbers and wing names stay in view). Recomputed on resize and when the controls above change height.
+ */
+function useFillHeight(deps: unknown[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = ref.current;
+      if (!el || typeof window === 'undefined') return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setH(`${Math.max(360, Math.round(window.innerHeight - top - 40))}px`);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return { ref, height: h };
 }
 
 type PivotRow = SummaryPivot['rows'][number];
@@ -82,12 +132,15 @@ function PropertyQuickView({ id }: { id: number }) {
         <div><dt className="text-caption text-ink-muted">{t('property.type')}</dt><dd className="font-medium">{typeName(p.propertyTypeCode)}</dd></div>
         <div><dt className="text-caption text-ink-muted">{t('property.netArea')}</dt><dd className="num font-medium">{formatArea(p.netAreaM2)}</dd></div>
         <div><dt className="text-caption text-ink-muted">{t('property.bedrooms')}</dt><dd className="num font-medium">{p.bedrooms ?? '—'}</dd></div>
+        <div><dt className="text-caption text-ink-muted">{t('property.bathrooms')}</dt><dd className="num font-medium">{p.bathrooms ?? '—'}</dd></div>
         <div><dt className="text-caption text-ink-muted">{t('property.direction')}</dt><dd className="font-medium">{p.direction ? t(`property.directions.${p.direction}`, { defaultValue: p.direction }) : '—'}</dd></div>
+        <div><dt className="text-caption text-ink-muted">{t('property.viewDescription')}</dt><dd className="font-medium">{p.viewDescription ?? '—'}</dd></div>
       </dl>
       {canSeePrice && price.data && (
         <div className="rounded-lg bg-surface-2 px-3 py-2.5">
           <div className="text-caption text-ink-subtle">{t('price.totalPrice')}</div>
           <div className="num font-display text-xl font-semibold tracking-tight text-ink">{formatVnd(price.data.totalPrice)}</div>
+          <div className="num text-caption text-ink-muted">{t('price.priceExVat')}: {formatVnd(price.data.priceExVat)}</div>
           <div className="num text-caption text-ink-muted">{t('price.unitPriceExVat')}: {formatVnd(price.data.unitPriceExVat)}</div>
         </div>
       )}
@@ -112,7 +165,7 @@ function MixPanel({ dimension, counts, total }: { dimension: string; counts: Rec
   if (total === 0) return null;
   return (
     <aside aria-label={t('property.mix')}
-      className="hidden self-start rounded-lg border border-line bg-surface p-5 shadow-card lg:sticky lg:top-20 lg:block lg:min-w-72 lg:max-w-sm lg:flex-1">
+      className="self-start rounded-lg border border-line bg-surface p-5 shadow-card lg:min-w-72 lg:max-w-sm lg:flex-1">
       <h2 className="text-sm font-semibold text-ink">{t('property.mix')}</h2>
       <p className="num mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
         {formatNumber(total)} <span className="text-sm font-medium text-ink-muted">{t('property.units')}</span>
@@ -147,6 +200,12 @@ export function InventoryPage() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [statuses, setStatuses] = useState<ReadonlySet<string>>(new Set());
+  const [wing, setWing] = useState('');
+  const [bedrooms, setBedrooms] = useState('');
+  const [direction, setDirection] = useState('');
+  const [viewDesc, setViewDesc] = useState('');
+  const [areaMin, setAreaMin] = useState('');
+  const [areaMax, setAreaMax] = useState('');
   const subdivisions = useSubdivisionOptions(projectId);
   const grid = useInventoryGrid(projectId, subdivisionId, lens);
   const { data: catalog } = useStatusCatalog();
@@ -164,31 +223,45 @@ export function InventoryPage() {
     return n;
   });
   const onSelect = useCallback((id: number) => setSelected(id), []);
+  const clearAll = () => {
+    setSearch(''); setType(''); setStatuses(new Set()); setWing(''); setBedrooms(''); setDirection(''); setViewDesc(''); setAreaMin(''); setAreaMax('');
+  };
 
-  const filter = useMemo(() => ({ search, type, statuses }), [search, type, statuses]);
-  const filtering = search.trim() !== '' || type !== '' || statuses.size > 0;
-  const isMatch = useCallback((c: GridCellView) => cellMatches(c, filter), [filter]);
+  const layouts = useMemo<Record<string, FloorLayout>>(() => grid.data?.layouts ?? {}, [grid.data]);
+  const wingCode = useCallback((c: GridCellView) => {
+    const l = c.subdivisionId !== undefined ? layouts[String(c.subdivisionId)] : undefined;
+    return l ? (wingOf(c.unitNo, l)?.code ?? OTHER_WING) : OTHER_WING;
+  }, [layouts]);
+  const filter = useMemo<CellFilter>(() => ({
+    search, type, statuses, wing, bedrooms, direction, view: viewDesc, areaMin: areaValue(areaMin), areaMax: areaValue(areaMax),
+  }), [search, type, statuses, wing, bedrooms, direction, viewDesc, areaMin, areaMax]);
+  const filtering = search.trim() !== '' || type !== '' || statuses.size > 0 || wing !== '' || bedrooms !== '' || direction !== '' || viewDesc !== ''
+    || filter.areaMin !== null || filter.areaMax !== null;
+  const isMatch = useCallback((c: GridCellView) => cellMatches(c, filter, wingCode), [filter, wingCode]);
   const allCells = useMemo(() => grid.data?.floors.flatMap((f) => f.cells) ?? [], [grid.data]);
   const types = useMemo(() => [...new Set(allCells.map((c) => c.propertyTypeCode))].sort(), [allCells]);
+  const bedroomOptions = useMemo(() => [...new Set(allCells.map((c) => c.bedrooms).filter((x): x is number => x !== null && x !== undefined)
+    .map((x) => Math.min(x, 4)))].sort((a, b) => a - b), [allCells]);
+  const directions = useMemo(() => [...new Set(allCells.map((c) => c.direction).filter((x): x is string => !!x))].sort(), [allCells]);
+  const views = useMemo(() => [...new Set(allCells.map((c) => (c.viewDescription ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')), [allCells]);
+  const wingOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const l of Object.values(layouts)) for (const w of l.wings) if (!m.has(w.code)) m.set(w.code, w.note ? `${w.name} · ${w.note}` : w.name);
+    return [...m].map(([value, label]) => ({ value, label }));
+  }, [layouts]);
   const matchCount = useMemo(() => (filtering ? allCells.filter(isMatch).length : null), [allCells, filtering, isMatch]);
+  const { ref: gridTop, height: gridHeight } = useFillHeight([view, grid.data !== undefined, projectId, wingOptions.length > 0, filtering]);
 
-  const active: ActiveFilter[] = [
-    ...(search.trim() ? [{ key: 'q', label: t('property.searchChip', { q: search.trim() }), onRemove: () => setSearch('') }] : []),
-    ...(type ? [{ key: 'type', label: t('property.typeChip', { code: type }), onRemove: () => setType('') }] : []),
-    ...[...statuses].map((s) => ({ key: `s:${s}`, label: resolveStatusMeta(catalog, lens, s).label, onRemove: () => toggleStatus(s) })),
-  ];
-
-  const lensOptions = DIMENSIONS.map((d) => {
-    const Icon = dimensionIcon[d];
-    return { value: d, label: dimName(d), icon: <Icon /> };
-  });
+  const lensOptions = DIMENSIONS.map((d) => ({ value: d, label: dimName(d) }));
+  const LensIcon = dimensionIcon[lens as (typeof DIMENSIONS)[number]];
+  const narrow = 'w-full min-w-0';
 
   return (
     <>
       <PageHeader
         title={t('property.inventory')}
-        description={t('property.inventoryDescription')}
-        toolbar={
+        className="!mb-3"
+        actions={
           <>
             <ProjectSelect value={projectId === null ? '' : String(projectId)} onChange={(v) => {
               setSubdivisionId(null);
@@ -196,42 +269,82 @@ export function InventoryPage() {
               nav(v ? `/app/inventory/${v}` : '/app/inventory');
             }} />
             {projectId !== null && (
-              <Select label={t('project.subdivisions')} hideLabel className="w-full min-w-0 max-w-full sm:w-64" value={subdivisionId === null ? '' : String(subdivisionId)}
+              <Select label={t('project.subdivisions')} hideLabel className="w-full min-w-0 max-w-full sm:w-56" value={subdivisionId === null ? '' : String(subdivisionId)}
                 onChange={(e) => setSubdivisionId(e.target.value ? Number(e.target.value) : null)} placeholder={t('property.allSubdivisions')}
                 options={(subdivisions.data ?? []).map((s) => ({ value: String(s.id), label: `${s.subdivisionCode} · ${s.subdivisionName}` }))} />
             )}
           </>
         }
-      />
+      >
+        <span className="sr-only">{t('property.inventoryDescription')}</span>
+      </PageHeader>
 
       {projectId === null ? (
         <ProjectOptionsState />
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            {/* phones: the lens strip scrolls sideways with a fading edge, so the cut reads as "more" rather than clipped */}
-            <EdgeScroll wrapperClassName="-mx-1 min-w-0" className="px-1 pb-1">
-              <SegmentedControl label={t('property.colorBy')} options={lensOptions} value={lens as (typeof DIMENSIONS)[number]} onChange={setLens} />
-            </EdgeScroll>
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedControl label={t('property.viewLabel')} value={view} onChange={setView}
+        <div className="flex flex-col gap-2">
+          {/* one row of controls (wraps on narrow screens): lens, search and the unit filters, then the view switches */}
+          <div role="search" className="flex flex-wrap items-center gap-2">
+            <div className={cx('flex items-center gap-1.5', narrow, 'sm:w-auto')}>
+              {LensIcon && <LensIcon className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />}
+              <Select label={t('property.colorBy')} hideLabel className="w-full sm:w-40" value={lens} onChange={(e) => setLens(e.target.value)} options={lensOptions} />
+            </div>
+            {view === 'grid' && (
+              <>
+                <SearchInput value={search} onChange={setSearch} label={t('property.searchUnit')} className="w-full sm:w-40" />
+                {types.length > 1 && (
+                  <Select label={t('property.filterType')} hideLabel className={cx(narrow, 'sm:w-36')} value={type} onChange={(e) => setType(e.target.value)}
+                    placeholder={t('property.allTypes')} options={types.map((x) => ({ value: x, label: typeName(x) }))} />
+                )}
+                {wingOptions.length > 0 && (
+                  <Select label={t('property.filterWing')} hideLabel className={cx(narrow, 'sm:w-44')} value={wing} onChange={(e) => setWing(e.target.value)}
+                    placeholder={t('property.allWings')} options={[...wingOptions, { value: OTHER_WING, label: t('property.wingOther') }]} />
+                )}
+                <Select label={t('property.filterBedrooms')} hideLabel className={cx(narrow, 'sm:w-36')} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}
+                  placeholder={t('property.allBedrooms')} disabled={bedroomOptions.length === 0}
+                  options={bedroomOptions.map((n) => ({ value: String(n), label: n >= 4 ? t('property.bedroomsPlus', { count: 4 }) : t('property.bedroomsN', { count: n }) }))} />
+                <Select label={t('property.filterDirection')} hideLabel className={cx(narrow, 'sm:w-36')} value={direction} onChange={(e) => setDirection(e.target.value)}
+                  placeholder={t('property.allDirections')} disabled={directions.length === 0}
+                  options={directions.map((d) => ({ value: d, label: t('property.doorDirection', { dir: t(`property.directions.${d}`, { defaultValue: d }) }) }))} />
+                <Select label={t('property.filterView')} hideLabel className={cx(narrow, 'sm:w-40')} value={viewDesc} onChange={(e) => setViewDesc(e.target.value)}
+                  placeholder={t('property.allViews')} disabled={views.length === 0} options={views.map((v) => ({ value: v, label: v }))} />
+                <span className="flex items-center gap-1">
+                  <Input label={t('property.areaFrom')} hideLabel placeholder={t('property.areaFromShort')} inputMode="decimal" numeric className="w-24"
+                    value={areaMin} onChange={(e) => setAreaMin(e.target.value)} />
+                  <span aria-hidden className="text-ink-subtle">–</span>
+                  <Input label={t('property.areaTo')} hideLabel placeholder={t('property.areaToShort')} inputMode="decimal" numeric suffix="m²" className="w-28"
+                    value={areaMax} onChange={(e) => setAreaMax(e.target.value)} />
+                </span>
+                {filtering && (
+                  <span className="flex items-center gap-2">
+                    <span className="num text-caption text-ink-muted" aria-live="polite">{t('ds.filter.results', { count: formatNumber(matchCount ?? 0) })}</span>
+                    <Button size="sm" variant="ghost" onClick={clearAll}>{t('ds.filter.clearAll')}</Button>
+                  </span>
+                )}
+              </>
+            )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <SegmentedControl size="sm" label={t('property.viewLabel')} value={view} onChange={setView}
                 options={[{ value: 'grid', label: t('property.view.grid'), icon: <LayoutGrid /> }, { value: 'summary', label: t('property.view.summary'), icon: <Table2 /> }]} />
               {view === 'grid' && (
-                <SegmentedControl label={t('property.density')} value={density} onChange={setDensity}
+                <SegmentedControl size="sm" label={t('property.density')} value={density} onChange={setDensity}
                   options={[{ value: 'comfortable', label: t('property.densities.comfortable'), icon: <LayoutGrid /> },
-                    { value: 'compact', label: t('property.densities.compact'), icon: <Rows3 /> }]} />
+                    { value: 'compact', label: t('property.densities.compact'), icon: <Rows3 /> },
+                    { value: 'overview', label: t('property.densities.overview'), icon: <Maximize2 /> }]} />
               )}
             </div>
           </div>
 
-          {view === 'summary' ? <SummaryTable projectId={projectId} dimension={lens} /> : (
+          {view === 'summary' ? (
+            // the status mix sits with the summary, so the grid view keeps the whole width for the floors (ui 2026-12)
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+              <div className="min-w-0 flex-1"><SummaryTable projectId={projectId} dimension={lens} /></div>
+              {grid.data && <MixPanel dimension={lens} counts={grid.data.counts} total={total} />}
+            </div>
+          ) : (
             <>
-              <FilterBar search={search} onSearch={setSearch} searchLabel={t('property.searchUnit')} active={active}
-                onClearAll={() => { setSearch(''); setType(''); setStatuses(new Set()); }} resultCount={matchCount}>
-                <Select label={t('property.filterType')} hideLabel className="w-full min-w-0 max-w-full sm:w-48" value={type} onChange={(e) => setType(e.target.value)}
-                  placeholder={t('property.allTypes')} options={types.map((x) => ({ value: x, label: typeName(x) }))} />
-              </FilterBar>
-              {grid.data && <InventoryLegend dimension={lens} counts={grid.data.counts} active={statuses} onToggle={toggleStatus} />}
+              {grid.data && <InventoryLegend dimension={lens} counts={grid.data.counts} active={statuses} onToggle={toggleStatus} compact
+                trailing={grid.data.pricesVisible === false ? t('property.pricesHidden') : t('property.priceNote')} />}
               {grid.isPending ? (
                 <Skeleton className="h-64 w-full rounded-lg" />
               ) : grid.isError ? (
@@ -239,14 +352,13 @@ export function InventoryPage() {
               ) : grid.data.floors.length === 0 ? (
                 <EmptyState>{t('property.emptyGrid')}</EmptyState>
               ) : (
-                <div className="flex flex-col gap-4 lg:flex-row">
-                  <div className="flex min-w-0 flex-col gap-2 lg:max-w-max">
+                <div ref={gridTop} className="flex flex-col gap-4">
+                  <div className={cx('flex min-w-0 flex-col gap-1', density === 'overview' && 'w-full')}>
                     <InventoryGrid floors={grid.data.floors} dimension={lens} onSelect={onSelect} selectedId={selected} density={density}
-                      isMatch={filtering ? isMatch : undefined} typeName={typeName}
+                      isMatch={filtering ? isMatch : undefined} typeName={typeName} layouts={layouts} maxHeight={gridHeight}
                       blockNames={Object.fromEntries((subdivisions.data ?? []).map((s) => [s.subdivisionCode, s.subdivisionName]))} />
                     <div className="num text-caption text-ink-muted">{t('property.total', { count: total })}</div>
                   </div>
-                  <MixPanel dimension={lens} counts={grid.data.counts} total={total} />
                 </div>
               )}
             </>

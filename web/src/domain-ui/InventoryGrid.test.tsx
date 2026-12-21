@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../platform/i18n';
-import { InventoryGrid, nextGridPos, type GridCellView } from './InventoryGrid';
+import { InventoryGrid, OTHER_WING, compareUnit, formatPriceShort, nextGridPos, splitWings, wingOf, type GridCellView } from './InventoryGrid';
 
 const http = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('../platform/http/client', () => ({ http }));
@@ -83,3 +83,60 @@ describe('InventoryGrid', () => {
     expect(screen.getAllByText('70,5 m²').length).toBe(5);
   });
 });
+
+describe('floor layout (V180)', () => {
+  const layout = { v: 1, corridorLabel: 'Hành lang', wings: [
+    { code: 'A', name: 'Dãy A', fromUnit: '01', toUnit: '02', note: 'View sông' }, { code: 'B', name: 'Dãy B', fromUnit: '03', toUnit: '04' }] };
+  const u = (id: number, floor: string, unit: string, extra = {}) => ({ propertyId: id, propertyCode: `B-${floor}${unit}`, unitNo: unit, netAreaM2: 68.2,
+    status: 'AVAILABLE', openDefectCount: 0, subdivisionId: 7, bedrooms: 2, bathrooms: 2, priceExVat: 3_250_000_000, ...extra });
+  const floors: { floorNo: string; cells: GridCellView[] }[] = [
+    { floorNo: '2', cells: [u(21, '2', '01'), u(22, '2', '02'), u(23, '2', '03'), u(24, '2', '04'), u(25, '2', '09')] },
+    { floorNo: '1', cells: [u(11, '1', '01'), u(13, '1', '03')] },
+  ];
+
+  it('assigns units to wings by number (numeric when both are digits)', () => {
+    expect(compareUnit('9', '10')).toBeLessThan(0);
+    expect(wingOf('02', layout)?.code).toBe('A');
+    expect(wingOf('04', layout)?.code).toBe('B');
+    expect(wingOf('09', layout)).toBeNull();
+    const split = splitWings(floors, layout);
+    expect(split.wings.map((w) => w.code)).toEqual(['A', 'B', OTHER_WING]);
+    expect(split.width.get('A')).toBe(2);
+  });
+
+  it('stacks the wings under one floor cell (Dãy A above, corridor, Dãy B below) and walks them with the arrow keys', () => {
+    const { container } = render(<QueryClientProvider client={new QueryClient()}><InventoryGrid floors={floors} dimension="SALES" onSelect={vi.fn()} layouts={{ 7: layout }} /></QueryClientProvider>);
+    expect(screen.getAllByText('Dãy A').length).toBeGreaterThan(1);
+    expect(screen.getByText('· View sông')).toBeTruthy();
+    expect(screen.getAllByText('Khác').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3,25 tỷ').length).toBe(7);
+    expect(screen.getAllByText('2PN·2WC').length).toBe(7);
+    // floor 2 has wings A, B and "other" → 3 unit rows + 2 corridor rows under one floor header
+    const floorHeads = [...container.querySelectorAll('th[rowspan]')];
+    expect(floorHeads.map((th) => th.getAttribute('rowspan'))).toEqual(['5', '3']);
+    const a1 = screen.getByRole('button', { name: /^B-201 –/ });
+    expect(a1.getAttribute('aria-label')).toContain('giá trước VAT 3,25 tỷ');
+    a1.focus();
+    fireEvent.keyDown(a1, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^B-203 –/ }));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^B-204 –/ }));
+  });
+
+  it('keeps the wings side by side in the overview density so every floor fits one screen', () => {
+    cleanup();
+    const { container } = render(<QueryClientProvider client={new QueryClient()}><InventoryGrid floors={floors} dimension="SALES" onSelect={vi.fn()} layouts={{ 7: layout }} density="overview" /></QueryClientProvider>);
+    expect(container.querySelectorAll('th[rowspan]').length).toBe(0);
+    const a2 = screen.getByRole('button', { name: /^B-202 –/ });
+    a2.focus();
+    fireEvent.keyDown(a2, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^B-203 –/ }));
+  });
+
+  it('formats short prices', () => {
+    expect(formatPriceShort(3_250_000_000)).toBe('3,25 tỷ');
+    expect(formatPriceShort(850_000_000)).toBe('850 tr');
+    expect(formatPriceShort(null)).toBe('');
+  });
+});
+

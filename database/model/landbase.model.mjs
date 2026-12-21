@@ -540,7 +540,7 @@ export const modules = [
         cols: ['ProjectId id >prj.Project', 'PhaseId id? >prj.ProjectPhase', 'ParentSubdivisionId id? >prj.Subdivision', 'SubdivisionCode code',
                'SubdivisionName name', 'SubdivisionType enum(ZONE,BLOCK,TOWER,STREET,FLOOR_GROUP,OTHER)', 'FloorsAbove smallint?', 'FloorsBelow smallint?',
                'LandAreaM2 qty?', 'SortOrder int=0', "SalesGateLevel enum(CLOSED,HOLD,DEPOSIT,CONTRACT)='CLOSED'", 'SalesGateChangedAt dt?',
-               "Status enum(ACTIVE,INACTIVE)='ACTIVE'"],
+               "Status enum(ACTIVE,INACTIVE)='ACTIVE'", 'LayoutJson json?'],
         uniques: [['ProjectId', 'SubdivisionCode']],
         checks: ['FloorsAbove IS NULL OR FloorsAbove >= 0', 'FloorsBelow IS NULL OR FloorsBelow >= 0', 'ParentSubdivisionId IS NULL OR ParentSubdivisionId <> Id'] },
       { name: 'ProjectMember', kind: 'line', desc: 'Thành viên dự án có hiệu lực theo thời gian – phạm vi assignedProjects (05 §3.1)',

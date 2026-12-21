@@ -41,10 +41,32 @@ public sealed record StatusHistoryDto(long Id, string Dimension, string FromStat
     long? ChangedBy, string ChangedByType, int StatusVersion, JsonElement? Warnings);
 
 public sealed record GridCell(long PropertyId, string PropertyCode, string? UnitNo, string PropertyTypeCode, decimal? NetAreaM2,
-    PropertyStatuses Statuses, string Status, int OpenDefectCount);
+    PropertyStatuses Statuses, string Status, int OpenDefectCount)
+{
+    /// <summary>Additive (V180 grid): the building the unit is in – the key of <see cref="InventoryGrid.Layouts"/>.</summary>
+    public long SubdivisionId { get; init; }
+    public short? Bedrooms { get; init; }
+    public short? Bathrooms { get; init; }
+    /// <summary>Door direction (N, S, E, W, NE, NW, SE, SW).</summary>
+    public string? Direction { get; init; }
+    public string? ViewDescription { get; init; }
+    /// <summary>
+    /// Price before VAT (PriceExVat) of the active price list line – the same line quotations use (latest activated). Null when the unit has
+    /// no active price, or when the caller lacks prop.pricelist.view for the project (<see cref="InventoryGrid.PricesVisible"/> false).
+    /// Left out of the response when null, so a caller without the permission receives no price field at all.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? PriceExVat { get; init; }
+}
 public sealed record GridFloor(string FloorNo, IReadOnlyList<GridCell> Cells);
 public sealed record InventoryGrid(long ProjectId, long? SubdivisionId, string ColorBy, IReadOnlyList<GridFloor> Floors,
-    IReadOnlyDictionary<string, int> Counts);
+    IReadOnlyDictionary<string, int> Counts)
+{
+    /// <summary>Additive (V180): floor layouts (wings / corridor) of the buildings in the grid that have one, by subdivision id.</summary>
+    public IReadOnlyDictionary<long, SubdivisionLayout> Layouts { get; init; } = new Dictionary<long, SubdivisionLayout>();
+    /// <summary>Whether the caller may see prices (prop.pricelist.view within the project scope).</summary>
+    public bool PricesVisible { get; init; }
+}
 public sealed record SummaryRow(long SubdivisionId, string SubdivisionCode, long PropertyTypeId, string PropertyTypeCode, string Status, int Count);
 
 public sealed record StatusCodeDto(string Code, string LabelVi, string LabelEn, bool IsInitial, bool IsTerminal, string? SemanticGroup, int SortOrder);
@@ -402,14 +424,37 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
             SELECT {Columns} {From}
             WHERE p.IsDeleted = 0 AND p.ProjectId = @projectId AND (@subdivisionId IS NULL OR p.SubdivisionId = @subdivisionId);
             """, new { projectId, subdivisionId })).Select(r => r.ToDto()).ToList();
+        // Prices only for a caller who may read price lists of this project (same rule as GET .../active-price).
+        var pricesVisible = permissions.Has(PropertyPermissions.PriceListView)
+            && (await access.ForPermissionAsync(PropertyPermissions.PriceListView, ct)).Allows(projectId);
+        var prices = pricesVisible
+            ? (await QueryAsync<(long PropertyId, decimal PriceExVat)>("""
+                SELECT x.PropertyId, x.PriceExVat FROM (
+                    SELECT l.PropertyId, l.PriceExVat,
+                           ROW_NUMBER() OVER (PARTITION BY l.PropertyId ORDER BY v.ActivatedAt DESC, l.Id DESC) AS rn
+                    FROM prop.PriceListLine l
+                    JOIN prop.PriceListVersion v ON v.Id = l.PriceListVersionId AND v.Status = 'ACTIVE' AND v.IsDeleted = 0
+                    JOIN prop.PriceList pl ON pl.Id = v.PriceListId AND pl.IsDeleted = 0 AND pl.Status = 'ACTIVE'
+                    JOIN prop.Property p ON p.Id = l.PropertyId AND p.IsDeleted = 0
+                    WHERE p.ProjectId = @projectId AND (@subdivisionId IS NULL OR p.SubdivisionId = @subdivisionId)) x
+                WHERE x.rn = 1;
+                """, new { projectId, subdivisionId })).ToDictionary(x => x.PropertyId, x => x.PriceExVat)
+            : new Dictionary<long, decimal>();
         var floors = rows.GroupBy(p => p.FloorNo ?? "-")
             .OrderByDescending(g => int.TryParse(g.Key, out var n) ? n : int.MinValue).ThenBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => new GridFloor(g.Key, g.OrderBy(p => p.UnitNo ?? p.PropertyCode, StringComparer.Ordinal)
                 .Select(p => new GridCell(p.Id, p.PropertyCode, p.UnitNo, p.PropertyTypeCode, p.NetAreaM2, p.Statuses, StatusOf(p.Statuses, dimension),
-                    p.OpenDefectCount)).ToList()))
+                    p.OpenDefectCount)
+                {
+                    SubdivisionId = p.SubdivisionId, Bedrooms = p.Bedrooms, Bathrooms = p.Bathrooms, Direction = p.Direction,
+                    ViewDescription = p.ViewDescription, PriceExVat = prices.TryGetValue(p.Id, out var price) ? price : null,
+                }).ToList()))
             .ToList();
         var counts = rows.GroupBy(p => StatusOf(p.Statuses, dimension)).ToDictionary(g => g.Key, g => g.Count());
-        return new InventoryGrid(projectId, subdivisionId, dimension, floors, counts);
+        var inGrid = rows.Select(p => p.SubdivisionId).ToHashSet();
+        var layouts = (await projects.ListSubdivisionLayoutsAsync(projectId, ct)).Where(x => inGrid.Contains(x.Key))
+            .ToDictionary(x => x.Key, x => x.Value);
+        return new InventoryGrid(projectId, subdivisionId, dimension, floors, counts) { Layouts = layouts, PricesVisible = pricesVisible };
     }
 
     public async Task<IReadOnlyList<SummaryRow>> SummaryAsync(long projectId, string? dimension, CancellationToken ct = default)

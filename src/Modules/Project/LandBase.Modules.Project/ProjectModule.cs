@@ -38,6 +38,13 @@ internal sealed class ProjectDirectory(IDbSession db) : RepositoryBase(db), IPro
             FROM prj.Subdivision WHERE ProjectId = @projectId AND IsDeleted = 0 ORDER BY SortOrder, SubdivisionCode;
             """, new { projectId })).ToList();
 
+    public async Task<IReadOnlyDictionary<long, SubdivisionLayout>> ListSubdivisionLayoutsAsync(long projectId, CancellationToken ct = default) =>
+        (await QueryAsync<(long Id, string LayoutJson)>("""
+            SELECT Id, LayoutJson FROM prj.Subdivision WHERE ProjectId = @projectId AND IsDeleted = 0 AND LayoutJson IS NOT NULL;
+            """, new { projectId }))
+        .Select(x => (x.Id, Layout: SubdivisionLayouts.Parse(x.LayoutJson)))
+        .Where(x => x.Layout is not null).ToDictionary(x => x.Id, x => x.Layout!);
+
     public Task<long?> GetPhaseProjectIdAsync(long phaseId, CancellationToken ct = default) =>
         FirstAsync<long?>("SELECT ProjectId FROM prj.ProjectPhase WHERE Id = @phaseId AND IsDeleted = 0;", new { phaseId });
 

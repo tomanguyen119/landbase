@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FloorLayout } from '../../domain-ui/InventoryGrid';
 import { http } from '../../platform/http/client';
 import { useLegalEntityStore } from '../../platform/legal-entity/legalEntityStore';
 
@@ -8,6 +9,8 @@ export type Subdivision = {
   id: number; projectId: number; phaseId: number | null; parentSubdivisionId: number | null; subdivisionCode: string; subdivisionName: string;
   subdivisionType: string; floorsAbove: number | null; floorsBelow: number | null; landAreaM2: number | null; sortOrder: number;
   salesGateLevel: string; salesGateChangedAt: string | null; status: string; rowVersion: string; children?: Subdivision[] | null;
+  /** V180: floor layout (wings / corridor) of a building, or null. */
+  layout?: FloorLayout | null;
 };
 export type Project = {
   id: number; legalEntityId: number; projectCode: string; projectName: string; shortName: string | null; projectType: string; provinceCode: string;
@@ -92,6 +95,18 @@ export function useSaveSubdivision(projectId: number) {
         ? http.put<Subdivision>(`/prj/projects/${projectId}/subdivisions/${v.id}`, v.body)
         : http.post<Subdivision>(`/prj/projects/${projectId}/subdivisions`, v.body),
     onSettled: () => qc.invalidateQueries({ queryKey: ['prj'] }),
+  });
+}
+
+export type FloorLayoutInput = { corridorLabel: string; wings: { code: string; name: string; fromUnit: string; toUnit: string; note: string | null }[] };
+
+/** V180: saves (layout null: clears) the floor layout of a building; the grid of the inventory follows. */
+export function useSaveSubdivisionLayout(projectId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; layout: FloorLayoutInput | null; rowVersion: string }) =>
+      http.put<Subdivision>(`/prj/projects/${projectId}/subdivisions/${v.id}/layout`, { layout: v.layout, rowVersion: v.rowVersion }),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ['prj'] }), qc.invalidateQueries({ queryKey: ['prop', 'grid'] })]),
   });
 }
 

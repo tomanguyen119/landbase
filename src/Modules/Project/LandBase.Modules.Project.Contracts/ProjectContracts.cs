@@ -55,7 +55,17 @@ public interface IProjectDirectory
     Task<ProjectInfo?> FindProjectByCodeAsync(long legalEntityId, string projectCode, CancellationToken ct = default);
     /// <summary>Ids of the (not deleted, visible) projects of the legal entities – whether a project scope covers whole legal entities (ADR-102).</summary>
     Task<IReadOnlyList<long>> ListProjectIdsAsync(IReadOnlyCollection<long> legalEntityIds, CancellationToken ct = default);
+    /// <summary>V180: the floor layouts (wings / corridor) of the project's subdivisions that have one, by subdivision id.</summary>
+    Task<IReadOnlyDictionary<long, SubdivisionLayout>> ListSubdivisionLayoutsAsync(long projectId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// V180: how the units of one floor of a building are arranged – wings on each side of a corridor. Display configuration only (inventory grid):
+/// it changes no status, price or sales rule. A unit belongs to the wing whose [FromUnit, ToUnit] range contains its unit number (numeric
+/// comparison when both sides are numbers, else ordinal); units in no wing are shown in a group "Khác".
+/// </summary>
+public sealed record SubdivisionLayout(int V, string CorridorLabel, IReadOnlyList<SubdivisionLayoutWing> Wings);
+public sealed record SubdivisionLayoutWing(string Code, string Name, string FromUnit, string ToUnit, string? Note);
 
 /// <summary>Sales gate levels in order (02 §4).</summary>
 public static class SalesGate

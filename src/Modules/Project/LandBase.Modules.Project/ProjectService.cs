@@ -133,6 +133,8 @@ public sealed record SubdivisionDto(long Id, long ProjectId, long? PhaseId, long
     DateTime? SalesGateChangedAt, string Status, string RowVersion)
 {
     public IReadOnlyList<SubdivisionDto>? Children { get; init; }
+    /// <summary>V180: floor layout (wings / corridor) of a building, or null.</summary>
+    public SubdivisionLayout? Layout { get; init; }
 }
 public sealed record ProjectDto(long Id, long LegalEntityId, string ProjectCode, string ProjectName, string? ShortName, string ProjectType,
     string ProvinceCode, string? WardCode, string? Address, decimal? LandAreaM2, decimal? GrossFloorAreaM2, int? PlannedUnits,
@@ -167,7 +169,7 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
     private const string PhaseColumns = "Id, ProjectId, PhaseCode, PhaseName, SortOrder, PlannedStart, PlannedEnd, Status, RowVersion";
     private const string SubdivisionColumns = """
         Id, ProjectId, PhaseId, ParentSubdivisionId, SubdivisionCode, SubdivisionName, SubdivisionType, FloorsAbove, FloorsBelow, LandAreaM2,
-        SortOrder, SalesGateLevel, SalesGateChangedAt, Status, RowVersion
+        SortOrder, SalesGateLevel, SalesGateChangedAt, Status, RowVersion, LayoutJson
         """;
 
     // ------------------------------------------------------------------ projects
@@ -498,6 +500,35 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
         }, ct: ct);
     }
 
+    /// <summary>
+    /// V180: sets (or, with <c>Layout</c> null, clears) the floor layout of a subdivision – wings on each side of a corridor, shown by the
+    /// inventory grid. Display configuration only; same permission as the rest of the structure (prj.structure.manage), optimistic concurrency
+    /// on the subdivision's RowVersion, audited as LAYOUT with the layout before and after.
+    /// </summary>
+    public async Task<SubdivisionDto> SaveLayoutAsync(long projectId, long subdivisionId, SubdivisionLayoutRequest r, CancellationToken ct = default)
+    {
+        permissions.Ensure(ProjectPermissions.StructureManage);
+        var project = await LoadAsync(projectId, ProjectPermissions.StructureManage, ct);
+        var layout = r.Layout is null ? null : SubdivisionLayouts.Normalize(r.Layout);
+        var json = layout is null ? null : SubdivisionLayouts.Serialize(layout);
+        var rowVersion = ProjectCatalog.RowVersion(r.RowVersion);
+        return await Db.InTransactionAsync(async () =>
+        {
+            var before = await FirstAsync<SubdivisionRow>(
+                $"SELECT {SubdivisionColumns} FROM prj.Subdivision WHERE Id = @subdivisionId AND ProjectId = @projectId AND IsDeleted = 0;",
+                new { subdivisionId, projectId }) ?? throw new NotFoundException("Phân khu", subdivisionId);
+            var n = await ExecAsync("""
+                UPDATE prj.Subdivision SET LayoutJson = @json, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @subdivisionId AND ProjectId = @projectId AND IsDeleted = 0 AND RowVersion = @rowVersion;
+                """, new { json, me.UserId, subdivisionId, projectId, rowVersion });
+            if (n == 0) throw new ConcurrencyConflictException();
+            await audit.WriteAsync("LAYOUT", "prj.Subdivision", subdivisionId, before: new { layout = before.ToDto().Layout },
+                after: new { layout }, legalEntityId: project.LegalEntityId, ct: ct);
+            return (await FirstAsync<SubdivisionRow>($"SELECT {SubdivisionColumns} FROM prj.Subdivision WHERE Id = @subdivisionId;",
+                new { subdivisionId }))!.ToDto();
+        }, ct: ct);
+    }
+
     /// <summary>Whether putting <paramref name="self"/> under <paramref name="newParent"/> makes it its own ancestor.</summary>
     internal static bool CreatesCycle(IReadOnlyDictionary<long, long?> parentOf, long self, long newParent)
     {
@@ -665,9 +696,10 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
 
     private sealed record SubdivisionRow(long Id, long ProjectId, long? PhaseId, long? ParentSubdivisionId, string SubdivisionCode,
         string SubdivisionName, string SubdivisionType, short? FloorsAbove, short? FloorsBelow, decimal? LandAreaM2, int SortOrder,
-        string SalesGateLevel, DateTime? SalesGateChangedAt, string Status, byte[] RowVersion)
+        string SalesGateLevel, DateTime? SalesGateChangedAt, string Status, byte[] RowVersion, string? LayoutJson)
     {
         public SubdivisionDto ToDto() => new(Id, ProjectId, PhaseId, ParentSubdivisionId, SubdivisionCode, SubdivisionName, SubdivisionType,
-            FloorsAbove, FloorsBelow, LandAreaM2, SortOrder, SalesGateLevel, SalesGateChangedAt, Status, Convert.ToBase64String(RowVersion));
+            FloorsAbove, FloorsBelow, LandAreaM2, SortOrder, SalesGateLevel, SalesGateChangedAt, Status, Convert.ToBase64String(RowVersion))
+        { Layout = SubdivisionLayouts.Parse(LayoutJson) };
     }
 }

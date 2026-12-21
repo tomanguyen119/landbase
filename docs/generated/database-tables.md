@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 215 bảng · 1165 khóa ngoại · 818 unique/index · 1001 CHECK · 201 bảng có RLS
+**Tổng quan:** 215 bảng · 1165 khóa ngoại · 818 unique/index · 1002 CHECK · 201 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1907,6 +1907,7 @@ Phân khu/block/tòa (cây). SalesGateLevel chỉ do M05 cập nhật qua quyế
 | SalesGateLevel | nvarchar(30) |  | 'CLOSED' | CLOSED · HOLD · DEPOSIT · CONTRACT |
 | SalesGateChangedAt | datetime2(3) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'ACTIVE' | ACTIVE · INACTIVE |
+| LayoutJson | nvarchar(max) | ✓ |  | JSON |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |

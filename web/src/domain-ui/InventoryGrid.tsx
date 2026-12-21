@@ -3,7 +3,7 @@ import { memo, useCallback, useId, useMemo, useRef, useState, type CSSProperties
 import { useTranslation } from 'react-i18next';
 import { palette, semantic } from '../design-system/tokens';
 import { cx } from '../design-system/utils';
-import { formatArea } from '../platform/format';
+import { formatArea, formatNumber } from '../platform/format';
 import { useTheme } from '../platform/theme';
 import { resolveStatusMeta, useStatusCatalog, type StatusMeta } from './propertyStatus';
 import { swatchStyle } from './StatusBadge';
@@ -11,8 +11,14 @@ import { swatchStyle } from './StatusBadge';
 export type GridCellView = {
   propertyId: number; propertyCode: string; unitNo: string | null; netAreaM2: number | null; status: string; openDefectCount: number;
   propertyTypeCode?: string | null;
+  /** V180 grid (additive): building, rooms, door direction, view and price before VAT (null when none or not visible to the user). */
+  subdivisionId?: number; bedrooms?: number | null; bathrooms?: number | null; direction?: string | null; viewDescription?: string | null;
+  priceExVat?: number | null;
 };
-export type GridDensity = 'comfortable' | 'compact';
+/** comfortable / compact: fixed-size tiles; overview: tiles shrink to fit the width of the screen (unit number and colour only). */
+export type GridDensity = 'comfortable' | 'compact' | 'overview';
+export type LayoutWing = { code: string; name: string; fromUnit: string; toUnit: string; note?: string | null };
+export type FloorLayout = { v: number; corridorLabel: string; wings: LayoutWing[] };
 type Pos = { r: number; c: number };
 type Floor = { floorNo: string; cells: GridCellView[] };
 
@@ -83,14 +89,66 @@ export function groupByBlock(floors: Floor[]): GridBlock[] {
   return [...blocks.values()];
 }
 
+/** Short price for a tile: "3,25 tỷ", "850 tr" (the full amount is in the quick view and the accessible name). */
+export function formatPriceShort(v: number | null | undefined): string {
+  if (v === null || v === undefined) return '';
+  if (v >= 1e9) return `${(v / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} tỷ`;
+  if (v >= 1e6) return `${Math.round(v / 1e6).toLocaleString('vi-VN')} tr`;
+  return formatNumber(v);
+}
+
+/** Unit numbers compare as numbers when both are digits ("9" < "10"), else ordinally – same rule as the server (SubdivisionLayouts). */
+export function compareUnit(a: string, b: string): number {
+  if (/^\d{1,15}$/.test(a) && /^\d{1,15}$/.test(b)) return Number(a) - Number(b);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The wing of a unit (by its unit number), or null when no wing's range contains it. */
+export function wingOf(unitNo: string | null | undefined, layout: FloorLayout): LayoutWing | null {
+  if (!unitNo) return null;
+  return layout.wings.find((w) => compareUnit(w.fromUnit, unitNo) <= 0 && compareUnit(unitNo, w.toUnit) <= 0) ?? null;
+}
+
+export const OTHER_WING = '__other';
+
+/** Splits each floor's units into the layout's wings (in layout order) plus "other"; returns the wings actually used and the cells per wing. */
+export function splitWings(floors: Floor[], layout: FloorLayout) {
+  const wings: (LayoutWing & { other?: boolean })[] = [...layout.wings];
+  let hasOther = false;
+  const rows = floors.map((f) => {
+    const byWing = new Map<string, GridCellView[]>(wings.map((w) => [w.code, []]));
+    byWing.set(OTHER_WING, []);
+    for (const c of f.cells) {
+      const w = wingOf(c.unitNo, layout);
+      if (!w) hasOther = true;
+      byWing.get(w ? w.code : OTHER_WING)!.push(c);
+    }
+    return { floorNo: f.floorNo, byWing };
+  });
+  if (hasOther) wings.push({ code: OTHER_WING, name: '', fromUnit: '', toUnit: '', other: true });
+  const width = new Map(wings.map((w) => [w.code, Math.max(0, ...rows.map((r) => r.byWing.get(w.code)!.length))]));
+  return { wings, rows, width };
+}
+
 type CellProps = {
   cell: GridCellView; meta: StatusMeta; mode: 'light' | 'dark'; r: number; c: number; selected: boolean; tabbable: boolean; dim: boolean;
-  compact: boolean; label: string; typeName?: (code: string) => string; onSelect: (id: number) => void; onFocusCell: (r: number, c: number) => void;
+  density: GridDensity; label: string; typeName?: (code: string) => string; onSelect: (id: number) => void; onFocusCell: (r: number, c: number) => void;
 };
 
-/** One unit: colour from the palette token of its status, icon + short code (never colour alone); full label in the accessible name. */
-const Cell = memo(function Cell({ cell: c, meta, mode, r, c: col, selected, tabbable, dim, compact, label, typeName, onSelect, onFocusCell }: CellProps) {
+const rooms = (c: GridCellView) =>
+  c.bedrooms === null || c.bedrooms === undefined ? '' : `${c.bedrooms}PN${c.bathrooms !== null && c.bathrooms !== undefined ? `·${c.bathrooms}WC` : ''}`;
+
+/**
+ * One unit: colour from the palette token of its status, icon + short code (never colour alone); full label in the accessible name.
+ * Comfortable: unit · status, then area and bedrooms·bathrooms, then the price before VAT. Compact: unit · icon, then the price (else the rooms).
+ * Overview: the unit number only.
+ */
+const Cell = memo(function Cell({ cell: c, meta, mode, r, c: col, selected, tabbable, dim, density, label, typeName, onSelect, onFocusCell }: CellProps) {
   const Icon = meta.icon;
+  const compact = density === 'compact';
+  const overview = density === 'overview';
+  const price = formatPriceShort(c.priceExVat);
+  const rm = rooms(c);
   return (
     <button
       type="button"
@@ -101,33 +159,56 @@ const Cell = memo(function Cell({ cell: c, meta, mode, r, c: col, selected, tabb
       onFocus={() => onFocusCell(r, col)}
       aria-label={label}
       aria-pressed={selected}
-      title={c.propertyCode}
+      title={label}
       data-dim={dim || undefined}
       className={cx(
         'group relative flex flex-col justify-between rounded-md border border-l-[3px] text-left',
         'transition-[transform,box-shadow,opacity,filter] duration-fast ease-standard motion-safe:hover:-translate-y-px hover:shadow-card hover:brightness-[1.03]',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-        compact ? 'h-10 w-16 px-1.5 py-1 text-footnote' : 'h-14 w-[4.75rem] px-1.5 py-1.5 sm:h-[3.75rem] sm:w-[5.5rem] sm:px-2',
+        overview ? 'h-[var(--lb-row,1.75rem)] w-full min-w-[2.25rem] justify-center px-1 text-[10.5px]'
+          : compact ? 'h-11 w-[4.75rem] px-1 py-1 text-footnote' : 'h-[4.25rem] w-[6.25rem] px-1.5 py-1',
         selected && 'shadow-popover ring-2 ring-focus ring-offset-2 ring-offset-surface',
         dim && 'opacity-30 hover:opacity-70',
       )}
       style={cellStyle(meta, mode)}
     >
-      <span className="flex w-full items-center justify-between gap-1 leading-none">
-        <span className={cx('num truncate font-semibold tracking-tight', !compact && 'text-[13px]')}>{c.unitNo ?? c.propertyCode}</span>
-        <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold">
-          {c.openDefectCount > 0 && <AlertCircle className="h-3 w-3" aria-hidden />}
-          <Icon className="h-3 w-3" aria-hidden />
-          {!compact && <span className="hidden sm:inline">{meta.short}</span>}
-        </span>
-      </span>
-      {/* every tile keeps two lines: the net area, else the unit type (lots without an area on record), else a neutral bar – never a dash */}
-      {compact ? <span className="truncate leading-4">{meta.short}</span>
-        : c.netAreaM2 !== null && c.netAreaM2 !== undefined
-          ? <span className="num text-[11px] leading-none opacity-80">{formatArea(c.netAreaM2)}</span>
-          : c.propertyTypeCode && typeName
-            ? <span className="w-full truncate text-[11px] leading-none opacity-70">{typeName(c.propertyTypeCode)}</span>
-            : <span aria-hidden className="mb-0.5 h-1 w-7 rounded-full bg-current opacity-20" />}
+      {overview ? <span className="num truncate text-center font-semibold leading-none">{c.unitNo ?? c.propertyCode}</span> : (
+        <>
+          {compact ? (
+            <>
+              <span className="flex w-full items-center justify-between gap-1 leading-none">
+                <span className="num truncate font-semibold tracking-tight">{c.unitNo ?? c.propertyCode}</span>
+                {c.bedrooms !== null && c.bedrooms !== undefined && <span className="num shrink-0 text-[10px] opacity-80">{c.bedrooms}PN</span>}
+                <span className="inline-flex shrink-0 items-center gap-0.5">
+                  {c.openDefectCount > 0 && <AlertCircle className="h-3 w-3" aria-hidden />}
+                  <Icon className="h-3 w-3" aria-hidden />
+                </span>
+              </span>
+              <span className="num truncate text-[10.5px] leading-4">{price || rm || meta.short}</span>
+            </>
+          ) : (
+            <>
+              {/* unit · rooms / area (else the unit type; never a dash) / price · status */}
+              <span className="flex w-full items-baseline justify-between gap-1 leading-none">
+                <span className="num truncate text-[13px] font-semibold tracking-tight">{c.unitNo ?? c.propertyCode}</span>
+                {rm && <span className="num shrink-0 text-[10px] font-medium opacity-80">{rm}</span>}
+              </span>
+              {c.netAreaM2 !== null && c.netAreaM2 !== undefined
+                ? <span className="num truncate text-[10.5px] leading-none opacity-80">{formatArea(c.netAreaM2)}</span>
+                : c.propertyTypeCode && typeName ? <span className="truncate text-[10.5px] leading-none opacity-70">{typeName(c.propertyTypeCode)}</span>
+                  : <span aria-hidden className="h-1 w-7 rounded-full bg-current opacity-20" />}
+              <span className="flex w-full items-center justify-between gap-1 leading-none">
+                <span className="num truncate text-[11.5px] font-semibold">{price}</span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold">
+                  {c.openDefectCount > 0 && <AlertCircle className="h-3 w-3" aria-hidden />}
+                  <Icon className="h-3 w-3" aria-hidden />
+                  <span>{meta.short}</span>
+                </span>
+              </span>
+            </>
+          )}
+        </>
+      )}
     </button>
   );
 });
@@ -138,12 +219,16 @@ const Cell = memo(function Cell({ cell: c, meta, mode, r, c: col, selected, tabb
  * Enter / Space open the unit. `isMatch` dims the units a filter excludes (the grid keeps its shape so floors stay readable).
  * Several blocks ⇒ one card per block with its name (`blockNames`: block code → subdivision name) and unit count; low-rise blocks without floors
  * wrap their cells (ui-polish 2026-12). `typeName` labels units without an area by their type.
+ * V180: a building with a floor layout (`layouts`: subdivision id → layout) is drawn wing by wing on each floor, with a corridor between the
+ * wings and the wing names (unit range, note) above them; the arrow keys cross the corridor. The grid sits in a frame of the screen's height
+ * (`maxHeight`) with the floor numbers and wing names kept in view while it scrolls.
  */
 export function InventoryGrid({
-  floors, dimension, onSelect, selectedId, density = 'comfortable', isMatch, blockNames, typeName,
+  floors, dimension, onSelect, selectedId, density = 'comfortable', isMatch, blockNames, typeName, layouts, maxHeight,
 }: {
   floors: Floor[]; dimension: string; onSelect: (id: number) => void; selectedId?: number | null;
   density?: GridDensity; isMatch?: (cell: GridCellView) => boolean; blockNames?: Record<string, string>; typeName?: (code: string) => string;
+  layouts?: Record<string, FloorLayout>; maxHeight?: string;
 }) {
   const { t } = useTranslation();
   const { data: catalog } = useStatusCatalog();
@@ -162,18 +247,27 @@ export function InventoryGrid({
     };
   }, [catalog, dimension]);
 
-  // Sections (one per block when several blocks share the grid) and the keyboard rows in render order: a floor row is a row; a block without
-  // floors (low-rise) wraps all its cells as one row.
+  // Sections (one per block when several blocks share the grid) and the keyboard rows in render order: a floor row is a row (its cells in wing
+  // order when the building has a layout); a block without floors (low-rise) wraps all its cells as one row.
   const blocks = useMemo(() => groupByBlock(floors), [floors]);
   const grouped = blocks.length > 1;
   const sections = useMemo(() => {
     let r = 0;
     return (grouped ? blocks : [{ key: '', code: '', floors, count: 0 }]).map((b) => {
       const flat = b.floors.every((f) => noFloor(f.floorNo));
-      const rows = flat ? [{ floorNo: '', cells: b.floors.flatMap((f) => f.cells) }] : b.floors;
-      return { block: b, flat, rows: rows.map((f) => ({ ...f, r: r++ })) };
+      const subIds = new Set(b.floors.flatMap((f) => f.cells.map((c) => c.subdivisionId)));
+      const only = subIds.size === 1 ? [...subIds][0] : undefined;
+      const layout = !flat && only !== undefined ? layouts?.[String(only)] : undefined;
+      const split = layout ? splitWings(b.floors, layout) : null;
+      // Stacked (comfortable / compact): each wing is its own keyboard row under the floor, so ↓ walks Dãy A → Dãy B → next floor.
+      const stacked = !!split && density !== 'overview';
+      const base: { floorNo: string; wing?: string; cells: GridCellView[] }[] = flat ? [{ floorNo: '', cells: b.floors.flatMap((f) => f.cells) }]
+        : split ? split.rows.flatMap((x) => stacked
+          ? split.wings.filter((w) => !w.other || x.byWing.get(w.code)!.length > 0).map((w) => ({ floorNo: x.floorNo, wing: w.code, cells: x.byWing.get(w.code)! }))
+          : [{ floorNo: x.floorNo, cells: split.wings.flatMap((w) => x.byWing.get(w.code)!) }]) : b.floors;
+      return { block: b, flat, layout, split, stacked, rows: base.map((f) => ({ ...f, r: r++ })) };
     });
-  }, [blocks, grouped, floors]);
+  }, [blocks, grouped, floors, layouts, density]);
   const allRows = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
   const rowLengths = useMemo(() => allRows.map((f) => f.cells.length), [allRows]);
   const selectedPos = useMemo(() => {
@@ -198,64 +292,213 @@ export function InventoryGrid({
     root.current?.querySelector<HTMLButtonElement>(`button[data-r="${next.r}"][data-c="${next.c}"]`)?.focus();
   };
 
-  const compact = density === 'compact';
+  const overview = density === 'overview';
   const cellOf = (c: GridCellView, r: number, col: number) => {
     const meta = metaOf(c.status);
     const dim = isMatch ? !isMatch(c) : false;
-    const label = `${c.propertyCode} – ${meta.label}${dim ? ` (${t('property.notMatching')})` : ''}`;
+    const facts = [
+      c.netAreaM2 !== null && c.netAreaM2 !== undefined ? formatArea(c.netAreaM2) : '',
+      c.bedrooms !== null && c.bedrooms !== undefined ? t('property.cellBedrooms', { count: c.bedrooms }) : '',
+      c.bathrooms !== null && c.bathrooms !== undefined ? t('property.cellBathrooms', { count: c.bathrooms }) : '',
+      c.direction ? t(`property.directions.${c.direction}`, { defaultValue: c.direction }) : '',
+      c.priceExVat !== null && c.priceExVat !== undefined ? t('property.cellPrice', { price: formatPriceShort(c.priceExVat) }) : '',
+    ].filter(Boolean).join(', ');
+    const label = `${c.propertyCode} – ${meta.label}${facts ? `, ${facts}` : ''}${dim ? ` (${t('property.notMatching')})` : ''}`;
     return (
       <Cell key={c.propertyId} cell={c} meta={meta} mode={mode} r={r} c={col} selected={selectedId === c.propertyId}
-        tabbable={!!tabStop && tabStop.r === r && tabStop.c === col} dim={dim} compact={compact} label={label} typeName={typeName}
+        tabbable={!!tabStop && tabStop.r === r && tabStop.c === col} dim={dim} density={density} label={label} typeName={typeName}
         onSelect={onSelect} onFocusCell={onFocusCell} />
     );
   };
-  const body = (s: (typeof sections)[number], caption: string) => s.flat ? (
-    <ul aria-label={caption} className="flex flex-wrap gap-1.5 p-1.5">
-      {s.rows[0]!.cells.map((c, col) => <li key={c.propertyId}>{cellOf(c, s.rows[0]!.r, col)}</li>)}
-    </ul>
-  ) : (
-    <table className="border-separate border-spacing-1.5">
-      <caption className="sr-only">
-        {caption}
-        {s === sections[0] && <span id={helpId}> – {t('property.gridKeyboardHelp')}</span>}
-      </caption>
-      <tbody>
-        {s.rows.map((f) => (
-          <tr key={f.floorNo} className="hover:bg-transparent">
-            <th scope="row" className="num sticky left-0 z-[1] whitespace-nowrap bg-surface py-0 pl-1 pr-1.5 text-right align-middle text-[11px] font-medium uppercase tracking-wide text-ink-subtle sm:pr-3">
-              {noFloor(f.floorNo) ? '—' : <><span className="sr-only sm:not-sr-only">{t('property.floor')} </span><span className="text-xs font-semibold normal-case text-ink-muted">{f.floorNo}</span></>}
-            </th>
-            {f.cells.map((c, col) => <td key={c.propertyId} className="p-0">{cellOf(c, f.r, col)}</td>)}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+  const floorHead = (floorNo: string, extra?: string, rowSpan?: number) => (
+    <th scope="row" rowSpan={rowSpan} className={cx('num sticky left-0 z-[2] whitespace-nowrap bg-surface py-0 pl-1 pr-1.5 text-right align-middle text-[11px] font-medium uppercase leading-none tracking-wide text-ink-subtle sm:pr-2.5', extra)}>
+      {noFloor(floorNo) ? '—' : <><span className="sr-only">{t('property.floor')} </span><span className="text-xs font-semibold normal-case text-ink-muted">{floorNo}</span></>}
+    </th>
   );
-  // phones: the right edge fades while the row scrolls sideways
-  const scroller = 'scrollbar-thin overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] sm:[mask-image:none]';
+  const caption = (s: (typeof sections)[number], text: string) => (
+    <caption className="sr-only">
+      {text}
+      {s === sections[0] && <span id={helpId}> – {t('property.gridKeyboardHelp')}</span>}
+    </caption>
+  );
+  const tableCls = cx('border-separate', overview ? 'w-full table-fixed border-spacing-0.5' : 'border-spacing-1');
+  const body = (s: (typeof sections)[number], text: string) => {
+    if (s.flat) return (
+      <ul aria-label={text} className="flex flex-wrap gap-1.5 p-1.5">
+        {s.rows[0]!.cells.map((c, col) => <li key={c.propertyId}>{cellOf(c, s.rows[0]!.r, col)}</li>)}
+      </ul>
+    );
+    if (s.stacked && s.split && s.layout) {
+      const { wings, width } = s.split;
+      const cols = Math.max(1, ...wings.map((w) => width.get(w.code) ?? 0));
+      const hatch = 'bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(var(--line-strong)/0.55)_4px_5px)]';
+      const wingName = (w: (typeof wings)[number]) => (w.other ? t('property.wingOther') : w.name);
+      const floorsOf = new Map<string, typeof s.rows>();
+      for (const row of s.rows) (floorsOf.get(row.floorNo) ?? floorsOf.set(row.floorNo, []).get(row.floorNo)!).push(row);
+      return (
+        <>
+          {/* Legend: which wing is which, and the corridor that runs between them. */}
+          <div className="sticky left-0 top-0 z-[4] flex flex-wrap items-center gap-x-3 gap-y-1 bg-surface px-1 pb-1.5 pt-0.5 text-xs">
+            {wings.map((w, i) => [
+              i > 0 && i === 1 && (
+                <span key="corridor" className="flex items-center gap-1.5 text-ink-subtle">
+                  <span aria-hidden className={cx('inline-block h-2.5 w-6 rounded-sm', hatch)} />{s.layout!.corridorLabel}
+                </span>
+              ),
+              <span key={w.code} className="flex min-w-0 items-baseline gap-1.5 rounded-md bg-surface-2 px-2 py-1">
+                <span className="rounded bg-primary/10 px-1 text-[11px] font-semibold text-primary">{w.other ? '·' : w.code}</span>
+                <span className="font-semibold text-ink">{wingName(w)}</span>
+                {!w.other && <span className="num text-ink-muted">{w.fromUnit}–{w.toUnit}</span>}
+                {w.note && <span className="truncate text-ink-subtle">· {w.note}</span>}
+              </span>,
+            ])}
+          </div>
+          <table className={tableCls}>
+            {caption(s, text)}
+            <tbody>
+              {[...floorsOf.values()].flatMap((rows, fi) => {
+                const span = rows.length * 2 - 1;
+                return [
+                  fi > 0 && (
+                    <tr key={`sep${rows[0]!.floorNo}`} aria-hidden className="hover:bg-transparent">
+                      <td colSpan={cols + 2} className="p-0"><div className="mx-1 h-px bg-line" /></td>
+                    </tr>
+                  ),
+                  ...rows.flatMap((f, wi) => {
+                    const w = wings.find((x) => x.code === f.wing)!;
+                    return [
+                      wi > 0 && (
+                        <tr key={`k${f.floorNo}-${f.wing}`} aria-hidden className="hover:bg-transparent">
+                          {/* corridor between the wings of this floor */}
+                          <td colSpan={cols + 1} className="p-0"><div className={cx('h-2 rounded-sm', hatch)} /></td>
+                        </tr>
+                      ),
+                      <tr key={`${f.floorNo}-${f.wing}`} className="hover:bg-transparent">
+                        {wi === 0 && floorHead(f.floorNo, undefined, span)}
+                        <th scope="row" title={[wingName(w), w.note].filter(Boolean).join(' · ')}
+                          className="w-4 bg-surface p-0 text-center align-middle text-[10px] font-semibold text-ink-subtle sm:left-10">
+                          <span className="sr-only">{wingName(w)}</span><span aria-hidden>{w.other ? '·' : w.code}</span>
+                        </th>
+                        {f.cells.map((c, col) => <td key={c.propertyId} className="p-0">{cellOf(c, f.r, col)}</td>)}
+                        {Array.from({ length: cols - f.cells.length }, (_, k) => <td key={`p${k}`} aria-hidden className="p-0" />)}
+                      </tr>,
+                    ];
+                  }),
+                ];
+              })}
+            </tbody>
+          </table>
+        </>
+      );
+    }
+    if (s.split && s.layout) {
+      const { wings, width } = s.split;
+      const corridor = s.layout.corridorLabel;
+      return (
+        <table className={tableCls}>
+          {caption(s, text)}
+          <thead>
+            <tr>
+              <th scope="col" className={cx('sticky left-0 top-0 z-[3] bg-surface', overview && 'w-10')}><span className="sr-only">{t('property.floor')}</span></th>
+              {wings.map((w, i) => {
+                const n = Math.max(1, width.get(w.code) ?? 0);
+                return [
+                  i > 0 && (
+                    <th key={`k${w.code}`} scope="col" className={cx('sticky top-0 z-[1] bg-surface px-0 align-bottom', overview ? 'w-5' : 'w-6')}>
+                      <span className="sr-only">{corridor}</span>
+                    </th>
+                  ),
+                  <th key={w.code} scope="colgroup" colSpan={n} className="sticky top-0 z-[1] bg-surface px-1 pb-1 pt-0.5 text-left align-bottom">
+                    <span className="flex min-w-0 items-baseline gap-1.5 rounded-md bg-surface-2 px-2 py-1 text-xs">
+                      <span className="shrink-0 font-semibold text-ink">{w.other ? t('property.wingOther') : w.name}</span>
+                      {!w.other && <span className="num shrink-0 text-ink-muted">{w.fromUnit}–{w.toUnit}</span>}
+                      {w.note && <span className="truncate text-ink-subtle">· {w.note}</span>}
+                    </span>
+                  </th>,
+                ];
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {s.rows.map((f, fi) => {
+              let offset = 0;
+              const byWing = s.split!.rows[fi]!.byWing;
+              return (
+                <tr key={f.floorNo} className="hover:bg-transparent">
+                  {floorHead(f.floorNo)}
+                  {wings.flatMap((w, i) => {
+                    const cells = byWing.get(w.code)!;
+                    const start = offset;
+                    offset += cells.length;
+                    const pad = Math.max(0, (width.get(w.code) ?? 0) - cells.length);
+                    return [
+                      ...(i > 0 ? [
+                        <td key={`k${w.code}`} aria-hidden className="p-0">
+                          {/* corridor: a hatched strip between the wings, labelled once at the top */}
+                          <div className={cx('mx-auto h-full rounded-sm bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(var(--line-strong)/0.55)_4px_5px)]',
+                            overview ? 'h-[var(--lb-row,1.75rem)] w-3' : 'min-h-11 w-4')}>
+                            {fi === 0 && !overview && (
+                              <span className="block pt-1 text-center text-[9px] font-medium uppercase leading-tight tracking-wide text-ink-subtle [writing-mode:vertical-rl]">{corridor}</span>
+                            )}
+                          </div>
+                        </td>,
+                      ] : []),
+                      ...cells.map((c, k) => <td key={c.propertyId} className="p-0">{cellOf(c, f.r, start + k)}</td>),
+                      ...Array.from({ length: pad }, (_, k) => <td key={`p${w.code}${k}`} aria-hidden className="p-0" />),
+                    ];
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      );
+    }
+    return (
+      <table className={tableCls}>
+        {caption(s, text)}
+        {overview && <colgroup><col className="w-10" /></colgroup>}
+        <tbody>
+          {s.rows.map((f) => (
+            <tr key={f.floorNo} className="hover:bg-transparent">
+              {floorHead(f.floorNo)}
+              {f.cells.map((c, col) => <td key={c.propertyId} className="p-0">{cellOf(c, f.r, col)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  };
+  // The frame scrolls both ways inside the screen height; phones: the right edge fades while the row scrolls sideways.
+  const scroller = cx('scrollbar-thin overflow-auto overscroll-contain [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] sm:[mask-image:none]');
+  // Overview: the rows shrink so every floor fits the frame (14–28 px a row).
+  const floorRows = sections.reduce((n, s) => n + (s.flat ? 1 : s.rows.length), 0) + (sections.some((s) => s.split) ? 1.4 : 0) + (grouped ? sections.length * 1.6 : 0);
+  const frameH = maxHeight ? parseFloat(maxHeight) : NaN;
+  const rowPx = overview && Number.isFinite(frameH) && floorRows > 0 ? Math.max(14, Math.min(28, Math.floor((frameH - 16) / floorRows) - 2)) : null;
+  const frame = { maxHeight, ...(rowPx ? { '--lb-row': `${rowPx}px` } : {}) } as CSSProperties;
 
   if (!grouped) return (
     <div ref={root} onKeyDown={onKeyDown} aria-describedby={helpId}
-      className="w-fit max-w-full overflow-hidden rounded-lg border border-line bg-surface p-2 shadow-card">
-      <div className={scroller}>{body(sections[0]!, t('property.inventory'))}</div>
+      className={cx('max-w-full overflow-hidden rounded-lg border border-line bg-surface p-1.5 shadow-card', overview ? 'w-full' : 'w-fit')}>
+      <div className={scroller} style={frame}>{body(sections[0]!, t('property.inventory'))}</div>
     </div>
   );
   return (
-    <div ref={root} onKeyDown={onKeyDown} className="flex flex-col items-start gap-4">
+    <div ref={root} onKeyDown={onKeyDown} className={cx('scrollbar-thin flex flex-col items-start gap-3 overflow-auto', overview && 'items-stretch')} style={frame}>
       {sections.map((s) => {
         const b = s.block;
         const name = blockNames?.[b.code];
-        const caption = `${t('property.block')} ${b.code}${name ? ` – ${name}` : ''}`;
+        const text = `${t('property.block')} ${b.code}${name ? ` – ${name}` : ''}`;
         return (
-          <section key={b.key} aria-label={caption} className="max-w-full overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-            <header className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/60 px-4 py-2.5">
+          <section key={b.key} aria-label={text} className="max-w-full shrink-0 overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+            <header className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/60 px-3 py-1.5">
               <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
                 <span className="rounded-md bg-primary px-1.5 py-0.5 text-xs font-semibold tracking-wide text-on-primary">{b.code || '—'}</span>
                 <span className="truncate">{name ?? t('property.block')}</span>
               </h3>
               <span className="shrink-0 text-xs text-ink-muted">{t('property.total', { count: b.count })}</span>
             </header>
-            <div className={cx(scroller, 'p-2')}>{body(s, caption)}</div>
+            <div className={cx(scroller, 'p-1.5')}>{body(s, text)}</div>
           </section>
         );
       })}

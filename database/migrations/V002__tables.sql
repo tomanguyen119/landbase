@@ -1780,6 +1780,7 @@ CREATE TABLE [prj].[Subdivision] (
     [SalesGateLevel] nvarchar(30) NOT NULL CONSTRAINT [DF_prj_Subdivision_SalesGateLevel] DEFAULT ('CLOSED'),
     [SalesGateChangedAt] datetime2(3) NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_prj_Subdivision_Status] DEFAULT ('ACTIVE'),
+    [LayoutJson] nvarchar(max) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_Subdivision_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -1789,6 +1790,7 @@ CREATE TABLE [prj].[Subdivision] (
     CONSTRAINT [CK_prj_Subdivision_SubdivisionType] CHECK ([SubdivisionType] IN (N'ZONE', N'BLOCK', N'TOWER', N'STREET', N'FLOOR_GROUP', N'OTHER')),
     CONSTRAINT [CK_prj_Subdivision_SalesGateLevel] CHECK ([SalesGateLevel] IN (N'CLOSED', N'HOLD', N'DEPOSIT', N'CONTRACT')),
     CONSTRAINT [CK_prj_Subdivision_Status] CHECK ([Status] IN (N'ACTIVE', N'INACTIVE')),
+    CONSTRAINT [CK_prj_Subdivision_LayoutJson_json] CHECK ([LayoutJson] IS NULL OR ISJSON([LayoutJson]) = 1),
     CONSTRAINT [CK_prj_Subdivision_1] CHECK (FloorsAbove IS NULL OR FloorsAbove >= 0),
     CONSTRAINT [CK_prj_Subdivision_2] CHECK (FloorsBelow IS NULL OR FloorsBelow >= 0),
     CONSTRAINT [CK_prj_Subdivision_3] CHECK (ParentSubdivisionId IS NULL OR ParentSubdivisionId <> Id)

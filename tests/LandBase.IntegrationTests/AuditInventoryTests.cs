@@ -283,8 +283,54 @@ public sealed class AuditInventoryTests(SqlFixture db)
         var grid = (await TenantScenario.Ok(sales.Get($"/api/v1/prop/inventory/grid?projectId={project}"), Ok)).Data;
         var list = (await TenantScenario.Ok(sales.Get($"/api/v1/prop/properties?projectId={project}"), Ok)).Data;
         foreach (var json in new[] { detail.GetRawText(), grid.GetRawText(), list.GetRawText() })
-            Assert.DoesNotContain("price", json.Replace("priceAreaBasis", ""), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("price", json.Replace("priceAreaBasis", "").Replace("\"pricesVisible\":false", ""), StringComparison.OrdinalIgnoreCase);
+        Assert.False(grid.GetProperty("pricesVisible").GetBoolean());
         var price = (await TenantScenario.Ok(pm.Get($"/api/v1/prop/properties/{free}/price"), Ok)).Data;
         Assert.Equal(4_800_000_000m, price.GetProperty("priceExVat").GetDecimal());
+
+        // V180 grid: with prop.pricelist.view each cell carries the price before VAT of the active line (the one quotations use) and its rooms.
+        var pmGrid = (await TenantScenario.Ok(pm.Get($"/api/v1/prop/inventory/grid?projectId={project}"), Ok)).Data;
+        Assert.True(pmGrid.GetProperty("pricesVisible").GetBoolean());
+        var cells = pmGrid.GetProperty("floors").EnumerateArray().SelectMany(f => f.GetProperty("cells").EnumerateArray()).ToList();
+        Assert.Equal(3, cells.Count);
+        Assert.All(cells, c => Assert.Equal(4_800_000_000m, c.GetProperty("priceExVat").GetDecimal()));
+        Assert.All(cells, c => Assert.Equal(tower, c.GetProperty("subdivisionId").GetInt64()));
+        Assert.Empty(pmGrid.GetProperty("layouts").EnumerateObject());
+
+        // V180 floor layout of the tower: validated (ranges must not overlap), optimistic concurrency, audited, read back by the grid; null clears it.
+        var towerRv = (await TenantScenario.Ok(pm.Get($"/api/v1/prj/projects/{project}/subdivisions"), Ok)).Data.EnumerateArray()
+            .Single(x => x.GetProperty("id").GetInt64() == tower).GetProperty("rowVersion").GetString();
+        var bad = await pm.Put($"/api/v1/prj/projects/{project}/subdivisions/{tower}/layout", new
+        {
+            layout = new { wings = new[] { new { code = "A", name = "Dãy A", fromUnit = "01", toUnit = "02" }, new { code = "B", name = "Dãy B", fromUnit = "02", toUnit = "03" } } },
+            rowVersion = towerRv,
+        });
+        Assert.Equal((HttpStatusCode.BadRequest, "VALIDATION_ERROR"), (bad.Status, bad.ErrorCode));
+        Assert.Equal("FORBIDDEN", (await sales.Put($"/api/v1/prj/projects/{project}/subdivisions/{tower}/layout",
+            new { layout = (object?)null, rowVersion = towerRv })).ErrorCode);
+        var laid = await TenantScenario.Ok(pm.Put($"/api/v1/prj/projects/{project}/subdivisions/{tower}/layout", new
+        {
+            layout = new
+            {
+                corridorLabel = "  ",
+                wings = new[] { new { code = "b", name = " Dãy B ", fromUnit = "03", toUnit = "03", note = "View nội khu" },
+                                new { code = "A", name = "Dãy A", fromUnit = "01", toUnit = "02", note = "View sông" } },
+            },
+            rowVersion = towerRv,
+        }), Ok);
+        var saved = laid.Data.GetProperty("layout");
+        Assert.Equal("Hành lang", saved.GetProperty("corridorLabel").GetString());
+        Assert.Equal(new[] { "A", "B" }, saved.GetProperty("wings").EnumerateArray().Select(w => w.GetProperty("code").GetString()).ToArray());
+        Assert.Equal("Dãy B", saved.GetProperty("wings")[1].GetProperty("name").GetString());
+        var stale = await pm.Put($"/api/v1/prj/projects/{project}/subdivisions/{tower}/layout", new { layout = (object?)null, rowVersion = towerRv });
+        Assert.Equal(HttpStatusCode.Conflict, stale.Status);
+        var gridLayouts = (await TenantScenario.Ok(sales.Get($"/api/v1/prop/inventory/grid?projectId={project}"), Ok)).Data.GetProperty("layouts");
+        Assert.Equal(2, gridLayouts.GetProperty(tower.ToString()).GetProperty("wings").GetArrayLength());
+        var cleared = await TenantScenario.Ok(pm.Put($"/api/v1/prj/projects/{project}/subdivisions/{tower}/layout",
+            new { layout = (object?)null, rowVersion = Rv(laid) }), Ok);
+        Assert.Equal(JsonValueKind.Null, cleared.Data.GetProperty("layout").ValueKind);
+        Assert.Empty((await TenantScenario.Ok(pm.Get($"/api/v1/prop/inventory/grid?projectId={project}"), Ok)).Data.GetProperty("layouts").EnumerateObject());
+        Assert.Equal(2, await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM core.AuditLog WHERE EntityName = 'prj.Subdivision' AND EntityId = @tower AND Action = 'LAYOUT'", new { tower })));
     }
 }

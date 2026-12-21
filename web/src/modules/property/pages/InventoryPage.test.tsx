@@ -48,6 +48,22 @@ function renderPage() {
 const unit = (code: string) => screen.getByRole('button', { name: new RegExp(`^${code} –`) });
 
 describe('cellMatches', () => {
+  it('filters by wing, bedrooms (4 = 4 or more), door direction, view and net area', () => {
+    const c = { ...cell(1, '05', 'AVAILABLE'), bedrooms: 2, bathrooms: 2, direction: 'SE', viewDescription: 'View sông', netAreaM2: 68.2 };
+    const base = { search: '', type: '', statuses: new Set<string>() };
+    const wing = () => 'A';
+    expect(cellMatches(c, { ...base, wing: 'A' }, wing)).toBe(true);
+    expect(cellMatches(c, { ...base, wing: 'B' }, wing)).toBe(false);
+    expect(cellMatches(c, { ...base, bedrooms: '2' })).toBe(true);
+    expect(cellMatches(c, { ...base, bedrooms: '3' })).toBe(false);
+    expect(cellMatches({ ...c, bedrooms: 5 }, { ...base, bedrooms: '4' })).toBe(true);
+    expect(cellMatches(c, { ...base, direction: 'NW' })).toBe(false);
+    expect(cellMatches(c, { ...base, view: 'View sông' })).toBe(true);
+    expect(cellMatches(c, { ...base, areaMin: 60, areaMax: 70 })).toBe(true);
+    expect(cellMatches(c, { ...base, areaMin: 70 })).toBe(false);
+    expect(cellMatches({ ...c, netAreaM2: null }, { ...base, areaMax: 100 })).toBe(false);
+  });
+
   const c = { propertyId: 1, propertyCode: 'T1-0501', unitNo: '0501', netAreaM2: null, status: 'HOLD', openDefectCount: 0, propertyTypeCode: 'CH2' };
   it('matches code or unit number, type and any of the chosen statuses', () => {
     expect(cellMatches(c, { search: '0501', type: '', statuses: new Set() })).toBe(true);
@@ -84,7 +100,7 @@ describe('InventoryPage (bảng hàng)', () => {
   it('keeps the lens behaviour: choosing another dimension reloads the grid coloured by it', async () => {
     renderPage();
     await screen.findByRole('button', { name: /^T1-202 –/ });
-    fireEvent.click(screen.getByRole('radio', { name: /Thanh toán/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tô màu theo' }), { target: { value: 'PAYMENT' } });
     await waitFor(() => expect(http.get).toHaveBeenCalledWith('/prop/inventory/grid', { projectId: 1, subdivisionId: null, colorBy: 'PAYMENT' }, expect.anything()));
   });
 

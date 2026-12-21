@@ -54,6 +54,9 @@ internal static class ProjectEndpoints
         });
         g.MapPut("/projects/{id:long}/subdivisions/{sid:long}", async (long id, long sid, SubdivisionRequest body, HttpContext http, ProjectService svc) =>
             Envelope.Ok(http, await svc.SaveSubdivisionAsync(id, sid, body, http.RequestAborted)));
+        g.MapPut("/projects/{id:long}/subdivisions/{sid:long}/layout",
+            async (long id, long sid, SubdivisionLayoutRequest body, HttpContext http, ProjectService svc) =>
+            Envelope.Ok(http, await svc.SaveLayoutAsync(id, sid, body, http.RequestAborted)));
 
         g.MapGet("/projects/{id:long}/members", async (long id, HttpContext http, ProjectService svc) =>
             Envelope.Ok(http, await svc.ListMembersAsync(id, http.RequestAborted)));
