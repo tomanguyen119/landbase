@@ -1,4 +1,5 @@
 /** One formatting source for numbers and dates (08 §8.4: not through i18next). Vietnamese conventions, Asia/Ho_Chi_Minh. */
+import type { TFunction } from 'i18next';
 const TZ = 'Asia/Ho_Chi_Minh';
 const num = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
@@ -29,6 +30,23 @@ export function formatDateTime(v: string | null | undefined) {
       .map((p) => [p.type, p.value]),
   );
   return `${parts.day}/${parts.month}/${parts.year} ${pad(Number(parts.hour) % 24)}:${parts.minute}`;
+}
+
+/**
+ * Last resort for a code with no label: "IT_EQUIPMENT" → "It equipment", "approve" → "Approve" – never an ALL_CAPS token on screen. Known codes
+ * get real labels through {@link codeLabel}; this only keeps an unknown, tenant-defined one readable.
+ */
+export function humanizeCode(code: string | null | undefined): string {
+  if (!code) return '';
+  if (!/^[A-Z0-9_.-]+$/.test(code) || !/[A-Z]{2}/.test(code)) return code;
+  const s = code.replace(/[_.-]+/g, ' ').trim().toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Label of a code from the i18n table `prefix.CODE`, else the {@link humanizeCode} form: `codeLabel(t, 'project.types', p.projectType)`. */
+export function codeLabel(t: TFunction, prefix: string, code: string | null | undefined): string {
+  if (!code) return '—';
+  return t(`${prefix}.${code}`, { defaultValue: humanizeCode(code) });
 }
 
 /**

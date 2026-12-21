@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { formatDate, formatVnd, codeLabel } from '../../../platform/format';
 import { TypedInput } from '../../../design-system/DateInput';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parseVnd, useAssets, useRegisterAsset } from '../api';
@@ -43,7 +43,7 @@ export function AssetsPage() {
               {list.data.items.map((a) => (
                 <tr key={a.id} className="border-t border-line">
                   <td><Link className="font-mono text-link underline" to={`/app/ast/assets/${a.id}`}>{a.assetCode}</Link></td><td>{a.assetName}</td>
-                  <td className="font-mono text-xs">{a.category}</td><td>{formatDate(a.acquisitionDate)}</td>
+                  <td title={a.category}>{codeLabel(t, 'ast.categories', a.category)}</td><td>{formatDate(a.acquisitionDate)}</td>
                   <td className="text-right tabular-nums">{formatVnd(a.acquisitionCost)}</td><td>{a.location}</td><td><AstStatus status={a.status} t={t} /></td>
                 </tr>
               ))}

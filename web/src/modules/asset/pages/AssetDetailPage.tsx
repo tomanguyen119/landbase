@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Button, Card, ErrorState, Loading, PageHeader } from '../../../design-system';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { formatDate, formatVnd, codeLabel } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { UserPicker } from '../../../platform/pickers';
 import { assetActions, parseVnd, useAsset, useAssetDepreciation, useDisposal, useProjectOptions, useSetupDepreciation, useTransfer } from '../api';
@@ -41,7 +41,7 @@ export function AssetDetailPage() {
           if (reason.trim()) disposal.mutate({ id: a.id, action: 'withdraw-disposal', rowVersion: a.rowVersion, reason });
         }}>{t('ast.withdraw')}</Button>
       )}>
-        <span className="flex items-center gap-2 text-sm"><AstStatus status={a.status} t={t} />{a.category} · {t('ast.acquisitionCost')} {formatVnd(a.acquisitionCost)} ·
+        <span className="flex items-center gap-2 text-sm"><AstStatus status={a.status} t={t} />{codeLabel(t, 'ast.categories', a.category)} · {t('ast.acquisitionCost')} {formatVnd(a.acquisitionCost)} ·
           {formatDate(a.acquisitionDate)}</span>
       </PageHeader>
       <AiContextActions entity={{ type: 'ast.Asset', id, label: `${a.assetCode} – ${a.assetName}` }} />

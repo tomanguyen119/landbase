@@ -6,7 +6,7 @@ import { Button, EmptyState, ErrorState, Loading, MobileCardList, PageHeader } f
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
-import { formatDate, formatNumber } from '../../../platform/format';
+import { formatDate, formatNumber, codeLabel } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjects } from '../api';
 import { ProjectForm } from './ProjectForms';
@@ -79,11 +79,11 @@ export function ProjectListPage() {
                       {p.projectName}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{p.projectType}</td>
+                  <td className="px-3 py-2">{codeLabel(t, 'project.types', p.projectType)}</td>
                   <td className="px-3 py-2"><AdminUnitLabel code={p.provinceCode} name={p.provinceName} status={p.addressCodeStatus} /></td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatNumber(p.plannedUnits)}</td>
                   <td className="px-3 py-2">{formatDate(p.expectedHandoverDate)}</td>
-                  <td className="px-3 py-2">{p.status}</td>
+                  <td className="px-3 py-2"><span className="lb-pill bg-surface-2 text-ink-muted">{codeLabel(t, 'bizGaps.projectStatuses', p.status)}</span></td>
                 </tr>
               ))}
             </tbody>

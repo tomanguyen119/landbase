@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatDateTime } from '../../../platform/format';
+import { formatDateTime, codeLabel } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useUsers } from '../api';
 import { showValue, useAuditEntry, useAuditLog, type AuditLogFilter } from '../adminGapsApi';
@@ -11,6 +12,12 @@ import { DateField } from '../../../design-system/DateInput';
 const PAGE_SIZE = 50;
 
 /** ADR-103: read-only activity log (core.audit.view). Personal data arrives masked from the server; nothing here edits or deletes. */
+/** "crm.Customer" → "Khách hàng"; an unknown entity keeps its class name without the module prefix ("Customer"). Codes stay in the tooltip. */
+function entityLabel(t: TFunction, name: string | null | undefined): string {
+  if (!name) return '—';
+  return t(`auditLabels.entity.${name.replace(/\./g, '_')}`, { defaultValue: name.replace(/^[a-z]+\./, '') });
+}
+
 export function AuditLogPage() {
   const { t } = useTranslation();
   const canUsers = useCan('core.user.view');
@@ -58,7 +65,8 @@ export function AuditLogPage() {
                 <tr key={r.id} className="border-t border-line">
                   <td className="whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
                   <td>{r.userFullName ?? (r.userId != null ? `#${r.userId}` : t('adminGaps.system'))}</td>
-                  <td className="font-mono">{r.action}</td><td className="font-mono">{r.entityName}</td><td>{r.entityId ?? '–'}</td>
+                  <td title={r.action}>{codeLabel(t, 'auditLabels.action', r.action)}</td>
+                  <td title={r.entityName}>{entityLabel(t, r.entityName)}</td><td className="tabular-nums">{r.entityId ?? '–'}</td>
                   <td className="text-right">{(r.hasBefore || r.hasAfter) && <Button onClick={() => setOpen(r.id)}>{t('adminGaps.details')}</Button>}</td>
                 </tr>))}</tbody>
             </table>
@@ -86,7 +94,7 @@ function AuditEntryDialog({ id, onClose }: { id: number; onClose: () => void }) 
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
         <div className="grid gap-3 text-sm">
           <p>
-            <span className="font-mono">{q.data.entry.action}</span> · <span className="font-mono">{q.data.entry.entityName}</span>
+            <span className="font-medium" title={q.data.entry.action}>{codeLabel(t, 'auditLabels.action', q.data.entry.action)}</span> · <span title={q.data.entry.entityName}>{entityLabel(t, q.data.entry.entityName)}</span>
             {q.data.entry.entityId != null && ` #${q.data.entry.entityId}`} · {formatDateTime(q.data.entry.createdAt)} ·{' '}
             {q.data.entry.userFullName ?? t('adminGaps.system')}
           </p>

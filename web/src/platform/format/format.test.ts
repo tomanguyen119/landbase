@@ -1,5 +1,6 @@
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { agingBucketLabel, shortCompanyName, elapsedSince, formatArea, formatRelative, formatDate, formatDateTime, formatVnd } from '.';
+import { agingBucketLabel, codeLabel, humanizeCode, shortCompanyName, elapsedSince, formatArea, formatRelative, formatDate, formatDateTime, formatVnd } from '.';
 
 describe('platform/format', () => {
   it('formats VND with dot separators', () => expect(formatVnd(3250000000)).toBe('3.250.000.000\u00a0₫'));
@@ -42,5 +43,17 @@ describe('shortCompanyName', () => {
     expect(shortCompanyName('Công ty TNHH MTV Dịch vụ ABC')).toBe('Dịch vụ ABC');
     expect(shortCompanyName('Hộ kinh doanh Minh Anh')).toBe('Hộ kinh doanh Minh Anh');
     expect(shortCompanyName('Công ty TNHH')).toBe('Công ty TNHH');
+  });
+});
+
+describe('humanizeCode / codeLabel', () => {
+  it('never leaves an ALL_CAPS code on screen', () => {
+    expect(humanizeCode('IT_EQUIPMENT')).toBe('It equipment');
+    expect(humanizeCode('Thiết bị')).toBe('Thiết bị');
+    expect(humanizeCode('A1')).toBe('A1');
+    const t = ((k: string, o?: { defaultValue?: string }) => (k === 'x.KNOWN' ? 'Đã biết' : o?.defaultValue ?? k)) as unknown as TFunction;
+    expect(codeLabel(t, 'x', 'KNOWN')).toBe('Đã biết');
+    expect(codeLabel(t, 'x', 'NEW_THING')).toBe('New thing');
+    expect(codeLabel(t, 'x', null)).toBe('—');
   });
 });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { codeLabel, humanizeCode } from '../../../platform/format';
 import { Button, Card, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateWf, useDeactivateWf, useLegalEntities, useRoles, useWfDefinitions, useWfDocumentTypes, type WfStep } from '../api';
@@ -28,6 +29,8 @@ export function WorkflowsPage() {
   const setStep = (i: number, s: Partial<WfStep>) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) });
   const who = useUserLabel((defs.data ?? []).flatMap((d) => d.steps.map((s) => s.approverUserId)));
   const roleName = (id: number | null) => roles.data?.find((r) => r.id === id)?.roleName ?? id;
+  // document types by their names from the workflow catalogue (or the approval labels), never the code
+  const docType = (code: string) => types.data?.find((x) => x.code === code)?.name ?? codeLabel(t, 'approval.documentTypes', code);
   const approver = (s: WfStep) => s.approverType === 'ROLE' ? roleName(s.approverRoleId) : s.approverType === 'USER' ? who(s.approverUserId)
     : t(`hr.approverType.${s.approverType}`);
   return (
@@ -41,9 +44,13 @@ export function WorkflowsPage() {
               <tbody>{defs.data.map((d) => (
                 <tr key={d.id} className="border-t border-line align-top">
                   <td><span className="font-mono">{d.workflowCode}</span> v{d.versionNo}<div className="text-xs text-ink-muted">{d.workflowName}</div></td>
-                  <td>{d.documentType}{d.variant && ` / ${d.variant}`}</td>
-                  <td className="text-xs">{d.steps.map((s) => `${s.stepNo}. ${s.stepName} (${approver(s)}, ${s.approvalMode})`).join(' → ')}</td>
-                  <td>{d.isActive ? t('admin.active') : t('admin.inactive')}</td>
+                  <td>{docType(d.documentType)}{d.variant && <div className="text-xs text-ink-muted">{humanizeCode(d.variant)}</div>}</td>
+                  <td className="text-xs">
+                    <ol className="flex flex-col gap-0.5">{d.steps.map((s) => (
+                      <li key={s.stepNo}><span className="font-medium text-ink">{s.stepNo}. {s.stepName}</span>
+                        <span className="text-ink-muted"> · {approver(s)} · {codeLabel(t, 'admin.modeValue', s.approvalMode)}</span></li>))}</ol>
+                  </td>
+                  <td><span className={d.isActive ? 'lb-pill bg-success-soft text-success-fg' : 'lb-pill bg-surface-2 text-ink-muted'}>{d.isActive ? t('admin.active') : t('admin.inactive')}</span></td>
                   <td>{manage && d.isActive && <Button loading={deactivate.isPending} onClick={() => deactivate.mutate(d.id)}>{t('admin.deactivate')}</Button>}</td>
                 </tr>))}</tbody>
             </table>
@@ -63,7 +70,7 @@ export function WorkflowsPage() {
               <label className="grid gap-1 text-sm">{t('admin.docType')}
                 <select className={inputCls} required value={f.documentType} onChange={(e) => setF({ ...f, documentType: e.target.value, variant: '' })}>
                   <option value="" />
-                  {types.data?.map((d) => <option key={d.code} value={d.code}>{d.code} – {d.name}</option>)}
+                  {types.data?.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
                 </select>
               </label>
               <label className="grid gap-1 text-sm">{t('admin.variant')}
@@ -93,13 +100,13 @@ export function WorkflowsPage() {
                       <label className="grid gap-1 text-sm">{t('admin.role')}
                         <select className={inputCls} required value={s.approverRoleId ?? ''} onChange={(e) => setStep(i, { approverRoleId: Number(e.target.value) || null })}>
                           <option value="" />
-                          {roles.data?.map((r) => <option key={r.id} value={r.id}>{r.roleCode}</option>)}
+                          {roles.data?.map((r) => <option key={r.id} value={r.id}>{r.roleName}</option>)}
                         </select>
                       </label>
                     )}
                     <label className="grid gap-1 text-sm">{t('admin.mode')}
                       <select className={inputCls} value={s.approvalMode} onChange={(e) => setStep(i, { approvalMode: e.target.value })}>
-                        <option>ANY</option><option>ALL</option>
+                        <option value="ANY">{t('admin.modeValue.ANY')}</option><option value="ALL">{t('admin.modeValue.ALL')}</option>
                       </select>
                     </label>
                     <Field label={t('admin.sla')} type="number" min={1} value={s.slaHours ?? ''} onChange={(e) => setStep(i, { slaHours: Number(e.target.value) || null })} />

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { Button, Card, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
-import { formatArea, formatDate, formatNumber } from '../../../platform/format';
+import { formatArea, formatDate, formatNumber, codeLabel } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { PHASE_STATUSES, useMembers, useProject, useSavePhase, useSubdivisionTree, type Phase, type Subdivision } from '../api';
 import { ProjectForm, SubdivisionForm } from './ProjectForms';
@@ -34,10 +34,10 @@ function FragmentRow({ s, depth, actions }: { s: Subdivision; depth: number; act
         <td className="px-3 py-2" style={{ paddingLeft: `${0.75 + depth * 1.25}rem` }}>
           <span className="font-mono text-xs">{s.subdivisionCode}</span> · {s.subdivisionName}
         </td>
-        <td className="px-3 py-2">{s.subdivisionType}</td>
+        <td className="px-3 py-2">{codeLabel(t, 'project.subdivisionTypes', s.subdivisionType)}</td>
         <td className="px-3 py-2 tabular-nums">{s.floorsAbove ?? '—'}</td>
-        <td className="px-3 py-2">{s.salesGateLevel}</td>
-        <td className="px-3 py-2">{s.status}</td>
+        <td className="px-3 py-2">{codeLabel(t, 'legal.levels', s.salesGateLevel)}</td>
+        <td className="px-3 py-2">{codeLabel(t, 'project.subdivisionStatuses', s.status)}</td>
         <td className="whitespace-nowrap px-3 py-2 text-right">
           {actions.gateLink && (
             <Link

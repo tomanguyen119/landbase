@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../../design-system';
-import { formatDateTime } from '../../../platform/format';
+import { formatDateTime, codeLabel } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useDismissDuplicate, useDuplicates, useMarkLeadDuplicate, useMergeCustomers } from '../api';
 
@@ -46,7 +46,7 @@ export function DuplicatesPage() {
                 {q.data.map((d) => (
                   <tr key={d.id} className="border-t border-line">
                     <td>{t(`crmDup.${d.entityType}`)}</td><td>{link(d.entityType, d.leftId)}</td><td>{link(d.entityType, d.rightId)}</td>
-                    <td>{d.matchKeys}</td><td className="text-right">{d.score}</td><td>{formatDateTime(d.createdAt)}</td>
+                    <td>{d.matchKeys.split(',').map((k) => codeLabel(t, 'crm.channel', k.trim())).join(', ')}</td><td className="text-right tabular-nums">{d.score}</td><td>{formatDateTime(d.createdAt)}</td>
                     <td className="flex gap-1 py-1">{d.status === 'OPEN' && (
                       <>
                         {d.entityType === 'LEAD' && (
