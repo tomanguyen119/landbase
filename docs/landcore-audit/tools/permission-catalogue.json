@@ -388,6 +388,24 @@
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
     {
+      "Code": "core.bizconfig.manage",
+      "ModuleCode": "PL",
+      "Description": "Đổi loại hình doanh nghiệp, bật / tắt phân hệ (chỉ ẩn / hiện menu), áp dụng khuyến nghị – bắt buộc lý do, lưu lịch sử",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "core.bizconfig.view",
+      "ModuleCode": "PL",
+      "Description": "Xem cấu hình mô hình kinh doanh: loại hình doanh nghiệp, phân hệ bật / tắt, khuyến nghị, lịch sử thay đổi",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
       "Code": "core.catalogue.manage",
       "ModuleCode": "PL",
       "Description": "Quản lý danh mục động của doanh nghiệp (thêm, đổi nhãn, sắp xếp, ngưng dùng, xóa mục chưa dùng; mã không đổi)",
@@ -655,6 +673,15 @@
       "Risk": "Critical",
       "RequiresStepUp": true,
       "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "crm.customer.reassign",
+      "ModuleCode": "M08",
+      "Description": "Đổi người / đại lý phụ trách khách hàng, thời hạn bảo vệ khách (ghi lý do, audit)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
     {
@@ -1369,6 +1396,15 @@
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
     {
+      "Code": "lgl.risk.view",
+      "ModuleCode": "M05",
+      "Description": "Xem bảng rủi ro pháp lý (giấy tờ sắp/đã hết hạn, cổng mở vượt hồ sơ)",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
       "Code": "lgl.salesgate.approve",
       "ModuleCode": "M05",
       "Description": "Duyệt quyết định cổng bán hàng – mở bán dự án (không phải AI)",
@@ -1498,6 +1534,15 @@
       "Code": "pay.receipt.view",
       "ModuleCode": "M12",
       "Description": "Xem phiếu thu",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "prj.lifecycle.manage",
+      "ModuleCode": "M04",
+      "Description": "Vòng đời dự án: giai đoạn, danh mục kiểm tra cổng (ADR-113)",
       "Risk": "Normal",
       "RequiresStepUp": false,
       "HumanOnly": false,
@@ -1666,6 +1711,15 @@
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
     {
+      "Code": "prop.property.suspend",
+      "ModuleCode": "M06",
+      "Description": "Tạm ngưng / tiếp tục giao dịch căn chưa bán (SUSPENDED: tranh chấp, thế chấp, điều chỉnh thiết kế…)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
       "Code": "prop.property.view",
       "ModuleCode": "M06",
       "Description": "Giỏ hàng, trạng thái sản phẩm",
@@ -1725,6 +1779,69 @@
       "Description": "Cấu hình máy trạng thái đa chiều",
       "Risk": "Critical",
       "RequiresStepUp": true,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.acceptance.approve",
+      "ModuleCode": "M15",
+      "Description": "Duyệt nghiệm thu khối lượng (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": false,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.acceptance.manage",
+      "ModuleCode": "M15",
+      "Description": "Lập biên bản nghiệm thu khối lượng hoàn thành",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.certificate.approve",
+      "ModuleCode": "M15",
+      "Description": "Duyệt chứng nhận thanh toán nhà thầu (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.certificate.manage",
+      "ModuleCode": "M15",
+      "Description": "Lập chứng nhận thanh toán nhà thầu (tạm ứng, thanh toán đợt, hoàn trả giữ lại)",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.contract.approve",
+      "ModuleCode": "M15",
+      "Description": "Cho hiệu lực hợp đồng nhà thầu, duyệt phát sinh, duyệt quyết toán (không phải người lập)",
+      "Risk": "Critical",
+      "RequiresStepUp": true,
+      "HumanOnly": true,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.contract.manage",
+      "ModuleCode": "M15",
+      "Description": "Lập hợp đồng nhà thầu (BOQ), phát sinh, trình quyết toán; hủy bản nháp",
+      "Risk": "Sensitive",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "pur.contract.view",
+      "ModuleCode": "M15",
+      "Description": "Xem hợp đồng nhà thầu, BOQ, phát sinh, nghiệm thu, chứng nhận thanh toán",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
       "HumanOnly": false,
       "AllowedUserTypes": "INTERNAL,SYSTEM"
     },
@@ -1993,6 +2110,15 @@
       "Code": "sal.quotation.view",
       "ModuleCode": "M09",
       "Description": "Xem báo giá",
+      "Risk": "Normal",
+      "RequiresStepUp": false,
+      "HumanOnly": false,
+      "AllowedUserTypes": "INTERNAL,SYSTEM"
+    },
+    {
+      "Code": "sal.report.view",
+      "ModuleCode": "M09",
+      "Description": "Xem phễu bán hàng, tỷ lệ chuyển đổi, số liệu theo người bán (ADR-116)",
       "Risk": "Normal",
       "RequiresStepUp": false,
       "HumanOnly": false,

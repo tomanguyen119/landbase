@@ -1,7 +1,7 @@
 -- =============================================================================
 -- LANDBASE – rollback of V166 (project lifecycle stages, ADR-113)
 -- Data-preserving: removes the triggers and grants only. The two tables (prj.ProjectStage, prj.ProjectStageCheck) belong to the generated
--- baseline (V002–V004); they are dropped only when empty, so recorded lifecycle history is never lost by a rollback.
+-- baseline (V002–V004); they are kept, so recorded lifecycle history is never lost and V166 can be applied again.
 -- Run by the DBA as owner; the application must be on a version without /prj/projects/{id}/lifecycle first.
 -- =============================================================================
 SET ANSI_NULLS ON;
@@ -33,19 +33,8 @@ REVOKE DELETE ON OBJECT::prj.ProjectStageCheck FROM landbase_runtime;
 REVOKE UPDATE ON OBJECT::prj.ProjectStage (TenantId, LegalEntityId, ProjectId, CreatedAt, CreatedBy) FROM landbase_runtime;
 REVOKE UPDATE ON OBJECT::prj.ProjectStageCheck (TenantId, StageId, ProjectId, CreatedAt, CreatedBy) FROM landbase_runtime;
 GO
-IF EXISTS (SELECT 1 FROM prj.ProjectStageCheck) OR EXISTS (SELECT 1 FROM prj.ProjectStage)
-    PRINT 'prj.ProjectStage / prj.ProjectStageCheck contain data: tables kept (export them before any manual drop).';
-ELSE
-BEGIN
-    -- The RLS policy lists the tables: remove them from it before dropping (policy name as generated in V004).
-    DECLARE @sql nvarchar(max) = N'';
-    SELECT @sql = @sql + N'ALTER SECURITY POLICY ' + QUOTENAME(SCHEMA_NAME(p.schema_id)) + N'.' + QUOTENAME(p.name) + N' DROP '
-        + CASE pr.predicate_type WHEN 0 THEN N'FILTER' ELSE N'BLOCK' END + N' PREDICATE ON ' + QUOTENAME(SCHEMA_NAME(o.schema_id)) + N'.' + QUOTENAME(o.name)
-        + CASE pr.predicate_type WHEN 1 THEN N' ' + pr.operation_desc ELSE N'' END + N';' + CHAR(10)
-    FROM sys.security_predicates pr JOIN sys.security_policies p ON p.object_id = pr.object_id JOIN sys.objects o ON o.object_id = pr.target_object_id
-    WHERE o.object_id IN (OBJECT_ID(N'prj.ProjectStageCheck'), OBJECT_ID(N'prj.ProjectStage'));
-    EXEC sys.sp_executesql @sql;
-    DROP TABLE prj.ProjectStageCheck;
-    DROP TABLE prj.ProjectStage;
-END;
+-- The tables are kept (with or without rows): they belong to the generated baseline, so dropping them here would make V166 impossible to
+-- apply again after this rollback (found by the rollback test of the audit, 12_IMPLEMENTATION_CHANGELOG §2). To remove them for good, take
+-- them out of database/model and export any rows first (database/README.md rule 5).
+DELETE FROM dbo.SchemaVersion WHERE Version = 166;   -- lets the migrator apply V166 again later
 GO

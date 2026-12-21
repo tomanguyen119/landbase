@@ -87,3 +87,6 @@ BEGIN
     SELECT @ExpectedVersion + 1 AS StatusVersion;
 END;
 GO
+
+DELETE FROM dbo.SchemaVersion WHERE Version = 167;   -- lets the migrator apply V167 again later
+GO

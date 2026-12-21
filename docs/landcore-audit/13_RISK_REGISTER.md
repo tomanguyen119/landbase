@@ -22,3 +22,22 @@
 | R-13 | Job nền chạy dài hơn khóa `DisableConcurrentExecution(10 phút)` có thể chồng lần chạy | `Jobs.cs` | Trung bình | Thấp | Job idempotent + khóa CSDL trong job; theo dõi metric `landbase_job_duration_seconds`; tăng timeout khi job vượt 5 phút | A09 / vận hành | Mở |
 | R-14 | Thiếu nền dữ liệu cho mô hình cho thuê / môi giới thứ cấp / hóa đơn bán ra (05 §4 D1–D3) | danh sách 207 bảng | Cao (phạm vi sản phẩm) | Cao | A01 cấu hình mô hình (ADR-112) + chủ phân hệ thiết kế bảng qua model; không hard-code | A01, A05, A06 | Mở |
 | R-15 | Môi trường kiểm thử: Docker daemon dừng sau khởi động lại máy ⇒ mọi test tích hợp bị bỏ qua/không chạy được | Lần chạy đầu: không kết nối được cổng 14333 | Trung bình (kiểm thử giả PASS nếu bỏ qua) | Trung bình | Test dùng `Skip.IfNot(db.Available)` – báo **Skipped** chứ không PASS; CI phải coi Skipped của bộ tích hợp là thất bại. A09 đã khởi động lại `dockerd` + `lb-sql` | Integrator | Đã xử lý lần này |
+
+## Rủi ro nghiệp vụ (tổng hợp A01–A08, A10 – người tích hợp)
+
+> Nguồn: mục "Rủi ro" (§8) của từng báo cáo trong `audit/`, `09`, `03`. Rủi ro gắn với quyết định chưa có ghi kèm mã câu hỏi BQ.
+
+| ID | Rủi ro | Bằng chứng | Mức độ | Khả năng | Giảm thiểu | Chủ | Trạng thái |
+|---|---|---|---|---|---|---|---|
+| RB-01 | Mở bán / ký HĐ khi giấy tờ căn cứ đã hết hạn hoặc bị thu hồi | Cổng giữ mức đã duyệt; Sản phẩm / Bán hàng / HĐ đọc mức này (A04-L3) | Cao | Trung bình | Mức được bán hiệu lực, job hết hạn, nhắc, bảng rủi ro pháp lý (ADR-115). Chặn theo mức hiệu lực ở các phân hệ chờ BQ-274 | Pháp chế | Đã giảm thiểu một phần |
+| RB-02 | Mở cổng khi thiếu điều kiện pháp luật bắt buộc | Trước đây mọi mục "Không áp dụng" được (A04-L1, L2) | Cao | Trung bình | LEGAL_MANDATORY mặc định, cấp không khai báo không mở (ADR-115) | Pháp chế | Đã giảm thiểu |
+| RB-03 | Tiền cọc / tiến độ ghi nhận thành doanh thu | Quy tắc định khoản phiếu thu ghi Có tài khoản doanh thu (A06-F01) | Cao | Trung bình | Chặn `GL_RULE_CUSTOMER_MONEY_AS_REVENUE` (ADR-117). Doanh thu khi bàn giao chưa có bút toán tự động | KTT | Đã giảm thiểu |
+| RB-04 | HĐ đã ký không thể thanh lý / chấm dứt; giao dịch đã thu tiền không hủy được ⇒ xử lý ngoài hệ thống, số HĐ hiệu lực bị thổi phồng | A06-F06; TERMINATED / CERTIFIED / COMPLETED không có lệnh ghi | Cao | Cao | Chờ BQ-96, BQ-260 (tỷ lệ phạt, hoàn, hóa đơn điều chỉnh) | Pháp chế, KTT | Mở |
+| RB-05 | Lãi chậm trả / phạt không thành phải thu ⇒ công nợ khách thấp hơn thực tế, không phân bổ tiền vào phạt | A06-F07 | Trung bình | Cao | Chờ BQ-261 | KTT | Mở |
+| RB-06 | Trả nhà thầu vượt khối lượng nghiệm thu; cam kết ngân sách bỏ sót HĐ thầu | A07-L1, L2 | Cao | Trung bình | HĐ nhà thầu, chứng nhận thanh toán, trần hóa đơn (ADR-118). Hóa đơn không theo HĐ đã đăng ký vẫn được (BQ-277) | KTT, Ban QLDA | Đã giảm thiểu |
+| RB-07 | Bảo hành không bắt đầu khi bàn giao ⇒ không đo được hạn bảo hành, phiếu bảo hành không gắn thời hạn | A07-L6 | Trung bình | Cao | Chờ BQ-55, BQ-119, BQ-279 | Ban QLDA, CSKH | Mở |
+| RB-08 | Bán trùng / bán căn vướng pháp lý | Trước chỉ có LOCKED, mở khóa về thẳng mở bán (A03-L1) | Cao | Thấp | SUSPENDED có lý do (ADR-114); giữ chỗ vẫn kiểm cổng và giá; đua giữ chỗ chặn ở CSDL (T-A09-04) | Kinh doanh | Đã giảm thiểu |
+| RB-09 | Cọc quá hạn không tự xử lý ⇒ căn bị giữ vô thời hạn | A05 §11 câu 3 | Trung bình | Trung bình | Hiện cờ quá hạn; chờ BQ-275 | GĐKD | Mở |
+| RB-10 | Doanh nghiệp không phải chủ đầu tư (cho thuê, phân phối, sàn thứ cấp) thiếu nghiệp vụ lõi | `02`, `09` G1–G8 | Cao (phạm vi sản phẩm) | Cao | Cấu hình mô hình ẩn phân hệ không dùng (ADR-112); phát triển G1, G2 chờ BQ-266 | CEO | Mở |
+| RB-11 | Người dùng không biết bước tiếp theo, làm sai thứ tự giữa phân hệ | A10-U1, U2 | Trung bình | Cao | Trung tâm quy trình, nút Sơ đồ nghiệp vụ, overlay trạng thái thật (ADR-119, 121) | Sản phẩm | Đã giảm thiểu |
+| RB-12 | Sơ đồ quy trình là danh mục chuẩn, có thể lệch với quy trình riêng của doanh nghiệp | A08 giả định, BQ-280 | Thấp | Trung bình | Bước thiếu thông tin gắn nhãn giả định; danh mục có phiên bản | GĐKD | Mở |

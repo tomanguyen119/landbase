@@ -6,3 +6,6 @@ GO
 REVOKE UPDATE ON OBJECT::lgl.LegalExpiryAlert FROM landbase_runtime;
 REVOKE DELETE ON OBJECT::lgl.LegalExpiryAlert FROM landbase_runtime;
 GO
+
+DELETE FROM dbo.SchemaVersion WHERE Version = 168;   -- lets the migrator apply V168 again later
+GO

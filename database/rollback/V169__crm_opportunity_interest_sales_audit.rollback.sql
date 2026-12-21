@@ -6,3 +6,6 @@
 REVOKE DELETE ON OBJECT::crm.OpportunityInterest TO landbase_runtime;
 REVOKE UPDATE ON OBJECT::crm.OpportunityInterest (TenantId, LegalEntityId, OpportunityId, PropertyId, CreatedAt, CreatedBy) TO landbase_runtime;
 GO
+
+DELETE FROM dbo.SchemaVersion WHERE Version = 169;   -- lets the migrator apply V169 again later
+GO

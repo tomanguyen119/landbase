@@ -12,26 +12,26 @@
 
 ## 2. Tổng hợp
 
-- Tổng số quyền: **234** (Critical 65, Sensitive 92, Normal 77); cần step-up: **62**; chỉ người thật: **68**; loại chứng từ có luồng duyệt 4 mắt: **26**.
+- Tổng số quyền: **248** (Critical 69, Sensitive 97, Normal 82); cần step-up: **65**; chỉ người thật: **72**; loại chứng từ có luồng duyệt 4 mắt: **26**.
 
 | Mã | Phân hệ | Số quyền | Critical | Step-up | Human-only | Luồng duyệt (4E) |
 |---|---|---:|---:|---:|---:|---:|
-| PL | Nền tảng (core/wf/doc/ai/sec) | 47 | 19 | 20 | 17 | 3 |
+| PL | Nền tảng (core/wf/doc/ai/sec) | 49 | 20 | 21 | 18 | 3 |
 | M01 | Báo cáo – bảng điều hành | 1 | 0 | 0 | 0 | 0 |
 | M02 | Tổ chức – nhân sự | 2 | 0 | 0 | 0 | 0 |
 | M03 | Đất đai & đầu tư | 6 | 2 | 1 | 2 | 1 |
-| M04 | Dự án | 6 | 0 | 0 | 0 | 0 |
-| M05 | Pháp lý | 10 | 2 | 2 | 3 | 1 |
-| M06 | Sản phẩm & bảng giá | 19 | 5 | 6 | 3 | 3 |
+| M04 | Dự án | 7 | 0 | 0 | 0 | 0 |
+| M05 | Pháp lý | 11 | 2 | 2 | 3 | 1 |
+| M06 | Sản phẩm & bảng giá | 20 | 5 | 6 | 3 | 3 |
 | M07 | Marketing | 3 | 0 | 0 | 0 | 0 |
-| M08 | CRM | 20 | 1 | 1 | 2 | 0 |
-| M09 | Bán hàng | 17 | 4 | 4 | 4 | 3 |
+| M08 | CRM | 21 | 1 | 1 | 2 | 0 |
+| M09 | Bán hàng | 18 | 4 | 4 | 4 | 3 |
 | M10 | Đại lý & hoa hồng | 13 | 4 | 4 | 4 | 3 |
 | M11 | Hợp đồng | 12 | 4 | 4 | 4 | 4 |
 | M12 | Thu tiền | 13 | 5 | 5 | 6 | 1 |
 | M13 | Chăm sóc khách hàng | 3 | 0 | 0 | 0 | 0 |
 | M14 | Thi công | 4 | 1 | 1 | 1 | 0 |
-| M15 | Mua sắm – NCC | 12 | 3 | 2 | 3 | 1 |
+| M15 | Mua sắm – NCC | 19 | 6 | 4 | 6 | 1 |
 | M16 | Tài sản | 5 | 2 | 1 | 2 | 1 |
 | M17 | Kế toán – tài chính | 19 | 7 | 7 | 7 | 2 |
 | M18 | Ngân sách | 3 | 1 | 0 | 1 | 1 |
@@ -55,6 +55,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `core.adminunit` | – | import (C,↑,H) | – |
 | `core.apiclient` | – | manage (C,↑,H) | – |
 | `core.audit` | view (S) | – | – |
+| `core.bizconfig` | view | manage (C,↑,H) | – |
 | `core.catalogue` | – | manage (S) | – |
 | `core.customfield` | – | manage (S) | – |
 | `core.customfield.sensitive` | view (S) | – | – |
@@ -98,6 +99,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 
 | Đối tượng | Xem | Lập / thao tác | Duyệt / xác nhận / ghi sổ |
 |---|---|---|---|
+| `prj.lifecycle` | – | manage | – |
 | `prj.member` | – | manage (S) | – |
 | `prj.project` | view | create (S); update | – |
 | `prj.project.status` | – | change (S) | – |
@@ -110,6 +112,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `lgl.doctype` | – | manage | – |
 | `lgl.document.confidential` | view (S) | – | – |
 | `lgl.document` | view | manage | verify (S,H) |
+| `lgl.risk` | view | – | – |
 | `lgl.salesgate` | view | prepare (S); submit (S) | approve (C,↑,H,4E); confirm (C,↑,H) |
 
 ### M06 – Sản phẩm & bảng giá
@@ -119,7 +122,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `prop.paymentplan` | view | manage (S) | approve (C,↑,H,4E) |
 | `prop.pricelist` | view | manage (S) | approve (C,↑,H,4E) |
 | `prop.pricelist.unreleased` | view (S) | – | – |
-| `prop.property` | view | import (S); lock (S); manage; release (S); rerelease (C,↑) | – |
+| `prop.property` | view | import (S); lock (S); manage; release (S); rerelease (C,↑); suspend (S) | – |
 | `prop.propertytype` | – | manage | – |
 | `prop.salespolicy` | view | manage (S) | approve (C,↑,H,4E) |
 | `prop.status` | – | change (S,↑) | – |
@@ -139,7 +142,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `crm.activity` | view | manage | – |
 | `crm.consent` | view | manage (S) | – |
 | `crm.customer.contact` | view (S) | – | – |
-| `crm.customer` | view | create; merge (S,H); update | – |
+| `crm.customer` | view | create; merge (S,H); reassign (S); update | – |
 | `crm.customer.pii` | view (C,↑,H) | – | – |
 | `crm.duplicate` | – | resolve (S) | – |
 | `crm.lead` | view | assign; convert; create; reopen; update | – |
@@ -153,6 +156,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `sal.deposit` | view | create (C,↑,H) | – |
 | `sal.hold` | – | extend (S); release (S) | – |
 | `sal.quotation` | view | accept (S); create | approve (C,↑,H,4E) |
+| `sal.report` | view | – | – |
 | `sal.swap` | view | create (S) | approve (C,↑,H,4E) |
 | `sal.transaction` | view | hold (S) | – |
 | `sal.transaction.party` | – | manage | – |
@@ -207,6 +211,9 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 
 | Đối tượng | Xem | Lập / thao tác | Duyệt / xác nhận / ghi sổ |
 |---|---|---|---|
+| `pur.acceptance` | – | manage (S) | approve (C,H) |
+| `pur.certificate` | – | manage (S) | approve (C,↑,H) |
+| `pur.contract` | view | manage (S) | approve (C,↑,H) |
 | `pur.invoice` | – | record (S); review (S) | – |
 | `pur.order` | – | create (S); issue (C,↑,H) | – |
 | `pur.receipt` | – | manage (S) | – |
@@ -295,6 +302,9 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `col.penalty.waive.approve` | M12 | Duyệt / từ chối miễn phạt do người khác đề nghị | có | có | – |
 | `pay.receipt.confirm` | M12 | Xác nhận phiếu thu của người khác (đối chiếu sao kê / quỹ) – phân bổ vào đợt | có | có | – |
 | `ops.milestone.confirm` | M14 | Xác nhận mốc tiến độ (người thứ hai; làm đến hạn các đợt thu theo tiến độ) | có | có | – |
+| `pur.acceptance.approve` | M15 | Duyệt nghiệm thu khối lượng (không phải người lập) | – | có | – |
+| `pur.certificate.approve` | M15 | Duyệt chứng nhận thanh toán nhà thầu (không phải người lập) | có | có | – |
+| `pur.contract.approve` | M15 | Cho hiệu lực hợp đồng nhà thầu, duyệt phát sinh, duyệt quyết toán (không phải người lập) | có | có | – |
 | `pur.order.issue` | M15 | Phát hành đơn mua hàng cho nhà cung cấp (người thứ hai, cam kết chi) | có | có | – |
 | `pur.request.approve` | M15 | Duyệt đề nghị mua (không phải người lập) | – | có | PURCHASE_REQUEST |
 | `pur.supplier.bank.approve` | M15 | Duyệt đổi tài khoản ngân hàng nhà cung cấp (không phải người đề nghị, không phải người tạo tài khoản cổng của nhà cung cấp đó) | có | có | – |
@@ -319,6 +329,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `automation.rule.activate` | PL | Kích hoạt (người thứ hai, khác người soạn / trình), từ chối, chạy lại quy tắc tự động hoá | có | có | – |
 | `core.adminunit.import` | PL | Nhập danh mục đơn vị hành chính chính thức (dữ liệu quốc gia dùng chung mọi doanh nghiệp): xem trước, ghi nhận, bỏ | có | có | – |
 | `core.apiclient.manage` | PL | Tạo / thu hồi khoá API cho hệ thống đối tác (tài khoản dịch vụ) | có | có | – |
+| `core.bizconfig.manage` | PL | Đổi loại hình doanh nghiệp, bật / tắt phân hệ (chỉ ẩn / hiện menu), áp dụng khuyến nghị – bắt buộc lý do, lưu lịch sử | có | có | – |
 | `core.formula.approve` | PL | (Không còn dùng – ADR-094: cho hết hiệu lực cần core.formula.manage + lý do) Cho hết hiệu lực phiên bản công thức đã xác nhận | có | có | – |
 | `core.formula.manage` | PL | Khai báo biến, lập / sửa phiên bản công thức nháp, xác nhận áp dụng (không qua duyệt), khôi phục thành bản nháp mới (ảnh hưởng giá, thuế, tiền đất) | có | có | – |
 | `core.legalentity.manage` | PL | Tạo/sửa pháp nhân | có | – | – |
@@ -366,7 +377,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 
 ## 6. Phát hiện & khuyến nghị (A09)
 
-- Quyền Critical **không** đòi step-up: 5 – `ast.disposal.approve`, `bud.budget.approve`, `ivm.case.approve`, `pur.request.approve`, `rpt.target.approve`. Đề nghị chủ phân hệ xác nhận đây là chủ ý (ví dụ thao tác hàng loạt của hệ thống) hay cần bổ sung step-up.
+- Quyền Critical **không** đòi step-up: 6 – `ast.disposal.approve`, `bud.budget.approve`, `ivm.case.approve`, `pur.acceptance.approve`, `pur.request.approve`, `rpt.target.approve`. Đề nghị chủ phân hệ xác nhận đây là chủ ý (ví dụ thao tác hàng loạt của hệ thống) hay cần bổ sung step-up.
 - Quyền duyệt/xác nhận không ở mức Critical: 2 – `hdo.defect.verify`, `lgl.document.verify`.
 - Không có vai trò mẫu theo mô hình doanh nghiệp (chủ đầu tư / sàn / môi giới / vận hành). Đề xuất A01 cung cấp "gói vai trò gợi ý" theo cấu hình mô hình kinh doanh (ADR-112) – chỉ là mẫu, tenant vẫn tự duyệt khi gán (không tự cấp quyền).
 - Kiểm thử thực tế quyền/tenant/pháp nhân: `tests/LandBase.IntegrationTests/AuditPlatformTests.cs` (T-A09-02, T-A09-03) – kết quả ở 05_DATABASE_AUDIT.md §8.
