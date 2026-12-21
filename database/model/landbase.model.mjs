@@ -840,7 +840,8 @@ export const modules = [
                'ReleaseReason str500?', 'RuleVersionId id?'],
         uniques: [['TenantId', 'HoldNo'], { cols: ['TransactionId'], where: "Status = 'ACTIVE' AND IsDeleted = 0" }],
         indexes: [['Status', 'ExpiresAt']],
-        checks: ['ExpiresAt > HeldAt', 'QueuePosition >= 1', 'HoldAmount >= 0', 'ExtendedCount >= 0',
+        // LD-060 G-C (V174): giữ chỗ 0 phút tự sinh khi đặt cọc trực tiếp (SAL_SALES_FLOW.skipHold) – chỉ ở trạng thái CONVERTED
+        checks: ["ExpiresAt > HeldAt OR (ExpiresAt = HeldAt AND Status = 'CONVERTED')", 'QueuePosition >= 1', 'HoldAmount >= 0', 'ExtendedCount >= 0',
                  "Status = 'ACTIVE' OR ClosedAt IS NOT NULL", "Status <> 'RELEASED' OR ReleaseReason IS NOT NULL"] },
       { name: 'Quotation', kind: 'biz', desc: 'Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nhận từ client/AI); duyệt chiết khấu qua workflow QUOTATION_DISCOUNT',
         cols: ['QuotationNo code', 'TransactionId id? >sal.Transaction', 'ProjectId id >prj.Project', 'PropertyId id >prop.Property', 'CustomerId id? >crm.Customer',

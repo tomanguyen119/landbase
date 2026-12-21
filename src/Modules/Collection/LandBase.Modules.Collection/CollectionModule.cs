@@ -70,6 +70,7 @@ public static class CollectionModule
         services.AddScoped<IAiTool, InstallmentAgingTool>();
         services.AddScoped<IAiContextEntityResolver, PaymentScheduleContextResolver>();
         services.AddScoped<ICollectionQuery, CollectionQuery>();
+        services.AddScoped<IUnpaidDepositCollection, UnpaidDepositCollection>();   // LD-003 unpaid deposit expiry (M09 job)
         services.AddScoped<IReceiptLedger, ReceiptLedger>();
         services.AddScoped<ICollectionPosition, CollectionPosition>();   // ADR-117 project finance position   // ADR-097 cash books, bank reconciliation
         services.AddScoped<IPenaltyPolicyDirectory, PenaltyPolicyDirectory>();   // ADR-089 payment method → penalty policy
@@ -86,6 +87,8 @@ public static class CollectionModule
             "Trạng thái đợt thanh toán theo ngày (00:15 giờ VN): chưa đến hạn → đến hạn → quá hạn (03 §3.8)");
         // Read side used by the agency commission job (ADR-076); IDbSession only.
         services.AddScoped<ICollectionQuery, CollectionQuery>();
+        // LD-003: money state and deposit schedule closing for the unpaid deposit expiry job of M09; IDbSession only.
+        services.AddScoped<IUnpaidDepositCollection, UnpaidDepositCollection>();
         return services;
     }
 }

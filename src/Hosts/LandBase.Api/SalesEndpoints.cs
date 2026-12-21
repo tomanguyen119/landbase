@@ -71,6 +71,12 @@ internal static class SalesEndpoints
             var d = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/deposits/{d.Id}", d);
         }).RequireIdempotencyKey();
+        // LD-060 gap G-C: direct deposit offer on an AVAILABLE unit when SAL_SALES_FLOW.skipHold (zero-duration hold written in the same transaction).
+        g.MapPost("/deposits/direct", async (DirectDepositRequest body, HttpContext http, DepositService svc) =>
+        {
+            var d = await svc.CreateDirectAsync(body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/sal/deposits/{d.Id}", d);
+        }).RequireIdempotencyKey();
 
         g.MapGet("/cancellations", async (long? transactionId, string? status, int? page, int? pageSize, HttpContext http, CancellationService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new CancellationListQuery(transactionId, status, page ?? 1, pageSize ?? 20), http.RequestAborted)));

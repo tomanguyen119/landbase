@@ -2802,7 +2802,7 @@ CREATE TABLE [sal].[Hold] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_sal_Hold_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_sal_Hold_Status] CHECK ([Status] IN (N'ACTIVE', N'CONVERTED', N'EXPIRED', N'RELEASED')),
-    CONSTRAINT [CK_sal_Hold_1] CHECK (ExpiresAt > HeldAt),
+    CONSTRAINT [CK_sal_Hold_1] CHECK (ExpiresAt > HeldAt OR (ExpiresAt = HeldAt AND Status = 'CONVERTED')),
     CONSTRAINT [CK_sal_Hold_2] CHECK (QueuePosition >= 1),
     CONSTRAINT [CK_sal_Hold_3] CHECK (HoldAmount >= 0),
     CONSTRAINT [CK_sal_Hold_4] CHECK (ExtendedCount >= 0),

@@ -296,6 +296,58 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         return await GetAsync(id, ct);
     }
 
+    /// <summary>An issued reference quotation checked and re-priced for a direct deposit offer (LD-060 gap G-C).</summary>
+    internal sealed record DirectQuote(QRow Row, QuotePricing Pricing);
+
+    /// <summary>
+    /// Direct deposit offer (LD-060 gap G-C), before the database transaction: the reference quotation (no transaction yet) must be ISSUED, for a
+    /// named customer, not expired, on the unit's active price line, and give the same numbers when computed again now (else
+    /// SAL_QUOTATION_STALE_PRICE – the sales person issues a new one). The property must still be AVAILABLE.
+    /// </summary>
+    internal async Task<DirectQuote> PrepareDirectAcceptAsync(long quotationId, CancellationToken ct)
+    {
+        var q = await LoadAsync(quotationId, SalesPermissions.QuotationAccept, ct);
+        if (q.TransactionId is not null)
+            throw new BusinessRuleException("SAL_QUOTATION_HAS_TRANSACTION", "Báo giá đã gắn giao dịch – đặt cọc theo giao dịch đó.");
+        if (q.Status != "ISSUED") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ đặt cọc trực tiếp theo báo giá đã phát hành.");
+        if (q.CustomerId is null) throw ValidationException.For("quotationId", "Báo giá tham khảo chưa gắn khách hàng.");
+        if (q.ValidUntil < clock.UtcNow) throw new BusinessRuleException("SAL_QUOTATION_EXPIRED", "Báo giá đã hết hạn – lập báo giá mới.");
+        if (await pricing.ActivePriceLineIdAsync(q.PropertyId, ct) != q.PriceListLineId)
+            throw new BusinessRuleException("SAL_QUOTATION_STALE_PRICE", "Bảng giá của căn đã đổi sau khi phát hành báo giá – lập báo giá mới.");
+        var input = JsonSerializer.Deserialize<QuotationInput>(q.InputJson, JsonOptions)!;
+        var computed = await ComputeAsync(await ContextAsync(input, forDraft: true, ct), ct);
+        if (!SameNumbers(q, computed))
+            throw new SalesConflictException("SAL_QUOTATION_STALE_PRICE", "Giá/chính sách đã thay đổi sau khi phát hành báo giá – lập báo giá mới.");
+        return new DirectQuote(q, computed.Pricing);
+    }
+
+    /// <summary>
+    /// In the caller's database transaction, right after the transaction of the direct offer was written: the reference quotation is fixed on it
+    /// (ISSUED → ACCEPTED, TransactionId set once – V174), its promotions are reserved (quota re-checked under lock) and pinned, as an issue and an
+    /// acceptance on a held transaction would have done.
+    /// </summary>
+    internal async Task AcceptDirectInTransactionAsync(DirectQuote d, long txId, string channel, long? evidenceDocumentId, CancellationToken ct)
+    {
+        var q = d.Row;
+        var now = clock.UtcNow;
+        if (await ExecAsync("""
+                UPDATE sal.Quotation SET TransactionId = @txId, Status = 'ACCEPTED', AcceptedAt = @now, AcceptedBy = @UserId, AcceptedChannel = @channel,
+                    AcceptanceEvidenceDocumentId = @evidenceDocumentId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @Id AND Status = 'ISSUED' AND TransactionId IS NULL AND RowVersion = @RowVersion;
+                """, new { txId, now, me.UserId, channel, evidenceDocumentId, q.Id, q.RowVersion }) == 0)
+            throw new ConcurrencyConflictException();
+        if (await ExecAsync("""
+                UPDATE sal.[Transaction] SET AcceptedQuotationId = @Id, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE Id = @txId AND AcceptedQuotationId IS NULL AND Status = 'HOLD';
+                """, new { q.Id, txId, me.UserId }) == 0)
+            throw new ConflictException("Giao dịch đã thay đổi. Tải lại rồi thử lại.", "SAL_TRANSACTION_STALE");
+        await promotions.ReserveAsync(me.TenantId, q.LegalEntityId, q.Id, txId, q.CustomerId!.Value, d.Pricing, q.ValidUntil, me.UserId);
+        await promotions.PinAcceptedAsync(q.Id, txId, me.UserId);
+        await audit.WriteAsync("ACCEPT", Entity, q.Id, before: new { q.Status, TransactionId = (long?)null },
+            after: new { Status = "ACCEPTED", channel, evidenceDocumentId, txId, direct = true }, legalEntityId: q.LegalEntityId, ct: ct);
+        await outbox.EnqueueAsync(new QuotationAccepted(me.TenantId, q.LegalEntityId, q.Id, q.QuotationNo, txId, q.PropertyId, q.TotalPrice, now), ct);
+    }
+
     public async Task<QuotationDto> CancelAsync(long id, QuotationActionRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(SalesPermissions.QuotationCreate);

@@ -11,8 +11,8 @@
 | ID | Câu hỏi | Agent yêu cầu | Module | Vấn đề | Phương án chọn | Trạng thái | Người duyệt | Hiện trạng code | File |
 |---|---|---|---|---|---|---|---|---|---|
 | LD-001 | LC-1105 | A05, A11 | Bán hàng | Giữ chỗ trùng | C – khóa ngay khi tạo, có hạn; `requireApproval` | Approved | Agent 11 | Một phần (thiếu duyệt giữ chỗ) | WORKFLOW |
-| LD-002 | LC-0305, 0404, 0508, 1101 | A03, A04, A05 | Bán hàng / Pháp lý / KT | Tách giữ chỗ / booking / cọc / HĐ / doanh thu | 5 đối tượng; không tiền trước đủ điều kiện | Approved (cơ chế); trần 5 % → Proposed | Agent 11; PC (số liệu) | Một phần (gap G-C) | CROSS_MODULE |
-| LD-003 | LC-0503 | A05 | Bán hàng | Cọc quá hạn | Tự hết hạn khi chưa có tiền; không tự hủy khi đã thu | Approved | Agent 11 | Chưa | WORKFLOW |
+| LD-002 | LC-0305, 0404, 0508, 1101 | A03, A04, A05 | Bán hàng / Pháp lý / KT | Tách giữ chỗ / booking / cọc / HĐ / doanh thu | 5 đối tượng; không tiền trước đủ điều kiện | Implemented (cơ chế, gồm G-C); trần 5 % → Proposed | Agent 11; PC (số liệu) | Có – G-C: `POST /sal/deposits/direct` khi `SAL_SALES_FLOW.skipHold`, giữ chỗ 0 phút CONVERTED cùng transaction CSDL, lịch sử HOLD → BOOKED, cổng ≥ DEPOSIT vẫn kiểm (V174; test `Deposit_minimum_and_direct_offer_without_a_hold_keep_the_gate_and_the_history`) | CROSS_MODULE |
+| LD-003 | LC-0503 | A05 | Bán hàng | Cọc quá hạn | Tự hết hạn khi chưa có tiền; không tự hủy khi đã thu | Approved; nhánh (1) Implemented | Agent 11 | Một phần – (1) có: `paymentGraceHours` (mặc định 0), `autoExpireUnpaid` (mặc định true), job `sal-deposit-expiry` hỏi Thu tiền qua `IUnpaidDepositCollection` (không tiền, không phiếu chờ) → cọc CANCELLED, GD EXPIRED, căn AVAILABLE, lịch sử "SYSTEM: quá hạn nộp cọc" (V174; test `Unpaid_deposit_offers_expire_after_the_due_date_but_never_with_money_or_a_receipt_waiting`). (2) chưa: `signExtensionMaxDays`, `sal.DepositExtension`, `sal.deposit.extend`, việc leo thang; cơ hội CRM chưa lùi về OPPORTUNITY | WORKFLOW |
 | LD-004 | LC-0501, 0605 | A05, A06 | Bán hàng / Tài chính | Hủy có tiền, chấm dứt, thanh lý | Quyết toán chấm dứt dùng chung; số tiền từ điều khoản đã chụp | Approved (cơ chế); tỷ lệ phạt → theo HĐ | Agent 11 | Một phần | WORKFLOW |
 | LD-005 | LC-0502, 0802 | A05, A08 | Toàn hệ thống | Trạng thái cuối, chủ sở hữu trạng thái | Một module sở hữu; trạng thái cuối bất biến | Approved | Agent 11 | Có | DATA_OWNERSHIP |
 | LD-006 | LC-0504 | A05 | CRM | Hiển thị / bảo vệ khách | Khách thuộc tenant; bảo vệ cấu hình | Approved (cơ chế); số ngày → doanh nghiệp | Agent 11 | Một phần | DATA_OWNERSHIP |
@@ -48,7 +48,7 @@
 | LD-053 | LC-0903 | A09 | CSDL | RCSI | Bật cho CSDL mới; production cần duyệt | **Proposed** | **IT** | Chưa | CROSS_MODULE |
 | LD-054 | LC-0904 | A09 | Bảo mật | Step-up 6 quyền Critical | Thêm step-up, nâng 2 quyền | **Proposed** | **IT / ATTT** | Chưa | CROSS_MODULE |
 | LD-055 | LC-1002, 1003 | A10 | Trang chủ | KPI theo mô hình | Bộ KPI theo loại hình chính | Approved | Agent 11 | Một phần | CONFIGURATION |
-| LD-060 | LC-1103 | A11 | Platform | Business Rule Engine | Ghép 3 engine + điểm mở rộng | Approved (thiết kế) | Agent 11 | Chưa (gap G-A, G-B, G-C) | CONFIGURATION |
+| LD-060 | LC-1103 | A11 | Platform | Business Rule Engine | Ghép 3 engine + điểm mở rộng | Approved (thiết kế); G-A, G-C Implemented | Agent 11 | Một phần – G-A có (`SAL_DEPOSIT_POLICY.minAmount` → `SAL_DEPOSIT_BELOW_MIN`), G-C có (`SAL_SALES_FLOW.skipHold`); G-B và điểm mở rộng / mô phỏng chưa | CONFIGURATION |
 | LD-061 | LC-1104 | A11 | Platform | Đổi cấu hình khi đang chạy | Ảnh chụp, không hồi tố | Verified | Agent 11 | Có – TEST 07, 08, 09 | CONFIGURATION |
 
 ## Thống kê
@@ -65,3 +65,4 @@
 |---|---|---|---|
 | 1.0 | 21/12/2026 | Lập 40 quyết định từ câu hỏi của A01–A10 và Agent 11 | Agent 11 |
 | 1.1 | 21/12/2026 | Cập nhật theo TEST 01–10: 4 quyết định Verified, 3 khoảng trống được xác nhận; thêm OI-15..17 | Agent 11 |
+| 1.2 | 21/12/2026 | Triển khai gap G-A, G-C (LD-060, LD-002) và nhánh (1) của LD-003 – migration V174, có test tích hợp | Agent 11 |

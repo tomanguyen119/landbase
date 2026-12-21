@@ -13,7 +13,9 @@ internal static class SalesPolicies
     public const string HoldPolicySchema = """{"type":"object","required":["durationHours","maxActivePerSale","allowMoney","queueEnabled"],"properties":{"durationHours":{"type":"integer","minimum":1,"maximum":720},"maxActivePerSale":{"type":"integer","minimum":1,"maximum":1000},"maxActivePerAgency":{"type":"integer","minimum":1,"maximum":100000},"allowMoney":{"type":"boolean"},"queueEnabled":{"type":"boolean"},"extensionHours":{"type":"integer","minimum":1,"maximum":720},"maxExtensions":{"type":"integer","minimum":0,"maximum":10}}}""";
     public const string QuotationPolicySchema = """{"type":"object","required":["validityHours"],"properties":{"validityHours":{"type":"integer","minimum":1,"maximum":2160}}}""";
     public const string DiscountApprovalSchema = """{"type":"object","required":["tiers"],"properties":{"tiers":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"object","required":["maxPct","approverRole"],"properties":{"maxPct":{"type":"number","minimum":0,"maximum":100},"approverRole":{"enum":["NONE","SALES_MANAGER","SALES_DIRECTOR","DEPUTY_GENERAL_DIRECTOR","GENERAL_DIRECTOR","BOARD"]}}}}}}""";
-    public const string DepositPolicySchema = """{"type":"object","required":["basis","maxPctOfPrice","daysToPay","daysToSignContract","requireVerifiedIdentity"],"properties":{"basis":{"enum":["NET_PRICE_EX_VAT","PRICE_INC_VAT","TOTAL_PRICE"]},"maxPctOfPrice":{"type":"number","exclusiveMinimum":0,"maximum":100},"daysToPay":{"type":"integer","minimum":0,"maximum":365},"daysToSignContract":{"type":"integer","minimum":0,"maximum":730},"requireVerifiedIdentity":{"type":"boolean"},"forfeitRule":{"type":"string","maxLength":2000}}}""";
+    public const string DepositPolicySchema = """{"type":"object","required":["basis","maxPctOfPrice","daysToPay","daysToSignContract","requireVerifiedIdentity"],"properties":{"basis":{"enum":["NET_PRICE_EX_VAT","PRICE_INC_VAT","TOTAL_PRICE"]},"maxPctOfPrice":{"type":"number","exclusiveMinimum":0,"maximum":100},"daysToPay":{"type":"integer","minimum":0,"maximum":365},"daysToSignContract":{"type":"integer","minimum":0,"maximum":730},"requireVerifiedIdentity":{"type":"boolean"},"forfeitRule":{"type":"string","maxLength":2000},"minAmount":{"type":"integer","minimum":0},"paymentGraceHours":{"type":"integer","minimum":0,"maximum":720},"autoExpireUnpaid":{"type":"boolean"}}}""";
+    /// <summary>SAL_SALES_FLOW (LD-060 gap G-C): skipHold = a deposit offer may be made directly on an AVAILABLE unit (no row = false).</summary>
+    public const string SalesFlowSchema = """{"type":"object","required":["skipHold"],"properties":{"skipHold":{"type":"boolean"}}}""";
 
     public const string NoApproval = "NONE";
 
@@ -56,9 +58,18 @@ internal static class SalesPolicies
         if (basis is not ("NET_PRICE_EX_VAT" or "PRICE_INC_VAT" or "TOTAL_PRICE")) throw new FormatException();
         var pct = r.GetProperty("maxPctOfPrice").GetDecimal();
         if (pct is <= 0 or > 100) throw new FormatException();
+        var min = r.TryGetProperty("minAmount", out var m) && m.ValueKind != JsonValueKind.Null ? m.GetDecimal() : (decimal?)null;
+        if (min is < 0 || (min is { } mv && mv != decimal.Truncate(mv))) throw new FormatException();
+        var grace = OptInt(r, "paymentGraceHours") ?? 0;
+        if (grace is < 0 or > 720) throw new FormatException();
+        var autoExpire = !r.TryGetProperty("autoExpireUnpaid", out var a) || a.ValueKind == JsonValueKind.Null || a.GetBoolean();
         return new DepositPolicy(basis, pct, Int(r, "daysToPay", 0, 365), Int(r, "daysToSignContract", 0, 730),
-            r.GetProperty("requireVerifiedIdentity").GetBoolean());
+            r.GetProperty("requireVerifiedIdentity").GetBoolean())
+            { MinAmount = min, PaymentGraceHours = grace, AutoExpireUnpaid = autoExpire };
     });
+
+    /// <summary>SAL_SALES_FLOW: null (no approved row) = the standard flow, a hold before the deposit.</summary>
+    public static bool ParseSkipHold(string? json) => json is not null && Parse(SalesRules.SalesFlow, json, r => r.GetProperty("skipHold").GetBoolean());
 
     private static T Parse<T>(string code, string json, Func<JsonElement, T> read)
     {
@@ -121,8 +132,19 @@ internal sealed record DiscountApproval(IReadOnlyList<DiscountTier> Tiers)
 public sealed record DiscountDecision(bool RequiresApproval, string? ApproverRole, bool ExceedsLimit);
 
 /// <summary>SAL_DEPOSIT_POLICY (⚠BQ-12, BQ-17): the basis of the cap is part of the approved value – the system does not decide it.</summary>
+/// LD-060 gap G-A: <see cref="MinAmount"/> (VND, optional) – below it the deposit is refused (SAL_DEPOSIT_BELOW_MIN); absent = no minimum.
+/// LD-003: an unpaid deposit (no money, no receipt waiting) is expired by the job sal-deposit-expiry <see cref="PaymentGraceHours"/> after the end
+/// of its due date when <see cref="AutoExpireUnpaid"/> (absent = true).
 internal sealed record DepositPolicy(string Basis, decimal MaxPctOfPrice, int DaysToPay, int DaysToSignContract, bool RequireVerifiedIdentity)
 {
+    public decimal? MinAmount { get; init; }
+    public int PaymentGraceHours { get; init; }
+    public bool AutoExpireUnpaid { get; init; } = true;
+
+    /// <summary>The moment an unpaid deposit expires: the end of its due date (business day, Vietnam time) plus the grace hours.</summary>
+    public DateTime ExpiresAtUtc(DateOnly dueDate) =>
+        TimeZoneInfo.ConvertTimeToUtc(dueDate.AddDays(1).ToDateTime(TimeOnly.MinValue), SystemClock.VietnamTimeZone).AddHours(PaymentGraceHours);
+
     public decimal BasisAmount(decimal netPriceExVat, decimal vatAmount, decimal totalPrice) => Basis switch
     {
         "NET_PRICE_EX_VAT" => netPriceExVat,
@@ -137,6 +159,9 @@ internal sealed record DepositPolicy(string Basis, decimal MaxPctOfPrice, int Da
     public void Check(decimal amount, DateOnly dueDate, DateOnly signBy, DateOnly today, decimal netPriceExVat, decimal vatAmount, decimal totalPrice)
     {
         if (amount <= 0) throw ValidationException.For("amount", "Số tiền cọc phải lớn hơn 0.");
+        if (MinAmount is { } min && amount < min)
+            throw new BusinessRuleException("SAL_DEPOSIT_BELOW_MIN", $"Tiền cọc thấp hơn mức tối thiểu {min:N0} của chính sách đặt cọc.",
+                new Dictionary<string, string[]> { ["minAmount"] = [min.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)] });
         var max = MaxAmount(netPriceExVat, vatAmount, totalPrice);
         if (amount > max)
             throw new BusinessRuleException("SAL_DEPOSIT_EXCEEDS_POLICY", $"Tiền cọc vượt {MaxPctOfPrice}% của {Basis} (tối đa {max:N0}).",

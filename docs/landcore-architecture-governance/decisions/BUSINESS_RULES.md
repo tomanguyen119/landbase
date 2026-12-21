@@ -29,9 +29,9 @@ Nội dung đầy đủ và nơi cưỡng chế: `standards/LANDCORE_CORE_RULES.
 | BR-SAL-04 | Bán hàng | `SAL_QUOTATION_POLICY.validityHours` | Pháp nhân, dự án | Theo seed | Workflow | Enforced | – |
 | BR-SAL-05 | Bán hàng | `SAL_DISCOUNT_APPROVAL` – bậc % → cấp duyệt | Pháp nhân, dự án, loại SP | Theo seed | Workflow | Enforced | LD-060 (công ty A) |
 | BR-SAL-06 | Bán hàng | `SAL_DEPOSIT_POLICY` – cơ sở tính, % tối đa, hạn nộp, hạn ký, định danh | Pháp nhân, dự án | Theo seed | Workflow | Enforced | LD-002 |
-| BR-SAL-07 | Bán hàng | `SAL_DEPOSIT_POLICY.minAmount` (mới) | Dự án | không | Workflow | Gap (G-A) | LD-060 |
-| BR-SAL-08 | Bán hàng | `SAL_DEPOSIT_POLICY.paymentGraceHours`, `autoExpireUnpaid`, `signExtensionMaxDays` (mới) | Pháp nhân | 0 / true / – | Workflow | Gap | LD-003 |
-| BR-SAL-09 | Bán hàng | `SAL_SALES_FLOW.skipHold` (mới) | Pháp nhân, dự án | false | Workflow | Gap (G-C) | LD-002, LD-060 |
+| BR-SAL-07 | Bán hàng | `SAL_DEPOSIT_POLICY.minAmount` (VND, số nguyên ≥ 0; tùy chọn) – dưới mức → `SAL_DEPOSIT_BELOW_MIN` | Pháp nhân, dự án | không (không có = như cũ) | Workflow | Enforced (G-A) | LD-060 |
+| BR-SAL-08 | Bán hàng | `SAL_DEPOSIT_POLICY.paymentGraceHours` (0–720), `autoExpireUnpaid` – job `sal-deposit-expiry` (5 phút) hủy đề nghị cọc chưa thu tiền sau hết ngày hạn nộp + ân hạn, theo chính sách đang hiệu lực; không đụng cọc có tiền / phiếu thu chờ xác nhận. `signExtensionMaxDays` (mới) | Pháp nhân, dự án | 0 / true / – | Workflow | Enforced (`paymentGraceHours`, `autoExpireUnpaid`); Gap (`signExtensionMaxDays`) | LD-003 |
+| BR-SAL-09 | Bán hàng | `SAL_SALES_FLOW.skipHold` – đặt cọc trực tiếp từ báo giá tham khảo đã phát hành (`POST /sal/deposits/direct`), giữ chỗ 0 phút tự sinh; cổng ≥ DEPOSIT, trần cọc, khách hàng, định danh vẫn kiểm | Pháp nhân, dự án | false (không có dòng) | Workflow | Enforced (G-C) | LD-002, LD-060 |
 | BR-PROP-01 | Sản phẩm | `PROP_RERELEASE_POLICY` | Dự án | Theo seed | Workflow | Enforced | LD-015 |
 | BR-LGL-01 | Pháp lý | `LGL_EXPIRY_ALERT_DAYS` (+ `onLapse` chỉ cho INTERNAL) | Tenant, dự án | 90/30/7, RESTRICT | Workflow + PC | Partial | LD-011, LD-012 |
 | BR-LGL-02 | Pháp lý | `LGL_GATE_INTERNAL_ACTION` (mới) | Dự án | WARN | Workflow | Gap | LD-011 |
