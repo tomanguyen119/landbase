@@ -363,7 +363,11 @@ function Set-LcPoolEnvironment {
     foreach ($name in ($Values.Keys | Sort-Object)) {
         if ([string]::IsNullOrEmpty([string]$Values[$name])) { continue }   # IIS rejects empty values
         if (Test-LcSecretName $name) { throw "$name là bí mật: không đặt vào application pool." }
-        $el = $coll.CreateElement('add'); $el['name'] = $name; $el['value'] = [string]$Values[$name]; [void]$coll.Add($el)
+        # SetAttributeValue with plain [string]: the indexer receives PSObject-wrapped values that the COM layer rejects (DISP_E_TYPEMISMATCH)
+        $el = $coll.CreateElement('add')
+        $el.SetAttributeValue('name', [string]$name)
+        $el.SetAttributeValue('value', [string]$Values[$name])
+        [void]$coll.Add($el)
     }
     $sm.CommitChanges()
 }
