@@ -12,7 +12,7 @@ Nội dung đầy đủ và nơi cưỡng chế: `standards/LANDCORE_CORE_RULES.
 | Mã | Nội dung (rút gọn) | Thực thi | Quyết định xử lý |
 |---|---|---|---|
 | CR-03 | Không bán ở mức cổng pháp lý chưa mở; mức hiệu lực = min(đã duyệt, hồ sơ hiện tại) | Partial | LD-011 |
-| CR-04 | Không mở bán / mở lại khi thiếu giá hiệu lực đã duyệt | Partial (mở khóa chưa kiểm) | LD-015 |
+| CR-04 | Không mở bán / mở lại khi thiếu giá hiệu lực đã duyệt | Enforced (mở bán + mở khóa cùng guard) | LD-015 |
 | CR-12 | Tiền thu trước bàn giao không là doanh thu | Enforced (chặn); bút toán doanh thu khi bàn giao: Gap | LD-023 |
 | CR-13 | Thu tiền không vượt trần pháp luật có hiệu lực tại ngày thu | Partial (tenant có thể cấu hình vượt luật) | LD-009 |
 | CR-15 | Số tiền hoàn / phạt / mất cọc tính từ dữ liệu | Partial (hủy có tiền chưa có) | LD-004 |

@@ -24,7 +24,7 @@
 | LD-012 | LC-0405 | A04 | Pháp lý | Cảnh báo hết hạn | 90/30/7 ngày cấu hình; hết hạn mới hạ cổng | Approved | Agent 11 | Có | CROSS_MODULE |
 | LD-013 | LC-0305, 0407, 0603 | A03, A04, A06 | HĐ | Chuyển nhượng HĐ | Quy trình riêng, giữ số HĐ | **Proposed** | **PC** | Chưa | WORKFLOW |
 | LD-014 | LC-0301 | A03 | Pháp lý / SP | Phong tỏa căn đã bán | Lệnh phong tỏa 4 mắt | Approved | Agent 11 | Chưa | WORKFLOW |
-| LD-015 | LC-0302, 0303, 0308 | A03 | Sản phẩm | Mở khóa không qua guard | Mở khóa đi qua cùng guard mở bán | Approved | Agent 11 | Chưa (lỗi A03-L2) | WORKFLOW |
+| LD-015 | LC-0302, 0303, 0308 | A03 | Sản phẩm | Mở khóa không qua guard | Mở khóa đi qua cùng guard mở bán | Implemented | Agent 11 | Có – `GovernanceInventoryTests.LD015_unlock_passes_the_release_guard_and_LD042_physical_attributes_are_locked_while_a_deal_is_active`, `AuditInventoryRulesTests.Unlocking_passes_the_same_guard_as_release_LD015` (sửa A03-L2; (c)(d) reviewDate / danh mục lý do chưa làm) | WORKFLOW |
 | LD-020 | LC-0601, 1108 | A06, A07 | Ngân sách | Định nghĩa ngân sách | Budget − max(Committed, Actual) | Approved | Agent 11 | Một phần | DATA_OWNERSHIP |
 | LD-021 | LC-0603 | A06 | Bán hàng / KT | Chiết khấu thanh toán sớm | Chính sách có phiên bản, chụp vào HĐ | Approved (cơ chế); hạch toán → **Proposed** | Agent 11; KTT | Chưa | CONFIGURATION |
 | LD-022 | LC-0606 | A06 | Thu tiền | Lãi chậm trả | TRACK_ONLY mặc định; trần 20 % | Approved (cơ chế); ghi nhận → **Proposed** | Agent 11; KTT | Có (trần) | CROSS_MODULE |
@@ -41,7 +41,7 @@
 | LD-035 | LC-0106, 1106 | A01, A11 | Dự án / SP | Phân phối nhiều CĐT | `Principal` + dữ liệu nguồn | Approved | Agent 11 | Chưa – TEST 03 xác nhận không gắn được CĐT bên thứ ba | DATA_OWNERSHIP |
 | LD-040 | LC-0201, 0202, 0205 | A02 | Dự án | Trạng thái dự án vs vòng đời | Độc lập; guard COMPLETED cấu hình | Approved | Agent 11 | Có | WORKFLOW |
 | LD-041 | LC-0203, 0204, 0207 | A02 | Dự án | Mẫu giai đoạn | Theo loại dự án; không mở lại | Approved | Agent 11 | Một phần | WORKFLOW |
-| LD-042 | LC-0204, 0306 | A02, A03 | Sản phẩm | Thuộc tính, tầng | Thuộc tính SP + custom field; khóa khi có GD | Approved | Agent 11 | Có | DATA_OWNERSHIP |
+| LD-042 | LC-0204, 0306 | A02, A03 | Sản phẩm | Thuộc tính, tầng | Thuộc tính SP + custom field; khóa khi có GD | Implemented | Agent 11 | Có – `GovernanceInventoryTests.LD015_unlock_passes_the_release_guard_and_LD042_physical_attributes_are_locked_while_a_deal_is_active` (`PROPERTY_LOCKED` qua `ISalesTransactionDirectory.ActiveForPropertyAsync`) | DATA_OWNERSHIP |
 | LD-050 | LC-0801, 1001 | A08, A10 | Quy trình | Quy trình chuẩn + ghi đè | Danh mục chuẩn + lớp tenant | Approved | Agent 11 | Một phần – lớp ghi đè workflow/quy tắc theo pháp nhân và tenant đã kiểm (TEST 05, 06) | CONFIGURATION |
 | LD-051 | LC-0901 | A09 | Dự án / KT | Dự án nhiều pháp nhân | Một bên bán / giao dịch | Approved; BCC → KTT | Agent 11; KTT | Chưa | DATA_OWNERSHIP |
 | LD-052 | LC-0902 | A09 | Platform | Kiểm toán tập đoàn | Chỉ đọc, ghi nhật ký | Approved | Agent 11 | Một phần | DATA_OWNERSHIP |

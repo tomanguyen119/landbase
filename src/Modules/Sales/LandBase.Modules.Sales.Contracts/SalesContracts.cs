@@ -104,6 +104,10 @@ public interface ISalesTransactionDirectory
     /// <summary>Transactions the customer is a current party of (any role), for the customer portal (ADR-043). No permission check: the
     /// caller passes the portal user's own customer id.</summary>
     Task<IReadOnlyList<long>> CustomerTransactionIdsAsync(long customerId, CancellationToken ct = default);
+
+    /// <summary>LD-042: the active transaction (IsActive = 1, at most one per property – ADR-004) on a property, or null. Read-only, no
+    /// permission check (a fact for M06, which freezes the unit's physical attributes while a deal holds it); row-level security applies.</summary>
+    Task<SalesTransactionInfo?> ActiveForPropertyAsync(long propertyId, CancellationToken ct = default);
 }
 
 /// <summary>Result of applying collected money to a deposit.</summary>

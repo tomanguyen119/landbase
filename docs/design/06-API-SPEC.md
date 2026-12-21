@@ -297,7 +297,7 @@ gọi ngược API nhà cung cấp để xác minh (không tin thân callback). 
 | LGL | `LGL_GATE_SAME_CONFIRMER` | 422 | Người xác nhận = người chuẩn bị |
 | LGL | `LGL_GATE_DECISION_PENDING` | 409 | Đã có quyết định cổng đang chờ duyệt |
 | PROP | `PROP_CODE_DUPLICATE` | 409 | Trùng `PropertyCode` trong dự án |
-| PROP | `PROP_STATUS_LOCKED`, `PROP_HAS_ACTIVE_TRANSACTION` | 422 | Khóa/sửa SP đang có giao dịch hiệu lực |
+| PROP | `PROP_STATUS_LOCKED`, `PROP_HAS_ACTIVE_TRANSACTION`, `PROPERTY_LOCKED` (LD-042) | 422 | Khóa/sửa SP đang có giao dịch hiệu lực |
 | PROP | `PROP_STATUS_TRANSITION_NOT_ALLOWED` | 422 | Chiều/chuyển trạng thái không được cấu hình là `COMMAND` (chỉ hệ thống suy ra) hoặc không có trong `status-config/transitions` |
 | PROP | `PROP_STATUS_CONFLICT` | 409 | Chuyển trạng thái vi phạm ràng buộc liên chiều (vd `handover=HANDED_OVER` khi `payment≠FULLY_PAID` theo cấu hình); `details.constraintCode` |
 | HDO | `HDO_*` | – | Bàn giao & bảo hành (M21) – danh mục ở `10-PROPERTY-LIFECYCLE-HANDOVER.md` |
@@ -479,7 +479,7 @@ quyền `lgl.salesgate.approve` trên bước), không có route `/approve` riê
 | GET/POST/PUT | `/property-types[/{id}]` | `prop.property.view` / `prop.property.manage` | – | Loại SP | – |
 | GET ★ | `/properties` | `prop.property.view` | – | Danh sách lọc `projectId, phaseId, subdivisionId, propertyTypeId, direction, bedrooms, floorNo, netAreaM2From/To, priceFrom/To, search` + **mọi chiều trạng thái** `salesStatus, paymentStatus, constructionStatus, handoverStatus, legalStatus, occupancyStatus, warrantyStatus` (đa giá trị), `hasOpenDefects`; sort `propertyCode,floorNo,netAreaM2,salesStatus,listPrice`. Mỗi dòng trả `statuses{sales,payment,construction,handover,legal,occupancy,warranty}` + `openDefectCount`, `openWarrantyRequestCount` | – |
 | GET ★ | `/properties/{id}` | `prop.property.view` | – | Chi tiết + giá niêm yết hiện hành (che nếu `PRICING_UNRELEASED`) + giao dịch hiệu lực (tóm tắt, theo phạm vi `sal`) | – |
-| POST/PUT | `/properties`, `/properties/{id}` | `prop.property.manage` | O/– | Tạo/sửa đơn lẻ; không sửa `statuses` | `PROP_CODE_DUPLICATE`, `PROP_HAS_ACTIVE_TRANSACTION` (đổi diện tích/loại khi có GD) |
+| POST/PUT | `/properties`, `/properties/{id}` | `prop.property.manage` | O/– | Tạo/sửa đơn lẻ; không sửa `statuses` | `PROP_CODE_DUPLICATE`, `PROPERTY_LOCKED` (đổi loại/diện tích/tầng/hướng khi có GD đang hiệu lực – LD-042) |
 | GET | `/properties/imports/template?projectId=` | `prop.property.import` | – | Tệp mẫu Excel theo loại SP của dự án | – |
 | POST ★ | `/properties/imports` (multipart) | `prop.property.import` | B | `mode=VALIDATE` (tệp) → 202 `importId`; `mode=COMMIT` (`importId`) → 202, tạo/cập nhật all-or-nothing | `PROP_IMPORT_HAS_ERRORS`, `PROP_IMPORT_EXPIRED`, `UNSUPPORTED_MEDIA_TYPE` |
 | GET ★ | `/properties/imports/{importId}`, `…/report`, `…/report/download` | `prop.property.import` | – | Trạng thái + báo cáo kiểm tra theo dòng (§1.12) | – |
@@ -524,7 +524,7 @@ quyền `lgl.salesgate.approve` trên bước), không có route `/approve` riê
 **Đã triển khai (sprint 6, lát 1 – ADR-013).** `GET|POST /property-types`, `PUT /property-types/{id}` (`PROP_TYPE_CODE_DUPLICATE`,
 `PROP_TYPE_IN_USE`) · `GET /properties` (lọc `projectId, subdivisionId, propertyTypeId, direction, bedrooms, floorNo, netAreaM2From/To,
 search, hasOpenDefects`, mỗi chiều trạng thái `salesStatus=…,…` … `warrantyStatus=`, `sort` theo danh sách trắng) · `GET /properties/{id}`
-(ETag) · `POST /properties`, `PUT /properties/{id}` (`PROP_CODE_DUPLICATE`, `PROP_HAS_ACTIVE_TRANSACTION`) · `POST /properties/{id}/lock|unlock`
+(ETag) · `POST /properties`, `PUT /properties/{id}` (`PROP_CODE_DUPLICATE`, `PROPERTY_LOCKED`) · `POST /properties/{id}/lock|unlock`
 `{reason, rowVersion}` · `GET /properties/{id}/status-history?dimension=` · `POST /properties/{id}/status-changes` `{dimension, toStatus,
 reason, reasonCode?, rowVersion}` (quyền `prop.status.change`, S + step-up; chỉ chuyển trạng thái cấu hình là lệnh của M06) và
 `…/status-changes/preview` (chạy thử, không ghi) · `GET /inventory/grid?projectId&subdivisionId&colorBy=` · `GET /inventory/summary` ·

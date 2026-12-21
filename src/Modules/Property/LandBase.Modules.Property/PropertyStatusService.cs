@@ -1,11 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using LandBase.Modules.Legal.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using LandBase.SharedKernel;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.Modules.Property;
 
@@ -20,7 +22,7 @@ namespace LandBase.Modules.Property;
 ///  10. prop.PropertyStatusHistory; 11. outbox Property.StatusChanged – all in the caller's transaction.
 /// </summary>
 internal sealed class PropertyStatusService(IDbSession db, IDataContextAccessor ctx, IPermissionChecker permissions, IProjectDirectory projects,
-    IOutbox outbox, IClock clock) : RepositoryBase(db), IPropertyStatusService
+    IOutbox outbox, IClock clock, IServiceProvider services) : RepositoryBase(db), IPropertyStatusService
 {
     public async Task<StatusChangeResult> ChangeAsync(StatusChangeCommand cmd, CancellationToken ct = default)
     {
@@ -105,9 +107,32 @@ internal sealed class PropertyStatusService(IDbSession db, IDataContextAccessor 
                 JOIN prop.PriceList pl ON pl.Id = v.PriceListId AND pl.IsDeleted = 0 AND pl.Status = 'ACTIVE'
                 WHERE l.PropertyId = @Id) THEN 1 ELSE 0 END;
             """, new { state.Id }) == 1;
-        var guards = new GuardContext(subdivision?.SalesGateLevel ?? "CLOSED", hasActivePrice, clock.ToBusinessDate(now));
+        var gateLevel = subdivision?.SalesGateLevel ?? "CLOSED";
+        if (OpensForSale(t)) gateLevel = await EligibleLevelAsync(state.SubdivisionId, gateLevel, ct);
+        var guards = new GuardContext(gateLevel, hasActivePrice, clock.ToBusinessDate(now));
         var warnings = PropertyStatusRules.CheckAfter(state, cmd, t, guards);
         return (state.Statuses[cmd.Dimension], t, warnings, effectiveAt);
+    }
+
+    /// <summary>A command of M06 that puts the unit on sale (release READY_FOR_SALE → AVAILABLE, unlock LOCKED → AVAILABLE): LD-015 / CR-04.</summary>
+    private static bool OpensForSale(StatusTransition t) =>
+        t.Dimension == StatusDimensions.Sales && t.To == "AVAILABLE" && t.Sources.Contains("prop")
+        && t.Guards?.Contains(PropertyStatusRules.GuardSalesGateHold) == true;
+
+    /// <summary>
+    /// LD-015 / ADR-115: release and unlock read the sales gate through <see cref="ISalesGateEligibility"/> – the approved level, lowered at once
+    /// when Legal's requirement checklist (SAL_GATE_REQUIREMENTS) no longer supports it (lapsed / revoked document). Where Legal has no checklist
+    /// configured for the scope, the approved level of the gate decision governs, as before (the fail-closed default for that case is LD-011's).
+    /// Resolved from the container because the Worker composes the status service without the Legal module; it never opens a unit for sale,
+    /// and if the service is missing the gate is treated as CLOSED.
+    /// </summary>
+    private async Task<string> EligibleLevelAsync(long subdivisionId, string approvedLevel, CancellationToken ct)
+    {
+        var eligibility = services.GetService<ISalesGateEligibility>();
+        if (eligibility is null) return "CLOSED";
+        var e = await eligibility.EvaluateAsync(subdivisionId, ct);
+        if (!e.RuleConfigured) return approvedLevel;
+        return SalesGate.AtLeast(e.EffectiveLevel, approvedLevel) ? approvedLevel : e.EffectiveLevel;
     }
 
     private async Task<PropertyState?> LoadStateAsync(long propertyId, bool forUpdate)

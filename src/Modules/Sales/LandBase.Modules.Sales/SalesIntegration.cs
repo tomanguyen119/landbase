@@ -21,6 +21,12 @@ public sealed class SalesTransactionDirectory(IDbSession db) : RepositoryBase(db
             FROM sal.[Transaction] WHERE Id = @transactionId AND IsDeleted = 0;
             """, new { transactionId });
 
+    public Task<SalesTransactionInfo?> ActiveForPropertyAsync(long propertyId, CancellationToken ct = default) =>
+        FirstAsync<SalesTransactionInfo>("""
+            SELECT TOP (1) Id, TransactionNo, LegalEntityId, ProjectId, PropertyId, PrimaryCustomerId, SalesUserId, Status, IsActive
+            FROM sal.[Transaction] WHERE PropertyId = @propertyId AND IsActive = 1 AND IsDeleted = 0;
+            """, new { propertyId });
+
     public async Task<IReadOnlyDictionary<long, string>> NumbersAsync(IReadOnlyCollection<long> transactionIds, CancellationToken ct = default)
     {
         if (transactionIds.Count == 0) return new Dictionary<long, string>();
