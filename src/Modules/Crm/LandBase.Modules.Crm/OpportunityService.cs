@@ -28,7 +28,7 @@ public sealed record CustomerOwnerDto(long CustomerId, long? OwnerUserId, long? 
 /// Customer ownership (sales person / agency / protection) changes only here, with a reason and an audit entry.
 /// </summary>
 public sealed class OpportunityService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IProjectDirectory projects,
-    IUserDirectory users, CustomerService customers, LeadService leads, IAuditLog audit, IOutbox outbox, IClock clock,
+    IUserDirectory users, CustomerService customers, LeadService leads, IAuditLog audit, IOutbox outbox, IClock clock, CustomerProtectionService protection,
     IPropertySalesDirectory? properties = null, IAgencyDirectory? agencies = null, IOpportunityDealCheck? deals = null) : RepositoryBase(db)
 {
     public const string Entity = "crm.Opportunity";
@@ -196,6 +196,10 @@ public sealed class OpportunityService(IDbSession db, ICurrentUser me, IPermissi
         if (r.ProtectedUntil is { } until && until <= clock.UtcNow) throw ValidationException.For("protectedUntil", "Phải ở tương lai.");
         var before = await FirstAsync<(long? OwnerUserId, long? OwnerAgencyPartnerId, DateTime? ProtectedUntil)>(
             "SELECT OwnerUserId, OwnerAgencyPartnerId, ProtectedUntil FROM crm.Customer WHERE Id = @customerId;", new { customerId });
+        // The policy of a legal entity of the working context the customer is linked to (the customer itself is tenant-wide, BQ-37).
+        var protectionEntity = (await QueryAsync<long>("""
+            SELECT LegalEntityId FROM crm.CustomerEntityLink WHERE CustomerId = @customerId AND LegalEntityId IN @les ORDER BY LegalEntityId;
+            """, new { customerId, les = me.LegalEntityIds.DefaultIfEmpty(-1).ToArray() })).Cast<long?>().FirstOrDefault();
         await Db.InTransactionAsync(async () =>
         {
             var n = await ExecAsync("""
@@ -207,6 +211,10 @@ public sealed class OpportunityService(IDbSession db, ICurrentUser me, IPermissi
             await audit.WriteAsync("REASSIGN_OWNER", CustomerService.Entity, customerId,
                 before: new { before.OwnerUserId, before.OwnerAgencyPartnerId, before.ProtectedUntil },
                 after: new { OwnerUserId = owner, r.OwnerAgencyPartnerId, r.ProtectedUntil, reason }, ct: ct);
+            // LD-006: a transfer ends the running protection and, under an active CRM_PROTECTION_POLICY, opens one for the new owner.
+            await protection.EndAsync(customerId, $"REASSIGN: {reason}", ct);
+            if (protectionEntity is { } le)
+                await protection.OpenAsync(customerId, owner, r.OwnerAgencyPartnerId, le, null, "REASSIGN", r.ProtectedUntil, ct);
         }, ct: ct);
         var after = await FirstAsync<(long? OwnerUserId, long? OwnerAgencyPartnerId, DateTime? ProtectedUntil, byte[] RowVersion)>(
             "SELECT OwnerUserId, OwnerAgencyPartnerId, ProtectedUntil, RowVersion FROM crm.Customer WHERE Id = @customerId;", new { customerId });

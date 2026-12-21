@@ -50,6 +50,20 @@ public static class CrmModule
             Description: "Số phút tối đa từ khi nhận lead đến lần liên hệ đầu tiên. Chưa cấu hình thì lead không có hạn SLA (không chặn).",
             ValueSchemaJson: """{"type":"object","required":["firstContactSlaMinutes"],"properties":{"firstContactSlaMinutes":{"type":"integer","minimum":1,"maximum":10080}}}""",
             AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code, BlockingWhenMissing: false));
+        // LD-006: customer protection. No approved row = scope NONE (nothing is protected – the behaviour before LD-006).
+        registry.AddRuleDefinition(new BusinessRuleDefinition(
+            RuleCode: CrmRules.ProtectionPolicy, Category: "CRM", Name: "Bảo vệ khách hàng",
+            Description: "Phạm vi bảo vệ khách (NONE – không bảo vệ, SALE – bảo vệ cho người bán đăng ký / được giao, AGENCY – bảo vệ cho đại lý đưa khách vào), " +
+                         "số ngày bảo vệ (1–365) và có gia hạn khi người được bảo vệ ghi hoạt động chăm sóc hay không. Trong thời hạn, người khác không giữ chỗ " +
+                         "cho khách đó; chuyển giao qua đổi người phụ trách (crm.customer.reassign). Chưa cấu hình = NONE.",
+            ValueSchemaJson: ProtectionPolicy.ValueSchema, AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code, BlockingWhenMissing: false));
+        // LD-007 (b): opportunity WON when the sale contract of its deal is signed. No approved row = enabled.
+        registry.AddRuleDefinition(new BusinessRuleDefinition(
+            RuleCode: CrmRules.OpportunityAutoWon, Category: "CRM", Name: "Cơ hội tự thắng khi hợp đồng được ký",
+            Description: "Khi hợp đồng mua bán của giao dịch được ký và xác nhận, cơ hội gắn với giao dịch chuyển WON (lý do CONTRACT_SIGNED). " +
+                         "Giữ chỗ / đặt cọc không bao giờ làm cơ hội thắng. Chưa cấu hình = bật; đặt enabled = false để tắt.",
+            ValueSchemaJson: """{"type":"object","required":["enabled"],"properties":{"enabled":{"type":"boolean"}}}""",
+            AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code, BlockingWhenMissing: false));
         foreach (var c in Catalogues()) registry.AddCatalogueType(c);
     }
 
@@ -96,6 +110,8 @@ public static class CrmModule
     public static IServiceCollection AddCrmModule(this IServiceCollection services)
     {
         services.AddScoped<IMessageAutomationRunner, BirthdayAutomation>();
+        services.AddScoped<CustomerProtectionService>();   // LD-006
+        services.AddScoped<ICustomerProtection>(sp => sp.GetRequiredService<CustomerProtectionService>());
         services.AddScoped<CustomerService>();
         services.AddScoped<LeadService>();
         services.AddScoped<OpportunityService>();   // ADR-116

@@ -3,6 +3,7 @@ using LandBase.Modules.Agency;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
 using LandBase.Modules.Collection;
+using LandBase.Modules.Crm;
 using LandBase.Modules.Legal;
 using LandBase.Modules.Sales;
 using LandBase.Platform.Abstractions;
@@ -58,6 +59,8 @@ builder.Services.AddScoped<IPermissionDirectory, LandBase.Platform.Authorization
 builder.Services.AddLegalJobs();
 // ADR-095: the commission jobs read the business's approved settings (read-only resolution; approval stays in the API).
 builder.Services.AddScoped<IBusinessRules, BusinessRuleService>();
+// LD-007 (b): CRM closes the opportunity of a signed contract as WON (outbox subscriber of Contract.Signed).
+builder.Services.AddCrmJobs();
 if (runOnce is null)
     builder.Services.AddLandBaseJobServer(dbOptions.ConnectionString, builder.Configuration.GetValue("Jobs:WorkerCount", 4));
 else

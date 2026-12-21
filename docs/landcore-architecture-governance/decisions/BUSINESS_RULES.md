@@ -36,7 +36,7 @@ Nội dung đầy đủ và nơi cưỡng chế: `standards/LANDCORE_CORE_RULES.
 | BR-LGL-01 | Pháp lý | `LGL_EXPIRY_ALERT_DAYS` (+ `onLapse` chỉ cho INTERNAL) | Tenant, dự án | 90/30/7, RESTRICT | Workflow + PC | Partial | LD-011, LD-012 |
 | BR-LGL-02 | Pháp lý | `LGL_GATE_INTERNAL_ACTION` (mới) | Dự án | WARN | Workflow | Gap | LD-011 |
 | BR-CRM-01 | CRM | `CRM_LEAD_ASSIGNMENT` | Pháp nhân, dự án | NONE (thủ công) | Workflow | Partial | LD-007 |
-| BR-CRM-02 | CRM | `CRM_PROTECTION_POLICY` (mới) | Pháp nhân, dự án | scope NONE | Workflow | Gap | LD-006 |
+| BR-CRM-02 | CRM | `CRM_PROTECTION_POLICY` {`scope` NONE \| SALE \| AGENCY, `protectionDays` 1–365, `extendOnActivity`} – khách trong hạn bảo vệ của người bán / đại lý khác: giữ chỗ bị từ chối `CUSTOMER_PROTECTED`; chuyển giao qua `crm.customer.reassign` | Pháp nhân, dự án | không cấu hình = scope NONE (không bảo vệ) | Workflow | Enforced (`crm.CustomerProtection`, V176; Sales gọi `ICustomerProtection`) | LD-006 |
 | BR-COL-01 | Thu tiền | `COL_PAYMENT_CAPS` | Pháp nhân | Theo seed | Workflow + PC | Partial | LD-009 |
 | BR-COL-02 | Thu tiền | Chính sách phạt / lãi (`col.PenaltyPolicy`) ≤ `LegalLimit` | Pháp nhân, dự án | – | Workflow | Enforced | LD-022 |
 | BR-COL-03 | Thu tiền | `COL_LATE_INTEREST_MODE` (mới) | Pháp nhân | TRACK_ONLY | KTT | Gap | LD-022 |

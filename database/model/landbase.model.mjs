@@ -805,6 +805,17 @@ export const modules = [
         cols: ['SurvivorId id >crm.Customer', 'MergedId id >crm.Customer', 'DuplicateCandidateId id? >crm.DuplicateCandidate', 'Reason str1000', 'MergedBy id >core.AppUser'],
         uniques: [['TenantId', 'MergedId']],
         checks: ['SurvivorId <> MergedId'] },
+      // LD-006 (LC-0504): customer protection by CRM_PROTECTION_POLICY. One ACTIVE row per customer; transfer (crm.customer.reassign) ends it
+      // (ENDED) and opens a new one; expiry is by time (ToAt), not by a job. A policy snapshot is kept so a later rule change does not rewrite it.
+      { name: 'CustomerProtection', kind: 'ten', desc: 'Bảo vệ khách hàng (LD-006): khách, người bán / đại lý được bảo vệ, từ, đến, nguồn, trạng thái; hết hạn theo thời gian, chuyển giao thì kết thúc và mở dòng mới',
+        cols: ['CustomerId id >crm.Customer', 'LegalEntityId id? >core.LegalEntity', 'ProtectionScope enum(SALE,AGENCY)',
+               'OwnerUserId id? >core.AppUser', 'AgencyPartnerId id?', 'FromAt dt', 'ToAt dt',
+               'Source enum(REGISTER,LEAD_CONVERT,REASSIGN)', "Status enum(ACTIVE,ENDED)='ACTIVE'", 'ProtectionDays int', 'ExtendOnActivity bit=0',
+               'RuleVersionId id?', 'EndedAt dt?', 'EndReason str1000?'],
+        uniques: [{ cols: ['CustomerId'], where: "Status = 'ACTIVE' AND IsDeleted = 0" }],
+        indexes: [['TenantId', 'OwnerUserId', 'Status'], ['TenantId', 'AgencyPartnerId', 'Status']],
+        checks: ['ToAt > FromAt', 'ProtectionDays BETWEEN 1 AND 365', "ProtectionScope <> 'SALE' OR OwnerUserId IS NOT NULL",
+                 "ProtectionScope <> 'AGENCY' OR AgencyPartnerId IS NOT NULL", "Status = 'ACTIVE' OR EndedAt IS NOT NULL"] },
     ],
   },
   {

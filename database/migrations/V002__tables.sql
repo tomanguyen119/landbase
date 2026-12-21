@@ -2703,6 +2703,40 @@ CREATE TABLE [crm].[CustomerMerge] (
     CONSTRAINT [CK_crm_CustomerMerge_1] CHECK (SurvivorId <> MergedId)
 );
 GO
+IF OBJECT_ID(N'crm.CustomerProtection', N'U') IS NULL
+CREATE TABLE [crm].[CustomerProtection] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_crm_CustomerProtection] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [CustomerId] bigint NOT NULL,
+    [LegalEntityId] bigint NULL,
+    [ProtectionScope] nvarchar(30) NOT NULL,
+    [OwnerUserId] bigint NULL,
+    [AgencyPartnerId] bigint NULL,
+    [FromAt] datetime2(3) NOT NULL,
+    [ToAt] datetime2(3) NOT NULL,
+    [Source] nvarchar(30) NOT NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_crm_CustomerProtection_Status] DEFAULT ('ACTIVE'),
+    [ProtectionDays] int NOT NULL,
+    [ExtendOnActivity] bit NOT NULL CONSTRAINT [DF_crm_CustomerProtection_ExtendOnActivity] DEFAULT (0),
+    [RuleVersionId] bigint NULL,
+    [EndedAt] datetime2(3) NULL,
+    [EndReason] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_crm_CustomerProtection_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_crm_CustomerProtection_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_crm_CustomerProtection_ProtectionScope] CHECK ([ProtectionScope] IN (N'SALE', N'AGENCY')),
+    CONSTRAINT [CK_crm_CustomerProtection_Source] CHECK ([Source] IN (N'REGISTER', N'LEAD_CONVERT', N'REASSIGN')),
+    CONSTRAINT [CK_crm_CustomerProtection_Status] CHECK ([Status] IN (N'ACTIVE', N'ENDED')),
+    CONSTRAINT [CK_crm_CustomerProtection_1] CHECK (ToAt > FromAt),
+    CONSTRAINT [CK_crm_CustomerProtection_2] CHECK (ProtectionDays BETWEEN 1 AND 365),
+    CONSTRAINT [CK_crm_CustomerProtection_3] CHECK (ProtectionScope <> 'SALE' OR OwnerUserId IS NOT NULL),
+    CONSTRAINT [CK_crm_CustomerProtection_4] CHECK (ProtectionScope <> 'AGENCY' OR AgencyPartnerId IS NOT NULL),
+    CONSTRAINT [CK_crm_CustomerProtection_5] CHECK (Status = 'ACTIVE' OR EndedAt IS NOT NULL)
+);
+GO
 IF OBJECT_ID(N'sal.Transaction', N'U') IS NULL
 CREATE TABLE [sal].[Transaction] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_sal_Transaction] PRIMARY KEY CLUSTERED,

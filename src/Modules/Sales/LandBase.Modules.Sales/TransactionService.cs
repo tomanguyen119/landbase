@@ -69,6 +69,7 @@ public sealed class TransactionService(IDbSession db, ICurrentUser me, IPermissi
         var note = Input.Optional(r.Note, "note", 1000);
         if (r.OpportunityId is < 1) throw ValidationException.For("opportunityId", "Không hợp lệ.");
         var plan = await PrepareHoldAsync(propertyId, customerId, SalesPermissions.Hold, ct);
+        await customers.EnsureCanTransactAsync(customerId, me.UserId, r.AgencyPartnerId, ct);   // LD-006: CUSTOMER_PROTECTED (CRM owns the rule)
         if (r.OpportunityId is { } oppId) await CheckOpportunityAsync(oppId, customerId, plan.Property.ProjectId, ct);
         var agency = await AgencyAsync(r.AgencyPartnerId, propertyId, ct);
         var holdId = await MapHoldConflicts(() => Db.InTransactionAsync(
