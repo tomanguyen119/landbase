@@ -91,11 +91,18 @@ public static class ProjectModule
         new(ProjectPermissions.StatusChange, Code, "Đổi trạng thái dự án (SELLING, SUSPENDED…)", PermissionRisk.Sensitive),
         new(ProjectPermissions.StructureManage, Code, "Giai đoạn, cây phân khu – không gồm cổng mở bán"),
         new(ProjectPermissions.MemberManage, Code, "Thành viên dự án (ảnh hưởng phạm vi assignedProjects)", PermissionRisk.Sensitive),
+        new(ProjectPermissions.LifecycleManage, Code, "Vòng đời dự án: giai đoạn, danh mục kiểm tra cổng (ADR-113)"),
     ];
 
     public static void Register(IModuleRegistry registry)
     {
         foreach (var p in Permissions()) registry.AddPermission(p);
+        // ADR-113: optional tenant status machine; not configured → ProjectCatalog.StandardTransitions (never blocks).
+        registry.AddRuleDefinition(new BusinessRuleDefinition(
+            RuleCode: ProjectCatalog.TransitionsRule, Category: "PROPERTY", Name: "Các bước chuyển trạng thái dự án",
+            Description: "Bước chuyển trạng thái dự án được phép theo mô hình doanh nghiệp: {\"transitions\": {\"PLANNING\": [\"PRE_DEVELOPMENT\", …]}}. " +
+                         "Chưa cấu hình thì dùng máy trạng thái chuẩn (ADR-113, BQ-76). COMPLETED / CANCELLED luôn là trạng thái cuối.",
+            ValueSchemaJson: ProjectCatalog.TransitionsSchema, AllowedScopes: "LEGAL_ENTITY,PROJECT", OwnerModule: Code, BlockingWhenMissing: false));
     }
 
     public static IServiceCollection AddProjectModule(this IServiceCollection services)
@@ -105,6 +112,7 @@ public static class ProjectModule
         // ADR-099 screen context
         services.AddScoped<IAiContextEntityResolver, ProjectContextResolver>();
         services.AddScoped<ProjectService>();
+        services.AddScoped<ProjectLifecycleService>();   // ADR-113
         services.AddScoped<ICustomFieldEntityAccess, ProjectCustomFieldAccess>();
         services.AddScoped<ISubdivisionSalesGateWriter, SubdivisionSalesGateWriter>();
         services.AddScoped<IFormulaFieldSource, ProjectFormulaFields>();   // ADR-093 locality of the project for formula conditions

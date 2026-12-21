@@ -16,6 +16,52 @@ public static class ProjectCatalog
         { "PLANNING", "PRE_DEVELOPMENT", "UNDER_CONSTRUCTION", "SELLING", "HANDING_OVER", "COMPLETED", "SUSPENDED", "CANCELLED" };
     /// <summary>No transition leaves these (the full project lifecycle is BQ-76).</summary>
     public static readonly IReadOnlySet<string> TerminalStatuses = new HashSet<string>(StringComparer.Ordinal) { "COMPLETED", "CANCELLED" };
+
+    /// <summary>Rule code of a tenant's own project status machine (ADR-113); absent → <see cref="StandardTransitions"/>.</summary>
+    public const string TransitionsRule = "PRJ_STATUS_TRANSITIONS";
+
+    /// <summary>
+    /// ADR-113 (audit A02): standard project status machine, server-enforced. Construction and selling overlap in practice (off-plan sales), so
+    /// both directions between them are allowed; COMPLETED only after HANDING_OVER; a project handing over is not cancelled (contracts handed
+    /// over); SUSPENDED returns to any working status. An enterprise with another practice (leasing, brokerage, land plots…) configures
+    /// <see cref="TransitionsRule"/>; COMPLETED / CANCELLED stay terminal whatever is configured. Conditions on a move (e.g. no open obligation
+    /// before COMPLETED) are not invented here – open business question.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> StandardTransitions = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
+    {
+        ["PLANNING"] = Set("PRE_DEVELOPMENT", "SUSPENDED", "CANCELLED"),
+        ["PRE_DEVELOPMENT"] = Set("PLANNING", "UNDER_CONSTRUCTION", "SELLING", "SUSPENDED", "CANCELLED"),
+        ["UNDER_CONSTRUCTION"] = Set("SELLING", "HANDING_OVER", "SUSPENDED", "CANCELLED"),
+        ["SELLING"] = Set("UNDER_CONSTRUCTION", "HANDING_OVER", "SUSPENDED", "CANCELLED"),
+        ["HANDING_OVER"] = Set("SELLING", "COMPLETED", "SUSPENDED"),
+        ["SUSPENDED"] = Set("PLANNING", "PRE_DEVELOPMENT", "UNDER_CONSTRUCTION", "SELLING", "HANDING_OVER", "CANCELLED"),
+    };
+
+    private static IReadOnlySet<string> Set(params string[] s) => new HashSet<string>(s, StringComparer.Ordinal);
+
+    /// <summary>Value schema of <see cref="TransitionsRule"/>: {"transitions": {"FROM": ["TO", …], …}} with codes of <see cref="Statuses"/>.</summary>
+    public const string TransitionsSchema = """
+        {"type":"object","required":["transitions"],"properties":{"transitions":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}}}}
+        """;
+
+    /// <summary>The configured machine (JSON of the rule) or the standard one; terminal statuses never have targets, unknown codes are ignored.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlySet<string>> Transitions(string? ruleValueJson)
+    {
+        if (string.IsNullOrWhiteSpace(ruleValueJson)) return StandardTransitions;
+        using var doc = System.Text.Json.JsonDocument.Parse(ruleValueJson);
+        var map = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
+        if (doc.RootElement.TryGetProperty("transitions", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.Object)
+            foreach (var from in t.EnumerateObject())
+            {
+                if (!Statuses.Contains(from.Name) || TerminalStatuses.Contains(from.Name) || from.Value.ValueKind != System.Text.Json.JsonValueKind.Array) continue;
+                map[from.Name] = from.Value.EnumerateArray().Where(x => x.ValueKind == System.Text.Json.JsonValueKind.String)
+                    .Select(x => x.GetString()!).Where(x => Statuses.Contains(x) && x != from.Name).ToHashSet(StringComparer.Ordinal);
+            }
+        return map;
+    }
+
+    public static IReadOnlyList<string> TargetsFrom(IReadOnlyDictionary<string, IReadOnlySet<string>> machine, string from) =>
+        TerminalStatuses.Contains(from) || !machine.TryGetValue(from, out var to) ? [] : Statuses.Where(to.Contains).ToList();
     public static readonly IReadOnlySet<string> PhaseStatuses = new HashSet<string>(StringComparer.Ordinal) { "PLANNED", "ACTIVE", "COMPLETED", "CANCELLED" };
     public static readonly IReadOnlySet<string> SubdivisionTypes = new HashSet<string>(StringComparer.Ordinal)
         { "ZONE", "BLOCK", "TOWER", "STREET", "FLOOR_GROUP", "OTHER" };
@@ -110,13 +156,14 @@ public sealed record MemberDto(long Id, long ProjectId, long UserId, string Proj
 /// </summary>
 public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IUserDirectory users,
     IAuditLog audit, IEnumerable<IProjectDeletionGuard> deletionGuards, IGrantScopes grantScopes, ICustomFieldQuery customFields,
-    IAdministrativeUnits adminUnits) : RepositoryBase(db)
+    IAdministrativeUnits adminUnits, IBusinessRules rules, IClock clock) : RepositoryBase(db)
 {
     public const string EntityName = "prj.Project";
     private const string ProjectColumns = """
         Id, LegalEntityId, ProjectCode, ProjectName, ShortName, ProjectType, ProvinceCode, WardCode, Address, LandAreaM2, GrossFloorAreaM2,
         PlannedUnits, ProjectDirectorUserId, StartDate, ExpectedHandoverDate, Status, Description, CreatedAt, RowVersion
         """;
+    private static readonly IReadOnlySet<string> PhaseTerminalStatuses = new HashSet<string>(StringComparer.Ordinal) { "COMPLETED", "CANCELLED" };
     private const string PhaseColumns = "Id, ProjectId, PhaseCode, PhaseName, SortOrder, PlannedStart, PlannedEnd, Status, RowVersion";
     private const string SubdivisionColumns = """
         Id, ProjectId, PhaseId, ParentSubdivisionId, SubdivisionCode, SubdivisionName, SubdivisionType, FloorsAbove, FloorsBelow, LandAreaM2,
@@ -240,6 +287,11 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
         if (before.Status == status) throw new BusinessRuleException("INVALID_TRANSITION", "Dự án đã ở trạng thái này.");
         if (ProjectCatalog.TerminalStatuses.Contains(before.Status))
             throw new BusinessRuleException("INVALID_TRANSITION", "Dự án đã hoàn thành hoặc đã hủy, không đổi trạng thái.");
+        // ADR-113: server-enforced status machine (standard, or the tenant's PRJ_STATUS_TRANSITIONS rule).
+        var (machine, ruleVersion) = await MachineAsync(before, ct);
+        if (!ProjectCatalog.TargetsFrom(machine, before.Status).Contains(status))
+            throw new BusinessRuleException("PRJ_STATUS_TRANSITION_NOT_ALLOWED",
+                $"Không chuyển dự án từ {before.Status} sang {status}. Được phép: {string.Join(", ", ProjectCatalog.TargetsFrom(machine, before.Status))}.");
         return await Db.InTransactionAsync(async () =>
         {
             var n = await ExecAsync("""
@@ -247,10 +299,25 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
                 WHERE Id = @id AND IsDeleted = 0 AND RowVersion = @rowVersion;
                 """, new { status, me.UserId, id, rowVersion });
             if (n == 0) throw new ConcurrencyConflictException();
-            await audit.WriteAsync("STATUS_CHANGE", EntityName, id, before: new { before.Status }, after: new { Status = status, reason },
+            await audit.WriteAsync("STATUS_CHANGE", EntityName, id, before: new { before.Status }, after: new { Status = status, reason, transitionRuleVersion = ruleVersion },
                 legalEntityId: before.LegalEntityId, ct: ct);
             return (await LoadRowAsync(id) ?? throw new NotFoundException("Dự án", id)).ToDto();
         }, ct: ct);
+    }
+
+    /// <summary>ADR-113: the statuses the project may move to now (what the status dialog offers); empty once completed / cancelled.</summary>
+    public async Task<IReadOnlyList<string>> StatusTargetsAsync(long id, CancellationToken ct = default)
+    {
+        permissions.Ensure(ProjectPermissions.View);
+        var project = await LoadAsync(id, ProjectPermissions.View, ct);
+        var (machine, _) = await MachineAsync(project, ct);
+        return ProjectCatalog.TargetsFrom(machine, project.Status);
+    }
+
+    private async Task<(IReadOnlyDictionary<string, IReadOnlySet<string>> Machine, long? RuleVersionId)> MachineAsync(ProjectRow p, CancellationToken ct)
+    {
+        var rule = await rules.ResolveAsync(ProjectCatalog.TransitionsRule, new RuleScope(p.LegalEntityId, p.Id), clock.BusinessToday, ct);
+        return (ProjectCatalog.Transitions(rule?.ValueJson), rule?.VersionId);
     }
 
     public async Task DeleteAsync(long id, string? rowVersionText, CancellationToken ct = default)
@@ -312,6 +379,9 @@ public sealed class ProjectService(IDbSession db, ICurrentUser me, IPermissionCh
                     var rowVersion = ProjectCatalog.RowVersion(r.RowVersion);
                     var before = await FirstAsync<PhaseRow>($"SELECT {PhaseColumns} FROM prj.ProjectPhase WHERE Id = @id AND ProjectId = @projectId AND IsDeleted = 0;",
                         new { id, projectId }) ?? throw new NotFoundException("Giai đoạn", id);
+                    // A02 / ADR-113: like the project (TerminalStatuses), a completed or cancelled phase does not change status again (BQ-76 assumption).
+                    if (before.Status != status && PhaseTerminalStatuses.Contains(before.Status))
+                        throw new BusinessRuleException("INVALID_TRANSITION", "Giai đoạn đã hoàn thành hoặc đã hủy, không đổi trạng thái.");
                     var n = await ExecAsync("""
                         UPDATE prj.ProjectPhase SET PhaseCode = @code, PhaseName = @name, SortOrder = @SortOrder, PlannedStart = @PlannedStart,
                             PlannedEnd = @PlannedEnd, Status = @status, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId

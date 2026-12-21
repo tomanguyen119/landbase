@@ -41,6 +41,13 @@ export const useCaseAction = () =>
   useLandMutation((v: { id: number; action: 'submit' | 'cancel'; rowVersion: string; reason?: string }) =>
     http.post<InvestmentCase>(`/ivm/cases/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
 
+/** A02 / ADR-113: link an approved case (no project yet) to the project it led to – once; the approved figures do not change. */
+export const useLinkCaseProject = () =>
+  useLandMutation((v: { id: number; projectId: number; rowVersion: string }) =>
+    http.post<InvestmentCase>(`/ivm/cases/${v.id}/link-project`, { projectId: v.projectId, rowVersion: v.rowVersion }));
+/** The link is offered for an approved case without a project, to someone who manages cases. */
+export const canLinkProject = (c: Pick<InvestmentCase, 'status' | 'projectId'>, canManage: boolean) => canManage && c.status === 'APPROVED' && c.projectId === null;
+
 /** Verification is offered to someone other than the author (the server checks again). */
 export function parcelActions(p: Pick<Parcel, 'legalStatus' | 'createdBy'>, me: number | undefined, canVerify: boolean): ('verify' | 'dispute')[] {
   if (!canVerify) return [];
