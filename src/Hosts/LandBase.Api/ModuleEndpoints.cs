@@ -99,6 +99,24 @@ internal static class ProjectEndpoints
         g.MapPost("/projects/{id:long}/lifecycle/stages/{stageId:long}/checks/{checkId:long}/status",
             async (long id, long stageId, long checkId, StageCheckStatusRequest body, HttpContext http, ProjectLifecycleService svc) =>
                 Envelope.Ok(http, await svc.SetCheckStatusAsync(id, stageId, checkId, body, http.RequestAborted)));
+        // LD-041: a closed stage is corrected by a linked adjustment stage (never reopened); stage templates per project type.
+        g.MapPost("/projects/{id:long}/lifecycle/stages/{stageId:long}/adjustment",
+            async (long id, long stageId, StageAdjustmentRequest body, HttpContext http, ProjectLifecycleService svc) =>
+            {
+                var s = await svc.AdjustAsync(id, stageId, body, http.RequestAborted);
+                return Envelope.Created(http, $"/api/v1/prj/projects/{id}/lifecycle/stages/{s.Id}", s);
+            });
+        g.MapGet("/stage-templates/{projectType}", async (string projectType, HttpContext http, StageTemplateService svc) =>
+            Envelope.Ok(http, await svc.GetAsync(projectType, http.RequestAborted)));
+        g.MapPost("/stage-templates/{projectType}/customize", async (string projectType, HttpContext http, StageTemplateService svc) =>
+            Envelope.Ok(http, await svc.CustomizeAsync(projectType, http.RequestAborted)));
+        g.MapPost("/stage-templates", async (StageTemplateRequest body, HttpContext http, StageTemplateService svc) =>
+        {
+            var s = await svc.SaveAsync(null, body, http.RequestAborted);
+            return Envelope.Created(http, $"/api/v1/prj/stage-templates/{body.ProjectType}", s);
+        });
+        g.MapPut("/stage-templates/stages/{stageId:long}", async (long stageId, StageTemplateRequest body, HttpContext http, StageTemplateService svc) =>
+            Envelope.Ok(http, await svc.SaveAsync(stageId, body, http.RequestAborted)));
     }
 
     internal static string? IfMatch(HttpContext http) =>

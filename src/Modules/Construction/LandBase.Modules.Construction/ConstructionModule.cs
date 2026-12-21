@@ -27,6 +27,8 @@ public static class ConstructionModule
     public static IServiceCollection AddConstructionModule(this IServiceCollection services)
     {
         services.AddScoped<MilestoneService>();
+        services.AddScoped<MilestoneStatusMapService>();   // LD-026 milestone → unit construction status mapping
+        services.AddScoped<MilestoneUnitStatusApplier>();
         services.AddScoped<IMilestoneDirectory, MilestoneDirectory>();   // ADR-089 due terms of MILESTONE installments
         services.AddScoped<IAiTool, MilestoneListTool>();
         return services;

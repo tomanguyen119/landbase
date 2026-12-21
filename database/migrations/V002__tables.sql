@@ -1799,17 +1799,45 @@ CREATE TABLE [prj].[ProjectStage] (
     [CompletedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
     [Note] nvarchar(2000) NULL,
+    [RequiresSecondApproval] bit NOT NULL CONSTRAINT [DF_prj_ProjectStage_RequiresSecondApproval] DEFAULT (0),
+    [AdjustsStageId] bigint NULL,
+    [CloseRequestedBy] bigint NULL,
+    [CloseRequestedAt] datetime2(3) NULL,
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_ProjectStage_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
     [UpdatedBy] bigint NULL,
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_prj_ProjectStage_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
-    CONSTRAINT [CK_prj_ProjectStage_Status] CHECK ([Status] IN (N'NOT_STARTED', N'IN_PROGRESS', N'COMPLETED', N'SKIPPED')),
+    CONSTRAINT [CK_prj_ProjectStage_Status] CHECK ([Status] IN (N'NOT_STARTED', N'IN_PROGRESS', N'PENDING_APPROVAL', N'COMPLETED', N'SKIPPED')),
     CONSTRAINT [CK_prj_ProjectStage_1] CHECK (PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart),
     CONSTRAINT [CK_prj_ProjectStage_2] CHECK (ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart),
     CONSTRAINT [CK_prj_ProjectStage_3] CHECK (Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)),
-    CONSTRAINT [CK_prj_ProjectStage_4] CHECK (Status <> 'SKIPPED' OR StatusReason IS NOT NULL)
+    CONSTRAINT [CK_prj_ProjectStage_4] CHECK (Status <> 'SKIPPED' OR StatusReason IS NOT NULL),
+    CONSTRAINT [CK_prj_ProjectStage_5] CHECK (Status <> 'PENDING_APPROVAL' OR (RequiresSecondApproval = 1 AND CloseRequestedBy IS NOT NULL AND CloseRequestedAt IS NOT NULL)),
+    CONSTRAINT [CK_prj_ProjectStage_6] CHECK (Status <> 'COMPLETED' OR RequiresSecondApproval = 0 OR (CloseRequestedBy IS NOT NULL AND CloseRequestedBy <> CompletedBy)),
+    CONSTRAINT [CK_prj_ProjectStage_7] CHECK (AdjustsStageId IS NULL OR AdjustsStageId <> Id)
+);
+GO
+IF OBJECT_ID(N'prj.StageTemplate', N'U') IS NULL
+CREATE TABLE [prj].[StageTemplate] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prj_StageTemplate] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ProjectType] nvarchar(30) NOT NULL,
+    [StageCode] nvarchar(50) NOT NULL,
+    [StageName] nvarchar(255) NOT NULL,
+    [SortOrder] int NOT NULL CONSTRAINT [DF_prj_StageTemplate_SortOrder] DEFAULT (0),
+    [RequiresSecondApproval] bit NOT NULL CONSTRAINT [DF_prj_StageTemplate_RequiresSecondApproval] DEFAULT (0),
+    [IsActive] bit NOT NULL CONSTRAINT [DF_prj_StageTemplate_IsActive] DEFAULT (1),
+    [ChecksJson] nvarchar(max) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_StageTemplate_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_prj_StageTemplate_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_prj_StageTemplate_ProjectType] CHECK ([ProjectType] IN (N'RESIDENTIAL_APARTMENT', N'LANDED_HOUSING', N'LAND_PLOTS', N'MIXED_USE', N'RESORT', N'COMMERCIAL', N'INDUSTRIAL', N'OTHER')),
+    CONSTRAINT [CK_prj_StageTemplate_ChecksJson_json] CHECK ([ChecksJson] IS NULL OR ISJSON([ChecksJson]) = 1)
 );
 GO
 IF OBJECT_ID(N'prj.ProjectStageCheck', N'U') IS NULL
@@ -4782,6 +4810,9 @@ CREATE TABLE [ops].[Milestone] (
     [InstallmentsDated] int NOT NULL CONSTRAINT [DF_ops_Milestone_InstallmentsDated] DEFAULT (0),
     [Note] nvarchar(1000) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [CorrectsMilestoneId] bigint NULL,
+    [CorrectionReason] nvarchar(1000) NULL,
+    [UnitsUpdated] int NOT NULL CONSTRAINT [DF_ops_Milestone_UnitsUpdated] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ops_Milestone_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4792,7 +4823,49 @@ CREATE TABLE [ops].[Milestone] (
     CONSTRAINT [CK_ops_Milestone_1] CHECK (Status NOT IN ('REPORTED','CONFIRMED') OR (ReachedDate IS NOT NULL AND EvidenceDocumentId IS NOT NULL AND ReportedBy IS NOT NULL AND ReportedAt IS NOT NULL)),
     CONSTRAINT [CK_ops_Milestone_2] CHECK (Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL AND ConfirmedBy <> ReportedBy)),
     CONSTRAINT [CK_ops_Milestone_3] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL),
-    CONSTRAINT [CK_ops_Milestone_4] CHECK (InstallmentsDated >= 0)
+    CONSTRAINT [CK_ops_Milestone_4] CHECK (InstallmentsDated >= 0),
+    CONSTRAINT [CK_ops_Milestone_5] CHECK (UnitsUpdated >= 0),
+    CONSTRAINT [CK_ops_Milestone_6] CHECK (CorrectsMilestoneId IS NULL OR (CorrectionReason IS NOT NULL AND CorrectsMilestoneId <> Id))
+);
+GO
+IF OBJECT_ID(N'ops.MilestoneStatusMap', N'U') IS NULL
+CREATE TABLE [ops].[MilestoneStatusMap] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ops_MilestoneStatusMap] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [MilestoneCode] nvarchar(50) NOT NULL,
+    [ConstructionStatus] nvarchar(30) NOT NULL,
+    [ScopeType] nvarchar(30) NOT NULL,
+    [SubdivisionId] bigint NULL,
+    [FloorFrom] smallint NULL,
+    [FloorTo] smallint NULL,
+    [IsActive] bit NOT NULL CONSTRAINT [DF_ops_MilestoneStatusMap_IsActive] DEFAULT (1),
+    [Note] nvarchar(1000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ops_MilestoneStatusMap_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_ops_MilestoneStatusMap_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_ops_MilestoneStatusMap_ConstructionStatus] CHECK ([ConstructionStatus] IN (N'FOUNDATION', N'STRUCTURE', N'FINISHING', N'INTERNAL_INSPECTION', N'AWAITING_ACCEPTANCE', N'TECHNICALLY_ACCEPTED')),
+    CONSTRAINT [CK_ops_MilestoneStatusMap_ScopeType] CHECK ([ScopeType] IN (N'PROJECT', N'SUBDIVISION', N'FLOOR_RANGE', N'UNITS')),
+    CONSTRAINT [CK_ops_MilestoneStatusMap_1] CHECK (ScopeType <> 'SUBDIVISION' OR SubdivisionId IS NOT NULL),
+    CONSTRAINT [CK_ops_MilestoneStatusMap_2] CHECK (ScopeType IN ('SUBDIVISION','FLOOR_RANGE') OR SubdivisionId IS NULL),
+    CONSTRAINT [CK_ops_MilestoneStatusMap_3] CHECK ((ScopeType = 'FLOOR_RANGE' AND FloorFrom IS NOT NULL AND FloorTo IS NOT NULL AND FloorTo >= FloorFrom) OR (ScopeType <> 'FLOOR_RANGE' AND FloorFrom IS NULL AND FloorTo IS NULL))
+);
+GO
+IF OBJECT_ID(N'ops.MilestoneStatusMapUnit', N'U') IS NULL
+CREATE TABLE [ops].[MilestoneStatusMapUnit] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ops_MilestoneStatusMapUnit] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [MapId] bigint NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ops_MilestoneStatusMapUnit_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [RowVersion] rowversion NOT NULL
 );
 GO
 IF OBJECT_ID(N'land.Parcel', N'U') IS NULL

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 209 bảng · 1131 khóa ngoại · 795 unique/index · 972 CHECK · 195 bảng có RLS
+**Tổng quan:** 212 bảng · 1148 khóa ngoại · 804 unique/index · 984 CHECK · 198 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -1913,7 +1913,7 @@ Thành viên dự án có hiệu lực theo thời gian – phạm vi assignedPr
 **Check:** `ValidTo IS NULL OR ValidTo >= ValidFrom`
 
 ### `prj.ProjectStage` <sub>biz</sub>
-Giai đoạn vòng đời dự án (nghiên cứu thị trường … đóng dự án, ADR-113). NOT_STARTED → IN_PROGRESS → COMPLETED (mọi mục kiểm tra bắt buộc đã xong / không áp dụng) hoặc SKIPPED (lý do); mở lại cần lý do. Không xóa. RLS: tenant + pháp nhân.
+Giai đoạn vòng đời dự án (nghiên cứu thị trường … đóng dự án, ADR-113). NOT_STARTED → IN_PROGRESS → COMPLETED (mọi mục kiểm tra bắt buộc đã xong / không áp dụng) hoặc SKIPPED (lý do). LD-041: giai đoạn đã đóng không mở lại – sai sót sửa bằng giai đoạn điều chỉnh (AdjustsStageId); giai đoạn RequiresSecondApproval đóng qua PENDING_APPROVAL và người thứ hai duyệt (workflow PROJECT_STAGE_CLOSE). Không xóa. RLS: tenant + pháp nhân.
 
 | Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
 |---|---|---|---|---|
@@ -1929,11 +1929,15 @@ Giai đoạn vòng đời dự án (nghiên cứu thị trường … đóng d�
 | ActualStart | date | ✓ |  |  |
 | ActualEnd | date | ✓ |  |  |
 | OwnerUserId | bigint | ✓ |  | → `core.AppUser` |
-| Status | nvarchar(30) |  | 'NOT_STARTED' | NOT_STARTED · IN_PROGRESS · COMPLETED · SKIPPED |
+| Status | nvarchar(30) |  | 'NOT_STARTED' | NOT_STARTED · IN_PROGRESS · PENDING_APPROVAL · COMPLETED · SKIPPED |
 | CompletedBy | bigint | ✓ |  | → `core.AppUser` |
 | CompletedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
 | Note | nvarchar(2000) | ✓ |  |  |
+| RequiresSecondApproval | bit |  | 0 |  |
+| AdjustsStageId | bigint | ✓ |  | → `prj.ProjectStage` |
+| CloseRequestedBy | bigint | ✓ |  | → `core.AppUser` |
+| CloseRequestedAt | datetime2(3) | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -1943,7 +1947,30 @@ Giai đoạn vòng đời dự án (nghiên cứu thị trường … đóng d�
 
 **Unique:** (ProjectId, StageCode)
 
-**Check:** `PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart`; `ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart`; `Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)`; `Status <> 'SKIPPED' OR StatusReason IS NOT NULL`
+**Check:** `PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart`; `ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart`; `Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)`; `Status <> 'SKIPPED' OR StatusReason IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR (RequiresSecondApproval = 1 AND CloseRequestedBy IS NOT NULL AND CloseRequestedAt IS NOT NULL)`; `Status <> 'COMPLETED' OR RequiresSecondApproval = 0 OR (CloseRequestedBy IS NOT NULL AND CloseRequestedBy <> CompletedBy)`; `AdjustsStageId IS NULL OR AdjustsStageId <> Id`
+
+### `prj.StageTemplate` <sub>ten</sub>
+Mẫu giai đoạn vòng đời theo loại dự án (LD-041), tenant sửa được: tên, thứ tự, bật / tắt, danh mục kiểm tra (ChecksJson), cờ RequiresSecondApproval (đóng giai đoạn cần người thứ hai). Áp dụng khi khởi tạo vòng đời dự án; không đổi giai đoạn đã tạo. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ProjectType | nvarchar(30) |  |  | RESIDENTIAL_APARTMENT · LANDED_HOUSING · LAND_PLOTS · MIXED_USE · RESORT · COMMERCIAL · INDUSTRIAL · OTHER |
+| StageCode | nvarchar(50) |  |  |  |
+| StageName | nvarchar(255) |  |  |  |
+| SortOrder | int |  | 0 |  |
+| RequiresSecondApproval | bit |  | 0 |  |
+| IsActive | bit |  | 1 |  |
+| ChecksJson | nvarchar(max) | ✓ |  | JSON |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ProjectType, StageCode)
 
 ### `prj.ProjectStageCheck` <sub>line</sub>
 Mục kiểm tra cổng của một giai đoạn vòng đời (ADR-113): bắt buộc / cần tài liệu chứng minh do doanh nghiệp cấu hình; PENDING → DONE (người, lúc, tài liệu) / NOT_APPLICABLE (ghi chú). Khóa khi giai đoạn đã xong / bỏ qua. RLS: tenant.
@@ -4912,6 +4939,9 @@ Mốc tiến độ thi công (mã khớp MilestoneCode của mẫu lịch thanh 
 | InstallmentsDated | int |  | 0 |  |
 | Note | nvarchar(1000) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| CorrectsMilestoneId | bigint | ✓ |  | → `ops.Milestone` |
+| CorrectionReason | nvarchar(1000) | ✓ |  |  |
+| UnitsUpdated | int |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4919,9 +4949,52 @@ Mốc tiến độ thi công (mã khớp MilestoneCode của mẫu lịch thanh 
 | IsDeleted | bit |  | 0 |  |
 | RowVersion | rowversion |  |  |  |
 
-**Unique:** (ProjectId, SubdivisionId, MilestoneCode) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
+**Unique:** (ProjectId, SubdivisionId, MilestoneCode) WHERE Status <> 'CANCELLED' AND IsDeleted = 0 AND CorrectsMilestoneId IS NULL
 
-**Check:** `Status NOT IN ('REPORTED','CONFIRMED') OR (ReachedDate IS NOT NULL AND EvidenceDocumentId IS NOT NULL AND ReportedBy IS NOT NULL AND ReportedAt IS NOT NULL)`; `Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL AND ConfirmedBy <> ReportedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`; `InstallmentsDated >= 0`
+**Check:** `Status NOT IN ('REPORTED','CONFIRMED') OR (ReachedDate IS NOT NULL AND EvidenceDocumentId IS NOT NULL AND ReportedBy IS NOT NULL AND ReportedAt IS NOT NULL)`; `Status <> 'CONFIRMED' OR (ConfirmedBy IS NOT NULL AND ConfirmedAt IS NOT NULL AND ConfirmedBy <> ReportedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`; `InstallmentsDated >= 0`; `UnitsUpdated >= 0`; `CorrectsMilestoneId IS NULL OR (CorrectionReason IS NOT NULL AND CorrectsMilestoneId <> Id)`
+
+### `ops.MilestoneStatusMap` <sub>biz</sub>
+Ánh xạ mã mốc thi công → trạng thái thi công của căn (LD-026) trong phạm vi: cả dự án, block / phân khu (gồm phân khu con), khoảng tầng (FloorNo dạng số) hoặc danh sách căn. Xác nhận mốc (2 người) đưa các căn trong phạm vi tiến tới trạng thái đích qua IPropertyStatusService (nguồn = mốc); không lùi trạng thái. RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| MilestoneCode | nvarchar(50) |  |  |  |
+| ConstructionStatus | nvarchar(30) |  |  | FOUNDATION · STRUCTURE · FINISHING · INTERNAL_INSPECTION · AWAITING_ACCEPTANCE · TECHNICALLY_ACCEPTED |
+| ScopeType | nvarchar(30) |  |  | PROJECT · SUBDIVISION · FLOOR_RANGE · UNITS |
+| SubdivisionId | bigint | ✓ |  | → `prj.Subdivision` |
+| FloorFrom | smallint | ✓ |  |  |
+| FloorTo | smallint | ✓ |  |  |
+| IsActive | bit |  | 1 |  |
+| Note | nvarchar(1000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `ScopeType <> 'SUBDIVISION' OR SubdivisionId IS NOT NULL`; `ScopeType IN ('SUBDIVISION','FLOOR_RANGE') OR SubdivisionId IS NULL`; `(ScopeType = 'FLOOR_RANGE' AND FloorFrom IS NOT NULL AND FloorTo IS NOT NULL AND FloorTo >= FloorFrom) OR (ScopeType <> 'FLOOR_RANGE' AND FloorFrom IS NULL AND FloorTo IS NULL)`
+
+### `ops.MilestoneStatusMapUnit` <sub>line</sub>
+Danh sách căn của một ánh xạ mốc phạm vi UNITS (LD-026). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| MapId | bigint |  |  | → `ops.MilestoneStatusMap` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (MapId, PropertyId)
 
 ## `land` – Đất đai (lát cắt 1): sổ thửa đất, giấy chứng nhận, xác minh pháp lý bởi người thứ hai (ADR-035) (đợt E6)
 

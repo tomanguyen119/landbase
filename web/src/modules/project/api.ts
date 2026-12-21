@@ -195,15 +195,18 @@ export type StageCheck = {
 };
 export type LifecycleStage = {
   id: number; projectId: number; stageCode: string; stageName: string; sortOrder: number; plannedStart: string | null; plannedEnd: string | null;
-  actualStart: string | null; actualEnd: string | null; ownerUserId: number | null; status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED' | string;
+  actualStart: string | null; actualEnd: string | null; ownerUserId: number | null;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'COMPLETED' | 'SKIPPED' | string;
   completedBy: number | null; completedAt: string | null; statusReason: string | null; note: string | null; rowVersion: string; checks: StageCheck[];
   openRequiredChecks: number;
+  /** LD-041: closing needs a second person; the stage this one adjusts; who asked to close it and when. */
+  requiresSecondApproval?: boolean; adjustsStageId?: number | null; closeRequestedBy?: number | null; closeRequestedAt?: string | null;
 };
 export type Lifecycle = {
   projectId: number; projectStatus: string; stages: LifecycleStage[]; currentStageCode: string | null; completedStages: number; skippedStages: number;
   totalStages: number;
 };
-export type StageAction = 'START' | 'COMPLETE' | 'SKIP' | 'REOPEN';
+export type StageAction = 'START' | 'COMPLETE' | 'SKIP' | 'WITHDRAW' | 'ADJUST';
 
 /** GET /prj/projects/{id}/lifecycle (prj.project.view). */
 export function useLifecycle(projectId: number) {
@@ -225,7 +228,7 @@ export const useInitLifecycle = (projectId: number) =>
 export const useAddStage = (projectId: number) =>
   useLifecycleMutation((v: { stageCode: string; stageName: string; plannedStart?: string | null; plannedEnd?: string | null }) =>
     http.post<LifecycleStage>(`/prj/projects/${projectId}/lifecycle/stages`, v));
-/** START | COMPLETE | SKIP | REOPEN; SKIP and REOPEN need a reason. */
+/** START | COMPLETE | SKIP | WITHDRAW; SKIP and WITHDRAW need a reason (ADJUST goes through useAdjustStage). */
 export const useStageTransition = (projectId: number) =>
   useLifecycleMutation((v: { stageId: number; action: StageAction; reason?: string; rowVersion: string }) =>
     http.post<LifecycleStage>(`/prj/projects/${projectId}/lifecycle/stages/${v.stageId}/transition`, { action: v.action, reason: v.reason, rowVersion: v.rowVersion }));
@@ -234,3 +237,33 @@ export const useCheckStatus = (projectId: number) =>
   useLifecycleMutation((v: { stageId: number; checkId: number; status: string; note?: string; evidenceDocumentId?: number | null; rowVersion: string }) =>
     http.post<StageCheck>(`/prj/projects/${projectId}/lifecycle/stages/${v.stageId}/checks/${v.checkId}/status`,
       { status: v.status, note: v.note, evidenceDocumentId: v.evidenceDocumentId ?? null, rowVersion: v.rowVersion }));
+/** LD-041: a closed stage is corrected by a linked adjustment stage (reason ≥ 5 characters). */
+export const useAdjustStage = (projectId: number) =>
+  useLifecycleMutation((v: { stageId: number; reason: string; stageName?: string }) =>
+    http.post<LifecycleStage>(`/prj/projects/${projectId}/lifecycle/stages/${v.stageId}/adjustment`, { reason: v.reason, stageName: v.stageName }));
+
+// ---- LD-041: stage templates per project type (tenant data; the standard template until customised). ----
+export type StageTemplateCheck = { code: string; name: string; isRequired: boolean; requiresEvidence: boolean };
+export type StageTemplateStage = {
+  id: number | null; stageCode: string; stageName: string; sortOrder: number; requiresSecondApproval: boolean; isActive: boolean;
+  checks: StageTemplateCheck[]; rowVersion: string | null;
+};
+export type StageTemplate = { projectType: string; customized: boolean; stages: StageTemplateStage[] };
+
+export function useStageTemplate(projectType: string) {
+  return useQuery({
+    queryKey: ['prj', 'stage-template', projectType], enabled: !!projectType,
+    queryFn: ({ signal }) => http.get<StageTemplate>(`/prj/stage-templates/${projectType}`, undefined, signal),
+  });
+}
+function useTemplateMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries({ queryKey: ['prj', 'stage-template'] }) });
+}
+/** Copies the standard template into the tenant's data so it can be edited. */
+export const useCustomizeTemplate = () =>
+  useTemplateMutation((projectType: string) => http.post<StageTemplate>(`/prj/stage-templates/${projectType}/customize`, {}));
+/** Changes one stage of the tenant's template (name, order, active, second approval). */
+export const useSaveTemplateStage = () =>
+  useTemplateMutation((v: { id: number; stageName: string; sortOrder: number; requiresSecondApproval: boolean; isActive: boolean; rowVersion: string }) =>
+    http.put<StageTemplateStage>(`/prj/stage-templates/stages/${v.id}`, v));

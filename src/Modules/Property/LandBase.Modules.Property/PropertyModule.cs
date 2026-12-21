@@ -134,6 +134,7 @@ public static class PropertyModule
         services.AddScoped<IQuotationPricing>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IPropertySalesDirectory>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IPropertyCounters>(sp => sp.GetRequiredService<QuotationPricing>());
+        services.AddScoped<IPropertyConstructionScope>(sp => sp.GetRequiredService<QuotationPricing>());   // LD-026
         services.AddScoped<IPromotionCatalog>(sp => sp.GetRequiredService<QuotationPricing>());
         services.AddScoped<IContractScheduling, ContractScheduling>();
         services.AddScoped<IPaymentMethodDirectory, PaymentMethodDirectory>();   // ADR-089

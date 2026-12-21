@@ -257,6 +257,9 @@ CREATE SECURITY POLICY sec.[rls_prj]
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectStage],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectStage] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [prj].[ProjectStage] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[StageTemplate],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[StageTemplate] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[StageTemplate] AFTER UPDATE,
     ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectStageCheck],
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectStageCheck] AFTER INSERT,
     ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [prj].[ProjectStageCheck] AFTER UPDATE
@@ -608,7 +611,13 @@ GO
 CREATE SECURITY POLICY sec.[rls_ops]
     ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone],
     ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone] AFTER INSERT,
-    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone] AFTER UPDATE
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[Milestone] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[MilestoneStatusMap],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[MilestoneStatusMap] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant_le(TenantId, LegalEntityId) ON [ops].[MilestoneStatusMap] AFTER UPDATE,
+    ADD FILTER PREDICATE sec.fn_rls_tenant(TenantId) ON [ops].[MilestoneStatusMapUnit],
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ops].[MilestoneStatusMapUnit] AFTER INSERT,
+    ADD BLOCK PREDICATE sec.fn_rls_tenant(TenantId) ON [ops].[MilestoneStatusMapUnit] AFTER UPDATE
 WITH (STATE = ON, SCHEMABINDING = ON);
 GO
 IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'rls_land' AND schema_id = SCHEMA_ID(N'sec')) DROP SECURITY POLICY sec.[rls_land];
