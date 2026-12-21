@@ -45,7 +45,7 @@ export function TicketsPage() {
             key: x.id, to: `/app/tickets/${x.id}`,
             title: x.subject,
             subtitle: [x.ticketNo, x.customerName ?? `#${x.customerId}`, x.propertyCode].filter(Boolean).join(' · '),
-            trailing: <span className="flex flex-col items-end gap-1"><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} /></span>,
+            trailing: <span className="flex flex-col items-end gap-1"><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} since={x.resolutionOverdue ? x.resolutionDueAt : x.firstResponseDueAt} /></span>,
             detail: `${t(`cs.categoryValue.${x.category}`)} · ${t(`cs.priorityValue.${x.priority}`)}${x.resolutionDueAt ? ` · ${t('cs.resolutionDue')} ${formatDateTime(x.resolutionDueAt)}` : ''}`,
           }))} />
           <table className="hidden md:table w-full text-sm">
@@ -60,7 +60,7 @@ export function TicketsPage() {
                   <td>{x.subject}{x.propertyCode && <span className="ml-1 text-xs text-ink-muted">· {x.propertyCode}</span>}</td>
                   <td>{x.customerName ?? `#${x.customerId}`}</td><td>{t(`cs.categoryValue.${x.category}`)}</td><td>{t(`cs.priorityValue.${x.priority}`)}</td>
                   <td>{x.resolutionDueAt ? formatDateTime(x.resolutionDueAt) : '–'}</td>
-                  <td><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} /></td>
+                  <td><span className="flex flex-col items-start gap-1"><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} since={x.resolutionOverdue ? x.resolutionDueAt : x.firstResponseDueAt} /></span></td>
                 </tr>
               ))}
             </tbody>

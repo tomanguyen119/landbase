@@ -35,10 +35,12 @@ export function HandoverPlansPage() {
           <div className="lb-table-wrap">
             <MobileCardList items={q.data.items.map((p) => ({
               key: p.id, to: `/app/handover-plans/${p.id}`,
-              title: p.planName,
+              // the page already says "Kế hoạch bàn giao": on a phone the card leads with what follows it ("nhà liền kề Ngọc Lan đợt 2")
+              title: <span title={p.planName}>{p.planName.replace(/^kế hoạch bàn giao\s+/i, '').replace(/^./, (c) => c.toUpperCase())}</span>,
               subtitle: `${p.planNo} · ${formatDate(p.plannedStart)} – ${formatDate(p.plannedEnd)}`,
               trailing: <HdoStatus status={p.status} t={t} />,
-              detail: <Progress done={p.handedOverCount} total={p.itemCount} pct={planProgress(p)} label={t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })} />,
+              // a plan with no units yet shows no "0/0 căn (0%)" line
+              detail: p.itemCount > 0 ? <Progress done={p.handedOverCount} total={p.itemCount} pct={planProgress(p)} label={t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })} /> : undefined,
             }))} />
             <table className="hidden md:table w-full text-sm">
               <thead className="bg-surface-2 text-left text-ink-muted">
@@ -56,7 +58,7 @@ export function HandoverPlansPage() {
                     <td className="px-3 py-2"><Link className="font-mono text-link underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link></td>
                     <td className="px-3 py-2">{p.planName}</td>
                     <td className="px-3 py-2">{formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}</td>
-                    <td className="px-3 py-2"><Progress done={p.handedOverCount} total={p.itemCount} pct={planProgress(p)} label={t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })} /></td>
+                    <td className="px-3 py-2">{p.itemCount > 0 ? <Progress done={p.handedOverCount} total={p.itemCount} pct={planProgress(p)} label={t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) })} /> : <span className="block text-right text-ink-subtle">—</span>}</td>
                     <td className="px-3 py-2"><HdoStatus status={p.status} t={t} /></td>
                   </tr>
                 ))}

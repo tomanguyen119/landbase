@@ -58,7 +58,7 @@ export function TicketDetailPage() {
       )}>
         <span className="flex items-center gap-2 text-sm"><CsStatus status={x.status} t={t} />
           {t(`cs.categoryValue.${x.category}`)}{x.subCategoryCode && ` / ${catalogueLabel(categories.data, x.subCategoryCode)}`} · {t(`cs.priorityValue.${x.priority}`)} · {x.customerName ?? `#${x.customerId}`}
-          <Overdue show={x.responseOverdue} label={t('cs.responseOverdue')} /><Overdue show={x.resolutionOverdue} label={t('cs.resolutionOverdueLabel')} /></span>
+          <Overdue show={x.responseOverdue} label={t('cs.responseOverdue')} since={x.firstResponseDueAt} /><Overdue show={x.resolutionOverdue} label={t('cs.resolutionOverdueLabel')} since={x.resolutionDueAt} /></span>
       </PageHeader>
       <div className="-mt-2 mb-3"><AiAskButtons entity={{ type: 'cs.Ticket', id, label: `${x.ticketNo} – ${x.subject}` }} /></div>
       {[step, assign, close, comment, draft].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}

@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
+import { Button, Dialog, EmptyState, ErrorState, Field, Loading, MobileCardList, PageHeader } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { type Hold, useAgencyPartnerOptions, useAvailableProperties, useCustomerOptions, useExtendHold, useHolds, usePlaceHold, useReleaseHold } from '../api';
@@ -104,7 +104,24 @@ export function HoldsPage() {
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
         <EmptyState>{t('sal.hold.empty')}</EmptyState>
       ) : (
-        <div className="lb-table-wrap">
+        <>
+        {/* phones: one card per hold – unit (links to the deal) and customer, time left or the status, and for a live hold its two actions */}
+        <MobileCardList className="lb-card overflow-hidden rounded-xl border border-line bg-surface" items={q.data.items.map((h) => ({
+          key: h.id,
+          title: <Link className="text-ink hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.propertyCode ?? `#${h.propertyId}`}</Link>,
+          subtitle: `${h.customerName ?? `#${h.customerId}`} · ${h.holdNo}`,
+          trailing: h.status === 'ACTIVE'
+            ? <span className="flex flex-col items-end gap-0.5"><span className="font-mono text-sm font-semibold tabular-nums text-ink">{formatRemaining(h.remainingSeconds)}</span>
+              <span className="text-xs text-ink-subtle">{formatDateTime(h.expiresAt)}</span></span>
+            : <SalStatus status={h.status} t={t} />,
+          detail: h.status === 'ACTIVE' ? (
+            <span className="mt-1 flex gap-2">
+              {canExtend && <Button className="flex-1" onClick={() => setActing({ hold: h, action: 'extend' })}>{t('sal.hold.extend')}</Button>}
+              <Button className="flex-1" onClick={() => setActing({ hold: h, action: 'release' })}>{t('sal.hold.release')}</Button>
+            </span>
+          ) : undefined,
+        }))} />
+        <div className="lb-table-wrap hidden md:block">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-ink-muted">
               <tr>
@@ -137,6 +154,7 @@ export function HoldsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
       {creating && <PlaceHoldDialog onClose={() => setCreating(false)} />}
       {acting && <HoldActionDialog hold={acting.hold} action={acting.action} onClose={() => setActing(null)} />}
