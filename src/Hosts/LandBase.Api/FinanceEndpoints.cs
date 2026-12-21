@@ -19,6 +19,10 @@ internal static class FinanceEndpoints
         fin.MapPut("/settings", async (PayablesSettingsRequest body, HttpContext http, PayablesSettingsService s) =>
             Envelope.Ok(http, await s.SaveAsync(body, http.RequestAborted)));
 
+        // ADR-117 (A06 audit): project finance position – contract value, receivables, money received, accounting revenue, costs – side by side.
+        fin.MapGet("/projects/{projectId:long}/position", async (long projectId, DateOnly? asOf, HttpContext http, ProjectFinancePositionService s) =>
+            Envelope.Ok(http, await s.GetAsync(projectId, asOf, http.RequestAborted)));
+
         // Cash books and bank accounts.
         fin.MapGet("/cash-accounts", async (long? legalEntityId, HttpContext http, CashAccountService s) =>
             Envelope.Ok(http, await s.ListAsync(legalEntityId, http.RequestAborted)));

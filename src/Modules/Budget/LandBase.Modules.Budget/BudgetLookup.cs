@@ -13,3 +13,12 @@ internal sealed class BudgetLookup(IDbSession db) : RepositoryBase(db), IBudgetL
             WHERE b.ProjectId = @projectId AND b.Status = 'APPROVED' AND b.IsDeleted = 0 AND l.CostCode = @costCode;
             """, new { projectId, costCode });
 }
+
+/// <summary><see cref="IBudgetPosition"/>: the APPROVED budget version of a project (at most one, ADR-032).</summary>
+internal sealed class BudgetPosition(IDbSession db) : RepositoryBase(db), IBudgetPosition
+{
+    public Task<ApprovedBudgetInfo?> ApprovedAsync(long projectId, CancellationToken ct = default) =>
+        FirstAsync<ApprovedBudgetInfo>("""
+            SELECT Id AS BudgetId, VersionNo, TotalAmount, ApprovedAt FROM bud.Budget WHERE ProjectId = @projectId AND Status = 'APPROVED' AND IsDeleted = 0;
+            """, new { projectId });
+}
