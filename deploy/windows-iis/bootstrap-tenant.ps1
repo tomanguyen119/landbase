@@ -21,6 +21,7 @@ param(
     [Parameter(Mandatory)] [ValidatePattern('^[^@\s]+@[^@\s]+\.[^@\s]+$')] [string] $AdminEmail,
     [Parameter(Mandatory)] [string] $AdminFullName,
     [switch] $AddAdmin,
+    [securestring] $AdminPassword,                # non-interactive (cai-dat.ps1): the temporary password, generated and shown once by the caller
     [string] $SettingsFile,
     [string] $MigrationSecretFile
 )
@@ -39,8 +40,10 @@ $migrator = Join-Path (Split-Path -Parent $apiPath) 'migrator\LandBase.Migrator.
 if (-not (Test-Path $migrator)) { throw "Site chưa chạy bản phát hành nào ($apiPath). Chạy deploy.ps1 trước." }
 if (-not (Test-Path $MigrationSecretFile)) { throw "Thiếu $MigrationSecretFile – set-secrets.ps1 -SaveMigrationConnection." }
 
-$a = Read-Host -AsSecureString "Mật khẩu tạm cho $AdminUserName (ẩn, ≥ 12 ký tự; bắt buộc đổi ở lần đăng nhập đầu)"
-$b = Read-Host -AsSecureString 'Nhập lại'
+if ($AdminPassword) { $a = $AdminPassword; $b = $AdminPassword } else {
+    $a = Read-Host -AsSecureString "Mật khẩu tạm cho $AdminUserName (ẩn, ≥ 12 ký tự; bắt buộc đổi ở lần đăng nhập đầu)"
+    $b = Read-Host -AsSecureString 'Nhập lại'
+}
 $pa = ConvertFrom-LcSecureString $a; $pb = ConvertFrom-LcSecureString $b
 $migSecure = (Get-Content $MigrationSecretFile -Raw).Trim() | ConvertTo-SecureString
 $migEnv = @{}

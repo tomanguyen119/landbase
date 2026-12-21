@@ -25,6 +25,28 @@ trong mạng nội bộ. Kiến trúc và danh sách tệp: [README.md](README.m
 >   được trên SQL 2014 – kiểm tra ghi chú phát hành.
 > - **Không gửi mật khẩu, khóa, chuỗi kết nối, token qua chat / e-mail / phiếu hỗ trợ.** Mọi bí mật nhập trực tiếp trên máy chủ, ở chế độ ẩn.
 
+## Cài nhanh bằng một lệnh (`cai-dat.ps1`)
+
+Gói `landcore-iis-<phiên bản>.zip` chứa `cai-dat.ps1`, `landcore-<phiên bản>.zip` (+ `.sha256`) và `DOC-TRUOC.txt`. Trên máy chủ
+(DNS của tên miền đã trỏ về máy, cổng 80/443 mở, SQL Server đã cài và tài khoản Windows đang dùng là sysadmin):
+
+```powershell
+cd C:\landcore-setup                     # thư mục đã giải nén landcore-iis-<phiên bản>.zip
+powershell -ExecutionPolicy Bypass -File .\cai-dat.ps1 -SqlInstance "."                       # tên miền mặc định demo.landcore.vn
+powershell -ExecutionPolicy Bypass -File .\cai-dat.ps1 -SqlInstance "." -HostName erp.congty.vn -Email it@congty.vn
+```
+
+Script chạy đúng các bước 3–9 dưới đây bằng chính các script của bộ cài, không cần gõ bí mật:
+- Tự tải và cài .NET 8 Hosting Bundle và URL Rewrite từ Microsoft nếu thiếu (kiểm tra chữ ký số).
+- Bật Mixed Mode của SQL Server nếu đang tắt (có khởi động lại dịch vụ SQL).
+- Tạo CSDL và 3 login với mật khẩu ngẫu nhiên; mật khẩu chỉ nằm trong `api.json` / `worker.json` (có ACL) và `migration.secret` (DPAPI).
+- Sinh khóa; bản sao ở `Desktop\landcore-keys-*.txt` (cất vào két rồi xóa).
+- Deploy, tạo công ty và quản trị viên đầu tiên với mật khẩu tạm ngẫu nhiên, ghi ở `Desktop\landcore-dang-nhap.txt`.
+- Xin chứng chỉ Let's Encrypt bằng win-acme (tự gia hạn) nếu chưa có chứng chỉ cho tên miền.
+
+Nâng cấp: giải nén gói mới, chạy lại đúng lệnh. Cấu hình, bí mật và dữ liệu được giữ; CSDL được sao lưu COPY_ONLY trước khi migrate.
+Máy chính thức có quy trình bảo mật riêng (kho bí mật, chứng chỉ của công ty, SQL ở máy riêng): làm theo các bước chi tiết bên dưới.
+
 Mọi lệnh PowerShell chạy trong **Windows PowerShell 5.1** (có sẵn trên Windows Server 2016), cửa sổ mở bằng **Run as Administrator**.
 Thay `erp.congty.vn` bằng tên miền thật.
 

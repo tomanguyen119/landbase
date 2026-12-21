@@ -39,6 +39,7 @@ IP thật: API nhận thẳng kết nối của trình duyệt (in-process), kh�
 
 | Tệp | Việc |
 |---|---|
+| `cai-dat.ps1` | **Cài / nâng cấp bằng một lệnh** (`-SqlInstance "."`): gọi lần lượt các script dưới đây, mật khẩu SQL và mật khẩu quản trị ngẫu nhiên, Let's Encrypt qua win-acme. Nằm trong gói `landcore-iis-<phiên bản>.zip` |
 | `build-release.ps1` | Máy build / CI (pwsh 7 trên Linux hoặc Windows): web `npm ci` → `tsc -b` → `vitest` → `vite build` (kèm `docs/user-guide` → `help/*.md`), `dotnet publish` API / Worker / Migrator `win-x64` framework-dependent, ghép `wwwroot\` + `web.config`, quét bí mật, `SHA256SUMS`, `release.json`, nén `artifacts/landcore-<phiên bản>.zip` + `.zip.sha256` |
 | `LandCore.Iis.psm1` | Hàm dùng chung (đọc / kiểm tra cấu hình, tệp bí mật, ACL, IIS, SQL, chuỗi backup). Hàm thuần có kiểm thử Pester |
 | `landcore.settings.example.psd1` | Mẫu cấu hình máy chủ – **chỉ giá trị giữ chỗ, không bí mật**. Chép thành `landcore.settings.psd1` (đã git-ignore) |

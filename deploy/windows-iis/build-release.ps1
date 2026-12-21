@@ -182,8 +182,32 @@ $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash
 [IO.File]::WriteAllText("$zip.sha256", "$zipHash  $name.zip`n", (New-Object Text.ASCIIEncoding))
 Remove-Item $stage -Recurse -Force
 
+# One-command bundle for the operator (like the ConBase website package): unzip, then
+#   powershell -ExecutionPolicy Bypass -File .\cai-dat.ps1 -SqlInstance "."
+$bundleStage = Join-Path ([IO.Path]::GetTempPath()) "landcore-iis-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Path $bundleStage | Out-Null
+Copy-Item $zip, "$zip.sha256", (Join-Path $here 'cai-dat.ps1') -Destination $bundleStage
+$readme = @(
+    "LandCore $version – cài / nâng cấp bằng một lệnh (Windows Server 2016+, IIS, SQL Server 2014 SP3 trở lên)",
+    '',
+    '1. Giải nén thư mục này lên máy chủ (ví dụ C:\landcore-setup), trỏ DNS tên miền về IP máy chủ, mở cổng 80 và 443.',
+    '2. Mở PowerShell bằng "Run as Administrator", cd vào thư mục đã giải nén, chạy:',
+    '     powershell -ExecutionPolicy Bypass -File .\cai-dat.ps1 -SqlInstance "."',
+    '   Tên miền mặc định demo.landcore.vn; tên miền khác: thêm -HostName erp.congty.vn',
+    '3. Lần đầu: thông tin đăng nhập ở Desktop\landcore-dang-nhap.txt, bản sao khóa ở Desktop\landcore-keys-*.txt (cất vào két rồi xóa).',
+    '4. Nâng cấp: giải nén gói mới, chạy lại đúng lệnh ở bước 2 (giữ cấu hình, bí mật, dữ liệu; sao lưu CSDL trước khi migrate).',
+    '',
+    'Chi tiết từng bước: deploy\HUONG-DAN-CAI-DAT-WS2016-SQL2014.md trong gói landcore-*.zip.'
+)
+[IO.File]::WriteAllLines((Join-Path $bundleStage 'DOC-TRUOC.txt'), $readme, (New-Object Text.UTF8Encoding($true)))
+$bundle = Join-Path $Output "landcore-iis-$version.zip"
+if (Test-Path $bundle) { Remove-Item $bundle -Force }
+[IO.Compression.ZipFile]::CreateFromDirectory($bundleStage, $bundle, [IO.Compression.CompressionLevel]::NoCompression, $false)
+Remove-Item $bundleStage -Recurse -Force
+
 Write-LcStep 'Xong'
 Write-Host "  $zip"
 Write-Host "  SHA-256 $zipHash  ($($sums.Count) tệp ứng dụng, migration mới nhất V$latestMigration)"
+Write-Host "  $bundle  (gói một lệnh: giải nén rồi chạy cai-dat.ps1 -SqlInstance '.')"
 Write-Host '  Chép zip + .zip.sha256 lên máy chủ, rồi: .\deploy.ps1 -Package <zip> -BackupDir <thư mục backup SQL>'
 if ($env:GITHUB_OUTPUT) { Add-Content -Path $env:GITHUB_OUTPUT -Value "name=$name" -Encoding utf8 }
