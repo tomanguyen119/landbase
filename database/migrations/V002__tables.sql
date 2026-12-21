@@ -697,6 +697,63 @@ CREATE TABLE [core].[TenantSetting] (
     CONSTRAINT [CK_core_TenantSetting_ValueJson_json] CHECK (ISJSON([ValueJson]) = 1)
 );
 GO
+IF OBJECT_ID(N'core.BusinessProfile', N'U') IS NULL
+CREATE TABLE [core].[BusinessProfile] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_BusinessProfile] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ScopeLegalEntityId] bigint NULL,
+    [EnterpriseTypesJson] nvarchar(max) NOT NULL,
+    [PrimaryEnterpriseType] nvarchar(50) NULL,
+    [Notes] nvarchar(1000) NULL,
+    [ConfigVersionNo] int NOT NULL CONSTRAINT [DF_core_BusinessProfile_ConfigVersionNo] DEFAULT (0),
+    [CatalogueVersion] nvarchar(30) NOT NULL,
+    [SetupCompletedAt] datetime2(3) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_BusinessProfile_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_BusinessProfile_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_core_BusinessProfile_EnterpriseTypesJson_json] CHECK (ISJSON([EnterpriseTypesJson]) = 1),
+    CONSTRAINT [CK_core_BusinessProfile_1] CHECK (ConfigVersionNo >= 0),
+    CONSTRAINT [CK_core_BusinessProfile_2] CHECK (ScopeLegalEntityId IS NULL OR ConfigVersionNo = 0)
+);
+GO
+IF OBJECT_ID(N'core.BusinessModuleSetting', N'U') IS NULL
+CREATE TABLE [core].[BusinessModuleSetting] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_BusinessModuleSetting] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [ModuleKey] nvarchar(50) NOT NULL,
+    [IsEnabled] bit NOT NULL CONSTRAINT [DF_core_BusinessModuleSetting_IsEnabled] DEFAULT (1),
+    [Reason] nvarchar(1000) NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_BusinessModuleSetting_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_core_BusinessModuleSetting_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL
+);
+GO
+IF OBJECT_ID(N'core.BusinessConfigChange', N'U') IS NULL
+CREATE TABLE [core].[BusinessConfigChange] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_BusinessConfigChange] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [VersionNo] int NOT NULL,
+    [ChangeType] nvarchar(30) NOT NULL,
+    [ScopeLegalEntityId] bigint NULL,
+    [ModuleKey] nvarchar(50) NULL,
+    [BeforeJson] nvarchar(max) NULL,
+    [AfterJson] nvarchar(max) NOT NULL,
+    [Reason] nvarchar(1000) NOT NULL,
+    [CatalogueVersion] nvarchar(30) NOT NULL,
+    [ChangedBy] bigint NOT NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_core_BusinessConfigChange_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_core_BusinessConfigChange_ChangeType] CHECK ([ChangeType] IN (N'PROFILE', N'LEGAL_ENTITY_PROFILE', N'MODULE', N'APPLY_RECOMMENDATION')),
+    CONSTRAINT [CK_core_BusinessConfigChange_BeforeJson_json] CHECK ([BeforeJson] IS NULL OR ISJSON([BeforeJson]) = 1),
+    CONSTRAINT [CK_core_BusinessConfigChange_AfterJson_json] CHECK (ISJSON([AfterJson]) = 1),
+    CONSTRAINT [CK_core_BusinessConfigChange_1] CHECK (VersionNo > 0)
+);
+GO
 IF OBJECT_ID(N'core.CustomFieldOption', N'U') IS NULL
 CREATE TABLE [core].[CustomFieldOption] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_core_CustomFieldOption] PRIMARY KEY CLUSTERED,

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 194 bảng · 1046 khóa ngoại · 740 unique/index · 903 CHECK · 180 bảng có RLS
+**Tổng quan:** 197 bảng · 1055 khóa ngoại · 745 unique/index · 910 CHECK · 183 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -747,6 +747,72 @@ Cài đặt theo doanh nghiệp của một tính năng (khoá + JSON do dịch 
 | RowVersion | rowversion |  |  |  |
 
 **Unique:** (TenantId, SettingKey)
+
+### `core.BusinessProfile` <sub>ten</sub>
+Hồ sơ mô hình kinh doanh (ADR-112): loại hình doanh nghiệp đã chọn của tenant (dòng không có pháp nhân) và của từng pháp nhân khi khác tenant; số phiên bản cấu hình tăng mỗi lần đổi. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ScopeLegalEntityId | bigint | ✓ |  | → `core.LegalEntity` |
+| EnterpriseTypesJson | nvarchar(max) |  |  | JSON |
+| PrimaryEnterpriseType | nvarchar(50) | ✓ |  |  |
+| Notes | nvarchar(1000) | ✓ |  |  |
+| ConfigVersionNo | int |  | 0 |  |
+| CatalogueVersion | nvarchar(30) |  |  |  |
+| SetupCompletedAt | datetime2(3) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ScopeLegalEntityId)
+
+**Check:** `ConfigVersionNo >= 0`; `ScopeLegalEntityId IS NULL OR ConfigVersionNo = 0`
+
+### `core.BusinessModuleSetting` <sub>ten</sub>
+Bật / tắt phân hệ nghiệp vụ theo tenant (ADR-112) kèm lý do; không có dòng = đang bật. Chỉ ẩn menu – không đổi quyền, không xóa dữ liệu. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ModuleKey | nvarchar(50) |  |  |  |
+| IsEnabled | bit |  | 1 |  |
+| Reason | nvarchar(1000) |  |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Unique:** (TenantId, ModuleKey)
+
+### `core.BusinessConfigChange` <sub>log</sub>
+Lịch sử thay đổi cấu hình mô hình kinh doanh (ADR-112): phiên bản, loại thay đổi, trước / sau, lý do, người đổi. Chỉ ghi thêm. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| VersionNo | int |  |  |  |
+| ChangeType | nvarchar(30) |  |  | PROFILE · LEGAL_ENTITY_PROFILE · MODULE · APPLY_RECOMMENDATION |
+| ScopeLegalEntityId | bigint | ✓ |  |  |
+| ModuleKey | nvarchar(50) | ✓ |  |  |
+| BeforeJson | nvarchar(max) | ✓ |  | JSON |
+| AfterJson | nvarchar(max) |  |  | JSON |
+| Reason | nvarchar(1000) |  |  |  |
+| CatalogueVersion | nvarchar(30) |  |  |  |
+| ChangedBy | bigint |  |  | → `core.AppUser` |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Unique:** (TenantId, VersionNo)
+
+**Check:** `VersionNo > 0`
 
 ### `core.CustomFieldOption` <sub>line</sub>
 Lựa chọn của trường SELECT / MULTI_SELECT: mã bất biến, ngừng dùng thay vì xóa khi đã có giá trị. RLS: tenant.

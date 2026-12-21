@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDisabledModules } from '../../platform/businessModel/api';
+import { filterNavigationByModules } from '../../platform/businessModel/navModules';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
 import { Logo, LogoMark } from '../../design-system/Logo';
@@ -57,7 +59,9 @@ export function InternalShell() {
   const setAssistantOpen = useAiContextStore((s) => s.setOpen);
   const phone = useMediaQuery(PHONE_QUERY);
   const tablet = useMediaQuery(TABLET_QUERY);
-  const groups = useMemo(() => visibleNavigation(permissions), [permissions]);
+  // Business configuration (ADR-112): modules the tenant turned off are hidden from the menu (UI only; the API still serves their data).
+  const disabledModules = useDisabledModules().data?.disabledModules;
+  const groups = useMemo(() => filterNavigationByModules(visibleNavigation(permissions), disabledModules ?? []), [permissions, disabledModules]);
 
   // Sidebar: icon rail (stored choice, else rail on tablets) and open groups (stored; the group of the current page is always open).
   const [railChoice, setRailChoice] = useState<boolean | null>(() => storedRail());

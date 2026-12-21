@@ -31,6 +31,8 @@ public static class RulesServiceCollectionExtensions
         services.AddScoped<ILegalLimits, LegalLimitService>();
         // Per-tenant feature settings (ADR-096).
         services.AddScoped<ITenantSettings, TenantSettingStore>();
+        // Enterprise business configuration (ADR-112).
+        services.AddScoped<BusinessModel.BusinessModelService>();
         return services;
     }
 }

@@ -11,6 +11,8 @@ vi.mock('../../domain-ui/NotificationBell', () => ({ NotificationBell: () => <bu
 vi.mock('../../modules/assistant/AssistantPanel', () => ({ AssistantPanel: () => null }));
 vi.mock('../../platform/legal-entity/LegalEntitySwitcher', () => ({ LegalEntitySwitcher: () => <span>PN</span> }));
 vi.mock('../../platform/auth/StepUpDialog', () => ({ StepUpDialog: () => null }));
+const biz = vi.hoisted(() => ({ disabled: [] as string[] }));
+vi.mock('../../platform/businessModel/api', () => ({ useDisabledModules: () => ({ data: { versionNo: 1, disabledModules: biz.disabled } }) }));
 vi.mock('../../platform/auth/session', () => ({ logout: vi.fn(() => Promise.resolve()) }));
 
 const me = (permissions: string[]): Me => ({ userId: 7, tenantId: 1, userType: 'INTERNAL', isTenantAdmin: false, workingLegalEntityIds: [], permissions, stepUpUntil: null });
@@ -35,7 +37,7 @@ function mount(path: string, permissions: string[] = []) {
 }
 
 describe('InternalShell (ADR-109)', () => {
-  beforeEach(() => { localStorage.clear(); screenWidth(1440); });
+  beforeEach(() => { localStorage.clear(); screenWidth(1440); biz.disabled = []; });
   afterEach(cleanup);
 
   it('has landmarks, a skip link and marks the current menu entry', () => {
@@ -44,6 +46,13 @@ describe('InternalShell (ADR-109)', () => {
     expect(screen.getByRole('main')).toBeTruthy();
     const menu = screen.getByRole('navigation', { name: 'Menu' });
     expect(within(menu).getByRole('link', { name: 'Khách hàng' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('hides the menu entries of modules the tenant turned off (ADR-112)', () => {
+    biz.disabled = ['crm'];
+    mount('/app/customers', ['crm.customer.view', 'land.parcel.view']);
+    const menu = screen.getByRole('navigation', { name: 'Menu' });
+    expect(within(menu).queryByRole('link', { name: 'Khách hàng' })).toBeNull();
   });
 
   it('derives the breadcrumb from the route', () => {
