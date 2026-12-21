@@ -77,8 +77,8 @@ export const useCreateOrder = () =>
   usePurMutation((v: { requestId: number; supplierId: number; orderDate?: string; expectedDate?: string; vatAmount: number; terms?: string; paymentTermDays?: number; lines: ReturnType<typeof toItems> }) =>
     http.post<Order>('/pur/orders', v));
 export const useOrderAction = () =>
-  usePurMutation((v: { id: number; action: 'issue' | 'cancel' | 'close'; rowVersion: string; reason?: string }) =>
-    http.post<Order>(`/pur/orders/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }));
+  usePurMutation((v: { id: number; action: 'issue' | 'cancel' | 'close'; rowVersion: string; reason?: string; overBudgetReason?: string }) =>
+    http.post<Order>(`/pur/orders/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason, overBudgetReason: v.overBudgetReason }));
 /** Supplier's answer and invoices on an order (vendor portal, ADR-075); review = documents in order / rejected. No posting, no payment. */
 export type OrderVendorResponse = { response: 'CONFIRMED' | 'DECLINED'; promisedDate: string | null; note: string | null; respondedBy: number; respondedAt: string };
 export type SupplierInvoice = { id: number; orderId: number; invoiceNo: string; invoiceDate: string; amountBeforeTax: number; vatAmount: number; totalAmount: number;

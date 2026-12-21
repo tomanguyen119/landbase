@@ -39,13 +39,22 @@ internal sealed class BudgetMeasuresReader(IDbSession db) : RepositoryBase(db), 
 /// <see cref="IBudgetControl"/>: FIN_BUDGET_CONTROL (BR-FIN-02). Committed after = Committed of the project (LD-020) + the new commitment; the limit is
 /// Budget × (1 + tolerancePct / 100). No approved budget = a budget of 0. The rule is optional: not configured = WARN, 0 % (the commitment
 /// always went through before the rule existed – WARN keeps that, it only records the overrun).
+/// Concurrency: the check runs inside the caller's transaction and, before Committed is read, takes an exclusive application lock per tenant +
+/// project that is held until that transaction ends – two commitments of the same project (two orders, an order and a contract, …) are checked one
+/// after the other, the second one seeing the first once it is committed (or not at all if it was rolled back).
 /// </summary>
-internal sealed class BudgetControl(IBudgetMeasures measures, IBusinessRules rules, IAuditLog audit, IClock clock) : IBudgetControl
+internal sealed class BudgetControl(IDbSession db, ICurrentUser me, IBudgetMeasures measures, IBusinessRules rules, IAuditLog audit, IClock clock)
+    : RepositoryBase(db), IBudgetControl
 {
+    /// <summary>Longest accepted overBudgetReason (the limit of the other reasons of the API).</summary>
+    public const int ReasonMaxLength = 1000;
+
     public async Task<BudgetControlResult> CheckCommitmentAsync(BudgetCommitmentCheck c, CancellationToken ct = default)
     {
         var rule = await rules.ResolveAsync(BudgetControlRule.Code, new RuleScope(c.LegalEntityId, c.ProjectId), clock.BusinessToday, ct);
         var (action, tolerance) = Read(rule?.ValueJson);
+        // ALLOW never refuses nor records anything, so it needs no serialisation
+        if (c.AddedCommitment > 0 && action != BudgetControlRule.Allow) await LockProjectAsync(c.ProjectId);
         var m = await measures.ForProjectAsync(c.ProjectId, ct);
         var after = m.CommittedAmount + Math.Max(0m, c.AddedCommitment);
         var limit = Math.Round(m.BudgetAmount * (1m + tolerance / 100m), 0);
@@ -63,7 +72,9 @@ internal sealed class BudgetControl(IBudgetMeasures measures, IBusinessRules rul
                 throw new BusinessRuleException("BUD_OVER_BUDGET", message + " Quy tắc FIN_BUDGET_CONTROL chặn cam kết vượt ngân sách – điều chỉnh ngân sách trước.");
             case BudgetControlRule.RequireApproval when string.IsNullOrWhiteSpace(c.OverBudgetReason) || c.OverBudgetReason.Trim().Length < 5:
                 throw new BusinessRuleException("BUD_OVER_BUDGET_APPROVAL_REQUIRED", message +
-                    " Người duyệt cần ghi lý do chấp thuận vượt ngân sách (overBudgetReason, tối thiểu 5 ký tự).");
+                    " Người duyệt cần ghi lý do chấp thuận vượt ngân sách (tối thiểu 5 ký tự).");
+            case BudgetControlRule.RequireApproval when c.OverBudgetReason!.Trim().Length > ReasonMaxLength:
+                throw ValidationException.For("overBudgetReason", $"Tối đa {ReasonMaxLength} ký tự.");
             case BudgetControlRule.RequireApproval:
                 await audit.WriteAsync("BUDGET_OVERRUN_APPROVED", c.EntityName, c.EntityId, after: new
                 {
@@ -79,6 +90,23 @@ internal sealed class BudgetControl(IBudgetMeasures measures, IBusinessRules rul
             await rules.RecordEvaluationAsync(rule, c.EntityName, c.EntityId, JsonSerializer.Serialize(new { c.ProjectId, c.AddedCommitment }),
                 JsonSerializer.Serialize(figures), ct);
         return result;
+    }
+
+    /// <summary>
+    /// Serialises the budget check of one project until the end of the current transaction (sp_getapplock with LockOwner = Transaction, available on
+    /// SQL Server 2014). Without a transaction the lock would end at once, so a missing one is a programming error. A lock not obtained within 10 s
+    /// (another commitment of the project still being written) ⇒ 409, the user retries.
+    /// </summary>
+    private async Task LockProjectAsync(long projectId)
+    {
+        if (Db.Transaction is null)
+            throw new InvalidOperationException("FIN_BUDGET_CONTROL must run inside the transaction that makes the commitment.");
+        var r = await ScalarAsync<int>("""
+            DECLARE @r int;
+            EXEC @r = sys.sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+            SELECT @r;
+            """, new { res = $"bud.budget-control.{me.TenantId}.{projectId}" });
+        if (r < 0) throw new ConcurrencyConflictException();
     }
 
     /// <summary>The rule value, or the default WARN / 0 % when it is not configured.</summary>

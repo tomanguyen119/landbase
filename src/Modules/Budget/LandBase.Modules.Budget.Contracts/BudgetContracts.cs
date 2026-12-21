@@ -98,6 +98,8 @@ public sealed record BudgetControlResult(string Action, decimal TolerancePct, bo
 /// FIN_BUDGET_CONTROL applied by the module that makes the commitment (M15), inside its transaction. ALLOW: nothing; WARN: proceeds, the overrun is
 /// written to the audit log of the document; REQUIRE_APPROVAL: refused (BUD_OVER_BUDGET_APPROVAL_REQUIRED) unless the person approving the
 /// commitment gives a reason – recorded as an approved overrun; BLOCK: refused (BUD_OVER_BUDGET). No permission check.
+/// Must be called inside the transaction that writes the commitment: the check locks the project's budget (sp_getapplock) until that transaction
+/// ends, so two commitments of one project made at the same moment are decided one after the other.
 /// </summary>
 public interface IBudgetControl
 {
