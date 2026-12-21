@@ -53,7 +53,7 @@ export function LegalDocumentTypesPage() {
         actions={canManage && (
           <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setEditing('new')}>{t('bizGaps.docTypes.create')}</Button>
         )}>
-        <Link className="text-sm text-primary underline" to="/app/legal-documents">{t('nav.legalDocuments')}</Link>
+        <Link className="text-sm text-link underline" to="/app/legal-documents">{t('nav.legalDocuments')}</Link>
       </PageHeader>
       {toggle.isError && <div className="mb-3"><ErrorState error={toggle.error} /></div>}
       <Card padding="none">

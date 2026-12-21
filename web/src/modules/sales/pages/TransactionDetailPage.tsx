@@ -1,10 +1,12 @@
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import {
-  Badge, Button, Card, DataTable, DatePicker, Dialog, ErrorState, IconButton, Input, Loading, PageHeader, Select, Skeleton, useToast, type DataColumn,
+  Avatar, Badge, Button, Card, DataTable, DatePicker, Dialog, EmptyState, ErrorState, IconButton, Input, KeyFigures, Loading, PageHeader, Select, Skeleton,
+  cx, useToast, type DataColumn,
 } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { FormulaPriceNote } from '../../../domain-ui/FormulaPriceNote';
 import { GeneratedDocumentsCard } from '../../../domain-ui/GeneratedDocuments';
 import { PaymentMethodSummary } from '../../../domain-ui/PaymentMethodSummary';
@@ -50,7 +52,8 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
           <div className="rounded-md border border-line bg-surface-2/50 p-3">
             <MoneyList rows={[
               { key: 'list', label: t('sal.price.list'), value: formatVnd(p.priceExVat) },
-              { key: 'discount', label: t('sal.price.discount'), value: `−${formatVnd(p.discountTotal)} (${p.discountPctOfList}%)` },
+              { key: 'discount', label: t('sal.price.discount'),
+                value: p.discountTotal ? `−${formatVnd(p.discountTotal)}${pctText(p.discountPctOfList) ? ` (${pctText(p.discountPctOfList)})` : ''}` : '—' },
               { key: 'net', label: t('sal.price.net'), value: formatVnd(p.netPriceExVat) },
               ...(calc.data?.priceFormula ? [{ key: 'formula', label: '', value: '', full: (
                 <FormulaPriceNote code={calc.data.priceFormula.code} versionNo={calc.data.priceFormula.versionNo}
@@ -87,6 +90,9 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
   );
 }
 
+/** A discount share as "5,5 %"; nothing for an empty or zero discount, so a quote without one shows "—" instead of a bare "%". */
+const pctText = (v: number | null | undefined) => (v ? `${v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} %` : null);
+
 /** Quotation number with its AI shortcuts, payment method and price formula. */
 function QuotationInfo({ q }: { q: Quotation }) {
   return (
@@ -100,7 +106,7 @@ function QuotationInfo({ q }: { q: Quotation }) {
   );
 }
 
-function QuotationActions({ q, canCreate, canAccept }: { q: Quotation; canCreate: boolean; canAccept: boolean }) {
+function QuotationActions({ q, canCreate, canAccept, card = false }: { q: Quotation; canCreate: boolean; canAccept: boolean; card?: boolean }) {
   const { t } = useTranslation();
   const askReason = useReasonPrompt();
   const issue = useIssueQuotation();
@@ -110,14 +116,14 @@ function QuotationActions({ q, canCreate, canAccept }: { q: Quotation; canCreate
   const actions = quotationActions(q.status, q.isExpired);
   const error = issue.error ?? accept.error ?? cancel.error;
   return (
-    <div className="flex flex-col items-end gap-2">
-      <span className="flex flex-wrap items-center justify-end gap-2">
+    <div className={cx('flex flex-col gap-2', card ? 'items-stretch' : 'items-end')}>
+      <span className={cx('flex flex-wrap items-center gap-2', card ? '[&>button]:flex-1' : 'justify-end')}>
         {actions.includes('issue') && canCreate && (
           <Button size="sm" loading={issue.isPending} onClick={() => issue.mutate({ id: q.id, rowVersion: q.rowVersion })}>{t('sal.quotation.issue')}</Button>
         )}
         {actions.includes('accept') && canAccept && (
           <>
-            <Select label={t('sal.quotation.channel')} hideLabel className="w-36" value={channel} onChange={(e) => setChannel(e.target.value)}
+            <Select label={t('sal.quotation.channel')} hideLabel className={card ? 'basis-full' : 'w-36'} value={channel} onChange={(e) => setChannel(e.target.value)}
               options={ACCEPT_CHANNELS.map((c) => ({ value: c, label: t(`sal.acceptChannel.${c}`) }))} />
             <Button size="sm" variant="primary" loading={accept.isPending} onClick={() => accept.mutate({ id: q.id, rowVersion: q.rowVersion, acceptanceChannel: channel })}>
               {t('sal.quotation.accept')}
@@ -253,14 +259,24 @@ export function TransactionDetailPage() {
   const deposits = useDeposits(id);
   const canParties = useCan('sal.transaction.party.manage');
   const [dialog, setDialog] = useState<'quote' | 'deposit' | 'parties' | null>(null);
+  const narrow = useMediaQuery('(max-width: 767px)');
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const tx = q.data;
   const open = tx.isActive && tx.status === 'HOLD';
+  const accepted = quotations.data?.items.find((x) => x.id === tx.acceptedQuotationId);
+  // deposits that still stand: cancelled or refunded slips do not count towards the figure
+  const liveDeposits = deposits.data?.items.filter((d) => d.status !== 'CANCELLED' && d.status !== 'REFUNDED');
+  const depositStatus = (d: Deposit) => (
+    <span className="flex flex-wrap items-center gap-1">
+      <SalStatus status={d.status} t={t} />
+      {d.isOverdue && <Badge tone="danger">{t('sal.deposit.overdue')}</Badge>}
+    </span>
+  );
   const quoteColumns: DataColumn<Quotation>[] = [
     { key: 'no', header: t('sal.quotation.no'), cell: (x) => <QuotationInfo q={x} /> },
     { key: 'total', header: t('sal.price.total'), numeric: true, cell: (x) => formatVnd(x.totalPrice) },
-    { key: 'discount', header: t('sal.price.discount'), numeric: true, cell: (x) => `${x.discountPctOfList}%` },
+    { key: 'discount', header: t('sal.price.discount'), numeric: true, cell: (x) => pctText(x.discountPctOfList) ?? <span className="text-ink-subtle">—</span> },
     { key: 'validUntil', header: t('sal.quotation.validUntil'), numeric: true, cell: (x) => (
       <>{formatDateTime(x.validUntil)}{x.isExpired && <span className="block text-caption text-ink-muted">{t('sal.quotation.expired')}</span>}</>
     ) },
@@ -273,56 +289,108 @@ export function TransactionDetailPage() {
     { key: 'amount', header: t('sal.deposit.amount'), numeric: true, cell: (d) => formatVnd(d.amount) },
     { key: 'dueDate', header: t('sal.deposit.dueDate'), numeric: true, cell: (d) => formatDate(d.dueDate) },
     { key: 'signBy', header: t('sal.deposit.signBy'), numeric: true, cell: (d) => formatDate(d.signContractBy) },
-    { key: 'status', header: t('sal.statusLabel'), cell: (d) => (
-      <span className="flex flex-wrap items-center gap-1">
-        <SalStatus status={d.status} t={t} />
-        {d.isOverdue && <Badge tone="danger">{t('sal.deposit.overdue')}</Badge>}
-      </span>
-    ) },
+    { key: 'status', header: t('sal.statusLabel'), cell: (d) => depositStatus(d) },
   ];
   return (
     <>
-      <PageHeader title={`${t('sal.transaction.title')} ${tx.transactionNo}`}>
+      <PageHeader title={`${t('sal.transaction.title')} ${tx.transactionNo}`} back={{ to: '/app/transactions', label: t('sal.transaction.list') }}>
         <span className="flex flex-wrap items-center gap-2 text-sm"><SalStatus status={tx.status} t={t} />{tx.propertyCode} · {tx.customerName}</span>
       </PageHeader>
+      <KeyFigures items={[
+        { label: t('sal.property'), value: <Link className="text-link hover:underline" to={`/app/properties/${tx.propertyId}`}>{tx.propertyCode ?? `#${tx.propertyId}`}</Link> },
+        { label: t('sal.customer'), value: <Link className="text-link hover:underline" to={`/app/customers/${tx.primaryCustomerId}`}>{tx.customerName ?? `#${tx.primaryCustomerId}`}</Link> },
+        { label: t('sal.acceptedTotal'), emphasis: true,
+          value: accepted ? formatVnd(accepted.totalPrice) : <span className="text-base font-medium text-ink-subtle">{t('sal.noAcceptedQuote')}</span>,
+          hint: accepted?.quotationNo },
+        ...(canViewDeposits && liveDeposits ? [{ label: t('sal.depositTotal'), value: formatVnd(liveDeposits.reduce((a, d) => a + d.amount, 0)),
+          hint: t('sal.depositCount', { count: liveDeposits.length }) }] : []),
+      ]} />
       <AiContextActions entity={{ type: 'sal.Transaction', id, label: tx.transactionNo }} />
       {tx.closeReason && <p className="mb-3 text-sm text-ink-muted">{t('sal.transaction.closeReason')}: {tx.closeReason}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={t('sal.transaction.parties')}
-          actions={canParties && tx.isActive && ['HOLD', 'BOOKED', 'DEPOSITED'].includes(tx.status) && (
-            <Button size="sm" onClick={() => setDialog('parties')}>{t('sal.parties.edit')}</Button>
-          )}>
-          <ul className="flex flex-col divide-y divide-line text-sm">
-            {tx.parties.filter((p) => !p.validTo).map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0">
-                <span><span className="text-ink-muted">{t(`sal.partyRole.${p.partyRole}`, { defaultValue: p.partyRole })}:</span> {p.customerName ?? `#${p.customerId}`}</span>
-                {p.ownershipPct !== null && <span className="num text-ink-muted">({p.ownershipPct}%)</span>}
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title={t('sal.transaction.timeline')}>
-          {timeline.isError ? <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} />
-            : timeline.data ? <TransactionTimeline items={timeline.data} /> : <Skeleton lines={3} />}
-        </Card>
+      {/* money documents (quotes, deposits, generated files) in the wide column; who and when (parties, status history) beside them */}
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          {canViewQuotes && (
+            <Card padding="none" title={t('sal.quotation.list')}
+              actions={open && canCreateQuote && <Button size="sm" icon={<Plus aria-hidden />} onClick={() => setDialog('quote')}>{t('sal.quotation.create')}</Button>}>
+              {narrow ? (
+                quotations.isPending ? <Loading /> : quotations.isError ? <div className="p-4"><ErrorState error={quotations.error} /></div>
+                  : quotations.data.items.length === 0 ? <EmptyState size="sm">{t('sal.quotation.empty')}</EmptyState> : (
+                    // phones (ui-polish): one stacked card per quotation – number and status, total, validity and discount, then its actions
+                    <ul className="divide-y divide-line" aria-label={t('sal.quotation.list')}>
+                      {quotations.data.items.map((x) => (
+                        <li key={x.id} className="px-4 py-3 text-sm">
+                          <div className="flex items-start justify-between gap-3"><QuotationInfo q={x} /><SalStatus status={x.status} t={t} /></div>
+                          <div className="num mt-1.5 text-base font-semibold text-ink">{formatVnd(x.totalPrice)}</div>
+                          <div className="mt-0.5 text-caption text-ink-muted">
+                            {t('sal.quotation.validUntil')} <span className="num text-ink">{formatDateTime(x.validUntil)}</span>
+                            {x.isExpired && ` · ${t('sal.quotation.expired')}`}
+                            {pctText(x.discountPctOfList) && <> · {t('sal.price.discount')} <span className="num text-ink">{pctText(x.discountPctOfList)}</span></>}
+                          </div>
+                          <div className="mt-3"><QuotationActions card q={x} canCreate={canCreateQuote} canAccept={canAccept} /></div>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+              ) : (
+                <DataTable caption={t('sal.quotation.list')} columns={quoteColumns} rows={quotations.data?.items ?? []} rowKey={(x) => x.id}
+                  loading={quotations.isPending} error={quotations.isError ? quotations.error : undefined} empty={t('sal.quotation.empty')} />
+              )}
+            </Card>
+          )}
+          {canViewDeposits && (
+            <Card padding="none" title={t('sal.deposit.list')}
+              actions={open && canDeposit && tx.acceptedQuotationId !== null && <Button size="sm" variant="primary" onClick={() => setDialog('deposit')}>{t('sal.deposit.create')}</Button>}>
+              {narrow ? (
+                deposits.isPending ? <Loading /> : deposits.isError ? <div className="p-4"><ErrorState error={deposits.error} /></div>
+                  : deposits.data.items.length === 0 ? <EmptyState size="sm">{t('sal.deposit.empty')}</EmptyState> : (
+                    <ul className="divide-y divide-line text-sm" aria-label={t('sal.deposit.list')}>
+                      {deposits.data.items.map((d) => (
+                        <li key={d.id} className="px-4 py-3">
+                          <div className="flex items-start justify-between gap-3"><span className="num font-medium text-ink">{d.depositNo}</span>{depositStatus(d)}</div>
+                          <div className="num mt-1 text-base font-semibold text-ink">{formatVnd(d.amount)}</div>
+                          <div className="mt-0.5 flex flex-wrap gap-x-3 text-caption text-ink-muted">
+                            <span>{t('sal.deposit.dueDate')} <span className="num text-ink">{formatDate(d.dueDate)}</span></span>
+                            <span>{t('sal.deposit.signBy')} <span className="num text-ink">{formatDate(d.signContractBy)}</span></span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+              ) : (
+                <DataTable caption={t('sal.deposit.list')} columns={depositColumns} rows={deposits.data?.items ?? []} rowKey={(d) => d.id}
+                  loading={deposits.isPending} error={deposits.isError ? deposits.error : undefined} empty={t('sal.deposit.empty')} />
+              )}
+            </Card>
+          )}
+          {canViewDeposits && deposits.data && deposits.data.items.length > 0 && (
+            <GeneratedDocumentsCard documentType="DEPOSIT_AGREEMENT" recordId={tx.id} />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card title={t('sal.transaction.parties')}
+            actions={canParties && tx.isActive && ['HOLD', 'BOOKED', 'DEPOSITED'].includes(tx.status) && (
+              <Button size="sm" onClick={() => setDialog('parties')}>{t('sal.parties.edit')}</Button>
+            )}>
+            <ul className="flex flex-col gap-3 text-sm">
+              {tx.parties.filter((p) => !p.validTo).map((p) => (
+                <li key={p.id} className="flex items-center gap-3">
+                  <Avatar name={p.customerName} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <Link className="block truncate font-medium text-ink hover:underline" to={`/app/customers/${p.customerId}`}>{p.customerName ?? `#${p.customerId}`}</Link>
+                    <span className="text-caption text-ink-muted">{t(`sal.partyRole.${p.partyRole}`, { defaultValue: p.partyRole })}</span>
+                  </span>
+                  {p.ownershipPct !== null && <span className="num text-sm font-medium text-ink">{p.ownershipPct}%</span>}
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card title={t('sal.transaction.timeline')}>
+            {timeline.isError ? <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} />
+              : timeline.data ? <TransactionTimeline items={timeline.data} /> : <Skeleton lines={3} />}
+          </Card>
+        </div>
       </div>
-      {canViewQuotes && (
-        <Card className="mt-4" padding="none" title={t('sal.quotation.list')}
-          actions={open && canCreateQuote && <Button size="sm" icon={<Plus aria-hidden />} onClick={() => setDialog('quote')}>{t('sal.quotation.create')}</Button>}>
-          <DataTable caption={t('sal.quotation.list')} columns={quoteColumns} rows={quotations.data?.items ?? []} rowKey={(x) => x.id}
-            loading={quotations.isPending} error={quotations.isError ? quotations.error : undefined} empty={t('sal.quotation.empty')} />
-        </Card>
-      )}
-      {canViewDeposits && (
-        <Card className="mt-4" padding="none" title={t('sal.deposit.list')}
-          actions={open && canDeposit && tx.acceptedQuotationId !== null && <Button size="sm" variant="primary" onClick={() => setDialog('deposit')}>{t('sal.deposit.create')}</Button>}>
-          <DataTable caption={t('sal.deposit.list')} columns={depositColumns} rows={deposits.data?.items ?? []} rowKey={(d) => d.id}
-            loading={deposits.isPending} error={deposits.isError ? deposits.error : undefined} empty={t('sal.deposit.empty')} />
-        </Card>
-      )}
-      {canViewDeposits && deposits.data && deposits.data.items.length > 0 && (
-        <GeneratedDocumentsCard documentType="DEPOSIT_AGREEMENT" recordId={tx.id} className="mt-4" />
-      )}
       <Slot name="sales.transaction.detail" props={{ transactionId: tx.id, isActive: tx.isActive, status: tx.status, projectId: tx.projectId }} />
       <ChangeRequestsCard tx={tx} />
       {dialog === 'quote' && <QuotationDialog tx={tx} onClose={() => setDialog(null)} />}

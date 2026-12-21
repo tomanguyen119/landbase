@@ -28,7 +28,7 @@ export function JournalsPage() {
   return (
     <>
       <PageHeader title={t('gl.journalsTitle')} description={t('gl.journalsHint')}
-        actions={<Link className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-ring" to="/app/gl/trial-balance">{t('gl.trialBalance')}</Link>} />
+        actions={<Link className="rounded-sm text-sm font-medium text-link underline-offset-2 hover:underline focus-ring" to="/app/gl/trial-balance">{t('gl.trialBalance')}</Link>} />
       <Card padding="none">
         <FilterBar className="border-b border-line p-3" search={q} onSearch={setQ} searchLabel={t('gl.search')} resultCount={list.data?.total}
           active={status ? [{ key: 'status', label: t(`gl.status.${status}`), onRemove: () => setStatus('') }] : []}>
@@ -38,7 +38,7 @@ export function JournalsPage() {
         <DataTable<Journal> caption={t('gl.journalsTitle')} rows={list.data?.items ?? []} rowKey={(j) => j.id} loading={list.isPending} error={list.error}
           empty={t('gl.noEntries')} onRowClick={(j) => nav(`/app/gl/entries/${j.id}`)} rowLabel={(j) => `${j.entryNo} – ${j.description}`}
           columns={[
-            { key: 'no', header: t('gl.entryNo'), cell: (j) => <Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/gl/entries/${j.id}`}>{j.entryNo}</Link> },
+            { key: 'no', header: t('gl.entryNo'), cell: (j) => <Link className="num font-mono text-link underline-offset-2 hover:underline" to={`/app/gl/entries/${j.id}`}>{j.entryNo}</Link> },
             { key: 'date', header: t('gl.date'), cell: (j) => <span className="num">{formatDate(j.entryDate)}</span> },
             { key: 'desc', header: t('gl.description'), cell: (j) => (
               <>{j.description}{j.sourceType === 'REVERSAL' && <span className="ml-1 text-caption text-ink-muted">({t('gl.reversal')})</span>}

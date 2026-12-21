@@ -2,9 +2,9 @@ import { Target } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, DataTable, DatePicker, EmptyState, ErrorState, FilterBar, Loading, Select, type DataColumn } from '../../../design-system';
-import { BarChart, formatFull, type CategoryData } from '../../../design-system/charts';
+import { BarChart, ChartFrame, formatCategory, formatFull, type CategoryData } from '../../../design-system/charts';
 import { useProjectOptions } from '../api';
-import { PERIOD_TYPES, useAchievement, useTargetMetrics, type Achievement, type PeriodType } from './api';
+import { PERIOD_TYPES, useAchievement, useTargetMetrics, useTargetPlan, useTargetPlans, type Achievement, type PeriodType } from './api';
 import { formatAchievement } from './TargetBadge';
 
 /** Actual vs plan per period as chart data (two series, same unit). */
@@ -24,15 +24,22 @@ export function AchievementCard() {
   const { t } = useTranslation();
   const metrics = useTargetMetrics();
   const projects = useProjectOptions();
-  const [metric, setMetric] = useState('');
+  const [picked, setMetric] = useState('');
+  // Open on something useful: the first metric the approved plan sets an entity-wide target for (else the first metric), over the current year,
+  // so the card compares actual with plan before anyone touches the filters.
+  const approved = useTargetPlans('APPROVED');
+  const plan = useTargetPlan(approved.data?.[0]?.id ?? null);
+  const planned = new Set(plan.data?.lines.filter((l) => l.projectId == null && l.departmentId == null).map((l) => l.metricCode));
+  const metric = picked || (metrics.data?.find((m) => planned.has(m.code)) ?? metrics.data?.[0])?.code || '';
   const [periodType, setPeriodType] = useState<PeriodType>('MONTH');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const year = new Date().getFullYear();
+  const [from, setFrom] = useState(`${year}-01-01`);
+  const [to, setTo] = useState(`${year}-12-31`);
   const [projectId, setProjectId] = useState<number | undefined>();
   const q = useAchievement({ metric: metric || undefined, periodType, from: from || undefined, to: to || undefined, projectId });
   const unit = q.data?.unit === 'VND' ? 'VND' : 'NUMBER';
   type Row = { key: string; label: string; actual: number | null; c: Achievement['total'] };
-  const rows: Row[] = q.data ? [...q.data.rows.map((r) => ({ key: r.period, label: r.period, actual: r.actual, c: r.comparison })),
+  const rows: Row[] = q.data ? [...q.data.rows.map((r) => ({ key: r.period, label: formatCategory(r.period), actual: r.actual, c: r.comparison })),
     { key: 'total', label: t('targets.total'), actual: q.data.totalActual, c: q.data.total }] : [];
   const strong = (r: Row, v: ReactNode) => (r.key === 'total' ? <strong className="font-semibold">{v}</strong> : v);
   const columns: DataColumn<Row>[] = [
@@ -41,7 +48,10 @@ export function AchievementCard() {
     { key: 'pl', header: t('targets.plan'), numeric: true, cell: (r) => r.c.status === 'OK' ? strong(r, formatFull(r.c.target, unit))
       : <span className="text-caption text-ink-subtle">{t(`targets.status.${r.c.status}`)}</span> },
     { key: 'ac', header: t('targets.achieved'), numeric: true, cell: (r) => r.c.status === 'OK' ? strong(r, formatAchievement(r.c.achievementPct)) : '' },
-    { key: 'v', header: t('targets.variance'), numeric: true, cell: (r) => r.c.status === 'OK' ? strong(r, formatFull(r.c.variance, unit)) : '' },
+    // variance signed and toned (over plan / under plan), never colour alone: the sign carries it (ui-polish 2026-12)
+    { key: 'v', header: t('targets.variance'), numeric: true, cell: (r) => r.c.status === 'OK' ? strong(r,
+      <span className={(r.c.variance ?? 0) < 0 ? 'text-danger-fg' : (r.c.variance ?? 0) > 0 ? 'text-success-fg' : undefined}>
+        {(r.c.variance ?? 0) > 0 && '+'}{formatFull(r.c.variance, unit)}</span>) : '' },
   ];
   return (
     <Card title={t('targets.achievementTitle')} description={t('targets.achievementDescription')}>
@@ -61,7 +71,7 @@ export function AchievementCard() {
       {!metric || !from || !to ? <EmptyState icon={<Target />}>{t('targets.pick')}</EmptyState> : q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
         <div className="flex flex-col gap-4">
           <p className="text-caption text-ink-muted">{q.data.definition}</p>
-          <div className="h-64"><BarChart data={achievementChart(q.data, { actual: t('targets.actual'), plan: t('targets.plan') })} title={q.data.metricName} /></div>
+          <div className="h-64"><ChartFrame><BarChart data={achievementChart(q.data, { actual: t('targets.actual'), plan: t('targets.plan') })} title={q.data.metricName} /></ChartFrame></div>
           <div className="overflow-hidden rounded-md border border-line">
             <DataTable caption={q.data.metricName} columns={columns} rows={rows} rowKey={(r) => r.key} density="compact" />
           </div>

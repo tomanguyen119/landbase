@@ -30,8 +30,9 @@ describe('StudioChart (ADR-084)', () => {
     renderChart();
     const group = screen.getByRole('radiogroup', { name: 'Kiểu biểu đồ' });
     expect(within(group).getByRole('radio', { name: /Cột/ }).getAttribute('aria-checked')).toBe('true');
-    expect(within(group).getByRole('radio', { name: /Đường/ })).toHaveProperty('disabled', true);
-    expect(within(group).getByRole('radio', { name: /Số liệu KPI/ })).toHaveProperty('disabled', true);
+    expect(within(group).queryByRole('radio', { name: /Đường/ })).toBeNull();
+    expect(within(group).queryByRole('radio', { name: /Số liệu KPI/ })).toBeNull();
+    expect(screen.getByTestId('chart-unfit').textContent).toContain('Đường, Số liệu KPI');
     const chart = screen.getByTestId('studio-chart');
     expect(chart.querySelector('[aria-label^="Facebook"]')).not.toBeNull();
     expect(screen.getByTestId('studio-table')).toBeTruthy();

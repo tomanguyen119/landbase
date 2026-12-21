@@ -321,7 +321,7 @@ function NoticesTab() {
   const opened = q.data?.find((n) => n.id === openId) ?? null;
   const columns: DataColumn<PenaltyNotice>[] = [
     { key: 'no', header: t('latePenalty.noticeNo'), cell: (n) => (
-      <button type="button" className="num rounded-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+      <button type="button" className="num rounded-sm font-medium text-link hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
         aria-haspopup="dialog" onClick={() => setOpenId(n.id)}>{n.noticeNo}</button>
     ) },
     { key: 'transaction', header: t('latePenalty.transaction'), cell: (n) => <span className="num">{n.transactionNo ?? `#${n.transactionId}`}</span> },

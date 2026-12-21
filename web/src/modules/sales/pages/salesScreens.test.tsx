@@ -47,7 +47,7 @@ describe('HoldsPage (DataTable)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Giữ chỗ' })).toBeTruthy();
     const table = await screen.findByRole('table', { name: 'Giữ chỗ' });
     expect(within(table).getByRole('columnheader', { name: 'Còn lại (giờ:phút)' })).toBeTruthy();
-    const remaining = await within(table).findByText('1:30');
+    const remaining = await within(table).findByText('1 giờ 30 phút');
     expect(remaining.className).toContain('num');
     expect(remaining.className).toContain('text-right');
     expect(http.get).toHaveBeenCalledWith('/sal/holds', { mine: true, status: 'ACTIVE', pageSize: 100 }, expect.anything());

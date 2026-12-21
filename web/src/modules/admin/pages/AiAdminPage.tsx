@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import {
-  Badge, Button, Card, DashboardWidget, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Tabs, Textarea, cx, focusRing,
+  Badge, Button, Card, DashboardWidget, DataTable, EmptyState, ErrorState, Field, Input, Loading, MonthInput, PageHeader, Select, Tabs, Textarea, cx, focusRing,
   useToast, type DataColumn, type Tone,
 } from '../../../design-system';
 import { formatDateTime, formatNumber } from '../../../platform/format';
@@ -372,7 +372,7 @@ function BudgetsTab() {
         {manage && (
           <form className="grid max-w-2xl items-end gap-3 border-t border-line p-4 sm:grid-cols-4" onSubmit={submit(() => set.mutate({ periodMonth: f.periodMonth, costLimit: Number(f.costLimit),
             softLimitPct: Number(f.softLimitPct), currency: f.currency.trim().toUpperCase() }, { onSuccess: () => toast.show({ tone: 'success', title: t('aiAdmin.saved') }) }))}>
-            <Input label={t('aiAdmin.month')} type="month" required value={f.periodMonth} onChange={(e) => setF({ ...f, periodMonth: e.target.value })} />
+            <Field label={t('aiAdmin.month')} type="month" required value={f.periodMonth} onChange={(e) => setF({ ...f, periodMonth: e.target.value })} />
             <Input label={t('aiAdmin.limit')} type="number" min={0} step="any" required numeric value={f.costLimit} onChange={(e) => setF({ ...f, costLimit: e.target.value })} />
             <Input label={t('aiAdmin.softLimit')} type="number" min={1} max={100} required numeric value={f.softLimitPct} onChange={(e) => setF({ ...f, softLimitPct: e.target.value })} />
             <Input label={t('aiAdmin.currency')} maxLength={3} required value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} />
@@ -382,7 +382,8 @@ function BudgetsTab() {
         )}
       </Card>
       <Card title={t('aiAdmin.usage')} actions={(
-        <Input label={t('aiAdmin.month')} hideLabel type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        // "Tháng 4/2026" with one-step arrows in every browser language (ui-polish 2026-12)
+        <MonthInput aria-label={t('aiAdmin.month')} className="h-9 rounded-md border border-line-strong bg-surface" value={month} onChange={(e) => setMonth(e.target.value)} />
       )}>
         {usage.isPending ? <Loading /> : usage.isError ? <ErrorState error={usage.error} onRetry={() => void usage.refetch()} /> : usage.data.length === 0 ? <EmptyState>{t('aiAdmin.noUsage')}</EmptyState> : (
           <div className="grid gap-4">

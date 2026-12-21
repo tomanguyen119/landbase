@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import {
   Badge, Button, Card, DataTable, Dialog, ErrorState, FilterBar, PageHeader, Select, Textarea, useToast, type DataColumn,
 } from '../../../design-system';
-import { formatDateTime } from '../../../platform/format';
+import { codeLabel, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useDismissDuplicate, useDuplicates, useMarkLeadDuplicate, useMergeCustomers, type DuplicateCandidate } from '../api';
 
@@ -26,14 +26,14 @@ export function DuplicatesPage() {
   const [pending, setPending] = useState<{ id: number; survivorId: number; retiredId: number } | null>(null);
   const [reason, setReason] = useState('');
   const link = (entityType: string, id: number) => (
-    <Link className="num text-primary hover:underline" to={`/app/${entityType === 'LEAD' ? 'leads' : 'customers'}/${id}`}>#{id}</Link>
+    <Link className="num text-link hover:underline" to={`/app/${entityType === 'LEAD' ? 'leads' : 'customers'}/${id}`}>#{id}</Link>
   );
   const done = (title: string) => () => toast.show({ tone: 'success', title });
   const columns: DataColumn<DuplicateCandidate>[] = [
     { key: 'type', header: t('crmDup.type'), cell: (d) => <Badge tone={d.entityType === 'LEAD' ? 'info' : 'primary'}>{t(`crmDup.${d.entityType}`)}</Badge> },
     { key: 'first', header: t('crmDup.first'), cell: (d) => link(d.entityType, d.leftId) },
     { key: 'second', header: t('crmDup.second'), cell: (d) => link(d.entityType, d.rightId) },
-    { key: 'keys', header: t('crmDup.matchKeys'), cell: (d) => <span className="num text-caption">{d.matchKeys}</span> },
+    { key: 'keys', header: t('crmDup.matchKeys'), cell: (d) => <span className="text-caption">{d.matchKeys.split(',').map((k) => codeLabel(t, 'crm.channel', k.trim())).join(', ')}</span> },
     { key: 'score', header: t('crmDup.score'), numeric: true, value: (d) => d.score },
     { key: 'found', header: t('crmDup.found'), numeric: true, cell: (d) => formatDateTime(d.createdAt) },
     { key: 'actions', header: <span className="sr-only">{t('crm.lead.actions')}</span>, align: 'right', cell: (d) => d.status === 'OPEN' && (

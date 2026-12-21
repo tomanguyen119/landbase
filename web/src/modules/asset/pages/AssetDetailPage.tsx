@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Button, Card, DataTable, DatePicker, ErrorState, Input, Loading, PageHeader, Select, useConfirm, useToast } from '../../../design-system';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { codeLabel, formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { UserPicker } from '../../../platform/pickers';
 import { assetActions, parseVnd, useAsset, useAssetDepreciation, useDisposal, useProjectOptions, useSetupDepreciation, useTransfer, type Movement } from '../api';
 import { AstStatus } from './shared';
 import { ApprovalTrail } from '../../../domain-ui/ApprovalTrail';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 
 /** One asset: data, movement log, transfer (location / custodian / project), disposal request through workflow. */
 export function AssetDetailPage() {
@@ -27,6 +28,7 @@ export function AssetDetailPage() {
   const setup = useSetupDepreciation();
   const canDep = useCan('ast.depreciation.prepare');
   const [ds, setDs] = useState({ life: '', start: '', residual: '' });
+  const who = useUserLabel([q.data?.custodianUserId, ...(q.data?.movements ?? []).map((m) => m.toCustodianUserId)]);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const a = q.data;
@@ -40,7 +42,7 @@ export function AssetDetailPage() {
           if (reason.trim()) disposal.mutate({ id: a.id, action: 'withdraw-disposal', rowVersion: a.rowVersion, reason });
         }}>{t('ast.withdraw')}</Button>
       )}>
-        <span className="flex flex-wrap items-center gap-2"><AstStatus status={a.status} t={t} /><span className="font-mono">{a.category}</span> · {t('ast.acquisitionCost')}
+        <span className="flex flex-wrap items-center gap-2"><AstStatus status={a.status} t={t} /><span title={a.category}>{codeLabel(t, 'ast.categories', a.category)}</span> · {t('ast.acquisitionCost')}
           <span className="num font-medium text-ink">{formatVnd(a.acquisitionCost)}</span> · <span className="num">{formatDate(a.acquisitionDate)}</span></span>
       </PageHeader>
       <AiContextActions entity={{ type: 'ast.Asset', id, label: `${a.assetCode} – ${a.assetName}` }} />
@@ -50,7 +52,7 @@ export function AssetDetailPage() {
           <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <Item label={t('ast.location')}>{a.location ?? '–'}</Item>
             <Item label={t('ast.project')}>{prj(a.projectId)}</Item>
-            <Item label={t('ast.custodian')}>{a.custodianUserId ? `#${a.custodianUserId}` : '–'}</Item>
+            <Item label={t('ast.custodian')}>{who(a.custodianUserId)}</Item>
             <Item label={t('ast.serialNo')}><span className="font-mono">{a.serialNo ?? '–'}</span></Item>
             {a.disposalReason && <Item label={t('ast.disposalReason')} wide>
               {a.disposalReason}{a.disposalValue != null && <> · {t('ast.disposalValue')} <span className="num">{formatVnd(a.disposalValue)}</span></>}</Item>}
@@ -118,7 +120,7 @@ export function AssetDetailPage() {
             { key: 'type', header: t('ast.movementType'), cell: (m) => t(`ast.move.${m.movementType}`, { defaultValue: m.movementType }) },
             { key: 'location', header: t('ast.location'), cell: (m) => (m.fromLocation !== m.toLocation ? `${m.fromLocation ?? '–'} → ${m.toLocation ?? '–'}` : m.toLocation ?? '–') },
             { key: 'project', header: t('ast.project'), cell: (m) => (m.fromProjectId !== m.toProjectId ? `${prj(m.fromProjectId)} → ${prj(m.toProjectId)}` : prj(m.toProjectId)) },
-            { key: 'custodian', header: t('ast.custodian'), cell: (m) => (m.toCustodianUserId ? `#${m.toCustodianUserId}` : '–') },
+            { key: 'custodian', header: t('ast.custodian'), cell: (m) => who(m.toCustodianUserId) },
             { key: 'note', header: t('ast.note'), value: (m) => m.note },
           ]} />
         </Card>

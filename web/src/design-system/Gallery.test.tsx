@@ -18,6 +18,7 @@ describe('DesignSystemGallery', () => {
       expect(w.getAllByRole('table').length).toBe(3);
       expect(w.getByRole('table', { name: 'Sổ mẫu' })).toBeTruthy();
       expect(w.getByRole('list', { name: 'Lịch sử (mẫu)' })).toBeTruthy();
+      expect(w.getByRole('list', { name: 'Bộ biểu tượng LandCore' }).querySelectorAll('svg[data-lc-icon]').length).toBeGreaterThanOrEqual(80);
       expect(w.getByRole('region', { name: 'Nguyễn Văn An' })).toBeTruthy();
       expect(w.getByRole('group', { name: 'Kết quả kiểm tra (mẫu)' })).toBeTruthy();
       expect(w.getByRole('tablist', { name: 'Hồ sơ' })).toBeTruthy();

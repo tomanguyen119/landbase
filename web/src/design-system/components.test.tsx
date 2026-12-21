@@ -67,14 +67,30 @@ describe('form controls', () => {
     const s = screen.getByLabelText('Loại') as HTMLSelectElement;
     expect(Array.from(s.options).map((o) => o.text)).toEqual(['— Chọn —', 'Loại A']);
   });
-  it('DatePicker emits ISO dates and shows the dd/mm/yyyy hint', () => {
+  it('DatePicker shows dd/mm/yyyy whatever the browser language and emits ISO dates', () => {
     const onChange = vi.fn();
-    render(<DatePicker label="Ngày cấp" value="" onChange={onChange} />);
+    function Host() { const [v, setV] = useState('2026-04-24'); return <DatePicker label="Ngày cấp" value={v} min="2026-01-01" onChange={(iso) => { onChange(iso); setV(iso); }} />; }
+    render(<Host />);
     const i = screen.getByLabelText('Ngày cấp') as HTMLInputElement;
-    expect(i.type).toBe('date');
-    fireEvent.change(i, { target: { value: '2026-12-20' } });
-    expect(onChange).toHaveBeenCalledWith('2026-12-20');
+    expect(i.type).toBe('text');
+    expect(i.value).toBe('24/04/2026');
+    fireEvent.change(i, { target: { value: '20122026' } });
+    expect(onChange).toHaveBeenLastCalledWith('2026-12-20');
+    expect(i.value).toBe('20/12/2026');
+    fireEvent.change(i, { target: { value: '2026-12-21' } }); // pasted / autofilled ISO
+    expect(onChange).toHaveBeenLastCalledWith('2026-12-21');
+    expect(i.value).toBe('21/12/2026');
+    fireEvent.change(i, { target: { value: '01/01/2020' } }); // before min: not reported
+    expect(onChange).toHaveBeenCalledTimes(2);
     expect(screen.getByText(/dd\/mm\/yyyy/)).toBeTruthy();
+    expect(i.getAttribute('aria-describedby')).toBeTruthy();
+  });
+  it('Input type="month" reads "Tháng M/yyyy" through MonthInput', () => {
+    const onChange = vi.fn();
+    render(<Input label="Kỳ báo cáo" type="month" value="2026-12" onChange={(e) => onChange(e.target.value)} />);
+    expect(screen.getByRole('button', { name: 'Kỳ báo cáo' }).textContent).toBe('Tháng 12/2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Tháng trước' }));
+    expect(onChange).toHaveBeenLastCalledWith('2026-11');
   });
   it('SearchInput clears with Esc and with the clear button', () => {
     function Host() { const [v, setV] = useState('abc'); return <><SearchInput value={v} onChange={setV} /><span data-testid="v">{v}</span></>; }

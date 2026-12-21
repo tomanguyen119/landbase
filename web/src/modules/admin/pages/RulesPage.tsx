@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Badge, Button, Card, DataTable, DatePicker, EmptyState, ErrorState, Input, Loading, PageHeader, SearchInput, Select, Textarea, cx, focusRing, useConfirm, useToast,
+  Badge, Button, Card, DataTable, DateInput, DatePicker, EmptyState, ErrorState, Input, Loading, PageHeader, SearchInput, Select, Textarea, cx, focusRing, useConfirm, useToast,
   type DataColumn, type Tone,
 } from '../../../design-system';
 import { fold } from '../../../shells/internal/navigation';
@@ -12,6 +12,7 @@ import {
   useRuleStep, useRuleVersions, type RuleVersion,
 } from '../api';
 import { AdminEyebrow } from '../components/Settings';
+import { RuleValueView } from './RuleValueView';
 import { inputCls, th } from './shared';
 
 /** Badge tone of a rule version status. */
@@ -45,10 +46,10 @@ export function RulesPage() {
     { key: 'no', header: '#', numeric: true, value: (v) => v.versionNo },
     { key: 'scope', header: t('admin.scope'), cell: (v) => <>{leCode(v.scopeLegalEntityId)}{v.scopeProjectId && ` / P${v.scopeProjectId}`}</> },
     { key: 'effective', header: t('admin.effective'), cell: (v) => <span className="num whitespace-nowrap">{formatDate(v.effectiveFrom)}{v.effectiveTo && ` – ${formatDate(v.effectiveTo)}`}</span> },
-    { key: 'value', header: t('admin.value'), className: 'max-w-xs', cell: (v) => (
-      <><code className="break-all font-mono text-caption">{v.valueJson}</code>{v.legalReference && <span className="block text-caption text-ink-muted">{v.legalReference}</span>}</>
+    { key: 'value', header: t('admin.value'), className: 'min-w-[16rem] max-w-md', cell: (v) => (
+      <><RuleValueView json={v.valueJson} />{v.legalReference && <span className="block text-caption text-ink-muted">{v.legalReference}</span>}</>
     ) },
-    { key: 'status', header: t('admin.status'), cell: (v) => <Badge tone={ruleStatusTone(v.status)} dot>{v.status}</Badge> },
+    { key: 'status', header: t('admin.status'), cell: (v) => <Badge tone={ruleStatusTone(v.status)} dot>{t(`admin.ruleStatus.${v.status}`, { defaultValue: v.status })}</Badge> },
     { key: 'actions', header: <span className="sr-only">{t('admin.actions')}</span>, align: 'right', cell: (v) => (
       <span className="flex flex-wrap justify-end gap-1">
         {ruleActions(v.status).filter((a) => (a === 'approve' || a === 'reject' ? approve : manage)).map((a) => (
@@ -75,8 +76,8 @@ export function RulesPage() {
                   <button type="button" aria-current={d.ruleCode === code || undefined}
                     className={cx('w-full px-3 py-2 text-left hover:bg-surface-2', focusRing, 'focus-visible:-outline-offset-2', d.ruleCode === code && 'bg-primary-soft')}
                     onClick={() => { setCode(d.ruleCode); create.reset(); }}>
-                    <span className="block font-mono text-caption text-ink-muted">{d.ruleCode}</span>
                     <span className={cx('block text-ink', d.ruleCode === code && 'font-semibold')}>{d.name}</span>
+                    <span className="block font-mono text-footnote text-ink-muted">{d.ruleCode}</span>
                   </button>
                 </li>
               ))}
@@ -195,14 +196,14 @@ function PreviewCard({ ruleCode }: { ruleCode: string }) {
           <option value="">{t('admin.tenant')}</option>
           {les.data?.map((l) => <option key={l.id} value={l.id}>{l.legalEntityCode} – {l.legalName}</option>)}
         </select>
-        <input type="date" className={inputCls} aria-label={t('admin.effective')} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
+        <DateInput className={inputCls} aria-label={t('admin.effective')} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
         <Button type="submit" loading={preview.isPending}>{t('admin.previewRun')}</Button>
       </form>
       {preview.isError && <ErrorState error={preview.error} />}
       {preview.data && preview.data.ruleCode === ruleCode && (
         <div className="mt-2 text-sm">
           <p>{t('admin.previewResult', { no: preview.data.versionNo })} – {preview.data.reason}</p>
-          <code className="break-all text-xs">{preview.data.valueJson}</code>
+          <div className="mt-1 rounded-md border border-line p-2"><RuleValueView json={preview.data.valueJson} /></div>
           {preview.data.legalReference && <p className="text-xs text-ink-muted">{preview.data.legalReference}</p>}
         </div>
       )}

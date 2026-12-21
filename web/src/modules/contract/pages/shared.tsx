@@ -5,6 +5,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate } from '../../../platform/format';
 import { useLegalEntityStore } from '../../../platform/legal-entity/legalEntityStore';
 import type { ContractCheck } from '../api';
+import { useServerText } from '../../../domain-ui/serverText';
 import { checkSummary } from '../logic';
 
 /** Today in the business time zone (UTC+7), for defaults only. */
@@ -20,7 +21,7 @@ export function useWorkingLegalEntity(): number | null {
 
 /** Status → badge tone (the text carries the meaning; the tone only reinforces it). */
 const tone: Record<string, Tone> = {
-  DRAFT: 'neutral', LEGAL_REVIEW: 'info', PENDING_APPROVAL: 'warning', APPROVED: 'info', SIGNED: 'success', CANCELLED: 'neutral', REJECTED: 'danger',
+  DRAFT: 'neutral', LEGAL_REVIEW: 'info', PENDING_APPROVAL: 'warning', APPROVED: 'info', SIGNED: 'signed', CANCELLED: 'neutral', REJECTED: 'danger',
   RETIRED: 'neutral', ACTIVE: 'success', REVOKED: 'neutral', PASS: 'success', WARN: 'warning', FAIL: 'danger',
 };
 
@@ -31,6 +32,7 @@ export function CtrStatus({ status, t }: { status: string; t: TFunction }) {
 /** The latest run of the ten checks (03 §2.5 #3): FAIL blocks review, approval and signing; WARN needs a legal note. */
 export function ChecksTable({ checks }: { checks: ContractCheck[] }) {
   const { t } = useTranslation();
+  const serverText = useServerText();
   if (checks.length === 0) return <p className="text-sm text-ink-muted">{t('ctr.check.none')}</p>;
   const s = checkSummary(checks);
   const first = checks[0]!;
@@ -48,7 +50,7 @@ export function ChecksTable({ checks }: { checks: ContractCheck[] }) {
               <tr key={c.checkCode} className="border-t border-line align-top first:border-t-0">
                 <th scope="row" className="px-3 py-1.5 text-left font-medium text-ink">{t(`ctr.check.code.${c.checkCode}`, { defaultValue: c.checkCode })}</th>
                 <td className="px-3 py-1.5"><CtrStatus status={c.result} t={t} /></td>
-                <td className="px-3 py-1.5 text-ink-muted">{c.message}</td>
+                <td className="px-3 py-1.5 text-ink-muted">{serverText(c.message)}</td>
               </tr>
             ))}
           </tbody>

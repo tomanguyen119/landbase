@@ -46,7 +46,7 @@ export function CasesPage() {
           onChange={(e) => setCompare(e.target.checked ? [...compare, c.id].slice(-10) : compare.filter((x) => x !== c.id))} />
       ) },
     { key: 'no', header: t('ivm.caseNo'), sortable: true, value: (c) => c.caseNo,
-      cell: (c) => <Link className={cx('rounded-sm font-mono text-primary underline', focusRing)} to={`/app/ivm/cases/${c.id}/analytics`}>{c.caseNo}</Link> },
+      cell: (c) => <Link className={cx('rounded-sm font-mono text-link underline', focusRing)} to={`/app/ivm/cases/${c.id}/analytics`}>{c.caseNo}</Link> },
     { key: 'title', header: t('ivm.title'), sortable: true, value: (c) => c.title,
       cell: (c) => <>{c.title}{c.statusReason && <div className="text-caption text-ink-muted">{c.statusReason}</div>}</> },
     { key: 'total', header: t('ivm.total'), numeric: true, sortable: true, value: (c) => c.totalInvestment, cell: (c) => formatVnd(c.totalInvestment) },

@@ -41,7 +41,7 @@ export function AgencyPage() {
     ) },
   ];
   const contractColumns: DataColumn<AgencyContract>[] = [
-    { key: 'no', header: t('agy.contract.no'), cell: (c) => <Link className="num text-primary hover:underline" to={`/app/agency-contracts/${c.id}`}>{c.contractNo}</Link> },
+    { key: 'no', header: t('agy.contract.no'), cell: (c) => <Link className="num text-link hover:underline" to={`/app/agency-contracts/${c.id}`}>{c.contractNo}</Link> },
     { key: 'partner', header: t('agy.partner.name'), cell: (c) => <PersonCell name={c.partnerName} sub={c.partnerCode} /> },
     { key: 'period', header: t('agy.contract.period'), numeric: true, cell: (c) => `${formatDate(c.validFrom)} – ${formatDate(c.validTo)}` },
     { key: 'status', header: t('agy.statusLabel'), cell: (c) => <AgyStatus status={c.status} t={t} /> },

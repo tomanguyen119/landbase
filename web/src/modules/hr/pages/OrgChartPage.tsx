@@ -220,7 +220,7 @@ export function OrgChartPage() {
   const [tab, setTab] = useState<'departments' | 'employees' | 'positions'>('departments');
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow={<Link to="/app/admin" className={cx('rounded-sm text-caption font-medium text-primary hover:underline', focusRing)}>{t('admin.home.title')}</Link>} title={t('hr.title')} description={t('hr.subtitle')} />
+      <PageHeader eyebrow={<Link to="/app/admin" className={cx('rounded-sm text-caption font-medium text-link hover:underline', focusRing)}>{t('admin.home.title')}</Link>} title={t('hr.title')} description={t('hr.subtitle')} />
       <Tabs label={t('hr.title')} value={tab} onChange={setTab}
         items={(['departments', 'employees', 'positions'] as const).map((k) => ({ id: k, label: t(`hr.${k}`) }))}>
         {tab === 'departments' && <DepartmentsCard manage={manage} />}

@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import {
-  Button, Card, Checkbox, DataTable, Dialog, ErrorState, FilterBar, Input, PageHeader, Select, Textarea, useToast, type DataColumn,
+  Button, Card, Checkbox, DataTable, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, MobileCardList, PageHeader, Select, Textarea, useToast,
+  type DataColumn,
 } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
@@ -23,8 +25,10 @@ export function TicketsPage() {
   const list = useTickets({ status: status || undefined, category: category || undefined, overdue: overdue || undefined, q: q || undefined });
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  // phones: one card per ticket instead of a table cut off at the right edge (ui-polish 2026-12); DataTable from md up
+  const narrow = useMediaQuery('(max-width: 767px)');
   const columns: DataColumn<Ticket>[] = [
-    { key: 'no', header: t('cs.no'), cell: (x) => <Link className="font-mono text-primary hover:underline" to={`/app/tickets/${x.id}`}>{x.ticketNo}</Link> },
+    { key: 'no', header: t('cs.no'), cell: (x) => <Link className="font-mono text-link hover:underline" to={`/app/tickets/${x.id}`}>{x.ticketNo}</Link> },
     { key: 'subject', header: t('cs.subject'), className: 'min-w-[12rem]',
       cell: (x) => <>{x.subject}{x.propertyCode && <span className="ml-1 text-caption text-ink-muted">· {x.propertyCode}</span>}</> },
     { key: 'customer', header: t('cs.customer'), value: (x) => x.customerName ?? `#${x.customerId}` },
@@ -32,7 +36,8 @@ export function TicketsPage() {
     { key: 'priority', header: t('cs.priority'), value: (x) => t(`cs.priorityValue.${x.priority}`) },
     { key: 'due', header: t('cs.resolutionDue'), cell: (x) => <span className="num whitespace-nowrap">{x.resolutionDueAt ? formatDateTime(x.resolutionDueAt) : '–'}</span> },
     { key: 'status', header: t('cs.statusLabel'), cell: (x) => (
-      <span className="flex flex-wrap items-center gap-1"><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} /></span>
+      // the calm overdue mark; how long ago is on the phone card and the ticket page (the desktop row already shows the due time)
+      <span className="flex flex-col items-start gap-1"><CsStatus status={x.status} t={t} /><Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} /></span>
     ) },
   ];
   const active = [
@@ -55,9 +60,25 @@ export function TicketsPage() {
           </FilterBar>
         )} />
       <Card padding="none">
-        <DataTable caption={t('cs.title')} columns={columns} rows={list.data?.items ?? []} rowKey={(x) => x.id} loading={list.isPending}
+        {narrow ? (
+          list.isPending ? <Loading /> : list.isError ? <div className="p-4"><ErrorState error={list.error} onRetry={() => void list.refetch()} /></div>
+            : list.data.items.length === 0 ? <EmptyState>{t('cs.empty')}</EmptyState> : (
+              <MobileCardList items={list.data.items.map((x) => ({
+                key: x.id, to: `/app/tickets/${x.id}`,
+                title: x.subject,
+                subtitle: [x.ticketNo, x.customerName ?? `#${x.customerId}`, x.propertyCode].filter(Boolean).join(' · '),
+                trailing: <CsStatus status={x.status} t={t} />,
+                detail: (
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Overdue show={x.responseOverdue || x.resolutionOverdue} label={t('cs.overdue')} since={x.resolutionOverdue ? x.resolutionDueAt : x.firstResponseDueAt} />
+                    <span>{t(`cs.categoryValue.${x.category}`)} · {t(`cs.priorityValue.${x.priority}`)}{x.resolutionDueAt && ` · ${t('cs.resolutionDue')} ${formatDateTime(x.resolutionDueAt)}`}</span>
+                  </span>
+                ),
+              }))} />
+            )
+        ) : <DataTable caption={t('cs.title')} columns={columns} rows={list.data?.items ?? []} rowKey={(x) => x.id} loading={list.isPending}
           error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} empty={t('cs.empty')}
-          onRowClick={(x) => void navigate(`/app/tickets/${x.id}`)} rowLabel={(x) => `${x.ticketNo} – ${x.subject}`} />
+          onRowClick={(x) => void navigate(`/app/tickets/${x.id}`)} rowLabel={(x) => `${x.ticketNo} – ${x.subject}`} />}
       </Card>
       {open && <TicketDialog onClose={() => setOpen(false)} />}
     </>

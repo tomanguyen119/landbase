@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button, Card, DataTable, DatePicker, ErrorState, FilterBar, Input, PageHeader, Select } from '../../../design-system';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { codeLabel, formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { parseVnd, useAssets, useRegisterAsset, type Asset } from '../api';
 import { AstStatus } from './shared';
@@ -35,12 +35,12 @@ export function AssetsPage() {
         <DataTable<Asset> caption={t('ast.title')} rows={list.data?.items ?? []} rowKey={(a) => a.id} loading={list.isPending} error={list.error}
           empty={t('ast.none')} onRowClick={(a) => nav(`/app/ast/assets/${a.id}`)} rowLabel={(a) => `${a.assetCode} – ${a.assetName}`}
           columns={[
-            { key: 'code', header: t('ast.assetCode'), cell: (a) => <Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/ast/assets/${a.id}`}>{a.assetCode}</Link> },
-            { key: 'name', header: t('ast.assetName'), value: (a) => a.assetName },
-            { key: 'category', header: t('ast.category'), cell: (a) => <span className="font-mono text-caption">{a.category}</span> },
+            { key: 'code', header: t('ast.assetCode'), cell: (a) => <Link className="num font-mono text-link underline-offset-2 hover:underline" to={`/app/ast/assets/${a.id}`}>{a.assetCode}</Link> },
+            { key: 'name', header: t('ast.assetName'), value: (a) => a.assetName, cell: (a) => <span className="font-medium text-ink">{a.assetName}</span> },
+            { key: 'category', header: t('ast.category'), cell: (a) => <span title={a.category}>{codeLabel(t, 'ast.categories', a.category)}</span> },
             { key: 'date', header: t('ast.acquisitionDate'), cell: (a) => <span className="num">{formatDate(a.acquisitionDate)}</span> },
             { key: 'cost', header: t('ast.acquisitionCost'), numeric: true, cell: (a) => formatVnd(a.acquisitionCost) },
-            { key: 'location', header: t('ast.location'), value: (a) => a.location },
+            { key: 'location', header: t('ast.location'), value: (a) => a.location, cell: (a) => <span className="text-ink-muted">{a.location}</span> },
             { key: 'status', header: t('ast.statusLabel'), cell: (a) => <AstStatus status={a.status} t={t} /> },
           ]} />
       </Card>

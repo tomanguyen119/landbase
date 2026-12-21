@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BarChart3 } from 'lucide-react';
-import { Button, Card, Checkbox, controlCls, cx, DataTable, Dialog, EmptyState, ErrorState, focusRing, Input, Loading, PageHeader, Select, Textarea, useConfirm, useToast } from '../../../design-system';
+import { BarChart3, CalendarClock, Check, FileBarChart2, FileSpreadsheet, FileText, Trash2 } from 'lucide-react';
+import { Button, Card, Checkbox, cx, DataTable, Dialog, EmptyState, ErrorState, Input, Loading, OverflowMenu, PageHeader, Select, Textarea, controlCls, useConfirm, useToast } from '../../../design-system';
 import { errorMessage } from '../../../platform/http/errorMessage';
+import { agingBucketLabel, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useProjectOptions } from '../api';
 import {
@@ -16,6 +17,7 @@ import { ScheduleDialog } from './ReportScheduleDialog';
 import { StudioChart } from './StudioChart';
 import { AgingSettingCard } from './AgingSettingCard';
 import { AchievementCard } from '../targets/AchievementCard';
+import { TypedInput } from '../../../design-system/DateInput';
 
 /** Inline (auto-width) design-system control for the compact query-builder rows. */
 const input = cx(controlCls, 'inline-block w-auto px-2');
@@ -106,10 +108,11 @@ export function ReportStudioPage() {
     if (server !== undefined) return server;
     if (col.key === 'ProjectId' && typeof v === 'number') return projectName.get(v) ?? `#${v}`;
     if (typeof v === 'boolean') return v ? t('reportStudio.yes') : t('reportStudio.no');
-    if (typeof v === 'number') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v)}${col.type === 'PERCENT' ? ' %' : ''}`;
+    if (typeof v === 'number' && col.type === 'MONEY') return formatVnd(v);
+    if (typeof v === 'number') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v)}${col.type === 'PERCENT' ? '\u00a0%' : ''}`;
     // Same status/channel labels as the chart above the table (AVAILABLE → Đang mở bán), never the raw code when a label exists.
     const valueKey = `dashboards.value.${String(v)}`;
-    return i18n.exists(valueKey) ? t(valueKey) : String(v);
+    return i18n.exists(valueKey) ? t(valueKey) : agingBucketLabel(String(v)) ?? String(v);
   };
   const colLabel = (key: string) => ds?.columns.find((c) => c.key === key)?.label ?? key;
   const measureLabel = (k: string) => {
@@ -134,22 +137,71 @@ export function ReportStudioPage() {
     <>
       <PageHeader title={t('reportStudio.title')} description={t('reportStudio.hint')} />
       {list.length === 0 ? <Card><EmptyState>{t('reportStudio.noDataset')}</EmptyState></Card> : query && ds && (
-        <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+        <div className="grid items-start gap-4 lg:grid-cols-[1fr_2fr]">
           <div className="flex flex-col gap-4">
+            {/* saved reports first: opening one is the common start, and the result beside it is then in view without scrolling */}
+            <Card title={t('reportStudio.saved')}>
+              {saved.isPending ? <Loading /> : saved.isError ? <ErrorState error={saved.error} /> : saved.data.length === 0 ? (
+                <EmptyState>{t('reportStudio.noSaved')}</EmptyState>
+              ) : (
+                <>
+                <ul className="-mx-2 flex flex-col gap-0.5 text-sm">
+                  {saved.data.map((r) => {
+                    const exp = (fmt: 'csv' | 'xlsx') => { setExportError(null); downloadReport(r.id, r.name, fmt, false, withCodes).catch(setExportError); };
+                    return (
+                      <li key={r.id} className={cx('group flex items-center gap-1 rounded-lg pr-1 transition-colors',
+                        opened?.id === r.id ? 'bg-primary-soft' : 'hover:bg-surface-2')}>
+                        <button type="button" aria-current={opened?.id === r.id || undefined}
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                          onClick={() => open(r)}>
+                          <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-subtle ring-1 ring-inset ring-line group-hover:bg-surface">
+                            <FileBarChart2 className="h-4 w-4" /></span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium text-ink">{r.name}</span>
+                            <span className="block truncate text-xs text-ink-subtle">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
+                              {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
+                          </span>
+                        </button>
+                        <OverflowMenu label={t('reportStudio.reportActions', { name: r.name })} items={[
+                          canExport && { key: 'csv', label: t('reportStudio.exportCsv'), icon: FileText, onSelect: () => exp('csv') },
+                          canExport && { key: 'xlsx', label: t('reportStudio.exportXlsx'), icon: FileSpreadsheet, onSelect: () => exp('xlsx') },
+                          r.isOwner && manage && canExport && { key: 'schedule', label: t('reportStudio.schedule.open'), icon: CalendarClock, onSelect: () => setScheduling(r) },
+                          r.isOwner && manage && { key: 'delete', label: t('reportStudio.delete'), icon: Trash2, danger: true, separated: true, onSelect: async () => {
+                            if (await confirm({ title: t('reportStudio.confirmDelete', { name: r.name }), tone: 'danger', confirmLabel: t('reportStudio.delete') }))
+                              del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => {
+                                if (opened?.id === r.id) setOpened(null);
+                                toast({ tone: 'success', title: t('reportStudio.deleted', { name: r.name }) });
+                              } });
+                          } },
+                        ]} />
+                      </li>
+                    );
+                  })}
+                </ul>
+                {canExport && (
+                  <label className="mt-3 flex items-start gap-2 border-t border-line pt-3 text-xs text-ink-muted">
+                    <input type="checkbox" className="mt-0.5" checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} />{t('reportStudio.exportWithCodes')}</label>
+                )}
+                </>
+              )}
+              {exportError !== null && <p role="alert" className="mt-2 text-sm text-danger-fg">{errorMessage(exportError)}</p>}
+              {del.isError && <p role="alert" className="mt-2 text-sm text-danger-fg">{errorMessage(del.error)}</p>}
+            </Card>
+
             <Card title={t('reportStudio.design')}>
               <Select id="rs-dataset" label={t('reportStudio.dataset')} hint={ds.description} value={query.dataset} onChange={(e) => {
                 setQuery(emptyQuery(e.target.value)); setRows([]); setOpened(null); run.reset();
               }} options={list.map((d) => ({ value: d.code, label: d.name }))} />
 
-              <h3 className="mb-1.5 mt-4 text-caption font-semibold uppercase tracking-wide text-ink-muted">{t('reportStudio.dimensions')}</h3>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <h3 className="mt-3 text-sm font-medium">{t('reportStudio.dimensions')}</h3>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {ds.columns.filter((c) => c.dimension).map((c) => {
                   const cur = selectedDim(c.key);
                   return (
                     <span key={c.key} className="flex items-center gap-1 text-sm">
-                      <Checkbox label={c.label} checked={cur !== undefined} onChange={() => toggleDim(c.key, c.type === 'DATE' ? 'month' : null)} />
+                      <ToggleChip checked={cur !== undefined} onChange={() => toggleDim(c.key, c.type === 'DATE' ? 'month' : null)}>{c.label}</ToggleChip>
                       {c.type === 'DATE' && cur !== undefined && (
-                        <select aria-label={t('reportStudio.bucketLabel', { name: c.label })} className={cx(controlCls, 'h-7 w-auto px-1.5 py-0 text-caption')}
+                        <select aria-label={t('reportStudio.bucketLabel', { name: c.label })} className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs"
                           value={parseDim(cur).bucket ?? ''} onChange={(e) => rebucket(c.key, (e.target.value || null) as Bucket | null)}>
                           <option value="">{t('reportStudio.bucket.none')}</option>
                           {BUCKETS.map((b) => <option key={b} value={b}>{t(`reportStudio.bucket.${b}`)}</option>)}
@@ -160,17 +212,22 @@ export function ReportStudioPage() {
                 })}
               </div>
 
-              <h3 className="mb-1.5 mt-4 text-caption font-semibold uppercase tracking-wide text-ink-muted">{t('reportStudio.measures')}</h3>
-              <div className="flex flex-col gap-1">
-                {ds.columns.filter((c) => c.aggregations.length > 0).map((c) => (
-                  <div key={c.key} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="min-w-36 text-ink">{c.label}</span>
-                    {c.aggregations.map((a) => (
-                      <Checkbox key={a} label={t(`reportStudio.agg.${a}`)} aria-label={`${t(`reportStudio.agg.${a}`)} – ${c.label}`}
-                        checked={query.measures.some((m) => m.column === c.key && m.agg === a)} onChange={() => toggleMeasure(c.key, a)} />
-                    ))}
-                  </div>
-                ))}
+              <h3 className="mt-3 text-sm font-medium">{t('reportStudio.measures')}</h3>
+              <div className="mt-1.5 divide-y divide-line overflow-hidden rounded-lg border border-line">
+                {ds.columns.filter((c) => c.aggregations.length > 0).map((c) => {
+                  const on = query.measures.some((m) => m.column === c.key);
+                  return (
+                    <div key={c.key} role="group" aria-label={c.label} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-sm', on && 'bg-primary-soft/40')}>
+                      <span className={cx('min-w-32 flex-1', on ? 'font-medium text-ink' : 'text-ink-muted')}>{c.label}</span>
+                      <span className="flex flex-wrap gap-1">
+                        {c.aggregations.map((a) => (
+                          <ToggleChip key={a} size="sm" checked={query.measures.some((m) => m.column === c.key && m.agg === a)} onChange={() => toggleMeasure(c.key, a)}>
+                            {t(`reportStudio.agg.${a}`)}</ToggleChip>
+                        ))}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
               <CalculatedEditor query={query} measureLabel={measureLabel} onChange={(calculated) => set({ ...query, calculated })} />
@@ -202,10 +259,10 @@ export function ReportStudioPage() {
                         <option value="" />{(projects.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.projectCode} – {p.projectName}</option>)}
                       </select>
                     ) : (
-                      <input aria-label={t('reportStudio.filterValue')} className={input} type={r.op === 'in' || r.op === 'contains' ? 'text' : kind}
+                      <TypedInput aria-label={t('reportStudio.filterValue')} className={input} type={r.op === 'in' || r.op === 'contains' ? 'text' : kind}
                         placeholder={r.op === 'in' ? t('reportStudio.inHint') : undefined} value={r.raw} onChange={(e) => upd({ raw: e.target.value })} />
                     )}
-                    {r.op === 'between' && <input aria-label={t('reportStudio.filterValueTo')} className={input} type={kind} value={r.raw2}
+                    {r.op === 'between' && <TypedInput aria-label={t('reportStudio.filterValueTo')} className={input} type={kind} value={r.raw2}
                       onChange={(e) => upd({ raw2: e.target.value })} />}
                     <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('reportStudio.remove')}</Button>
                   </div>
@@ -268,44 +325,11 @@ export function ReportStudioPage() {
                   {opened?.isOwner ? t('reportStudio.update') : t('reportStudio.save')}</Button>}
               </div>
             </Card>
-
-            <Card title={t('reportStudio.saved')}>
-              {saved.isPending ? <Loading /> : saved.isError ? <ErrorState error={saved.error} /> : saved.data.length === 0 ? (
-                <EmptyState>{t('reportStudio.noSaved')}</EmptyState>
-              ) : (
-                <ul className="flex flex-col gap-2 text-sm">
-                  {canExport && (
-                    <li><Checkbox label={t('reportStudio.exportWithCodes')} checked={withCodes} onChange={(e) => setWithCodes(e.target.checked)} /></li>
-                  )}
-                  {saved.data.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                      <button type="button" className={cx('rounded-sm text-left font-medium text-primary-dark hover:underline', focusRing)} onClick={() => open(r)}>{r.name}</button>
-                      <span className="text-caption text-ink-muted">{r.datasetName} · {t(`reportStudio.visibility.${r.visibility}`)}
-                        {!r.isOwner && r.ownerName && ` · ${r.ownerName}`}</span>
-                      <span className="ml-auto flex flex-wrap gap-1">
-                        {canExport && <Button size="sm" onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'csv', false, withCodes).catch(setExportError); }}>
-                          {t('reportStudio.exportCsv')}</Button>}
-                        {canExport && <Button size="sm" onClick={() => { setExportError(null); downloadReport(r.id, r.name, 'xlsx', false, withCodes).catch(setExportError); }}>
-                          {t('reportStudio.exportXlsx')}</Button>}
-                        {r.isOwner && manage && canExport && <Button size="sm" onClick={() => setScheduling(r)}>{t('reportStudio.schedule.open')}</Button>}
-                        {r.isOwner && manage && <Button size="sm" variant="ghost" onClick={async () => {
-                          if (await confirm({ title: t('reportStudio.confirmDelete', { name: r.name }), tone: 'danger', confirmLabel: t('reportStudio.delete') }))
-                            del.mutate({ id: r.id, rowVersion: r.rowVersion }, { onSuccess: () => {
-                              if (opened?.id === r.id) setOpened(null);
-                              toast({ tone: 'success', title: t('reportStudio.deleted', { name: r.name }) });
-                            } });
-                        }}>{t('reportStudio.delete')}</Button>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {exportError !== null && <p role="alert" className="mt-2 text-sm text-danger-fg">{errorMessage(exportError)}</p>}
-              {del.isError && <p role="alert" className="mt-2 text-sm text-danger-fg">{errorMessage(del.error)}</p>}
-            </Card>
           </div>
 
+          <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
           <Card title={opened ? opened.name : t('reportStudio.result')}>
+            <div className="lg:max-h-[calc(100vh-11rem)] lg:overflow-auto">
             {run.isPending ? <Loading /> : run.isError ? <ErrorState error={run.error} /> : !result ? (
               <EmptyState icon={<BarChart3 />}>{t('reportStudio.noResult')}</EmptyState>
             ) : (
@@ -323,7 +347,9 @@ export function ReportStudioPage() {
                 </p>
               </>
             )}
+            </div>
           </Card>
+          </div>
         </div>
       )}
       {scheduling && <ScheduleDialog report={scheduling} onClose={() => setScheduling(null)} />}
@@ -478,10 +504,29 @@ function CodeSelect({ column, value, onChange }: { column: DatasetColumn; value:
   const cat = useCatalogue(column.catalogue ?? '', !!column.catalogue);
   const options: { code: string; label: string }[] = column.catalogue
     ? (cat.data ?? []).map((i) => ({ code: i.code, label: i.isActive ? i.label : `${i.label} (${t('reportStudio.inactive')})` }))
-    : (column.values ?? []).map((v) => ({ code: v, label: column.valueLabels?.[v] ?? (v === '' ? t('reportStudio.emptyValue') : v) }));
+    : (column.values ?? []).map((v) => ({ code: v, label: column.valueLabels?.[v] ?? (v === '' ? t('reportStudio.emptyValue') : agingBucketLabel(v) ?? v) }));
   return (
     <select aria-label={t('reportStudio.filterValue')} className={input} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="" />{options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
     </select>
+  );
+}
+
+/**
+ * A checkbox drawn as a chip: outlined when off, brand-tinted with a tick when on. The real checkbox stays in the label (visually hidden), so
+ * keyboard, screen readers and forms behave exactly as before.
+ */
+function ToggleChip({ checked, onChange, children, size = 'md', disabled }: { checked: boolean; onChange: () => void; children: ReactNode;
+  size?: 'sm' | 'md'; disabled?: boolean }) {
+  return (
+    <label className={cx('inline-flex cursor-pointer select-none items-center gap-1 rounded-full border transition-colors',
+      'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus/50',
+      size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-sm',
+      checked ? 'border-primary/30 bg-primary-soft font-medium text-primary-dark' : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink',
+      disabled && 'pointer-events-none opacity-50')}>
+      <input type="checkbox" className="sr-only" checked={checked} onChange={onChange} disabled={disabled} />
+      {checked && <Check className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden />}
+      {children}
+    </label>
   );
 }

@@ -1,9 +1,10 @@
 import { Download, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, EmptyState, ErrorState, Loading } from '../design-system';
+import { Badge, Button, Card, ErrorState, Loading } from '../design-system';
 import { formatDateTime } from '../platform/format';
 import { useCan } from '../platform/permissions/useCan';
+import { useUserLabel } from './UserPicker';
 import {
   type GeneratedDocumentType, openGeneratedDocument, shortHash, useGenerateDocument, useGeneratedDocuments, withLatestFlag,
 } from './documentGeneration';
@@ -17,6 +18,7 @@ export function GeneratedDocumentsCard({ documentType, recordId, className }: { 
   const canView = useCan('doc.document.view');
   const canGenerate = useCan('doc.document.generate');
   const q = useGeneratedDocuments(documentType, recordId, canView);
+  const who = useUserLabel((q.data ?? []).map((d) => d.createdBy));
   const gen = useGenerateDocument();
   const [openError, setOpenError] = useState<unknown>(null);
   if (!canView && !canGenerate) return null;
@@ -32,11 +34,13 @@ export function GeneratedDocumentsCard({ documentType, recordId, className }: { 
           {t('docgen.generate')}
         </Button>
       )}>
-      <p className="mb-3 text-caption text-ink-muted">{t('docgen.card.hint')}</p>
+      {/* nothing generated yet: one quiet line with the hint as its tooltip, not a hint paragraph above a large empty box (ui-polish) */}
+      {!(canView && q.data?.length === 0) && <p className="mb-3 text-caption text-ink-muted">{t('docgen.card.hint')}</p>}
       {gen.isError && <div className="mb-2"><ErrorState error={gen.error} /></div>}
       {openError !== null && <div className="mb-2"><ErrorState error={openError} /></div>}
       {!canView ? null : q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.length === 0 ? (
-        <EmptyState size="sm" icon={<FileText className="h-5 w-5" aria-hidden />}>{t('docgen.card.empty')}</EmptyState>
+        <p className="flex items-center gap-2 text-sm text-ink-muted" title={t('docgen.card.hint')}>
+          <FileText className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />{t('docgen.card.empty')}</p>
       ) : (
         <ul className="divide-y divide-line text-sm">
           {withLatestFlag(q.data).map((d) => (
@@ -52,7 +56,7 @@ export function GeneratedDocumentsCard({ documentType, recordId, className }: { 
                   {d.containsPii && <Badge size="sm" tone="warning">{t('docgen.card.pii')}</Badge>}
                 </div>
                 <div className="text-caption text-ink-muted">
-                  {t('docgen.card.template', { code: d.templateCode, version: d.templateVersionNo })} · <span className="num">{formatDateTime(d.createdAt)}</span> · #{d.createdBy}
+                  {t('docgen.card.template', { code: d.templateCode, version: d.templateVersionNo })} · <span className="num">{formatDateTime(d.createdAt)}</span> · {who(d.createdBy)}
                   {' '}· <span title={d.dataSha256}>{t('docgen.card.dataHash')} <span className="font-mono">{shortHash(d.dataSha256)}</span></span>
                 </div>
               </div>

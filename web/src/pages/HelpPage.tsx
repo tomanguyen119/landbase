@@ -30,7 +30,7 @@ export function HelpPage() {
   const title = GUIDES.find((g) => g.slug === slug)?.title ?? t('help.title');
   return (
     <>
-      <PageHeader title={title} actions={slug !== 'index' ? <Link className="text-sm text-primary underline" to={`${base}/index`}>{t('help.index')}</Link> : undefined} />
+      <PageHeader title={title} actions={slug !== 'index' ? <Link className="text-sm text-link underline" to={`${base}/index`}>{t('help.index')}</Link> : undefined} />
       <Card className="p-4 md:p-6">
         {!known ? <EmptyState>{t('help.notFound')}</EmptyState>
           : q.isLoading ? <Loading />

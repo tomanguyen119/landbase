@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Button, Card, DataTable, DatePicker, EmptyState, ErrorState, Input, LedgerTable, Loading, PageHeader, Select, useToast,
 } from '../../../design-system';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { agingBucketLabel, formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CostCodePicker, ProjectPicker, PurchaseOrderPicker, SupplierPicker } from '../../../platform/pickers';
 import { parseMoney, useAging, useApInvoices, useRecordInvoice, useSaveSettings, useSettings, useSupplierLedger, type ApInvoice } from '../api';
@@ -77,9 +77,9 @@ function AgingCard({ selected, onSupplier }: { selected?: number; onSupplier: (i
           onRowClick={(r) => onSupplier(r.supplierId)} rowLabel={(r) => r.supplierName}
           columns={[
             { key: 'supplier', header: t('fin.supplier'), cell: (r) => (
-              <button type="button" className="rounded-sm text-left text-primary underline-offset-2 hover:underline focus-ring" onClick={() => onSupplier(r.supplierId)}>
+              <button type="button" className="rounded-sm text-left text-link underline-offset-2 hover:underline focus-ring" onClick={() => onSupplier(r.supplierId)}>
                 {r.supplierName}</button>) },
-            ...aging.data.buckets.map((b) => ({ key: `b-${b}`, header: t(`fin.bucket.${b}`, { defaultValue: b }), numeric: true,
+            ...aging.data.buckets.map((b) => ({ key: `b-${b}`, header: t(`fin.bucket.${b}`, { defaultValue: agingBucketLabel(b) ?? b }), numeric: true,
               cell: (r: AgingRow) => (r.buckets[b] ? formatVnd(r.buckets[b]) : '') })),
             { key: 'total', header: t('fin.total'), numeric: true, className: 'font-medium', cell: (r) => formatVnd(r.total) },
           ]}

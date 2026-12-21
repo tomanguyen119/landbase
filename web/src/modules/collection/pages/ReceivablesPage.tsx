@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Checkbox, DataTable, Dialog, ErrorState, FilterBar, PageHeader, Pagination, Select, cx, type DataColumn } from '../../../design-system';
+import {
+  Button, Checkbox, DataTable, Dialog, EmptyState, ErrorState, FilterBar, KeyFigures, Loading, MobileCardList, PageHeader, Pagination, Select, cx,
+  type DataColumn,
+} from '../../../design-system';
+import { formatCompact } from '../../../design-system/charts/format';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
+import { OverdueMark } from '../../../domain-ui/OverdueMark';
+import { useTransactionParties } from '../../../domain-ui/transactionParties';
 import { useCan } from '../../../platform/permissions/useCan';
 import { AiDraftButton, AiDraftTextarea, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
-import { formatDate, formatVnd } from '../../../platform/format';
+import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { OPEN_INSTALLMENT_STATUSES, useAiDraftReminder, useInstallments, type InstallmentAging, type ReminderDraft } from '../api';
-import { ColStatus } from './shared';
+import { ColStatus, dueState } from './shared';
 
 /**
  * Receivables by installment (ADR-021): open installments of current schedules in the user's projects, oldest due first, with days past due.
@@ -19,6 +26,9 @@ export function ReceivablesPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [page, setPage] = useState(1);
   const q = useInstallments({ status: status || undefined, overdueOnly: overdueOnly || undefined, page, pageSize: 50 });
+  const parties = useTransactionParties();
+  const party = (txId: number) => parties.data?.[txId];
+  const narrow = useMediaQuery('(max-width: 767px)');
   const aiAvailable = useAiDraftAvailable();
   const canView = useCan('col.schedule.view');
   const canDraft = aiAvailable && canView;
@@ -30,10 +40,32 @@ export function ReceivablesPage() {
     setCopied(false);
     draft.mutate(id, { onSuccess: (r) => { setResult(r); setText(r.draft); } });
   };
+  // key figures: "374 tỷ ₫" on a phone, where the full amount would wrap; the exact amount from sm up and in the title
+  const money = (v: number) => (
+    <span title={formatVnd(v)}><span className="sm:hidden">{formatCompact(v, 'VND', true)}</span><span className="hidden sm:inline">{formatVnd(v)}</span></span>
+  );
+  const due = (i: InstallmentAging) => {
+    const s = dueState(i);
+    // one overdue signal per row: an overdue installment shows the calm mark "Quá hạn · N ngày" alone (no red pill plus "quá hạn N ngày")
+    const overdue = s.status === 'OVERDUE';
+    return { status: s.status, overdue, note: overdue ? null : s.note && t(`col.receivable.${s.note.key}`, { days: s.note.days }) };
+  };
+  const signal = (i: InstallmentAging) => due(i).overdue
+    ? <OverdueMark show label={t('col.status.OVERDUE')} days={i.daysPastDue} />
+    : <ColStatus status={due(i).status} t={t} />;
+  // only open installments are listed, so "đã thu" is mostly empty: the column shows only when a row on this page has a part payment
+  const anyPaid = !!q.data?.items.some((i) => i.amountPaid > 0);
+  const anyParty = !!q.data?.items.some((i) => party(i.transactionId)?.customerName);
   const columns: DataColumn<InstallmentAging>[] = [
+    ...(anyParty ? [{ key: 'customer', header: t('col.receivable.customer'), cell: (i: InstallmentAging) => (party(i.transactionId)?.customerName ? (
+      <>
+        <div className="font-medium text-ink">{party(i.transactionId)?.customerName}</div>
+        <div className="num text-caption text-ink-muted">{party(i.transactionId)?.propertyCode}</div>
+      </>
+    ) : <span className="text-ink-subtle">—</span>) }] : []),
     { key: 'transaction', header: t('col.receipt.transaction'), cell: (i) => (
       <>
-        <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
+        <Link className="num text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo ?? i.transactionId}</Link>
         <div className="num text-caption text-ink-muted">{i.scheduleNo}</div>
       </>
     ) },
@@ -41,13 +73,15 @@ export function ReceivablesPage() {
     { key: 'dueDate', header: t('col.installment.dueDate'), numeric: true, cell: (i) => (
       <>
         {i.dueDate ? formatDate(i.dueDate) : '—'}
-        {i.daysPastDue > 0 && <div className="text-caption text-danger-fg">{t('col.receivable.daysPastDue', { days: i.daysPastDue })}</div>}
+        {due(i).note && <div className="num text-caption text-ink-muted">{due(i).note}</div>}
       </>
     ) },
     { key: 'due', header: t('col.installment.due'), numeric: true, cell: (i) => formatVnd(i.amountDue) },
-    { key: 'paid', header: t('col.installment.paid'), numeric: true, cell: (i) => formatVnd(i.amountPaid) },
+    ...(anyPaid ? [{ key: 'paid', header: t('col.installment.paid'), numeric: true, cell: (i: InstallmentAging) => (
+      i.amountPaid > 0 ? formatVnd(i.amountPaid) : <span className="text-ink-subtle">—</span>
+    ) }] : []),
     { key: 'outstanding', header: t('col.installment.outstanding'), numeric: true, cell: (i) => <span className="font-medium text-ink">{formatVnd(i.outstanding)}</span> },
-    { key: 'status', header: t('col.statusLabel'), cell: (i) => <ColStatus status={i.status} t={t} /> },
+    { key: 'status', header: t('col.statusLabel'), cell: (i) => signal(i) },
     ...(canDraft ? [{ key: 'ai', header: <span className="sr-only">{t('aiDraft.reminder')}</span>, align: 'right' as const, cell: (i: InstallmentAging) => (
       i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />
     ) }] : []),
@@ -62,22 +96,31 @@ export function ReceivablesPage() {
       </FilterBar>
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
         <>
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
-            <div className="rounded-lg border border-line bg-surface p-4 shadow-card">
-              <div className="text-caption text-ink-muted">{t('col.receivable.outstanding')}</div>
-              <div className="num mt-1 text-title-sm text-ink">{q.data ? formatVnd(q.data.totals.outstanding) : '—'}</div>
-            </div>
-            <div className="rounded-lg border border-line bg-surface p-4 shadow-card">
-              <div className="text-caption text-ink-muted">{t('col.receivable.overdue')}</div>
-              <div className={cx('num mt-1 text-title-sm', q.data && q.data.totals.overdueOutstanding > 0 ? 'text-danger' : 'text-ink')}>
-                {q.data ? formatVnd(q.data.totals.overdueOutstanding) : '—'}
-              </div>
-            </div>
-          </div>
+          <KeyFigures items={[
+            { label: t('col.receivable.outstanding'), value: q.data ? money(q.data.totals.outstanding) : '—', emphasis: true },
+            { label: t('col.receivable.overdue'), value: q.data
+              ? <span className={cx(q.data.totals.overdueOutstanding > 0 && 'text-danger-fg')}>{money(q.data.totals.overdueOutstanding)}</span> : '—' },
+            { label: t('col.receivable.count'), value: q.data ? formatNumber(q.data.totals.count) : '—' },
+          ]} />
           <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-            <DataTable caption={t('col.receivable.title')} columns={columns} rows={q.data?.items ?? []} rowKey={(i) => i.id} loading={q.isPending}
+            {narrow ? (
+              q.isPending ? <Loading /> : (q.data?.items.length ?? 0) === 0 ? <EmptyState size="sm">{t('col.receivable.empty')}</EmptyState> : (
+                <MobileCardList items={(q.data?.items ?? []).map((i) => ({
+                  key: i.id,
+                  title: <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.seqNo}. {i.installmentName}</Link>,
+                  subtitle: [party(i.transactionId)?.customerName, i.transactionNo ?? i.transactionId, i.dueDate ? formatDate(i.dueDate) : '—'].filter(Boolean).join(' · '),
+                  trailing: <span className="flex flex-col items-end gap-1"><span className="num font-medium text-ink">{formatVnd(i.outstanding)}</span>{signal(i)}</span>,
+                  detail: (due(i).note || (canDraft && i.dueDate)) ? (
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-caption text-ink-muted">{due(i).note ?? ''}</span>
+                      {canDraft && i.dueDate && <AiDraftButton label={t('aiDraft.reminder')} loading={draft.isPending && draft.variables === i.id} onClick={() => ask(i.id)} />}
+                    </span>
+                  ) : undefined,
+                }))} />
+              )
+            ) : <DataTable caption={t('col.receivable.title')} columns={columns} rows={q.data?.items ?? []} rowKey={(i) => i.id} loading={q.isPending}
               empty={t('col.receivable.empty')} onRowClick={(i) => navigate(`/app/transactions/${i.transactionId}`)}
-              rowLabel={(i) => `${i.transactionNo ?? i.transactionId} – ${i.seqNo}. ${i.installmentName}`} />
+              rowLabel={(i) => `${i.transactionNo ?? i.transactionId} – ${i.seqNo}. ${i.installmentName}`} />}
             {q.data && q.data.total > 0 && (
               <Pagination className="border-t border-line px-3 py-2" page={page} pageSize={q.data.pageSize} total={q.data.total} onPageChange={setPage} />
             )}

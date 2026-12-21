@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router';
 import {
-  Badge, Button, Dialog, Drawer, EmptyState, ErrorState, PageHeader, Pagination, Skeleton, Tabs, Textarea, cx, focusRing, useToast,
+  Badge, Button, Dialog, Drawer, EmptyState, ErrorState, PageHeader, Pagination, Skeleton, Tabs, Textarea, Timeline, cx, focusRing, useToast,
 } from '../../../design-system';
-import { formatDateTime, formatNumber } from '../../../platform/format';
+import { collapseHistory, withCount } from '../../../domain-ui/approvalHistory';
+import { OverdueMark } from '../../../domain-ui/OverdueMark';
+import { formatDateTime, formatNumber, formatVnd } from '../../../platform/format';
 import { documentLink, useActTask, useInstance, useMyTasks, type TaskAction, type TaskItem } from '../api';
 
 const docLabel = (t: TFunction, type: string): string => t(`approval.documentTypes.${type}`, { defaultValue: type });
@@ -53,11 +55,13 @@ function ActDialog({ task, action, onClose }: { task: TaskItem; action: TaskActi
   );
 }
 
-function Fact({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+/** One fact of the sheet: label over value, one line each so nothing wraps mid-fact; `sub` is a quiet second line (ui-polish 2026-12). */
+function Fact({ label, children, className, sub }: { label: string; children: React.ReactNode; className?: string; sub?: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-caption text-ink-muted">{label}</dt>
-      <dd className={cx('text-sm text-ink', className)}>{children}</dd>
+    <div className="min-w-0 bg-surface px-3 py-2.5">
+      <dt className="truncate text-caption text-ink-subtle">{label}</dt>
+      <dd className={cx('mt-0.5 truncate text-sm font-medium text-ink', className)}>{children}</dd>
+      {sub && <dd className="num truncate text-caption text-ink-subtle">{sub}</dd>}
     </div>
   );
 }
@@ -102,16 +106,16 @@ function TaskDrawer({ task, inbox, onClose }: { task: TaskItem; inbox: boolean; 
           {task.isOverdue && <Badge tone="danger" icon={<Clock />}>{t('approval.overdue')}</Badge>}
           {task.delegatedFromUserId != null && <Badge tone="info">{t('approval.delegated')}</Badge>}
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-line bg-surface p-4">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
           <Fact label={t('approval.documentType')}>{docLabel(t, task.documentType)}</Fact>
           <Fact label={t('approval.documentNo')} className="font-mono">{task.documentNo ?? '—'}</Fact>
           <Fact label={t('approval.step')}>{task.stepNo}. {task.stepName}</Fact>
-          <Fact label={t('approval.amount')} className="num">{formatNumber(task.amount)}</Fact>
-          <Fact label={t('approval.submittedAt')} className="num">{formatDateTime(task.submittedAt)}</Fact>
-          <Fact label={t('approval.dueAt')} className={cx('num', task.isOverdue && 'font-medium text-danger-fg')}>{formatDateTime(task.dueAt)}</Fact>
+          <Fact label={t('approval.amount')} className="num">{task.amount == null ? '—' : formatVnd(task.amount)}</Fact>
+          <Fact label={t('approval.submittedBy')} sub={formatDateTime(task.submittedAt)}>{q.data?.submittedByName ?? '—'}</Fact>
+          <Fact label={t('approval.dueAt')} className={cx('num', task.isOverdue && 'text-danger-fg')}>{task.dueAt ? formatDateTime(task.dueAt) : '—'}</Fact>
         </dl>
         {link ? (
-          <Link className={cx('inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-primary hover:underline', focusRing)} to={link}>
+          <Link className={cx('inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-link hover:underline', focusRing)} to={link}>
             <FileText className="h-4 w-4" aria-hidden />{t('approval.openDocument')}
           </Link>
         ) : (
@@ -124,17 +128,14 @@ function TaskDrawer({ task, inbox, onClose }: { task: TaskItem; inbox: boolean; 
           ) : q.isError ? (
             <ErrorState error={q.error} onRetry={() => void q.refetch()} />
           ) : (
-            <ol className="relative flex flex-col gap-3 border-l border-line pl-4">
-              {q.data.history.map((h) => (
-                <li key={h.id} className="relative text-sm">
-                  <span aria-hidden className="absolute -left-[1.3rem] top-1.5 h-2 w-2 rounded-full bg-line-strong ring-2 ring-surface-elevated" />
-                  <span className="font-medium text-ink">{t(`approval.historyActions.${h.action}`, { defaultValue: h.action })}</span>
-                  <span className="text-ink-muted"> · {h.actorName ?? '—'} · </span>
-                  <span className="num text-ink-muted">{formatDateTime(h.createdAt)}</span>
-                  {h.comment && <p className="mt-1 rounded-md bg-surface-2 px-2.5 py-1.5 text-ink">“{h.comment}”</p>}
-                </li>
-              ))}
-            </ol>
+            // repeated system reminders / escalations of the same minute fold into one line with a count (ui-polish 2026-12)
+            <Timeline label={t('approval.history')} items={collapseHistory(q.data.history).map((h) => ({
+              key: String(h.id),
+              title: withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count),
+              meta: h.actorName ? `${h.actorName} · ${formatDateTime(h.createdAt)}` : formatDateTime(h.createdAt),
+              note: h.comment ?? undefined,
+              tone: /APPROV/.test(h.action) ? 'success' : /REJECT/.test(h.action) ? 'danger' : /RETURN|ESCALAT|REMIND/.test(h.action) ? 'warning' : 'default',
+            }))} />
           )}
         </section>
         {canAct && <p className="hidden text-caption text-ink-subtle sm:block">{t('approval.shortcuts')}</p>}
@@ -200,16 +201,17 @@ export function ApprovalInboxPage() {
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-caption text-ink-muted">{docLabel(t, x.documentType)}</span>
                   {x.documentNo && <span className="font-mono text-caption text-ink-muted">{x.documentNo}</span>}
-                  {x.isOverdue && <Badge tone="danger" size="sm">{t('approval.overdue')}</Badge>}
+                  {/* one calm overdue signal (dot + "Quá hạn · 3 giờ") instead of a red badge plus a red date */}
+                  <OverdueMark show={x.isOverdue} label={t('approval.overdue')} since={x.dueAt} />
                   {box === 'done' && <Badge size="sm">{t(`approval.taskStatuses.${x.status}`, { defaultValue: x.status })}</Badge>}
                 </span>
                 <span className="mt-0.5 block font-medium text-ink">{x.title}</span>
                 <span className="mt-0.5 block text-caption text-ink-muted">
                   {x.stepNo}. {x.stepName} · <span className="num">{formatDateTime(box === 'done' ? x.actedAt : x.submittedAt)}</span>
-                  {box === 'inbox' && x.dueAt && <> · {t('approval.dueAt')} <span className={cx('num', x.isOverdue && 'text-danger-fg')}>{formatDateTime(x.dueAt)}</span></>}
+                  {box === 'inbox' && x.dueAt && <> · {t('approval.dueAt')} <span className="num">{formatDateTime(x.dueAt)}</span></>}
                 </span>
               </span>
-              {x.amount != null && <span className="num shrink-0 pt-4 text-sm font-medium text-ink">{formatNumber(x.amount)}</span>}
+              {x.amount != null && <span className="num shrink-0 whitespace-nowrap pt-4 text-sm font-medium text-ink">{formatVnd(x.amount)}</span>}
               <ChevronRight className="mt-4 h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />
             </button>
           </li>

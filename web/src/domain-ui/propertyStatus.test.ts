@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIMENSIONS, defaults, legendEntries, resolveStatusMeta, type StatusCatalog } from './propertyStatus';
+import { DIMENSIONS, defaults, legendEntries, resolveStatusMeta, statusTokenFor, type StatusCatalog } from './propertyStatus';
 
 const catalog: StatusCatalog = {
   dimensions: [
@@ -41,5 +41,30 @@ describe('legendEntries', () => {
   it('keeps codes the catalogue does not know (never hides a unit)', () => {
     expect(legendEntries(two, 'SALES', { NEW_CODE: 1 }).at(-1)).toEqual({ code: 'NEW_CODE', label: 'NEW_CODE', count: 1 });
     expect(legendEntries(undefined, 'SALES', { AVAILABLE: 4 })).toEqual([{ code: 'AVAILABLE', label: 'AVAILABLE', count: 4 }]);
+  });
+});
+
+describe('statusTokenFor (one status → colour map for charts and the grid)', () => {
+  it('colours a signed contract indigo, never the red of overdue', () => {
+    expect(statusTokenFor('INVENTORY', 'SalesStatus', 'CONTRACT_SIGNED')).toBe('indigo');
+    expect(statusTokenFor('INVENTORY', 'PaymentStatus', 'OVERDUE')).toBe('red');
+  });
+  it('uses the same token as the inventory tile for every sales status', () => {
+    for (const [code, d] of Object.entries(defaults.SALES)) expect(statusTokenFor('INVENTORY', 'SalesStatus', code)).toBe(d.token);
+  });
+  it('knows installment statuses by dataset and leaves other columns to the categorical slots', () => {
+    expect(statusTokenFor('INSTALLMENTS', 'Status', 'PAID')).toBe('green');
+    expect(statusTokenFor('LEADS', 'Status', 'NEW')).toBeNull();
+    expect(statusTokenFor('INVENTORY', 'ProjectId', '2')).toBeNull();
+    expect(statusTokenFor('INVENTORY', 'SalesStatus', 'SOMETHING_NEW')).toBeNull();
+  });
+});
+
+describe('statusTokenFor – sales events', () => {
+  it('colours an event by the unit state it leads to', () => {
+    expect(statusTokenFor('SALES_EVENTS', 'EventType', 'HOLD_CREATED')).toBe('amber');
+    expect(statusTokenFor('SALES_EVENTS', 'EventType', 'DEPOSITED')).toBe('purple');
+    expect(statusTokenFor('SALES_EVENTS', 'EventType', 'CONTRACT_SIGNED')).toBe('indigo');
+    expect(statusTokenFor('CONTRACTS', 'Status', 'SIGNED')).toBe('indigo');
   });
 });

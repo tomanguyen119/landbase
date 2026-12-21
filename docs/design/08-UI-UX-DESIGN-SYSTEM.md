@@ -101,7 +101,7 @@ ConBase (`primary`, `canvas`, `surface`, `line`, `ink`, `success`…), nên mã 
 | `HOLD` | Đang giữ chỗ | GC | `Clock` | `amber` | `#92400E` / `#FFFBEB` / `#F59E0B` | `#FCD34D` / `#3B2604` |
 | `BOOKED` | Đã đăng ký mua | DK | `Bookmark` | `orange` | `#9A3412` / `#FFF7ED` / `#F97316` | `#FDBA74` / `#431407` |
 | `DEPOSITED` | Đã đặt cọc | DC | `HandCoins` | `purple` | `#6B21A8` / `#FAF5FF` / `#A855F7` | `#D8B4FE` / `#2E1065` |
-| `CONTRACT_SIGNED` | Đã ký HĐ | HĐ | `FileCheck2` | `rose` | `#9F1239` / `#FFF1F2` / `#F43F5E` | `#FDA4AF` / `#4C0519` |
+| `CONTRACT_SIGNED` | Đã ký HĐ | HĐ | `FileCheck2` | `indigo` (2026-12: trước là `rose` – đỏ/hồng chỉ cho quá hạn / lỗi) | `#3730A3` / `#EEF2FF` / `#6366F1` | `#A5B4FC` / `#1E1B4B` |
 | `LIQUIDATING` | Đang thanh lý HĐ | TL | `FileX2` | `red` (+ viền nét đứt) | `#991B1B` / `#FEF2F2` / `#EF4444` | `#FCA5A5` / `#450A0A` |
 | `CANCELLED` | Đã hủy | HY | `Ban` | `stone` (+ chữ gạch) | `#57534E` / `#F5F5F4` / `#A8A29E` | `#D6D3D1` / `#292524` |
 
@@ -197,6 +197,31 @@ export default {
 Giá trị CSS variable nằm ở `src/design-system/tokens.css` (sinh từ `tokens.ts` để test tương phản dùng chung một nguồn). Theme: theo hệ
 thống mặc định, người dùng chọn Sáng/Tối/Theo hệ thống trong hồ sơ. Cổng khách hàng cho phép tenant đặt logo + màu `primary` riêng;
 màu được kiểm tra tương phản khi lưu (từ chối nếu < 4.5:1 với chữ trắng).
+
+### 2.6. Bộ biểu tượng LandCore (Icon set, 12/2026)
+
+Bộ icon riêng theo nhận diện thương hiệu, nằm ở `web/src/design-system/icons/` (89 icon, vẽ mới hoàn toàn – không sao chép bộ icon bên thứ ba).
+
+| Hạng mục | Quy ước |
+|---|---|
+| Lưới | 24 × 24, vùng an toàn 2 px; `viewBox="0 0 24 24"` |
+| Nét | `strokeWidth` 1,75 (dùng được 1,5–2), đầu nét & góc nối tròn, `fill="none"`, màu `currentColor` → tự đúng trên sidebar navy, nền trắng, dark mode |
+| DNA thương hiệu | Ô đất isometric (hình thoi tỉ lệ 2 : 1) của logo: mặt phẳng đất chia 4 lô bởi hai "con đường" (`LcOverview`), các lớp xếp chồng (`LcLandBank`), khối isometric (`LcProject`, `LcAsset`), "tile bullet" (`LcUnits`, `LcTree`), lõi hình thoi đặc (core) |
+| Hai tông | `tone="mono"` (mặc định) một màu; `tone="brand"` tô chi tiết nhấn bằng vàng thương hiệu qua CSS var `--lc-icon-accent` (mặc định `rgb(var(--gold))`). Chỉ dùng `brand` cho hero, empty state, onboarding, ảnh marketing – không dùng trong bảng / form |
+| Kích thước | Sidebar 18 px, top bar & menu 16 px, tab bar mobile 20 px, hero 40–48 px (khi ≥ 40 px nên hạ nét còn 1,5) |
+| Đặt tên | Component `Lc` + PascalCase theo **nghĩa nghiệp vụ**, không theo hình (`LcReceivable`, `LcHandover`, `LcSalesGate`); sprite id dạng kebab `lc-land-bank` |
+| Tiếp cận | Mặc định `aria-hidden` + `focusable="false"` (icon đi kèm nhãn); truyền `title` khi icon đứng một mình mang nghĩa → `role="img"` + `aria-label` |
+| Tree-shaking | Mỗi icon là một named export `/*#__PURE__*/`; chỉ import đúng icon cần (`import { LcProject } from '…/design-system/icons'`), không `import *` ngoài Gallery |
+
+**Khi nào dùng icon LandCore, khi nào dùng lucide-react:**
+- **LandCore** – điều hướng & khung ứng dụng: sidebar, icon rail, drawer, bottom tab bar, top bar (trợ giúp, AI, thông báo, tài khoản), cổng khách hàng / đại lý / nhà cung cấp; tiêu đề module, empty state, hero, tài liệu marketing. Mọi mục menu mới **phải** có icon LandCore (thêm vào `paths.ts` nếu chưa có).
+- **lucide-react** – glyph thao tác chung trong trang module: chevron, đóng (x), tìm kiếm, thêm, sửa, xoá, tải xuống, sắp xếp, lọc, mũi tên… Không trộn hai bộ trong cùng một nhóm nút.
+- Kiểu prop của khung (`Sidebar`, `MobileTabBar`, `Topbar`, `CommandPalette`) là `IconComponent` – nhận cả icon LandCore lẫn lucide.
+
+**Tài sản đi kèm:** `public/brand/landcore-icons.svg` – sprite SVG cho trang tĩnh / email (`<svg><use href="/brand/landcore-icons.svg#lc-project"/></svg>`), sinh bằng
+`node --experimental-strip-types scripts/build-icon-sprite.ts` (nguồn duy nhất: `icons/paths.ts`). App icon từ logo mark (brand board): `favicon.svg`,
+`apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` + `manifest.webmanifest`. Gallery (`DesignSystemGallery`) có mục
+"Biểu tượng LandCore"; test `icons/icons.test.tsx` kiểm tra mọi icon render `<svg viewBox="0 0 24 24" aria-hidden>` và nằm trong lưới.
 
 ---
 

@@ -1,11 +1,12 @@
-import { CalendarDays, Eye, EyeOff, Flag, Mail, Phone, UserRound } from 'lucide-react';
+import { Ban, CalendarDays, Eye, EyeOff, Flag, Mail, Phone, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import {
-  Badge, Button, Card, Checkbox, ContactCard, DataTable, DatePicker, Dialog, EmptyState, ErrorState, IconButton, Input, Loading, PageHeader,
-  Select as DsSelect, Tabs, useToast, type ContactLine, type DataColumn,
+  AddInDialog, Badge, Button, Card, Checkbox, ContactCard, DataTable, DatePicker, Dialog, EmptyState, ErrorState, IconButton, Input, Loading, MobileCardList,
+  PageHeader, Select as DsSelect, Tabs, useToast, type ContactLine, type DataColumn,
 } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { PortalAccountButton } from '../../../domain-ui/PortalAccountButton';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -15,6 +16,7 @@ import {
 } from '../api';
 import { CrmStatus, Select, duplicateCandidates } from './shared';
 import { CustomerRelations } from './CustomerRelations';
+import { CustomerActivitiesCard, CustomerContractsCard, CustomerDealsCard, CustomerDocumentsCard, CustomerKeyFigures, useCustomer360 } from './Customer360';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { CATALOGUES, useCatalogue } from '../../../platform/catalogue/catalogue';
 import { CustomerTagEditor, LostDialog, ReopenDialog, lostReasonLabel } from './closeAndTags';
@@ -59,7 +61,8 @@ function RevealDialog({ customerId, target, onRevealed, onClose }: {
   );
 }
 
-function AddContactForm({ customerId }: { customerId: number }) {
+/** Add forms open in a dialog from the card header (ui-polish 2026-12), so the read view stays a read view; `onDone` closes it. */
+function AddContactForm({ customerId, onDone }: { customerId: number; onDone: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const m = useAddContact(customerId);
@@ -69,21 +72,19 @@ function AddContactForm({ customerId }: { customerId: number }) {
   const candidates = duplicateCandidates(m.error);
   return (
     <form
-      className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4"
+      className="flex flex-col gap-3"
       autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
         m.mutate({ channel, value: value.trim(), addressType: channel === 'ADDRESS' ? 'CONTACT' : null, confirmNotDuplicate: confirm }, {
-          onSuccess: () => { setValue(''); setConfirm(false); toast.show({ tone: 'success', title: t('crm.contact.added') }); },
+          onSuccess: () => { setValue(''); setConfirm(false); toast.show({ tone: 'success', title: t('crm.contact.added') }); onDone(); },
         });
       }}
     >
-      <Select label={t('crm.contact.channel')} value={channel} onChange={setChannel} options={['PHONE', 'EMAIL', 'ZALO', 'ADDRESS']} t={t} prefix="crm.channel"
-        className="w-full sm:w-40" />
-      <Input label={t('crm.contact.value')} className="w-full sm:w-72" value={value} onChange={(e) => setValue(e.target.value)} required />
-      <Button type="submit" loading={m.isPending} disabled={!value.trim()}>{t('crm.contact.add')}</Button>
+      <Select label={t('crm.contact.channel')} value={channel} onChange={setChannel} options={['PHONE', 'EMAIL', 'ZALO', 'ADDRESS']} t={t} prefix="crm.channel" />
+      <Input label={t('crm.contact.value')} value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
       {m.isError && (
-        <div className="w-full">
+        <div>
           <ErrorState error={m.error} />
           {candidates && candidates.length > 0 && (
             <Checkbox className="mt-2" checked={confirm} onChange={(e) => setConfirm(e.target.checked)}
@@ -91,28 +92,34 @@ function AddContactForm({ customerId }: { customerId: number }) {
           )}
         </div>
       )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" onClick={onDone}>{t('app.cancel')}</Button>
+        <Button type="submit" variant="primary" loading={m.isPending} disabled={!value.trim()}>{t('crm.contact.add')}</Button>
+      </div>
     </form>
   );
 }
 
-function AddIdentityForm({ customerId }: { customerId: number }) {
+function AddIdentityForm({ customerId, onDone }: { customerId: number; onDone: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const m = useAddIdentity(customerId);
   const [f, setF] = useState({ idType: 'CCCD', idNumber: '', issuedDate: '', issuedPlace: '' });
   return (
-    <form className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4" autoComplete="off" onSubmit={(e) => {
+    <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={(e) => {
       e.preventDefault();
       m.mutate({ idType: f.idType, idNumber: f.idNumber.trim(), issuedDate: f.issuedDate || null, issuedPlace: f.issuedPlace.trim() || null, isPrimary: false },
-        { onSuccess: () => { setF({ idType: 'CCCD', idNumber: '', issuedDate: '', issuedPlace: '' }); toast.show({ tone: 'success', title: t('crm.identity.added') }); } });
+        { onSuccess: () => { setF({ idType: 'CCCD', idNumber: '', issuedDate: '', issuedPlace: '' }); toast.show({ tone: 'success', title: t('crm.identity.added') }); onDone(); } });
     }}>
-      <Select label={t('crm.customer.idType')} value={f.idType} onChange={(v) => setF({ ...f, idType: v })} options={['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER']} t={t} prefix="crm.idType"
-        className="w-full sm:w-36" />
-      <Input label={t('crm.customer.idNumber')} className="w-full sm:w-48" value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value })} required />
-      <DatePicker label={t('crm.customer.issued')} className="w-full sm:w-44" value={f.issuedDate} onChange={(v) => setF({ ...f, issuedDate: v })} hint="" />
-      <Input label={t('crm.identity.place')} className="w-full sm:w-48" value={f.issuedPlace} onChange={(e) => setF({ ...f, issuedPlace: e.target.value })} />
-      <Button type="submit" loading={m.isPending} disabled={!f.idNumber.trim()}>{t('crm.identity.add')}</Button>
-      {m.isError && <div className="w-full"><ErrorState error={m.error} /></div>}
+      <Select label={t('crm.customer.idType')} value={f.idType} onChange={(v) => setF({ ...f, idType: v })} options={['CCCD', 'PASSPORT', 'CMND', 'BUSINESS_REG', 'OTHER']} t={t} prefix="crm.idType" />
+      <Input label={t('crm.customer.idNumber')} value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value })} required autoFocus />
+      <DatePicker label={t('crm.customer.issued')} value={f.issuedDate} onChange={(v) => setF({ ...f, issuedDate: v })} hint="" />
+      <Input label={t('crm.identity.place')} value={f.issuedPlace} onChange={(e) => setF({ ...f, issuedPlace: e.target.value })} />
+      {m.isError && <div className="sm:col-span-2"><ErrorState error={m.error} /></div>}
+      <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+        <Button type="button" onClick={onDone}>{t('app.cancel')}</Button>
+        <Button type="submit" variant="primary" loading={m.isPending} disabled={!f.idNumber.trim()}>{t('crm.identity.add')}</Button>
+      </div>
     </form>
   );
 }
@@ -144,6 +151,8 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
   const reopen = useReopenOpportunity();
   const [losing, setLosing] = useState<Opportunity | null>(null);
   const [reopening, setReopening] = useState<Opportunity | null>(null);
+  // phones: one card per opportunity (code, stage · reason · date, value, its actions) instead of a cut-off table (ui-polish 2026-12)
+  const narrow = useMediaQuery('(max-width: 767px)');
   const columns: DataColumn<Opportunity>[] = [
     { key: 'code', header: t('crm.opportunity.code'), cell: (o) => <span className="num">{o.opportunityCode}</span> },
     { key: 'stage', header: t('crm.opportunity.stage'), cell: (o) => (
@@ -166,7 +175,22 @@ function OpportunitiesCard({ customerId }: { customerId: number }) {
   ];
   return (<>
     <Card title={t('crm.opportunity.title')} padding="none">
-      {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : (
+      {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : narrow ? (
+        q.isPending ? <Loading /> : q.data.length === 0 ? <EmptyState size="sm">{t('app.none')}</EmptyState> : (
+          <MobileCardList items={q.data.map((o) => ({
+            key: o.id, title: o.opportunityCode,
+            subtitle: [t(`crm.opportunity.stages.${o.stage}`, { defaultValue: o.stage }), o.lostReasonCode && lostReasonLabel(reasons.data, o.lostReasonCode),
+              o.closedAt ? formatDate(o.closedAt) : o.expectedCloseDate ? formatDate(o.expectedCloseDate) : null].filter(Boolean).join(' · '),
+            trailing: <span className="num text-sm font-medium">{o.expectedValue === null ? '—' : formatVnd(o.expectedValue)}</span>,
+            detail: (
+              <span className="flex flex-wrap items-center gap-2 [&>span]:justify-start">
+                <OpportunityActions o={o} onLost={() => setLosing(o)} onReopen={() => setReopening(o)} />
+                <AiAskButtons compact entity={{ type: 'crm.Opportunity', id: o.id, label: o.opportunityCode }} />
+              </span>
+            ),
+          }))} />
+        )
+      ) : (
         <DataTable caption={t('crm.opportunity.title')} columns={columns} rows={q.data ?? []} rowKey={(o) => o.id} loading={q.isPending} empty={t('app.none')} />
       )}
     </Card>
@@ -196,6 +220,7 @@ function ConsentsCard({ customerId }: { customerId: number }) {
   const chosen = options.find((p) => p.code === f.purposeCode);
   const [withdrawing, setWithdrawing] = useState<number | null>(null);
   const [withdrawChannel, setWithdrawChannel] = useState('HOTLINE');
+  const narrow = useMediaQuery('(max-width: 767px)');
   const columns: DataColumn<Consent>[] = [
     { key: 'purpose', header: t('crm.consent.purpose'), cell: (c) => (
       <span className="flex flex-wrap items-center gap-1.5">
@@ -215,8 +240,58 @@ function ConsentsCard({ customerId }: { customerId: number }) {
     ) },
   ];
   return (
-    <Card title={t('crm.consent.title')} padding="none">
-      {q.isError ? <div className="p-4"><ErrorState error={q.error} /></div> : (
+    <Card title={t('crm.consent.title')} padding="none" actions={canManage && purposes.data?.configured && (
+      // granting opens in a dialog from the card header (ui-polish 2026-12)
+      <AddInDialog label={t('crm.consent.grant')}>{(done) => (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!chosen || !purposes.data.policyVersion) return;
+            grant.mutate({ purposeCode: chosen.code, policyVersion: purposes.data.policyVersion, granted: true, channel: f.channel }, {
+              onSuccess: () => { setF((s) => ({ ...s, purposeCode: '' })); toast.show({ tone: 'success', title: t('crm.consent.granted') }); done(); },
+            });
+          }}
+        >
+          <DsSelect label={t('crm.consent.purpose')} value={f.purposeCode} required onChange={(e) => setF({ ...f, purposeCode: e.target.value })}
+            placeholder={t('crm.consent.choosePurpose')} options={options.map((p) => ({ value: p.code, label: `${p.name} (${p.code})` }))} />
+          <Input label={t('crm.consent.policyVersion')} value={purposes.data.policyVersion ?? ''} readOnly />
+          <Select label={t('crm.consent.channel')} value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={CONSENT_CHANNELS} t={t}
+            prefix="crm.consentChannel" />
+          {chosen && chosen.requiredFor.length > 0 && (
+            <p className="text-caption text-ink-muted">
+              {t('crm.consent.requiredFor', { actions: chosen.requiredFor.map((a) => t(`crm.consentAction.${a}`, { defaultValue: a })).join(', ') })}
+            </p>
+          )}
+          {grant.isError && <ErrorState error={grant.error} />}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" onClick={done}>{t('app.cancel')}</Button>
+            <Button type="submit" variant="primary" loading={grant.isPending} disabled={!chosen}>{t('crm.consent.grant')}</Button>
+          </div>
+        </form>
+      )}</AddInDialog>
+    )}>
+      {q.isError ? <div className="p-4"><ErrorState error={q.error} /></div> : narrow ? (
+        q.isPending ? <Loading /> : q.data.length === 0 ? <EmptyState size="sm">{t('crm.consent.empty')}</EmptyState> : (
+          // phones: purpose first, then version, when and how it was given or withdrawn
+          <ul className="divide-y divide-line text-sm">
+            {q.data.map((c) => (
+              <li key={c.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                <span className="min-w-0">
+                  <span className={c.withdrawnAt || !c.granted ? 'text-ink-muted' : 'text-ink'}>{c.purposeName ?? c.purposeCode}</span>
+                  {!c.granted && <Badge size="sm" tone="warning" className="ml-1.5">{t('crm.consent.refused')}</Badge>}
+                  {c.withdrawnAt && <Badge size="sm" className="ml-1.5">{t('crm.consent.withdrawnBadge')}</Badge>}
+                  <span className="num mt-0.5 block text-caption text-ink-muted">
+                    {t('crm.consent.policyVersion')} {c.policyVersion} · {formatDateTime(c.grantedAt)} · {t(`crm.consentChannel.${c.channel}`, { defaultValue: c.channel })}
+                  </span>
+                  {c.withdrawnAt && <span className="num block text-caption text-ink-muted">{t('crm.consent.withdrawnAt')} {formatDateTime(c.withdrawnAt)} · {c.withdrawnChannel}</span>}
+                </span>
+                {canManage && !c.withdrawnAt && <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setWithdrawing(c.id)}>{t('crm.consent.withdraw')}</Button>}
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
         <DataTable caption={t('crm.consent.title')} columns={columns} rows={q.data ?? []} rowKey={(c) => c.id} loading={q.isPending} empty={t('crm.consent.empty')} />
       )}
       {withdrawing !== null && (
@@ -237,42 +312,17 @@ function ConsentsCard({ customerId }: { customerId: number }) {
           </div>
         </Dialog>
       )}
-      {canManage && (
+      {canManage && (purposes.isPending || purposes.isError || !purposes.data.configured) && (
         <div className="border-t border-line p-4">
-          {purposes.isPending ? <Loading /> : purposes.isError ? <ErrorState error={purposes.error} /> : !purposes.data.configured ? (
-            <p className="text-sm text-ink-muted">{t('crm.consent.notConfigured')}</p>
-          ) : (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!chosen || !purposes.data.policyVersion) return;
-                grant.mutate({ purposeCode: chosen.code, policyVersion: purposes.data.policyVersion, granted: true, channel: f.channel }, {
-                  onSuccess: () => { setF((s) => ({ ...s, purposeCode: '' })); toast.show({ tone: 'success', title: t('crm.consent.granted') }); },
-                });
-              }}
-            >
-              <DsSelect label={t('crm.consent.purpose')} className="w-full sm:w-72" value={f.purposeCode} required onChange={(e) => setF({ ...f, purposeCode: e.target.value })}
-                placeholder={t('crm.consent.choosePurpose')} options={options.map((p) => ({ value: p.code, label: `${p.name} (${p.code})` }))} />
-              <Input label={t('crm.consent.policyVersion')} className="w-full sm:w-40" value={purposes.data.policyVersion ?? ''} readOnly />
-              <Select label={t('crm.consent.channel')} className="w-full sm:w-48" value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={CONSENT_CHANNELS} t={t}
-                prefix="crm.consentChannel" />
-              <Button type="submit" loading={grant.isPending} disabled={!chosen}>{t('crm.consent.grant')}</Button>
-              {chosen && chosen.requiredFor.length > 0 && (
-                <p className="w-full text-caption text-ink-muted">
-                  {t('crm.consent.requiredFor', { actions: chosen.requiredFor.map((a) => t(`crm.consentAction.${a}`, { defaultValue: a })).join(', ') })}
-                </p>
-              )}
-              {grant.isError && <div className="w-full"><ErrorState error={grant.error} /></div>}
-            </form>
-          )}
+          {purposes.isPending ? <Loading /> : purposes.isError ? <ErrorState error={purposes.error} />
+            : <p className="text-sm text-ink-muted">{t('crm.consent.notConfigured')}</p>}
         </div>
       )}
     </Card>
   );
 }
 
-type DetailTab = 'profile' | 'relations' | 'consents';
+type DetailTab = 'overview' | 'profile' | 'relations' | 'consents';
 
 export function CustomerDetailPage() {
   const { t } = useTranslation();
@@ -284,10 +334,15 @@ export function CustomerDetailPage() {
   const canPii = useCan('crm.customer.pii.view');
   const canConsents = useCan('crm.consent.view');
   const canOpp = useCan('crm.opportunity.view');
+  // customer 360 (ui-polish 2026-12): money, contracts with paid progress, deals, care timeline, documents – each behind its own view permission
+  const c360 = useCustomer360(id);
   const deactivate = useDeactivateContact(id);
   const [target, setTarget] = useState<RevealTarget | null>(null);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
-  const [tab, setTab] = useState<DetailTab>('profile');
+  const has360 = c360.can.deals || c360.can.activities;
+  const [picked, setTab] = useState<DetailTab | null>(null);
+  // the customer 360 overview opens first when the user may see any of it; otherwise the profile, as before
+  const tab: DetailTab = picked ?? (has360 ? 'overview' : 'profile');
 
   // Revealed values disappear after 60 s and when leaving the page (06 §3.9.1).
   useEffect(() => {
@@ -332,6 +387,7 @@ export function CustomerDetailPage() {
     { key: 'createdAt', label: t('crm.createdAt'), value: <span className="num">{formatDate(c.createdAt)}</span> },
   ];
   const tabs = [
+    ...(has360 ? [{ id: 'overview' as const, label: t('nav.overview') }] : []),
     { id: 'profile' as const, label: t('crm.customer.profile') },
     { id: 'relations' as const, label: t('crm.relations.title') },
     ...(canConsents ? [{ id: 'consents' as const, label: t('crm.consent.tab') }] : []),
@@ -339,7 +395,8 @@ export function CustomerDetailPage() {
 
   return (
     <>
-      <PageHeader title={`${c.customerCode} · ${c.fullName}`} description={t('crm.customer.detailHint')} actions={(
+      <PageHeader title={`${c.customerCode} · ${c.fullName}`} description={t('crm.customer.detailHint')} back={{ to: '/app/customers', label: t('crm.customer.list') }}
+        actions={(
         <span className="flex flex-wrap items-center gap-2">
           {c.status === 'ACTIVE' && <PortalAccountButton owner={{ userType: 'CUSTOMER', customerId: c.id }} legalEntityIds={c.legalEntityIds} defaultName={c.fullName} />}
         </span>
@@ -354,10 +411,26 @@ export function CustomerDetailPage() {
             <CustomerTagEditor customerId={c.id} codes={c.tags} />
           </div>
         )} />
+      {/* customer 360: the money strip under the contact card; contracts, deals, care timeline and documents in the first tab */}
+      <CustomerKeyFigures c={c360} />
       <Tabs items={tabs} value={tab} onChange={setTab} label={t('crm.customer.sections')}>
+        {tab === 'overview' && has360 && (
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+            {c360.can.deals && (
+              <div className="grid min-w-0 gap-4 lg:col-span-2">
+                <CustomerContractsCard c={c360} />
+                <CustomerDealsCard c={c360} />
+              </div>
+            )}
+            <CustomerActivitiesCard c={c360} className={c360.can.deals ? undefined : 'lg:col-span-3'} />
+            <CustomerDocumentsCard c={c360} className="lg:col-span-3" />
+          </div>
+        )}
         {tab === 'profile' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title={t('crm.customer.identities')}>
+            <Card title={t('crm.customer.identities')} actions={canUpdate && (
+              <AddInDialog label={t('crm.identity.add')}>{(done) => <AddIdentityForm customerId={id} onDone={done} />}</AddInDialog>
+            )}>
               {c.identities.length === 0 ? <EmptyState size="sm">{t('app.none')}</EmptyState> : (
                 <ul className="flex flex-col divide-y divide-line text-sm">
                   {c.identities.map((i) => (
@@ -370,21 +443,26 @@ export function CustomerDetailPage() {
                   ))}
                 </ul>
               )}
-              {canUpdate && <AddIdentityForm customerId={id} />}
             </Card>
-            <Card title={t('crm.customer.contacts')}>
+            <Card title={t('crm.customer.contacts')} actions={canUpdate && (
+              <AddInDialog label={t('crm.contact.add')}>{(done) => <AddContactForm customerId={id} onDone={done} />}</AddInDialog>
+            )}>
               {c.contactPoints.length === 0 ? <EmptyState size="sm">{t('app.none')}</EmptyState> : (
                 <ul className="flex flex-col divide-y divide-line text-sm">
                   {c.contactPoints.map((cp) => (
-                    <li key={cp.id} className={`flex flex-wrap items-center gap-3 py-2 ${cp.isActive ? '' : 'opacity-60'}`}>
-                      <span className="w-24 text-ink-muted">{t(`crm.channel.${cp.channel}`)}</span>
-                      {value('CONTACT_POINT', cp.id, cp.valueMasked, canReveal(cp) && cp.isActive, t(`crm.channel.${cp.channel}`))}
-                      {cp.isPrimary && <Badge size="sm" tone="primary">{t('crm.contact.primary')}</Badge>}
-                      {!cp.isActive && <Badge size="sm">{t('crm.contact.inactive')}</Badge>}
+                    <li key={cp.id} className={`flex min-h-12 items-center gap-3 py-2 ${cp.isActive ? '' : 'opacity-60'}`}>
+                      <span className="w-20 shrink-0 text-ink-muted sm:w-24">{t(`crm.channel.${cp.channel}`)}</span>
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                        {value('CONTACT_POINT', cp.id, cp.valueMasked, canReveal(cp) && cp.isActive, t(`crm.channel.${cp.channel}`))}
+                        {cp.isPrimary && <Badge size="sm" tone="primary">{t('crm.contact.primary')}</Badge>}
+                        {!cp.isActive && <Badge size="sm">{t('crm.contact.inactive')}</Badge>}
+                      </span>
                       {canUpdate && cp.isActive && (
-                        <Button size="sm" variant="ghost" className="ml-auto" loading={deactivate.isPending}
+                        // phones: the icon alone (named for screen readers); 44 px touch target from the design-system Button
+                        <Button size="sm" variant="ghost" className="shrink-0" loading={deactivate.isPending && deactivate.variables === cp.id} title={t('crm.contact.deactivate')}
+                          icon={<Ban className="h-3.5 w-3.5" aria-hidden />}
                           onClick={() => deactivate.mutate(cp.id, { onSuccess: () => toast.show({ tone: 'success', title: t('crm.contact.deactivated') }) })}>
-                          {t('crm.contact.deactivate')}
+                          <span className="sr-only sm:not-sr-only">{t('crm.contact.deactivate')}</span>
                         </Button>
                       )}
                     </li>
@@ -392,7 +470,6 @@ export function CustomerDetailPage() {
                 </ul>
               )}
               {deactivate.isError && <ErrorState error={deactivate.error} />}
-              {canUpdate && <AddContactForm customerId={id} />}
             </Card>
             <CustomFieldsSection entityType="CUSTOMER" entityId={id} className="lg:col-span-2" />
           </div>

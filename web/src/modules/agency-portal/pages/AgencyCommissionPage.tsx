@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, DataTable, Drawer, EmptyState, ErrorState, Input, Loading, PageHeader, useToast, type DataColumn } from '../../../design-system';
+import {
+  Button, Card, DataTable, Drawer, EmptyState, ErrorState, Input, KeyFigures, Loading, MobileCardList, PageHeader, useToast, type DataColumn,
+} from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { CmStatus, LineTable, type Statement } from '../../../domain-ui/CommissionLines';
 import { useMyLines, useMyStatement, useMyStatements, useRespond } from '../api';
@@ -11,9 +14,10 @@ export function AgencyCommissionPage() {
   const lines = useMyLines();
   const statements = useMyStatements();
   const [open, setOpen] = useState<number | null>(null);
+  const narrow = useMediaQuery('(max-width: 767px)');
   const columns: DataColumn<Statement>[] = [
     { key: 'no', header: t('commission.statement.no'), cell: (s) => (
-      <button type="button" className="inline-flex min-h-11 items-center font-mono text-primary hover:underline sm:min-h-0" onClick={() => setOpen(s.id)}>{s.statementNo}</button>
+      <button type="button" className="inline-flex min-h-11 items-center font-mono text-link hover:underline sm:min-h-0" onClick={() => setOpen(s.id)}>{s.statementNo}</button>
     ) },
     { key: 'period', header: t('commission.statement.period'), cell: (s) => <span className="num whitespace-nowrap">{formatDate(s.periodFrom)} – {formatDate(s.periodTo)}</span> },
     { key: 'total', header: t('commission.total'), numeric: true, cell: (s) => formatVnd(s.totalAmount) },
@@ -23,10 +27,33 @@ export function AgencyCommissionPage() {
   return (
     <>
       <PageHeader title={t('commission.portal.title')} description={t('commission.portal.hint')} />
+      {lines.data && lines.data.length > 0 && (() => {
+        // sums of my own lines by state (amounts before VAT, as on the lines); reversed lines are left out (ui-polish 2026-12)
+        const sum = (...st: string[]) => lines.data.filter((l) => st.includes(l.status)).reduce((a, l) => a + l.amount, 0);
+        const n = (...st: string[]) => lines.data.filter((l) => st.includes(l.status)).length;
+        return (
+          <KeyFigures items={[
+            { label: t('commission.status.EARNED'), value: formatVnd(sum('EARNED', 'IN_STATEMENT')), emphasis: true,
+              hint: t('agencyPortal.lineCount', { count: n('EARNED', 'IN_STATEMENT') }) },
+            { label: t('commission.status.PAID'), value: formatVnd(sum('PAID')), hint: t('agencyPortal.lineCount', { count: n('PAID') }) },
+            { label: t('commission.status.PENDING'), value: formatVnd(sum('PENDING')), hint: t('agencyPortal.lineCount', { count: n('PENDING') }) },
+          ]} />
+        );
+      })()}
       <Card title={t('commission.statement.list')} padding="none">
-        <DataTable caption={t('commission.statement.list')} columns={columns} rows={statements.data ?? []} rowKey={(s) => s.id} loading={statements.isPending}
+        {narrow ? (
+          statements.isPending ? <Loading /> : statements.isError ? <div className="p-4"><ErrorState error={statements.error} /></div>
+            : statements.data.length === 0 ? <EmptyState>{t('commission.statement.empty')}</EmptyState> : (
+              <MobileCardList items={statements.data.map((s) => ({
+                key: s.id, onClick: () => setOpen(s.id), selected: open === s.id, title: s.statementNo,
+                subtitle: `${formatDate(s.periodFrom)} – ${formatDate(s.periodTo)}`,
+                trailing: <span className="flex flex-col items-end gap-1"><span className="num font-medium text-ink">{formatVnd(s.totalAmount)}</span><CmStatus status={s.status} t={t} /></span>,
+                detail: s.agencyResponse ? t(`commission.response.${s.agencyResponse}`) : undefined,
+              }))} />
+            )
+        ) : <DataTable caption={t('commission.statement.list')} columns={columns} rows={statements.data ?? []} rowKey={(s) => s.id} loading={statements.isPending}
           error={statements.isError ? statements.error : undefined} empty={t('commission.statement.empty')} selectedKey={open}
-          onRowClick={(s) => setOpen(s.id)} rowLabel={(s) => s.statementNo} />
+          onRowClick={(s) => setOpen(s.id)} rowLabel={(s) => s.statementNo} />}
       </Card>
       {open !== null && <MyStatement id={open} onClose={() => setOpen(null)} />}
       <Card className="mt-4" title={t('commission.lines.title')}>

@@ -60,3 +60,9 @@ export function UserPicker({ id, value, currentName, onChange, className, label 
     </div>
   );
 }
+
+/** People shown by name: `label(id)` gives the user's full name once the directory answers, `#id` until then (or for an unknown id), '–' for none. */
+export function useUserLabel(ids: readonly (number | null | undefined)[]) {
+  const names = useUserNames(ids);
+  return (id: number | null | undefined) => (id ? names.data?.[id] ?? `#${id}` : '–');
+}

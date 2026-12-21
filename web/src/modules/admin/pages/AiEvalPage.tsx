@@ -24,7 +24,7 @@ export function AiEvalPage() {
     <>
       <PageHeader title={t('aiEval.title')} description={t('aiEval.hint')}
         actions={(
-          <Link className={cx('inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-primary hover:bg-surface-2', focusRing)} to="/app/admin/ai">
+          <Link className={cx('inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-link hover:bg-surface-2', focusRing)} to="/app/admin/ai">
             <ArrowLeft aria-hidden className="h-4 w-4" />{t('aiEval.back')}
           </Link>
         )} />

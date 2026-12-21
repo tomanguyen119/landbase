@@ -45,7 +45,7 @@ export function OrderDetailPage() {
         </>
       }>
         <span className="flex flex-wrap items-center gap-2"><PurStatus status={o.status} t={t} /><span className="num">{formatDate(o.orderDate)}</span> ·
-          <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/pur/requests/${o.requestId}`}>{o.requestNo}</Link>
+          <Link className="num text-link underline-offset-2 hover:underline" to={`/app/pur/requests/${o.requestId}`}>{o.requestNo}</Link>
           · {t('pur.subTotal')} <span className="num">{formatVnd(o.subTotal)}</span> · {t('pur.vat')} <span className="num">{formatVnd(o.vatAmount)}</span> ·
           <b className="num text-ink">{formatVnd(o.totalAmount)}</b>
           {o.paymentTermDays != null && <> · {t('pur.paymentTermShow', { n: o.paymentTermDays })}</>}</span>
@@ -117,7 +117,7 @@ function VendorActivityCard({ orderId }: { orderId: number }) {
           <LedgerTable caption={t('vendorPortal.internal.title')} rows={invoices} rowKey={(i) => i.id}
             columns={[
               { key: 'no', header: t('vendorPortal.invoiceNo'), className: 'align-top', cell: (i) => (
-                <button type="button" className="num rounded-sm font-mono text-primary underline-offset-2 hover:underline focus-ring" onClick={() => void openInvoiceFile(i.documentId)}>{i.invoiceNo}</button>) },
+                <button type="button" className="num rounded-sm font-mono text-link underline-offset-2 hover:underline focus-ring" onClick={() => void openInvoiceFile(i.documentId)}>{i.invoiceNo}</button>) },
               { key: 'date', header: t('vendorPortal.invoiceDate'), className: 'align-top', cell: (i) => <span className="num">{formatDate(i.invoiceDate)}</span> },
               { key: 'before', header: t('vendorPortal.amountBeforeTax'), numeric: true, className: 'align-top', cell: (i) => formatVnd(i.amountBeforeTax) },
               { key: 'vat', header: t('vendorPortal.vat'), numeric: true, className: 'align-top', cell: (i) => formatVnd(i.vatAmount) },

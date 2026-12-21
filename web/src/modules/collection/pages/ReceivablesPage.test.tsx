@@ -31,7 +31,7 @@ describe('ReceivablesPage – AI reminder draft (ADR-072)', () => {
 
   it('shows the draft in an editable box labelled as an AI suggestion; nothing is sent', async () => {
     renderPage(['col.schedule.view', 'ai.assistant.use'], true);
-    fireEvent.click(await screen.findByRole('button', { name: /Soạn tin nhắc nợ/ }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /Soạn tin nhắc nợ/ }))[0]!); // table row + phone card both render in jsdom
     const box = await screen.findByLabelText('Bản nháp do AI gợi ý – kiểm tra trước khi gửi');
     expect((box as HTMLTextAreaElement).value).toContain('HD-01');
     fireEvent.change(box, { target: { value: 'Sửa lại' } });
@@ -42,13 +42,13 @@ describe('ReceivablesPage – AI reminder draft (ADR-072)', () => {
 
   it('hides the button when AI is off / not configured or without the assistant permission', async () => {
     renderPage(['col.schedule.view', 'ai.assistant.use'], false);
-    await screen.findByText('Đợt 2', { exact: false });
+    await screen.findAllByText('Đợt 2', { exact: false });
     await waitFor(() => expect(http.get).toHaveBeenCalledWith('/ai/drafts/availability', undefined, expect.anything()));
     expect(screen.queryByRole('button', { name: /Soạn tin nhắc nợ/ })).toBeNull();
 
     cleanup();
     renderPage(['col.schedule.view'], true);
-    await screen.findByText('Đợt 2', { exact: false });
+    await screen.findAllByText('Đợt 2', { exact: false });
     expect(screen.queryByRole('button', { name: /Soạn tin nhắc nợ/ })).toBeNull();
   });
 });

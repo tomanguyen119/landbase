@@ -1,14 +1,15 @@
-import { Plus } from 'lucide-react';
+import { Plus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { CustomFieldFilterBar } from '../../../domain-ui/CustomFieldFilterBar';
 import { filterParams, type CustomFieldFilterState } from '../../../domain-ui/customFields';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import {
-  Badge, Button, Card, Checkbox, DataTable, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, PersonCell, Select, Textarea,
-  type DataColumn,
+  Avatar, Button, Card, Checkbox, DataTable, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, MobileCardList, PageHeader, Pagination, PersonCell,
+  Select, Textarea, cx, type DataColumn,
 } from '../../../design-system';
-import { formatDateTime } from '../../../platform/format';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
+import { elapsedSince, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CatalogueSelect } from '../../../domain-ui/CatalogueSelect';
 import { CATALOGUES, catalogueLabel, useCatalogue } from '../../../platform/catalogue/catalogue';
@@ -62,7 +63,7 @@ function CreateLeadDialog({ onClose }: { onClose: () => void }) {
             {candidates && candidates.length > 0 && (
               <div className="mt-2 flex flex-col gap-1 text-sm">
                 <span>{t('crm.duplicate.openLeads')}</span>
-                {candidates.map((id) => <Link key={id} className="num text-primary underline" to={`/app/leads/${id}`}>#{id}</Link>)}
+                {candidates.map((id) => <Link key={id} className="num text-link underline" to={`/app/leads/${id}`}>#{id}</Link>)}
                 <Checkbox label={t('crm.duplicate.createAnyway')} checked={allowDuplicate} onChange={(e) => setAllowDuplicate(e.target.checked)} />
               </div>
             )}
@@ -90,20 +91,17 @@ export function LeadsPage() {
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
   const q = useLeads({ status: status || undefined, search: search.trim() || undefined, page, pageSize: PAGE_SIZE, ...filterParams(cf) });
   const sources = useCatalogue(CATALOGUES.leadSource);
+  // phones: one card per lead (avatar, name, code · phone, status) instead of a cut-off table (ui-polish 2026-12)
+  const narrow = useMediaQuery('(max-width: 767px)');
   const columns: DataColumn<LeadListItem>[] = [
     { key: 'code', header: t('crm.lead.code'), width: '8rem', cell: (l) => (
-      <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/leads/${l.id}`}>{l.leadCode}</Link>
+      <Link className="num text-link underline-offset-2 hover:underline" to={`/app/leads/${l.id}`}>{l.leadCode}</Link>
     ) },
     { key: 'name', header: t('crm.customer.fullName'), cell: (l) => <PersonCell name={l.fullName} /> },
     { key: 'phone', header: t('crm.customer.phone'), cell: (l) => <span className="num">{l.phoneMasked ?? l.emailMasked ?? '—'}</span> },
     { key: 'source', header: t('crm.lead.source'), cell: (l) => catalogueLabel(sources.data, l.sourceChannel) },
     { key: 'status', header: t('crm.lead.status'), cell: (l) => <CrmStatus status={l.status} t={t} /> },
-    { key: 'due', header: t('crm.lead.firstContactDue'), numeric: true, cell: (l) => (
-      <span className="inline-flex items-center justify-end gap-1.5">
-        {l.firstContactDueAt ? formatDateTime(l.firstContactDueAt) : '—'}
-        {l.isOverdue && <Badge size="sm" tone="danger">{t('crm.lead.overdue')}</Badge>}
-      </span>
-    ) },
+    { key: 'due', header: t('crm.lead.firstContactDue'), numeric: true, cell: (l) => <DueCell due={l.firstContactDueAt} overdue={l.isOverdue} /> },
   ];
   const statusActive = status ? [{ key: 'status', label: t(`crm.status.${status}`), onRemove: () => { setStatus(''); setPage(1); } }] : [];
   return (
@@ -126,7 +124,19 @@ export function LeadsPage() {
         <CustomFieldFilterBar entityType="LEAD" filters={cf} onChange={(f) => { setCf(f); setPage(1); }} />
       </div>
       <Card padding="none">
-        {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : (
+        {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : narrow ? (
+          q.isPending ? <Loading /> : q.data.items.length === 0 ? (
+            <EmptyState icon={UserPlus} title={t('crm.lead.empty')}
+              action={canCreate && <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>{t('crm.lead.create')}</Button>} />
+          ) : (
+            <MobileCardList items={q.data.items.map((l) => ({
+              key: l.id, to: `/app/leads/${l.id}`, leading: <Avatar name={l.fullName} size="md" />,
+              title: l.fullName, subtitle: `${l.leadCode} · ${l.phoneMasked ?? l.emailMasked ?? '—'}`,
+              trailing: <CrmStatus status={l.status} t={t} />,
+              detail: l.isOverdue ? <DueCell due={l.firstContactDueAt} overdue start /> : undefined,
+            }))} />
+          )
+        ) : (
           <DataTable caption={t('crm.lead.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(l) => l.id} loading={q.isPending}
             onRowClick={(l) => navigate(`/app/leads/${l.id}`)} rowLabel={(l) => `${l.leadCode} · ${l.fullName}`} empty={t('crm.lead.empty')} />
         )}
@@ -138,5 +148,27 @@ export function LeadsPage() {
       </Card>
       {creating && <CreateLeadDialog onClose={() => setCreating(false)} />}
     </>
+  );
+}
+
+/**
+ * First-contact deadline: the date in the normal ink, and only when it has passed a small dot with how long ago ("quá hạn · 3 giờ") – amber in the
+ * first day, red after – so a list of fresh leads does not read as a wall of red badges (ui-polish 2026-12).
+ */
+function DueCell({ due, overdue, start }: { due: string | null; overdue: boolean; start?: boolean }) {
+  const { t } = useTranslation();
+  if (!due) return <span className="text-ink-subtle">—</span>;
+  const late = overdue ? elapsedSince(due) : null;
+  const red = !late || late.hours >= 24;
+  return (
+    <span className={cx('inline-flex flex-col leading-tight', start ? 'items-start' : 'items-end')}>
+      <span className="num text-ink-muted">{formatDateTime(due)}</span>
+      {overdue && (
+        <span className={cx('mt-0.5 inline-flex items-center gap-1.5 text-caption font-medium', red ? 'text-danger-fg' : 'text-warning-fg')}>
+          <span aria-hidden className={cx('h-1.5 w-1.5 rounded-full', red ? 'bg-danger' : 'bg-warning')} />
+          <span>{t('crm.lead.overdue')}</span>{late && <span className="num">· {late.text}</span>}
+        </span>
+      )}
+    </span>
   );
 }

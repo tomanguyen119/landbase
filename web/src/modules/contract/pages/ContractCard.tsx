@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Card, DataTable, DatePicker, Dialog, ErrorState, Select, useToast, type DataColumn } from '../../../design-system';
+import { Button, Card, DataTable, DatePicker, Dialog, EmptyState, ErrorState, Loading, MobileCardList, Select, useToast, type DataColumn } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -18,10 +19,11 @@ export function ContractCard({ transactionId, isActive, status }: { transactionI
   const canCreate = useCan('ctr.contract.create');
   const contracts = useContracts({ transactionId }, canView);
   const [dialog, setDialog] = useState(false);
+  const narrow = useMediaQuery('(max-width: 767px)');
   if (!canView) return null;
   const columns: DataColumn<Contract>[] = [
     { key: 'no', header: t('ctr.contract.no'), cell: (c) => (
-      <Link className="num font-medium text-primary underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`}>{c.contractNo}</Link>
+      <Link className="num font-medium text-link underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`}>{c.contractNo}</Link>
     ) },
     { key: 'status', header: t('ctr.statusLabel'), cell: (c) => <CtrStatus status={c.status} t={t} /> },
     { key: 'value', header: t('ctr.contract.valueIncVat'), numeric: true, cell: (c) => formatVnd(c.contractValueIncVat) },
@@ -31,9 +33,20 @@ export function ContractCard({ transactionId, isActive, status }: { transactionI
   return (
     <Card className="mt-4" padding="none" title={t('ctr.contract.list')}
       actions={canCreate && canDraftContract(status, isActive) && <Button size="sm" variant="primary" onClick={() => setDialog(true)}>{t('ctr.contract.create')}</Button>}>
-      <DataTable caption={t('ctr.contract.list')} columns={columns} rows={contracts.data?.items ?? []} rowKey={(c) => c.id} loading={contracts.isPending}
+      {narrow ? (
+        contracts.isPending ? <Loading /> : contracts.isError ? <div className="p-4"><ErrorState error={contracts.error} /></div>
+          : (contracts.data.items.length === 0 ? <EmptyState size="sm">{t('ctr.contract.emptyForDeal')}</EmptyState> : (
+            // phones (ui-polish): one card per contract – number and status, then value and date – instead of a cut-off table
+            <MobileCardList items={contracts.data.items.map((c) => ({
+              key: c.id, to: `/app/contracts/${c.id}`,
+              title: <span className="num">{c.contractNo}</span>,
+              subtitle: c.signedDate ? `${t('ctr.contract.signedDate')} ${formatDate(c.signedDate)}` : `${t('ctr.contract.expectedSignDate')} ${formatDate(c.expectedSignDate)}`,
+              trailing: <span className="flex flex-col items-end gap-1"><span className="num font-medium text-ink">{formatVnd(c.contractValueIncVat)}</span><CtrStatus status={c.status} t={t} /></span>,
+            }))} />
+          ))
+      ) : <DataTable caption={t('ctr.contract.list')} columns={columns} rows={contracts.data?.items ?? []} rowKey={(c) => c.id} loading={contracts.isPending}
         error={contracts.isError ? contracts.error : undefined} empty={t('ctr.contract.emptyForDeal')}
-        onRowClick={(c) => navigate(`/app/contracts/${c.id}`)} rowLabel={(c) => c.contractNo} />
+        onRowClick={(c) => navigate(`/app/contracts/${c.id}`)} rowLabel={(c) => c.contractNo} />}
       {dialog && <DraftDialog transactionId={transactionId} onClose={() => setDialog(false)} />}
     </Card>
   );

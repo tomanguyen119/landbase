@@ -6,6 +6,7 @@ import {
   useFormulas,
 } from '../formulasApi';
 import { inputCls, th } from './shared';
+import { DateField } from '../../../design-system/DateInput';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const ENGINE = 0; // "the version the engine would choose for the date"
@@ -76,7 +77,7 @@ export function FormulaSimulatorPanel({ formulaId, versionId }: { formulaId?: nu
             </select>
           </label>
         )}
-        <Field label={t('formula.asOf')} type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+        <DateField label={t('formula.asOf')} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
       </div>
       {fid === null ? <EmptyState>{t('formula.pickFormula')}</EmptyState> : detail.isPending || vars.isPending ? <Loading /> : (
         <>
@@ -94,10 +95,17 @@ export function FormulaSimulatorPanel({ formulaId, versionId }: { formulaId?: nu
                     </select>
                   </label>
                 ) : (
-                  <Field key={v.code} label={`${v.code}${v.isRequired ? ' *' : ''}`} title={v.name} type={v.dataType === 'DATE' ? 'date' : 'text'}
+                v.dataType === 'DATE' ? (
+                  <DateField key={v.code} label={`${v.code}${v.isRequired ? ' *' : ''}`} title={v.name}
+                    value={values[v.code] ?? ''}
+                    placeholder={v.sourceType === 'SYSTEM' ? t('formula.fromSystem', { key: v.systemFieldKey }) : v.defaultValue ?? v.allowedValues?.join(' | ') ?? v.unit ?? ''}
+                    onChange={(e) => setValues({ ...values, [v.code]: e.target.value })} />
+                ) : (
+                  <Field key={v.code} label={`${v.code}${v.isRequired ? ' *' : ''}`} title={v.name}
                     inputMode={v.dataType === 'DECIMAL' || v.dataType === 'INTEGER' ? 'decimal' : undefined} value={values[v.code] ?? ''}
                     placeholder={v.sourceType === 'SYSTEM' ? t('formula.fromSystem', { key: v.systemFieldKey }) : v.defaultValue ?? v.allowedValues?.join(' | ') ?? v.unit ?? ''}
                     onChange={(e) => setValues({ ...values, [v.code]: e.target.value })} />
+                )
                 ))}
                 {entityTypes.map((et) => (
                   <Field key={et} label={t('formula.entityRef', { type: et })} inputMode="numeric" value={refs[et] ?? ''} onChange={(e) => setRefs({ ...refs, [et]: e.target.value })} />

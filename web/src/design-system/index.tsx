@@ -37,3 +37,9 @@ export { LedgerTable, type LedgerColumn, type LedgerGroup, type LedgerSummary, t
 export { PhotoPicker } from './PhotoPicker';
 export { Timeline, type TimelineItem, type TimelineTone } from './Timeline';
 export { ToggleGroup, type ToggleOption } from './ToggleGroup';
+// ui-polish 2026-12 (merged on top of ADR-108): detail-page and phone-list building blocks.
+export { KeyFigures, type KeyFigure } from './KeyFigures';
+export { MobileCardList, type MobileCard } from './MobileCardList';
+export { DateField, DateInput, MonthInput } from './DateInput';
+export { AddInDialog, OverflowMenu, type OverflowItem } from './actions';
+export { EdgeScroll } from './EdgeScroll';

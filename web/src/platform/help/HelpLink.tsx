@@ -1,4 +1,4 @@
-import { CircleHelp } from 'lucide-react';
+import { LcHelp } from '../../design-system/icons';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { focusRing } from '../../design-system/utils';
@@ -10,9 +10,9 @@ export function HelpLink() {
   const { pathname } = useLocation();
   return (
     <Link to={`${helpBase(pathname)}/${guideFor(pathname)}`} target="_blank" rel="noopener"
-      className={`flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10 ${focusRing}`} title={t('help.link')}>
-      <CircleHelp className="h-4 w-4" aria-hidden />
-      <span className="hidden sm:inline">{t('help.link')}</span>
+      className={`flex h-9 items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-fast hover:bg-white/10 sm:px-2.5 ${focusRing}`} title={t('help.link')}>
+      <LcHelp className="h-4 w-4" aria-hidden />
+      <span className="hidden lg:inline">{t('help.link')}</span>
     </Link>
   );
 }

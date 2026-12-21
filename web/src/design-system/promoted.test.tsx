@@ -102,3 +102,15 @@ describe('promoted design-system components', () => {
     expect(onChange).toHaveBeenLastCalledWith([b]);
   });
 });
+
+describe('AddInDialog trigger', () => {
+  it('keeps a 44px hit area on touch screens (::after), without overriding the coarse-pointer size with a fixed min-height', async () => {
+    const { AddInDialog, addInDialogTriggerCls } = await import('./actions');
+    render(<AddInDialog label="Thêm liên hệ">{() => <p>Form</p>}</AddInDialog>);
+    const b = screen.getByRole('button', { name: 'Thêm liên hệ' });
+    expect(b.className).not.toContain('!min-h-8');
+    expect(addInDialogTriggerCls).toMatch(/\[@media\(pointer:coarse\)\]:after:-inset-y-1\.5/); // 32 + 2 × 6 = 44px
+    fireEvent.click(b);
+    expect(await screen.findByText('Form')).toBeTruthy();
+  });
+});

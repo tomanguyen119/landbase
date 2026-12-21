@@ -21,5 +21,5 @@ const tone: Record<string, Tone> = {
 
 /** Status of a plan, unit, check, inspection, defect or minutes – Badge tones (text on *-soft uses the *-fg tokens). */
 export function HdoStatus({ status, t }: { status: string; t: TFunction }) {
-  return <Badge tone={tone[status] ?? 'neutral'}>{t(`hdo.status.${status}`, { defaultValue: status })}</Badge>;
+  return <Badge tone={tone[status] ?? 'neutral'} dot>{t(`hdo.status.${status}`, { defaultValue: status })}</Badge>;
 }

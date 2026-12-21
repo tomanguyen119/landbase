@@ -40,15 +40,15 @@ export function Dialog({ open, title, onClose, children, size = 'md', descriptio
     <div className={cx(dialogOverlayCls, 'items-start')}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} aria-describedby={description ? descId : undefined}
         className={cx('my-auto w-full rounded-lg border border-line bg-surface-elevated shadow-overlay motion-safe:animate-scale-in', widths[size])}>
-        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-3">
           <div className="min-w-0">
-            <h2 className="text-headline text-ink">{title}</h2>
+            <h2 className="text-headline tracking-tight text-ink">{title}</h2>
             {description && <p id={descId} className="mt-0.5 text-caption text-ink-muted">{description}</p>}
           </div>
           <CloseButton onClose={onClose} />
         </header>
-        <div className="p-4">{children}</div>
-        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">{footer}</footer>}
+        <div className="p-5">{children}</div>
+        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
       </div>
     </div>
   );
@@ -88,9 +88,9 @@ export function Drawer({ open, title, onClose, children, side = 'right', descrip
       {modal && <div className="fixed inset-0 z-50 bg-overlay/35 motion-safe:animate-fade-in dark:bg-overlay/60" aria-hidden onClick={onClose} />}
       <div ref={ref} role="dialog" aria-modal={modal || undefined} aria-label={title} aria-describedby={description ? descId : undefined} className={panel}>
         {side === 'bottom' && <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-line-strong" />}
-        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-3">
           <div className="min-w-0">
-            <h2 className="text-headline text-ink">{title}</h2>
+            <h2 className="text-headline tracking-tight text-ink">{title}</h2>
             {description && <p id={descId} className="mt-0.5 text-caption text-ink-muted">{description}</p>}
           </div>
           <CloseButton onClose={onClose} />

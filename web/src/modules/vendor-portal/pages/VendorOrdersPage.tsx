@@ -11,7 +11,7 @@ export function VendorOrdersPage() {
   const navigate = useNavigate();
   const q = useVendorOrders();
   const columns: DataColumn<VendorOrder>[] = [
-    { key: 'no', header: t('vendorPortal.orderNo'), cell: (o) => <Link className="font-mono text-primary hover:underline" to={`/vendor/orders/${o.id}`}>{o.orderNo}</Link> },
+    { key: 'no', header: t('vendorPortal.orderNo'), cell: (o) => <Link className="font-mono text-link hover:underline" to={`/vendor/orders/${o.id}`}>{o.orderNo}</Link> },
     { key: 'date', header: t('vendorPortal.orderDate'), cell: (o) => <span className="num whitespace-nowrap">{formatDate(o.orderDate)}</span> },
     { key: 'expected', header: t('vendorPortal.expectedDate'), cell: (o) => <span className="num whitespace-nowrap">{formatDate(o.expectedDate)}</span> },
     { key: 'total', header: t('vendorPortal.total'), numeric: true, cell: (o) => formatVnd(o.totalAmount) },

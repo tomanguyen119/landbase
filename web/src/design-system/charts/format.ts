@@ -10,17 +10,17 @@ const fmt = (v: number, digits: number) => new Intl.NumberFormat('vi-VN', { maxi
 export function formatCompact(v: number | null | undefined, unit: Unit = 'NUMBER', withCurrency = false): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return '—';
   const a = Math.abs(v);
-  const tail = unit === 'VND' && withCurrency ? ' ₫' : '';
-  if (a >= 1e9) return `${fmt(v / 1e9, a >= 1e11 ? 0 : a >= 1e10 ? 1 : 2)} tỷ${tail}`;
-  if (a >= 1e6) return `${fmt(v / 1e6, a >= 1e8 ? 0 : 1)} triệu${tail}`;
-  if (unit === 'VND' && a >= 1e4) return `${fmt(v / 1e3, 0)} nghìn${tail}`;
+  const tail = unit === 'VND' && withCurrency ? '\u00a0₫' : '';
+  if (a >= 1e9) return `${fmt(v / 1e9, a >= 1e11 ? 0 : a >= 1e10 ? 1 : 2)}\u00a0tỷ${tail}`;
+  if (a >= 1e6) return `${fmt(v / 1e6, a >= 1e8 ? 0 : 1)}\u00a0triệu${tail}`;
+  if (unit === 'VND' && a >= 1e4) return `${fmt(v / 1e3, 0)}\u00a0nghìn${tail}`;
   return `${fmt(v, Number.isInteger(v) ? 0 : 2)}${tail}`;
 }
 
 /** Full value: VND as integer with "₫", numbers with up to 2 decimals. */
 export function formatFull(v: number | null | undefined, unit: Unit = 'NUMBER'): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return '—';
-  return unit === 'VND' ? `${fmt(Math.round(v), 0)} ₫` : fmt(v, 2);
+  return unit === 'VND' ? `${fmt(Math.round(v), 0)}\u00a0₫` : fmt(v, 2);
 }
 
 /** Signed percentage change of current vs previous ("+12,5 %"); null when there is no base. */

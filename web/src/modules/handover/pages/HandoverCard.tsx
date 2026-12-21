@@ -18,7 +18,7 @@ export function HandoverCard({ transactionId, status }: { transactionId: number;
         <ul className="text-sm">
           {q.data.items.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center gap-2 border-t border-line py-1 first:border-t-0">
-              <Link className="text-primary underline-offset-2 hover:underline" to={`/app/handover-items/${i.id}`}>{i.planNo} · {t('hdo.item.attempt', { n: i.attemptNo })}</Link>
+              <Link className="text-link underline-offset-2 hover:underline" to={`/app/handover-items/${i.id}`}>{i.planNo} · {t('hdo.item.attempt', { n: i.attemptNo })}</Link>
               <HdoStatus status={i.status} t={t} />
               {i.actualHandoverAt && formatDateTime(i.actualHandoverAt)}
             </li>

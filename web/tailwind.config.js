@@ -20,6 +20,7 @@ export default {
         'on-navy': v('on-navy'),
         'on-danger': v('on-danger'),
         focus: v('focus'),
+        link: v('link'),
         navy: v('navy'),
         gold: v('gold'),
         teal: v('teal'),
@@ -29,10 +30,12 @@ export default {
         danger: { DEFAULT: v('danger'), soft: v('danger-soft'), fg: v('danger-fg') },
         info: { DEFAULT: v('info'), soft: v('info-soft'), fg: v('info-fg') },
         ai: { DEFAULT: v('ai'), soft: v('ai-soft') },
+        signed: { DEFAULT: v('signed'), soft: v('signed-soft'), fg: v('signed-fg') },
         overlay: v('overlay'),
       },
       // Inter for everything (Sora retired as display face, ADR-108); font-display kept as an alias so existing classes still work.
-      fontFamily: { display: inter, sans: inter },
+      fontFamily: { display: inter, sans: inter, mono: inter },
+      // mono = Inter too (ui-polish 2026-12): codes render with tabular, slashed-zero figures via index.css, not a second typeface.
       // Type scale: [size, { lineHeight, letterSpacing, fontWeight }]. Line heights ≥ 1.33 so stacked Vietnamese diacritics (Ễ, Ấ, Ộ) never clip.
       fontSize: {
         display: ['2.25rem', { lineHeight: '3rem', letterSpacing: '-0.022em', fontWeight: '600' }],

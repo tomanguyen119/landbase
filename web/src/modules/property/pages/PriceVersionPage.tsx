@@ -22,6 +22,7 @@ import {
   useUpsertPriceLines,
   type PriceLine,
   type PriceVersion,
+  usePropertyTypeName,
 } from '../api';
 import { fromLocalInput, toLocalInput, versionTone } from './PriceListsPage';
 
@@ -34,6 +35,7 @@ const parseMoney = (s: string) => {
 
 function AddLinesDialog({ v, subdivisionId, existing, onClose }: { v: PriceVersion; subdivisionId: number | null; existing: Set<number>; onClose: () => void }) {
   const { t } = useTranslation();
+  const typeName = usePropertyTypeName();
   const q = useProperties({ projectId: v.projectId, subdivisionId: subdivisionId ?? undefined, pageSize: 500 });
   const m = useUpsertPriceLines();
   const toast = useToast();
@@ -82,7 +84,7 @@ function AddLinesDialog({ v, subdivisionId, existing, onClose }: { v: PriceVersi
                     checked={picked.has(p.id)}
                     onChange={() => toggle(p.id)}
                     label={<span className="num font-mono text-caption">{p.propertyCode}</span>}
-                    description={`${p.propertyTypeCode} · ${p.priceAreaBasis} · ${formatArea(p.netAreaM2 ?? p.landAreaM2 ?? p.grossAreaM2)}`}
+                    description={`${typeName(p.propertyTypeCode)} · ${p.priceAreaBasis} · ${formatArea(p.netAreaM2 ?? p.landAreaM2 ?? p.grossAreaM2)}`}
                   />
                 </li>
               ))}
@@ -195,7 +197,7 @@ function LinesTable({ v, lines, editable }: { v: PriceVersion; lines: PriceLine[
   const columns: DataColumn<PriceLine>[] = [
     {
       key: 'code', header: t('property.code'), value: (l) => l.propertyCode, sortable: true,
-      cell: (l) => <Link className="num font-mono text-caption font-medium text-primary hover:underline" to={`/app/properties/${l.propertyId}`}>{l.propertyCode}</Link>,
+      cell: (l) => <Link className="num font-mono text-caption font-medium text-link hover:underline" to={`/app/properties/${l.propertyId}`}>{l.propertyCode}</Link>,
     },
     { key: 'basis', header: t('price.basis'), cell: (l) => t(`property.bases.${l.priceAreaBasis}`, { defaultValue: l.priceAreaBasis }) },
     { key: 'area', header: t('price.area'), numeric: true, value: (l) => l.area, sortable: true, cell: (l) => formatArea(l.area) },
@@ -342,7 +344,7 @@ export function PriceVersionPage() {
       >
         <span className="flex flex-wrap items-center gap-2">
           <Badge tone={versionTone(v.status)} dot>{t(`price.versionStatuses.${v.status}`)}</Badge>
-          <Link className="text-primary hover:underline" to={`/app/price-lists?projectId=${v.projectId}&listId=${v.priceListId}`}>
+          <Link className="text-link hover:underline" to={`/app/price-lists?projectId=${v.projectId}&listId=${v.priceListId}`}>
             {list.data?.priceListName ?? t('price.lists')}
           </Link>
         </span>

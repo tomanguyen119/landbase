@@ -9,6 +9,7 @@ import {
   changedValues, groupFields, toDraft, useCustomFieldValues, useSaveCustomFieldValues, validateDraft,
   type CustomFieldEntityType, type CustomFieldItem, type DraftValue,
 } from './customFields';
+import { DateInput } from '../design-system/DateInput';
 
 /**
  * Custom fields of one record (ADR-079): read view, edit with client-side checks and the server's per-field messages. Renders nothing when the
@@ -135,7 +136,8 @@ function FieldInput({ f, value, error, onChange }: { f: CustomFieldItem; value: 
       case 'MONEY':
         return <input {...a} className={cx(controlCls, 'num')} inputMode="decimal" value={text} onChange={(e) => onChange(e.target.value)} />;
       case 'DATE':
-        return <input {...a} type="date" className={controlCls} value={text} onChange={(e) => onChange(e.target.value)} />;
+        // dd/MM/yyyy whatever the browser language (ui-polish): the value stays ISO
+        return <DateInput {...a} className={controlCls} value={text} onChange={(e) => onChange(e.target.value)} />;
       case 'BOOLEAN':
         return (
           <select {...a} className={controlCls} value={text} onChange={(e) => onChange(e.target.value)}>

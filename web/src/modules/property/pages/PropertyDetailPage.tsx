@@ -1,10 +1,13 @@
-import { AlertCircle, Grid3x3, Lock, Pencil, Rocket, Unlock } from 'lucide-react';
+import { AlertCircle, Lock, Pencil, Rocket, Unlock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import {
-  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Loading, PageHeader, Select, Skeleton, Tabs, Textarea, useToast, type DataColumn,
+  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, KeyFigures, Loading, PageHeader, Select, Skeleton, Tabs, Textarea, Timeline, useToast,
+  type DataColumn,
 } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
+import { useUserNames } from '../../../domain-ui/UserPicker';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
 import { useStatusCatalog } from '../../../domain-ui/propertyStatus';
@@ -13,7 +16,8 @@ import { StatusBadge } from '../../../domain-ui/StatusBadge';
 import { formatArea, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  manualTargets, useActivePrice, useLockMutation, useProperty, useReleaseProperties, useStatusChange, useStatusHistory, type Property, type StatusHistory,
+  manualTargets, useActivePrice, useLockMutation, useProperty, usePropertyTypeName, useReleaseProperties, useStatusChange, useStatusHistory, type Property,
+  type StatusHistory,
 } from '../api';
 import { PropertyForm } from './PropertyForm';
 
@@ -170,7 +174,7 @@ function PriceCard({ id }: { id: number }) {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
             <dt className="text-ink-muted">{t('price.list')}</dt>
             <dd className="text-right">
-              <Link className="text-primary hover:underline" to={`/app/price-list-versions/${q.data.priceListVersionId}`}>
+              <Link className="text-link hover:underline" to={`/app/price-list-versions/${q.data.priceListVersionId}`}>
                 {q.data.priceListCode} · v{q.data.versionNo}
               </Link>
             </dd>
@@ -194,6 +198,9 @@ function HistoryTable({ id }: { id: number }) {
   const history = useStatusHistory(id);
   const { data: catalog } = useStatusCatalog();
   const dimName = (d: string) => catalog?.dimensions.find((x) => x.code === d)?.name ?? d;
+  const narrow = useMediaQuery('(max-width: 767px)');
+  const names = useUserNames((history.data ?? []).map((h) => (h.changedByType === 'USER' ? h.changedBy : null)));
+  const actor = (h: StatusHistory) => (h.changedByType === 'USER' && h.changedBy !== null ? names.data?.[h.changedBy] ?? `#${h.changedBy}` : t('property.systemActor'));
   const columns: DataColumn<StatusHistory>[] = [
     { key: 'at', header: t('property.at'), value: (h) => h.effectiveAt, sortable: true, cell: (h) => <span className="num whitespace-nowrap">{formatDateTime(h.effectiveAt)}</span> },
     { key: 'dim', header: t('property.statuses'), value: (h) => dimName(h.dimension), sortable: true },
@@ -202,9 +209,38 @@ function HistoryTable({ id }: { id: number }) {
     { key: 'reason', header: t('property.reason'), cell: (h) => h.reason ?? '—' },
     {
       key: 'by', header: t('property.changedBy'),
-      cell: (h) => <span className="text-caption text-ink-muted">{h.sourceModule} · {h.triggerKind} · {h.changedByType}{h.changedBy !== null && ` #${h.changedBy}`}</span>,
+      cell: (h) => (
+        <span className="text-caption">
+          <span className="text-ink">{actor(h)}</span>
+          <span className="block text-ink-muted">{h.sourceModule} · {h.triggerKind}</span>
+        </span>
+      ),
     },
   ];
+  if (narrow) {
+    // phones (ui-polish): the history as a timeline – dimension, from → to, who and when, the reason as a note – instead of a six-column table
+    return (
+      <Card title={t('property.history')}>
+        {history.isPending ? <Skeleton lines={4} /> : history.isError ? <ErrorState error={history.error} onRetry={() => void history.refetch()} />
+          : history.data.length === 0 ? <EmptyState size="sm">{t('property.noHistory')}</EmptyState> : (
+            <Timeline label={t('property.history')} items={history.data.map((h) => ({
+              key: String(h.id),
+              title: (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-ink-muted">{dimName(h.dimension)}:</span>
+                  <StatusBadge dimension={h.dimension} code={h.fromStatus} />
+                  <span aria-hidden className="text-ink-subtle">→</span>
+                  <span className="sr-only">{t('property.to')}</span>
+                  <StatusBadge dimension={h.dimension} code={h.toStatus} />
+                </span>
+              ),
+              meta: <span className="num">{actor(h)} · {formatDateTime(h.effectiveAt)}</span>,
+              note: h.reason ?? undefined,
+            }))} />
+          )}
+      </Card>
+    );
+  }
   return (
     <Card title={t('property.history')} padding="none">
       <DataTable caption={t('property.history')} columns={columns} rows={history.data ?? []} rowKey={(h) => h.id}
@@ -213,17 +249,9 @@ function HistoryTable({ id }: { id: number }) {
   );
 }
 
-function Fact({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-line bg-surface px-4 py-3 shadow-card">
-      <dt className="truncate text-caption text-ink-muted">{label}</dt>
-      <dd className="num mt-0.5 truncate text-headline text-ink">{value}</dd>
-    </div>
-  );
-}
-
 export function PropertyDetailPage() {
   const { t } = useTranslation();
+  const typeName = usePropertyTypeName();
   const id = Number(useParams().id);
   const q = useProperty(id);
   const canLock = useCan('prop.property.lock');
@@ -233,6 +261,8 @@ export function PropertyDetailPage() {
   const canSeePrice = useCan('prop.pricelist.view');
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<'overview' | 'history'>('overview');
+  const price = useActivePrice(id, canSeePrice);
+  const direction = (d: string | null) => (d ? t(`property.directions.${d}`, { defaultValue: d }) : '—');
 
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -243,6 +273,7 @@ export function PropertyDetailPage() {
       <PageHeader
         eyebrow={t('property.list')}
         title={<span className="num">{p.propertyCode}</span>}
+        back={{ to: `/app/inventory/${p.projectId}`, label: t('property.inventory') }}
         actions={
           <>
             {canManage && <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={() => setEditing(true)}>{t('property.edit')}</Button>}
@@ -254,24 +285,22 @@ export function PropertyDetailPage() {
       >
         <span className="flex flex-wrap items-center gap-2">
           <StatusBadge dimension="SALES" code={p.statuses.sales} />
-          <Link className="inline-flex items-center gap-1 text-primary hover:underline" to={`/app/inventory/${p.projectId}`}>
-            <Grid3x3 className="h-3.5 w-3.5" aria-hidden />
-            {t('property.inventory')}
-          </Link>
-          <span aria-hidden>·</span>
-          <span>{p.propertyTypeCode}</span>
+          <span>{typeName(p.propertyTypeCode)}</span>
           <span aria-hidden>·</span>
           <span>{t('property.statusVersion')} <span className="num">{p.statusVersion}</span></span>
         </span>
       </PageHeader>
       <AiContextActions entity={{ type: 'prop.Property', id: p.id, label: p.propertyCode }} />
 
-      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Fact label={t('property.netArea')} value={formatArea(p.netAreaM2)} />
-        <Fact label={t('property.grossArea')} value={formatArea(p.grossAreaM2)} />
-        <Fact label={t('property.floor')} value={p.floorNo ?? '—'} />
-        <Fact label={t('property.bedrooms')} value={p.bedrooms ?? '—'} />
-      </dl>
+      <KeyFigures className="mb-6" items={[
+        ...(canSeePrice && price.data ? [{ label: t('price.totalPrice'), value: formatVnd(price.data.totalPrice), emphasis: true,
+          hint: `${price.data.priceListCode} · v${price.data.versionNo}` }] : []),
+        { label: t('property.netArea'), value: formatArea(p.netAreaM2) },
+        { label: t('property.grossArea'), value: formatArea(p.grossAreaM2) },
+        { label: t('property.floor'), value: p.floorNo ?? '—' },
+        { label: t('property.bedrooms'), value: p.bedrooms ?? '—' },
+        ...(p.direction ? [{ label: t('property.direction'), value: direction(p.direction) }] : []),
+      ]} />
 
       <Tabs label={t('property.tabsLabel')} value={tab} onChange={setTab}
         items={[{ id: 'overview', label: t('property.tabs.overview') }, { id: 'history', label: t('property.history') }]}>
@@ -280,7 +309,7 @@ export function PropertyDetailPage() {
             <Card title={t('property.detail')}>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                 <dt className="text-ink-muted">{t('property.type')}</dt>
-                <dd>{p.propertyTypeCode}</dd>
+                <dd>{typeName(p.propertyTypeCode)}</dd>
                 <dt className="text-ink-muted">{t('property.floor')}</dt>
                 <dd className="num">{p.floorNo ?? '—'}</dd>
                 <dt className="text-ink-muted">{t('property.netArea')}</dt>
@@ -296,15 +325,16 @@ export function PropertyDetailPage() {
                 <dt className="text-ink-muted">{t('property.bedrooms')}</dt>
                 <dd className="num">{p.bedrooms ?? '—'}</dd>
                 <dt className="text-ink-muted">{t('property.direction')}</dt>
-                <dd>{p.direction ?? '—'}</dd>
+                <dd>{direction(p.direction)}</dd>
                 <dt className="text-ink-muted">{t('property.viewDescription')}</dt>
                 <dd>{p.viewDescription ?? '—'}</dd>
-                <dt className="text-ink-muted">{t('property.openDefects')}</dt>
-                <dd>
-                  {p.openDefectCount > 0
-                    ? <Badge size="sm" tone="warning" icon={<AlertCircle />}>{p.openDefectCount}</Badge>
-                    : <span className="num">{p.openDefectCount}</span>}
-                </dd>
+                {/* open defects only when there are any: a zero row is noise on every healthy unit */}
+                {p.openDefectCount > 0 && (
+                  <>
+                    <dt className="text-ink-muted">{t('property.openDefects')}</dt>
+                    <dd><Badge size="sm" tone="warning" icon={<AlertCircle />}>{p.openDefectCount}</Badge></dd>
+                  </>
+                )}
                 {p.lockReason && (
                   <>
                     <dt className="text-ink-muted">{t('property.lockReason')}</dt>
