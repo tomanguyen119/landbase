@@ -6,18 +6,23 @@ const tone: Record<string, Tone> = {
   ACTIVE: 'info', HOLD: 'info', BOOKED: 'success', DEPOSITED: 'success', CONVERTED: 'success', ISSUED: 'info', ACCEPTED: 'success', PAID: 'success',
   PENDING_APPROVAL: 'warning', PENDING_PAYMENT: 'warning', DRAFT: 'neutral', EXPIRED: 'neutral', RELEASED: 'neutral', SUPERSEDED: 'neutral',
   CANCELLED: 'neutral', REJECTED: 'danger', APPROVED: 'success', COMPLETED: 'success', SWAPPED_OUT: 'neutral',
+  // a signed deal wears the "Đã ký" indigo token, as on the contract and the unit's Bảng hàng tile (ui-polish 2026-12)
+  CONTRACT_SIGNED: 'signed',
 };
 
 export function SalStatus({ status, t }: { status: string; t: TFunction }) {
   return <Badge tone={tone[status] ?? 'neutral'} dot>{t(`sal.status.${status}`, { defaultValue: status })}</Badge>;
 }
 
-/** Remaining hold time as h:mm (or "—" once over); the server decides expiry, this is only a display. */
+/** Remaining hold time in words ("10 ngày 1 giờ", "3 giờ 5 phút", "12 phút"; "—" once over); the server decides expiry, this is only a display. */
 export function formatRemaining(seconds: number): string {
   if (seconds <= 0) return '—';
-  const h = Math.floor(seconds / 3600);
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  return `${h}:${String(m).padStart(2, '0')}`;
+  if (d > 0) return h ? `${d} ngày ${h} giờ` : `${d} ngày`;
+  if (h > 0) return m ? `${h} giờ ${m} phút` : `${h} giờ`;
+  return `${m} phút`;
 }
 
 /** yyyy-MM-dd of today + days in the business time zone (UTC+7), for date defaults only; the server checks the deadlines. */

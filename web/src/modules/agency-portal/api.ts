@@ -15,10 +15,13 @@ export const useAgencyContracts = () => useQuery({ queryKey: ['agency-portal', '
 export const useAgencyUnits = () => useQuery({ queryKey: ['agency-portal', 'units'], queryFn: get<AgencyUnit[]>('/units') });
 export const useAgencyDeals = () => useQuery({ queryKey: ['agency-portal', 'deals'], queryFn: get<AgencyDeal[]>('/transactions') });
 
-/** Units to show: available first, then by code; optionally only the available ones. */
+/**
+ * Units to show in code order (block, floor, unit – "S1-0902" before "S1-1001"), as on the internal grid, so the cart reads as the building with
+ * its real mix of states; optionally only the available ones.
+ */
 export function sortUnits(units: AgencyUnit[], onlyAvailable: boolean): AgencyUnit[] {
   return units.filter((u) => !onlyAvailable || u.available)
-    .sort((a, b) => Number(b.available) - Number(a.available) || a.propertyCode.localeCompare(b.propertyCode));
+    .sort((a, b) => a.propertyCode.localeCompare(b.propertyCode, 'vi', { numeric: true }));
 }
 
 /** Agency portal (own data only; the server filters by the signed-in partner). */

@@ -24,8 +24,8 @@ export function RequestsPage() {
     <>
       <PageHeader title={t('pur.requestsTitle')} description={t('pur.requestsHint')}
         actions={<span className="flex gap-4">
-          <Link className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-ring" to="/app/pur/contracts">{t('pur.ctr.title')}</Link>
-          <Link className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-ring" to="/app/pur/suppliers">{t('pur.suppliersTitle')}</Link>
+          <Link className="rounded-sm text-sm font-medium text-link underline-offset-2 hover:underline focus-ring" to="/app/pur/contracts">{t('pur.ctr.title')}</Link>
+          <Link className="rounded-sm text-sm font-medium text-link underline-offset-2 hover:underline focus-ring" to="/app/pur/suppliers">{t('pur.suppliersTitle')}</Link>
         </span>} />
       <Card padding="none">
         <FilterBar className="border-b border-line p-3" resultCount={list.data?.total}
@@ -36,7 +36,7 @@ export function RequestsPage() {
         <DataTable<PurchaseRequest> caption={t('pur.requestsTitle')} rows={list.data?.items ?? []} rowKey={(r) => r.id} loading={list.isPending} error={list.error}
           empty={t('pur.noRequests')} onRowClick={(r) => nav(`/app/pur/requests/${r.id}`)} rowLabel={(r) => `${r.requestNo} – ${r.title}`}
           columns={[
-            { key: 'no', header: t('pur.requestNo'), cell: (r) => <Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/pur/requests/${r.id}`}>{r.requestNo}</Link> },
+            { key: 'no', header: t('pur.requestNo'), cell: (r) => <Link className="num font-mono text-link underline-offset-2 hover:underline" to={`/app/pur/requests/${r.id}`}>{r.requestNo}</Link> },
             { key: 'title', header: t('pur.title'), value: (r) => r.title },
             { key: 'estimate', header: t('pur.estimate'), numeric: true, cell: (r) => formatVnd(r.estimatedAmount) },
             { key: 'ordered', header: t('pur.ordered'), numeric: true, cell: (r) => formatVnd(r.orderedAmount) },

@@ -24,7 +24,7 @@ export function CampaignsPage() {
   const channels = useCatalogue(CATALOGUES.leadSource);
   const [open, setOpen] = useState(false);
   const columns: DataColumn<Campaign>[] = [
-    { key: 'code', header: t('mkt.code'), cell: (c) => <Link className="num text-primary hover:underline" to={`/app/campaigns/${c.id}`}>{c.campaignCode}</Link> },
+    { key: 'code', header: t('mkt.code'), cell: (c) => <Link className="num text-link hover:underline" to={`/app/campaigns/${c.id}`}>{c.campaignCode}</Link> },
     { key: 'name', header: t('mkt.name'), cell: (c) => <span className="text-ink">{c.campaignName}</span> },
     { key: 'channel', header: t('mkt.channel'), cell: (c) => catalogueLabel(channels.data, c.channel) },
     { key: 'period', header: t('mkt.period'), cell: (c) => <span className="num whitespace-nowrap">{formatDate(c.startDate)}{c.endDate && ` – ${formatDate(c.endDate)}`}</span> },

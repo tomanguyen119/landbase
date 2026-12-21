@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import { Button, Card, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, Select, useToast, type DataColumn } from '../../../design-system';
+import { Button, Card, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, MobileCardList, PageHeader, Pagination, Select, useToast, type DataColumn } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -18,12 +19,15 @@ export function HandoverPlansPage() {
   const [creating, setCreating] = useState(false);
   const canManage = useCan('hdo.plan.manage');
   const q = usePlans({ status: status || undefined, page });
+  const phone = useMediaQuery('(max-width: 767px)');
+  const progress = (p: HandoverPlan) => t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) });
   const columns: DataColumn<HandoverPlan>[] = [
-    { key: 'no', header: t('hdo.plan.no'), cell: (p) => <Link className="font-mono text-primary underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link> },
+    { key: 'no', header: t('hdo.plan.no'), cell: (p) => <Link className="font-mono text-link underline-offset-2 hover:underline" to={`/app/handover-plans/${p.id}`}>{p.planNo}</Link> },
     { key: 'name', header: t('hdo.plan.name'), value: (p) => p.planName },
     { key: 'period', header: t('hdo.plan.period'), cell: (p) => <span className="num whitespace-nowrap">{formatDate(p.plannedStart)} – {formatDate(p.plannedEnd)}</span> },
-    { key: 'progress', header: t('hdo.plan.progress'), numeric: true,
-      cell: (p) => t('hdo.plan.progressValue', { done: p.handedOverCount, total: p.itemCount, pct: planProgress(p) }) },
+    // a bar beside the handed-over figure; a plan with no units yet shows no "0/0 căn (0%)" noise (ui-polish 2026-12)
+    { key: 'progress', header: t('hdo.plan.progress'), numeric: true, value: (p) => planProgress(p),
+      cell: (p) => (p.itemCount > 0 ? <Progress done={p.handedOverCount} pct={planProgress(p)} label={progress(p)} /> : <span className="text-ink-subtle">—</span>) },
     { key: 'status', header: t('hdo.statusLabel'), cell: (p) => <HdoStatus status={p.status} t={t} /> },
   ];
   return (
@@ -40,9 +44,21 @@ export function HandoverPlansPage() {
           </FilterBar>
         )} />
       <Card padding="none">
-        <DataTable caption={t('hdo.plan.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(p) => p.id} loading={q.isPending}
-          error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('hdo.plan.empty')}
-          onRowClick={(p) => void navigate(`/app/handover-plans/${p.id}`)} rowLabel={(p) => `${p.planNo} – ${p.planName}`} />
+        {phone && q.data && q.data.items.length > 0 ? (
+          // phones: one card per plan instead of a cut-off table (ui-polish 2026-12)
+          <MobileCardList items={q.data.items.map((p) => ({
+            key: p.id, to: `/app/handover-plans/${p.id}`,
+            // the page already says "Kế hoạch bàn giao": the card leads with what follows it ("nhà liền kề Ngọc Lan đợt 2")
+            title: <span title={p.planName}>{p.planName.replace(/^kế hoạch bàn giao\s+/i, '').replace(/^./, (c) => c.toUpperCase())}</span>,
+            subtitle: `${p.planNo} · ${formatDate(p.plannedStart)} – ${formatDate(p.plannedEnd)}`,
+            trailing: <HdoStatus status={p.status} t={t} />,
+            detail: p.itemCount > 0 ? <Progress done={p.handedOverCount} pct={planProgress(p)} label={progress(p)} /> : undefined,
+          }))} />
+        ) : (
+          <DataTable caption={t('hdo.plan.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(p) => p.id} loading={q.isPending}
+            error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('hdo.plan.empty')}
+            onRowClick={(p) => void navigate(`/app/handover-plans/${p.id}`)} rowLabel={(p) => `${p.planNo} – ${p.planName}`} />
+        )}
         {q.data && q.data.total > 0 && (
           <div className="border-t border-line px-3 py-2">
             <Pagination page={page} pageSize={q.data.pageSize} total={q.data.total} onPageChange={setPage} />
@@ -94,5 +110,17 @@ function CreatePlanDialog({ onClose }: { onClose: () => void }) {
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** Handed-over share as a thin bar with the "6/9 căn (67%)" figure beside it (ui-polish 2026-12). */
+function Progress({ done, pct, label }: { done: number; pct: number; label: string }) {
+  return (
+    <span className="inline-flex min-w-40 items-center justify-start gap-2.5 md:justify-end">
+      <span className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+        <span className="block h-full rounded-full bg-success" style={{ width: `${Math.max(pct, done > 0 ? 3 : 0)}%` }} />
+      </span>
+      <span className="num whitespace-nowrap text-caption text-ink-muted">{label}</span>
+    </span>
   );
 }

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import {
-  Button, Card, DataTable, DatePicker, Dialog, ErrorState, Input, Loading, PageHeader, Select, Timeline, useConfirm, useToast, type DataColumn,
-  type TimelineItem,
+  Button, Card, DataTable, DatePicker, Dialog, ErrorState, Input, KeyFigures, Loading, PageHeader, Select, Timeline, useConfirm, useToast,
+  type DataColumn, type TimelineItem,
 } from '../../../design-system';
+import { useUserNames } from '../../../domain-ui/UserPicker';
 import type { TFunction } from 'i18next';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { uploadDocument } from '../../../platform/documents/upload';
@@ -36,6 +37,8 @@ export function ContractDetailPage() {
   };
   const step = useContractStep();
   const { confirm } = useConfirm();
+  const d = q.data;
+  const names = useUserNames(d ? [d.createdBy, d.legalReviewedBy, d.approvedBy, d.signedRecordedBy, d.signedVerifiedBy] : []);
   const [dialog, setDialog] = useState<'version' | 'review' | 'record' | 'cancel' | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -45,7 +48,7 @@ export function ContractDetailPage() {
   const current = c.versions.find((v) => v.versionNo === c.currentVersionNo);
   return (
     <>
-      <PageHeader title={`${t('ctr.contract.title')} ${c.contractNo}`}
+      <PageHeader title={`${t('ctr.contract.title')} ${c.contractNo}`} back={{ to: '/app/contracts', label: t('ctr.contract.list') }}
         actions={
           <span className="flex flex-wrap gap-2">
             {actions.includes('runChecks') && <Button loading={step.isPending} onClick={() => run({ kind: 'checks/run', body: { submitForReview: false } })}>{t('ctr.action.runChecks')}</Button>}
@@ -67,9 +70,15 @@ export function ContractDetailPage() {
         <span className="flex flex-wrap items-center gap-2 text-sm">
           <CtrStatus status={c.status} t={t} />
           {t(`ctr.kind.${c.contractKind}`)} · {t('ctr.contract.transaction')}{' '}
-          <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link>
+          <Link className="num text-link underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo}</Link>
         </span>
       </PageHeader>
+      <KeyFigures items={[
+        { label: t('ctr.contract.valueIncVat'), value: formatVnd(c.contractValueIncVat), emphasis: true },
+        { label: t('ctr.contract.valueExVat'), value: formatVnd(c.contractValueExVat) },
+        { label: c.signedDate ? t('ctr.contract.signedDate') : t('ctr.contract.expectedSignDate'), value: formatDate(c.signedDate ?? c.expectedSignDate) },
+        { label: t('ctr.version.list'), value: `v${c.currentVersionNo}`, hint: current ? formatDateTime(current.createdAt) : undefined },
+      ]} />
       <ProcessStatusFlow className="mb-4" processId="transaction.contract" status={{ entity: 'ctr.Contract', value: c.status }} />
       <AiContextActions entity={{ type: 'ctr.Contract', id, label: c.contractNo }} />
       {step.isError && <div className="mb-3"><ErrorState error={step.error} /></div>}
@@ -95,7 +104,7 @@ export function ContractDetailPage() {
           )}
         </Card>
         <Card title={t('ctr.contract.trail')}>
-          <Timeline label={t('ctr.contract.trail')} items={trailItems(c, t)} />
+          <Timeline label={t('ctr.contract.trail')} items={trailItems(c, t, names.data)} />
         </Card>
       </div>
       <Card className="mt-4" title={t('ctr.check.title')}><ChecksTable checks={c.latestChecks} /></Card>
@@ -125,19 +134,26 @@ export function ContractDetailPage() {
   );
 }
 
-/** The contract trail: who (user id) and when, exactly as stored on the contract; notes and the cancel reason as stored. */
-function trailItems(c: Contract, t: TFunction): TimelineItem[] {
-  const step = (key: string, label: string, by: number | null, at: string, extra?: string): TimelineItem => ({
-    key, title: label, meta: <span>#{by} · <time className="num" dateTime={at}>{formatDateTime(at)}</time>{extra && ` ${extra}`}</span>,
+/**
+ * The contract trail: who (name from the user directory, else the user id) and when, exactly as stored on the contract; the legal note on its
+ * step and the cancel reason as stored. In time order (stable, so steps recorded at the same moment keep their lifecycle order); the
+ * cancellation, which has no time here, last.
+ */
+function trailItems(c: Contract, t: TFunction, names?: Record<number, string>): TimelineItem[] {
+  const who = (id: number | null) => (id ? names?.[id] ?? `#${id}` : '—');
+  const step = (key: string, label: string, by: number | null, at: string, extra?: Partial<TimelineItem>): TimelineItem & { at: string } => ({
+    key, at, title: label, meta: <span>{who(by)} · <time className="num" dateTime={at}>{formatDateTime(at)}</time></span>, ...extra,
   });
-  const note = (key: string, text: string): TimelineItem => ({ key, title: <span className="font-normal text-ink-muted">{text}</span>, tone: 'neutral' });
-  const out: TimelineItem[] = [step('created', t('ctr.trail.created'), c.createdBy, c.createdAt)];
-  if (c.legalReviewedAt) out.push(step('legal', t('ctr.trail.legal'), c.legalReviewedBy, c.legalReviewedAt));
-  if (c.legalReviewNote) out.push(note('legalNote', `${t('ctr.trail.note')}: ${c.legalReviewNote}`));
-  if (c.approvedAt) out.push(step('approved', t('ctr.trail.approved'), c.approvedBy, c.approvedAt, `(v${c.approvedVersionNo})`));
-  if (c.signedRecordedAt) out.push(step('recorded', t('ctr.trail.recorded'), c.signedRecordedBy, c.signedRecordedAt));
-  if (c.signedVerifiedAt) out.push(step('verified', t('ctr.trail.verified'), c.signedVerifiedBy, c.signedVerifiedAt));
-  if (c.cancelReason) out.push(note('cancelled', `${t('ctr.trail.cancelled')}: ${c.cancelReason}`));
+  const dated: (TimelineItem & { at: string })[] = [step('created', t('ctr.trail.created'), c.createdBy, c.createdAt)];
+  if (c.legalReviewedAt) dated.push(step('legal', t('ctr.trail.legal'), c.legalReviewedBy, c.legalReviewedAt, { note: c.legalReviewNote ?? undefined }));
+  if (c.approvedAt) dated.push(step('approved', `${t('ctr.trail.approved')} (v${c.approvedVersionNo})`, c.approvedBy, c.approvedAt, { tone: 'success' }));
+  if (c.signedRecordedAt) dated.push(step('recorded', t('ctr.trail.recorded'), c.signedRecordedBy, c.signedRecordedAt));
+  if (c.signedVerifiedAt) dated.push(step('verified', t('ctr.trail.verified'), c.signedVerifiedBy, c.signedVerifiedAt, { tone: 'success' }));
+  const out: TimelineItem[] = dated.map((x, i) => ({ x, i })).sort((a, b) => new Date(a.x.at).getTime() - new Date(b.x.at).getTime() || a.i - b.i)
+    .map(({ x: { at: _at, ...item } }) => item);
+  // a legal note without a review time (not expected) still shows, as in the stored record
+  if (c.legalReviewNote && !c.legalReviewedAt) out.push({ key: 'legalNote', title: <span className="font-normal text-ink-muted">{t('ctr.trail.note')}: {c.legalReviewNote}</span>, tone: 'neutral' });
+  if (c.cancelReason) out.push({ key: 'cancelled', title: t('ctr.trail.cancelled'), note: c.cancelReason, tone: 'danger' });
   return out;
 }
 

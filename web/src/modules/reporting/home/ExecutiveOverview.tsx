@@ -26,7 +26,7 @@ function MoreLink({ to, children }: { to: string; children: ReactNode }) {
 }
 
 function SectionTitle({ children, id }: { children: ReactNode; id: string }) {
-  return <h2 id={id} className="mb-2 mt-6 text-headline text-ink first:mt-0">{children}</h2>;
+  return <h2 id={id} className="mb-2 text-headline text-ink">{children}</h2>;
 }
 
 /**
@@ -42,7 +42,7 @@ export function ExecutiveOverview() {
   return (
     <div className="flex flex-col">
       <KpiRow canDash={canDash} canLand={canLand} />
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
         {canDash && <div className="min-w-0 lg:col-span-2"><CashFlowCard /></div>}
         <div className={cx('flex min-w-0 flex-col gap-4', !canDash && 'lg:col-span-3 lg:grid lg:grid-cols-2')}>
           <ApprovalsCard />
@@ -50,13 +50,13 @@ export function ExecutiveOverview() {
         </div>
       </div>
       {canLand && (
-        <section aria-labelledby="home-land">
+        <section aria-labelledby="home-land" className="mt-6">
           <SectionTitle id="home-land">{t('home.land.title')}</SectionTitle>
           <LandPortfolio />
         </section>
       )}
       {canProjects && (
-        <section aria-labelledby="home-projects">
+        <section aria-labelledby="home-projects" className="mt-6">
           <SectionTitle id="home-projects">{t('home.projects.title')}</SectionTitle>
           <ProjectsByStatus />
         </section>
@@ -86,8 +86,8 @@ function KpiRow({ canDash, canLand }: { canDash: boolean; canLand: boolean }) {
   if (!canDash && !canLand) return null;
   return (
     <section aria-labelledby="home-kpis">
-      <h2 id="home-kpis" className="sr-only">{t('home.kpis')}</h2>
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+      <SectionTitle id="home-kpis">{t('home.kpis')}</SectionTitle>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {canDash && q.isPending && HOME_KPIS.map((c) => <DashboardWidget key={c} title={<Skeleton className="h-4 w-32" />} loading />)}
         {canDash && q.isError && <div className="col-span-full"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>}
         {kpis.map((k) => <KpiTile key={k.code} k={k} />)}
@@ -98,7 +98,7 @@ function KpiRow({ canDash, canLand }: { canDash: boolean; canLand: boolean }) {
             <DashboardWidget title={t('home.land.totalArea')} subtitle={t('home.land.asOfNow')} loading={parcels.isPending} error={parcels.error}
               onRetry={() => void parcels.refetch()}
               value={sum ? <span title={formatArea(sum.totalArea)}>{t('home.land.hectares', { v: formatNumber(Math.round((sum.totalArea / HA) * 100) / 100) })}</span> : undefined} />
-            <DashboardWidget title={t('home.land.bankValue')} subtitle={t('home.land.bankValueSource')}>
+            <DashboardWidget className="col-span-2 md:col-span-1" title={t('home.land.bankValue')} subtitle={t('home.land.bankValueSource')}>
               <p className="text-caption text-ink-muted" data-testid="land-value-empty">{t('home.land.bankValueEmpty')}</p>
             </DashboardWidget>
           </>
@@ -124,7 +124,7 @@ function CashFlowCard() {
   const empty = !!d && (series.length === 0 || d.months.length === 0);
   return (
     <ChartCard title={t('home.cashFlow.title')} subtitle={d ? t('home.cashFlow.subtitle', { asOf: formatDate(d.asOf) }) : undefined}
-      actions={<MoreLink to="/app/cash-flow">{t('home.details')}</MoreLink>} className="h-full"
+      actions={<MoreLink to="/app/cash-flow">{t('home.details')}</MoreLink>} bodyClassName="h-64 lg:h-80"
       table={d && !empty ? (
         <TableWidget caption={t('home.cashFlow.title')} columns={[{ key: 'm', label: t('cashFlow.month') },
           ...series.map((s) => ({ key: s.key, label: s.label, numeric: true, unit: 'VND' as const }))]}

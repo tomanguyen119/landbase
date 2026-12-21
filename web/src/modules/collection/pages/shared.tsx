@@ -11,6 +11,7 @@ import { useCan } from '../../../platform/permissions/useCan';
 import { RECEIPT_CHANNELS, type Receipt, type ReceiptAllocation, useAllocate, useCreateReceipt, useReceiptAction, useReverseAllocation, useSchedules } from '../api';
 import { allocationError, canReverse, receiptActions, receiptInputError } from '../logic';
 import { useReasonPrompt } from '../components/useReasonPrompt';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 
 /** Today in the business time zone (UTC+7), for defaults only. */
 export const businessToday = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -20,6 +21,24 @@ const tone: Record<string, Tone> = {
   PENDING_CONFIRMATION: 'warning', CONFIRMED: 'success', CANCELLED: 'neutral', ACTIVE: 'info', CLOSED: 'neutral', SUPERSEDED: 'neutral',
   NOT_DUE: 'neutral', DUE: 'warning', PARTIALLY_PAID: 'info', PAID: 'success', OVERDUE: 'danger', WAIVED: 'neutral',
 };
+
+/**
+ * What an open installment's status and the line under its due date say, kept consistent. The stored status is refreshed by a daily job, while
+ * the days past due are counted live, so an installment can still read "Chưa đến hạn" the day after its due date: it is then shown as "Đến hạn"
+ * (never "Quá hạn" – that depends on the grace days the job applies). The note: "quá hạn N ngày" only when the status is overdue, "đến hạn N ngày
+ * trước" when it is due within grace, "còn N ngày" in the month before the due date.
+ */
+export function dueState(i: { status: string; dueDate: string | null; daysPastDue: number }, today: Date = new Date()):
+  { status: string; note: { key: 'daysPastDue' | 'dueAgo' | 'dueToday' | 'dueIn'; days: number } | null } {
+  const status = i.status === 'NOT_DUE' && i.daysPastDue > 0 ? 'DUE' : i.status;
+  if (!i.dueDate) return { status, note: null };
+  if (i.daysPastDue > 0) return { status, note: { key: status === 'OVERDUE' ? 'daysPastDue' : 'dueAgo', days: i.daysPastDue } };
+  const [y, m, d] = i.dueDate.slice(0, 10).split('-').map(Number);
+  const days = Math.round((Date.UTC(y!, m! - 1, d!) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000);
+  if (days < 0 || days > 30) return { status, note: null };   // a countdown only for the coming month
+  if (days === 0) return { status: status === 'NOT_DUE' ? 'DUE' : status, note: { key: 'dueToday', days: 0 } };
+  return { status, note: { key: 'dueIn', days } };
+}
 
 export function ColStatus({ status, t }: { status: string; t: TFunction }) {
   return <Badge tone={tone[status] ?? 'neutral'} dot>{t(`col.status.${status}`, { defaultValue: status })}</Badge>;
@@ -130,7 +149,38 @@ const th = 'sticky top-0 z-10 border-b border-line bg-surface/95 px-3 py-2 text-
  */
 export function ReceiptTable({ items, showTransaction, caption }: { items: Receipt[]; showTransaction: boolean; caption?: string }) {
   const { t } = useTranslation();
+  const narrow = useMediaQuery('(max-width: 767px)');
   if (items.length === 0) return <EmptyState size="sm">{t('col.receipt.empty')}</EmptyState>;
+  // phones (ui-polish): one stacked card per receipt (amount first), the same actions and allocation lines – instead of a cut-off table
+  if (narrow) return (
+    <ul className="divide-y divide-line text-sm" aria-label={caption ?? t('col.receipt.list')}>
+      {items.map((r) => (
+        <li key={r.id} className="py-3 first:pt-1">
+          <div className="flex items-start justify-between gap-3">
+            <span className="min-w-0">
+              <span className="num block font-medium text-ink">{r.receiptNo}</span>
+              <span className="mt-0.5 block truncate text-caption text-ink-muted">
+                {[r.payerName, t(`col.channel.${r.receiptChannel}`), formatDate(r.receivedDate)].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+            <ColStatus status={r.status} t={t} />
+          </div>
+          <div className="mt-1.5 flex items-baseline justify-between gap-3">
+            <span className="num text-base font-semibold text-ink">{formatVnd(r.amount)}</span>
+            {showTransaction && r.transactionId && (
+              <Link className={cx('num rounded-sm text-caption text-link underline-offset-2 hover:underline', focusRing)} to={`/app/transactions/${r.transactionId}`}>{r.transactionNo}</Link>
+            )}
+          </div>
+          {r.status === 'CONFIRMED' && r.unallocated > 0 && <div className="num text-caption text-warning-fg">{t('col.receipt.unallocated')} {formatVnd(r.unallocated)}</div>}
+          {r.bankReference && <div className="num mt-0.5 break-all text-caption text-ink-subtle">{r.bankReference}</div>}
+          {r.confirmedAt && <div className="num text-caption text-ink-muted">{formatDateTime(r.confirmedAt)}</div>}
+          {r.cancelReason && <div className="text-caption text-ink-muted">{r.cancelReason}</div>}
+          {r.allocations.length > 0 && <div className="mt-2"><AllocationLines lines={r.allocations} /></div>}
+          <div className="mt-2 empty:hidden"><ReceiptActions r={r} /></div>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className="overflow-x-auto scrollbar-thin">
       <table className="lc-table w-full border-separate border-spacing-0 text-sm">
@@ -157,7 +207,7 @@ export function ReceiptTable({ items, showTransaction, caption }: { items: Recei
               </td>
               {showTransaction && (
                 <td className="px-3 py-2">
-                  {r.transactionId && <Link className={cx('num rounded-sm text-primary underline-offset-2 hover:underline', focusRing)} to={`/app/transactions/${r.transactionId}`}>{r.transactionNo}</Link>}
+                  {r.transactionId && <Link className={cx('num rounded-sm text-link underline-offset-2 hover:underline', focusRing)} to={`/app/transactions/${r.transactionId}`}>{r.transactionNo}</Link>}
                 </td>
               )}
               <td className="px-3 py-2">{t(`col.channel.${r.receiptChannel}`)}{r.bankReference && <div className="num break-all text-caption text-ink-muted">{r.bankReference}</div>}</td>

@@ -2,6 +2,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, DataTable, ErrorState, IconButton, Input, PageHeader, Select, useToast, type DataColumn } from '../../../design-system';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
+import { codeLabel } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateWf, useDeactivateWf, useLegalEntities, useRoles, useWfDefinitions, useWfDocumentTypes, type WfDefinition, type WfStep } from '../api';
 import { AdminEyebrow } from '../components/Settings';
@@ -27,22 +29,25 @@ export function WorkflowsPage() {
   const empty = { workflowCode: '', workflowName: '', documentType: '', variant: '', legalEntityId: '', priority: 0, steps: [newStep(1)] };
   const [f, setF] = useState(empty);
   const setStep = (i: number, s: Partial<WfStep>) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) });
-  const roleName = (id: number | null) => roles.data?.find((r) => r.id === id)?.roleCode ?? id;
-  const approver = (s: WfStep) => s.approverType === 'ROLE' ? roleName(s.approverRoleId) : s.approverType === 'USER' ? `#${s.approverUserId}`
+  // people, roles and document types by name, never by #id / code (ui-polish 2026-12)
+  const who = useUserLabel((defs.data ?? []).flatMap((d) => d.steps.map((s) => s.approverUserId)));
+  const roleName = (id: number | null) => roles.data?.find((r) => r.id === id)?.roleName ?? id;
+  const docType = (code: string) => types.data?.find((x) => x.code === code)?.name ?? codeLabel(t, 'approval.documentTypes', code);
+  const approver = (s: WfStep) => s.approverType === 'ROLE' ? roleName(s.approverRoleId) : s.approverType === 'USER' ? who(s.approverUserId)
     : t(`hr.approverType.${s.approverType}`);
   const columns: DataColumn<WfDefinition>[] = [
-    { key: 'code', header: t('admin.code'), sortable: true, value: (d) => d.workflowCode, cell: (d) => (
-      <span><span className="font-mono">{d.workflowCode}</span> <span className="num text-ink-muted">v{d.versionNo}</span>
-        <span className="block text-caption text-ink-muted">{d.workflowName}</span></span>
+    { key: 'code', header: t('admin.name'), sortable: true, value: (d) => d.workflowName, className: 'max-w-72', cell: (d) => (
+      <span><span className="block font-medium text-ink">{d.workflowName}</span>
+        <span className="block font-mono text-footnote text-ink-subtle">{d.workflowCode} · v{d.versionNo}</span></span>
     ) },
-    { key: 'type', header: t('admin.docType'), sortable: true, value: (d) => `${d.documentType}${d.variant ? ` / ${d.variant}` : ''}` },
-    { key: 'steps', header: t('admin.steps'), cell: (d) => (
-      <ol className="flex flex-wrap items-center gap-1 text-caption">
-        {d.steps.map((s, i) => (
-          <li key={s.stepNo} className="inline-flex items-center gap-1">
-            {i > 0 && <span aria-hidden className="text-ink-subtle">→</span>}
-            <span className="rounded-sm bg-surface-2 px-1.5 py-0.5">{s.stepNo}. {s.stepName} ({approver(s)}, {s.approvalMode})</span>
-          </li>
+    { key: 'type', header: t('admin.docType'), sortable: true, value: (d) => docType(d.documentType), cell: (d) => (
+      <>{docType(d.documentType)}{d.variant && <span className="block text-caption text-ink-muted">{codeLabel(t, 'admin.wfVariant', d.variant)}</span>}</>
+    ) },
+    { key: 'steps', header: t('admin.steps'), className: 'min-w-64', cell: (d) => (
+      <ol className="flex flex-col gap-0.5 text-caption">
+        {d.steps.map((s) => (
+          <li key={s.stepNo}><span className="font-medium text-ink">{s.stepNo}. {s.stepName}</span>
+            <span className="text-ink-muted"> · {approver(s)} · {codeLabel(t, 'admin.modeValue', s.approvalMode)}</span></li>
         ))}
       </ol>
     ) },
@@ -53,7 +58,7 @@ export function WorkflowsPage() {
       <Button size="sm" variant="ghost" loading={deactivate.isPending && deactivate.variables === d.id} onClick={() => deactivate.mutate(d.id)}>{t('admin.deactivate')}</Button>
     ) },
   ];
-  const roleOptions = (roles.data ?? []).map((r) => ({ value: String(r.id), label: r.roleCode }));
+  const roleOptions = (roles.data ?? []).map((r) => ({ value: String(r.id), label: r.roleName }));
   return (
     <div className="flex flex-col gap-4">
       <PageHeader eyebrow={<AdminEyebrow />} title={t('admin.workflows')} description={t('admin.workflowsHint')} />
@@ -73,7 +78,7 @@ export function WorkflowsPage() {
             <Input label={t('admin.code')} required value={f.workflowCode} onChange={(e) => setF({ ...f, workflowCode: e.target.value })} />
             <Input label={t('admin.name')} required value={f.workflowName} onChange={(e) => setF({ ...f, workflowName: e.target.value })} />
             <Select label={t('admin.docType')} required placeholder="" value={f.documentType} onChange={(e) => setF({ ...f, documentType: e.target.value, variant: '' })}
-              options={(types.data ?? []).map((d) => ({ value: d.code, label: `${d.code} – ${d.name}` }))} />
+              options={(types.data ?? []).map((d) => ({ value: d.code, label: d.name }))} />
             <Select label={t('admin.variant')} placeholder="" value={f.variant} onChange={(e) => setF({ ...f, variant: e.target.value })}
               options={(types.data?.find((d) => d.code === f.documentType)?.variants ?? []).map((v) => ({ value: v, label: v }))} />
             <Select label={t('admin.scope')} value={f.legalEntityId} onChange={(e) => setF({ ...f, legalEntityId: e.target.value })}
@@ -92,7 +97,7 @@ export function WorkflowsPage() {
                       onChange={(e) => setStep(i, { approverRoleId: Number(e.target.value) || null })} options={roleOptions} />
                   ) : <span className="hidden lg:block" />}
                   <Select label={t('admin.mode')} value={s.approvalMode} onChange={(e) => setStep(i, { approvalMode: e.target.value })}
-                    options={[{ value: 'ANY', label: 'ANY' }, { value: 'ALL', label: 'ALL' }]} />
+                    options={[{ value: 'ANY', label: t('admin.modeValue.ANY') }, { value: 'ALL', label: t('admin.modeValue.ALL') }]} />
                   <Input label={t('admin.sla')} type="number" numeric min={1} value={s.slaHours ?? ''} onChange={(e) => setStep(i, { slaHours: Number(e.target.value) || null })} />
                   {f.steps.length > 1 ? (
                     <IconButton label={`${t('admin.remove')} ${t('admin.step')} ${i + 1}`} icon={<Trash2 />} onClick={() => setF({ ...f, steps: f.steps.filter((_, j) => j !== i) })} />

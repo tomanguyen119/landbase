@@ -13,6 +13,7 @@ import { useAiContext } from '../../../platform/ai-context/aiContextStore';
 import { CsStatus, Overdue } from './shared';
 import { AiDraftButton, AiDraftNotices, useAiDraftAvailable } from '../../../domain-ui/AiDraft';
 import { AiAskButtons } from '../../../domain-ui/AiContextActions';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 import { CHANNELS, isOpen, stepNeedsText, ticketSteps, useAiDraftReply, useAssignTicket, useCloseTicket, useComment, useTicket, useTicketStep } from '../api';
 
 /** One ticket: details and deadlines, the service flow, replies / internal notes, closing with the customer's confirmation. */
@@ -40,6 +41,7 @@ export function TicketDetailPage() {
   const ask = useConfirm();
   const toast = useToast();
   const phone = useMediaQuery(PHONE_QUERY);
+  const who = useUserLabel([q.data?.assignedUserId, ...(q.data?.activities ?? []).map((a) => a.createdBy)]);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const x = q.data;
@@ -70,7 +72,7 @@ export function TicketDetailPage() {
       <PageHeader title={`${x.ticketNo} · ${x.subject}`} actions={!phone && buttons}>
         <span className="flex flex-wrap items-center gap-2 text-sm"><CsStatus status={x.status} t={t} />
           {t(`cs.categoryValue.${x.category}`)}{x.subCategoryCode && ` / ${catalogueLabel(categories.data, x.subCategoryCode)}`} · {t(`cs.priorityValue.${x.priority}`)} · {x.customerName ?? `#${x.customerId}`}
-          <Overdue show={x.responseOverdue} label={t('cs.responseOverdue')} /><Overdue show={x.resolutionOverdue} label={t('cs.resolutionOverdueLabel')} /></span>
+          <Overdue show={x.responseOverdue} label={t('cs.responseOverdue')} since={x.firstResponseDueAt} /><Overdue show={x.resolutionOverdue} label={t('cs.resolutionOverdueLabel')} since={x.resolutionDueAt} /></span>
       </PageHeader>
       <div className="-mt-2 mb-3"><AiAskButtons entity={{ type: 'cs.Ticket', id, label: `${x.ticketNo} – ${x.subject}` }} /></div>
       {[step, assign, close, comment, draft].map((m, n) => m.isError && <div key={n} className="mb-3"><ErrorState error={m.error} /></div>)}
@@ -80,7 +82,7 @@ export function TicketDetailPage() {
           <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(9rem,auto)_1fr]">
             {row('cs.channel', t(`cs.channelValue.${x.channel}`))}
             {row('cs.property', x.propertyCode)}
-            {row('cs.assignee', x.assignedUserId ? `#${x.assignedUserId}` : null)}
+            {row('cs.assignee', x.assignedUserId ? who(x.assignedUserId) : null)}
             {row('cs.responseDue', x.firstResponseDueAt && formatDateTime(x.firstResponseDueAt))}
             {row('cs.respondedAt', x.firstRespondedAt && formatDateTime(x.firstRespondedAt))}
             {row('cs.resolutionDue', x.resolutionDueAt && formatDateTime(x.resolutionDueAt))}
@@ -115,7 +117,7 @@ export function TicketDetailPage() {
         <ol className="flex flex-col gap-2 text-sm">
           {x.activities.map((a) => (
             <li key={a.id} className="border-l-2 border-line pl-3">
-              <span className="text-caption text-ink-muted"><span className="num">{formatDateTime(a.createdAt)}</span> · #{a.createdBy} · {t(`cs.action.${a.actionType}`)}
+              <span className="text-caption text-ink-muted"><span className="num">{formatDateTime(a.createdAt)}</span> · {who(a.createdBy)} · {t(`cs.action.${a.actionType}`)}
                 {a.toStatus && a.fromStatus && ` (${t(`cs.status.${a.fromStatus}`)} → ${t(`cs.status.${a.toStatus}`)})`}
                 {a.isInternal ? ` · ${t('cs.internal')}` : ` · ${t('cs.toCustomer')}`}</span>
               {a.content && <p className="whitespace-pre-wrap">{a.content}</p>}

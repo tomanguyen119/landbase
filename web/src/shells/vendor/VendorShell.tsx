@@ -1,4 +1,4 @@
-import { FileText, Package, ShieldCheck } from 'lucide-react';
+import { LcInvoice, LcPackage, LcSecurity } from '../../design-system/icons';
 import { useTranslation } from 'react-i18next';
 import { PortalShell } from '../customer/PortalShell';
 
@@ -7,9 +7,9 @@ export function VendorShell() {
   const { t } = useTranslation();
   return (
     <PortalShell title={t('vendorPortal.title')} destinations={[
-      { key: 'orders', to: '/vendor', end: true, label: t('vendorPortal.orders'), icon: Package },
-      { key: 'invoices', to: '/vendor/invoices', label: t('vendorPortal.invoices'), icon: FileText },
-      { key: 'security', to: '/vendor/security', label: t('auth.security'), icon: ShieldCheck },
+      { key: 'orders', short: t('shell.tab.orders'), to: '/vendor', end: true, label: t('vendorPortal.orders'), icon: LcPackage },
+      { key: 'invoices', short: t('shell.tab.invoices'), to: '/vendor/invoices', label: t('vendorPortal.invoices'), icon: LcInvoice },
+      { key: 'security', short: t('shell.tab.security'), to: '/vendor/security', label: t('auth.security'), icon: LcSecurity },
     ]} />
   );
 }

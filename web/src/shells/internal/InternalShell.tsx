@@ -1,14 +1,14 @@
 import { ThemeMenu } from '../../design-system/ThemeMenu';
-import {
-  Bell, Bot, CheckSquare, CircleHelp, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Moon, PanelLeftClose, PanelLeftOpen,
-  ShieldCheck, Sun, UserRound, X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDisabledModules } from '../../platform/businessModel/api';
 import { filterNavigationByModules } from '../../platform/businessModel/navModules';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { cx } from '../../design-system';
+import {
+  LcApproval, LcAssistant, LcBell, LcHelp, LcKey, LcLogout, LcMap, LcMenu, LcMoon, LcOverview, LcRailCollapse, LcRailExpand, LcSecurity, LcSun, LcUser,
+} from '../../design-system/icons';
 import { Logo, LogoMark } from '../../design-system/Logo';
 import { Breadcrumb } from '../../design-system/shell/Breadcrumb';
 import { CommandPalette, type PaletteEntry, type PaletteSection } from '../../design-system/shell/CommandPalette';
@@ -37,18 +37,24 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 const SHORTCUT = isMac ? '⌘K' : 'Ctrl K';
 
 /**
- * Restyles the existing workspace (legal-entity) switcher – written for the former navy bar – for the light sidebar / sheet, without
+ * Restyles the existing workspace (legal-entity) switcher – written for a navy bar – for the light top bar (rail mode), without
  * editing it: descendant rules win over its own classes.
  */
 const workspaceCls = cx(
   'min-w-0 [&_label]:w-full [&_select]:w-full [&_select]:max-w-none [&_select]:rounded-lg [&_select]:border-line [&_select]:bg-surface-2',
   '[&_select]:py-1.5 [&_select]:text-ink [&_span]:text-ink-muted',
 );
+/** The same switcher on the navy sidebar / drawer: a white/5 field like the menu search. */
+const workspaceNavyCls = cx(
+  'min-w-0 [&_label]:w-full [&_select]:h-10 [&_select]:w-full [&_select]:max-w-none [&_select]:rounded-lg [&_select]:border-white/10 [&_select]:bg-white/5',
+  '[&_select]:text-on-navy [&_select:hover]:border-white/30 [&_select]:focus-visible:ring-on-navy/60',
+);
 
 /**
- * Internal application shell (08 §4.1, redesigned by ADR-109): light sidebar (logo, workspace switcher, menu search, grouped collapsible
- * menu, collapsible to an icon rail), glass top bar (command palette Ctrl/⌘ K, help, AI assistant, notifications, theme, profile menu),
- * automatic breadcrumb, content width by page type; phones get a bottom tab bar and a full-screen menu sheet.
+ * Internal application shell (08 §4.1, ADR-109 architecture; ConBase-style frame since 2026-12): full-height brand-navy sidebar (logo, workspace
+ * switcher, menu search, grouped collapsible menu – active item white/15 with a gold bar – collapsible to a 72 px icon rail), solid white top
+ * bar (command palette Ctrl/⌘ K, help, AI assistant, notifications, theme, profile menu), automatic breadcrumb, content width by page type;
+ * phones get a bottom tab bar and a navy menu drawer from the left.
  */
 export function InternalShell() {
   const { t } = useTranslation();
@@ -119,13 +125,13 @@ export function InternalShell() {
 
   // Command palette: menu destinations (same accent-insensitive search as the menu) + existing quick actions the user may use.
   const actionDefs: Record<QuickActionKey, Omit<PaletteEntry, 'id'>> = {
-    assistant: { label: t('shell2.action.assistant'), icon: Bot, run: () => setAssistantOpen(true) },
-    help: { label: t('shell2.action.help'), icon: CircleHelp, run: () => nav(`${helpBase(pathname)}/${guideFor(pathname)}`) },
-    security: { label: t('auth.security'), icon: ShieldCheck, run: () => nav('/app/security') },
-    changePassword: { label: t('auth.changePassword'), icon: KeyRound, run: () => nav('/auth/change-password') },
-    theme: { label: t(mode === 'dark' ? 'shell2.action.light' : 'shell2.action.dark'), icon: mode === 'dark' ? Sun : Moon, run: toggle },
-    rail: { label: t(rail ? 'shell2.railExpand' : 'shell2.railCollapse'), icon: rail ? PanelLeftOpen : PanelLeftClose, run: toggleRail },
-    logout: { label: t('auth.logout'), icon: LogOut, run: () => void signOut() },
+    assistant: { label: t('shell2.action.assistant'), icon: LcAssistant, run: () => setAssistantOpen(true) },
+    help: { label: t('shell2.action.help'), icon: LcHelp, run: () => nav(`${helpBase(pathname)}/${guideFor(pathname)}`) },
+    security: { label: t('auth.security'), icon: LcSecurity, run: () => nav('/app/security') },
+    changePassword: { label: t('auth.changePassword'), icon: LcKey, run: () => nav('/auth/change-password') },
+    theme: { label: t(mode === 'dark' ? 'shell2.action.light' : 'shell2.action.dark'), icon: mode === 'dark' ? LcSun : LcMoon, run: toggle },
+    rail: { label: t(rail ? 'shell2.railExpand' : 'shell2.railCollapse'), icon: rail ? LcRailExpand : LcRailCollapse, run: toggleRail },
+    logout: { label: t('auth.logout'), icon: LcLogout, run: () => void signOut() },
   };
   const q = fold(paletteQuery.trim());
   const sections: PaletteSection[] = [
@@ -146,11 +152,11 @@ export function InternalShell() {
 
   // Phone tab bar: only destinations the user can open.
   const tabDefs: Record<MobileTabKey, MobileTab> = {
-    home: { key: 'home', label: t('shell2.tab.home'), icon: LayoutDashboard, to: '/app', end: true },
-    map: { key: 'map', label: t('shell2.tab.map'), icon: MapIcon, to: '/app/map' },
-    approvals: { key: 'approvals', label: t('shell2.tab.approvals'), icon: CheckSquare, to: '/app/approvals' },
+    home: { key: 'home', label: t('shell2.tab.home'), icon: LcOverview, to: '/app', end: true },
+    map: { key: 'map', label: t('shell2.tab.map'), icon: LcMap, to: '/app/map' },
+    approvals: { key: 'approvals', label: t('shell2.tab.approvals'), icon: LcApproval, to: '/app/approvals' },
     notifications: {
-      key: 'notifications', label: t('notify.title'), icon: Bell,
+      key: 'notifications', label: t('notify.title'), icon: LcBell,
       slot: (
         // The bell keeps its own logic; its panel opens above the tab bar, full width. Negative margin cancels the button padding so the label
         // lines up with the other tabs (QA).
@@ -159,20 +165,23 @@ export function InternalShell() {
         </span>
       ),
     },
-    menu: { key: 'menu', label: t('shell.menu'), icon: Menu, onClick: () => setSheet((s) => !s), expanded: sheet },
+    menu: { key: 'menu', label: t('shell.menu'), icon: LcMenu, onClick: () => setSheet((s) => !s), expanded: sheet },
   };
 
   const crumbs = breadcrumbFor(pathname, (k) => t(k));
   const width = contentWidth(pathname);
 
-  const brand = (compact: boolean) => (
-    <Link to="/app" aria-label={t('app.name')} className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
-      {compact ? <LogoMark className="h-7 w-7" /> : <Logo compact tone="dark" />}
+  // On navy (sidebar, drawer) the logo is the white lock-up; on the white phone top bar it is the mark alone.
+  const brand = (compact: boolean, onNavy = true) => (
+    <Link to="/app" aria-label={t('app.name')}
+      className={cx('flex h-10 items-center rounded-lg outline-none focus-visible:ring-2', onNavy ? 'focus-visible:ring-on-navy/80' : 'focus-visible:ring-primary/60')}>
+      {compact ? <LogoMark className="h-8 w-8" /> : <Logo compact tone={onNavy ? 'light' : 'dark'} />}
     </Link>
   );
-  const workspace = (
-    <div className={workspaceCls}>
-      <p className="mb-1 text-[11px] font-medium text-ink-subtle">{t('shell2.workspace')}</p>
+  const workspace = (onNavy: boolean) => (
+    <div className={onNavy ? workspaceNavyCls : workspaceCls}>
+      <p className={cx('mb-1 text-[11px] font-semibold uppercase tracking-wider', onNavy ? 'text-on-navy/60' : 'font-medium normal-case tracking-normal text-ink-subtle')}>
+        {t('shell2.workspace')}</p>
       <LegalEntitySwitcher />
     </div>
   );
@@ -185,33 +194,34 @@ export function InternalShell() {
 
       {!phone && (
         <SidebarFrame
+          tone="navy"
           rail={rail}
           label={t('shell.menu')}
-          className="sticky top-0 h-screen shrink-0"
-          header={rail ? brand(true) : <>{brand(false)}{workspace}</>}
-          search={rail ? undefined : <SidebarSearch value={query} onChange={setQuery} placeholder={t('nav.search')} />}
+          className="sticky top-0 z-30 h-screen shrink-0 motion-safe:transition-[width] motion-safe:duration-base"
+          header={rail ? brand(true) : <>{brand(false)}{workspace(true)}</>}
+          search={rail ? undefined : <SidebarSearch tone="navy" value={query} onChange={setQuery} placeholder={t('nav.search')} />}
           footer={
             <button type="button" onClick={toggleRail} aria-pressed={rail} aria-label={t(rail ? 'shell2.railExpand' : 'shell2.railCollapse')}
               title={t(rail ? 'shell2.railExpand' : 'shell2.railCollapse')}
-              className={cx('flex items-center gap-2 rounded-lg text-sm text-ink-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/60',
-                rail ? 'h-10 w-10 justify-center' : 'w-full px-2.5 py-1.5')}>
-              {rail ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
+              className={cx('flex h-10 items-center gap-2 rounded-lg text-sm text-on-navy/75 outline-none hover:bg-white/10 hover:text-on-navy focus-visible:ring-2 focus-visible:ring-on-navy/80',
+                rail ? 'w-10 justify-center' : 'w-full justify-center px-2.5')}>
+              {rail ? <LcRailExpand className="h-4 w-4" aria-hidden /> : <LcRailCollapse className="h-4 w-4" aria-hidden />}
               {!rail && t('shell2.railCollapse')}
             </button>
           }
         >
           {rail
-            ? <SidebarRail groups={toSidebar(groups)} isCurrent={isCurrent} />
-            : <SidebarNav groups={shown} isCurrent={isCurrent} openGroups={openGroups} onToggleGroup={toggleGroup} searching={query.trim().length > 0} empty={t('nav.noMatch')} />}
+            ? <SidebarRail tone="navy" groups={toSidebar(groups)} isCurrent={isCurrent} />
+            : <SidebarNav tone="navy" groups={shown} isCurrent={isCurrent} openGroups={openGroups} onToggleGroup={toggleGroup} searching={query.trim().length > 0} empty={t('nav.noMatch')} />}
         </SidebarFrame>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopbarFrame>
-          {phone && brand(true)}
-          {rail && <div className="w-44 min-w-0 shrink-0 lg:w-56 [&_p]:sr-only">{workspace}</div>}
+          {phone && brand(true, false)}
+          {rail && <div className="w-44 min-w-0 shrink-0 lg:w-56 [&_p]:sr-only">{workspace(false)}</div>}
           <TopbarSearchButton label={t('shell2.search')} shortcut={SHORTCUT} onClick={openPalette}
-            className={cx(phone ? 'ml-auto w-9 justify-center px-0 [&>span]:sr-only' : 'w-full max-w-md')} />
+            className={cx(phone ? 'ml-auto w-10 justify-center px-0 [&>span]:sr-only' : 'w-full max-w-md')} />
           <div className={cx(topbarToolsCls, phone ? '' : 'ml-auto')}>
             {/* ADR-121: process diagram + guide of the current screen; hidden when the catalogue has none. */}
             <ProcessGuideButton />
@@ -224,11 +234,11 @@ export function InternalShell() {
               label={t('shell2.account')}
               title={t('shell2.account')}
               subtitle={me ? t('shell2.userId', { id: me.userId }) : undefined}
-              icon={UserRound}
+              icon={LcUser}
               entries={[
-                { key: 'security', label: t('auth.security'), icon: ShieldCheck, to: '/app/security' },
-                { key: 'password', label: t('auth.changePassword'), icon: KeyRound, to: '/auth/change-password' },
-                { key: 'logout', label: t('auth.logout'), icon: LogOut, onSelect: () => void signOut(), danger: true },
+                { key: 'security', label: t('auth.security'), icon: LcSecurity, to: '/app/security' },
+                { key: 'password', label: t('auth.changePassword'), icon: LcKey, to: '/auth/change-password' },
+                { key: 'logout', label: t('auth.logout'), icon: LcLogout, onSelect: () => void signOut(), danger: true },
               ]}
             />
           </div>
@@ -246,11 +256,11 @@ export function InternalShell() {
 
       {phone && <MobileTabBar label={t('shell2.tabBar')} tabs={mobileTabKeys(permissions).map((k) => tabDefs[k])} />}
       {phone && sheet && (
-        <MenuSheet title={t('shell2.allFunctions')} closeLabel={t('app.close')} onClose={closeSheet}>
-          <div className="mb-3">{workspace}</div>
-          <div className="mb-3"><SidebarSearch value={query} onChange={setQuery} placeholder={t('nav.search')} /></div>
+        <MenuSheet title={t('shell2.allFunctions')} closeLabel={t('app.close')} onClose={closeSheet} brand={brand(false)}>
+          <div className="mb-3">{workspace(true)}</div>
+          <div className="mb-3"><SidebarSearch tone="navy" value={query} onChange={setQuery} placeholder={t('nav.search')} /></div>
           <nav aria-label={t('shell.menu')}>
-            <SidebarNav groups={shown} isCurrent={isCurrent} openGroups={openGroups} onToggleGroup={toggleGroup} searching={query.trim().length > 0}
+            <SidebarNav tone="navy" groups={shown} isCurrent={isCurrent} openGroups={openGroups} onToggleGroup={toggleGroup} searching={query.trim().length > 0}
               empty={t('nav.noMatch')} onNavigate={closeSheet} />
           </nav>
         </MenuSheet>
@@ -263,8 +273,12 @@ export function InternalShell() {
   );
 }
 
-/** Full-screen menu of the phone layout: Esc or the close button closes it; focus starts on the close button. */
-function MenuSheet({ title, closeLabel, onClose, children }: { title: string; closeLabel: string; onClose: () => void; children: React.ReactNode }) {
+/**
+ * Phone menu: a navy drawer from the left over a scrim (ConBase-style frame); Esc, the close button or a tap on the scrim closes it; focus starts
+ * on the close button.
+ */
+function MenuSheet({ title, closeLabel, onClose, children, brand }: { title: string; closeLabel: string; onClose: () => void; children: React.ReactNode;
+  brand?: React.ReactNode }) {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     close.current?.focus();
@@ -273,15 +287,20 @@ function MenuSheet({ title, closeLabel, onClose, children }: { title: string; cl
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-40 flex flex-col bg-canvas">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-surface px-3">
-        <h2 className="text-base font-semibold">{title}</h2>
-        <button ref={close} type="button" onClick={onClose} aria-label={closeLabel}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary/60">
-          <X className="h-5 w-5" aria-hidden />
-        </button>
+    <div className="fixed inset-0 z-40">
+      <div aria-hidden className="absolute inset-0 bg-overlay/45 motion-safe:animate-fade-in" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label={title}
+        className="absolute inset-y-0 left-0 flex w-[86%] max-w-xs flex-col bg-navy text-on-navy shadow-overlay [color-scheme:dark] motion-safe:animate-slide-in-left">
+        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3">
+          {brand ?? <span />}
+          <h2 className="sr-only">{title}</h2>
+          <button ref={close} type="button" onClick={onClose} aria-label={closeLabel}
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-on-navy/75 outline-none hover:bg-white/10 hover:text-on-navy focus-visible:ring-2 focus-visible:ring-on-navy/80">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
     </div>
   );
 }

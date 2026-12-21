@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import {
   Badge as DsBadge, Button, Card, DataTable, EmptyState, ErrorState, Loading, PageHeader, SegmentedControl, Skeleton, cx, useConfirm, type DataColumn, type Tone,
 } from '../../../design-system';
+import { TypedInput } from '../../../design-system/DateInput';
 import { AdminEyebrow } from '../components/Settings';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useAuthStore } from '../../../platform/auth/authStore';
@@ -318,7 +319,7 @@ function LeafEditor({ leaf, trigger, catalog, onChange, onRemove }: { leaf: Leaf
     if (list)
       return <input aria-label={t('automations.value')} className={inputCls} placeholder={t('automations.listHint')} value={((leaf.value as unknown[]) ?? []).join(', ')}
         onChange={(e) => onChange({ ...leaf, value: e.target.value.split(',').map((s) => s.trim()).filter(Boolean).map((s) => (numeric ? Number(s) : s)) })} />;
-    return <input aria-label={t('automations.value')} className={inputCls} type={field.type === 'DATE' ? 'date' : numeric ? 'number' : 'text'} value={String(leaf.value ?? '')}
+    return <TypedInput aria-label={t('automations.value')} className={inputCls} type={field.type === 'DATE' ? 'date' : numeric ? 'number' : 'text'} value={String(leaf.value ?? '')}
       onChange={(e) => onChange({ ...leaf, value: numeric ? Number(e.target.value) : e.target.value })} />;
   };
   return (

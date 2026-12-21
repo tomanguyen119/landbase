@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { Badge, type Tone } from '../../../design-system';
+import { OverdueMark } from '../../../domain-ui/OverdueMark';
 
 const tone: Record<string, Tone> = {
   NEW: 'warning', ASSIGNED: 'neutral', IN_PROGRESS: 'primary', WAITING_CUSTOMER: 'neutral', RESOLVED: 'success', CLOSED: 'neutral', CANCELLED: 'neutral',
@@ -10,6 +11,5 @@ export function CsStatus({ status, t }: { status: string; t: TFunction }) {
   return <Badge tone={tone[status] ?? 'neutral'}>{t(`cs.status.${status}`, { defaultValue: status })}</Badge>;
 }
 
-export function Overdue({ show, label }: { show: boolean; label: string }) {
-  return show ? <Badge tone="danger" dot className="ml-1">{label}</Badge> : null;
-}
+/** A missed SLA: the shared calm mark (dot, label, how long ago) – one quiet signal instead of a red badge per row (ui-polish 2026-12). */
+export const Overdue = OverdueMark;

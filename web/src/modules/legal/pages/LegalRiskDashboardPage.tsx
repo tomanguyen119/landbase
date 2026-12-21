@@ -36,7 +36,7 @@ export function LegalRiskDashboardPage() {
     { key: 'code', header: t('legal.risk.code'), cell: (i) => t(`legal.risk.codes.${i.code}`, { defaultValue: i.code }) },
     { key: 'message', header: t('legal.risk.message'), cell: (i) => (
       i.subdivisionId
-        ? <Link className="text-primary underline-offset-2 hover:underline" to={`/app/sales-gate?projectId=${i.projectId}&subdivisionId=${i.subdivisionId}`}>{i.message}</Link>
+        ? <Link className="text-link underline-offset-2 hover:underline" to={`/app/sales-gate?projectId=${i.projectId}&subdivisionId=${i.subdivisionId}`}>{i.message}</Link>
         : i.message
     ) },
   ];

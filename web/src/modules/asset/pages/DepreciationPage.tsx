@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Badge, Button, Card, DataTable, ErrorState, Input, LedgerTable, Loading, PageHeader, useConfirm, type Tone } from '../../../design-system';
+import { Badge, Button, Card, controlCls, DataTable, ErrorState, FormField, LedgerTable, Loading, MonthInput, PageHeader, useConfirm, type Tone } from '../../../design-system';
+import { monthLabel } from '../../../design-system/DateInput';
 import { formatVnd } from '../../../platform/format';
 import { useAuthStore } from '../../../platform/auth/authStore';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -29,7 +30,9 @@ export function DepreciationPage() {
         <form className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-surface px-3 py-2 shadow-card" aria-labelledby="ast-prepare-run"
           onSubmit={(e) => { e.preventDefault(); prepare.mutate({ periodCode: period }, { onSuccess: (r) => setSelected(r.id) }); }}>
           <h2 id="ast-prepare-run" className="w-full text-sm font-semibold text-ink">{t('ast.prepareRun')}</h2>
-          <Input type="month" className="w-44" label={t('ast.periodCode')} value={period} onChange={(e) => setPeriod(e.target.value)} />
+          <FormField className="w-48" label={t('ast.periodCode')}>
+            {(a) => <MonthInput {...a} className={`${controlCls} w-full`} value={period} onChange={(e) => setPeriod(e.target.value)} />}
+          </FormField>
           <Button type="submit" variant="primary" loading={prepare.isPending}>{t('ast.calculate')}</Button>
         </form>
       )} />
@@ -39,7 +42,7 @@ export function DepreciationPage() {
           <DataTable<DepreciationRun> caption={t('ast.runs')} rows={runs.data ?? []} rowKey={(r) => r.id} loading={runs.isPending} error={runs.error}
             empty={t('ast.noRuns')} selectedKey={selected} onRowClick={(r) => setSelected(r.id)} rowLabel={(r) => `${r.runNo} · ${r.periodCode}`}
             columns={[
-              { key: 'period', header: t('ast.periodCode'), cell: (r) => <span className="num">{r.periodCode}</span> },
+              { key: 'period', header: t('ast.periodCode'), cell: (r) => <span className="whitespace-nowrap" title={r.periodCode}>{monthLabel(r.periodCode) || r.periodCode}</span> },
               { key: 'no', header: t('ast.runNo'), cell: (r) => <span className="num font-mono">{r.runNo}</span> },
               { key: 'count', header: t('ast.assetCount'), numeric: true, cell: (r) => r.assetCount },
               { key: 'amount', header: t('ast.amount'), numeric: true, cell: (r) => formatVnd(r.totalAmount) },
@@ -65,13 +68,13 @@ export function DepreciationPage() {
                           act.mutate({ id: run.data.id, action: a, rowVersion: run.data.rowVersion, reason });
                         }}>{t(`ast.runAct.${a}`)}</Button>
                     ))}
-                    {run.data.status === 'CONFIRMED' && <Link className="text-sm font-medium text-primary underline-offset-2 hover:underline" to="/app/gl/auto-posting">{t('ast.toJournal')}</Link>}
+                    {run.data.status === 'CONFIRMED' && <Link className="text-sm font-medium text-link underline-offset-2 hover:underline" to="/app/gl/auto-posting">{t('ast.toJournal')}</Link>}
                   </div>
                 )}
                 <LedgerTable caption={`${run.data.runNo} · ${run.data.periodCode}`} rows={run.data.lines} rowKey={(l) => l.id}
                   columns={[
                     { key: 'asset', header: t('ast.asset'), cell: (l) => (
-                      <><Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/ast/assets/${l.assetId}`}>{l.assetCode}</Link> {l.assetName}</>) },
+                      <><Link className="num font-mono text-link underline-offset-2 hover:underline" to={`/app/ast/assets/${l.assetId}`}>{l.assetCode}</Link> {l.assetName}</>) },
                     { key: 'month', header: t('ast.monthIndex'), numeric: true, cell: (l) => l.monthIndex },
                     { key: 'amount', header: t('ast.amount'), numeric: true, cell: (l) => formatVnd(l.amount) },
                     { key: 'acc', header: t('ast.accumulatedAfter'), numeric: true, cell: (l) => formatVnd(l.accumulatedAfter) },

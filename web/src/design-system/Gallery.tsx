@@ -1,6 +1,7 @@
 import { Bell, Download, Layers, Map, Plus, Ruler, Sparkles } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Sparkline } from './charts/KpiCard';
+import * as LcIcons from './icons';
 import { Avatar, Badge, type Tone } from './Badge';
 import { Button, IconButton } from './Button';
 import { Card } from './Card';
@@ -45,6 +46,10 @@ const COLUMNS: DataColumn<SampleRow>[] = [
   { key: 'price', header: 'Giá', value: (r) => r.price, cell: (r) => formatVnd(r.price), numeric: true, sortable: true },
   { key: 'status', header: 'Trạng thái', cell: (r) => <Badge tone={r.status} dot>{r.statusLabel}</Badge> },
 ];
+/** Every LandCore icon (design-system/icons), in gallery order. */
+const LC_ICONS = Object.entries(LcIcons).filter(([k]) => /^Lc[A-Z]/.test(k)) as [string, LcIcons.LcIcon][];
+const LC_HERO = [LcIcons.LcOverview, LcIcons.LcLandBank, LcIcons.LcProject, LcIcons.LcMap, LcIcons.LcAi, LcIcons.LcAsset];
+
 const TONES: Tone[] = ['neutral', 'primary', 'success', 'warning', 'danger', 'info', 'ai', 'map'];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -89,6 +94,24 @@ function Showcase({ mode }: { mode: 'light' | 'dark' }) {
                 <span className="truncate">{k}</span>
               </div>
             ))}
+          </div>
+        </Section>
+
+        <Section title="Biểu tượng LandCore">
+          <p className="text-callout text-ink-muted">Lưới 24 px · nét 1,75 · đầu nét tròn · currentColor. tone="brand" tô chi tiết nhấn bằng vàng thương hiệu (empty state, hero).</p>
+          <ul aria-label="Bộ biểu tượng LandCore" className="grid grid-cols-4 gap-1 sm:grid-cols-8 lg:grid-cols-12">
+            {LC_ICONS.map(([name, Icon]) => (
+              <li key={name} className="flex flex-col items-center gap-1.5 rounded-lg px-1 py-2 text-ink hover:bg-surface-2" title={name}>
+                <Icon className="h-6 w-6" />
+                <span className="max-w-full truncate text-[10px] text-ink-subtle">{Icon.iconName}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-navy p-4 text-on-navy">
+            {LC_ICONS.slice(0, 16).map(([name, Icon]) => <Icon key={name} className="h-[1.125rem] w-[1.125rem] opacity-80" />)}
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            {LC_HERO.map((Icon) => <Icon key={Icon.iconName} tone="brand" className="h-10 w-10 text-navy dark:text-on-navy" strokeWidth={1.5} />)}
           </div>
         </Section>
 

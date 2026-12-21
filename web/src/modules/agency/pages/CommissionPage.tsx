@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import {
-  Button, Card, DataTable, DatePicker, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, PageHeader, Pagination, Select, Tabs, cx, focusRing,
-  useConfirm, useToast, type DataColumn,
+  Button, Card, DataTable, DatePicker, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, MobileCardList, PageHeader, Pagination, Select, Tabs, cx,
+  focusRing, useConfirm, useToast, type DataColumn,
 } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { formatDate, formatVnd } from '../../../platform/format';
 import { CmStatus, LineTable, unitLabel, type UnitTotal } from '../../../domain-ui/CommissionLines';
 import { useAuthStore } from '../../../platform/auth/authStore';
@@ -53,29 +54,34 @@ function PoliciesTab() {
   const { prompt } = useConfirm();
   const toast = useToast();
   const [open, setOpen] = useState<Policy | null | 'new'>(null);
+  // phones: one card per policy (name, code · version · validity, status, its actions) instead of a cut-off table (ui-polish 2026-12)
+  const narrow = useMediaQuery('(max-width: 767px)');
+  const hasActions = (p: Policy) => (manage && (p.status === 'DRAFT' || p.status === 'ACTIVE' || p.status === 'RETIRED')) || (approve && p.status === 'ACTIVE');
+  const effective = (p: Policy) => (p.effectiveTo
+    ? `${formatDate(p.effectiveFrom)} – ${formatDate(p.effectiveTo)}` : t('commission.policy.openEnded', { from: formatDate(p.effectiveFrom) }));
+  const actions = (p: Policy, start = false) => (
+    <span className={cx('flex flex-wrap gap-1', start ? 'justify-start' : 'justify-end')}>
+      {manage && p.status === 'DRAFT' && <Button size="sm" onClick={() => act.mutate({ id: p.id, action: 'submit', rowVersion: p.rowVersion },
+        { onSuccess: () => toast.show({ tone: 'success', title: t('commission.submitted') }) })}>{t('commission.submit')}</Button>}
+      {manage && (p.status === 'ACTIVE' || p.status === 'RETIRED') && <Button size="sm" onClick={() => version.mutate({ id: p.id },
+        { onSuccess: () => toast.show({ tone: 'success', title: t('commission.policy.versionCreated') }) })}>{t('commission.policy.newVersion')}</Button>}
+      {approve && p.status === 'ACTIVE' && <Button size="sm" variant="danger" onClick={async () => {
+        const reason = (await prompt({ title: `${t('commission.policy.retire')} · ${p.policyCode} v${p.versionNo}`, label: t('commission.reasonAsk'),
+          confirmLabel: t('commission.policy.retire'), tone: 'danger' }))?.trim();
+        if (reason) act.mutate({ id: p.id, action: 'retire', rowVersion: p.rowVersion, reason });
+      }}>{t('commission.policy.retire')}</Button>}
+    </span>
+  );
   const columns: DataColumn<Policy>[] = [
     { key: 'code', header: t('commission.policy.code'), cell: (p) => (
-      <button type="button" className={cx('num rounded-sm text-primary hover:underline', focusRing)} onClick={() => setOpen(p)}>{p.policyCode}</button>
+      <button type="button" className={cx('num rounded-sm text-link hover:underline', focusRing)} onClick={() => setOpen(p)}>{p.policyCode}</button>
     ) },
     { key: 'name', header: t('commission.policy.name'), cell: (p) => <span className="text-ink">{p.policyName}</span> },
     { key: 'version', header: t('commission.policy.version'), numeric: true, cell: (p) => `v${p.versionNo}` },
-    { key: 'effective', header: t('commission.policy.effective'), numeric: true, cell: (p) => (p.effectiveTo
-      ? `${formatDate(p.effectiveFrom)} – ${formatDate(p.effectiveTo)}` : t('commission.policy.openEnded', { from: formatDate(p.effectiveFrom) })) },
+    { key: 'effective', header: t('commission.policy.effective'), numeric: true, cell: effective },
     { key: 'priority', header: t('commission.policy.priority'), numeric: true, value: (p) => p.priority },
     { key: 'status', header: t('commission.statusLabel'), cell: (p) => <CmStatus status={p.status} t={t} /> },
-    { key: 'actions', header: <span className="sr-only">{t('commission.actions')}</span>, align: 'right', cell: (p) => (
-      <span className="flex flex-wrap justify-end gap-1">
-        {manage && p.status === 'DRAFT' && <Button size="sm" onClick={() => act.mutate({ id: p.id, action: 'submit', rowVersion: p.rowVersion },
-          { onSuccess: () => toast.show({ tone: 'success', title: t('commission.submitted') }) })}>{t('commission.submit')}</Button>}
-        {manage && (p.status === 'ACTIVE' || p.status === 'RETIRED') && <Button size="sm" onClick={() => version.mutate({ id: p.id },
-          { onSuccess: () => toast.show({ tone: 'success', title: t('commission.policy.versionCreated') }) })}>{t('commission.policy.newVersion')}</Button>}
-        {approve && p.status === 'ACTIVE' && <Button size="sm" variant="danger" onClick={async () => {
-          const reason = (await prompt({ title: `${t('commission.policy.retire')} · ${p.policyCode} v${p.versionNo}`, label: t('commission.reasonAsk'),
-            confirmLabel: t('commission.policy.retire'), tone: 'danger' }))?.trim();
-          if (reason) act.mutate({ id: p.id, action: 'retire', rowVersion: p.rowVersion, reason });
-        }}>{t('commission.policy.retire')}</Button>}
-      </span>
-    ) },
+    { key: 'actions', header: <span className="sr-only">{t('commission.actions')}</span>, align: 'right', cell: (p) => actions(p) },
   ];
   return (
     <Card title={t('commission.policy.list')} padding="none" actions={(
@@ -86,7 +92,17 @@ function PoliciesTab() {
       </span>
     )}>
       {(act.isError || version.isError) && <div className="p-4 pb-0"><ErrorState error={act.error ?? version.error} /></div>}
-      {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : (
+      {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : narrow ? (
+        q.isPending ? <Loading /> : q.data.length === 0 ? <EmptyState size="sm">{t('commission.policy.empty')}</EmptyState> : (
+          <MobileCardList items={q.data.map((p) => ({
+            key: p.id,
+            title: <button type="button" className={cx('rounded-sm text-left text-link hover:underline', focusRing)} onClick={() => setOpen(p)}>{p.policyName}</button>,
+            subtitle: `${p.policyCode} · v${p.versionNo} · ${effective(p)}`,
+            trailing: <CmStatus status={p.status} t={t} />,
+            detail: hasActions(p) ? actions(p, true) : undefined,
+          }))} />
+        )
+      ) : (
         <DataTable caption={t('commission.policy.list')} columns={columns} rows={q.data ?? []} rowKey={(p) => p.id} loading={q.isPending}
           onRowClick={setOpen} rowLabel={(p) => `${p.policyCode} v${p.versionNo}`} empty={t('commission.policy.empty')} />
       )}
@@ -167,9 +183,10 @@ function StatementsTab() {
   const q = useStatements({ status: status || undefined, page });
   const [gen, setGen] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const narrow = useMediaQuery('(max-width: 767px)');
   const columns: DataColumn<Statement>[] = [
     { key: 'no', header: t('commission.statement.no'), cell: (s) => (
-      <button type="button" className={cx('num rounded-sm text-primary hover:underline', focusRing)} onClick={() => setOpen(s.id)}>{s.statementNo}</button>
+      <button type="button" className={cx('num rounded-sm text-link hover:underline', focusRing)} onClick={() => setOpen(s.id)}>{s.statementNo}</button>
     ) },
     { key: 'partner', header: t('commission.partner'), cell: (s) => s.partnerName },
     { key: 'period', header: t('commission.statement.period'), numeric: true, cell: (s) => `${formatDate(s.periodFrom)} – ${formatDate(s.periodTo)}` },
@@ -185,7 +202,17 @@ function StatementsTab() {
         {manage && <Button variant="primary" onClick={() => setGen(true)}>{t('commission.statement.generate')}</Button>}
       </span>
     )}>
-      {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : (
+      {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : narrow ? (
+        q.isPending ? <Loading /> : q.data.items.length === 0 ? <EmptyState size="sm">{t('commission.statement.empty')}</EmptyState> : (
+          <MobileCardList items={q.data.items.map((s) => ({
+            key: s.id, onClick: () => setOpen(s.id), selected: open === s.id,
+            title: s.partnerName,
+            subtitle: `${s.statementNo} · ${formatDate(s.periodFrom)} – ${formatDate(s.periodTo)}`,
+            trailing: <span className="flex flex-col items-end gap-1"><span className="num font-medium text-ink">{formatVnd(s.totalAmount)}</span><CmStatus status={s.status} t={t} /></span>,
+            detail: s.agencyResponse ? `${t('commission.statement.agency')}: ${t(`commission.response.${s.agencyResponse}`)}` : undefined,
+          }))} />
+        )
+      ) : (
         <DataTable caption={t('commission.statement.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(s) => s.id} loading={q.isPending}
           onRowClick={(s) => setOpen(s.id)} rowLabel={(s) => `${s.statementNo} · ${s.partnerName}`} empty={t('commission.statement.empty')} />
       )}

@@ -1,12 +1,13 @@
-import { KeyRound, Lock, LockOpen, ShieldOff, UserPlus, Users } from 'lucide-react';
+import { KeyRound, Lock, LockOpen, ShieldCheck, ShieldOff, UserCog, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Badge, Button, Card, Checkbox, DataTable, DatePicker, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, PageHeader, Select, Switch, useConfirm, useToast,
+  Avatar, Badge, Button, Card, Checkbox, DataTable, DatePicker, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, PageHeader, Select, Switch, useConfirm, useToast,
   type DataColumn,
 } from '../../../design-system';
+import { OverflowMenu } from '../../../design-system/OverflowMenu';
 import { fold } from '../../../shells/internal/navigation';
-import { formatDate, formatDateTime } from '../../../platform/format';
+import { formatDate, formatDateTime, formatRelative } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   toScope, usePortalAccountReview, useAssignments, useAssignRole, useCreateUser, useLegalEntities, useLockUser, useResetMfa, useResetPassword, useRoles, useUsers,
@@ -36,41 +37,41 @@ export function UsersPage() {
   const rows = (users.data ?? []).filter((u) => !query || fold(`${u.userName} ${u.fullName} ${u.email}`).includes(query));
 
   const columns: DataColumn<User>[] = [
-    { key: 'userName', header: t('auth.username'), sortable: true, value: (u) => u.userName, cell: (u) => (
-      <span className="inline-flex items-center gap-1.5 font-mono">{u.userName}{u.isTenantAdmin && <Badge size="sm" tone="primary">admin</Badge>}</span>
-    ) },
-    { key: 'fullName', header: t('admin.name'), sortable: true, value: (u) => u.fullName },
-    { key: 'email', header: 'Email', value: (u) => u.email },
-    { key: 'type', header: t('admin.type'), sortable: true, value: (u) => u.userType, cell: (u) => t(`admin.userTypes.${u.userType}`, { defaultValue: u.userType }) },
-    { key: 'status', header: t('admin.status'), value: (u) => (u.isLocked ? 'LOCKED' : u.status), cell: (u) =>
-      u.isLocked ? <Badge tone="danger" dot>{t('admin.locked')}</Badge> : <Badge tone={u.status === 'ACTIVE' ? 'success' : 'neutral'}>{t(`admin.userStatuses.${u.status}`, { defaultValue: u.status })}</Badge> },
-    { key: 'lastLogin', header: t('admin.lastLogin'), sortable: true, value: (u) => u.lastLoginAt, cell: (u) => <span className="num whitespace-nowrap">{formatDateTime(u.lastLoginAt)}</span> },
-    { key: 'mfa', header: t('mfa.mfaCol'), align: 'center', value: (u) => u.mfaEnabled, cell: (u) =>
-      u.mfaEnabled ? <Badge size="sm" tone="success">{t('admin.security.on')}</Badge> : <span className="text-ink-subtle" aria-label={t('admin.security.off')}>–</span> },
-    { key: 'actions', header: <span className="sr-only">{t('admin.actions')}</span>, align: 'right', cell: (u) => (
-      <span className="flex flex-wrap justify-end gap-1">
-        {canAssign && u.userType === 'INTERNAL' && <Button size="sm" onClick={() => setSel(u)}>{t('admin.roles')}</Button>}
-        {manage && (
-          <Button size="sm" variant="ghost" icon={u.isLocked ? <LockOpen className="h-3.5 w-3.5" aria-hidden /> : <Lock className="h-3.5 w-3.5" aria-hidden />}
-            loading={lock.isPending && lock.variables?.id === u.id} onClick={() => lock.mutate({ id: u.id, locked: !u.isLocked })}>
-            {u.isLocked ? t('admin.unlock') : t('admin.lock')}
-          </Button>
-        )}
-        {manage && u.userType !== 'SYSTEM' && (
-          <Button size="sm" variant="ghost" icon={<KeyRound className="h-3.5 w-3.5" aria-hidden />} loading={resetPw.isPending && resetPw.variables?.id === u.id}
-            onClick={async () => {
-              const temporaryPassword = await prompt({ title: t('admin.resetPassword'), label: t('admin.resetPasswordAsk', { user: u.userName }),
-                confirmLabel: t('admin.resetPassword') });
-              if (temporaryPassword) resetPw.mutate({ id: u.id, temporaryPassword }, { onSuccess: () => toast.show({ title: t('admin.resetPasswordDone'), tone: 'success' }) });
-            }}>{t('admin.resetPassword')}</Button>
-        )}
-        {manage && u.mfaEnabled && (
-          <Button size="sm" variant="ghost" icon={<ShieldOff className="h-3.5 w-3.5" aria-hidden />} loading={resetMfa.isPending && resetMfa.variables === u.id}
-            onClick={async () => { if (await confirm({ title: t('mfa.reset'), message: t('mfa.resetConfirm'), confirmLabel: t('mfa.reset'), tone: 'danger' })) resetMfa.mutate(u.id); }}>
-            {t('mfa.reset')}
-          </Button>
-        )}
+    // one person column: avatar, name and the login name under it (ui-polish 2026-12)
+    { key: 'user', header: t('admin.user'), sortable: true, value: (u) => u.fullName, cell: (u) => (
+      <span className="flex items-center gap-3">
+        <Avatar name={u.fullName} size="sm" />
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 font-medium text-ink">{u.fullName}{u.isTenantAdmin && <Badge size="sm" tone="primary">{t('admin.tenantAdmin')}</Badge>}</span>
+          <span className="block font-mono text-caption text-ink-subtle">{u.userName}</span>
+        </span>
       </span>
+    ) },
+    { key: 'email', header: 'Email', value: (u) => u.email, cell: (u) => <span className="text-ink-muted">{u.email}</span> },
+    { key: 'type', header: t('admin.type'), sortable: true, value: (u) => u.userType, cell: (u) => <span className="whitespace-nowrap">{t(`admin.userTypes.${u.userType}`, { defaultValue: u.userType })}</span> },
+    { key: 'status', header: t('admin.status'), value: (u) => (u.isLocked ? 'LOCKED' : u.status), cell: (u) =>
+      u.isLocked ? <Badge tone="danger" dot>{t('admin.locked')}</Badge> : <Badge tone={u.status === 'ACTIVE' ? 'success' : 'neutral'} dot>{t(`admin.userStatuses.${u.status}`, { defaultValue: u.status })}</Badge> },
+    { key: 'lastLogin', header: t('admin.lastLogin'), sortable: true, value: (u) => u.lastLoginAt, cell: (u) => (
+      <span className="num whitespace-nowrap text-ink-muted" title={formatDateTime(u.lastLoginAt)}>{formatRelative(u.lastLoginAt)}</span>
+    ) },
+    { key: 'mfa', header: t('mfa.mfaCol'), value: (u) => u.mfaEnabled, cell: (u) =>
+      u.mfaEnabled ? <Badge size="sm" tone="success" icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden />} title={t('admin.mfaOn')}>{t('admin.mfaOnShort')}</Badge>
+        : <span className="text-caption text-ink-subtle">{t('admin.mfaOff')}</span> },
+    // one quiet "…" menu per row instead of up to four outlined buttons (ui-polish 2026-12); confirm / prompt stay on useConfirm
+    { key: 'actions', header: <span className="sr-only">{t('admin.actions')}</span>, align: 'right', cell: (u) => (
+      <OverflowMenu label={t('admin.rowActions', { name: u.fullName })} items={[
+        canAssign && u.userType === 'INTERNAL' && { key: 'roles', label: t('admin.roles'), icon: UserCog, onSelect: () => setSel(u) },
+        manage && u.userType !== 'SYSTEM' && { key: 'pw', label: t('admin.resetPassword'), icon: KeyRound, disabled: resetPw.isPending && resetPw.variables?.id === u.id,
+          onSelect: async () => {
+            const temporaryPassword = await prompt({ title: t('admin.resetPassword'), label: t('admin.resetPasswordAsk', { user: u.userName }),
+              confirmLabel: t('admin.resetPassword') });
+            if (temporaryPassword) resetPw.mutate({ id: u.id, temporaryPassword }, { onSuccess: () => toast.show({ title: t('admin.resetPasswordDone'), tone: 'success' }) });
+          } },
+        manage && u.mfaEnabled && { key: 'mfa', label: t('mfa.reset'), icon: ShieldOff, disabled: resetMfa.isPending && resetMfa.variables === u.id,
+          onSelect: async () => { if (await confirm({ title: t('mfa.reset'), message: t('mfa.resetConfirm'), confirmLabel: t('mfa.reset'), tone: 'danger' })) resetMfa.mutate(u.id); } },
+        manage && { key: 'lock', label: u.isLocked ? t('admin.unlock') : t('admin.lock'), icon: u.isLocked ? LockOpen : Lock, danger: !u.isLocked, separated: true,
+          disabled: lock.isPending && lock.variables?.id === u.id, onSelect: () => lock.mutate({ id: u.id, locked: !u.isLocked }) },
+      ]} />
     ) },
   ];
 
@@ -194,7 +195,7 @@ function PortalReviewCard() {
     <Card title={t('admin.portalReview.title')} description={t('admin.portalReview.hint')} padding="none">
       <div className="flex flex-wrap items-end gap-2 border-b border-line p-3">
         <Select label={t('admin.type')} hideLabel className="w-56" value={type} onChange={(e) => setType(e.target.value)}
-          options={[{ value: '', label: t('admin.portalReview.allTypes') }, ...['CUSTOMER', 'AGENCY', 'VENDOR'].map((x) => ({ value: x, label: x }))]} />
+          options={[{ value: '', label: t('admin.portalReview.allTypes') }, ...['CUSTOMER', 'AGENCY', 'VENDOR'].map((x) => ({ value: x, label: t(`admin.userTypes.${x}`, { defaultValue: x }) }))]} />
         {!open && <Button onClick={() => setOpen(true)}>{t('admin.portalReview.load')}</Button>}
       </div>
       {open && (

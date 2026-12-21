@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, ErrorState, Input, LedgerTable, Loading, PageHeader } from '../../../design-system';
+import { Card, controlCls, ErrorState, FormField, LedgerTable, Loading, MonthInput, PageHeader } from '../../../design-system';
+import { monthLabel } from '../../../design-system/DateInput';
 import { formatNumber } from '../../../platform/format';
 import { CostCodePicker, ProjectPicker } from '../../../platform/pickers';
 import { positionRows, usePlanActual, useProjectPosition } from '../api';
+
+/** A month with nothing planned or paid reads as a quiet dash, so the months that carry money stand out (ui-polish 2026-12). */
+const cell = (v: number | null | undefined) => (v ? formatNumber(v) : <span className="text-ink-subtle">—</span>);
+const SUMS = { pin: 'plannedIn', ain: 'actualIn', pout: 'plannedOut', aout: 'actualOut' } as const;
+type Month = { plannedIn: number | null; actualIn: number | null; plannedOut: number | null; actualOut: number | null };
+/** Column total; a column the user may not see (all null) stays "—". */
+const sum = (months: Month[], k: keyof Month) => (months.every((m) => m[k] == null) ? null : months.reduce((a, m) => a + (m[k] ?? 0), 0));
 
 /** Plan vs actual cash flow (ADR-097): planned installments / purchase orders (ADR-052) next to confirmed receipts and payments, by month. */
 export function PlanActualPage() {
@@ -19,8 +27,12 @@ export function PlanActualPage() {
     <>
       <PageHeader title={t('fin.planActualTitle')} description={t('fin.planActualHint')} toolbar={
         <div role="search" aria-label={t('fin.planActualTitle')} className="flex w-full flex-wrap items-end gap-3">
-          <Input type="month" className="w-40" label={t('fin.fromMonth')} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Input type="month" className="w-40" label={t('fin.toMonth')} value={to} onChange={(e) => setTo(e.target.value)} />
+          <FormField className="w-48" label={t('fin.fromMonth')}>
+            {(p) => <MonthInput {...p} className={`${controlCls} w-full`} value={from} onChange={(e) => setFrom(e.target.value)} />}
+          </FormField>
+          <FormField className="w-48" label={t('fin.toMonth')}>
+            {(p) => <MonthInput {...p} className={`${controlCls} w-full`} value={to} onChange={(e) => setTo(e.target.value)} />}
+          </FormField>
           <ProjectPicker className="w-56" label={t('pickers.label.project')} value={projectId} onChange={setProjectId} />
           <CostCodePicker className="w-56" label={t('fin.costCode')} projectId={projectId} value={costCode} onChange={setCostCode} />
         </div>} />
@@ -55,12 +67,16 @@ export function PlanActualPage() {
             <LedgerTable caption={t('fin.planActualTitle')} rows={pa.data.months} rowKey={(m) => m.month}
               groups={[{ key: 'm', label: '', span: 1 }, { key: 'in', label: t('fin.in'), span: 2 }, { key: 'out', label: t('fin.out'), span: 2 }]}
               columns={[
-                { key: 'month', header: t('fin.month'), cell: (m) => <span className="num">{m.month}</span> },
-                { key: 'pin', header: t('fin.plannedIn'), numeric: true, cell: (m) => formatNumber(m.plannedIn) },
-                { key: 'ain', header: t('fin.actualIn'), numeric: true, cell: (m) => formatNumber(m.actualIn) },
-                { key: 'pout', header: t('fin.plannedOut'), numeric: true, cell: (m) => formatNumber(m.plannedOut) },
-                { key: 'aout', header: t('fin.actualOut'), numeric: true, cell: (m) => formatNumber(m.actualOut) },
-              ]} />
+                { key: 'month', header: t('fin.month'), cell: (m) => <span className="whitespace-nowrap" title={m.month}>{monthLabel(m.month.slice(0, 7)) || m.month}</span> },
+                { key: 'pin', header: t('fin.plannedIn'), numeric: true, cell: (m) => cell(m.plannedIn) },
+                { key: 'ain', header: t('fin.actualIn'), numeric: true, cell: (m) => cell(m.actualIn) },
+                { key: 'pout', header: t('fin.plannedOut'), numeric: true, cell: (m) => cell(m.plannedOut) },
+                { key: 'aout', header: t('fin.actualOut'), numeric: true, cell: (m) => cell(m.actualOut) },
+              ]}
+              totals={pa.data.months.length > 1 ? [{ key: 'sum', cells: {
+                month: t('fin.total'),
+                ...Object.fromEntries(Object.entries(SUMS).map(([col, k]) => [col, formatNumber(sum(pa.data.months, k))])),
+              } }] : undefined} />
           </Card>
           {pa.data.actualByCostCode.length > 0 && (
             <Card title={t('fin.costCode')} padding="none">

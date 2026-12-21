@@ -144,7 +144,7 @@ export function ChangeRequestsCard({ tx }: { tx: Transaction }) {
       return (
         <span className="flex flex-wrap items-center gap-x-2">
           <span>{t('sal.swap.title')} {w.fromPropertyCode} → {w.toPropertyCode}</span>
-          <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/transactions/${otherId}`}>{otherNo}</Link>
+          <Link className="num text-link underline-offset-2 hover:underline" to={`/app/transactions/${otherId}`}>{otherNo}</Link>
         </span>
       );
     } },

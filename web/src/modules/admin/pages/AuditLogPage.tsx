@@ -1,14 +1,21 @@
 import { Filter, ScrollText } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button, Card, DataTable, DatePicker, Drawer, EmptyState, ErrorState, Input, Loading, PageHeader, Pagination, Select, type DataColumn } from '../../../design-system';
-import { formatDateTime } from '../../../platform/format';
+import { codeLabel, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useUsers } from '../api';
 import { showValue, useAuditEntry, useAuditLog, type AuditLogFilter, type AuditLogItem } from '../adminGapsApi';
 import { AdminEyebrow } from '../components/Settings';
 
 const PAGE_SIZE = 50;
+
+/** "crm.Customer" → "Khách hàng"; an unknown entity keeps its class name without the module prefix ("Customer"). Codes stay in the tooltip. */
+function entityLabel(t: TFunction, name: string | null | undefined): string {
+  if (!name) return '—';
+  return t(`auditLabels.entity.${name.replace(/\./g, '_')}`, { defaultValue: name.replace(/^[a-z]+\./, '') });
+}
 
 /** ADR-103: read-only activity log (core.audit.view). Personal data arrives masked from the server; nothing here edits or deletes. */
 export function AuditLogPage() {
@@ -19,6 +26,11 @@ export function AuditLogPage() {
   const [filter, setFilter] = useState<AuditLogFilter>({ page: 1, pageSize: PAGE_SIZE });
   const [open, setOpen] = useState<number | null>(null);
   const q = useAuditLog(filter);
+  // filters by name, not by typing "crm.Customer" / "UPDATE": the labelled entities and actions, alphabetical (ui-polish 2026-12)
+  const labels = t('auditLabels', { returnObjects: true }) as unknown as { action?: Record<string, string>; entity?: Record<string, string> };
+  const byLabel = (a: [string, string], b: [string, string]) => a[1].localeCompare(b[1], 'vi');
+  const entityOptions = Object.entries(labels?.entity ?? {}).map(([k, v]) => [k.replace('_', '.'), v] as [string, string]).sort(byLabel);
+  const actionOptions = Object.entries(labels?.action ?? {}).sort(byLabel);
   const apply = () => setFilter({
     page: 1, pageSize: PAGE_SIZE, from: draft.from || undefined, to: draft.to || undefined, userId: draft.userId ? Number(draft.userId) : undefined,
     entityName: draft.entityName.trim() || undefined, entityId: draft.entityId ? Number(draft.entityId) : undefined, action: draft.action.trim() || undefined,
@@ -27,8 +39,8 @@ export function AuditLogPage() {
   const columns: DataColumn<AuditLogItem>[] = [
     { key: 'time', header: t('adminGaps.time'), cell: (r) => <span className="num whitespace-nowrap">{formatDateTime(r.createdAt)}</span> },
     { key: 'user', header: t('adminGaps.user'), value: (r) => r.userFullName ?? (r.userId != null ? `#${r.userId}` : t('adminGaps.system')) },
-    { key: 'action', header: t('adminGaps.action'), cell: (r) => <span className="font-mono">{r.action}</span> },
-    { key: 'entity', header: t('adminGaps.entityName'), cell: (r) => <span className="font-mono">{r.entityName}</span> },
+    { key: 'action', header: t('adminGaps.action'), cell: (r) => <span title={r.action}>{codeLabel(t, 'auditLabels.action', r.action)}</span> },
+    { key: 'entity', header: t('adminGaps.entityName'), cell: (r) => <span title={r.entityName}>{entityLabel(t, r.entityName)}</span> },
     { key: 'entityId', header: t('adminGaps.entityId'), numeric: true, value: (r) => r.entityId ?? '–' },
     { key: 'details', header: <span className="sr-only">{t('adminGaps.details')}</span>, align: 'right', cell: (r) => hasDetail(r) && (
       <Button size="sm" variant="ghost" onClick={() => setOpen(r.id)}>{t('adminGaps.details')}</Button>
@@ -47,14 +59,16 @@ export function AuditLogPage() {
           ) : (
             <Input label={t('adminGaps.userId')} inputMode="numeric" value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value.replace(/\D/g, '') })} />
           )}
-          <Input label={t('adminGaps.entityName')} placeholder="crm.Customer" value={draft.entityName} onChange={(e) => setDraft({ ...draft, entityName: e.target.value })} />
+          <Select label={t('adminGaps.entityName')} value={draft.entityName} onChange={(e) => setDraft({ ...draft, entityName: e.target.value })}
+            options={[{ value: '', label: t('adminGaps.all') }, ...entityOptions.map(([value, label]) => ({ value, label }))]} />
           <Input label={t('adminGaps.entityId')} inputMode="numeric" value={draft.entityId} onChange={(e) => setDraft({ ...draft, entityId: e.target.value.replace(/\D/g, '') })} />
-          <Input label={t('adminGaps.action')} placeholder="UPDATE" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })} />
+          <Select label={t('adminGaps.action')} value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })}
+            options={[{ value: '', label: t('adminGaps.all') }, ...actionOptions.map(([value, label]) => ({ value, label }))]} />
           <div className="flex items-end"><Button variant="primary" type="submit" icon={<Filter className="h-4 w-4" aria-hidden />}>{t('adminGaps.filter')}</Button></div>
         </form>
         <DataTable caption={t('adminGaps.auditTitle')} columns={columns} rows={q.data?.items ?? []} rowKey={(r) => r.id} loading={q.isPending}
           error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()}
-          onRowClick={(r) => { if (hasDetail(r)) setOpen(r.id); }} rowLabel={(r) => `${r.action} ${r.entityName} ${r.entityId ?? ''}`}
+          onRowClick={(r) => { if (hasDetail(r)) setOpen(r.id); }} rowLabel={(r) => `${codeLabel(t, 'auditLabels.action', r.action)} ${entityLabel(t, r.entityName)} ${r.entityId ?? ''}`}
           empty={<EmptyState size="sm" icon={<ScrollText />} description={t('adminGaps.auditEmpty')} />} />
         {q.data && q.data.total > 0 && (
           <div className="border-t border-line p-3">
@@ -75,7 +89,7 @@ function AuditEntryDrawer({ id, onClose }: { id: number; onClose: () => void }) 
       {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} /> : (
         <div className="grid gap-4 text-sm">
           <p className="text-ink">
-            <span className="font-mono">{q.data.entry.action}</span> · <span className="font-mono">{q.data.entry.entityName}</span>
+            <span className="font-medium" title={q.data.entry.action}>{codeLabel(t, 'auditLabels.action', q.data.entry.action)}</span> · <span title={q.data.entry.entityName}>{entityLabel(t, q.data.entry.entityName)}</span>
             {q.data.entry.entityId != null && ` #${q.data.entry.entityId}`} · <span className="num">{formatDateTime(q.data.entry.createdAt)}</span> ·{' '}
             {q.data.entry.userFullName ?? t('adminGaps.system')}
           </p>

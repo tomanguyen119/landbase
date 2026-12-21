@@ -40,6 +40,9 @@ describe('Portal shells (wave 2, mobile)', () => {
     expect(hrefs(nav)).toEqual([['Tài sản của tôi', '/portal'], ['Yêu cầu hỗ trợ', '/portal/tickets'], ['Bảo mật tài khoản', '/portal/security']]);
     expect(nav.closest('header')).toBeTruthy();
     expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    // Same navy + gold frame as the internal shell.
+    expect(nav.closest('header')?.getAttribute('data-tone')).toBe('navy');
+    expect(within(nav).getByRole('link', { name: 'Tài sản của tôi' }).className).toContain('bg-white/15');
   });
 
   it('phone (390 px): the destinations move to a bottom tab bar with the active tab marked', () => {

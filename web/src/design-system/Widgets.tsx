@@ -30,8 +30,9 @@ export function DashboardWidget({ title, subtitle, value, delta, sparkline, acti
     <section className={cx('flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-card', className)}>
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-medium text-ink-muted">{title}</h3>
-          {subtitle && <p className="truncate text-caption text-ink-subtle">{subtitle}</p>}
+          {/* two lines before clipping: on a phone two tiles share a row, and a cut-off name ("Doanh số ký (trướ…") hides the meaning */}
+          <h3 className="line-clamp-2 break-words text-sm font-medium text-ink-muted">{title}</h3>
+          {subtitle && <p className="line-clamp-2 break-words text-caption text-ink-subtle">{subtitle}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
       </header>
@@ -84,7 +85,7 @@ export function Stat({ label, value, unit, previous, goodWhen, trend, periodLabe
 }
 
 const dotTone: Record<Tone, string> = {
-  neutral: 'bg-ink-subtle', primary: 'bg-primary', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', info: 'bg-info', ai: 'bg-ai', map: 'bg-map-accent',
+  neutral: 'bg-ink-subtle', primary: 'bg-primary', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', info: 'bg-info', ai: 'bg-ai', map: 'bg-map-accent', signed: 'bg-signed',
 };
 
 /** One notification row (notification centre, inbox): icon or actor avatar, title, body, time (UTC instant → Vietnam time), unread marker. */

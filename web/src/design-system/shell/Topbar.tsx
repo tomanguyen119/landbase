@@ -1,13 +1,18 @@
-import { Search, type LucideIcon } from 'lucide-react';
+import { Search } from 'lucide-react';
+import type { IconComponent } from '../icons/createLcIcon';
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cx } from '../index';
 
-/** Glass top bar (ADR-109): translucent surface + backdrop blur, sticky; children are laid out in a row. */
-export function TopbarFrame({ children, className }: { children: ReactNode; className?: string }) {
+/**
+ * Top bar, sticky, 56 px (ConBase-style frame, 2026-12): "surface" – the solid white header of the internal app beside the navy sidebar
+ * (dark mode: the surface token); "navy" – the brand bar of the external portals (white text, gold accents). Children are laid out in a row.
+ */
+export function TopbarFrame({ children, className, tone = 'surface' }: { children: ReactNode; className?: string; tone?: 'surface' | 'navy' }) {
   return (
-    <header className={cx(
-      'sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface/85 px-2 text-ink backdrop-blur-xl supports-[backdrop-filter]:bg-surface/70 sm:px-3',
+    <header data-tone={tone} className={cx(
+      'sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:gap-3 sm:px-4',
+      tone === 'navy' ? 'border-white/10 bg-navy text-on-navy [color-scheme:dark]' : 'border-line bg-surface text-ink',
       className,
     )}>
       {children}
@@ -20,13 +25,15 @@ export function TopbarFrame({ children, className }: { children: ReactNode; clas
  * light bar without editing them: a descendant hover rule wins over their own hover class.
  */
 export const topbarToolsCls = 'flex shrink-0 items-center gap-0.5 text-ink-muted [&_a:hover]:bg-surface-2 [&_a:hover]:text-ink [&_button:hover]:bg-surface-2 [&_button:hover]:text-ink [&_a]:rounded-lg [&_button]:rounded-lg';
+/** The same widgets on the navy portal bar: they were written for navy, so only the resting colour and the theme menu need help. */
+export const topbarToolsNavyCls = 'flex shrink-0 items-center gap-0.5 text-on-navy/80 [&_a]:text-on-navy/80 [&_svg]:text-current [&_a:hover]:bg-white/10 [&_a:hover]:text-on-navy [&_button:hover]:bg-white/10 [&_button:hover]:text-on-navy [&_button]:text-on-navy/80 [&_a]:rounded-lg [&_button]:rounded-lg';
 
 /** Square icon button of the top bar; label is required (aria-label + tooltip). */
-export const TopbarButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string }>(
+export const TopbarButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconComponent; label: string }>(
   function TopbarButton({ icon: Icon, label, className, ...rest }, ref) {
     return (
       <button ref={ref} type="button" aria-label={label} title={label} {...rest}
-        className={cx('flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/60', className)}>
+        className={cx('flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/60', className)}>
         <Icon className="h-4 w-4" aria-hidden />
       </button>
     );
@@ -37,17 +44,17 @@ export const TopbarButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<H
 export function TopbarSearchButton({ label, shortcut, onClick, className }: { label: string; shortcut: string; onClick: () => void; className?: string }) {
   return (
     <button type="button" onClick={onClick} aria-keyshortcuts="Control+K Meta+K"
-      className={cx('flex h-8 min-w-0 items-center gap-2 rounded-lg border border-line bg-surface-2/80 px-2.5 text-sm text-ink-muted outline-none hover:border-line-strong hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/60', className)}>
+      className={cx('flex h-10 min-w-0 items-center gap-2 rounded-lg border border-line bg-canvas px-3 text-sm text-ink-muted outline-none motion-safe:transition-colors hover:border-line-strong hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-focus/40', className)}>
       <Search className="h-4 w-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       <kbd className="hidden shrink-0 rounded border border-line bg-surface px-1 text-[10px] font-medium md:inline">{shortcut}</kbd>
     </button>
   );
 }
-export type UserMenuEntry = { key: string; label: string; icon: LucideIcon; to?: string; onSelect?: () => void; danger?: boolean };
+export type UserMenuEntry = { key: string; label: string; icon: IconComponent; to?: string; onSelect?: () => void; danger?: boolean };
 
 /** Profile menu (menu button pattern): Enter / Space / ↓ opens and focuses the first entry, ↑ / ↓ move, Esc closes and returns focus. */
-export function UserMenu({ label, title, subtitle, icon: Icon, entries }: { label: string; title: string; subtitle?: string; icon: LucideIcon; entries: UserMenuEntry[] }) {
+export function UserMenu({ label, title, subtitle, icon: Icon, entries }: { label: string; title: string; subtitle?: string; icon: IconComponent; entries: UserMenuEntry[] }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -81,7 +88,7 @@ export function UserMenu({ label, title, subtitle, icon: Icon, entries }: { labe
       <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} title={label}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } }}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary-dark outline-none hover:ring-2 hover:ring-primary/20 focus-visible:ring-2 focus-visible:ring-primary/60 dark:text-ink">
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary-dark outline-none hover:ring-2 hover:ring-primary/20 focus-visible:ring-2 focus-visible:ring-primary/60 dark:text-ink">
         <Icon className="h-4 w-4" aria-hidden />
       </button>
       {open && (

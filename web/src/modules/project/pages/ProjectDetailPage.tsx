@@ -9,7 +9,7 @@ import {
 import { AdminUnitLabel } from '../../../domain-ui/AdminUnitPicker';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 import { CustomFieldsSection } from '../../../domain-ui/CustomFieldsSection';
-import { formatArea, formatDate, formatNumber, formatVnd } from '../../../platform/format';
+import { codeLabel, formatArea, formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { HttpError } from '../../../platform/http/errors';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
@@ -264,7 +264,7 @@ export function ProjectDetailPage() {
           <Badge tone={projectStatusTone(p.status)} dot>{t(`bizGaps.projectStatuses.${p.status}`, { defaultValue: p.status })}</Badge>
           <span className="num font-mono">{p.projectCode}</span>
           <span aria-hidden>·</span>
-          <span>{t(`project.types.${p.projectType}`, { defaultValue: p.projectType })}</span>
+          <span>{codeLabel(t, 'project.types', p.projectType)}</span>
           {p.address && (<><span aria-hidden>·</span><span className="truncate">{p.address}</span></>)}
         </span>
       </PageHeader>
@@ -419,10 +419,10 @@ function SubdivisionTable({ tree, canGate, onEdit }: {
         </span>
       ),
     },
-    { key: 'type', header: t('project.type'), cell: ({ s }) => t(`project.subdivisionTypes.${s.subdivisionType}`, { defaultValue: s.subdivisionType }) },
+    { key: 'type', header: t('project.type'), cell: ({ s }) => codeLabel(t, 'project.subdivisionTypes', s.subdivisionType) },
     { key: 'floors', header: t('project.floors'), numeric: true, cell: ({ s }) => s.floorsAbove ?? '—' },
-    { key: 'gate', header: t('project.salesGate'), cell: ({ s }) => <Badge size="sm" tone={gateTone(s.salesGateLevel)} dot>{t(`legal.levels.${s.salesGateLevel}`, { defaultValue: s.salesGateLevel })}</Badge> },
-    { key: 'status', header: t('project.status'), cell: ({ s }) => t(`project.subdivisionStatuses.${s.status}`, { defaultValue: s.status }) },
+    { key: 'gate', header: t('project.salesGate'), cell: ({ s }) => <Badge size="sm" tone={gateTone(s.salesGateLevel)} dot>{codeLabel(t, 'legal.levels', s.salesGateLevel)}</Badge> },
+    { key: 'status', header: t('project.status'), cell: ({ s }) => codeLabel(t, 'project.subdivisionStatuses', s.status) },
     {
       key: 'actions', header: <span className="sr-only">{t('project.actions')}</span>, align: 'right',
       cell: ({ s }) => (

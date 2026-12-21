@@ -254,7 +254,7 @@ function DataFlowView({ processes, onOpenProcess }: { processes: ProcessDefiniti
           <ul className="ml-3 list-disc pl-3 text-caption text-ink-muted">
             {f.steps.map((s) => (
               <li key={`${s.processId}-${s.stepId}`}>
-                <button type="button" className={cx('text-left text-primary hover:underline', focusRing)} onClick={() => onOpenProcess(s.processId)}>{s.processTitle}</button>
+                <button type="button" className={cx('text-left text-link hover:underline', focusRing)} onClick={() => onOpenProcess(s.processId)}>{s.processTitle}</button>
                 {' › '}{s.stepLabel}
               </li>
             ))}

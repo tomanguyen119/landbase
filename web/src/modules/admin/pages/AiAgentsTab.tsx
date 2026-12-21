@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, Checkbox, DataTable, EmptyState, ErrorState, Input, Loading, Select, Textarea, cx, focusRing, useToast, type DataColumn, type Tone } from '../../../design-system';
+import { Badge, Button, Card, Checkbox, DataTable, EmptyState, ErrorState, Field, Input, Loading, Select, Textarea, cx, focusRing, useToast, type DataColumn, type Tone } from '../../../design-system';
 import { BarChart } from '../../../design-system/charts';
 import { formatDateTime, formatNumber } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -46,7 +46,7 @@ export function AiAgentsTab() {
     { key: 'agent', header: t('aiAgents.agent'), value: (a) => a.name, sortable: true,
       cell: (a) => (
         <div className="min-w-0">
-          <button type="button" className={cx('rounded-sm text-left font-medium text-primary hover:underline', focusRing)} onClick={() => setSelected(a.code)}>{a.name}</button>
+          <button type="button" className={cx('rounded-sm text-left font-medium text-link hover:underline', focusRing)} onClick={() => setSelected(a.code)}>{a.name}</button>
           <div className="font-mono text-footnote text-ink-muted">{a.code}</div>
         </div>
       ) },
@@ -222,7 +222,7 @@ export function AiUsageReportTab() {
   return (
     <Card title={t('aiAgents.usageTitle')}>
       <div role="search" className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Input label={t('aiAdmin.month')} type="month" value={periodMonth} onChange={(e) => setMonth(e.target.value)} />
+        <Field label={t('aiAdmin.month')} type="month" value={periodMonth} onChange={(e) => setMonth(e.target.value)} />
         <Select label={t('aiAgents.groupBy')} value={groupBy} onChange={(e) => setGroupBy(e.target.value)}
           options={USAGE_GROUPS.map((g) => ({ value: g, label: t(`aiAgents.groups.${g}`) }))} />
         <Input label={t('aiAgents.filterAgent')} value={agentCode} onChange={(e) => setAgent(e.target.value.toUpperCase())} placeholder="CONTRACT" />

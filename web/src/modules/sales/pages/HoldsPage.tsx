@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import {
-  Button, Checkbox, DataTable, Dialog, ErrorState, FilterBar, Input, PageHeader, Select, useToast, type DataColumn,
+  Button, Checkbox, DataTable, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, MobileCardList, PageHeader, Select, useToast, type DataColumn,
 } from '../../../design-system';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { type Hold, useAgencyPartnerOptions, useAvailableProperties, useCustomerOptions, useExtendHold, useHolds, usePlaceHold, useReleaseHold } from '../api';
@@ -94,9 +95,10 @@ export function HoldsPage() {
   const [mine, setMine] = useState(true);
   const [status, setStatus] = useState('ACTIVE');
   const q = useHolds({ mine, status: status || undefined, pageSize: 100 });
+  const narrow = useMediaQuery('(max-width: 767px)');
   const columns: DataColumn<Hold>[] = [
     { key: 'no', header: t('sal.hold.no'), cell: (h) => (
-      <Link className="num font-medium text-primary underline-offset-2 hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.holdNo}</Link>
+      <Link className="num font-medium text-link underline-offset-2 hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.holdNo}</Link>
     ) },
     { key: 'property', header: t('sal.property'), cell: (h) => h.propertyCode ?? `#${h.propertyId}` },
     { key: 'customer', header: t('sal.customer'), cell: (h) => h.customerName ?? `#${h.customerId}` },
@@ -121,9 +123,29 @@ export function HoldsPage() {
         <Checkbox label={t('sal.mine')} checked={mine} onChange={(e) => setMine(e.target.checked)} />
       </FilterBar>
       <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-        <DataTable caption={t('sal.hold.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(h) => h.id} loading={q.isPending}
+        {narrow ? (
+          q.isPending ? <Loading /> : q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>
+            : q.data.items.length === 0 ? <EmptyState>{t('sal.hold.empty')}</EmptyState> : (
+              // phones (ui-polish): one card per hold – unit (links to the deal) and customer, time left or the status, and for a live hold its actions
+              <MobileCardList items={q.data.items.map((h) => ({
+                key: h.id,
+                title: <Link className="text-ink hover:underline" to={`/app/transactions/${h.transactionId}`}>{h.propertyCode ?? `#${h.propertyId}`}</Link>,
+                subtitle: `${h.customerName ?? `#${h.customerId}`} · ${h.holdNo}`,
+                trailing: h.status === 'ACTIVE'
+                  ? <span className="flex flex-col items-end gap-0.5"><span className="num whitespace-nowrap text-sm font-semibold text-ink">{formatRemaining(h.remainingSeconds)}</span>
+                    <span className="num text-caption text-ink-subtle">{formatDateTime(h.expiresAt)}</span></span>
+                  : <SalStatus status={h.status} t={t} />,
+                detail: h.status === 'ACTIVE' ? (
+                  <span className="flex justify-end gap-2">
+                    <Button variant="ghost" onClick={() => setActing({ hold: h, action: 'release' })}>{t('sal.hold.release')}</Button>
+                    {canExtend && <Button onClick={() => setActing({ hold: h, action: 'extend' })}>{t('sal.hold.extend')}</Button>}
+                  </span>
+                ) : undefined,
+              }))} />
+            )
+        ) : <DataTable caption={t('sal.hold.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(h) => h.id} loading={q.isPending}
           error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('sal.hold.empty')}
-          onRowClick={(h) => navigate(`/app/transactions/${h.transactionId}`)} rowLabel={(h) => h.holdNo} />
+          onRowClick={(h) => navigate(`/app/transactions/${h.transactionId}`)} rowLabel={(h) => h.holdNo} />}
       </div>
       {creating && <PlaceHoldDialog onClose={() => setCreating(false)} />}
       {acting && <HoldActionDialog hold={acting.hold} action={acting.action} onClose={() => setActing(null)} />}

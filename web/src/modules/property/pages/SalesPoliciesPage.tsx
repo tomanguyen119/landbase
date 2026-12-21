@@ -1,5 +1,5 @@
 import { Plus, Scale } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import {
@@ -9,15 +9,18 @@ import {
 import { formatDate, formatDateTime, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
-  POLICY_TYPES, usePolicyPreview, useProperties, useSalesPolicies, useSalesPolicy, useSalesPolicyAction, useSaveSalesPolicy,
+  POLICY_TYPES, usePolicyPreview, useProjectOptions, useProperties, useSalesPolicies, useSalesPolicy, useSalesPolicyAction, useSaveSalesPolicy,
   useValidatePolicy, type PolicyLineResult, type SalesPolicy,
 } from '../api';
 import { CatalogStatusBadge } from '../components/CatalogStatusBadge';
 import { MasterList } from '../components/MasterList';
 import { ProjectSelect } from '../components/ProjectSelect';
+import { PolicyDslView } from './PolicyDslView';
 
 const area = cx(controlCls, 'min-h-32 font-mono text-caption leading-relaxed');
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
+/** Shared with the product list: the project last looked at. */
+const LAST_PROJECT = 'lb.properties.project';
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 /** JSON typed by a person: parsed here only to send it; the server is the one that validates the DSL (03 §5). */
@@ -216,12 +219,12 @@ function PolicyDetail({ id, onVersion }: { id: number; onVersion: (id: number) =
       {p.description && <p className="mb-3 text-sm">{p.description}</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <div>
-          <h3 className="mb-1 text-caption font-semibold text-ink">{t('policy.condition')}</h3>
-          <pre className="max-h-72 overflow-auto rounded-md border border-line bg-surface-2 p-3 font-mono text-footnote scrollbar-thin">{pretty(p.condition)}</pre>
+          <h3 className="mb-1 text-caption font-semibold text-ink">{t('policyDsl.conditionTitle')}</h3>
+          <PolicyDslView kind="condition" value={p.condition} />
         </div>
         <div>
-          <h3 className="mb-1 text-caption font-semibold text-ink">{t('policy.calculation')}</h3>
-          <pre className="max-h-72 overflow-auto rounded-md border border-line bg-surface-2 p-3 font-mono text-footnote scrollbar-thin">{pretty(p.calculation)}</pre>
+          <h3 className="mb-1 text-caption font-semibold text-ink">{t('policyDsl.calculationTitle')}</h3>
+          <PolicyDslView kind="calculation" value={p.calculation} />
         </div>
       </div>
       {act.isError && <ErrorState error={act.error} />}
@@ -336,6 +339,14 @@ export function SalesPoliciesPage() {
     setParams(p);
   };
   const drafts = list.data?.filter((p) => p.status === 'DRAFT' || p.status === 'PENDING_APPROVAL') ?? [];
+  const projects = useProjectOptions();
+  // opens on the project last chosen on the product pages, else the largest one – not on an empty "Chọn dự án" screen
+  useEffect(() => {
+    if (projectId !== null || id !== null || !projects.data?.length) return;
+    const stored = projects.data.find((p) => String(p.id) === localStorage.getItem(LAST_PROJECT));
+    const pick = stored ?? [...projects.data].sort((a, b) => (b.plannedUnits ?? 0) - (a.plannedUnits ?? 0))[0]!;
+    setParams(new URLSearchParams({ projectId: String(pick.id) }), { replace: true });
+  }, [projectId, id, projects.data, setParams]);
 
   return (
     <>
@@ -345,7 +356,10 @@ export function SalesPoliciesPage() {
         actions={canManage && projectId !== null && (
           <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>{t('policy.new')}</Button>
         )}
-        toolbar={<ProjectSelect value={projectId === null ? '' : String(projectId)} onChange={(v) => go({ projectId: v ? Number(v) : null, id: null })} />}
+        toolbar={<ProjectSelect value={projectId === null ? '' : String(projectId)} onChange={(v) => {
+          if (v) localStorage.setItem(LAST_PROJECT, v);
+          go({ projectId: v ? Number(v) : null, id: null });
+        }} />}
       />
       {projectId === null ? (
         <EmptyState icon={<Scale />} description={t('policy.chooseProjectHint')} />

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPinned } from 'lucide-react';
 import {
-  Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, SearchInput, Select, Skeleton, cx, focusRing, useConfirm,
+  Badge, Button, Card, DataTable, DateField, Dialog, EmptyState, ErrorState, Field, Loading, PageHeader, SearchInput, Select, Skeleton, cx, focusRing, useConfirm,
   type DataColumn, type Tone,
 } from '../../../design-system';
 import { type AdminUnit, filterUnits, useCommunes, useProvinces } from '../../../platform/admin-units/adminUnits';
@@ -148,7 +148,7 @@ function UploadDialog({ onClose, onPreviewed }: { onClose: () => void; onPreview
         </label>
         <Field label={t('adminUnit.sourceDocument')} required maxLength={200} placeholder="19/2025/QĐ-TTg" value={f.sourceDocument} onChange={set('sourceDocument')} />
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={t('adminUnit.effectiveFrom')} type="date" required value={f.effectiveFrom} onChange={set('effectiveFrom')} />
+          <DateField label={t('adminUnit.effectiveFrom')} required value={f.effectiveFrom} onChange={set('effectiveFrom')} />
           <Field label={t('adminUnit.expectedProvinces')} type="number" min="1" required value={f.expectedProvinceCount} onChange={set('expectedProvinceCount')} />
           <Field label={t('adminUnit.expectedCommunes')} type="number" min="1" value={f.expectedCommuneCount} onChange={set('expectedCommuneCount')} />
         </div>

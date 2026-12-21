@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, DatePicker, EmptyState, ErrorState, FilterBar, Select, Skeleton } from '../../design-system';
+import { formatCompact } from '../../design-system/charts/format';
 import { formatDate } from '../../platform/format';
 import { formatKpi, KPI_GROUPS, useDashboard, useProjectOptions } from './api';
 import { TargetBadge } from './targets/TargetBadge';
@@ -34,7 +35,7 @@ export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }
       {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.data && (
         <>
-          <p className="num mb-3 text-footnote text-ink-subtle">{t('rpt.period', { from: q.data.from, to: q.data.to, asOf: q.data.asOf })}</p>
+          <p className="num mb-3 text-footnote text-ink-subtle">{t('rpt.period', { from: formatDate(q.data.from), to: formatDate(q.data.to), asOf: formatDate(q.data.asOf) })}</p>
           {q.data.kpis.length === 0 && <EmptyState>{t('rpt.none')}</EmptyState>}
           {KPI_GROUPS.map((g) => {
             const ks = q.data.kpis.filter((k) => k.group === g);
@@ -47,7 +48,12 @@ export function DashboardPanel({ canViewProjects }: { canViewProjects: boolean }
                     <div key={k.code} className="flex min-w-0 flex-col gap-0.5 rounded-md border border-line bg-surface p-3 transition-colors hover:border-line-strong"
                       title={k.definition} data-testid={`kpi-${k.code}`}>
                       <div className="truncate text-caption text-ink-muted">{k.name}</div>
-                      <div className="num truncate text-headline text-ink">{formatKpi(k)}</div>
+                      {/* phones: money in the compact form ("104 tỷ ₫") so a two-column tile never overflows; the exact figure from sm up and on hover */}
+                      <div className="num truncate text-headline text-ink" title={formatKpi(k)}>
+                        {k.unit === 'VND' && k.value !== null
+                          ? <><span className="sm:hidden">{formatCompact(k.value, 'VND', true)}</span><span className="hidden sm:inline">{formatKpi(k)}</span></>
+                          : formatKpi(k)}
+                      </div>
                       <div className="text-footnote text-ink-subtle">{t(`rpt.time.${k.timeKind}`)}</div>
                       <TargetBadge target={k.target} unit={k.unit === 'VND' ? 'VND' : 'NUMBER'} />
                     </div>

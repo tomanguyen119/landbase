@@ -32,7 +32,7 @@ export function ContractsPage() {
   return (
     <>
       <PageHeader title={t('pur.ctr.title')} description={t('pur.ctr.hint')}
-        actions={<Link className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-ring" to="/app/pur/requests">{t('pur.requestsTitle')}</Link>} />
+        actions={<Link className="rounded-sm text-sm font-medium text-link underline-offset-2 hover:underline focus-ring" to="/app/pur/requests">{t('pur.requestsTitle')}</Link>} />
       <Card padding="none">
         <FilterBar className="border-b border-line p-3" resultCount={list.data?.length}
           active={status ? [{ key: 'status', label: t(`pur.ctr.status.${status}`), onRemove: () => setStatus('') }] : []}>
@@ -42,7 +42,7 @@ export function ContractsPage() {
         <DataTable<ContractListItem> caption={t('pur.ctr.title')} rows={list.data ?? []} rowKey={(r) => r.id} loading={list.isPending} error={list.error}
           empty={t('pur.ctr.none')} onRowClick={(r) => nav(`/app/pur/contracts/${r.id}`)} rowLabel={(r) => `${r.contractNo} – ${r.title}`}
           columns={[
-            { key: 'no', header: t('pur.ctr.no'), cell: (r) => <Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/pur/contracts/${r.id}`}>{r.contractNo}</Link> },
+            { key: 'no', header: t('pur.ctr.no'), cell: (r) => <Link className="num font-mono text-link underline-offset-2 hover:underline" to={`/app/pur/contracts/${r.id}`}>{r.contractNo}</Link> },
             { key: 'title', header: t('pur.title'), value: (r) => r.title },
             { key: 'supplier', header: t('pur.ctr.contractor'), value: (r) => r.supplierName },
             { key: 'signed', header: t('pur.ctr.signedDate'), cell: (r) => (r.signedDate ? formatDate(r.signedDate) : '—') },

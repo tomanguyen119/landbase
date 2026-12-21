@@ -36,23 +36,28 @@ describe('ReportStudioPage (wave 2)', () => {
   it('shows the result in a DataTable (numbers right-aligned) and keeps CSV / Excel export', async () => {
     me(['rpt.report.view', 'rpt.report.manage', 'rpt.report.export']);
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ConfirmProvider><ReportStudioPage /></ConfirmProvider></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Lead theo kênh' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Lead theo kênh/ }));
     const table = await screen.findByRole('table', { name: 'Lead theo kênh' });
     const cell = within(table).getByText('1.234');
     expect(cell.closest('td')!.className).toContain('text-right');
-    expect(screen.getByRole('button', { name: /CSV/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Excel/ })).toBeTruthy();
+    // export sits in the report's "…" menu (ui-polish 2026-12)
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác với báo cáo Lead theo kênh' }));
+    expect(screen.getByRole('menuitem', { name: /CSV/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Excel/ })).toBeTruthy();
   });
 
   it('deletes a saved report only after the confirm dialog', async () => {
     me(['rpt.report.view', 'rpt.report.manage']);
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ConfirmProvider><ReportStudioPage /></ConfirmProvider></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
+    const menu = await screen.findByRole('button', { name: 'Thao tác với báo cáo Lead theo kênh' });
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xóa' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /Hủy|Không/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(http.del).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác với báo cáo Lead theo kênh' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xóa' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xóa' }));
     await waitFor(() => expect(http.del).toHaveBeenCalledWith('/rpt/studio/reports/3', { query: { rowVersion: '7' } }));
   });

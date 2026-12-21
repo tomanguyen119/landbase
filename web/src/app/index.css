@@ -11,7 +11,7 @@
 }
 
 @layer base {
-  html { font-feature-settings: 'cv11' 1, 'ss01' 0; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+  html { font-feature-settings: 'cv11' 1, 'ss01' 0; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
   body { @apply bg-canvas text-ink; font-size: 0.875rem; line-height: 1.375rem; }
   /* Headings keep ≥ 1.3 line height: Vietnamese stacked diacritics (Ễ, Ấ) must not clip. */
   h1, h2, h3, h4 { line-height: 1.33; }
@@ -21,6 +21,105 @@
      Utility classes on a cell (py-1, text-right, …) still win because utilities come after the base layer. */
   th, td { padding: 0.375rem 0.5rem; vertical-align: top; }
   th { font-weight: 500; white-space: nowrap; }
+
+  /* Numbers line up in every table and code column (codes, amounts, dates); masked values keep their width. */
+  td, .font-mono { font-variant-numeric: tabular-nums; }
+  /* Codes (LD00000124, HD00000033…) read as product identifiers, not as terminal output: Inter with tabular figures and a slashed zero. */
+  .font-mono { font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; font-feature-settings: 'tnum', 'zero'; letter-spacing: 0.01em; }
+
+  /* Tables inside the main area: quiet uppercase-free header, hairline rows, a hover row – one look for the ~150 list tables written as bare
+     markup. Utilities on a table / row / cell still override (they come after the base layer). */
+  main thead th { font-size: 0.75rem; font-weight: 600; color: rgb(var(--ink-muted)); letter-spacing: 0.01em; vertical-align: middle; }
+  main tbody tr { transition: background-color 120ms ease; }
+  main tbody tr:hover { background-color: rgb(var(--surface-2) / 0.6); }
+  main tbody td { vertical-align: middle; }
+
+  /* Label / value grids on detail pages (<dl> with dt/dd pairs): labels recede, values read as data. */
+  main dl dt { color: rgb(var(--ink-muted)); }
+  main dl dd { color: rgb(var(--ink)); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* Native form controls that pages write without utilities get the design-system look: 36px row, hairline border, rounded, focus ring. */
+  input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'])),
+  select, textarea {
+    border-radius: theme('borderRadius.md');
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+  input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'])):focus-visible,
+  select:focus-visible, textarea:focus-visible {
+    outline: none;
+    border-color: rgb(var(--primary));
+    box-shadow: 0 0 0 3px rgb(var(--focus) / 0.28);
+  }
+  input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'])):hover:not(:focus):not(:disabled),
+  select:hover:not(:focus):not(:disabled), textarea:hover:not(:focus):not(:disabled) { border-color: rgb(var(--ink-subtle) / 0.6); }
+  select:where(:not([multiple]):not([size])) {
+    appearance: none;
+    padding-right: 2rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748B' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.55rem center;
+    background-size: 1rem;
+  }
+  input[type='radio'] { accent-color: rgb(var(--primary)); }
+  /* One styled checkbox for the whole app: a soft rounded box that fills with the brand colour and a white tick (low specificity, so a class can resize it). */
+  :where(input[type='checkbox']) {
+    appearance: none; flex-shrink: 0; width: 1rem; height: 1rem; margin: 0; vertical-align: -0.15em; cursor: pointer;
+    border: 1.5px solid rgb(var(--line-strong)); border-radius: 0.3rem; background: rgb(var(--surface)) center / 0.75rem no-repeat;
+    transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
+  }
+  :where(input[type='checkbox']):hover:not(:disabled) { border-color: rgb(var(--ink-subtle)); }
+  :where(input[type='checkbox']):checked, :where(input[type='checkbox']):indeterminate { background-color: rgb(var(--primary)); border-color: rgb(var(--primary)); }
+  :where(input[type='checkbox']):checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  }
+  .dark :where(input[type='checkbox']):checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230B0F15' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  }
+  :where(input[type='checkbox']):indeterminate {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+  }
+  :where(input[type='checkbox']):focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--focus) / 0.35); }
+  :where(input[type='checkbox']):disabled { opacity: 0.5; cursor: not-allowed; }
+  ::placeholder { color: rgb(var(--ink-subtle)); opacity: 1; }
+
+  a, button, [role='button'], summary { -webkit-tap-highlight-color: transparent; }
+  :where(a, button, [role='button'], [role='tab'], summary):focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
+}
+
+@layer components {
+  /* Card elevation: a hairline border plus a whisper of shadow in light mode; dark mode relies on the surface step alone. */
+  .lb-card { box-shadow: var(--shadow-card); }
+  /* Skeleton shimmer (loading placeholders keep the shape of what is coming instead of a spinner). */
+  .lb-skeleton {
+    background: linear-gradient(90deg, rgb(var(--surface-2)) 0%, rgb(var(--line) / 0.7) 50%, rgb(var(--surface-2)) 100%);
+    background-size: 200% 100%;
+    animation: lb-shimmer 1.4s ease-in-out infinite;
+  }
+  @keyframes lb-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  /* Status pill: one shape for every status chip in the app (tone classes add bg-*-soft + text-*-fg); a hairline of the text colour and a dot
+     keep it readable when the tint is faint. */
+  .lb-pill {
+    display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap; border-radius: 9999px; padding: 0.125rem 0.5rem;
+    font-size: 0.75rem; line-height: 1.125rem; font-weight: 500;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+  }
+  .lb-pill::before { content: ''; width: 0.375rem; height: 0.375rem; border-radius: 9999px; background: currentColor; opacity: 0.85; flex-shrink: 0; }
+  /* List table card: rounded hairline card that scrolls sideways when the table is wider than the page. */
+  .lb-table-wrap {
+    overflow-x: auto; border-radius: theme('borderRadius.lg'); border: 1px solid rgb(var(--line)); background: rgb(var(--surface));
+    box-shadow: var(--shadow-card);
+  }
+  .lb-table-wrap thead th { background: rgb(var(--surface-2)); }
+  /* Sticky header variant for lists whose columns fit the page: the card stops being a scroll box on wide screens so the header can stick
+     under the app bar while the page scrolls. */
+  @media (min-width: 1024px) {
+    .lb-table-wrap.lb-table-sticky { overflow: visible; }
+    .lb-table-sticky thead th { position: sticky; top: 3.5rem; z-index: 5; box-shadow: inset 0 -1px 0 rgb(var(--line)); }
+    .lb-table-sticky thead th:first-child { border-top-left-radius: theme('borderRadius.lg'); }
+    .lb-table-sticky thead th:last-child { border-top-right-radius: theme('borderRadius.lg'); }
+  }
+  .lb-scroll { scrollbar-width: thin; scrollbar-color: rgb(var(--line-strong)) transparent; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 }
 
 @layer utilities {
@@ -44,4 +143,9 @@
 /* The design-system DataTable already scrolls in its own box: keep its table layout on phones. */
 @media (max-width: 639px) {
   main table.lc-table { display: table; }
+}
+
+/* Touch phones: inputs and selects in the page are 44 px tall (tap target) and 16 px text (iOS does not zoom into a focused field). */
+@media (pointer: coarse) and (max-width: 767px) {
+  main select, main textarea, main input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) { min-height: 2.75rem; font-size: 16px; }
 }

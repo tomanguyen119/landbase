@@ -62,7 +62,7 @@ export function BudgetsPage() {
             <DataTable<Budget> caption={t('bud.versions')} rows={list.data ?? []} rowKey={(b) => b.id} loading={list.isPending} error={list.error}
               empty={t('bud.noBudgets')} onRowClick={(b) => nav(`/app/bud/budgets/${b.id}`)} rowLabel={(b) => `${b.budgetNo} v${b.versionNo} – ${b.title}`}
               columns={[
-                { key: 'no', header: t('bud.budgetNo'), cell: (b) => <Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/bud/budgets/${b.id}`}>{b.budgetNo}</Link> },
+                { key: 'no', header: t('bud.budgetNo'), cell: (b) => <Link className="num font-mono text-link underline-offset-2 hover:underline" to={`/app/bud/budgets/${b.id}`}>{b.budgetNo}</Link> },
                 { key: 'version', header: t('bud.version'), cell: (b) => <span className="num">v{b.versionNo}</span> },
                 { key: 'name', header: t('bud.name'), value: (b) => b.title },
                 { key: 'total', header: t('bud.total'), numeric: true, cell: (b) => formatVnd(b.totalAmount) },

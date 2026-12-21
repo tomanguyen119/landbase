@@ -89,7 +89,7 @@ export function VendorOrderPage() {
           )}
         </Card>
         <Card title={t('vendorPortal.invoices')} padding={invoices.length === 0 ? 'md' : 'none'} actions={q.data.canInvoice ? (
-          <Link className="inline-flex min-h-11 items-center text-sm text-primary hover:underline sm:min-h-0" to={`/vendor/invoices/new?orderId=${o.id}`}>{t('vendorPortal.submitInvoice')}</Link>) : undefined}>
+          <Link className="inline-flex min-h-11 items-center text-sm text-link hover:underline sm:min-h-0" to={`/vendor/invoices/new?orderId=${o.id}`}>{t('vendorPortal.submitInvoice')}</Link>) : undefined}>
           {invoices.length === 0 ? <p className="text-sm text-ink-muted">{t('vendorPortal.noInvoices')}</p> : <InvoiceTable invoices={invoices} t={t} showOrder={false} />}
         </Card>
       </div>

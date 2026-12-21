@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, DataTable, cx, type DataColumn, type Tone } from '../design-system';
+import { Badge, Button, DataTable, MobileCardList, cx, type DataColumn, type Tone } from '../design-system';
 import { formatDate, formatVnd } from '../platform/format';
+import { useMediaQuery } from '../design-system/shell/useMediaQuery';
 
 /** Agency commission lines and statements as both the internal screens and the agency portal show them (ADR-076). Amounts are VND before VAT. */
 export type Line = {
@@ -63,5 +64,25 @@ export function LineTable({ lines, onEvidence, onRemove, showPartner = true }: {
       </span>
     ) },
   ];
-  return <DataTable className="shrink-0" caption={t('commission.lines.title')} columns={columns} rows={lines} rowKey={(l) => l.id} density="compact" />;
+  // Phones (< md): one card per line (deal · partner, type · stage · date, amount + status) instead of the table (ui-polish 2026-12).
+  const evidence = (l: Line) => onEvidence && l.evidenceJson !== '{}';
+  const removable = (l: Line) => onRemove && l.lineType === 'MANUAL' && l.status === 'IN_STATEMENT';
+  const narrow = useMediaQuery('(max-width: 767px)');
+  if (!narrow) return <DataTable className="shrink-0" caption={t('commission.lines.title')} columns={columns} rows={lines} rowKey={(l) => l.id} density="compact" />;
+  return (
+    <div className="shrink-0">
+      <MobileCardList items={lines.map((l) => ({
+        key: l.id,
+        title: <span className="num">{l.transactionNo ?? '–'}{showPartner && <span className="font-normal text-ink-muted"> · {l.partnerName}</span>}</span>,
+        subtitle: `${t(`commission.lineType.${l.lineType}`)} · ${stageLabel(l, t)} · ${formatDate(l.earnedOn)}`,
+        trailing: <span className="flex flex-col items-end gap-1"><span className={cx('num font-medium', l.amount < 0 ? 'text-danger-fg' : 'text-ink')}>{formatVnd(l.amount)}</span><CmStatus status={l.status} t={t} /></span>,
+        detail: evidence(l) || removable(l) ? (
+          <span className="flex gap-2">
+            {evidence(l) && <Button size="sm" onClick={() => onEvidence!(l)}>{t('commission.lines.evidence')}</Button>}
+            {removable(l) && <Button size="sm" onClick={() => onRemove!(l)}>{t('commission.remove')}</Button>}
+          </span>
+        ) : l.statementNo ?? undefined,
+      }))} />
+    </div>
+  );
 }

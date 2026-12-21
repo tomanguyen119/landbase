@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Badge, Button, Card, DataTable, Dialog, ErrorState, Field, PageHeader, SearchInput, Select, Skeleton, Tabs, cx, type DataColumn,
+  Badge, Button, Card, DataTable, DateField, Dialog, ErrorState, Field, PageHeader, SearchInput, Select, Skeleton, Tabs, cx, type DataColumn,
 } from '../../../design-system';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
@@ -59,7 +59,7 @@ function FormulaList({ catalog, onOpen }: { catalog: FormulaCatalog; onOpen: (id
   const [samples, setSamples] = useState(false);
   const groupName = (code: string) => catalog.groups.find((g) => g.code === code)?.name ?? code;
   const columns: DataColumn<FormulaListItem>[] = [
-    { key: 'code', header: t('formula.code'), sortable: true, value: (f) => f.code, cell: (f) => <span className={cx('font-mono', f.isActive ? 'text-primary' : 'text-ink-muted')}>{f.code}</span> },
+    { key: 'code', header: t('formula.code'), sortable: true, value: (f) => f.code, cell: (f) => <span className={cx('font-mono', f.isActive ? 'text-link' : 'text-ink-muted')}>{f.code}</span> },
     { key: 'name', header: t('formula.name'), sortable: true, value: (f) => f.name, cell: (f) => <span className={cx(!f.isActive && 'text-ink-muted')}>{f.name}</span> },
     { key: 'group', header: t('formula.group'), sortable: true, value: (f) => groupName(f.groupCode) },
     { key: 'type', header: t('formula.resultType'), value: (f) => `${f.resultType}${f.unit ? ` · ${f.unit}` : ''}` },
@@ -146,7 +146,7 @@ function SamplesDialog({ catalog, onClose, onCreated }: { catalog: FormulaCatalo
             {code === s.code && (
               <div className="mt-3 flex flex-wrap items-end gap-2">
                 <Field label={t('formula.code')} value={formulaCode} onChange={(e) => setFormulaCode(e.target.value.toUpperCase())} />
-                <Field label={t('formula.effectiveFrom')} type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+                <DateField label={t('formula.effectiveFrom')} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
                 <Button variant="primary" loading={copy.isPending} disabled={!formulaCode.trim()}
                   onClick={() => copy.mutate({ code: s.code, formulaCode, effectiveFrom }, { onSuccess: (d) => onCreated(d.id) })}>
                   {t('formula.copyAsDraft')}

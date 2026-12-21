@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { EmptyState } from './Feedback';
 import { cx } from './utils';
 
-export type TimelineTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+/** `default` (ui-polish API) is an alias of `primary`. */
+export type TimelineTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'default';
 
 /** One step of a history. Every value comes from the caller's data; the timeline formats nothing and invents nothing. */
 export type TimelineItem = {
@@ -13,6 +14,8 @@ export type TimelineItem = {
   meta?: ReactNode;
   /** Extra text under the step (reason, note). */
   body?: ReactNode;
+  /** Quoted note (approval comment, reason) in a soft box under the step (ui-polish 2026-12). */
+  note?: ReactNode;
   /** Right-aligned slot next to the title (status badge). */
   aside?: ReactNode;
   tone?: TimelineTone;
@@ -21,11 +24,12 @@ export type TimelineItem = {
 };
 
 const dotTone: Record<TimelineTone, string> = {
-  neutral: 'bg-ink-subtle', primary: 'bg-primary', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', info: 'bg-info',
+  neutral: 'bg-ink-subtle', primary: 'bg-primary', default: 'bg-primary', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', info: 'bg-info',
 };
 const iconTone: Record<TimelineTone, string> = {
   neutral: 'bg-surface-2 text-ink-muted border-line',
   primary: 'bg-primary-soft text-primary-dark border-primary/20 dark:text-ink',
+  default: 'bg-primary-soft text-primary-dark border-primary/20 dark:text-ink',
   success: 'bg-success-soft text-success-fg border-success/20',
   warning: 'bg-warning-soft text-warning-fg border-warning/25',
   danger: 'bg-danger-soft text-danger-fg border-danger/20',
@@ -37,10 +41,10 @@ const iconTone: Record<TimelineTone, string> = {
  * "dot": a small marker per step (dense histories); "icon": a round marker with the item's icon (milestones).
  * Promoted in wave 3 (a01-consolidation) from the legal document timeline, the sales transaction timeline, the contract trail and the project phases.
  */
-export function Timeline({ items, label, variant = 'dot', empty, className }: {
+export function Timeline({ items, label = 'Lịch sử', variant = 'dot', empty, className }: {
   items: TimelineItem[];
-  /** Names the list for screen readers. */
-  label: string;
+  /** Names the list for screen readers (defaults to "Lịch sử"). */
+  label?: string;
   variant?: 'dot' | 'icon';
   /** Shown instead of the list when there are no items. */
   empty?: ReactNode;
@@ -62,7 +66,7 @@ export function Timeline({ items, label, variant = 'dot', empty, className }: {
               <span aria-hidden className={cx('relative z-[1] inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border [&>svg]:h-4 [&>svg]:w-4',
                 iconTone[tone])}>{it.icon}</span>
             ) : (
-              <span aria-hidden className={cx('relative z-[1] mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border-2 border-surface', dotTone[tone])} />
+              <span aria-hidden className={cx('relative z-[1] mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-surface', dotTone[tone])} />
             )}
             <div className={cx('min-w-0 flex-1', icon && 'pt-1')}>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -71,6 +75,7 @@ export function Timeline({ items, label, variant = 'dot', empty, className }: {
               </div>
               {it.meta && <div className="mt-0.5 flex flex-wrap gap-x-2 text-caption text-ink-muted">{it.meta}</div>}
               {it.body && <div className="mt-0.5 text-sm text-ink">{it.body}</div>}
+              {it.note && <div className="mt-1.5 rounded-lg bg-surface-2 px-3 py-2 text-xs leading-relaxed text-ink-muted">{it.note}</div>}
             </div>
           </li>
         );

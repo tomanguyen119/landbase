@@ -6,16 +6,16 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-on-primary shadow-card hover:bg-primary-dark',
-  secondary: 'bg-surface text-ink border border-line-strong shadow-card hover:bg-surface-2',
-  ghost: 'text-ink-muted hover:bg-surface-2 hover:text-ink',
-  danger: 'bg-danger text-on-danger shadow-card hover:opacity-90',
+  primary: 'bg-primary text-on-primary shadow-card hover:bg-primary-dark active:bg-primary-dark',
+  secondary: 'bg-surface text-ink border border-line-strong shadow-card hover:border-ink-subtle/50 hover:bg-surface-2 active:bg-line',
+  ghost: 'text-ink-muted hover:bg-surface-2 hover:text-ink active:bg-line',
+  danger: 'bg-danger text-on-danger shadow-card hover:opacity-90 active:opacity-80',
   soft: 'bg-primary-soft text-primary-dark hover:bg-primary-soft/70',
 };
-// md keeps the size every existing screen was built with (px-3 py-1.5 text-sm).
+// md: 36px row (ui-polish 2026-12), 44px tap target on touch screens.
 const sizes: Record<ButtonSize, string> = {
   sm: 'h-7 gap-1.5 rounded-sm px-2.5 text-caption font-medium',
-  md: 'min-h-8 gap-2 rounded-md px-3 py-1.5 text-sm font-medium',
+  md: 'min-h-9 [@media(pointer:coarse)]:min-h-11 gap-2 rounded-md px-3 py-1.5 text-sm font-medium',
   lg: 'h-10 gap-2 rounded-md px-4 text-body font-semibold',
 };
 
@@ -39,7 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cx(
-        'inline-flex select-none items-center justify-center whitespace-nowrap transition-colors duration-fast ease-standard disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex select-none items-center justify-center whitespace-nowrap transition-[background-color,border-color,color,box-shadow,opacity] duration-fast ease-standard disabled:cursor-not-allowed disabled:opacity-60',
         focusRing,
         sizes[size],
         variants[variant],

@@ -51,7 +51,7 @@ export function ProcessGuidePanel({ processes }: { processes: ProcessDefinition[
             <ol className="list-decimal space-y-1 pl-5 text-sm text-ink marker:text-ink-subtle">
               {guide.steps.map((s) => (
                 <li key={s.id}>
-                  <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => setStepId(s.id)}>{s.label}</button>
+                  <button type="button" className="text-left font-medium text-link hover:underline" onClick={() => setStepId(s.id)}>{s.label}</button>
                   {s.owner && <span className="text-ink-muted"> – {s.owner}</span>}
                 </li>
               ))}

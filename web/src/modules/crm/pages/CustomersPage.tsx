@@ -1,12 +1,15 @@
-import { Plus } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import {
-  Button, Card, Checkbox, DataTable, DatePicker, Dialog, ErrorState, FilterBar, Input, PageHeader, Pagination, PersonCell, SearchInput,
-  type DataColumn,
+  Avatar, Button, Card, Checkbox, DataTable, DatePicker, Dialog, EmptyState, ErrorState, FilterBar, Input, Loading, MobileCardList, PageHeader, Pagination,
+  PersonCell, SearchInput, type DataColumn,
 } from '../../../design-system';
-import { formatDate } from '../../../platform/format';
+import { formatCompact } from '../../../design-system/charts/format';
+import { useMediaQuery } from '../../../design-system/shell/useMediaQuery';
+import { useCustomerDeals, type CustomerDeals } from '../../../domain-ui/transactionParties';
+import { formatDate, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { CONSENT_CHANNELS, useCreateCustomer, useCustomers, type CustomerListItem } from '../api';
 import { CrmStatus, Select, duplicateCandidates, splitCodes } from './shared';
@@ -67,7 +70,7 @@ function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
               <div className="mt-2 flex flex-col gap-1 text-sm">
                 <span>{t('crm.duplicate.candidates')}</span>
                 {candidates.map((id) => (
-                  <Link key={id} className="num text-primary underline" to={`/app/customers/${id}`}>
+                  <Link key={id} className="num text-link underline" to={`/app/customers/${id}`}>
                     #{id}
                   </Link>
                 ))}
@@ -100,17 +103,22 @@ export function CustomersPage() {
   const [cf, setCf] = useState<CustomFieldFilterState[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [tagMatch, setTagMatch] = useState<'ANY' | 'ALL'>('ANY');
+  // live deals and signed contract value per customer (ui-polish 2026-12); undefined while unknown / without access
+  const deals = useCustomerDeals();
+  // phones: one card per customer (avatar, name, code · phone, status or signed value) instead of a cut-off table
+  const narrow = useMediaQuery('(max-width: 767px)');
   const q = useCustomers({ search: search.trim() || undefined, phone: phone.trim() || undefined, page, pageSize: PAGE_SIZE, ...filterParams(cf),
     tags: tags.length ? tags.join(',') : undefined, tagMatch: tags.length > 1 ? tagMatch : undefined });
   const columns: DataColumn<CustomerListItem>[] = [
     { key: 'code', header: t('crm.customer.code'), width: '8rem', cell: (c) => (
-      <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/customers/${c.id}`}>{c.customerCode}</Link>
+      <Link className="num text-link underline-offset-2 hover:underline" to={`/app/customers/${c.id}`}>{c.customerCode}</Link>
     ) },
     { key: 'name', header: t('crm.customer.fullName'), cell: (c) => <PersonCell name={c.fullName} sub={t(`crm.customerType.${c.customerType}`, { defaultValue: c.customerType })} /> },
     { key: 'phone', header: t('crm.customer.phone'), cell: (c) => <span className="num">{c.phoneMasked ?? '—'}</span> },
     { key: 'id', header: t('crm.customer.idNumber'), cell: (c) => <span className="num">{c.idNumberMasked ?? '—'}</span> },
     { key: 'tags', header: t('crm.tags.title'), cell: (c) => <TagChips codes={c.tags ?? []} /> },
     { key: 'status', header: t('crm.customer.status'), cell: (c) => <CrmStatus status={c.status} t={t} /> },
+    ...(deals ? [{ key: 'deals', header: t('crm.customer.deals'), numeric: true, cell: (c: CustomerListItem) => <DealsCell d={deals.get(c.id)} /> }] : []),
     { key: 'createdAt', header: t('crm.createdAt'), numeric: true, cell: (c) => formatDate(c.createdAt) },
   ];
   const resetPage = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(1); };
@@ -140,6 +148,23 @@ export function CustomersPage() {
       <Card padding="none">
         {q.isError ? (
           <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>
+        ) : narrow ? (
+          q.isPending ? <Loading /> : q.data.items.length === 0 ? (
+            <EmptyState icon={Users} title={filtered ? t('crm.customer.emptyFiltered') : t('crm.customer.empty')}
+              action={canCreate && !filtered && <Button variant="primary" icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setCreating(true)}>{t('crm.customer.create')}</Button>} />
+          ) : (
+            <MobileCardList items={q.data.items.map((c) => {
+              const d = deals?.get(c.id);
+              return {
+                key: c.id, to: `/app/customers/${c.id}`, leading: <Avatar name={c.fullName} size="md" />,
+                title: c.fullName, subtitle: `${c.customerCode} · ${c.phoneMasked ?? '—'}`,
+                // every customer is "đang hoạt động" by default: only another state earns a pill, else the signed value
+                trailing: c.status !== 'ACTIVE' ? <CrmStatus status={c.status} t={t} />
+                  : d?.signedValue ? <span className="num text-sm font-medium text-ink" title={formatVnd(d.signedValue)}>{formatCompact(d.signedValue, 'VND', true)}</span> : undefined,
+                detail: (c.tags ?? []).length > 0 ? <TagChips codes={c.tags ?? []} /> : undefined,
+              };
+            })} />
+          )
         ) : (
           <DataTable caption={t('crm.customer.list')} columns={columns} rows={q.data?.items ?? []} rowKey={(c) => c.id} loading={q.isPending}
             onRowClick={(c) => navigate(`/app/customers/${c.id}`)} rowLabel={(c) => `${c.customerCode} · ${c.fullName}`}
@@ -153,5 +178,21 @@ export function CustomersPage() {
       </Card>
       {creating && <CreateCustomerDialog onClose={() => setCreating(false)} />}
     </>
+  );
+}
+
+/** Live deals and signed contract value of a customer: "8,5 tỷ ₫" over "2 giao dịch · 1 HĐ"; a muted dash for none. */
+function DealsCell({ d }: { d: CustomerDeals | undefined }) {
+  const { t } = useTranslation();
+  if (!d || (d.open === 0 && d.signedCount === 0)) return <span className="text-ink-subtle">—</span>;
+  return (
+    <span className="inline-flex flex-col items-end leading-tight">
+      {d.signedCount > 0
+        ? <span className="num font-medium text-ink" title={formatVnd(d.signedValue)}>{formatCompact(d.signedValue, 'VND', true)}</span>
+        : <span className="text-ink-muted">{t('crm.customer.noContract')}</span>}
+      <span className="num text-caption text-ink-subtle">
+        {t('crm.customer.dealCount', { count: d.open })}{d.signedCount > 0 && ` · ${t('crm.customer.contractCount', { count: d.signedCount })}`}
+      </span>
+    </span>
   );
 }

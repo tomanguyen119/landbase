@@ -27,6 +27,8 @@ export const semantic: Record<string, Pair> = {
   'primary-dark': { light: '#1D4ED8', dark: '#9BBCFF' },
   'primary-soft': { light: '#EAF0FE', dark: '#1B2A45' },
   'on-primary': { light: '#FFFFFF', dark: '#0B0F15' },
+  /** Links in tables and text (ui-polish 2026-12, additive): the primary blue, so it passes AA on every surface like primary does. */
+  link: { light: '#2563EB', dark: '#6B9BFA' },
   focus: { light: '#2563EB', dark: '#7AA7FF' },
   // navy = deep brand ink for brand surfaces (legacy headers, portal bars); gold de-emphasised (accent marks only); teal = map accent.
   navy: { light: '#121A2B', dark: '#0B0F15' },
@@ -52,6 +54,13 @@ export const semantic: Record<string, Pair> = {
   'info-fg': { light: '#0B6FA8', dark: '#6CC3F5' },
   ai: { light: '#4F46E5', dark: '#A5B4FC' },
   'ai-soft': { light: '#EFEEFD', dark: '#221F4D' },
+  /**
+   * "Đã ký" – a signed contract / won deal (ui-polish 2026-12): the indigo of the "Đã ký hợp đồng" unit status (palette.indigo), so one state
+   * wears one colour on badges, pills and Bảng hàng tiles alike – never the green of "paid" or the red of "overdue".
+   */
+  signed: { light: '#4F46E5', dark: '#818CF8' },
+  'signed-soft': { light: '#EEF2FF', dark: '#1E1B4B' },
+  'signed-fg': { light: '#3730A3', dark: '#A5B4FC' },
   // Scrim behind modal dialogs / drawers (used with an alpha: bg-overlay/40).
   overlay: { light: '#0B0F15', dark: '#000000' },
 };
@@ -78,6 +87,8 @@ export const textPairs: Array<[fg: string, bg: string]> = [
   ['success', 'surface-elevated'], ['warning', 'surface-elevated'], ['danger', 'surface-elevated'],
   ['success-fg', 'success-soft'], ['warning-fg', 'warning-soft'], ['danger-fg', 'danger-soft'], ['info-fg', 'info-soft'],
   ['primary-dark', 'primary-soft'], ['map-accent-fg', 'map-accent-soft'], ['ai', 'ai-soft'],
+  ['link', 'surface'], ['link', 'surface-2'], ['link', 'canvas'],
+  ['signed-fg', 'signed-soft'], ['signed-fg', 'surface'], ['signed', 'surface'],
 ];
 
 /** Non-text pairs that must reach 3:1 (WCAG 1.4.11): focus ring and map accent strokes against the surfaces they sit on. */

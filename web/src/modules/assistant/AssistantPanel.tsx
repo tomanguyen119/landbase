@@ -237,13 +237,13 @@ export function AssistantPanel() {
       <button
         ref={toggle}
         type="button"
-        className={cx('flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10', focusRing)}
+        className={cx('flex h-9 items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-fast hover:bg-white/10 sm:px-2.5', focusRing)}
         aria-expanded={open}
         aria-controls="ai-panel"
         onClick={() => setOpen(!open)}
       >
         <Bot className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline">{t('ai.open')}</span>
+        <span className="hidden lg:inline">{t('ai.open')}</span>
       </button>
       {open && createPortal(panel, document.body)}
     </>

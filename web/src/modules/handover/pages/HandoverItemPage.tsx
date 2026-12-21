@@ -20,6 +20,7 @@ import { DefectsCard } from './DefectsCard';
 import { InspectionCard } from './InspectionCard';
 import { HdoStatus, businessToday } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 import { ProcessStatusFlow } from '../../../domain-ui/processes/components/ProcessStatusFlow';
 
 type DialogKind = 'prepare' | 'schedule' | 'notify' | 'finishInspection' | 'minutes' | 'refuse' | 'postpone' | 'cancelAppointment' | null;
@@ -41,6 +42,9 @@ export function HandoverItemPage() {
   const confirm = useConfirmCheck();
   const voidMinutes = useVoidMinutes();
   const [dialog, setDialog] = useState<DialogKind>(null);
+  // people by name instead of #id (ui-polish 2026-12)
+  const who = useUserLabel([q.data?.completedBy, ...(q.data?.minutes ?? []).flatMap((m) => [m.developerSignerUserId, m.createdBy]),
+    ...(q.data?.checks ?? []).flatMap((c) => [c.createdBy, c.confirmedBy])]);
   const ask = useConfirm();
   const toast = useToast();
   const phone = useMediaQuery(PHONE_QUERY);
@@ -87,9 +91,9 @@ export function HandoverItemPage() {
       <PageHeader title={`${t('hdo.item.title')} ${i.propertyCode ?? `#${i.propertyId}`}`} actions={!phone && buttons}>
         <span className="flex flex-wrap items-center gap-2 text-sm">
           <HdoStatus status={i.status} t={t} />
-          {t('hdo.item.plan')} <Link className="text-primary underline-offset-2 hover:underline" to={`/app/handover-plans/${i.planId}`}>{i.planNo}</Link>
-          · {t('hdo.item.transaction')} <Link className="text-primary underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo}</Link>
-          · {t('hdo.item.contract')} <Link className="text-primary underline-offset-2 hover:underline" to={`/app/contracts/${i.contractId}`}>{i.contractNo ?? `#${i.contractId}`}</Link>
+          {t('hdo.item.plan')} <Link className="text-link underline-offset-2 hover:underline" to={`/app/handover-plans/${i.planId}`}>{i.planNo}</Link>
+          · {t('hdo.item.transaction')} <Link className="text-link underline-offset-2 hover:underline" to={`/app/transactions/${i.transactionId}`}>{i.transactionNo}</Link>
+          · {t('hdo.item.contract')} <Link className="text-link underline-offset-2 hover:underline" to={`/app/contracts/${i.contractId}`}>{i.contractNo ?? `#${i.contractId}`}</Link>
           {i.attemptNo > 1 && <> · {t('hdo.item.attempt', { n: i.attemptNo })}</>}
         </span>
       </PageHeader>
@@ -109,7 +113,7 @@ export function HandoverItemPage() {
               <dd>{t(`hdo.channel.${i.noticeChannel}`, { defaultValue: i.noticeChannel ?? '' })} · {formatDateTime(i.noticeSentAt)} · #{i.noticeDocumentId}</dd></>}
             {i.inspectionStartedAt && <><dt className="text-ink-muted">{t('hdo.item.inspection')}</dt><dd>{formatDateTime(i.inspectionStartedAt)}</dd></>}
             {i.inspectionNote && <><dt className="text-ink-muted">{t('hdo.item.inspectionNote')}</dt><dd>{i.inspectionNote}</dd></>}
-            {i.actualHandoverAt && <><dt className="font-medium">{t('hdo.item.handedOverAt')}</dt><dd className="font-medium">{formatDateTime(i.actualHandoverAt)} · #{i.completedBy}</dd></>}
+            {i.actualHandoverAt && <><dt className="font-medium">{t('hdo.item.handedOverAt')}</dt><dd className="font-medium">{formatDateTime(i.actualHandoverAt)} · {who(i.completedBy)}</dd></>}
             {i.reason && <><dt className="text-ink-muted">{t('hdo.reason')}</dt><dd>{i.reason}{i.postponedUntil && ` (${t('hdo.item.until', { date: formatDate(i.postponedUntil) })})`}</dd></>}
           </dl>
         </Card>
@@ -126,8 +130,8 @@ export function HandoverItemPage() {
             {i.minutes.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center gap-2 border-t border-line py-1 first:border-t-0">
                 <span className="font-mono">{m.minutesNo}</span> <HdoStatus status={m.status} t={t} />
-                {formatDate(m.handoverDate)} · {t('hdo.minutes.signer')} #{m.developerSignerUserId} · {t('hdo.minutes.file')} #{m.signedDocumentId}
-                · {t('hdo.minutes.recordedBy')} #{m.createdBy}
+                {formatDate(m.handoverDate)} · {t('hdo.minutes.signer')} {who(m.developerSignerUserId)} · {t('hdo.minutes.file')} #{m.signedDocumentId}
+                · {t('hdo.minutes.recordedBy')} {who(m.createdBy)}
                 {m.voidReason && <span className="text-ink-muted">· {m.voidReason}</span>}
                 {m.status === 'SIGNED' && i.status === 'MINUTES_DRAFTING' && perms.minutes && (
                   <Button loading={voidMinutes.isPending} onClick={async () => {
@@ -148,7 +152,7 @@ export function HandoverItemPage() {
               <li key={c.id} className="flex flex-wrap items-center gap-2 border-t border-line py-1 first:border-t-0">
                 #{c.checkNo} <HdoStatus status={c.outcome} t={t} /> <HdoStatus status={c.status} t={t} /> {formatDate(c.asOfDate)}
                 {c.shortfallAmount > 0 && <span>· {t('hdo.check.shortfall')} {formatVnd(c.shortfallAmount)}</span>}
-                · #{c.createdBy}{c.confirmedBy && ` → #${c.confirmedBy}`}
+                · {who(c.createdBy)}{c.confirmedBy && ` → ${who(c.confirmedBy)}`}
               </li>
             ))}
           </ul>

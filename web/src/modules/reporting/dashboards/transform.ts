@@ -1,5 +1,6 @@
 import type { CategoryData, ChartSeries, Slice, TableColumn, Unit } from '../../../design-system/charts';
-import { formatCategory, MAX_SERIES } from '../../../design-system/charts';
+import { formatCategory, MAX_SERIES, neutralVar, statusVar } from '../../../design-system/charts';
+import { statusTokenFor } from '../../../domain-ui/propertyStatus';
 import type { ResultColumn, StudioResult } from '../studio';
 import type { Comparison, Visual } from './api';
 
@@ -10,6 +11,24 @@ export const unitOf = (c: ResultColumn | undefined): Unit => (c?.type === 'MONEY
 const isTime = (c: ResultColumn | undefined) => c?.type === 'DATE' || c?.type === 'MONTH';
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const raw = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+/** Natural order of aging bucket codes (Chưa đến hạn, 0–30, 31–60 … Trên 180, Chưa có hạn); null for anything else. */
+export function agingRank(code: string): number | null {
+  if (code === 'NOT_DUE') return -1;
+  if (code === 'NO_DUE_DATE') return Number.MAX_SAFE_INTEGER;
+  const m = /^D(\d+)_(?:\d+|PLUS)$/.exec(code);
+  return m ? Number(m[1]) : null;
+}
+/** Status colour of a value of a status column (same token as the inventory tile), undefined otherwise – the chart then uses its slot. */
+const statusColor = (dataset: string, c: ResultColumn | undefined, v: unknown) => {
+  const token = c && v !== null && v !== undefined ? statusTokenFor(dataset, c.key, String(v)) : null;
+  return token ? statusVar(token) : undefined;
+};
+
+/**
+ * Series name of a summed measure without the "Tổng – " the server puts in front ("Tổng – Số phải thu" → "Số phải thu"): on a chart every bar is
+ * already a total. Other aggregations (min, max, average, count) keep their prefix because it changes the meaning.
+ */
+export const measureLabel = (c: ResultColumn) => (c.key.startsWith('sum_') && c.label.includes(' – ') ? c.label.slice(c.label.indexOf(' – ') + 3) : c.label);
 
 function measureCols(result: StudioResult, visual: Visual): number[] {
   const all = result.columns.map((c, i) => (c.kind === 'MEASURE' ? i : -1)).filter((i) => i >= 0);
@@ -36,6 +55,7 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
     if (!xLabel.has(k)) { keys.push(k); xLabel.set(k, xc ? label(xc, r[xi]) : k); }
   }
   if (isTime(xc)) keys.sort();
+  else if (keys.length > 1 && keys.every((k) => agingRank(k) !== null)) keys.sort((a, b) => agingRank(a)! - agingRank(b)!);
   const pos = new Map(keys.map((k, i) => [k, i]));
   const categories = keys.map((k) => xLabel.get(k)!);
 
@@ -53,7 +73,7 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
     }
     const order = (k: string) => { const i = seriesOrder?.indexOf(k) ?? -1; return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
     let series: ChartSeries[] = [...by.entries()].sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
-      .map(([key, s]) => ({ key, label: s.label, values: s.values }));
+      .map(([key, s]) => ({ key, label: s.label, values: s.values, color: statusColor(result.dataset, sc, key) }));
     if (series.length > MAX_SERIES) {
       const total = (s: ChartSeries) => s.values.reduce<number>((a, v) => a + Math.abs(v ?? 0), 0);
       const keep = new Set([...series].sort((a, b) => total(b) - total(a)).slice(0, MAX_SERIES - 1).map((s) => s.key));
@@ -66,7 +86,7 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
   const series = ms.map((mi) => {
     const values: (number | null)[] = keys.map(() => null);
     for (const r of result.rows) values[pos.get(raw(r[xi]))!] = num(r[mi]);
-    return { key: result.columns[mi]!.key, label: result.columns[mi]!.label, values };
+    return { key: result.columns[mi]!.key, label: measureLabel(result.columns[mi]!), values };
   });
   return { categories, series, unit };
 }
@@ -74,8 +94,11 @@ export function toCategoryData(result: StudioResult, visual: Visual, label: Labe
 export function toSlices(result: StudioResult, visual: Visual, label: LabelFn): { items: Slice[]; unit: Unit } {
   const xi = dimIndex(result, visual.x);
   const mi = measureCols(result, visual)[0]!;
+  // a whole split by place (project, subdivision, block…) takes the neutral blue–teal scale, so it never reads as a status
+  const place = /(Project|Subdivision|Block|Zone|Building)(Id|Code|Name)?$/.test(result.columns[xi]?.key ?? '');
   return { unit: unitOf(result.columns[mi]),
-    items: result.rows.map((r) => ({ label: label(result.columns[xi]!, r[xi]), value: num(r[mi]) ?? 0 })) };
+    items: result.rows.map((r, i) => ({ label: label(result.columns[xi]!, r[xi]), value: num(r[mi]) ?? 0,
+      color: statusColor(result.dataset, result.columns[xi], r[xi]) ?? (place ? neutralVar(i) : undefined) })) };
 }
 
 export type Kpi = { value: number | null; previous: number | null; trend?: (number | null)[]; unit: Unit; periodLabel?: string; previousLabel?: string };

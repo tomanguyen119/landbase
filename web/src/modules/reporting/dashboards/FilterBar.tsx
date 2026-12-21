@@ -1,6 +1,8 @@
-import { RefreshCw } from 'lucide-react';
+import { ChevronDown, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DatePicker, IconButton, Select } from '../../../design-system';
+import { formatDate } from '../../../platform/format';
 import { useProjectOptions } from '../api';
 import type { DashFilter } from './api';
 import { DATE_PRESETS, presetRange, type DatePreset } from './transform';
@@ -22,8 +24,35 @@ export function FilterBar({ value, onChange, onRefresh, refreshing }: { value: F
   const projects = useProjectOptions();
   const les = useMyLegalEntities();
   const set = (p: Partial<FilterState>) => onChange({ ...value, ...p });
+  const [open, setOpen] = useState(false);
+  const refreshBtn = (
+    <IconButton label={t('dashboards.refreshNow')} onClick={onRefresh} className="mb-0.5 shrink-0"
+      icon={<RefreshCw className={refreshing ? 'motion-safe:animate-spin' : undefined} aria-hidden />} />
+  );
+  // phone summary: what is filtered, in words, so the collapsed bar still says what the numbers cover
+  const project = (projects.data?.items ?? []).find((p) => String(p.id) === value.projectId);
+  const le = (les.data ?? []).find((l) => String(l.id) === value.legalEntityId);
+  const summary = [
+    value.preset === 'CUSTOM' ? `${value.from ? formatDate(value.from) : '…'} – ${value.to ? formatDate(value.to) : '…'}` : t(`dashboards.preset.${value.preset}`),
+    project ? project.projectCode : t('dashboards.allProjects'),
+    le ? le.shortName ?? le.legalName : null,
+    value.refreshMin > 0 ? t('dashboards.refreshEvery', { n: value.refreshMin }) : null,
+  ].filter(Boolean).join(' · ');
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-3 shadow-card" role="search" aria-label={t('dashboards.filters')}>
+    <>
+    {/* phones: one row — a "Bộ lọc" chip carrying the active-filter summary, plus refresh now (ui-polish 2026-12) */}
+    <div className="mb-3 flex items-center gap-2 sm:hidden">
+      <button type="button" aria-expanded={open} aria-controls="lb-dash-filters" onClick={() => setOpen((o) => !o)}
+        className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-left text-sm text-ink transition-colors duration-fast hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        <SlidersHorizontal className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />
+        <span className="shrink-0 font-medium">{t('dashboards.filterChip')}</span>
+        <span className="min-w-0 truncate text-ink-muted">· {summary}</span>
+        <ChevronDown className={`ml-auto h-4 w-4 shrink-0 text-ink-subtle transition-transform duration-fast ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {refreshBtn}
+    </div>
+    <div id="lb-dash-filters" className={`mb-4 grid-cols-2 items-end gap-2 rounded-lg border border-line bg-surface p-3 shadow-card sm:flex sm:flex-wrap sm:gap-3 ${open ? 'grid' : 'hidden'}`}
+      role="search" aria-label={t('dashboards.filters')}>
       <Select label={t('dashboards.filter.DATE')} className="w-full min-[420px]:w-44" value={value.preset} onChange={(e) => set({ preset: e.target.value as DatePreset })}
         options={DATE_PRESETS.map((p) => ({ value: p, label: t(`dashboards.preset.${p}`) }))} />
       {value.preset === 'CUSTOM' && (
@@ -42,8 +71,9 @@ export function FilterBar({ value, onChange, onRefresh, refreshing }: { value: F
       )}
       <Select label={t('dashboards.autoRefresh')} className="w-full min-[420px]:w-40" value={String(value.refreshMin)} onChange={(e) => set({ refreshMin: Number(e.target.value) })}
         options={REFRESH_OPTIONS.map((m) => ({ value: String(m), label: m === 0 ? t('dashboards.refreshOff') : t('dashboards.refreshEvery', { n: m }) }))} />
-      <IconButton label={t('dashboards.refreshNow')} onClick={onRefresh} className="mb-0.5"
-        icon={<RefreshCw className={refreshing ? 'motion-safe:animate-spin' : undefined} aria-hidden />} />
+      {/* on phones refresh-now lives on the chip row instead */}
+      <span className="hidden sm:contents">{refreshBtn}</span>
     </div>
+    </>
   );
 }

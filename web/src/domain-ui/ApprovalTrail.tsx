@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, ErrorState, Input, Skeleton, controlCls, cx, focusRing, type Tone } from '../design-system';
+import { Badge, Button, Card, ErrorState, Input, Skeleton, Timeline, controlCls, cx, focusRing, type Tone } from '../design-system';
 import { useCan } from '../platform/permissions/useCan';
 import { formatDateTime } from '../platform/format';
+import { collapseHistory, withCount } from './approvalHistory';
 import { http } from '../platform/http/client';
 
 type Trail = {
@@ -60,15 +61,21 @@ export function ApprovalTrail({ documentType, documentId }: { documentType: stri
               </div>
             </li>
           ))}</ol>
-          <details className="rounded-lg border border-line px-3 py-2">
-            <summary className={cx('cursor-pointer rounded text-ink-muted', focusRing)}>{t('approval.history')}</summary>
-            <ol className="mt-2 grid gap-1.5">{q.data.history.map((h) => (
-              <li key={h.id} className="border-l-2 border-line pl-2">
-                {t(`approval.historyActions.${h.action}`, { defaultValue: h.action })} · {h.actorName ?? '—'} · <span className="num text-caption text-ink-muted">{formatDateTime(h.createdAt)}</span>
-                {h.comment && <div className="text-ink-muted">“{h.comment}”</div>}
-              </li>
-            ))}</ol>
-          </details>
+          {q.data.history.length > 0 && (
+            // repeated reminders / escalations collapse into one step with a count (ui-polish 2026-12)
+            <details className="rounded-lg border border-line px-3 py-2">
+              <summary className={cx('cursor-pointer rounded text-ink-muted hover:text-ink', focusRing)}>{t('approval.history')}</summary>
+              <div className="mt-3">
+                <Timeline label={t('approval.history')} items={collapseHistory(q.data.history).map((h) => ({
+                  key: String(h.id),
+                  title: withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count),
+                  meta: <><span>{h.actorName ?? '—'}</span><span className="num">{formatDateTime(h.createdAt)}</span></>,
+                  note: h.comment ? `“${h.comment}”` : undefined,
+                  tone: 'neutral' as const,
+                }))} />
+              </div>
+            </details>
+          )}
         </div>
       )}
     </Card>

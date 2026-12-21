@@ -8,6 +8,7 @@ import { uploadDocument } from '../../../platform/documents/upload';
 import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { UserPicker } from '../../../platform/pickers';
+import { useUserLabel } from '../../../domain-ui/UserPicker';
 import {
   type DefectAction, type DefectSummary, type HandoverItem, OPEN_DEFECT, SEVERITIES, useCreateDefect, useDefect, useDefectAction, useDefectCategories,
 } from '../api';
@@ -33,6 +34,9 @@ const uploadAll = async (files: File[], title: string) =>
 /** Punch list of one handover attempt: inspections done, defects recorded and their remediation. */
 export function DefectsCard({ item }: { item: HandoverItem }) {
   const { t } = useTranslation();
+  // the category's name from the tenant catalogue ("Thấm dột"), the code only while the catalogue loads or lacks it (ui-polish 2026-12)
+  const cats = useDefectCategories();
+  const catName = (code: string) => cats.data?.find((c) => c.categoryCode === code)?.categoryName ?? code;
   const manage = useCan('hdo.defect.manage');
   const verify = useCan('hdo.defect.verify');
   const [adding, setAdding] = useState(false);
@@ -41,9 +45,9 @@ export function DefectsCard({ item }: { item: HandoverItem }) {
   const canAdd = manage && item.isActive && item.status !== 'HANDED_OVER' && item.status !== 'HANDED_OVER_WITH_DEFECTS';
   const columns: DataColumn<DefectSummary>[] = [
     { key: 'no', header: t('hdo.defect.no'), cell: (d) => (
-      <button type="button" className="inline-flex min-h-11 items-center font-mono text-primary hover:underline sm:min-h-0" onClick={() => setOpenId(d.id)}>{d.defectNo}</button>
+      <button type="button" className="inline-flex min-h-11 items-center font-mono text-link hover:underline sm:min-h-0" onClick={() => setOpenId(d.id)}>{d.defectNo}</button>
     ) },
-    { key: 'category', header: t('hdo.defect.category'), value: (d) => d.categoryCode },
+    { key: 'category', header: t('hdo.defect.category'), value: (d) => catName(d.categoryCode) },
     { key: 'severity', header: t('hdo.defect.severity'), cell: (d) => (
       <span className="flex flex-wrap items-center gap-1">{t(`hdo.severity.${d.severity}`, { defaultValue: d.severity })}
         {d.blocksHandover && <Badge size="sm" tone="danger" dot>{t('hdo.defect.blocking')}</Badge>}</span>
@@ -137,6 +141,9 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
   const [err, setErr] = useState<unknown>(null);
   const d = q.data;
   const acts = d ? defectActions(d.status, manage, verify).filter((a) => !(a === 'verify' && me?.userId === d.lastFixedBy)) : [];
+  const cats = useDefectCategories();
+  const category = d ? cats.data?.find((c) => c.categoryCode === d.categoryCode)?.categoryName ?? d.categoryCode : '';
+  const who = useUserLabel(d?.actions.map((a) => a.performedBy) ?? []);
   const run = async (action: DefectAction, pass?: boolean) => {
     if (!d) return;
     setErr(null);
@@ -151,15 +158,15 @@ function DefectDialog({ id, manage, verify, onClose }: { id: number; manage: boo
     } catch (x) { setErr(x); }
   };
   return (
-    <Dialog open title={d ? `${d.defectNo} · ${d.categoryCode}` : t('hdo.defect.title')} onClose={onClose}>
+    <Dialog open title={d ? `${d.defectNo} · ${category}` : t('hdo.defect.title')} onClose={onClose}>
       {q.isError && <ErrorState error={q.error} />}
       {d && (
         <div className="flex flex-col gap-3 text-sm">
           <p><HdoStatus status={d.status} t={t} /> {d.description}</p>
           <ul className="flex flex-col gap-1 text-caption text-ink-muted">
-            {d.actions.map((a) => <li key={a.seqNo}>{formatDateTime(a.createdAt)} · {a.actionType} → {a.toStatus} · #{a.performedBy}{a.note && ` · ${a.note}`}</li>)}
+            {d.actions.map((a) => <li key={a.seqNo}>{formatDateTime(a.createdAt)} · {t(`hdo.defect.act.${a.actionType.toLowerCase()}`, { defaultValue: a.actionType })} → {t(`hdo.status.${a.toStatus}`, { defaultValue: a.toStatus })} · {who(a.performedBy)}{a.note && ` · ${a.note}`}</li>)}
           </ul>
-          {d.photos.length > 0 && <p className="text-caption">{t('hdo.defect.photos')}: {d.photos.map((p) => `${p.phase} #${p.documentId}`).join(', ')}</p>}
+          {d.photos.length > 0 && <p className="text-caption">{t('hdo.defect.photos')}: {d.photos.map((p) => `${t(`hdo.defect.phase.${p.phase}`, { defaultValue: p.phase })} #${p.documentId}`).join(', ')}</p>}
           {acts.length > 0 && (
             <>
               <Textarea label={t('hdo.defect.note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={2} />

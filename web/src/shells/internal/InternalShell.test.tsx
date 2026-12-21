@@ -133,6 +133,31 @@ describe('InternalShell (ADR-109)', () => {
     expect(screen.queryByRole('dialog', { name: 'Tất cả chức năng' })).toBeNull();
   });
 
+  it('frames the app like ConBase: navy sidebar with a gold-marked active entry, white top bar', () => {
+    mount('/app/customers', ['crm.customer.view']);
+    const menu = screen.getByRole('navigation', { name: 'Menu' });
+    expect(menu.getAttribute('data-tone')).toBe('navy');
+    expect(menu.className).toContain('bg-navy');
+    expect(menu.className).toContain('w-[248px]');
+    const active = within(menu).getByRole('link', { name: 'Khách hàng' });
+    expect(active.className).toContain('bg-white/15');
+    expect(active.className).toContain('rgb(var(--gold))');
+    expect(screen.getByRole('banner').getAttribute('data-tone')).toBe('surface');
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn menu' }));
+    expect(screen.getByRole('navigation', { name: 'Menu' }).className).toContain('w-[72px]');
+  });
+
+  it('opens the phone menu as a navy drawer that the scrim closes', () => {
+    screenWidth(390);
+    mount('/app', ['crm.customer.view']);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Điều hướng nhanh' })).getByRole('button', { name: 'Menu' }));
+    const sheet = screen.getByRole('dialog', { name: 'Tất cả chức năng' });
+    expect(sheet.className).toContain('bg-navy');
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Đóng' }));
+    fireEvent.click(sheet.previousElementSibling as HTMLElement);
+    expect(screen.queryByRole('dialog', { name: 'Tất cả chức năng' })).toBeNull();
+  });
+
   it('opens the profile menu with security, change password and logout', () => {
     mount('/app');
     fireEvent.click(screen.getByRole('button', { name: 'Tài khoản của tôi' }));

@@ -20,16 +20,17 @@ export function Card({ title, actions, children, className, description, footer,
   return (
     <section className={cx('min-w-0 rounded-lg border border-line bg-surface', tone === 'raised' && 'shadow-card', className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+        // actions drop under the title when there is no room beside it (no three-line title next to a button – ui-polish round 7)
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-line px-5 py-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-ink">{title}</h2>
+            <h2 className="text-sm font-semibold tracking-tight text-ink">{title}</h2>
             {description && <p className="text-caption text-ink-muted">{description}</p>}
           </div>
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={padding === 'none' ? '' : padding === 'sm' ? 'p-3' : 'p-4'}>{children}</div>
-      {footer && <footer className="flex items-center justify-end gap-2 border-t border-line px-4 py-2.5">{footer}</footer>}
+      <div className={padding === 'none' ? '' : padding === 'sm' ? 'p-3' : 'p-5'}>{children}</div>
+      {footer && <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
     </section>
   );
 }

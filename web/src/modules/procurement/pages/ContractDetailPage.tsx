@@ -58,7 +58,7 @@ export function ContractDetailPage() {
 
   return (
     <>
-      <PageHeader title={`${c.contractNo} · ${c.title}`} actions={
+      <PageHeader title={`${c.contractNo} · ${c.title}`} back={{ to: '/app/pur/contracts', label: t('pur.ctr.title') }} actions={
         <>{actions.map((a) => (
           <Button key={a} variant={a === 'cancel' || a === 'settlement/return' ? 'danger' : 'primary'} loading={act.isPending}
             disabled={(a === 'settlement/request' && !doc) || (a === 'activate' && !c.documentId && !doc)} onClick={() => void runContract(a)}>
@@ -90,7 +90,7 @@ export function ContractDetailPage() {
               </div>))}
           </dl>
           <p className="mt-2 text-caption text-ink-muted">{t('pur.ctr.terms', { advance: formatVnd(c.advanceAmount), recovery: c.advanceRecoveryPct, retention: c.retentionPct })}
-            {' '}<Link className="text-primary underline-offset-2 hover:underline" to={`/app/fin/payables`}>{t('pur.ctr.toPayables')}</Link></p>
+            {' '}<Link className="text-link underline-offset-2 hover:underline" to={`/app/fin/payables`}>{t('pur.ctr.toPayables')}</Link></p>
         </Card>
 
         <Card title={t('pur.ctr.boq')} padding="none">

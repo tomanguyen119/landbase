@@ -1,13 +1,14 @@
-import { Calendar, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import {
   forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DateInput, MonthInput } from './DateInput';
 import { cx } from './utils';
 
 /** The one look of a text control: surface, hairline border, radius md, focus ring in the focus token, danger border when invalid. */
 export const controlCls =
-  'block w-full min-w-0 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-subtle ' +
+  'block min-h-9 w-full min-w-0 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-subtle ' +
   'transition-[border-color,box-shadow] duration-fast ease-standard hover:border-ink-subtle/60 ' +
   'focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/30 ' +
   'disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-muted aria-[invalid=true]:border-danger';
@@ -48,16 +49,22 @@ export function Field({ label, error, ...rest }: InputHTMLAttributes<HTMLInputEl
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
       </label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-err` : undefined}
-        className={controlCls}
-        {...rest}
-      />
+      {rest.type === 'month' ? (
+        // a month reads "Tháng 4/2026" in every browser language, never "April 2026" (ui-polish 2026-12)
+        <MonthInput id={id} aria-describedby={error ? `${id}-err` : undefined}
+          className="h-9 w-full rounded-md border border-line-strong bg-surface" {...rest} value={rest.value === undefined ? undefined : String(rest.value)} />
+      ) : (
+        <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-err` : undefined}
+          className={controlCls}
+          {...rest}
+        />
+      )}
       {error && (
         <span id={`${id}-err`} className="text-xs text-danger-fg">
           {error}
@@ -80,7 +87,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 ) {
   return (
     <FormField label={label} hint={hint} error={error} hideLabel={hideLabel} required={required} id={id} className={className}>
-      {(a) => (
+      {(a) => rest.type === 'month' ? (
+        // a month reads "Tháng 4/2026" in every browser language, never "April 2026" – same as Field (ui-polish 2026-12)
+        <MonthInput {...a} {...rest} required={required} className={cx(controlCls, 'w-full')}
+          value={rest.value === undefined || rest.value === null ? undefined : String(rest.value)} />
+      ) : (
         <div className="relative flex items-center">
           {prefix && <span className="pointer-events-none absolute left-3 flex text-ink-subtle [&>svg]:h-4 [&>svg]:w-4">{prefix}</span>}
           <input ref={ref} {...a} {...rest} required={required}
@@ -180,8 +191,9 @@ export type DatePickerProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'
 };
 
 /**
- * Date field: the native date input (calendar, keyboard and mobile pickers built in), value always ISO yyyy-mm-dd – the payload never changes.
- * The browser shows the date in the user's locale; the hint says "dd/mm/yyyy" for Vietnamese users.
+ * Date field, always shown as dd/mm/yyyy whatever the browser language (08 §8.4) – a {@link DateInput} inside the Field chrome; the calendar
+ * button opens the browser's own picker. The value stays ISO yyyy-mm-dd ("" when empty) and `onChange` receives the ISO string, so the payload
+ * never changes. Text that is not a full valid date (or is outside min / max) is not reported and reverts on blur.
  */
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function DatePicker(
   { label, hint, error, hideLabel, className, id, required, value, onChange, ...rest }, ref,
@@ -190,11 +202,8 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
   return (
     <FormField label={label} hint={hint ?? t('ds.date.hint')} error={error} hideLabel={hideLabel} required={required} id={id} className={className}>
       {(a) => (
-        <div className="relative flex items-center">
-          <input ref={ref} type="date" lang="vi" {...a} {...rest} required={required} value={value}
-            onChange={(e) => onChange(e.target.value)} className={cx(controlCls, 'num pr-9')} />
-          <Calendar className="pointer-events-none absolute right-3 h-4 w-4 text-ink-subtle" aria-hidden />
-        </div>
+        <DateInput ref={ref} {...a} {...rest} required={required} value={value}
+          onChange={(e) => onChange(e.target.value)} className={cx(controlCls, 'num')} />
       )}
     </FormField>
   );

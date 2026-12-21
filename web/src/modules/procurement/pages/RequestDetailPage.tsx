@@ -67,7 +67,7 @@ export function RequestDetailPage() {
           <ul className="flex flex-col divide-y divide-line text-sm">
             {orders.data!.items.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 py-2 first:pt-0 last:pb-0">
-                <Link className="num font-mono text-primary underline-offset-2 hover:underline" to={`/app/pur/orders/${x.id}`}>{x.orderNo}</Link>
+                <Link className="num font-mono text-link underline-offset-2 hover:underline" to={`/app/pur/orders/${x.id}`}>{x.orderNo}</Link>
                 {x.supplierName} · <span className="num">{formatVnd(x.totalAmount)}</span> <PurStatus status={x.status} t={t} /></li>
             ))}
           </ul>

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { cx, initials } from './utils';
 
-export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'ai' | 'map';
+/** `signed` = a signed contract / won deal (indigo token, ui-polish 2026-12). */
+export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'ai' | 'map' | 'signed';
 
 const tones: Record<Tone, { box: string; dot: string }> = {
   neutral: { box: 'bg-surface-2 text-ink-muted border-line', dot: 'bg-ink-subtle' },
@@ -12,6 +13,7 @@ const tones: Record<Tone, { box: string; dot: string }> = {
   info: { box: 'bg-info-soft text-info-fg border-info/20', dot: 'bg-info' },
   ai: { box: 'bg-ai-soft text-ai border-ai/20', dot: 'bg-ai' },
   map: { box: 'bg-map-accent-soft text-map-accent-fg border-map-accent/25', dot: 'bg-map-accent' },
+  signed: { box: 'bg-signed-soft text-signed-fg border-signed/25', dot: 'bg-signed' },
 };
 
 /** Badge: a short status or label. Meaning never by colour alone – the text says it; `dot` adds a leading marker. */
@@ -34,7 +36,9 @@ const hash = (s: string) => Array.from(s).reduce((h, c) => (h * 31 + c.codePoint
 const avatarSizes = { xs: 'h-5 w-5 text-[0.5625rem]', sm: 'h-7 w-7 text-footnote', md: 'h-9 w-9 text-caption', lg: 'h-12 w-12 text-body' } as const;
 
 /** Avatar: a photo when given, otherwise initials on a token tint chosen from the name (stable per person). */
-export function Avatar({ name, src, size = 'md', className }: { name: string; src?: string | null; size?: keyof typeof avatarSizes; className?: string }) {
+export function Avatar({ name: rawName, src, size = 'md', className }: { name: string | null | undefined; src?: string | null; size?: keyof typeof avatarSizes;
+  className?: string }) {
+  const name = rawName ?? '';
   const cls = cx('inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold', avatarSizes[size], className);
   if (src) return <img src={src} alt={name} className={cx(cls, 'object-cover')} />;
   return (

@@ -19,7 +19,7 @@ export function RemindersPage() {
   const pending = q.data?.filter((c) => !c.reminderSentAt).length ?? 0;
   const columns: DataColumn<ReminderCandidate>[] = [
     { key: 'transaction', header: t('remind.transaction'), cell: (c) => (
-      <Link className="num text-primary underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo ?? `#${c.transactionId}`}</Link>
+      <Link className="num text-link underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`}>{c.transactionNo ?? `#${c.transactionId}`}</Link>
     ) },
     { key: 'customer', header: t('remind.customer'), cell: (c) => c.customerName ?? '—' },
     { key: 'installment', header: t('remind.installment'), cell: (c) => c.installmentName },

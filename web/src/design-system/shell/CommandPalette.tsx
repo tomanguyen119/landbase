@@ -1,9 +1,10 @@
-import { CornerDownLeft, Search, type LucideIcon } from 'lucide-react';
+import { CornerDownLeft, Search } from 'lucide-react';
+import type { IconComponent } from '../icons/createLcIcon';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../index';
 
 /** One choice of the palette: a menu destination or an existing quick action (already permission-filtered and translated). */
-export type PaletteEntry = { id: string; label: string; hint?: string; icon: LucideIcon; run: () => void };
+export type PaletteEntry = { id: string; label: string; hint?: string; icon: IconComponent; run: () => void };
 export type PaletteSection = { id: string; label: string; entries: PaletteEntry[] };
 
 /**
