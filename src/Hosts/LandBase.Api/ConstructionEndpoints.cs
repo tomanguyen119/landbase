@@ -16,7 +16,7 @@ internal static class ConstructionEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/ops/milestones/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("construction");
         ops.MapPut("/milestones/{id:long}", async (long id, MilestoneInput body, HttpContext http, MilestoneService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         ops.MapPost("/milestones/{id:long}/report", async (long id, MilestoneReport body, HttpContext http, MilestoneService svc) =>

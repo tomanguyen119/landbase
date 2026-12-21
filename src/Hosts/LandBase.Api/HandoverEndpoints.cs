@@ -18,7 +18,7 @@ internal static class HandoverEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/hdo/plans/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("handover");
         hdo.MapPost("/plans/{id:long}/submit", async (long id, PlanActionRequest body, HttpContext http, PlanService svc) =>
             Envelope.Ok(http, await svc.SubmitAsync(id, body, http.RequestAborted)));
         hdo.MapPost("/plans/{id:long}/cancel", async (long id, PlanActionRequest body, HttpContext http, PlanService svc) =>

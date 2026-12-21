@@ -28,7 +28,7 @@ internal static class ProcurementEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/pur/suppliers/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("procurement");
         pur.MapPut("/suppliers/{id:long}", async (long id, SupplierRequest body, HttpContext http, SupplierService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         pur.MapPost("/suppliers/{id:long}/block", async (long id, SupplierStatusRequest body, HttpContext http, SupplierService svc) =>
@@ -43,7 +43,7 @@ internal static class ProcurementEndpoints
         {
             var r = await svc.CreateRequestAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/pur/requests/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("procurement");
         pur.MapPut("/requests/{id:long}", async (long id, PurchaseRequestInput body, HttpContext http, PurchaseService svc) =>
             Envelope.Ok(http, await svc.UpdateRequestAsync(id, body, http.RequestAborted)));
         foreach (var (path, act) in new (string, Func<PurchaseService, long, PurchaseActionRequest, CancellationToken, Task<PurchaseRequestDto>>)[]
@@ -61,7 +61,7 @@ internal static class ProcurementEndpoints
         {
             var r = await svc.CreateOrderAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/pur/orders/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("procurement");
         pur.MapPut("/orders/{id:long}", async (long id, OrderInput body, HttpContext http, PurchaseService svc) =>
             Envelope.Ok(http, await svc.UpdateOrderAsync(id, body, http.RequestAborted)));
         foreach (var (path, act) in new (string, Func<PurchaseService, long, PurchaseActionRequest, CancellationToken, Task<OrderDto>>)[]

@@ -83,7 +83,7 @@ internal static class ContractEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/ctr/contracts/{r.Id}", r);
-        }).RequireIdempotencyKey();
+        }).RequireIdempotencyKey().RequiresModuleEnabled("contract");
         ctr.MapPost("/contracts/{id:long}/versions", async (long id, ContractVersionRequest body, HttpContext http, ContractService svc) =>
             Envelope.Ok(http, await svc.NewVersionAsync(id, body, http.RequestAborted)));
         ctr.MapPost("/contracts/{id:long}/checks/run", async (long id, ContractRunChecksRequest body, HttpContext http, ContractService svc) =>

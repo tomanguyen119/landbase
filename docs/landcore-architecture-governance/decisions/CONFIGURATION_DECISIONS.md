@@ -63,10 +63,12 @@ khác đang bật phụ thuộc (`DependsOn`).
 
 **CROSS-MODULE IMPACT:** Mọi phân hệ nghiệp vụ.
 
-**IMPLEMENTATION GUIDANCE:** **Gap:** hiện chỉ ẩn menu; API tạo mới vẫn nhận. Cần bổ sung chặn tạo mới phía server (thay đổi hành vi – cần test,
-không đổi route / API contract ngoài mã lỗi mới).
+**IMPLEMENTATION GUIDANCE:** **Đã làm (BQ-264):** `IModuleAvailability` (Platform, đọc `core.BusinessModuleSetting` một lần mỗi request) và bộ lọc endpoint
+`.RequiresModuleEnabled("<module>")` (`src/Hosts/LandBase.Api/ModuleAvailabilityFilter.cs`) gắn trên các lệnh **tạo mới** → 409 `MODULE_DISABLED`;
+không gắn trên đọc / xuất / duyệt / từ chối / hủy / hoàn tiền / xác nhận phiếu thu / hành động workflow. Không đổi route, API contract, quyền, CSDL.
+Ranh giới danh sách và cổng bên ngoài: OI-18.
 
-**ACCEPTANCE CRITERIA:** TEST 10 – tắt phân hệ có dữ liệu → dữ liệu đếm trước = sau; đọc được; tạo mới bị chặn (sau khi làm gap).
+**ACCEPTANCE CRITERIA:** TEST 10 – tắt phân hệ có dữ liệu → dữ liệu đếm trước = sau; đọc được; tạo mới bị chặn (409 `MODULE_DISABLED`); chứng từ đang chạy vẫn xử lý; phân hệ khác không ảnh hưởng (TEST 10 / 10b – đạt).
 
 **CONFIDENCE:** High. **OPEN QUESTIONS:** Thời hạn lưu trữ cụ thể từng loại chứng từ (KTT) – OI-07.
 

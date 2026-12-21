@@ -16,7 +16,7 @@ internal static class AssetEndpoints
         {
             var r = await svc.RegisterAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/ast/assets/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("asset");
         ast.MapPut("/assets/{id:long}", async (long id, AssetInput body, HttpContext http, AssetService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         // Depreciation (ADR-042).

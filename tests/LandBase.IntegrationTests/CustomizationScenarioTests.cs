@@ -674,7 +674,7 @@ public sealed partial class SalesTests
 
     // ================================================================================================================ T10 module off with data
     [SkippableFact]
-    public async Task CustomizationScenario_T10_turning_off_a_module_with_transactions_hides_it_but_keeps_data_and_does_not_block_the_api()
+    public async Task CustomizationScenario_T10_turning_off_a_module_with_transactions_keeps_data_and_in_flight_deals_but_blocks_new_documents()
     {
         Skip.IfNot(db.Available, Skip_);
         var (t, tenantId, _, _, sales, _, maker, approver, _, _, units, _, custA, _) = await ArrangeAsync(2);
@@ -697,18 +697,68 @@ public sealed partial class SalesTests
         Assert.Equal((holds, deals), (await CountAsync("sal.Hold"), await CountAsync("sal.[Transaction]")));
         Assert.Equal("ACTIVE", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/holds/{h1.Id}"), Ok)));
         Assert.Equal("HOLD", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx1}"), Ok)));
+        await TenantScenario.Ok(sales.Get("/api/v1/sal/holds"), Ok);
 
-        // Current behaviour (BQ-264 open): the server does NOT refuse new documents of a disabled module – a new hold is still created.
+        // LD-031 (BQ-264): the server refuses NEW documents of the disabled module – 409 MODULE_DISABLED, nothing written
         var h2 = await sales.Post("/api/v1/sal/holds", new { propertyId = units[1], customerId = custA });
-        Assert.Equal(HttpStatusCode.Created, h2.Status);
-        Assert.Equal(holds + 1, await CountAsync("sal.Hold"));
+        Assert.Equal((HttpStatusCode.Conflict, "MODULE_DISABLED"), (h2.Status, h2.ErrorCode));
+        var dep = await sales.Post("/api/v1/sal/deposits", new { transactionId = tx1, amount = 100_000_000m });
+        Assert.Equal((HttpStatusCode.Conflict, "MODULE_DISABLED"), (dep.Status, dep.ErrorCode));
+        Assert.Equal((holds, deals), (await CountAsync("sal.Hold"), await CountAsync("sal.[Transaction]")));
 
-        // turned back on: nothing was lost, the history shows each change with its reason
+        // ... but the in-flight deal can still be finished: the hold is released (the way a HOLD deal is cancelled, ADR-018)
+        await TenantScenario.Ok(sales.Post($"/api/v1/sal/holds/{h1.Id}/release", new { rowVersion = Rv(h1), reason = "Khách không mua nữa" }), Ok);
+        Assert.Equal("RELEASED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/holds/{h1.Id}"), Ok)));
+        Assert.Equal("RELEASED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/transactions/{tx1}"), Ok)));
+
+        // turned back on: nothing was lost, new documents are accepted again, the history shows each change with its reason
         await TenantScenario.Ok(admin.Put($"{BizModel}/modules/sales", new { enabled = true, reason = "Mở bán lại", expectedVersionNo = await BizVersionAsync(admin) }), Ok);
         Assert.DoesNotContain("sales", await DisabledModulesAsync(sales));
-        Assert.Equal("ACTIVE", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/holds/{h1.Id}"), Ok)));
+        Assert.Equal("RELEASED", Status(await TenantScenario.Ok(sales.Get($"/api/v1/sal/holds/{h1.Id}"), Ok)));
+        var h3 = await TenantScenario.Ok(sales.Post("/api/v1/sal/holds", new { propertyId = units[1], customerId = custA }), Created);
+        Assert.Equal("ACTIVE", Status(h3));
+        Assert.Equal((holds + 1, deals + 1), (await CountAsync("sal.Hold"), await CountAsync("sal.[Transaction]")));
         var history = await TenantScenario.Ok(admin.Get($"{BizModel}/history?pageSize=20"), Ok);
         Assert.Equal(6, history.Data.GetProperty("total").GetInt32());
         Assert.All(history.Data.GetProperty("items").EnumerateArray(), i => Assert.False(string.IsNullOrWhiteSpace(i.GetProperty("reason").GetString())));
+    }
+
+    // ================================================================================================================ T10b one module off, others on
+    [SkippableFact]
+    public async Task CustomizationScenario_T10b_turning_off_one_module_blocks_only_its_own_new_documents()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var (t, _, _, _, sales, _, maker, approver, _, _, units, _, custA, _) = await ArrangeAsync(1);
+        var admin = t.Admin;
+        await ApproveRuleAsync(maker, approver, t, "SAL_HOLD_POLICY", HoldPolicy(24));
+        foreach (var key in new[] { "marketing", "asset" })
+            await TenantScenario.Ok(admin.Put($"{BizModel}/modules/{key}", new { enabled = false, reason = "Không dùng phân hệ này",
+                expectedVersionNo = await BizVersionAsync(admin) }), Ok);
+
+        // the disabled modules refuse new documents (before any permission or validation check: nothing is written)
+        var campaign = await sales.Post("/api/v1/mkt/campaigns", new { campaignCode = "FB-OFF", campaignName = "Chiến dịch khi tắt", channel = "FACEBOOK",
+            startDate = "2026-12-01", plannedBudget = 1_000_000m });
+        Assert.Equal((HttpStatusCode.Conflict, "MODULE_DISABLED"), (campaign.Status, campaign.ErrorCode));
+        var asset = await sales.Post("/api/v1/ast/assets", new { assetCode = "TS-OFF", assetName = "Máy tính", category = "MAY_MOC",
+            acquisitionDate = "2026-11-02", acquisitionCost = 1m });
+        Assert.Equal((HttpStatusCode.Conflict, "MODULE_DISABLED"), (asset.Status, asset.ErrorCode));
+
+        // every other module keeps working: CRM (which marketing depends on) and sales create as before
+        await TenantScenario.Ok(sales.Post("/api/v1/crm/customers", new
+        {
+            customerType = "INDIVIDUAL", fullName = "Phạm Văn Khác", dateOfBirth = "1991-03-04", nationalityCode = "VN",
+            identities = new[] { new { idType = "CCCD", idNumber = "079091000444", issuedDate = "2021-05-01", issuedPlace = "Cục CS QLHC về TTXH", isPrimary = true } },
+            contactPoints = new[] { new { channel = "PHONE", value = "0912000444", isPrimary = true } },
+            consents = new[] { new { purposeCode = "CONTRACT", policyVersion = "2026.1", granted = true, channel = "PAPER" } },
+        }), Created);
+        Assert.Equal("ACTIVE", Status(await TenantScenario.Ok(sales.Post("/api/v1/sal/holds", new { propertyId = units[0], customerId = custA }), Created)));
+
+        // marketing back on: the request reaches the normal checks again (this user has no marketing permission) – asset stays blocked
+        await TenantScenario.Ok(admin.Put($"{BizModel}/modules/marketing", new { enabled = true, reason = "Dùng lại marketing",
+            expectedVersionNo = await BizVersionAsync(admin) }), Ok);
+        Assert.Equal("FORBIDDEN", (await sales.Post("/api/v1/mkt/campaigns", new { campaignCode = "FB-ON", campaignName = "Chiến dịch khi bật",
+            channel = "FACEBOOK", startDate = "2026-12-01", plannedBudget = 1_000_000m })).ErrorCode);
+        Assert.Equal("MODULE_DISABLED", (await sales.Post("/api/v1/ast/assets", new { assetCode = "TS-OFF", assetName = "Máy tính", category = "MAY_MOC",
+            acquisitionDate = "2026-11-02", acquisitionCost = 1m })).ErrorCode);
     }
 }

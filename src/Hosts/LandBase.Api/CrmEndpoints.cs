@@ -24,7 +24,7 @@ internal static class CrmEndpoints
         {
             var c = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/crm/customers/{c.Id}", c);
-        });
+        }).RequiresModuleEnabled("crm");
         g.MapPut("/customers/{id:long}", async (long id, UpdateCustomerRequest body, HttpContext http, CustomerService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         // Customer tags (ADR-088): codes of the tenant catalogue CRM_CUSTOMER_TAG; crm.customer.update.
@@ -77,7 +77,7 @@ internal static class CrmEndpoints
         {
             var (lead, created) = await svc.CreateAsync(body, http.RequestAborted);
             return created ? Envelope.Created(http, $"/api/v1/crm/leads/{lead.Id}", lead) : Envelope.Ok(http, lead);
-        });
+        }).RequiresModuleEnabled("crm");
         g.MapPut("/leads/{id:long}", async (long id, LeadUpdateRequest body, HttpContext http, LeadService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         g.MapPost("/leads/{id:long}/assign", async (long id, LeadAssignRequest body, HttpContext http, LeadService svc) =>
@@ -107,7 +107,7 @@ internal static class CrmEndpoints
         {
             var o = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/crm/opportunities/{o.Id}", o);
-        });
+        }).RequiresModuleEnabled("crm");
         g.MapGet("/opportunities/{id:long}", async (long id, HttpContext http, OpportunityService svc) =>
             Envelope.Ok(http, await svc.GetAsync(id, http.RequestAborted)));
         g.MapPost("/opportunities/{id:long}/stage", async (long id, OpportunityStageRequest body, HttpContext http, OpportunityService svc) =>

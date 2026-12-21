@@ -17,7 +17,7 @@ internal static class SalesEndpoints
         {
             var h = await svc.PlaceHoldAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/holds/{h.Id}", h);
-        }).RequireIdempotencyKey();
+        }).RequireIdempotencyKey().RequiresModuleEnabled("sales");
         g.MapPost("/holds/{id:long}/release", async (long id, HoldActionRequest body, HttpContext http, TransactionService svc) =>
             Envelope.Ok(http, await svc.ReleaseHoldAsync(id, body, http.RequestAborted)));
         g.MapPost("/holds/{id:long}/extend", async (long id, HoldActionRequest body, HttpContext http, TransactionService svc) =>
@@ -48,7 +48,7 @@ internal static class SalesEndpoints
         {
             var q = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/quotations/{q.Id}", q);
-        }).RequireIdempotencyKey();
+        }).RequireIdempotencyKey().RequiresModuleEnabled("sales");
         g.MapPost("/quotations/{id:long}/issue", async (long id, QuotationActionRequest body, HttpContext http, QuotationService svc) =>
             Envelope.Ok(http, await svc.IssueAsync(id, body, http.RequestAborted)));
         g.MapPost("/quotations/{id:long}/accept", async (long id, QuotationAcceptRequest body, HttpContext http, QuotationService svc) =>
@@ -70,7 +70,7 @@ internal static class SalesEndpoints
         {
             var d = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/sal/deposits/{d.Id}", d);
-        }).RequireIdempotencyKey();
+        }).RequireIdempotencyKey().RequiresModuleEnabled("sales");
 
         g.MapGet("/cancellations", async (long? transactionId, string? status, int? page, int? pageSize, HttpContext http, CancellationService svc) =>
             Envelope.Ok(http, await svc.ListAsync(new CancellationListQuery(transactionId, status, page ?? 1, pageSize ?? 20), http.RequestAborted)));

@@ -36,7 +36,7 @@
 | CR-23 | Dữ liệu tenant này không đọc / ghi được từ tenant khác; dữ liệu pháp nhân theo phạm vi người dùng | RLS (SQL 2016+) / view mô phỏng (SQL 2014), test cô lập A09 | Enforced |
 | CR-24 | Thao tác Critical (duyệt tiền, duyệt HĐ, đổi quyền, đổi cấu hình) cần người thật + xác thực lại | Danh mục quyền | Partial: 6 quyền Critical chưa step-up → LD-054 |
 | CR-25 | AI không ghi trực tiếp CSDL, không phê duyệt, không chuyển tiền, không ghi sổ, không đổi quyền | AI Gateway chỉ READ / SUGGEST | Enforced |
-| CR-26 | Cấu hình không bao giờ xóa dữ liệu: tắt phân hệ, đổi biểu mẫu, đổi workflow chỉ ảnh hưởng thao tác **mới** | Business model chỉ ẩn menu; trường tùy chỉnh ngừng dùng vẫn giữ giá trị | Enforced (đọc) → LD-031 (chặn tạo mới) |
+| CR-26 | Cấu hình không bao giờ xóa dữ liệu: tắt phân hệ, đổi biểu mẫu, đổi workflow chỉ ảnh hưởng thao tác **mới** | Business model chỉ ẩn menu; trường tùy chỉnh ngừng dùng vẫn giữ giá trị | Enforced (đọc + chặn tạo mới `MODULE_DISABLED`, LD-031) |
 
 ## 4. Tách bạch khái niệm (không được đồng nhất)
 

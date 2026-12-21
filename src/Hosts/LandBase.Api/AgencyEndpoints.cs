@@ -17,7 +17,7 @@ internal static class AgencyEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/agy/partners/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("agency");
         agy.MapPut("/partners/{id:long}", async (long id, PartnerRequest body, HttpContext http, PartnerService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         agy.MapPost("/partners/{id:long}/activate", async (long id, PartnerActionRequest body, HttpContext http, PartnerService svc) =>
@@ -34,7 +34,7 @@ internal static class AgencyEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/agy/contracts/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("agency");
         agy.MapPut("/contracts/{id:long}", async (long id, AgencyContractRequest body, HttpContext http, DistributionService svc) =>
             Envelope.Ok(http, await svc.UpdateAsync(id, body, http.RequestAborted)));
         foreach (var (path, act) in new (string, Func<DistributionService, long, ContractActionRequest, CancellationToken, Task<AgencyContractDto>>)[]
@@ -55,7 +55,7 @@ internal static class AgencyEndpoints
         {
             var r = await s.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/agy/commission/policies/{r.Id}", r);
-        }).RequireIdempotencyKey();
+        }).RequireIdempotencyKey().RequiresModuleEnabled("agency");
         cm.MapPut("/policies/{id:long}", async (long id, CommissionPolicyRequest body, HttpContext http, CommissionPolicyService s) =>
             Envelope.Ok(http, await s.UpdateAsync(id, body, http.RequestAborted)));
         cm.MapPost("/policies/{id:long}/versions", async (long id, HttpContext http, CommissionPolicyService s) =>

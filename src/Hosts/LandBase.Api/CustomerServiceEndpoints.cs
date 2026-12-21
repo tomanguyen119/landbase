@@ -18,7 +18,7 @@ internal static class CustomerServiceEndpoints
         {
             var r = await svc.CreateAsync(body, http.RequestAborted);
             return Envelope.Created(http, $"/api/v1/cs/tickets/{r.Id}", r);
-        });
+        }).RequiresModuleEnabled("customer-service");
         cs.MapPost("/tickets/{id:long}/assign", async (long id, TicketAssignRequest body, HttpContext http, TicketService svc) =>
             Envelope.Ok(http, await svc.AssignAsync(id, body, http.RequestAborted)));
         foreach (var (path, act) in new (string, Func<TicketService, long, TicketStepRequest, CancellationToken, Task<TicketDto>>)[]
