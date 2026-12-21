@@ -100,22 +100,22 @@ describe('visibleNavigation', () => {
   it('hides items and empty groups the user has no permission for', () => {
     const groups = visibleNavigation([]);
     expect(groups.map((g) => g.label)).toEqual(['nav.overview']);
-    expect(paths([])).toEqual(['/app', '/app/approvals', '/app/delegations']);
+    expect(paths([])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/processes']);
   });
   it('shows the product group with prop.property.view', () => {
-    expect(paths(['prop.property.view'])).toEqual(['/app', '/app/map', '/app/approvals', '/app/delegations', '/app/inventory', '/app/properties']);
+    expect(paths(['prop.property.view'])).toEqual(['/app', '/app/map', '/app/approvals', '/app/delegations', '/app/processes', '/app/inventory', '/app/properties']);
   });
   it('shows legal and price list entries only with their permissions', () => {
     expect(paths(['prj.project.view', 'lgl.salesgate.view', 'prop.pricelist.view'])).toEqual([
-      '/app', '/app/map', '/app/approvals', '/app/delegations', '/app/sales-gate', '/app/projects', '/app/price-lists',
+      '/app', '/app/map', '/app/approvals', '/app/delegations', '/app/processes', '/app/sales-gate', '/app/projects', '/app/price-lists',
     ]);
   });
   it('shows sales policies and payment plans with their view permissions', () => {
-    expect(paths(['prop.salespolicy.view', 'prop.paymentplan.view'])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/sales-policies', '/app/promotions', '/app/payment-plans']);
+    expect(paths(['prop.salespolicy.view', 'prop.paymentplan.view'])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/processes', '/app/sales-policies', '/app/promotions', '/app/payment-plans']);
   });
   it('shows the customer group with CRM view permissions', () => {
-    expect(paths(['crm.lead.view'])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/leads']);
-    expect(paths(['crm.lead.view', 'crm.customer.view'])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/leads', '/app/customers']);
+    expect(paths(['crm.lead.view'])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/processes', '/app/leads']);
+    expect(paths(['crm.lead.view', 'crm.customer.view'])).toEqual(['/app', '/app/approvals', '/app/delegations', '/app/processes', '/app/leads', '/app/customers']);
     expect(visibleNavigation(['crm.customer.view']).map((g) => g.label)).toEqual(['nav.overview', 'nav.customerDealGroup']);
   });
   it('groups the menu into the twelve areas of the LandCore sidebar (ADR-109)', () => {

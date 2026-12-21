@@ -16,6 +16,7 @@ import { TopbarFrame, TopbarSearchButton, UserMenu, topbarToolsCls } from '../..
 import { PHONE_QUERY, TABLET_QUERY, useMediaQuery } from '../../design-system/shell/useMediaQuery';
 import { NotificationBell } from '../../domain-ui/NotificationBell';
 import { AssistantPanel } from '../../modules/assistant/AssistantPanel';
+import { ProcessGuideButton } from '../../modules/processes/components/ProcessGuideButton';
 import { useAiContextStore } from '../../platform/ai-context/aiContextStore';
 import { useAuthStore } from '../../platform/auth/authStore';
 import { logout } from '../../platform/auth/session';
@@ -208,6 +209,8 @@ export function InternalShell() {
           <TopbarSearchButton label={t('shell2.search')} shortcut={SHORTCUT} onClick={openPalette}
             className={cx(phone ? 'ml-auto w-9 justify-center px-0 [&>span]:sr-only' : 'w-full max-w-md')} />
           <div className={cx(topbarToolsCls, phone ? '' : 'ml-auto')}>
+            {/* ADR-121: process diagram + guide of the current screen; hidden when the catalogue has none. */}
+            <ProcessGuideButton />
             <HelpLink />
             <AssistantPanel />
             {!phone && <NotificationBell />}

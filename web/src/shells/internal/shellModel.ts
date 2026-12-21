@@ -6,7 +6,7 @@ export type Crumb = { label: string; to?: string };
 const trim = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
 
 /** Detail pages whose URL is not under their menu entry: the menu entry they belong to. */
-const PARENTS: ReadonlyArray<readonly [string, string]> = [
+export const PARENTS: ReadonlyArray<readonly [string, string]> = [
   ['/app/price-list-versions', '/app/price-lists'],
   ['/app/agency-contracts', '/app/agency'],
   ['/app/handover-items', '/app/handover-plans'],

@@ -709,7 +709,8 @@
     "LAND_PROJECT_INVALID": "Dự án không thuộc pháp nhân của thửa đất.",
     "LAND_DOCUMENT_INVALID": "Giấy chứng nhận phải là tài liệu của pháp nhân.",
     "PROP_IMPORT_HAS_ERRORS": "Tệp còn dòng lỗi: kiểm tra lại, sửa tệp rồi nhập lại (không dòng nào được tạo).",
-    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác."
+    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác.",
+    "CONFLICT": "Thao tác xung đột với dữ liệu hiện có (có thể đã tồn tại hoặc vừa thay đổi). Vui lòng tải lại và kiểm tra trước khi thử lại."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -7135,6 +7136,201 @@
         "insecure": "Trình duyệt chỉ cho phép định vị qua kết nối an toàn (HTTPS). Hãy mở LandCore bằng địa chỉ https://.",
         "policy": "Máy chủ LandCore đang tắt quyền định vị cho trang này (Permissions-Policy). Báo quản trị hệ thống; bạn không cần đổi cài đặt trình duyệt."
       }
+    }
+  },
+  "processes": {
+    "title": "Trung tâm quy trình nghiệp vụ",
+    "description": "Sơ đồ quy trình đang vận hành trong LandCore theo 4 cấp: Doanh nghiệp → Phòng ban → Phân hệ → Giao dịch. Bấm một bước để xem ai làm, dữ liệu vào/ra, điều kiện chuyển bước và màn hình thực hiện.",
+    "view": {
+      "label": "Chế độ xem",
+      "processes": "Quy trình",
+      "dataFlow": "Luồng dữ liệu liên module"
+    },
+    "filter": {
+      "search": "Tìm quy trình, bước, phòng ban",
+      "level": "Cấp",
+      "allLevels": "Tất cả cấp",
+      "department": "Phòng ban",
+      "allDepartments": "Tất cả phòng ban",
+      "module": "Phân hệ",
+      "allModules": "Tất cả phân hệ",
+      "enterprise": "Loại hình doanh nghiệp",
+      "allEnterprises": "Mọi loại hình"
+    },
+    "list": {
+      "label": "Danh sách quy trình",
+      "empty": "Không có quy trình phù hợp bộ lọc.",
+      "tree": "Cây quy trình"
+    },
+    "emptyCatalog": "Chưa có quy trình nào trong danh mục.",
+    "notFound": "Không tìm thấy quy trình này. Có thể danh mục đã thay đổi – chọn quy trình khác trong danh sách.",
+    "level": {
+      "enterprise": "Doanh nghiệp",
+      "department": "Phòng ban",
+      "module": "Phân hệ",
+      "transaction": "Giao dịch"
+    },
+    "kind": {
+      "start": "Bắt đầu",
+      "end": "Kết thúc",
+      "task": "Công việc",
+      "approval": "Phê duyệt",
+      "decision": "Điều kiện rẽ nhánh",
+      "parallel": "Song song",
+      "event": "Sự kiện",
+      "exception": "Ngoại lệ",
+      "subprocess": "Quy trình con"
+    },
+    "state": {
+      "done": "Đã hoàn thành",
+      "current": "Đang ở bước này",
+      "pending": "Chưa tới",
+      "blocked": "Bị chặn",
+      "error": "Lỗi / bị hủy",
+      "skipped": "Bỏ qua / không áp dụng"
+    },
+    "necessity": {
+      "required": "Bắt buộc",
+      "optional": "Tùy chọn (theo cấu hình)",
+      "exception": "Chỉ khi có ngoại lệ"
+    },
+    "module": {
+      "land": "Đất đai",
+      "investment": "Đầu tư",
+      "legal": "Pháp lý",
+      "project": "Dự án",
+      "property": "Sản phẩm",
+      "pricing": "Giá bán",
+      "marketing": "Marketing",
+      "crm": "CRM",
+      "sales": "Bán hàng",
+      "agency": "Đại lý",
+      "contract": "Hợp đồng",
+      "collection": "Thu tiền",
+      "finance": "Tài chính",
+      "accounting": "Kế toán",
+      "budget": "Ngân sách",
+      "procurement": "Mua sắm",
+      "construction": "Thi công",
+      "handover": "Bàn giao",
+      "customer-service": "Chăm sóc khách hàng",
+      "asset": "Tài sản",
+      "hr": "Tổ chức – nhân sự",
+      "documents": "Tài liệu",
+      "workflow": "Phê duyệt",
+      "reporting": "Báo cáo",
+      "ai": "Trợ lý AI",
+      "admin": "Quản trị",
+      "gis": "Bản đồ",
+      "portals": "Cổng khách hàng / đại lý / NCC"
+    },
+    "enterprise": {
+      "DEVELOPER": "Chủ đầu tư",
+      "PROJECT_DEVELOPMENT": "Phát triển dự án",
+      "DISTRIBUTOR": "Phân phối",
+      "EXCHANGE": "Sàn giao dịch",
+      "BROKERAGE": "Môi giới",
+      "ASSET_MANAGEMENT": "Quản lý – khai thác tài sản",
+      "LEASING": "Cho thuê",
+      "INVESTMENT": "Đầu tư, mua bán BĐS",
+      "CONGLOMERATE": "Tập đoàn đa công ty",
+      "URBAN_INDUSTRIAL_PARK": "Phát triển khu đô thị, khu công nghiệp"
+    },
+    "note": {
+      "gap": "Chưa có trong hệ thống",
+      "assumption": "Giả định – chờ xác nhận",
+      "rule": "Quy tắc"
+    },
+    "detail": {
+      "users": "Ai sử dụng",
+      "inputs": "Dữ liệu đầu vào",
+      "outputs": "Đầu ra",
+      "modules": "Phân hệ tham gia",
+      "enterprises": "Áp dụng cho loại hình",
+      "allEnterprises": "Mọi loại hình doanh nghiệp",
+      "children": "Quy trình con (đi sâu một cấp)",
+      "path": "Vị trí trong cây quy trình",
+      "diagram": "Sơ đồ quy trình {{title}}",
+      "selectStep": "Chọn một bước trên sơ đồ để xem chi tiết.",
+      "notes": "Lưu ý"
+    },
+    "step": {
+      "title": "Chi tiết bước",
+      "purpose": "Mục đích",
+      "owner": "Người phụ trách",
+      "lane": "Phòng ban / vai trò",
+      "inputs": "Điều kiện đầu vào",
+      "actions": "Thao tác",
+      "creates": "Dữ liệu tạo mới",
+      "updates": "Dữ liệu cập nhật",
+      "nextModules": "Phân hệ tiếp nhận",
+      "exitCriteria": "Điều kiện chuyển bước",
+      "documents": "Tài liệu",
+      "permissions": "Quyền cần có",
+      "errors": "Lỗi thường gặp và cách xử lý",
+      "problem": "Lỗi",
+      "fix": "Cách xử lý",
+      "open": "Mở màn hình",
+      "noAccess": "Bạn chưa có quyền mở màn hình này.",
+      "detailRoute": "Màn hình chi tiết – mở từ danh sách tương ứng.",
+      "noRoute": "Bước này không có màn hình riêng.",
+      "openSub": "Mở quy trình con",
+      "source": "Nguồn mô tả",
+      "assumption": "Giả định – chờ xác nhận nghiệp vụ",
+      "necessity": "Mức bắt buộc",
+      "kind": "Loại bước",
+      "state": "Trạng thái",
+      "close": "Đóng chi tiết bước"
+    },
+    "dataFlow": {
+      "description": "Mỗi mũi tên là dữ liệu một phân hệ chuyển cho phân hệ khác, tổng hợp từ các bước quy trình theo bộ lọc đang chọn.",
+      "diagram": "Sơ đồ luồng dữ liệu giữa các phân hệ",
+      "edgeLabel": "{{count}} bước",
+      "empty": "Chưa có luồng dữ liệu cho bộ lọc này.",
+      "outgoing": "Gửi dữ liệu tới",
+      "incoming": "Nhận dữ liệu từ",
+      "selectModule": "Chọn một phân hệ trên sơ đồ để xem dữ liệu vào/ra."
+    },
+    "guide": {
+      "button": "Sơ đồ nghiệp vụ",
+      "title": "Sơ đồ nghiệp vụ",
+      "description": "Quy trình của màn hình đang xem: các bước, dữ liệu vào/ra, điều kiện chuyển bước và cách xử lý lỗi thường gặp.",
+      "pick": "Quy trình",
+      "purpose": "Phân hệ dùng để làm gì",
+      "users": "Ai dùng",
+      "inputs": "Dữ liệu đầu vào",
+      "steps": "Các bước",
+      "outputs": "Đầu ra",
+      "next": "Chuyển dữ liệu đến phân hệ",
+      "transitions": "Điều kiện chuyển bước",
+      "errors": "Lỗi thường gặp",
+      "fix": "Hướng dẫn xử lý",
+      "openCenter": "Mở trong Trung tâm quy trình",
+      "none": "Chưa ghi nhận.",
+      "loading": "Đang tải sơ đồ…"
+    },
+    "live": {
+      "title": "Tiến trình nghiệp vụ",
+      "unmapped": "Trạng thái \"{{value}}\" chưa được ánh xạ vào sơ đồ – báo quản trị cập nhật danh mục quy trình.",
+      "current": "Đang ở: {{steps}}",
+      "missing": "Không tìm thấy quy trình \"{{id}}\" trong danh mục."
+    },
+    "flow": {
+      "toolbar": "Điều khiển sơ đồ",
+      "zoomIn": "Phóng to",
+      "zoomOut": "Thu nhỏ",
+      "fit": "Vừa màn hình",
+      "actual": "Kích thước thật (100%)",
+      "hint": "Kéo để di chuyển; Ctrl/⌘ + cuộn chuột hoặc chụm hai ngón để phóng to/thu nhỏ. Bàn phím: Tab vào sơ đồ, phím mũi tên chuyển giữa các bước, Enter mở chi tiết, + / − phóng to/thu nhỏ, 0 vừa màn hình.",
+      "ariaKind": "Loại: {{kind}}",
+      "ariaState": "Trạng thái: {{state}}",
+      "ariaLane": "Phụ trách: {{lane}}",
+      "legend": "Chú giải sơ đồ",
+      "legendDecision": "Hình thoi: điều kiện rẽ nhánh",
+      "legendApproval": "Biểu tượng khiên: phê duyệt",
+      "legendSubprocess": "Viền đôi: quy trình con",
+      "legendDashed": "Viền nét đứt: tùy chọn hoặc ngoại lệ",
+      "noLane": "Chung"
     }
   }
 }

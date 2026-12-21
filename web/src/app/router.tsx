@@ -90,6 +90,9 @@ export const router = createBrowserRouter([
           { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
           // ADR-110: GIS workspace (MapLibre is a further lazy chunk inside it).
+          // ADR-121: Business Process Center (process catalogue + diagrams; documentation, visible to every internal user).
+          { path: 'processes', lazy: async () => ({ Component: (await import('../modules/processes/pages/ProcessCenterPage')).ProcessCenterPage }) },
+          { path: 'processes/:id', lazy: async () => ({ Component: (await import('../modules/processes/pages/ProcessCenterPage')).ProcessCenterPage }) },
           { path: 'map', lazy: async () => ({ Component: (await import('../modules/gis/pages/MapWorkspacePage')).MapWorkspacePage }) },
           { path: 'projects', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectListPage')).ProjectListPage }) },
           { path: 'projects/:id', lazy: async () => ({ Component: (await import('../modules/project/pages/ProjectDetailPage')).ProjectDetailPage }) },
