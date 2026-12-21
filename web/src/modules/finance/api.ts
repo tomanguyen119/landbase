@@ -61,6 +61,40 @@ export type PlanActual = { from: string; to: string; months: { month: string; pl
   actualOut: number | null }[]; actualByCostCode: { costCode: string | null; actualOut: number }[]; planInVisible: boolean; planOutVisible: boolean;
   actualVisible: boolean };
 
+/** ADR-117 (A06 audit): the figures never mixed – a part is null when the viewer may not see its source. */
+export type ProjectPosition = {
+  projectId: number; legalEntityId: number; projectCode: string; projectName: string; asOf: string;
+  contracts: { signedCount: number; signedValueExVat: number; signedVatAmount: number; signedValueIncVat: number; signedMaintenanceFee: number;
+    inProgressCount: number; inProgressValueIncVat: number; endedCount: number } | null;
+  receivables: { schedules: number; scheduled: number; collected: number; waived: number; outstanding: number; notDue: number; noDueDate: number;
+    dueInGrace: number; overdue: number; maintenanceFeeOutstanding: number } | null;
+  cashIn: { confirmedReceipts: number; confirmed: number; allocated: number; depositAllocated: number; unallocated: number; pendingReceipts: number;
+    pending: number } | null;
+  revenue: { recognised: number; notPostedYet: number; revenueAccounts: number; postedEntries: number } | null;
+  costs: { budgetId: number | null; budgetVersionNo: number | null; budget: number | null; committed: number | null; received: number | null;
+    remainingBudget: number | null; paidToSuppliers: number | null; customerRefundsPaid: number | null } | null;
+  notAvailable: string[]; hiddenCount: number;
+};
+
+/** One row per figure of the position, in the order shown; null = hidden (no permission on the source). */
+export function positionRows(p: ProjectPosition): { key: string; group: string; value: number | null }[] {
+  const c = p.contracts, r = p.receivables, m = p.cashIn, v = p.revenue, k = p.costs;
+  return [
+    { key: 'contractValueIncVat', group: 'contract', value: c?.signedValueIncVat ?? null },
+    { key: 'contractValueExVat', group: 'contract', value: c?.signedValueExVat ?? null },
+    { key: 'receivableOutstanding', group: 'receivable', value: r?.outstanding ?? null },
+    { key: 'receivableOverdue', group: 'receivable', value: r?.overdue ?? null },
+    { key: 'cashConfirmed', group: 'cash', value: m?.confirmed ?? null },
+    { key: 'cashUnallocated', group: 'cash', value: m?.unallocated ?? null },
+    { key: 'revenueRecognised', group: 'revenue', value: v?.recognised ?? null },
+    { key: 'budget', group: 'cost', value: k?.budget ?? null },
+    { key: 'committed', group: 'cost', value: k?.committed ?? null },
+    { key: 'received', group: 'cost', value: k?.received ?? null },
+    { key: 'paidToSuppliers', group: 'cost', value: k?.paidToSuppliers ?? null },
+    { key: 'remainingBudget', group: 'cost', value: k?.remainingBudget ?? null },
+  ];
+}
+
 export const REQUEST_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PAID', 'CANCELLED'] as const;
 export const REFUND_REASONS = ['CANCELLATION', 'OVERPAYMENT', 'PAYMENT_METHOD_CHANGE', 'OTHER'] as const;
 export const METHODS = ['BANK_TRANSFER', 'CASH'] as const;
@@ -87,6 +121,8 @@ export const useCandidates = (lineId: number | undefined) => useFinQuery<MatchCa
   lineId !== undefined);
 export const useRefunds = (status?: string) => useFinQuery<Refund[]>(['refunds'], '/fin/refunds', { status });
 export const useSettings = () => useFinQuery<PayablesSettings>(['settings'], '/fin/settings');
+export const useProjectPosition = (projectId: number | undefined) =>
+  useFinQuery<ProjectPosition>(['position', projectId], `/fin/projects/${projectId}/position`, undefined, projectId !== undefined);
 export const usePlanActual = (params: { from?: string; to?: string; projectId?: number; costCode?: string }) =>
   useFinQuery<PlanActual>(['plan-actual'], '/rpt/cash-flow/plan-actual', params);
 

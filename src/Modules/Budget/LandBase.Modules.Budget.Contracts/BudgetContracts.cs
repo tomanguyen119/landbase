@@ -30,3 +30,12 @@ public interface IBudgetCostCodes
     /// <summary>Codes of the approved budget of <paramref name="projectId"/> first (InApprovedBudget), then every other code used on a budget line.</summary>
     Task<IReadOnlyList<BudgetCostCode>> CostCodesAsync(long? projectId, CancellationToken ct = default);
 }
+
+/// <summary>The project's APPROVED budget version (ADR-117 project finance position): id, version, total of its lines.</summary>
+public sealed record ApprovedBudgetInfo(long BudgetId, short VersionNo, decimal TotalAmount, DateTime? ApprovedAt);
+
+/// <summary>Read side of approved budgets at project level (ADR-117). No permission check: the caller checks its own.</summary>
+public interface IBudgetPosition
+{
+    Task<ApprovedBudgetInfo?> ApprovedAsync(long projectId, CancellationToken ct = default);
+}

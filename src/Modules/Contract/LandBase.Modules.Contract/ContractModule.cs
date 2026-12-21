@@ -74,6 +74,7 @@ public static class ContractModule
         services.AddScoped<IWorkflowDocumentHandler, PaymentMethodChangeWorkflowHandler>();
         services.AddScoped<ICustomFieldEntityAccess, ContractCustomFieldAccess>();
         services.AddScoped<IContractDirectory, ContractDirectory>();
+        services.AddScoped<IContractPortfolio, ContractPortfolioQuery>();   // ADR-117 project finance position
         services.AddScoped<IWorkflowDocumentHandler, TemplateWorkflowHandler>();
         services.AddScoped<IWorkflowDocumentHandler, ContractWorkflowHandler>();
         // ADR-085 document generation from merge templates

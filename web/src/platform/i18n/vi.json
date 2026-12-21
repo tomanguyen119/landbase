@@ -721,7 +721,8 @@
     "BIZCONFIG_CORE_MODULE": "Phân hệ lõi không tắt được.",
     "BIZCONFIG_MODULE_REQUIRED_BY": "Phân hệ đang là điều kiện của phân hệ khác đang bật – tắt các phân hệ đó trước.",
     "BIZCONFIG_MODULE_DEPENDENCY_DISABLED": "Phải bật trước các phân hệ mà phân hệ này cần.",
-    "PROP_STATUS_TRANSITION_NOT_ALLOWED": "Không được chuyển trạng thái căn theo cách này (căn đang có giao dịch, đang tạm ngưng hoặc chưa đủ điều kiện)."
+    "PROP_STATUS_TRANSITION_NOT_ALLOWED": "Không được chuyển trạng thái căn theo cách này (căn đang có giao dịch, đang tạm ngưng hoặc chưa đủ điều kiện).",
+    "GL_RULE_CUSTOMER_MONEY_AS_REVENUE": "Quy tắc định khoản sẽ ghi tiền khách hàng thành doanh thu – cần Kế toán trưởng xác nhận."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -7244,5 +7245,52 @@
       "gaps": "Nghiệp vụ hệ thống chưa hỗ trợ",
       "gapsHint": "Mô hình đã chọn cần các nghiệp vụ dưới đây nhưng LandCore chưa có – ghi nhận để lập kế hoạch, không giả lập."
     }
+  },
+  "audit06": {
+    "positionTitle": "Tình hình tài chính dự án – các con số không cộng lẫn",
+    "positionNote": "Giá trị hợp đồng là cam kết pháp lý, phải thu là số khách còn nợ theo lịch, tiền thu là tiền đã về và được xác nhận, doanh thu kế toán chỉ lấy từ bút toán đã ghi sổ. Tiền cọc và hợp đồng đã ký không phải là doanh thu. Ngân sách còn lại = ngân sách đã duyệt − giá trị đơn mua đã phát hành (trước thuế).",
+    "hidden": "{{count}} phần bị ẩn vì bạn không có quyền xem nguồn số liệu.",
+    "group": "Nhóm",
+    "figure": "Chỉ tiêu",
+    "value": "Giá trị (đồng)",
+    "noAccess": "Không có quyền xem",
+    "groups": {
+      "contract": "Hợp đồng",
+      "receivable": "Phải thu khách hàng",
+      "cash": "Tiền thu",
+      "revenue": "Doanh thu kế toán",
+      "cost": "Chi phí"
+    },
+    "rows": {
+      "contractValueIncVat": "Giá trị HĐ đã ký còn hiệu lực (gồm VAT)",
+      "contractValueExVat": "Giá trị HĐ đã ký (trước VAT)",
+      "receivableOutstanding": "Còn phải thu theo lịch",
+      "receivableOverdue": "Trong đó quá hạn (sau ân hạn)",
+      "cashConfirmed": "Tiền đã thu (phiếu thu đã xác nhận)",
+      "cashUnallocated": "Tiền thu chưa phân bổ vào đợt",
+      "revenueRecognised": "Doanh thu đã ghi sổ",
+      "budget": "Ngân sách đã duyệt",
+      "committed": "Đã cam kết (đơn mua đã phát hành)",
+      "received": "Đã nghiệm thu / nhận hàng",
+      "paidToSuppliers": "Đã chi cho nhà cung cấp, nhà thầu",
+      "remainingBudget": "Ngân sách còn lại"
+    },
+    "source": {
+      "contractValueIncVat": "Hợp đồng mua bán ở trạng thái Đã ký",
+      "contractValueExVat": "Hợp đồng mua bán ở trạng thái Đã ký",
+      "receivableOutstanding": "Lịch thanh toán hiện hành: phải thu − đã phân bổ − miễn giảm",
+      "receivableOverdue": "Đợt đã qua hạn và ân hạn",
+      "cashConfirmed": "Phiếu thu do người thứ hai xác nhận, theo ngày tiền về",
+      "cashUnallocated": "Tiền nằm trên phiếu thu, chờ phân bổ (BQ-103)",
+      "revenueRecognised": "Bút toán đã ghi sổ trên tài khoản loại Doanh thu của dự án",
+      "budget": "Phiên bản ngân sách đang hiệu lực",
+      "committed": "Đơn mua đã phát hành, tiền hàng trước thuế",
+      "received": "Giá trị đã nhận theo đơn giá của đơn mua",
+      "paidToSuppliers": "Phiếu chi / ủy nhiệm chi đã chi, gồm thuế",
+      "remainingBudget": "Ngân sách − đã cam kết"
+    },
+    "receiptAsRevenue": "Quy tắc này ghi Có tài khoản Doanh thu cho mọi phiếu thu: tiền cọc và tiền khách trả theo tiến độ trước bàn giao sẽ thành doanh thu. Thường dùng tài khoản người mua trả tiền trước / doanh thu chưa thực hiện.",
+    "refundAsRevenue": "Quy tắc này ghi Nợ tài khoản Doanh thu cho mọi khoản hoàn tiền khách hàng – chỉ đúng nếu tiền thu đã được ghi nhận là doanh thu.",
+    "confirmRevenueAccount": "Kế toán trưởng xác nhận cách hạch toán này (được ghi vào nhật ký)."
   }
 }

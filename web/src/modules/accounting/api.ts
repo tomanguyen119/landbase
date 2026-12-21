@@ -107,16 +107,26 @@ export function usePostingRules() {
   return useQuery({ queryKey: ['gl', 'rules', le], queryFn: ({ signal }) => http.get<PostingRule[]>('/gl/posting-rules', undefined, signal) });
 }
 export const useCreatePostingRule = () =>
-  useGlMutation((v: { sourceType: string; variant?: string; debitAccountId: number; creditAccountId: number; description?: string }) =>
+  useGlMutation((v: { sourceType: string; variant?: string; debitAccountId: number; creditAccountId: number; description?: string; confirmRevenueAccount?: boolean }) =>
     http.post<PostingRule>('/gl/posting-rules', v));
 export const useDeactivatePostingRule = () =>
   useGlMutation((v: { id: number; rowVersion: string }) => http.post<PostingRule>(`/gl/posting-rules/${v.id}/deactivate`, { rowVersion: v.rowVersion }));
 export const usePrepareAutoEntries = () => useGlMutation((v: { periodId: number }) => http.post<AutoEntryResult>('/gl/auto-entries', v));
 
 /** Rule form → request: an empty variant means "every variant without its own rule". */
-export function toRuleRequest(f: { sourceType: string; variant: string; debitAccountId: string; creditAccountId: string; description: string }) {
+export function toRuleRequest(f: { sourceType: string; variant: string; debitAccountId: string; creditAccountId: string; description: string;
+  confirmRevenueAccount?: boolean }) {
   return {
     sourceType: f.sourceType, debitAccountId: Number(f.debitAccountId), creditAccountId: Number(f.creditAccountId),
     ...(f.variant.trim() ? { variant: f.variant.trim().toUpperCase() } : {}), ...(f.description.trim() ? { description: f.description.trim() } : {}),
+    ...(f.confirmRevenueAccount ? { confirmRevenueAccount: true } : {}),
   };
+}
+
+/**
+ * ADR-117 (A06 audit): a RECEIPT rule crediting a REVENUE account (or a CUSTOMER_REFUND rule debiting one) books customer money – deposits,
+ * instalments before handover – as revenue. The server refuses it unless the chief accountant confirms that choice; the form says so first.
+ */
+export function customerMoneyAsRevenue(sourceType: string, debitType: string | undefined, creditType: string | undefined) {
+  return (sourceType === 'RECEIPT' && creditType === 'REVENUE') || (sourceType === 'CUSTOMER_REFUND' && debitType === 'REVENUE');
 }
