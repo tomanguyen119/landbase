@@ -26,6 +26,11 @@ export function AuditLogPage() {
   const [filter, setFilter] = useState<AuditLogFilter>({ page: 1, pageSize: PAGE_SIZE });
   const [open, setOpen] = useState<number | null>(null);
   const q = useAuditLog(filter);
+  // filters by name, not by typing "crm.Customer" / "UPDATE": the labelled entities and actions, alphabetical
+  const labels = t('auditLabels', { returnObjects: true }) as unknown as { action?: Record<string, string>; entity?: Record<string, string> };
+  const byLabel = (a: [string, string], b: [string, string]) => a[1].localeCompare(b[1], 'vi');
+  const entityOptions = Object.entries(labels?.entity ?? {}).map(([k, v]) => [k.replace('_', '.'), v] as [string, string]).sort(byLabel);
+  const actionOptions = Object.entries(labels?.action ?? {}).sort(byLabel);
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
   const apply = () => setFilter({
     page: 1, pageSize: PAGE_SIZE, from: draft.from || undefined, to: draft.to || undefined, userId: draft.userId ? Number(draft.userId) : undefined,
@@ -40,8 +45,8 @@ export function AuditLogPage() {
           <DateField label={t('adminGaps.from')} value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
           <DateField label={t('adminGaps.to')} value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
           {canUsers && users.data ? (
-            <label className="grid gap-1 text-sm font-medium">{t('adminGaps.user')}
-              <select className={inputCls} value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value })}>
+            <label className="grid min-w-0 gap-1 text-sm font-medium">{t('adminGaps.user')}
+              <select className={`${inputCls} h-9 w-full min-w-0`} value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value })}>
                 <option value="">{t('adminGaps.all')}</option>
                 {users.data.map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.userName})</option>)}
               </select>
@@ -49,9 +54,19 @@ export function AuditLogPage() {
           ) : (
             <Field label={t('adminGaps.userId')} inputMode="numeric" value={draft.userId} onChange={(e) => setDraft({ ...draft, userId: e.target.value.replace(/\D/g, '') })} />
           )}
-          <Field label={t('adminGaps.entityName')} placeholder="crm.Customer" value={draft.entityName} onChange={(e) => setDraft({ ...draft, entityName: e.target.value })} />
+          <label className="grid min-w-0 gap-1 text-sm font-medium">{t('adminGaps.entityName')}
+            <select className={`${inputCls} h-9 w-full min-w-0`} value={draft.entityName} onChange={(e) => setDraft({ ...draft, entityName: e.target.value })}>
+              <option value="">{t('adminGaps.all')}</option>
+              {entityOptions.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          </label>
           <Field label={t('adminGaps.entityId')} inputMode="numeric" value={draft.entityId} onChange={(e) => setDraft({ ...draft, entityId: e.target.value.replace(/\D/g, '') })} />
-          <Field label={t('adminGaps.action')} placeholder="UPDATE" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })} />
+          <label className="grid min-w-0 gap-1 text-sm font-medium">{t('adminGaps.action')}
+            <select className={`${inputCls} h-9 w-full min-w-0`} value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })}>
+              <option value="">{t('adminGaps.all')}</option>
+              {actionOptions.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          </label>
           <div className="flex items-end"><Button variant="primary" type="submit">{t('adminGaps.filter')}</Button></div>
         </form>
         {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length === 0 ? (
@@ -67,7 +82,7 @@ export function AuditLogPage() {
                   <td>{r.userFullName ?? (r.userId != null ? `#${r.userId}` : t('adminGaps.system'))}</td>
                   <td title={r.action}>{codeLabel(t, 'auditLabels.action', r.action)}</td>
                   <td title={r.entityName}>{entityLabel(t, r.entityName)}</td><td className="tabular-nums">{r.entityId ?? '–'}</td>
-                  <td className="text-right">{(r.hasBefore || r.hasAfter) && <Button onClick={() => setOpen(r.id)}>{t('adminGaps.details')}</Button>}</td>
+                  <td className="text-right">{(r.hasBefore || r.hasAfter) && <Button variant="ghost" onClick={() => setOpen(r.id)}>{t('adminGaps.details')}</Button>}</td>
                 </tr>))}</tbody>
             </table>
             <div className="mt-3 flex items-center justify-between text-sm">

@@ -2613,7 +2613,7 @@
     "assetCode": "Mã tài sản",
     "assetName": "Tên tài sản",
     "category": "Nhóm tài sản",
-    "categories": { "IT_EQUIPMENT": "Thiết bị CNTT", "OFFICE_EQUIPMENT": "Thiết bị văn phòng", "FURNITURE": "Nội thất", "VEHICLE": "Phương tiện vận tải", "VEHICLES": "Phương tiện vận tải", "MACHINERY": "Máy móc thiết bị", "BUILDING": "Nhà cửa, vật kiến trúc", "SOFTWARE": "Phần mềm", "SALES_GALLERY": "Nhà mẫu, sàn giao dịch", "MODEL_UNIT": "Căn hộ mẫu", "TOOLS": "Công cụ dụng cụ", "LAND_USE_RIGHT": "Quyền sử dụng đất", "CONSTRUCTION_EQUIPMENT": "Thiết bị thi công", "SECURITY_EQUIPMENT": "Thiết bị an ninh" },
+    "categories": { "IT_EQUIPMENT": "Thiết bị CNTT", "OFFICE_EQUIPMENT": "Thiết bị văn phòng", "FURNITURE": "Nội thất", "VEHICLE": "Phương tiện vận tải", "VEHICLES": "Phương tiện vận tải", "MACHINERY": "Máy móc thiết bị", "BUILDING": "Nhà cửa, vật kiến trúc", "SOFTWARE": "Phần mềm", "SALES_GALLERY": "Nhà mẫu, sàn giao dịch", "MODEL_UNIT": "Căn hộ mẫu", "TOOLS": "Công cụ dụng cụ", "LAND_USE_RIGHT": "Quyền sử dụng đất", "CONSTRUCTION_EQUIPMENT": "Thiết bị thi công", "SECURITY_EQUIPMENT": "Thiết bị an ninh", "OTHER": "Khác" },
     "serialNo": "Số serial",
     "acquisitionDate": "Ngày ghi tăng",
     "acquisitionCost": "Nguyên giá",
@@ -2948,6 +2948,7 @@
     "step": "Bước",
     "mode": "Cách duyệt",
     "modeValue": { "ANY": "một người duyệt là đủ", "ALL": "tất cả cùng duyệt" },
+    "wfVariant": { "STANDARD": "Tiêu chuẩn", "PUBLIC": "Công khai", "INTERNAL": "Nội bộ", "CONFIDENTIAL": "Mật", "SECRET": "Tối mật", "ACCOUNTING": "Kế toán", "COLLECTION": "Thu tiền", "SALES": "Bán hàng", "TAX": "Thuế", "HANDOVER": "Bàn giao", "CONTRACT": "Hợp đồng", "CRM": "Khách hàng", "AGENCY": "Đại lý", "PROCUREMENT": "Mua sắm", "FINANCE": "Tài chính", "LEGAL": "Pháp lý", "HR": "Nhân sự", "SECURITY": "Bảo mật", "PRICING": "Giá", "MARKETING": "Marketing", "CONSTRUCTION": "Thi công", "OTHER": "Khác" },
     "sla": "SLA (giờ)",
     "remove": "Bỏ",
     "addStep": "Thêm bước",
@@ -6104,6 +6105,23 @@
   },
   "auditLabels": {
     "action": {
+      "STEP_UP": "Xác thực lại",
+      "DUE_DATE_SET": "Đặt ngày đến hạn",
+      "TO_LEGAL_REVIEW": "Chuyển pháp chế",
+      "LEGAL_REVIEW": "Pháp chế xem xét",
+      "CONFIRM_CHECK": "Xác nhận kiểm tra",
+      "PREPARE_CHECK": "Lập kiểm tra",
+      "NOTIFIED": "Đã thông báo",
+      "SCHEDULED": "Đặt lịch",
+      "COLLECT": "Thu tiền",
+      "RECORD_MINUTES": "Lập biên bản",
+      "MINUTES_DRAFTING": "Soạn biên bản",
+      "INSPECTING": "Kiểm tra căn",
+      "VERIFY_SIGNED": "Xác minh bản ký",
+      "RECORD_SIGNED": "Ghi nhận bản ký",
+      "REVERSE_ALLOCATION": "Đảo phân bổ",
+      "LOGOUT": "Đăng xuất",
+      "LOGIN_FAILED": "Đăng nhập thất bại",
       "CREATE": "Tạo mới",
       "UPDATE": "Cập nhật",
       "DELETE": "Xóa",
@@ -6184,6 +6202,11 @@
       "LOGIN": "Đăng nhập"
     },
     "entity": {
+      "core_AppUser": "Người dùng",
+      "doc_Document": "Tài liệu",
+      "wf_WorkflowInstance": "Hồ sơ trình duyệt",
+      "wf_WorkflowTask": "Bước duyệt",
+      "crm_Activity": "Hoạt động chăm sóc",
       "agy_AgencyContract": "Hợp đồng phân phối",
       "agy_AgencyPartner": "Đại lý",
       "agy_CommissionLine": "Dòng hoa hồng",
@@ -6265,6 +6288,8 @@
     }
   },
   "policyDsl": {
+    "conditionTitle": "Điều kiện áp dụng",
+    "calculationTitle": "Ưu đãi / cách tính",
     "always": "Áp dụng cho mọi trường hợp",
     "all": "Thỏa tất cả điều kiện:",
     "any": "Thỏa một trong các điều kiện:",
@@ -6360,7 +6385,14 @@
       "ORGANIZATION": "Tổ chức",
       "STANDARD": "Tiêu chuẩn",
       "FAST": "Thanh toán nhanh",
-      "LOAN": "Vay ngân hàng"
+      "LOAN": "Vay ngân hàng",
+      "BANK_LOAN": "Vay ngân hàng",
+      "EARLY_PAYMENT": "Thanh toán sớm",
+      "FAST_PAYMENT": "Thanh toán nhanh",
+      "INSTALLMENT": "Trả góp",
+      "RETAIL": "Khách lẻ",
+      "VIP": "Khách VIP",
+      "CORPORATE": "Doanh nghiệp"
     }
   },
   "permGroups": {
@@ -6391,12 +6423,14 @@
       "land": "Đất đai",
       "ivm": "Đầu tư",
       "bud": "Ngân sách",
-      "hr": "Nhân sự"
+      "hr": "Nhân sự",
+      "sec": "Bảo mật"
     },
     "summary_one": "{{count}} quyền",
     "summary_other": "{{count}} quyền",
     "groups": "trong {{count}} nhóm",
     "showAll": "Xem từng quyền",
+    "more": "+{{count}} nhóm khác",
     "hideAll": "Thu gọn",
     "critical": "Quyền quan trọng"
   }

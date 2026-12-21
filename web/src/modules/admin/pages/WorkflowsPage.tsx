@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { codeLabel, humanizeCode } from '../../../platform/format';
+import { codeLabel } from '../../../platform/format';
 import { Button, Card, ErrorState, Field, Loading, PageHeader } from '../../../design-system';
 import { useCan } from '../../../platform/permissions/useCan';
 import { useCreateWf, useDeactivateWf, useLegalEntities, useRoles, useWfDefinitions, useWfDocumentTypes, type WfStep } from '../api';
@@ -40,18 +40,19 @@ export function WorkflowsPage() {
         <Card>
           {defs.isPending ? <Loading /> : defs.isError ? <ErrorState error={defs.error} onRetry={() => void defs.refetch()} /> : (
             <table className="w-full text-sm">
-              <thead><tr className={th}><th>{t('admin.code')}</th><th>{t('admin.docType')}</th><th>{t('admin.steps')}</th><th>{t('admin.status')}</th><th /></tr></thead>
+              <thead><tr className={th}><th>{t('admin.name')}</th><th>{t('admin.docType')}</th><th>{t('admin.steps')}</th><th>{t('admin.status')}</th><th /></tr></thead>
               <tbody>{defs.data.map((d) => (
                 <tr key={d.id} className="border-t border-line align-top">
-                  <td><span className="font-mono">{d.workflowCode}</span> v{d.versionNo}<div className="text-xs text-ink-muted">{d.workflowName}</div></td>
-                  <td>{docType(d.documentType)}{d.variant && <div className="text-xs text-ink-muted">{humanizeCode(d.variant)}</div>}</td>
-                  <td className="text-xs">
+                  <td className="max-w-72 py-2.5 pr-4"><div className="font-medium text-ink">{d.workflowName}</div>
+                    <div className="font-mono text-[11px] text-ink-subtle">{d.workflowCode} · v{d.versionNo}</div></td>
+                  <td className="py-2.5 pr-4">{docType(d.documentType)}{d.variant && <div className="text-xs text-ink-muted">{codeLabel(t, 'admin.wfVariant', d.variant)}</div>}</td>
+                  <td className="min-w-64 py-2.5 pr-4 text-xs">
                     <ol className="flex flex-col gap-0.5">{d.steps.map((s) => (
                       <li key={s.stepNo}><span className="font-medium text-ink">{s.stepNo}. {s.stepName}</span>
                         <span className="text-ink-muted"> · {approver(s)} · {codeLabel(t, 'admin.modeValue', s.approvalMode)}</span></li>))}</ol>
                   </td>
                   <td><span className={d.isActive ? 'lb-pill bg-success-soft text-success-fg' : 'lb-pill bg-surface-2 text-ink-muted'}>{d.isActive ? t('admin.active') : t('admin.inactive')}</span></td>
-                  <td>{manage && d.isActive && <Button loading={deactivate.isPending} onClick={() => deactivate.mutate(d.id)}>{t('admin.deactivate')}</Button>}</td>
+                  <td className="text-right">{manage && d.isActive && <Button variant="ghost" loading={deactivate.isPending && deactivate.variables === d.id} onClick={() => deactivate.mutate(d.id)}>{t('admin.deactivate')}</Button>}</td>
                 </tr>))}</tbody>
             </table>
           )}

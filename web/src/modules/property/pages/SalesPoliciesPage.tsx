@@ -1,5 +1,7 @@
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+const LAST_PROJECT = 'lb.properties.project';
 import { useTranslation } from 'react-i18next';
 import { PolicyDslView } from './PolicyDslView';
 import { useSearchParams } from 'react-router';
@@ -227,11 +229,11 @@ function PolicyDetail({ id, onVersion }: { id: number; onVersion: (id: number) =
       {p.description && <p className="mb-3 text-sm">{p.description}</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <div>
-          <h3 className="mb-1 text-sm font-semibold">{t('policy.condition')}</h3>
+          <h3 className="mb-1 text-sm font-semibold">{t('policyDsl.conditionTitle')}</h3>
           <PolicyDslView kind="condition" value={p.condition} />
         </div>
         <div>
-          <h3 className="mb-1 text-sm font-semibold">{t('policy.calculation')}</h3>
+          <h3 className="mb-1 text-sm font-semibold">{t('policyDsl.calculationTitle')}</h3>
           <PolicyDslView kind="calculation" value={p.calculation} />
         </div>
       </div>
@@ -371,6 +373,13 @@ export function SalesPoliciesPage() {
     setParams(p);
   };
   const drafts = list.data?.filter((p) => p.status === 'DRAFT' || p.status === 'PENDING_APPROVAL') ?? [];
+  // opens on the project last chosen on the product pages, else the largest one – not on an empty "Chọn dự án" screen
+  useEffect(() => {
+    if (projectId !== null || id !== null || !projects.data?.length) return;
+    const stored = projects.data.find((p) => String(p.id) === localStorage.getItem(LAST_PROJECT));
+    const pick = stored ?? [...projects.data].sort((a, b) => (b.plannedUnits ?? 0) - (a.plannedUnits ?? 0))[0]!;
+    setParams(new URLSearchParams({ projectId: String(pick.id) }), { replace: true });
+  }, [projectId, id, projects.data, setParams]);
 
   return (
     <>
@@ -387,7 +396,7 @@ export function SalesPoliciesPage() {
         }
       />
       <div className="mb-3 flex flex-wrap gap-2">
-        <select className={select} aria-label={t('property.chooseProject')} value={projectId ?? ''} onChange={(e) => go({ projectId: e.target.value ? Number(e.target.value) : null, id: null })}>
+        <select className={select} aria-label={t('property.chooseProject')} value={projectId ?? ''} onChange={(e) => { if (e.target.value) localStorage.setItem(LAST_PROJECT, e.target.value); go({ projectId: e.target.value ? Number(e.target.value) : null, id: null }); }}>
           <option value="">{t('property.chooseProject')}</option>
           {projects.data?.map((p) => (
             <option key={p.id} value={p.id}>
