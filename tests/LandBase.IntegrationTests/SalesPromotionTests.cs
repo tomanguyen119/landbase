@@ -65,7 +65,11 @@ public sealed partial class SalesTests
             sales2.Post($"/api/v1/sal/quotations/{q2.Id}/issue", new { rowVersion = Rv(q2) }));
         var won = Assert.Single(race, r => r.Status == Ok);
         var lost = Assert.Single(race, r => r.Status != Ok);
-        Assert.Equal((Conflict, "SAL_PROMOTION_QUOTA_EXHAUSTED"), (lost.Status, lost.ErrorCode));
+        // Two legitimate orderings: the issues overlap (the loser's reservation finds the quota taken → SAL_PROMOTION_QUOTA_EXHAUSTED), or the
+        // winner commits before the loser even recomputes (the loser's numbers changed → SAL_QUOTATION_STALE_PRICE, draft recalculated). Either
+        // way the loser is refused with 409 and the quota is taken once – asserted below through the usage and the reservations.
+        Assert.Equal(Conflict, lost.Status);
+        Assert.Contains(lost.ErrorCode, new[] { "SAL_PROMOTION_QUOTA_EXHAUSTED", "SAL_QUOTATION_STALE_PRICE" });
         Assert.Equal("ISSUED", Status(won));
         var winnerIsFirst = race[0].Status == Ok;
         var (winner, loser) = winnerIsFirst ? (sales, sales2) : (sales2, sales);
@@ -83,9 +87,18 @@ public sealed partial class SalesTests
         Assert.Equal((1, 0), (first.GetProperty("reservedUnits").GetInt32(), first.GetProperty("remainingUnits").GetInt32()));
         Assert.Equal("FORBIDDEN", (await sales.Get($"/api/v1/sal/promotions/usage?projectId={project}")).ErrorCode);   // no prop.salespolicy.view
 
-        // The winner's hold is released: the closed deal gives the unit back; the loser's draft (unchanged numbers) now issues.
+        // The winner's hold is released: the closed deal gives the unit back; the loser's draft now issues (if it was recalculated without the
+        // promotion in the stale ordering, the first issue recalculates it back with the freed quota and the second one issues).
         await TenantScenario.Ok(winner.Post($"/api/v1/sal/holds/{winHold.Id}/release", new { rowVersion = Rv(winHold), reason = "Khách đổi ý" }), Ok);
-        var issued = await TenantScenario.Ok(loser.Post($"/api/v1/sal/quotations/{loseQ.Id}/issue", new { rowVersion = Rv(loseQ) }), Ok);
+        var loseDraft = await TenantScenario.Ok(loser.Get($"/api/v1/sal/quotations/{loseQ.Id}"), Ok);
+        var firstIssue = await loser.Post($"/api/v1/sal/quotations/{loseQ.Id}/issue", new { rowVersion = Rv(loseDraft) });
+        if (lost.ErrorCode == "SAL_QUOTATION_STALE_PRICE" && firstIssue.ErrorCode == "SAL_QUOTATION_STALE_PRICE")
+        {
+            loseDraft = await TenantScenario.Ok(loser.Get($"/api/v1/sal/quotations/{loseQ.Id}"), Ok);
+            Assert.Equal("APPLIED", Line(loseDraft, "FIRST1").GetProperty("result").GetString());
+            firstIssue = await loser.Post($"/api/v1/sal/quotations/{loseQ.Id}/issue", new { rowVersion = Rv(loseDraft) });
+        }
+        var issued = await TenantScenario.Ok(Task.FromResult(firstIssue), Ok);
         Assert.Equal("ISSUED", Status(issued));
 
         // Cancelling the quotation releases; a new quotation takes the unit again, acceptance pins it, the deposit confirms it.
