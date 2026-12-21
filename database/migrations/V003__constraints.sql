@@ -109,6 +109,11 @@ IF OBJECT_ID(N'core.FK_core_BusinessRuleEvaluation_VersionId', N'F') IS NULL ALT
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_BusinessRuleEvaluation_1' AND object_id = OBJECT_ID(N'core.BusinessRuleEvaluation')) CREATE NONCLUSTERED INDEX [IX_core_BusinessRuleEvaluation_1] ON [core].[BusinessRuleEvaluation] ([TenantId], [EntityType], [EntityId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_BusinessRuleEvaluation_VersionId' AND object_id = OBJECT_ID(N'core.BusinessRuleEvaluation')) CREATE NONCLUSTERED INDEX [IX_core_BusinessRuleEvaluation_VersionId] ON [core].[BusinessRuleEvaluation] ([VersionId]);
 GO
+IF OBJECT_ID(N'core.FK_core_RuleEngineEvaluation_TenantId', N'F') IS NULL ALTER TABLE [core].[RuleEngineEvaluation] ADD CONSTRAINT [FK_core_RuleEngineEvaluation_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_RuleEngineEvaluation_VersionId', N'F') IS NULL ALTER TABLE [core].[RuleEngineEvaluation] ADD CONSTRAINT [FK_core_RuleEngineEvaluation_VersionId] FOREIGN KEY ([VersionId]) REFERENCES [core].[BusinessRuleVersion]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_RuleEngineEvaluation_1' AND object_id = OBJECT_ID(N'core.RuleEngineEvaluation')) CREATE NONCLUSTERED INDEX [IX_core_RuleEngineEvaluation_1] ON [core].[RuleEngineEvaluation] ([TenantId], [ExtensionPoint], [Mode]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_RuleEngineEvaluation_2' AND object_id = OBJECT_ID(N'core.RuleEngineEvaluation')) CREATE NONCLUSTERED INDEX [IX_core_RuleEngineEvaluation_2] ON [core].[RuleEngineEvaluation] ([VersionId], [Mode]);
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_CatalogueType_1' AND object_id = OBJECT_ID(N'core.CatalogueType')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_CatalogueType_1] ON [core].[CatalogueType] ([TypeCode]);
 GO
 IF OBJECT_ID(N'core.FK_core_CatalogueItem_TenantId', N'F') IS NULL ALTER TABLE [core].[CatalogueItem] ADD CONSTRAINT [FK_core_CatalogueItem_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);

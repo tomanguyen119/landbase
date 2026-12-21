@@ -71,6 +71,9 @@ internal static class PlatformModule
         registry.AddWorkflowDocumentType(DataPolicyWorkflowHandler.Registration);
         // ADR-092: formula versions are confirmed directly (no workflow document type FORMULA_VERSION any more).
 
+        // Business Rule Engine (LD-060, ADR-123): the catalogue of extension points (each registers its rule definition BRE.<point>).
+        if (registry is IExtensionPointRegistry points) LandBase.Platform.Rules.Engine.ExtensionPointCatalog.Register(points);
+
         // Rule definitions of the platform itself. Values must be configured per tenant and approved (no default, ADR-005).
         registry.AddRuleDefinition(new BusinessRuleDefinition(
             RuleCode: "PRICE_ROUNDING", Category: "ACCOUNTING", Name: "Quy tắc làm tròn tiền",

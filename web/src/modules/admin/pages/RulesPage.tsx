@@ -9,9 +9,10 @@ import { formatDate, formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
   parseRuleValue, ruleActions, useCreateRuleVersion, useLegalEntities, RULE_ENTITY_TYPES, usePreviewRule, useRuleCoverage, useRuleEvaluations, useRuleDefinitions,
-  useRuleStep, useRuleVersions, type RuleVersion,
+  useRuleStep, useRuleVersions, isRuleSet, type RuleVersion,
 } from '../api';
 import { AdminEyebrow } from '../components/Settings';
+import { RuleSimulateCard } from './RuleSimulateCard';
 import { RuleValueView } from './RuleValueView';
 import { inputCls, th } from './shared';
 
@@ -95,6 +96,7 @@ export function RulesPage() {
                 <pre className="mt-1 whitespace-pre-wrap break-all rounded-md bg-surface-2 p-2 font-mono">{def.valueSchemaJson}</pre></details>
             </Card>
             <PreviewCard ruleCode={def.ruleCode} />
+            {isRuleSet(def.ruleCode) && (manage || approve) && <RuleSimulateCard versions={versions.data ?? []} />}
             <Card title={t('admin.versions')} padding="none">
               <DataTable caption={t('admin.versions')} columns={versionColumns} rows={versions.data ?? []} rowKey={(v) => v.id} loading={versions.isPending}
                 error={versions.isError ? versions.error : undefined} empty={t('app.none')} className="[&_td]:align-top" />

@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 212 bảng · 1148 khóa ngoại · 804 unique/index · 984 CHECK · 198 bảng có RLS
+**Tổng quan:** 213 bảng · 1150 khóa ngoại · 806 unique/index · 991 CHECK · 199 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -368,6 +368,34 @@ Bằng chứng: phiên bản quy tắc nào đã áp cho chứng từ nào. RLS:
 | ResultJson | nvarchar(max) |  |  | JSON |
 | EvaluatedBy | bigint | ✓ |  |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+### `core.RuleEngineEvaluation` <sub>log</sub>
+Nhật ký đánh giá bộ quy tắc tại điểm mở rộng (LIVE) và lần mô phỏng phiên bản (SIMULATION): đầu vào, phiên bản, kết quả từng quy tắc, hành động gộp; chỉ ghi thêm. RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| ExtensionPoint | nvarchar(50) |  |  |  |
+| Mode | nvarchar(30) |  |  | LIVE · SIMULATION |
+| RuleCode | nvarchar(50) |  |  |  |
+| VersionId | bigint | ✓ |  | → `core.BusinessRuleVersion` |
+| VersionNo | int | ✓ |  |  |
+| BusinessDate | date |  |  |  |
+| ScopeJson | nvarchar(max) |  |  | JSON |
+| InputsJson | nvarchar(max) |  |  | JSON |
+| Action | nvarchar(30) |  |  | ALLOW · WARN · REQUIRE_APPROVAL · BLOCK |
+| ActionJson | nvarchar(max) |  |  | JSON |
+| RulesJson | nvarchar(max) |  |  | JSON |
+| FailClosed | bit |  | 0 |  |
+| ErrorCode | nvarchar(100) | ✓ |  |  |
+| ErrorMessage | nvarchar(2000) | ✓ |  |  |
+| EntityType | nvarchar(100) | ✓ |  |  |
+| EntityId | bigint | ✓ |  |  |
+| EvaluatedBy | bigint | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+
+**Check:** `Mode = 'LIVE' OR VersionId IS NOT NULL`
 
 ### `core.CatalogueType` <sub>sys</sub>
 Loại danh mục động do module sở hữu đăng ký trong mã (nguồn lead, loại hoạt động, nhóm con ticket…) – không gồm danh mục quyết định logic hệ thống (ADR-082). RLS: không (danh mục toàn cục).

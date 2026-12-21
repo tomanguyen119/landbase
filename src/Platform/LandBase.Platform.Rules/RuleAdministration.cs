@@ -17,8 +17,10 @@ public sealed record CreateRuleVersionRequest(string RuleCode, RuleScope Scope, 
 /// a change of value is a new version. Approval is serialised per rule + scope (sp_getapplock) so two concurrent approvals cannot
 /// create overlapping effective ranges.
 /// </summary>
+/// <para>Rule sets of rule engine extension points (BRE.*, LD-060) are checked by <see cref="Engine.RuleEngineAdministration"/> when saved
+/// (closed action set, valid conditions, no FORMULA() cycle) and cannot be submitted without a recorded simulation (RULE_NOT_SIMULATED).</para>
 public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, IPermissionChecker permissions, IAuditLog audit,
-    IWorkflowEngine workflow) : RepositoryBase(db)
+    IWorkflowEngine workflow, Engine.RuleEngineAdministration? ruleEngine = null) : RepositoryBase(db)
 {
     private sealed record VersionRow(long Id, long DefinitionId, string RuleCode, long? ScopeLegalEntityId, long? ScopeProjectId,
         long? ScopePropertyTypeId, string? ScopeTransactionKind, string ValueJson, string? LegalReference, int VersionNo, DateOnly EffectiveFrom,
@@ -36,6 +38,13 @@ public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, 
             ?? throw new NotFoundException("BusinessRuleDefinition", req.RuleCode);
         EnsureScopeAllowed(def.AllowedScopes, req.Scope);
         RuleValueSchema.EnsureValid(def.ValueSchemaJson, req.ValueJson);
+        if (req.RuleCode.StartsWith(ExtensionPoints.RuleCodePrefix, StringComparison.Ordinal))
+        {
+            var engineAdmin = ruleEngine ?? throw new InvalidOperationException("Rule engine administration is not available.");
+            var point = engineAdmin.PointOfRule(req.RuleCode)
+                        ?? throw new BusinessRuleException("RULE_NOT_EXTENSION_POINT", $"Điểm mở rộng của quy tắc {req.RuleCode} không còn được đăng ký.");
+            await engineAdmin.ValidateAsync(point, req.ValueJson, ct);
+        }
 
         return await Db.InTransactionAsync(async () =>
         {
@@ -77,6 +86,7 @@ public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, 
         {
             var v = await LoadAsync(versionId);
             if (v.Status != RuleStatus.Draft) throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ gửi duyệt được phiên bản ở trạng thái Nháp.");
+            await EnsureSimulatedAsync(Db, v.RuleCode, v.Id);
             await ExecAsync("""
                 UPDATE core.BusinessRuleVersion SET Status = 'PENDING_APPROVAL', SubmittedBy = @UserId, SubmittedAt = SYSUTCDATETIME(),
                        UpdatedBy = @UserId, UpdatedAt = SYSUTCDATETIME()
@@ -127,6 +137,15 @@ public sealed class RuleAdministration(IDbSession db, IDataContextAccessor ctx, 
             UPDATE core.BusinessRuleVersion SET Status = 'RETIRED', UpdatedBy = @UserId, UpdatedAt = SYSUTCDATETIME()
             WHERE Id = @Id AND Status = 'APPROVED' AND IsDeleted = 0;
             """, new { Id = versionId, UserId = userId }, "Chỉ ngưng được phiên bản đã duyệt.", ct);
+    }
+
+    /// <summary>LD-060: a rule set of an extension point is submitted / approved only after at least one recorded simulation.</summary>
+    internal static async Task EnsureSimulatedAsync(IDbSession db, string ruleCode, long versionId)
+    {
+        if (!ruleCode.StartsWith(ExtensionPoints.RuleCodePrefix, StringComparison.Ordinal)) return;
+        if (await db.Connection.ExecuteScalarAsync<int>(Engine.RuleEngineAdministration.SimulatedSql, new { Id = versionId }, db.Transaction) == 0)
+            throw new BusinessRuleException("RULE_NOT_SIMULATED",
+                "Bộ quy tắc của điểm mở rộng phải được mô phỏng ít nhất một lần trước khi gửi duyệt / kích hoạt (LD-060).");
     }
 
     internal static void EnsureScopeAllowed(string allowedScopes, RuleScope scope)

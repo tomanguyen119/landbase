@@ -265,6 +265,9 @@ internal static class RuleEndpoints
     public sealed record RejectBody(string Reason);
     public sealed record ApproveBody(string? Comment);
     public sealed record PreviewBody(string RuleCode, long? LegalEntityId, long? ProjectId, long? PropertyTypeId, string? TransactionKind, DateOnly BusinessDate);
+    /// <summary>LD-060 simulation: input sets typed by the person and / or the last N live evaluations of the point (read-only).</summary>
+    public sealed record SimulateBody(List<Dictionary<string, JsonElement>>? Inputs, int? LastN, long? LegalEntityId, long? ProjectId,
+        long? PropertyTypeId, string? TransactionKind, DateOnly? BusinessDate);
 
     public static void Map(WebApplication app)
     {
@@ -311,6 +314,21 @@ internal static class RuleEndpoints
             Envelope.Ok(http, await q.CoverageGapsAsync(new RuleScope(legalEntityId, projectId), onDate ?? clock.BusinessToday, http.RequestAborted)));
         r.MapGet("/evaluations", async (string entityType, long entityId, HttpContext http, RuleQueries q) =>
             Envelope.Ok(http, await q.EvaluationsAsync(entityType, entityId)));
+
+        // Business Rule Engine (LD-060, ADR-123): extension points, simulation of a rule set version, append-only evaluation log.
+        r.MapGet("/extension-points", (HttpContext http, LandBase.Platform.Rules.Engine.RuleEngineAdministration a) => Envelope.Ok(http, a.ExtensionPoints()));
+        r.MapPost("/versions/{id:long}/simulate", async (long id, SimulateBody b, HttpContext http, LandBase.Platform.Rules.Engine.RuleEngineAdministration a) =>
+        {
+            var inputs = b.Inputs?.Select(i => (IReadOnlyDictionary<string, object?>)i.ToDictionary(kv => kv.Key,
+                kv => LandBase.Platform.Rules.Engine.RuleEngineAdministration.Value(kv.Value), StringComparer.OrdinalIgnoreCase)).ToList();
+            var scope = b.LegalEntityId is null && b.ProjectId is null && b.PropertyTypeId is null && b.TransactionKind is null ? null
+                : new RuleScope(b.LegalEntityId, b.ProjectId, b.PropertyTypeId, b.TransactionKind);
+            return Envelope.Ok(http, await a.SimulateVersionAsync(id, new LandBase.Platform.Rules.Engine.RuleSimulationRequest(inputs, b.LastN, scope,
+                b.BusinessDate), http.RequestAborted));
+        });
+        r.MapGet("/engine-evaluations", async (string? extensionPoint, long? versionId, string? mode, int? top, HttpContext http,
+            LandBase.Platform.Rules.Engine.RuleEngineAdministration a) =>
+            Envelope.Ok(http, await a.EvaluationsAsync(extensionPoint, versionId, mode, top ?? 100)));
     }
 }
 

@@ -48,7 +48,7 @@
 | LD-053 | LC-0903 | A09 | CSDL | RCSI | Bật cho CSDL mới; production cần duyệt | **Proposed** | **IT** | Chưa | CROSS_MODULE |
 | LD-054 | LC-0904 | A09 | Bảo mật | Step-up 6 quyền Critical | Thêm step-up, nâng 2 quyền | **Proposed** | **IT / ATTT** | Chưa | CROSS_MODULE |
 | LD-055 | LC-1002, 1003 | A10 | Trang chủ | KPI theo mô hình | Bộ KPI theo loại hình chính | Implemented (web, một phần) | Agent 11 | Một phần – `web/src/modules/reporting/home/homeKpis.ts`: CĐT / PTDA = hàng tồn + thu tiền (`/rpt/dashboard`) + cổng pháp lý (`/lgl/risk-dashboard`); Phân phối / Sàn / Môi giới = phễu + giữ chỗ; QL tài sản / Cho thuê = tài sản (`/ast/assets`) + yêu cầu bảo trì (`/cs/tickets`), không KPI thuê; loại khác = mặc định. Thiếu: loại hình chính chỉ đọc được khi có `core.bizconfig.view` (người khác thấy bộ mặc định – cần máy chủ trả `primaryEnterpriseType` ở `/core/business-model/modules`); `AGY_COMMISSION_PAYABLE` và `COL_RATE` chưa có nguồn (ô "chưa có dữ liệu" / dùng `COL_DUE`, `COL_OVERDUE_RATIO`) | CONFIGURATION |
-| LD-060 | LC-1103 | A11 | Platform | Business Rule Engine | Ghép 3 engine + điểm mở rộng | Approved (thiết kế) | Agent 11 | Chưa (gap G-A, G-B, G-C) | CONFIGURATION |
+| LD-060 | LC-1103 | A11 | Platform | Business Rule Engine | Ghép 3 engine + điểm mở rộng | Approved; **engine Implemented** (ADR-123) | Agent 11 | Một phần – engine, 6 điểm mở rộng (chỉ khai báo), mô phỏng bắt buộc, `ISBUSINESSHOURS`, nhật ký append-only; bộ quy tắc A/B/C kiểm trực tiếp trên engine. **Chưa gắn vào Bán hàng** (gap G-A, G-B, G-C) | CONFIGURATION |
 | LD-061 | LC-1104 | A11 | Platform | Đổi cấu hình khi đang chạy | Ảnh chụp, không hồi tố | Verified | Agent 11 | Có – TEST 07, 08, 09 | CONFIGURATION |
 
 ## Thống kê

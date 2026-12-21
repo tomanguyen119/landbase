@@ -30,6 +30,9 @@ public static class FormulaFunctions
         new("DAY", 1, 1, "DAY(ngày)", "Ngày trong tháng."),
         new("DAYS", 2, 2, "DAYS(ngày_cuối, ngày_đầu)", "Số ngày giữa hai ngày (ngày_cuối − ngày_đầu)."),
         new("EDATE", 2, 2, "EDATE(ngày, số_tháng)", "Ngày sau (hoặc trước) một số tháng."),
+        new("ISBUSINESSHOURS", 1, 3, "ISBUSINESSHOURS(thời_điểm, \"08:00\", \"17:30\")",
+            "Đúng khi thời điểm (chuỗi ISO-8601, vd. biến OCCURRED_AT) rơi vào giờ hành chính Thứ Hai – Thứ Sáu theo giờ Việt Nam (Asia/Ho_Chi_Minh); " +
+            "mặc định 08:00 – 17:30, có thể đổi giờ bắt đầu / kết thúc. Không tính ngày lễ."),
         new("FORMULA", 1, 1, "FORMULA(\"MÃ_CÔNG_THỨC\")", "Kết quả của công thức khác (phiên bản đã duyệt có hiệu lực cùng ngày và phạm vi)."),
     ];
 
@@ -210,6 +213,8 @@ public static class TypeChecker
                 return AllOk(0, x => x == FType.Date, "ngày") ? FType.Integer : null;
             case "EDATE":
                 return want(c.Args[0], ts[0], x => x == FType.Date, "ngày") & want(c.Args[1], ts[1], IsInt, "số nguyên (số tháng)") ? FType.Date : null;
+            case "ISBUSINESSHOURS":
+                return AllOk(0, x => x == FType.String, "chuỗi (thời điểm ISO-8601 / giờ HH:mm)") ? FType.Boolean : null;
             default:
                 return err("FORMULA_UNKNOWN_FUNCTION", $"Hàm '{c.Name}' không được phép.", c);
         }
