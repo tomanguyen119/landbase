@@ -133,15 +133,15 @@ describe('InternalShell (ADR-109)', () => {
     expect(screen.queryByRole('dialog', { name: 'Tất cả chức năng' })).toBeNull();
   });
 
-  it('frames the app like ConBase: navy sidebar with a gold-marked active entry, white top bar', () => {
+  it('frames the app like ConBase: navy sidebar with a solid primary active entry, white top bar', () => {
     mount('/app/customers', ['crm.customer.view']);
     const menu = screen.getByRole('navigation', { name: 'Menu' });
     expect(menu.getAttribute('data-tone')).toBe('navy');
     expect(menu.className).toContain('bg-navy');
     expect(menu.className).toContain('w-[248px]');
     const active = within(menu).getByRole('link', { name: 'Khách hàng' });
-    expect(active.className).toContain('bg-white/15');
-    expect(active.className).toContain('rgb(var(--gold))');
+    expect(active.className).toContain('bg-primary');
+    expect(active.className).toContain('text-on-primary');
     expect(screen.getByRole('banner').getAttribute('data-tone')).toBe('surface');
     fireEvent.click(screen.getByRole('button', { name: 'Thu gọn menu' }));
     expect(screen.getByRole('navigation', { name: 'Menu' }).className).toContain('w-[72px]');

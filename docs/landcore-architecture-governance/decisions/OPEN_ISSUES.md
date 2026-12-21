@@ -19,6 +19,9 @@
 | OI-12 | Số ngày bảo vệ khách, số giờ ân hạn nộp cọc, có cần hàng chờ giữ chỗ (queue) | Kinh doanh (từng doanh nghiệp) | LD-001, LD-003, LD-006 | Bảo vệ tắt; ân hạn 0; không queue | – |
 | OI-13 | Step-up cho 6 quyền Critical + nâng 2 quyền verify | IT / ATTT | LD-054 | Giữ nguyên logic quyền (không tự sửa) | – |
 | OI-14 | Đổi `LGL_EXPIRY_ALERT_DAYS.onLapse = WARN` thành chỉ áp hồ sơ INTERNAL – thay đổi hành vi với tenant đang cấu hình WARN | PC + Ban TGĐ | LD-011 | Hiện trạng giữ nguyên đến khi duyệt | – |
+| OI-15 | Gia hạn giữ chỗ dùng chính sách **tại lúc gia hạn** (`TransactionService.cs:287`) hay tại lúc tạo giữ chỗ? TEST 07: v3 cho +6h thay vì +12h của v1 | Kinh doanh + Agent 11 | LD-001, LD-061 | Giữ hành vi hiện tại; đề xuất của Agent 11: theo chính sách lúc tạo (nhất quán LD-061) – chờ xác nhận | – |
+| OI-16 | Trường tùy biến bị ngừng dùng: giá trị cũ có cần hiển thị chỉ-đọc? (`CustomFieldValueService.cs:150` lọc `IsActive = 1`; nhãn chưa có phiên bản) | Kinh doanh | LD-061, LD-042 | Dữ liệu vẫn lưu, bật lại là thấy (TEST 08) | – |
+| OI-17 | Công ty môi giới không tắt được phân hệ Pháp lý & cổng mở bán vì Bán hàng phụ thuộc (`BIZCONFIG_MODULE_REQUIRED_BY`, TEST 02) | Ban TGĐ + Agent 11 | LD-030, LD-011, LD-034 (G3) | Giữ phụ thuộc (an toàn pháp lý); xử lý triệt để khi làm G3 giao dịch thứ cấp | – |
 
 ## Giả định đã ghi nhận (không biến thành quy tắc bắt buộc)
 

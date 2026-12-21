@@ -11,18 +11,18 @@ export type SidebarGroup = { id: string; label: string; icon?: IconComponent; it
 
 /**
  * Sidebar tone. "navy" (default for the internal shell since the ConBase-style frame, 2026-12): the brand navy panel, light text, the active
- * item lifted with white/15 and a 3 px gold bar on the leading edge. "light": the ADR-109 light panel (soft primary fill + primary bar).
+ * item a solid primary fill with on-primary text (as ConBase; white on #2563EB ≈ 5.2:1). "light": the ADR-109 light panel (soft primary fill + primary bar).
  * Contrast on navy (#121A2B light / #0B0F15 dark): white/75 links ≥ 9:1, white/60 group heads ≥ 6:1, white/55 placeholders ≥ 5:1.
  */
 export type SidebarTone = 'light' | 'navy';
 
-/** Active item: lifted fill + a bar on the leading edge (token colours, no hex). */
+/** Active item: light tone = soft fill + leading bar; navy tone = solid primary fill with on-primary text, as in the ConBase frame (token colours, no hex). */
 const itemCls = (active: boolean, tone: SidebarTone = 'light') =>
   tone === 'navy'
     ? cx(
       'flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm outline-none motion-safe:transition-colors',
       'focus-visible:ring-2 focus-visible:ring-on-navy/80',
-      active ? 'bg-white/15 font-medium text-on-navy shadow-[inset_3px_0_0_0_rgb(var(--gold))]' : 'text-on-navy/75 hover:bg-white/10 hover:text-on-navy',
+      active ? 'bg-primary font-medium text-on-primary shadow-sm' : 'text-on-navy/75 hover:bg-white/10 hover:text-on-navy',
     )
     : cx(
       'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm outline-none motion-safe:transition-colors',
@@ -164,7 +164,7 @@ export function SidebarRail({ groups, isCurrent, onNavigate, tone = 'light' }: {
               className={cx(
                 'flex h-10 w-10 items-center justify-center rounded-xl outline-none motion-safe:transition-colors focus-visible:ring-2',
                 tone === 'navy'
-                  ? cx('focus-visible:ring-on-navy/80', active ? 'bg-white/15 text-on-navy shadow-[inset_3px_0_0_0_rgb(var(--gold))]' : 'text-on-navy/70 hover:bg-white/10 hover:text-on-navy')
+                  ? cx('focus-visible:ring-on-navy/80', active ? 'bg-primary text-on-primary shadow-sm' : 'text-on-navy/70 hover:bg-white/10 hover:text-on-navy')
                   : cx('focus-visible:ring-primary/60', active ? 'bg-primary-soft text-primary-dark dark:text-ink' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'),
               )}
             >

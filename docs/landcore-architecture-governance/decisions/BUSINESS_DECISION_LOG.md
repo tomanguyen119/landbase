@@ -1,6 +1,6 @@
 # NHẬT KÝ QUYẾT ĐỊNH NGHIỆP VỤ (BUSINESS DECISION LOG)
 
-> Chủ sở hữu: Agent 11 – Chief Business Architect. Ngày lập: **21/12/2026**. Phiên bản nhật ký: **1.0**.
+> Chủ sở hữu: Agent 11 – Chief Business Architect. Ngày lập: **21/12/2026**. Phiên bản nhật ký: **1.1**.
 > Vòng đời trạng thái: `Proposed → Under Review → Approved → Implemented → Verified` (hoặc `Rejected`, `Superseded`).
 > Quy tắc thẩm quyền: `standards/APPROVAL_STANDARD.md`. **Agent 11 chỉ tự duyệt** mô hình dữ liệu, chủ sở hữu dữ liệu, luồng, máy trạng thái, cơ chế
 > cấu hình và mặc định **không liên quan tiền / pháp lý**. Con số pháp lý → **PC**; kế toán / thuế → **KTT**; quyền, bảo mật, CSDL production → **IT**;
@@ -33,33 +33,35 @@
 | LD-025 | LC-0705, 0706 | A07 | Xây dựng | Duyệt HĐ nhà thầu / phát sinh | Workflow theo ngưỡng | Approved | Agent 11 | Một phần | WORKFLOW |
 | LD-026 | LC-0708, 0709 | A07 | Xây dựng | Mốc → trạng thái căn | Bảng ánh xạ cấu hình; không thu hồi | Approved | Agent 11 | Một phần | WORKFLOW |
 | LD-027 | LC-0710, 0711 | A07 | Bàn giao / CSKH | Bảo hành | Từ ngày bàn giao, theo hạng mục; thời hạn → **Proposed** | Approved (cơ chế); thời hạn → PC | Agent 11; PC | Một phần | WORKFLOW |
-| LD-030 | LC-0101 | A01 | Platform | Danh mục loại hình | 10 loại, chọn nhiều | Approved | Agent 11 | Có | CONFIGURATION |
-| LD-031 | LC-0102 | A01 | Platform | Tắt phân hệ có dữ liệu | Không xóa; chặn tạo mới phía server; giữ đọc | Approved | Agent 11 | Một phần (chỉ ẩn menu) | CONFIGURATION |
-| LD-032 | LC-0103 | A01 | Platform | Cấu hình cần duyệt | Tiền / pháp lý / quyền → duyệt; công thức → phiên bản | Approved | Agent 11 | Có | CONFIGURATION |
-| LD-033 | LC-0104 | A01 | Shell | Menu theo pháp nhân | Không; khác biệt bằng quy tắc | Approved | Agent 11 | Có | CONFIGURATION |
-| LD-034 | LC-0105, 1107 | A01, A11 | Lộ trình | Cho thuê, phí phân phối, thứ cấp | G1/G2/G3; không giả lập | Approved; ưu tiên → **Ban TGĐ** | Agent 11; Ban TGĐ | Chưa | CONFIGURATION |
-| LD-035 | LC-0106, 1106 | A01, A11 | Dự án / SP | Phân phối nhiều CĐT | `Principal` + dữ liệu nguồn | Approved | Agent 11 | Chưa | DATA_OWNERSHIP |
+| LD-030 | LC-0101 | A01 | Platform | Danh mục loại hình | 10 loại, chọn nhiều | Verified | Agent 11 | Có – TEST 02 | CONFIGURATION |
+| LD-031 | LC-0102 | A01 | Platform | Tắt phân hệ có dữ liệu | Không xóa; chặn tạo mới phía server; giữ đọc | Approved | Agent 11 | Một phần – TEST 10 xác nhận: dữ liệu giữ nguyên, nhưng API vẫn tạo mới (gap) | CONFIGURATION |
+| LD-032 | LC-0103 | A01 | Platform | Cấu hình cần duyệt | Tiền / pháp lý / quyền → duyệt; công thức → phiên bản | Verified | Agent 11 | Có – TEST 05, 07, 09 (quy tắc/workflow qua duyệt, có phiên bản) | CONFIGURATION |
+| LD-033 | LC-0104 | A01 | Shell | Menu theo pháp nhân | Không; khác biệt bằng quy tắc | Verified | Agent 11 | Có – TEST 05 | CONFIGURATION |
+| LD-034 | LC-0105, 1107 | A01, A11 | Lộ trình | Cho thuê, phí phân phối, thứ cấp | G1/G2/G3; không giả lập | Approved; ưu tiên → **Ban TGĐ** | Agent 11; Ban TGĐ | Chưa – TEST 04 xác nhận không có HĐ thuê | CONFIGURATION |
+| LD-035 | LC-0106, 1106 | A01, A11 | Dự án / SP | Phân phối nhiều CĐT | `Principal` + dữ liệu nguồn | Approved | Agent 11 | Chưa – TEST 03 xác nhận không gắn được CĐT bên thứ ba | DATA_OWNERSHIP |
 | LD-040 | LC-0201, 0202, 0205 | A02 | Dự án | Trạng thái dự án vs vòng đời | Độc lập; guard COMPLETED cấu hình | Approved | Agent 11 | Có | WORKFLOW |
 | LD-041 | LC-0203, 0204, 0207 | A02 | Dự án | Mẫu giai đoạn | Theo loại dự án; không mở lại | Approved | Agent 11 | Một phần | WORKFLOW |
 | LD-042 | LC-0204, 0306 | A02, A03 | Sản phẩm | Thuộc tính, tầng | Thuộc tính SP + custom field; khóa khi có GD | Approved | Agent 11 | Có | DATA_OWNERSHIP |
-| LD-050 | LC-0801, 1001 | A08, A10 | Quy trình | Quy trình chuẩn + ghi đè | Danh mục chuẩn + lớp tenant | Approved | Agent 11 | Một phần | CONFIGURATION |
+| LD-050 | LC-0801, 1001 | A08, A10 | Quy trình | Quy trình chuẩn + ghi đè | Danh mục chuẩn + lớp tenant | Approved | Agent 11 | Một phần – lớp ghi đè workflow/quy tắc theo pháp nhân và tenant đã kiểm (TEST 05, 06) | CONFIGURATION |
 | LD-051 | LC-0901 | A09 | Dự án / KT | Dự án nhiều pháp nhân | Một bên bán / giao dịch | Approved; BCC → KTT | Agent 11; KTT | Chưa | DATA_OWNERSHIP |
 | LD-052 | LC-0902 | A09 | Platform | Kiểm toán tập đoàn | Chỉ đọc, ghi nhật ký | Approved | Agent 11 | Một phần | DATA_OWNERSHIP |
 | LD-053 | LC-0903 | A09 | CSDL | RCSI | Bật cho CSDL mới; production cần duyệt | **Proposed** | **IT** | Chưa | CROSS_MODULE |
 | LD-054 | LC-0904 | A09 | Bảo mật | Step-up 6 quyền Critical | Thêm step-up, nâng 2 quyền | **Proposed** | **IT / ATTT** | Chưa | CROSS_MODULE |
 | LD-055 | LC-1002, 1003 | A10 | Trang chủ | KPI theo mô hình | Bộ KPI theo loại hình chính | Approved | Agent 11 | Một phần | CONFIGURATION |
 | LD-060 | LC-1103 | A11 | Platform | Business Rule Engine | Ghép 3 engine + điểm mở rộng | Approved (thiết kế) | Agent 11 | Chưa (gap G-A, G-B, G-C) | CONFIGURATION |
-| LD-061 | LC-1104 | A11 | Platform | Đổi cấu hình khi đang chạy | Ảnh chụp, không hồi tố | Approved | Agent 11 | Có | CONFIGURATION |
+| LD-061 | LC-1104 | A11 | Platform | Đổi cấu hình khi đang chạy | Ảnh chụp, không hồi tố | Verified | Agent 11 | Có – TEST 07, 08, 09 | CONFIGURATION |
 
 ## Thống kê
 
-- Tổng: **40 quyết định**. Approved toàn phần: **23**. Approved có điều kiện (cơ chế duyệt, phần số liệu / kế toán / ưu tiên chờ PC, KTT, Ban TGĐ
+- Tổng: **40 quyết định**. Approved toàn phần: **23** (trong đó 4 đã Verified). Approved có điều kiện (cơ chế duyệt, phần số liệu / kế toán / ưu tiên chờ PC, KTT, Ban TGĐ
   hoặc phần triển khai còn gap): **12** (LD-002, 004, 006, 008, 009, 010, 021, 022, 027, 034, 051, 060). **Proposed** toàn phần: **5** (LD-013, 023,
   024, 053, 054).
-- Chưa quyết định nào ở trạng thái **Verified** tại phiên bản 1.0 – trạng thái này chỉ được cập nhật sau khi kiểm thử tùy biến (TEST 01–10) chạy thật.
+- **Verified (1.1):** LD-030, LD-032, LD-033, LD-061 – bằng TEST 01–10 chạy thật (11/11 đạt ở SQL hiện đại và SQL 2014, `tests/CUSTOMIZATION_TESTS.md`).
+  TEST 03, 04, 10 xác nhận các khoảng trống của LD-035, LD-034, LD-031 (không phải lỗi; là chức năng chưa có).
 
 ## Lịch sử phiên bản nhật ký
 
 | Phiên bản | Ngày | Thay đổi | Người |
 |---|---|---|---|
 | 1.0 | 21/12/2026 | Lập 40 quyết định từ câu hỏi của A01–A10 và Agent 11 | Agent 11 |
+| 1.1 | 21/12/2026 | Cập nhật theo TEST 01–10: 4 quyết định Verified, 3 khoảng trống được xác nhận; thêm OI-15..17 | Agent 11 |

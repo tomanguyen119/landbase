@@ -52,7 +52,7 @@ const workspaceNavyCls = cx(
 
 /**
  * Internal application shell (08 §4.1, ADR-109 architecture; ConBase-style frame since 2026-12): full-height brand-navy sidebar (logo, workspace
- * switcher, menu search, grouped collapsible menu – active item white/15 with a gold bar – collapsible to a 72 px icon rail), solid white top
+ * switcher, menu search, grouped collapsible menu – active item solid primary as ConBase – collapsible to a 72 px icon rail), solid white top
  * bar (command palette Ctrl/⌘ K, help, AI assistant, notifications, theme, profile menu), automatic breadcrumb, content width by page type;
  * phones get a bottom tab bar and a navy menu drawer from the left.
  */
