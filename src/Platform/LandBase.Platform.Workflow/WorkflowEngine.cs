@@ -58,7 +58,7 @@ internal sealed record TaskRow(long Id, long InstanceId, long StepId, int StepNo
 /// </summary>
 public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPermissionDirectory directory,
     IUserDirectory users, IModuleRegistry registry, IEnumerable<IWorkflowDocumentHandler> handlers, INotificationSink notifications, IAuditLog audit,
-    IClock clock, IOrgReportingLines org) : RepositoryBase(db), IWorkflowEngine
+    IClock clock, IOrgReportingLines org, IWorkflowWithdrawal withdrawal) : RepositoryBase(db), IWorkflowEngine
 {
     private const string InstanceColumns = """
         Id, DefinitionId, DocumentType, DocumentId, Title, Amount, LegalEntityId, ExcludedUserIdsJson, CurrentStepNo, SubmittedBy, Status
@@ -246,19 +246,8 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
         }, IsolationLevel.ReadCommitted, ct);
     }
 
-    public async Task WithdrawAsync(string documentType, long documentId, string reason, CancellationToken ct = default)
-    {
-        if (Db.Transaction is null) throw new InvalidOperationException("Workflow withdrawal must run inside the document's transaction.");
-        var id = await FirstAsync<long?>("""
-            SELECT Id FROM wf.WorkflowInstance WITH (UPDLOCK)
-            WHERE DocumentType = @documentType AND DocumentId = @documentId AND Status = 'PENDING' AND IsDeleted = 0;
-            """, new { documentType, documentId });
-        if (id is null) return;
-        await CancelOpenTasksAsync(id.Value);
-        await SetInstanceStatusAsync(id.Value, WfStatus.Cancelled, clock.UtcNow);
-        await HistoryAsync(id.Value, null, "WITHDRAW", reason);
-        await audit.WriteAsync("WITHDRAW", "wf.WorkflowInstance", id, null, new { documentType, documentId, reason }, null, ct);
-    }
+    public Task WithdrawAsync(string documentType, long documentId, string reason, CancellationToken ct = default) =>
+        withdrawal.WithdrawAsync(documentType, documentId, reason, ct);
 
     private async Task<bool> ParticipatesAsync(long instanceId) =>
         await ScalarAsync<int>(WorkflowSql.Participates, new { InstanceId = instanceId, me.UserId }) > 0;

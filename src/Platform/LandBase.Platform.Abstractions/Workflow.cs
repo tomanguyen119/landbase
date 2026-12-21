@@ -65,6 +65,16 @@ public interface IWorkflowEngine
 }
 
 /// <summary>
+/// Only the withdrawal of <see cref="IWorkflowEngine.WithdrawAsync"/>, for hosts without the full engine (the Worker: a job that closes a document
+/// – e.g. an expired hold – withdraws its pending approval so no task is left in anyone's inbox). Same semantics: inside the caller's transaction,
+/// the handler is not called, no pending approval = nothing happens. The actor is the scope's data context (the system actor in a job).
+/// </summary>
+public interface IWorkflowWithdrawal
+{
+    Task WithdrawAsync(string documentType, long documentId, string reason, CancellationToken ct = default);
+}
+
+/// <summary>
 /// Who holds a permission for a legal entity (05 §3.4 reverse query "who may do X on Y"), used to find approvers.
 /// Considers active INTERNAL users only, active and currently valid role assignments, the assignment scope's legal entities and the
 /// tenant administrator's implicit set. Project / owner scope dimensions are not yet considered (Scope Resolver, E1).

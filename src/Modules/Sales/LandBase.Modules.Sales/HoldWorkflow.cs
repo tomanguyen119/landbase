@@ -9,7 +9,8 @@ namespace LandBase.Modules.Sales;
 /// Workflow SAL_HOLD (LD-001, gap G-B): a hold placed under SAL_HOLD_POLICY.requireApproval = true already locks the unit (nobody else can hold
 /// it meanwhile); a person holding sal.hold.approve – never the seller or whoever placed the hold – decides. Approved: ApprovalStatus APPROVED
 /// (a deposit is allowed from then on). Rejected, or withdrawn by the submitter: the hold is RELEASED, the transaction closed and the unit back to
-/// AVAILABLE. The expiry is never moved: a hold that expired (or was released) while waiting only records the decision. No return to draft.
+/// AVAILABLE. The expiry is never moved; a hold that expires or is released while waiting has its request withdrawn (ApprovalStatus WITHDRAWN, no task
+/// left in the inbox). No return to draft.
 /// </summary>
 public sealed class HoldWorkflowHandler(IDbSession db, TransactionService transactions, IAuditLog audit, IClock clock) : RepositoryBase(db), IWorkflowDocumentHandler
 {

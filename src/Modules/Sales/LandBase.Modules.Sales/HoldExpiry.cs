@@ -16,7 +16,7 @@ namespace LandBase.Modules.Sales;
 /// source or target hold expires is dropped (CANCELLED) and, when the source expired, the target hold is released.
 /// </summary>
 public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, IOutbox outbox, IAuditLog audit, IDataContextAccessor ctx, IClock clock,
-    PromotionLedger promotions) : RepositoryBase(db)
+    PromotionLedger promotions, IWorkflowWithdrawal workflow) : RepositoryBase(db)
 {
     public const string Reason = "Hết thời hạn giữ chỗ";
 
@@ -24,8 +24,8 @@ public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, 
     {
         if (Db.Transaction is null) throw new InvalidOperationException("Expiry runs inside a transaction.");
         var now = clock.UtcNow;
-        var h = await FirstAsync<(long Id, long TransactionId, long LegalEntityId, string Status, DateTime ExpiresAt)>("""
-            SELECT Id, TransactionId, LegalEntityId, Status, ExpiresAt FROM sal.Hold WITH (UPDLOCK, ROWLOCK) WHERE Id = @holdId AND IsDeleted = 0;
+        var h = await FirstAsync<(long Id, long TransactionId, long LegalEntityId, string Status, DateTime ExpiresAt, string ApprovalStatus)>("""
+            SELECT Id, TransactionId, LegalEntityId, Status, ExpiresAt, ApprovalStatus FROM sal.Hold WITH (UPDLOCK, ROWLOCK) WHERE Id = @holdId AND IsDeleted = 0;
             """, new { holdId });
         if (h == default || h.Status != "ACTIVE" || h.ExpiresAt > now) return false;
         if (await ScalarAsync<int>(PendingSwapSql, new { h.TransactionId }) > 0) return false;
@@ -34,8 +34,13 @@ public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, 
             """, new { h.TransactionId });
         var c = ctx.Current;
         await ExecAsync("""
-            UPDATE sal.Hold SET Status = 'EXPIRED', ClosedAt = @now, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId WHERE Id = @holdId AND Status = 'ACTIVE';
+            UPDATE sal.Hold SET Status = 'EXPIRED', ClosedAt = @now, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId,
+                ApprovalStatus = CASE WHEN ApprovalStatus = 'PENDING' THEN 'WITHDRAWN' ELSE ApprovalStatus END
+            WHERE Id = @holdId AND Status = 'ACTIVE';
             """, new { holdId, now, c.UserId });
+        // LD-001: a hold that expires while waiting for approval leaves no task behind – the SAL_HOLD request is withdrawn in the same transaction.
+        var pending = h.ApprovalStatus == HoldApproval.Pending;
+        if (pending) await workflow.WithdrawAsync(HoldWorkflowHandler.Type, holdId, Reason, ct);
         if (t.Status == "HOLD")
         {
             await ExecAsync("""
@@ -51,7 +56,8 @@ public sealed class HoldExpirer(IDbSession db, IPropertyStatusService statuses, 
             await outbox.EnqueueAsync(new TransactionStatusChanged(c.TenantId!.Value, h.LegalEntityId, t.Id, t.TransactionNo, t.ProjectId, t.PropertyId, "HOLD",
                 "EXPIRED", "Hold", holdId, now), ct);
         }
-        await audit.WriteAsync("EXPIRE", TransactionService.HoldEntity, holdId, before: new { Status = "ACTIVE", h.ExpiresAt }, after: new { Status = "EXPIRED" },
+        await audit.WriteAsync("EXPIRE", TransactionService.HoldEntity, holdId, before: new { Status = "ACTIVE", h.ExpiresAt, h.ApprovalStatus },
+            after: new { Status = "EXPIRED", ApprovalStatus = pending ? HoldApproval.Withdrawn : h.ApprovalStatus },
             legalEntityId: h.LegalEntityId, ct: ct);
         await DropDraftSwapsAsync(h.TransactionId, now, ct);
         return true;

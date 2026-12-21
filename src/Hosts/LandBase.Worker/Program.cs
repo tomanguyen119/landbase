@@ -46,6 +46,8 @@ builder.Services.AddLandBaseNotifications();
 builder.Services.AddLandBaseEmail(builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions());
 builder.Services.AddLandBaseOutboxDispatcher(builder.Configuration.GetSection(OutboxOptions.Section).Get<OutboxOptions>());
 builder.Services.AddLandBaseWorkflowJobs();
+// LD-001: a job that closes a document withdraws its pending approval (expired hold) – the withdrawal only, not the whole engine.
+builder.Services.AddLandBaseWorkflowWithdrawal();
 builder.Services.AddLandBaseOutbox();
 // Jobs act as the system, never as a user: any permission check of a user command fails closed.
 builder.Services.AddScoped<IPermissionChecker, SystemActorPermissions>();

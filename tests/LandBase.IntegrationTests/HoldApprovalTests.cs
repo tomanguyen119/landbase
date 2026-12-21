@@ -1,4 +1,7 @@
 using Dapper;
+using LandBase.Modules.Sales;
+using LandBase.Platform.Jobs;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LandBase.IntegrationTests;
 
@@ -123,6 +126,20 @@ public sealed partial class SalesTests
         var h3Released = await TenantScenario.Ok(sales2.Post($"/api/v1/sal/holds/{h3.Id}/release", new { rowVersion = Rv(h3), reason = "Khách đổi ý" }), Ok);
         Assert.Equal(("RELEASED", "WITHDRAWN"), (Status(h3Released), Approval(h3Released)));
         Assert.False(HasTask(await InboxOfAsync(lead), "SAL_HOLD", h3.Id));
+        Assert.Equal("AVAILABLE", await SalesStatusAsync(pm, p2));
+
+        // ------------------------------------------------------------------ expired while pending: the job withdraws the request, no task left
+        var h4 = await TenantScenario.Ok(sales2.Post("/api/v1/sal/holds", new { propertyId = p2, customerId = custB }), Created);
+        Assert.True(HasTask(await InboxOfAsync(lead), "SAL_HOLD", h4.Id));
+        await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteAsync(
+            "UPDATE sal.Hold SET HeldAt = DATEADD(HOUR, -30, SYSUTCDATETIME()), ExpiresAt = DATEADD(MINUTE, -1, SYSUTCDATETIME()) WHERE Id = @Id", new { h4.Id }));
+        await using (var worker = Worker())
+            Assert.Contains("expired=1", await worker.GetRequiredService<ScheduledJobRunner>().RunNowAsync(HoldExpiryJob.JobId));
+        var h4Expired = await TenantScenario.Ok(sales2.Get($"/api/v1/sal/holds/{h4.Id}"), Ok);
+        Assert.Equal(("EXPIRED", "WITHDRAWN"), (Status(h4Expired), Approval(h4Expired)));
+        Assert.False(HasTask(await InboxOfAsync(lead), "SAL_HOLD", h4.Id));
+        Assert.Equal("CANCELLED", await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.ExecuteScalarAsync<string>(
+            "SELECT Status FROM wf.WorkflowInstance WHERE DocumentType = 'SAL_HOLD' AND DocumentId = @Id", new { h4.Id })));
         Assert.Equal("AVAILABLE", await SalesStatusAsync(pm, p2));
     }
 }

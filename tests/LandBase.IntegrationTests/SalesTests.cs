@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Dapper;
+using LandBase.Platform.Workflow;
 using LandBase.Modules.Collection;
 using LandBase.Modules.Project;
 using LandBase.Modules.Property;
@@ -75,6 +76,7 @@ public sealed partial class SalesTests(SqlFixture db)
         s.AddProjectDirectory();
         s.AddPropertyJobs();
         s.AddSalesJobs();
+        s.AddLandBaseWorkflowWithdrawal();   // as the Worker host registers it (expired pending holds, LD-001)
         s.AddCollectionJobs();
         s.AddSingleton<ScheduledJobRunner>();
         return s.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

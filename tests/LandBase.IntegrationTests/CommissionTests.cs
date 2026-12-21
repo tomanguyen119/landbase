@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Dapper;
+using LandBase.Platform.Workflow;
 using LandBase.Modules.Agency;
 using LandBase.Modules.Agency.Commission;
 using LandBase.Modules.Collection.Contracts;
@@ -405,6 +406,7 @@ public sealed partial class SalesTests
         s.AddProjectDirectory();
         s.AddPropertyJobs();
         s.AddSalesJobs();
+        s.AddLandBaseWorkflowWithdrawal();   // as the Worker host registers it (expired pending holds, LD-001)
         s.AddCollectionJobs();
         s.AddAgencyJobs();
         s.AddScoped<IBusinessRules, LandBase.Platform.Rules.BusinessRuleService>();

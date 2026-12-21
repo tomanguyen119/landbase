@@ -11,10 +11,18 @@ public static class WorkflowServiceCollectionExtensions
     {
         // DEPARTMENT_HEAD / DIRECT_MANAGER resolve to nobody until a module (M02 HR) registers its organisation chart.
         services.TryAddScoped<IOrgReportingLines, NoOrgReportingLines>();
+        services.AddLandBaseWorkflowWithdrawal();
         services.AddScoped<WorkflowEngine>();
         services.AddScoped<IWorkflowEngine>(sp => sp.GetRequiredService<WorkflowEngine>());
         services.AddScoped<WorkflowAdministration>();
         services.AddScoped<WorkflowQueries>();
+        return services;
+    }
+
+    /// <summary>Withdrawal of pending approvals alone (both hosts; the Worker has no full engine).</summary>
+    public static IServiceCollection AddLandBaseWorkflowWithdrawal(this IServiceCollection services)
+    {
+        services.TryAddScoped<IWorkflowWithdrawal, WorkflowWithdrawal>();
         return services;
     }
 
