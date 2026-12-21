@@ -14,6 +14,12 @@ internal sealed class AppExceptionHandler(ILogger<AppExceptionHandler> logger) :
         var traceId = http.TraceIdentifier;
         ApiError error;
         int status;
+        // ADR-120: a database guard met by the loser of a race (THROW "CODE: …", deadlock victim, unique index) is a business answer, not a 500.
+        if (LandBase.Platform.Data.SqlErrorTranslator.Translate(exception) is { } translated)
+        {
+            logger.LogWarning(exception, "Database guard {Code} mapped to {Status} trace {TraceId}", translated.Code, translated.StatusCode, traceId);
+            exception = translated;
+        }
         if (exception is AppException app)
         {
             status = app.StatusCode;
