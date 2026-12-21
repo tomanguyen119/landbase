@@ -38,6 +38,11 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
   const lo = ticks[0]!, hi = ticks[ticks.length - 1]!;
   const single = sCount === 1;
   const labels = data.categories.map(formatCategory);
+  // narrow bar charts (phones): a "CODE – Long name" category that cannot fit 40 % of the width shows its code on the axis; the full name
+  // stays in the axis tooltip, the bar tooltip and the table view
+  const axisRoom = Math.min(260, size.width * 0.4) - 10;
+  const useCodes = horizontal && labels.some((l) => l.length * 6.4 > axisRoom) && labels.every((l) => / – /.test(l));
+  const axisLabels = useCodes ? labels.map((l) => l.split(' – ')[0]!) : labels;   // all codes or none, so the axis reads consistently
 
   // column charts show every category label when it fits its band – on one line, or wrapped onto two at the middle space ("31–60" / "ngày") –
   // and only thin out labels (every 2nd, 3rd…) when even two lines would collide
@@ -48,7 +53,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
   const m = horizontal
     // bar charts give the category axis what its longest label needs, up to 260px or 40 % of the width – names like "SRR – Saigon Riverside
     // Residences" read whole instead of being cut at a fixed 200px
-    ? { l: Math.round(Math.max(64, Math.min(260, size.width * 0.4, Math.max(0, ...labels.map((l) => l.length)) * 6.4 + 14))), r: single ? 60 : 12, t: 4, b: 22 }
+    ? { l: Math.round(Math.max(64, Math.min(260, size.width * 0.4, Math.max(0, ...axisLabels.map((l) => l.length)) * 6.4 + 14))), r: single ? 60 : 12, t: 4, b: 22 }
     : { l: 52, r: 8, t: single ? 18 : 8, b: twoLines ? 36 : 24 };
   const pw = Math.max(10, size.width - m.l - m.r), ph = Math.max(10, size.height - m.t - m.b);
   const band = (horizontal ? ph : pw) / Math.max(1, n);
@@ -119,7 +124,7 @@ export function BarChart({ data, orientation = 'VERTICAL', stacked = false, titl
             <text key={`l${b.key}`} x={b.label.x} y={b.label.y} textAnchor={b.label.anchor} className="fill-ink-muted text-[11px] font-medium tabular-nums">{b.label.text}</text>
           ))}
           {labels.map((l, i) => i % labelEvery === 0 && (horizontal
-            ? <text key={i} x={m.l - 6} y={m.t + band * i + band / 2 + 4} textAnchor="end" className="fill-ink-muted text-xs"><title>{l}</title>{fitLabel(l, m.l - 10)}</text>
+            ? <text key={i} x={m.l - 6} y={m.t + band * i + band / 2 + 4} textAnchor="end" className="fill-ink-muted text-xs"><title>{l}</title>{fitLabel(axisLabels[i]!, m.l - 10)}</text>
             : twoLines
               ? <text key={i} x={m.l + band * i + band / 2} y={size.height - 18} textAnchor="middle" className="fill-ink-subtle text-[10px] tabular-nums">
                   <tspan x={m.l + band * i + band / 2}>{wrapped[i]![0]}</tspan><tspan x={m.l + band * i + band / 2} dy={12}>{wrapped[i]![1]}</tspan></text>
