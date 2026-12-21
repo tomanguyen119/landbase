@@ -2,7 +2,7 @@
 
 > Sinh từ `database/model/landbase.model.mjs`. Không sửa tay.
 
-**Tổng quan:** 213 bảng · 1150 khóa ngoại · 806 unique/index · 993 CHECK · 199 bảng có RLS
+**Tổng quan:** 215 bảng · 1165 khóa ngoại · 818 unique/index · 1001 CHECK · 201 bảng có RLS
 
 ## `core` – Nền tảng: tenant, pháp nhân, người dùng, quyền, quy tắc nghiệp vụ, sự kiện (đợt F)
 
@@ -2160,6 +2160,56 @@ ADR-115: mỗi giấy tờ pháp lý chỉ báo một lần cho mỗi mốc hế
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 **Unique:** (TenantId, LegalDocumentId, AlertKey)
+
+### `lgl.LegalHold` <sub>biz</sub>
+ADR-122 (LD-014): lệnh phong tỏa pháp lý trên căn (TransactionId trống) hoặc một giao dịch của căn. Pháp chế lập, người thứ hai duyệt (workflow LGL_HOLD, biến thể PLACE); gỡ cũng 4 mắt (LIFT). Khi ACTIVE chặn chuyển quyền / giao tài sản (LEGAL_HOLD_ACTIVE). RLS: tenant + pháp nhân.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| LegalEntityId | bigint |  |  | → `core.LegalEntity` |
+| ProjectId | bigint |  |  | → `prj.Project` |
+| PropertyId | bigint |  |  | → `prop.Property` |
+| TransactionId | bigint | ✓ |  | → `sal.Transaction` |
+| Reason | nvarchar(2000) |  |  |  |
+| LegalBasis | nvarchar(1000) |  |  |  |
+| ReferenceNo | nvarchar(100) | ✓ |  |  |
+| ReferenceDocumentId | bigint | ✓ |  | → `doc.Document` |
+| Status | nvarchar(30) |  | 'DRAFT' | DRAFT · PENDING_APPROVAL · ACTIVE · LIFTED · REJECTED |
+| PlacedBy | bigint | ✓ |  | → `core.AppUser` |
+| PlacedAt | datetime2(3) | ✓ |  |  |
+| ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
+| ApprovedAt | datetime2(3) | ✓ |  |  |
+| LiftReason | nvarchar(2000) | ✓ |  |  |
+| LiftRequestedBy | bigint | ✓ |  | → `core.AppUser` |
+| LiftRequestedAt | datetime2(3) | ✓ |  |  |
+| LiftedBy | bigint | ✓ |  | → `core.AppUser` |
+| LiftedAt | datetime2(3) | ✓ |  |  |
+| DecisionComment | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
+| CreatedBy | bigint | ✓ |  | → `core.AppUser` |
+| UpdatedAt | datetime2(3) | ✓ |  |  |
+| UpdatedBy | bigint | ✓ |  | → `core.AppUser` |
+| IsDeleted | bit |  | 0 |  |
+| RowVersion | rowversion |  |  |  |
+
+**Check:** `ApprovedBy IS NULL OR (ApprovedBy <> PlacedBy AND ApprovedBy <> CreatedBy)`; `LiftedBy IS NULL OR LiftedBy <> LiftRequestedBy`; `Status NOT IN ('PENDING_APPROVAL','ACTIVE','LIFTED','REJECTED') OR (PlacedBy IS NOT NULL AND PlacedAt IS NOT NULL)`; `Status NOT IN ('ACTIVE','LIFTED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'LIFTED' OR (LiftRequestedBy IS NOT NULL AND LiftedBy IS NOT NULL AND LiftedAt IS NOT NULL AND LiftReason IS NOT NULL)`; `LiftRequestedBy IS NULL OR Status IN ('ACTIVE','LIFTED')`
+
+### `lgl.LegalHoldEvent` <sub>log</sub>
+ADR-122: lịch sử lệnh phong tỏa pháp lý (lập, trình, duyệt, từ chối, đề nghị gỡ, gỡ…); chỉ ghi thêm, không sửa/xóa (V175). RLS: tenant.
+
+| Cột | Kiểu | Null | Mặc định | Tham chiếu / Ràng buộc |
+|---|---|---|---|---|
+| Id | bigint identity | | | PK |
+| TenantId | bigint |  |  | → `core.Tenant` |
+| HoldId | bigint |  |  | → `lgl.LegalHold` |
+| Action | nvarchar(30) |  |  | CREATE · UPDATE · DELETE · SUBMIT · WITHDRAW · APPROVE · REJECT · RETURN · LIFT_REQUEST · LIFT_WITHDRAW · LIFT_APPROVE · LIFT_REJECT |
+| FromStatus | nvarchar(30) | ✓ |  |  |
+| ToStatus | nvarchar(30) |  |  |  |
+| ActorUserId | bigint | ✓ |  | → `core.AppUser` |
+| Comment | nvarchar(2000) | ✓ |  |  |
+| CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ## `prop` – Sản phẩm: loại sản phẩm, quỹ căn, trạng thái đa chiều và lịch sử trạng thái, bảng giá (đợt E1)
 

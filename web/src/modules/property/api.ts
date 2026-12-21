@@ -474,3 +474,52 @@ export function useSavePropertyType() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['prop', 'types'] }),
   });
 }
+
+// ------------------------------------------------------------------ ADR-122 (LD-014): legal holds of the unit (read through the lgl API, 08 §8.1)
+
+export type LegalHoldEvent = { action: string; fromStatus: string | null; toStatus: string; actorUserId: number | null; comment: string | null; createdAt: string };
+export type LegalHold = {
+  id: number; holdNo: string; legalEntityId: number; projectId: number; propertyId: number; propertyCode: string | null; transactionId: number | null;
+  transactionNo: string | null; reason: string; legalBasis: string; referenceNo: string | null; referenceDocumentId: number | null;
+  status: 'DRAFT' | 'PENDING_APPROVAL' | 'ACTIVE' | 'LIFTED' | 'REJECTED'; liftPending: boolean; placedBy: number | null; placedAt: string | null;
+  approvedBy: number | null; approvedAt: string | null; liftReason: string | null; liftRequestedBy: number | null; liftRequestedAt: string | null;
+  liftedBy: number | null; liftedAt: string | null; decisionComment: string | null; createdBy: number | null; createdAt: string; rowVersion: string;
+  history: LegalHoldEvent[];
+};
+export type LegalHoldInput = { propertyId: number; transactionId: number | null; reason: string; legalBasis: string; referenceNo: string | null };
+
+/** Holds of a unit, newest first; the active one leads (no permission → the caller does not render the panel). */
+export function useLegalHolds(propertyId: number, enabled: boolean) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['lgl', 'holds', le, propertyId],
+    queryFn: ({ signal }) => http.get<LegalHold[]>('/lgl/legal-holds', { propertyId }, signal),
+    enabled,
+  });
+}
+
+export function useLegalHoldDetail(id: number | null) {
+  const le = useLe();
+  return useQuery({
+    queryKey: ['lgl', 'hold', le, id],
+    queryFn: ({ signal }) => http.get<LegalHold>(`/lgl/legal-holds/${id}`, undefined, signal),
+    enabled: id !== null,
+  });
+}
+
+/** Create a draft, then submit / withdraw / delete / request or withdraw lifting. Approval happens in the approval inbox (workflow LGL_HOLD). */
+export function useLegalHoldActions() {
+  const qc = useQueryClient();
+  const done = () => { void qc.invalidateQueries({ queryKey: ['lgl'] }); void qc.invalidateQueries({ queryKey: ['prop'] }); };
+  const create = useMutation({ mutationFn: (v: LegalHoldInput) => http.post<LegalHold>('/lgl/legal-holds', v), onSettled: done });
+  const act = useMutation({
+    mutationFn: (v: { id: number; action: 'submit' | 'withdraw' | 'lift' | 'lift/withdraw'; rowVersion: string; reason?: string }) =>
+      http.post<LegalHold>(`/lgl/legal-holds/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }),
+    onSettled: done,
+  });
+  const remove = useMutation({
+    mutationFn: (v: { id: number; rowVersion: string }) => http.del<unknown>(`/lgl/legal-holds/${v.id}?rowVersion=${encodeURIComponent(v.rowVersion)}`),
+    onSettled: done,
+  });
+  return { create, act, remove };
+}

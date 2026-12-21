@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LandBase.Modules.Legal.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Sales.Contracts;
@@ -30,7 +31,7 @@ public sealed record SwapDto(long Id, string SwapNo, long LegalEntityId, long Pr
 /// collected is refused (SAL_SWAP_REQUIRES_COLLECTION, BQ-97).
 /// </summary>
 public sealed class SwapService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, TransactionService transactions,
-    IPropertySalesDirectory codes, IWorkflowEngine workflow, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IPropertySalesDirectory codes, IWorkflowEngine workflow, IAuditLog audit, IClock clock, ILegalHoldQuery legalHolds) : RepositoryBase(db)
 {
     public const string Entity = "sal.UnitSwap";
     public static readonly string[] Statuses = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "CANCELLED"];
@@ -43,6 +44,9 @@ public sealed class SwapService(IDbSession db, ICurrentUser me, IPermissionCheck
         var toPropertyId = r.ToPropertyId ?? throw ValidationException.For("toPropertyId", "Bắt buộc.");
         var reason = Input.Reason(r.Reason);
         var s = await transactions.LoadAsync(fromId, SalesPermissions.SwapCreate, ct);
+        // ADR-122 (LD-014): no swap out of a held transaction / unit, nor into a held unit.
+        await legalHolds.EnsureNotHeldAsync(s.PropertyId, s.Id, "đổi căn", ct);
+        await legalHolds.EnsureNotHeldAsync(toPropertyId, null, "đổi căn (căn đích)", ct);
         if (!Swappable.Contains(s.Status))
             throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ đổi căn cho giao dịch đang giữ chỗ / đã đặt chỗ, trước khi ký hợp đồng.");
         if (s.PropertyId == toPropertyId) throw ValidationException.For("toPropertyId", "Căn đích phải khác căn hiện tại.");
@@ -88,6 +92,8 @@ public sealed class SwapService(IDbSession db, ICurrentUser me, IPermissionCheck
         if (w.Status != "DRAFT") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ trình đề nghị đổi căn đang nháp.");
         var s = await transactions.LoadAsync(w.FromTransactionId, SalesPermissions.SwapCreate, ct);
         var t = await transactions.LoadAsync(w.ToTransactionId, SalesPermissions.SwapCreate, ct);
+        await legalHolds.EnsureNotHeldAsync(s.PropertyId, s.Id, "đổi căn", ct);
+        await legalHolds.EnsureNotHeldAsync(t.PropertyId, t.Id, "đổi căn (căn đích)", ct);
         if (s.Status != w.FromStatus)
             throw new ConflictException("Giao dịch nguồn đã đổi trạng thái – hủy đề nghị này và lập lại.", "SAL_TRANSACTION_STALE");
         if (t.Status != "HOLD") throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ căn đích không còn hiệu lực.");
@@ -229,7 +235,7 @@ public sealed class SwapService(IDbSession db, ICurrentUser me, IPermissionCheck
 /// target is released. Returned / withdrawn: DRAFT (the target hold keeps running and expires as usual).
 /// </summary>
 public sealed class SwapWorkflowHandler(IDbSession db, ICurrentUser me, IServiceProvider services, TransactionService transactions, IBusinessRules rules,
-    IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db), IWorkflowDocumentHandler
+    IOutbox outbox, IAuditLog audit, IClock clock, ILegalHoldQuery legalHolds) : RepositoryBase(db), IWorkflowDocumentHandler
 {
     public const string Type = "UNIT_SWAP";
     public const string Standard = "STANDARD";
@@ -247,6 +253,9 @@ public sealed class SwapWorkflowHandler(IDbSession db, ICurrentUser me, IService
         var t = await TxAsync(w.ToTransactionId);
         if (o.ActorUserId == w.CreatedBy || o.ActorUserId == w.SubmittedBy || o.ActorUserId == s.SalesUserId || o.ActorUserId == t.SalesUserId)
             throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị / người bán của giao dịch không tự duyệt đổi căn.");
+        // ADR-122: a legal hold placed while the swap was pending stops the approval.
+        await legalHolds.EnsureNotHeldAsync(s.PropertyId, s.Id, "duyệt đổi căn", ct);
+        await legalHolds.EnsureNotHeldAsync(t.PropertyId, t.Id, "duyệt đổi căn (căn đích)", ct);
         if (s.Status != w.FromStatus) throw new ConflictException("Giao dịch nguồn đã đổi trạng thái sau khi trình.", "SAL_TRANSACTION_STALE");
         if (t.Status != "HOLD" || t.AcceptedQuotationId != w.ToQuotationId)
             throw new ConflictException("Giao dịch căn đích đã thay đổi sau khi trình.", "SAL_TRANSACTION_STALE");

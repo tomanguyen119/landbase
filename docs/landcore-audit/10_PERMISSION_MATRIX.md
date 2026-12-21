@@ -12,7 +12,7 @@
 
 ## 2. Tổng hợp
 
-- Tổng số quyền: **250** (Critical 71, Sensitive 97, Normal 82); cần step-up: **66**; chỉ người thật: **74**; loại chứng từ có luồng duyệt 4 mắt: **28**.
+- Tổng số quyền: **252** (Critical 72, Sensitive 98, Normal 82); cần step-up: **67**; chỉ người thật: **75**; loại chứng từ có luồng duyệt 4 mắt: **29**.
 
 | Mã | Phân hệ | Số quyền | Critical | Step-up | Human-only | Luồng duyệt (4E) |
 |---|---|---:|---:|---:|---:|---:|
@@ -21,7 +21,7 @@
 | M02 | Tổ chức – nhân sự | 2 | 0 | 0 | 0 | 0 |
 | M03 | Đất đai & đầu tư | 6 | 2 | 1 | 2 | 1 |
 | M04 | Dự án | 8 | 1 | 0 | 1 | 1 |
-| M05 | Pháp lý | 11 | 2 | 2 | 3 | 1 |
+| M05 | Pháp lý | 13 | 3 | 3 | 4 | 2 |
 | M06 | Sản phẩm & bảng giá | 20 | 5 | 6 | 3 | 3 |
 | M07 | Marketing | 3 | 0 | 0 | 0 | 0 |
 | M08 | CRM | 21 | 1 | 1 | 2 | 0 |
@@ -112,6 +112,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `lgl.doctype` | – | manage | – |
 | `lgl.document.confidential` | view (S) | – | – |
 | `lgl.document` | view | manage | verify (S,H) |
+| `lgl.hold` | – | manage (S) | approve (C,↑,H,4E) |
 | `lgl.risk` | view | – | – |
 | `lgl.salesgate` | view | prepare (S); submit (S) | approve (C,↑,H,4E); confirm (C,↑,H) |
 
@@ -277,6 +278,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `ivm.case.approve` | M03 | Duyệt phương án đầu tư (không phải người lập) | – | có | INVESTMENT_CASE |
 | `land.parcel.verify` | M03 | Xác minh pháp lý thửa đất với giấy tờ gốc / đánh dấu tranh chấp (không phải người nhập) | có | có | – |
 | `prj.lifecycle.approve` | M04 | Duyệt đóng giai đoạn vòng đời cần người thứ hai (không phải người đề nghị, LD-041) | – | có | PROJECT_STAGE_CLOSE |
+| `lgl.hold.approve` | M05 | Duyệt lập / gỡ lệnh phong tỏa pháp lý (người thứ hai, không phải AI) | có | có | LGL_HOLD |
 | `lgl.salesgate.approve` | M05 | Duyệt quyết định cổng bán hàng – mở bán dự án (không phải AI) | có | có | SALES_GATE |
 | `lgl.salesgate.confirm` | M05 | Xác nhận mục hồ sơ mở bán (người thứ hai, không phải AI) | có | có | – |
 | `prop.paymentplan.approve` | M06 | Duyệt/ngừng áp dụng phương thức thanh toán (không phải AI) | có | có | PAYMENT_PLAN_TEMPLATE |
@@ -363,6 +365,7 @@ Mỗi ô liệt kê hành động có trong code, kèm cờ rủi ro. Cột "Xem
 | `HANDOVER_PLAN` | Duyệt kế hoạch bàn giao | M21 | `hdo.plan.approve` | STANDARD |
 | `INVESTMENT_CASE` | Duyệt phương án đầu tư | M03 | `ivm.case.approve` | STANDARD |
 | `LATE_PENALTY_POLICY` | Duyệt chính sách phạt chậm thanh toán | M12 | `col.penalty.policy.approve` | STANDARD |
+| `LGL_HOLD` | Lệnh phong tỏa pháp lý (lập / gỡ) | M05 | `lgl.hold.approve` | PLACE, LIFT |
 | `PAYMENT_METHOD_CHANGE` | Duyệt đổi phương thức thanh toán | M11 | `ctr.paymentmethod.change.approve` | STANDARD, AMENDMENT, SALES_MANAGER, SALES_DIRECTOR, DEPUTY_GENERAL_DIRECTOR, GENERAL_DIRECTOR, BOARD |
 | `PAYMENT_PLAN_TEMPLATE` | Phương thức thanh toán | M06 | `prop.paymentplan.approve` | – |
 | `PAYMENT_REQUEST` | Duyệt đề nghị thanh toán | M17 | `fin.payment.approve` | STANDARD |

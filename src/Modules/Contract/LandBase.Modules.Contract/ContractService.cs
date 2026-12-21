@@ -1,5 +1,6 @@
 using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Contract.Contracts;
+using LandBase.Modules.Legal.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Modules.Sales.Contracts;
@@ -50,7 +51,7 @@ public sealed record ContractDto(long Id, string ContractNo, long LegalEntityId,
 /// </summary>
 public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, ISalesContracting sales,
     ISalesTransactionDirectory transactions, IPaymentSchedules schedules, ContractChecker checker, TemplateService templates, IUserDirectory users, IWorkflowEngine workflow, IOutbox outbox,
-    IAuditLog audit, IClock clock, ICustomFieldQuery customFields, IPaymentMethodDirectory methods) : RepositoryBase(db)
+    IAuditLog audit, IClock clock, ICustomFieldQuery customFields, IPaymentMethodDirectory methods, ILegalHoldQuery legalHolds) : RepositoryBase(db)
 {
     public const string Entity = "ctr.Contract";
 
@@ -230,6 +231,8 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         var rv = Input.RowVersion(r.RowVersion);
         var signed = Input.Required(r.SignedDate, "signedDate");
         var c = await LoadAsync(id, ContractPermissions.ContractSignRecord, ct);
+        // ADR-122 (LD-014): no contract / appendix is signed for a unit or transaction under an active legal hold.
+        await legalHolds.EnsureNotHeldAsync(c.PropertyId, c.TransactionId, "ghi nhận ký hợp đồng", ct);
         if (c.Status != "APPROVED") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ ghi nhận ký cho hợp đồng đã duyệt.");
         if (signed > clock.BusinessToday) throw ValidationException.For("signedDate", "Ngày ký không được ở tương lai.");
         if (c.ApprovedAt is { } approvedAt && signed < clock.ToBusinessDate(approvedAt))
@@ -259,6 +262,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         permissions.Ensure(ContractPermissions.ContractSignVerify);
         var rv = Input.RowVersion(r.RowVersion);
         var c = await LoadAsync(id, ContractPermissions.ContractSignVerify, ct);
+        await legalHolds.EnsureNotHeldAsync(c.PropertyId, c.TransactionId, "xác nhận hợp đồng đã ký", ct);
         if (c.Status != "APPROVED" || c.SignedRecordedBy is null || c.SignedDate is not { } signed)
             throw new BusinessRuleException("INVALID_TRANSITION", "Chưa ghi nhận bản hợp đồng đã ký.");
         if (c.SignedRecordedBy == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Người ghi nhận bản ký không tự xác nhận.");

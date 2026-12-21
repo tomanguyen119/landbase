@@ -2026,6 +2026,58 @@ CREATE TABLE [lgl].[LegalExpiryAlert] (
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalExpiryAlert_CreatedAt] DEFAULT (sysutcdatetime())
 );
 GO
+IF OBJECT_ID(N'lgl.LegalHold', N'U') IS NULL
+CREATE TABLE [lgl].[LegalHold] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalHold] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [LegalEntityId] bigint NOT NULL,
+    [ProjectId] bigint NOT NULL,
+    [PropertyId] bigint NOT NULL,
+    [TransactionId] bigint NULL,
+    [Reason] nvarchar(2000) NOT NULL,
+    [LegalBasis] nvarchar(1000) NOT NULL,
+    [ReferenceNo] nvarchar(100) NULL,
+    [ReferenceDocumentId] bigint NULL,
+    [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_lgl_LegalHold_Status] DEFAULT ('DRAFT'),
+    [PlacedBy] bigint NULL,
+    [PlacedAt] datetime2(3) NULL,
+    [ApprovedBy] bigint NULL,
+    [ApprovedAt] datetime2(3) NULL,
+    [LiftReason] nvarchar(2000) NULL,
+    [LiftRequestedBy] bigint NULL,
+    [LiftRequestedAt] datetime2(3) NULL,
+    [LiftedBy] bigint NULL,
+    [LiftedAt] datetime2(3) NULL,
+    [DecisionComment] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalHold_CreatedAt] DEFAULT (sysutcdatetime()),
+    [CreatedBy] bigint NULL,
+    [UpdatedAt] datetime2(3) NULL,
+    [UpdatedBy] bigint NULL,
+    [IsDeleted] bit NOT NULL CONSTRAINT [DF_lgl_LegalHold_IsDeleted] DEFAULT (0),
+    [RowVersion] rowversion NOT NULL,
+    CONSTRAINT [CK_lgl_LegalHold_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'ACTIVE', N'LIFTED', N'REJECTED')),
+    CONSTRAINT [CK_lgl_LegalHold_1] CHECK (ApprovedBy IS NULL OR (ApprovedBy <> PlacedBy AND ApprovedBy <> CreatedBy)),
+    CONSTRAINT [CK_lgl_LegalHold_2] CHECK (LiftedBy IS NULL OR LiftedBy <> LiftRequestedBy),
+    CONSTRAINT [CK_lgl_LegalHold_3] CHECK (Status NOT IN ('PENDING_APPROVAL','ACTIVE','LIFTED','REJECTED') OR (PlacedBy IS NOT NULL AND PlacedAt IS NOT NULL)),
+    CONSTRAINT [CK_lgl_LegalHold_4] CHECK (Status NOT IN ('ACTIVE','LIFTED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
+    CONSTRAINT [CK_lgl_LegalHold_5] CHECK (Status <> 'LIFTED' OR (LiftRequestedBy IS NOT NULL AND LiftedBy IS NOT NULL AND LiftedAt IS NOT NULL AND LiftReason IS NOT NULL)),
+    CONSTRAINT [CK_lgl_LegalHold_6] CHECK (LiftRequestedBy IS NULL OR Status IN ('ACTIVE','LIFTED'))
+);
+GO
+IF OBJECT_ID(N'lgl.LegalHoldEvent', N'U') IS NULL
+CREATE TABLE [lgl].[LegalHoldEvent] (
+    [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_lgl_LegalHoldEvent] PRIMARY KEY CLUSTERED,
+    [TenantId] bigint NOT NULL,
+    [HoldId] bigint NOT NULL,
+    [Action] nvarchar(30) NOT NULL,
+    [FromStatus] nvarchar(30) NULL,
+    [ToStatus] nvarchar(30) NOT NULL,
+    [ActorUserId] bigint NULL,
+    [Comment] nvarchar(2000) NULL,
+    [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalHoldEvent_CreatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [CK_lgl_LegalHoldEvent_Action] CHECK ([Action] IN (N'CREATE', N'UPDATE', N'DELETE', N'SUBMIT', N'WITHDRAW', N'APPROVE', N'REJECT', N'RETURN', N'LIFT_REQUEST', N'LIFT_WITHDRAW', N'LIFT_APPROVE', N'LIFT_REJECT'))
+);
+GO
 IF OBJECT_ID(N'prop.PropertyType', N'U') IS NULL
 CREATE TABLE [prop].[PropertyType] (
     [Id] bigint IDENTITY(1,1) NOT NULL CONSTRAINT [PK_prop_PropertyType] PRIMARY KEY CLUSTERED,

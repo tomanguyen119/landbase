@@ -3,6 +3,7 @@ using Dapper;
 using LandBase.Modules.Collection.Contracts;
 using LandBase.Modules.Contract.Contracts;
 using LandBase.Modules.Handover.Contracts;
+using LandBase.Modules.Legal.Contracts;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
 using LandBase.Modules.Sales.Contracts;
@@ -59,7 +60,7 @@ internal sealed record ItemRef(long Id, long LegalEntityId, long ProjectId, long
 public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, PlanService plans,
     RequirementEvaluator evaluator, ISalesContracting sales, ISalesTransactionDirectory transactionDirectory, IContractDirectory contracts, IPropertySalesDirectory properties,
     IPropertyStatusService status, IPaymentSchedules schedules, IBusinessRules rules, ISigningAuthorities authorities, IDocumentDirectory documents,
-    IUserDirectory users, IOutbox outbox, IAuditLog audit, IClock clock) : RepositoryBase(db)
+    IUserDirectory users, IOutbox outbox, IAuditLog audit, IClock clock, ILegalHoldQuery legalHolds) : RepositoryBase(db)
 {
     public const string Entity = "hdo.HandoverItem";
     public const string CheckEntity = "hdo.EligibilityCheck";
@@ -79,6 +80,8 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
             throw ValidationException.For("plannedDate", "Ngày dự kiến phải nằm trong khoảng thời gian của kế hoạch.");
         var deal = await sales.GetDealAsync(txId, ct);
         if (deal is null || deal.ProjectId != plan.ProjectId) throw new NotFoundException("Giao dịch", txId);
+        // ADR-122 (LD-014): a unit / transaction under an active legal hold is not handed over (LEGAL_HOLD_ACTIVE).
+        await legalHolds.EnsureNotHeldAsync(deal.PropertyId, deal.TransactionId, "đưa căn vào bàn giao", ct);
         if (deal.Status != "CONTRACT_SIGNED" || !deal.IsActive || deal.ContractId is not { } contractId)
             throw new BusinessRuleException("HDO_DEAL_NOT_CONTRACTED", "Chỉ bàn giao căn của giao dịch đã ký hợp đồng và đang hiệu lực.");
         var contract = await contracts.GetAsync(contractId, ct);
@@ -351,6 +354,7 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         permissions.Ensure(HandoverPermissions.MinutesSign);
         var rv = Input.RowVersion(r.RowVersion);
         var i = await LoadAsync(id, HandoverPermissions.MinutesSign, ct);
+        await legalHolds.EnsureNotHeldAsync(i.PropertyId, i.TransactionId, "lập biên bản bàn giao", ct);
         if (i.Status != "MINUTES_DRAFTING") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ lập biên bản sau khi kiểm tra hiện trạng.");
         var date = Input.Required(r.HandoverDate, "handoverDate");
         if (date > clock.BusinessToday) throw ValidationException.For("handoverDate", "Ngày bàn giao không được ở tương lai.");
@@ -446,6 +450,7 @@ public sealed class HandoverService(IDbSession db, ICurrentUser me, IPermissionC
         permissions.Ensure(HandoverPermissions.HandoverComplete);
         var rv = Input.RowVersion(r.RowVersion);
         var i = await LoadAsync(id, HandoverPermissions.HandoverComplete, ct);
+        await legalHolds.EnsureNotHeldAsync(i.PropertyId, i.TransactionId, "hoàn tất bàn giao", ct);
         if (i.Status != "MINUTES_DRAFTING") throw new BusinessRuleException("INVALID_TRANSITION", "Chỉ hoàn tất khi đã lập biên bản bàn giao.");
         var m = await FirstAsync<(long Id, DateOnly HandoverDate, long? CreatedBy, string? Outstanding)>("""
             SELECT Id, HandoverDate, CreatedBy, OutstandingDefectIdsJson FROM hdo.HandoverMinutes WHERE ItemId = @id AND Status = 'SIGNED' AND IsDeleted = 0;
