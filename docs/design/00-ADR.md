@@ -4449,12 +4449,13 @@ cả LIQUIDATING/đã bàn giao; BOOKED thuộc Giữ chỗ hay Đặt cọc; RE
 
 ## ADR-127: Danh sách Hợp đồng mua bán – KPI, tab trạng thái, panel tiến độ thanh toán, thao tác hàng loạt
 
-**Bối cảnh.** Màn hình danh sách hợp đồng được làm lại theo mockup: 6 thẻ KPI, tab trạng thái có số đếm, bảng / thẻ, panel bên phải với tiến độ thanh toán, thanh thao tác hàng loạt và phân trang. Số liệu phải lấy từ máy chủ trong phạm vi quyền, không tính từ trang đang xem.
+**Bối cảnh.** Màn hình danh sách hợp đồng được làm lại theo mockup: 6 thẻ KPI (bấm vào thẻ để lọc; theo yêu cầu người dùng đã bỏ hàng tab trạng thái vì trùng số liệu với thẻ), bảng / thẻ, panel bên phải với tiến độ thanh toán, thanh thao tác hàng loạt và phân trang. Số liệu phải lấy từ máy chủ trong phạm vi quyền, không tính từ trang đang xem.
 
 **Quyết định.**
 - **API mới (chỉ đọc, quyền `ctr.contract.view`, lọc theo phạm vi dự án):**
   - `GET /ctr/contracts/summary?projectId` → tổng số, số theo trạng thái, tổng giá trị gồm VAT (trừ CANCELLED / TERMINATED), giá trị đã ký, số và giá trị đã tất toán, số tạo trong 30 ngày gần nhất và 30 ngày trước đó.
   - `GET /ctr/contracts/progress?ids=1,2` (tối đa 200 id) → tiến độ thanh toán theo lịch thanh toán hiện hành của giao dịch: phải thu, đã thu, miễn giảm, còn phải thu.
+  - `GET /ctr/contracts`: `status` nhận một hoặc nhiều trạng thái cách nhau bởi dấu phẩy (mỗi giá trị được kiểm tra; một giá trị như cũ vẫn chạy), để thẻ "Đang soạn" lọc đúng DRAFT + CHECKING và "Chờ duyệt" lọc LEGAL_REVIEW + PENDING_APPROVAL. Các trạng thái riêng lẻ chọn trong "Bộ lọc nâng cao".
   - `GET /ctr/contracts` thêm tham số tùy chọn `settled`, `sort` (danh sách trắng: no, value, date, created; dấu "-" là giảm dần; giá trị khác → VALIDATION_ERROR), `dateFrom` / `dateTo` (theo ngày ký, nếu chưa ký thì ngày dự kiến). Không đổi tham số cũ.
 - **Không truy vấn chéo schema:** M11 đọc tiền qua `ICollectionQuery.CurrentScheduleMoneyAsync` (thêm vào hợp đồng module Collection). Đợt CANCELLED / SUPERSEDED không tính vào phải thu.
 - **Định nghĩa đang dùng (giả định, chờ xác nhận):**

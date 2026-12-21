@@ -2826,17 +2826,6 @@
         "valueHint": "Tổng giá trị hợp đồng (gồm VAT) của các hợp đồng chưa hủy / chưa chấm dứt.",
         "new30": "+{{n}} trong 30 ngày"
       },
-      "tabs": "Lọc theo trạng thái",
-      "tab": {
-        "ALL": "Tất cả",
-        "DRAFT": "Đang soạn",
-        "LEGAL_REVIEW": "Rà soát pháp lý",
-        "PENDING_APPROVAL": "Chờ duyệt",
-        "APPROVED": "Chờ ký",
-        "SIGNED": "Đã ký",
-        "SETTLED": "Đã tất toán",
-        "CANCELLED": "Đã hủy"
-      },
       "viewMode": "Kiểu hiển thị",
       "viewList": "Dạng bảng",
       "viewGrid": "Dạng thẻ",
@@ -2872,7 +2861,8 @@
       "paidOf": "Đã thu:",
       "outstanding": "Còn phải thu:",
       "settledNote": "Đã tất toán theo lịch thanh toán hiện hành.",
-      "noSchedule": "Chưa có lịch thanh toán."
+      "noSchedule": "Chưa có lịch thanh toán.",
+      "allStatuses": "Tất cả trạng thái"
     }
   },
   "hdo": {

@@ -22,9 +22,13 @@ import {
 import { contractActions } from '../logic';
 import { CtrStatus } from './shared';
 
-/** Status tabs: the real contract statuses (no new enum); "Đã tất toán" is the settled filter (signed, nothing outstanding in M12). */
-export const CONTRACT_TABS = ['ALL', 'DRAFT', 'LEGAL_REVIEW', 'PENDING_APPROVAL', 'APPROVED', 'SIGNED', 'SETTLED', 'CANCELLED'] as const;
-type Tab = (typeof CONTRACT_TABS)[number];
+/** The real contract statuses (no new enum), offered one by one in the advanced filter. */
+export const CONTRACT_STATUS_FILTER = ['DRAFT', 'CHECKING', 'LEGAL_REVIEW', 'PENDING_APPROVAL', 'APPROVED', 'SENT_FOR_SIGNING', 'SIGNED', 'LIQUIDATED',
+  'TERMINATED', 'CANCELLED'] as const;
+/** The KPI tiles filter the list too (no separate tab row): each tile filters exactly what it counts. "SETTLED" is the settled filter. */
+const TILE_STATUSES: Record<string, string> = { DRAFTING: 'DRAFT,CHECKING', PENDING: 'LEGAL_REVIEW,PENDING_APPROVAL', SIGNED: 'SIGNED' };
+export const CONTRACT_FILTERS = ['ALL', 'DRAFTING', 'PENDING', 'SETTLED', ...CONTRACT_STATUS_FILTER] as const;
+type Tab = (typeof CONTRACT_FILTERS)[number];
 const PAGE_SIZES = [10, 20, 50, 100] as const;
 const SORT_KEYS: Record<string, string> = { no: 'no', value: 'value', date: 'date' };
 
@@ -36,7 +40,7 @@ export function contractSort(s: SortState): string | undefined {
 /** Request parameters of the list from the tab and the filters. */
 export function contractListParams(tab: Tab, f: { q?: string; project?: string; from?: string; to?: string }) {
   return {
-    status: tab === 'ALL' || tab === 'SETTLED' ? undefined : tab, settled: tab === 'SETTLED' ? 'true' : undefined, q: f.q?.trim() || undefined,
+    status: tab === 'ALL' || tab === 'SETTLED' ? undefined : TILE_STATUSES[tab] ?? tab, settled: tab === 'SETTLED' ? 'true' : undefined, q: f.q?.trim() || undefined,
     projectId: f.project && /^\d+$/.test(f.project) ? Number(f.project) : undefined, dateFrom: f.from || undefined, dateTo: f.to || undefined,
   };
 }
@@ -45,15 +49,6 @@ export function contractListParams(tab: Tab, f: { q?: string; project?: string; 
 export function validSummary(s: unknown): ContractSummary | undefined {
   const o = s as ContractSummary | null | undefined;
   return o && typeof o === 'object' && typeof o.total === 'number' && o.byStatus && typeof o.byStatus === 'object' ? o : undefined;
-}
-
-/** Count shown on a tab: from the summary (whole scope), never from the current page. */
-export function tabCount(tab: Tab, raw: ContractSummary | undefined): number | null {
-  const s = validSummary(raw);
-  if (!s) return null;
-  if (tab === 'ALL') return s.total;
-  if (tab === 'SETTLED') return s.settled;
-  return s.byStatus[tab] ?? 0;
 }
 
 /** Paid share of the scheduled amount (0–100, one decimal); null without a schedule. */
@@ -65,25 +60,27 @@ export function paidPct(p: ContractProgress | undefined): number | null {
 const compactVnd = (v: number) =>
   v >= 1e9 ? `${(v / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} tỷ` : v >= 1e6 ? `${(v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} triệu` : formatVnd(v);
 
-function Kpis({ s: raw, error, onRetry }: { s: ContractSummary | undefined; error: unknown; onRetry: () => void }) {
+function Kpis({ s: raw, error, onRetry, active, onPick }: {
+  s: ContractSummary | undefined; error: unknown; onRetry: () => void; active: Tab; onPick: (tab: Tab) => void;
+}) {
   const { t } = useTranslation();
   const s = validSummary(raw);
   const by = (k: string) => (s ? s.byStatus[k] ?? 0 : null);
   const sum = (...ks: string[]) => (s ? ks.reduce((a, k) => a + (s.byStatus[k] ?? 0), 0) : null);
   const delta = s && s.createdPrev30 > 0 ? Math.round(((s.createdLast30 - s.createdPrev30) / s.createdPrev30) * 1000) / 10 : null;
-  const tiles: { key: string; icon: ReactNode; tone: string; value: string | null; hint?: ReactNode; title: string }[] = [
-    { key: 'total', icon: <FileText className="h-5 w-5" aria-hidden />, tone: 'bg-primary-soft text-primary', value: s ? s.total.toLocaleString('vi-VN') : null,
+  const tiles: { key: string; filter?: Tab; icon: ReactNode; tone: string; value: string | null; hint?: ReactNode; title: string }[] = [
+    { key: 'total', filter: 'ALL', icon: <FileText className="h-5 w-5" aria-hidden />, tone: 'bg-primary-soft text-primary', value: s ? s.total.toLocaleString('vi-VN') : null,
       title: t('ctr.list2.kpi.totalHint'),
       hint: delta !== null ? (
         <span className={cx('num font-medium', delta >= 0 ? 'text-success-fg' : 'text-danger-fg')}>{delta >= 0 ? '↑' : '↓'} {Math.abs(delta).toLocaleString('vi-VN')} %</span>
       ) : s ? <span className="num text-ink-subtle">{t('ctr.list2.kpi.new30', { n: s.createdLast30 })}</span> : null },
-    { key: 'draft', icon: <FilePen className="h-5 w-5" aria-hidden />, tone: 'bg-info-soft text-info-fg', value: sum('DRAFT', 'CHECKING')?.toLocaleString('vi-VN') ?? null,
+    { key: 'draft', filter: 'DRAFTING', icon: <FilePen className="h-5 w-5" aria-hidden />, tone: 'bg-info-soft text-info-fg', value: sum('DRAFT', 'CHECKING')?.toLocaleString('vi-VN') ?? null,
       title: t('ctr.list2.kpi.draftHint') },
-    { key: 'pending', icon: <Hourglass className="h-5 w-5" aria-hidden />, tone: 'bg-warning-soft text-warning-fg',
+    { key: 'pending', filter: 'PENDING', icon: <Hourglass className="h-5 w-5" aria-hidden />, tone: 'bg-warning-soft text-warning-fg',
       value: sum('LEGAL_REVIEW', 'PENDING_APPROVAL')?.toLocaleString('vi-VN') ?? null, title: t('ctr.list2.kpi.pendingHint') },
-    { key: 'signed', icon: <CheckCircle2 className="h-5 w-5" aria-hidden />, tone: 'bg-success-soft text-success-fg', value: by('SIGNED')?.toLocaleString('vi-VN') ?? null,
+    { key: 'signed', filter: 'SIGNED', icon: <CheckCircle2 className="h-5 w-5" aria-hidden />, tone: 'bg-success-soft text-success-fg', value: by('SIGNED')?.toLocaleString('vi-VN') ?? null,
       title: t('ctr.list2.kpi.signedHint') },
-    { key: 'settled', icon: <Wallet className="h-5 w-5" aria-hidden />, tone: 'bg-map-accent-soft text-map-accent-fg', value: s ? s.settled.toLocaleString('vi-VN') : null,
+    { key: 'settled', filter: 'SETTLED', icon: <Wallet className="h-5 w-5" aria-hidden />, tone: 'bg-map-accent-soft text-map-accent-fg', value: s ? s.settled.toLocaleString('vi-VN') : null,
       title: t('ctr.list2.kpi.settledHint') },
     { key: 'value', icon: <Coins className="h-5 w-5" aria-hidden />, tone: 'bg-warning-soft text-warning-fg', value: s ? compactVnd(s.valueIncVat) : null,
       title: t('ctr.list2.kpi.valueHint') },
@@ -91,8 +88,13 @@ function Kpis({ s: raw, error, onRetry }: { s: ContractSummary | undefined; erro
   return (
     <div className="mb-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="contract-kpis">
-        {tiles.map((k) => (
-          <div key={k.key} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-card" title={k.title}>
+        {tiles.map((k) => {
+          const on = !!k.filter && active === k.filter;
+          const Tag = k.filter ? 'button' : 'div';
+          return (
+          <Tag key={k.key} {...(k.filter ? { type: 'button' as const, 'aria-pressed': on, onClick: () => onPick(k.filter!) } : {})} title={k.title}
+            className={cx('flex items-center gap-3 rounded-xl border bg-surface p-3 text-left shadow-card transition-colors',
+              on ? 'border-primary ring-1 ring-primary' : 'border-line', k.filter && !on && 'hover:border-line-strong')}>
             <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-full', k.tone)}>{k.icon}</span>
             <div className="min-w-0">
               <div className="truncate text-caption font-medium text-ink-muted">{t(`ctr.list2.kpi.${k.key}`)}</div>
@@ -102,8 +104,9 @@ function Kpis({ s: raw, error, onRetry }: { s: ContractSummary | undefined; erro
                 {k.hint && <span className="text-caption">{k.hint}</span>}
               </div>
             </div>
-          </div>
-        ))}
+          </Tag>
+          );
+        })}
       </div>
       {!!error && <div className="mt-2"><ErrorState error={error} onRetry={onRetry} /></div>}
     </div>
@@ -188,7 +191,7 @@ export function ContractsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
-  const tab = (CONTRACT_TABS as readonly string[]).includes(sp.get('tab') ?? '') ? (sp.get('tab') as Tab) : 'ALL';
+  const tab = (CONTRACT_FILTERS as readonly string[]).includes(sp.get('tab') ?? '') ? (sp.get('tab') as Tab) : 'ALL';
   const f = { q: sp.get('q') ?? undefined, project: sp.get('project') ?? undefined, from: sp.get('from') ?? undefined, to: sp.get('to') ?? undefined };
   const view = sp.get('view') === 'grid' ? 'grid' : 'list';
   const [search, setSearch] = useState(f.q ?? '');
@@ -296,7 +299,8 @@ export function ContractsPage() {
   ];
   const chosen = [...checked.values()];
   const submittable = chosen.filter(canSubmit);
-  const activeFilters = [f.project, f.from, f.to].filter(Boolean).length + cf.length;
+  const statusPicked = (CONTRACT_STATUS_FILTER as readonly string[]).includes(tab);
+  const activeFilters = [f.project, f.from, f.to, statusPicked].filter(Boolean).length + cf.length;
 
   return (
     <>
@@ -313,21 +317,10 @@ export function ContractsPage() {
           )}
         </>
       )} />
-      <Kpis s={summary.data} error={summary.isError ? summary.error : null} onRetry={() => void summary.refetch()} />
+      <Kpis s={summary.data} error={summary.isError ? summary.error : null} onRetry={() => void summary.refetch()} active={tab}
+        onPick={(k) => patch({ tab: k === 'ALL' || k === tab ? undefined : k })} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label={t('ctr.list2.tabs')} className="flex flex-wrap gap-1.5">
-          {CONTRACT_TABS.map((k) => {
-            const n = tabCount(k, summary.data);
-            const on = tab === k;
-            return (
-              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => patch({ tab: k === 'ALL' ? undefined : k })}
-                className={cx('rounded-lg px-3 py-1.5 text-sm font-medium transition-colors', on ? 'bg-primary text-on-primary shadow-sm' : 'text-ink-muted hover:bg-surface-2 hover:text-ink')}>
-                {t(`ctr.list2.tab.${k}`)}{n !== null && <span className="num"> ({n})</span>}
-              </button>
-            );
-          })}
-        </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-line p-0.5" role="group" aria-label={t('ctr.list2.viewMode')}>
             <button type="button" aria-pressed={view === 'list'} aria-label={t('ctr.list2.viewList')} onClick={() => patch({ view: undefined })}
@@ -345,6 +338,9 @@ export function ContractsPage() {
             </Button>
           )}>
             <div className="flex w-80 flex-col gap-3 p-1">
+              <Select label={t('ctr.statusLabel')} value={(CONTRACT_STATUS_FILTER as readonly string[]).includes(tab) ? tab : ''}
+                onChange={(e) => patch({ tab: e.target.value || undefined })} placeholder={t('ctr.list2.allStatuses')}
+                options={CONTRACT_STATUS_FILTER.map((k) => ({ value: k, label: t(`ctr.status.${k}`) }))} />
               <Select label={t('ctr.list2.project')} value={f.project ?? ''} onChange={(e) => patch({ project: e.target.value || undefined })} placeholder={t('ctr.list2.allProjects')}
                 options={(projects.data ?? []).map((p) => ({ value: String(p.id), label: `${p.projectCode} – ${p.projectName}` }))} />
               <div>
@@ -356,7 +352,7 @@ export function ContractsPage() {
                 </div>
               </div>
               <CustomFieldFilterBar entityType="CONTRACT" filters={cf} onChange={(x) => { setCf(x); setPage(1); }} />
-              <Button size="sm" variant="ghost" disabled={activeFilters === 0} onClick={() => { setCf([]); patch({ project: undefined, from: undefined, to: undefined }); }}>
+              <Button size="sm" variant="ghost" disabled={activeFilters === 0} onClick={() => { setCf([]); patch({ project: undefined, from: undefined, to: undefined, ...(statusPicked ? { tab: undefined } : {}) }); }}>
                 {t('ctr.list2.clearFilters')}
               </Button>
             </div>

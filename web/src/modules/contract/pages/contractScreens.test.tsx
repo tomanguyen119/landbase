@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../platform/i18n';
 import { ConfirmProvider, ToastProvider } from '../../../design-system';
 import { useAuthStore } from '../../../platform/auth/authStore';
-import { ContractsPage, contractListParams, contractSort, paidPct, tabCount } from './ContractsPage';
+import { ContractsPage, contractListParams, contractSort, paidPct } from './ContractsPage';
 import { SigningAuthoritiesPage } from './SigningAuthoritiesPage';
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
@@ -109,7 +109,7 @@ describe('ContractsPage (DataTable)', () => {
     expect(await screen.findByText('Trang hợp đồng')).toBeTruthy();
   });
 
-  it('shows KPI tiles and tab counts from the summary (Đang soạn = DRAFT + CHECKING, Chờ duyệt = rà soát + chờ duyệt)', async () => {
+  it('shows KPI tiles from the summary; a tile filters exactly what it counts (Đang soạn = DRAFT + CHECKING)', async () => {
     me(1, ['ctr.contract.view']);
     mockApi();
     wrap(<ContractsPage />, '/app/contracts');
@@ -120,9 +120,11 @@ describe('ContractsPage (DataTable)', () => {
     expect(screen.getByTestId('ctr-kpi-signed').textContent).toBe('56');
     expect(screen.getByTestId('ctr-kpi-settled').textContent).toBe('18');
     expect(screen.getByTestId('ctr-kpi-value').textContent).toBe('612,48 tỷ');
-    const tabs = screen.getByRole('tablist', { name: 'Lọc theo trạng thái' });
-    expect(within(tabs).getByRole('tab', { name: /Tất cả.*92/ }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(within(tabs).getByRole('tab', { name: /Đã tất toán.*18/ }));
+    expect(screen.queryByRole('tablist')).toBeNull();   // the tiles are the filter: no second row of counts
+    fireEvent.click(screen.getByRole('button', { name: /Đang soạn/ }));
+    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/ctr/contracts', expect.objectContaining({ status: 'DRAFT,CHECKING' }), expect.anything()));
+    expect(screen.getByRole('button', { name: /Đang soạn/ }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /Đã tất toán/ }));
     await waitFor(() => expect(http.get).toHaveBeenCalledWith('/ctr/contracts', expect.objectContaining({ settled: 'true' }), expect.anything()));
   });
 
@@ -156,12 +158,9 @@ describe('contract list helpers', () => {
     expect(contractSort({ key: 'value', dir: 'desc' })).toBe('-value');
     expect(contractSort(null)).toBeUndefined();
   });
-  it('tab counts come from the summary only; progress percentage needs a schedule', () => {
-    const s = { total: 3, byStatus: { SIGNED: 2 }, valueIncVat: 0, signedValueIncVat: 0, settled: 1, settledValueIncVat: 0, createdLast30: 0, createdPrev30: 0, asOf: '' };
-    expect(tabCount('ALL', s)).toBe(3);
-    expect(tabCount('SETTLED', s)).toBe(1);
-    expect(tabCount('DRAFT', s)).toBe(0);
-    expect(tabCount('ALL', [] as never)).toBeNull();
+  it('progress percentage needs a schedule; tile groups map to several statuses', () => {
+    expect(contractListParams('PENDING', {}).status).toBe('LEGAL_REVIEW,PENDING_APPROVAL');
+    expect(contractListParams('CANCELLED', {}).status).toBe('CANCELLED');
     const p = { contractId: 1, transactionId: 1, contractValueIncVat: 0, hasSchedule: true, due: 300, paid: 100, waived: 0, outstanding: 200, settled: false };
     expect(paidPct(p)).toBe(33.3);
     expect(paidPct({ ...p, hasSchedule: false })).toBeNull();

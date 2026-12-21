@@ -273,6 +273,9 @@ public sealed partial class SalesTests
         Assert.Equal(0, ctrSummary.GetProperty("settled").GetInt32()); // only the deposit is paid
         Assert.True(ctrSummary.GetProperty("signedValueIncVat").GetDecimal() >= incVat);
         Assert.Equal(0, (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?settled=true"), Ok)).Data.GetProperty("total").GetInt32());
+        // several statuses at once (KPI tile groups): SIGNED + CANCELLED = both contracts of this deal; an unknown one is rejected
+        Assert.Equal(2, (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?status=SIGNED,CANCELLED"), Ok)).Data.GetProperty("total").GetInt32());
+        Assert.Equal("VALIDATION_ERROR", (await clerk.Get("/api/v1/ctr/contracts?status=SIGNED,NOPE")).ErrorCode);
         var byValue = (await TenantScenario.Ok(clerk.Get("/api/v1/ctr/contracts?sort=-value&pageSize=200"), Ok)).Data.GetProperty("items").EnumerateArray()
             .Select(x => x.GetProperty("contractValueIncVat").GetDecimal()).ToList();
         Assert.Equal(byValue.OrderByDescending(x => x).ToList(), byValue);

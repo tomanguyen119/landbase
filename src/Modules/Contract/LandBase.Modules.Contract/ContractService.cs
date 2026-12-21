@@ -357,9 +357,12 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         var scope = await access.ForPermissionAsync(ContractPermissions.ContractView, ct);
         var page = Math.Max(1, q.Page);
         var size = Math.Clamp(q.PageSize, 1, 200);
+        // One status, or several separated by commas (ADR-127: the KPI tiles filter a group such as DRAFT + CHECKING); each one is validated.
+        var statuses = (q.Status ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => Input.OptionalOneOf(x, "status", ContractStatus.Statuses)!).Distinct().ToArray();
         var p = new
         {
-            q.TransactionId, q.ProjectId, status = Input.OptionalOneOf(q.Status, "status", ContractStatus.Statuses), all = scope.All,
+            q.TransactionId, q.ProjectId, noStatus = statuses.Length == 0, statuses = statuses.DefaultIfEmpty("-").ToArray(), all = scope.All,
             projectIds = scope.ProjectIds.DefaultIfEmpty(-1).ToArray(), skip = (page - 1) * size, size, search = Like(q.Search),
             // Custom field filter (ADR-079 / ADR-084): ids from the platform service, intersected with this module's scope.
             cfIds = q.CustomFields is { Count: > 0 } cf ? await customFields.MatchingIdsJsonAsync(CustomFieldEntityTypes.Contract, cf, ct) : null,
@@ -368,7 +371,7 @@ public sealed class ContractService(IDbSession db, ICurrentUser me, IPermissionC
         var where = $"""
             WHERE IsDeleted = 0 AND (@all = 1 OR ProjectId IN @projectIds) AND (@TransactionId IS NULL OR TransactionId = @TransactionId)
               AND (@cfIds IS NULL OR {CustomFieldFilterSql.Where("Id", "@cfIds")})
-              AND (@ProjectId IS NULL OR ProjectId = @ProjectId) AND (@status IS NULL OR Status = @status)
+              AND (@ProjectId IS NULL OR ProjectId = @ProjectId) AND (@noStatus = 1 OR Status IN @statuses)
               AND (@search IS NULL OR ContractNo LIKE @search) AND (@noIds = 1 OR Id IN @ids)
               AND (@DateFrom IS NULL OR COALESCE(SignedDate, ExpectedSignDate) >= @DateFrom)
               AND (@DateTo IS NULL OR COALESCE(SignedDate, ExpectedSignDate) <= @DateTo)
