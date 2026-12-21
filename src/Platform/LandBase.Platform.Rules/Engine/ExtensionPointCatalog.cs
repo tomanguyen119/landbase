@@ -3,9 +3,9 @@ using LandBase.Platform.Abstractions;
 namespace LandBase.Platform.Rules.Engine;
 
 /// <summary>
-/// The extension points of LD-060 phase 1, declared with descriptive metadata only. The owning modules call the engine at these points in a later
-/// change (wiring into Sales is pending; Contract, Finance, Budget are phase 2): until a module calls <see cref="IRuleEngine.EvaluateAsync"/>, a
-/// configured rule set has no effect on that module. Owner module codes follow 01-ARCHITECTURE (M09 Sales, M11 Contract, M17 Accounting, M18 Budget).
+/// The extension points of LD-060 phase 1, declared with descriptive metadata only. Sales calls SAL.HOLD.CREATE, SAL.DEPOSIT.CREATE and
+/// SAL.DISCOUNT.APPLY (ADR-124, SalesRuleGate); Contract, Finance, Budget are phase 2: until a module calls <see cref="IRuleEngine.EvaluateAsync"/>,
+/// a configured rule set has no effect on that module. Owner module codes follow 01-ARCHITECTURE (M09 Sales, M11 Contract, M17 Accounting, M18 Budget).
 /// </summary>
 public static class ExtensionPointCatalog
 {
@@ -13,7 +13,7 @@ public static class ExtensionPointCatalog
 
     private static readonly ExtensionPointField ProjectCode = F("PROJECT_CODE", "STRING", "Mã dự án");
     private static readonly ExtensionPointField PropertyTypeCode = F("PROPERTY_TYPE_CODE", "STRING", "Mã loại sản phẩm");
-    private static readonly ExtensionPointField Price = F("PRICE", "DECIMAL", "Giá bán (VND)");
+    private static readonly ExtensionPointField Price = F("PRICE", "DECIMAL", "Giá niêm yết chưa VAT (VND)");
 
     public static readonly IReadOnlyList<ExtensionPointDefinition> All =
     [
@@ -24,7 +24,7 @@ public static class ExtensionPointCatalog
             FailClosedWorkflowCode: "SAL_HOLD"),
         new("SAL.DEPOSIT.CREATE", "M09", "SALES", "Tạo đặt cọc",
             "Trước khi lập phiếu đặt cọc (sau trần cọc theo luật và SAL_DEPOSIT_POLICY).",
-            [F("AMOUNT", "DECIMAL", "Số tiền cọc (VND)", required: true), Price, F("AMOUNT_PCT_OF_PRICE", "DECIMAL", "Tỷ lệ cọc trên giá (%)"),
+            [F("AMOUNT", "DECIMAL", "Số tiền cọc (VND)", required: true), Price, F("AMOUNT_PCT_OF_PRICE", "DECIMAL", "Tỷ lệ cọc trên giá niêm yết chưa VAT (%)"),
              ProjectCode, PropertyTypeCode, F("PAYMENT_METHOD", "STRING", "Hình thức nộp cọc")],
             FailClosedWorkflowCode: "SAL_DEPOSIT"),
         new("SAL.DISCOUNT.APPLY", "M09", "SALES", "Áp dụng chiết khấu",

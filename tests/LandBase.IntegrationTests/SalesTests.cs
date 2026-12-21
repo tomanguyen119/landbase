@@ -102,8 +102,9 @@ public sealed partial class SalesTests(SqlFixture db)
     private sealed record Arranged(TenantScenario T, long TenantId, ApiUser Pm, ApiUser Director, ApiUser Sales, ApiUser Sales2, ApiUser Maker,
         ApiUser Approver, long Project, long Tower, List<long> Units, long PlanId, long CustA, long CustB);
 
-    /// <summary>Tenant, roles, workflow definitions, released and priced units, an approved payment plan and two customers.</summary>
-    private async Task<Arranged> ArrangeAsync(int unitCount)
+    /// <summary>Tenant, roles, workflow definitions, released and priced units, an approved payment plan and two customers.
+    /// <paramref name="unitPricesPerM2"/>: price ex VAT per m² of each unit (75.5 m²), default 50 000 000.</summary>
+    private async Task<Arranged> ArrangeAsync(int unitCount, decimal[]? unitPricesPerM2 = null)
     {
         var t = await TenantScenario.CreateAsync(db, Api);
         var admin = t.Admin;
@@ -164,7 +165,8 @@ public sealed partial class SalesTests(SqlFixture db)
         var vid = (await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-lists/{pl}/versions", new { effectiveFrom = TenantScenario.RecentInstantToday() }), Created)).Id;
         var priced = await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-list-versions/{vid}/lines", new
         {
-            lines = units.Select(p => new { propertyId = p, unitPriceExVat = 50_000_000m, landValueDeductible = 500_000_000m }).ToArray(),
+            lines = units.Select((p, i) => new { propertyId = p, unitPriceExVat = unitPricesPerM2?[i] ?? 50_000_000m,
+                landValueDeductible = 500_000_000m }).ToArray(),
         }), Ok);
         await TenantScenario.Ok(pm.Post($"/api/v1/prop/price-list-versions/{vid}/submit", new { rowVersion = Rv(priced) }), Ok);
         await TenantScenario.Ok(ActAsync(director, "PRICE_LIST", vid, "APPROVE"), Ok);

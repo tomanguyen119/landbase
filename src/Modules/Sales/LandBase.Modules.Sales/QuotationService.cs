@@ -75,7 +75,7 @@ public sealed record QuotationPolicyLineDto(long SalesPolicyId, string PolicyCod
 public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, IPropertySalesDirectory properties,
     IQuotationPricing pricing, ICustomerDirectory customers, TransactionService transactions, IBusinessRules rules, IWorkflowEngine workflow,
     IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, PromotionFacts promotionFacts, IPaymentMethodDirectory methods,
-    IFormulaEngine formulas)
+    IFormulaEngine formulas, SalesRuleGate ruleGate)
     : RepositoryBase(db), ISalesPaymentMethodChange
 {
     public const string Entity = "sal.Quotation";
@@ -183,6 +183,10 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         var input = JsonSerializer.Deserialize<QuotationInput>(q.InputJson, JsonOptions)!;
         var ctx = await ContextAsync(input, forDraft: true, ct);
         var computed = await ComputeAsync(ctx, ct);
+        // LD-060 (ADR-124) SAL.DISCOUNT.APPLY, after SAL_DISCOUNT_APPROVAL / PROP_PROMOTION_STACKING (core first): BLOCK refuses here (nothing
+        // written); REQUIRE_APPROVAL (configured or fail-closed) sends the quotation to the existing workflow QUOTATION_DISCOUNT; WARN is audited.
+        var rulesDecision = await EvaluateDiscountRulesAsync(q, computed.Pricing, ct);
+        var decision = ApplyRules(computed.Decision, rulesDecision);
         var now = clock.UtcNow;
         var stale = await Db.InTransactionAsync(async () =>
         {
@@ -210,18 +214,18 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             var validUntil = now.AddHours(computed.ValidityHours);
             if (current.TransactionId is { } reserveTx && ctx.CustomerId is { } reserveCustomer)
                 await promotions.ReserveAsync(me.TenantId, current.LegalEntityId, id, reserveTx, reserveCustomer, computed.Pricing, validUntil, me.UserId);
-            if (computed.Decision.RequiresApproval)
+            if (decision.RequiresApproval)
             {
                 await ExecAsync("""
                     UPDATE sal.Quotation SET Status = 'PENDING_APPROVAL', ValidUntil = @validUntil, ApproverRole = @role, IssuedBy = @UserId,
                         UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
                     WHERE Id = @id AND Status = 'DRAFT';
-                    """, new { id, validUntil, role = computed.Decision.ApproverRole, me.UserId });
+                    """, new { id, validUntil, role = decision.ApproverRole, me.UserId });
                 var excluded = new List<long> { current.CreatedBy ?? me.UserId };
                 if (ctx.SalesUserId is { } su) excluded.Add(su);
                 await workflow.SubmitAsync(new WorkflowSubmission(QuotationWorkflowHandler.Type, id,
                     $"Báo giá {current.QuotationNo}: chiết khấu {computed.Pricing.DiscountPctOfList:0.##}%", current.QuotationNo, computed.Pricing.TotalPrice,
-                    current.LegalEntityId, computed.Decision.ApproverRole, excluded.Distinct().ToList()), ct);
+                    current.LegalEntityId, decision.ApproverRole, excluded.Distinct().ToList()), ct);
             }
             else
                 await ExecAsync("""
@@ -230,8 +234,10 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
                     WHERE Id = @id AND Status = 'DRAFT';
                     """, new { id, validUntil, now, me.UserId });
             await RecordRulesAsync(id, computed, ct);
-            await audit.WriteAsync(computed.Decision.RequiresApproval ? "SUBMIT" : "ISSUE", Entity, id, before: new { Status = "DRAFT" },
-                after: new { Status = computed.Decision.RequiresApproval ? "PENDING_APPROVAL" : "ISSUED", validUntil, computed.Decision.ApproverRole },
+            await ruleGate.RecordAsync(rulesDecision, Entity, id, current.LegalEntityId, ct,
+                SalesRuleGate.RequiresApproval(rulesDecision) ? $"{QuotationWorkflowHandler.Type}:{decision.ApproverRole}" : null);
+            await audit.WriteAsync(decision.RequiresApproval ? "SUBMIT" : "ISSUE", Entity, id, before: new { Status = "DRAFT" },
+                after: new { Status = decision.RequiresApproval ? "PENDING_APPROVAL" : "ISSUED", validUntil, decision.ApproverRole },
                 legalEntityId: current.LegalEntityId, ct: ct);
             return false;
         }, ct: ct);
@@ -635,6 +641,32 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
             throw new BusinessRuleException("SAL_DISCOUNT_EXCEEDS_LIMIT", $"Chiết khấu {priced.DiscountPctOfList:0.##}% vượt bậc cao nhất được phép duyệt.");
         var validityRule = await rules.RequireAsync(SalesRules.QuotationPolicy, scope, ctx.Today, ct);
         return new Computed(priced, decision, SalesPolicies.ParseQuotationValidityHours(validityRule.ValueJson), discountRule, validityRule, ctx.InputJson);
+    }
+
+    /// <summary>SAL.DISCOUNT.APPLY inputs (LD-060 catalogue): discount % / amount on the list price, list price ex VAT, applied policy codes.</summary>
+    private async Task<RuleDecision> EvaluateDiscountRulesAsync(QRow q, QuotePricing p, CancellationToken ct)
+    {
+        var unit = await ruleGate.UnitAsync(p.LegalEntityId, p.ProjectId, p.PropertyId, ct);
+        var applied = p.Policies.Where(x => x.Result == "APPLIED").Select(x => x.PolicyCode).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        return await ruleGate.EvaluateAsync(SalesRuleGate.DiscountApply, unit, new()
+        {
+            ["DISCOUNT_PCT"] = Math.Round(p.DiscountPctOfList, 4, MidpointRounding.AwayFromZero), ["DISCOUNT_AMOUNT"] = p.DiscountTotal,
+            ["PRICE"] = p.PriceExVat,
+            // several applied policies: their codes joined by "," (a condition tests one with IN / a comparison on a single policy)
+            ["POLICY_CODE"] = applied.Count == 0 ? null : string.Join(",", applied),
+        }, Entity, q.Id, ct);
+    }
+
+    /// <summary>
+    /// A REQUIRE_APPROVAL of the rule engine (configured or fail-closed) on top of the core tier: never less than the core decision. The rule's
+    /// workflowCode is taken as the approval level when it is one (SALES_MANAGER … BOARD = variants of QUOTATION_DISCOUNT), else the lowest
+    /// level. The stored RequiresApproval column keeps the core tier (the stale check compares it); the effective level goes to ApproverRole.
+    /// </summary>
+    internal static DiscountDecision ApplyRules(DiscountDecision core, RuleDecision rules)
+    {
+        if (!SalesRuleGate.RequiresApproval(rules)) return core;
+        var level = rules.Action.WorkflowCode is { } w && SalesPolicies.ApprovalLevels.Contains(w) ? w : SalesPolicies.ApprovalLevels[0];
+        return SalesPolicies.RequireAtLeast(core, level);
     }
 
     /// <summary>SAL_DISCOUNT_APPROVAL tier, raised to the PROP_PROMOTION_STACKING level when the promotions exceed its maximum (ADR-083).</summary>

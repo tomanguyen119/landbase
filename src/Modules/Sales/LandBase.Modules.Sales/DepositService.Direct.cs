@@ -43,6 +43,9 @@ public sealed partial class DepositService
         if (r.OpportunityId is { } oppId) await transactions.CheckOpportunityAsync(oppId, customerId, plan.Property.ProjectId, ct);
         var price = new QuotedPrice(quote.Row.NetPriceExVat, quote.Row.VatAmount, quote.Row.TotalPrice);
         var (rule, policy) = await CheckPolicyAsync(plan.Property.LegalEntityId, plan.Property.ProjectId, customerId, amount, due, signBy, price, ct);
+        // LD-060: the same SAL.DEPOSIT.CREATE as the standard path (no transaction yet: the evaluation is linked to the reference quotation).
+        var decision = await EvaluateRulesAsync(plan.Property.LegalEntityId, plan.Property.ProjectId, plan.Property.Id, amount, quotationId,
+            QuotationService.Entity, quotationId, ct);
 
         var id = await TransactionService.MapHoldConflicts(() => Db.InTransactionAsync(async () =>
         {
@@ -50,7 +53,9 @@ public sealed partial class DepositService
             var (txId, _, _) = await transactions.PlaceHoldInTransactionAsync(plan, r.OpportunityId, note, null, null, ct);
             await quotations.AcceptDirectInTransactionAsync(quote, txId, channel, r.EvidenceDocumentId, ct);
             var t = await transactions.LoadAsync(txId, null, ct);
-            return await BookAsync(t, quotationId, amount, due, signBy, note, rule, policy, price, now, ct);
+            var newId = await BookAsync(t, quotationId, amount, due, signBy, note, rule, policy, price, now, ct);
+            await ruleGate.RecordAsync(decision, Entity, newId, t.LegalEntityId, ct);
+            return newId;
         }, ct: ct));
         return await GetAsync(id, ct);
     }

@@ -42,6 +42,19 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
     public async Task<long?> ActivePriceLineIdAsync(long propertyId, CancellationToken ct = default) =>
         (await ActiveLineAsync(propertyId))?.Id;
 
+    public async Task<PropertyRuleFacts?> RuleFactsAsync(long propertyId, CancellationToken ct = default)
+    {
+        var p = await FirstAsync<PropTypeRow>("""
+            SELECT p.Id, p.PropertyTypeId, t.TypeCode FROM prop.Property p JOIN prop.PropertyType t ON t.Id = p.PropertyTypeId
+            WHERE p.Id = @propertyId AND p.IsDeleted = 0;
+            """, new { propertyId });
+        if (p is null) return null;
+        var line = await ActiveLineAsync(propertyId);
+        return new PropertyRuleFacts(p.Id, p.PropertyTypeId, p.TypeCode, line?.Id, line?.PriceExVat);
+    }
+
+    private sealed record PropTypeRow(long Id, long PropertyTypeId, string TypeCode);
+
     public async Task<QuotePricing> PriceAsync(QuotePricingRequest r, CancellationToken ct = default)
     {
         var p = await FirstAsync<PropRow>("""

@@ -4218,7 +4218,7 @@ business rule (`core.BusinessRule*`: phạm vi, hiệu lực, phiên bản, duy�
   danh sách trường đầu vào có kiểu (DECIMAL, INTEGER, DATE, BOOLEAN, STRING, DATETIME), mã workflow dùng khi fail-closed. Mọi điểm có thêm
   `OCCURRED_AT` (DATETIME – thời điểm thao tác, mặc định = lúc đánh giá). Danh mục giai đoạn 1 (`ExtensionPointCatalog`, đăng ký trong
   `PlatformModule`): `SAL.HOLD.CREATE`, `SAL.DEPOSIT.CREATE`, `SAL.DISCOUNT.APPLY`, `CTR.CONTRACT.SUBMIT`, `FIN.PAYMENT.REQUEST`, `BUD.OVERRUN` –
-  **chỉ khai báo**, chưa phân hệ nào gọi engine (gắn vào Bán hàng là việc tiếp theo).
+  lúc ADR này **chỉ khai báo**; ba điểm Bán hàng đã được gọi từ ADR-124, ba điểm còn lại (giai đoạn 2) vẫn chỉ khai báo.
 - **Lưu trữ = business rule, không bảng quy tắc mới**: đăng ký một điểm sinh định nghĩa `BRE.<mã điểm>` (giá trị = bộ quy tắc
   `{"rules":[{code, name, priority 0–1000, when, then, else?}]}`, `BlockingWhenMissing = false`). Phiên bản, phạm vi (dự án 8 > loại SP 4 > loại GD 2 >
   pháp nhân 1), `EffectiveFrom/To`, người lập ≠ người duyệt, khóa phiên bản đã duyệt đều dùng lại nguyên trạng.
@@ -4259,8 +4259,49 @@ Tích hợp (`RuleEngineTests`, SQL Server, gọi engine trực tiếp): bộ qu
 / không duyệt được; lưu bị từ chối khi có chu trình / điều kiện sai / hành động ngoài tập đóng; phiên bản mới không hồi tố; lỗi → fail-closed; nhật
 ký không sửa / xóa được.
 
-**Chưa làm.** Gọi engine tại SAL.HOLD.CREATE / SAL.DEPOSIT.CREATE / SAL.DISCOUNT.APPLY và đóng gap G-A, G-B, G-C (agent khác đang sửa Bán hàng /
-Hợp đồng); trình soạn bộ quy tắc dạng biểu mẫu trên web (hiện nhập JSON); kiểm tra mã workflow trong REQUIRE_APPROVAL có định nghĩa `wf.WorkflowDefinition` (hiện chỉ kiểm dạng mã).
+**Chưa làm.** ~~Gọi engine tại SAL.HOLD.CREATE / SAL.DEPOSIT.CREATE / SAL.DISCOUNT.APPLY~~ – đã làm ở ADR-124 (G-A, G-C ở V174, G-B ở V173);
+gọi engine ở `CTR.CONTRACT.SUBMIT`, `FIN.PAYMENT.REQUEST`, `BUD.OVERRUN` (giai đoạn 2); trình soạn bộ quy tắc dạng biểu mẫu trên web (hiện nhập
+JSON); kiểm tra mã workflow trong REQUIRE_APPROVAL có định nghĩa `wf.WorkflowDefinition` (hiện chỉ kiểm dạng mã).
+
+## ADR-124: Bán hàng gọi Business Rule Engine tại giữ chỗ, đặt cọc, chiết khấu (LD-060, phần gắn phân hệ)
+
+> Số ADR: nếu nhánh song song đã dùng ADR-124, integrator đánh lại số.
+
+**Bối cảnh.** ADR-123 có engine và danh mục điểm mở rộng nhưng chưa phân hệ nào hỏi engine: bộ quy tắc của công ty A / B / C (LD-060) lưu, mô
+phỏng, duyệt được mà không có hiệu lực. G-A, G-B, G-C đã đóng bằng tham số BizConfig riêng (`minAmount`, `requireApproval`, `skipHold`).
+
+**Quyết định.**
+- **Điểm gọi** (lớp `SalesRuleGate`, M09), luôn **sau kiểm tra lõi** của dịch vụ (cổng bán, trạng thái căn, khách hàng / bảo vệ khách,
+  `SAL_HOLD_POLICY`, `SAL_DEPOSIT_POLICY` + trần, `SAL_DISCOUNT_APPROVAL` / `PROP_PROMOTION_STACKING`), trước khi ghi chứng từ:
+  `SAL.HOLD.CREATE` – `TransactionService.PlaceHoldAsync` (không gồm giữ chỗ đích của đổi căn, giữ chỗ 0 phút của cọc trực tiếp);
+  `SAL.DEPOSIT.CREATE` – `DepositService.CreateAsync` (nhật ký gắn `sal.Transaction`) **và** `CreateDirectAsync` (gắn báo giá tham khảo
+  `sal.Quotation`); `SAL.DISCOUNT.APPLY` – `QuotationService.IssueAsync` (gắn `sal.Quotation`), cả báo giá tham khảo.
+- **Đầu vào**: `PRICE` = giá niêm yết chưa VAT (dòng bảng giá đang hiệu lực ở giữ chỗ, `PriceExVat` của báo giá ở cọc / chiết khấu – cùng một
+  nghĩa, OI-26), `PROJECT_CODE`, `PROPERTY_TYPE_CODE`; giữ chỗ: `ACTIVE_HOLDS_OF_SELLER`, `CHANNEL`; cọc: `AMOUNT`, `AMOUNT_PCT_OF_PRICE`
+  (= cọc / PRICE × 100), `PAYMENT_METHOD` = trống (chỉ biết khi tiền về M12); chiết khấu: `DISCOUNT_PCT` (% trên giá niêm yết),
+  `DISCOUNT_AMOUNT`, `POLICY_CODE` (mã các chính sách áp dụng, nối bằng dấu phẩy); `OCCURRED_AT` = giờ máy chủ lúc thao tác. Phạm vi = pháp
+  nhân, dự án, loại sản phẩm của căn; ngày nghiệp vụ = hôm nay. Thêm hàm đọc `IQuotationPricing.RuleFactsAsync` (Property.Contracts).
+- **Ánh xạ kết quả**: ALLOW → không làm gì. WARN → làm tiếp, ghi nhật ký kiểm toán `RULE_ENGINE` của chứng từ (điểm, hành động, quy tắc quyết
+  định, phiên bản, `evaluationId`) – API không đổi (chưa có cơ chế cảnh báo trong phản hồi giữ chỗ / cọc / báo giá). BLOCK → `422` với mã
+  của quy tắc, không ghi gì (dòng nhật ký engine vẫn còn). REQUIRE_APPROVAL (cấu hình **hoặc fail-closed**): giữ chỗ → đúng đường duyệt A2
+  (`ApprovalStatus = PENDING`, workflow `SAL_HOLD`, căn khóa ngay; chưa có định nghĩa → `WF_NOT_CONFIGURED`, không giữ chỗ); số tiền của
+  phiên duyệt = giá niêm yết chưa VAT để định nghĩa `SAL_HOLD` chọn theo `MinAmount` (VIP > 10 tỷ → GĐ sàn, công ty B; mã `SAL_HOLD_VIP` của
+  quy tắc chỉ được ghi lại, OI-25). Chiết khấu → `PENDING_APPROVAL` qua `QUOTATION_DISCOUNT`, cấp duyệt = max(cấp lõi, `workflowCode` nếu là
+  một cấp SALES_MANAGER…BOARD, nếu không thì SALES_MANAGER); cột `RequiresApproval` giữ kết quả lõi (kiểm tra giá cũ so sánh nó), cấp hiệu lực
+  ghi vào `ApproverRole`. Đặt cọc → **chưa có quy trình duyệt cọc**: từ chối `SAL_DEPOSIT_APPROVAL_REQUIRED`, không ghi gì (OI-24) – không
+  tự đặt ra luồng duyệt tiền.
+- Không có bộ quy tắc → ALLOW, hành vi như cũ (mỗi lần vẫn ghi một dòng `core.RuleEngineEvaluation` ALLOW, không ghi kiểm toán). Cấu hình
+  không nới lỏng lõi: kiểm tra lõi chạy trước, BLOCK của lõi không bao giờ tới engine.
+- **Không đổi schema, route, quyền, hợp đồng API** (chỉ thêm mã lỗi `SAL_DEPOSIT_APPROVAL_REQUIRED` và mã BLOCK do doanh nghiệp đặt).
+
+**Kiểm thử.** Tích hợp qua HTTP (`SalesRuleEngineTests.cs`, lớp `SalesTests`, modern + legacy SQL 2014), bộ quy tắc duyệt qua BUSINESS_RULE có
+mô phỏng bắt buộc: công ty A (cọc < 50 triệu → `SAL_DEPOSIT_BELOW_MIN` không ghi gì; cọc 7,95 % → WARN vào kiểm toán; vượt trần vẫn là lỗi lõi;
+chiết khấu → GĐ kinh doanh duyệt); công ty B (thiếu workflow → `WF_NOT_CONFIGURED`; giữ chỗ thường → trưởng nhóm, VIP 11,3 tỷ → GĐ sàn qua
+`MinAmount`); công ty C (cọc trực tiếp ngoài giờ hành chính → `SAL_DEPOSIT_APPROVAL_REQUIRED`, căn vẫn AVAILABLE); không cấu hình = như cũ;
+lỗi chia 0 → fail-closed ở cả ba điểm, không bao giờ ALLOW.
+
+**Chưa làm.** Quy trình duyệt cọc (OI-24); biến thể `SAL_HOLD_VIP` (OI-25); trường khách hàng ở điểm mở rộng (OI-26); trả cảnh báo WARN trong
+phản hồi API; gọi engine ở giữ chỗ đích của đổi căn.
 
 ## ADR-122: Phong tỏa pháp lý căn / giao dịch (LD-014) – `lgl.LegalHold`, duyệt 4 mắt `LGL_HOLD`, chặn qua `ILegalHoldQuery`
 

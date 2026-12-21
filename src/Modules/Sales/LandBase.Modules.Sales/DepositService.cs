@@ -23,7 +23,8 @@ public sealed record DepositDto(long Id, string DepositNo, long LegalEntityId, l
 /// PaidAmount / PAID come only from collections: M12 gets the deposit schedule here and sal.usp_SyncDepositPaid writes the amount (ADR-019).
 /// </summary>
 public sealed partial class DepositService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access, TransactionService transactions,
-    IPaymentSchedules schedules, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, QuotationService quotations)
+    IPaymentSchedules schedules, IBusinessRules rules, IOutbox outbox, IAuditLog audit, IClock clock, PromotionLedger promotions, QuotationService quotations,
+    SalesRuleGate ruleGate)
     : RepositoryBase(db)
 {
     public const string Entity = "sal.Deposit";
@@ -51,6 +52,7 @@ public sealed partial class DepositService(IDbSession db, ICurrentUser me, IPerm
         if (q.Status != "ACCEPTED") throw new BusinessRuleException("SAL_NO_ACCEPTED_QUOTATION", "Báo giá của giao dịch không còn ở trạng thái đã chấp nhận.");
         var price = new QuotedPrice(q.NetPriceExVat, q.VatAmount, q.TotalPrice);
         var (rule, policy) = await CheckPolicyAsync(t.LegalEntityId, t.ProjectId, t.PrimaryCustomerId, amount, due, signBy, price, ct);
+        var decision = await EvaluateRulesAsync(t.LegalEntityId, t.ProjectId, t.PropertyId, amount, quotationId, TransactionService.Entity, txId, ct);
 
         try
         {
@@ -61,7 +63,9 @@ public sealed partial class DepositService(IDbSession db, ICurrentUser me, IPerm
                         WHERE Id = @Id AND Status = 'ACTIVE' AND ExpiresAt > @now;
                         """, new { hold.Id, now, me.UserId }) == 0)
                     throw new BusinessRuleException("SAL_HOLD_EXPIRED", "Giữ chỗ đã hết hạn.");
-                return await BookAsync(t, quotationId, amount, due, signBy, note, rule, policy, price, now, ct);
+                var newId = await BookAsync(t, quotationId, amount, due, signBy, note, rule, policy, price, now, ct);
+                await ruleGate.RecordAsync(decision, Entity, newId, t.LegalEntityId, ct);
+                return newId;
             }, ct: ct);
             return await GetAsync(id, ct);
         }
@@ -72,6 +76,25 @@ public sealed partial class DepositService(IDbSession db, ICurrentUser me, IPerm
     }
 
     private sealed record QuotedPrice(decimal NetPriceExVat, decimal VatAmount, decimal TotalPrice);
+
+    /// <summary>
+    /// LD-060 (ADR-124) SAL.DEPOSIT.CREATE, after SAL_DEPOSIT_POLICY and the legal cap (core first – a rule set never relaxes them). BLOCK is
+    /// refused with the rule's code; REQUIRE_APPROVAL (configured or fail-closed) is refused with SAL_DEPOSIT_APPROVAL_REQUIRED because deposits
+    /// have no approval workflow (OI-24); WARN proceeds and is written on the deposit's audit log. PRICE is the list price ex VAT of the quotation.
+    /// </summary>
+    private async Task<RuleDecision> EvaluateRulesAsync(long legalEntityId, long projectId, long propertyId, decimal amount, long quotationId,
+        string entityType, long entityId, CancellationToken ct)
+    {
+        var listPrice = await ScalarAsync<decimal>("SELECT PriceExVat FROM sal.Quotation WHERE Id = @quotationId;", new { quotationId });
+        var unit = await ruleGate.UnitAsync(legalEntityId, projectId, propertyId, ct);
+        var decision = await ruleGate.EvaluateAsync(SalesRuleGate.DepositCreate, unit, new()
+        {
+            ["AMOUNT"] = amount, ["PRICE"] = listPrice, ["AMOUNT_PCT_OF_PRICE"] = SalesRuleGate.PctOf(amount, listPrice),
+            ["PAYMENT_METHOD"] = null,   // how the deposit is paid is known only when money arrives (M12) – never at creation
+        }, entityType, entityId, ct);
+        SalesRuleGate.EnsureNoDepositApproval(decision);
+        return decision;
+    }
 
     /// <summary>SAL_DEPOSIT_POLICY (cap on the approved basis, minimum, deadlines) and the customer's identity on file – before any write.</summary>
     private async Task<(ResolvedRule Rule, DepositPolicy Policy)> CheckPolicyAsync(long legalEntityId, long projectId, long customerId, decimal amount,
