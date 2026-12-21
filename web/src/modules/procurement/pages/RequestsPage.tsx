@@ -23,7 +23,10 @@ export function RequestsPage() {
   return (
     <>
       <PageHeader title={t('pur.requestsTitle')} description={t('pur.requestsHint')}
-        actions={<Link className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-ring" to="/app/pur/suppliers">{t('pur.suppliersTitle')}</Link>} />
+        actions={<span className="flex gap-4">
+          <Link className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-ring" to="/app/pur/contracts">{t('pur.ctr.title')}</Link>
+          <Link className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-ring" to="/app/pur/suppliers">{t('pur.suppliersTitle')}</Link>
+        </span>} />
       <Card padding="none">
         <FilterBar className="border-b border-line p-3" resultCount={list.data?.total}
           active={status ? [{ key: 'status', label: t(`pur.status.${status}`), onRemove: () => setStatus('') }] : []}>

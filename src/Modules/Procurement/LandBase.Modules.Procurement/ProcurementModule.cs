@@ -29,6 +29,16 @@ public static class ProcurementModule
             PermissionRisk.Sensitive),
         new(ProcurementPermissions.InvoiceRecord, Code, "Ghi nhận hóa đơn nhà cung cấp / nhà thầu nhận ngoài cổng (theo đơn mua hoặc hợp đồng); người khác xem xét",
             PermissionRisk.Sensitive),
+        // ADR-118 contractor contracts
+        new(ProcurementPermissions.ContractView, Code, "Xem hợp đồng nhà thầu, BOQ, phát sinh, nghiệm thu, chứng nhận thanh toán"),
+        new(ProcurementPermissions.ContractManage, Code, "Lập hợp đồng nhà thầu (BOQ), phát sinh, trình quyết toán; hủy bản nháp", PermissionRisk.Sensitive),
+        new(ProcurementPermissions.ContractApprove, Code, "Cho hiệu lực hợp đồng nhà thầu, duyệt phát sinh, duyệt quyết toán (không phải người lập)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
+        new(ProcurementPermissions.AcceptanceManage, Code, "Lập biên bản nghiệm thu khối lượng hoàn thành", PermissionRisk.Sensitive),
+        new(ProcurementPermissions.AcceptanceApprove, Code, "Duyệt nghiệm thu khối lượng (không phải người lập)", PermissionRisk.Critical, HumanOnly: true),
+        new(ProcurementPermissions.CertificateManage, Code, "Lập chứng nhận thanh toán nhà thầu (tạm ứng, thanh toán đợt, hoàn trả giữ lại)", PermissionRisk.Sensitive),
+        new(ProcurementPermissions.CertificateApprove, Code, "Duyệt chứng nhận thanh toán nhà thầu (không phải người lập)", PermissionRisk.Critical,
+            RequiresStepUp: true, HumanOnly: true),
     ];
 
     public static void Register(IModuleRegistry registry)
@@ -53,6 +63,7 @@ public static class ProcurementModule
         // ADR-097: payables (invoice recorded / accepted, 3-way match) for the payments of M17
         services.AddScoped<InvoiceMatcher>();
         services.AddScoped<PayablesService>();
+        services.AddScoped<ContractorContractService>();   // ADR-118
         services.AddScoped<IPayables, Payables>();
         services.AddScoped<LandBase.Modules.Accounting.Contracts.IPostingSource, SupplierInvoicePostingSource>();
         services.AddScoped<IWorkflowDocumentHandler, RequestWorkflowHandler>();

@@ -24,9 +24,26 @@ public static class ProcurementPermissions
     public const string InvoiceReview = "pur.invoice.review";
     /// <summary>ADR-097: record a supplier / contractor invoice received outside the portal (against an order or a contractor contract); another person reviews it.</summary>
     public const string InvoiceRecord = "pur.invoice.record";
+
+    // ADR-118 (audit A07): contractor contracts – BOQ, variations, work acceptance, payment certificates, settlement. Each approval: not the preparer.
+    /// <summary>See contractor contracts of the projects in scope with their BOQ, variations, acceptances, certificates and position.</summary>
+    public const string ContractView = "pur.contract.view";
+    /// <summary>Prepare contractor contracts (draft BOQ), variation orders, the settlement request; cancel drafts.</summary>
+    public const string ContractManage = "pur.contract.manage";
+    /// <summary>Put a contract in force (signed copy), approve / reject variation orders, approve / return the settlement – never the preparer.</summary>
+    public const string ContractApprove = "pur.contract.approve";
+    /// <summary>Record work acceptance (khối lượng nghiệm thu) with the acceptance record.</summary>
+    public const string AcceptanceManage = "pur.acceptance.manage";
+    /// <summary>Approve a work acceptance (second person): accepted quantities are added to the BOQ.</summary>
+    public const string AcceptanceApprove = "pur.acceptance.approve";
+    /// <summary>Prepare payment certificates (advance, interim from an approved acceptance, retention release).</summary>
+    public const string CertificateManage = "pur.certificate.manage";
+    /// <summary>Approve a payment certificate (second person, step-up): the amount contractor invoices may reach.</summary>
+    public const string CertificateApprove = "pur.certificate.approve";
 }
 
-/// <summary>Committed purchase value of a project: issued orders (not draft / cancelled), before VAT, and what has been received so far.</summary>
+/// <summary>Committed purchase value of a project, before VAT: issued orders (not draft / cancelled) and contractor contracts in force (current value incl.
+/// approved variations; the settled value once settled – ADR-118), and what has been received / accepted so far. <see cref="OrderCount"/> counts both.</summary>
 public sealed record ProjectCommitment(long ProjectId, decimal CommittedAmount, decimal ReceivedAmount, int OrderCount);
 
 /// <summary>Issued order lines of a project grouped by cost code (null = lines without a cost code), before VAT.</summary>
