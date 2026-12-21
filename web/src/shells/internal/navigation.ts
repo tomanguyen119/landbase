@@ -4,7 +4,7 @@ import {
   LcDashboard, LcDelegate, LcDepreciation, LcDuplicate, LcFlow, LcFolder, LcFormula, LcFunnel, LcHandover, LcHold, LcInventory, LcInvestment,
   LcLandBank, LcLead, LcLedger, LcLegalDoc, LcLegalRisk, LcMap, LcMilestone, LcModules, LcOrgChart, LcOverview, LcParcel, LcPayable, LcPaymentPlan,
   LcPayout, LcPenalty, LcPlanActual, LcPolicy, LcPriceTag, LcProcess, LcProject, LcPromotion, LcPurchase, LcReceipt, LcReceivable, LcRefund,
-  LcRegion, LcReminder, LcReport, LcRole, LcSalesGate, LcSettings, LcSignAuthority, LcSliders, LcSupplier, LcSupport, LcTarget, LcTransaction,
+  LcRegion, LcReminder, LcReport, LcRole, LcRuleEngine, LcSalesGate, LcSettings, LcSignAuthority, LcSupplier, LcSupport, LcTarget, LcTransaction,
   LcTree, LcUnitTypes, LcUnits, LcUsers, LcWallet, LcWorkflow,
   type LcIcon,
 } from '../../design-system/icons';
@@ -157,7 +157,7 @@ export const navigation: NavGroup[] = [
       { to: '/app/admin/legal-entities', label: 'nav.adminLes', icon: LcCompany, perms: ['core.legalentity.view'], keywords: 'phap nhan cong ty' },
       { to: '/app/admin/audit-log', label: 'nav.adminAuditLog', icon: LcAudit, perms: ['core.audit.view'], keywords: 'nhat ky hoat dong kiem toan audit lich su thay doi ai sua truoc sau' },
       { to: '/app/admin/business-model', label: 'nav.adminBusinessModel', icon: LcModules, perms: ['core.bizconfig.view'], keywords: 'mo hinh kinh doanh loai hinh doanh nghiep chu dau tu phan phoi san moi gioi cho thue tap doan phan he bat tat cau hinh' },
-      { to: '/app/admin/rules', label: 'nav.adminRules', icon: LcSliders, perms: ['core.rule.view'], keywords: 'quy tac nghiep vu tham so cau hinh' },
+      { to: '/app/admin/rules', label: 'nav.adminRules', icon: LcRuleEngine, perms: ['core.rule.view'], keywords: 'quy tac nghiep vu tham so cau hinh' },
       { to: '/app/admin/custom-fields', label: 'nav.adminCustomFields', icon: LcCustomField, perms: ['core.customfield.manage'], keywords: 'truong du lieu tuy chinh thuoc tinh mo rong cau hinh' },
       { to: '/app/admin/catalogues', label: 'nav.adminCatalogues', icon: LcTree, perms: ['core.catalogue.manage'], keywords: 'danh muc nguon lead loai hoat dong phan loai yeu cau tuy bien' },
       { to: '/app/admin/formulas', label: 'nav.adminFormulas', icon: LcFormula, perms: ['core.formula.view'], keywords: 'cong thuc tinh gia thue vat tien su dung dat thue dat chiet khau phan bo gia von phuong thuc thanh toan mo phong' },

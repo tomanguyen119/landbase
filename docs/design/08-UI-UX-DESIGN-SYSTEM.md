@@ -200,7 +200,7 @@ màu được kiểm tra tương phản khi lưu (từ chối nếu < 4.5:1 vớ
 
 ### 2.6. Bộ biểu tượng LandCore (Icon set, 12/2026)
 
-Bộ icon riêng theo nhận diện thương hiệu, nằm ở `web/src/design-system/icons/` (94 icon, vẽ mới hoàn toàn – không sao chép bộ icon bên thứ ba).
+Bộ icon riêng theo nhận diện thương hiệu, nằm ở `web/src/design-system/icons/` (113 icon, vẽ mới hoàn toàn – không sao chép bộ icon bên thứ ba). Chuẩn đầy đủ, ánh xạ nghiệp vụ và danh mục: `ui-transformation/13-ICON-SYSTEM.md`.
 
 | Hạng mục | Quy ước |
 |---|---|

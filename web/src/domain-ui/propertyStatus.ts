@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  Ban, Bookmark, CirclePause, CircleCheck, CircleDashed, Clock, EyeOff, FileCheck2, FileX2, HandCoins, HardHat, Home, KeyRound, Lock, Scale, ShieldCheck, Wallet,
-  type LucideIcon,
-} from 'lucide-react';
+  LcBooking, LcCertificate, LcConstruction, LcContractEnd, LcContractSigned, LcDeposit, LcHandover, LcHold, LcHome, LcPaymentPlan, LcPriceTag,
+  LcSecurity, LcStatusAvailable, LcStatusCancelled, LcStatusPaused, LcStatusReady, LcStatusUnknown, LcStatusUnreleased, LcUnitLock,
+  type LcIcon,
+} from '../design-system/icons';
 import type { PaletteToken } from '../design-system/tokens';
 import { http } from '../platform/http/client';
 
@@ -18,26 +19,28 @@ export type StatusCatalog = { dimensions: StatusDimension[]; transitions: Status
 export const useStatusCatalog = () =>
   useQuery({ queryKey: ['prop', 'status-catalog'], queryFn: () => http.get<StatusCatalog>('/prop/status-catalog'), staleTime: 24 * 3600_000 });
 
-export const dimensionIcon: Record<Dimension, LucideIcon> = {
-  SALES: CircleCheck, PAYMENT: Wallet, CONSTRUCTION: HardHat, HANDOVER: KeyRound, LEGAL: Scale, OCCUPANCY: Home, WARRANTY: ShieldCheck,
+/** Dimension icons (LandCore set, 13-ICON-SYSTEM.md §5): LEGAL is the land-use certificate, WARRANTY the checked shield. */
+export const dimensionIcon: Record<Dimension, LcIcon> = {
+  SALES: LcPriceTag, PAYMENT: LcPaymentPlan, CONSTRUCTION: LcConstruction, HANDOVER: LcHandover, LEGAL: LcCertificate, OCCUPANCY: LcHome,
+  WARRANTY: LcSecurity,
 };
 
-type Default = { token: PaletteToken; short?: string; icon?: LucideIcon; pattern?: 'striped' | 'dashed' | 'struck' };
+type Default = { token: PaletteToken; short?: string; icon?: LcIcon; pattern?: 'striped' | 'dashed' | 'struck' };
 
 /** Default display tokens (08 §2.2): palette token, short code and icon. Tenant configuration (later slice) overrides them. */
 export const defaults: Record<Dimension, Record<string, Default>> = {
   SALES: {
-    NOT_RELEASED: { token: 'slate', short: 'CM', icon: EyeOff, pattern: 'striped' },
-    READY_FOR_SALE: { token: 'sky', short: 'SS', icon: CircleDashed },
-    AVAILABLE: { token: 'green', short: 'MB', icon: CircleCheck },
-    LOCKED: { token: 'zinc', short: 'KH', icon: Lock },
-    SUSPENDED: { token: 'zinc', short: 'TN', icon: CirclePause, pattern: 'dashed' },
-    HOLD: { token: 'amber', short: 'GC', icon: Clock },
-    BOOKED: { token: 'orange', short: 'DK', icon: Bookmark },
-    DEPOSITED: { token: 'purple', short: 'DC', icon: HandCoins },
-    CONTRACT_SIGNED: { token: 'indigo', short: 'HĐ', icon: FileCheck2 },   // a won sale: deep indigo, never the red of overdue / error
-    LIQUIDATING: { token: 'red', short: 'TL', icon: FileX2, pattern: 'dashed' },
-    CANCELLED: { token: 'stone', short: 'HY', icon: Ban, pattern: 'struck' },
+    NOT_RELEASED: { token: 'slate', short: 'CM', icon: LcStatusUnreleased, pattern: 'striped' },
+    READY_FOR_SALE: { token: 'sky', short: 'SS', icon: LcStatusReady },
+    AVAILABLE: { token: 'green', short: 'MB', icon: LcStatusAvailable },
+    LOCKED: { token: 'zinc', short: 'KH', icon: LcUnitLock },
+    SUSPENDED: { token: 'zinc', short: 'TN', icon: LcStatusPaused, pattern: 'dashed' },
+    HOLD: { token: 'amber', short: 'GC', icon: LcHold },
+    BOOKED: { token: 'orange', short: 'DK', icon: LcBooking },
+    DEPOSITED: { token: 'purple', short: 'DC', icon: LcDeposit },
+    CONTRACT_SIGNED: { token: 'indigo', short: 'HĐ', icon: LcContractSigned },   // a won sale: deep indigo, never the red of overdue / error
+    LIQUIDATING: { token: 'red', short: 'TL', icon: LcContractEnd, pattern: 'dashed' },
+    CANCELLED: { token: 'stone', short: 'HY', icon: LcStatusCancelled, pattern: 'struck' },
   },
   PAYMENT: {
     NONE: { token: 'slate' }, AWAITING_PAYMENT: { token: 'sky' }, PARTIALLY_PAID: { token: 'amber' }, ON_TRACK: { token: 'blue' },
@@ -62,14 +65,14 @@ export const defaults: Record<Dimension, Record<string, Default>> = {
   WARRANTY: { NOT_STARTED: { token: 'slate' }, UNDER_WARRANTY: { token: 'green' }, WARRANTY_ENDED: { token: 'stone' } },
 };
 
-export type StatusMeta = { label: string; short: string; icon: LucideIcon; token: PaletteToken; pattern?: Default['pattern']; known: boolean };
+export type StatusMeta = { label: string; short: string; icon: LcIcon; token: PaletteToken; pattern?: Default['pattern']; known: boolean };
 
 /** Pure resolver (tested): catalogue label + default token; an unknown code shows the code itself in the neutral tone (08 §2.2). */
 export function resolveStatusMeta(catalog: StatusCatalog | undefined, dimension: string, code: string): StatusMeta {
   const dim = catalog?.dimensions.find((d) => d.code === dimension);
   const def = (defaults as Record<string, Record<string, Default>>)[dimension]?.[code];
   const label = dim?.statuses.find((s) => s.code === code)?.labelVi;
-  const icon = def?.icon ?? dimensionIcon[dimension as Dimension] ?? CircleDashed;
+  const icon = def?.icon ?? dimensionIcon[dimension as Dimension] ?? LcStatusUnknown;
   return { label: label ?? code, short: def?.short ?? label ?? code, icon, token: def?.token ?? 'slate', pattern: def?.pattern, known: !!label };
 }
 

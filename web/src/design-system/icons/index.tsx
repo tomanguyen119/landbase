@@ -1,7 +1,7 @@
 /**
  * LandCore icon set (original drawings, 24 px grid, 1.75 stroke). Import by name – every icon is its own tree-shakeable export:
  *   import { LcProject } from '../design-system/icons';
- * See docs/design/08-UI-UX-DESIGN-SYSTEM.md §2.6 for when to use these vs lucide-react.
+ * See docs/design/08-UI-UX-DESIGN-SYSTEM.md §2.6 and docs/design/ui-transformation/13-ICON-SYSTEM.md for when to use these vs lucide-react.
  */
 import { createLcIcon } from './createLcIcon';
 import * as P from './paths';
@@ -95,6 +95,27 @@ export const LcCustomField = /*#__PURE__*/ createLcIcon('customField', P.customF
 export const LcWorkflow = /*#__PURE__*/ createLcIcon('workflow', P.workflow);
 export const LcModules = /*#__PURE__*/ createLcIcon('modules', P.modules);
 export const LcApi = /*#__PURE__*/ createLcIcon('api', P.api);
+/* Domain additions and unit status (13-ICON-SYSTEM.md) */
+export const LcVilla = /*#__PURE__*/ createLcIcon('villa', P.villa);
+export const LcTownhouse = /*#__PURE__*/ createLcIcon('townhouse', P.townhouse);
+export const LcShophouse = /*#__PURE__*/ createLcIcon('shophouse', P.shophouse);
+export const LcFloorPlan = /*#__PURE__*/ createLcIcon('floorPlan', P.floorPlan);
+export const LcUnitLock = /*#__PURE__*/ createLcIcon('unitLock', P.unitLock);
+export const LcBooking = /*#__PURE__*/ createLcIcon('booking', P.booking);
+export const LcDeposit = /*#__PURE__*/ createLcIcon('deposit', P.deposit);
+export const LcContractSigned = /*#__PURE__*/ createLcIcon('contractSigned', P.contractSigned);
+export const LcContractEnd = /*#__PURE__*/ createLcIcon('contractEnd', P.contractEnd);
+export const LcCertificate = /*#__PURE__*/ createLcIcon('certificate', P.certificate);
+export const LcLease = /*#__PURE__*/ createLcIcon('lease', P.lease);
+export const LcMaintenance = /*#__PURE__*/ createLcIcon('maintenance', P.maintenance);
+export const LcRuleEngine = /*#__PURE__*/ createLcIcon('ruleEngine', P.ruleEngine);
+export const LcStatusUnreleased = /*#__PURE__*/ createLcIcon('statusUnreleased', P.statusUnreleased);
+export const LcStatusReady = /*#__PURE__*/ createLcIcon('statusReady', P.statusReady);
+export const LcStatusAvailable = /*#__PURE__*/ createLcIcon('statusAvailable', P.statusAvailable);
+export const LcStatusPaused = /*#__PURE__*/ createLcIcon('statusPaused', P.statusPaused);
+export const LcStatusCancelled = /*#__PURE__*/ createLcIcon('statusCancelled', P.statusCancelled);
+export const LcStatusUnknown = /*#__PURE__*/ createLcIcon('statusUnknown', P.statusUnknown);
+/* Shell chrome */
 export const LcBell = /*#__PURE__*/ createLcIcon('bell', P.bell);
 export const LcHelp = /*#__PURE__*/ createLcIcon('help', P.help);
 export const LcLogout = /*#__PURE__*/ createLcIcon('logout', P.logout);

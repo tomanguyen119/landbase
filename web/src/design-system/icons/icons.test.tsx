@@ -1,5 +1,8 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { DIMENSIONS, defaults, dimensionIcon, resolveStatusMeta } from '../../domain-ui/propertyStatus';
+import { MODULE_ICONS, MODULE_KEYS } from '../../platform/businessModel/navModules';
+import { navigation } from '../../shells/internal/navigation';
 import * as Icons from '.';
 import * as Paths from './paths';
 
@@ -54,5 +57,51 @@ describe('LandCore icon set', () => {
         }
       }
     }
+  });
+
+  it('includes the LandCore domain icons the product needs (13-ICON-SYSTEM.md §3)', () => {
+    const names = new Set(entries.map(([, Icon]) => Icon.iconName));
+    for (const n of [
+      'parcel', 'project', 'villa', 'townhouse', 'shophouse', 'floorPlan', 'inventory', 'hold', 'unitLock', 'booking', 'deposit', 'contract',
+      'contractSigned', 'contractEnd', 'paymentPlan', 'commission', 'agency', 'user', 'key', 'handover', 'certificate', 'legalRisk', 'construction',
+      'milestone', 'contractorContract', 'budget', 'asset', 'lease', 'maintenance', 'map', 'landBank', 'workflow', 'approval', 'ruleEngine',
+      'assistant', 'report', 'dashboard', 'settings', 'statusUnreleased', 'statusReady', 'statusAvailable', 'statusPaused', 'statusCancelled',
+      'statusUnknown',
+    ]) expect(names.has(n), n).toBe(true);
+  });
+
+  it.each(entries)('%s is announced by its title and stays decorative without one', (_name, Icon) => {
+    const { container } = render(<Icon title="Tên" />);
+    const svg = container.querySelector('svg')!;
+    expect(svg.getAttribute('role')).toBe('img');
+    expect(svg.getAttribute('aria-label')).toBe('Tên');
+    expect(svg.hasAttribute('aria-hidden')).toBe(false);
+  });
+});
+
+describe('LandCore icons wired into the product', () => {
+  const isLc = (x: unknown) => typeof (x as Icons.LcIcon | undefined)?.iconName === 'string';
+
+  it('gives every menu item and menu group a LandCore icon', () => {
+    for (const g of navigation) {
+      expect(isLc(g.icon), g.label).toBe(true);
+      for (const i of g.items) expect(isLc(i.icon), i.to).toBe(true);
+    }
+  });
+
+  it('gives every business module a LandCore icon', () => {
+    for (const k of MODULE_KEYS) expect(isLc(MODULE_ICONS[k]), k).toBe(true);
+    expect(Object.keys(MODULE_ICONS).sort()).toEqual([...MODULE_KEYS].sort());
+  });
+
+  it('draws property status dimensions and SALES statuses with LandCore icons, including the unknown-code fallback', () => {
+    for (const d of DIMENSIONS) expect(isLc(dimensionIcon[d]), d).toBe(true);
+    for (const [code, def] of Object.entries(defaults.SALES)) expect(isLc(def.icon), code).toBe(true);
+    expect(dimensionIcon.LEGAL).toBe(Icons.LcCertificate);
+    expect(defaults.SALES.LOCKED?.icon).toBe(Icons.LcUnitLock);
+    expect(defaults.SALES.DEPOSITED?.icon).toBe(Icons.LcDeposit);
+    expect(defaults.SALES.BOOKED?.icon).toBe(Icons.LcBooking);
+    expect(resolveStatusMeta(undefined, 'NO_SUCH_DIMENSION', 'X').icon).toBe(Icons.LcStatusUnknown);
+    expect(resolveStatusMeta(undefined, 'PAYMENT', 'OVERDUE').icon).toBe(Icons.LcPaymentPlan);
   });
 });

@@ -5,6 +5,7 @@ import {
   Badge, Button, ButtonLink, Card, Checkbox, DataTable, Dialog, EmptyState, ErrorState, PageHeader, Pagination, Select, Skeleton, Switch, Tabs,
   Textarea, useToast, type DataColumn, type Tone,
 } from '../../../design-system';
+import { MODULE_ICONS } from '../../../platform/businessModel/navModules';
 import { formatDateTime } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import {
@@ -188,12 +189,18 @@ function ModulesTab({ config }: { config: BizConfig }) {
   const [editing, setEditing] = useState<ModuleState | null>(null);
   const name = (k: string) => config.modules.find((m) => m.key === k)?.name ?? k;
   const columns: DataColumn<ModuleState>[] = [
-    { key: 'name', header: t('bizModel.module'), cell: (m) => (
-      <span className="flex flex-col">
-        <span className="font-medium text-ink">{m.name}</span>
-        <span className="text-caption text-ink-muted">{m.description}</span>
-      </span>
-    ) },
+    { key: 'name', header: t('bizModel.module'), cell: (m) => {
+      const Icon = (MODULE_ICONS as Record<string, (typeof MODULE_ICONS)[keyof typeof MODULE_ICONS] | undefined>)[m.key];
+      return (
+        <span className="flex items-start gap-2">
+          {Icon && <Icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />}
+          <span className="flex flex-col">
+            <span className="font-medium text-ink">{m.name}</span>
+            <span className="text-caption text-ink-muted">{m.description}</span>
+          </span>
+        </span>
+      );
+    } },
     { key: 'group', header: t('bizModel.menuGroup'), value: (m) => m.menuGroup },
     { key: 'deps', header: t('bizModel.dependsOn'), value: (m) => m.dependsOn.map(name).join(', ') || '–' },
     { key: 'reason', header: t('bizModel.lastReason'), cell: (m) => m.reason ? (

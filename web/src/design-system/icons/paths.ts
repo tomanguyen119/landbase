@@ -434,6 +434,95 @@ export const api: LcIconData = {
   a: ['M13.5 5.5 10.5 18.5'],
 };
 
+/* 13 · Domain additions: products, sales steps, legal, operations ---------------------------------- */
+/** A dashed circle (arcs, so the dashes stay round-capped and evenly spaced at any size). */
+const dashCircle = (cx: number, cy: number, rad: number, dashes: number) =>
+  Array.from({ length: dashes }, (_, i) => {
+    const a0 = (i / dashes) * 2 * Math.PI - Math.PI / 2;
+    const a1 = a0 + (0.55 / dashes) * 2 * Math.PI;
+    return `M${n(cx + rad * Math.cos(a0))} ${n(cy + rad * Math.sin(a0))}A${rad} ${rad} 0 0 1 ${n(cx + rad * Math.cos(a1))} ${n(cy + rad * Math.sin(a1))}`;
+  }).join('');
+/** Villa: a detached house with its garden tree. */
+export const villa: LcIconData = {
+  b: ['M2.5 20.5h19', 'M3.5 11.5 9.5 6.5l6 5', 'M5.25 10v10.5M13.75 10v10.5'],
+  a: [c(18.75, 11.75, 2.5), 'M18.75 14.25v6.25', 'M8 20.5v-3a1.5 1.5 0 0 1 3 0v3'],
+};
+/** Townhouses (nhà phố liền kề): three attached houses sharing walls. */
+export const townhouse: LcIconData = {
+  b: ['M2.5 20.5h19', 'M3 20.5V9.5l3-3.5 3 3.5 3-3.5 3 3.5 3-3.5 3 3.5v11', 'M9 9.5v11M15 9.5v11'],
+  a: ['M6 20.5v-2.75M12 20.5v-2.75M18 20.5v-2.75'],
+};
+/** Shophouse: living floors over a shop with its awning. */
+export const shophouse: LcIconData = {
+  b: ['M3 21h18', 'M5 21V4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21', d(9, 7), d(15, 7), 'M10 21v-3.5h4V21'],
+  a: ['M4 11h16l-1.5 3.5h-13Z'],
+};
+/** Floor plan: rooms, walls and a door swing. */
+export const floorPlan: LcIconData = {
+  b: [r(3, 3, 18, 18, 2), 'M11 3v5.5', 'M3 12h4.5M11 12h10', 'M11 15.5V21'],
+  a: ['M7.5 12a3.5 3.5 0 0 1 3.5 3.5'],
+};
+/** Locked unit: a padlock whose keyhole is the core tile. */
+export const unitLock: LcIconData = {
+  b: [r(4.5, 10.5, 15, 10.5, 2.5), 'M8 10.5V7.5a4 4 0 0 1 8 0v3'],
+  f: [t(12, 15.75, 2.5)],
+};
+/** Booking (đặt chỗ): a bookmark ribbon, confirmed. */
+export const booking: LcIconData = {
+  b: ['M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16.75 5.5 20.5V5A1.5 1.5 0 0 1 7 3.5Z'],
+  a: ['M9.25 9.75l1.75 1.75 3.75-3.75'],
+};
+/** Deposit (đặt cọc): a coin set down on the parcel. */
+export const deposit: LcIconData = {
+  b: [t(12, 16.5, 9), 'M12 11.25v2'],
+  a: [c(12, 6.75, 3.75), 'M12 5.25v3'],
+  f: [t(12, 16.5, 2.2)],
+};
+/** Contract signed: the contract sheet with the signature and a check. */
+export const contractSigned: LcIconData = {
+  b: [DOC_OPEN, DOC_FOLD, 'M8.5 9.5h3M8.5 13h2'],
+  a: [c(16.5, 16.5, 4), 'M14.75 16.5l1.25 1.25 2.25-2.5'],
+};
+/** Contract being liquidated / terminated: the sheet struck out. */
+export const contractEnd: LcIconData = {
+  b: [DOC, DOC_FOLD, 'M8.5 9.5h3'],
+  a: ['M9.5 13.5l5 5M14.5 13.5l-5 5'],
+};
+/** Land-use right certificate (sổ đỏ / sổ hồng): a bound certificate with a generic seal and ribbon – no state emblem. */
+export const certificate: LcIconData = {
+  b: [r(5, 2.75, 14, 18.5, 2), 'M8.5 6.5h7'],
+  a: [c(12, 12, 2.75), 'M10.4 14.1 9.75 18.5l2.25-1.1 2.25 1.1-.65-4.4'],
+};
+/** Lease: the home with the renewal cycle. */
+export const lease: LcIconData = {
+  b: ['M3.5 11 10 5.5l6.5 5.5', 'M5.5 9.5v9.5a1.5 1.5 0 0 0 1.5 1.5h4'],
+  a: ['M21 16.5a4 4 0 1 1-1.2-2.85', 'M21 11.5v2.5h-2.5'],
+};
+/** Maintenance: the wrench. */
+export const maintenance: LcIconData = {
+  b: ['M20.5 7.5 17 11l-3.5-.5-.5-3.5 3.5-3.5a5 5 0 0 0-6 6.5L4 16.5a2.1 2.1 0 0 0 3 3l6.5-6.5a5 5 0 0 0 7-5.5Z'],
+  a: [d(5.5, 18)],
+};
+/** Rule engine: a condition tile branching to two outcomes, one taken. */
+export const ruleEngine: LcIconData = {
+  b: ['M9.75 8.1 5.5 14M14.25 8.1 18.5 14', r(2.5, 14, 6, 6, 1.5), r(15.5, 14, 6, 6, 1.5)],
+  a: [t(12, 7, 4.5), 'M17 17l1.25 1.25L20 16.25'],
+};
+
+/* Unit status (SALES lens) ----------------------------------------------------------------------------- */
+/** Not yet released for sale: the tile only sketched, its core still empty. */
+export const statusUnreleased: LcIconData = {
+  b: ['M4 6.5V6a2 2 0 0 1 2-2h.5M10.5 4h3M17.5 4h.5a2 2 0 0 1 2 2v.5M20 10.5v3M20 17.5v.5a2 2 0 0 1-2 2h-.5M13.5 20h-3M6.5 20H6a2 2 0 0 1-2-2v-.5M4 13.5v-3'],
+  a: [t(12, 12, 3.5)],
+};
+/** Ready for sale: the tile with the release arrow. */
+export const statusReady: LcIconData = { b: [t(12, 16, 9)], a: ['M12 13V3.5', 'M8.75 6.75 12 3.5l3.25 3.25'] };
+export const statusAvailable: LcIconData = { b: [c(12, 12, 9)], a: ['M8.25 12.25l2.5 2.5 5-5'] };
+export const statusPaused: LcIconData = { b: [c(12, 12, 9)], a: ['M10 9v6M14 9v6'] };
+export const statusCancelled: LcIconData = { b: [c(12, 12, 9)], a: ['M5.65 5.65l12.7 12.7'] };
+/** A status the catalogue does not know: an open, dashed ring. */
+export const statusUnknown: LcIconData = { b: [dashCircle(12, 12, 9, 10)], f: [c(12, 12, 1)] };
+
 /* Shell chrome --------------------------------------------------------------------------------------- */
 export const bell: LcIconData = {
   b: ['M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15Z'],

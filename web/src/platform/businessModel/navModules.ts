@@ -1,3 +1,8 @@
+import {
+  LcAgency, LcAi, LcApproval, LcAsset, LcBudget, LcCampaign, LcCash, LcCertificate, LcConstruction, LcContract, LcCustomers, LcFolder, LcHandover,
+  LcInventory, LcInvestment, LcLedger, LcMap, LcOrgChart, LcParcel, LcPaymentPlan, LcPriceTag, LcProject, LcPurchase, LcReport, LcSettings,
+  LcSupport, LcTransaction, LcUser, type LcIcon,
+} from '../../design-system/icons';
 import type { NavGroup } from '../../shells/internal/navigation';
 import type { EnterpriseType, ModuleKey } from '../processes/types';
 
@@ -16,6 +21,15 @@ export const MODULE_KEYS = [
 type Missing = Exclude<ModuleKey, (typeof MODULE_KEYS)[number]>;
 const complete: Missing extends never ? true : Missing = true;
 void complete;
+
+/** LandCore icon of every business module (13-ICON-SYSTEM.md §4) – the module list of the business-model page and anything else that names a module. */
+export const MODULE_ICONS: Readonly<Record<ModuleKey, LcIcon>> = {
+  land: LcParcel, investment: LcInvestment, legal: LcCertificate, project: LcProject, property: LcInventory, pricing: LcPriceTag,
+  marketing: LcCampaign, crm: LcCustomers, sales: LcTransaction, agency: LcAgency, contract: LcContract, collection: LcPaymentPlan,
+  finance: LcCash, accounting: LcLedger, budget: LcBudget, procurement: LcPurchase, construction: LcConstruction, handover: LcHandover,
+  'customer-service': LcSupport, asset: LcAsset, hr: LcOrgChart, documents: LcFolder, workflow: LcApproval, reporting: LcReport, ai: LcAi,
+  admin: LcSettings, gis: LcMap, portals: LcUser,
+};
 
 /** Core modules – never hidden, whatever the stored setting says (the server refuses to turn them off as well). */
 export const CORE_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>(['admin', 'workflow', 'documents']);
