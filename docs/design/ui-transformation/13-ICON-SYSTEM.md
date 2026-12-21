@@ -118,5 +118,4 @@ reporting `LcReport` · ai `LcAi` · admin `LcSettings` · gis `LcMap` · portal
   PNG được render từ `favicon.svg` bằng Chromium của Playwright: `node scripts/build-app-icons.cjs` (`--check` render thêm bản 512 để so với
   `icon-maskable-512.png`; sai khác trung bình ≈ 1,5 / 255 do khử răng cưa). Test `design-system/manifest.test.ts` kiểm tra mọi icon trong manifest
   tồn tại, đúng kích thước và loại.
-- Tên sản phẩm / khẩu hiệu đang khác nhau và **chưa** được thống nhất (quyết định thương hiệu của chủ sản phẩm): manifest
-  "LandCore – The Real Estate Operating System" (mô tả "Plan. Develop. Operate. With AI."), còn `Logo` "Land & Real Estate Intelligence Platform".
+- Khẩu hiệu thống nhất (chủ sản phẩm chốt 21/12/2026): **"The Real Estate Operating System"** – dùng cho manifest, logo, tiêu đề trang và trang đăng nhập.

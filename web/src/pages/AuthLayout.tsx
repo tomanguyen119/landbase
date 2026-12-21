@@ -35,8 +35,8 @@ function ParcelPattern() {
 }
 
 /**
- * Sign-in, password reset and change-password pages (wave 2): a brand panel (desktop) beside one focused card – LandCore, "Land & Real
- * Estate Intelligence Platform", and a small "Powered by xFlow AI". The form keeps its own fields and submit logic.
+ * Sign-in, password reset and change-password pages (wave 2): a brand panel (desktop) beside one focused card – LandCore, "The Real Estate
+ * Operating System", and a small "Powered by xFlow AI". The form keeps its own fields and submit logic.
  */
 export function AuthLayout({ title, description, onSubmit, children, footer }: {
   title: string; description?: ReactNode; onSubmit: (e: FormEvent) => void; children: ReactNode; footer?: ReactNode;

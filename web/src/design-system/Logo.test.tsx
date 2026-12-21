@@ -55,13 +55,13 @@ describe('LogoMark', () => {
 describe('Logo', () => {
   it('keeps the accessible name and tagline', () => {
     const { container, getByText } = render(<Logo />);
-    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('LandCore – Land & Real Estate Intelligence Platform');
-    expect(getByText('Land & Real Estate Intelligence Platform')).toBeTruthy();
+    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('LandCore – The Real Estate Operating System');
+    expect(getByText('The Real Estate Operating System')).toBeTruthy();
   });
 
   it('compact hides the tagline', () => {
     const { queryByText } = render(<Logo compact />);
-    expect(queryByText('Land & Real Estate Intelligence Platform')).toBeNull();
+    expect(queryByText('The Real Estate Operating System')).toBeNull();
   });
 
   it('tone picks the colour ink', () => {
@@ -75,6 +75,6 @@ describe('Logo', () => {
     expect(container.querySelector('svg')?.getAttribute('data-variant')).toBe('mono');
     expect(getByText('LandCore').className).toContain('text-current');
     expect(getByText('LandCore').className).not.toContain('text-navy');
-    expect(getByText('Land & Real Estate Intelligence Platform').className).toContain('text-current');
+    expect(getByText('The Real Estate Operating System').className).toContain('text-current');
   });
 });

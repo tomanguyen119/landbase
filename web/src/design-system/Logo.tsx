@@ -79,11 +79,11 @@ export function Logo({ compact = false, tone = 'light', variant = 'color' }: { c
   const ink = mono ? 'text-current' : tone === 'light' ? 'text-white' : 'text-navy dark:text-white';
   const sub = mono ? 'text-current opacity-70' : tone === 'light' ? 'text-white/70' : 'text-ink-muted';
   return (
-    <span className="inline-flex items-center gap-2" aria-label="LandCore – Land & Real Estate Intelligence Platform">
+    <span className="inline-flex items-center gap-2" aria-label="LandCore – The Real Estate Operating System">
       <LogoMark className={compact ? 'h-6 w-6' : 'h-9 w-9'} variant={variant} />
       <span className="flex flex-col leading-none">
         <span className={`font-display font-semibold tracking-tight ${compact ? 'text-base' : 'text-2xl'} ${ink}`}>LandCore</span>
-        {!compact && <span className={`mt-1 text-[0.55rem] font-medium uppercase tracking-[0.18em] ${sub}`}>Land &amp; Real Estate Intelligence Platform</span>}
+        {!compact && <span className={`mt-1 text-[0.55rem] font-medium uppercase tracking-[0.18em] ${sub}`}>The Real Estate Operating System</span>}
       </span>
     </span>
   );
