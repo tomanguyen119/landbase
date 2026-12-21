@@ -6,6 +6,7 @@ import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDate, formatNumber, formatVnd } from '../../../platform/format';
 import { useCan } from '../../../platform/permissions/useCan';
 import { invoiceReviewActions, openInvoiceFile, orderActions, useOrder, useOrderAction, useOrderVendorActivity, useReceive, useReviewInvoice } from '../api';
+import { useOverBudgetApproval } from '../overBudget';
 import { businessToday, PurStatus } from './shared';
 import { AiContextActions } from '../../../domain-ui/AiContextActions';
 
@@ -21,6 +22,7 @@ export function OrderDetailPage() {
   const canIssue = useCan('pur.order.issue');
   const canReceive = useCan('pur.receipt.manage');
   const act = useOrderAction();
+  const withOverBudgetReason = useOverBudgetApproval();
   const receive = useReceive();
   const [qty, setQty] = useState<Record<number, string>>({});
   const [date, setDate] = useState(businessToday());
@@ -39,7 +41,10 @@ export function OrderDetailPage() {
                   tone: a === 'cancel' ? 'danger' : 'default' }) ?? ''
                 : undefined;
               if (a !== 'issue' && !reason?.trim()) return;
-              act.mutate({ id: o.id, action: a, rowVersion: o.rowVersion, reason });
+              if (a !== 'issue') { act.mutate({ id: o.id, action: a, rowVersion: o.rowVersion, reason }); return; }
+              // FIN_BUDGET_CONTROL = REQUIRE_APPROVAL: an overrun is issued only with the issuer's reason (LD-020)
+              await withOverBudgetReason((overBudgetReason) => act.mutateAsync({ id: o.id, action: a, rowVersion: o.rowVersion, overBudgetReason }),
+                { confirmLabel: t('pur.act.issue'), reset: act.reset });
             }}>{t(`pur.act.${a}`)}</Button>
           ))}
         </>

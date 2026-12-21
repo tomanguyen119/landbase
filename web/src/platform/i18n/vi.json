@@ -502,6 +502,8 @@
     "UNKNOWN": "Đã có lỗi xảy ra.",
     "NETWORK": "Không kết nối được máy chủ.",
     "CONCURRENCY_CONFLICT": "Dữ liệu vừa được người khác cập nhật. Hãy tải lại và thử lại.",
+    "BUD_OVER_BUDGET": "Cam kết này vượt ngân sách đã duyệt của dự án; quy tắc kiểm soát ngân sách đang chặn. Hãy điều chỉnh ngân sách trước.",
+    "BUD_OVER_BUDGET_APPROVAL_REQUIRED": "Cam kết này vượt ngân sách đã duyệt của dự án. Người duyệt cần ghi lý do chấp thuận vượt ngân sách.",
     "PROP_STATUS_STALE": "Trạng thái căn vừa thay đổi. Hãy tải lại.",
     "ROW_VERSION_REQUIRED": "Thiếu phiên bản dữ liệu. Hãy tải lại trang.",
     "LGL_CODE_DUPLICATE": "Mã đã tồn tại.",
@@ -3247,6 +3249,10 @@
     "actions": "Thao tác",
     "supplierAdded": "Đã thêm nhà cung cấp.",
     "receivedOk": "Đã ghi nhận nhập kho.",
+    "overBudget": {
+      "title": "Lý do vượt ngân sách",
+      "label": "Lý do vượt ngân sách"
+    },
     "ctr": {
       "title": "Hợp đồng nhà thầu",
       "hint": "Hợp đồng thi công / cung cấp với nhà thầu theo dự án: bảng khối lượng (BOQ), phát sinh, nghiệm thu khối lượng, chứng nhận thanh toán, quyết toán. Giá trị trước thuế GTGT.",

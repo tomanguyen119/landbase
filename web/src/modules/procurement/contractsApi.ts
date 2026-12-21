@@ -50,13 +50,15 @@ export const useCreateContract = () =>
 
 export type ContractAction = 'activate' | 'cancel' | 'settlement/request' | 'settlement/approve' | 'settlement/return';
 export const useContractAction = () =>
-  useIdempotentMutation((v: { id: number; action: ContractAction; rowVersion: string; reason?: string; documentId?: number; signedDate?: string }, idempotencyKey) =>
-    http.post<ContractorContract>(`/pur/contracts/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason, documentId: v.documentId, signedDate: v.signedDate },
-      { idempotencyKey }), INVALIDATE);
+  useIdempotentMutation((v: { id: number; action: ContractAction; rowVersion: string; reason?: string; documentId?: number; signedDate?: string;
+    overBudgetReason?: string }, idempotencyKey) =>
+    http.post<ContractorContract>(`/pur/contracts/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason, documentId: v.documentId, signedDate: v.signedDate,
+      overBudgetReason: v.overBudgetReason }, { idempotencyKey }), INVALIDATE);
 export type ChildKind = 'variations' | 'acceptances' | 'certificates';
 export const useChildAction = () =>
-  useIdempotentMutation((v: { kind: ChildKind; id: number; action: 'approve' | 'reject' | 'cancel'; rowVersion: string; reason?: string }, idempotencyKey) =>
-    http.post<ContractorContract>(`/pur/${v.kind}/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason }, { idempotencyKey }), INVALIDATE);
+  useIdempotentMutation((v: { kind: ChildKind; id: number; action: 'approve' | 'reject' | 'cancel'; rowVersion: string; reason?: string; overBudgetReason?: string },
+    idempotencyKey) => http.post<ContractorContract>(`/pur/${v.kind}/${v.id}/${v.action}`, { rowVersion: v.rowVersion, reason: v.reason,
+      overBudgetReason: v.overBudgetReason }, { idempotencyKey }), INVALIDATE);
 export const useCreateVariation = () =>
   useIdempotentMutation((v: { contractId: number; title: string; reason: string; documentId?: number;
     lines: { contractLineId?: number; quantityDelta: number; description?: string; unit?: string; unitPrice?: number; costCode?: string }[] }, idempotencyKey) =>

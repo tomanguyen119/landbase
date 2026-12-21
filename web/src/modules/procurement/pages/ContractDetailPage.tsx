@@ -10,6 +10,7 @@ import {
   childActions, contractActions, interimPreview, useChildAction, useContract, useContractAction, useCreateAcceptance, useCreateCertificate, useCreateVariation,
   type CertificateKind, type ChildKind, type ContractAction, type ContractorContract,
 } from '../contractsApi';
+import { useOverBudgetApproval } from '../overBudget';
 import { businessToday } from './shared';
 import { CtrStatus } from './ContractsPage';
 
@@ -32,6 +33,7 @@ export function ContractDetailPage() {
   const act = useContractAction();
   const child = useChildAction();
   const { prompt } = useConfirm();
+  const withOverBudgetReason = useOverBudgetApproval();
   const [doc, setDoc] = useState<number | null>(null);
   const [signed, setSigned] = useState(businessToday());
   if (q.isPending) return <Loading />;
@@ -45,13 +47,25 @@ export function ContractDetailPage() {
     const reason = needsReason ? await prompt({ title: t(`pur.ctr.act.${a}`), label: t('pur.reasonAsk'), confirmLabel: t(`pur.ctr.act.${a}`), cancelLabel: t('app.back'),
       tone: 'danger' }) ?? '' : undefined;
     if (needsReason && !reason?.trim()) return;
-    act.mutate({ id: c.id, action: a, rowVersion: c.rowVersion, reason, documentId: doc ?? undefined, signedDate: a === 'activate' ? signed : undefined });
+    if (a !== 'activate') {
+      act.mutate({ id: c.id, action: a, rowVersion: c.rowVersion, reason, documentId: doc ?? undefined });
+      return;
+    }
+    // FIN_BUDGET_CONTROL = REQUIRE_APPROVAL: a contract over budget is put in force only with the approver's reason (LD-020)
+    await withOverBudgetReason((overBudgetReason) => act.mutateAsync({ id: c.id, action: a, rowVersion: c.rowVersion, documentId: doc ?? undefined,
+      signedDate: signed, overBudgetReason }), { confirmLabel: t('pur.ctr.act.activate'), reset: act.reset });
   };
   const runChild = async (kind: ChildKind, d: { id: number; rowVersion: string }, a: 'approve' | 'reject' | 'cancel') => {
     const reason = a !== 'approve' ? await prompt({ title: t(`pur.ctr.act.${a}`), label: t('pur.reasonAsk'), confirmLabel: t(`pur.ctr.act.${a}`), cancelLabel: t('app.back'),
       tone: 'danger' }) ?? '' : undefined;
     if (a !== 'approve' && !reason?.trim()) return;
-    child.mutate({ kind, id: d.id, action: a, rowVersion: d.rowVersion, reason });
+    if (kind !== 'variations' || a !== 'approve') {
+      child.mutate({ kind, id: d.id, action: a, rowVersion: d.rowVersion, reason });
+      return;
+    }
+    // a variation that raises the contract value is a new commitment – same FIN_BUDGET_CONTROL dialog as the contract (LD-020)
+    await withOverBudgetReason((overBudgetReason) => child.mutateAsync({ kind, id: d.id, action: a, rowVersion: d.rowVersion, overBudgetReason }),
+      { confirmLabel: t('pur.ctr.act.approve'), reset: child.reset });
   };
   const actions = contractActions(c, me, can.manage, can.approve);
   const needsDoc = actions.includes('settlement/request') || (actions.includes('activate') && !c.documentId);

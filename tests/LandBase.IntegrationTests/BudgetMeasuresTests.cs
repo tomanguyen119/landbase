@@ -245,4 +245,79 @@ public sealed partial class SalesTests
             }
         }
     }
+
+    [SkippableFact]
+    public async Task Ld020_FIN_BUDGET_CONTROL_is_serialised_per_project_so_two_concurrent_commitments_cannot_both_pass_a_block()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var s = await Ld020ArrangeAsync("204");
+        var p = s.Project;
+        await Ld020BudgetAsync(s, p, 100_000_000m);
+        var v = await TenantScenario.Ok(s.Maker.Post("/api/v1/core/rules/versions", new { ruleCode = "FIN_BUDGET_CONTROL", scopeLegalEntityId = s.T.LegalEntityId,
+            scopeProjectId = p, value = new { overBudgetAction = "BLOCK", tolerancePct = 0 }, legalReference = "Quy chế tài chính (test)",
+            effectiveFrom = Today }), Created);
+        await TenantScenario.Ok(s.Maker.Post($"/api/v1/core/rules/versions/{v.Id}/submit"), Ok);
+        await TenantScenario.Ok(s.Approver.Post($"/api/v1/core/rules/versions/{v.Id}/approve"), Ok);
+
+        // Two orders of 60 against a budget of 100: each one alone fits, both together (120) do not. Exactly one may be issued – whichever gets the
+        // project's budget lock first; the other then reads the first one's commitment and is refused.
+        var a = await Ld020OrderAsync(s, p, 60_000_000m);
+        var b = await Ld020OrderAsync(s, p, 60_000_000m);
+        var race = await RaceOnBudgetLockAsync(s, p,
+            () => s.Head.Post($"/api/v1/pur/orders/{a.Id}/issue", new { rowVersion = Rv(a) }),
+            () => s.Head.Post($"/api/v1/pur/orders/{b.Id}/issue", new { rowVersion = Rv(b) }));
+        AssertOneCommitmentPassed(race);
+        var loserId = race[0].Status == Ok ? b.Id : a.Id;
+        Assert.Equal("DRAFT", (await TenantScenario.Ok(s.Buyer.Get($"/api/v1/pur/orders/{loserId}"), Ok)).Data.GetProperty("status").GetString());
+        Assert.Equal(60_000_000m, Measures(await Ld020CompareAsync(s, p)).Committed);
+
+        // The lock is per project, not per document type: an order and a contract put in force together (30 each, 40 left) – one passes.
+        var o = await Ld020OrderAsync(s, p, 30_000_000m);
+        var c = await Ld020ContractAsync(s, p, 30_000_000m);
+        var doc = await Ld020DocAsync(s, "Hợp đồng đã ký");
+        AssertOneCommitmentPassed(await RaceOnBudgetLockAsync(s, p,
+            () => s.Head.Post($"/api/v1/pur/contracts/{c.Id}/activate", new { rowVersion = Rv(c), documentId = doc, signedDate = Today }),
+            () => s.Head.Post($"/api/v1/pur/orders/{o.Id}/issue", new { rowVersion = Rv(o) })));
+        Assert.Equal(90_000_000m, Measures(await Ld020CompareAsync(s, p)).Committed);
+    }
+
+    /// <summary>
+    /// Makes two requests really overlap: the test holds the project's budget lock (bud.budget-control.{tenant}.{project}) from its own connection,
+    /// starts both, checks that both are waiting for it (neither has answered), then lets them go together. Without the serialisation in
+    /// FIN_BUDGET_CONTROL both would answer while the lock is held and both would read the same Committed.
+    /// </summary>
+    private async Task<ApiUser.Result[]> RaceOnBudgetLockAsync(Ld020 s, long project, Func<Task<ApiUser.Result>> first, Func<Task<ApiUser.Result>> second) =>
+        await db.AsTenantAdminAsync(s.TenantId, [s.T.LegalEntityId], async conn =>
+        {
+            var res = $"bud.budget-control.{s.TenantId}.{project}";
+            Assert.True(await conn.ExecuteScalarAsync<int>("""
+                DECLARE @r int;
+                EXEC @r = sys.sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 5000;
+                SELECT @r;
+                """, new { res }) >= 0);
+            Task<ApiUser.Result[]> both;
+            try
+            {
+                both = Task.WhenAll(Task.Run(first), Task.Run(second));
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                Assert.False(both.IsCompleted, "Both commitments must wait for the project's budget lock.");
+            }
+            finally
+            {
+                await conn.ExecuteAsync("EXEC sys.sp_releaseapplock @Resource = @res, @LockOwner = 'Session';", new { res });
+            }
+            return await both;
+        });
+
+    /// <summary>
+    /// Exactly one of two racing commitments goes through; which one is not asserted (both orderings are legitimate). The loser is refused by the
+    /// budget check (it saw the winner's commitment); under heavy load its wait for the project lock may instead end in 409 CONCURRENCY_CONFLICT –
+    /// also a refusal, the user retries.
+    /// </summary>
+    private static void AssertOneCommitmentPassed(ApiUser.Result[] race)
+    {
+        Assert.Single(race, r => r.Status == Ok);
+        var lost = Assert.Single(race, r => r.Status != Ok);
+        Assert.Contains(lost.ErrorCode, new[] { "BUD_OVER_BUDGET", "CONCURRENCY_CONFLICT" });
+    }
 }
