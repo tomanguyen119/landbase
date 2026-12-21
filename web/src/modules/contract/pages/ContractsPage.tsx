@@ -83,7 +83,7 @@ function Kpis({ s: raw, error, onRetry }: { s: ContractSummary | undefined; erro
       value: sum('LEGAL_REVIEW', 'PENDING_APPROVAL')?.toLocaleString('vi-VN') ?? null, title: t('ctr.list2.kpi.pendingHint') },
     { key: 'signed', icon: <CheckCircle2 className="h-5 w-5" aria-hidden />, tone: 'bg-success-soft text-success-fg', value: by('SIGNED')?.toLocaleString('vi-VN') ?? null,
       title: t('ctr.list2.kpi.signedHint') },
-    { key: 'settled', icon: <Wallet className="h-5 w-5" aria-hidden />, tone: 'bg-accent-soft text-accent-fg', value: s ? s.settled.toLocaleString('vi-VN') : null,
+    { key: 'settled', icon: <Wallet className="h-5 w-5" aria-hidden />, tone: 'bg-map-accent-soft text-map-accent-fg', value: s ? s.settled.toLocaleString('vi-VN') : null,
       title: t('ctr.list2.kpi.settledHint') },
     { key: 'value', icon: <Coins className="h-5 w-5" aria-hidden />, tone: 'bg-warning-soft text-warning-fg', value: s ? compactVnd(s.valueIncVat) : null,
       title: t('ctr.list2.kpi.valueHint') },
@@ -145,8 +145,8 @@ function ContractPanel({ c, party, projectLabel, progress, onClose, onSubmit, su
   return (
     <aside className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label={t('ctr.list2.panel', { no: c.contractNo })}
       data-testid="contract-panel">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2"><span className="num truncate text-title font-semibold text-ink">{c.contractNo}</span><CtrStatus status={c.status} t={t} /></div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col items-start gap-1"><span className="num break-all text-base font-semibold text-ink">{c.contractNo}</span><CtrStatus status={c.status} t={t} /></div>
         <button type="button" className="rounded p-1 text-ink-subtle hover:text-ink" aria-label={t('app.close')} onClick={onClose}><X className="h-4 w-4" aria-hidden /></button>
       </div>
       <div className="flex items-center gap-3">
@@ -267,23 +267,23 @@ export function ContractsPage() {
       cell: (c) => <input type="checkbox" className={box} aria-label={t('ctr.list2.selectRow', { no: c.contractNo })} checked={checked.has(c.id)}
         onClick={(e) => e.stopPropagation()} onChange={(e) => toggle(c, e.target.checked)} /> },
     { key: 'no', header: t('ctr.contract.no'), sortable: true, cell: (c) => (
-      <Link className="num font-semibold text-link underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`} onClick={(e) => e.stopPropagation()}>{c.contractNo}</Link>
+      <Link className="num whitespace-nowrap font-semibold text-link underline-offset-2 hover:underline" to={`/app/contracts/${c.id}`} onClick={(e) => e.stopPropagation()}>{c.contractNo}</Link>
     ) },
     { key: 'buyer', header: t('ctr.list2.customer'), cell: (c) => {
       const p = party(c.transactionId);
       return p?.customerName ? (
         <div className="flex items-center gap-2.5">
           <Avatar name={p.customerName} size="sm" />
-          <div className="min-w-0"><div className="truncate font-medium text-ink">{p.customerName}</div><div className="num text-caption text-ink-muted">{p.propertyCode}</div></div>
+          <div className="min-w-0 max-w-[12rem]"><div className="truncate font-medium text-ink">{p.customerName}</div><div className="num text-caption text-ink-muted">{p.propertyCode}</div></div>
         </div>
       ) : <span className="text-ink-subtle">{canTx ? '—' : t('ctr.list2.buyerHidden')}</span>;
     } },
     { key: 'transaction', header: t('ctr.contract.transaction'), cell: (c) => (
-      <Link className="num text-link underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`} onClick={(e) => e.stopPropagation()}>{c.transactionNo}</Link>
+      <Link className="num whitespace-nowrap text-link underline-offset-2 hover:underline" to={`/app/transactions/${c.transactionId}`} onClick={(e) => e.stopPropagation()}>{c.transactionNo}</Link>
     ) },
     { key: 'value', header: t('ctr.contract.valueIncVat'), numeric: true, sortable: true, cell: (c) => <span className="font-semibold">{formatVnd(c.contractValueIncVat)}</span> },
     { key: 'date', header: t('ctr.contract.signedOrExpected'), numeric: true, sortable: true, cell: (c) => formatDate(c.signedDate ?? c.expectedSignDate) },
-    { key: 'status', header: t('ctr.statusLabel'), cell: (c) => <CtrStatus status={c.status} t={t} /> },
+    { key: 'status', header: t('ctr.statusLabel'), cell: (c) => <span className="whitespace-nowrap"><CtrStatus status={c.status} t={t} /></span> },
     { key: 'menu', width: '3rem', headerLabel: t('ctr.list2.actions'), header: <span className="sr-only">{t('ctr.list2.actions')}</span>, cell: (c) => (
       <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         <OverflowMenu label={t('ctr.list2.actionsFor', { no: c.contractNo })} items={[
@@ -382,7 +382,7 @@ export function ContractsPage() {
                   {rows.map((c) => (
                     <button key={c.id} type="button" onClick={() => setSelected(c.id)} aria-pressed={selected === c.id}
                       className={cx('flex flex-col gap-2 rounded-xl border p-3 text-left transition-colors hover:border-primary', selected === c.id ? 'border-primary bg-primary-soft/40' : 'border-line')}>
-                      <div className="flex items-center justify-between gap-2"><span className="num font-semibold text-link">{c.contractNo}</span><CtrStatus status={c.status} t={t} /></div>
+                      <div className="flex flex-wrap items-center justify-between gap-2"><span className="num whitespace-nowrap font-semibold text-link">{c.contractNo}</span><CtrStatus status={c.status} t={t} /></div>
                       <div className="flex items-center gap-2"><Avatar name={party(c.transactionId)?.customerName ?? c.contractNo} size="sm" />
                         <div className="min-w-0"><div className="truncate text-sm font-medium">{party(c.transactionId)?.customerName ?? '—'}</div>
                           <div className="num text-caption text-ink-muted">{party(c.transactionId)?.propertyCode ?? c.transactionNo}</div></div></div>
@@ -394,7 +394,7 @@ export function ContractsPage() {
                 </div>
               )
           ) : (
-            <DataTable caption={t('ctr.contract.list')} columns={columns} rows={rows} rowKey={(c) => c.id} loading={q.isPending}
+            <DataTable caption={t('ctr.contract.list')} columns={current && !narrow ? columns.filter((c) => c.key !== 'transaction') : columns} rows={rows} rowKey={(c) => c.id} loading={q.isPending}
               error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} empty={t('ctr.contract.empty')} sort={sort}
               onSortChange={(s) => { setSort(s); setPage(1); }} onRowClick={(c) => setSelected(c.id)} rowLabel={(c) => c.contractNo} selectedKey={selected} />
           )}

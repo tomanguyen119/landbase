@@ -2635,7 +2635,9 @@
       "LIQUIDATED": "Đã thanh lý",
       "PASS": "Đạt",
       "WARN": "Cảnh báo",
-      "FAIL": "Không đạt"
+      "FAIL": "Không đạt",
+      "CHECKING": "Đang kiểm tra",
+      "SENT_FOR_SIGNING": "Đã gửi ký"
     },
     "kind": {
       "SALE_APARTMENT": "HĐMB căn hộ",
@@ -2815,7 +2817,7 @@
         "pending": "Chờ duyệt",
         "signed": "Đã ký, có hiệu lực",
         "settled": "Đã tất toán",
-        "value": "Tổng giá trị hợp đồng",
+        "value": "Tổng giá trị HĐ",
         "totalHint": "Tất cả hợp đồng trong phạm vi được xem. % = số hợp đồng tạo trong 30 ngày gần nhất so với 30 ngày trước đó.",
         "draftHint": "Trạng thái Đang soạn (kể cả đang chạy kiểm tra).",
         "pendingHint": "Đang rà soát pháp lý hoặc chờ duyệt.",
