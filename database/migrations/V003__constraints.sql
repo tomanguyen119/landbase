@@ -207,6 +207,23 @@ IF OBJECT_ID(N'core.FK_core_TenantSetting_CreatedBy', N'F') IS NULL ALTER TABLE 
 IF OBJECT_ID(N'core.FK_core_TenantSetting_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[TenantSetting] ADD CONSTRAINT [FK_core_TenantSetting_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_TenantSetting_1' AND object_id = OBJECT_ID(N'core.TenantSetting')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_TenantSetting_1] ON [core].[TenantSetting] ([TenantId], [SettingKey]) WHERE IsDeleted = 0;
 GO
+IF OBJECT_ID(N'core.FK_core_BusinessProfile_TenantId', N'F') IS NULL ALTER TABLE [core].[BusinessProfile] ADD CONSTRAINT [FK_core_BusinessProfile_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_BusinessProfile_ScopeLegalEntityId', N'F') IS NULL ALTER TABLE [core].[BusinessProfile] ADD CONSTRAINT [FK_core_BusinessProfile_ScopeLegalEntityId] FOREIGN KEY ([ScopeLegalEntityId]) REFERENCES [core].[LegalEntity]([Id]);
+IF OBJECT_ID(N'core.FK_core_BusinessProfile_CreatedBy', N'F') IS NULL ALTER TABLE [core].[BusinessProfile] ADD CONSTRAINT [FK_core_BusinessProfile_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_BusinessProfile_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[BusinessProfile] ADD CONSTRAINT [FK_core_BusinessProfile_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_BusinessProfile_1' AND object_id = OBJECT_ID(N'core.BusinessProfile')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_BusinessProfile_1] ON [core].[BusinessProfile] ([TenantId], [ScopeLegalEntityId]) WHERE IsDeleted = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_BusinessProfile_ScopeLegalEntityId' AND object_id = OBJECT_ID(N'core.BusinessProfile')) CREATE NONCLUSTERED INDEX [IX_core_BusinessProfile_ScopeLegalEntityId] ON [core].[BusinessProfile] ([ScopeLegalEntityId]);
+GO
+IF OBJECT_ID(N'core.FK_core_BusinessModuleSetting_TenantId', N'F') IS NULL ALTER TABLE [core].[BusinessModuleSetting] ADD CONSTRAINT [FK_core_BusinessModuleSetting_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_BusinessModuleSetting_CreatedBy', N'F') IS NULL ALTER TABLE [core].[BusinessModuleSetting] ADD CONSTRAINT [FK_core_BusinessModuleSetting_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF OBJECT_ID(N'core.FK_core_BusinessModuleSetting_UpdatedBy', N'F') IS NULL ALTER TABLE [core].[BusinessModuleSetting] ADD CONSTRAINT [FK_core_BusinessModuleSetting_UpdatedBy] FOREIGN KEY ([UpdatedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_BusinessModuleSetting_1' AND object_id = OBJECT_ID(N'core.BusinessModuleSetting')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_BusinessModuleSetting_1] ON [core].[BusinessModuleSetting] ([TenantId], [ModuleKey]) WHERE IsDeleted = 0;
+GO
+IF OBJECT_ID(N'core.FK_core_BusinessConfigChange_TenantId', N'F') IS NULL ALTER TABLE [core].[BusinessConfigChange] ADD CONSTRAINT [FK_core_BusinessConfigChange_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
+IF OBJECT_ID(N'core.FK_core_BusinessConfigChange_ChangedBy', N'F') IS NULL ALTER TABLE [core].[BusinessConfigChange] ADD CONSTRAINT [FK_core_BusinessConfigChange_ChangedBy] FOREIGN KEY ([ChangedBy]) REFERENCES [core].[AppUser]([Id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_core_BusinessConfigChange_1' AND object_id = OBJECT_ID(N'core.BusinessConfigChange')) CREATE UNIQUE NONCLUSTERED INDEX [UX_core_BusinessConfigChange_1] ON [core].[BusinessConfigChange] ([TenantId], [VersionNo]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_core_BusinessConfigChange_ChangedBy' AND object_id = OBJECT_ID(N'core.BusinessConfigChange')) CREATE NONCLUSTERED INDEX [IX_core_BusinessConfigChange_ChangedBy] ON [core].[BusinessConfigChange] ([ChangedBy]);
+GO
 IF OBJECT_ID(N'core.FK_core_CustomFieldOption_TenantId', N'F') IS NULL ALTER TABLE [core].[CustomFieldOption] ADD CONSTRAINT [FK_core_CustomFieldOption_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [core].[Tenant]([Id]);
 IF OBJECT_ID(N'core.FK_core_CustomFieldOption_FieldId', N'F') IS NULL ALTER TABLE [core].[CustomFieldOption] ADD CONSTRAINT [FK_core_CustomFieldOption_FieldId] FOREIGN KEY ([FieldId]) REFERENCES [core].[CustomFieldDefinition]([Id]);
 IF OBJECT_ID(N'core.FK_core_CustomFieldOption_CreatedBy', N'F') IS NULL ALTER TABLE [core].[CustomFieldOption] ADD CONSTRAINT [FK_core_CustomFieldOption_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [core].[AppUser]([Id]);

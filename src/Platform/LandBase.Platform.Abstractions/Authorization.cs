@@ -162,6 +162,10 @@ public static class PlatformPermissions
     public const string FormulaApprove = "core.formula.approve";
     /// <summary>Import the official list of administrative units (ADR-093): national data shared by every tenant – preview, commit, discard.</summary>
     public const string AdminUnitImport = "core.adminunit.import";
+    /// <summary>ADR-112: see the enterprise business configuration (business models, module enablement, recommendation, change history).</summary>
+    public const string BizConfigView = "core.bizconfig.view";
+    /// <summary>ADR-112: change business models / module enablement, apply a recommendation (menus only – never grants permissions or creates roles).</summary>
+    public const string BizConfigManage = "core.bizconfig.manage";
 
     /// <summary>Platform catalogue (05 §7.1, the part implemented so far).</summary>
     public static IEnumerable<PermissionDefinition> All() =>
@@ -229,6 +233,9 @@ public static class PlatformPermissions
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
         new(AdminUnitImport, "PL", "Nhập danh mục đơn vị hành chính chính thức (dữ liệu quốc gia dùng chung mọi doanh nghiệp): xem trước, ghi nhận, bỏ",
             PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
+        new(BizConfigView, "PL", "Xem cấu hình mô hình kinh doanh: loại hình doanh nghiệp, phân hệ bật / tắt, khuyến nghị, lịch sử thay đổi"),
+        new(BizConfigManage, "PL", "Đổi loại hình doanh nghiệp, bật / tắt phân hệ (chỉ ẩn / hiện menu), áp dụng khuyến nghị – bắt buộc lý do, lưu lịch sử",
+            PermissionRisk.Critical, RequiresStepUp: true, HumanOnly: true),
     ];
 
     /// <summary>
@@ -253,6 +260,8 @@ public static class PlatformPermissions
         CustomFieldManage,
         // Business lists (ADR-082): labels and order only – the codes the system logic depends on are not catalogues.
         CatalogueManage,
+        // Enterprise business configuration (ADR-112): which modules the menu shows – configuration like catalogues, no permission granted.
+        BizConfigView, BizConfigManage,
     };
 }
 

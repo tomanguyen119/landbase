@@ -148,7 +148,8 @@
     "customerDealGroup": "Khách hàng & Giao dịch",
     "contractDebtGroup": "Hợp đồng & Công nợ",
     "docsReportsGroup": "Tài liệu & Báo cáo",
-    "aiGroup": "AI Intelligence"
+    "aiGroup": "AI Intelligence",
+    "adminBusinessModel": "Mô hình kinh doanh"
   },
   "project": {
     "list": "Dự án",
@@ -709,7 +710,11 @@
     "LAND_PROJECT_INVALID": "Dự án không thuộc pháp nhân của thửa đất.",
     "LAND_DOCUMENT_INVALID": "Giấy chứng nhận phải là tài liệu của pháp nhân.",
     "PROP_IMPORT_HAS_ERRORS": "Tệp còn dòng lỗi: kiểm tra lại, sửa tệp rồi nhập lại (không dòng nào được tạo).",
-    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác."
+    "CORE_TAX_CODE_DUPLICATE": "Mã số thuế đã được dùng cho pháp nhân khác.",
+    "BIZCONFIG_VERSION_CONFLICT": "Cấu hình vừa được người khác thay đổi. Tải lại trang rồi thao tác lại.",
+    "BIZCONFIG_CORE_MODULE": "Phân hệ lõi không tắt được.",
+    "BIZCONFIG_MODULE_REQUIRED_BY": "Phân hệ đang là điều kiện của phân hệ khác đang bật – tắt các phân hệ đó trước.",
+    "BIZCONFIG_MODULE_DEPENDENCY_DISABLED": "Phải bật trước các phân hệ mà phân hệ này cần."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",
@@ -7135,6 +7140,100 @@
         "insecure": "Trình duyệt chỉ cho phép định vị qua kết nối an toàn (HTTPS). Hãy mở LandCore bằng địa chỉ https://.",
         "policy": "Máy chủ LandCore đang tắt quyền định vị cho trang này (Permissions-Policy). Báo quản trị hệ thống; bạn không cần đổi cài đặt trình duyệt."
       }
+    }
+  },
+  "bizModel": {
+    "title": "Mô hình kinh doanh",
+    "hint": "Chọn loại hình doanh nghiệp (có thể nhiều loại cho tập đoàn), xem khuyến nghị phân hệ, bật / tắt phân hệ hiển thị trên menu. Chỉ ẩn / hiện menu – không cấp quyền, không tạo vai trò, không xóa dữ liệu.",
+    "currentTypes": "Loại hình đang chọn:",
+    "notSetUp": "Chưa thiết lập",
+    "version": "Phiên bản cấu hình {{no}} · danh mục {{catalogue}}",
+    "tabs": {
+      "setup": "Thiết lập theo mô hình",
+      "modules": "Phân hệ",
+      "entities": "Theo pháp nhân",
+      "history": "Lịch sử thay đổi"
+    },
+    "wizard": {
+      "steps": "Các bước thiết lập",
+      "step1": "1. Chọn loại hình doanh nghiệp",
+      "step1Hint": "Chọn mọi loại hình doanh nghiệp đang làm. Tập đoàn chọn thêm loại hình của từng pháp nhân ở thẻ \"Theo pháp nhân\".",
+      "step2": "2. Xem khuyến nghị",
+      "step3": "3. Xác nhận áp dụng",
+      "step3Hint": "Áp dụng chỉ bật / tắt phân hệ (ẩn / hiện menu). Vai trò, quy trình duyệt, dashboard, báo cáo là gợi ý – bạn tự tạo ở màn hình tương ứng.",
+      "next": "Tiếp",
+      "back": "Quay lại",
+      "apply": "Áp dụng khuyến nghị",
+      "disableOthers": "Tắt các phân hệ không được khuyến nghị",
+      "disableOthersHint": "Phân hệ lõi luôn bật. Phân hệ bị tắt chỉ ẩn khỏi menu; dữ liệu và quyền giữ nguyên."
+    },
+    "primary": "Loại hình chính",
+    "module": "Phân hệ",
+    "menuGroup": "Nhóm menu",
+    "dependsOn": "Cần có",
+    "lastReason": "Lý do lần đổi gần nhất",
+    "state": "Trạng thái",
+    "core": "Lõi – luôn bật",
+    "on": "Đang bật",
+    "off": "Đang tắt",
+    "edit": "Sửa",
+    "reason": "Lý do thay đổi",
+    "reasonHint": "Bắt buộc, ít nhất 5 ký tự – lưu vào lịch sử thay đổi.",
+    "applied": "Đã áp dụng: bật {{on}} phân hệ, tắt {{off}} phân hệ.",
+    "modulesHint": "Tắt phân hệ chỉ ẩn menu của phân hệ đó cho mọi người trong doanh nghiệp. Không tắt được phân hệ đang là điều kiện của phân hệ khác đang bật.",
+    "enableTitle": "Bật phân hệ {{name}}",
+    "disableTitle": "Tắt phân hệ {{name}}",
+    "enableHint": "Menu của phân hệ hiện lại cho người có quyền. Các phân hệ nó cần phải đang bật.",
+    "disableHint": "Menu của phân hệ bị ẩn. Quyền, dữ liệu và lịch sử giữ nguyên; báo cáo, kiểm toán vẫn đọc được.",
+    "entitiesHint": "Khi một pháp nhân của tập đoàn làm mô hình khác (ví dụ công ty phân phối, công ty vận hành), ghi loại hình riêng cho pháp nhân đó. Để trống = theo doanh nghiệp.",
+    "entityTitle": "Loại hình của {{name}}",
+    "entityHint": "Bỏ chọn hết để pháp nhân theo loại hình chung của doanh nghiệp.",
+    "noEntities": "Chưa có pháp nhân.",
+    "legalEntity": "Pháp nhân",
+    "enterpriseTypes": "Loại hình",
+    "inherit": "Theo doanh nghiệp",
+    "historyHint": "Mỗi thay đổi tạo một phiên bản: ai đổi, lúc nào, trước / sau, lý do. Không sửa, không xóa được.",
+    "history": {
+      "version": "Phiên bản",
+      "at": "Thời điểm",
+      "by": "Người đổi",
+      "type": "Loại thay đổi",
+      "before": "Trước",
+      "after": "Sau",
+      "empty": "Chưa có thay đổi nào."
+    },
+    "change": {
+      "PROFILE": "Đổi loại hình doanh nghiệp",
+      "LEGAL_ENTITY_PROFILE": "Loại hình theo pháp nhân",
+      "MODULE": "Bật / tắt phân hệ",
+      "APPLY_RECOMMENDATION": "Áp dụng khuyến nghị"
+    },
+    "level": {
+      "CORE": "Lõi",
+      "REQUIRED": "Cần có",
+      "RECOMMENDED": "Nên có",
+      "OPTIONAL": "Tùy chọn"
+    },
+    "rec": {
+      "modules": "Phân hệ theo khuyến nghị",
+      "modulesHint": "Cần có: thiếu thì quy trình chính của mô hình không chạy được. Nên có: hay dùng. Tùy chọn: không cần cho mô hình đã chọn.",
+      "level": "Mức",
+      "now": "Hiện tại",
+      "suggestions": "Gợi ý thiết lập tiếp",
+      "suggestionsHint": "Không tự tạo gì: mở màn hình tương ứng để tạo vai trò, quy trình duyệt, dashboard, báo cáo khi cần.",
+      "roles": "Vai trò mẫu",
+      "workflows": "Quy trình phê duyệt (loại chứng từ)",
+      "dashboards": "Mẫu dashboard",
+      "reports": "Bộ dữ liệu báo cáo",
+      "openRoles": "Mở Vai trò",
+      "openWorkflows": "Mở Quy trình duyệt",
+      "openDashboards": "Mở Dashboard",
+      "openReports": "Mở Report Studio",
+      "exists": "đã có",
+      "missing": "chưa tạo",
+      "none": "Không có.",
+      "gaps": "Nghiệp vụ hệ thống chưa hỗ trợ",
+      "gapsHint": "Mô hình đã chọn cần các nghiệp vụ dưới đây nhưng LandCore chưa có – ghi nhận để lập kế hoạch, không giả lập."
     }
   }
 }

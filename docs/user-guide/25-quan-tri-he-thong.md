@@ -33,6 +33,7 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 | **Trung tâm bảo mật** – xác thực hai lớp của bạn, tài khoản nội bộ bị khoá / chưa bật hai lớp / phải đổi mật khẩu / chưa đăng nhập, vai trò bắt buộc hai lớp, khoá API, hoạt động gần đây | **Quản trị hệ thống** → **Trung tâm bảo mật** (`/app/admin/security`) |
 | **Người dùng** – danh sách, **Thêm người dùng nội bộ**, gán vai trò, **Rà soát tài khoản cổng** | Quản trị hệ thống → **Người dùng** (`/app/admin/users`) |
 | **Vai trò & quyền** | Quản trị hệ thống → **Vai trò & quyền** (`/app/admin/roles`) |
+| **Mô hình kinh doanh** – loại hình doanh nghiệp (chủ đầu tư, phân phối, sàn, môi giới, cho thuê, tập đoàn…), khuyến nghị phân hệ, bật / tắt phân hệ trên menu, loại hình theo pháp nhân, lịch sử thay đổi | Quản trị hệ thống → **Mô hình kinh doanh** (`/app/admin/business-model`) |
 | **Quy tắc nghiệp vụ** – danh sách quy tắc, **Các phiên bản**, **Quy tắc bắt buộc chưa cấu hình**, **Quy tắc đã áp dụng cho chứng từ** | Quản trị hệ thống → **Quy tắc nghiệp vụ** (`/app/admin/rules`) |
 | **Quy trình phê duyệt** | Quản trị hệ thống → **Quy trình phê duyệt** (`/app/admin/workflows`) |
 | **SMS / Zalo OA** (Kết nối SMS / Zalo OA) | Quản trị hệ thống → **SMS / Zalo OA** (`/app/admin/messaging`) |
@@ -63,6 +64,13 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 ### Định nghĩa vai trò
 1. Mở **Vai trò & quyền**, bấm **Thêm vai trò**: **Mã**, **Tên**, **Mô tả**, chọn **Quyền** (quyền trọng yếu có dấu ★), tích **Bắt buộc 2FA** nếu cần; bấm **Lưu**.
 2. **Sửa**: mã không đổi; bỏ quyền có hiệu lực ngay; không thêm được quyền trọng yếu khi vai trò đang được gán – hãy tạo vai trò mới. Vai trò hệ thống không sửa được.
+
+### Thiết lập mô hình kinh doanh
+1. Mở **Mô hình kinh doanh**. Lần đầu trang mở thẻ **Thiết lập theo mô hình**: bước **1. Chọn loại hình doanh nghiệp** – tích mọi loại hình đang làm (tập đoàn tích cả **Tập đoàn bất động sản đa công ty, đa dự án** và các loại hình kinh doanh chính); chọn **Loại hình chính** nếu chọn nhiều.
+2. Bước **2. Xem khuyến nghị**: bảng phân hệ ghi mức **Cần có** / **Nên có** / **Tùy chọn** / **Lõi**; phần **Gợi ý thiết lập tiếp** liệt kê vai trò mẫu (đã có / chưa tạo), loại chứng từ cần quy trình duyệt, mẫu dashboard, bộ dữ liệu báo cáo – bấm **Mở Vai trò**, **Mở Quy trình duyệt**… để tự tạo. Phần **Nghiệp vụ hệ thống chưa hỗ trợ** cho biết mô hình đã chọn còn thiếu gì (ví dụ hợp đồng thuê, hợp nhất báo cáo tài chính).
+3. Bước **3. Xác nhận áp dụng**: chọn có **Tắt các phân hệ không được khuyến nghị** hay không, ghi **Lý do thay đổi**, bấm **Áp dụng khuyến nghị** (xác thực lại). Hệ thống chỉ bật / tắt phân hệ; không tạo vai trò, không cấp quyền.
+4. Thẻ **Phân hệ**: gạt công tắc để bật / tắt từng phân hệ, ghi lý do. Phân hệ lõi (quản trị, phê duyệt, tài liệu) luôn bật. Tắt một phân hệ chỉ ẩn menu của nó; dữ liệu, quyền và báo cáo giữ nguyên.
+5. Thẻ **Theo pháp nhân**: pháp nhân làm mô hình khác doanh nghiệp (công ty phân phối, công ty vận hành của tập đoàn) bấm **Sửa** để ghi loại hình riêng. Thẻ **Lịch sử thay đổi**: mỗi lần đổi là một phiên bản, có người đổi, thời điểm, trước / sau, lý do.
 
 ### Cấu hình quy tắc nghiệp vụ
 1. Mở **Quy tắc nghiệp vụ**; xem trước bảng **Quy tắc bắt buộc chưa cấu hình** (các quy tắc thiếu sẽ gây lỗi RULE_NOT_CONFIGURED).
@@ -113,6 +121,7 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 | Vai trò đang được gán | Không thêm quyền trọng yếu (tránh vượt bước duyệt gán vai trò) |
 | Khoá API | Không bao giờ được duyệt / phê duyệt; vai trò trọng yếu cần duyệt |
 | Danh mục đơn vị hành chính | Xem trước, kiểm tra số lượng trước khi áp dụng; chỉ đơn vị vận hành |
+| Mô hình kinh doanh | Quyền `core.bizconfig.manage` (trọng yếu, xác thực lại, chỉ người); bắt buộc lý do; mỗi lần đổi một phiên bản trong lịch sử chỉ ghi thêm; không cấp quyền, không tạo vai trò. Không cần người thứ hai vì chỉ ẩn / hiện menu |
 | Nhật ký hoạt động | Chỉ ghi thêm (cơ sở dữ liệu chặn sửa / xoá); màn hình chỉ xem, dữ liệu cá nhân được che |
 
 ## Lỗi thường gặp
@@ -132,6 +141,10 @@ quy trình phê duyệt, khoá API, trường tuỳ chỉnh, danh mục, quản 
 | `ADMIN_UNIT_IMPORT_HAS_ERRORS` | Tệp nhập còn lỗi – sửa tệp và tải lại trước khi xác nhận. | Sửa các dòng lỗi. |
 | `ADMIN_UNIT_EFFECTIVE_DATE_NOT_AFTER` | Ngày hiệu lực phải sau ngày hiệu lực của phiên bản danh mục hiện hành. | Đổi ngày. |
 | `ADMIN_UNIT_IMPORT_STALE` | Danh mục đã có phiên bản mới hơn sau khi xem trước… | Tải tệp lại. |
+| `BIZCONFIG_VERSION_CONFLICT` | Cấu hình vừa được người khác thay đổi… | Tải lại trang rồi thao tác lại. |
+| `BIZCONFIG_CORE_MODULE` | Phân hệ lõi không tắt được. | – |
+| `BIZCONFIG_MODULE_REQUIRED_BY` | Phân hệ đang là điều kiện của phân hệ khác đang bật… | Tắt các phân hệ phụ thuộc trước. |
+| `BIZCONFIG_MODULE_DEPENDENCY_DISABLED` | Phải bật trước các phân hệ mà phân hệ này cần. | Bật phân hệ được nêu trước. |
 | `CONCURRENCY_CONFLICT` | Dữ liệu vừa được người khác cập nhật… | Tải lại và thử lại. |
 
 ## Thiết lập cần làm trước
