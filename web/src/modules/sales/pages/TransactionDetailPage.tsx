@@ -43,7 +43,7 @@ function QuotationDialog({ tx, onClose }: { tx: Transaction; onClose: () => void
         {p && (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
             <dt>{t('sal.price.list')}</dt><dd className="text-right">{formatVnd(p.priceExVat)}</dd>
-            <dt>{t('sal.price.discount')}</dt><dd className="text-right">−{formatVnd(p.discountTotal)} ({p.discountPctOfList}%)</dd>
+            <dt>{t('sal.price.discount')}</dt><dd className="text-right">{p.discountTotal ? <>−{formatVnd(p.discountTotal)}{pctText(p.discountPctOfList) && ` (${pctText(p.discountPctOfList)})`}</> : '—'}</dd>
             <dt>{t('sal.price.net')}</dt><dd className="text-right">{formatVnd(p.netPriceExVat)}</dd>
             {calc.data?.priceFormula && (
               <dd className="col-span-2"><FormulaPriceNote code={calc.data.priceFormula.code} versionNo={calc.data.priceFormula.versionNo}
@@ -95,7 +95,7 @@ function QuotationRow({ q, canCreate, canAccept }: { q: Quotation; canCreate: bo
           snapshotId={q.priceFormula.snapshotId} />}
       </td>
       <td className="px-3 py-2 text-right">{formatVnd(q.totalPrice)}</td>
-      <td className="px-3 py-2 text-right">{q.discountPctOfList}%</td>
+      <td className="px-3 py-2 text-right tabular-nums">{pctText(q.discountPctOfList) ?? <span className="text-ink-subtle">—</span>}</td>
       <td className="whitespace-nowrap px-3 py-2">{formatDateTime(q.validUntil)}{q.isExpired && ` · ${t('sal.quotation.expired')}`}</td>
       <td className="px-3 py-2"><SalStatus status={q.status} t={t} /></td>
       <td className="px-3 py-2">
@@ -213,6 +213,9 @@ function PartiesDialog({ tx, onClose }: { tx: Transaction; onClose: () => void }
     </Dialog>
   );
 }
+
+/** A discount share as "5,5 %"; nothing for an empty or zero discount, so a quote without one shows "—" instead of a bare "%". */
+const pctText = (v: number | null | undefined) => (v ? `${v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} %` : null);
 
 export function TransactionDetailPage() {
   const { t } = useTranslation();
