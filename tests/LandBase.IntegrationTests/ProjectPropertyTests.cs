@@ -256,9 +256,12 @@ public sealed class ProjectPropertyTests(SqlFixture db)
         Assert.Equal("CONCURRENCY_CONFLICT", (await u.Post($"/api/v1/prop/properties/{id}/unlock", new { reason = "Mở lại", rowVersion = rv })).ErrorCode);
         var detail = (await TenantScenario.Ok(u.Get($"/api/v1/prop/properties/{id}"), Ok)).Data;
         Assert.Equal("Giữ cho CĐT", detail.GetProperty("lockReason").GetString());
-        await TenantScenario.Ok(u.Post($"/api/v1/prop/properties/{id}/unlock", new { reason = "Mở lại", rowVersion = detail.GetProperty("rowVersion").GetString() }), Ok);
+        // LD-015 (A03-T19): unlocking passes the release guard – sales gate closed / no active price → refused, the unit stays LOCKED
+        // (the successful unlock is in GovernanceInventoryTests).
+        Assert.Equal("SAL_SALES_GATE_CLOSED", (await u.Post($"/api/v1/prop/properties/{id}/unlock",
+            new { reason = "Mở lại", rowVersion = detail.GetProperty("rowVersion").GetString() })).ErrorCode);
         detail = (await TenantScenario.Ok(u.Get($"/api/v1/prop/properties/{id}"), Ok)).Data;
-        Assert.Equal(JsonValueKind.Null, detail.GetProperty("lockReason").ValueKind);
+        Assert.Equal("Giữ cho CĐT", detail.GetProperty("lockReason").GetString());
 
         // Transaction-driven moves belong to M09 (sal): a manual command cannot fake a hold.
         await u.StepUp(TenantScenario.NewPassword);
@@ -266,12 +269,12 @@ public sealed class ProjectPropertyTests(SqlFixture db)
             toStatus = "HOLD", reason = "thử", rowVersion = detail.GetProperty("rowVersion").GetString() })).ErrorCode);
 
         var history = (await TenantScenario.Ok(u.Get($"/api/v1/prop/properties/{id}/status-history?dimension=SALES"), Ok)).Data;
-        Assert.Equal(2, history.GetArrayLength());
-        Assert.Equal(("LOCKED", "AVAILABLE", "prop", "USER"), (history[0].GetProperty("fromStatus").GetString(), history[0].GetProperty("toStatus").GetString(),
+        Assert.Equal(1, history.GetArrayLength());
+        Assert.Equal(("AVAILABLE", "LOCKED", "prop", "USER"), (history[0].GetProperty("fromStatus").GetString(), history[0].GetProperty("toStatus").GetString(),
             history[0].GetProperty("sourceModule").GetString(), history[0].GetProperty("changedByType").GetString()));
 
         await using var c = await SystemAsync();
-        Assert.Equal(2, await c.ExecuteScalarAsync<int>($"""
+        Assert.Equal(1, await c.ExecuteScalarAsync<int>($"""
             SELECT COUNT(*) FROM core.OutboxMessage WHERE TenantId = @TenantId AND EventType = 'Property.StatusChanged'
               AND {SqlCompat.JsonValue("PayloadJson", "$.propertyId")} = CAST(@id AS nvarchar(20));
             """, new { s.TenantId, id }));
@@ -279,7 +282,7 @@ public sealed class ProjectPropertyTests(SqlFixture db)
         // Inventory views.
         var grid = (await TenantScenario.Ok(u.Get($"/api/v1/prop/inventory/grid?projectId={project}&colorBy=sales"), Ok)).Data;
         Assert.Equal("15", grid.GetProperty("floors")[0].GetProperty("floorNo").GetString()); // highest floor first
-        Assert.Equal(1, grid.GetProperty("counts").GetProperty("AVAILABLE").GetInt32());
+        Assert.Equal(1, grid.GetProperty("counts").GetProperty("LOCKED").GetInt32());
         var summary = (await TenantScenario.Ok(u.Get($"/api/v1/prop/inventory/summary?projectId={project}&dimension=sales"), Ok)).Data;
         Assert.Equal(2, summary.EnumerateArray().Sum(x => x.GetProperty("count").GetInt32()));
         var list = (await TenantScenario.Ok(u.Get($"/api/v1/prop/properties?projectId={project}&salesStatus=AVAILABLE,LOCKED"), Ok)).Data;

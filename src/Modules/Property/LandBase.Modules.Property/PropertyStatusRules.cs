@@ -95,7 +95,8 @@ public static class PropertyStatusRules
             new(D.Sales, "NOT_RELEASED", "READY_FOR_SALE", K.Event, ["prop"]),
             new(D.Sales, "READY_FOR_SALE", "AVAILABLE", K.Command, ["prop"], PropertyPermissions.Release, [GuardSalesGateHold, GuardHasActivePrice]),
             new(D.Sales, "AVAILABLE", "LOCKED", K.Command, ["prop"], PropertyPermissions.Lock, RequiresReason: true),
-            new(D.Sales, "LOCKED", "AVAILABLE", K.Command, ["prop"], PropertyPermissions.Lock, RequiresReason: true),
+            // LD-015 / CR-04 (A03-L2): unlocking opens the unit for sale again, so it passes the same guard as the release command.
+            new(D.Sales, "LOCKED", "AVAILABLE", K.Command, ["prop"], PropertyPermissions.Lock, [GuardSalesGateHold, GuardHasActivePrice], true),
             new(D.Sales, "AVAILABLE", "HOLD", K.Command, Sal, Guards: [GuardSalesGateHold]),
             new(D.Sales, "HOLD", "BOOKED", K.Command, Sal, Guards: [GuardSalesGateDeposit]),
             new(D.Sales, "BOOKED", "DEPOSITED", K.Command, Sal, Guards: [GuardSalesGateDeposit]),

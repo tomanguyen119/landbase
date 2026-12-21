@@ -526,6 +526,7 @@
     "PROP_PRICE_LINE_CONFLICT": "Có căn đang nằm trong bảng giá khác chờ duyệt/đang áp dụng.",
     "PROP_RELEASE_FAILED": "Không mở bán được – không căn nào được chuyển.",
     "PROP_HAS_ACTIVE_TRANSACTION": "Căn đang có giao dịch: không đổi loại, diện tích hoặc cơ sở tính giá.",
+    "PROPERTY_LOCKED": "Căn đang có giao dịch: không đổi loại, diện tích, tầng, hướng hoặc cơ sở tính giá.",
     "WF_SELF_APPROVAL": "Không được tự duyệt hồ sơ của mình.",
     "PROP_POLICY_NOT_DRAFT": "Chỉ sửa được phiên bản chính sách đang nháp.",
     "PROP_POLICY_CONFLICT": "Chính sách này đang có phiên bản nháp hoặc chờ duyệt.",

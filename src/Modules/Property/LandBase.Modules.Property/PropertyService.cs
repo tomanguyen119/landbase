@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LandBase.Modules.Project.Contracts;
 using LandBase.Modules.Property.Contracts;
+using LandBase.Modules.Sales.Contracts;
 using LandBase.Platform.Abstractions;
 using LandBase.Platform.Data;
 using LandBase.SharedKernel;
@@ -57,9 +58,12 @@ public sealed record StatusCatalogDto(IReadOnlyList<StatusDimensionDto> Dimensio
 /// <see cref="IPropertyStatusService"/>. Data scope: the project of the property must be within the permission's scope (else 404).
 /// </summary>
 public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IProjectAccess access,
-    IProjectDirectory projects, IPropertyStatusService statuses, IAuditLog audit, ICustomFieldQuery customFields) : RepositoryBase(db)
+    IProjectDirectory projects, IPropertyStatusService statuses, IAuditLog audit, ICustomFieldQuery customFields,
+    ISalesTransactionDirectory transactions) : RepositoryBase(db)
 {
     public const string EntityName = "prop.Property";
+    /// <summary>LD-042: physical attributes of a unit in an active deal cannot be edited.</summary>
+    public const string PropertyLocked = "PROPERTY_LOCKED";
 
     private static readonly IReadOnlySet<string> Categories = new HashSet<string>(StringComparer.Ordinal)
         { "APARTMENT", "SHOPHOUSE", "TOWNHOUSE", "VILLA", "LAND_PLOT", "OFFICETEL", "CONDOTEL", "COMMERCIAL_UNIT", "PARKING", "OTHER", "OFFICE", "WAREHOUSE" };
@@ -249,7 +253,12 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
         return id;
     }
 
-    /// <summary>Updates the attributes; statuses are not fields (10 §4). Area/type are frozen once a transaction exists.</summary>
+    /// <summary>
+    /// Updates the attributes; statuses are not fields (10 §4). LD-042 (CR-05): the physical attributes the deal captured – type, areas, floor,
+    /// direction and the price area basis – are frozen while a sales transaction is active on the unit (read through the Sales contract, and
+    /// also while M06's own status says the unit is in a deal): PROPERTY_LOCKED. A survey correction goes through an approved adjustment and a
+    /// contract annex, not this edit.
+    /// </summary>
     public async Task<PropertyDto> UpdateAsync(long id, PropertyRequest r, CancellationToken ct = default)
     {
         permissions.Ensure(PropertyPermissions.Manage);
@@ -259,14 +268,17 @@ public sealed partial class PropertyService(IDbSession db, ICurrentUser me, IPer
         if (r.PropertyCode is not null && Code(r.PropertyCode, "propertyCode") != before.PropertyCode)
             throw ValidationException.For("propertyCode", "Không đổi mã sản phẩm.");
         var v = await ValidateAsync(r, ct);
-        var commercialChange = r.PropertyTypeId != before.PropertyTypeId || r.NetAreaM2 != before.NetAreaM2 || r.GrossAreaM2 != before.GrossAreaM2
-                               || r.LandAreaM2 != before.LandAreaM2 || r.FloorAreaM2 != before.FloorAreaM2 || v.PriceAreaBasis != before.PriceAreaBasis;
+        var physicalChange = r.PropertyTypeId != before.PropertyTypeId || r.NetAreaM2 != before.NetAreaM2 || r.GrossAreaM2 != before.GrossAreaM2
+                             || r.LandAreaM2 != before.LandAreaM2 || r.ConstructionAreaM2 != before.ConstructionAreaM2 || r.FloorAreaM2 != before.FloorAreaM2
+                             || v.PriceAreaBasis != before.PriceAreaBasis || v.FloorNo != before.FloorNo || v.Direction != before.Direction;
         return await Db.InTransactionAsync(async () =>
         {
             var current = await FirstAsync<(string SalesStatus, long? ActiveTransactionId)>(
                 "SELECT SalesStatus, ActiveTransactionId FROM prop.Property WITH (UPDLOCK, ROWLOCK) WHERE Id = @id;", new { id });
-            if (commercialChange && (current.ActiveTransactionId is not null || !SalesWithoutTransaction.Contains(current.SalesStatus)))
-                throw new BusinessRuleException("PROP_HAS_ACTIVE_TRANSACTION", "Căn đang có giao dịch: không đổi loại, diện tích hoặc cơ sở tính giá.");
+            if (physicalChange && (current.ActiveTransactionId is not null || !SalesWithoutTransaction.Contains(current.SalesStatus)
+                                   || await transactions.ActiveForPropertyAsync(id, ct) is not null))
+                throw new BusinessRuleException(PropertyLocked,
+                    "Căn đang có giao dịch: không đổi loại, diện tích, tầng, hướng hoặc cơ sở tính giá (điều chỉnh đo đạc đi qua duyệt + phụ lục HĐ).");
             var n = await ExecAsync("""
                 UPDATE prop.Property SET PhaseId = @PhaseId, SubdivisionId = @SubdivisionId, PropertyTypeId = @PropertyTypeId, FloorNo = @FloorNo,
                     UnitNo = @UnitNo, Direction = @Direction, ViewDescription = @ViewDescription, Bedrooms = @Bedrooms, Bathrooms = @Bathrooms,

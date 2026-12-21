@@ -12,7 +12,7 @@
 | CR-01 | Một sản phẩm tại một thời điểm chỉ có **một** giao dịch đang hiệu lực (giữ chỗ / cọc / HĐ). Người đến sau bị từ chối, không xếp đè | Chỉ mục duy nhất có lọc + trigger trạng thái căn; ứng dụng kiểm trước; tranh chấp ⇒ 409 | Enforced (T-A09-04: hai nhân viên giữ chỗ cùng căn cùng lúc) |
 | CR-02 | Không giữ chỗ / cọc / ký HĐ sản phẩm không ở trạng thái cho phép (LOCKED, SUSPENDED, NOT_RELEASED, đã bán) | `PropertyStatusRules`, trigger `prop.Property` | Enforced |
 | CR-03 | Không bán ở mức cổng pháp lý chưa mở; mức hiệu lực = min(mức đã duyệt, mức hồ sơ hiện tại còn đáp ứng) với điều kiện LEGAL_MANDATORY | Pháp lý tính mức hiệu lực (ADR-115); Sản phẩm / Bán / HĐ đang đọc mức đã duyệt | **Partial** → LD-011 |
-| CR-04 | Không mở bán / không cho mở lại khi thiếu giá hiệu lực đã duyệt | Guard READY_FOR_SALE → AVAILABLE; mở khóa LOCKED → AVAILABLE **chưa** kiểm | **Partial** → LD-015 |
+| CR-04 | Không mở bán / không cho mở lại khi thiếu giá hiệu lực đã duyệt | Guard READY_FOR_SALE → AVAILABLE và mở khóa LOCKED → AVAILABLE dùng chung (cổng ≥ HOLD qua `ISalesGateEligibility` + giá hiệu lực); SUSPENDED không vào thẳng AVAILABLE | Enforced → LD-015 |
 | CR-05 | Giá, chính sách, lịch thanh toán của một giao dịch được **chụp lại** (snapshot) khi phát sinh; cấu hình đổi sau không làm đổi giao dịch cũ | Báo giá / HĐ lưu RuleVersionId, giá; công thức lưu `core.FormulaEvaluation` | Enforced → LD-061 |
 
 ## 2. Tiền và sổ sách

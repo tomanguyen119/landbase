@@ -149,7 +149,7 @@ nghiệp vụ (giữ chỗ, cọc, ký…) hoặc qua thao tác tay được c�
 | `PROP_TYPE_CODE_DUPLICATE` | Mã loại sản phẩm đã tồn tại. | Dùng mã khác. |
 | `PROP_TYPE_IN_USE` | Loại đã có sản phẩm: không đổi nhóm sản phẩm. | Tạo loại mới cho nhóm khác. |
 | `PROP_IMPORT_HAS_ERRORS` | Tệp còn dòng lỗi: kiểm tra lại, sửa tệp rồi nhập lại (không dòng nào được tạo). | Bấm **Kiểm tra**, sửa các dòng lỗi trong tệp. |
-| `PROP_HAS_ACTIVE_TRANSACTION` | Căn đang có giao dịch: không đổi loại, diện tích hoặc cơ sở tính giá. | Chờ giao dịch kết thúc / hủy. |
+| `PROPERTY_LOCKED` | Căn đang có giao dịch: không đổi loại, diện tích, tầng, hướng hoặc cơ sở tính giá. | Chờ giao dịch kết thúc / hủy; sai sót đo đạc → điều chỉnh có duyệt + phụ lục HĐ. |
 | `PROP_STATUS_TRANSITION_NOT_ALLOWED` | Không được chuyển trạng thái theo cách này. | Xem trạng thái hiện tại: căn đang có giao dịch không khóa / tạm ngưng được; căn tạm ngưng phải **Tiếp tục giao dịch** rồi **Mở bán**. |
 | `PROP_STATUS_STALE` | Trạng thái căn vừa thay đổi. Hãy tải lại. | Tải lại. |
 | `PROP_PRICELIST_NOT_DRAFT` | Chỉ sửa được phiên bản nháp. | Tạo phiên bản mới. |

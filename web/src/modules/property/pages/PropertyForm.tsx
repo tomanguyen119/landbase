@@ -9,8 +9,8 @@ const num = (s: string) => (s.trim() === '' ? null : Number(s));
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v));
 
 /**
- * Create / edit a property (03 §3.8). Statuses are not fields here (10 §4). The server freezes type, areas and price basis
- * while a transaction exists (PROP_HAS_ACTIVE_TRANSACTION) and never lets the code or project change.
+ * Create / edit a property (03 §3.8). Statuses are not fields here (10 §4). The server freezes type, areas, floor, direction and
+ * price basis while a transaction is active (PROPERTY_LOCKED, LD-042) and never lets the code or project change.
  */
 export function PropertyForm({ property, defaultProjectId, onClose }: { property: Property | null; defaultProjectId?: number | null; onClose: () => void }) {
   const { t } = useTranslation();

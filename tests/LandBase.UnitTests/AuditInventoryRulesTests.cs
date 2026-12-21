@@ -76,6 +76,24 @@ public sealed class AuditInventoryRulesTests
     }
 
     [Fact]
+    public void Unlocking_passes_the_same_guard_as_release_LD015()
+    {
+        // LD-015 / CR-04 (A03-L2): every way into AVAILABLE from M06 checks gate ≥ HOLD and an active price.
+        var locked = State("LOCKED");
+        var unlock = PropertyStatusRules.FindTransition(locked, Cmd("AVAILABLE"));
+        var release = PropertyStatusRules.FindTransition(State("READY_FOR_SALE"), Cmd("AVAILABLE"));
+        Assert.Equal(release.Guards, unlock.Guards);
+        Assert.Equal("SAL_SALES_GATE_CLOSED", Code(() => PropertyStatusRules.CheckAfter(locked, Cmd("AVAILABLE"), unlock, new("CLOSED", true, Today))));
+        Assert.Equal("PROP_PRICE_NOT_ACTIVE", Code(() => PropertyStatusRules.CheckAfter(locked, Cmd("AVAILABLE"), unlock, new("HOLD", false, Today))));
+        Assert.Equal("VALIDATION_ERROR", Code(() => PropertyStatusRules.CheckAfter(locked, Cmd("AVAILABLE", reason: null), unlock, new("HOLD", true, Today))));
+        Assert.Empty(PropertyStatusRules.CheckAfter(locked, Cmd("AVAILABLE"), unlock, new("HOLD", true, Today)));
+        // SUSPENDED has no direct way into AVAILABLE: it resumes to READY_FOR_SALE and the release command applies the guard.
+        Assert.Equal("PROP_STATUS_TRANSITION_NOT_ALLOWED", Code(() => PropertyStatusRules.FindTransition(State("SUSPENDED"), Cmd("AVAILABLE"))));
+        Assert.All(PropertyStatusRules.Transitions.Where(t => t.Dimension == D.Sales && t.To == "AVAILABLE" && t.Sources.Contains("prop")),
+            t => Assert.Contains(PropertyStatusRules.GuardHasActivePrice, t.Guards ?? []));
+    }
+
+    [Fact]
     public void Suspended_is_unsold_for_the_cross_dimension_constraints()
     {
         Assert.Contains("SUSPENDED", PropertyStatusRules.Unsold);
