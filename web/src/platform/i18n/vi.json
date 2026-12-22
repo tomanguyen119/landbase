@@ -9,7 +9,8 @@
     "close": "Đóng",
     "moreActions": "Thao tác khác",
     "back": "Quay lại",
-    "none": "Chưa có dữ liệu"
+    "none": "Chưa có dữ liệu",
+    "language": "Ngôn ngữ"
   },
   "auth": {
     "title": "Đăng nhập",

@@ -5,6 +5,7 @@ import { LcLogout, type IconComponent } from '../../design-system/icons';
 import { LogoMark } from '../../design-system/Logo';
 import { ThemeMenu } from '../../design-system/ThemeMenu';
 import { MobileTabBar } from '../../design-system/shell/MobileTabBar';
+import { LanguageSwitcher } from '../../platform/i18n/LanguageSwitcher';
 import { TopbarButton, TopbarFrame, topbarToolsNavyCls } from '../../design-system/shell/Topbar';
 import { PHONE_QUERY, useMediaQuery } from '../../design-system/shell/useMediaQuery';
 import { logout } from '../../platform/auth/session';
@@ -50,6 +51,7 @@ export function PortalShell({ title, destinations }: { title: string; destinatio
         <div className={cx(topbarToolsNavyCls, 'ml-auto')}>
           <HelpLink />
           <ThemeMenu iconOnly className="hidden sm:inline-flex" />
+          <LanguageSwitcher tone="navy" />
           <TopbarButton icon={LcLogout} label={t('auth.logout')} onClick={() => void signOut()} />
         </div>
       </TopbarFrame>

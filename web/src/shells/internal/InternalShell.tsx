@@ -14,6 +14,8 @@ import { Breadcrumb } from '../../design-system/shell/Breadcrumb';
 import { CommandPalette, type PaletteEntry, type PaletteSection } from '../../design-system/shell/CommandPalette';
 import { MobileTabBar, type MobileTab } from '../../design-system/shell/MobileTabBar';
 import { SidebarFrame, SidebarNav, SidebarRail, SidebarSearch, type SidebarGroup } from '../../design-system/shell/Sidebar';
+import { setLanguage } from '../../platform/i18n';
+import { LanguageSwitcher } from '../../platform/i18n/LanguageSwitcher';
 import { TopbarFrame, TopbarSearchButton, UserMenu, topbarToolsCls } from '../../design-system/shell/Topbar';
 import { PHONE_QUERY, TABLET_QUERY, useMediaQuery } from '../../design-system/shell/useMediaQuery';
 import { NotificationBell } from '../../domain-ui/NotificationBell';
@@ -57,7 +59,7 @@ const workspaceNavyCls = cx(
  * phones get a bottom tab bar and a navy menu drawer from the left.
  */
 export function InternalShell() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const { pathname } = useLocation();
   const me = useAuthStore((s) => s.me);
@@ -229,6 +231,7 @@ export function InternalShell() {
             <AssistantPanel />
             {!phone && <NotificationBell />}
             {/* Light / dark / system (ADR-108); the command palette keeps the quick toggle. */}
+            <LanguageSwitcher className="mx-1 hidden sm:inline-flex" />
             <ThemeMenu iconOnly className="hidden sm:inline-flex" />
             <UserMenu
               label={t('shell2.account')}
@@ -238,6 +241,7 @@ export function InternalShell() {
               entries={[
                 { key: 'security', label: t('auth.security'), icon: LcSecurity, to: '/app/security' },
                 { key: 'password', label: t('auth.changePassword'), icon: LcKey, to: '/auth/change-password' },
+                ...(phone ? [{ key: 'lang', label: i18n.language === 'en' ? 'Tiếng Việt' : 'English', icon: LcMap, onSelect: () => setLanguage(i18n.language === 'en' ? 'vi' : 'en') }] : []),
                 { key: 'logout', label: t('auth.logout'), icon: LcLogout, onSelect: () => void signOut(), danger: true },
               ]}
             />
