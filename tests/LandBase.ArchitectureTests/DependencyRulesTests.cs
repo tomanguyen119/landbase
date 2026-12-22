@@ -62,7 +62,9 @@ public sealed class DependencyRulesTests
         var pattern = new Regex(@"(Password|Pwd|ApiKey|Secret)[""']?[ \t]*[=:][ \t]*[""']?[^""'\s;{}$<]{4,}", RegexOptions.IgnoreCase);
         var files = Directory.EnumerateFiles(Root, "*.*", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
-                        && !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}") && !f.Contains("node_modules"))
+                        && !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}") && !f.Contains("node_modules")
+                        // UI translations, not configuration: English labels such as "changePassword": "Change password" match the pattern
+                        && !f.Contains(Path.Combine("web", "src", "platform", "i18n")))
             .Where(f => f.EndsWith(".json") || f.EndsWith(".yml") || f.EndsWith(".yaml") || f.EndsWith(".env") || f.EndsWith(".config"));
         foreach (var f in files)
         {
