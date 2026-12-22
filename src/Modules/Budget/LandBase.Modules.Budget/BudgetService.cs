@@ -278,7 +278,7 @@ public sealed class BudgetWorkflowHandler(IDbSession db, IAuditLog audit, IClock
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var b = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == b.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập ngân sách không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập ngân sách không tự duyệt.", b.CreatedBy);   // ADR-129
         var previous = await ScalarAsync<long?>("SELECT Id FROM bud.Budget WITH (UPDLOCK) WHERE ProjectId = @ProjectId AND Status = 'APPROVED' AND IsDeleted = 0;",
             new { b.ProjectId });
         if (previous is { } prev)
@@ -288,7 +288,7 @@ public sealed class BudgetWorkflowHandler(IDbSession db, IAuditLog audit, IClock
             await audit.WriteAsync("SUPERSEDE", BudgetService.Entity, prev, before: new { Status = "APPROVED" }, after: new { Status = "SUPERSEDED", By = b.Id },
                 legalEntityId: b.LegalEntityId, ct: ct);
         }
-        await SetAsync(o, b, "APPROVED", "APPROVE", true, ct);
+        await SetAsync(o, b, "APPROVED", "APPROVE", true, ct, self);
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LoadAsync(o.DocumentId), "DRAFT", "REJECT", false, ct);
@@ -305,14 +305,14 @@ public sealed class BudgetWorkflowHandler(IDbSession db, IAuditLog audit, IClock
     }
 
     private async Task SetAsync(WorkflowOutcome o, (long Id, long LegalEntityId, long ProjectId, string Status, long? CreatedBy) b, string to, string action,
-        bool approve, CancellationToken ct)
+        bool approve, CancellationToken ct, bool self = false)
     {
         await ExecAsync("""
-            UPDATE bud.Budget SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE bud.Budget SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, StatusReason = CASE WHEN @approve = 1 THEN NULL ELSE @Comment END,
                 UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, o.Comment, b.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, o.Comment, b.Id });
         await audit.WriteAsync(action, BudgetService.Entity, b.Id, before: new { b.Status }, after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId },
             legalEntityId: b.LegalEntityId, ct: ct);
     }

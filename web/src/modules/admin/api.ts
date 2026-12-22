@@ -19,8 +19,12 @@ export type RuleVersion = { id: number; ruleCode: string; scopeLegalEntityId: nu
 export type WfStep = { id?: number; stepNo: number; stepName: string; approvalMode: string; approverType: string; approverRoleId: number | null;
   approverUserId: number | null; minAmount: number | null; slaHours: number | null; allowDelegate: boolean };
 export type WfDefinition = { id: number; workflowCode: string; workflowName: string; documentType: string; variant: string | null;
-  legalEntityId: number | null; minAmount: number | null; maxAmount: number | null; priority: number; versionNo: number; isActive: boolean; steps: WfStep[] };
-export type WfDocumentType = { code: string; name: string; moduleCode: string; approvePermission: string; variants: string[] | null; supportsReturn: boolean };
+  legalEntityId: number | null; minAmount: number | null; maxAmount: number | null; priority: number; versionNo: number; isActive: boolean; steps: WfStep[];
+  /** ADR-129: the maker may approve their own document (optional, default false; never for rights / administration / security types). */
+  allowSelfApproval?: boolean };
+export type WfDocumentType = { code: string; name: string; moduleCode: string; approvePermission: string; variants: string[] | null; supportsReturn: boolean;
+  /** ADR-129: false for document types that must always be approved by a second person. */
+  selfApprovalPossible?: boolean };
 
 const q = <T,>(key: unknown[], path: string, query?: Record<string, string | number | boolean | undefined>) =>
   ({ queryKey: ['admin', ...key], queryFn: ({ signal }: { signal: AbortSignal }) => http.get<T>(path, query, signal) });

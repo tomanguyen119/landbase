@@ -86,13 +86,12 @@ public sealed class PriceListWorkflowHandler(IDbSession db, PriceListActivator a
             """, new { o.DocumentId });
         if (v == default) throw new NotFoundException("Phiên bản bảng giá", o.DocumentId);
         if (v.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Phiên bản không ở trạng thái chờ duyệt.");
-        if (o.ActorUserId == v.CreatedBy || o.ActorUserId == v.SubmittedBy)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập/trình bảng giá không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập/trình bảng giá không tự duyệt.", v.CreatedBy, v.SubmittedBy);   // ADR-129
         await ExecAsync("""
-            UPDATE prop.PriceListVersion SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(),
+            UPDATE prop.PriceListVersion SET Status = 'APPROVED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(),
                 UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, v.Id });
+            """, new { o.ActorUserId, self, v.Id });
         await audit.WriteAsync("APPROVE", PriceListService.VersionEntity, v.Id, before: new { v.Status },
             after: new { Status = "APPROVED", o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: v.LegalEntityId, ct: ct);
         if (v.EffectiveFrom <= clock.UtcNow) await activator.ActivateAsync(v.Id, ct);

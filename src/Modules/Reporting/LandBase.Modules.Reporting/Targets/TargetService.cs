@@ -353,7 +353,7 @@ public sealed class TargetWorkflowHandler(IDbSession db, IAuditLog audit, IClock
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var p = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == p.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập kế hoạch không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập kế hoạch không tự duyệt.", p.CreatedBy);   // ADR-129
         await new TargetOverlapCheck(Db).EnsureAsync(p.Id);
         var superseded = await ScalarAsync<long?>("""
             DECLARE @s TABLE (Id bigint);  -- OUTPUT ... INTO: rpt.TargetPlan has a trigger
@@ -362,7 +362,7 @@ public sealed class TargetWorkflowHandler(IDbSession db, IAuditLog audit, IClock
             WHERE LegalEntityId = @LegalEntityId AND PlanCode = @PlanCode AND Status = 'APPROVED' AND IsDeleted = 0;
             SELECT TOP (1) Id FROM @s;
             """, new { o.ActorUserId, p.LegalEntityId, p.PlanCode });
-        await SetAsync(o, p, "APPROVED", "APPROVE", true, ct, superseded);
+        await SetAsync(o, p, "APPROVED", "APPROVE", true, ct, superseded, self);
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LoadAsync(o.DocumentId), "DRAFT", "REJECT", false, ct);
@@ -379,14 +379,14 @@ public sealed class TargetWorkflowHandler(IDbSession db, IAuditLog audit, IClock
         return p;
     }
 
-    private async Task SetAsync(WorkflowOutcome o, Plan p, string to, string action, bool approve, CancellationToken ct, long? superseded = null)
+    private async Task SetAsync(WorkflowOutcome o, Plan p, string to, string action, bool approve, CancellationToken ct, long? superseded = null, bool self = false)
     {
         await ExecAsync("""
-            UPDATE rpt.TargetPlan SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE rpt.TargetPlan SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, StatusReason = CASE WHEN @approve = 1 THEN NULL ELSE @Comment END,
                 UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, o.Comment, p.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, o.Comment, p.Id });
         await audit.WriteAsync(action, TargetService.Entity, p.Id, before: new { p.Status },
             after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId, supersededPlanId = superseded }, legalEntityId: p.LegalEntityId, ct: ct);
     }

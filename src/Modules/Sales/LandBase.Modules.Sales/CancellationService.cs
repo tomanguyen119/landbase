@@ -210,8 +210,8 @@ public sealed class CancellationWorkflowHandler(IDbSession db, ICurrentUser me, 
         var t = await FirstAsync<(long Id, string TransactionNo, long ProjectId, long PropertyId, string Status, long SalesUserId)>("""
             SELECT Id, TransactionNo, ProjectId, PropertyId, Status, SalesUserId FROM sal.[Transaction] WITH (UPDLOCK, ROWLOCK) WHERE Id = @TransactionId;
             """, new { c.TransactionId });
-        if (o.ActorUserId == c.CreatedBy || o.ActorUserId == c.SubmittedBy || o.ActorUserId == t.SalesUserId)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị / người bán của giao dịch không tự duyệt hủy.");
+        // ADR-129: the seller of the deal is its subject; allowed only when the workflow allows self-approval.
+        var self = WorkflowSelfApproval.Check(o, "Người đề nghị / người bán của giao dịch không tự duyệt hủy.", c.CreatedBy, c.SubmittedBy, t.SalesUserId);
         if (t.Status != c.FromStatus)
             throw new ConflictException("Giao dịch đã đổi trạng thái sau khi lập đề nghị hủy.", "SAL_TRANSACTION_STALE");
         var collected = await transactions.CollectedAsync(t.Id);
@@ -223,10 +223,10 @@ public sealed class CancellationWorkflowHandler(IDbSession db, ICurrentUser me, 
         await transactions.CloseTransactionAsync(t.Id, t.Status, "CANCELLED", reason.Length > 500 ? reason[..500] : reason, CancellationService.Entity, c.Id, now);
         await transactions.ChangePropertyAsync(t.PropertyId, "CANCELLED", t.Id, "Cancellation", c.Id, c.Reason, ct);
         await ExecAsync("""
-            UPDATE sal.Cancellation SET Status = 'COMPLETED', ApprovedBy = @ActorUserId, ApprovedAt = @now, CompletedAt = @now, UpdatedAt = SYSUTCDATETIME(),
+            UPDATE sal.Cancellation SET Status = 'COMPLETED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = @now, CompletedAt = @now, UpdatedAt = SYSUTCDATETIME(),
                 UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, now, c.Id });
+            """, new { o.ActorUserId, self, now, c.Id });
         await audit.WriteAsync("APPROVE", CancellationService.Entity, c.Id, before: new { c.Status, TransactionStatus = t.Status },
             after: new { Status = "COMPLETED", TransactionStatus = "CANCELLED", o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: c.LegalEntityId,
             ct: ct);

@@ -30,8 +30,10 @@ internal static class WfStatus
 }
 
 internal sealed record InstanceRow(long Id, long DefinitionId, string DocumentType, long DocumentId, string Title, decimal? Amount,
-    long? LegalEntityId, string? ExcludedUserIdsJson, int CurrentStepNo, long SubmittedBy, string Status)
+    long? LegalEntityId, string? ExcludedUserIdsJson, int CurrentStepNo, long SubmittedBy, string Status, bool AllowSelfApproval)
 {
+    /// <summary>The submitter and the people the module excludes (creator, subject of the document): the separation-of-duties set (05 §9).
+    /// They approve only when the request allows self-approval (ADR-129) – see WorkflowEngine.Barred.</summary>
     public HashSet<long> Excluded()
     {
         var set = ExcludedUserIdsJson is null ? [] : JsonSerializer.Deserialize<HashSet<long>>(ExcludedUserIdsJson) ?? [];
@@ -52,16 +54,22 @@ internal sealed record TaskRow(long Id, long InstanceId, long StepId, int StepNo
 /// Invariants enforced here and not configurable by a tenant:
 ///  • an approver holds the document type's approve permission on the document's legal entity – when the task is created and when acting
 ///    (a revoked role stops a pending approval); approve permissions are human-only, so no AI / system identity ever approves;
-///  • the submitter and the people the module excludes (creator, subject of the document) never approve (SoD, 05 §9);
 ///  • one person approves at most one level of the same request (four eyes per level);
 ///  • no definition configured ⇒ the document cannot be submitted (WF_NOT_CONFIGURED) – there is no default approver.
+/// Configurable, and only this (owner's decision 22/12/2026, ADR-129): the submitter and the people the module excludes (creator, subject of the
+/// document) never approve (SoD, 05 §9) – unless the workflow definition the request started with allows self-approval
+/// (wf.WorkflowDefinition.AllowSelfApproval, copied to the instance at submission). Never for a type whose
+/// <see cref="WorkflowDocumentType.SelfApprovalPossible"/> is false (rights, administration, security), checked again here when acting.
+/// Every approval by such a person is marked (wf.WorkflowHistory.IsSelfApproval, audit selfApproval = true) and the module is told
+/// (<see cref="WorkflowOutcome.SelfApprovalAllowed"/>).
 /// </summary>
 public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPermissionDirectory directory,
     IUserDirectory users, IModuleRegistry registry, IEnumerable<IWorkflowDocumentHandler> handlers, INotificationSink notifications, IAuditLog audit,
     IClock clock, IOrgReportingLines org, IWorkflowWithdrawal withdrawal) : RepositoryBase(db), IWorkflowEngine
 {
     private const string InstanceColumns = """
-        Id, DefinitionId, DocumentType, DocumentId, Title, Amount, LegalEntityId, ExcludedUserIdsJson, CurrentStepNo, SubmittedBy, Status
+        Id, DefinitionId, DocumentType, DocumentId, Title, Amount, LegalEntityId, ExcludedUserIdsJson, CurrentStepNo, SubmittedBy, Status,
+        AllowSelfApproval
         """;
     private const string TaskColumns = "Id, InstanceId, StepId, StepNo, AssigneeUserId, DelegatedFromUserId, DueAt, Status, RowVersion";
 
@@ -80,26 +88,27 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
                 """, new { s.DocumentType, s.DocumentId }) > 0)
             throw new ConflictException("Chứng từ đang trong quá trình phê duyệt.", "WF_ALREADY_PENDING");
 
-        var definitionId = await SelectDefinitionAsync(type, s);
+        var (definitionId, definitionAllowsSelf) = await SelectDefinitionAsync(type, s);
+        var allowSelf = definitionAllowsSelf && type.SelfApprovalPossible;   // ADR-129: snapshot; the definition may change later
         var excluded = (s.ExcludedApproverIds ?? []).Where(x => x != me.UserId).Distinct().Order().ToList();
         var now = clock.UtcNow;
         var instanceId = await ScalarAsync<long>("""
             INSERT wf.WorkflowInstance (TenantId, DefinitionId, DocumentType, DocumentId, DocumentNo, Title, Amount, LegalEntityId, Variant,
-                ExcludedUserIdsJson, CurrentStepNo, SubmittedBy, SubmittedAt, Status, CreatedBy)
+                ExcludedUserIdsJson, CurrentStepNo, SubmittedBy, SubmittedAt, Status, AllowSelfApproval, CreatedBy)
             OUTPUT inserted.Id
             VALUES (@TenantId, @DefinitionId, @DocumentType, @DocumentId, @DocumentNo, @Title, @Amount, @LegalEntityId, @Variant, @Excluded, 0,
-                @UserId, @Now, 'PENDING', @UserId);
+                @UserId, @Now, 'PENDING', @allowSelf, @UserId);
             """, new
         {
             me.TenantId, DefinitionId = definitionId, s.DocumentType, s.DocumentId, s.DocumentNo, s.Title, s.Amount, s.LegalEntityId, s.Variant,
-            Excluded = excluded.Count == 0 ? null : JsonSerializer.Serialize(excluded), me.UserId, Now = now,
+            Excluded = excluded.Count == 0 ? null : JsonSerializer.Serialize(excluded), me.UserId, Now = now, allowSelf,
         });
         await HistoryAsync(instanceId, null, "SUBMIT", null);
         var instance = await LoadInstanceAsync(instanceId, forUpdate: false);
         if (!await ActivateNextStepAsync(instance, type, await LoadStepsAsync(definitionId), 0, ct))
             throw new BusinessRuleException("WF_NO_APPLICABLE_STEP", "Không có bước duyệt nào áp dụng cho giá trị của chứng từ này.");
         await audit.WriteAsync("SUBMIT", "wf.WorkflowInstance", instanceId, null,
-            new { s.DocumentType, s.DocumentId, s.Title, s.Amount, s.Variant, DefinitionId = definitionId }, s.LegalEntityId, ct);
+            new { s.DocumentType, s.DocumentId, s.Title, s.Amount, s.Variant, DefinitionId = definitionId, AllowSelfApproval = allowSelf }, s.LegalEntityId, ct);
         return instanceId;
     }
 
@@ -134,10 +143,11 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
                 throw new ConflictException("Nhiệm vụ đã được xử lý hoặc phiên duyệt đã kết thúc.", "WF_TASK_CLOSED");
             if (req.RowVersion is not null && req.RowVersion != Convert.ToBase64String(task.RowVersion))
                 throw new ConflictException("Nhiệm vụ đã thay đổi, vui lòng tải lại.");
-            if (instance.Excluded().Contains(me.UserId))
-                throw new BusinessRuleException("SELF_APPROVAL_FORBIDDEN", "Người trình hoặc người liên quan đến chứng từ không được tự duyệt (SoD).");
-
             var type = DocumentType(instance.DocumentType);
+            if (Barred(instance, type).Contains(me.UserId))
+                throw new BusinessRuleException("SELF_APPROVAL_FORBIDDEN", "Người trình hoặc người liên quan đến chứng từ không được tự duyệt (SoD).");
+            // ADR-129: the submitter / an excluded person acting on a request that allows it – marked in the history and the audit log.
+            var selfApproval = action == WorkflowActions.Approve && instance.Excluded().Contains(me.UserId);
             permissions.Ensure(type.ApprovePermission); // functional permission, human-only, step-up
             if (!(await directory.UsersHoldingAsync(type.ApprovePermission, instance.LegalEntityId, [me.UserId], ct)).Contains(me.UserId))
                 throw new ForbiddenException("Bạn không còn quyền duyệt chứng từ này trên pháp nhân của nó.");
@@ -155,7 +165,7 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
 
                 case WorkflowActions.Approve:
                     await CloseTaskAsync(task.Id, WfStatus.Approved, comment, now);
-                    await HistoryAsync(instance.Id, task.Id, "APPROVE", comment);
+                    await HistoryAsync(instance.Id, task.Id, "APPROVE", comment, selfApproval);
                     var siblings = (await QueryAsync<long>("""
                         SELECT Id FROM wf.WorkflowTask WHERE InstanceId = @InstanceId AND StepNo = @StepNo AND Status = 'PENDING' AND Id <> @Id;
                         """, new { task.InstanceId, task.StepNo, task.Id })).ToList();
@@ -173,7 +183,7 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
                     break;
             }
             await audit.WriteAsync(action, "wf.WorkflowTask", task.Id, new { task.Status, task.AssigneeUserId },
-                new { action, comment, req.DelegateToUserId, instance.DocumentType, instance.DocumentId }, instance.LegalEntityId, ct);
+                new { action, comment, req.DelegateToUserId, instance.DocumentType, instance.DocumentId, selfApproval }, instance.LegalEntityId, ct);
             return instance.Id;
         }, IsolationLevel.ReadCommitted, ct);
     }
@@ -202,9 +212,9 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
             var task = (await FirstAsync<TaskRow>($"SELECT {TaskColumns} FROM wf.WorkflowTask WITH (UPDLOCK) WHERE Id = @taskId", new { taskId }))!;
             if (task.Status != WfStatus.Pending || instance.Status != WfStatus.Pending)
                 throw new ConflictException("Nhiệm vụ đã được xử lý hoặc phiên duyệt đã kết thúc.", "WF_TASK_CLOSED");
-            if (toUserId == task.AssigneeUserId || instance.Excluded().Contains(toUserId))
-                throw ValidationException.For("toUserId", "Người nhận không hợp lệ (không được là người đang giữ, người trình hoặc người liên quan).");
             var type = DocumentType(instance.DocumentType);
+            if (toUserId == task.AssigneeUserId || Barred(instance, type).Contains(toUserId))
+                throw ValidationException.For("toUserId", "Người nhận không hợp lệ (không được là người đang giữ, người trình hoặc người liên quan).");
             if (!(await directory.UsersHoldingAsync(type.ApprovePermission, instance.LegalEntityId, [toUserId], ct)).Contains(toUserId))
                 throw ValidationException.For("toUserId", $"Người nhận phải có quyền {type.ApprovePermission} trên pháp nhân của chứng từ.");
             if (await ScalarAsync<int>("""
@@ -254,10 +264,10 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
 
     // ------------------------------------------------------------------------------------------------------------ internals
 
-    private async Task<long> SelectDefinitionAsync(WorkflowDocumentType type, WorkflowSubmission s)
+    private async Task<(long Id, bool AllowSelfApproval)> SelectDefinitionAsync(WorkflowDocumentType type, WorkflowSubmission s)
     {
-        var candidates = (await QueryAsync<(long Id, long? LegalEntityId, string? Variant, int Priority)>("""
-            SELECT Id, LegalEntityId, Variant, Priority FROM wf.WorkflowDefinition
+        var candidates = (await QueryAsync<(long Id, long? LegalEntityId, string? Variant, int Priority, bool AllowSelfApproval)>("""
+            SELECT Id, LegalEntityId, Variant, Priority, AllowSelfApproval FROM wf.WorkflowDefinition
             WHERE DocumentType = @DocumentType AND IsActive = 1 AND IsDeleted = 0
               AND (Variant IS NULL OR Variant = @Variant)
               AND (LegalEntityId IS NULL OR LegalEntityId = @LegalEntityId)
@@ -272,9 +282,9 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
         if (ranked.Count > 1 && Rank(ranked[0]) == Rank(ranked[1]))
             throw new BusinessRuleException("WF_DEFINITION_AMBIGUOUS",
                 "Có nhiều định nghĩa workflow cùng mức ưu tiên áp dụng cho chứng từ này; người quản trị cần phân biệt bằng độ ưu tiên hoặc phạm vi.");
-        return ranked[0].Id;
+        return (ranked[0].Id, ranked[0].AllowSelfApproval);
 
-        static (int, int, int) Rank((long Id, long? LegalEntityId, string? Variant, int Priority) c) =>
+        static (int, int, int) Rank((long Id, long? LegalEntityId, string? Variant, int Priority, bool AllowSelfApproval) c) =>
             (c.LegalEntityId is null ? 0 : 1, c.Variant is null ? 0 : 1, c.Priority);
     }
 
@@ -282,8 +292,8 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
     private async Task<bool> ActivateNextStepAsync(InstanceRow instance, WorkflowDocumentType type, IReadOnlyList<StepRow> steps, int afterStepNo,
         CancellationToken ct)
     {
-        // Four eyes per level: whoever already approved a level of this request does not approve another one.
-        var excluded = instance.Excluded();
+        // Four eyes per level: whoever already approved a level of this request does not approve another one (also with self-approval).
+        var excluded = Barred(instance, type);
         foreach (var a in await QueryAsync<long>("SELECT AssigneeUserId FROM wf.WorkflowTask WHERE InstanceId = @Id AND Status = 'APPROVED'",
                      new { instance.Id }))
             excluded.Add(a);
@@ -362,7 +372,7 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
         DateTime now, CancellationToken ct)
     {
         if (!step.AllowDelegate) throw new BusinessRuleException("WF_DELEGATE_NOT_ALLOWED", "Bước này không cho phép ủy quyền.");
-        if (toUserId is not { } to || to == me.UserId || instance.Excluded().Contains(to))
+        if (toUserId is not { } to || to == me.UserId || Barred(instance, type).Contains(to))
             throw ValidationException.For("delegateToUserId", "Người nhận ủy quyền không hợp lệ (không được là chính mình, người trình hoặc người liên quan).");
         if (!(await directory.UsersHoldingAsync(type.ApprovePermission, instance.LegalEntityId, [to], ct)).Contains(to))
             throw ValidationException.For("delegateToUserId", $"Người nhận phải có quyền {type.ApprovePermission} trên pháp nhân của chứng từ.");
@@ -399,7 +409,13 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
     }
 
     private WorkflowOutcome Outcome(InstanceRow i, string status, string? comment) =>
-        new(i.Id, i.DocumentType, i.DocumentId, status, i.SubmittedBy, me.UserId, comment);
+        new(i.Id, i.DocumentType, i.DocumentId, status, i.SubmittedBy, me.UserId, comment, SelfApprovalAllowed(i, DocumentType(i.DocumentType)));
+
+    /// <summary>ADR-129: the request allows self-approval – its snapshot says so and the type permits it (checked again, defence in depth).</summary>
+    private static bool SelfApprovalAllowed(InstanceRow i, WorkflowDocumentType type) => i.AllowSelfApproval && type.SelfApprovalPossible;
+
+    /// <summary>Who may not approve this request: the separation-of-duties set, or nobody when the request allows self-approval.</summary>
+    private static HashSet<long> Barred(InstanceRow i, WorkflowDocumentType type) => SelfApprovalAllowed(i, type) ? [] : i.Excluded();
 
     private Task<long> InsertTaskAsync(long instanceId, StepRow step, long assignee, long? delegatedFrom, DateTime? due) =>
         ScalarAsync<long>("""
@@ -425,11 +441,11 @@ public sealed class WorkflowEngine(IDbSession db, ICurrentUser me, IPermissionCh
             WHERE Id = @instanceId AND Status = 'PENDING';
             """, new { instanceId, status, now, me.UserId });
 
-    private Task HistoryAsync(long instanceId, long? taskId, string action, string? comment) =>
+    private Task HistoryAsync(long instanceId, long? taskId, string action, string? comment, bool selfApproval = false) =>
         ExecAsync("""
-            INSERT wf.WorkflowHistory (TenantId, InstanceId, TaskId, Action, ActorUserId, Comment)
-            VALUES (@TenantId, @instanceId, @taskId, @action, @UserId, @comment);
-            """, new { me.TenantId, instanceId, taskId, action, me.UserId, comment });
+            INSERT wf.WorkflowHistory (TenantId, InstanceId, TaskId, Action, ActorUserId, Comment, IsSelfApproval)
+            VALUES (@TenantId, @instanceId, @taskId, @action, @UserId, @comment, @selfApproval);
+            """, new { me.TenantId, instanceId, taskId, action, me.UserId, comment, selfApproval });
 
     private async Task<InstanceRow> LoadInstanceAsync(long id, bool forUpdate) =>
         await TryLoadInstanceAsync(id, forUpdate) ?? throw new NotFoundException("Phiên phê duyệt", id);

@@ -634,14 +634,15 @@ public sealed class ContractWorkflowHandler(IDbSession db, ICurrentUser me, IOut
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var c = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == c.CreatedBy || o.ActorUserId == c.LegalReviewedBy || o.ActorUserId == c.SalesUserId)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người soạn, người rà soát pháp lý, người bán của giao dịch không duyệt hợp đồng.");
+        // ADR-129: the legal reviewer (earlier control) and the seller (subject) are relaxed together with the drafter when the workflow allows it.
+        var self = WorkflowSelfApproval.Check(o, "Người soạn, người rà soát pháp lý, người bán của giao dịch không duyệt hợp đồng.", c.CreatedBy,
+            c.LegalReviewedBy, c.SalesUserId);
         var now = clock.UtcNow;
         await ExecAsync("""
-            UPDATE ctr.Contract SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = @now, ApprovedVersionNo = CurrentVersionNo,
+            UPDATE ctr.Contract SET Status = 'APPROVED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = @now, ApprovedVersionNo = CurrentVersionNo,
                 UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, now, c.Id });
+            """, new { o.ActorUserId, self, now, c.Id });
         await audit.WriteAsync("APPROVE", ContractService.Entity, c.Id, before: new { c.Status },
             after: new { Status = "APPROVED", ApprovedVersionNo = c.CurrentVersionNo, o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: c.LegalEntityId,
             ct: ct);

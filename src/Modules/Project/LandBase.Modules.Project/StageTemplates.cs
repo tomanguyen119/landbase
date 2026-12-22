@@ -185,14 +185,14 @@ public sealed class StageCloseWorkflowHandler(IDbSession db, IAuditLog audit, IC
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var s = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == s.CloseRequestedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị không tự duyệt đóng giai đoạn.");
+        var self = WorkflowSelfApproval.Check(o, "Người đề nghị không tự duyệt đóng giai đoạn.", s.CloseRequestedBy);   // ADR-129
         try
         {
             await ExecAsync("""
-                UPDATE prj.ProjectStage SET Status = 'COMPLETED', ActualEnd = @today, CompletedBy = @ActorUserId, CompletedAt = SYSUTCDATETIME(),
+                UPDATE prj.ProjectStage SET Status = 'COMPLETED', ActualEnd = @today, CompletedBy = @ActorUserId, SelfApproved = @self, CompletedAt = SYSUTCDATETIME(),
                     UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
                 WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-                """, new { today = clock.BusinessToday, o.ActorUserId, s.Id });
+                """, new { today = clock.BusinessToday, o.ActorUserId, self, s.Id });
         }
         catch (SqlException e) when (e.Number == 51660)
         {

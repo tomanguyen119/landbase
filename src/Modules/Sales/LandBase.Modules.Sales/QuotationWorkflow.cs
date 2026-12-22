@@ -25,14 +25,13 @@ public sealed class QuotationWorkflowHandler(IDbSession db, IAuditLog audit, ICl
             """, new { o.DocumentId });
         if (q == default) throw new NotFoundException("Báo giá", o.DocumentId);
         if (q.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Báo giá không ở trạng thái chờ duyệt.");
-        if (o.ActorUserId == q.CreatedBy || o.ActorUserId == q.IssuedBy)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập/trình báo giá không tự duyệt chiết khấu.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập/trình báo giá không tự duyệt chiết khấu.", q.CreatedBy, q.IssuedBy);   // ADR-129
         var now = clock.UtcNow;
         await ExecAsync("""
-            UPDATE sal.Quotation SET Status = 'ISSUED', ApprovedBy = @ActorUserId, ApprovedAt = @now, IssuedAt = @now, UpdatedAt = SYSUTCDATETIME(),
+            UPDATE sal.Quotation SET Status = 'ISSUED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = @now, IssuedAt = @now, UpdatedAt = SYSUTCDATETIME(),
                 UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, now, q.Id });
+            """, new { o.ActorUserId, self, now, q.Id });
         await audit.WriteAsync("APPROVE", QuotationService.Entity, q.Id, before: new { q.Status },
             after: new { Status = "ISSUED", o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: q.LegalEntityId, ct: ct);
     }

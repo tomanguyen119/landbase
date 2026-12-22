@@ -26,13 +26,12 @@ public abstract class SalesCatalogWorkflowHandler(IDbSession db, IOutbox outbox,
             FROM {Table} WITH (UPDLOCK, ROWLOCK) WHERE Id = @DocumentId AND IsDeleted = 0;
             """, new { o.DocumentId }) ?? throw new NotFoundException(Label, o.DocumentId);
         if (d.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", $"{Label} không ở trạng thái chờ duyệt.");
-        if (o.ActorUserId == d.CreatedBy || o.ActorUserId == d.SubmittedBy)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", $"Người lập/trình {Label.ToLowerInvariant()} không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, $"Người lập/trình {Label.ToLowerInvariant()} không tự duyệt.", d.CreatedBy, d.SubmittedBy);   // ADR-129
         await BeforeApproveAsync(d.Id, d.LegalEntityId, d.ProjectId, d.EffectiveFrom, ct);
         await ExecAsync($"""
-            UPDATE {Table} SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
+            UPDATE {Table} SET Status = 'APPROVED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, d.Id });
+            """, new { o.ActorUserId, self, d.Id });
         await audit.WriteAsync("APPROVE", Entity, d.Id, before: new { d.Status }, after: new { Status = "APPROVED", o.Comment, WorkflowInstanceId = o.InstanceId },
             legalEntityId: d.LegalEntityId, ct: ct);
         await outbox.EnqueueAsync(new SalesCatalogApproved(ctx.Current.TenantId!.Value, d.LegalEntityId, d.ProjectId, DocumentType, d.Id, d.Code, d.VersionNo,

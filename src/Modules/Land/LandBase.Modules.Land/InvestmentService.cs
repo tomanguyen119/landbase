@@ -227,7 +227,7 @@ public sealed class CaseWorkflowHandler(IDbSession db, IAuditLog audit, IClock c
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var c = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == c.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập phương án không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập phương án không tự duyệt.", c.CreatedBy);   // ADR-129
         // ADR-102: the snapshot of the current cash-flow revision is frozen with the approval (submission required it when a schedule exists).
         var snapshotId = await FirstAsync<long?>("""
             SELECT TOP (1) s.Id FROM ivm.AnalyticsSnapshot s JOIN ivm.InvestmentCase c ON c.Id = s.CaseId AND s.Revision = c.CashFlowRevision
@@ -239,7 +239,7 @@ public sealed class CaseWorkflowHandler(IDbSession db, IAuditLog audit, IClock c
                 new { now = clock.UtcNow, o.ActorUserId, sid });
             await ExecAsync("UPDATE ivm.InvestmentCase SET ApprovedSnapshotId = @sid WHERE Id = @Id AND Status = 'PENDING_APPROVAL';", new { sid, c.Id });
         }
-        await SetAsync(o, c, "APPROVED", "APPROVE", true, ct);
+        await SetAsync(o, c, "APPROVED", "APPROVE", true, ct, self);
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LoadAsync(o.DocumentId), "DRAFT", "REJECT", false, ct);
@@ -256,14 +256,14 @@ public sealed class CaseWorkflowHandler(IDbSession db, IAuditLog audit, IClock c
     }
 
     private async Task SetAsync(WorkflowOutcome o, (long Id, long LegalEntityId, string Status, long? CreatedBy) c, string to, string action, bool approve,
-        CancellationToken ct)
+        CancellationToken ct, bool self = false)
     {
         await ExecAsync("""
-            UPDATE ivm.InvestmentCase SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE ivm.InvestmentCase SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, StatusReason = CASE WHEN @approve = 1 THEN NULL ELSE @Comment END,
                 UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, o.Comment, c.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, o.Comment, c.Id });
         await audit.WriteAsync(action, InvestmentService.Entity, c.Id, before: new { c.Status }, after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId },
             legalEntityId: c.LegalEntityId, ct: ct);
     }

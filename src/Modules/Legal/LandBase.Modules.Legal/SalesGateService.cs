@@ -401,7 +401,7 @@ public sealed class SalesGateWorkflowHandler(IDbSession db, IProjectDirectory pr
             FROM lgl.SalesGateDecision WITH (UPDLOCK, ROWLOCK) WHERE Id = @DocumentId AND IsDeleted = 0;
             """, new { o.DocumentId }) ?? throw new NotFoundException("Quyết định cổng bán hàng", o.DocumentId);
         if (d.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Quyết định không ở trạng thái chờ duyệt.");
-        if (o.ActorUserId == d.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người trình không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người trình không tự duyệt.", d.CreatedBy);   // ADR-129
         var opening = SalesGateRules.Rank(d.ToLevel) > SalesGateRules.Rank(d.FromLevel);
         if (opening)
         {
@@ -421,10 +421,10 @@ public sealed class SalesGateWorkflowHandler(IDbSession db, IProjectDirectory pr
         }
         await gate.SetAsync(d.SubdivisionId, d.FromLevel, d.ToLevel, d.Id, o.ActorUserId, ct);
         await ExecAsync("""
-            UPDATE lgl.SalesGateDecision SET Status = 'APPROVED', DecidedBy = @ActorUserId, DecidedAt = SYSUTCDATETIME(), DecisionComment = @Comment,
+            UPDATE lgl.SalesGateDecision SET Status = 'APPROVED', DecidedBy = @ActorUserId, SelfApproved = @self, DecidedAt = SYSUTCDATETIME(), DecisionComment = @Comment,
                 UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, Comment = Truncate(o.Comment), d.Id });
+            """, new { o.ActorUserId, self, Comment = Truncate(o.Comment), d.Id });
         await audit.WriteAsync("APPROVE", SalesGateService.DecisionEntity, d.Id, before: new { d.Status },
             after: new { Status = "APPROVED", d.FromLevel, d.ToLevel, WorkflowInstanceId = o.InstanceId }, legalEntityId: d.LegalEntityId, ct: ct);
     }
@@ -440,9 +440,11 @@ public sealed class SalesGateWorkflowHandler(IDbSession db, IProjectDirectory pr
                 UPDATE lgl.SalesGateDecision
                 SET Status = @status,
                     DecidedBy = CASE WHEN @decided = 1 THEN @ActorUserId END, DecidedAt = CASE WHEN @decided = 1 THEN SYSUTCDATETIME() END,
+                    -- ADR-129: the maker may reject their own request only where the workflow allows self-approval (CK_lgl_SalesGateDecision_2)
+                    SelfApproved = CASE WHEN @decided = 1 AND @SelfApprovalAllowed = 1 AND CreatedBy = @ActorUserId THEN 1 ELSE 0 END,
                     DecisionComment = @Comment, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
                 WHERE Id = @DocumentId AND Status = 'PENDING_APPROVAL' AND IsDeleted = 0;
-                """, new { status, decided, o.ActorUserId, Comment = Truncate(o.Comment), o.DocumentId }) == 0)
+                """, new { status, decided, o.ActorUserId, o.SelfApprovalAllowed, Comment = Truncate(o.Comment), o.DocumentId }) == 0)
             throw new BusinessRuleException("INVALID_TRANSITION", "Quyết định không ở trạng thái chờ duyệt.");
         await audit.WriteAsync(action, SalesGateService.DecisionEntity, o.DocumentId, before: new { Status = "PENDING_APPROVAL" },
             after: new { Status = status, o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: le, ct: ct);

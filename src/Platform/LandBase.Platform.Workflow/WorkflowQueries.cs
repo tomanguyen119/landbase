@@ -13,10 +13,12 @@ public sealed record TaskListItem(long TaskId, long InstanceId, string DocumentT
 
 public sealed record InstanceTask(long Id, int StepNo, string StepName, long AssigneeUserId, string? AssigneeName, long? DelegatedFromUserId,
     string Status, DateTime? DueAt, DateTime? ActedAt, string? Comment);
-public sealed record InstanceHistory(long Id, string Action, long? ActorUserId, string? ActorName, long? TaskId, string? Comment, DateTime CreatedAt);
+/// <param name="IsSelfApproval">ADR-129: an APPROVE by the submitter / a person the module excludes, on a request whose workflow allowed it ("Tự duyệt").</param>
+public sealed record InstanceHistory(long Id, string Action, long? ActorUserId, string? ActorName, long? TaskId, string? Comment, DateTime CreatedAt,
+    bool IsSelfApproval);
 public sealed record InstanceDetail(long Id, long DefinitionId, string DocumentType, long DocumentId, string? DocumentNo, string Title, decimal? Amount,
     long? LegalEntityId, string? Variant, int CurrentStepNo, long SubmittedBy, string? SubmittedByName, DateTime SubmittedAt, DateTime? CompletedAt,
-    string Status)
+    string Status, bool AllowSelfApproval)
 {
     public IReadOnlyList<InstanceTask> Tasks { get; init; } = [];
     public IReadOnlyList<InstanceHistory> History { get; init; } = [];
@@ -75,7 +77,7 @@ public sealed class WorkflowQueries(IDbSession db, ICurrentUser me, IPermissionC
     {
         var detail = await FirstAsync<InstanceDetail>("""
             SELECT Id, DefinitionId, DocumentType, DocumentId, DocumentNo, Title, Amount, LegalEntityId, Variant, CurrentStepNo, SubmittedBy,
-                   CAST(NULL AS nvarchar(150)) AS SubmittedByName, SubmittedAt, CompletedAt, Status
+                   CAST(NULL AS nvarchar(150)) AS SubmittedByName, SubmittedAt, CompletedAt, Status, AllowSelfApproval
             FROM wf.WorkflowInstance WHERE Id = @id AND IsDeleted = 0;
             """, new { id });
         if (detail is null) return null;
@@ -90,7 +92,7 @@ public sealed class WorkflowQueries(IDbSession db, ICurrentUser me, IPermissionC
             FROM wf.WorkflowTask t JOIN wf.WorkflowStep s ON s.Id = t.StepId WHERE t.InstanceId = @id ORDER BY t.StepNo, t.Id;
             """, new { id })).ToList();
         var history = (await QueryAsync<InstanceHistory>("""
-            SELECT Id, Action, ActorUserId, CAST(NULL AS nvarchar(150)) AS ActorName, TaskId, Comment, CreatedAt
+            SELECT Id, Action, ActorUserId, CAST(NULL AS nvarchar(150)) AS ActorName, TaskId, Comment, CreatedAt, IsSelfApproval
             FROM wf.WorkflowHistory WHERE InstanceId = @id ORDER BY Id;
             """, new { id })).ToList();
         var ids = tasks.Select(t => t.AssigneeUserId).Concat(history.Where(h => h.ActorUserId is not null).Select(h => h.ActorUserId!.Value))

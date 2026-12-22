@@ -17,7 +17,8 @@ public sealed class DataPolicyWorkflowHandler(IDbSession db, IAuditLog audit) : 
     string IWorkflowDocumentHandler.DocumentType => DocumentType;
 
     public static WorkflowDocumentType Registration =>
-        new(DocumentType, "Chính sách dữ liệu gửi tới AI", "PL", PlatformPermissions.AiDataPolicyApprove, AiAdministration.DataClasses);
+        new(DocumentType, "Chính sách dữ liệu gửi tới AI", "PL", PlatformPermissions.AiDataPolicyApprove, AiAdministration.DataClasses,
+            SelfApprovalForbidden: true);   // ADR-129: security setting, never self-approved
 
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {

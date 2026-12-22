@@ -305,10 +305,9 @@ public sealed class CommissionPolicyWorkflowHandler(IDbSession db, IAuditLog aud
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var p = await LockAsync(o.DocumentId);
-        if (o.ActorUserId == p.CreatedBy || o.ActorUserId == p.SubmittedBy)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập / trình chính sách hoa hồng không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập / trình chính sách hoa hồng không tự duyệt.", p.CreatedBy, p.SubmittedBy);   // ADR-129
         await new CommissionPolicyAmbiguity(Db).EnsureAsync(LoadedPolicy.From(p));
-        await SetAsync(o, p, "ACTIVE", "APPROVE", true, ct);
+        await SetAsync(o, p, "ACTIVE", "APPROVE", true, ct, self);
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LockAsync(o.DocumentId), "DRAFT", "REJECT", false, ct);
@@ -323,13 +322,13 @@ public sealed class CommissionPolicyWorkflowHandler(IDbSession db, IAuditLog aud
         return p;
     }
 
-    private async Task SetAsync(WorkflowOutcome o, CommissionPolicyRow p, string to, string action, bool approve, CancellationToken ct)
+    private async Task SetAsync(WorkflowOutcome o, CommissionPolicyRow p, string to, string action, bool approve, CancellationToken ct, bool self = false)
     {
         await ExecAsync("""
-            UPDATE agy.CommissionPolicy SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE agy.CommissionPolicy SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, p.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, p.Id });
         await audit.WriteAsync(action, CommissionPolicyService.Entity, p.Id, before: new { p.Status },
             after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: p.LegalEntityId, ct: ct);
     }

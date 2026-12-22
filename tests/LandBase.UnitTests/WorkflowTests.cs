@@ -24,6 +24,42 @@ public sealed class WorkflowRegistrationTests
         Assert.Throws<InvalidOperationException>(() => r.AddWorkflowDocumentType(new("X_DOC", "x", "PL", "core.rule.approve", [])));    // twice
     }
 
+    [Fact] // ADR-129
+    public void Rights_administration_and_security_types_can_never_be_self_approved()
+    {
+        Assert.False(RoleAssignmentWorkflowHandler.Registration.SelfApprovalPossible);
+        Assert.False(LandBase.Platform.AI.DataPolicyWorkflowHandler.Registration.SelfApprovalPossible);
+        // whatever a registration says, the platform's own list wins
+        Assert.False(new WorkflowDocumentType("BUSINESS_RULE", "x", "PL", "core.rule.approve", []).SelfApprovalPossible);
+        Assert.False(new WorkflowDocumentType("ROLE_ASSIGNMENT", "x", "PL", "core.role.assignment.approve", []).SelfApprovalPossible);
+        Assert.True(new WorkflowDocumentType("PRICE_LIST", "x", "M04", "prop.pricelist.approve", []).SelfApprovalPossible);
+        Assert.False(new WorkflowDocumentType("X_DOC", "x", "PL", "core.rule.approve", [], SelfApprovalForbidden: true).SelfApprovalPossible);
+    }
+
+    [Theory] // ADR-129: the module check – forbidden unless the workflow allows it; then the result marks the self-approval
+    [InlineData(7L, false, false, false)]   // another approver
+    [InlineData(7L, true, false, false)]
+    [InlineData(5L, true, false, true)]     // the maker, allowed
+    [InlineData(9L, true, false, true)]     // the subject (second person given), allowed
+    [InlineData(5L, false, true, false)]    // the maker, not allowed
+    [InlineData(9L, false, true, false)]
+    public void Module_self_approval_check(long actor, bool allowed, bool throws, bool self)
+    {
+        var o = new WorkflowOutcome(1, "PRICE_LIST", 2, "APPROVED", 5, actor, null, allowed);
+        if (throws)
+        {
+            var ex = Assert.Throws<LandBase.SharedKernel.BusinessRuleException>(() => WorkflowSelfApproval.Check(o, "msg", 5L, null, 9L));
+            Assert.Equal("WF_SELF_APPROVAL", ex.Code);
+            Assert.Equal("SELF_APPROVAL_FORBIDDEN",
+                Assert.Throws<LandBase.SharedKernel.BusinessRuleException>(() => WorkflowSelfApproval.Check(o, "SELF_APPROVAL_FORBIDDEN", "msg", 5L, 9L)).Code);
+        }
+        else Assert.Equal(self, WorkflowSelfApproval.Check(o, "msg", 5L, null, 9L));
+    }
+
+    [Fact]
+    public void An_outcome_does_not_allow_self_approval_unless_told() =>
+        Assert.False(new WorkflowOutcome(1, "X", 2, "APPROVED", 5, 5, null).SelfApprovalAllowed);
+
     private sealed class Handler(string type) : IWorkflowDocumentHandler
     {
         public string DocumentType => type;

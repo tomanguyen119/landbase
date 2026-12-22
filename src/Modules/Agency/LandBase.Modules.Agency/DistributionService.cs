@@ -353,9 +353,9 @@ public sealed class ContractWorkflowHandler(IDbSession db, IAuditLog audit, IClo
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var c = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == c.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập hợp đồng không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập hợp đồng không tự duyệt.", c.CreatedBy);   // ADR-129
         if (c.PartnerStatus != "ACTIVE") throw new BusinessRuleException("AGY_PARTNER_NOT_ACTIVE", "Đối tác không còn hoạt động.");
-        await SetAsync(o, c, "ACTIVE", "APPROVE", true, ct);
+        await SetAsync(o, c, "ACTIVE", "APPROVE", true, ct, self);
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LoadAsync(o.DocumentId), "DRAFT", "REJECT", false, ct);
@@ -375,13 +375,13 @@ public sealed class ContractWorkflowHandler(IDbSession db, IAuditLog audit, IClo
     }
 
     private async Task SetAsync(WorkflowOutcome o, (long Id, long LegalEntityId, string Status, long? CreatedBy, string PartnerStatus) c, string to,
-        string action, bool approve, CancellationToken ct)
+        string action, bool approve, CancellationToken ct, bool self = false)
     {
         await ExecAsync("""
-            UPDATE agy.AgencyContract SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE agy.AgencyContract SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, c.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, c.Id });
         await audit.WriteAsync(action, DistributionService.Entity, c.Id, before: new { c.Status }, after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId },
             legalEntityId: c.LegalEntityId, ct: ct);
     }

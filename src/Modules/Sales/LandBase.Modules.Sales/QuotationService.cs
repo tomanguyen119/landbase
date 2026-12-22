@@ -381,10 +381,10 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         (await RequoteCoreAsync(transactionId, toPlanId, ct)).Requote;
 
     public async Task<long> ReplaceAcceptedQuotationAsync(long transactionId, long fromQuotationId, long toPlanId, string fingerprint, string changeNo,
-        long requestedBy, long approvedBy, string consentChannel, long? evidenceDocumentId, CancellationToken ct = default)
+        long requestedBy, long approvedBy, string consentChannel, long? evidenceDocumentId, CancellationToken ct = default, bool selfApproved = false)
     {
         if (Db.Transaction is null) throw new InvalidOperationException("The accepted quotation is replaced inside the caller's transaction.");
-        if (requestedBy == approvedBy) throw new AccessDeniedException("WF_SELF_APPROVAL", "Người đề nghị không tự duyệt được.");
+        if (requestedBy == approvedBy && !selfApproved) throw new AccessDeniedException("WF_SELF_APPROVAL", "Người đề nghị không tự duyệt được.");
         var channel = Input.OneOf(consentChannel, "consentChannel", SalesStatus.AcceptChannels);
         var t = await transactions.LoadAsync(transactionId, null, ct, forUpdate: true);
         if (t.AcceptedQuotationId != fromQuotationId)
@@ -420,12 +420,13 @@ public sealed class QuotationService(IDbSession db, ICurrentUser me, IPermission
         await ExecAsync("""
             UPDATE sal.Quotation SET Status = 'ISSUED', IssuedBy = @requestedBy, IssuedAt = @now,
                 ApprovedBy = CASE WHEN RequiresApproval = 1 THEN @approvedBy END, ApprovedAt = CASE WHEN RequiresApproval = 1 THEN @now END,
+                SelfApproved = CASE WHEN RequiresApproval = 1 AND @selfApproved = 1 THEN 1 ELSE 0 END,
                 UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @approvedBy
             WHERE Id = @id AND Status = 'DRAFT';
             UPDATE sal.Quotation SET Status = 'ACCEPTED', AcceptedAt = @now, AcceptedBy = @requestedBy, AcceptedChannel = @channel,
                 AcceptanceEvidenceDocumentId = @evidenceDocumentId, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @approvedBy
             WHERE Id = @id AND Status = 'ISSUED';
-            """, new { id, requestedBy, approvedBy, now, channel, evidenceDocumentId });
+            """, new { id, requestedBy, approvedBy, selfApproved, now, channel, evidenceDocumentId });
         if (await ExecAsync("""
                 UPDATE sal.[Transaction] SET AcceptedQuotationId = @id, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @approvedBy
                 WHERE Id = @transactionId AND AcceptedQuotationId = @fromQuotationId;

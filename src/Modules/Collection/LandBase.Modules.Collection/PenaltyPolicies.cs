@@ -272,7 +272,7 @@ public sealed class PenaltyPolicyWorkflow(IDbSession db, IAuditLog audit, ILegal
         var p = await FirstAsync<PenaltyPolicyDto>($"{PenaltyPolicyService.Select} WITH (UPDLOCK) WHERE Id = @DocumentId AND IsDeleted = 0;", new { o.DocumentId })
                 ?? throw new NotFoundException("Chính sách phạt", o.DocumentId);
         if (p.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Chính sách không ở trạng thái chờ duyệt.");
-        if (o.ActorUserId == p.CreatedBy) throw new BusinessRuleException("SELF_APPROVAL_FORBIDDEN", "Người duyệt phải khác người lập chính sách.");
+        var self = WorkflowSelfApproval.Check(o, "SELF_APPROVAL_FORBIDDEN", "Người duyệt phải khác người lập chính sách.", p.CreatedBy);   // ADR-129
         await PenaltyPolicyService.EnsureWithinLegalCapAsync(limits, p.RateType, p.RatePct, p.EffectiveFrom, p.EffectiveTo, ct);   // ADR-095
         var others = (await QueryAsync<PenaltyPolicyDto>($"""
             {PenaltyPolicyService.Select} WITH (UPDLOCK, HOLDLOCK)
@@ -293,10 +293,10 @@ public sealed class PenaltyPolicyWorkflow(IDbSession db, IAuditLog audit, ILegal
                 "COL_PENALTY_POLICY_OVERLAP");
         }
         await ExecAsync("""
-            UPDATE col.PenaltyPolicy SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(),
+            UPDATE col.PenaltyPolicy SET Status = 'APPROVED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME(),
                    UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, p.Id });
+            """, new { o.ActorUserId, self, p.Id });
         await audit.WriteAsync("APPROVE", PenaltyPolicyService.Entity, p.Id, before: new { p.Status },
             after: new { Status = "APPROVED", WorkflowInstanceId = o.InstanceId }, legalEntityId: p.LegalEntityId, ct: ct);
     }

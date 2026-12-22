@@ -4,13 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, ErrorState, Input, Skeleton, Timeline, controlCls, cx, focusRing, type Tone } from '../design-system';
 import { useCan } from '../platform/permissions/useCan';
 import { formatDateTime } from '../platform/format';
-import { collapseHistory, withCount } from './approvalHistory';
+import { collapseHistory, withCount, withSelfApproval } from './approvalHistory';
 import { http } from '../platform/http/client';
 
 type Trail = {
   id: number; status: string; currentStepNo: number; submittedByName: string | null; submittedAt: string; completedAt: string | null;
   tasks: { id: number; stepNo: number; stepName: string; assigneeName: string | null; status: string; actedAt: string | null; comment: string | null }[];
-  history: { id: number; action: string; actorName: string | null; comment: string | null; createdAt: string }[];
+  history: { id: number; action: string; actorName: string | null; comment: string | null; createdAt: string; isSelfApproval?: boolean }[];
 };
 
 /**
@@ -68,10 +68,10 @@ export function ApprovalTrail({ documentType, documentId }: { documentType: stri
               <div className="mt-3">
                 <Timeline label={t('approval.history')} items={collapseHistory(q.data.history).map((h) => ({
                   key: String(h.id),
-                  title: withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count),
+                  title: withSelfApproval(withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count), h, t('approval.selfApproval')),
                   meta: <><span>{h.actorName ?? '—'}</span><span className="num">{formatDateTime(h.createdAt)}</span></>,
                   note: h.comment ? `“${h.comment}”` : undefined,
-                  tone: 'neutral' as const,
+                  tone: h.isSelfApproval ? 'warning' as const : 'neutral' as const,
                 }))} />
               </div>
             </details>

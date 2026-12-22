@@ -239,8 +239,10 @@ public interface ISalesPaymentMethodChange
     /// requester, approved by the approver when the discount needs approval, accepted through <paramref name="consentChannel"/>); promotion
     /// reservations follow the new quotation. Returns the new quotation id.
     /// </summary>
+    /// <param name="selfApproved">ADR-129: the approval workflow allowed the requester to approve (the new quotation is marked SelfApproved);
+    /// otherwise <paramref name="requestedBy"/> = <paramref name="approvedBy"/> is refused (WF_SELF_APPROVAL).</param>
     Task<long> ReplaceAcceptedQuotationAsync(long transactionId, long fromQuotationId, long toPlanId, string fingerprint, string changeNo,
-        long requestedBy, long approvedBy, string consentChannel, long? evidenceDocumentId, CancellationToken ct = default);
+        long requestedBy, long approvedBy, string consentChannel, long? evidenceDocumentId, CancellationToken ct = default, bool selfApproved = false);
 }
 
 // ---------------------------------------------------------------------------------------------------------------- repricing seam (ADR-090 → ADR-091)

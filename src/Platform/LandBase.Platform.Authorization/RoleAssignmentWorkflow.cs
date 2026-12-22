@@ -24,7 +24,8 @@ public sealed class RoleAssignmentWorkflowHandler(IDbSession db, IAuditLog audit
     string IWorkflowDocumentHandler.DocumentType => DocumentType;
 
     public static WorkflowDocumentType Registration =>
-        new(DocumentType, "Gán vai trò có quyền trọng yếu", "PL", PlatformPermissions.RoleAssignmentApprove, [], SupportsReturn: false);
+        new(DocumentType, "Gán vai trò có quyền trọng yếu", "PL", PlatformPermissions.RoleAssignmentApprove, [], SupportsReturn: false,
+            SelfApprovalForbidden: true);   // ADR-129: granting rights is never self-approved
 
     public Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct) =>
         SetAsync(o, RoleAssignmentStatus.Active, "APPROVE_ROLE", "ApprovedBy = @UserId, ApprovedAt = SYSUTCDATETIME(),", ct);

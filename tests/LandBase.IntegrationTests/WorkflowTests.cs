@@ -260,6 +260,49 @@ public sealed class WorkflowTests(SqlFixture db)
     }
 
     [SkippableFact]
+    public async Task Self_approval_is_off_by_default_and_never_possible_for_rights_administration_or_security()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        object Def(string code, string documentType, string? variant, bool? allowSelfApproval) => allowSelfApproval is { } allow
+            ? new { workflowCode = code, workflowName = code, documentType, variant, priority = 1, allowSelfApproval = allow,
+                    steps = new[] { new { stepNo = 1, stepName = "s", approvalMode = "ANY", approverType = "ROLE", approverRoleId = t.ApproverRoleId } } }
+            : new { workflowCode = code, workflowName = code, documentType, variant, priority = 1,
+                    steps = new[] { new { stepNo = 1, stepName = "s", approvalMode = "ANY", approverType = "ROLE", approverRoleId = t.ApproverRoleId } } };
+
+        // ADR-129: the document types API says where the option exists.
+        var types = (await TenantScenario.Ok(t.Admin.Get("/api/v1/wf/document-types"), Ok)).Data.EnumerateArray()
+            .ToDictionary(x => x.GetProperty("code").GetString()!, x => x.GetProperty("selfApprovalPossible").GetBoolean());
+        Assert.False(types["ROLE_ASSIGNMENT"]);
+        Assert.False(types["AI_DATA_POLICY"]);
+        Assert.False(types["BUSINESS_RULE"]);
+        Assert.True(types["PRICE_LIST"]);
+        Assert.True(types["PAYMENT_REQUEST"]);
+
+        // Refused for rights / administration / security, whatever else the definition says.
+        foreach (var (type, variant) in new[] { ("ROLE_ASSIGNMENT", (string?)null), ("BUSINESS_RULE", "ACCOUNTING") })
+        {
+            var r = await t.Admin.Post("/api/v1/wf/definitions", Def("SELF_" + type, type, variant, true));
+            Assert.Equal((HttpStatusCode.UnprocessableEntity, "WF_SELF_APPROVAL_NOT_ALLOWED_FOR_TYPE"), (r.Status, r.ErrorCode));
+        }
+
+        // Omitted = false (additive contract); the flag is part of the audited definition.
+        var plain = await TenantScenario.Ok(t.Admin.Post("/api/v1/wf/definitions", Def("RULE_PLAIN", "BUSINESS_RULE", "TAX", null)), Created);
+        var listed = (await TenantScenario.Ok(t.Admin.Get("/api/v1/wf/definitions"), Ok)).Data.EnumerateArray().ToList();
+        Assert.All(listed, d => Assert.False(d.GetProperty("allowSelfApproval").GetBoolean()));
+        var tenantId = (await t.Admin.Get("/api/v1/auth/me")).Data.GetProperty("tenantId").GetInt64();
+        var after = await db.AsTenantAdminAsync(tenantId, [t.LegalEntityId], c => c.QuerySingleAsync<string>(
+            "SELECT AfterJson FROM core.AuditLog WHERE EntityName = 'wf.WorkflowDefinition' AND EntityId = @Id AND Action = 'CREATE'", new { plain.Id }));
+        Assert.Contains("\"allowSelfApproval\":false", after.Replace(" ", ""));
+
+        // Default behaviour unchanged: the maker of a rule version never receives its task.
+        var maker = await t.SignInAsync(Api, "maker");
+        var id = await DraftAsync(t, maker);
+        await TenantScenario.Ok(maker.Post($"/api/v1/core/rules/versions/{id}/submit"), Ok);
+        Assert.Empty(await InboxAsync(maker));
+    }
+
+    [SkippableFact]
     public async Task Approval_history_and_saved_definitions_are_protected_in_the_database()
     {
         Skip.IfNot(db.Available, Skip_);

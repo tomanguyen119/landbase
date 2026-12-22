@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collapseHistory, withCount } from './approvalHistory';
+import { collapseHistory, withCount, withSelfApproval, type HistoryEntry } from './approvalHistory';
 
 const e = (id: number, action: string, createdAt: string, actorName: string | null = null, comment: string | null = null) =>
   ({ id, action, actorName, comment, createdAt });
@@ -19,5 +19,12 @@ describe('collapseHistory', () => {
   it('keeps entries with different actors or comments apart', () => {
     expect(collapseHistory([e(1, 'APPROVE', '2026-11-02T08:00', 'An'), e(2, 'APPROVE', '2026-11-02T08:00', 'Bình')])).toHaveLength(2);
     expect(collapseHistory([e(1, 'RETURN', '2026-11-02T08:00', 'An', 'a'), e(2, 'RETURN', '2026-11-02T08:00', 'An', 'b')])).toHaveLength(2);
+  });
+  it('never folds a self-approval into an ordinary approval and labels it (ADR-129)', () => {
+    const entries: HistoryEntry[] = [{ ...e(1, 'APPROVE', '2026-12-22T08:00', 'An'), isSelfApproval: true }, e(2, 'APPROVE', '2026-12-22T08:00', 'An')];
+    const r = collapseHistory(entries);
+    expect(r).toHaveLength(2);
+    expect(withSelfApproval('Duyệt', r[0]!, 'Tự duyệt')).toBe('Duyệt · Tự duyệt');
+    expect(withSelfApproval('Duyệt', r[1]!, 'Tự duyệt')).toBe('Duyệt');
   });
 });

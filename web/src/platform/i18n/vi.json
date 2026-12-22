@@ -1544,6 +1544,7 @@
     "openDocument": "Mở hồ sơ gốc",
     "noDocumentScreen": "Loại hồ sơ này chưa có màn hình chi tiết; xem nội dung ở tiêu đề và lịch sử.",
     "history": "Lịch sử duyệt",
+    "selfApproval": "Tự duyệt",
     "comment": "Ý kiến",
     "commentRequired": "Bắt buộc khi từ chối hoặc trả lại.",
     "approveHint": "Thao tác duyệt quan trọng có thể yêu cầu xác thực lại. Bạn không thể duyệt hồ sơ do mình lập/trình.",
@@ -4669,6 +4670,10 @@
     "rolesHint": "Mỗi vai trò là một tập quyền. Vai trò có quyền nhạy cảm nên bắt buộc xác thực hai lớp.",
     "lesHint": "Các công ty (pháp nhân) dùng chung hệ thống; dữ liệu nghiệp vụ được tách theo pháp nhân.",
     "workflowsHint": "Các bước phê duyệt theo loại chứng từ; mỗi bước chọn người duyệt theo vai trò, trưởng phòng hoặc người quản lý.",
+    "allowSelfApproval": "Cho phép người lập tự duyệt chứng từ của mình",
+    "allowSelfApprovalWarning": "Bỏ qua nguyên tắc 4 mắt cho quy trình này – chỉ bật khi doanh nghiệp chấp nhận rủi ro; mọi lần tự duyệt được ghi nhật ký.",
+    "selfApprovalNotPossible": "Loại chứng từ này cấp quyền hoặc thay đổi quản trị / bảo mật nên luôn cần người thứ hai duyệt.",
+    "selfApprovalBadge": "Cho phép tự duyệt",
     "home": {
       "title": "Quản trị hệ thống",
       "description": "Mọi màn hình quản trị bạn được phép mở, sắp theo nhóm. Gõ để tìm nhanh, không cần dấu.",

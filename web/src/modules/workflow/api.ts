@@ -9,11 +9,13 @@ export type TaskItem = {
   submittedAt: string; delegatedFromUserId: number | null; instanceStatus: string; rowVersion: string; isOverdue: boolean;
 };
 export type InstanceTask = { id: number; stepNo: number; stepName: string; assigneeUserId: number; assigneeName: string | null; status: string; dueAt: string | null; actedAt: string | null; comment: string | null };
-export type InstanceHistory = { id: number; action: string; actorUserId: number | null; actorName: string | null; comment: string | null; createdAt: string };
+/** isSelfApproval (ADR-129): an APPROVE by the submitter / a person the document is about, allowed by the workflow – shown as "Tự duyệt". */
+export type InstanceHistory = { id: number; action: string; actorUserId: number | null; actorName: string | null; comment: string | null; createdAt: string;
+  isSelfApproval?: boolean };
 export type InstanceDetail = {
   id: number; documentType: string; documentId: number; documentNo: string | null; title: string; amount: number | null; variant: string | null;
   currentStepNo: number; submittedBy: number; submittedByName: string | null; submittedAt: string; completedAt: string | null; status: string;
-  tasks: InstanceTask[]; history: InstanceHistory[];
+  tasks: InstanceTask[]; history: InstanceHistory[]; allowSelfApproval?: boolean;
 };
 export type TaskAction = 'APPROVE' | 'REJECT' | 'RETURN';
 

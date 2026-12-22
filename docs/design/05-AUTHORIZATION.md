@@ -953,6 +953,10 @@ Vai trò bàn giao & bảo hành (M21, E7) – nhóm quyền **G16** = `hdo.*`, 
 
 Vi phạm SoD động ⇒ 409 `SOD_VIOLATION` (mã chính xác đồng bộ với `06-API-SPEC.md`), audit `sec.SecurityEvent`.
 
+**Tự duyệt theo quy trình (ADR-129).** Các cặp "Workflow loại trừ" ở bảng động (#1–#3 trừ quy tắc nghiệp vụ, #6, #8–#10, #13, #14, phần duyệt biên bản ở #18 và mọi loại chứng từ khác đi qua `wf`) chỉ là mặc định: định nghĩa quy trình có thể bật `AllowSelfApproval`, khi đó người trình / người liên quan được duyệt chính chứng từ của mình (giá trị chụp lại lúc trình; một người vẫn chỉ duyệt một cấp; vẫn cần quyền `.approve`, step-up, HumanOnly). Lịch sử đánh dấu `IsSelfApproval`, CHECK của bảng chứng từ chấp nhận `SelfApproved = 1`.
+- **Không bao giờ bật được:** `ROLE_ASSIGNMENT` (#15), `AI_DATA_POLICY`, `BUSINESS_RULE` (#3) → `WF_SELF_APPROVAL_NOT_ALLOWED_FOR_TYPE`.
+- **Không chịu ảnh hưởng** (kiểm soát hai người ngoài quy trình): #4, #5, #7, #11, #12, #16, #17, ghi sổ / đảo bút toán, khấu hao, đổi tài khoản ngân hàng nhà cung cấp, phát hành đơn mua (`PUR_SELF_ISSUE`), đối soát và các kiểm tra SoD tĩnh ở bảng dưới.
+
 ## 10. Chiến lược kiểm thử phân quyền
 
 | Lớp | Nội dung | Công cụ |

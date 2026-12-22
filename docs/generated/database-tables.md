@@ -1163,6 +1163,7 @@ Dòng đã kiểm tra của một lần nhập và loại thay đổi so với d
 | Priority | int |  | 0 |  |
 | VersionNo | int |  |  |  |
 | IsActive | bit |  | 1 |  |
+| AllowSelfApproval | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -1222,6 +1223,7 @@ Một lần trình duyệt một chứng từ; giữ định nghĩa đã chọn 
 | SubmittedAt | datetime2(3) |  |  |  |
 | CompletedAt | datetime2(3) | ✓ |  |  |
 | Status | nvarchar(30) |  | 'PENDING' | PENDING · APPROVED · REJECTED · RETURNED · CANCELLED |
+| AllowSelfApproval | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -1267,6 +1269,7 @@ Lịch sử phê duyệt (chỉ ghi thêm). RLS: tenant.
 | Action | nvarchar(30) |  |  | SUBMIT · APPROVE · REJECT · RETURN · DELEGATE · REASSIGN · CANCEL · WITHDRAW · COMPLETE · REMIND · ESCALATE |
 | ActorUserId | bigint | ✓ |  | → `core.AppUser` |
 | Comment | nvarchar(2000) | ✓ |  |  |
+| IsSelfApproval | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 
 ### `wf.ApprovalDelegation` <sub>ten</sub>
@@ -1967,6 +1970,7 @@ Giai đoạn vòng đời dự án (nghiên cứu thị trường … đóng d�
 | AdjustsStageId | bigint | ✓ |  | → `prj.ProjectStage` |
 | CloseRequestedBy | bigint | ✓ |  | → `core.AppUser` |
 | CloseRequestedAt | datetime2(3) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -1976,7 +1980,7 @@ Giai đoạn vòng đời dự án (nghiên cứu thị trường … đóng d�
 
 **Unique:** (ProjectId, StageCode)
 
-**Check:** `PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart`; `ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart`; `Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)`; `Status <> 'SKIPPED' OR StatusReason IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR (RequiresSecondApproval = 1 AND CloseRequestedBy IS NOT NULL AND CloseRequestedAt IS NOT NULL)`; `Status <> 'COMPLETED' OR RequiresSecondApproval = 0 OR (CloseRequestedBy IS NOT NULL AND CloseRequestedBy <> CompletedBy)`; `AdjustsStageId IS NULL OR AdjustsStageId <> Id`
+**Check:** `PlannedEnd IS NULL OR PlannedStart IS NULL OR PlannedEnd >= PlannedStart`; `ActualEnd IS NULL OR ActualStart IS NULL OR ActualEnd >= ActualStart`; `Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)`; `Status <> 'SKIPPED' OR StatusReason IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR (RequiresSecondApproval = 1 AND CloseRequestedBy IS NOT NULL AND CloseRequestedAt IS NOT NULL)`; `Status <> 'COMPLETED' OR RequiresSecondApproval = 0 OR (CloseRequestedBy IS NOT NULL AND (CloseRequestedBy <> CompletedBy OR SelfApproved = 1))`; `AdjustsStageId IS NULL OR AdjustsStageId <> Id`
 
 ### `prj.StageTemplate` <sub>ten</sub>
 Mẫu giai đoạn vòng đời theo loại dự án (LD-041), tenant sửa được: tên, thứ tự, bật / tắt, danh mục kiểm tra (ChecksJson), cờ RequiresSecondApproval (đóng giai đoạn cần người thứ hai). Áp dụng khi khởi tạo vòng đời dự án; không đổi giai đoạn đã tạo. RLS: tenant.
@@ -2134,6 +2138,7 @@ Quyết định mở/đóng cổng mở bán, duyệt qua workflow SALES_GATE; c
 | DecidedBy | bigint | ✓ |  | → `core.AppUser` |
 | DecidedAt | datetime2(3) | ✓ |  |  |
 | DecisionComment | nvarchar(2000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2143,7 +2148,7 @@ Quyết định mở/đóng cổng mở bán, duyệt qua workflow SALES_GATE; c
 
 **Unique:** (SubdivisionId) WHERE IsDeleted = 0 AND Status = 'PENDING_APPROVAL'
 
-**Check:** `FromLevel <> ToLevel`; `DecidedBy IS NULL OR DecidedBy <> CreatedBy`; `Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL)`
+**Check:** `FromLevel <> ToLevel`; `DecidedBy IS NULL OR DecidedBy <> CreatedBy OR SelfApproved = 1`; `Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL)`
 
 ### `lgl.LegalExpiryAlert` <sub>log</sub>
 ADR-115: mỗi giấy tờ pháp lý chỉ báo một lần cho mỗi mốc hết hạn (D90/D30/D7…/EXPIRED); chỉ ghi thêm, không sửa/xóa (V168). RLS: tenant.
@@ -2188,6 +2193,8 @@ ADR-122 (LD-014): lệnh phong tỏa pháp lý trên căn (TransactionId trống
 | LiftedBy | bigint | ✓ |  | → `core.AppUser` |
 | LiftedAt | datetime2(3) | ✓ |  |  |
 | DecisionComment | nvarchar(2000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
+| LiftSelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2195,7 +2202,7 @@ ADR-122 (LD-014): lệnh phong tỏa pháp lý trên căn (TransactionId trống
 | IsDeleted | bit |  | 0 |  |
 | RowVersion | rowversion |  |  |  |
 
-**Check:** `ApprovedBy IS NULL OR (ApprovedBy <> PlacedBy AND ApprovedBy <> CreatedBy)`; `LiftedBy IS NULL OR LiftedBy <> LiftRequestedBy`; `Status NOT IN ('PENDING_APPROVAL','ACTIVE','LIFTED','REJECTED') OR (PlacedBy IS NOT NULL AND PlacedAt IS NOT NULL)`; `Status NOT IN ('ACTIVE','LIFTED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'LIFTED' OR (LiftRequestedBy IS NOT NULL AND LiftedBy IS NOT NULL AND LiftedAt IS NOT NULL AND LiftReason IS NOT NULL)`; `LiftRequestedBy IS NULL OR Status IN ('ACTIVE','LIFTED')`
+**Check:** `ApprovedBy IS NULL OR (ApprovedBy <> PlacedBy AND ApprovedBy <> CreatedBy) OR SelfApproved = 1`; `LiftedBy IS NULL OR LiftedBy <> LiftRequestedBy OR LiftSelfApproved = 1`; `Status NOT IN ('PENDING_APPROVAL','ACTIVE','LIFTED','REJECTED') OR (PlacedBy IS NOT NULL AND PlacedAt IS NOT NULL)`; `Status NOT IN ('ACTIVE','LIFTED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'LIFTED' OR (LiftRequestedBy IS NOT NULL AND LiftedBy IS NOT NULL AND LiftedAt IS NOT NULL AND LiftReason IS NOT NULL)`; `LiftRequestedBy IS NULL OR Status IN ('ACTIVE','LIFTED')`
 
 ### `lgl.LegalHoldEvent` <sub>log</sub>
 ADR-122: lịch sử lệnh phong tỏa pháp lý (lập, trình, duyệt, từ chối, đề nghị gỡ, gỡ…); chỉ ghi thêm, không sửa/xóa (V175). RLS: tenant.
@@ -2351,6 +2358,7 @@ Phiên bản bảng giá: DRAFT → PENDING_APPROVAL → APPROVED → ACTIVE →
 | TotalPrice | decimal(19,4) |  | 0 |  |
 | RuleVersionsJson | nvarchar(max) | ✓ |  | JSON |
 | CalculatedAt | datetime2(3) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2360,7 +2368,7 @@ Phiên bản bảng giá: DRAFT → PENDING_APPROVAL → APPROVED → ACTIVE →
 
 **Unique:** (PriceListId, VersionNo); (PriceListId) WHERE IsDeleted = 0 AND Status = 'ACTIVE'
 
-**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','ACTIVE','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'ACTIVE' OR ActivatedAt IS NOT NULL`; `LineCount >= 0`; `TotalValueExVat >= 0`; `TotalPrice >= 0`
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1`; `Status NOT IN ('APPROVED','ACTIVE','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'ACTIVE' OR ActivatedAt IS NOT NULL`; `LineCount >= 0`; `TotalValueExVat >= 0`; `TotalPrice >= 0`
 
 ### `prop.PriceListLine` <sub>line</sub>
 Giá một sản phẩm trong một phiên bản; số tiền do PriceCalculator tính theo TAX_VAT, MAINTENANCE_FUND, PRICE_ROUNDING. RLS: tenant.
@@ -2421,6 +2429,7 @@ Chính sách bán hàng có phiên bản (03 §5): điều kiện + cách tính 
 | RetiredBy | bigint | ✓ |  | → `core.AppUser` |
 | RetiredAt | datetime2(3) | ✓ |  |  |
 | RetireReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2430,7 +2439,7 @@ Chính sách bán hàng có phiên bản (03 §5): điều kiện + cách tính 
 
 **Unique:** (ProjectId, PolicyCode, VersionNo)
 
-**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `Priority BETWEEN 0 AND 10000`; `MaxValuePct IS NULL OR (MaxValuePct > 0 AND MaxValuePct <= 100)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `Priority BETWEEN 0 AND 10000`; `MaxValuePct IS NULL OR (MaxValuePct > 0 AND MaxValuePct <= 100)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
 
 ### `prop.PaymentPlanTemplate` <sub>biz</sub>
 Phương thức thanh toán (mẫu lịch thanh toán) có phiên bản (03 §2.6, ADR-089): tiến độ từng đợt + chính sách phạt chậm thanh toán tham chiếu (col.PenaltyPolicy đã duyệt, cùng pháp nhân); kiểm trần COL_PAYMENT_CAPS trước khi trình workflow PAYMENT_PLAN_TEMPLATE. RLS: tenant + pháp nhân.
@@ -2459,6 +2468,7 @@ Phương thức thanh toán (mẫu lịch thanh toán) có phiên bản (03 §2.
 | RetiredBy | bigint | ✓ |  | → `core.AppUser` |
 | RetiredAt | datetime2(3) | ✓ |  |  |
 | RetireReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -2468,7 +2478,7 @@ Phương thức thanh toán (mẫu lịch thanh toán) có phiên bản (03 §2.
 
 **Unique:** (ProjectId, PlanCode, VersionNo)
 
-**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
+**Check:** `VersionNo > 0`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1`; `Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
 
 ### `prop.PaymentPlanTemplateLine` <sub>line</sub>
 Một đợt của phương thức thanh toán: thời điểm đến hạn + câu chữ điều kiện đến hạn in trên HĐ (DueTermText, ADR-089) + cơ sở tính; đúng một dòng REMAINDER cho gốc (kiểm ở service). RLS: tenant.
@@ -3136,6 +3146,7 @@ Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nh�
 | PriceFormulaVersionId | bigint | ✓ |  |  |
 | PriceFormulaVersionNo | int | ✓ |  |  |
 | PriceFormulaSnapshotId | bigint | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3145,7 +3156,7 @@ Báo giá; mọi số tiền do máy tính báo giá của M06 sinh (không nh�
 
 **Unique:** (TenantId, QuotationNo); (TransactionId) WHERE Status = 'ACCEPTED' AND IsDeleted = 0
 
-**Check:** `PriceExVat > 0`; `DiscountTotal >= 0 OR PriceFormulaCode IS NOT NULL`; `NetPriceExVat = PriceExVat - DiscountTotal`; `NetPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= NetPriceExVat`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`; `DiscountPctOfList <= 100 AND (DiscountPctOfList >= 0 OR PriceFormulaCode IS NOT NULL)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `(PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)`; `RequiresApproval = 0 OR ApproverRole IS NOT NULL`; `Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)`; `Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL`; `Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL`
+**Check:** `PriceExVat > 0`; `DiscountTotal >= 0 OR PriceFormulaCode IS NOT NULL`; `NetPriceExVat = PriceExVat - DiscountTotal`; `NetPriceExVat > 0`; `LandValueDeductible >= 0`; `LandValueDeductible <= NetPriceExVat`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee`; `DiscountPctOfList <= 100 AND (DiscountPctOfList >= 0 OR PriceFormulaCode IS NOT NULL)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `(PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)`; `RequiresApproval = 0 OR ApproverRole IS NOT NULL`; `Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)`; `Status NOT IN ('ISSUED','ACCEPTED') OR IssuedAt IS NOT NULL`; `Status NOT IN ('ISSUED','ACCEPTED') OR RequiresApproval = 0 OR ApprovedBy IS NOT NULL`
 
 ### `sal.QuotationPolicyLine` <sub>line</sub>
 Kết quả từng chính sách khi tính báo giá (áp dụng hoặc lý do bỏ qua) – để giải thích cho Sale/AI. RLS: tenant.
@@ -3270,6 +3281,7 @@ Suất / ngân sách khuyến mãi (ADR-083): giữ khi phát hành báo giá c�
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | CompletedAt | datetime2(3) | ✓ |  |  |
 | DiscardReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3279,7 +3291,7 @@ Suất / ngân sách khuyến mãi (ADR-083): giữ khi phát hành báo giá c�
 
 **Unique:** (TenantId, CancellationNo); (TransactionId) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0
 
-**Check:** `CollectedAmount >= 0`; `PenaltyAmount >= 0`; `RefundAmount >= 0`; `PenaltyAmount + RefundAmount <= CollectedAmount`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('APPROVED','COMPLETED') OR ApprovedAt IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`
+**Check:** `CollectedAmount >= 0`; `PenaltyAmount >= 0`; `RefundAmount >= 0`; `PenaltyAmount + RefundAmount <= CollectedAmount`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status NOT IN ('APPROVED','COMPLETED') OR ApprovedAt IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`
 
 ### `sal.UnitSwap` <sub>biz</sub>
 Đổi căn trước hợp đồng: giao dịch đích giữ căn mới trong lúc duyệt (workflow UNIT_SWAP); duyệt ⇒ giao dịch nguồn SWAPPED_OUT. RLS: tenant + pháp nhân.
@@ -3307,6 +3319,7 @@ Suất / ngân sách khuyến mãi (ADR-083): giữ khi phát hành báo giá c�
 | ApprovedBy | bigint | ✓ |  |  |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | DiscardReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3316,7 +3329,7 @@ Suất / ngân sách khuyến mãi (ADR-083): giữ khi phát hành báo giá c�
 
 **Unique:** (TenantId, SwapNo); (ToTransactionId); (FromTransactionId) WHERE Status IN ('DRAFT','PENDING_APPROVAL') AND IsDeleted = 0
 
-**Check:** `FromTransactionId <> ToTransactionId`; `FromPropertyId <> ToPropertyId`; `TransferredAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR ApprovedAt IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR ToQuotationId IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`
+**Check:** `FromTransactionId <> ToTransactionId`; `FromPropertyId <> ToPropertyId`; `TransferredAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status <> 'APPROVED' OR ApprovedAt IS NOT NULL`; `Status <> 'PENDING_APPROVAL' OR ToQuotationId IS NOT NULL`; `Status <> 'CANCELLED' OR DiscardReason IS NOT NULL`
 
 ## `ctr` – Hợp đồng mua bán (lát cắt 1): mẫu HĐ được duyệt, HĐ từ giao dịch đã nộp cọc, 10 kiểm tra, rà soát pháp lý, duyệt, ký tay 4 mắt (đợt E3)
 
@@ -3348,6 +3361,7 @@ Mẫu hợp đồng / mẫu tài liệu (tệp do pháp chế soạn, lưu ở d
 | ContainsPii | bit |  | 0 |  |
 | AllowHandwriting | bit |  | 0 |  |
 | NumberWordsJson | nvarchar(max) | ✓ |  | JSON |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3357,7 +3371,7 @@ Mẫu hợp đồng / mẫu tài liệu (tệp do pháp chế soạn, lưu ở d
 
 **Unique:** (TenantId, TemplateCode, VersionNo)
 
-**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status NOT IN ('RETIRED','CANCELLED') OR CloseReason IS NOT NULL`; `ContractKind IS NOT NULL OR DocumentType IS NOT NULL`; `(DocumentType IS NULL AND MergeFieldsJson IS NULL) OR (DocumentType IS NOT NULL AND MergeFieldsJson IS NOT NULL)`; `DocumentType IS NULL OR DocumentType <> 'SALE_CONTRACT' OR ContractKind IN ('SALE_APARTMENT','SALE_HOUSE','LAND_USE_TRANSFER')`
+**Check:** `VersionNo >= 1`; `DocumentVersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status NOT IN ('RETIRED','CANCELLED') OR CloseReason IS NOT NULL`; `ContractKind IS NOT NULL OR DocumentType IS NOT NULL`; `(DocumentType IS NULL AND MergeFieldsJson IS NULL) OR (DocumentType IS NOT NULL AND MergeFieldsJson IS NOT NULL)`; `DocumentType IS NULL OR DocumentType <> 'SALE_CONTRACT' OR ContractKind IN ('SALE_APARTMENT','SALE_HOUSE','LAND_USE_TRANSFER')`
 
 ### `ctr.GeneratedDocument` <sub>biz</sub>
 Một lần tạo tài liệu từ mẫu trộn trường (ADR-085): hồ sơ nguồn, phiên bản mẫu, tệp .docx lưu ở doc (tạo lại = phiên bản tài liệu mới), SHA-256 của dữ liệu đã trộn và của tệp. Chỉ ghi thêm; không đổi trạng thái nghiệp vụ nào. RLS: tenant + pháp nhân.
@@ -3440,6 +3454,7 @@ Hợp đồng bán (SALE) của một giao dịch: giá trị chép từ báo gi
 | SignedVerifiedAt | datetime2(3) | ✓ |  |  |
 | CancelReason | nvarchar(1000) | ✓ |  |  |
 | CancelledAt | datetime2(3) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3449,7 +3464,7 @@ Hợp đồng bán (SALE) của một giao dịch: giá trị chép từ báo gi
 
 **Unique:** (TenantId, ContractNo); (TransactionId) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
 
-**Check:** `ContractValueExVat > 0`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `LandValueDeductible >= 0`; `ContractValueIncVat = ContractValueExVat + VatAmount`; `CurrentVersionNo >= 1`; `LegalReviewedBy IS NULL OR LegalReviewedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR LegalReviewedBy IS NULL OR ApprovedBy <> LegalReviewedBy`; `SignedVerifiedBy IS NULL OR SignedVerifiedBy <> SignedRecordedBy`; `Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedVersionNo IS NOT NULL)`; `Status <> 'SIGNED' OR (SignedDate IS NOT NULL AND SignedDocumentId IS NOT NULL AND SignedVerifiedBy IS NOT NULL AND SignatureMethod IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`
+**Check:** `ContractValueExVat > 0`; `VatAmount >= 0`; `MaintenanceFee >= 0`; `LandValueDeductible >= 0`; `ContractValueIncVat = ContractValueExVat + VatAmount`; `CurrentVersionNo >= 1`; `LegalReviewedBy IS NULL OR LegalReviewedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `ApprovedBy IS NULL OR LegalReviewedBy IS NULL OR ApprovedBy <> LegalReviewedBy OR SelfApproved = 1`; `SignedVerifiedBy IS NULL OR SignedVerifiedBy <> SignedRecordedBy`; `Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedVersionNo IS NOT NULL)`; `Status <> 'SIGNED' OR (SignedDate IS NOT NULL AND SignedDocumentId IS NOT NULL AND SignedVerifiedBy IS NOT NULL AND SignatureMethod IS NOT NULL)`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`
 
 ### `ctr.ContractVersion` <sub>biz</sub>
 Phiên bản nội dung HĐ (tệp ở doc + ảnh chụp dữ liệu), SHA-256 trên cả hai; bất biến – sửa = phiên bản mới. RLS: tenant + pháp nhân.
@@ -3551,6 +3566,7 @@ Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp n
 | SignedBy | bigint | ✓ |  | → `core.AppUser` |
 | SignedAt | datetime2(3) | ✓ |  |  |
 | SignedPreviewJson | nvarchar(max) | ✓ |  | JSON |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3560,7 +3576,7 @@ Yêu cầu đổi phương thức thanh toán của giao dịch sau khi chấp n
 
 **Unique:** (TenantId, ChangeNo); (TransactionId) WHERE Status = 'PENDING_APPROVAL' AND IsDeleted = 0
 
-**Check:** `FromPlanId <> ToPlanId`; `FromTotalPrice > 0`; `ToTotalPrice > 0`; `PaidAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL`; `Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'APPROVED' OR Phase = 'AFTER_SIGNING' OR EffectiveDate IS NOT NULL`; `Status <> 'SIGNED' OR (Phase = 'AFTER_SIGNING' AND SignedDate IS NOT NULL AND SignedBy IS NOT NULL AND SignedAt IS NOT NULL AND EffectiveDate = SignedDate)`; `SignedDate IS NULL OR Status = 'SIGNED'`; `Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL`; `FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL`
+**Check:** `FromPlanId <> ToPlanId`; `FromTotalPrice > 0`; `ToTotalPrice > 0`; `PaidAmount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1`; `Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL`; `Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'APPROVED' OR Phase = 'AFTER_SIGNING' OR EffectiveDate IS NOT NULL`; `Status <> 'SIGNED' OR (Phase = 'AFTER_SIGNING' AND SignedDate IS NOT NULL AND SignedBy IS NOT NULL AND SignedAt IS NOT NULL AND EffectiveDate = SignedDate)`; `SignedDate IS NULL OR Status = 'SIGNED'`; `Status NOT IN ('REJECTED','WITHDRAWN') OR CloseReason IS NOT NULL`; `FormulaVersionNo IS NULL OR FormulaCode IS NOT NULL`
 
 ## `agy` – Đại lý phân phối (lát cắt 1): đối tác đại lý kích hoạt 4 mắt, hợp đồng phân phối theo dự án có duyệt (điều khoản hoa hồng ghi theo HĐ đã ký, chưa tính), phân giỏ hàng cho đại lý (ADR-024); hoa hồng cấu hình được: chính sách có duyệt, dòng hoa hồng, bảng kê (ADR-076) (đợt E4)
 
@@ -3623,6 +3639,7 @@ Hợp đồng phân phối một dự án với một đại lý; duyệt bởi 
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3632,7 +3649,7 @@ Hợp đồng phân phối một dự án với một đại lý; duyệt bởi 
 
 **Unique:** (TenantId, ContractNo); (PartnerId, ProjectId) WHERE Status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','SUSPENDED') AND IsDeleted = 0
 
-**Check:** `ValidTo >= ValidFrom`; `MaxActiveHolds IS NULL OR MaxActiveHolds >= 1`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('ACTIVE','SUSPENDED','EXPIRED','TERMINATED') OR (ApprovedBy IS NOT NULL AND SignedDocumentId IS NOT NULL)`; `Status NOT IN ('SUSPENDED','TERMINATED','CANCELLED') OR StatusReason IS NOT NULL`
+**Check:** `ValidTo >= ValidFrom`; `MaxActiveHolds IS NULL OR MaxActiveHolds >= 1`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status NOT IN ('ACTIVE','SUSPENDED','EXPIRED','TERMINATED') OR (ApprovedBy IS NOT NULL AND SignedDocumentId IS NOT NULL)`; `Status NOT IN ('SUSPENDED','TERMINATED','CANCELLED') OR StatusReason IS NOT NULL`
 
 ### `agy.DistributionAllocation` <sub>line</sub>
 Phân giỏ: căn hoặc phân khu giao cho HĐ phân phối; độc quyền thì không đại lý khác bán được căn đó. Thu hồi thay vì xóa. RLS: tenant.
@@ -3687,6 +3704,7 @@ Chính sách hoa hồng đại lý theo phiên bản (ADR-076): phạm vi, các 
 | RetiredBy | bigint | ✓ |  |  |
 | RetiredAt | datetime2(3) | ✓ |  |  |
 | RetireReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3696,7 +3714,7 @@ Chính sách hoa hồng đại lý theo phiên bản (ADR-076): phạm vi, các 
 
 **Unique:** (TenantId, PolicyCode, VersionNo)
 
-**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `Priority >= 0 AND Priority <= 1000`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('ACTIVE','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'RETIRED' OR RetireReason IS NOT NULL`
+**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `Priority >= 0 AND Priority <= 1000`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status NOT IN ('ACTIVE','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'RETIRED' OR RetireReason IS NOT NULL`
 
 ### `agy.CommissionStatement` <sub>biz</sub>
 Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): nháp từ dòng đã ghi nhận + điều chỉnh, trình duyệt workflow AGENCY_COMMISSION_STATEMENT (4 mắt), người dùng ghi đã chi (số chứng từ, ngày) – hệ thống không chuyển tiền, không ghi sổ. Số tiền chưa gồm VAT. RLS: tenant + pháp nhân.
@@ -3750,6 +3768,7 @@ Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): 
 | ExportedBy | bigint | ✓ |  |  |
 | PitEstimated | decimal(19,4) | ✓ |  |  |
 | PitSplitWarning | bit |  | 0 |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -3759,7 +3778,7 @@ Bảng kê hoa hồng của một đại lý cho một kỳ (theo pháp nhân): 
 
 **Unique:** (TenantId, StatementNo); (LegalEntityId, PartnerId, PeriodFrom, PeriodTo) WHERE Status <> 'CANCELLED' AND IsDeleted = 0
 
-**Check:** `PeriodTo >= PeriodFrom`; `LineCount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)`; `PaidRecordedBy IS NULL OR ((CreatedBy IS NULL OR PaidRecordedBy <> CreatedBy) AND (SubmittedBy IS NULL OR PaidRecordedBy <> SubmittedBy) AND (ApprovedBy IS NULL OR PaidRecordedBy <> ApprovedBy))`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL`; `Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)`; `Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL`
+**Check:** `PeriodTo >= PeriodFrom`; `LineCount >= 0`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)`; `PaidRecordedBy IS NULL OR ((CreatedBy IS NULL OR PaidRecordedBy <> CreatedBy) AND (SubmittedBy IS NULL OR PaidRecordedBy <> SubmittedBy) AND (ApprovedBy IS NULL OR PaidRecordedBy <> ApprovedBy))`; `Status <> 'CANCELLED' OR CancelReason IS NOT NULL`; `AgencyResponse IS NULL OR AgencyRespondedAt IS NOT NULL`; `Status <> 'PAID' OR (PayeeType IS NOT NULL AND PayeeType <> 'NHAN_VIEN' AND PaymentMethod IS NOT NULL)`; `Status <> 'PAID' OR PayeeType <> 'DOANH_NGHIEP' OR (InvoiceNo IS NOT NULL AND InvoiceDate IS NOT NULL AND InvoiceVatAmount IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR PayeeType <> 'CA_NHAN' OR PitWithheld IS NOT NULL`
 
 ### `agy.CommissionLine` <sub>biz</sub>
 Dòng hoa hồng (chưa gồm VAT): theo giao dịch × giai đoạn (PENDING → EARNED → IN_STATEMENT → PAID, hoặc REVERSED), điều chỉnh khi tính lại, thưởng theo kỳ, thu hồi (âm), điều chỉnh tay có lý do. Bằng chứng tính (phiên bản chính sách, cơ sở, tỷ lệ/bậc, dữ liệu đầu vào) trong EvidenceJson. Khóa LineKey làm tính lại lũy đẳng. RLS: tenant + pháp nhân.
@@ -4157,6 +4176,7 @@ Quỹ tiền mặt hoặc tài khoản ngân hàng của pháp nhân do kế to�
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4166,7 +4186,7 @@ Quỹ tiền mặt hoặc tài khoản ngân hàng của pháp nhân do kế to�
 
 **Unique:** (TenantId, RefundNo)
 
-**Check:** `Amount > 0`; `Method <> 'BANK_TRANSFER' OR (BankName IS NOT NULL AND BankAccountNo IS NOT NULL AND BankAccountName IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+**Check:** `Amount > 0`; `Method <> 'BANK_TRANSFER' OR (BankName IS NOT NULL AND BankAccountNo IS NOT NULL AND BankAccountName IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND (ApprovedBy <> CreatedBy OR SelfApproved = 1))`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
 
 ### `fin.PaymentRequest` <sub>biz</sub>
 Đề nghị thanh toán cho nhà cung cấp / nhà thầu (phân bổ vào hóa đơn phải trả) hoặc hoàn tiền khách (theo đề nghị hoàn tiền đã duyệt). Duyệt workflow PAYMENT_REQUEST, người duyệt ≠ người lập. Chuyển khoản chỉ tới tài khoản đã duyệt của nhà cung cấp (ADR-096) / của đề nghị hoàn tiền đã duyệt. RLS: tenant + pháp nhân.
@@ -4198,6 +4218,7 @@ Quỹ tiền mặt hoặc tài khoản ngân hàng của pháp nhân do kế to�
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4207,7 +4228,7 @@ Quỹ tiền mặt hoặc tài khoản ngân hàng của pháp nhân do kế to�
 
 **Unique:** (TenantId, RequestNo)
 
-**Check:** `Amount > 0`; `PayeeType <> 'SUPPLIER' OR (SupplierId IS NOT NULL AND RefundId IS NULL)`; `PayeeType <> 'CUSTOMER' OR (RefundId IS NOT NULL AND SupplierId IS NULL)`; `Method <> 'BANK_TRANSFER' OR (PayeeBankName IS NOT NULL AND PayeeBankAccountNo IS NOT NULL AND PayeeBankAccountName IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+**Check:** `Amount > 0`; `PayeeType <> 'SUPPLIER' OR (SupplierId IS NOT NULL AND RefundId IS NULL)`; `PayeeType <> 'CUSTOMER' OR (RefundId IS NOT NULL AND SupplierId IS NULL)`; `Method <> 'BANK_TRANSFER' OR (PayeeBankName IS NOT NULL AND PayeeBankAccountNo IS NOT NULL AND PayeeBankAccountName IS NOT NULL)`; `Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND (ApprovedBy <> CreatedBy OR SelfApproved = 1))`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
 
 ### `fin.PaymentAllocation` <sub>line</sub>
 Phần tiền của đề nghị thanh toán dành cho một hóa đơn phải trả (giữ chỗ khi đề nghị còn sống, tính là đã trả khi phiếu chi PAID). Chỉ đổi khi đề nghị còn nháp. RLS: tenant.
@@ -4410,6 +4431,7 @@ Nhà cung cấp của pháp nhân. BLOCKED thì không phát hành đơn mới. 
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -4844,6 +4866,7 @@ Một phiên bản ngân sách của dự án: lập – trình workflow BUDGET 
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -5152,6 +5175,7 @@ Phương án đầu tư: tổng mức đầu tư, doanh thu, lợi nhuận, IRR,
 | UnitsTotal | int | ✓ |  |  |
 | CashFlowRevision | int |  | 0 |  |
 | ApprovedSnapshotId | bigint | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -5251,6 +5275,7 @@ Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PL
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | CloseReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -5260,7 +5285,7 @@ Kế hoạch / đợt bàn giao của dự án; duyệt qua workflow HANDOVER_PL
 
 **Unique:** (TenantId, PlanNo)
 
-**Check:** `PlannedEnd >= PlannedStart`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status NOT IN ('APPROVED','IN_PROGRESS','COMPLETED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR CloseReason IS NOT NULL`
+**Check:** `PlannedEnd >= PlannedStart`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status NOT IN ('APPROVED','IN_PROGRESS','COMPLETED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `Status <> 'CANCELLED' OR CloseReason IS NOT NULL`
 
 ### `hdo.HandoverItem` <sub>biz</sub>
 Một lần bàn giao một căn (căn đã ký HĐ). Tối đa một lần đang hoạt động mỗi căn; chỉ lệnh hoàn tất chuyển HANDED_OVER. RLS: tenant + pháp nhân.
@@ -5806,6 +5831,7 @@ Chính sách phạt chậm thanh toán theo pháp nhân / dự án, có phiên b
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | Note | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -5815,7 +5841,7 @@ Chính sách phạt chậm thanh toán theo pháp nhân / dự án, có phiên b
 
 **Unique:** (TenantId, LegalEntityId, ProjectId, VersionNo)
 
-**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `GraceDays BETWEEN 0 AND 365`; `(RateType = 'FIXED_PER_DAY' AND FixedAmountPerDay > 0 AND RatePct IS NULL) OR (RateType = 'NONE' AND RatePct IS NULL AND FixedAmountPerDay IS NULL AND ContractPenaltyPct IS NOT NULL) OR (RateType NOT IN ('FIXED_PER_DAY','NONE') AND RatePct > 0 AND FixedAmountPerDay IS NULL)`; `ContractPenaltyPct IS NULL OR (ContractPenaltyPct > 0 AND ContractPenaltyPct <= 100)`; `(CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)`; `Components NOT LIKE '%LATE_INTEREST%'`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
+**Check:** `VersionNo >= 1`; `EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom`; `GraceDays BETWEEN 0 AND 365`; `(RateType = 'FIXED_PER_DAY' AND FixedAmountPerDay > 0 AND RatePct IS NULL) OR (RateType = 'NONE' AND RatePct IS NULL AND FixedAmountPerDay IS NULL AND ContractPenaltyPct IS NOT NULL) OR (RateType NOT IN ('FIXED_PER_DAY','NONE') AND RatePct > 0 AND FixedAmountPerDay IS NULL)`; `ContractPenaltyPct IS NULL OR (ContractPenaltyPct > 0 AND ContractPenaltyPct <= 100)`; `(CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)`; `Components NOT LIKE '%LATE_INTEREST%'`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`
 
 ### `col.PenaltyNotice` <sub>biz</sub>
 Thông báo phạt chậm thanh toán của một giao dịch cho một kỳ (đến ngày PeriodTo), lập khi người dùng chạy Lập thông báo phạt: NHÁP → DUYỆT (người khác) → PHÁT HÀNH cho khách; miễn phạt có lý do và người duyệt khác. Không đổi công nợ, không bút toán. RLS: tenant + pháp nhân.
@@ -6043,6 +6069,7 @@ Một phiên bản kế hoạch chỉ tiêu của pháp nhân (mã kế hoạch 
 | ApprovedBy | bigint | ✓ |  | → `core.AppUser` |
 | ApprovedAt | datetime2(3) | ✓ |  |  |
 | StatusReason | nvarchar(1000) | ✓ |  |  |
+| SelfApproved | bit |  | 0 |  |
 | CreatedAt | datetime2(3) |  | sysutcdatetime() |  |
 | CreatedBy | bigint | ✓ |  | → `core.AppUser` |
 | UpdatedAt | datetime2(3) | ✓ |  |  |
@@ -6052,7 +6079,7 @@ Một phiên bản kế hoạch chỉ tiêu của pháp nhân (mã kế hoạch 
 
 **Unique:** (TenantId, LegalEntityId, PlanCode, VersionNo); (TenantId, LegalEntityId, PlanCode) WHERE Status = 'APPROVED' AND IsDeleted = 0
 
-**Check:** `VersionNo >= 1`; `Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
+**Check:** `VersionNo >= 1`; `Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)`; `ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1`; `Status <> 'CANCELLED' OR StatusReason IS NOT NULL`
 
 ### `rpt.TargetLine` <sub>line</sub>
 Dòng chỉ tiêu: mã chỉ số trong từ điển (07), phạm vi (cả pháp nhân, dự án, tùy chọn phòng ban bán hàng / đại lý), kỳ (ngày đầu – ngày cuối, đúng loại kỳ của kế hoạch), giá trị. Chỉ đổi khi kế hoạch còn nháp. RLS: tenant.

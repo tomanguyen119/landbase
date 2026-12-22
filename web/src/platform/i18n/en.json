@@ -1544,6 +1544,7 @@
     "openDocument": "Open source document",
     "noDocumentScreen": "This document type has no detail screen yet; see the title and history for its content.",
     "history": "Approval history",
+    "selfApproval": "Self-approved",
     "comment": "Comment",
     "commentRequired": "Required when rejecting or returning.",
     "approveHint": "Important approval actions may require re-authentication. You cannot approve items you prepared/submitted.",
@@ -4669,6 +4670,10 @@
     "rolesHint": "Each role is a set of permissions. Roles with sensitive permissions should require two-factor authentication.",
     "lesHint": "Companies (legal entities) sharing the system; business data is separated by legal entity.",
     "workflowsHint": "Approval steps by document type; each step selects approvers by role, department head or manager.",
+    "allowSelfApproval": "Allow the maker to approve their own document",
+    "allowSelfApprovalWarning": "Skips the four-eyes principle for this workflow – enable only if the company accepts the risk; every self-approval is logged.",
+    "selfApprovalNotPossible": "This document type grants rights or changes administration / security settings, so a second person must always approve it.",
+    "selfApprovalBadge": "Self-approval allowed",
     "home": {
       "title": "System administration",
       "description": "All admin screens you can open, grouped by section. Type to search quickly.",

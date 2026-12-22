@@ -392,8 +392,9 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
     {
         var x = await LockAsync(o.DocumentId);
         var deal = await sales.GetDealAsync(x.TransactionId, ct) ?? throw new NotFoundException("Giao dịch", x.TransactionId);
-        if (o.ActorUserId == x.CreatedBy || o.ActorUserId == x.SubmittedBy || o.ActorUserId == deal.SalesUserId)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị / người bán của giao dịch không tự duyệt đổi phương thức thanh toán.");
+        // ADR-129: the seller of the deal is its subject; allowed only when the workflow allows self-approval.
+        var self = WorkflowSelfApproval.Check(o, "Người đề nghị / người bán của giao dịch không tự duyệt đổi phương thức thanh toán.", x.CreatedBy,
+            x.SubmittedBy, deal.SalesUserId);
         // After signing the price of the request is the one computed when it was submitted (its pricing date); before signing as ADR-090.
         var computed = await ComputeAsync(x.TransactionId, x.ToPlanId, ct, x.Phase == AfterSigning ? PricingDate(x) : null);
         var p = computed.Preview;
@@ -409,7 +410,7 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
             // The replacement quotation is computed by the same calculator – with the new method's price formula when it has one (ADR-092) – and
             // keeps its own snapshot of the formula evaluation.
             newQuotationId = await requotes.ReplaceAcceptedQuotationAsync(x.TransactionId, x.FromQuotationId, x.ToPlanId, computed.QuoteFingerprint!, x.ChangeNo,
-                x.SubmittedBy, o.ActorUserId, x.ConsentChannel, x.EvidenceDocumentId, ct);
+                x.SubmittedBy, o.ActorUserId, x.ConsentChannel, x.EvidenceDocumentId, ct, selfApproved: self);
             if (await contracts.ActiveContractAsync(x.TransactionId) is { } c)
                 versionNo = await contracts.ApplyPaymentMethodChangeAsync(c.Id, x.ChangeNo, x.DocumentId, ct);
         }
@@ -421,11 +422,11 @@ public sealed class PaymentMethodChangeService(IDbSession db, ICurrentUser me, I
             effective = null;
         }
         if (await ExecAsync("""
-                UPDATE ctr.PaymentMethodChange SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = @now, EffectiveDate = @effective,
+                UPDATE ctr.PaymentMethodChange SET Status = 'APPROVED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = @now, EffectiveDate = @effective,
                     NewQuotationId = @newQuotationId, NewScheduleId = @newScheduleId, ContractVersionNo = @versionNo, UpdatedAt = SYSUTCDATETIME(),
                     UpdatedBy = @ActorUserId
                 WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-                """, new { o.ActorUserId, now, effective, newQuotationId, newScheduleId, versionNo, x.Id }) == 0)
+                """, new { o.ActorUserId, self, now, effective, newQuotationId, newScheduleId, versionNo, x.Id }) == 0)
             throw new ConcurrencyConflictException();
         await audit.WriteAsync("APPROVE", Entity, x.Id, before: new { x.Status },
             after: new { Status = "APPROVED", effective, newQuotationId, newScheduleId, versionNo, awaitingSignature = x.Phase == AfterSigning, o.Comment,

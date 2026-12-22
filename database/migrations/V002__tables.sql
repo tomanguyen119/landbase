@@ -1087,6 +1087,7 @@ CREATE TABLE [wf].[WorkflowDefinition] (
     [Priority] int NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_Priority] DEFAULT (0),
     [VersionNo] int NOT NULL,
     [IsActive] bit NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_IsActive] DEFAULT (1),
+    [AllowSelfApproval] bit NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_AllowSelfApproval] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowDefinition_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -1143,6 +1144,7 @@ CREATE TABLE [wf].[WorkflowInstance] (
     [SubmittedAt] datetime2(3) NOT NULL,
     [CompletedAt] datetime2(3) NULL,
     [Status] nvarchar(30) NOT NULL CONSTRAINT [DF_wf_WorkflowInstance_Status] DEFAULT ('PENDING'),
+    [AllowSelfApproval] bit NOT NULL CONSTRAINT [DF_wf_WorkflowInstance_AllowSelfApproval] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowInstance_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -1185,6 +1187,7 @@ CREATE TABLE [wf].[WorkflowHistory] (
     [Action] nvarchar(30) NOT NULL,
     [ActorUserId] bigint NULL,
     [Comment] nvarchar(2000) NULL,
+    [IsSelfApproval] bit NOT NULL CONSTRAINT [DF_wf_WorkflowHistory_IsSelfApproval] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_wf_WorkflowHistory_CreatedAt] DEFAULT (sysutcdatetime()),
     CONSTRAINT [CK_wf_WorkflowHistory_Action] CHECK ([Action] IN (N'SUBMIT', N'APPROVE', N'REJECT', N'RETURN', N'DELEGATE', N'REASSIGN', N'CANCEL', N'WITHDRAW', N'COMPLETE', N'REMIND', N'ESCALATE'))
 );
@@ -1836,6 +1839,7 @@ CREATE TABLE [prj].[ProjectStage] (
     [AdjustsStageId] bigint NULL,
     [CloseRequestedBy] bigint NULL,
     [CloseRequestedAt] datetime2(3) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_prj_ProjectStage_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prj_ProjectStage_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -1848,7 +1852,7 @@ CREATE TABLE [prj].[ProjectStage] (
     CONSTRAINT [CK_prj_ProjectStage_3] CHECK (Status <> 'COMPLETED' OR (CompletedBy IS NOT NULL AND CompletedAt IS NOT NULL AND ActualEnd IS NOT NULL)),
     CONSTRAINT [CK_prj_ProjectStage_4] CHECK (Status <> 'SKIPPED' OR StatusReason IS NOT NULL),
     CONSTRAINT [CK_prj_ProjectStage_5] CHECK (Status <> 'PENDING_APPROVAL' OR (RequiresSecondApproval = 1 AND CloseRequestedBy IS NOT NULL AND CloseRequestedAt IS NOT NULL)),
-    CONSTRAINT [CK_prj_ProjectStage_6] CHECK (Status <> 'COMPLETED' OR RequiresSecondApproval = 0 OR (CloseRequestedBy IS NOT NULL AND CloseRequestedBy <> CompletedBy)),
+    CONSTRAINT [CK_prj_ProjectStage_6] CHECK (Status <> 'COMPLETED' OR RequiresSecondApproval = 0 OR (CloseRequestedBy IS NOT NULL AND (CloseRequestedBy <> CompletedBy OR SelfApproved = 1))),
     CONSTRAINT [CK_prj_ProjectStage_7] CHECK (AdjustsStageId IS NULL OR AdjustsStageId <> Id)
 );
 GO
@@ -2000,6 +2004,7 @@ CREATE TABLE [lgl].[SalesGateDecision] (
     [DecidedBy] bigint NULL,
     [DecidedAt] datetime2(3) NULL,
     [DecisionComment] nvarchar(2000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_lgl_SalesGateDecision_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_SalesGateDecision_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2011,7 +2016,7 @@ CREATE TABLE [lgl].[SalesGateDecision] (
     CONSTRAINT [CK_lgl_SalesGateDecision_Status] CHECK ([Status] IN (N'PENDING_APPROVAL', N'APPROVED', N'REJECTED', N'CANCELLED')),
     CONSTRAINT [CK_lgl_SalesGateDecision_ChecksSnapshotJson_json] CHECK ([ChecksSnapshotJson] IS NULL OR ISJSON([ChecksSnapshotJson]) = 1),
     CONSTRAINT [CK_lgl_SalesGateDecision_1] CHECK (FromLevel <> ToLevel),
-    CONSTRAINT [CK_lgl_SalesGateDecision_2] CHECK (DecidedBy IS NULL OR DecidedBy <> CreatedBy),
+    CONSTRAINT [CK_lgl_SalesGateDecision_2] CHECK (DecidedBy IS NULL OR DecidedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_lgl_SalesGateDecision_3] CHECK (Status = 'PENDING_APPROVAL' OR Status = 'CANCELLED' OR (DecidedBy IS NOT NULL AND DecidedAt IS NOT NULL))
 );
 GO
@@ -2051,6 +2056,8 @@ CREATE TABLE [lgl].[LegalHold] (
     [LiftedBy] bigint NULL,
     [LiftedAt] datetime2(3) NULL,
     [DecisionComment] nvarchar(2000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_lgl_LegalHold_SelfApproved] DEFAULT (0),
+    [LiftSelfApproved] bit NOT NULL CONSTRAINT [DF_lgl_LegalHold_LiftSelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_lgl_LegalHold_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2058,8 +2065,8 @@ CREATE TABLE [lgl].[LegalHold] (
     [IsDeleted] bit NOT NULL CONSTRAINT [DF_lgl_LegalHold_IsDeleted] DEFAULT (0),
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_lgl_LegalHold_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'ACTIVE', N'LIFTED', N'REJECTED')),
-    CONSTRAINT [CK_lgl_LegalHold_1] CHECK (ApprovedBy IS NULL OR (ApprovedBy <> PlacedBy AND ApprovedBy <> CreatedBy)),
-    CONSTRAINT [CK_lgl_LegalHold_2] CHECK (LiftedBy IS NULL OR LiftedBy <> LiftRequestedBy),
+    CONSTRAINT [CK_lgl_LegalHold_1] CHECK (ApprovedBy IS NULL OR (ApprovedBy <> PlacedBy AND ApprovedBy <> CreatedBy) OR SelfApproved = 1),
+    CONSTRAINT [CK_lgl_LegalHold_2] CHECK (LiftedBy IS NULL OR LiftedBy <> LiftRequestedBy OR LiftSelfApproved = 1),
     CONSTRAINT [CK_lgl_LegalHold_3] CHECK (Status NOT IN ('PENDING_APPROVAL','ACTIVE','LIFTED','REJECTED') OR (PlacedBy IS NOT NULL AND PlacedAt IS NOT NULL)),
     CONSTRAINT [CK_lgl_LegalHold_4] CHECK (Status NOT IN ('ACTIVE','LIFTED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_lgl_LegalHold_5] CHECK (Status <> 'LIFTED' OR (LiftRequestedBy IS NOT NULL AND LiftedBy IS NOT NULL AND LiftedAt IS NOT NULL AND LiftReason IS NOT NULL)),
@@ -2232,6 +2239,7 @@ CREATE TABLE [prop].[PriceListVersion] (
     [TotalPrice] decimal(19,4) NOT NULL CONSTRAINT [DF_prop_PriceListVersion_TotalPrice] DEFAULT (0),
     [RuleVersionsJson] nvarchar(max) NULL,
     [CalculatedAt] datetime2(3) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_prop_PriceListVersion_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prop_PriceListVersion_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2242,8 +2250,8 @@ CREATE TABLE [prop].[PriceListVersion] (
     CONSTRAINT [CK_prop_PriceListVersion_RuleVersionsJson_json] CHECK ([RuleVersionsJson] IS NULL OR ISJSON([RuleVersionsJson]) = 1),
     CONSTRAINT [CK_prop_PriceListVersion_1] CHECK (VersionNo > 0),
     CONSTRAINT [CK_prop_PriceListVersion_2] CHECK (EffectiveTo IS NULL OR EffectiveTo > EffectiveFrom),
-    CONSTRAINT [CK_prop_PriceListVersion_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_prop_PriceListVersion_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_prop_PriceListVersion_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
+    CONSTRAINT [CK_prop_PriceListVersion_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1),
     CONSTRAINT [CK_prop_PriceListVersion_5] CHECK (Status NOT IN ('APPROVED','ACTIVE','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_prop_PriceListVersion_6] CHECK (Status <> 'ACTIVE' OR ActivatedAt IS NOT NULL),
     CONSTRAINT [CK_prop_PriceListVersion_7] CHECK (LineCount >= 0),
@@ -2311,6 +2319,7 @@ CREATE TABLE [prop].[SalesPolicy] (
     [RetiredBy] bigint NULL,
     [RetiredAt] datetime2(3) NULL,
     [RetireReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_prop_SalesPolicy_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prop_SalesPolicy_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2325,8 +2334,8 @@ CREATE TABLE [prop].[SalesPolicy] (
     CONSTRAINT [CK_prop_SalesPolicy_2] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
     CONSTRAINT [CK_prop_SalesPolicy_3] CHECK (Priority BETWEEN 0 AND 10000),
     CONSTRAINT [CK_prop_SalesPolicy_4] CHECK (MaxValuePct IS NULL OR (MaxValuePct > 0 AND MaxValuePct <= 100)),
-    CONSTRAINT [CK_prop_SalesPolicy_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_prop_SalesPolicy_6] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_prop_SalesPolicy_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
+    CONSTRAINT [CK_prop_SalesPolicy_6] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1),
     CONSTRAINT [CK_prop_SalesPolicy_7] CHECK (Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL))
 );
 GO
@@ -2354,6 +2363,7 @@ CREATE TABLE [prop].[PaymentPlanTemplate] (
     [RetiredBy] bigint NULL,
     [RetiredAt] datetime2(3) NULL,
     [RetireReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_prop_PaymentPlanTemplate_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_prop_PaymentPlanTemplate_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -2365,8 +2375,8 @@ CREATE TABLE [prop].[PaymentPlanTemplate] (
     CONSTRAINT [CK_prop_PaymentPlanTemplate_CapCheckJson_json] CHECK ([CapCheckJson] IS NULL OR ISJSON([CapCheckJson]) = 1),
     CONSTRAINT [CK_prop_PaymentPlanTemplate_1] CHECK (VersionNo > 0),
     CONSTRAINT [CK_prop_PaymentPlanTemplate_2] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
-    CONSTRAINT [CK_prop_PaymentPlanTemplate_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_prop_PaymentPlanTemplate_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_prop_PaymentPlanTemplate_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
+    CONSTRAINT [CK_prop_PaymentPlanTemplate_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1),
     CONSTRAINT [CK_prop_PaymentPlanTemplate_5] CHECK (Status NOT IN ('APPROVED','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL))
 );
 GO
@@ -3004,6 +3014,7 @@ CREATE TABLE [sal].[Quotation] (
     [PriceFormulaVersionId] bigint NULL,
     [PriceFormulaVersionNo] int NULL,
     [PriceFormulaSnapshotId] bigint NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_sal_Quotation_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_Quotation_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3026,7 +3037,7 @@ CREATE TABLE [sal].[Quotation] (
     CONSTRAINT [CK_sal_Quotation_8] CHECK (MaintenanceFee >= 0),
     CONSTRAINT [CK_sal_Quotation_9] CHECK (TotalPrice = NetPriceExVat + VatAmount + MaintenanceFee),
     CONSTRAINT [CK_sal_Quotation_10] CHECK (DiscountPctOfList <= 100 AND (DiscountPctOfList >= 0 OR PriceFormulaCode IS NOT NULL)),
-    CONSTRAINT [CK_sal_Quotation_11] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_sal_Quotation_11] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_sal_Quotation_12] CHECK ((PriceFormulaCode IS NULL AND PriceFormulaVersionId IS NULL AND PriceFormulaVersionNo IS NULL AND PriceFormulaSnapshotId IS NULL) OR (PriceFormulaCode IS NOT NULL AND PriceFormulaVersionId IS NOT NULL AND PriceFormulaVersionNo >= 1)),
     CONSTRAINT [CK_sal_Quotation_13] CHECK (RequiresApproval = 0 OR ApproverRole IS NOT NULL),
     CONSTRAINT [CK_sal_Quotation_14] CHECK (Status <> 'ACCEPTED' OR (TransactionId IS NOT NULL AND AcceptedAt IS NOT NULL AND AcceptedChannel IS NOT NULL)),
@@ -3148,6 +3159,7 @@ CREATE TABLE [sal].[Cancellation] (
     [ApprovedAt] datetime2(3) NULL,
     [CompletedAt] datetime2(3) NULL,
     [DiscardReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_sal_Cancellation_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_Cancellation_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3160,7 +3172,7 @@ CREATE TABLE [sal].[Cancellation] (
     CONSTRAINT [CK_sal_Cancellation_2] CHECK (PenaltyAmount >= 0),
     CONSTRAINT [CK_sal_Cancellation_3] CHECK (RefundAmount >= 0),
     CONSTRAINT [CK_sal_Cancellation_4] CHECK (PenaltyAmount + RefundAmount <= CollectedAmount),
-    CONSTRAINT [CK_sal_Cancellation_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_sal_Cancellation_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_sal_Cancellation_6] CHECK (Status NOT IN ('APPROVED','COMPLETED') OR ApprovedAt IS NOT NULL),
     CONSTRAINT [CK_sal_Cancellation_7] CHECK (Status <> 'CANCELLED' OR DiscardReason IS NOT NULL)
 );
@@ -3188,6 +3200,7 @@ CREATE TABLE [sal].[UnitSwap] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [DiscardReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_sal_UnitSwap_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_sal_UnitSwap_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3198,7 +3211,7 @@ CREATE TABLE [sal].[UnitSwap] (
     CONSTRAINT [CK_sal_UnitSwap_1] CHECK (FromTransactionId <> ToTransactionId),
     CONSTRAINT [CK_sal_UnitSwap_2] CHECK (FromPropertyId <> ToPropertyId),
     CONSTRAINT [CK_sal_UnitSwap_3] CHECK (TransferredAmount >= 0),
-    CONSTRAINT [CK_sal_UnitSwap_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_sal_UnitSwap_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_sal_UnitSwap_5] CHECK (Status <> 'APPROVED' OR ApprovedAt IS NOT NULL),
     CONSTRAINT [CK_sal_UnitSwap_6] CHECK (Status <> 'PENDING_APPROVAL' OR ToQuotationId IS NOT NULL),
     CONSTRAINT [CK_sal_UnitSwap_7] CHECK (Status <> 'CANCELLED' OR DiscardReason IS NOT NULL)
@@ -3229,6 +3242,7 @@ CREATE TABLE [ctr].[ContractTemplate] (
     [ContainsPii] bit NOT NULL CONSTRAINT [DF_ctr_ContractTemplate_ContainsPii] DEFAULT (0),
     [AllowHandwriting] bit NOT NULL CONSTRAINT [DF_ctr_ContractTemplate_AllowHandwriting] DEFAULT (0),
     [NumberWordsJson] nvarchar(max) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_ctr_ContractTemplate_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_ContractTemplate_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3243,7 +3257,7 @@ CREATE TABLE [ctr].[ContractTemplate] (
     CONSTRAINT [CK_ctr_ContractTemplate_1] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_ctr_ContractTemplate_2] CHECK (DocumentVersionNo >= 1),
     CONSTRAINT [CK_ctr_ContractTemplate_3] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
-    CONSTRAINT [CK_ctr_ContractTemplate_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_ctr_ContractTemplate_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_ctr_ContractTemplate_5] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_ctr_ContractTemplate_6] CHECK (Status NOT IN ('RETIRED','CANCELLED') OR CloseReason IS NOT NULL),
     CONSTRAINT [CK_ctr_ContractTemplate_7] CHECK (ContractKind IS NOT NULL OR DocumentType IS NOT NULL),
@@ -3330,6 +3344,7 @@ CREATE TABLE [ctr].[Contract] (
     [SignedVerifiedAt] datetime2(3) NULL,
     [CancelReason] nvarchar(1000) NULL,
     [CancelledAt] datetime2(3) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_ctr_Contract_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_Contract_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3347,8 +3362,8 @@ CREATE TABLE [ctr].[Contract] (
     CONSTRAINT [CK_ctr_Contract_5] CHECK (ContractValueIncVat = ContractValueExVat + VatAmount),
     CONSTRAINT [CK_ctr_Contract_6] CHECK (CurrentVersionNo >= 1),
     CONSTRAINT [CK_ctr_Contract_7] CHECK (LegalReviewedBy IS NULL OR LegalReviewedBy <> CreatedBy),
-    CONSTRAINT [CK_ctr_Contract_8] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_ctr_Contract_9] CHECK (ApprovedBy IS NULL OR LegalReviewedBy IS NULL OR ApprovedBy <> LegalReviewedBy),
+    CONSTRAINT [CK_ctr_Contract_8] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
+    CONSTRAINT [CK_ctr_Contract_9] CHECK (ApprovedBy IS NULL OR LegalReviewedBy IS NULL OR ApprovedBy <> LegalReviewedBy OR SelfApproved = 1),
     CONSTRAINT [CK_ctr_Contract_10] CHECK (SignedVerifiedBy IS NULL OR SignedVerifiedBy <> SignedRecordedBy),
     CONSTRAINT [CK_ctr_Contract_11] CHECK (Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedVersionNo IS NOT NULL)),
     CONSTRAINT [CK_ctr_Contract_12] CHECK (Status <> 'SIGNED' OR (SignedDate IS NOT NULL AND SignedDocumentId IS NOT NULL AND SignedVerifiedBy IS NOT NULL AND SignatureMethod IS NOT NULL)),
@@ -3451,6 +3466,7 @@ CREATE TABLE [ctr].[PaymentMethodChange] (
     [SignedBy] bigint NULL,
     [SignedAt] datetime2(3) NULL,
     [SignedPreviewJson] nvarchar(max) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ctr_PaymentMethodChange_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3467,8 +3483,8 @@ CREATE TABLE [ctr].[PaymentMethodChange] (
     CONSTRAINT [CK_ctr_PaymentMethodChange_2] CHECK (FromTotalPrice > 0),
     CONSTRAINT [CK_ctr_PaymentMethodChange_3] CHECK (ToTotalPrice > 0),
     CONSTRAINT [CK_ctr_PaymentMethodChange_4] CHECK (PaidAmount >= 0),
-    CONSTRAINT [CK_ctr_PaymentMethodChange_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_ctr_PaymentMethodChange_6] CHECK (ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_5] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
+    CONSTRAINT [CK_ctr_PaymentMethodChange_6] CHECK (ApprovedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1),
     CONSTRAINT [CK_ctr_PaymentMethodChange_7] CHECK (Phase <> 'AFTER_SIGNING' OR ContractId IS NOT NULL),
     CONSTRAINT [CK_ctr_PaymentMethodChange_8] CHECK (Status NOT IN ('APPROVED','SIGNED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_ctr_PaymentMethodChange_9] CHECK (Status <> 'APPROVED' OR Phase = 'AFTER_SIGNING' OR EffectiveDate IS NOT NULL),
@@ -3536,6 +3552,7 @@ CREATE TABLE [agy].[AgencyContract] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_agy_AgencyContract_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_AgencyContract_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3546,7 +3563,7 @@ CREATE TABLE [agy].[AgencyContract] (
     CONSTRAINT [CK_agy_AgencyContract_CommissionTermsJson_json] CHECK (ISJSON([CommissionTermsJson]) = 1),
     CONSTRAINT [CK_agy_AgencyContract_1] CHECK (ValidTo >= ValidFrom),
     CONSTRAINT [CK_agy_AgencyContract_2] CHECK (MaxActiveHolds IS NULL OR MaxActiveHolds >= 1),
-    CONSTRAINT [CK_agy_AgencyContract_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_agy_AgencyContract_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_agy_AgencyContract_4] CHECK (Status NOT IN ('ACTIVE','SUSPENDED','EXPIRED','TERMINATED') OR (ApprovedBy IS NOT NULL AND SignedDocumentId IS NOT NULL)),
     CONSTRAINT [CK_agy_AgencyContract_5] CHECK (Status NOT IN ('SUSPENDED','TERMINATED','CANCELLED') OR StatusReason IS NOT NULL)
 );
@@ -3601,6 +3618,7 @@ CREATE TABLE [agy].[CommissionPolicy] (
     [RetiredBy] bigint NULL,
     [RetiredAt] datetime2(3) NULL,
     [RetireReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_agy_CommissionPolicy_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_CommissionPolicy_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3615,7 +3633,7 @@ CREATE TABLE [agy].[CommissionPolicy] (
     CONSTRAINT [CK_agy_CommissionPolicy_1] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_agy_CommissionPolicy_2] CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
     CONSTRAINT [CK_agy_CommissionPolicy_3] CHECK (Priority >= 0 AND Priority <= 1000),
-    CONSTRAINT [CK_agy_CommissionPolicy_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_agy_CommissionPolicy_4] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_agy_CommissionPolicy_5] CHECK (Status NOT IN ('ACTIVE','RETIRED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_agy_CommissionPolicy_6] CHECK (Status <> 'RETIRED' OR RetireReason IS NOT NULL)
 );
@@ -3669,6 +3687,7 @@ CREATE TABLE [agy].[CommissionStatement] (
     [ExportedBy] bigint NULL,
     [PitEstimated] decimal(19,4) NULL,
     [PitSplitWarning] bit NOT NULL CONSTRAINT [DF_agy_CommissionStatement_PitSplitWarning] DEFAULT (0),
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_agy_CommissionStatement_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_agy_CommissionStatement_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -3684,8 +3703,8 @@ CREATE TABLE [agy].[CommissionStatement] (
     CONSTRAINT [CK_agy_CommissionStatement_TaxEvidenceJson_json] CHECK ([TaxEvidenceJson] IS NULL OR ISJSON([TaxEvidenceJson]) = 1),
     CONSTRAINT [CK_agy_CommissionStatement_1] CHECK (PeriodTo >= PeriodFrom),
     CONSTRAINT [CK_agy_CommissionStatement_2] CHECK (LineCount >= 0),
-    CONSTRAINT [CK_agy_CommissionStatement_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
-    CONSTRAINT [CK_agy_CommissionStatement_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy),
+    CONSTRAINT [CK_agy_CommissionStatement_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
+    CONSTRAINT [CK_agy_CommissionStatement_4] CHECK (ApprovedBy IS NULL OR SubmittedBy IS NULL OR ApprovedBy <> SubmittedBy OR SelfApproved = 1),
     CONSTRAINT [CK_agy_CommissionStatement_5] CHECK (Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_agy_CommissionStatement_6] CHECK (Status <> 'PAID' OR (PaymentReference IS NOT NULL AND PaidDate IS NOT NULL AND PaidRecordedBy IS NOT NULL)),
     CONSTRAINT [CK_agy_CommissionStatement_7] CHECK (PaidRecordedBy IS NULL OR ((CreatedBy IS NULL OR PaidRecordedBy <> CreatedBy) AND (SubmittedBy IS NULL OR PaidRecordedBy <> SubmittedBy) AND (ApprovedBy IS NULL OR PaidRecordedBy <> ApprovedBy))),
@@ -4076,6 +4095,7 @@ CREATE TABLE [fin].[Refund] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_fin_Refund_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_fin_Refund_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4087,7 +4107,7 @@ CREATE TABLE [fin].[Refund] (
     CONSTRAINT [CK_fin_Refund_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'PAID', N'CANCELLED')),
     CONSTRAINT [CK_fin_Refund_1] CHECK (Amount > 0),
     CONSTRAINT [CK_fin_Refund_2] CHECK (Method <> 'BANK_TRANSFER' OR (BankName IS NOT NULL AND BankAccountNo IS NOT NULL AND BankAccountName IS NOT NULL)),
-    CONSTRAINT [CK_fin_Refund_3] CHECK (Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)),
+    CONSTRAINT [CK_fin_Refund_3] CHECK (Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND (ApprovedBy <> CreatedBy OR SelfApproved = 1))),
     CONSTRAINT [CK_fin_Refund_4] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
 );
 GO
@@ -4118,6 +4138,7 @@ CREATE TABLE [fin].[PaymentRequest] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_fin_PaymentRequest_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_fin_PaymentRequest_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4132,7 +4153,7 @@ CREATE TABLE [fin].[PaymentRequest] (
     CONSTRAINT [CK_fin_PaymentRequest_2] CHECK (PayeeType <> 'SUPPLIER' OR (SupplierId IS NOT NULL AND RefundId IS NULL)),
     CONSTRAINT [CK_fin_PaymentRequest_3] CHECK (PayeeType <> 'CUSTOMER' OR (RefundId IS NOT NULL AND SupplierId IS NULL)),
     CONSTRAINT [CK_fin_PaymentRequest_4] CHECK (Method <> 'BANK_TRANSFER' OR (PayeeBankName IS NOT NULL AND PayeeBankAccountNo IS NOT NULL AND PayeeBankAccountName IS NOT NULL)),
-    CONSTRAINT [CK_fin_PaymentRequest_5] CHECK (Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND ApprovedBy <> CreatedBy)),
+    CONSTRAINT [CK_fin_PaymentRequest_5] CHECK (Status NOT IN ('APPROVED','PAID') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL AND (ApprovedBy <> CreatedBy OR SelfApproved = 1))),
     CONSTRAINT [CK_fin_PaymentRequest_6] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
 );
 GO
@@ -4320,6 +4341,7 @@ CREATE TABLE [pur].[PurchaseRequest] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_pur_PurchaseRequest_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_pur_PurchaseRequest_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -4739,6 +4761,7 @@ CREATE TABLE [bud].[Budget] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_bud_Budget_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_bud_Budget_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -5023,6 +5046,7 @@ CREATE TABLE [ivm].[InvestmentCase] (
     [UnitsTotal] int NULL,
     [CashFlowRevision] int NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_CashFlowRevision] DEFAULT (0),
     [ApprovedSnapshotId] bigint NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_ivm_InvestmentCase_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -5120,6 +5144,7 @@ CREATE TABLE [hdo].[HandoverPlan] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [CloseReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_hdo_HandoverPlan_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_hdo_HandoverPlan_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -5128,7 +5153,7 @@ CREATE TABLE [hdo].[HandoverPlan] (
     [RowVersion] rowversion NOT NULL,
     CONSTRAINT [CK_hdo_HandoverPlan_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'IN_PROGRESS', N'COMPLETED', N'CANCELLED')),
     CONSTRAINT [CK_hdo_HandoverPlan_1] CHECK (PlannedEnd >= PlannedStart),
-    CONSTRAINT [CK_hdo_HandoverPlan_2] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_hdo_HandoverPlan_2] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_hdo_HandoverPlan_3] CHECK (Status NOT IN ('APPROVED','IN_PROGRESS','COMPLETED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
     CONSTRAINT [CK_hdo_HandoverPlan_4] CHECK (Status <> 'CANCELLED' OR CloseReason IS NOT NULL)
 );
@@ -5674,6 +5699,7 @@ CREATE TABLE [col].[PenaltyPolicy] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [Note] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_col_PenaltyPolicy_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_col_PenaltyPolicy_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -5692,7 +5718,7 @@ CREATE TABLE [col].[PenaltyPolicy] (
     CONSTRAINT [CK_col_PenaltyPolicy_5] CHECK (ContractPenaltyPct IS NULL OR (ContractPenaltyPct > 0 AND ContractPenaltyPct <= 100)),
     CONSTRAINT [CK_col_PenaltyPolicy_6] CHECK ((CapBasis = 'NONE' AND CapPct IS NULL) OR (CapBasis <> 'NONE' AND CapPct > 0 AND CapPct <= 100)),
     CONSTRAINT [CK_col_PenaltyPolicy_7] CHECK (Components NOT LIKE '%LATE_INTEREST%'),
-    CONSTRAINT [CK_col_PenaltyPolicy_8] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_col_PenaltyPolicy_8] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_col_PenaltyPolicy_9] CHECK (Status <> 'APPROVED' OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL))
 );
 GO
@@ -5918,6 +5944,7 @@ CREATE TABLE [rpt].[TargetPlan] (
     [ApprovedBy] bigint NULL,
     [ApprovedAt] datetime2(3) NULL,
     [StatusReason] nvarchar(1000) NULL,
+    [SelfApproved] bit NOT NULL CONSTRAINT [DF_rpt_TargetPlan_SelfApproved] DEFAULT (0),
     [CreatedAt] datetime2(3) NOT NULL CONSTRAINT [DF_rpt_TargetPlan_CreatedAt] DEFAULT (sysutcdatetime()),
     [CreatedBy] bigint NULL,
     [UpdatedAt] datetime2(3) NULL,
@@ -5928,7 +5955,7 @@ CREATE TABLE [rpt].[TargetPlan] (
     CONSTRAINT [CK_rpt_TargetPlan_Status] CHECK ([Status] IN (N'DRAFT', N'PENDING_APPROVAL', N'APPROVED', N'SUPERSEDED', N'CANCELLED')),
     CONSTRAINT [CK_rpt_TargetPlan_1] CHECK (VersionNo >= 1),
     CONSTRAINT [CK_rpt_TargetPlan_2] CHECK (Status NOT IN ('APPROVED','SUPERSEDED') OR (ApprovedBy IS NOT NULL AND ApprovedAt IS NOT NULL)),
-    CONSTRAINT [CK_rpt_TargetPlan_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy),
+    CONSTRAINT [CK_rpt_TargetPlan_3] CHECK (ApprovedBy IS NULL OR ApprovedBy <> CreatedBy OR SelfApproved = 1),
     CONSTRAINT [CK_rpt_TargetPlan_4] CHECK (Status <> 'CANCELLED' OR StatusReason IS NOT NULL)
 );
 GO

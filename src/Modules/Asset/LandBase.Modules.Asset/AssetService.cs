@@ -252,7 +252,7 @@ public sealed class DisposalWorkflowHandler(IDbSession db, IAuditLog audit, IClo
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var a = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == a.DisposalRequestedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị không tự duyệt thanh lý.");
+        WorkflowSelfApproval.Check(o, "Người đề nghị không tự duyệt thanh lý.", a.DisposalRequestedBy);   // ADR-129
         await ExecAsync("""
             UPDATE ast.Asset SET Status = 'DISPOSED', DisposedBy = @ActorUserId, DisposedAt = @now, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_DISPOSAL';

@@ -8,17 +8,19 @@ namespace LandBase.Platform.Workflow;
 
 public sealed record StepInput(int StepNo, string StepName, string ApprovalMode, string ApproverType, long? ApproverRoleId, long? ApproverUserId,
     decimal? MinAmount, int? SlaHours, bool AllowDelegate = true);
+/// <param name="AllowSelfApproval">ADR-129: the maker (and the other people the module excludes) may approve their own document. Optional, default
+/// false; refused for a document type whose <see cref="WorkflowDocumentType.SelfApprovalPossible"/> is false.</param>
 public sealed record DefinitionInput(string WorkflowCode, string WorkflowName, string DocumentType, string? Variant, long? LegalEntityId,
-    decimal? MinAmount, decimal? MaxAmount, int Priority, IReadOnlyList<StepInput> Steps);
+    decimal? MinAmount, decimal? MaxAmount, int Priority, IReadOnlyList<StepInput> Steps, bool AllowSelfApproval = false);
 public sealed record StepDto(long Id, int StepNo, string StepName, string ApprovalMode, string ApproverType, long? ApproverRoleId,
     long? ApproverUserId, decimal? MinAmount, int? SlaHours, bool AllowDelegate);
 public sealed record DefinitionDto(long Id, string WorkflowCode, string WorkflowName, string DocumentType, string? Variant, long? LegalEntityId,
-    decimal? MinAmount, decimal? MaxAmount, int Priority, int VersionNo, bool IsActive, DateTime CreatedAt, long? CreatedBy)
+    decimal? MinAmount, decimal? MaxAmount, int Priority, int VersionNo, bool IsActive, DateTime CreatedAt, long? CreatedBy, bool AllowSelfApproval)
 {
     public IReadOnlyList<StepDto> Steps { get; init; } = [];
 }
 public sealed record DocumentTypeDto(string Code, string Name, string ModuleCode, string ApprovePermission, IReadOnlyList<string> Variants,
-    bool SupportsReturn);
+    bool SupportsReturn, bool SelfApprovalPossible);
 public sealed record DelegationInput(long? FromUserId, long ToUserId, string? DocumentType, DateOnly StartDate, DateOnly EndDate, string? Reason);
 public sealed record DelegationDto(long Id, long FromUserId, long ToUserId, string? DocumentType, DateOnly StartDate, DateOnly EndDate, string Status,
     string? Reason, DateTime CreatedAt, string? FromName = null, string? ToName = null);
@@ -29,6 +31,8 @@ public sealed record DelegationDto(long Id, long FromUserId, long ToUserId, stri
 /// A definition cannot widen who may approve: each ROLE step's role must contain the document type's approve permission, a USER step's user
 /// must hold it, TENANT_ADMIN is accepted only where administrators hold the permission implicitly, DEPARTMENT_HEAD / DIRECT_MANAGER are
 /// resolved from the submitter's org chart (ADR-074) – and the engine checks the permission at run time.
+/// AllowSelfApproval (ADR-129) is the one separation-of-duties rule a definition may relax, never for rights / administration / security types;
+/// it is part of the audited definition (CREATE wf.WorkflowDefinition, after.AllowSelfApproval).
 /// </summary>
 public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser me, IPermissionChecker permissions, IPermissionDirectory directory,
     IUserDirectory users, IModuleRegistry registry, INotificationSink notifications, IAuditLog audit, IClock clock) : RepositoryBase(db)
@@ -41,14 +45,15 @@ public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser m
 
     public IReadOnlyList<DocumentTypeDto> DocumentTypes() =>
         registry.WorkflowDocumentTypes.OrderBy(t => t.Code, StringComparer.Ordinal)
-            .Select(t => new DocumentTypeDto(t.Code, t.Name, t.ModuleCode, t.ApprovePermission, t.Variants, t.SupportsReturn)).ToList();
+            .Select(t => new DocumentTypeDto(t.Code, t.Name, t.ModuleCode, t.ApprovePermission, t.Variants, t.SupportsReturn, t.SelfApprovalPossible))
+            .ToList();
 
     public async Task<IReadOnlyList<DefinitionDto>> ListDefinitionsAsync(string? documentType, bool includeInactive)
     {
         permissions.Ensure(PlatformPermissions.WorkflowDefinitionView);
         var defs = (await QueryAsync<DefinitionDto>("""
             SELECT Id, WorkflowCode, WorkflowName, DocumentType, Variant, LegalEntityId, MinAmount, MaxAmount, Priority, VersionNo, IsActive,
-                   CreatedAt, CreatedBy
+                   CreatedAt, CreatedBy, AllowSelfApproval
             FROM wf.WorkflowDefinition
             WHERE IsDeleted = 0 AND (@documentType IS NULL OR DocumentType = @documentType) AND (@includeInactive = 1 OR IsActive = 1)
             ORDER BY DocumentType, WorkflowCode, VersionNo DESC;
@@ -81,6 +86,9 @@ public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser m
             throw ValidationException.For("variant", type.Variants.Count == 0
                 ? "Loại chứng từ này không có biến thể."
                 : $"Biến thể hợp lệ: {string.Join(", ", type.Variants)}.");
+        if (input.AllowSelfApproval && !type.SelfApprovalPossible)
+            throw new BusinessRuleException("WF_SELF_APPROVAL_NOT_ALLOWED_FOR_TYPE",
+                $"Loại chứng từ '{type.Name}' cấp quyền hoặc thay đổi quản trị / bảo mật nên luôn cần người thứ hai duyệt; không thể cho phép người lập tự duyệt.");
         if (input.MinAmount is < 0) throw ValidationException.For("minAmount", "Không được âm.");
         if (input.MinAmount is { } mi && input.MaxAmount is { } ma && ma < mi) throw ValidationException.For("maxAmount", "Phải ≥ giá trị tối thiểu.");
         if (input.Priority is < 0 or > 1000) throw ValidationException.For("priority", "Từ 0 đến 1000.");
@@ -112,11 +120,12 @@ public sealed partial class WorkflowAdministration(IDbSession db, ICurrentUser m
                 """, new { code, me.UserId });
             var id = await ScalarAsync<long>("""
                 INSERT wf.WorkflowDefinition (TenantId, WorkflowCode, WorkflowName, DocumentType, Variant, LegalEntityId, MinAmount, MaxAmount,
-                    Priority, VersionNo, IsActive, CreatedBy)
+                    Priority, VersionNo, IsActive, AllowSelfApproval, CreatedBy)
                 OUTPUT inserted.Id
-                VALUES (@TenantId, @code, @name, @DocumentType, @Variant, @LegalEntityId, @MinAmount, @MaxAmount, @Priority, @version, 1, @UserId);
+                VALUES (@TenantId, @code, @name, @DocumentType, @Variant, @LegalEntityId, @MinAmount, @MaxAmount, @Priority, @version, 1,
+                    @AllowSelfApproval, @UserId);
                 """, new { me.TenantId, code, name, input.DocumentType, input.Variant, input.LegalEntityId, input.MinAmount, input.MaxAmount,
-                           input.Priority, version, me.UserId });
+                           input.Priority, version, input.AllowSelfApproval, me.UserId });
             foreach (var s in steps.OrderBy(s => s.StepNo))
                 await ExecAsync("""
                     INSERT wf.WorkflowStep (TenantId, DefinitionId, StepNo, StepName, ApprovalMode, ApproverType, ApproverRoleId, ApproverUserId,

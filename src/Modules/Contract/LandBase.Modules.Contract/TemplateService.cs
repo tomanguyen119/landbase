@@ -333,8 +333,8 @@ public abstract class TemplateApprovalHandler(IDbSession db, IAuditLog audit, IC
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var t = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == t.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người soạn / tải mẫu lên không tự duyệt.");
-        await SetAsync(o, t, "APPROVED", "APPROVE", true, ct);
+        var self = WorkflowSelfApproval.Check(o, "Người soạn / tải mẫu lên không tự duyệt.", t.CreatedBy);   // ADR-129
+        await SetAsync(o, t, "APPROVED", "APPROVE", true, ct, self);
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LoadAsync(o.DocumentId), "REJECTED", "REJECT", false, ct);
@@ -350,13 +350,13 @@ public abstract class TemplateApprovalHandler(IDbSession db, IAuditLog audit, IC
         return t;
     }
 
-    private async Task SetAsync(WorkflowOutcome o, TemplateState t, string to, string action, bool approve, CancellationToken ct)
+    private async Task SetAsync(WorkflowOutcome o, TemplateState t, string to, string action, bool approve, CancellationToken ct, bool self = false)
     {
         await ExecAsync("""
-            UPDATE ctr.ContractTemplate SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE ctr.ContractTemplate SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, t.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, t.Id });
         await audit.WriteAsync(action, TemplateService.Entity, t.Id, before: new { t.Status }, after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId },
             legalEntityId: t.LegalEntityId, ct: ct);
     }

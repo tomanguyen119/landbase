@@ -66,7 +66,8 @@ internal static class PlatformModule
 
         // Workflow document types of the platform (03 §4). Tenants configure who approves; the approve permission is fixed here.
         registry.AddWorkflowDocumentType(new WorkflowDocumentType(BusinessRuleWorkflow.DocumentType, "Phiên bản quy tắc nghiệp vụ", "PL",
-            PlatformPermissions.RuleApprove, BusinessRuleWorkflow.Categories));
+            PlatformPermissions.RuleApprove, BusinessRuleWorkflow.Categories,
+            SelfApprovalForbidden: true));   // ADR-129: administration (tax / accounting / legal rules), never self-approved
         registry.AddWorkflowDocumentType(RoleAssignmentWorkflowHandler.Registration);
         registry.AddWorkflowDocumentType(DataPolicyWorkflowHandler.Registration);
         // ADR-092: formula versions are confirmed directly (no workflow document type FORMULA_VERSION any more).

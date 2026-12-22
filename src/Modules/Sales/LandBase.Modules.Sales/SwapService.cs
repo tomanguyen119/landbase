@@ -251,8 +251,9 @@ public sealed class SwapWorkflowHandler(IDbSession db, ICurrentUser me, IService
         if (w.Status != "PENDING_APPROVAL") throw new BusinessRuleException("INVALID_TRANSITION", "Đề nghị đổi căn không ở trạng thái chờ duyệt.");
         var s = await TxAsync(w.FromTransactionId);
         var t = await TxAsync(w.ToTransactionId);
-        if (o.ActorUserId == w.CreatedBy || o.ActorUserId == w.SubmittedBy || o.ActorUserId == s.SalesUserId || o.ActorUserId == t.SalesUserId)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị / người bán của giao dịch không tự duyệt đổi căn.");
+        // ADR-129: the sellers of the two deals are subjects of the swap; allowed only when the workflow allows self-approval.
+        var self = WorkflowSelfApproval.Check(o, "Người đề nghị / người bán của giao dịch không tự duyệt đổi căn.", w.CreatedBy, w.SubmittedBy,
+            s.SalesUserId, t.SalesUserId);
         // ADR-122: a legal hold placed while the swap was pending stops the approval.
         await legalHolds.EnsureNotHeldAsync(s.PropertyId, s.Id, "duyệt đổi căn", ct);
         await legalHolds.EnsureNotHeldAsync(t.PropertyId, t.Id, "duyệt đổi căn (căn đích)", ct);
@@ -287,9 +288,9 @@ public sealed class SwapWorkflowHandler(IDbSession db, ICurrentUser me, IService
                 JsonSerializer.Serialize(new { result = "RESTARTED_AFTER_SWAP", expiresAt = expires }), ct);
         }
         await ExecAsync("""
-            UPDATE sal.UnitSwap SET Status = 'APPROVED', ApprovedBy = @ActorUserId, ApprovedAt = @now, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
+            UPDATE sal.UnitSwap SET Status = 'APPROVED', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = @now, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { o.ActorUserId, now, w.Id });
+            """, new { o.ActorUserId, self, now, w.Id });
         await audit.WriteAsync("APPROVE", SwapService.Entity, w.Id, before: new { w.Status, SourceStatus = s.Status },
             after: new { Status = "APPROVED", SourceStatus = "SWAPPED_OUT", TargetHoldExpiresAt = expires > hold.ExpiresAt ? expires : hold.ExpiresAt, o.Comment,
                 WorkflowInstanceId = o.InstanceId }, legalEntityId: w.LegalEntityId, ct: ct);

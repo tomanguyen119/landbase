@@ -23,8 +23,8 @@ public sealed class HoldWorkflowHandler(IDbSession db, TransactionService transa
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var h = await LoadAsync(o);
-        if (o.ActorUserId == h.CreatedBy || o.ActorUserId == h.SalesUserId)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người bán / người giữ chỗ không tự duyệt giữ chỗ.");
+        // ADR-129: the seller of the hold is the person it is about (subject); allowed only together with the maker.
+        WorkflowSelfApproval.Check(o, "Người bán / người giữ chỗ không tự duyệt giữ chỗ.", h.CreatedBy, h.SalesUserId);
         await SetApprovalAsync(h, HoldApproval.Approved, o);
         await audit.WriteAsync("APPROVE", TransactionService.HoldEntity, h.Id, before: new { ApprovalStatus = HoldApproval.Pending, h.Status },
             after: new { ApprovalStatus = HoldApproval.Approved, h.Status, o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: h.LegalEntityId, ct: ct);

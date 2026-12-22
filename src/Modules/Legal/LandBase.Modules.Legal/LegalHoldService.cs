@@ -355,26 +355,24 @@ public sealed class LegalHoldWorkflowHandler(IDbSession db, IAuditLog audit, ICl
         var now = clock.UtcNow;
         if (h.Status == "PENDING_APPROVAL")
         {
-            if (o.ActorUserId == h.CreatedBy || o.ActorUserId == h.PlacedBy)
-                throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập / người trình lệnh phong tỏa không tự duyệt.");
+            var self = WorkflowSelfApproval.Check(o, "Người lập / người trình lệnh phong tỏa không tự duyệt.", h.CreatedBy, h.PlacedBy);   // ADR-129
             await ExecAsync("""
-                UPDATE lgl.LegalHold SET Status = 'ACTIVE', ApprovedBy = @ActorUserId, ApprovedAt = @now, DecisionComment = @Comment,
+                UPDATE lgl.LegalHold SET Status = 'ACTIVE', ApprovedBy = @ActorUserId, SelfApproved = @self, ApprovedAt = @now, DecisionComment = @Comment,
                     UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
                 WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-                """, new { o.ActorUserId, now, Comment = Truncate(o.Comment), h.Id });
+                """, new { o.ActorUserId, self, now, Comment = Truncate(o.Comment), h.Id });
             await EventAsync(h, "APPROVE", "PENDING_APPROVAL", "ACTIVE", o);
             await audit.WriteAsync("APPROVE", LegalHoldService.Entity, h.Id, before: new { h.Status },
                 after: new { Status = "ACTIVE", WorkflowInstanceId = o.InstanceId }, legalEntityId: h.LegalEntityId, ct: ct);
         }
         else if (h.Status == "ACTIVE" && h.LiftRequestedBy is not null)
         {
-            if (o.ActorUserId == h.LiftRequestedBy)
-                throw new BusinessRuleException("WF_SELF_APPROVAL", "Người đề nghị gỡ phong tỏa không tự duyệt.");
+            var self = WorkflowSelfApproval.Check(o, "Người đề nghị gỡ phong tỏa không tự duyệt.", h.LiftRequestedBy);   // ADR-129
             await ExecAsync("""
-                UPDATE lgl.LegalHold SET Status = 'LIFTED', LiftedBy = @ActorUserId, LiftedAt = @now, DecisionComment = @Comment,
+                UPDATE lgl.LegalHold SET Status = 'LIFTED', LiftedBy = @ActorUserId, LiftSelfApproved = @self, LiftedAt = @now, DecisionComment = @Comment,
                     UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
                 WHERE Id = @Id AND Status = 'ACTIVE' AND LiftRequestedBy IS NOT NULL;
-                """, new { o.ActorUserId, now, Comment = Truncate(o.Comment), h.Id });
+                """, new { o.ActorUserId, self, now, Comment = Truncate(o.Comment), h.Id });
             await EventAsync(h, "LIFT_APPROVE", "ACTIVE", "LIFTED", o);
             await audit.WriteAsync("LIFT", LegalHoldService.Entity, h.Id, before: new { h.Status },
                 after: new { Status = "LIFTED", h.LiftReason, WorkflowInstanceId = o.InstanceId }, legalEntityId: h.LegalEntityId, ct: ct);

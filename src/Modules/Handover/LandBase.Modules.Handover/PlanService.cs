@@ -160,8 +160,8 @@ public sealed class PlanWorkflowHandler(IDbSession db, IAuditLog audit, IClock c
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var p = await LoadAsync(o.DocumentId);
-        if (o.ActorUserId == p.CreatedBy) throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập kế hoạch không tự duyệt.");
-        await SetAsync(o, p, "APPROVED", "APPROVE", true, ct);
+        var self = WorkflowSelfApproval.Check(o, "Người lập kế hoạch không tự duyệt.", p.CreatedBy);   // ADR-129
+        await SetAsync(o, p, "APPROVED", "APPROVE", true, ct, self);
     }
 
     public async Task OnRejectedAsync(WorkflowOutcome o, CancellationToken ct) => await SetAsync(o, await LoadAsync(o.DocumentId), "DRAFT", "REJECT", false, ct);
@@ -178,13 +178,13 @@ public sealed class PlanWorkflowHandler(IDbSession db, IAuditLog audit, IClock c
     }
 
     private async Task SetAsync(WorkflowOutcome o, (long Id, long LegalEntityId, string Status, long? CreatedBy) p, string to, string action, bool approve,
-        CancellationToken ct)
+        CancellationToken ct, bool self = false)
     {
         await ExecAsync("""
-            UPDATE hdo.HandoverPlan SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE hdo.HandoverPlan SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'PENDING_APPROVAL';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, p.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, p.Id });
         await audit.WriteAsync(action, PlanService.Entity, p.Id, before: new { p.Status }, after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId },
             legalEntityId: p.LegalEntityId, ct: ct);
     }

@@ -6,8 +6,9 @@ import { Link, useSearchParams } from 'react-router';
 import {
   Badge, Button, Dialog, Drawer, EmptyState, ErrorState, PageHeader, Pagination, Skeleton, Tabs, Textarea, Timeline, cx, focusRing, useToast,
 } from '../../../design-system';
-import { collapseHistory, withCount } from '../../../domain-ui/approvalHistory';
+import { collapseHistory, withCount, withSelfApproval } from '../../../domain-ui/approvalHistory';
 import { OverdueMark } from '../../../domain-ui/OverdueMark';
+import { useAuthStore } from '../../../platform/auth/authStore';
 import { formatDateTime, formatNumber, formatVnd } from '../../../platform/format';
 import { documentLink, useActTask, useInstance, useMyTasks, type TaskAction, type TaskItem } from '../api';
 
@@ -69,6 +70,7 @@ function Fact({ label, children, className, sub }: { label: string; children: Re
 /** Detail of a task in a side drawer (full screen on phones), actions in the footer within thumb reach. */
 function TaskDrawer({ task, inbox, onClose }: { task: TaskItem; inbox: boolean; onClose: () => void }) {
   const { t } = useTranslation();
+  const myId = useAuthStore((st) => st.me?.userId);
   const q = useInstance(task.instanceId);
   const [action, setAction] = useState<TaskAction | null>(null);
   const link = documentLink(task.documentType, task.documentId);
@@ -105,6 +107,8 @@ function TaskDrawer({ task, inbox, onClose }: { task: TaskItem; inbox: boolean; 
           </Badge>
           {task.isOverdue && <Badge tone="danger" icon={<Clock />}>{t('approval.overdue')}</Badge>}
           {task.delegatedFromUserId != null && <Badge tone="info">{t('approval.delegated')}</Badge>}
+          {/* ADR-129: the workflow lets the maker approve their own document – say so before they act (recorded as self-approval) */}
+          {myId != null && task.submittedBy === myId && <Badge tone="warning">{t('approval.selfApproval')}</Badge>}
         </div>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
           <Fact label={t('approval.documentType')}>{docLabel(t, task.documentType)}</Fact>
@@ -131,10 +135,10 @@ function TaskDrawer({ task, inbox, onClose }: { task: TaskItem; inbox: boolean; 
             // repeated system reminders / escalations of the same minute fold into one line with a count (ui-polish 2026-12)
             <Timeline label={t('approval.history')} items={collapseHistory(q.data.history).map((h) => ({
               key: String(h.id),
-              title: withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count),
+              title: withSelfApproval(withCount(t(`approval.historyActions.${h.action}`, { defaultValue: h.action }), h.count), h, t('approval.selfApproval')),
               meta: h.actorName ? `${h.actorName} · ${formatDateTime(h.createdAt)}` : formatDateTime(h.createdAt),
               note: h.comment ?? undefined,
-              tone: /APPROV/.test(h.action) ? 'success' : /REJECT/.test(h.action) ? 'danger' : /RETURN|ESCALAT|REMIND/.test(h.action) ? 'warning' : 'default',
+              tone: h.isSelfApproval ? 'warning' : /APPROV/.test(h.action) ? 'success' : /REJECT/.test(h.action) ? 'danger' : /RETURN|ESCALAT|REMIND/.test(h.action) ? 'warning' : 'default',
             }))} />
           )}
         </section>

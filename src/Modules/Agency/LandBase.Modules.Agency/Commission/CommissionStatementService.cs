@@ -405,11 +405,10 @@ public sealed class CommissionStatementWorkflowHandler(IDbSession db, IAuditLog 
     public async Task OnApprovedAsync(WorkflowOutcome o, CancellationToken ct)
     {
         var s = await LockAsync(o.DocumentId);
-        if (o.ActorUserId == s.CreatedBy || o.ActorUserId == s.SubmittedBy)
-            throw new BusinessRuleException("WF_SELF_APPROVAL", "Người lập / trình bảng kê không tự duyệt.");
+        var self = WorkflowSelfApproval.Check(o, "Người lập / trình bảng kê không tự duyệt.", s.CreatedBy, s.SubmittedBy);   // ADR-129
         if (s.AgencyResponse == "DISPUTED")
             throw new BusinessRuleException("AGY_COMMISSION_STATEMENT_DISPUTED", "Đại lý đang khiếu nại bảng kê – trả lại để điều chỉnh trước khi duyệt.");
-        await SetAsync(o, s, "APPROVED", "APPROVE", true, ct);
+        await SetAsync(o, s, "APPROVED", "APPROVE", true, ct, self);
         await accounting.SyncStatementAsync(s.Id, ct);   // ADR-080: accounting events (nothing posted; none without an approved cost method)
     }
 
@@ -428,13 +427,13 @@ public sealed class CommissionStatementWorkflowHandler(IDbSession db, IAuditLog 
     }
 
     private async Task SetAsync(WorkflowOutcome o, (long Id, long LegalEntityId, string Status, long? CreatedBy, long? SubmittedBy, string? AgencyResponse) s,
-        string to, string action, bool approve, CancellationToken ct)
+        string to, string action, bool approve, CancellationToken ct, bool self = false)
     {
         await ExecAsync("""
-            UPDATE agy.CommissionStatement SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END,
+            UPDATE agy.CommissionStatement SET Status = @to, ApprovedBy = CASE WHEN @approve = 1 THEN @ActorUserId END, SelfApproved = CASE WHEN @approve = 1 AND @self = 1 THEN 1 ELSE 0 END,
                 ApprovedAt = CASE WHEN @approve = 1 THEN @now END, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @ActorUserId
             WHERE Id = @Id AND Status = 'SUBMITTED';
-            """, new { to, approve, o.ActorUserId, now = clock.UtcNow, s.Id });
+            """, new { to, approve, self, o.ActorUserId, now = clock.UtcNow, s.Id });
         await audit.WriteAsync(action, CommissionStatementService.Entity, s.Id, before: new { s.Status },
             after: new { Status = to, o.Comment, WorkflowInstanceId = o.InstanceId }, legalEntityId: s.LegalEntityId, ct: ct);
     }
