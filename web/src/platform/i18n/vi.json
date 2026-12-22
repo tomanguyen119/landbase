@@ -34,6 +34,7 @@
       "link": "Quên mật khẩu?",
       "title": "Quên mật khẩu",
       "hint": "Nhập mã doanh nghiệp và tên đăng nhập. Nếu tài khoản tồn tại và có email, hệ thống sẽ gửi liên kết đặt lại mật khẩu.",
+      "hintSite": "Nhập tên đăng nhập. Nếu tài khoản tồn tại và có email, hệ thống sẽ gửi liên kết đặt lại mật khẩu.",
       "submit": "Gửi liên kết",
       "sent": "Nếu thông tin đúng, liên kết đặt lại mật khẩu đã được gửi tới email của tài khoản. Liên kết dùng được một lần và hết hạn sau 30 phút.",
       "back": "Quay lại đăng nhập"
@@ -49,13 +50,96 @@
     "brandLine": "Hệ điều hành bất động sản – The Real Estate Operating System",
     "brand": {
       "tagline": "The Real Estate Operating System",
-      "headline": "Quản trị đất đai và bất động sản trên một nền tảng",
-      "lead": "Quỹ đất, thửa đất, pháp lý, dự án và giao dịch – thống nhất dữ liệu, bản đồ và quy trình phê duyệt.",
+      "headline": "Vận hành trọn vòng đời bất động sản trên một nền tảng",
+      "lead": "Từ quỹ đất, pháp lý, dự án đến bảng hàng, giao dịch, hợp đồng và bàn giao – một nguồn dữ liệu, một quy trình phê duyệt.",
       "poweredBy": "Powered by xFlow AI",
-      "welcome": "Chào mừng bạn trở lại"
+      "welcome": "Chào mừng bạn trở lại",
+      "eyebrow": "Nền tảng vận hành cho chủ đầu tư",
+      "points": {
+        "land": "Quỹ đất, thửa đất và pháp lý dự án",
+        "sales": "Bảng hàng, giữ chỗ và giao dịch theo thời gian thực",
+        "contract": "Hợp đồng mua bán, lịch thanh toán và bàn giao",
+        "governance": "Phân quyền theo pháp nhân, phê duyệt nhiều cấp, nhật ký kiểm toán"
+      },
+      "pointsLabel": "Năng lực chính",
+      "copyright": "© {{year}} LandCore"
     },
     "changeVoluntary": "Nhập mật khẩu hiện tại và mật khẩu mới.",
-    "changed": "Đã đổi mật khẩu"
+    "changed": "Đã đổi mật khẩu",
+    "tenantHint": "Mã do quản trị hệ thống cấp cho doanh nghiệp của bạn.",
+    "tenantPlaceholder": "Nhập mã doanh nghiệp",
+    "usernamePlaceholder": "Nhập tên đăng nhập",
+    "passwordPlaceholder": "Nhập mật khẩu",
+    "showPassword": "Xem mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
+    "site": "Doanh nghiệp: {{name}}",
+    "securityNote": "Nhập sai nhiều lần, tài khoản sẽ tạm khóa trong ít phút. Không chia sẻ mật khẩu, mã xác thực và không quét mã QR do người khác gửi.",
+    "tabs": {
+      "label": "Cách đăng nhập",
+      "password": "Mật khẩu",
+      "qr": "Mã QR"
+    },
+    "qr": {
+      "intro": "Đăng nhập nhanh bằng điện thoại đã đăng nhập LandCore.",
+      "step1": "Trên điện thoại, mở camera hoặc menu Tài khoản › Quét QR đăng nhập máy tính.",
+      "step2": "Quét mã bên dưới.",
+      "step3": "Chọn đúng số xác nhận đang hiển thị trên màn hình này.",
+      "codeLabel": "Mã QR đăng nhập – quét bằng điện thoại đã đăng nhập LandCore",
+      "match": "Số xác nhận",
+      "matchAria": "Số xác nhận {{n}}",
+      "expiresIn": "Mã hết hạn sau {{s}} giây",
+      "scanned": "Đã quét – hãy chọn số {{n}} trên điện thoại để hoàn tất.",
+      "starting": "Đang tạo mã…",
+      "signingIn": "Đã xác nhận – đang đăng nhập…",
+      "newCode": "Tạo mã mới",
+      "startFailed": "Không tạo được mã QR. Hãy thử lại.",
+      "ended": {
+        "REJECTED": "Yêu cầu đã bị từ chối trên điện thoại.",
+        "EXPIRED": "Mã QR đã hết hạn.",
+        "CANCELLED": "Đã hủy mã QR.",
+        "CONSUMED": "Mã QR đã được sử dụng."
+      }
+    },
+    "qrApprove": {
+      "title": "Xác nhận đăng nhập máy tính",
+      "lead": "Một máy tính đang yêu cầu đăng nhập bằng tài khoản của bạn.",
+      "checking": "Đang kiểm tra yêu cầu…",
+      "noCode": "Không tìm thấy mã đăng nhập. Hãy quét lại mã QR trên màn hình máy tính.",
+      "device": "Thiết bị",
+      "ip": "Địa chỉ IP",
+      "time": "Thời điểm",
+      "unknown": "Không rõ",
+      "pick": "Chọn số đang hiển thị trên màn hình máy tính",
+      "pickHint": "Chọn sai số, yêu cầu sẽ bị hủy để bảo vệ tài khoản.",
+      "choice": "Chọn số {{n}}",
+      "reject": "Không phải tôi – Từ chối",
+      "warn": "Chỉ xác nhận khi chính bạn đang đăng nhập trên máy tính đó. Không bao giờ quét mã QR do người khác gửi qua tin nhắn, email hay mạng xã hội.",
+      "approvedTitle": "Đã xác nhận",
+      "approved": "Máy tính sẽ tự đăng nhập trong giây lát. Bạn có thể đóng trang này.",
+      "rejectedTitle": "Đã từ chối",
+      "rejected": "Yêu cầu đăng nhập đã bị hủy. Nếu không phải bạn tạo mã này, hãy đổi mật khẩu.",
+      "failedTitle": "Không xác nhận được",
+      "home": "Về trang chủ"
+    },
+    "qrScan": {
+      "menu": "Quét QR đăng nhập máy tính",
+      "title": "Quét QR đăng nhập máy tính",
+      "step1": "Trên máy tính, mở trang đăng nhập LandCore và chọn thẻ Mã QR.",
+      "step2": "Hướng camera điện thoại vào mã QR trên màn hình.",
+      "step3": "Kiểm tra thông tin và chọn đúng số hiển thị trên máy tính.",
+      "video": "Hình ảnh từ camera",
+      "starting": "Đang mở camera…",
+      "scanning": "Camera đang quét mã QR.",
+      "stopped": "Camera đã tắt.",
+      "retry": "Mở lại camera",
+      "unsupported": "Trình duyệt này chưa đọc được mã QR trong ứng dụng. Hãy mở ứng dụng Camera của điện thoại và quét mã – liên kết sẽ mở trang xác nhận.",
+      "insecure": "Trình duyệt chỉ cho dùng camera trên kết nối bảo mật (https). Hãy mở LandCore bằng địa chỉ https.",
+      "denied": "Bạn chưa cho phép dùng camera. Hãy cấp quyền camera cho trang này trong cài đặt trình duyệt, hoặc dùng ứng dụng Camera của điện thoại.",
+      "noCamera": "Không tìm thấy hoặc không mở được camera trên thiết bị này. Hãy dùng ứng dụng Camera của điện thoại.",
+      "notLogin": "Đây không phải mã QR đăng nhập LandCore.",
+      "foreign": "Mã QR này thuộc địa chỉ khác ({{host}}). Chỉ xác nhận mã hiển thị trên {{own}}.",
+      "warn": "Chỉ quét mã trên máy tính mà chính bạn đang đăng nhập. Không quét mã QR do người khác gửi."
+    }
   },
   "shell": {
     "tab": {
@@ -1083,7 +1167,15 @@
     "OPS_CORRECTION_TARGET": "Chỉ lập mốc điều chỉnh cho mốc đã xác nhận.",
     "OPS_UNIT_STATUS_BLOCKED": "Có căn không chuyển được trạng thái thi công theo mốc này.",
     "LEGAL_HOLD_ACTIVE": "Căn / giao dịch đang bị phong tỏa pháp lý – thao tác này bị chặn cho tới khi lệnh được gỡ.",
-    "LGL_HOLD_LIFT_PENDING": "Lệnh phong tỏa đang có đề nghị gỡ chờ duyệt."
+    "LGL_HOLD_LIFT_PENDING": "Lệnh phong tỏa đang có đề nghị gỡ chờ duyệt.",
+    "QR_INVALID": "Mã QR đã hết hạn hoặc đã được xử lý. Hãy tạo mã mới trên máy tính.",
+    "QR_MATCH_FAILED": "Số xác nhận không khớp. Yêu cầu đăng nhập đã bị hủy để bảo vệ tài khoản.",
+    "QR_ALREADY_SCANNED": "Mã QR này đã được quét bằng một tài khoản khác. Hãy tạo mã mới trên máy tính.",
+    "QR_NOT_SCANNED": "Hãy quét mã QR bằng chính tài khoản này trước khi xác nhận.",
+    "QR_WRONG_TENANT": "Yêu cầu đăng nhập này thuộc doanh nghiệp khác.",
+    "QR_ACCOUNT_NOT_READY": "Tài khoản cần đổi mật khẩu hoặc bật xác thực hai bước trước khi xác nhận đăng nhập cho máy tính khác.",
+    "QR_NOT_ALLOWED": "Tài khoản này không dùng được đăng nhập bằng mã QR.",
+    "RATE_LIMITED": "Quá nhiều yêu cầu. Vui lòng thử lại sau ít phút."
   },
   "legal": {
     "salesGate": "Cổng bán hàng",

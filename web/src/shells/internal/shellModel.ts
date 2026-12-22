@@ -20,6 +20,7 @@ const DETAIL_LABELS: ReadonlyArray<readonly [string, string]> = [
 /** Shell pages outside the menu. */
 const STANDALONE: ReadonlyArray<readonly [string, string]> = [
   ['/app/security', 'auth.security'],
+  ['/app/qr-scan', 'auth.qrScan.title'],
   ['/app/help', 'help.title'],
   ['/app/notifications', 'notify.title'],
 ];
@@ -72,7 +73,7 @@ export type ContentWidth = 'bleed' | 'narrow' | 'wide';
 export function contentWidth(pathname: string): ContentWidth {
   const path = trim(pathname);
   if (under(path, '/app/map')) return 'bleed';
-  if (under(path, '/app/security') || under(path, '/app/help')) return 'narrow';
+  if (under(path, '/app/security') || under(path, '/app/help') || under(path, '/app/qr-scan')) return 'narrow';
   return 'wide';
 }
 

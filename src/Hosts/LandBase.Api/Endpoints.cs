@@ -33,6 +33,13 @@ internal static class AuthEndpoints
     public sealed record TokenResponse(string AccessToken, DateTime ExpiresAt, bool MustChangePassword);
     public sealed record ChangePasswordBody(string CurrentPassword, string NewPassword);
     public sealed record StepUpBody(string Password);
+    public sealed record SignInOptionsResponse(bool TenantCodeRequired, string? TenantName, bool QrLoginEnabled);
+    public sealed record QrStartBody(string? TenantCode);
+    public sealed record QrPollBody(string? PollSecret);
+    public sealed record QrCodeBody(string? Code);
+    public sealed record QrApproveBody(string? Code, int? MatchNumber);
+    public sealed record QrStartResponse(string Code, string PollSecret, int MatchNumber, DateTime ExpiresAt, int ExpiresInSeconds);
+    public sealed record QrPollResponse(string Status, TokenResponse? Login);
     public sealed record MeResponse(long UserId, long TenantId, string UserType, bool IsTenantAdmin, IReadOnlyList<long> WorkingLegalEntityIds,
         IReadOnlyList<string> Permissions, DateTime? StepUpUntil);
 
@@ -65,6 +72,48 @@ internal static class AuthEndpoints
             await svc.ResetPasswordWithTokenAsync(body.TenantCode ?? "", body.Token ?? "", body.NewPassword ?? "", http.RequestAborted);
             return Envelope.Ok(http, new { reset = true });
         }).AllowAnonymous().RequireRateLimiting("auth");
+
+        // ADR-128: what the anonymous sign-in screen needs to know about this address (tenant field shown or not, the tenant's display name).
+        auth.MapGet("/options", async (HttpContext http, AuthService svc) =>
+        {
+            var (required, name) = await svc.SignInOptionsAsync(http.RequestAborted);
+            return Envelope.Ok(http, new SignInOptionsResponse(required, name, true));
+        }).AllowAnonymous().RequireRateLimiting("auth-poll");
+
+        // ADR-128: QR sign-in. Computer side (anonymous): start shows a code in a QR, poll (with the secret only this browser holds) collects the
+        // session once a signed-in phone approved; the refresh token is set as a cookie exactly like a password sign-in.
+        auth.MapPost("/qr/start", async (QrStartBody? body, HttpContext http, AuthService svc) =>
+        {
+            var r = await svc.QrStartAsync(body?.TenantCode, http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString(),
+                http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            return Envelope.Ok(http, new QrStartResponse(r.Code, r.PollSecret, r.MatchNumber, r.ExpiresAt, r.ExpiresInSeconds));
+        }).AllowAnonymous().RequireRateLimiting("qr-start");
+        auth.MapPost("/qr/poll", async (QrPollBody body, HttpContext http, AuthService svc) =>
+        {
+            var r = await svc.QrPollAsync(body.PollSecret, http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString(),
+                http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            if (r.Tokens is not { } t) return Envelope.Ok(http, new QrPollResponse(r.Status, null));
+            SetRefreshCookie(http, t);
+            return Envelope.Ok(http, new QrPollResponse(r.Status, new TokenResponse(t.AccessToken, t.AccessTokenExpiresAt, t.MustChangePassword)));
+        }).AllowAnonymous().RequireRateLimiting("auth-poll");
+        auth.MapPost("/qr/cancel", async (QrPollBody body, HttpContext http, AuthService svc) =>
+            Envelope.Ok(http, new { status = await svc.QrCancelAsync(body.PollSecret, http.RequestAborted) })).AllowAnonymous().RequireRateLimiting("auth-poll");
+        // Phone side (signed in): open the request, then approve with the number shown on the computer, or refuse it.
+        auth.MapPost("/qr/scan", async (QrCodeBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+            Envelope.Ok(http, await svc.QrScanAsync(Principal(me), body.Code, http.RequestAborted))).RequireRateLimiting("auth");
+        auth.MapPost("/qr/approve", async (QrApproveBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+        {
+            if (body.MatchNumber is not { } n) throw ValidationException.For("matchNumber", "Chọn số hiển thị trên máy tính.");
+            await svc.QrApproveAsync(Principal(me), body.Code, n, http.RequestAborted);
+            return Envelope.Ok(http, new { approved = true });
+        }).RequireRateLimiting("auth");
+        auth.MapPost("/qr/reject", async (QrCodeBody body, HttpContext http, AuthService svc, ICurrentUser me) =>
+        {
+            await svc.QrRejectAsync(Principal(me), body.Code, http.RequestAborted);
+            return Envelope.Ok(http, new { rejected = true });
+        }).RequireRateLimiting("auth");
 
         auth.MapPost("/logout", async (HttpContext http, AuthService svc) =>
         {

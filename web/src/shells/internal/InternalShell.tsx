@@ -1,5 +1,5 @@
 import { ThemeMenu } from '../../design-system/ThemeMenu';
-import { X } from 'lucide-react';
+import { ScanQrCode, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDisabledModules } from '../../platform/businessModel/api';
@@ -240,6 +240,8 @@ export function InternalShell() {
               icon={LcUser}
               entries={[
                 { key: 'security', label: t('auth.security'), icon: LcSecurity, to: '/app/security' },
+                // ADR-128: approve a computer's QR sign-in with this (signed-in) phone
+                { key: 'qrScan', label: t('auth.qrScan.menu'), icon: ScanQrCode, to: '/app/qr-scan' },
                 { key: 'password', label: t('auth.changePassword'), icon: LcKey, to: '/auth/change-password' },
                 ...(phone ? [{ key: 'lang', label: i18n.language === 'en' ? 'Tiếng Việt' : 'English', icon: LcMap, onSelect: () => setLanguage(i18n.language === 'en' ? 'vi' : 'en') }] : []),
                 { key: 'logout', label: t('auth.logout'), icon: LcLogout, onSelect: () => void signOut(), danger: true },

@@ -3,5 +3,6 @@ export function homeOf(userType: string | undefined): string {
   return userType === 'CUSTOMER' ? '/portal' : userType === 'AGENCY' ? '/agency' : userType === 'VENDOR' ? '/vendor' : userType === 'INTERNAL' ? '/app' : '/auth/login';
 }
 
-/** Whether a ?next= target after login is a route of the app (never an external URL). */
-export const isAppRoute = (next: string | null | undefined): next is string => !!next && /^\/(app|portal|agency|vendor)(\/|$)/.test(next);
+/** Whether a ?next= target after login is a route of the app (never an external URL); /qr-login = the phone's QR confirmation (ADR-128). */
+export const isAppRoute = (next: string | null | undefined): next is string =>
+  !!next && (/^\/(app|portal|agency|vendor)(\/|$)/.test(next) || next === '/qr-login');

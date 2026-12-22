@@ -28,6 +28,8 @@ export const router = createBrowserRouter([
   { path: '/auth/change-password', element: <ChangePasswordPage /> },
   { path: '/auth/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/auth/reset-password', element: <ResetPasswordPage /> },
+  // ADR-128: phone-side confirmation of a QR sign-in (the computer's QR opens it); signs in first when needed.
+  { path: '/qr-login', lazy: async () => ({ Component: (await import('../pages/QrApprovePage')).QrApprovePage }) },
   {
     path: '/portal',
     element: <RequireAuth userType="CUSTOMER" />,
@@ -91,6 +93,8 @@ export const router = createBrowserRouter([
           { index: true, lazy: async () => ({ Component: (await import('../pages/HomePage')).HomePage }) },
           { path: 'help/:slug?', lazy: async () => ({ Component: (await import('../pages/HelpPage')).HelpPage }) },
           { path: 'security', lazy: async () => ({ Component: (await import('../pages/SecurityPage')).SecurityPage }) },
+          // ADR-128: in-app camera scanner for the computer's sign-in QR
+          { path: 'qr-scan', lazy: async () => ({ Component: (await import('../pages/QrScanPage')).QrScanPage }) },
           // ADR-110: GIS workspace (MapLibre is a further lazy chunk inside it).
           // ADR-121: Business Process Center (process catalogue + diagrams; documentation, visible to every internal user).
           { path: 'processes', lazy: async () => ({ Component: (await import('../modules/processes/pages/ProcessCenterPage')).ProcessCenterPage }) },

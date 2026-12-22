@@ -25,6 +25,31 @@ Describe 'ConvertTo-LcConfigKey' {
     It 'rejects <_>' -ForEach @('', 'a b', 'Database:ConnectionString', '__x', 'x;y') { { ConvertTo-LcConfigKey $_ } | Should -Throw }
 }
 
+Describe 'Merge-LcApiSetting' {
+    It 'fills the value already in the example and keeps the rest of the file' {
+        $text = Get-Content $script:example -Raw
+        $out = Merge-LcApiSetting -Text $text -Name 'Auth__DefaultTenantCode' -Value 'LANDCORE'
+        $out | Should -Match "(?m)^\s*Auth__DefaultTenantCode\s*=\s*'LANDCORE'"
+        ($out -replace "Auth__DefaultTenantCode(\s*)= 'LANDCORE'", "Auth__DefaultTenantCode`$1= ''") | Should -Be $text
+        $p = Join-Path $TestDrive 'tenant.psd1'
+        Set-Content -Path $p -Value $out
+        (Read-LcSettings $p).ApiEnvironment.Auth__DefaultTenantCode | Should -Be 'LANDCORE'
+    }
+    It 'adds the line to an older settings file that does not have it' {
+        $text = (Get-Content $script:example -Raw) -replace "(?m)^\s*Auth__DefaultTenantCode[^\r\n]*\r?\n", ''
+        $text | Should -Not -Match 'Auth__DefaultTenantCode\s*='
+        $p = Join-Path $TestDrive 'old.psd1'
+        Set-Content -Path $p -Value (Merge-LcApiSetting -Text $text -Name 'Auth__DefaultTenantCode' -Value 'CONGTY_1')
+        $s = Read-LcSettings $p
+        $s.ApiEnvironment.Auth__DefaultTenantCode | Should -Be 'CONGTY_1'
+        (Get-LcComponentEnvironment $s 'Api').Auth__DefaultTenantCode | Should -Be 'CONGTY_1'
+        (Get-LcComponentEnvironment $s 'Worker').ContainsKey('Auth__DefaultTenantCode') | Should -BeFalse
+    }
+    It 'refuses a value that would need escaping' -ForEach @("a'b", 'a b', 'a$b') {
+        { Merge-LcApiSetting -Text "ApiEnvironment = @{`n}" -Name 'Auth__DefaultTenantCode' -Value $_ } | Should -Throw
+    }
+}
+
 Describe 'Read-LcSettings' {
     It 'accepts the example settings file' {
         $s = Read-LcSettings $script:example

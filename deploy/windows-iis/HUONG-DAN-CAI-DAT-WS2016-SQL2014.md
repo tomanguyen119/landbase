@@ -239,6 +239,9 @@ Mật khẩu quản trị viên được hỏi 2 lần ở chế độ ẩn (≥
 `https://erp.congty.vn`, **bật MFA** cho tài khoản quản trị, rồi làm theo trợ giúp *00 – Thiết lập ban đầu* (nút **?** trên giao diện).
 Thêm quản trị viên thứ hai (phòng khi mất MFA): cùng lệnh với `-AddAdmin`.
 
+Một tên miền = một công ty: đặt `Auth__DefaultTenantCode = 'CONGTY'` trong `ApiEnvironment` của `$cfg` rồi chạy lại
+`.\install-iis.ps1 -SettingsFile $cfg` – màn hình đăng nhập không hỏi mã doanh nghiệp nữa (ADR-128; `cai-dat.ps1` tự làm bước này).
+
 ## Bước 10 – Kiểm tra
 
 ```powershell

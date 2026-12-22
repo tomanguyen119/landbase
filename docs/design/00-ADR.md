@@ -4477,3 +4477,31 @@ cả LIQUIDATING/đã bàn giao; BOOKED thuộc Giữ chỗ hay Đặt cọc; RE
 - "Đã tất toán" có tính phí bảo trì 2 % và các khoản thu hộ không? Khoản được miễn giảm có coi là đã tất toán không?
 - "Chờ duyệt" có gồm bước rà soát pháp lý không, hay chỉ PENDING_APPROVAL?
 - Mốc so sánh của % tăng trưởng: 30 ngày, tháng dương lịch hay quý?
+
+## ADR-128: Đăng nhập theo tên miền (mã doanh nghiệp mặc định) và đăng nhập bằng mã QR
+
+**Bối cảnh.** Mỗi bản cài cho khách hàng là một tên miền = một công ty (Deployment__Mode SINGLE_CUSTOMER), nhưng màn hình đăng nhập vẫn bắt nhập "Mã doanh nghiệp". Người dùng cũng muốn đăng nhập máy tính bằng điện thoại đã đăng nhập (quét QR), như các hệ thống cùng loại. Màn hình đăng nhập được làm lại theo nhận diện LandCore (Navy / Gold / Teal, Inter, họa tiết lưới quy hoạch).
+
+**Quyết định – mã doanh nghiệp mặc định.**
+- Cấu hình `Auth:DefaultTenantCode` (biến môi trường `Auth__DefaultTenantCode`, mặc định trống). Khi có giá trị, `POST /auth/login`, `/auth/password/forgot`, `/auth/password/reset` nhận `tenantCode` trống và dùng mã mặc định; mã gửi lên rõ ràng vẫn được ưu tiên (giữ nguyên hợp đồng API cũ). Khi trống: không đổi gì.
+- `GET /api/v1/auth/options` (ẩn danh, giới hạn tần suất) → `{ tenantCodeRequired, tenantName, qrLoginEnabled }`. Mã mặc định không trỏ tới công ty ACTIVE nào (gõ sai, chưa bootstrap, đã tạm dừng) → `tenantCodeRequired = true`: màn hình hỏi mã như cũ, không khóa ngoài mọi người. Web không đọc được options (API cũ) → hỏi mã, không có tab QR.
+- Liên kết đặt lại mật khẩu vẫn mang `?tenant=` (mã thực tế đã dùng); liên kết cũ vẫn chạy.
+- Bộ cài IIS: `cai-dat.ps1` ghi `Auth__DefaultTenantCode = -TenantCode` (mặc định LANDCORE) vào `ApiEnvironment` của `landcore.settings.psd1` (máy cài trước đây chưa có dòng này thì được thêm; đã có thì giữ). `install-iis.ps1` đặt biến cho application pool của API như mọi biến khác. Cài tay: điền vào `landcore.settings.psd1` rồi chạy lại `install-iis.ps1`.
+
+**Quyết định – đăng nhập bằng QR (máy tính hiện mã, điện thoại đã đăng nhập xác nhận).**
+- Bảng `core.QrLoginRequest` (migration V181, không có TenantId – yêu cầu tạo trước khi biết công ty; miễn RLS ghi trong `sec.RlsExemption`; `DENY DELETE` cho login runtime). Chỉ lưu **SHA-256** của mã QR và của bí mật thăm dò; giá trị gốc không bao giờ nằm trong CSDL hay nhật ký.
+- Luồng: `POST /auth/qr/start` (ẩn danh) → máy tính nhận `code` (32 byte ngẫu nhiên, nằm trong QR dạng `https://<site>/qr-login#c=<code>` – phần `#` không gửi lên máy chủ, không vào log IIS), `pollSecret` riêng (chỉ máy tính có) và **số xác nhận 2 chữ số** (10–99). Máy tính thăm dò `POST /auth/qr/poll` mỗi 2 giây bằng `pollSecret`.
+- Điện thoại (đã đăng nhập, người dùng nội bộ / đối tác; không cho tài khoản SYSTEM, không cho API key) mở `/qr-login`, gọi `POST /auth/qr/scan`: **người quét đầu tiên gắn với yêu cầu** (UPDATE có điều kiện); người thứ hai → 409 `QR_ALREADY_SCANNED` + nhật ký. Số lần quét có giới hạn (`Auth:QrMaxScans`). Màn hình điện thoại hiện thiết bị, IP, thời điểm của máy tính và 3 số để chọn.
+- Xác nhận phải **chủ động** (`POST /auth/qr/approve` với số đã chọn). Chọn sai số → yêu cầu bị REJECTED ngay (không thử lại) + nhật ký `QR_LOGIN_MATCH_FAILED`. Có nút "Không phải tôi – Từ chối" (`/auth/qr/reject`). Tài khoản bắt buộc đổi mật khẩu hoặc vai trò bắt buộc MFA mà chưa bật → `QR_ACCOUNT_NOT_READY`.
+- Mọi chuyển trạng thái là UPDATE có điều kiện trên trạng thái trước (PENDING → SCANNED → APPROVED → CONSUMED; REJECTED / EXPIRED / CANCELLED là kết thúc). Lần thăm dò nhận phiên: chuyển APPROVED → CONSUMED **trước** khi tạo phiên trong cùng giao dịch → phiên chỉ cấp **đúng một lần** kể cả khi thăm dò song song; thăm dò lại sau đó không nhận token.
+- Hạn: mã sống `Auth:QrLifetimeSeconds` (mặc định 120 s); sau khi duyệt, máy tính phải nhận phiên trong `Auth:QrCollectSeconds` (30 s).
+- Lúc cấp phiên kiểm tra lại: người duyệt còn dùng được (không khóa / tạm dừng / hết hạn), công ty ACTIVE, phiên điện thoại dùng để duyệt còn hiệu lực. Không đạt → REJECTED + nhật ký `QR_LOGIN_BLOCKED`. Phiên mới thuộc **công ty của người duyệt**, cấp bằng đúng cơ chế đăng nhập (refresh token cookie HttpOnly + access token), nhật ký `LOGIN_QR`.
+- Giới hạn tần suất theo IP (trong bộ nhớ của từng tiến trình): `RateLimit:QrStartPerTenMinutes` (20 / 10 phút) cho `qr/start`; `RateLimit:AuthPollPerMinute` (120 / phút) cho `qr/poll`, `qr/cancel`, `auth/options`; scan / approve / reject dùng giới hạn `auth` sẵn có.
+- Web: tab "Mật khẩu | Mã QR" trên máy tính (ẩn trên điện thoại); trang `/qr-login` cho điện thoại; mục "Quét QR đăng nhập máy tính" trong menu tài khoản (`/app/qr-scan`, dùng BarcodeDetector của trình duyệt; không hỗ trợ thì hướng dẫn dùng ứng dụng camera). Thư viện vẽ QR: `qrcode-generator` (MIT, không phụ thuộc).
+
+**Rủi ro / giới hạn.**
+- Giới hạn tần suất nằm trong bộ nhớ: tái chế application pool đặt lại bộ đếm; nhiều máy chủ thì mỗi máy đếm riêng.
+- Lừa đảo "quét hộ" (QRLJacking) chỉ được giảm thiểu (số xác nhận, hiện IP / thiết bị, cảnh báo, chỉ mở đường dẫn của chính site), không loại trừ hoàn toàn: người dùng vẫn phải đọc cảnh báo.
+- IP người yêu cầu lấy từ kết nối (IIS in-process); sau proxy ngược cần cấu hình forwarded headers.
+
+**Rollback.** `database/rollback/V181__core_qr_login.rollback.sql` (xóa bảng, dòng miễn RLS và dòng SchemaVersion 181). Tắt mã mặc định: xóa / để trống `Auth__DefaultTenantCode` rồi chạy lại `install-iis.ps1` (màn hình hỏi mã như cũ). Không có cờ tắt riêng cho QR: rollback bản phát hành trước đó sẽ bỏ cả endpoint và tab QR.

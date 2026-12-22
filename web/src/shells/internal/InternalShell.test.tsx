@@ -158,11 +158,11 @@ describe('InternalShell (ADR-109)', () => {
     expect(screen.queryByRole('dialog', { name: 'Tất cả chức năng' })).toBeNull();
   });
 
-  it('opens the profile menu with security, change password and logout', () => {
+  it('opens the profile menu with security, QR scan, change password and logout', () => {
     mount('/app');
     fireEvent.click(screen.getByRole('button', { name: 'Tài khoản của tôi' }));
     const menu = screen.getByRole('menu');
-    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Bảo mật tài khoản', 'Đổi mật khẩu', 'Đăng xuất']);
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Bảo mật tài khoản', 'Quét QR đăng nhập máy tính', 'Đổi mật khẩu', 'Đăng xuất']);
     expect(document.activeElement).toBe(within(menu).getAllByRole('menuitem')[0]);
     fireEvent.keyDown(menu, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();

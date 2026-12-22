@@ -17,5 +17,9 @@ describe('home routes', () => {
     expect(isAppRoute('//evil.example')).toBe(false);
     expect(isAppRoute('/application')).toBe(false);
     expect(isAppRoute(null)).toBe(false);
+    // ADR-128: the phone's QR confirmation, and nothing that merely starts like it
+    expect(isAppRoute('/qr-login')).toBe(true);
+    expect(isAppRoute('/qr-login-evil')).toBe(false);
+    expect(isAppRoute('/qr-login?x=//evil.example')).toBe(false);
   });
 });

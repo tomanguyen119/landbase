@@ -26,6 +26,8 @@ public sealed class ApiFactory(SqlFixture db) : WebApplicationFactory<Program>
         if (Sql2014Guard.Legacy) builder.UseSetting("Database:SqlCompatibility", "legacy");   // ADR-106
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("RateLimit:AuthPerMinute", "100000");
+        builder.UseSetting("RateLimit:QrStartPerTenMinutes", "100000");   // ADR-128; QrLoginTests checks the limit with its own host
+        builder.UseSetting("RateLimit:AuthPollPerMinute", "100000");
         builder.UseSetting("ApiKeys:PermitPerMinute", "100000");
         builder.UseSetting("Documents:UrlSigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("Documents:LocalRoot", StorageRoot);

@@ -60,6 +60,8 @@
     # Logging__File__Path, Logging__EventLog__SourceName, Documents__LocalRoot.
     ApiEnvironment = @{
         Auth__PublicWebUrl                  = 'https://erp.example.vn'   # = https://<HostName>
+        Auth__DefaultTenantCode             = ''                         # ADR-128: mã doanh nghiệp của tên miền này (1 tên miền = 1 công ty) –
+                                                                         # màn hình đăng nhập không hỏi mã; trống = hỏi mã như cũ
         AllowedHosts                        = 'erp.example.vn;127.0.0.1;localhost'
         Documents__Storage                  = 'Local'
         Documents__MaxFileBytes             = '52428800'                 # 50 MB – IIS cho phép 52 MiB (web.config)

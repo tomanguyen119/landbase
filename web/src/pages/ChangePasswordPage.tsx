@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Button, ErrorState, Input, useToast } from '../design-system';
+import { Button, ErrorState, useToast } from '../design-system';
 import { useAuthStore } from '../platform/auth/authStore';
 import { homeOf, isAppRoute } from '../platform/auth/home';
 import { changePassword } from '../platform/auth/session';
-import { AuthLayout } from './AuthLayout';
+import { AuthInput, AuthLayout, authLink, authPrimaryButton } from './AuthLayout';
 
 /**
  * Change password. The server forces it (mustChangePassword in the sign-in / refresh answer, kept in the auth store; RequireAuth sends the
@@ -45,15 +45,15 @@ export function ChangePasswordPage() {
   return (
     <AuthLayout title={t('auth.changePassword')} onSubmit={submit}
       description={forced ? <p role="alert">{t('auth.mustChange')}</p> : t('auth.changeVoluntary')}
-      footer={!forced && <Link to={home} className="rounded-sm text-primary hover:underline">{t('app.back')}</Link>}>
-      <Input label={t('auth.currentPasswordLabel')} type="password" autoComplete="current-password" required value={f.current}
+      footer={!forced && <Link to={home} className={authLink}>{t('app.back')}</Link>}>
+      <AuthInput label={t('auth.currentPasswordLabel')} type="password" autoComplete="current-password" required value={f.current}
         onChange={(e) => setF({ ...f, current: e.target.value })} />
-      <Input label={t('auth.newPasswordLabel')} type="password" autoComplete="new-password" required value={f.next}
+      <AuthInput label={t('auth.newPasswordLabel')} type="password" autoComplete="new-password" required value={f.next}
         onChange={(e) => setF({ ...f, next: e.target.value })} />
-      <Input label={t('auth.confirmPasswordLabel')} type="password" autoComplete="new-password" required value={f.confirm}
+      <AuthInput label={t('auth.confirmPasswordLabel')} type="password" autoComplete="new-password" required value={f.confirm}
         error={mismatch ? t('auth.mismatch') : undefined} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
       {error !== null && <ErrorState error={error} />}
-      <Button variant="primary" size="lg" type="submit" loading={busy} disabled={mismatch}>
+      <Button variant="primary" size="lg" type="submit" loading={busy} disabled={mismatch} className={authPrimaryButton}>
         {t('app.save')}
       </Button>
     </AuthLayout>

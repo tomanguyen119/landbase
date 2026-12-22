@@ -76,6 +76,21 @@ function Test-LcAbsoluteWindowsPath {
     return [bool]($Path -match '^([A-Za-z]:\\|\\\\[^\\/:*?"<>|]+\\[^\\/:*?"<>|]+)' -and $Path -notmatch '[*?"<>|]' -and $Path -notmatch "'")
 }
 
+# ADR-128: sets one ApiEnvironment value in the TEXT of a settings file (comments and layout kept): replaces the value when the name is
+# there, otherwise adds the line at the top of ApiEnvironment. Only plain values (letters, digits, . _ - : / ;) – nothing to escape.
+function Merge-LcApiSetting {
+    [CmdletBinding()] [OutputType([string])]
+    param([Parameter(Mandatory)] [string] $Text, [Parameter(Mandatory)] [string] $Name, [AllowEmptyString()] [string] $Value)
+    [void](ConvertTo-LcConfigKey $Name)
+    if ($Value -notmatch '^[A-Za-z0-9._:/;-]*$') { throw "Giá trị '$Value' của $Name có ký tự không cho phép." }
+    $pattern = "(?m)^([ \t]*$([regex]::Escape($Name))[ \t]*=[ \t]*)'[^']*'"
+    if ($Text -match $pattern) { return [regex]::Replace($Text, $pattern, { param($m) $m.Groups[1].Value + "'" + $Value + "'" }) }
+    $section = [regex]::Match($Text, '(?m)^([ \t]*)ApiEnvironment\s*=\s*@\{[^\r\n]*(\r?\n)')
+    if (-not $section.Success) { throw 'Không thấy mục ApiEnvironment trong tệp cấu hình.' }
+    $line = $section.Groups[1].Value + '    ' + $Name + " = '" + $Value + "'" + $section.Groups[2].Value
+    return $Text.Insert($section.Index + $section.Length, $line)
+}
+
 # Environment of one component: common settings + its own (its own win). Values are strings; empty = not set.
 function Get-LcComponentEnvironment {
     [CmdletBinding()] [OutputType([hashtable])]

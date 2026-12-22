@@ -10,7 +10,8 @@
   Lần đầu, script làm lần lượt các bước của HUONG-DAN-CAI-DAT-WS2016-SQL2014.md, dùng lại đúng các script của bộ cài (không có đường tắt):
    1. Kiểm tra gói (SHA-256), giải nén bộ cài vào C:\LandCore\kit\<phiên bản>.
    2. Vai trò IIS; tải và cài .NET 8 Hosting Bundle và IIS URL Rewrite 2.1 nếu thiếu (nguồn Microsoft); mở tường lửa 80/443.
-   3. Tạo landcore.settings.psd1 (tên miền, ổ dữ liệu D:\ nếu có, nếu không thì C:\) – không chứa bí mật.
+   3. Tạo landcore.settings.psd1 (tên miền, ổ dữ liệu D:\ nếu có, nếu không thì C:\) – không chứa bí mật. Auth__DefaultTenantCode = -TenantCode:
+      một tên miền = một công ty, màn hình đăng nhập không hỏi mã doanh nghiệp (ADR-128).
    4. install-iis.ps1: site, application pool, dịch vụ Worker, thư mục + ACL.
    5. SQL Server: bật Mixed Mode nếu đang tắt (khởi động lại dịch vụ SQL), tạo CSDL và 3 login riêng (database\security\create-logins.sql)
       với mật khẩu ngẫu nhiên. Mật khẩu chỉ ghi vào tệp bí mật có ACL (api.json / worker.json) và migration.secret (DPAPI), không in ra.
@@ -168,16 +169,21 @@ if (-not (Test-Path $cfg)) {
     $text = $text -replace "(?m)(CertThumbprint\s*=\s*)''", "`$1'$CertThumbprint'"
     $text = $text -replace "(?m)(DependsOn\s*=\s*)'MSSQLSERVER'", "`$1'$sqlService'"
     $text = $text -replace "(?m)(SqlInstance\s*=\s*)'localhost'", "`$1'$sqlHost'"
+    $text = Merge-LcApiSetting -Text $text -Name 'Auth__DefaultTenantCode' -Value $TenantCode
     [IO.File]::WriteAllText($cfg, $text, (New-Object Text.UTF8Encoding($true)))
     Ok "Tạo $cfg"
-} elseif ($CertThumbprint) {
+} else {
     $text = [IO.File]::ReadAllText($cfg)
-    $text = $text -replace "(?m)(CertThumbprint\s*=\s*)'[^']*'", "`$1'$CertThumbprint'"
-    [IO.File]::WriteAllText($cfg, $text, (New-Object Text.UTF8Encoding($true)))
-    Ok "Giữ $cfg (cập nhật chứng chỉ)"
-} else { Ok "Giữ $cfg" }
+    $before = $text
+    if ($CertThumbprint) { $text = $text -replace "(?m)(CertThumbprint\s*=\s*)'[^']*'", "`$1'$CertThumbprint'" }
+    # ADR-128: máy cài trước bản này chưa có Auth__DefaultTenantCode → thêm (mã công ty của máy này). Đã có thì giữ nguyên giá trị.
+    if ($text -notmatch '(?m)^\s*Auth__DefaultTenantCode\s*=') { $text = Merge-LcApiSetting -Text $text -Name 'Auth__DefaultTenantCode' -Value $TenantCode }
+    if ($text -ne $before) { [IO.File]::WriteAllText($cfg, $text, (New-Object Text.UTF8Encoding($true))); Ok "Giữ $cfg (cập nhật chứng chỉ / mã doanh nghiệp mặc định)" }
+    else { Ok "Giữ $cfg" }
+}
 $s = Read-LcSettings $cfg
 Write-Host "    Tên miền $($s.Site.HostName) · dữ liệu $(Split-Path -Parent $s.Paths.DocumentsRoot) · SQL $sqlHost"
+if ($s.ApiEnvironment.Auth__DefaultTenantCode) { Write-Host "    Đăng nhập không cần mã doanh nghiệp (mặc định $($s.ApiEnvironment.Auth__DefaultTenantCode))" }
 
 # ------------------------------------------------------------------------------------------------ 4. IIS site + Worker
 Step 'Site IIS, application pool, dịch vụ Worker'
@@ -262,7 +268,7 @@ if (-not (Test-Path $marker)) {
     if (Test-Path $loginFile) { Remove-Item $loginFile -Force }
     New-Item -ItemType File -Path $loginFile | Out-Null
     Set-LcRestrictedAcl -Path $loginFile
-    Set-Content -Path $loginFile -Encoding UTF8 -Value @("https://$HostName", "Mã doanh nghiệp: $TenantCode", "Tên đăng nhập:  $AdminUserName",
+    Set-Content -Path $loginFile -Encoding UTF8 -Value @("https://$HostName", "Mã doanh nghiệp: $TenantCode (không cần nhập trên màn hình đăng nhập)", "Tên đăng nhập:  $AdminUserName",
         "Mật khẩu tạm:   $adminPw", '(bắt buộc đổi ở lần đăng nhập đầu; bật MFA; rồi XÓA tệp này)')
     Set-Content -Path $marker -Value (Get-Date -Format s) -Encoding ASCII
 }

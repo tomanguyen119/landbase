@@ -51,6 +51,9 @@ var docOptions = builder.Configuration.GetSection(DocumentOptions.Section).Get<D
 var piiOptions = builder.Configuration.GetSection(PiiOptions.Section).Get<PiiOptions>() ?? new PiiOptions();
 var authPerMinute = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 10);
 var publicSharePerMinute = builder.Configuration.GetValue("RateLimit:PublicSharePerMinute", 30);
+// QR sign-in (ADR-128): new requests per client IP per 10 minutes; polls / cancels / sign-in options per client IP per minute (a screen polls every 2 s).
+var qrStartPerTenMinutes = builder.Configuration.GetValue("RateLimit:QrStartPerTenMinutes", 20);
+var authPollPerMinute = builder.Configuration.GetValue("RateLimit:AuthPollPerMinute", 120);
 // Partner API keys (ADR-069): requests per minute per key (partitioned by the key prefix); requests without X-Api-Key are not limited here.
 var apiKeyPerMinute = builder.Configuration.GetValue("ApiKeys:PermitPerMinute", 600);
 
@@ -122,6 +125,10 @@ builder.Services.AddRateLimiter(o =>
 {
     o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("qr-start", http => RateLimitPartition.GetFixedWindowLimiter("qr:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = qrStartPerTenMinutes, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    o.AddPolicy("auth-poll", http => RateLimitPartition.GetFixedWindowLimiter("poll:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authPollPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // Anonymous document share links (ADR-070): per client IP, so guessing tokens or hammering a link is throttled.
     o.AddPolicy("public-share", http => RateLimitPartition.GetFixedWindowLimiter("share:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = publicSharePerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));

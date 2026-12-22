@@ -23,7 +23,7 @@ public sealed record SessionPrincipal(long TenantId, long UserId, long SessionId
 /// The identity tables (AppUser, UserSession) are exempt from RLS because they are read before the tenant is known; this class is the
 /// only code that reads them, and every write that belongs to a tenant (audit) runs under that tenant's data context.
 /// </summary>
-public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, PasswordService passwords, TokenService tokens, IClock clock,
+public sealed partial class AuthService(DbSessionFactory sessions, AuthOptions options, PasswordService passwords, TokenService tokens, IClock clock,
     ILogger<AuthService> logger, IPiiProtector protector, IEmailQueue email)
 {
     private const string InvalidCredentials = "Tên đăng nhập hoặc mật khẩu không đúng.";
@@ -50,7 +50,7 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
                 SELECT {UserColumns}
                 FROM core.Tenant t JOIN core.AppUser u ON u.TenantId = t.Id
                 WHERE t.TenantCode = @TenantCode AND t.Status = 'ACTIVE' AND u.UserName = @UserName AND u.IsDeleted = 0;
-                """, new { req.TenantCode, req.UserName });
+                """, new { TenantCode = options.EffectiveTenantCode(req.TenantCode), req.UserName });
         }
 
         if (user is null || user.UserType == "SYSTEM" || user.PasswordHash is null)
@@ -111,18 +111,38 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
                     throw new AuthenticationFailedException("AUTH_MFA_FAILED", "Mã xác thực không đúng hoặc đã được dùng.");
                 await Audit(db, "MFA_RECOVERY_CODE_USED", user.Id, new { remaining = System.Text.Json.JsonSerializer.Deserialize<List<string>>(r.New)!.Count });
             }
-            var id = await db.Connection.ExecuteScalarAsync<long>("""
-                INSERT core.UserSession (TenantId, UserId, RefreshTokenHash, RefreshExpiresAt, Status, SecurityStamp, IpAddress, UserAgent, CreatedBy)
-                OUTPUT inserted.Id
-                VALUES (@TenantId, @UserId, @Hash, @Expires, 'ACTIVE', @Stamp, @Ip, @Ua, @UserId);
-                """, new { user.TenantId, UserId = user.Id, Hash = TokenService.HashRefreshToken(refresh), Expires = refreshExpires,
-                           Stamp = user.SecurityStamp, Ip = Truncate(req.IpAddress, 64), Ua = Truncate(req.UserAgent, 300) }, db.Transaction);
+            var id = await InsertSessionAsync(db, user, refresh, refreshExpires, req.IpAddress, req.UserAgent);
             await Audit(db, "LOGIN", user.Id, new { sessionId = id, ip = req.IpAddress });
             return id;
         }, ct: ct);
 
         var (access, accessExpires) = tokens.CreateAccessToken(user.TenantId, user.Id, sessionId, user.SecurityStamp, now);
         return new IssuedTokens(access, accessExpires, refresh, refreshExpires, user.TenantId, user.Id, sessionId, user.MustChangePassword);
+    }
+
+    /// <summary>The one place a sign-in session row is created (password sign-in and QR sign-in, ADR-128); call inside the caller's transaction.</summary>
+    private static Task<long> InsertSessionAsync(DbSession db, UserRow user, string refresh, DateTime refreshExpires, string? ip, string? userAgent) =>
+        db.Connection.ExecuteScalarAsync<long>("""
+            INSERT core.UserSession (TenantId, UserId, RefreshTokenHash, RefreshExpiresAt, Status, SecurityStamp, IpAddress, UserAgent, CreatedBy)
+            OUTPUT inserted.Id
+            VALUES (@TenantId, @UserId, @Hash, @Expires, 'ACTIVE', @Stamp, @Ip, @Ua, @UserId);
+            """, new { user.TenantId, UserId = user.Id, Hash = TokenService.HashRefreshToken(refresh), Expires = refreshExpires,
+                       Stamp = user.SecurityStamp, Ip = Truncate(ip, 64), Ua = Truncate(userAgent, 300) }, db.Transaction);
+
+    /// <summary>
+    /// ADR-128: what the anonymous sign-in screen may know about this address – whether the tenant code must be typed and, when the address
+    /// belongs to one tenant (Auth:DefaultTenantCode), that tenant's display name. No other tenant is ever listed.
+    /// </summary>
+    public async Task<(bool TenantCodeRequired, string? TenantName)> SignInOptionsAsync(CancellationToken ct = default)
+    {
+        var code = options.DefaultTenantCode.Trim();
+        if (code.Length == 0) return (true, null);
+        await using var lookup = sessions.Open(new DataContext());
+        var name = await lookup.Connection.ExecuteScalarAsync<string?>(
+            "SELECT TenantName FROM core.Tenant WHERE TenantCode = @code AND Status = 'ACTIVE';", new { code });
+        // A default that names no active tenant (typo, tenant not bootstrapped yet, suspended) must not hide the field: users could
+        // then never sign in. The screen asks for the code as before; an explicit code always wins over the default.
+        return name is null ? (true, null) : (false, name);
     }
 
     /// <summary>
@@ -300,6 +320,7 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
     public async Task ForgotPasswordAsync(string tenantCode, string userName, string? ip, CancellationToken ct = default)
     {
         var now = clock.UtcNow;
+        tenantCode = options.EffectiveTenantCode(tenantCode);   // ADR-128: empty = the tenant of this sign-in address, when configured
         if (string.IsNullOrWhiteSpace(options.PublicWebUrl) || string.IsNullOrWhiteSpace(tenantCode) || string.IsNullOrWhiteSpace(userName)) return;
         UserRow? user;
         DateTime? lastSent;
@@ -340,6 +361,7 @@ public sealed class AuthService(DbSessionFactory sessions, AuthOptions options, 
         var now = clock.UtcNow;
         var invalid = new AuthenticationFailedException("AUTH_RESET_TOKEN_INVALID", "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
         if (string.IsNullOrWhiteSpace(token) || token.Length > 100) throw invalid;
+        tenantCode = options.EffectiveTenantCode(tenantCode);   // ADR-128
         var hash = TokenService.HashRefreshToken(token);
         UserRow? user;
         await using (var lookup = sessions.Open(new DataContext()))
