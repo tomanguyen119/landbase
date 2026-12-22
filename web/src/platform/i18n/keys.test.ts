@@ -26,3 +26,15 @@ describe('i18n keys used in the source', () => {
     expect(broken).toEqual([]);
   });
 });
+
+describe('English translation', () => {
+  const flat = (o: Record<string, unknown>, p = ''): Record<string, string> =>
+    Object.fromEntries(Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' && v ? Object.entries(flat(v as Record<string, unknown>, `${p}${k}.`)) : [[`${p}${k}`, String(v)]])));
+  it('has every Vietnamese key with the same {{placeholders}}', async () => {
+    const en = flat((await import('./en.json')).default as Record<string, unknown>);
+    const vis = flat(vi as Record<string, unknown>);
+    const vars = (s: string) => [...s.matchAll(/\{\{\s*(\w+)[^}]*\}\}/g)].map((m) => m[1]).sort().join(',');
+    const problems = Object.keys(vis).filter((k) => en[k] === undefined || vars(en[k]!) !== vars(vis[k]!));
+    expect(problems).toEqual([]);
+  });
+});
