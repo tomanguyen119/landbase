@@ -239,6 +239,12 @@ internal static class CoreEndpoints
             await u.ResetPasswordAsync(id, body.TemporaryPassword ?? "", http.RequestAborted);
             return Envelope.Ok(http, new { id, mustChangePassword = true });
         });
+        // A user's legal entities (L3 of 05 §1: X-Legal-Entity-Id must be one of them). Without this a user created before a legal entity existed –
+        // e.g. the administrators made by LandBase.Migrator – could never work in it. Never on oneself (SoD); grants no permission by itself.
+        core.MapGet("/users/{id:long}/legal-entities", async (long id, HttpContext http, UserAdministration u) =>
+            Envelope.Ok(http, await u.ListLegalEntitiesAsync(id, http.RequestAborted)));
+        core.MapPut("/users/{id:long}/legal-entities", async (long id, UserLegalEntitiesRequest body, HttpContext http, UserAdministration u) =>
+            Envelope.Ok(http, await u.SetLegalEntitiesAsync(id, body, http.RequestAborted)));
         core.MapPost("/users/{id:long}/mfa-reset", async (long id, HttpContext http, UserAdministration u) =>
         {
             await u.ResetMfaAsync(id, http.RequestAborted);

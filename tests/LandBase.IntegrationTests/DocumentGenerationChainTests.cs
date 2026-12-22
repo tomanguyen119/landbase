@@ -100,6 +100,7 @@ public sealed partial class SalesTests
             "Bên bán: {{legalEntity.name}} – Dự án {{project.name}} ({{project.code}})",
             "Bên mua: {{buyer.fullName}} – mã khách {{buyer.code}} – {{buyer.type}}",
             "Căn hộ: {{property.code}}",
+            "Mô tả căn: {{property.typeName}}, tầng {{property.floorNo}}, căn số {{property.unitNo}}, {{property.subdivisionName}} ({{property.subdivisionCode}}), thông thủy {{property.netAreaM2}} m²",
             "Giá niêm yết chưa VAT: {{price.listPriceExVat}} đồng; chiết khấu {{price.discountTotal}} đồng; giá bán chưa VAT {{price.netPriceExVat}} đồng",
             "Giá trị QSDĐ không chịu VAT: {{price.landValueDeductible}} đồng; thuế GTGT {{price.vatAmount}} đồng; KPBT {{price.maintenanceFee}} đồng",
             "Giá trị hợp đồng (gồm VAT): {{contract.valueIncVat}} đồng (Bằng chữ: {{contract.valueIncVat.words}})",
@@ -122,6 +123,7 @@ public sealed partial class SalesTests
         Assert.Contains("Bên bán: Công ty dự án 1 – Dự án Dự án bán hàng (SAL)", lines);
         Assert.Contains($"Bên mua: Nguyễn Văn An – mã khách {buyerCode} – Cá nhân", lines);
         Assert.Contains("Căn hộ: A-1201", lines);
+        Assert.Contains("Mô tả căn: Căn hộ, tầng 12, căn số 01, Tháp 1 (T1), thông thủy 75,5 m²", lines);   // property facts (catalogue property.*)
         decimal Q(string name) => acceptedQuotation.GetProperty(name).GetDecimal();
         Assert.Contains($"Giá niêm yết chưa VAT: {Vnd(Q("priceExVat"))} đồng; chiết khấu {Vnd(Q("discountTotal"))} đồng; giá bán chưa VAT {Vnd(Q("netPriceExVat"))} đồng",
             lines);

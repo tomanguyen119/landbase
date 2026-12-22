@@ -320,6 +320,14 @@ internal sealed class QuotationPricing(IDbSession db, IProjectDirectory projects
             """, new { ids, subs })).ToList();
     }
 
+    public Task<PropertyDocumentFacts?> DocumentFactsAsync(long propertyId, CancellationToken ct = default) =>
+        FirstAsync<PropertyDocumentFacts>("""
+            SELECT p.Id, p.SubdivisionId, p.PropertyCode, t.TypeCode, t.TypeName, t.Category, p.FloorNo, p.UnitNo, p.Direction, p.ViewDescription,
+                   p.Bedrooms, p.Bathrooms, p.NetAreaM2, p.GrossAreaM2, p.LandAreaM2, p.FloorAreaM2, p.LandUseTerm
+            FROM prop.Property p JOIN prop.PropertyType t ON t.Id = p.PropertyTypeId
+            WHERE p.Id = @propertyId AND p.IsDeleted = 0;
+            """, new { propertyId });
+
     public Task<PropertySaleInfo?> GetAsync(long propertyId, CancellationToken ct = default) =>
         FirstAsync<PropertySaleInfo>("""
             SELECT Id, LegalEntityId, ProjectId, SubdivisionId, PropertyCode, SalesStatus, StatusVersion, ForeignBuyerEligible, ActiveTransactionId

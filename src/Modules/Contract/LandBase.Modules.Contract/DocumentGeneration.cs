@@ -315,6 +315,10 @@ public sealed class DocumentDataComposer(IDbSession db, ICurrentUser me, ISalesC
         ["BUYER"] = "Bên mua", ["CO_BUYER"] = "Đồng sở hữu", ["REPRESENTATIVE"] = "Người đại diện", ["AUTHORIZED_PERSON"] = "Người được ủy quyền",
         ["GUARANTOR"] = "Người bảo lãnh",
     };
+    private static readonly Dictionary<string, string> Directions = new()
+    {
+        ["N"] = "Bắc", ["S"] = "Nam", ["E"] = "Đông", ["W"] = "Tây", ["NE"] = "Đông Bắc", ["NW"] = "Tây Bắc", ["SE"] = "Đông Nam", ["SW"] = "Tây Nam",
+    };
     private static readonly Dictionary<string, string> IdTypes = new()
     {
         ["CCCD"] = "Căn cước công dân", ["CMND"] = "Chứng minh nhân dân", ["PASSPORT"] = "Hộ chiếu", ["BUSINESS_REG"] = "Giấy chứng nhận ĐKDN", ["OTHER"] = "Giấy tờ khác",
@@ -340,6 +344,18 @@ public sealed class DocumentDataComposer(IDbSession db, ICurrentUser me, ISalesC
         {
             v["transaction.number"] = deal.TransactionNo;
             v["property.code"] = (await properties.CodesAsync([deal.PropertyId], ct)).GetValueOrDefault(deal.PropertyId);
+            if (await properties.DocumentFactsAsync(deal.PropertyId, ct) is { } pf)
+            {
+                v["property.typeName"] = pf.TypeName; v["property.floorNo"] = pf.FloorNo; v["property.unitNo"] = pf.UnitNo;
+                v["property.direction"] = pf.Direction is { } dir ? Directions.GetValueOrDefault(dir, dir) : null; v["property.view"] = pf.ViewDescription;
+                v["property.bedrooms"] = pf.Bedrooms; v["property.bathrooms"] = pf.Bathrooms; v["property.netAreaM2"] = pf.NetAreaM2;
+                v["property.grossAreaM2"] = pf.GrossAreaM2; v["property.landAreaM2"] = pf.LandAreaM2; v["property.floorAreaM2"] = pf.FloorAreaM2;
+                v["property.landUseTerm"] = pf.LandUseTerm switch { "LONG_TERM" => "Lâu dài", "FIXED_TERM" => "Có thời hạn", var t => t };
+                if (await projects.GetSubdivisionAsync(pf.SubdivisionId, ct) is { } sub)
+                {
+                    v["property.subdivisionCode"] = sub.SubdivisionCode; v["property.subdivisionName"] = sub.SubdivisionName;
+                }
+            }
             var partyIds = deal.Parties.Select(x => x.CustomerId).Prepend(deal.PrimaryCustomerId).Distinct().ToList();
             var parties = (await customers.PartiesAsync(partyIds, deal.LegalEntityId, includePii, rec.AuditEntity, rec.RecordId, ct)).ToDictionary(x => x.Id);
             if (parties.TryGetValue(deal.PrimaryCustomerId, out var buyer))

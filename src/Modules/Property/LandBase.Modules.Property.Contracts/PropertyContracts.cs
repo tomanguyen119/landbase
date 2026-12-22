@@ -164,7 +164,15 @@ public interface IPropertySalesDirectory
 
     /// <summary>The seven status dimensions of a property (M21 reads CONSTRUCTION / HANDOVER; ADR-022).</summary>
     Task<PropertyStatusSnapshot?> StatusesAsync(long propertyId, CancellationToken ct = default);
+
+    /// <summary>Physical facts printed in generated documents (sale contract: floor, unit, areas, type; ADR-085). Null when the property does not exist.</summary>
+    Task<PropertyDocumentFacts?> DocumentFactsAsync(long propertyId, CancellationToken ct = default);
 }
+
+/// <summary>What a sale contract describes of the unit (ADR-085 merge fields <c>property.*</c>); the subdivision name comes from the project module.</summary>
+public sealed record PropertyDocumentFacts(long Id, long SubdivisionId, string PropertyCode, string TypeCode, string TypeName, string Category,
+    string? FloorNo, string? UnitNo, string? Direction, string? ViewDescription, short? Bedrooms, short? Bathrooms, decimal? NetAreaM2,
+    decimal? GrossAreaM2, decimal? LandAreaM2, decimal? FloorAreaM2, string? LandUseTerm);
 
 /// <summary>
 /// Derived counters of a property (10 §2.3) – not statuses. The open-defect counter is moved by M21 in the same transaction as the defect

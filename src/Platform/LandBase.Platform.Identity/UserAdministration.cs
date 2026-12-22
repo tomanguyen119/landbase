@@ -14,6 +14,9 @@ public sealed record CreatePortalUserRequest(string? UserType, long? CustomerId,
 /// <summary>ADR-096 (BQ-181): periodic review of external portal accounts – who, for whom, created by whom, last sign-in.</summary>
 public sealed record PortalAccountReviewItem(long Id, string UserName, string FullName, string UserType, long? PartnerId, long? CustomerId, string Status,
     bool IsLocked, DateTime CreatedAt, long? CreatedBy, string? CreatedByName, DateTime? LastLoginAt, int? DaysSinceLastLogin);
+/// <summary>The legal entities a user works in (core.UserLegalEntity) and the default one.</summary>
+public sealed record UserLegalEntitiesRequest(IReadOnlyList<long>? LegalEntityIds, long? DefaultLegalEntityId);
+public sealed record UserLegalEntityDto(long LegalEntityId, string LegalEntityCode, string LegalName, bool IsDefault);
 public sealed record UserDto(long Id, string UserName, string Email, string FullName, string UserType, bool IsTenantAdmin, bool IsLocked, string Status,
     bool MustChangePassword, DateTime? LastLoginAt, bool MfaEnabled = false);
 
@@ -151,6 +154,59 @@ public sealed class UserAdministration(IDbSession db, ICurrentUser me, IPermissi
                 """, new { Hash = passwords.Hash(temporaryPassword), TargetUserId = userId, me.UserId, me.TenantId });
             await audit.WriteAsync("PASSWORD_RESET", "core.AppUser", userId, null, null, null, ct);
         }, ct: ct);
+    }
+
+    public async Task<IReadOnlyList<UserLegalEntityDto>> ListLegalEntitiesAsync(long userId, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.UserView);
+        if (await ScalarAsync<int>("SELECT COUNT(*) FROM core.AppUser WHERE Id = @TargetUserId AND TenantId = @TenantId AND IsDeleted = 0;",
+                new { TargetUserId = userId, me.TenantId }) == 0)
+            throw new NotFoundException("Người dùng", userId);
+        return (await QueryAsync<UserLegalEntityDto>("""
+            SELECT ule.LegalEntityId, le.LegalEntityCode, le.LegalName, ule.IsDefault
+            FROM core.UserLegalEntity ule JOIN core.LegalEntity le ON le.Id = ule.LegalEntityId
+            WHERE ule.UserId = @TargetUserId AND ule.TenantId = @TenantId AND le.IsDeleted = 0
+            ORDER BY le.LegalEntityCode;
+            """, new { TargetUserId = userId, me.TenantId })).ToList();
+    }
+
+    /// <summary>
+    /// Replaces the legal entities an internal user works in (05 §1 L3) and the default one. A membership grants no permission by itself: what the
+    /// user may do there still comes from role assignments (critical ones approved by a second person). Never on oneself (SoD), audited before /
+    /// after; the request context reads memberships on every request, so the change applies at once (removed ones refuse X-Legal-Entity-Id).
+    /// </summary>
+    public async Task<IReadOnlyList<UserLegalEntityDto>> SetLegalEntitiesAsync(long userId, UserLegalEntitiesRequest req, CancellationToken ct = default)
+    {
+        permissions.Ensure(PlatformPermissions.UserManage);
+        if (userId == me.UserId) throw new BusinessRuleException("SOD_VIOLATION", "Không được tự thay đổi pháp nhân làm việc của chính mình.");
+        var les = (req.LegalEntityIds ?? []).Distinct().ToList();
+        if (les.Count == 0) throw ValidationException.For("legalEntityIds", "Chọn ít nhất một pháp nhân.");
+        var def = req.DefaultLegalEntityId ?? les[0];
+        if (!les.Contains(def)) throw ValidationException.For("defaultLegalEntityId", "Pháp nhân mặc định phải nằm trong danh sách pháp nhân.");
+        await Db.InTransactionAsync(async () =>
+        {
+            var userType = await ScalarAsync<string?>("""
+                SELECT UserType FROM core.AppUser WITH (UPDLOCK) WHERE Id = @TargetUserId AND TenantId = @TenantId AND IsDeleted = 0;
+                """, new { TargetUserId = userId, me.TenantId }) ?? throw new NotFoundException("Người dùng", userId);
+            if (userType != "INTERNAL")
+                throw ValidationException.For("userId", "Chỉ đổi pháp nhân cho người dùng nội bộ (tài khoản cổng thông tin / khoá API gắn pháp nhân khi tạo).");
+            if (await ScalarAsync<int>("SELECT COUNT(*) FROM core.LegalEntity WHERE Id IN @les AND IsDeleted = 0 AND Status = 'ACTIVE'", new { les }) != les.Count)
+                throw ValidationException.For("legalEntityIds", "Có pháp nhân không tồn tại hoặc không hoạt động.");
+            var before = (await QueryAsync<(long LegalEntityId, bool IsDefault)>(
+                "SELECT LegalEntityId, IsDefault FROM core.UserLegalEntity WHERE UserId = @TargetUserId AND TenantId = @TenantId;", new { TargetUserId = userId, me.TenantId })).ToList();
+            await ExecAsync("DELETE FROM core.UserLegalEntity WHERE UserId = @TargetUserId AND TenantId = @TenantId AND LegalEntityId NOT IN @les;",
+                new { TargetUserId = userId, me.TenantId, les });
+            foreach (var le in les.Where(x => before.All(b => b.LegalEntityId != x)))
+                await ExecAsync("""
+                    INSERT core.UserLegalEntity (TenantId, UserId, LegalEntityId, IsDefault, CreatedBy) VALUES (@TenantId, @TargetUserId, @le, 0, @UserId);
+                    """, new { me.TenantId, TargetUserId = userId, le, me.UserId });
+            await ExecAsync("UPDATE core.UserLegalEntity SET IsDefault = CASE WHEN LegalEntityId = @def THEN 1 ELSE 0 END WHERE UserId = @TargetUserId AND TenantId = @TenantId;",
+                new { def, TargetUserId = userId, me.TenantId });
+            await audit.WriteAsync("SET_LEGAL_ENTITIES", "core.AppUser", userId,
+                new { LegalEntityIds = before.Select(b => b.LegalEntityId).Order().ToList(), Default = before.Where(b => b.IsDefault).Select(b => (long?)b.LegalEntityId).FirstOrDefault() },
+                new { LegalEntityIds = les.Order().ToList(), Default = def }, null, ct);
+        }, ct: ct);
+        return await ListLegalEntitiesAsync(userId, ct);
     }
 
     /// <summary>

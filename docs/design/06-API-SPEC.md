@@ -382,7 +382,8 @@ Dấu ★ = có trong `openapi/landbase-e1-e3.yaml`.
 | GET/POST/PUT | `/legal-entities/{id}/ownerships[/{oid}]` | `core.legalentity.manage` | O | Tỷ lệ sở hữu theo hiệu lực | `CORE_OWNERSHIP_OVERLAP` |
 | GET/POST/PUT | `/signing-authorities[/{id}]` | `core.signingauthority.manage` (xem: `.view`) | O | Ủy quyền ký theo pháp nhân/dự án/hạn mức | `CORE_SIGNING_AUTHORITY_INVALID` |
 | GET | `/me/legal-entities` | đăng nhập | – | Pháp nhân của tôi (chọn ngữ cảnh): `{id, legalEntityCode, legalName, shortName, isDefault}` – chỉ pháp nhân người dùng là thành viên (sprint 6) | – |
-| GET/POST/PUT | `/users[/{id}]`, POST `/users/{id}/legal-entities` | `core.user.view` / `core.user.manage` | – | Người dùng, `userType`, gán pháp nhân | `VALIDATION_ERROR` (CHECK UserType ⇒ PartnerId/CustomerId) |
+| GET/POST/PUT | `/users[/{id}]` | `core.user.view` / `core.user.manage` | – | Người dùng, `userType` (pháp nhân gán lúc tạo) | `VALIDATION_ERROR` (CHECK UserType ⇒ PartnerId/CustomerId) |
+| GET / PUT | `/users/{id}/legal-entities` | `core.user.view` / `core.user.manage` | PUT: bắt buộc | Pháp nhân người dùng được làm việc (`X-Legal-Entity-Id`). PUT `{legalEntityIds[], defaultLegalEntityId}` **thay cả tập** (chạy lại cùng tập = không đổi); chỉ người dùng INTERNAL, pháp nhân ACTIVE, mặc định phải nằm trong tập; **không tự cấp cho mình**; audit `SET_LEGAL_ENTITIES` trước/sau. Dùng cho quản trị viên do migrator `--add-admin` tạo (không có pháp nhân) – BQ-292 | `SOD_VIOLATION`, `VALIDATION_ERROR`, `NOT_FOUND` |
 | GET/POST/PUT/DELETE | `/roles[/{id}]`, `/users/{id}/role-assignments[/{aid}]` | `core.role.view` / `core.role.manage` | – | Vai trò + `scope` đa chiều (05) – step-up | `SOD_VIOLATION` |
 | GET | `/audit-logs` | `core.audit.view` | – | Lọc `entityType, entityId, userId, action, from, to` | – |
 | GET | `/operations/{id}` | người tạo / `core.operation.view` | – | Trạng thái thao tác bất đồng bộ (§1.12) | – |

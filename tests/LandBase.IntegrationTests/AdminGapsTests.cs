@@ -183,4 +183,43 @@ public sealed class AdminGapsTests(SqlFixture db)
         Assert.Equal(HttpStatusCode.NotFound, (await otherPm.Upload("/api/v1/prop/properties/imports/commit", "sp.csv",
             Csv(Header, "X-1,T1,APT2,01,01,SE,2,68.5,,"), fields)).Status);
     }
+
+    [SkippableFact]
+    public async Task An_administrator_gives_another_user_legal_entities_never_their_own_and_the_header_follows_at_once()
+    {
+        Skip.IfNot(db.Available, Skip_);
+        var t = await TenantScenario.CreateAsync(db, Api);
+        var admin = t.Admin;
+        var le2 = (await admin.Post("/api/v1/core/legal-entities", new { code = "LE2", legalName = "Công ty dự án 2", entityType = "PROJECT_COMPANY" })).Id;
+        var me2 = (await t.Admin2.Get("/api/v1/auth/me")).Data.GetProperty("userId").GetInt64();
+        var me1 = (await admin.Get("/api/v1/auth/me")).Data.GetProperty("userId").GetInt64();
+        var url = $"/api/v1/core/users/{me2}/legal-entities";
+
+        // the migrator-made administrator belongs to no legal entity: a business header is refused
+        Assert.Empty((await TenantScenario.Ok(admin.Get(url), Ok)).Data.EnumerateArray());
+        t.Admin2.LegalEntityHeader = le2.ToString();
+        Assert.Equal(HttpStatusCode.Forbidden, (await t.Admin2.Get("/api/v1/auth/me")).Status);
+
+        // nobody changes their own memberships; validation; then the other administrator adds them
+        t.Admin2.LegalEntityHeader = null;
+        Assert.Equal("SOD_VIOLATION", (await t.Admin2.Put(url, new { legalEntityIds = new[] { le2 } })).ErrorCode);
+        Assert.Equal("SOD_VIOLATION", (await admin.Put($"/api/v1/core/users/{me1}/legal-entities", new { legalEntityIds = new[] { le2 } })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await admin.Put(url, new { legalEntityIds = Array.Empty<long>() })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await admin.Put(url, new { legalEntityIds = new[] { le2 }, defaultLegalEntityId = t.LegalEntityId })).ErrorCode);
+        Assert.Equal("VALIDATION_ERROR", (await admin.Put(url, new { legalEntityIds = new[] { le2, 999_999_999L } })).ErrorCode);
+        var set = await TenantScenario.Ok(admin.Put(url, new { legalEntityIds = new[] { t.LegalEntityId, le2 }, defaultLegalEntityId = le2 }), Ok);
+        t.Admin2.LegalEntityHeader = le2.ToString();
+        Assert.Equal([(t.LegalEntityId, false), (le2, true)], set.Data.EnumerateArray()
+            .Select(x => (x.GetProperty("legalEntityId").GetInt64(), x.GetProperty("isDefault").GetBoolean())).ToArray());
+        Assert.Equal(HttpStatusCode.OK, (await t.Admin2.Get("/api/v1/auth/me")).Status);   // membership grants the context, not permissions
+
+        // replacing the set removes a membership at once; idempotent; audited before / after
+        await TenantScenario.Ok(admin.Put(url, new { legalEntityIds = new[] { t.LegalEntityId } }), Ok);
+        var again = await TenantScenario.Ok(admin.Put(url, new { legalEntityIds = new[] { t.LegalEntityId } }), Ok);
+        Assert.Equal([(t.LegalEntityId, true)], again.Data.EnumerateArray()
+            .Select(x => (x.GetProperty("legalEntityId").GetInt64(), x.GetProperty("isDefault").GetBoolean())).ToArray());
+        Assert.Equal(HttpStatusCode.Forbidden, (await t.Admin2.Get("/api/v1/auth/me")).Status);
+        var log = await TenantScenario.Ok(admin.Get($"/api/v1/core/audit-log?entityName=core.AppUser&entityId={me2}&action=SET_LEGAL_ENTITIES"), Ok);
+        Assert.Equal(3, log.Data.GetProperty("items").GetArrayLength());
+    }
 }
