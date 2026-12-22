@@ -384,7 +384,8 @@ public sealed class DocumentDataComposer(IDbSession db, ICurrentUser me, ISalesC
             {
                 v["deposit.number"] = dep.DepositNo; v["deposit.amount"] = dep.Amount; v["deposit.paidAmount"] = dep.PaidAmount;
             }
-            v["deposit.totalPaid"] = deal.DepositsPaid;
+            // Printed after signing too: a deposit offset into the contract schedule is APPLIED but was still paid by the buyer.
+            v["deposit.totalPaid"] = deal.Deposits.Where(d => d.Status is "PAID" or "APPLIED").Sum(d => d.PaidAmount);
             if (rec.DocumentType != GeneratedDocumentTypes.SaleContract && await collection.CurrentScheduleAsync(deal.TransactionId, ct) is { } schedule)
                 blocks["installments"] = schedule.Installments.Where(i => i.Status != "CANCELLED").OrderBy(i => i.SeqNo).Select(i => new MergeValues
                 {
