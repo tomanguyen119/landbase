@@ -34,6 +34,7 @@
       "link": "Forgot password?",
       "title": "Forgot password",
       "hint": "Enter your company code and username. If the account exists and has an email address, we will send a password reset link.",
+      "hintSite": "Enter your user name. If the account exists and has an email address, we will send a password reset link.",
       "submit": "Send link",
       "sent": "If the details are correct, a password reset link has been sent to the account's email. The link can be used once and expires in 30 minutes.",
       "back": "Back to sign in"
@@ -52,10 +53,93 @@
       "headline": "Manage land and real estate on one platform",
       "lead": "Land bank, land parcels, legal, projects and transactions – unified data, maps and approval workflows.",
       "poweredBy": "Powered by xFlow AI",
-      "welcome": "Welcome back"
+      "welcome": "Welcome back",
+      "eyebrow": "The operating platform for developers",
+      "points": {
+        "land": "Land bank, land parcels and project legal status",
+        "sales": "Inventory board, reservations and transactions in real time",
+        "contract": "Sale and purchase agreements, payment schedules and handover",
+        "governance": "Legal-entity permissions, multi-level approvals, audit trail"
+      },
+      "pointsLabel": "Key capabilities",
+      "copyright": "© {{year}} LandCore"
     },
     "changeVoluntary": "Enter your current password and a new password.",
-    "changed": "Password changed"
+    "changed": "Password changed",
+    "tenantHint": "The code your system administrator issued to your company.",
+    "tenantPlaceholder": "Enter company code",
+    "usernamePlaceholder": "Enter user name",
+    "passwordPlaceholder": "Enter password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "site": "Company: {{name}}",
+    "securityNote": "Too many wrong attempts lock the account for a few minutes. Never share your password or verification codes, and never scan a QR code someone sent you.",
+    "tabs": {
+      "label": "Sign-in method",
+      "password": "Password",
+      "qr": "QR code"
+    },
+    "qr": {
+      "intro": "Sign in quickly with a phone that is already signed in to LandCore.",
+      "step1": "On your phone, open the camera or Account menu › Scan QR to sign in on a computer.",
+      "step2": "Scan the code below.",
+      "step3": "Pick the confirmation number shown on this screen.",
+      "codeLabel": "Sign-in QR code – scan with a phone signed in to LandCore",
+      "match": "Confirmation number",
+      "matchAria": "Confirmation number {{n}}",
+      "expiresIn": "Code expires in {{s}} seconds",
+      "scanned": "Scanned – pick number {{n}} on your phone to finish.",
+      "starting": "Creating code…",
+      "signingIn": "Confirmed – signing in…",
+      "newCode": "New code",
+      "startFailed": "Could not create a QR code. Please try again.",
+      "ended": {
+        "REJECTED": "The request was declined on the phone.",
+        "EXPIRED": "The QR code has expired.",
+        "CANCELLED": "The QR code was canceled.",
+        "CONSUMED": "The QR code has already been used."
+      }
+    },
+    "qrApprove": {
+      "title": "Confirm computer sign-in",
+      "lead": "A computer is asking to sign in with your account.",
+      "checking": "Checking the request…",
+      "noCode": "No sign-in code found. Scan the QR code on the computer screen again.",
+      "device": "Device",
+      "ip": "IP address",
+      "time": "Time",
+      "unknown": "Unknown",
+      "pick": "Pick the number shown on the computer screen",
+      "pickHint": "Picking the wrong number cancels the request to protect your account.",
+      "choice": "Pick {{n}}",
+      "reject": "Not me – Decline",
+      "warn": "Only confirm if you yourself are signing in on that computer. Never scan a QR code someone sent you by message, email or social media.",
+      "approvedTitle": "Confirmed",
+      "approved": "The computer will sign in shortly. You can close this page.",
+      "rejectedTitle": "Declined",
+      "rejected": "The sign-in request was canceled. If you did not create this code, change your password.",
+      "failedTitle": "Could not confirm",
+      "home": "Go to home"
+    },
+    "qrScan": {
+      "menu": "Scan QR to sign in on a computer",
+      "title": "Scan QR to sign in on a computer",
+      "step1": "On the computer, open the LandCore sign-in page and choose the QR code tab.",
+      "step2": "Point your phone camera at the QR code on the screen.",
+      "step3": "Check the details and pick the number shown on the computer.",
+      "video": "Camera view",
+      "starting": "Opening camera…",
+      "scanning": "The camera is scanning for a QR code.",
+      "stopped": "Camera is off.",
+      "retry": "Reopen camera",
+      "unsupported": "This browser cannot read QR codes in the app. Open your phone's Camera app and scan the code – the link opens the confirmation page.",
+      "insecure": "Browsers only allow the camera over a secure connection (https). Open LandCore with its https address.",
+      "denied": "Camera access was not allowed. Allow the camera for this site in your browser settings, or use your phone's Camera app.",
+      "noCamera": "No camera was found or it could not be opened on this device. Use your phone's Camera app.",
+      "notLogin": "This is not a LandCore sign-in QR code.",
+      "foreign": "This QR code belongs to another address ({{host}}). Only confirm codes shown on {{own}}.",
+      "warn": "Only scan the code on a computer you yourself are signing in to. Never scan a QR code someone sent you."
+    }
   },
   "shell": {
     "tab": {
@@ -1083,7 +1167,15 @@
     "OPS_CORRECTION_TARGET": "Adjustment milestones can only be created for confirmed milestones.",
     "OPS_UNIT_STATUS_BLOCKED": "Some units cannot change construction status for this milestone.",
     "LEGAL_HOLD_ACTIVE": "The unit / transaction is under a legal hold – this action is blocked until the hold is lifted.",
-    "LGL_HOLD_LIFT_PENDING": "The legal hold already has a lift request pending approval."
+    "LGL_HOLD_LIFT_PENDING": "The legal hold already has a lift request pending approval.",
+    "QR_INVALID": "The QR code has expired or was already processed. Create a new code on the computer.",
+    "QR_MATCH_FAILED": "The confirmation number did not match. The sign-in request was canceled to protect your account.",
+    "QR_ALREADY_SCANNED": "This QR code was already scanned by another account. Create a new code on the computer.",
+    "QR_NOT_SCANNED": "Scan the QR code with this account before confirming.",
+    "QR_WRONG_TENANT": "This sign-in request belongs to another company.",
+    "QR_ACCOUNT_NOT_READY": "This account must change its password or turn on two-step verification before confirming sign-ins for another computer.",
+    "QR_NOT_ALLOWED": "This account cannot use QR sign-in.",
+    "RATE_LIMITED": "Too many requests. Please try again in a few minutes."
   },
   "legal": {
     "salesGate": "Sales gate",

@@ -1,4 +1,5 @@
 import { useId, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { LanguageSwitcher } from '../platform/i18n/LanguageSwitcher';
 import { useTranslation } from 'react-i18next';
 import { FileSignature, LayoutGrid, MapPinned, ShieldCheck } from 'lucide-react';
 import { LogoMark } from '../design-system/Logo';
@@ -142,7 +143,10 @@ function BrandHeader() {
       <MasterPlanMotif dense />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B1F3B] via-[#0B1F3B]/70 to-transparent" />
       <div className="relative mx-auto flex w-full max-w-[440px] flex-col gap-3">
-        <BrandLockup inverse size="sm" />
+        <div className="flex items-start justify-between gap-3">
+          <BrandLockup inverse size="sm" />
+          <LanguageSwitcher tone="navy" />
+        </div>
         <p className="max-w-xs text-sm leading-snug text-[#E5EAF1]/80">{t('auth.brand.headline')}</p>
       </div>
     </header>
@@ -173,7 +177,8 @@ export function AuthLayout({ title, description, onSubmit, children, footer, cor
       <BrandPanel />
       <BrandHeader />
       <main className="relative flex flex-1 flex-col items-center px-4 pb-10 sm:px-8 lg:justify-center lg:py-12">
-        {corner && <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-6 max-lg:-top-12">{corner}</div>}
+        {corner ? <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-6 max-lg:-top-12">{corner}</div>
+          : <div className="absolute right-6 top-6 z-10 hidden lg:block"><LanguageSwitcher /></div>}
         <div className="-mt-10 w-full max-w-[440px] lg:mt-0">
           {onSubmit ? <form onSubmit={onSubmit} className={card}>{body}</form> : <div className={card}>{body}</div>}
           {footer && <div className="mt-5 text-center text-sm">{footer}</div>}

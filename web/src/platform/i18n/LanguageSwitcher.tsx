@@ -19,7 +19,7 @@ export function LanguageSwitcher({ tone = 'surface', className }: { tone?: 'surf
           <button key={l} type="button" lang={l} title={NAME[l]} aria-label={NAME[l]} aria-pressed={active} onClick={() => setLanguage(l)}
             className={cx('min-w-[2.25rem] rounded-md px-2 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               active
-                ? tone === 'navy' ? 'bg-[#D4AF6B] text-[#0B1F3B]' : 'bg-primary text-white'
+                ? tone === 'navy' ? 'bg-[#D4AF6B] text-[#0B1F3B]' : 'bg-[#0B1F3B] text-white dark:bg-primary'
                 : tone === 'navy' ? 'text-white/70 hover:text-white' : 'text-ink-muted hover:text-ink')}>
             {LABEL[l]}
           </button>
