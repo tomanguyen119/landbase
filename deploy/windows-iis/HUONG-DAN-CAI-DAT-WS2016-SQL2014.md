@@ -310,6 +310,50 @@ Không cấu hình gì thì màn hình **Bản đồ** (`/app/map`) dùng nền 
 4. Mỗi lần **nâng cấp**, bản mới là thư mục mới: chép lại `map-config.json` và sửa lại CSP như bước 2–3 (cho đến khi deploy.ps1 tự giữ cấu hình này).
 5. Kiểm tra: mở **Bản đồ**, chọn bản đồ nền; F12 → Console không có lỗi CSP.
 
+## Nạp dữ liệu demo dự án New Star (tuỳ chọn, CHỈ máy demo)
+
+`nap-du-lieu-demo.ps1` dựng sẵn một dự án chạy thử đầy đủ quy trình bán hàng **qua API thật** (không ghi thẳng CSDL, không bỏ qua quy trình duyệt):
+
+- Dữ kiện dự án lấy từ website `canhonewstar.com` (truy cập 21/12/2026, **chưa xác minh**): tên, chủ đầu tư, vị trí, 5 block × (1 hầm + 29 tầng),
+  cơ cấu 125 căn 1PN / 1.246 căn 2PN / 299 căn 3PN / 12 penthouse / 60 shophouse, diện tích đất 20.878 m², giá "từ 50 tr/m² dự kiến".
+- Mọi thứ website không có đều **GIẢ LẬP** và gắn nhãn: mã căn (`A-12.05` = block A, tầng 12, căn 05), diện tích / hướng / view từng căn, giá từng căn,
+  MST và người đại diện CĐT, giấy tờ pháp lý (`GIA-LAP-xx/2026`), chính sách bán hàng, tiến độ thanh toán, khách hàng (`[GIẢ LẬP] …`, e-mail
+  `@example.test`, điện thoại `0900000xxx`, CCCD `0799900xxxxx`). Không dùng logo / thương hiệu của CĐT. Câu hỏi còn mở: BQ-284…BQ-292 trong
+  `docs/architecture/BUSINESS_QUESTIONS.md`.
+
+Chạy trên máy chủ (PowerShell "Run as Administrator"), sau khi `cai-dat.ps1` đã xong và site chạy:
+```powershell
+cd C:\landcore-setup            # thư mục đã giải nén gói landcore-iis-<phiên bản>.zip (hoặc C:\LandCore\kit\<phiên bản>\deploy)
+powershell -ExecutionPolicy Bypass -File .\nap-du-lieu-demo.ps1
+#   hỏi mật khẩu hiện tại của admin (lần đầu: mật khẩu tạm trong Desktop\landcore-dang-nhap.txt; nếu còn phải đổi thì hỏi mật khẩu mới)
+#   tuỳ chọn: -BaseUrl https://demo.landcore.vn  -TenantCode LANDCORE  -AdminUserName admin  -OutputDir D:\demo-hdmb  -SkipDeals
+```
+Mặc định gọi `http://127.0.0.1:<LocalHealthPort>` (binding nội bộ của site, đọc từ `C:\ProgramData\LandCore\config\landcore.settings.psd1`).
+Tài khoản có MFA: script hỏi mã 6 số. Thời gian lần đầu khoảng 2–5 phút; chạy lại chỉ làm phần còn thiếu (khoảng 10–30 giây).
+
+Script làm theo thứ tự:
+1. Thêm hai quản trị viên **demo** `qtv2.demo`, `qtv3.demo` bằng `bootstrap-tenant.ps1 -AddAdmin` (migrator `--add-admin`), đổi mật khẩu tạm ngay.
+   Mật khẩu: ghi MỘT lần vào `Desktop\landcore-demo-quan-tri.txt` (chỉ Administrators đọc được – cất két rồi XÓA) và lưu mã hóa DPAPI trong
+   `C:\ProgramData\LandCore\config\demo-newstar.state.json` để lần chạy sau dùng lại.
+2. Pháp nhân `THUANVIET`; quản trị viên này cấp pháp nhân cho quản trị viên kia (`PUT /api/v1/core/users/{id}/legal-entities`, không ai tự cấp).
+3. Vai trò **`FULL_ACCESS` "Toàn quyền (demo)"** = mọi quyền trong danh mục; gán cho `admin` qua quy trình *Gán vai trò*: `qtv2.demo` lập, `qtv3.demo`
+   duyệt. Hai tài khoản demo cũng có vai trò này (admin lập, người còn lại duyệt) để làm người duyệt cho mọi chứng từ.
+   **Lưu ý:** `admin` có toàn quyền nhưng **vẫn không tự duyệt được** chứng từ do chính mình lập (bảng giá, HĐMB, phiếu thu, hủy giao dịch…) –
+   nguyên tắc 4 mắt không bị tắt; người duyệt luôn là `qtv2.demo` / `qtv3.demo`.
+4. Quy trình duyệt (người duyệt = người giữ `FULL_ACCESS` khác người lập), quy tắc nghiệp vụ (VAT 10 %, bảo trì 2 %, trần thanh toán, cọc ≤ 5 %,
+   danh mục cổng mở bán…) – **thiết lập DEMO, KTT / pháp chế phải duyệt lại** trước khi dùng thật.
+5. Dự án `NEWSTAR`, block A–E, 5 loại sản phẩm, 1.742 sản phẩm (nhập CSV qua màn hình nhập: xem trước → ghi, tất cả hoặc không).
+6. Giấy tờ pháp lý giả lập (người khác xác minh), mở cổng bán: block A, B tới **ký HĐMB**, block C tới **giữ chỗ**, D, E đóng.
+7. Bảng giá `BG-NS-01` (giả lập 50–58 tr/m² thông thủy chưa VAT, shophouse 75 tr/m²) → duyệt → mở bán block A, B, C.
+8. Chính sách bán hàng (CK mở bán 1 %, quà tặng), phương thức thanh toán 7 đợt + bảo trì; ủy quyền ký HĐMB cho `qtv2.demo`.
+9. Mẫu trộn **"Hợp đồng mua bán căn hộ chung cư"** (`demo\mau-hdmb-can-ho-chung-cu.docx`, *mẫu tham khảo – cần pháp chế CĐT rà soát*) → duyệt.
+10. 48 lead, 30 khách hàng (chuyển đổi từ lead), 24 giao dịch: giữ chỗ, trả chỗ, báo giá, đặt cọc + phiếu thu (người khác xác nhận), hủy (người
+    khác duyệt), HĐMB dự thảo → kiểm tra → rà soát pháp lý → duyệt → ghi nhận ký → xác nhận, thu đợt 1.
+11. In 3 HĐMB đã ký ra `Desktop\landcore-demo-hdmb\HDMB_<số HĐ>_da-ky_demo.docx` (bản trộn dữ liệu, có dòng "mẫu tham khảo").
+
+Sau khi chạy: đăng nhập `admin` → Bán hàng / Hợp đồng để xem; in lại HĐMB: trang chi tiết hợp đồng → thẻ tài liệu → **Tạo tài liệu** (dùng mẫu `NS-HDMB-CH` đã duyệt).
+Giữ chỗ hết hạn sau 72 giờ (quy tắc demo); chạy lại script sẽ tạo lại giữ chỗ cho các căn mẫu. **Không chạy trên máy chủ thật của khách hàng.**
+
 ## Nâng cấp phiên bản
 
 1. Đọc ghi chú phát hành (migration mới, thiết lập mới, thời gian dừng dự kiến). Báo người dùng; chọn giờ ít người dùng.

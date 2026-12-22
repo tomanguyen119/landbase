@@ -170,7 +170,7 @@ $manifest = [ordered]@{
 $kit = Join-Path $stage 'deploy'
 New-Item -ItemType Directory -Path $kit | Out-Null
 Get-ChildItem $here -File | Where-Object { $_.Name -notmatch '^landcore\.settings\.psd1$' -and $_.Name -ne 'build-release.ps1' } | Copy-Item -Destination $kit
-foreach ($d in 'maintenance', 'backup') { Copy-Item -Path (Join-Path $here $d) -Destination (Join-Path $kit $d) -Recurse }
+foreach ($d in 'maintenance', 'backup', 'demo') { Copy-Item -Path (Join-Path $here $d) -Destination (Join-Path $kit $d) -Recurse }
 New-Item -ItemType Directory -Path (Join-Path $stage 'database/security') -Force | Out-Null
 Copy-Item (Join-Path $repo 'database/security/create-logins.sql') (Join-Path $stage 'database/security')
 
@@ -186,7 +186,7 @@ Remove-Item $stage -Recurse -Force
 #   powershell -ExecutionPolicy Bypass -File .\cai-dat.ps1 -SqlInstance "."
 $bundleStage = Join-Path ([IO.Path]::GetTempPath()) "landcore-iis-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $bundleStage | Out-Null
-Copy-Item $zip, "$zip.sha256", (Join-Path $here 'cai-dat.ps1') -Destination $bundleStage
+Copy-Item $zip, "$zip.sha256", (Join-Path $here 'cai-dat.ps1'), (Join-Path $here 'nap-du-lieu-demo.ps1') -Destination $bundleStage
 $readme = @(
     "LandCore $version – cài / nâng cấp bằng một lệnh (Windows Server 2016+, IIS, SQL Server 2014 SP3 trở lên)",
     '',
@@ -196,6 +196,8 @@ $readme = @(
     '   Tên miền mặc định demo.landcore.vn; tên miền khác: thêm -HostName erp.congty.vn',
     '3. Lần đầu: thông tin đăng nhập ở Desktop\landcore-dang-nhap.txt, bản sao khóa ở Desktop\landcore-keys-*.txt (cất vào két rồi xóa).',
     '4. Nâng cấp: giải nén gói mới, chạy lại đúng lệnh ở bước 2 (giữ cấu hình, bí mật, dữ liệu; sao lưu CSDL trước khi migrate).',
+    '5. (Tùy chọn, chỉ máy DEMO) nạp dữ liệu chạy thử dự án New Star – dữ liệu GIẢ LẬP, qua API, chạy lại an toàn:',
+    '     powershell -ExecutionPolicy Bypass -File .\nap-du-lieu-demo.ps1',
     '',
     'Chi tiết từng bước: deploy\HUONG-DAN-CAI-DAT-WS2016-SQL2014.md trong gói landcore-*.zip.'
 )

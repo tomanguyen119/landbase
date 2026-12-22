@@ -49,6 +49,8 @@ IP thật: API nhận thẳng kết nối của trình duyệt (in-process), kh�
 | `set-secrets.ps1` | Bí mật vào `api.json` / `worker.json` (ACL chỉ identity của pool / dịch vụ); chuỗi kết nối migration mã hoá DPAPI |
 | `deploy.ps1` | Kiểm tra gói → bảo trì → backup COPY_ONLY → migrator (login migration) → chuyển bản → kiểm tra sức khoẻ → tự quay lại **tệp** nếu lỗi; `-Rollback` |
 | `bootstrap-tenant.ps1` | Công ty + quản trị viên đầu tiên qua migrator (`--bootstrap`), thêm quản trị (`--add-admin`) |
+| `nap-du-lieu-demo.ps1` | **Chỉ máy DEMO**: nạp dữ liệu chạy thử dự án New Star qua API thật (không ghi thẳng CSDL) – 2 quản trị viên duyệt demo, vai trò `FULL_ACCESS` gán qua quy trình duyệt, pháp nhân, dự án 5 block / 1.742 sản phẩm, bảng giá, cổng bán, khách / lead, giao dịch tới HĐMB đã ký và in HĐMB. Dữ liệu GIẢ LẬP gắn nhãn `[GIẢ LẬP]`; chạy lại an toàn. Có trong gói một lệnh cạnh `cai-dat.ps1`. Hướng dẫn: HUONG-DAN, mục "Nạp dữ liệu demo" |
+| `demo\mau-hdmb-can-ho-chung-cu.docx` | Mẫu trộn "Hợp đồng mua bán căn hộ chung cư" (cấu trúc Luật KDBĐS 2023 / NĐ 96/2024, **mẫu tham khảo – cần pháp chế CĐT rà soát**), trường `{{…}}` theo `GET /api/v1/ctr/document-fields` |
 | `daily-check.ps1` | Kiểm tra hằng ngày: pool, dịch vụ, `/health/ready`, chứng chỉ, ổ đĩa, backup, job lỗi, diễn tập, Event Log, log JSON |
 | `backup\install-backup-jobs.ps1` | Job SQL Agent full / diff / log (CHECKSUM, nén, VERIFYONLY) + tác vụ chép ra ngoài / kho tệp / diễn tập |
 | `backup\backup-files.ps1` | 30 phút / lần: `.sha256`, robocopy ra thư mục ngoài máy, sao lưu kho tệp, xoá bản cũ, cảnh báo backup trễ |
