@@ -511,7 +511,7 @@ $prj = Get-DemoItems (Invoke-DemoApi $A GET "/api/v1/prj/projects?search=$Projec
 if (-not $prj) {
     $prjId = (Invoke-DemoApi $A POST '/api/v1/prj/projects' @{ projectCode = $ProjectCode; projectName = 'New Star Bình Dương'
         shortName = 'New Star [DEMO]'; projectType = 'RESIDENTIAL_APARTMENT'; provinceCode = '79'
-        address = 'Lô C1, KĐT mới Bình Nguyên, phường Bình An (trang khác ghi Bình Thắng), TP Dĩ An, Bình Dương cũ – nay thuộc TP.HCM'
+        address = 'Lô C1, KĐT mới Bình Nguyên, phường Bình An, TP Dĩ An, Bình Dương cũ – nay thuộc TP.HCM'
         landAreaM2 = 20878; grossFloorAreaM2 = 191037.45; plannedUnits = 1742; startDate = '2025-07-01'; expectedHandoverDate = '2028-12-31'
         description = ("Khu chung cư tại Lô C1, KĐT mới Bình Nguyên. Dữ kiện công bố ($Source): 5 block, 1 hầm + 29 tầng nổi, 1.670 căn hộ " +
             '(trang mặt bằng ghi 1.659), 12 penthouse, 60 shophouse, mật độ 35,12%, khởi công Q3/2025, hoàn thành dự kiến Q4/2028, giá từ 50 tr/m² (dự kiến). ' +
